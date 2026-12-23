@@ -1,0 +1,84 @@
+lesson_id: topic-4-2-lesson-2
+topic_id: topic-4-2
+title: "Topic 4.2 · Lesson 2: Bounded Validation-Retry Loops & Semantic Feedback"
+slug: topic-4-2-lesson-2-validation-retry-loops
+display_order: 2
+is_lab: false
+learning_goal: >
+  Architect deterministic validation-and-retry pipelines that separate syntactic schema
+  checks from semantic invariant verification, feed specific error diagnostics back to
+  Claude within strict retry caps, and route unrecoverable items to safe fallbacks.
+summary: >
+  Covers Task Statement 4.4 by designing two-layer extraction validators, actionable
+  repair prompts, bounded retry budgets, and clear stop conditions when source
+  documents lack required facts.
+task_statement_ids:
+  - "4.4"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - asset_d4_t2_l2_retry_diagram
+  - asset_d4_t2_l2_retry_check
+
+teaching_beats:
+  - beat_id: beat_1_two_layer_validation
+    title: "Syntactic Schema Checks Plus Semantic Invariants"
+    target_concept: >
+      Pairing JSON Schema validation with deterministic application-layer rules—such as
+      checking that line-item subtotals equal the grand total, end dates follow start dates,
+      and quoted evidence substrings exist in the raw source text.
+    exam_traps:
+      - "Stopping validation once JSON.parse and schema validation succeed, allowing arithmetic mismatches to commit"
+    check_goal: "Learner identifies domain invariants that require post-schema deterministic code."
+    asset_ids:
+      - asset_d4_t2_l2_retry_diagram
+
+  - beat_id: beat_2_diagnostic_error_feedback
+    title: "Targeted Diagnostic Feedback Over Blind Retries"
+    target_concept: >
+      Returning the exact failing JSON path, invalid value, expected invariant, and the
+      prior candidate payload on a repair turn lets Claude fix the specific defect instead
+      of repeating the same error or perturbing already-correct fields.
+    exam_traps:
+      - "Retrying with a generic 'Your previous response was invalid, try again' message without error details"
+    check_goal: "Learner designs structured validator feedback payloads for targeted repair."
+    asset_ids:
+      - asset_d4_t2_l2_retry_diagram
+      - asset_d4_t2_l2_retry_check
+
+  - beat_id: beat_3_bounded_retry_and_fallback
+    title: "Bounded Retry Caps & Safe State Preservation"
+    target_concept: >
+      Capping repair attempts (typically 1–2 retries) prevents runaway latency and token
+      burn; when retries are exhausted, route the record to a quarantine or human review
+      queue while preserving previously committed state untouched.
+    exam_traps:
+      - "Using unbounded while-not-valid loops or overwriting committed records with partially invalid retry outputs"
+    check_goal: "Learner traces bounded retry termination and safe fallback paths in the pipeline diagram."
+    asset_ids:
+      - asset_d4_t2_l2_retry_diagram
+
+  - beat_id: beat_4_when_not_to_retry
+    title: "Recognizing Non-Retryable Missing-Source Failures"
+    target_concept: >
+      Understanding that retrying cannot manufacture information absent from the source
+      document: missing fields belong in nullable schema slots or an escalation/review
+      queue rather than repeated extraction retries.
+    exam_traps:
+      - "Retrying extraction five times when a required invoice PO number does not appear anywhere in the document"
+    check_goal: "Learner distinguishes retryable formatting/reconciliation errors from missing source data."
+    asset_ids:
+      - asset_d4_t2_l2_retry_check

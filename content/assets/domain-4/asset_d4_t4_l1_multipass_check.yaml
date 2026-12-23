@@ -1,0 +1,65 @@
+asset_id: asset_d4_t4_l1_multipass_check
+lesson_id: topic-4-4-lesson-1
+widget_kind: concept_check
+title: "Concept Check: Multi-Instance & Multi-Pass Code Review"
+check_id: chk_d4_t4_l1_multipass
+check_kind: single_choice
+task_statement_ids:
+  - "4.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Confirm the learner understands both fresh-context reviewer separation (avoiding
+  self-review bias) and pairing per-file passes with a cross-file integration pass.
+prompt_markdown: >
+  A team generates a 28-file feature branch using an autonomous coding agent. Which
+  automated review setup best balances deep local bug detection, cross-module contract
+  verification, and freedom from confirmation bias?
+options:
+  - option_id: opt_st6ssjvx
+    label: "Use fresh-context reviewer instances running parallel per-file passes plus a cross-file integration pass guided by explicit `REVIEW.md` criteria"
+    detail: "Separates generation from review and covers both local and cross-file defects."
+  - option_id: opt_cmqm84bx
+    label: "Ask the original coding session to re-read all 28 modified files in one closing turn and verify its own implementation"
+    detail: "Suffers from both same-session confirmation bias and single-pass attention dilution."
+  - option_id: opt_mzy9s2d4
+    label: "Run only independent per-file review passes without sharing any cross-file interface summary or integration check"
+    detail: "Misses mismatched signatures, shared types, and broken call sites across modules."
+  - option_id: opt_wsfgrp2r
+    label: "Forward the coding agent's entire 40-turn reasoning transcript into a single monolithic reviewer call over all 28 files"
+    detail: "Re-introduces author anchoring bias while overloading a single review prompt."
+server_only:
+  correct_option_ids:
+    - opt_st6ssjvx
+  per_option_rationales:
+    opt_st6ssjvx: >
+      Fresh-context instances avoid anchoring to the author's rationalizations, per-file passes
+      prevent attention dilution on large diffs, and a dedicated cross-file integration pass
+      catches contract mismatches across modules under explicit REVIEW.md rules.
+    opt_cmqm84bx: >
+      Reviewing inside the same generation context triggers confirmation bias, and inspecting
+      28 files in one pass causes attention dilution across later files.
+    opt_mzy9s2d4: >
+      Isolated per-file passes improve local attention but cannot detect incompatible schema
+      changes or broken contracts spanning multiple files.
+    opt_wsfgrp2r: >
+      Copying the author's generation transcript biases the reviewer toward the author's
+      assumptions, and dumping 28 files into one pass still degrades thoroughness.
+  explanation_summary: >
+    High-signal automated review isolates verification in fresh-context instances and layers
+    focused per-file passes with a cross-file integration pass grounded in REVIEW.md.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

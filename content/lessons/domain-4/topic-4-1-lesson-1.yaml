@@ -1,0 +1,84 @@
+lesson_id: topic-4-1-lesson-1
+topic_id: topic-4-1
+title: "Topic 4.1 · Lesson 1: Explicit Criteria, Rubrics & XML Prompt Boundaries"
+slug: topic-4-1-lesson-1-explicit-criteria-xml
+display_order: 1
+is_lab: false
+learning_goal: >
+  Replace vague prompt guidance with explicit evaluation criteria, categorical severity
+  definitions, concrete exclusion rules, and XML structural delimiters to maximize
+  precision and eliminate false positives in automated analysis workflows.
+summary: >
+  Covers Task Statement 4.1 by contrasting noisy, ambiguous prompts against tightly
+  specified rubrics with explicit inclusion/exclusion rules, mandatory evidence quoting,
+  and XML tag boundaries separating instructions from untrusted content.
+task_statement_ids:
+  - "4.1"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-engineering-be-clear"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-engineering-xml-tags"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - asset_d4_t1_l1_criteria_walkthrough
+  - asset_d4_t1_l1_criteria_check
+
+teaching_beats:
+  - beat_id: beat_1_explicit_rubrics
+    title: "Concrete Rubrics Over Vague Adjectives"
+    target_concept: >
+      Why subjective phrases like "flag serious bugs" or "be conservative" cause
+      inconsistent recall and noisy false positives compared with explicit categorical
+      definitions tied to observable failure conditions.
+    exam_traps:
+      - "Assuming adding stronger adverbs ('only flag VERY critical issues') replaces explicit severity criteria"
+    check_goal: "Learner defines observable inclusion rules for each severity tier."
+    asset_ids:
+      - asset_d4_t1_l1_criteria_walkthrough
+
+  - beat_id: beat_2_exclusions_false_positives
+    title: "Explicit Exclusions & Evidence Requirements"
+    target_concept: >
+      Enumerating non-reportable categories (such as linter-managed formatting, naming
+      preferences, or hypothetical concerns without concrete code paths) and requiring
+      verbatim evidence before emitting a finding dramatically lowers false-positive rates.
+    exam_traps:
+      - "Relying on an arbitrary self-reported numeric confidence threshold instead of clear exclusion rules"
+    check_goal: "Learner adds concrete exclusion rules and grounded citation requirements."
+    asset_ids:
+      - asset_d4_t1_l1_criteria_walkthrough
+      - asset_d4_t1_l1_criteria_check
+
+  - beat_id: beat_3_xml_prompt_boundaries
+    title: "Separating Instructions and Data with XML Tags"
+    target_concept: >
+      Wrapping rubric rules, exclusion lists, and untrusted inputs in distinct XML tags
+      (<rubric>, <exclusions>, <diff>, <output_format>) prevents Claude from conflating
+      document contents with system evaluation criteria.
+    exam_traps:
+      - "Concatenating raw customer documents or diffs inline with prompt instructions without clear structural delimiters"
+    check_goal: "Learner explains how XML delimiters clarify multi-part prompts and isolate untrusted input."
+    asset_ids:
+      - asset_d4_t1_l1_criteria_walkthrough
+
+  - beat_id: beat_4_precision_tradeoffs
+    title: "Calibrating Precision Across High-Volume Pipelines"
+    target_concept: >
+      Evaluating false-positive fatigue in team review pipelines and selecting targeted
+      rubric refinements over blanket silence or disabling review categories entirely.
+    exam_traps:
+      - "Suppressing an entire review category after a few false positives instead of tightening its decision criteria"
+    check_goal: "Learner resolves noisy review findings by refining criteria and exclusions."
+    asset_ids:
+      - asset_d4_t1_l1_criteria_walkthrough
+      - asset_d4_t1_l1_criteria_check

@@ -1,0 +1,107 @@
+asset_id: asset_d4_t4_l1_multipass_walkthrough
+lesson_id: topic-4-4-lesson-1
+widget_kind: scenario_walkthrough
+title: "Beacon Commerce Multi-Instance & Multi-Pass PR Review"
+subtitle: "Eliminating self-review bias and attention dilution on 35-file payment refactors"
+task_statement_ids:
+  - "4.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner through Beacon Commerce's three architecture upgrades: isolating the
+  reviewer in a fresh context without author reasoning traces, combining focused per-file
+  passes with a cross-file integration pass, and adding an evidence verification pass.
+stages:
+  - stage_id: stage_1_reviewer_isolation
+    title: "Stage 1 · Breaking Self-Review Confirmation Bias"
+    prompt_markdown: >
+      Beacon Commerce uses a Claude coding agent to implement multi-file checkout refactors
+      and then appends a final turn in the exact same conversation: "Review every file you
+      just edited and list any bugs." Post-incident audits show the agent repeatedly misses
+      edge-case bugs it introduced two turns earlier. What architectural change directly
+      addresses this failure?
+    context_note: "Authoring session carries 30+ turns of design rationalizations."
+    choices:
+      - choice_id: ch_fresh_reviewer
+        label: "Spawn a separate fresh-context Claude reviewer instance given only the git diff, repository REVIEW.md criteria, and relevant interface contracts"
+        summary: "Strip the author's generation history so verification starts without anchoring bias."
+        consequence_markdown: >
+          The independent reviewer immediately flags an unguarded tax-rounding fallback and an
+          inconsistent refund currency conversion that the authoring session rationalized away.
+        tradeoff_note: "Fresh-context isolation removes confirmation bias from retained generation reasoning."
+        risk_level: low
+        next_stage_id: stage_2_multipass_split
+      - choice_id: ch_same_session_prompt
+        label: "Keep the same conversation but add 'Pretend you are a strict principal engineer reviewing a stranger's PR'"
+        summary: "Use persona framing inside the authoring context."
+        consequence_markdown: >
+          Even with a skeptical persona, the model still attends to its own earlier reasoning
+          justifying the implementation choices, continuing to miss subtle logic errors.
+        tradeoff_note: "Role-play prompts inside the same context cannot erase anchoring bias."
+        risk_level: high
+        next_stage_id: stage_2_multipass_split
+
+  - stage_id: stage_2_multipass_split
+    title: "Stage 2 · Handling Large 35-File Pull Requests"
+    prompt_markdown: >
+      On a 35-file checkout refactor, feeding the entire unified diff into one independent
+      reviewer call causes attention dilution: the reviewer catches surface issues in the
+      first four files and misses an auth-middleware bypass in file 29 plus a mismatched
+      webhook payload field shared between two services. How should the review be structured?
+    context_note: "Must catch both local per-file bugs AND cross-file contract regressions."
+    choices:
+      - choice_id: ch_per_file_plus_cross_file
+        label: "Run parallel focused per-file review passes for local correctness, followed by a dedicated cross-file integration pass over shared contracts and data flows"
+        summary: "Combine deep local inspection with explicit cross-module boundary analysis."
+        consequence_markdown: >
+          Focused per-file passes catch the file-29 auth bypass reliably, while the cross-file
+          integration pass flags the mismatched webhook schema between `checkout-api` and
+          `billing-worker`.
+        tradeoff_note: "Two-stage per-file + cross-file architecture eliminates attention dilution without losing system-wide visibility."
+        risk_level: low
+        next_stage_id: stage_3_synthesis_filter
+      - choice_id: ch_per_file_only
+        label: "Run isolated per-file passes only and skip any cross-file review step"
+        summary: "Keep every pass strictly scoped to one file in isolation."
+        consequence_markdown: >
+          Local bugs in file 29 are caught cleanly, but the breaking webhook field rename
+          between producer and consumer slips into production because no pass saw both files
+          together.
+        tradeoff_note: "Per-file isolation alone is blind to cross-file interface and data-flow mismatches."
+        risk_level: medium
+        next_stage_id: stage_3_synthesis_filter
+
+  - stage_id: stage_3_synthesis_filter
+    title: "Stage 3 · Publishing High-Signal Merged Findings"
+    prompt_markdown: >
+      Running 35 per-file passes plus a cross-file integration pass produces 24 raw candidate
+      findings, including 9 duplicates across passes and 4 speculative warnings lacking concrete
+      diff evidence. What is the cleanest final stage before posting PR review comments?
+    context_note: "Keep review signal high and aligned with REVIEW.md severity thresholds."
+    choices:
+      - choice_id: ch_verify_and_dedupe
+        label: "Add a verification and deduplication synthesis pass that merges overlapping alerts, checks concrete diff evidence, and applies REVIEW.md severity thresholds"
+        summary: "Filter speculation and duplicates before surfacing findings to engineers."
+        consequence_markdown: >
+          The final PR review posts 11 crisp, non-overlapping, evidence-backed findings that
+          engineers resolve rapidly—cutting defect escapes while keeping review noise minimal.
+        tradeoff_note: "Consolidating multi-pass outputs through an evidence-verification pass preserves developer trust."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: ch_post_all_raw
+        label: "Post every candidate comment from all 36 passes directly to the PR thread"
+        summary: "Expose unmerged raw findings immediately."
+        consequence_markdown: >
+          Engineers are flooded with duplicate and speculative comments, leading them to mute
+          automated review notifications altogether.
+        tradeoff_note: "Unfiltered multi-pass output trades away precision and causes alert fatigue."
+        risk_level: high
+        next_stage_id: null

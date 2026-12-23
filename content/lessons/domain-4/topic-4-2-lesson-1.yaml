@@ -1,0 +1,88 @@
+lesson_id: topic-4-2-lesson-1
+topic_id: topic-4-2
+title: "Topic 4.2 · Lesson 1: Strict JSON Schemas, Tool Inputs & Nullable Fields"
+slug: topic-4-2-lesson-1-structured-output-schemas
+display_order: 1
+is_lab: false
+learning_goal: >
+  Enforce guaranteed JSON conformance using structured output schemas and typed tool
+  input_schema contracts while designing nullable fields and explicit unknown/other
+  categories so Claude reports absent facts instead of fabricating values.
+summary: >
+  Covers Task Statement 4.3 by contrasting probabilistic JSON prompting against strict
+  JSON Schema and tool-use enforcement, emphasizing nullable field design and the
+  boundary between syntactic schema validity and semantic truth.
+task_statement_ids:
+  - "4.3"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_vision_computer_use
+    guidance: >
+      Keep structured extraction focused on JSON Schema and typed tool inputs over
+      parsed document text rather than multimodal pixel processing pipelines.
+
+widget_asset_ids:
+  - asset_d4_t2_l1_schema_inspector
+  - asset_d4_t2_l1_schema_check
+
+teaching_beats:
+  - beat_id: beat_1_schema_vs_prose_json
+    title: "Schema Enforcement vs. Prose JSON Instructions"
+    target_concept: >
+      Why natural-language reminders ("output ONLY raw JSON with no markdown fences")
+      remain probabilistic, whereas strict JSON Schema structured outputs and forced
+      typed tool schemas enforce exact keys, types, and enums syntactically.
+    exam_traps:
+      - "Assuming markdown-fence stripping regexes make prose JSON prompts equivalent to strict schema enforcement"
+    check_goal: "Learner chooses strict JSON Schema or typed tool input_schema for reliable structured extraction."
+    asset_ids:
+      - asset_d4_t2_l1_schema_inspector
+
+  - beat_id: beat_2_nullable_and_unknown_fields
+    title: "Preventing Fabrication with Nullable & Escape-Hatch Fields"
+    target_concept: >
+      Making fields that may be absent in source documents nullable (e.g., ["number", "null"])
+      and pairing closed enums with an explicit "other" plus optional detail field stops
+      strict schemas from pressuring Claude into hallucinating missing attributes.
+    exam_traps:
+      - "Marking every extracted attribute as a required non-nullable string even when source contracts frequently omit clauses"
+    check_goal: "Learner repairs a vendor-contract schema so optional clauses accept null cleanly."
+    asset_ids:
+      - asset_d4_t2_l1_schema_inspector
+      - asset_d4_t2_l1_schema_check
+
+  - beat_id: beat_3_tool_schema_anatomy
+    title: "Authoring Valid Anthropic Tool input_schema Contracts"
+    target_concept: >
+      Using Anthropic's canonical top-level name, description, and input_schema (with
+      type: "object", well-described properties, typed array items, and consistent required
+      arrays) so schema validators and model routing work cleanly.
+    exam_traps:
+      - "Using OpenAI-style parameters or camelCase inputSchema keys or listing undeclared fields in required"
+    check_goal: "Learner resolves all structural diagnostics in extract_vendor_contract.schema.json."
+    asset_ids:
+      - asset_d4_t2_l1_schema_inspector
+
+  - beat_id: beat_4_syntax_vs_semantics
+    title: "Syntactic Conformance Is Not Semantic Accuracy"
+    target_concept: >
+      Understanding that strict JSON Schema guarantees valid JSON types and enum membership,
+      but cannot verify whether extracted amounts reconcile or actually appear in the
+      source document—motivating downstream deterministic validation.
+    exam_traps:
+      - "Assuming strict JSON Schema eliminates calculation mistakes or unsupported field values"
+    check_goal: "Learner separates structural guarantees from semantic verification responsibilities."
+    asset_ids:
+      - asset_d4_t2_l1_schema_check

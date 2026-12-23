@@ -1,0 +1,86 @@
+lesson_id: topic-4-3-lesson-1
+topic_id: topic-4-3
+title: "Topic 4.3 · Lesson 1: Message Batches API, 24h SLA Tradeoffs & Selective Recovery"
+slug: topic-4-3-lesson-1-message-batches-sla
+display_order: 1
+is_lab: false
+learning_goal: >
+  Evaluate when asynchronous 24-hour Message Batches processing fits a workload versus
+  interactive synchronous calls, correlate unordered batch outputs via custom_id, and
+  recover from partial failures by resubmitting only failed rows.
+summary: >
+  Covers Task Statement 4.5 by mapping SLA constraints, pilot-before-scale validation,
+  custom_id record correlation, and selective JSONL error recovery across large
+  asynchronous Claude processing pipelines.
+task_statement_ids:
+  - "4.5"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_oauth_billing_cloud
+    guidance: >
+      Focus on architectural SLA suitability, custom_id correlation, and partial
+      resubmission mechanics rather than detailed pricing arithmetic or cloud quota formulas.
+
+widget_asset_ids:
+  - asset_d4_t3_l1_batches_diagram
+  - asset_d4_t3_l1_batches_check
+
+teaching_beats:
+  - beat_id: beat_1_sla_workload_matching
+    title: "24-Hour Async SLA vs. Blocking Real-Time Workflows"
+    target_concept: >
+      Matching Message Batches to latency-tolerant bulk jobs (overnight catalog tagging,
+      historical contract extraction, nightly audit sweeps) while keeping blocking PR
+      checks, live chat, and synchronous multi-turn tool loops on the standard Messages API.
+    exam_traps:
+      - "Routing a pre-merge blocking CI gate or interactive support chat through Message Batches solely for lower cost"
+    check_goal: "Learner classifies candidate enterprise workloads by SLA compatibility."
+    asset_ids:
+      - asset_d4_t3_l1_batches_diagram
+      - asset_d4_t3_l1_batches_check
+
+  - beat_id: beat_2_custom_id_correlation
+    title: "Deterministic Record Correlation via custom_id"
+    target_concept: >
+      Because Message Batches JSONL results may return in any order, every request must
+      carry a unique deterministic custom_id linking the response back to its source row
+      without relying on array index position.
+    exam_traps:
+      - "Zipping batch JSONL output lines by line number against the original input file"
+    check_goal: "Learner explains why custom_id mapping is mandatory for batch ingestion."
+    asset_ids:
+      - asset_d4_t3_l1_batches_diagram
+
+  - beat_id: beat_3_partial_failure_resubmission
+    title: "Partitioning Results & Resubmitting Only Failed Rows"
+    target_concept: >
+      Inspecting per-row outcome types (succeeded, errored, canceled, expired), persisting
+      all succeeded rows immediately, diagnosing errored/expired requests, and submitting a
+      targeted follow-up batch containing only the failed custom_id subset.
+    exam_traps:
+      - "Re-running an entire 20,000-document batch when 1.5% of rows errored or expired"
+    check_goal: "Learner traces selective failed-row recovery in the batch pipeline diagram."
+    asset_ids:
+      - asset_d4_t3_l1_batches_diagram
+      - asset_d4_t3_l1_batches_check
+
+  - beat_id: beat_4_pilot_before_scale
+    title: "Validating Prompts & Schemas Before Large Batch Submission"
+    target_concept: >
+      Running a small synchronous pilot sample first to verify prompt criteria, token
+      headroom, and schema extraction accuracy before dispatching tens of thousands of
+      requests into a 24-hour asynchronous batch.
+    exam_traps:
+      - "Discovering a systematic schema defect or oversized prompt only after waiting hours for a full batch to finish"
+    check_goal: "Learner places synchronous pilot validation ahead of bulk batch creation."
+    asset_ids:
+      - asset_d4_t3_l1_batches_diagram
