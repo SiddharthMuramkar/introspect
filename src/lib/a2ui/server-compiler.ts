@@ -1041,6 +1041,9 @@ export function compileDebriefSummarySurface(summary: DebriefSummaryDTO): {
     topicUrl: summary.topicUrl,
     ungradedDrillsNote: summary.ungradedDrillsNote,
     serverBuiltNotice: summary.serverBuiltNotice,
+    ...(summary.mockSummary
+      ? { mockSummary: sanitizeDataModelKeysForA2ui(deepClone(summary.mockSummary)) }
+      : {}),
     tutorAnnotation: '',
     explanationNote: '',
     hint: null,

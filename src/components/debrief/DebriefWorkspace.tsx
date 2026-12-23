@@ -10,7 +10,7 @@ import React, {
 } from 'react';
 import Link from 'next/link';
 import type { UIMessage } from 'ai';
-import { X } from 'lucide-react';
+import { ExternalLink, X } from 'lucide-react';
 import type {
   CitationRecord,
   DataA2uiPayload,
@@ -31,10 +31,12 @@ import type {
 } from '@/lib/assessments/types';
 import {
   DEBRIEF_SUMMARY_SURFACE_ID,
+  type DebriefFocusedScenarioDTO,
   type DebriefPreloadedItemDTO,
   type DebriefSessionApiResponse,
   type DebriefSummaryDTO,
 } from '@/lib/debrief/types';
+import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { CCAF_CATALOG_ID } from '@/lib/a2ui/ccaf-catalog-shared';
 import {
   applyNestedDraftPatch,
@@ -268,13 +270,14 @@ function formatConflictValue(value: unknown): string {
 }
 
 function buildFocusedPrompt(item: DebriefPreloadedItemDTO): string {
+  const scenarioPart = item.scenarioNumber ? ` in Scenario ${item.scenarioNumber}` : '';
   if (!item.isCorrect) {
     const pickText = item.selectedDisplayLetter
       ? `option ${item.selectedDisplayLetter}`
       : 'leaving it unanswered';
-    return `Walk me through Question ${item.questionNumber} (Task Statement ${item.primaryTaskStatementId}): why did ${pickText} miss the official rule, and can we run a quick remedial drill?`;
+    return `Walk me through Question ${item.questionNumber}${scenarioPart} (Task Statement ${item.primaryTaskStatementId}): why did ${pickText} miss the official rule, and can we run a quick remedial drill?`;
   }
-  return `Walk me through Question ${item.questionNumber} (Task Statement ${item.primaryTaskStatementId}) to confirm my reasoning and offer an enrichment drill if useful.`;
+  return `Walk me through Question ${item.questionNumber}${scenarioPart} (Task Statement ${item.primaryTaskStatementId}) to confirm my reasoning and offer an enrichment drill if useful.`;
 }
 
 interface DraftConflictState {
@@ -309,6 +312,7 @@ export function DebriefWorkspace({
     initialFocusItemPosition
   );
   const [focusedItem, setFocusedItem] = useState<DebriefPreloadedItemDTO | null>(null);
+  const [focusedScenario, setFocusedScenario] = useState<DebriefFocusedScenarioDTO | null>(null);
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [surfaces, setSurfaces] = useState<PersistedSurfaceDTO[]>([]);
   const [citations, setCitations] = useState<CitationRecord[]>([]);
@@ -434,12 +438,15 @@ export function DebriefWorkspace({
       if (data.focusedItem) {
         setFocusItemPosition(data.focusedItem.itemPosition);
         setFocusedItem(data.focusedItem);
+        setFocusedScenario(data.focusedScenario ?? null);
         if (allowPrefillFocus && !prefilledInitialFocusRef.current) {
           prefilledInitialFocusRef.current = true;
           setComposerInput((prev) =>
             prev.trim().length > 0 ? prev : buildFocusedPrompt(data.focusedItem!)
           );
         }
+      } else if (data.focusedScenario === null) {
+        setFocusedScenario(null);
       }
 
       const restoredSurfaces = data.surfaces ?? [];
@@ -1286,6 +1293,13 @@ export function DebriefWorkspace({
         void handleFocusItemFromChip(context.itemPosition, prompt);
         return;
       }
+      // Scenario misses action inside MockTriagePanel -> prepare composer & switch to Tutor pane
+      if (context.action === 'ask_scenario_misses') {
+        setComposerInput(prompt);
+        setMobilePane('tutor');
+        composerRef.current?.focus();
+        return;
+      }
       if (isStreaming || !sessionId) return;
       setMobilePane('tutor');
       const surfaceId =
@@ -1395,6 +1409,8 @@ export function DebriefWorkspace({
     [citations, activeCitationIndex]
   );
 
+  const isMockExamDebrief = debriefSummary?.formKind === 'mock_exam';
+
   const starterPrompts = useMemo(() => {
     if (debriefSummary?.overallScore.isPerfectScore) {
       return [
@@ -1402,12 +1418,19 @@ export function DebriefWorkspace({
         'Walk me through any subtle exam traps I should still watch for.',
       ];
     }
+    if (isMockExamDebrief) {
+      return [
+        'Walk me through my top recurring gap cluster using the pinned rationales and official rules.',
+        'Load my missed questions in Scenario 1 and explain the key architectural patterns.',
+        'Give me an ungraded remedial Concept Check drill on my weakest Task Statement.',
+      ];
+    }
     return [
       'Unpack my missed questions using the pinned rationales and official rules.',
       'Give me an ungraded remedial Concept Check drill on my weakest Task Statement.',
       'Open a Config Inspector drill to practice the exact hook configuration pattern.',
     ];
-  }, [debriefSummary?.overallScore.isPerfectScore]);
+  }, [debriefSummary?.overallScore.isPerfectScore, isMockExamDebrief]);
 
   const renderConflictBanner = (surfaceId: string) => {
     const conflict = draftConflicts[surfaceId];
@@ -1514,18 +1537,32 @@ export function DebriefWorkspace({
                     Course Home
                   </Link>
                 </li>
-                {debriefSummary?.topicUrl && (
+                {isMockExamDebrief ? (
                   <>
                     <li aria-hidden="true">/</li>
                     <li>
                       <Link
-                        href={debriefSummary.topicUrl}
+                        href="/mocks"
                         className="hover:text-ink hover:underline underline-offset-4"
                       >
-                        {debriefSummary.topicTitle || debriefSummary.topicId}
+                        Mock Exams
                       </Link>
                     </li>
                   </>
+                ) : (
+                  debriefSummary?.topicUrl && (
+                    <>
+                      <li aria-hidden="true">/</li>
+                      <li>
+                        <Link
+                          href={debriefSummary.topicUrl}
+                          className="hover:text-ink hover:underline underline-offset-4"
+                        >
+                          {debriefSummary.topicTitle || debriefSummary.topicId}
+                        </Link>
+                      </li>
+                    </>
+                  )
                 )}
                 <li aria-hidden="true">/</li>
                 <li>
@@ -1548,14 +1585,21 @@ export function DebriefWorkspace({
               Resumable 1-to-1 Debrief
               {pinnedReleaseId ? ` · Pinned ${pinnedReleaseId}` : ''}
               {' · '}
-              <span className="text-accent">Ungraded Drills</span>
+              <span
+                data-testid="debrief-workspace-ungraded-note"
+                className="text-accent"
+              >
+                {debriefSummary?.ungradedDrillsNote ?? 'Ungraded Drills'}
+              </span>
             </p>
             <h1 className="font-display text-display text-balance text-ink">
-              {debriefSummary?.formTitle || 'Topic Test Debrief'}
+              {debriefSummary?.formTitle ||
+                (isMockExamDebrief ? 'Mock Exam Debrief' : 'Topic Test Debrief')}
             </h1>
             <p className="max-w-[62ch] text-ui text-ink-muted">
-              Grounded strictly in this attempt&apos;s pinned item revisions, per-option rationales,
-              and verified official sources. Remedial Drills never alter Mastery.
+              {isMockExamDebrief
+                ? "Grounded strictly in this attempt's pinned item revisions, Scenarios, per-option rationales, and verified official sources. Remedial Drills never alter Mastery or clear review suggestions."
+                : "Grounded strictly in this attempt's pinned item revisions, per-option rationales, and verified official sources. Remedial Drills never alter Mastery."}
             </p>
           </header>
 
@@ -1756,21 +1800,74 @@ export function DebriefWorkspace({
               className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-note"
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1">
                   <p className="font-mono text-accent">
-                    Focused · Question {focusedItem.questionNumber} · Task Statement{' '}
-                    {focusedItem.primaryTaskStatementId}
+                    Focused · Question {focusedItem.questionNumber}
+                    {focusedItem.scenarioNumber ? ` · Scenario ${focusedItem.scenarioNumber}` : ''} ·
+                    Task Statement {focusedItem.primaryTaskStatementId}
                   </p>
-                  <p className="mt-0.5 text-ink break-words line-clamp-2">
+                  <p className="text-ink break-words line-clamp-2">
                     {focusedItem.stemMarkdown}
                   </p>
-                  <p className="mt-1 font-mono text-ink-muted">
+                  <p className="font-mono text-ink-muted">
                     Your pick:{' '}
                     <span className={focusedItem.isCorrect ? 'text-ok' : 'text-bad'}>
                       {focusedItem.selectedDisplayLetter ?? 'Blank'}
                     </span>{' '}
                     · Correct: <span className="text-ok">{focusedItem.correctDisplayLetter}</span>
                   </p>
+
+                  {focusedItem.explanationSummary && (
+                    <p
+                      data-testid="debrief-focused-item-rationale"
+                      className="text-ink-muted break-words line-clamp-2"
+                    >
+                      <span className="font-mono text-ink-faint">Pinned rationale: </span>
+                      {focusedItem.explanationSummary}
+                    </p>
+                  )}
+
+                  {focusedScenario && (
+                    <details
+                      data-testid="debrief-focused-scenario-context"
+                      className="rounded-lg border border-line bg-raised px-2.5 py-1.5"
+                    >
+                      <summary className="font-mono text-note text-accent">
+                        Scenario {focusedScenario.scenarioNumber} ({focusedScenario.archetype}):{' '}
+                        {focusedScenario.title}
+                      </summary>
+                      <p className="mt-1.5 max-h-28 overflow-y-auto whitespace-pre-wrap text-note text-ink-muted break-words">
+                        {focusedScenario.bodyMarkdown}
+                      </p>
+                    </details>
+                  )}
+
+                  {(() => {
+                    const verifiedFocusedRefs = focusedItem.sourceRefs.filter((r) =>
+                      isAllowedOfficialUrl(r.url)
+                    );
+                    if (verifiedFocusedRefs.length === 0) return null;
+                    return (
+                      <div
+                        data-testid="debrief-focused-item-sources"
+                        className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5"
+                      >
+                        <span className="font-mono text-ink-faint">Official sources:</span>
+                        {verifiedFocusedRefs.map((ref) => (
+                          <a
+                            key={ref.url}
+                            href={ref.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-accent underline underline-offset-4 hover:text-accent-hover break-all"
+                          >
+                            <span>{ref.label}</span>
+                            <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
+                          </a>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <button
                   type="button"
@@ -1779,8 +1876,9 @@ export function DebriefWorkspace({
                   onClick={() => {
                     setFocusItemPosition(null);
                     setFocusedItem(null);
+                    setFocusedScenario(null);
                   }}
-                  className="rounded p-1 text-ink-faint hover:bg-raised hover:text-ink"
+                  className="shrink-0 rounded p-1 text-ink-faint hover:bg-raised hover:text-ink"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>

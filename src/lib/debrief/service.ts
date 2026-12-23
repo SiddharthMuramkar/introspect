@@ -17,6 +17,7 @@ import {
 } from '@/lib/content/projections';
 import type { CompactionSummary } from '@/lib/contracts';
 import { getDbPool, withTransaction } from '@/lib/db/pool';
+import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import {
   getLatestIncompleteTurnForSession,
   getRunningTurnForSession,
@@ -27,15 +28,26 @@ import {
 } from '@/lib/db/tutor-sessions';
 import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
 import { formatAccuracyPct } from '@/lib/mastery/types';
+import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
+import type { MockResultMetadataDTO } from '@/lib/mocks/types';
 import { getServerClock } from '@/lib/testing/adapters';
+import { MOCK_EXAM_DEBRIEF_STRATEGY } from './mock-tools';
+import {
+  buildDebriefMockSummary,
+  computeTopRecurringGapCluster,
+} from './mock-triage';
 import {
   ensureDebriefSessionPreloaded,
+  registerDebriefStrategy,
   selectDebriefItemsForAttempt,
 } from './preload';
 import {
   DEBRIEF_SERVER_BUILT_NOTICE,
   DEBRIEF_SUMMARY_SURFACE_ID,
   DEBRIEF_UNGRADED_DRILLS_NOTE,
+  MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE,
+  type DebriefFocusedScenarioDTO,
+  type DebriefPreloadedItemDTO,
   type DebriefRecommendedLessonDTO,
   type DebriefSessionApiResponse,
   type DebriefSessionMetaDTO,
@@ -43,6 +55,9 @@ import {
   type DebriefSummaryItemChipDTO,
   type LoadedDebriefSessionContext,
 } from './types';
+
+// Register Ticket #36's Mock Exam triage + attempt-scoped lazy-loader strategy
+registerDebriefStrategy(MOCK_EXAM_DEBRIEF_STRATEGY);
 
 interface RawTutorSessionRow {
   id: string;
@@ -204,36 +219,55 @@ async function loadOutOfScopeRulesForRelease(releaseId: string): Promise<OutOfSc
 
 /**
  * Deterministically recommends published Lessons from the attempt's pinned Content Release
- * targeting weak Topics and below-80% Task Statements (or enrichment Lessons at 100%).
+ * targeting weak Topics and below-80% Task Statements (prioritizing the top recurring gap
+ * cluster and raised review suggestions on Mock Exams, or enrichment Lessons at 100%).
  */
 async function loadRecommendedLessonsForAttempt(
   db: DbQueryable,
-  results: AttemptResultsDTO
+  results: AttemptResultsDTO,
+  mockMeta: MockResultMetadataDTO | null = null
 ): Promise<DebriefRecommendedLessonDTO[]> {
+  const topCluster =
+    results.formKind === 'mock_exam'
+      ? computeTopRecurringGapCluster(results, mockMeta)
+      : null;
+
+  const prioritizedTopicIds: string[] = [];
+  const addTopic = (id: string | null | undefined) => {
+    if (id && !prioritizedTopicIds.includes(id)) {
+      prioritizedTopicIds.push(id);
+    }
+  };
+
+  // 1. Mock Exam top recurring gap cluster Topics first
+  for (const ts of topCluster?.taskStatements ?? []) {
+    addTopic(ts.topicId);
+  }
+  // 2. Raised Mock Exam review suggestion Topics next
+  for (const ev of mockMeta?.reviewSuggestionsRaised ?? []) {
+    addTopic(ev.topicId);
+  }
+  // 3. Below-80% Topics and Task Statements
   const weakTopicIds = results.topicBreakdown
     .filter((t) => t.belowThreshold)
     .sort((a, b) => a.accuracyPct - b.accuracyPct)
     .map((t) => t.topicId);
+  for (const id of weakTopicIds) addTopic(id);
 
   const weakTsRows = results.taskStatementBreakdown
     .filter((ts) => ts.belowThreshold)
     .sort((a, b) => a.accuracyPct - b.accuracyPct);
+  for (const ts of weakTsRows) addTopic(ts.topicId);
 
-  const targetTopicIds = new Set<string>(weakTopicIds);
-  for (const ts of weakTsRows) {
-    if (ts.topicId) targetTopicIds.add(ts.topicId);
-  }
-  if (results.topicId) {
-    targetTopicIds.add(results.topicId);
-  }
-  if (targetTopicIds.size === 0) {
+  addTopic(results.topicId);
+
+  if (prioritizedTopicIds.length === 0) {
     for (const row of results.topicBreakdown) {
-      targetTopicIds.add(row.topicId);
+      addTopic(row.topicId);
     }
   }
 
-  const topicIdList = [...targetTopicIds];
-  if (topicIdList.length === 0) return [];
+  if (prioritizedTopicIds.length === 0) return [];
 
   const lessonsRes = await db.query<{
     lesson_id: string;
@@ -249,10 +283,22 @@ async function loadRecommendedLessonsForAttempt(
         AND t.topic_id = l.topic_id
       WHERE l.content_release_id = $1
         AND l.topic_id = ANY($2::text[])
-      ORDER BY t.display_order ASC, l.display_order ASC, l.lesson_id ASC
-      LIMIT 8`,
-    [results.pinnedContentReleaseId, topicIdList]
+      ORDER BY t.display_order ASC, l.display_order ASC, l.lesson_id ASC`,
+    [results.pinnedContentReleaseId, prioritizedTopicIds]
   );
+
+  const topicPriorityRank = new Map<string, number>();
+  prioritizedTopicIds.forEach((id, idx) => topicPriorityRank.set(id, idx));
+
+  const orderedRows = [...lessonsRes.rows]
+    .sort((a, b) => {
+      const rankA = topicPriorityRank.get(a.topic_id) ?? 999;
+      const rankB = topicPriorityRank.get(b.topic_id) ?? 999;
+      if (rankA !== rankB) return rankA - rankB;
+      if (a.display_order !== b.display_order) return a.display_order - b.display_order;
+      return a.lesson_id.localeCompare(b.lesson_id);
+    })
+    .slice(0, 8);
 
   const weakTsByTopic = new Map<string, typeof weakTsRows>();
   for (const ts of weakTsRows) {
@@ -262,13 +308,22 @@ async function loadRecommendedLessonsForAttempt(
     weakTsByTopic.set(ts.topicId, list);
   }
 
+  const clusterTopicIds = new Set(
+    (topCluster?.taskStatements ?? []).map((ts) => ts.topicId).filter(Boolean)
+  );
   const topicRowById = new Map(results.topicBreakdown.map((t) => [t.topicId, t]));
 
-  return lessonsRes.rows.map((row) => {
+  return orderedRows.map((row) => {
     const weakTs = weakTsByTopic.get(row.topic_id) ?? [];
     const topicRow = topicRowById.get(row.topic_id);
     let reason: string;
-    if (weakTs.length > 0) {
+    if (clusterTopicIds.has(row.topic_id) && weakTs.length > 0) {
+      const tsSummary = weakTs
+        .slice(0, 2)
+        .map((ts) => `Task Statement ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
+        .join(', ');
+      reason = `Top gap cluster remediation for ${tsSummary}`;
+    } else if (weakTs.length > 0) {
       const tsSummary = weakTs
         .slice(0, 2)
         .map((ts) => `Task Statement ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
@@ -299,20 +354,47 @@ async function loadRecommendedLessonsForAttempt(
  */
 export function buildDebriefSummaryDTO(
   results: AttemptResultsDTO,
-  recommendedLessons: DebriefRecommendedLessonDTO[]
+  recommendedLessons: DebriefRecommendedLessonDTO[],
+  options?: {
+    mockMeta?: MockResultMetadataDTO | null;
+    preloadedItems?: DebriefPreloadedItemDTO[];
+  }
 ): DebriefSummaryDTO {
-  const itemChips: DebriefSummaryItemChipDTO[] = results.items.map((item) => ({
-    itemPosition: item.itemPosition,
-    questionNumber: item.itemPosition + 1,
-    itemId: item.itemId,
-    primaryTaskStatementId: item.primaryTaskStatementId,
-    selectedDisplayLetter: item.selectedDisplayLetter,
-    correctDisplayLetter: item.correctDisplayLetter,
-    isCorrect: item.isCorrect,
-    isUnanswered: item.isUnanswered,
-    flagged: item.flagged,
-    stemPreview: makeStemPreview(item.stemMarkdown),
-  }));
+  const mockMeta = options?.mockMeta ?? results.mockMeta ?? null;
+  const scenarioNumberById = new Map<string, number>();
+  if (mockMeta) {
+    mockMeta.scenarios.forEach((sc, idx) => {
+      scenarioNumberById.set(sc.scenarioId, idx + 1);
+    });
+  }
+
+  const itemChips: DebriefSummaryItemChipDTO[] = results.items.map((item) => {
+    const scenarioId = mockMeta?.itemScenarioByPosition[item.itemPosition] ?? null;
+    const scenarioNumber = scenarioId ? scenarioNumberById.get(scenarioId) ?? null : null;
+    return {
+      itemPosition: item.itemPosition,
+      questionNumber: item.itemPosition + 1,
+      itemId: item.itemId,
+      primaryTaskStatementId: item.primaryTaskStatementId,
+      selectedDisplayLetter: item.selectedDisplayLetter,
+      correctDisplayLetter: item.correctDisplayLetter,
+      isCorrect: item.isCorrect,
+      isUnanswered: item.isUnanswered,
+      flagged: item.flagged,
+      stemPreview: makeStemPreview(item.stemMarkdown),
+      ...(scenarioId ? { scenarioId, scenarioNumber } : {}),
+    };
+  });
+
+  const isMockExam = results.formKind === 'mock_exam';
+  const mockSummary =
+    isMockExam && mockMeta
+      ? buildDebriefMockSummary({
+          results,
+          mockMeta,
+          preloadedItemPositions: (options?.preloadedItems ?? []).map((i) => i.itemPosition),
+        })
+      : null;
 
   return {
     attemptId: results.attemptId,
@@ -342,8 +424,11 @@ export function buildDebriefSummaryDTO(
     recommendedLessons,
     resultsUrl: `/attempts/${encodeURIComponent(results.attemptId)}/results`,
     topicUrl: results.topicUrl,
-    ungradedDrillsNote: DEBRIEF_UNGRADED_DRILLS_NOTE,
+    ungradedDrillsNote: isMockExam
+      ? MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE
+      : DEBRIEF_UNGRADED_DRILLS_NOTE,
     serverBuiltNotice: DEBRIEF_SERVER_BUILT_NOTICE,
+    ...(mockSummary ? { mockSummary } : {}),
   };
 }
 
@@ -400,6 +485,9 @@ export async function startOrResumeDebriefSession(params: {
   focusItemPosition?: number | null;
 }): Promise<StartOrResumeDebriefResult> {
   const pool = await getDbPool();
+
+  // 0. Ensure any overdue timed Mock Exam is atomically finalized before reading outcomes
+  await ensureOverdueAttemptsFinalized(params.learnerId, pool);
 
   // 1. Validate learner ownership, attempt status, and load frozen outcomes
   const resultsOutcome = await getAttemptResultsForLearner(
@@ -514,22 +602,58 @@ async function hydrateDebriefContext(params: {
       ? params.focusItemPosition
       : null;
 
+  const mockMeta =
+    results.formKind === 'mock_exam'
+      ? await getMockResultMetadataForAttempt(
+          pool,
+          session.learnerId,
+          results.attemptId,
+          results.pinnedContentReleaseId,
+          results.formId
+        )
+      : null;
+
+  const enrichedResults: AttemptResultsDTO = mockMeta
+    ? { ...results, mockMeta }
+    : results;
+
+  // Select missed / flagged / focused items via formKind strategy (bounded cluster on Mock Exams!)
+  const { items: preloadedItems, triageSummaryLines, focusedItem } =
+    selectDebriefItemsForAttempt({
+      results: enrichedResults,
+      focusItemPosition: normalizedFocus,
+      mockMeta,
+    });
+
+  let focusedScenario: DebriefFocusedScenarioDTO | null = null;
+  if (focusedItem && mockMeta) {
+    const scId =
+      focusedItem.scenarioId ??
+      mockMeta.itemScenarioByPosition[focusedItem.itemPosition] ??
+      null;
+    if (scId) {
+      const scIdx = mockMeta.scenarios.findIndex((s) => s.scenarioId === scId);
+      if (scIdx >= 0) {
+        focusedScenario = {
+          ...mockMeta.scenarios[scIdx],
+          scenarioNumber: scIdx + 1,
+        };
+      }
+    }
+  }
+
   const [recommendedLessons, activeReleasePair] = await Promise.all([
-    loadRecommendedLessonsForAttempt(pool, results),
+    loadRecommendedLessonsForAttempt(pool, enrichedResults, mockMeta),
     getActiveReleasePair(pool),
   ]);
 
-  const debriefSummary = buildDebriefSummaryDTO(results, recommendedLessons);
+  const debriefSummary = buildDebriefSummaryDTO(enrichedResults, recommendedLessons, {
+    mockMeta,
+    preloadedItems,
+  });
 
   // Anchor server-built DebriefSummary surface in Stage (idempotent; never overwrites active Drill tab)
   await ensureAnchorDebriefSummarySurface(session.id, debriefSummary);
-
-  // Select missed / flagged / focused items via formKind strategy (clean seam for #36!)
-  const { items: preloadedItems, triageSummaryLines, focusedItem } =
-    selectDebriefItemsForAttempt({
-      results,
-      focusItemPosition: normalizedFocus,
-    });
 
   // Preload official Pinecone chunks & persist verified [n] citations
   const preloadPineconeMs = await ensureDebriefSessionPreloaded({
@@ -561,12 +685,14 @@ async function hydrateDebriefContext(params: {
     context: {
       session,
       isNew,
-      results,
+      results: enrichedResults,
+      mockMeta,
       debriefSummary,
       preloadedItems,
       triageSummaryLines,
       focusItemPosition: focusedItem ? focusedItem.itemPosition : null,
       focusedItem,
+      focusedScenario,
       messages,
       surfaces,
       citations,
@@ -593,6 +719,7 @@ export function buildDebriefSessionApiResponse(
     citations,
     focusItemPosition,
     focusedItem,
+    focusedScenario,
     activeReleasePair,
     runningTurn,
     latestIncompleteTurn,
@@ -637,6 +764,7 @@ export function buildDebriefSessionApiResponse(
     citations,
     focusItemPosition,
     focusedItem,
+    focusedScenario,
     activeAssessmentLock,
   };
 }

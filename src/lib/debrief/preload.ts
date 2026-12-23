@@ -3,6 +3,7 @@ import type {
   AttemptResultsDTO,
   ResultsItemDTO,
 } from '@/lib/assessments/types';
+import type { MockResultMetadataDTO } from '@/lib/mocks/types';
 import type { RetrievedChunk, SourceRef } from '@/lib/pinecone/client';
 import {
   markTutorSessionPreloaded,
@@ -18,7 +19,15 @@ import type {
   DebriefStrategy,
 } from './types';
 
-export function toDebriefPreloadedItem(item: ResultsItemDTO): DebriefPreloadedItemDTO {
+export function toDebriefPreloadedItem(
+  item: ResultsItemDTO,
+  scenarioInfo?: {
+    scenarioId: string | null;
+    scenarioNumber: number | null;
+    scenarioTitle: string | null;
+    scenarioArchetype: string | null;
+  }
+): DebriefPreloadedItemDTO {
   return {
     itemPosition: item.itemPosition,
     questionNumber: item.itemPosition + 1,
@@ -28,6 +37,14 @@ export function toDebriefPreloadedItem(item: ResultsItemDTO): DebriefPreloadedIt
     domainId: item.domainId,
     topicId: item.topicId,
     primaryTaskStatementId: item.primaryTaskStatementId,
+    ...(scenarioInfo
+      ? {
+          scenarioId: scenarioInfo.scenarioId,
+          scenarioNumber: scenarioInfo.scenarioNumber,
+          scenarioTitle: scenarioInfo.scenarioTitle,
+          scenarioArchetype: scenarioInfo.scenarioArchetype,
+        }
+      : {}),
     selectedOptionId: item.selectedOptionId,
     selectedDisplayLetter: item.selectedDisplayLetter,
     correctOptionId: item.correctOptionId,
@@ -78,7 +95,7 @@ const DEFAULT_TOPIC_TEST_STRATEGY: DebriefStrategy = {
     }
 
     return {
-      items: chosen.map(toDebriefPreloadedItem),
+      items: chosen.map((item) => toDebriefPreloadedItem(item)),
       triageSummaryLines,
     };
   },
@@ -115,7 +132,7 @@ const DEFAULT_MOCK_EXAM_STRATEGY: DebriefStrategy = {
       );
 
     return {
-      items: fallbackItems.map(toDebriefPreloadedItem),
+      items: fallbackItems.map((item) => toDebriefPreloadedItem(item)),
       triageSummaryLines,
     };
   },
@@ -344,6 +361,7 @@ export async function ensureDebriefSessionPreloaded(params: {
 export function selectDebriefItemsForAttempt(params: {
   results: AttemptResultsDTO;
   focusItemPosition: number | null;
+  mockMeta?: MockResultMetadataDTO | null;
 }): {
   items: DebriefPreloadedItemDTO[];
   triageSummaryLines: string[];
@@ -351,6 +369,21 @@ export function selectDebriefItemsForAttempt(params: {
 } {
   const strategy = getDebriefStrategy(params.results.formKind);
   const selected = strategy.selectPreloadedItems(params);
+
+  const scenarioById = new Map<
+    string,
+    { scenarioId: string; scenarioNumber: number; title: string; archetype: string }
+  >();
+  if (params.mockMeta) {
+    params.mockMeta.scenarios.forEach((sc, idx) => {
+      scenarioById.set(sc.scenarioId, {
+        scenarioId: sc.scenarioId,
+        scenarioNumber: idx + 1,
+        title: sc.title,
+        archetype: sc.archetype,
+      });
+    });
+  }
 
   let focusedItem: DebriefPreloadedItemDTO | null = null;
   if (
@@ -362,7 +395,19 @@ export function selectDebriefItemsForAttempt(params: {
       (i) => i.itemPosition === params.focusItemPosition
     );
     if (found) {
-      focusedItem = toDebriefPreloadedItem(found);
+      const scId = params.mockMeta?.itemScenarioByPosition[found.itemPosition] ?? null;
+      const scMeta = scId ? scenarioById.get(scId) : undefined;
+      focusedItem = toDebriefPreloadedItem(
+        found,
+        scMeta
+          ? {
+              scenarioId: scMeta.scenarioId,
+              scenarioNumber: scMeta.scenarioNumber,
+              scenarioTitle: scMeta.title,
+              scenarioArchetype: scMeta.archetype,
+            }
+          : undefined
+      );
     }
   }
 

@@ -3,6 +3,7 @@ import type {
   ActiveAssessmentAttemptSummary,
   AssessmentFormKind,
   AttemptResultsDTO,
+  AttemptScenarioDTO,
   DisplayLetter,
   ResultsItemDTO,
   TaskStatementBreakdownRowDTO,
@@ -17,11 +18,19 @@ import type { ActiveReleasePairDTO } from '@/lib/content/projections';
 import type { StoredMessageRow, TutorSessionRow } from '@/lib/db/tutor-sessions';
 import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
 import type { AttemptMasteryDeltaDTO } from '@/lib/mastery/types';
+import type {
+  MockAttemptKind,
+  MockDomainBreakdownRowDTO,
+  MockResultMetadataDTO,
+} from '@/lib/mocks/types';
 
 export const DEBRIEF_SUMMARY_SURFACE_ID = 'stage_debrief_summary' as const;
 
 export const DEBRIEF_UNGRADED_DRILLS_NOTE =
   'Ungraded Drills — excluded from Mastery' as const;
+
+export const MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE =
+  'Ungraded Drills — excluded from Mastery and review-suggestion clearing' as const;
 
 export const DEBRIEF_SERVER_BUILT_NOTICE =
   'Assembled deterministically on the server from your submitted attempt — never AI-generated.' as const;
@@ -53,6 +62,81 @@ export interface DebriefSummaryItemChipDTO {
   isUnanswered: boolean;
   flagged: boolean;
   stemPreview: string;
+  scenarioId?: string | null;
+  scenarioNumber?: number | null;
+}
+
+export interface DebriefMockGapClusterTaskStatementDTO {
+  taskStatementId: string;
+  title: string;
+  domainId: string;
+  domainCode: string;
+  topicId: string | null;
+  topicHref: string | null;
+  correct: number;
+  total: number;
+  missed: number;
+  accuracyPct: number;
+}
+
+export interface DebriefMockGapClusterDTO {
+  label: string;
+  summary: string;
+  primaryDomainId: string;
+  primaryDomainCode: string;
+  primaryDomainTitle: string;
+  missedInCluster: number;
+  totalInCluster: number;
+  taskStatements: DebriefMockGapClusterTaskStatementDTO[];
+  itemPositions: number[];
+}
+
+export interface DebriefMockScenarioOverviewDTO {
+  scenarioId: string;
+  scenarioNumber: number;
+  title: string;
+  archetype: string;
+  correct: number;
+  total: number;
+  missed: number;
+  accuracyPct: number;
+}
+
+export interface DebriefMockReviewSuggestionDTO {
+  taskStatementId: string;
+  title: string;
+  topicId: string;
+  topicTitle: string;
+  topicHref: string;
+  domainId: string;
+  correct: number;
+  total: number;
+  accuracyPct: number;
+  action: 'raised' | 'refreshed' | 'cleared';
+}
+
+/**
+ * Compact sanitized Mock Exam triage summary embedded inside the server-built
+ * `DebriefSummary` widget payload. Strictly omits all forbidden secret keys and
+ * `@a2ui/web_core` JSON-Pointer `path` keys.
+ */
+export interface DebriefMockSummaryDTO {
+  stableFormId: string;
+  attemptKind: MockAttemptKind;
+  isFirstAttempt: boolean;
+  isPractice: boolean;
+  autoSubmittedOnExpiry: boolean;
+  domainBreakdown: MockDomainBreakdownRowDTO[];
+  scenarioBreakdown: DebriefMockScenarioOverviewDTO[];
+  reviewSuggestionsRaised: DebriefMockReviewSuggestionDTO[];
+  reviewSuggestionsCleared: DebriefMockReviewSuggestionDTO[];
+  topGapCluster: DebriefMockGapClusterDTO | null;
+  preloadedItemPositions: number[];
+  lazyLoadAvailableCount: number;
+}
+
+export interface DebriefFocusedScenarioDTO extends AttemptScenarioDTO {
+  scenarioNumber: number;
 }
 
 export interface DebriefRecommendedLessonDTO {
@@ -90,6 +174,8 @@ export interface DebriefSummaryDTO {
   topicUrl: string | null;
   ungradedDrillsNote: string;
   serverBuiltNotice: string;
+  /** Present for Mock Exam Debriefs (`formKind === 'mock_exam'`); null/absent for Topic Tests. */
+  mockSummary?: DebriefMockSummaryDTO | null;
 }
 
 /**
@@ -105,6 +191,10 @@ export interface DebriefPreloadedItemDTO {
   domainId: string;
   topicId: string | null;
   primaryTaskStatementId: string;
+  scenarioId?: string | null;
+  scenarioNumber?: number | null;
+  scenarioTitle?: string | null;
+  scenarioArchetype?: string | null;
   selectedOptionId: string | null;
   selectedDisplayLetter: DisplayLetter | null;
   correctOptionId: string;
@@ -147,6 +237,7 @@ export interface DebriefSessionApiResponse {
   citations: CitationRecord[];
   focusItemPosition: number | null;
   focusedItem: DebriefPreloadedItemDTO | null;
+  focusedScenario?: DebriefFocusedScenarioDTO | null;
   activeAssessmentLock: ActiveAssessmentAttemptSummary | null;
 }
 
@@ -163,11 +254,13 @@ export interface LoadedDebriefSessionContext {
   session: TutorSessionRow;
   isNew: boolean;
   results: AttemptResultsDTO;
+  mockMeta: MockResultMetadataDTO | null;
   debriefSummary: DebriefSummaryDTO;
   preloadedItems: DebriefPreloadedItemDTO[];
   triageSummaryLines: string[];
   focusItemPosition: number | null;
   focusedItem: DebriefPreloadedItemDTO | null;
+  focusedScenario: DebriefFocusedScenarioDTO | null;
   messages: StoredMessageRow[];
   surfaces: PersistedSurfaceDTO[];
   citations: CitationRecord[];
@@ -176,6 +269,12 @@ export interface LoadedDebriefSessionContext {
   runningTurn: TurnSummaryDTO | null;
   latestIncompleteTurn: TurnSummaryDTO | null;
   preloadPineconeMs?: number;
+}
+
+export interface DebriefExtraToolHooks {
+  resolvedNamespace?: string;
+  resolvedCorpusVersion?: string;
+  onCitationsUpdated?: (citations: CitationRecord[]) => void;
 }
 
 /**
@@ -188,6 +287,7 @@ export interface DebriefStrategy {
   selectPreloadedItems: (params: {
     results: AttemptResultsDTO;
     focusItemPosition: number | null;
+    mockMeta?: MockResultMetadataDTO | null;
   }) => {
     items: DebriefPreloadedItemDTO[];
     triageSummaryLines: string[];
@@ -196,5 +296,8 @@ export interface DebriefStrategy {
    * Optional additional read-only server tools registered ONLY for this formKind
    * (e.g. #36's attempt-scoped `load_attempt_item` and `load_scenario_misses`).
    */
-  buildExtraTools?: (context: LoadedDebriefSessionContext) => Record<string, Tool>;
+  buildExtraTools?: (
+    context: LoadedDebriefSessionContext,
+    hooks?: DebriefExtraToolHooks
+  ) => Record<string, Tool>;
 }
