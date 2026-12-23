@@ -214,6 +214,16 @@ export async function POST(request: Request) {
 
   const benchStart = performance.now();
   try {
+    // Unmeasured 1-query warm-up so cold TLS setup does not skew the first evaluated mode's warm p95
+    if (queries.length > 0) {
+      await searchDocs({
+        query: queries[0].query,
+        mode: 'rrf2',
+        topK: 1,
+        namespace,
+      }).catch(() => {});
+    }
+
     // Run modes sequentially so reranker/Pinecone latency measurements aren't skewed by cross-mode contention
     const modeReports = [];
     for (const mode of modes) {

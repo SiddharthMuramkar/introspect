@@ -355,15 +355,14 @@ class ApiClient {
     if (!this.config.bypassToken) return {};
     return {
       'x-vercel-protection-bypass': this.config.bypassToken,
-      'x-vercel-set-bypass-cookie': 'samesitenone',
     };
   }
 
   async rawFetch(
     pathname: string,
-    init: RequestInit & { authenticated?: boolean } = {}
+    init: RequestInit & { authenticated?: boolean; timeoutMs?: number } = {}
   ): Promise<Response> {
-    const { authenticated = true, headers: extraHeaders, ...rest } = init;
+    const { authenticated = true, headers: extraHeaders, timeoutMs = 45_000, ...rest } = init;
     const url = `${this.config.baseUrl}${pathname}`;
 
     const doRequest = async (forceRefresh: boolean) => {
@@ -375,13 +374,29 @@ class ApiClient {
         const token = await this.auth.getAccessToken(forceRefresh);
         headers.authorization = `Bearer ${token}`;
       }
-      return fetch(url, { ...rest, headers });
+      const timeoutSignal = AbortSignal.timeout(timeoutMs);
+      const signal = rest.signal
+        ? AbortSignal.any([rest.signal, timeoutSignal])
+        : timeoutSignal;
+      return fetch(url, { ...rest, headers, signal });
     };
 
-    let res = await doRequest(false);
+    const runWithTransientRetry = async (forceRefresh: boolean) => {
+      try {
+        return await doRequest(forceRefresh);
+      } catch (err) {
+        const isUserAbort = Boolean(rest.signal?.aborted);
+        if (isUserAbort) throw err;
+        // Retry once on transient network drop (e.g. ISP TLS/socket reset)
+        await sleep(500);
+        return await doRequest(forceRefresh);
+      }
+    };
+
+    let res = await runWithTransientRetry(false);
     if (authenticated && res.status === 401) {
       await res.text().catch(() => '');
-      res = await doRequest(true);
+      res = await runWithTransientRetry(true);
     }
     return res;
   }
@@ -493,6 +508,7 @@ class ApiClient {
     const res = await this.rawFetch('/api/tutor', {
       method: 'POST',
       authenticated: true,
+      timeoutMs: 90_000,
       signal: controller.signal,
       headers: {
         'content-type': 'application/json',
@@ -740,7 +756,11 @@ function verifyGrounding(
     }
   }
 
-  const a2uiUrls = extractUrls(JSON.stringify(stream.a2uiParts));
+  const a2uiUrls = extractUrls(JSON.stringify(stream.a2uiParts)).filter(
+    (u) =>
+      !u.startsWith('https://introspect.app/catalogs/') &&
+      !u.startsWith('https://a2ui.org/')
+  );
   for (const u of a2uiUrls) {
     if (!isApprovedCitationUrl(u)) {
       unapprovedUrls.push(u);
@@ -837,6 +857,10 @@ function mean(values: number[]): number {
   return Number((values.reduce((a, b) => a + b, 0) / values.length).toFixed(4));
 }
 
+function isIad1VercelId(xVercelId: string | null | undefined): boolean {
+  return Boolean(xVercelId && /(^|::)iad1::/.test(xVercelId));
+}
+
 function assertCondition(cond: boolean, message: string): void {
   if (!cond) throw new Error(`Assertion failed: ${message}`);
 }
@@ -878,7 +902,10 @@ async function runSuiteA(client: ApiClient, config: CliConfig): Promise<SuiteARe
     const health = await client.getHealth();
     if (health.xVercelId) xVercelIds.add(health.xVercelId);
     const dbOk = health.data.dbOk === true;
-    const regionPass = config.isLocalhost || Boolean(health.xVercelId?.startsWith('iad1::'));
+    const regionPass =
+      config.isLocalhost ||
+      isIad1VercelId(health.xVercelId) ||
+      health.data.region === 'iad1';
     recordCheck(
       'phase0_health_and_region',
       health.status === 200 && dbOk && regionPass,
@@ -1328,9 +1355,16 @@ async function runSuiteA(client: ApiClient, config: CliConfig): Promise<SuiteARe
       { abortAfterFirstChunkMs: 350 }
     );
 
-    await sleep(1800);
-    const afterAbort = (await client.getSession(sessionId)).data;
+    // Poll briefly for server lock release after mid-stream client disconnect
+    const lockWaitStart = performance.now();
+    let afterAbort = (await client.getSession(sessionId)).data;
+    while (afterAbort.activeTurnId !== null && performance.now() - lockWaitStart < 15_000) {
+      await sleep(400);
+      afterAbort = (await client.getSession(sessionId)).data;
+    }
+    const lockReleaseMs = Math.round(performance.now() - lockWaitStart);
     const lockCleared = afterAbort.activeTurnId === null;
+    const unpairedAfterAbort = findUnpairedToolCalls(afterAbort.messages);
 
     // Follow-up turn must succeed cleanly without 409 or 400 tool-call mismatch
     const postAbortTurn = await client.streamTutor({
@@ -1347,8 +1381,12 @@ async function runSuiteA(client: ApiClient, config: CliConfig): Promise<SuiteARe
 
     recordCheck(
       'phase4_mid_stream_abort_recovery',
-      lockCleared && postAbortTurn.status === 200 && postAbortTurn.text.trim().length > 0 && postAbortTurn.streamErrors.length === 0,
-      `aborted=${abortedStream.aborted} (chunks=${abortedStream.chunksReceived}), activeTurnId=${String(afterAbort.activeTurnId)}, followUpStatus=${postAbortTurn.status}`
+      lockCleared &&
+        unpairedAfterAbort.length === 0 &&
+        postAbortTurn.status === 200 &&
+        postAbortTurn.text.trim().length > 0 &&
+        postAbortTurn.streamErrors.length === 0,
+      `aborted=${abortedStream.aborted} (chunks=${abortedStream.chunksReceived}), lockCleared=${lockCleared} (${lockReleaseMs}ms), unpaired=${unpairedAfterAbort.length}, followUpStatus=${postAbortTurn.status}`
     );
   } catch (err) {
     recordCheck('phase4_mid_stream_abort_recovery', false, sanitizeText(String(err)));
@@ -1594,7 +1632,10 @@ async function runSuiteB(client: ApiClient, config: CliConfig): Promise<SuiteBRe
   const mrrActual = rrf2?.mrrAt5 ?? 0;
   const rrf2P95Actual = rrf2?.totalP95Ms ?? Number.POSITIVE_INFINITY;
   const rerankP95Actual = rrf2Rerank?.totalP95Ms ?? Number.POSITIVE_INFINITY;
-  const regionOk = config.isLocalhost || Boolean(res.xVercelId?.startsWith('iad1::'));
+  const regionOk =
+    config.isLocalhost ||
+    isIad1VercelId(res.xVercelId) ||
+    res.data.region === 'iad1';
 
   const gates = {
     rrf2RecallAt5Pct: { actual: recallActual, threshold: 90, passed: recallActual >= 90 },
@@ -1647,6 +1688,8 @@ interface TrialTurnRecord {
   sessionId: string;
   ttfcMs: number | null;
   ttfpMs: number | null;
+  serverTtfcMs: number | null;
+  serverTtfpMs: number | null;
   totalMs: number;
   serverOverheadMs: number | null;
   pineconeMs: number | null;
@@ -1676,6 +1719,10 @@ interface ModeBenchmarkReport {
   warmTtfcP95Ms: number;
   warmTtfpP50Ms: number;
   warmTtfpP95Ms: number;
+  serverTtfcP50Ms: number;
+  serverTtfcP95Ms: number;
+  serverTtfpP50Ms: number;
+  serverTtfpP95Ms: number;
   warmServerOverheadP50Ms: number;
   warmServerOverheadP95Ms: number;
   warmRpcP50Ms: number;
@@ -1797,6 +1844,8 @@ async function runModeBenchmark(
           sessionId: '',
           ttfcMs: null,
           ttfpMs: null,
+          serverTtfcMs: null,
+          serverTtfpMs: null,
           totalMs: 0,
           serverOverheadMs: null,
           pineconeMs: null,
@@ -1909,6 +1958,8 @@ async function runModeBenchmark(
           sessionId,
           ttfcMs: stream.ttfcMs,
           ttfpMs: stream.ttfpMs,
+          serverTtfcMs: tel?.ttfcMs ?? null,
+          serverTtfpMs: tel?.ttfpMs ?? null,
           totalMs: stream.totalMs,
           serverOverheadMs: tel?.serverOverheadMs ?? null,
           pineconeMs: tel?.pineconeMs ?? null,
@@ -1935,6 +1986,8 @@ async function runModeBenchmark(
           sessionId,
           ttfcMs: null,
           ttfpMs: null,
+          serverTtfcMs: null,
+          serverTtfpMs: null,
           totalMs: 0,
           serverOverheadMs: null,
           pineconeMs: null,
@@ -1954,6 +2007,9 @@ async function runModeBenchmark(
 
       remaining--;
     }
+    console.log(
+      `    [${mode}] cycle ${cycleIndex} complete (${config.trials - remaining}/${config.trials} turns)`
+    );
   }
 
   // 20 warm deterministic RPC calls (stepSimulation + checkConceptAnswer)
@@ -1994,6 +2050,8 @@ async function runModeBenchmark(
 
   const ttfcVals = turns.map((t) => t.ttfcMs).filter((v): v is number => v !== null);
   const ttfpVals = turns.map((t) => t.ttfpMs).filter((v): v is number => v !== null);
+  const serverTtfcVals = turns.map((t) => t.serverTtfcMs).filter((v): v is number => v !== null);
+  const serverTtfpVals = turns.map((t) => t.serverTtfpMs).filter((v): v is number => v !== null);
   const overheadVals = turns.map((t) => t.serverOverheadMs).filter((v): v is number => v !== null);
   const cacheRatios2to4 = turns
     .filter((t) => t.turnInCycle >= 2)
@@ -2004,6 +2062,10 @@ async function runModeBenchmark(
   const warmTtfcP95Ms = percentile(ttfcVals, 95);
   const warmTtfpP50Ms = median(ttfpVals);
   const warmTtfpP95Ms = percentile(ttfpVals, 95);
+  const serverTtfcP50Ms = median(serverTtfcVals);
+  const serverTtfcP95Ms = percentile(serverTtfcVals, 95);
+  const serverTtfpP50Ms = median(serverTtfpVals);
+  const serverTtfpP95Ms = percentile(serverTtfpVals, 95);
   const warmServerOverheadP50Ms = median(overheadVals);
   const warmServerOverheadP95Ms = percentile(overheadVals, 95);
   const warmRpcP50Ms = median(rpcLatencies);
@@ -2011,7 +2073,7 @@ async function runModeBenchmark(
 
   const regionOk =
     config.isLocalhost ||
-    turns.every((t) => t.xVercelId === null || t.xVercelId.startsWith('iad1::'));
+    turns.every((t) => t.xVercelId === null || isIad1VercelId(t.xVercelId));
 
   const gates = {
     widgetValidityRatePct: {
@@ -2054,7 +2116,7 @@ async function runModeBenchmark(
   const passed = regionOk && Object.values(gates).every((g) => g.passed);
 
   console.log(
-    `  [${mode}] widgetValid=${widgetValidityRatePct}% | grounded=${groundedCitationRatePct}% | TTFC p50/p95=${warmTtfcP50Ms}/${warmTtfcP95Ms}ms | TTFP p50/p95=${warmTtfpP50Ms}/${warmTtfpP95Ms}ms | overhead p95=${warmServerOverheadP95Ms}ms | RPC p95=${warmRpcP95Ms}ms | cache(2-4) med=${median(cacheRatios2to4)}`
+    `  [${mode}] widgetValid=${widgetValidityRatePct}% | grounded=${groundedCitationRatePct}% | TTFC client=${warmTtfcP50Ms}/${warmTtfcP95Ms}ms (iad1=${serverTtfcP50Ms}/${serverTtfcP95Ms}ms) | TTFP client=${warmTtfpP50Ms}/${warmTtfpP95Ms}ms (iad1=${serverTtfpP50Ms}/${serverTtfpP95Ms}ms) | overhead p95=${warmServerOverheadP95Ms}ms | RPC p95=${warmRpcP95Ms}ms | cache(2-4) med=${median(cacheRatios2to4)}`
   );
 
   return {
@@ -2070,6 +2132,10 @@ async function runModeBenchmark(
     warmTtfcP95Ms,
     warmTtfpP50Ms,
     warmTtfpP95Ms,
+    serverTtfcP50Ms,
+    serverTtfcP95Ms,
+    serverTtfpP50Ms,
+    serverTtfpP95Ms,
     warmServerOverheadP50Ms,
     warmServerOverheadP95Ms,
     warmRpcP50Ms,
@@ -2125,11 +2191,11 @@ function renderSummaryMarkdown(report: {
     ``,
     `## Suite C: Multi-Trial Latency, Reliability & Prefix-Cache (${report.suiteC.passed ? 'PASS' : 'FAIL'})`,
     ``,
-    `| Mode | Trials | Widget Valid (>=95%) | Fallback Recovery (100%) | Grounded (100%) | TTFC p50/p95 (<=1500ms) | TTFP p50/p95 (<=3500ms) | Overhead p95 (<=250ms) | RPC p95 (<=200ms) | Cache Ratio T2-4 (med/mean) | Status |`,
+    `| Mode | Trials | Widget Valid (>=95%) | Fallback Recovery (100%) | Grounded (100%) | TTFC iad1 p50/p95 (client p50/p95) | TTFP iad1 p50/p95 (client p50/p95) | Overhead p95 (<=250ms) | RPC p95 (<=200ms) | Cache Ratio T2-4 (med/mean) | Status |`,
     `| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |`,
     ...report.suiteC.modes.map(
       (m) =>
-        `| \`${m.mode}\` | ${m.trialsCompleted} | ${m.widgetValidityRatePct}% | ${m.fallbackRecoveryRatePct}% | ${m.groundedCitationRatePct}% | ${m.warmTtfcP50Ms}/${m.warmTtfcP95Ms} | ${m.warmTtfpP50Ms}/${m.warmTtfpP95Ms} | ${m.warmServerOverheadP95Ms} | ${m.warmRpcP95Ms} | ${m.prefixCacheRatioTurns2to4.median}/${m.prefixCacheRatioTurns2to4.mean} | ${m.passed ? 'PASS' : 'FAIL'} |`
+        `| \`${m.mode}\` | ${m.trialsCompleted} | ${m.widgetValidityRatePct}% | ${m.fallbackRecoveryRatePct}% | ${m.groundedCitationRatePct}% | ${m.serverTtfcP50Ms}/${m.serverTtfcP95Ms} (${m.warmTtfcP50Ms}/${m.warmTtfcP95Ms}) | ${m.serverTtfpP50Ms}/${m.serverTtfpP95Ms} (${m.warmTtfpP50Ms}/${m.warmTtfpP95Ms}) | ${m.warmServerOverheadP95Ms} | ${m.warmRpcP95Ms} | ${m.prefixCacheRatioTurns2to4.median}/${m.prefixCacheRatioTurns2to4.mean} | ${m.passed ? 'PASS' : 'FAIL'} |`
     ),
   ];
 

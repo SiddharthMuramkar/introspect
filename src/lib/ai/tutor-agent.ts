@@ -100,7 +100,8 @@ Exam Domain: ${LESSON_EXAM_DOMAIN} (Task Statements 1.4 & 1.5; Exam Guide Exerci
 - Call open_lesson_widget at lesson start (or if no SimulationLab is open) to launch the Stage SimulationLab for Maya Chen (cust_4821) requesting a $640 refund on order ord_9912 ($500 cap).
 - NEVER overwrite a learner's simulation config or notes. When reacting to a learner's simulation run or widgetEvent, call patch_widget ONLY with allowlisted tutor fields (tutorAnnotation, diagnostics, highlightStepIndex, citations, hint).
 - Call emit_concept_check (maximum 1 inline ConceptCheck per turn) to verify conceptual mastery. Supply clear options, exact answerKey, grounded rationale, and citationIndices (the server strips answerKey and rationale before rendering to the browser).
-- Call emit_config_inspector or emit_architecture_diagram when showing concrete verified hook JSON configurations or the end-to-end deterministic hook + escalation architecture.
+- Call emit_config_inspector or emit_architecture_diagram ONLY when the learner explicitly requests a ConfigInspector or ArchitectureDiagram widget.
+- Before calling a tool (widget or search_docs), emit a brief 1-sentence acknowledgment so the learner receives immediate streaming feedback while the tool executes.
 - If a widget tool returns retryAllowed=true, fix the validation error and retry ONCE. If it returns fallbackActivated=true, do NOT call that widget tool again this turn; continue teaching clearly in grounded prose with [n] citations.
 - Keep responses concise, structured, technically exact, and actionable.
 
@@ -398,6 +399,16 @@ export async function runTutorTurn(
   let finalTelemetryPayload: DataTelemetryPayload | null = null;
   let citationAuditMeta: Record<string, unknown> = {};
   let lockReleased = false;
+
+  // Unified AbortController aborted by EITHER request.signal OR downstream ReadableStream cancel()
+  const turnAbort = new AbortController();
+  if (abortSignal) {
+    if (abortSignal.aborted) {
+      turnAbort.abort();
+    } else {
+      abortSignal.addEventListener('abort', () => turnAbort.abort(), { once: true });
+    }
+  }
 
   const { model, modelId, traceCapture } = createLithosChatModel({
     variant: modelVariant,
@@ -994,7 +1005,7 @@ export async function runTutorTurn(
         tools,
         maxOutputTokens: 4096,
         stopWhen: stepCountIs(5),
-        abortSignal,
+        abortSignal: turnAbort.signal,
         providerOptions: getLithosProviderOptions(reasoningEffort),
       });
 
@@ -1141,7 +1152,7 @@ export async function runTutorTurn(
       } catch (err) {
         // Ensure underlying stream drains/closes cleanly on abort or provider error
         void Promise.resolve(result.consumeStream()).catch(() => {});
-        if (abortSignal?.aborted) {
+        if (turnAbort.signal.aborted || abortSignal?.aborted) {
           writer.setOutcome({ status: 'aborted' });
           return;
         }
@@ -1154,26 +1165,51 @@ export async function runTutorTurn(
     },
     onEnd: async ({ messages, isAborted, isCancelled }) => {
       await releaseOnce(messages as UIMessage[], {
-        isAborted,
+        isAborted: Boolean(isAborted || turnAbort.signal.aborted),
         isCancelled: Boolean(isCancelled),
       });
     },
   });
 
-  // Safety net: if the caller aborts before the stream is ever read/closed, ensure lock releases
-  if (abortSignal) {
-    abortSignal.addEventListener(
-      'abort',
-      () => {
-        setTimeout(() => {
-          if (!lockReleased) {
-            void releaseOnce(null, { abortFallbackRelease: true });
-          }
-        }, 800);
-      },
-      { once: true }
-    );
-  }
+  // Safety net: if request.signal or cancel() aborts, ensure Neon turn lock releases promptly
+  turnAbort.signal.addEventListener(
+    'abort',
+    () => {
+      setTimeout(() => {
+        if (!lockReleased) {
+          void releaseOnce(null, { abortFallbackRelease: true });
+        }
+      }, 600);
+    },
+    { once: true }
+  );
 
-  return stream as unknown as ReadableStream<UIMessageChunk>;
+  // Wrap stream so downstream HTTP disconnect / ReadableStream.cancel() immediately aborts upstream LLM + releases lock
+  const baseStream = stream as unknown as ReadableStream<UIMessageChunk>;
+  const reader = baseStream.getReader();
+  const abortAwareStream = new ReadableStream<UIMessageChunk>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(value);
+      } catch (err) {
+        if (turnAbort.signal.aborted) {
+          controller.close();
+          return;
+        }
+        controller.error(err);
+      }
+    },
+    async cancel(reason) {
+      turnAbort.abort();
+      await reader.cancel(reason).catch(() => {});
+      await releaseOnce(null, { isAborted: true, isCancelled: true });
+    },
+  });
+
+  return abortAwareStream;
 }
