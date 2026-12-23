@@ -1,6 +1,6 @@
 'use client';
 
-import { Component, type ErrorInfo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { A2uiSurface, type ReactCatalogComponent } from '@a2ui/react';
 import {
   basicCatalog,
@@ -16,6 +16,7 @@ import {
 import { marked } from 'marked';
 import type { PersistedSurfaceDTO, WidgetActionEvent } from '@/lib/contracts';
 import { getCcafReactCatalog } from './ccaf-catalog-react';
+import { SurfaceErrorBoundary, SurfaceErrorFallback } from './SurfaceErrorBoundary';
 import { isRecord, useWidgetCallbacks } from './widgets/shared';
 
 let stylesInitialized = false;
@@ -32,8 +33,14 @@ function escapeHtml(raw: string): string {
 
 function sanitizeRenderedHtml(html: string): string {
   return html
-    .replace(/<\s*(script|iframe|object|embed|style|svg|math|form|input|textarea|button|select|option|link|meta|base)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
-    .replace(/<\s*(script|iframe|object|embed|style|svg|math|form|input|textarea|button|select|option|link|meta|base)\b[^>]*\/?>/gi, '')
+    .replace(
+      /<\s*(script|iframe|object|embed|style|svg|math|form|input|textarea|button|select|option|link|meta|base)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi,
+      ''
+    )
+    .replace(
+      /<\s*(script|iframe|object|embed|style|svg|math|form|input|textarea|button|select|option|link|meta|base)\b[^>]*\/?>/gi,
+      ''
+    )
     .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/\shref\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, ' href="#"');
 }
@@ -61,98 +68,33 @@ function ensureA2uiRuntimeSetup() {
   }
 }
 
-/** Stands in for a widget that could not be loaded, or that crashed while rendering. */
-function WidgetProblem({
-  detail,
-  onReload,
-  onContinueInChat,
-}: {
-  detail: string;
-  onReload: () => void;
-  onContinueInChat?: () => void;
-}) {
-  return (
-    <div role="alert" className="border-l-2 border-bad pl-4 text-ui">
-      <p>This exercise didn’t load. Anything you entered is still saved.</p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <button type="button" onClick={onReload} className="btn-secondary">
-          Reload
-        </button>
-        {onContinueInChat && (
-          <button type="button" onClick={onContinueInChat} className="btn-quiet">
-            Continue in chat
-          </button>
-        )}
-      </div>
-      <details className="mt-3 text-note text-ink-faint">
-        <summary>Details</summary>
-        <p className="mt-1 break-words">{detail}</p>
-      </details>
-    </div>
-  );
-}
-
-interface ErrorBoundaryProps {
-  resetKey: string;
-  onReload: () => void;
-  onContinueInChat?: () => void;
-  children: ReactNode;
-}
-
-interface ErrorBoundaryState {
-  error: Error | null;
-}
-
-class A2uiErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { error: null };
-
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    return { error };
+function RenderFaultTrigger({ shouldThrow, surfaceId }: { shouldThrow: boolean; surfaceId: string }) {
+  if (shouldThrow) {
+    throw new Error(`Simulated widget renderer fault on surface ${surfaceId}`);
   }
-
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('[A2uiSurfaceHost] Widget render error:', error, info);
-  }
-
-  componentDidUpdate(prevProps: ErrorBoundaryProps) {
-    if (prevProps.resetKey !== this.props.resetKey && this.state.error) {
-      this.setState({ error: null });
-    }
-  }
-
-  render() {
-    if (this.state.error) {
-      return (
-        <WidgetProblem
-          detail={this.state.error.message}
-          onReload={() => {
-            this.setState({ error: null });
-            this.props.onReload();
-          }}
-          onContinueInChat={this.props.onContinueInChat}
-        />
-      );
-    }
-
-    return this.props.children;
-  }
+  return null;
 }
 
 export interface A2uiSurfaceHostProps {
   surface: PersistedSurfaceDTO;
+  simulateRenderError?: boolean;
   onContinueInChat?: () => void;
 }
 
-export function A2uiSurfaceHost({ surface, onContinueInChat }: A2uiSurfaceHostProps) {
+export function A2uiSurfaceHost({
+  surface,
+  simulateRenderError = false,
+  onContinueInChat,
+}: A2uiSurfaceHostProps) {
   const callbacks = useWidgetCallbacks();
   const callbacksRef = useRef(callbacks);
   callbacksRef.current = callbacks;
 
   const [reloadEpoch, setReloadEpoch] = useState(0);
   const [surfaceError, setSurfaceError] = useState<string | null>(null);
-  const [surfaceModel, setSurfaceModel] = useState<SurfaceModel<ReactCatalogComponent> | undefined>(
-    undefined,
-  );
+  const [surfaceModel, setSurfaceModel] = useState<
+    SurfaceModel<ReactCatalogComponent> | undefined
+  >(undefined);
 
   const processorRef = useRef<MessageProcessor<ComponentApi> | null>(null);
   const appliedStateRef = useRef<{
@@ -195,7 +137,7 @@ export function A2uiSurfaceHost({ surface, onContinueInChat }: A2uiSurfaceHostPr
           console.error('[A2uiSurfaceHost] Processor error:', err);
           setSurfaceError(err.error?.message ?? 'A2UI surface processing error');
         },
-      },
+      }
     );
 
     processorRef.current = processor;
@@ -279,8 +221,10 @@ export function A2uiSurfaceHost({ surface, onContinueInChat }: A2uiSurfaceHostPr
 
   if (surfaceError) {
     return (
-      <WidgetProblem
-        detail={`${surface.title}: ${surfaceError}`}
+      <SurfaceErrorFallback
+        surfaceId={surface.surfaceId}
+        surfaceTitle={surface.title}
+        detail={surfaceError}
         onReload={() => setReloadEpoch((n) => n + 1)}
         onContinueInChat={onContinueInChat}
       />
@@ -292,14 +236,17 @@ export function A2uiSurfaceHost({ surface, onContinueInChat }: A2uiSurfaceHostPr
   }
 
   return (
-    <A2uiErrorBoundary
-      resetKey={`${surface.surfaceId}:${reloadEpoch}`}
+    <SurfaceErrorBoundary
+      surfaceId={surface.surfaceId}
+      surfaceTitle={surface.title}
+      resetKey={`${surface.surfaceId}:${reloadEpoch}:${simulateRenderError ? 'fault' : 'ok'}`}
       onReload={() => setReloadEpoch((n) => n + 1)}
       onContinueInChat={onContinueInChat}
     >
-      <div className="a2ui-surface a2ui-dark">
+      <RenderFaultTrigger shouldThrow={simulateRenderError} surfaceId={surface.surfaceId} />
+      <div className="a2ui-surface a2ui-dark" data-surface-id={surface.surfaceId}>
         <A2uiSurface surface={surfaceModel} />
       </div>
-    </A2uiErrorBoundary>
+    </SurfaceErrorBoundary>
   );
 }

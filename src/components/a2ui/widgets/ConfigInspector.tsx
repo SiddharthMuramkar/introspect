@@ -25,11 +25,11 @@ const LANGUAGE_NAMES: Record<string, string> = {
 export function ConfigInspectorView({ context }: { context: ComponentContext }) {
   const callbacks = useWidgetCallbacks();
   const props = context.componentModel.properties;
-  const surfaceId = context.dataContext.surface?.id ?? 'config_inspector_surface';
+  const surfaceId = context.dataContext.surface?.id ?? 'stage_config_inspector';
   const statePath = resolveStatePath(props.statePath, '/configInspector');
 
   const cfgState = useDataModelSlice<Record<string, unknown>>(context, statePath);
-  const title = resolveTextProp(context, props.title, 'Hook Configuration Inspector');
+  const title = resolveTextProp(context, props.title, 'Configuration Inspector');
   const subtitle = resolveTextProp(context, props.subtitle, '');
   const configFormat = typeof props.configFormat === 'string' ? props.configFormat : 'json';
 
@@ -38,11 +38,12 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   const tabs = Array.isArray(cfgState?.tabs)
     ? cfgState.tabs.filter(
         (t): t is Record<string, unknown> =>
-          isRecord(t) && typeof t.id === 'string' && typeof t.content === 'string',
+          isRecord(t) && typeof t.id === 'string' && typeof t.content === 'string'
       )
     : [];
 
-  const overlayActiveTab = callbacks.dirtyDraftOverlay?.[surfaceId]?.activeTab;
+  const overlay = callbacks.dirtyDraftOverlay?.[surfaceId];
+  const overlayActiveTab = overlay?.activeTab;
   const initialTabId =
     typeof overlayActiveTab === 'string'
       ? overlayActiveTab
@@ -74,13 +75,15 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         ? ''
         : JSON.stringify(rawCode, null, 2);
 
-  const annotations = Array.isArray(cfgState?.annotations)
-    ? cfgState.annotations
-    : Array.isArray(cfgState?.highlights)
-      ? cfgState.highlights
-      : Array.isArray(cfgState?.sections)
-        ? cfgState.sections
-        : [];
+  const notes =
+    typeof overlay?.notes === 'string'
+      ? overlay.notes
+      : typeof cfgState?.notes === 'string'
+        ? cfgState.notes
+        : '';
+
+  const referenceDiff =
+    typeof cfgState?.referenceDiff === 'string' ? cfgState.referenceDiff : null;
 
   const filePath =
     typeof cfgState?.filePath === 'string'
@@ -94,6 +97,11 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     setSelectedTabId(tabId);
     context.dataContext.dataModel.set(`${statePath}/activeTab`, tabId);
     callbacks.onDraftChange(surfaceId, { activeTab: tabId });
+  };
+
+  const handleNotesChange = (nextNotes: string) => {
+    context.dataContext.dataModel.set(`${statePath}/notes`, nextNotes);
+    callbacks.onDraftChange(surfaceId, { notes: nextNotes });
   };
 
   const handleCopy = async () => {
@@ -112,14 +120,14 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       surfaceId,
       sourceComponentId: context.componentModel.id,
       submissionId: makeSubmissionId('cfg_chk'),
-      context: { title, filePath },
+      context: { title, filePath, activeTab: activeTab?.id ?? null },
     });
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-testid="config-inspector-widget">
       <div className="max-w-[68ch] break-words">
-        <h3 className="text-lead leading-snug font-medium">{title}</h3>
+        <h3 className="text-lead leading-snug font-medium text-ink">{title}</h3>
         {subtitle && (
           <p className="mt-1 text-ui text-ink-muted">
             <InlineText text={subtitle} />
@@ -183,27 +191,30 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         )}
       </div>
 
-      {annotations.length > 0 && (
-        <dl className="max-w-[68ch] space-y-3 text-ui break-words">
-          {annotations.map((item, idx) => {
-            const obj: Record<string, unknown> = isRecord(item) ? item : { note: String(item) };
-            const heading = String(obj.label ?? obj.title ?? obj.path ?? `Note ${idx + 1}`);
-            const body = String(obj.description ?? obj.note ?? '');
-            return (
-              <div key={idx}>
-                <dt className="font-medium">
-                  <InlineText text={heading} />
-                </dt>
-                {body && (
-                  <dd className="mt-0.5 text-ink-muted">
-                    <InlineText text={body} />
-                  </dd>
-                )}
-              </div>
-            );
-          })}
-        </dl>
+      {referenceDiff && (
+        <div>
+          <p className="mb-1 text-note text-ink-faint">Reference diff</p>
+          <pre className="code-block max-h-60 overflow-y-auto">
+            <code>{referenceDiff}</code>
+          </pre>
+        </div>
       )}
+
+      <div>
+        <label htmlFor={`${surfaceId}-notes`} className="text-ui font-medium text-ink">
+          Config notes
+        </label>
+        <textarea
+          id={`${surfaceId}-notes`}
+          data-testid="config-inspector-notes"
+          rows={2}
+          maxLength={2000}
+          value={notes}
+          onChange={(e) => handleNotesChange(e.target.value)}
+          placeholder="Notes on precedence, matchers, or scope…"
+          className="field mt-2 block min-h-16 w-full resize-y"
+        />
+      </div>
 
       <button
         type="button"

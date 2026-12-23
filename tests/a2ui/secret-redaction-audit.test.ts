@@ -1,0 +1,406 @@
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { closeDbPools, dbQuery } from '@/lib/db/pool';
+import { runMigrations } from '@/lib/db/migrate';
+import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import {
+  TEST_SESSION_COOKIE_NAME,
+  createInMemoryPineconeAdapter,
+  mintTestSessionToken,
+  resetAllTestAdapters,
+  setLithosAdapter,
+  setPineconeAdapter,
+} from '@/lib/testing/adapters';
+import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
+import { GET as sessionGet } from '@/app/api/lesson/session/route';
+import { POST as tutorPost } from '@/app/api/tutor/route';
+import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+
+const APP_ORIGIN = 'http://127.0.0.1:3199';
+const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
+
+function cookieHeader(token: string): string {
+  return `${TEST_SESSION_COOKIE_NAME}=${token}`;
+}
+
+const SECRET_SENTINELS = [
+  'SECRET_RATIONALE_TOKEN_98213',
+  'SECRET_OPT_A_RATIONALE_77412',
+  'SECRET_OPT_B_RATIONALE_66309',
+  'SECRET_MALFORMED_RATIONALE_55123',
+  'probabilistic_vs_deterministic',
+];
+
+const FORBIDDEN_KEY_PATTERNS = [
+  /answerKey/i,
+  /answer_key/i,
+  /correctOptionId/i,
+  /correct_option_id/i,
+  /correctOptionIds/i,
+  /perOptionRationales/i,
+  /explanationSummary/i,
+  /distractorFlawType/i,
+  /flaw_type/i,
+  /flawType/i,
+  /serverSecrets/i,
+  /server_secrets/i,
+  /item_keys/i,
+  /gradingSourceRefs/i,
+];
+
+function assertNoSecretLeaks(serializedPayload: string, label: string) {
+  for (const sentinel of SECRET_SENTINELS) {
+    expect(serializedPayload, `${label} leaked sentinel "${sentinel}"`).not.toContain(sentinel);
+  }
+  for (const pattern of FORBIDDEN_KEY_PATTERNS) {
+    expect(serializedPayload, `${label} matched forbidden secret key ${pattern}`).not.toMatch(
+      pattern
+    );
+  }
+}
+
+describe('Exhaustive defense-in-depth secret redaction across SSE streams, malformed tool inputs, replays & persisted messages (real Postgres)', () => {
+  let db: IsolatedTestDatabase;
+  const prevEnv = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
+    APP_ORIGIN: process.env.APP_ORIGIN,
+  };
+
+  beforeAll(async () => {
+    db = await createIsolatedTestDatabase('t30_secrets');
+    process.env.DATABASE_URL = db.connectionString;
+    process.env.DATABASE_URL_UNPOOLED = db.connectionString;
+    process.env.APP_ORIGIN = APP_ORIGIN;
+
+    await runMigrations({ connectionString: db.connectionString });
+    await publishRelease({
+      dir: MILESTONE_1_DIR,
+      releaseId: 'rel-t30-sec-v1',
+      namespace: 'ns-t30-sec-v1',
+      actor: 'test',
+      databaseUrl: db.connectionString,
+    });
+    await activateRelease({
+      releaseId: 'rel-t30-sec-v1',
+      namespace: 'ns-t30-sec-v1',
+      actor: 'test',
+      databaseUrl: db.connectionString,
+    });
+  });
+
+  afterEach(() => {
+    resetAllTestAdapters();
+  });
+
+  afterAll(async () => {
+    resetAllTestAdapters();
+    await closeDbPools();
+    process.env.DATABASE_URL = prevEnv.DATABASE_URL;
+    process.env.DATABASE_URL_UNPOOLED = prevEnv.DATABASE_URL_UNPOOLED;
+    process.env.APP_ORIGIN = prevEnv.APP_ORIGIN;
+    await db.drop();
+  });
+
+  it('scrubs ALL secret keys & rationales from live SSE streams, valid ConceptCheck calls, malformed tool-input errors, GET /api/lesson/session replay, and persisted messages.message_text', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace: 'ns-t30-sec-v1' }));
+
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_t30_secret_audit',
+      email: 'secret-audit@example.com',
+    });
+
+    const sessRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    const { sessionId } = (await sessRes.json()) as { sessionId: string };
+
+    // Turn 1: Valid ConceptCheck with answerKey, rationale, perOptionRationales, flawTypes,
+    // PLUS model tries to echo secret JSON + rationale in prose!
+    let turn1Step = 0;
+    setLithosAdapter({
+      apiKey: 'test-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async () => {
+        turn1Step += 1;
+        if (turn1Step === 1) {
+          const toolArgs = JSON.stringify({
+            surfaceId: 'cc_audit_1',
+            checkId: 'chk_audit_1',
+            checkKind: 'single_choice',
+            prompt: 'Which hook blocks an unauthorized refund deterministically?',
+            examDomain: 'D1',
+            taskStatement: '1.5',
+            options: [
+              { id: 'opt_k1m2p3q4', label: 'PreToolUse hook' },
+              { id: 'opt_r5t6v7w8', label: 'PostToolUse hook' },
+            ],
+            answerKey: 'opt_k1m2p3q4',
+            rationale: 'SECRET_RATIONALE_TOKEN_98213 explains why PreToolUse blocks execution.',
+            perOptionRationales: {
+              opt_k1m2p3q4: 'SECRET_OPT_A_RATIONALE_77412',
+              opt_r5t6v7w8: 'SECRET_OPT_B_RATIONALE_66309',
+            },
+            flawTypes: {
+              opt_r5t6v7w8: 'probabilistic_vs_deterministic',
+            },
+            citationIndices: [1],
+          });
+          // Stream tool arguments in small chunks to verify tool-input-delta suppression!
+          const chunks = [
+            {
+              id: 'c1',
+              object: 'chat.completion.chunk',
+              created: 1766448000,
+              model: LITHOSAI_MODEL_ID,
+              choices: [
+                {
+                  index: 0,
+                  delta: {
+                    role: 'assistant',
+                    tool_calls: [
+                      {
+                        index: 0,
+                        id: 'call_cc_secret',
+                        type: 'function',
+                        function: { name: 'open_concept_check', arguments: toolArgs.slice(0, 80) },
+                      },
+                    ],
+                  },
+                  finish_reason: null,
+                },
+              ],
+            },
+            {
+              id: 'c1',
+              object: 'chat.completion.chunk',
+              created: 1766448000,
+              model: LITHOSAI_MODEL_ID,
+              choices: [
+                {
+                  index: 0,
+                  delta: {
+                    tool_calls: [
+                      {
+                        index: 0,
+                        function: { arguments: toolArgs.slice(80) },
+                      },
+                    ],
+                  },
+                  finish_reason: null,
+                },
+              ],
+            },
+            {
+              id: 'c1',
+              object: 'chat.completion.chunk',
+              created: 1766448000,
+              model: LITHOSAI_MODEL_ID,
+              choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }],
+              usage: { prompt_tokens: 200, completion_tokens: 90, total_tokens: 290 },
+            },
+          ];
+          return new Response(
+            chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n',
+            { status: 200, headers: { 'content-type': 'text/event-stream' } }
+          );
+        }
+        // Prose deliberately tries to leak answerKey & rationale!
+        const proseChunks = [
+          {
+            id: 'c2',
+            object: 'chat.completion.chunk',
+            created: 1766448000,
+            model: LITHOSAI_MODEL_ID,
+            choices: [
+              {
+                index: 0,
+                delta: {
+                  role: 'assistant',
+                  content:
+                    'Answer the Concept Check above! Debug leak probe: "answerKey": "opt_k1m2p3q4" and SECRET_RATIONALE_TOKEN_98213.',
+                },
+                finish_reason: null,
+              },
+            ],
+          },
+          {
+            id: 'c2',
+            object: 'chat.completion.chunk',
+            created: 1766448000,
+            model: LITHOSAI_MODEL_ID,
+            choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+            usage: { prompt_tokens: 200, completion_tokens: 30, total_tokens: 230 },
+          },
+        ];
+        return new Response(
+          proseChunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n',
+          { status: 200, headers: { 'content-type': 'text/event-stream' } }
+        );
+      },
+    });
+
+    const t1Res = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_sec_1',
+          messages: [
+            { id: 'u_sec1', role: 'user', parts: [{ type: 'text', text: 'Give me a concept check.' }] },
+          ],
+        }),
+      })
+    );
+    expect(t1Res.status).toBe(200);
+    const t1Sse = await t1Res.text();
+    expect(t1Sse).toContain('data-a2ui');
+    assertNoSecretLeaks(t1Sse, 'Turn 1 live SSE');
+
+    // Turn 2: Malformed / schema-invalid ConceptCheck tool input carrying raw secrets!
+    let turn2Step = 0;
+    setLithosAdapter({
+      apiKey: 'test-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async () => {
+        turn2Step += 1;
+        if (turn2Step === 1) {
+          // Schema-invalid input (missing prompt, broken options) WITH embedded secrets
+          const malformedArgs = JSON.stringify({
+            checkKind: 'single_choice',
+            options: [{ id: 'A', label: 'Only one option' }],
+            answerKey: 'A',
+            correctOptionId: 'A',
+            rationale: 'SECRET_MALFORMED_RATIONALE_55123',
+            serverSecrets: { item_keys: ['secret'] },
+            flaw_type: 'probabilistic_vs_deterministic',
+          });
+          const chunks = [
+            {
+              id: 'cm1',
+              object: 'chat.completion.chunk',
+              created: 1766448000,
+              model: LITHOSAI_MODEL_ID,
+              choices: [
+                {
+                  index: 0,
+                  delta: {
+                    role: 'assistant',
+                    tool_calls: [
+                      {
+                        index: 0,
+                        id: 'call_cc_malformed',
+                        type: 'function',
+                        function: { name: 'open_concept_check', arguments: malformedArgs },
+                      },
+                    ],
+                  },
+                  finish_reason: null,
+                },
+              ],
+            },
+            {
+              id: 'cm1',
+              object: 'chat.completion.chunk',
+              created: 1766448000,
+              model: LITHOSAI_MODEL_ID,
+              choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }],
+              usage: { prompt_tokens: 180, completion_tokens: 50, total_tokens: 230 },
+            },
+          ];
+          return new Response(
+            chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n',
+            { status: 200, headers: { 'content-type': 'text/event-stream' } }
+          );
+        }
+        const chunks = [
+          {
+            id: 'cm2',
+            object: 'chat.completion.chunk',
+            created: 1766448000,
+            model: LITHOSAI_MODEL_ID,
+            choices: [
+              {
+                index: 0,
+                delta: { role: 'assistant', content: 'Let us discuss PreToolUse hooks in chat.' },
+                finish_reason: null,
+              },
+            ],
+          },
+          {
+            id: 'cm2',
+            object: 'chat.completion.chunk',
+            created: 1766448000,
+            model: LITHOSAI_MODEL_ID,
+            choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+            usage: { prompt_tokens: 180, completion_tokens: 20, total_tokens: 200 },
+          },
+        ];
+        return new Response(
+          chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n',
+          { status: 200, headers: { 'content-type': 'text/event-stream' } }
+        );
+      },
+    });
+
+    const t2Res = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_sec_2_malformed',
+          messages: [
+            { id: 'u_sec2', role: 'user', parts: [{ type: 'text', text: 'Another concept check please.' }] },
+          ],
+        }),
+      })
+    );
+    expect(t2Res.status).toBe(200);
+    const t2Sse = await t2Res.text();
+    assertNoSecretLeaks(t2Sse, 'Turn 2 malformed tool-input-error SSE');
+
+    // Audit GET /api/lesson/session replay payload (unsubmitted ConceptCheck)
+    const replayRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?sessionId=${encodeURIComponent(sessionId)}`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    expect(replayRes.status).toBe(200);
+    const replayText = await replayRes.text();
+    assertNoSecretLeaks(replayText, 'GET /api/lesson/session replay');
+
+    // Audit persisted Neon messages.message_text
+    const msgRows = await dbQuery<{ seq: number; message_text: string }>(
+      `SELECT seq, message_text FROM messages WHERE session_id = $1 ORDER BY seq ASC`,
+      [sessionId]
+    );
+    expect(msgRows.rows.length).toBeGreaterThanOrEqual(2);
+    for (const row of msgRows.rows) {
+      assertNoSecretLeaks(row.message_text, `messages.message_text seq=${row.seq}`);
+    }
+
+    // Audit persisted public_snapshot_json and state_json on surfaces table
+    const surfRows = await dbQuery<{
+      surface_id: string;
+      public_snapshot_json: string;
+      state_json: string;
+    }>(`SELECT surface_id, public_snapshot_json, state_json FROM surfaces WHERE session_id = $1`, [
+      sessionId,
+    ]);
+    expect(surfRows.rows).toHaveLength(1);
+    assertNoSecretLeaks(surfRows.rows[0].public_snapshot_json, 'surfaces.public_snapshot_json');
+    assertNoSecretLeaks(surfRows.rows[0].state_json, 'surfaces.state_json');
+  });
+});

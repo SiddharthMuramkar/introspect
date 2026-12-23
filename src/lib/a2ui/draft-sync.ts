@@ -1,0 +1,377 @@
+import { purgeBrowserDraftStorage } from '@/lib/auth/client-storage';
+
+/**
+ * Shared prefix matched by `src/lib/auth/client-storage.ts` (`introspect:`)
+ * so sign-out or account change purges every learner/session/surface draft.
+ */
+export const BROWSER_DRAFT_PREFIX = 'introspect:draft:' as const;
+export const ACTIVE_LEARNER_STORAGE_KEY = 'introspect:active_learner_id' as const;
+
+/**
+ * Tutor-owned or server-computed fields that never conflict with learner drafts:
+ * server values always win for these keys during 3-way merge.
+ */
+const SERVER_OWNED_MERGE_KEYS = new Set([
+  'tutorAnnotation',
+  'diagnostics',
+  'highlightLines',
+  'referenceDiff',
+  'citations',
+  'hint',
+  'activeTraceNodeIds',
+  'activeTraceEdgeIds',
+  'explanationNote',
+  'highlightStepIndex',
+  'lastRun',
+  'machine',
+  'grading',
+  'options',
+  'nodes',
+  'edges',
+  'participants',
+  'messages',
+  'stages',
+  'checkId',
+  'checkKind',
+  'excludedFromMastery',
+  'archetype',
+  'tableVersion',
+  'layout',
+]);
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function canonicalDeepEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== typeof b || a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!canonicalDeepEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (isPlainObject(a) && isPlainObject(b)) {
+    const aKeys = Object.keys(a);
+    const bKeys = Object.keys(b);
+    if (aKeys.length !== bKeys.length) return false;
+    for (const k of aKeys) {
+      if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+      if (!canonicalDeepEqual(a[k], b[k])) return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+export interface DraftFieldConflict {
+  path: string;
+  baseValue: unknown;
+  localValue: unknown;
+  serverValue: unknown;
+}
+
+export interface ThreeWayMergeResult {
+  hasConflicts: boolean;
+  /** Resulting full state (keeps learner's local values on conflicted fields so text is never lost). */
+  mergedState: Record<string, unknown>;
+  /** Patch containing only the fields where mergedState differs from serverState. */
+  mergedPatch: Record<string, unknown>;
+  conflicts: DraftFieldConflict[];
+}
+
+/**
+ * Applies a partial nested patch onto a base state non-destructively (returns a new object).
+ */
+export function applyNestedDraftPatch(
+  base: Record<string, unknown>,
+  patch: Record<string, unknown>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, val] of Object.entries(patch)) {
+    if (val === undefined) continue;
+    if (isPlainObject(val) && isPlainObject(out[key])) {
+      out[key] = applyNestedDraftPatch(out[key] as Record<string, unknown>, val);
+    } else {
+      out[key] = structuredClone(val);
+    }
+  }
+  return out;
+}
+
+function diffFromServer(
+  serverObj: Record<string, unknown>,
+  mergedObj: Record<string, unknown>
+): Record<string, unknown> {
+  const diff: Record<string, unknown> = {};
+  for (const [key, mergedVal] of Object.entries(mergedObj)) {
+    if (SERVER_OWNED_MERGE_KEYS.has(key)) continue;
+    const serverVal = serverObj[key];
+    if (canonicalDeepEqual(serverVal, mergedVal)) continue;
+    if (isPlainObject(serverVal) && isPlainObject(mergedVal)) {
+      const nested = diffFromServer(serverVal, mergedVal);
+      if (Object.keys(nested).length > 0) {
+        diff[key] = nested;
+      }
+    } else {
+      diff[key] = structuredClone(mergedVal);
+    }
+  }
+  return diff;
+}
+
+/**
+ * Deterministic 3-way merge for optimistic draft conflict resolution (409 revision_conflict):
+ * - Disjoint field edits (including nested keys like `config.requireIdentityGate` vs
+ *   `config.learnerNotes`, or `notes` vs `activeTab`) auto-merge cleanly with `hasConflicts: false`.
+ * - Same-field divergent edits surface in `conflicts[]` without dropping the learner's local edit.
+ */
+export function threeWayMergeDraftState(params: {
+  baseState: Record<string, unknown>;
+  localState: Record<string, unknown>;
+  serverState: Record<string, unknown>;
+}): ThreeWayMergeResult {
+  const conflicts: DraftFieldConflict[] = [];
+
+  const mergeObjects = (
+    baseObj: Record<string, unknown>,
+    localObj: Record<string, unknown>,
+    serverObj: Record<string, unknown>,
+    prefix: string
+  ): Record<string, unknown> => {
+    const keys = new Set<string>([
+      ...Object.keys(baseObj),
+      ...Object.keys(localObj),
+      ...Object.keys(serverObj),
+    ]);
+    const result: Record<string, unknown> = {};
+
+    for (const key of keys) {
+      const path = prefix ? `${prefix}.${key}` : key;
+      const baseVal = baseObj[key];
+      const localVal = localObj[key];
+      const serverVal = serverObj[key];
+
+      // Tutor-owned / server-computed fields always defer to server
+      if (!prefix && SERVER_OWNED_MERGE_KEYS.has(key)) {
+        if (serverVal !== undefined) {
+          result[key] = structuredClone(serverVal);
+        }
+        continue;
+      }
+
+      const localUnchanged = canonicalDeepEqual(localVal, baseVal);
+      const serverUnchanged = canonicalDeepEqual(serverVal, baseVal);
+
+      if (localUnchanged) {
+        if (serverVal !== undefined) result[key] = structuredClone(serverVal);
+        continue;
+      }
+      if (serverUnchanged) {
+        if (localVal !== undefined) result[key] = structuredClone(localVal);
+        continue;
+      }
+      if (canonicalDeepEqual(localVal, serverVal)) {
+        if (localVal !== undefined) result[key] = structuredClone(localVal);
+        continue;
+      }
+
+      // Both changed this key differently: recurse if both are plain objects
+      if (isPlainObject(localVal) && isPlainObject(serverVal)) {
+        result[key] = mergeObjects(
+          isPlainObject(baseVal) ? baseVal : {},
+          localVal,
+          serverVal,
+          path
+        );
+        continue;
+      }
+
+      // Same-field conflict: preserve learner's local value so text is NEVER lost
+      conflicts.push({
+        path,
+        baseValue: baseVal,
+        localValue: localVal,
+        serverValue: serverVal,
+      });
+      if (localVal !== undefined) {
+        result[key] = structuredClone(localVal);
+      } else if (serverVal !== undefined) {
+        result[key] = structuredClone(serverVal);
+      }
+    }
+
+    return result;
+  };
+
+  const mergedState = mergeObjects(params.baseState, params.localState, params.serverState, '');
+  const mergedPatch = diffFromServer(params.serverState, mergedState);
+
+  return {
+    hasConflicts: conflicts.length > 0,
+    mergedState,
+    mergedPatch,
+    conflicts,
+  };
+}
+
+// ============================================================================
+// Learner / Session / Surface-Scoped Browser Local Draft Persistence
+// ============================================================================
+
+export interface StoredSurfaceDraft {
+  learnerId: string;
+  sessionId: string;
+  surfaceId: string;
+  baseRevision: number;
+  baseState: Record<string, unknown>;
+  patch: Record<string, unknown>;
+  dirty: boolean;
+  updatedAt: string;
+}
+
+export function makeBrowserDraftKey(
+  learnerId: string,
+  sessionId: string,
+  surfaceId: string
+): string {
+  return `${BROWSER_DRAFT_PREFIX}${learnerId}:${sessionId}:${surfaceId}`;
+}
+
+/**
+ * Ensures browser draft storage belongs strictly to the currently authenticated learner.
+ * If another learner previously used this browser without signing out, purges ALL
+ * `introspect:` / `introspect_` local & session drafts immediately before continuing!
+ */
+export function ensureBrowserDraftScopeForLearner(
+  learnerId: string,
+  storageOverride?: Storage
+): { purgedPreviousAccount: boolean } {
+  const storage =
+    storageOverride ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
+  if (!storage || !learnerId) return { purgedPreviousAccount: false };
+
+  try {
+    const previous = storage.getItem(ACTIVE_LEARNER_STORAGE_KEY);
+    if (previous && previous !== learnerId) {
+      if (storageOverride) {
+        const toDelete: string[] = [];
+        for (let i = 0; i < storageOverride.length; i++) {
+          const k = storageOverride.key(i);
+          if (k && (k.startsWith('introspect:') || k.startsWith('introspect_'))) {
+            toDelete.push(k);
+          }
+        }
+        for (const k of toDelete) storageOverride.removeItem(k);
+      } else {
+        purgeBrowserDraftStorage();
+      }
+      storage.setItem(ACTIVE_LEARNER_STORAGE_KEY, learnerId);
+      return { purgedPreviousAccount: true };
+    }
+    storage.setItem(ACTIVE_LEARNER_STORAGE_KEY, learnerId);
+  } catch {
+    // Ignore storage errors in restricted browser modes
+  }
+  return { purgedPreviousAccount: false };
+}
+
+export function readLocalSurfaceDraft(
+  learnerId: string,
+  sessionId: string,
+  surfaceId: string,
+  storageOverride?: Storage
+): StoredSurfaceDraft | null {
+  const storage =
+    storageOverride ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
+  if (!storage || !learnerId || !sessionId || !surfaceId) return null;
+
+  try {
+    const raw = storage.getItem(makeBrowserDraftKey(learnerId, sessionId, surfaceId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!isPlainObject(parsed)) return null;
+    if (
+      parsed.learnerId !== learnerId ||
+      parsed.sessionId !== sessionId ||
+      parsed.surfaceId !== surfaceId ||
+      !isPlainObject(parsed.patch)
+    ) {
+      return null;
+    }
+    return {
+      learnerId,
+      sessionId,
+      surfaceId,
+      baseRevision: typeof parsed.baseRevision === 'number' ? parsed.baseRevision : 1,
+      baseState: isPlainObject(parsed.baseState) ? parsed.baseState : {},
+      patch: parsed.patch,
+      dirty: Boolean(parsed.dirty),
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeLocalSurfaceDraft(
+  entry: StoredSurfaceDraft,
+  storageOverride?: Storage
+): void {
+  const storage =
+    storageOverride ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
+  if (!storage) return;
+  try {
+    storage.setItem(
+      makeBrowserDraftKey(entry.learnerId, entry.sessionId, entry.surfaceId),
+      JSON.stringify(entry)
+    );
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function clearLocalSurfaceDraft(
+  learnerId: string,
+  sessionId: string,
+  surfaceId: string,
+  storageOverride?: Storage
+): void {
+  const storage =
+    storageOverride ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
+  if (!storage) return;
+  try {
+    storage.removeItem(makeBrowserDraftKey(learnerId, sessionId, surfaceId));
+  } catch {
+    // Ignore errors
+  }
+}
+
+/**
+ * Flushes a surface draft patch to `PATCH /api/a2ui/surfaces/[surfaceId]/state`
+ * with `keepalive: true` (for `visibilitychange` -> `hidden` and `pagehide`).
+ */
+export function flushSurfaceDraftKeepalive(params: {
+  sessionId: string;
+  surfaceId: string;
+  expectedRevision: number;
+  patch: Record<string, unknown>;
+  baseState?: Record<string, unknown>;
+  activeStageTab?: boolean;
+}): Promise<Response> {
+  return fetch(`/api/a2ui/surfaces/${encodeURIComponent(params.surfaceId)}/state`, {
+    method: 'PATCH',
+    credentials: 'same-origin',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sessionId: params.sessionId,
+      expectedRevision: params.expectedRevision,
+      patch: params.patch,
+      ...(params.baseState ? { baseState: params.baseState } : {}),
+      ...(params.activeStageTab !== undefined ? { activeStageTab: params.activeStageTab } : {}),
+    }),
+  });
+}

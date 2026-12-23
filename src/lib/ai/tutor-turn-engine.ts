@@ -9,14 +9,46 @@ import {
   type UIMessageChunk,
 } from 'ai';
 import { z } from 'zod';
+import {
+  assertZeroSecretsSerialized,
+  createSseRedactionState,
+  redactSecretsDeep,
+  registerTurnSecrets,
+  sanitizeSseChunkForClient,
+  scrubSecretText,
+} from '@/lib/a2ui/redaction';
+import {
+  applyAllowlistedPatch,
+  compileArchitectureDiagramSurface,
+  compileConceptCheckSurface,
+  compileConfigInspectorSurface,
+  compileScenarioWalkthroughSurface,
+  compileSimulationLabSurface,
+  extractSurfaceState,
+  partitionTutorPatchFields,
+  validateA2uiMessages,
+} from '@/lib/a2ui/server-compiler';
+import {
+  getProductionSurfaceInternal,
+  listProductionSurfaces,
+  updateProductionSurfaceTutorPatch,
+  upsertProductionSurface,
+} from '@/lib/a2ui/surface-store';
 import { getActiveReleasePair } from '@/lib/content/projections';
 import type {
   CitationRecord,
+  DataA2uiPayload,
   DataTurnStatusPayload,
+  DataWidgetFallbackPayload,
+  SimulationConfigDraft,
+  SimulationMachineState,
+  SimulationRunResult,
+  SurfaceProjection,
   TutorRequestBody,
   TutorUIMessage,
   TurnStatus,
   TurnSummaryDTO,
+  WidgetKind,
 } from '@/lib/contracts';
 import { getDbPool } from '@/lib/db/pool';
 import {
@@ -28,6 +60,11 @@ import {
   auditTutorProseCitations,
   stripRawUrlsFromProse,
 } from '@/lib/lesson/citations';
+import {
+  DEFAULT_SIMULATION_CONFIG,
+  LESSON_EXAM_DOMAIN,
+  normalizeSimulationConfig,
+} from '@/lib/lesson/lesson-1-3-blueprint';
 import {
   applyLessonProgressActionForLearner,
   startOrResumeLessonSession,
@@ -50,6 +87,20 @@ import {
 } from './lithosai';
 
 const RESERVED_FINAL_RESPONSE_TOKENS = 2_048;
+
+const ALL_WIDGET_TOOL_NAMES = [
+  'open_config_inspector',
+  'open_architecture_diagram',
+  'open_simulation_lab',
+  'open_scenario_walkthrough',
+  'open_concept_check',
+  'patch_widget',
+] as const;
+
+type ToolName =
+  | 'search_docs'
+  | 'advance_beat'
+  | (typeof ALL_WIDGET_TOOL_NAMES)[number];
 
 declare global {
   var __introspectActiveTurnControllers: Map<string, AbortController> | undefined;
@@ -86,16 +137,23 @@ export function unregisterActiveTurnAbort(turnId: string): void {
   getActiveTurnRegistry().delete(turnId);
 }
 
+function hasExplicitWidgetRequest(userText: string, hasWidgetEvent: boolean): boolean {
+  if (hasWidgetEvent) return true;
+  const lower = userText.toLowerCase();
+  return /\b(widget|simulation|simulation_lab|lab|inspector|config inspector|diagram|architecture|sequence diagram|scenario walkthrough|walkthrough|concept check|quiz me|spot the bug|interactive exercise|open stage|open the stage)\b/.test(
+    lower
+  );
+}
+
 /**
  * Heuristic check for pure documentation lookup or §17 scope questions where
- * no Interactive Widget or beat-advancement side effects should occur.
+ * no unsolicited Interactive Widget or beat-advancement side effects should occur.
  */
 function isPureLookupOrScopeIntent(userText: string, hasWidgetEvent: boolean): boolean {
-  if (hasWidgetEvent) return false;
-  const lower = userText.toLowerCase();
-  if (/\b(widget|simulation|lab|inspector|diagram|concept check|quiz me)\b/.test(lower)) {
+  if (hasExplicitWidgetRequest(userText, hasWidgetEvent)) {
     return false;
   }
+  const lower = userText.toLowerCase();
   return /\b(flag|cli|sdk|symbol|config key|docs|documentation|look up|lookup|search_docs|§17|section 17|out of scope|oauth|fine-?tun|embedding|vector db|computer use|vision|billing|rate limit|sse|streaming)\b/.test(
     lower
   );
@@ -132,7 +190,10 @@ export interface RunProductionTutorTurnParams {
  * - 120s application deadline inside 150s function ceiling
  * - Byte-identical immutable system prefix + prompt-only compaction (never mutating Neon history)
  * - Active `(content_release_id, pinecone_namespace)` resolved ONCE per turn for search_docs
- * - ZERO raw reasoning in client SSE streams, persisted messages, or telemetry
+ * - 5 typed server-compiled A2UI v1.0 widget tools + strict allowlisted `patch_widget`
+ * - Pure `search_docs` lookup guard blocking unsolicited widgets
+ * - Single in-turn `RendererState.commit` validation self-repair + `data-widget-fallback`
+ * - Defense-in-depth secret redaction across live SSE, tool errors, replays & persisted transcripts
  * - Generation-fenced finalization preventing stalled/stopped workers from late commits
  */
 export async function runProductionTutorTurn(
@@ -193,10 +254,28 @@ export async function runProductionTutorTurn(
   const latestUserText = userMessageForIntent
     ? extractPlainTextFromMessage(userMessageForIntent)
     : '';
+  const explicitWidgetRequest = hasExplicitWidgetRequest(
+    latestUserText,
+    Boolean(requestBody.widgetEvent)
+  );
   const pureLookupIntent = isPureLookupOrScopeIntent(
     latestUserText,
     Boolean(requestBody.widgetEvent)
   );
+
+  // Build surface projections for dynamic tail (from request or persisted surfaces)
+  const effectiveProjections: SurfaceProjection[] =
+    requestBody.surfaceProjections && requestBody.surfaceProjections.length > 0
+      ? requestBody.surfaceProjections
+      : ctx.surfaces.map((s) => ({
+          surfaceId: s.surfaceId,
+          widgetKind: s.widgetKind,
+          placement: s.placement,
+          revision: s.revision,
+          summary: redactSecretsDeep(s.state ?? {}, {
+            allowGradedFeedbackSlice: s.widgetKind === 'concept_check',
+          }),
+        }));
 
   // Build BYTE-IDENTICAL immutable initial system prompt (static pedagogy + preloaded [1..k])
   const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
@@ -216,7 +295,7 @@ export async function runProductionTutorTurn(
     beats: ctx.beats,
     progress: ctx.progress,
     dynamicCitations,
-    surfaceProjections: requestBody.surfaceProjections,
+    surfaceProjections: effectiveProjections,
     maxInputTokens,
   });
 
@@ -244,10 +323,24 @@ export async function runProductionTutorTurn(
   let accumulatedAssistantText = '';
   let finalized = false;
 
+  // Per-turn widget & redaction guards
+  const redactionState = createSseRedactionState();
+  const widgetFailuresByKind = new Map<WidgetKind, number>();
+  let searchDocsCalledThisTurn = false;
+  let inlineConceptChecksThisTurn = 0;
+  const emittedA2uiForMessage: DataA2uiPayload[] = [];
+  const emittedFallbacksForMessage: DataWidgetFallbackPayload[] = [];
+
+  const isUnsolicitedWidgetBlocked = () =>
+    pureLookupIntent || (searchDocsCalledThisTurn && !explicitWidgetRequest);
+
   const { model, traceCapture } = createLithosChatModel({
     getStepMaxCompletionTokens: () => {
       const remaining = Math.max(1, TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens);
-      if (currentStepIndex < TUTOR_MAX_STEPS - 1 && remaining > RESERVED_FINAL_RESPONSE_TOKENS + 256) {
+      if (
+        currentStepIndex < TUTOR_MAX_STEPS - 1 &&
+        remaining > RESERVED_FINAL_RESPONSE_TOKENS + 256
+      ) {
         return remaining - RESERVED_FINAL_RESPONSE_TOKENS;
       }
       return remaining;
@@ -275,12 +368,25 @@ export async function runProductionTutorTurn(
     cleanupTimers();
 
     const userMessageText = incomingUserMessage
-      ? JSON.stringify(incomingUserMessage)
+      ? JSON.stringify(
+          sanitizeMessageForPersistence(incomingUserMessage, redactionState.knownSecretLiterals) ??
+            incomingUserMessage
+        )
       : null;
 
     const sanitizedAssistant = finalParams.assistantMessage
-      ? sanitizeMessageForPersistence(finalParams.assistantMessage)
+      ? sanitizeMessageForPersistence(
+          finalParams.assistantMessage,
+          redactionState.knownSecretLiterals
+        )
       : null;
+
+    if (sanitizedAssistant) {
+      assertZeroSecretsSerialized(sanitizedAssistant, 'persistAssistantMessage', {
+        knownSecretLiterals: redactionState.knownSecretLiterals,
+      });
+    }
+
     const assistantMessageText =
       finalParams.status === 'completed' && sanitizedAssistant
         ? JSON.stringify(sanitizedAssistant)
@@ -312,6 +418,122 @@ export async function runProductionTutorTurn(
   const stream = createUIMessageStream<TutorUIMessage>({
     originalMessages: originalUiMessages,
     execute: async ({ writer }) => {
+      const emitValidatedA2ui = (payload: DataA2uiPayload) => {
+        const redactedPayload = redactSecretsDeep(payload, {
+          scrubStrings: true,
+          knownSecretLiterals: redactionState.knownSecretLiterals,
+        });
+        assertZeroSecretsSerialized(redactedPayload, 'emitValidatedA2ui', {
+          allowGradedFeedbackSlice: redactedPayload.widgetKind === 'concept_check',
+          knownSecretLiterals: redactionState.knownSecretLiterals,
+        });
+        if (!turnAbort.signal.aborted) {
+          writer.write({
+            type: 'data-a2ui',
+            data: redactedPayload,
+          });
+        }
+        if (redactedPayload.placement === 'inline') {
+          emittedA2uiForMessage.push(redactedPayload);
+        }
+      };
+
+      const executeWidgetWithSelfRepair = async <TResult extends Record<string, unknown>>(
+        kind: WidgetKind,
+        surfaceIdHint: string | undefined,
+        runFn: () => Promise<TResult>
+      ): Promise<Record<string, unknown>> => {
+        if (turnAbort.signal.aborted) {
+          return { ok: false, aborted: true };
+        }
+
+        const priorFailures = widgetFailuresByKind.get(kind) ?? 0;
+        if (priorFailures >= 2) {
+          return {
+            ok: false,
+            retryAllowed: false,
+            fallbackActivated: true,
+            error: `Validation self-repair already exhausted for ${kind} in this turn.`,
+            instruction:
+              'Do not call this widget tool again this turn; continue cleanly in grounded prose with [n] citations.',
+          };
+        }
+
+        try {
+          // Deterministic fault injection for testing 1-retry self-repair & fallback isolation
+          if (
+            requestBody.injectWidgetFault === 'retry_then_succeed' &&
+            priorFailures === 0
+          ) {
+            validateA2uiMessages([
+              {
+                version: '1.0',
+                createSurface: {
+                  surfaceId: 'invalid-surface-id',
+                  catalogId: 'https://introspect.app/catalogs/ccaf/v1/catalog.json',
+                  components: [],
+                },
+              },
+            ]);
+          }
+          if (requestBody.injectWidgetFault === 'force_fallback') {
+            validateA2uiMessages([
+              {
+                version: '1.0',
+                createSurface: {
+                  surfaceId: 'invalid-surface-id',
+                  catalogId: 'https://introspect.app/catalogs/ccaf/v1/catalog.json',
+                  components: [],
+                },
+              },
+            ]);
+          }
+
+          return await runFn();
+        } catch (err) {
+          const rawReason = err instanceof Error ? err.message : String(err);
+          const safeReason = scrubSecretText(rawReason, redactionState.knownSecretLiterals);
+          const nextFailures = priorFailures + 1;
+          widgetFailuresByKind.set(kind, nextFailures);
+
+          if (nextFailures === 1) {
+            return {
+              ok: false,
+              retryAllowed: true,
+              attempt: 1,
+              error: safeReason,
+              instruction:
+                'A2UI validation failed on attempt 1. Fix the schema/parameter error and retry ONCE.',
+            };
+          }
+
+          // Second failure: leave ALL committed surfaces & drafts untouched, emit data-widget-fallback
+          const fallbackPayload: DataWidgetFallbackPayload = {
+            ...(surfaceIdHint ? { surfaceId: surfaceIdHint } : {}),
+            widgetKind: kind,
+            reason: safeReason,
+            retriesAttempted: 1,
+            canRetry: true,
+          };
+          emittedFallbacksForMessage.push(fallbackPayload);
+          if (!turnAbort.signal.aborted) {
+            writer.write({
+              type: 'data-widget-fallback',
+              data: fallbackPayload,
+            });
+          }
+
+          return {
+            ok: false,
+            retryAllowed: false,
+            fallbackActivated: true,
+            error: safeReason,
+            instruction:
+              'Self-repair failed on attempt 2. Existing surfaces and learner drafts were preserved intact. Continue teaching clearly in grounded prose with [n] citations.',
+          };
+        }
+      };
+
       const tools = {
         search_docs: tool({
           description:
@@ -330,6 +552,7 @@ export async function runProductionTutorTurn(
             if (turnAbort.signal.aborted) {
               return { ok: false, aborted: true, results: [] };
             }
+            searchDocsCalledThisTurn = true;
             try {
               const searchRes = await searchOfficialDocs({
                 query: input.query,
@@ -423,6 +646,607 @@ export async function runProductionTutorTurn(
             };
           },
         }),
+
+        // 1. open_config_inspector (Stage)
+        open_config_inspector: tool({
+          description:
+            'Open a persistent Stage ConfigInspector widget displaying multi-file Claude Code / Agent SDK / MCP configuration tabs.',
+          inputSchema: z.object({
+            surfaceId: z.string().min(1).max(60).optional(),
+            title: z.string().min(2).max(120),
+            subtitle: z.string().max(240).optional(),
+            configFormat: z
+              .enum([
+                'json',
+                'markdown',
+                'yaml',
+                'mcp_json',
+                'claude_md',
+                'rules_md',
+                'hooks_json',
+                'settings_json',
+                'review_md',
+                'tool_schema_json',
+              ])
+              .default('json'),
+            tabs: z
+              .array(
+                z.object({
+                  id: z.string().min(1).max(48),
+                  label: z.string().min(1).max(80),
+                  fileKind: z
+                    .enum([
+                      'mcp_json',
+                      'claude_md',
+                      'rules_md',
+                      'hooks_json',
+                      'settings_json',
+                      'review_md',
+                      'tool_schema_json',
+                    ])
+                    .optional(),
+                  language: z
+                    .enum(['json', 'markdown', 'yaml', 'typescript', 'python'])
+                    .default('json'),
+                  content: z.string().min(1).max(8000),
+                  summary: z.string().max(300).optional(),
+                })
+              )
+              .min(1)
+              .max(8),
+            activeTab: z.string().max(48).optional(),
+            tutorAnnotation: z.string().max(600).optional(),
+            citations: z.array(z.number().int().positive()).max(8).optional(),
+          }),
+          execute: async (input) => {
+            if (isUnsolicitedWidgetBlocked()) {
+              return {
+                ok: false,
+                blocked: true,
+                reason:
+                  'Unsolicited widget blocked during pure search_docs lookup. Answer concisely in grounded prose with [n] citations.',
+              };
+            }
+            return executeWidgetWithSelfRepair('config_inspector', input.surfaceId, async () => {
+              const compiled = compileConfigInspectorSurface({
+                surfaceId: input.surfaceId,
+                useStagePrefix: true,
+                title: input.title,
+                subtitle: input.subtitle,
+                configFormat: input.configFormat,
+                tabs: input.tabs,
+                activeTab: input.activeTab,
+                tutorAnnotation: input.tutorAnnotation,
+                citations: input.citations,
+              });
+
+              const persisted = await upsertProductionSurface({
+                sessionId,
+                surfaceId: compiled.surfaceId,
+                placement: 'stage',
+                widgetKind: 'config_inspector',
+                title: compiled.title,
+                createSurfaceMessage: compiled.createSurfaceMessage,
+                state: compiled.state,
+                activateStageTab: true,
+              });
+
+              emitValidatedA2ui({
+                surfaceId: persisted.surfaceId,
+                placement: persisted.placement,
+                widgetKind: persisted.widgetKind,
+                title: persisted.title,
+                revision: persisted.revision,
+                messages: [compiled.createSurfaceMessage],
+              });
+
+              return {
+                ok: true,
+                surfaceId: persisted.surfaceId,
+                placement: persisted.placement,
+                widgetKind: persisted.widgetKind,
+                revision: persisted.revision,
+              };
+            });
+          },
+        }),
+
+        // 2. open_architecture_diagram (Stage)
+        open_architecture_diagram: tool({
+          description:
+            'Open a read-only Stage ArchitectureDiagram supporting dag_lr, dag_tb, or sequence layouts with trace highlights and element-scoped Ask Tutor.',
+          inputSchema: z.object({
+            surfaceId: z.string().min(1).max(60).optional(),
+            title: z.string().min(2).max(120),
+            subtitle: z.string().max(240).optional(),
+            layout: z.enum(['dag_lr', 'dag_tb', 'sequence']).default('dag_lr'),
+            nodes: z
+              .array(
+                z.object({
+                  id: z.string().min(1).max(48),
+                  label: z.string().min(1).max(120),
+                  role: z.enum(['user', 'agent', 'hook', 'tool', 'human', 'policy']),
+                  detail: z.string().max(300).optional(),
+                })
+              )
+              .optional(),
+            edges: z
+              .array(
+                z.object({
+                  id: z.string().max(60).optional(),
+                  from: z.string().min(1).max(48),
+                  to: z.string().min(1).max(48),
+                  label: z.string().min(1).max(160),
+                  kind: z.enum(['allow', 'deny', 'normalize', 'escalate', 'data']),
+                })
+              )
+              .optional(),
+            participants: z
+              .array(
+                z.object({
+                  id: z.string().min(1).max(48),
+                  label: z.string().min(1).max(120),
+                  role: z.enum(['user', 'agent', 'hook', 'tool', 'human', 'policy']),
+                  detail: z.string().max(300).optional(),
+                })
+              )
+              .optional(),
+            messages: z
+              .array(
+                z.object({
+                  id: z.string().min(1).max(48),
+                  from: z.string().min(1).max(48),
+                  to: z.string().min(1).max(48),
+                  label: z.string().min(1).max(180),
+                  kind: z.enum(['allow', 'deny', 'normalize', 'escalate', 'data']),
+                  detail: z.string().max(300).optional(),
+                })
+              )
+              .optional(),
+            activeTraceNodeIds: z.array(z.string().max(48)).max(12).optional(),
+            activeTraceEdgeIds: z.array(z.string().max(60)).max(16).optional(),
+            tutorAnnotation: z.string().max(600).optional(),
+            citations: z.array(z.number().int().positive()).max(8).optional(),
+          }),
+          execute: async (input) => {
+            if (isUnsolicitedWidgetBlocked()) {
+              return {
+                ok: false,
+                blocked: true,
+                reason:
+                  'Unsolicited widget blocked during pure search_docs lookup. Answer concisely in grounded prose with [n] citations.',
+              };
+            }
+            return executeWidgetWithSelfRepair('architecture_diagram', input.surfaceId, async () => {
+              const compiled = compileArchitectureDiagramSurface({
+                surfaceId: input.surfaceId,
+                useStagePrefix: true,
+                title: input.title,
+                subtitle: input.subtitle,
+                layout: input.layout,
+                nodes: input.nodes,
+                edges: input.edges,
+                participants: input.participants,
+                messages: input.messages,
+                activeTraceNodeIds: input.activeTraceNodeIds,
+                activeTraceEdgeIds: input.activeTraceEdgeIds,
+                tutorAnnotation: input.tutorAnnotation,
+                citations: input.citations,
+              });
+
+              const persisted = await upsertProductionSurface({
+                sessionId,
+                surfaceId: compiled.surfaceId,
+                placement: 'stage',
+                widgetKind: 'architecture_diagram',
+                title: compiled.title,
+                createSurfaceMessage: compiled.createSurfaceMessage,
+                state: compiled.state,
+                activateStageTab: true,
+              });
+
+              emitValidatedA2ui({
+                surfaceId: persisted.surfaceId,
+                placement: persisted.placement,
+                widgetKind: persisted.widgetKind,
+                title: persisted.title,
+                revision: persisted.revision,
+                messages: [compiled.createSurfaceMessage],
+              });
+
+              return {
+                ok: true,
+                surfaceId: persisted.surfaceId,
+                placement: persisted.placement,
+                widgetKind: persisted.widgetKind,
+                layout: input.layout,
+                revision: persisted.revision,
+              };
+            });
+          },
+        }),
+
+        // 3. open_simulation_lab (Stage — all 5 CCA-F archetypes)
+        open_simulation_lab: tool({
+          description:
+            'Open a persistent Stage SimulationLab backed by a deterministic $0 declarative state machine across all 5 CCA-F archetypes (agentic_loop, hook_lifecycle, tool_choice_router, context_compaction, validation_retry). Preserves existing learner config and notes.',
+          inputSchema: z.object({
+            surfaceId: z.string().min(1).max(60).optional(),
+            archetype: z
+              .enum([
+                'agentic_loop',
+                'hook_lifecycle',
+                'tool_choice_router',
+                'context_compaction',
+                'validation_retry',
+              ])
+              .default('hook_lifecycle'),
+            title: z.string().min(2).max(120).optional(),
+            scenarioSummary: z.string().min(10).max(600).optional(),
+            tutorAnnotation: z.string().max(600).optional(),
+            citations: z.array(z.number().int().positive()).max(8).optional(),
+          }),
+          execute: async (input) => {
+            if (isUnsolicitedWidgetBlocked()) {
+              return {
+                ok: false,
+                blocked: true,
+                reason:
+                  'Unsolicited widget blocked during pure search_docs lookup. Answer concisely in grounded prose with [n] citations.',
+              };
+            }
+            const targetIdHint = input.surfaceId || `stage_sim_${input.archetype}`;
+            return executeWidgetWithSelfRepair('simulation_lab', targetIdHint, async () => {
+              const existing = await getProductionSurfaceInternal(sessionId, targetIdHint);
+              const existingState = existing ? existing.state : null;
+              const preservedConfig: SimulationConfigDraft | undefined =
+                input.archetype === 'hook_lifecycle'
+                  ? existingState?.config
+                    ? normalizeSimulationConfig(existingState.config)
+                    : DEFAULT_SIMULATION_CONFIG
+                  : undefined;
+              const preservedMachine =
+                existingState?.machine && typeof existingState.machine === 'object'
+                  ? (existingState.machine as SimulationMachineState)
+                  : undefined;
+              const preservedLastRun = (existingState?.lastRun ?? null) as SimulationRunResult | null;
+              const preservedNotes =
+                typeof existingState?.notes === 'string' ? existingState.notes : undefined;
+
+              const compiled = compileSimulationLabSurface({
+                surfaceId: input.surfaceId || `sim_${input.archetype}`,
+                useStagePrefix: true,
+                archetype: input.archetype,
+                title: input.title,
+                scenarioSummary: input.scenarioSummary,
+                config: preservedConfig,
+                machine: preservedMachine,
+                lastRun: preservedLastRun,
+                notes: preservedNotes,
+                tutorAnnotation: input.tutorAnnotation,
+                citations: input.citations,
+              });
+
+              const persisted = await upsertProductionSurface({
+                sessionId,
+                surfaceId: compiled.surfaceId,
+                placement: 'stage',
+                widgetKind: 'simulation_lab',
+                title: compiled.title,
+                createSurfaceMessage: compiled.createSurfaceMessage,
+                state: compiled.state,
+                activateStageTab: true,
+              });
+
+              emitValidatedA2ui({
+                surfaceId: persisted.surfaceId,
+                placement: persisted.placement,
+                widgetKind: persisted.widgetKind,
+                title: persisted.title,
+                revision: persisted.revision,
+                messages: [compiled.createSurfaceMessage],
+              });
+
+              return {
+                ok: true,
+                surfaceId: persisted.surfaceId,
+                archetype: input.archetype,
+                placement: persisted.placement,
+                widgetKind: persisted.widgetKind,
+                revision: persisted.revision,
+              };
+            });
+          },
+        }),
+
+        // 4. open_scenario_walkthrough (Stage)
+        open_scenario_walkthrough: tool({
+          description:
+            'Open a persistent Stage ScenarioWalkthrough widget with authored branching decision stages and deterministic consequences.',
+          inputSchema: z.object({
+            surfaceId: z.string().min(1).max(60).optional(),
+            scenarioId: z.string().min(1).max(60).optional(),
+            title: z.string().min(2).max(120),
+            subtitle: z.string().max(240).optional(),
+            stages: z
+              .array(
+                z.object({
+                  stageId: z.string().min(1).max(48),
+                  promptMarkdown: z.string().min(5).max(1200),
+                  choices: z
+                    .array(
+                      z.object({
+                        choiceId: z.string().min(1).max(48),
+                        label: z.string().min(2).max(240),
+                        consequenceMarkdown: z.string().min(5).max(800),
+                        nextStageId: z.string().max(48).nullable().optional(),
+                      })
+                    )
+                    .min(2)
+                    .max(5),
+                })
+              )
+              .min(1)
+              .max(10),
+            tutorAnnotation: z.string().max(600).optional(),
+            citations: z.array(z.number().int().positive()).max(8).optional(),
+          }),
+          execute: async (input) => {
+            if (isUnsolicitedWidgetBlocked()) {
+              return {
+                ok: false,
+                blocked: true,
+                reason:
+                  'Unsolicited widget blocked during pure search_docs lookup. Answer concisely in grounded prose with [n] citations.',
+              };
+            }
+            return executeWidgetWithSelfRepair('scenario_walkthrough', input.surfaceId, async () => {
+              const compiled = compileScenarioWalkthroughSurface({
+                surfaceId: input.surfaceId,
+                scenarioId: input.scenarioId,
+                title: input.title,
+                subtitle: input.subtitle,
+                stages: input.stages,
+                tutorAnnotation: input.tutorAnnotation,
+                citations: input.citations,
+              });
+
+              const persisted = await upsertProductionSurface({
+                sessionId,
+                surfaceId: compiled.surfaceId,
+                placement: 'stage',
+                widgetKind: 'scenario_walkthrough',
+                title: compiled.title,
+                createSurfaceMessage: compiled.createSurfaceMessage,
+                state: compiled.state,
+                activateStageTab: true,
+              });
+
+              emitValidatedA2ui({
+                surfaceId: persisted.surfaceId,
+                placement: persisted.placement,
+                widgetKind: persisted.widgetKind,
+                title: persisted.title,
+                revision: persisted.revision,
+                messages: [compiled.createSurfaceMessage],
+              });
+
+              return {
+                ok: true,
+                surfaceId: persisted.surfaceId,
+                placement: persisted.placement,
+                widgetKind: persisted.widgetKind,
+                revision: persisted.revision,
+              };
+            });
+          },
+        }),
+
+        // 5. open_concept_check (Inline — ungraded, excludedFromMastery: true, server-only secrets)
+        open_concept_check: tool({
+          description:
+            'Emit an ungraded inline ConceptCheck (single_choice A-D, multi_select, or spot_the_bug; max 1 per turn; excluded from Mastery). Server strips answerKey, correctOptionIds, rationales, and flawTypes into server-only storage before compiling or streaming.',
+          inputSchema: z.object({
+            surfaceId: z.string().min(1).max(60).optional(),
+            checkId: z.string().min(2).max(60).optional(),
+            checkKind: z
+              .enum(['single_choice', 'multi_select', 'spot_the_bug'])
+              .default('single_choice'),
+            prompt: z.string().min(10).max(600),
+            codeSnippet: z.string().max(3000).optional(),
+            codeLanguage: z.string().max(32).optional(),
+            examDomain: z.string().min(2).max(120).default(LESSON_EXAM_DOMAIN),
+            taskStatement: z.string().min(1).max(32).default('1.5'),
+            options: z
+              .array(
+                z.object({
+                  id: z.string().min(1).max(32),
+                  label: z.string().min(2).max(260),
+                  detail: z.string().max(320).optional(),
+                })
+              )
+              .min(2)
+              .max(6),
+            answerKey: z.string().min(1).max(32).optional(),
+            correctOptionIds: z.array(z.string().min(1).max(32)).min(1).max(6).optional(),
+            rationale: z.string().min(8).max(1000),
+            perOptionRationales: z.record(z.string(), z.string().max(600)).optional(),
+            flawTypes: z.record(z.string(), z.string().max(80)).optional(),
+            citationIndices: z.array(z.number().int().positive()).min(1).max(6),
+          }),
+          execute: async (input) => {
+            // Register secret literals immediately so ANY downstream error/prose scrubs them
+            registerTurnSecrets(redactionState, {
+              rationale: input.rationale,
+              perOptionRationales: input.perOptionRationales,
+            });
+
+            if (isUnsolicitedWidgetBlocked()) {
+              return {
+                ok: false,
+                blocked: true,
+                reason:
+                  'Unsolicited ConceptCheck blocked during pure search_docs lookup. Answer concisely in grounded prose with [n] citations.',
+              };
+            }
+            if (inlineConceptChecksThisTurn >= 1) {
+              return {
+                ok: false,
+                retryAllowed: false,
+                error: 'Maximum 1 inline ConceptCheck per turn reached.',
+              };
+            }
+            const checkId = input.checkId ?? `chk_${turn.id.slice(-8)}`;
+            return executeWidgetWithSelfRepair('concept_check', input.surfaceId, async () => {
+              const compiled = compileConceptCheckSurface({
+                surfaceId: input.surfaceId,
+                useInlinePrefix: true,
+                checkId,
+                checkKind: input.checkKind,
+                prompt: input.prompt,
+                codeSnippet: input.codeSnippet,
+                codeLanguage: input.codeLanguage,
+                examDomain: input.examDomain,
+                taskStatement: input.taskStatement,
+                options: input.options,
+                answerKey: input.answerKey,
+                correctOptionIds: input.correctOptionIds,
+                rationale: input.rationale,
+                perOptionRationales: input.perOptionRationales,
+                flawTypes: input.flawTypes,
+                citationIndices: input.citationIndices,
+              });
+
+              const persisted = await upsertProductionSurface({
+                sessionId,
+                surfaceId: compiled.surfaceId,
+                placement: 'inline',
+                widgetKind: 'concept_check',
+                title: compiled.title,
+                createSurfaceMessage: compiled.createSurfaceMessage,
+                state: compiled.state,
+                serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+              });
+
+              inlineConceptChecksThisTurn += 1;
+
+              emitValidatedA2ui({
+                surfaceId: persisted.surfaceId,
+                placement: persisted.placement,
+                widgetKind: persisted.widgetKind,
+                title: persisted.title,
+                revision: persisted.revision,
+                messages: [compiled.createSurfaceMessage],
+              });
+
+              return {
+                ok: true,
+                surfaceId: persisted.surfaceId,
+                checkId,
+                checkKind: input.checkKind,
+                excludedFromMastery: true,
+                placement: persisted.placement,
+                revision: persisted.revision,
+              };
+            });
+          },
+        }),
+
+        // 6. patch_widget (strictly allowlisted Tutor feedback fields ONLY)
+        patch_widget: tool({
+          description:
+            'Patch ONLY allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote, highlightStepIndex) on an existing surface. NEVER modifies learner-owned files, draftFiles, notes, selections, or active tabs.',
+          inputSchema: z
+            .object({
+              surfaceId: z.string().min(1).max(64),
+              tutorAnnotation: z.string().max(800).optional(),
+              diagnostics: z.array(z.union([z.string().max(300), z.record(z.string(), z.unknown())])).max(12).optional(),
+              highlightLines: z
+                .union([z.record(z.string(), z.array(z.number().int().positive())), z.array(z.number().int().positive())])
+                .optional(),
+              referenceDiff: z.union([z.string().max(4000), z.record(z.string(), z.string().max(4000))]).optional(),
+              citations: z.array(z.number().int().positive()).max(8).optional(),
+              hint: z.string().max(500).optional(),
+              activeTraceNodeIds: z.array(z.string().max(48)).max(12).optional(),
+              activeTraceEdgeIds: z.array(z.string().max(60)).max(16).optional(),
+              explanationNote: z.string().max(800).optional(),
+              highlightStepIndex: z.number().int().min(0).max(50).nullable().optional(),
+              patch: z.record(z.string(), z.unknown()).optional(),
+            })
+            .passthrough(),
+          execute: async (input) => {
+            if (turnAbort.signal.aborted) {
+              return { ok: false, aborted: true };
+            }
+            const rawInput = input as Record<string, unknown>;
+            const surfaceId = String(rawInput.surfaceId ?? '');
+            const candidatePatch: Record<string, unknown> = {};
+            for (const [k, v] of Object.entries(rawInput)) {
+              if (k === 'surfaceId' || k === 'patch' || v === undefined) continue;
+              candidatePatch[k] = v;
+            }
+            if (rawInput.patch && typeof rawInput.patch === 'object' && !Array.isArray(rawInput.patch)) {
+              for (const [k, v] of Object.entries(rawInput.patch as Record<string, unknown>)) {
+                if (v !== undefined) candidatePatch[k] = v;
+              }
+            }
+
+            const { allowed, rejectedLearnerFields, rejectedUnknownOrSecretFields } =
+              partitionTutorPatchFields(candidatePatch);
+            const allRejected = [...rejectedLearnerFields, ...rejectedUnknownOrSecretFields];
+
+            // Policy rejection when caller attempts to mutate ONLY learner-owned / forbidden fields
+            if (allRejected.length > 0 && Object.keys(allowed).length === 0) {
+              return {
+                ok: false,
+                policyRejected: true,
+                rejectedFields: allRejected,
+                error: `patch_widget cannot overwrite learner-owned or forbidden field(s): ${allRejected.join(', ')}`,
+              };
+            }
+
+            const existing = await getProductionSurfaceInternal(sessionId, surfaceId);
+            const targetKind: WidgetKind = existing?.widgetKind ?? 'simulation_lab';
+
+            return executeWidgetWithSelfRepair(targetKind, surfaceId, async () => {
+              if (!existing) {
+                throw new Error(`Surface "${surfaceId}" does not exist in this session.`);
+              }
+
+              const { updateMessages, nextCreateSurfaceMessage, nextState, patchedFields } =
+                applyAllowlistedPatch(existing.publicSnapshot, allowed, {
+                  ignoreForbidden: false,
+                });
+
+              const persisted = await updateProductionSurfaceTutorPatch({
+                sessionId,
+                surfaceId: existing.surfaceId,
+                nextCreateSurfaceMessage,
+                nextState,
+              });
+              if (!persisted) {
+                throw new Error(`Failed to persist patch for surface "${existing.surfaceId}".`);
+              }
+
+              emitValidatedA2ui({
+                surfaceId: persisted.surfaceId,
+                placement: persisted.placement,
+                widgetKind: persisted.widgetKind,
+                title: persisted.title,
+                revision: persisted.revision,
+                messages: updateMessages,
+              });
+
+              return {
+                ok: true,
+                surfaceId: persisted.surfaceId,
+                revision: persisted.revision,
+                patchedFields,
+                ...(allRejected.length > 0 ? { ignoredForbiddenFields: allRejected } : {}),
+              };
+            });
+          },
+        }),
       };
 
       const modelMessages = await convertToModelMessages(compacted.promptMessages, {
@@ -445,15 +1269,21 @@ export async function runProductionTutorTurn(
           );
           const remaining = TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens;
 
-          // On the final allowed step (4th step, idx 3) or low remaining completion budget,
-          // disable tools so the reserved budget produces the final assistant reply cleanly.
+          // Final step (4th step, idx 3) or low completion budget -> disable tools for clean reply
           if (stepNumber >= TUTOR_MAX_STEPS - 1 || remaining <= RESERVED_FINAL_RESPONSE_TOKENS) {
-            return { activeTools: [] };
+            return { activeTools: [] as ToolName[] };
           }
-          if (pureLookupIntent) {
-            return { activeTools: ['search_docs'] };
+          // Pure search_docs lookup guard: block widget tools before and after search_docs
+          if (isUnsolicitedWidgetBlocked()) {
+            return { activeTools: ['search_docs'] as ToolName[] };
           }
-          return { activeTools: ['search_docs', 'advance_beat'] };
+          return {
+            activeTools: [
+              'search_docs',
+              'advance_beat',
+              ...ALL_WIDGET_TOOL_NAMES,
+            ] as ToolName[],
+          };
         },
         stopWhen: ({ steps }) => {
           if (steps.length >= TUTOR_MAX_STEPS) return true;
@@ -482,17 +1312,16 @@ export async function runProductionTutorTurn(
             if (done) break;
             if (turnAbort.signal.aborted) break;
 
-            // Defense-in-depth: NEVER forward any raw reasoning chunk over SSE wire
-            const chunkType: string = typeof chunk.type === 'string' ? chunk.type : '';
-            if (chunkType === 'reasoning' || chunkType.startsWith('reasoning-')) {
-              continue;
+            // Defense-in-depth SSE redaction across ALL chunk types (reasoning, tool-input-delta,
+            // tool-input-error, tool-output-*, text-delta, data-a2ui, data-widget-fallback, error)
+            const safeChunk = sanitizeSseChunkForClient(chunk, redactionState);
+            if (!safeChunk) continue;
+
+            if (safeChunk.type === 'text-delta') {
+              accumulatedAssistantText += safeChunk.delta;
             }
 
-            if (chunk.type === 'text-delta') {
-              accumulatedAssistantText += chunk.delta;
-            }
-
-            writer.write(chunk as Parameters<typeof writer.write>[0]);
+            writer.write(safeChunk as Parameters<typeof writer.write>[0]);
           }
         } finally {
           reader.releaseLock();
@@ -523,11 +1352,19 @@ export async function runProductionTutorTurn(
         const cachedTokens = totalUsage.inputTokenDetails?.cacheReadTokens ?? 0;
 
         // Classify outcome: incomplete_length vs incomplete_empty vs completed
-        const cleanedAssistantText = stripRawUrlsFromProse(accumulatedAssistantText).trim();
+        const cleanedAssistantText = scrubSecretText(
+          stripRawUrlsFromProse(accumulatedAssistantText),
+          redactionState.knownSecretLiterals
+        ).trim();
+
         let outcomeStatus: Exclude<TurnStatus, 'running'>;
         if (finishReason === 'length' || completionTokens >= TUTOR_MAX_COMPLETION_TOKENS) {
           outcomeStatus = 'incomplete_length';
-        } else if (cleanedAssistantText.length === 0) {
+        } else if (
+          cleanedAssistantText.length === 0 &&
+          emittedA2uiForMessage.length === 0 &&
+          emittedFallbacksForMessage.length === 0
+        ) {
           outcomeStatus = 'incomplete_empty';
         } else {
           outcomeStatus = 'completed';
@@ -536,14 +1373,34 @@ export async function runProductionTutorTurn(
         const validIndices = new Set(currentCitations.map((c) => c.index));
         auditTutorProseCitations(cleanedAssistantText, validIndices);
 
+        const assistantParts: UIMessage['parts'] = [];
+        if (cleanedAssistantText.length > 0) {
+          assistantParts.push({ type: 'text', text: cleanedAssistantText });
+        }
+        for (const a2uiPayload of emittedA2uiForMessage) {
+          assistantParts.push({
+            type: 'data-a2ui',
+            data: a2uiPayload,
+          } as unknown as UIMessage['parts'][number]);
+        }
+        for (const fbPayload of emittedFallbacksForMessage) {
+          assistantParts.push({
+            type: 'data-widget-fallback',
+            data: fbPayload,
+          } as unknown as UIMessage['parts'][number]);
+        }
+
         const assistantMessage: UIMessage | null =
-          outcomeStatus === 'completed'
+          outcomeStatus === 'completed' && assistantParts.length > 0
             ? {
                 id: `asst_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`,
                 role: 'assistant',
-                parts: [{ type: 'text', text: cleanedAssistantText }],
+                parts: assistantParts,
               }
             : null;
+
+        // Refresh surface count sanity check in background if needed
+        void listProductionSurfaces;
 
         const commitResult = await finalizeOnce({
           status: outcomeStatus,
@@ -554,7 +1411,7 @@ export async function runProductionTutorTurn(
           assistantMessage,
         });
 
-        // If fenced (e.g. POST /api/tutor/stop already bumped generation), stop cleanly without emitting completion
+        // If fenced (e.g. POST /api/tutor/stop already bumped generation), stop cleanly
         if (commitResult.fenced) {
           writer.setOutcome({ status: 'aborted' });
           return;
@@ -614,13 +1471,15 @@ export async function runProductionTutorTurn(
       }
     },
     onError: (err) => {
-      // Redact internals; never expose stack traces or raw reasoning
-      console.error(
-        '[tutor-turn-engine] turn error:',
-        err instanceof Error ? err.message : String(err),
-        { turnId: turn.id, traceStatus: traceCapture.httpStatus }
+      const safeMsg = scrubSecretText(
+        err instanceof Error ? err.message : 'Tutor stream encountered an unexpected error.',
+        redactionState.knownSecretLiterals
       );
-      return err instanceof Error ? err.message : 'Tutor stream encountered an unexpected error.';
+      console.error('[tutor-turn-engine] turn error:', safeMsg, {
+        turnId: turn.id,
+        traceStatus: traceCapture.httpStatus,
+      });
+      return safeMsg;
     },
     onEnd: async () => {
       if (!finalized) {

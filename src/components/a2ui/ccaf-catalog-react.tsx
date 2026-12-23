@@ -14,11 +14,14 @@ import {
   CCAF_CATALOG_ID,
   ConceptCheckApi,
   ConfigInspectorApi,
+  DebriefSummaryApi,
+  ScenarioWalkthroughApi,
   SimulationLabApi,
 } from '@/lib/a2ui/ccaf-catalog-shared';
 import { ArchitectureDiagramView } from './widgets/ArchitectureDiagram';
 import { ConceptCheckView } from './widgets/ConceptCheck';
 import { ConfigInspectorView } from './widgets/ConfigInspector';
+import { ScenarioWalkthroughView } from './widgets/ScenarioWalkthrough';
 import { SimulationLabView } from './widgets/SimulationLab';
 
 export {
@@ -29,22 +32,39 @@ export {
 
 const SimulationLabImpl = createBinderlessComponentImplementation(
   SimulationLabApi,
-  ({ context }) => <SimulationLabView context={context} />,
+  ({ context }) => <SimulationLabView context={context} />
 );
 
 const ConceptCheckImpl = createBinderlessComponentImplementation(
   ConceptCheckApi,
-  ({ context }) => <ConceptCheckView context={context} />,
+  ({ context }) => <ConceptCheckView context={context} />
 );
 
 const ConfigInspectorImpl = createBinderlessComponentImplementation(
   ConfigInspectorApi,
-  ({ context }) => <ConfigInspectorView context={context} />,
+  ({ context }) => <ConfigInspectorView context={context} />
 );
 
 const ArchitectureDiagramImpl = createBinderlessComponentImplementation(
   ArchitectureDiagramApi,
-  ({ context }) => <ArchitectureDiagramView context={context} />,
+  ({ context }) => <ArchitectureDiagramView context={context} />
+);
+
+const ScenarioWalkthroughImpl = createBinderlessComponentImplementation(
+  ScenarioWalkthroughApi,
+  ({ context }) => <ScenarioWalkthroughView context={context} />
+);
+
+const DebriefSummaryImpl = createBinderlessComponentImplementation(
+  DebriefSummaryApi,
+  ({ context }) => {
+    const title = String(context.componentModel.properties.title ?? 'Debrief Summary');
+    return (
+      <div className="panel p-5 text-ui">
+        <p className="font-medium text-ink">{title}</p>
+      </div>
+    );
+  }
 );
 
 export const CCAF_REACT_COMPONENTS: ReactComponentImplementation[] = [
@@ -52,6 +72,8 @@ export const CCAF_REACT_COMPONENTS: ReactComponentImplementation[] = [
   ConceptCheckImpl,
   ConfigInspectorImpl,
   ArchitectureDiagramImpl,
+  ScenarioWalkthroughImpl,
+  DebriefSummaryImpl,
 ];
 
 let cachedReactCatalog: Catalog<ComponentApi, FunctionImplementation> | null = null;
@@ -62,7 +84,7 @@ export function getCcafReactCatalog(): Catalog<ComponentApi, FunctionImplementat
       CCAF_CATALOG_ID,
       '1.0',
       CCAF_REACT_COMPONENTS,
-      [],
+      []
     );
   }
   return cachedReactCatalog;

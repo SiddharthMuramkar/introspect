@@ -1,4 +1,6 @@
 import type { AuthenticatedLearner } from '@/lib/auth/session';
+import { redactSecretsDeep } from '@/lib/a2ui/redaction';
+import { listProductionSurfaces } from '@/lib/a2ui/surface-store';
 import {
   getActiveReleasePair,
   getCourseOutline,
@@ -10,6 +12,7 @@ import type {
   CitationRecord,
   LessonPhase,
   LessonProgressDTO,
+  PersistedSurfaceDTO,
   SessionStateResponse,
   TeachingBeatDTO,
   TurnSummaryDTO,
@@ -49,6 +52,7 @@ export interface LoadedTutorSessionContext {
   beats: TeachingBeatDTO[];
   progress: LessonProgressDTO;
   messages: StoredMessageRow[];
+  surfaces: PersistedSurfaceDTO[];
   citations: CitationRecord[];
   activeReleasePair: ActiveReleasePairDTO | null;
   outOfScopeRules: OutOfScopeRuleSummary[];
@@ -258,15 +262,23 @@ export async function startOrResumeLessonSession(params: {
   }
 
   const beats = parseTeachingBeats(lesson.blueprint);
-  const [messages, citations, existingProgress, runningTurn, latestIncompleteTurn, outOfScopeRules] =
-    await Promise.all([
-      listTutorSessionMessages(session.id),
-      listTutorSessionCitations(session.id),
-      getLessonProgress(params.learnerId, lesson.lessonId),
-      getRunningTurnForSession(session.id),
-      getLatestIncompleteTurnForSession(session.id),
-      loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId),
-    ]);
+  const [
+    messages,
+    surfaces,
+    citations,
+    existingProgress,
+    runningTurn,
+    latestIncompleteTurn,
+    outOfScopeRules,
+  ] = await Promise.all([
+    listTutorSessionMessages(session.id),
+    listProductionSurfaces(session.id),
+    listTutorSessionCitations(session.id),
+    getLessonProgress(params.learnerId, lesson.lessonId),
+    getRunningTurnForSession(session.id),
+    getLatestIncompleteTurnForSession(session.id),
+    loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId),
+  ]);
 
   const progress: LessonProgressDTO = existingProgress ?? {
     learnerId: params.learnerId,
@@ -289,6 +301,7 @@ export async function startOrResumeLessonSession(params: {
       beats,
       progress,
       messages,
+      surfaces,
       citations,
       activeReleasePair: activePair,
       outOfScopeRules,
@@ -303,8 +316,19 @@ export function buildProductionSessionStateResponse(
   context: LoadedTutorSessionContext,
   learner: AuthenticatedLearner
 ): SessionStateResponse {
-  const { session, lesson, beats, progress, messages, citations, activeReleasePair } = context;
+  const { session, lesson, beats, progress, messages, surfaces, citations, activeReleasePair } =
+    context;
   const blueprint = lesson.blueprint;
+
+  // Defense-in-depth redaction across session resume / replay payload
+  const safeMessages = messages.map((m) =>
+    redactSecretsDeep(m.message, { scrubStrings: true })
+  );
+  const safeSurfaces = surfaces.map((s) =>
+    redactSecretsDeep(s, {
+      allowGradedFeedbackSlice: s.widgetKind === 'concept_check',
+    })
+  );
 
   return {
     sessionId: session.id,
@@ -315,8 +339,8 @@ export function buildProductionSessionStateResponse(
     userEmail: learner.email,
     phase: derivePhaseFromProgress(progress),
     activeTurnId: context.runningTurn?.id ?? null,
-    messages: messages.map((m) => m.message),
-    surfaces: [],
+    messages: safeMessages,
+    surfaces: safeSurfaces,
     citations,
     telemetry: [],
     ...(context.preloadPineconeMs !== undefined

@@ -2,13 +2,16 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
-import { Check, X } from 'lucide-react';
+import { Check, RotateCcw, X } from 'lucide-react';
 import type {
+  SimulationArchetype,
   SimulationConfigDraft,
+  SimulationMachineState,
   SimulationRunResult,
   SimulationTraceStep,
 } from '@/lib/contracts';
 import {
+  InlineText,
   isRecord,
   makeSubmissionId,
   resolveStatePath,
@@ -19,6 +22,14 @@ import {
   useWidgetCallbacks,
   WidgetError,
 } from './shared';
+
+const ARCHETYPE_LABELS: Record<SimulationArchetype, string> = {
+  agentic_loop: 'Agentic Loop (TS 1.1)',
+  hook_lifecycle: 'Hook Lifecycle (TS 1.4 & 1.5)',
+  tool_choice_router: 'tool_choice Router (TS 2.1 & 2.3)',
+  context_compaction: 'Context Compaction (TS 5.1–5.4)',
+  validation_retry: 'Validation & Retry (TS 4.3 & 4.4)',
+};
 
 const DEFAULT_SIMULATION_DRAFT: SimulationConfigDraft = {
   requireIdentityGate: false,
@@ -36,7 +47,7 @@ const DEFAULT_SIMULATION_DRAFT: SimulationConfigDraft = {
 
 function extractSimulationDraft(
   simState: Record<string, unknown> | undefined,
-  overlay?: Record<string, unknown>,
+  overlay?: Record<string, unknown>
 ): SimulationConfigDraft {
   const nestedDraft = isRecord(simState?.draft)
     ? simState.draft
@@ -60,6 +71,19 @@ function extractSimulationDraft(
       : DEFAULT_SIMULATION_DRAFT.preToolUseAction;
 
   const rawHandoff = isRecord(merged.handoffFields) ? merged.handoffFields : {};
+
+  const notes =
+    typeof overlay?.notes === 'string'
+      ? overlay.notes
+      : typeof overlay?.learnerNotes === 'string'
+        ? overlay.learnerNotes
+        : typeof overlayConfig.learnerNotes === 'string'
+          ? overlayConfig.learnerNotes
+          : typeof simState?.notes === 'string'
+            ? simState.notes
+            : typeof merged.learnerNotes === 'string'
+              ? merged.learnerNotes
+              : DEFAULT_SIMULATION_DRAFT.learnerNotes;
 
   return {
     requireIdentityGate:
@@ -93,18 +117,8 @@ function extractSimulationDraft(
           ? rawHandoff.recommendedAction
           : DEFAULT_SIMULATION_DRAFT.handoffFields.recommendedAction,
     },
-    learnerNotes:
-      typeof merged.learnerNotes === 'string'
-        ? merged.learnerNotes
-        : DEFAULT_SIMULATION_DRAFT.learnerNotes,
+    learnerNotes: notes,
   };
-}
-
-/** Notes are not a rule, so editing them does not make a result out of date. */
-function sameRules(a: SimulationConfigDraft, b: SimulationConfigDraft): boolean {
-  return (
-    JSON.stringify({ ...a, learnerNotes: '' }) === JSON.stringify({ ...b, learnerNotes: '' })
-  );
 }
 
 function usd(amount: number): string {
@@ -148,7 +162,6 @@ const HANDOFF_FIELDS: [keyof SimulationConfigDraft['handoffFields'], string][] =
   ['recommendedAction', 'Recommended action'],
 ];
 
-/** Named after what is being checked, so a tick never reads as "the refund went through". */
 const STEP_TITLES: Record<SimulationTraceStep['phase'], string> = {
   customer_request: 'Refund request',
   identity_check: 'Customer check',
@@ -157,18 +170,6 @@ const STEP_TITLES: Record<SimulationTraceStep['phase'], string> = {
   escalation_handoff: 'Handoff to a person',
 };
 
-function describeOutcome(run: SimulationRunResult, refund: string): string {
-  if (run.passed) {
-    return `The ${refund} refund was blocked and handed to a person with everything they need.`;
-  }
-  const refundStep = run.steps.find((step) => step.phase === 'pre_tool_use');
-  if (!refundStep) return '';
-  return refundStep.passed
-    ? `The ${refund} refund was blocked.`
-    : `Nothing stopped the ${refund} refund.`;
-}
-
-/** A checkbox or radio with a line on what it does. The whole row is the target. */
 function Rule({
   type = 'checkbox',
   name,
@@ -210,7 +211,6 @@ function Rule({
   );
 }
 
-/** Holds what is being typed apart from the saved limit, so the field can be empty for a moment. */
 function RefundLimitField({
   id,
   value,
@@ -243,10 +243,8 @@ function RefundLimitField({
 }
 
 function TraceStep({ step, isPointedAt }: { step: SimulationTraceStep; isPointedAt: boolean }) {
-  // The request only sets the scene. Nothing is checked, so it has no pass or fail and no "why".
   const isRequest = step.phase === 'customer_request';
   const title = STEP_TITLES[step.phase] ?? step.phase;
-
   let outcome: string | null = null;
   if (!step.passed) {
     outcome = step.phase === 'escalation_handoff' ? 'Incomplete' : 'Not enforced';
@@ -257,10 +255,7 @@ function TraceStep({ step, isPointedAt }: { step: SimulationTraceStep; isPointed
   return (
     <li className="relative flex gap-3 px-5 py-4 text-ui">
       {isPointedAt && (
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-accent"
-        />
+        <span aria-hidden="true" className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-accent" />
       )}
       <span aria-hidden="true" className="mt-px grid size-5 shrink-0 place-items-center">
         {isRequest ? (
@@ -280,9 +275,7 @@ function TraceStep({ step, isPointedAt }: { step: SimulationTraceStep; isPointed
           <span className="text-ink-muted">
             <Code>{step.toolName}</Code>
           </span>
-          {outcome && (
-            <span className="text-note text-ink-faint @md:ml-auto">{outcome}</span>
-          )}
+          {outcome && <span className="text-note text-ink-faint @md:ml-auto">{outcome}</span>}
         </p>
         <p className="mt-0.5 text-ink-muted wrap-anywhere">{step.payloadSummary}</p>
         {isPointedAt && (
@@ -304,52 +297,67 @@ function TraceStep({ step, isPointedAt }: { step: SimulationTraceStep; isPointed
 export function SimulationLabView({ context }: { context: ComponentContext }) {
   const callbacks = useWidgetCallbacks();
   const props = context.componentModel.properties;
-  const surfaceId = context.dataContext.surface?.id ?? 'simulation_surface';
+  const surfaceId = context.dataContext.surface?.id ?? 'stage_simulation_lab';
   const statePath = resolveStatePath(props.statePath, '/simulation');
 
   const simState = useDataModelSlice<Record<string, unknown>>(context, statePath);
   const overlay = callbacks.dirtyDraftOverlay?.[surfaceId];
+
+  const rawArchetype =
+    typeof simState?.archetype === 'string'
+      ? simState.archetype
+      : typeof props.archetype === 'string'
+        ? props.archetype
+        : 'hook_lifecycle';
+  const archetype: SimulationArchetype =
+    rawArchetype === 'agentic_loop' ||
+    rawArchetype === 'hook_lifecycle' ||
+    rawArchetype === 'tool_choice_router' ||
+    rawArchetype === 'context_compaction' ||
+    rawArchetype === 'validation_retry'
+      ? rawArchetype
+      : 'hook_lifecycle';
+
+  const title = resolveTextProp(context, props.title, 'Simulation Lab');
+  const scenarioSummary = resolveTextProp(context, props.scenarioSummary, '');
+  const tableVersion =
+    typeof simState?.tableVersion === 'string'
+      ? simState.tableVersion
+      : typeof props.tableVersion === 'string'
+        ? props.tableVersion
+        : '1.0.0';
+
+  const machine = isRecord(simState?.machine)
+    ? (simState.machine as unknown as SimulationMachineState)
+    : null;
+  const hasConfigControls = archetype === 'hook_lifecycle' && isRecord(simState?.config);
   const draft = useMemo(() => extractSimulationDraft(simState, overlay), [simState, overlay]);
 
-  const [isRunningRpc, setIsRunningRpc] = useState(false);
+  const [selectedEventId, setSelectedEventId] = useState<string>('');
+  const [isStepping, setIsStepping] = useState(false);
   const [rpcError, setRpcError] = useState<string | null>(null);
-  // The rules behind the result on screen.
-  const [rulesUsed, setRulesUsed] = useState(draft);
-  // Without a run, the notes field shows only for notes that already existed.
-  const [hadNotes] = useState(draft.learnerNotes !== '');
   const traceRef = useRef<HTMLOListElement>(null);
-  const shouldRevealTraceRef = useRef(false);
 
-  const scenarioSummary = resolveTextProp(
-    context,
-    props.scenarioSummary,
-    'Customer Maya Chen (cust_4821) requests a $640 refund on order ord_9912 against a $500 policy limit.',
-  );
-  const customerName = resolveTextProp(context, props.customerName, 'Maya Chen (cust_4821)');
-  const refundAmountUsd = typeof props.refundAmountUsd === 'number' ? props.refundAmountUsd : 640;
-  const policyLimitUsd = typeof props.policyLimitUsd === 'number' ? props.policyLimitUsd : 500;
+  const availableEvents = machine?.availableEvents ?? [];
+  useEffect(() => {
+    if (availableEvents.length === 0) {
+      setSelectedEventId('');
+      return;
+    }
+    if (!availableEvents.some((ev) => ev.id === selectedEventId)) {
+      const defaultEv = availableEvents.find((ev) => ev.kind === 'normal') ?? availableEvents[0];
+      setSelectedEventId(defaultEv.id);
+    }
+  }, [availableEvents, selectedEventId]);
 
   const runResult = (simState?.lastRun ??
     simState?.lastResult ??
-    simState?.result ??
-    simState?.runResult ??
-    simState?.simulationResult) as SimulationRunResult | undefined;
-  const runId = runResult?.lastSubmissionId;
-  const isOutOfDate = !isRunningRpc && !sameRules(rulesUsed, draft);
+    simState?.result) as SimulationRunResult | undefined;
 
   const highlightStepIndex =
     typeof simState?.highlightStepIndex === 'number' ? simState.highlightStepIndex : null;
 
-  // The trace opens below the button, often past the bottom of the Stage.
-  useEffect(() => {
-    if (!runId || !shouldRevealTraceRef.current) return;
-    shouldRevealTraceRef.current = false;
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    traceRef.current?.scrollIntoView({
-      block: 'nearest',
-      behavior: reduceMotion ? 'auto' : 'smooth',
-    });
-  }, [runId]);
+  const eventGroupName = useId();
 
   const applyDraftUpdate = (patch: Partial<SimulationConfigDraft>) => {
     const nextDraft: SimulationConfigDraft = {
@@ -359,231 +367,429 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
     };
 
     const dataModel = context.dataContext.dataModel;
-    const baseState = dataModel.get<Record<string, unknown>>(statePath);
-    if (isRecord(baseState?.config)) {
+    if (hasConfigControls) {
       dataModel.set(`${statePath}/config`, nextDraft);
-    } else if (isRecord(baseState?.draft)) {
-      dataModel.set(`${statePath}/draft`, nextDraft);
-    } else {
-      dataModel.set(`${statePath}/config`, nextDraft);
+      dataModel.set(`${statePath}/notes`, nextDraft.learnerNotes);
+      callbacks.onDraftChange(surfaceId, {
+        config: nextDraft as unknown as Record<string, unknown>,
+        notes: nextDraft.learnerNotes,
+      });
+    } else if (patch.learnerNotes !== undefined) {
+      dataModel.set(`${statePath}/notes`, patch.learnerNotes);
+      callbacks.onDraftChange(surfaceId, {
+        notes: patch.learnerNotes,
+      });
     }
-
-    callbacks.onDraftChange(surfaceId, {
-      config: nextDraft as unknown as Record<string, unknown>,
-    });
   };
 
-  const handleRunSimulation = async () => {
-    if (isRunningRpc) return;
+  const handleStepMachine = async () => {
+    if (isStepping || !machine || machine.isTerminal) return;
     setRpcError(null);
-    setIsRunningRpc(true);
-    shouldRevealTraceRef.current = true;
+    setIsStepping(true);
     try {
-      await callbacks.onRunSimulation(surfaceId, draft);
-      setRulesUsed(draft);
+      const chosen = availableEvents.find((e) => e.id === selectedEventId);
+      const action = chosen?.kind === 'fault' ? 'inject' : 'step';
+      if (callbacks.onStepSimulation) {
+        await callbacks.onStepSimulation(surfaceId, {
+          action,
+          ...(selectedEventId ? { event: selectedEventId } : {}),
+        });
+      }
     } catch (err) {
-      shouldRevealTraceRef.current = false;
+      setRpcError(err instanceof Error ? err.message : 'Simulation step failed');
+    } finally {
+      setIsStepping(false);
+    }
+  };
+
+  const handleResetMachine = async () => {
+    if (isStepping) return;
+    setRpcError(null);
+    setIsStepping(true);
+    try {
+      if (callbacks.onStepSimulation) {
+        await callbacks.onStepSimulation(surfaceId, { action: 'reset' });
+      }
+    } catch (err) {
+      setRpcError(err instanceof Error ? err.message : 'Simulation reset failed');
+    } finally {
+      setIsStepping(false);
+    }
+  };
+
+  const handleRunHookConfig = async () => {
+    if (isStepping) return;
+    setRpcError(null);
+    setIsStepping(true);
+    try {
+      if (callbacks.onStepSimulation) {
+        await callbacks.onStepSimulation(surfaceId, {
+          action: 'run_config',
+          config: draft,
+        });
+      } else {
+        await callbacks.onRunSimulation(surfaceId, draft);
+      }
+    } catch (err) {
       setRpcError(err instanceof Error ? err.message : 'Simulation RPC failed');
     } finally {
-      setIsRunningRpc(false);
+      setIsStepping(false);
     }
   };
 
   const handleReviewCheckpoint = () => {
+    const lastSubmissionId =
+      machine?.lastSubmissionId ?? runResult?.lastSubmissionId ?? makeSubmissionId('sim_chk');
     callbacks.onTriggerCheckpoint({
       name: 'review_simulation_checkpoint',
       surfaceId,
       sourceComponentId: context.componentModel.id,
-      submissionId: makeSubmissionId('sim_chk'),
+      submissionId: lastSubmissionId,
       context: {
-        config: draft,
-        lastResult: runResult ?? null,
+        archetype,
+        currentState: machine?.currentState ?? null,
+        verdict: machine?.verdict ?? runResult?.policyVerdict ?? null,
+        stepCount: machine?.stepCount ?? 0,
+        notes: draft.learnerNotes,
       },
     });
   };
 
+  const variableEntries = machine?.variables ? Object.entries(machine.variables) : [];
+
   return (
-    <div className="@container flex flex-col gap-6">
-      <div>
-        <p className="max-w-[65ch] text-ui text-ink-muted wrap-anywhere">{scenarioSummary}</p>
-        <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3 @md:gap-x-12">
-          {[
-            ['Customer', customerName.replace(/\s*\(cust_[^)]*\)\s*$/, '')],
-            ['Refund asked for', usd(refundAmountUsd)],
-            ['Policy limit', usd(policyLimitUsd)],
-          ].map(([term, value]) => (
-            <div key={term} className="min-w-0">
-              <dt className="text-note text-ink-faint">{term}</dt>
-              <dd className="text-body font-medium wrap-anywhere">{value}</dd>
-            </div>
-          ))}
-        </dl>
+    <div className="@container flex flex-col gap-6" data-testid="simulation-lab-widget">
+      {/* Header + Archetype & $0 Deterministic Badge */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            data-testid="simulation-archetype-badge"
+            className="rounded-full border border-line bg-raised px-2.5 py-0.5 text-note font-medium text-accent"
+          >
+            {ARCHETYPE_LABELS[archetype]}
+          </span>
+          <span
+            data-testid="deterministic-zero-cost-badge"
+            className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-note text-ok"
+          >
+            $0 tokens · Deterministic v{tableVersion}
+          </span>
+        </div>
+        <h3 className="text-lead leading-snug font-medium text-ink">{title}</h3>
+        {scenarioSummary && (
+          <p className="max-w-[65ch] text-ui text-ink-muted wrap-anywhere">{scenarioSummary}</p>
+        )}
       </div>
 
       <TutorNote state={simState} />
 
-      <div>
-        <h3 className="text-body font-medium">Set the rules</h3>
-        {/* Same order as the trace below. */}
-        <div className="panel mt-3 divide-y divide-line text-ui">
-          <Rule
-            label="Verify the customer first"
-            effect={
-              <>
-                Blocks <Code>lookup_order</Code> and <Code>process_refund</Code> until{' '}
-                <Code>get_customer</Code> has run.
-              </>
-            }
-            checked={draft.requireIdentityGate}
-            onSelect={(checked) => applyDraftUpdate({ requireIdentityGate: checked })}
-            className="flex cursor-pointer items-start gap-3 px-5 py-4"
-          />
-
-          <Rule
-            label="Clean up order data"
-            effect={
-              <>
-                A <Code>PostToolUse</Code> hook turns raw values like{' '}
-                <Code>created_at: 1766448000</Code> and <Code>status_code: 3</Code> into something
-                the model can read.
-              </>
-            }
-            checked={draft.postToolUseNormalize}
-            onSelect={(checked) => applyDraftUpdate({ postToolUseNormalize: checked })}
-            className="flex cursor-pointer items-start gap-3 px-5 py-4"
-          />
-
-          <div className="px-5 py-4">
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-medium">
-              <label htmlFor={`${surfaceId}-threshold`}>When a refund is over $</label>
-              <RefundLimitField
-                id={`${surfaceId}-threshold`}
-                value={draft.refundThresholdUsd}
-                onCommit={(limit) => applyDraftUpdate({ refundThresholdUsd: limit })}
-              />
+      {/* Declarative State Machine Controls (ALL 5 archetypes) */}
+      {machine && (
+        <section
+          aria-label="Declarative state machine"
+          data-testid="simulation-machine-panel"
+          className="panel space-y-4 p-5"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <p className="text-note text-ink-faint">Current state</p>
+              <p
+                data-testid="simulation-current-state"
+                data-state-id={machine.currentState}
+                className="text-body font-medium text-ink"
+              >
+                {machine.currentStateLabel}
+              </p>
             </div>
-            <div
-              role="radiogroup"
-              aria-label={`When a refund is over ${usd(draft.refundThresholdUsd)}`}
-              className="mt-3 grid gap-2 @2xl:grid-cols-3"
-            >
-              {REFUND_ACTIONS.map(({ value, label, effect }) => (
-                <Rule
-                  key={value}
-                  type="radio"
-                  name={`${surfaceId}-action`}
-                  label={label}
-                  effect={effect}
-                  checked={draft.preToolUseAction === value}
-                  onSelect={() => applyDraftUpdate({ preToolUseAction: value })}
-                  className="choice"
-                />
-              ))}
-            </div>
+            <p className="text-note text-ink-faint tabular-nums" data-testid="simulation-step-count">
+              Steps: {machine.stepCount}
+            </p>
           </div>
 
-          <div className="px-5 py-4">
-            <fieldset>
-              <legend className="font-medium">Send with the handoff</legend>
-              <div className="mt-2.5 flex flex-wrap gap-x-7 gap-y-3">
-                {HANDOFF_FIELDS.map(([key, label]) => (
-                  <label key={key} className="flex cursor-pointer items-center gap-2.5">
+          <p
+            role="status"
+            data-testid="simulation-verdict"
+            className={`text-ui ${
+              machine.isTerminal ? (machine.passed ? 'text-ok' : 'text-warn') : 'text-ink-muted'
+            }`}
+          >
+            {machine.verdict}
+          </p>
+
+          {variableEntries.length > 0 && (
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-line pt-3 @md:grid-cols-3">
+              {variableEntries.map(([k, v]) => (
+                <div key={k} className="min-w-0">
+                  <dt className="truncate font-mono text-note text-ink-faint">{k}</dt>
+                  <dd className="truncate font-mono text-ui text-ink">
+                    {v === null || v === undefined ? '—' : String(v)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
+          {availableEvents.length > 0 && (
+            <fieldset className="space-y-2 border-t border-line pt-4">
+              <legend className="text-ui font-medium text-ink">Next transition event</legend>
+              <div className="grid gap-2">
+                {availableEvents.map((ev) => (
+                  <label
+                    key={ev.id}
+                    className="choice"
+                    data-testid={`sim-event-${ev.id}`}
+                  >
                     <input
-                      type="checkbox"
-                      checked={draft.handoffFields[key]}
-                      onChange={(e) =>
-                        applyDraftUpdate({
-                          handoffFields: {
-                            ...draft.handoffFields,
-                            [key]: e.target.checked,
-                          },
-                        })
-                      }
+                      type="radio"
+                      name={eventGroupName}
+                      value={ev.id}
+                      checked={selectedEventId === ev.id}
+                      onChange={() => setSelectedEventId(ev.id)}
                     />
-                    {label}
+                    <span className="min-w-0 flex-1 text-ui">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-ink">{ev.label}</span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-note ${
+                            ev.kind === 'fault'
+                              ? 'bg-raised text-bad'
+                              : ev.kind === 'branch'
+                                ? 'bg-raised text-warn'
+                                : 'bg-raised text-ok'
+                          }`}
+                        >
+                          {ev.kind === 'fault' ? 'Fault injection' : ev.kind === 'branch' ? 'Branch' : 'Next step'}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 block text-note text-ink-muted">
+                        {ev.description}
+                      </span>
+                    </span>
                   </label>
                 ))}
               </div>
             </fieldset>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-        {/* aria-disabled, not disabled: a run takes milliseconds and must not drop keyboard focus. */}
-        <button
-          type="button"
-          onClick={handleRunSimulation}
-          aria-disabled={isRunningRpc}
-          className="btn-primary"
-        >
-          {isRunningRpc ? 'Running…' : runResult ? 'Run again' : 'Run the agent'}
-        </button>
-        <p role="status" className="min-w-0 flex-1 basis-64 text-ui text-ink-muted">
-          {runResult && (
-            <>
-              {/* Changes on every run, so an identical score is still announced. */}
-              <span className="sr-only">Run {runResult.runCount}: </span>
-              <span className={`font-medium ${runResult.passed ? 'text-ok' : 'text-ink'}`}>
-                {runResult.score} of {runResult.maxScore} checks passed.
-              </span>{' '}
-              {describeOutcome(runResult, usd(refundAmountUsd))}
-              {isOutOfDate && ' This is from your old rules. Run it again.'}
-            </>
           )}
-        </p>
-      </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => void handleStepMachine()}
+              disabled={isStepping || machine.isTerminal || availableEvents.length === 0}
+              data-testid="sim-step-button"
+              className="btn-primary"
+            >
+              {isStepping ? 'Stepping…' : 'Step simulation ($0)'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleResetMachine()}
+              disabled={isStepping || (machine.stepCount === 0 && machine.trace.length === 0)}
+              data-testid="sim-reset-button"
+              className="btn-secondary gap-1.5"
+            >
+              <RotateCcw aria-hidden="true" className="size-4" />
+              Reset
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Declarative Trace Timeline */}
+      {machine && machine.trace.length > 0 && (
+        <section aria-label="Simulation trace timeline" className="space-y-2">
+          <h4 className="text-ui font-medium text-ink">Trace timeline</h4>
+          <ol
+            ref={traceRef}
+            data-testid="simulation-trace-timeline"
+            className="panel divide-y divide-line"
+          >
+            {machine.trace.map((entry) => {
+              const isHighlighted = highlightStepIndex === entry.stepIndex;
+              return (
+                <li
+                  key={`${entry.stepIndex}-${entry.event}`}
+                  data-testid={`sim-trace-step-${entry.stepIndex}`}
+                  className="relative flex gap-3 px-5 py-4 text-ui"
+                >
+                  {isHighlighted && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-accent"
+                    />
+                  )}
+                  <span aria-hidden="true" className="mt-px grid size-5 shrink-0 place-items-center">
+                    {entry.passed ? (
+                      <Check className="size-5 text-ok" />
+                    ) : (
+                      <X className="size-5 text-bad" />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <span className="font-mono text-note text-ink-faint">
+                        #{entry.stepIndex + 1}
+                      </span>
+                      <span className="font-medium text-ink">
+                        <Code>{entry.fromState}</Code> → <Code>{entry.toState}</Code>
+                      </span>
+                      <span className="text-note text-accent">{entry.outcome}</span>
+                    </p>
+                    <p className="mt-1 text-ink-muted wrap-anywhere">
+                      <InlineText text={entry.summary} />
+                    </p>
+                    <details className="mt-1">
+                      <summary className="w-fit text-note text-ink-faint hover:text-ink">
+                        Details
+                      </summary>
+                      <p className="mt-1 text-note text-ink-muted wrap-anywhere">{entry.detail}</p>
+                    </details>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+
+      {/* Exercise 1 Hook Lifecycle Policy Rules (hook_lifecycle archetype with config) */}
+      {hasConfigControls && (
+        <section aria-label="Hook policy rules" className="space-y-3">
+          <h4 className="text-body font-medium text-ink">Configure hook policy rules</h4>
+          <div className="panel divide-y divide-line text-ui">
+            <Rule
+              label="Verify the customer first"
+              effect={
+                <>
+                  Blocks <Code>lookup_order</Code> and <Code>process_refund</Code> until{' '}
+                  <Code>get_customer</Code> has run.
+                </>
+              }
+              checked={draft.requireIdentityGate}
+              onSelect={(checked) => applyDraftUpdate({ requireIdentityGate: checked })}
+              className="flex cursor-pointer items-start gap-3 px-5 py-4"
+            />
+            <Rule
+              label="Clean up order data (PostToolUse)"
+              effect={
+                <>
+                  Normalizes raw <Code>created_at: 1766448000</Code> and <Code>status_code: 3</Code>{' '}
+                  before Claude reasons.
+                </>
+              }
+              checked={draft.postToolUseNormalize}
+              onSelect={(checked) => applyDraftUpdate({ postToolUseNormalize: checked })}
+              className="flex cursor-pointer items-start gap-3 px-5 py-4"
+            />
+            <div className="px-5 py-4">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-medium">
+                <label htmlFor={`${surfaceId}-threshold`}>When a refund is over $</label>
+                <RefundLimitField
+                  id={`${surfaceId}-threshold`}
+                  value={draft.refundThresholdUsd}
+                  onCommit={(limit) => applyDraftUpdate({ refundThresholdUsd: limit })}
+                />
+              </div>
+              <div
+                role="radiogroup"
+                aria-label={`When a refund is over ${usd(draft.refundThresholdUsd)}`}
+                className="mt-3 grid gap-2 @2xl:grid-cols-3"
+              >
+                {REFUND_ACTIONS.map(({ value, label, effect }) => (
+                  <Rule
+                    key={value}
+                    type="radio"
+                    name={`${surfaceId}-action`}
+                    label={label}
+                    effect={effect}
+                    checked={draft.preToolUseAction === value}
+                    onSelect={() => applyDraftUpdate({ preToolUseAction: value })}
+                    className="choice"
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="px-5 py-4">
+              <fieldset>
+                <legend className="font-medium">Send with the handoff</legend>
+                <div className="mt-2.5 flex flex-wrap gap-x-7 gap-y-3">
+                  {HANDOFF_FIELDS.map(([key, label]) => (
+                    <label key={key} className="flex cursor-pointer items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={draft.handoffFields[key]}
+                        onChange={(e) =>
+                          applyDraftUpdate({
+                            handoffFields: {
+                              ...draft.handoffFields,
+                              [key]: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void handleRunHookConfig()}
+            disabled={isStepping}
+            data-testid="sim-run-config-button"
+            className="btn-secondary"
+          >
+            {isStepping ? 'Running…' : 'Evaluate hook rules ($0)'}
+          </button>
+
+          {runResult && (
+            <ol className="panel divide-y divide-line" aria-label="Hook evaluation trace">
+              {runResult.steps.map((step) => (
+                <TraceStep
+                  key={`${runResult.runCount}-${step.stepIndex}`}
+                  step={step}
+                  isPointedAt={highlightStepIndex === step.stepIndex}
+                />
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
 
       {rpcError && (
         <WidgetError detail={rpcError}>
-          The run didn’t finish. Your rules are still here, so try again.
+          The simulation step did not finish. Your rules and notes are still saved.
         </WidgetError>
       )}
 
-      {runResult && (
-        <ol
-          ref={traceRef}
-          role="list"
-          aria-label="What the agent did"
-          className="panel scroll-mb-6 divide-y divide-line"
+      {/* Learner Notes Draft (optimistically synced at $0 across tabs & devices) */}
+      <div>
+        <label htmlFor={`${surfaceId}-notes`} className="text-ui font-medium text-ink">
+          Your lab notes (autosaved locally & synced at $0)
+        </label>
+        <textarea
+          id={`${surfaceId}-notes`}
+          data-testid="learner-notes"
+          rows={3}
+          maxLength={2000}
+          value={draft.learnerNotes}
+          onChange={(e) => applyDraftUpdate({ learnerNotes: e.target.value })}
+          placeholder="Record your observations, invariants, or questions…"
+          className="field mt-2 block min-h-20 w-full resize-y"
+        />
+        <button
+          type="button"
+          onClick={handleReviewCheckpoint}
+          disabled={callbacks.isTutorStreaming}
+          data-testid="sim-review-with-tutor"
+          className="btn-secondary mt-3"
         >
-          {runResult.steps.map((step) => (
-            // A new run closes every "Why" again, so the learner reads the result first.
-            <TraceStep
-              key={`${runResult.runCount}-${step.stepIndex}`}
-              step={step}
-              isPointedAt={highlightStepIndex === step.stepIndex}
-            />
-          ))}
-        </ol>
-      )}
-
-      {(runResult || hadNotes) && (
-        <div>
-          <label htmlFor={`${surfaceId}-notes`} className="text-ui font-medium">
-            {runResult?.passed
-              ? 'How would you explain this to a teammate?'
-              : 'What would you change, and why?'}
-          </label>
-          <textarea
-            id={`${surfaceId}-notes`}
-            data-testid="learner-notes"
-            rows={3}
-            maxLength={1000}
-            value={draft.learnerNotes}
-            onChange={(e) => applyDraftUpdate({ learnerNotes: e.target.value })}
-            className="field mt-2 block field-sizing-content min-h-20 w-full resize-y"
-          />
-          <button
-            type="button"
-            onClick={handleReviewCheckpoint}
-            disabled={callbacks.isTutorStreaming}
-            className="btn-secondary mt-3"
-          >
-            Review with tutor
-          </button>
-        </div>
-      )}
+          Review with tutor
+        </button>
+      </div>
 
       <Sources indices={simState?.citations} />
     </div>

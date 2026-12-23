@@ -12,7 +12,26 @@ import type {
 export interface WidgetCallbacksValue {
   onDraftChange: (surfaceId: string, draftPatch: Record<string, unknown>) => void;
   onRunSimulation: (surfaceId: string, config: SimulationConfigDraft) => Promise<void> | void;
-  onSubmitConceptCheck: (surfaceId: string, selectedOptionId: string) => Promise<void> | void;
+  onStepSimulation?: (
+    surfaceId: string,
+    args: {
+      action: 'step' | 'inject' | 'reset' | 'run_config';
+      event?: string;
+      config?: SimulationConfigDraft;
+    }
+  ) => Promise<void> | void;
+  onSubmitConceptCheck: (
+    surfaceId: string,
+    selected: string | string[]
+  ) => Promise<void> | void;
+  onCommitScenarioStage?: (
+    surfaceId: string,
+    args: { stageId: string; choiceId: string }
+  ) => Promise<void> | void;
+  onAskTutorAboutElement?: (
+    prompt: string,
+    context: Record<string, unknown>
+  ) => void;
   onTriggerCheckpoint: (event: WidgetActionEvent) => void;
   isTutorStreaming: boolean;
   citations?: CitationRecord[];
@@ -138,19 +157,30 @@ function diagnosticText(item: unknown): string {
   return String(item);
 }
 
-/** What the tutor wrote onto this widget with patch_widget. */
+/** What the tutor wrote onto this widget with allowlisted patch_widget fields. */
 export function TutorNote({ state }: { state: Record<string, unknown> | undefined }) {
   const annotation = typeof state?.tutorAnnotation === 'string' ? state.tutorAnnotation : '';
+  const explanationNote =
+    typeof state?.explanationNote === 'string' ? state.explanationNote : '';
   const hint = typeof state?.hint === 'string' ? state.hint : '';
   const diagnostics = Array.isArray(state?.diagnostics) ? state.diagnostics : [];
-  if (!annotation && !hint && diagnostics.length === 0) return null;
+  if (!annotation && !explanationNote && !hint && diagnostics.length === 0) return null;
 
   return (
-    <aside aria-label="Note from your tutor" className="border-l-2 border-accent pl-4 text-ui">
-      <p className="font-medium">From your tutor</p>
+    <section
+      aria-label="Note from your tutor"
+      data-testid="tutor-widget-note"
+      className="border-l-2 border-accent pl-4 text-ui"
+    >
+      <p className="font-medium text-ink">From your tutor</p>
       {annotation && (
         <p className="mt-1 text-ink-muted">
           <InlineText text={annotation} />
+        </p>
+      )}
+      {explanationNote && (
+        <p className="mt-1 text-ink-muted">
+          <InlineText text={explanationNote} />
         </p>
       )}
       {diagnostics.length > 0 && (
@@ -167,7 +197,7 @@ export function TutorNote({ state }: { state: Record<string, unknown> | undefine
           <span className="font-medium text-ink">Hint:</span> <InlineText text={hint} />
         </p>
       )}
-    </aside>
+    </section>
   );
 }
 

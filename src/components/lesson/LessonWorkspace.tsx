@@ -269,7 +269,9 @@ const STAGE_LABELS: Record<WidgetKind, string> = {
   simulation_lab: 'Lab',
   config_inspector: 'Config',
   architecture_diagram: 'Diagram',
+  scenario_walkthrough: 'Scenario',
   concept_check: 'Concept Check',
+  debrief_summary: 'Debrief',
 };
 
 /** Drops syllabus codes: "Topic 1.3 · Lesson 3: [Ex 1 A2UI Lab] Agent w/ Hooks" becomes "Agent with Hooks". */
@@ -732,8 +734,11 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
   );
 
   const handleSubmitConceptCheck = useCallback(
-    async (surfaceId: string, selectedOptionId: string) => {
-      await callRpc(surfaceId, 'checkConceptAnswer', { selectedOptionId });
+    async (surfaceId: string, selected: string | string[]) => {
+      const args = Array.isArray(selected)
+        ? { selectedOptionIds: selected, selectedOptionId: selected[0] ?? '' }
+        : { selectedOptionId: selected };
+      await callRpc(surfaceId, 'checkConceptAnswer', args);
     },
     [callRpc],
   );

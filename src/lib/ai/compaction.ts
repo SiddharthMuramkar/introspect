@@ -1,4 +1,9 @@
 import type { UIMessage } from 'ai';
+import {
+  isForbiddenSecretKey,
+  redactSecretsDeep,
+  scrubSecretText,
+} from '@/lib/a2ui/redaction';
 import type { PublicLessonDTO } from '@/lib/content/projections';
 import type {
   CitationRecord,
@@ -12,53 +17,48 @@ import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
 import { getServerClock } from '@/lib/testing/adapters';
 import { TUTOR_MAX_INPUT_TOKENS } from './lithosai';
 
-const FORBIDDEN_PERSIST_KEYS = new Set([
+const FORBIDDEN_REASONING_KEYS = new Set([
   'reasoning',
   'reasoning_content',
   'reasoningtext',
   'thinking',
-  'answerkey',
-  'answer_key',
-  'correctoptionid',
-  'correct_option_id',
-  'correctoptionids',
-  'correct_option_ids',
-  'rationale',
-  'rationales',
-  'per_option_rationales',
-  'peroptionrationales',
-  'serversecrets',
-  'server_secrets',
-  'server_only',
-  'serveronly',
-  'distractor_flaw_type',
-  'distractorflawtype',
-  'flaw_type',
-  'flawtype',
 ]);
 
-export function stripSecretsAndReasoningDeep<T>(value: T): T {
-  if (value === null || value === undefined || typeof value !== 'object') {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => stripSecretsAndReasoningDeep(item)) as unknown as T;
-  }
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    if (FORBIDDEN_PERSIST_KEYS.has(k.toLowerCase())) continue;
-    out[k] = stripSecretsAndReasoningDeep(v);
-  }
-  return out as T;
+export function stripSecretsAndReasoningDeep<T>(
+  value: T,
+  knownSecretLiterals: readonly string[] = []
+): T {
+  const walk = (node: unknown): unknown => {
+    if (node === null || node === undefined) return node;
+    if (typeof node === 'string') {
+      return scrubSecretText(node, knownSecretLiterals);
+    }
+    if (typeof node !== 'object') return node;
+    if (Array.isArray(node)) {
+      return node.map((item) => walk(item));
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      const lower = k.toLowerCase();
+      if (FORBIDDEN_REASONING_KEYS.has(lower) || isForbiddenSecretKey(k)) continue;
+      out[k] = walk(v);
+    }
+    return out;
+  };
+  return walk(value) as T;
 }
 
 /**
  * Sanitizes a single UIMessage for TEXT persistence in Neon `messages.message_text`:
  * - Strips ALL raw reasoning parts/fields (`reasoning`, `reasoning_content`, `thinking`, `reasoningText`)
  * - Strips ALL unpaired/incomplete tool calls
- * - Strips ALL secret grading fields (`answerKey`, `rationale`, `correctOptionId`, `serverSecrets`)
+ * - Strips ALL secret grading fields (`answerKey`, `rationale`, `correctOptionId`, `flawType`, `serverSecrets`, etc.)
+ * - Scrubs secret text patterns & known secret literals from text/error parts
  */
-export function sanitizeMessageForPersistence(msg: UIMessage): UIMessage | null {
+export function sanitizeMessageForPersistence(
+  msg: UIMessage,
+  knownSecretLiterals: readonly string[] = []
+): UIMessage | null {
   if (!msg || (msg.role !== 'user' && msg.role !== 'assistant')) return null;
   const rawParts = Array.isArray(msg.parts) ? msg.parts : [];
   const cleanParts: UIMessage['parts'] = [];
@@ -83,7 +83,7 @@ export function sanitizeMessageForPersistence(msg: UIMessage): UIMessage | null 
     if (type.startsWith('tool-') || type === 'dynamic-tool') {
       const state = p.state;
       if (state === 'output-available' || state === 'output-error' || state === 'output-denied') {
-        const sanitizedToolPart = stripSecretsAndReasoningDeep(p);
+        const sanitizedToolPart = stripSecretsAndReasoningDeep(p, knownSecretLiterals);
         cleanParts.push(sanitizedToolPart as unknown as UIMessage['parts'][number]);
       }
       continue;
@@ -91,13 +91,20 @@ export function sanitizeMessageForPersistence(msg: UIMessage): UIMessage | null 
 
     if (type === 'text') {
       if (typeof p.text === 'string' && p.text.length > 0) {
-        cleanParts.push({ type: 'text', text: p.text });
+        const cleanText = scrubSecretText(p.text, knownSecretLiterals);
+        if (cleanText.length > 0) {
+          cleanParts.push({ type: 'text', text: cleanText });
+        }
       }
       continue;
     }
 
     if (type === 'data-a2ui' || type === 'data-widget-fallback') {
-      cleanParts.push(stripSecretsAndReasoningDeep(part));
+      const redactedPart = redactSecretsDeep(
+        stripSecretsAndReasoningDeep(part, knownSecretLiterals),
+        { scrubStrings: true, knownSecretLiterals }
+      );
+      cleanParts.push(redactedPart);
     }
   }
 
@@ -199,6 +206,12 @@ ${beatsOutline}
 - NEVER write raw external URLs (no http:// or https:// links) in your prose. The UI renders [n] handles as verified clickable citations.
 - Call search_docs whenever the learner asks about an exact CLI flag, SDK symbol, config key, or rule absent from the loaded sources below.
 - If a claim, flag, or API cannot be verified in loaded sources or search_docs results, state honestly that it cannot be verified in official CCA-F documentation—NEVER guess or fabricate flags, symbols, or URLs.
+
+## Interactive Widgets & Stage Rules
+- Emit Interactive Widgets exclusively via the five typed server-compiled tools: open_simulation_lab (Stage), open_architecture_diagram (Stage), open_config_inspector (Stage), open_scenario_walkthrough (Stage), and open_concept_check (Inline, ungraded & excluded from Mastery; max 1 per turn).
+- NEVER echo ConceptCheck answer keys, correctOptionId, or rationales in prose before the learner submits.
+- Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote, highlightStepIndex). NEVER attempt to overwrite learner-owned files, notes, selections, or active tabs.
+- If a widget tool returns retryAllowed=true, fix the validation error and retry ONCE. If fallbackActivated=true, continue clearly in grounded prose with [n] citations.
 
 ## Pure Documentation Lookup & §17 Out-of-Scope Boundary Rules
 - When the learner asks a pure documentation lookup question (using search_docs) or an exam-scope question without asking for an interactive exercise, answer in concise grounded prose with [n] citations and ZERO unsolicited Interactive Widgets.
@@ -365,11 +378,6 @@ export interface CompactedPromptResult {
 /**
  * Projects input token count and compacts ONLY the model prompt (NEVER Neon history)
  * when projected tokens exceed `maxInputTokens` (default 32,768).
- *
- * Invariants:
- * 1. `immutableSystemPrompt` is preserved byte-identically for LithosAI prefix caching.
- * 2. When compacting, maintains a versioned `CompactionSummary` + recent complete turns.
- * 3. Dynamic live state (`[LIVE_LESSON_CONTEXT]`) is appended strictly at the tail of the latest user turn.
  */
 export function buildCompactedPromptContext(params: {
   immutableSystemPrompt: string;
@@ -411,8 +419,6 @@ export function buildCompactedPromptContext(params: {
     };
   }
 
-  // Compaction required: keep the current user turn intact + as many recent complete turns as fit.
-  // Identify the active user message at the tail (either pendingUserMessage or last committed user msg on retry).
   let activeUserMessage: UIMessage | null = params.pendingUserMessage;
   let historyRows = [...params.committedMessages];
   if (!activeUserMessage && historyRows.length > 0 && historyRows[historyRows.length - 1].role === 'user') {
@@ -420,7 +426,6 @@ export function buildCompactedPromptContext(params: {
     historyRows = historyRows.slice(0, -1);
   }
 
-  // Group prior committed history into complete turns (user + assistant pairs)
   const completePairs: StoredMessageRow[][] = [];
   let idx = 0;
   while (idx < historyRows.length) {
@@ -435,7 +440,6 @@ export function buildCompactedPromptContext(params: {
     }
   }
 
-  // Try keeping up to 2 recent complete turns, stepping down to 1 or 0 if needed to fit strictly <= maxInputTokens
   const candidateKeepCounts = [2, 1, 0];
   let chosenSummary: CompactionSummary | null = null;
   let chosenMessages: UIMessage[] = [];
@@ -479,8 +483,6 @@ export function buildCompactedPromptContext(params: {
     }
   }
 
-  // If the single remaining active user message STILL pushes projected input over maxInputTokens,
-  // trim only its excess text in the prompt copy (never mutating Neon storage!) to respect 32,768 strictly.
   if (chosenTokens > maxInputTokens && chosenMessages.length > 0) {
     const availableForLast = Math.max(
       256,
