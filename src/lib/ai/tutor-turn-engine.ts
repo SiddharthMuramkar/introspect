@@ -650,7 +650,7 @@ export async function runProductionTutorTurn(
         // 1. open_config_inspector (Stage)
         open_config_inspector: tool({
           description:
-            'Open a persistent Stage ConfigInspector widget displaying multi-file Claude Code / Agent SDK / MCP configuration tabs.',
+            'Open a persistent Stage ConfigInspector widget displaying editable multi-file tabs across all 7 CCA-F configuration formats (claude_md, rules_md, mcp_json, claude_json/settings_json, hooks_json, review_md, tool_schema_json) with optional reference files for deterministic $0 validation and diffing.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             title: z.string().min(2).max(120),
@@ -663,6 +663,7 @@ export async function runProductionTutorTurn(
                 'mcp_json',
                 'claude_md',
                 'rules_md',
+                'claude_json',
                 'hooks_json',
                 'settings_json',
                 'review_md',
@@ -674,11 +675,25 @@ export async function runProductionTutorTurn(
                 z.object({
                   id: z.string().min(1).max(48),
                   label: z.string().min(1).max(80),
+                  path: z.string().min(1).max(160).optional(),
                   fileKind: z
                     .enum([
                       'mcp_json',
                       'claude_md',
                       'rules_md',
+                      'claude_json',
+                      'hooks_json',
+                      'settings_json',
+                      'review_md',
+                      'tool_schema_json',
+                    ])
+                    .optional(),
+                  format: z
+                    .enum([
+                      'mcp_json',
+                      'claude_md',
+                      'rules_md',
+                      'claude_json',
                       'hooks_json',
                       'settings_json',
                       'review_md',
@@ -687,15 +702,19 @@ export async function runProductionTutorTurn(
                     .optional(),
                   language: z
                     .enum(['json', 'markdown', 'yaml', 'typescript', 'python'])
-                    .default('json'),
-                  content: z.string().min(1).max(8000),
+                    .optional(),
+                  content: z.string().min(1).max(12000),
+                  referenceContent: z.string().max(12000).optional(),
                   summary: z.string().max(300).optional(),
                 })
               )
               .min(1)
-              .max(8),
+              .max(10),
+            referenceFiles: z.record(z.string(), z.string().max(12000)).optional(),
             activeTab: z.string().max(48).optional(),
+            activeFileId: z.string().max(48).optional(),
             tutorAnnotation: z.string().max(600).optional(),
+            hint: z.string().max(500).optional(),
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
@@ -711,12 +730,16 @@ export async function runProductionTutorTurn(
               const compiled = compileConfigInspectorSurface({
                 surfaceId: input.surfaceId,
                 useStagePrefix: true,
+                sessionId,
                 title: input.title,
                 subtitle: input.subtitle,
                 configFormat: input.configFormat,
                 tabs: input.tabs,
+                referenceFiles: input.referenceFiles,
                 activeTab: input.activeTab,
+                activeFileId: input.activeFileId,
                 tutorAnnotation: input.tutorAnnotation,
+                hint: input.hint,
                 citations: input.citations,
               });
 
@@ -962,7 +985,7 @@ export async function runProductionTutorTurn(
         // 4. open_scenario_walkthrough (Stage)
         open_scenario_walkthrough: tool({
           description:
-            'Open a persistent Stage ScenarioWalkthrough widget with authored branching decision stages and deterministic consequences.',
+            'Open a persistent Stage ScenarioWalkthrough widget with multi-stage authored branching enterprise decisions, deterministic consequences, trade-off notes, and risk levels.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             scenarioId: z.string().min(1).max(60).optional(),
@@ -970,25 +993,47 @@ export async function runProductionTutorTurn(
             subtitle: z.string().max(240).optional(),
             stages: z
               .array(
-                z.object({
-                  stageId: z.string().min(1).max(48),
-                  promptMarkdown: z.string().min(5).max(1200),
-                  choices: z
-                    .array(
-                      z.object({
-                        choiceId: z.string().min(1).max(48),
-                        label: z.string().min(2).max(240),
-                        consequenceMarkdown: z.string().min(5).max(800),
-                        nextStageId: z.string().max(48).nullable().optional(),
-                      })
-                    )
-                    .min(2)
-                    .max(5),
-                })
+                z
+                  .object({
+                    stageId: z.string().min(1).max(48),
+                    title: z.string().min(1).max(120).optional(),
+                    prompt: z.string().min(5).max(1200).optional(),
+                    promptMarkdown: z.string().min(5).max(1200).optional(),
+                    contextNote: z.string().max(500).optional(),
+                    choices: z
+                      .array(
+                        z
+                          .object({
+                            choiceId: z.string().min(1).max(48),
+                            label: z.string().min(2).max(240),
+                            summary: z.string().max(320).optional(),
+                            consequence: z.string().min(5).max(800).optional(),
+                            consequenceMarkdown: z.string().min(5).max(800).optional(),
+                            tradeoffNote: z.string().max(500).optional(),
+                            riskLevel: z.enum(['low', 'medium', 'high']).optional(),
+                            citations: z
+                              .array(z.union([z.string().max(32), z.number().int().positive()]))
+                              .max(6)
+                              .optional(),
+                            nextStageId: z.string().max(48).nullable().optional(),
+                          })
+                          .refine(
+                            (c) => Boolean(c.consequence?.trim() || c.consequenceMarkdown?.trim()),
+                            { message: 'Each choice requires consequence or consequenceMarkdown' }
+                          )
+                      )
+                      .min(2)
+                      .max(5),
+                  })
+                  .refine((s) => Boolean(s.prompt?.trim() || s.promptMarkdown?.trim()), {
+                    message: 'Each stage requires prompt or promptMarkdown',
+                  })
               )
               .min(1)
               .max(10),
             tutorAnnotation: z.string().max(600).optional(),
+            explanationNote: z.string().max(600).optional(),
+            hint: z.string().max(500).optional(),
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
@@ -1003,11 +1048,14 @@ export async function runProductionTutorTurn(
             return executeWidgetWithSelfRepair('scenario_walkthrough', input.surfaceId, async () => {
               const compiled = compileScenarioWalkthroughSurface({
                 surfaceId: input.surfaceId,
+                sessionId,
                 scenarioId: input.scenarioId,
                 title: input.title,
                 subtitle: input.subtitle,
                 stages: input.stages,
                 tutorAnnotation: input.tutorAnnotation,
+                explanationNote: input.explanationNote,
+                hint: input.hint,
                 citations: input.citations,
               });
 
@@ -1164,7 +1212,13 @@ export async function runProductionTutorTurn(
               highlightLines: z
                 .union([z.record(z.string(), z.array(z.number().int().positive())), z.array(z.number().int().positive())])
                 .optional(),
-              referenceDiff: z.union([z.string().max(4000), z.record(z.string(), z.string().max(4000))]).optional(),
+              referenceDiff: z
+                .union([
+                  z.string().max(4000),
+                  z.record(z.string(), z.string().max(4000)),
+                  z.array(z.record(z.string(), z.unknown())).max(10),
+                ])
+                .optional(),
               citations: z.array(z.number().int().positive()).max(8).optional(),
               hint: z.string().max(500).optional(),
               activeTraceNodeIds: z.array(z.string().max(48)).max(12).optional(),
@@ -1191,8 +1245,11 @@ export async function runProductionTutorTurn(
               }
             }
 
+            const existing = await getProductionSurfaceInternal(sessionId, surfaceId);
+            const targetKind: WidgetKind = existing?.widgetKind ?? 'simulation_lab';
+
             const { allowed, rejectedLearnerFields, rejectedUnknownOrSecretFields } =
-              partitionTutorPatchFields(candidatePatch);
+              partitionTutorPatchFields(candidatePatch, existing?.widgetKind);
             const allRejected = [...rejectedLearnerFields, ...rejectedUnknownOrSecretFields];
 
             // Policy rejection when caller attempts to mutate ONLY learner-owned / forbidden fields
@@ -1205,9 +1262,6 @@ export async function runProductionTutorTurn(
               };
             }
 
-            const existing = await getProductionSurfaceInternal(sessionId, surfaceId);
-            const targetKind: WidgetKind = existing?.widgetKind ?? 'simulation_lab';
-
             return executeWidgetWithSelfRepair(targetKind, surfaceId, async () => {
               if (!existing) {
                 throw new Error(`Surface "${surfaceId}" does not exist in this session.`);
@@ -1216,6 +1270,7 @@ export async function runProductionTutorTurn(
               const { updateMessages, nextCreateSurfaceMessage, nextState, patchedFields } =
                 applyAllowlistedPatch(existing.publicSnapshot, allowed, {
                   ignoreForbidden: false,
+                  widgetKind: existing.widgetKind,
                 });
 
               const persisted = await updateProductionSurfaceTutorPatch({
