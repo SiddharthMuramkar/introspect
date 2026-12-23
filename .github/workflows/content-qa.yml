@@ -1,4 +1,4 @@
-name: Content QA Validator (Draft PR & Release Gates)
+name: Content QA Validator (Public PR & Protected Private Lane)
 
 on:
   pull_request:
@@ -10,17 +10,33 @@ on:
       - 'tests/content-qa/**'
       - '.github/workflows/content-qa.yml'
   workflow_dispatch:
+    inputs:
+      public_ref:
+        description: 'Trusted public repository ref containing content/ data to validate'
+        type: string
+        required: true
+        default: 'main'
+      private_ref:
+        description: 'Private introspect-content ref containing graded banks, approvals, and sample fingerprints'
+        type: string
+        required: true
+        default: 'main'
 
 permissions:
   contents: read
 
 jobs:
-  content-qa:
-    name: Draft PR Deterministic Content QA & Suite
+  # ============================================================================
+  # 1. Public Pull Request Job (100% Secret-Free — NEVER accesses private repo)
+  # ============================================================================
+  content-qa-public:
+    name: Public Draft PR Content QA (Secret-Free)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18.7-trixie
         env:
           POSTGRES_USER: introspect
           POSTGRES_PASSWORD: introspect
@@ -36,42 +52,24 @@ jobs:
     steps:
       - name: Checkout public repository
         uses: actions/checkout@v4
-
-      - name: Check whether private content deploy key is available
-        id: check-private-key
-        env:
-          HAS_KEY: ${{ secrets.CONTENT_DEPLOY_KEY != '' }}
-        run: |
-          if [ "${HAS_KEY}" = "true" ]; then
-            echo "has_private_key=true" >> "${GITHUB_OUTPUT}"
-            echo "Private content deploy key detected (read-only); will checkout introspect-content."
-          else
-            echo "has_private_key=false" >> "${GITHUB_OUTPUT}"
-            echo "CONTENT_DEPLOY_KEY unavailable (e.g. fork PR); running public QA & fixture validation."
-          fi
-
-      - name: Checkout private graded-content repository (read-only)
-        if: steps.check-private-key.outputs.has_private_key == 'true'
-        uses: actions/checkout@v4
         with:
-          repository: SiddharthMuramkar/introspect-content
-          ssh-key: ${{ secrets.CONTENT_DEPLOY_KEY }}
-          path: content-private
           persist-credentials: false
 
-      - name: Setup pnpm
+      - name: Setup pnpm (pinned)
         uses: pnpm/action-setup@v4
+        with:
+          version: '12.21.0'
 
-      - name: Setup Node.js
+      - name: Setup Node.js (pinned)
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '26.15.0'
           cache: 'pnpm'
 
-      - name: Install dependencies
+      - name: Install dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
-      - name: Validate public Milestone 1 fixture slice (always runs)
+      - name: Validate public Milestone 1 fixture slice
         run: |
           set -euo pipefail
           pnpm content:cli validate \
@@ -80,53 +78,168 @@ jobs:
             --out-json fixture-qa-report.json \
             --out-md fixture-qa-report.md
 
-      - name: Validate full Course & private graded-content bank (when available)
-        if: steps.check-private-key.outputs.has_private_key == 'true'
-        run: |
-          set -euo pipefail
-          if [ -f content/release-manifest.yaml ]; then
-            ARGS=(
-              validate
-              --public-dir content
-              --private-dir content-private
-              --json
-              --out-json content-qa-report.json
-              --out-md content-qa-report.md
-            )
-            if [ -f content-private/fingerprints/exam-guide-v1.2-samples.yaml ]; then
-              ARGS+=(--fingerprints-file content-private/fingerprints/exam-guide-v1.2-samples.yaml)
-            elif [ -f content-private/fingerprints/exam-guide-v1.2-samples.json ]; then
-              ARGS+=(--fingerprints-file content-private/fingerprints/exam-guide-v1.2-samples.json)
-            fi
-            pnpm content:cli "${ARGS[@]}"
-          else
-            echo "No content/release-manifest.yaml in public repo yet; skipped full-course validate."
-          fi
-
       - name: Run Content QA unit & real-Postgres integration test suite
         env:
           TEST_DATABASE_URL: postgresql://introspect:introspect@127.0.0.1:5439/introspect_test
         run: pnpm test tests/content-qa
 
-      - name: Publish QA summary to GitHub Step Summary
+      - name: Publish public fixture QA summary to GitHub Step Summary
         if: always()
         run: |
-          if [ -f content-qa-report.md ]; then
-            cat content-qa-report.md >> "${GITHUB_STEP_SUMMARY}"
-          fi
           if [ -f fixture-qa-report.md ]; then
             cat fixture-qa-report.md >> "${GITHUB_STEP_SUMMARY}"
           fi
 
-      - name: Upload Content QA report artifacts
+      - name: Upload public fixture QA report artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: content-qa-reports
+          name: public-fixture-qa-reports
           path: |
             fixture-qa-report.json
             fixture-qa-report.md
-            content-qa-report.json
-            content-qa-report.md
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ============================================================================
+  # 2. Private Graded-Content QA Lane (workflow_dispatch ONLY + staging env)
+  #    - Runs trusted validator code from workflow ref (never PR/content code!)
+  #    - Treats public_ref and private_ref strictly as immutable data inputs
+  #    - Verifies read-only deploy key & fails closed on missing prerequisites
+  #    - Emits ONLY --safe-aggregate-only metadata (zero stems/keys/rationales)
+  #    - SECURITY PREREQUISITE: Before running this lane with live private
+  #      credentials, remove any repository-level CONTENT_DEPLOY_KEY secret
+  #      and configure `staging` environment protection rules (required reviewers
+  #      + deployment branch policy) so only approved branches/actors can access
+  #      the environment-scoped read-only CONTENT_DEPLOY_KEY.
+  # ============================================================================
+  content-qa-private:
+    name: Private Graded-Content QA (Protected Staging Environment)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout trusted validator codebase (workflow ref only)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+
+      - name: Setup pnpm (pinned)
+        uses: pnpm/action-setup@v4
+        with:
+          version: '12.21.0'
+
+      - name: Setup Node.js (pinned)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+          cache: 'pnpm'
+
+      - name: Install trusted validator dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Checkout approved public content data ref (data-only sparse checkout)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.public_ref }}
+          path: content-public-data
+          sparse-checkout: |
+            content
+          persist-credentials: false
+
+      - name: Fail closed if CONTENT_DEPLOY_KEY secret is missing
+        env:
+          HAS_KEY: ${{ secrets.CONTENT_DEPLOY_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if [ "${HAS_KEY}" != "true" ]; then
+            echo "::error::CONTENT_DEPLOY_KEY is required for private graded-content QA and is missing."
+            exit 1
+          fi
+          echo "Verified CONTENT_DEPLOY_KEY secret is configured."
+
+      - name: Checkout private graded-content repository (read-only data ref)
+        uses: actions/checkout@v4
+        with:
+          repository: SiddharthMuramkar/introspect-content
+          ref: ${{ inputs.private_ref }}
+          ssh-key: ${{ secrets.CONTENT_DEPLOY_KEY }}
+          path: content-private
+          persist-credentials: true
+
+      - name: Verify CONTENT_DEPLOY_KEY is strictly read-only and purge credentials
+        working-directory: content-private
+        run: |
+          set +e
+          OUT="$(git push --dry-run origin HEAD:refs/heads/verify-readonly-content-qa 2>&1)"
+          RC=$?
+          set -e
+          rm -rf .git
+          if [ "${RC}" -eq 0 ]; then
+            echo "::error::CONTENT_DEPLOY_KEY unexpectedly permitted a dry-run push!"
+            exit 1
+          fi
+          if ! printf '%s' "${OUT}" | grep -qi "read only"; then
+            echo "::error::Expected GitHub read-only rejection message during deploy-key verification."
+            exit 1
+          fi
+          echo "Confirmed CONTENT_DEPLOY_KEY is strictly read-only and stripped .git credentials."
+
+      - name: Fail closed on missing private graded-content & fingerprint prerequisites
+        id: verify-prereqs
+        run: |
+          set -euo pipefail
+          test -f content-public-data/content/release-manifest.yaml || {
+            echo "::error::Missing required content-public-data/content/release-manifest.yaml"
+            exit 1
+          }
+          for dir in topic-tests mock-exams approvals fingerprints; do
+            test -d "content-private/${dir}" || {
+              echo "::error::Missing required private content directory: content-private/${dir}"
+              exit 1
+            }
+          done
+          if [ -f content-private/fingerprints/exam-guide-v1.2-samples.yaml ]; then
+            echo "fingerprints_file=content-private/fingerprints/exam-guide-v1.2-samples.yaml" >> "${GITHUB_OUTPUT}"
+          elif [ -f content-private/fingerprints/exam-guide-v1.2-samples.json ]; then
+            echo "fingerprints_file=content-private/fingerprints/exam-guide-v1.2-samples.json" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::error::Missing required private Exam Guide v1.2 sample fingerprints file (content-private/fingerprints/exam-guide-v1.2-samples.{yaml,json})"
+            exit 1
+          fi
+          echo "Verified all private graded-content and sample fingerprint prerequisites exist."
+
+      - name: Run deterministic QA on private bank (safe aggregate-only output)
+        run: |
+          set -euo pipefail
+          pnpm content:cli validate \
+            --public-dir content-public-data/content \
+            --private-dir content-private \
+            --fingerprints-file "${{ steps.verify-prereqs.outputs.fingerprints_file }}" \
+            --release-mode \
+            --safe-aggregate-only \
+            --json \
+            --out-json private-qa-aggregate.json \
+            --out-md private-qa-aggregate.md
+
+      - name: Publish safe aggregate-only summary to GitHub Step Summary
+        if: always()
+        run: |
+          if [ -f private-qa-aggregate.md ]; then
+            cat private-qa-aggregate.md >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload safe aggregate-only QA artifacts (zero private content)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-qa-safe-aggregate
+          path: |
+            private-qa-aggregate.json
+            private-qa-aggregate.md
           if-no-files-found: ignore
           retention-days: 14

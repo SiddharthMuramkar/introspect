@@ -2,8 +2,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import { computeCanonicalSha256 } from '@/lib/content/hash';
 import type { NearDuplicatePairFlag } from './types';
 
+export const CANONICAL_EXAM_GUIDE_SAMPLE_COUNT = 12 as const;
 export const DEFAULT_SHINGLE_SIZE = 3 as const;
 export const DEFAULT_SAMPLE_JACCARD_THRESHOLD = 0.5 as const;
 export const DEFAULT_SAMPLE_CONTAINMENT_THRESHOLD = 0.7 as const;
@@ -101,6 +103,102 @@ export function createSampleFingerprint(
     ...(options?.overlapThreshold !== undefined
       ? { overlap_threshold: options.overlapThreshold }
       : {}),
+  };
+}
+
+export interface CanonicalSampleFingerprintsValidation {
+  ok: boolean;
+  distinctCount: number;
+  digestSha256: string | null;
+  errors: string[];
+}
+
+/**
+ * Computes the canonical SHA-256 digest over a set of Exam Guide v1.2 sample fingerprints
+ * (sorted deterministically by sample_id, excluding raw sample text).
+ */
+export function computeCanonicalSampleFingerprintsDigest(
+  fingerprints: ReadonlyArray<SampleQuestionFingerprint>
+): string {
+  const normalized = [...fingerprints]
+    .map((fp) => ({
+      sample_id: fp.sample_id,
+      stem_sha256: fp.stem_sha256,
+      full_text_sha256: fp.full_text_sha256 ?? null,
+      shingle_size: fp.shingle_size ?? DEFAULT_SHINGLE_SIZE,
+      shingle_hashes: [...new Set(fp.shingle_hashes)].sort(),
+    }))
+    .sort((a, b) => (a.sample_id < b.sample_id ? -1 : a.sample_id > b.sample_id ? 1 : 0));
+  return computeCanonicalSha256({
+    canonical_count: normalized.length,
+    samples: normalized,
+  });
+}
+
+/**
+ * Computes the immutable release binding digest linking an exact content release
+ * (`manifestHash`) to the verified 12-fingerprint canonical Exam Guide v1.2 set.
+ */
+export function computeSampleFingerprintsReleaseBinding(
+  manifestHash: string,
+  fingerprintsDigestSha256: string,
+  distinctCount: number
+): string {
+  return computeCanonicalSha256({
+    manifest_hash: manifestHash,
+    sample_fingerprints_digest_sha256: fingerprintsDigestSha256,
+    sample_fingerprints_checked: distinctCount,
+  });
+}
+
+/**
+ * Strictly validates that the canonical 12 Exam Guide v1.2 sample-question fingerprints
+ * prerequisite is met: at least 12 distinct sample_ids, 12 distinct stem_sha256 digests,
+ * and non-empty shingle_hashes on every entry.
+ */
+export function validateCanonicalSampleFingerprints(
+  fingerprints: ReadonlyArray<SampleQuestionFingerprint>
+): CanonicalSampleFingerprintsValidation {
+  const errors: string[] = [];
+  const seenIds = new Set<string>();
+  const seenHashes = new Set<string>();
+
+  for (let i = 0; i < fingerprints.length; i++) {
+    const fp = fingerprints[i];
+    if (seenIds.has(fp.sample_id)) {
+      errors.push(`Duplicate Exam Guide v1.2 sample_id "${fp.sample_id}"`);
+    }
+    seenIds.add(fp.sample_id);
+
+    if (!/^[a-f0-9]{64}$/.test(fp.stem_sha256)) {
+      errors.push(`Invalid stem_sha256 digest on sample "${fp.sample_id}"`);
+    } else if (seenHashes.has(fp.stem_sha256)) {
+      errors.push(
+        `Duplicate Exam Guide v1.2 stem_sha256 digest on sample "${fp.sample_id}" (12 distinct canonical fingerprints required)`
+      );
+    }
+    seenHashes.add(fp.stem_sha256);
+
+    if (!Array.isArray(fp.shingle_hashes) || fp.shingle_hashes.length === 0) {
+      errors.push(
+        `Exam Guide v1.2 sample fingerprint "${fp.sample_id}" is missing non-empty shingle_hashes`
+      );
+    }
+  }
+
+  const distinctCount = Math.min(seenIds.size, seenHashes.size);
+  if (distinctCount < CANONICAL_EXAM_GUIDE_SAMPLE_COUNT) {
+    errors.push(
+      `Full-release QA requires at least ${CANONICAL_EXAM_GUIDE_SAMPLE_COUNT} distinct canonical Exam Guide v1.2 sample fingerprints, found ${distinctCount}`
+    );
+  }
+
+  const ok = errors.length === 0;
+  return {
+    ok,
+    distinctCount,
+    digestSha256: ok ? computeCanonicalSampleFingerprintsDigest(fingerprints) : null,
+    errors,
   };
 }
 

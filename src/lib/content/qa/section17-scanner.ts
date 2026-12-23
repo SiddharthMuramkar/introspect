@@ -147,8 +147,8 @@ export function scanSection17Exclusions(
           targetId: input.targetId,
           field: input.field,
           ruleId: subtree.ruleId ?? 'sec17_excluded_url',
-          matchedText: rawUrl,
-          reason: subtree.reason ?? `Excluded §17 documentation URL "${rawUrl}"`,
+          matchedText: '[redacted_url]',
+          reason: `References excluded §17 documentation subtree (${subtree.ruleId ?? 'sec17_excluded_url'})`,
         });
       }
     }

@@ -4,13 +4,29 @@ import type { Pool, PoolClient } from 'pg';
 import { createUnpooledPool } from '@/lib/db/pool';
 import type { GoldenRetrievalQuery } from '@/lib/pinecone/golden-queries';
 import type { PineconeTestAdapter } from '@/lib/testing/adapters';
-import { loadContentRelease } from './loader';
+import {
+  ContentValidationError,
+  assertRelativePathHasNoEscape,
+  loadContentRelease,
+} from './loader';
 import {
   ReleaseGateError,
   evaluateReleaseGates,
   loadPersistedReleaseForGates,
+  type PersistedSampleFingerprintsBinding,
 } from './qa/release-gates';
-import type { SampleQuestionFingerprint } from './qa/fingerprints';
+import {
+  computeSampleFingerprintsReleaseBinding,
+  loadSampleFingerprintsFile,
+  validateCanonicalSampleFingerprints,
+  type SampleQuestionFingerprint,
+} from './qa/fingerprints';
+import {
+  formatSafeAggregateDraftPrMarkdown,
+  formatSafeAggregateReleaseGatesMarkdown,
+  toSafeAggregateDraftPrReport,
+  toSafeAggregateReleaseGatesReport,
+} from './qa/safe-aggregate';
 import {
   formatDraftPrQaMarkdown,
   formatReleaseGatesMarkdown,
@@ -100,6 +116,8 @@ export interface ActivateReleaseOptions {
   reason?: string;
   databaseUrl?: string;
   releaseProfile?: 'full_course' | 'fixture_slice';
+  fingerprintsFile?: string;
+  privateDir?: string;
   pineconeAdapter?: PineconeTestAdapter;
   goldenQueries?: ReadonlyArray<GoldenRetrievalQuery>;
   sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
@@ -325,8 +343,86 @@ function assertFixtureProfileAllowedInEnv(profile: 'full_course' | 'fixture_slic
   }
 }
 
+function makePrerequisiteFailureReport(params: {
+  namespace: string;
+  releaseProfile: 'full_course' | 'fixture_slice';
+  code: string;
+  message: string;
+}): ReleaseGatesReport {
+  return {
+    ok: false,
+    evaluatedAt: new Date().toISOString(),
+    releaseProfile: params.releaseProfile,
+    namespace: params.namespace,
+    gates: {
+      privatePrerequisites: {
+        passed: false,
+        blockerCount: 1,
+        sampleFingerprintsChecked: 0,
+      },
+      draftPrQa: { passed: true, blockerCount: 0, warningCount: 0 },
+      inventoryAndSplits: { passed: true, blockerCount: 0 },
+      approvalsAndAdjudications: { passed: true, blockerCount: 0 },
+      pineconeAnchorsAndEval: {
+        passed: true,
+        blockerCount: 0,
+        checkedSourceRefs: 0,
+        unresolvedRefs: 0,
+      },
+    },
+    blockers: [
+      {
+        code: params.code,
+        severity: 'blocker',
+        category: 'private_prerequisites',
+        message: params.message,
+      },
+    ],
+    warnings: [],
+  };
+}
+
+async function resolveContainedActivateFingerprintsFile(
+  filePath: string,
+  privateDir?: string
+): Promise<SampleQuestionFingerprint[]> {
+  assertRelativePathHasNoEscape(filePath, '--fingerprints-file');
+  const resolved = path.resolve(filePath);
+  const allowedRoots = privateDir ? [path.resolve(privateDir)] : [process.cwd(), path.dirname(resolved)];
+  let realTarget: string;
+  try {
+    realTarget = await fs.realpath(resolved);
+  } catch (err) {
+    throw new ContentValidationError(
+      `Sample fingerprints file not found or unresolvable: ${filePath} (${
+        err instanceof Error ? err.message : String(err)
+      })`
+    );
+  }
+
+  let contained = false;
+  for (const root of allowedRoots) {
+    try {
+      const realRoot = await fs.realpath(root);
+      const rel = path.relative(realRoot, realTarget);
+      if (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)) {
+        contained = true;
+        break;
+      }
+    } catch {
+      // try next allowed root
+    }
+  }
+  if (!contained) {
+    throw new ContentValidationError(
+      `Path containment violation for --fingerprints-file: "${filePath}" resolves outside allowed root`
+    );
+  }
+  return loadSampleFingerprintsFile(realTarget);
+}
+
 /**
- * Validates all YAML files, runs Draft PR QA + Release-Blocking Gates (Gates 1, 2, 3),
+ * Validates all YAML files, runs Draft PR QA + Release-Blocking Gates (Gates 0, 1, 2, 3),
  * and publishes the full Course + Assessment Bank + Approvals release atomically inside
  * a single Postgres transaction. Re-publishing the exact same (release_id, manifest_hash)
  * is a 100% idempotent no-op with zero duplicate rows.
@@ -343,13 +439,52 @@ export async function publishRelease(
     assertFixtureProfileAllowedInEnv(options.releaseProfile);
   }
 
+  if (options.privateDir) {
+    assertRelativePathHasNoEscape(options.privateDir, '--private-dir');
+    let statOk = false;
+    try {
+      const stat = await fs.stat(path.resolve(options.privateDir));
+      statOk = stat.isDirectory();
+    } catch {
+      statOk = false;
+    }
+    if (!statOk) {
+      throw new ReleaseGateError(
+        makePrerequisiteFailureReport({
+          namespace,
+          releaseProfile: options.releaseProfile ?? 'full_course',
+          code: 'GATE0_MISSING_PRIVATE_GRADED_BANK',
+          message: `Private graded-content directory does not exist: "${options.privateDir}"`,
+        })
+      );
+    }
+  }
+
   // Load with requireApprovals=false first so full-course Release Gate 2 produces structured
   // ReleaseGateError diagnostics (while fixture_slice enforces exact approvals as before).
-  const loaded = await loadContentRelease({
-    dir: options.dir,
-    privateDir: options.privateDir,
-    requireApprovals: false,
-  });
+  let loaded: Awaited<ReturnType<typeof loadContentRelease>>;
+  try {
+    loaded = await loadContentRelease({
+      dir: options.dir,
+      privateDir: options.privateDir,
+      requireApprovals: false,
+    });
+  } catch (err) {
+    if (
+      err instanceof ContentValidationError &&
+      /private-dir|private content file not found|private path/i.test(err.message)
+    ) {
+      throw new ReleaseGateError(
+        makePrerequisiteFailureReport({
+          namespace,
+          releaseProfile: options.releaseProfile ?? 'full_course',
+          code: 'GATE0_MISSING_PRIVATE_GRADED_BANK',
+          message: err.message,
+        })
+      );
+    }
+    throw err;
+  }
 
   const effectiveProfile: 'full_course' | 'fixture_slice' =
     options.releaseProfile ??
@@ -357,13 +492,48 @@ export async function publishRelease(
 
   assertFixtureProfileAllowedInEnv(effectiveProfile);
 
-  const sampleFingerprints = await resolveSampleFingerprints({
-    publicDir: path.resolve(options.dir),
-    privateDir: options.privateDir ? path.resolve(options.privateDir) : undefined,
-    fingerprintsFile: options.fingerprintsFile,
-    manifestFingerprints: loaded.manifest.fingerprints,
-    sampleFingerprints: options.sampleFingerprints,
-  });
+  let sampleFingerprints: SampleQuestionFingerprint[];
+  try {
+    sampleFingerprints = await resolveSampleFingerprints({
+      publicDir: path.resolve(options.dir),
+      privateDir: options.privateDir ? path.resolve(options.privateDir) : undefined,
+      fingerprintsFile: options.fingerprintsFile,
+      manifestFingerprints: loaded.manifest.fingerprints,
+      sampleFingerprints: options.sampleFingerprints,
+    });
+  } catch (err) {
+    if (effectiveProfile === 'full_course') {
+      throw new ReleaseGateError(
+        makePrerequisiteFailureReport({
+          namespace,
+          releaseProfile: effectiveProfile,
+          code: 'GATE0_MISSING_SAMPLE_FINGERPRINTS',
+          message: err instanceof Error ? err.message : String(err),
+        })
+      );
+    }
+    throw err;
+  }
+
+  const canonicalFpValidation = validateCanonicalSampleFingerprints(sampleFingerprints);
+  const sampleFingerprintsBinding =
+    canonicalFpValidation.ok && canonicalFpValidation.digestSha256
+      ? {
+          sample_fingerprints_checked: canonicalFpValidation.distinctCount,
+          sample_fingerprints_digest_sha256: canonicalFpValidation.digestSha256,
+          sample_fingerprints_bound_manifest_hash: loaded.manifestHash,
+          sample_fingerprints_binding_sha256: computeSampleFingerprintsReleaseBinding(
+            loaded.manifestHash,
+            canonicalFpValidation.digestSha256,
+            canonicalFpValidation.distinctCount
+          ),
+        }
+      : {
+          sample_fingerprints_checked: canonicalFpValidation.distinctCount,
+          sample_fingerprints_digest_sha256: null,
+          sample_fingerprints_bound_manifest_hash: null,
+          sample_fingerprints_binding_sha256: null,
+        };
 
   const gateReport = await evaluateReleaseGates({
     loaded,
@@ -499,6 +669,7 @@ export async function publishRelease(
           published_namespace: namespace,
           counts,
           qa_metadata: {
+            ...sampleFingerprintsBinding,
             blind_solve_reviews: loaded.blindSolveReviews,
             approval_blind_solve: approvalBlindSolve,
             section_17_boundary_notes: {
@@ -787,6 +958,8 @@ export async function activateRelease(
   const readPool: Pool = await createUnpooledPool(conn);
   let persistedLoaded: Awaited<ReturnType<typeof loadPersistedReleaseForGates>>['loaded'];
   let syllabusScope: 'full' | 'subset';
+  let missingItemKeys: string[];
+  let persistedSampleFingerprints: PersistedSampleFingerprintsBinding;
   try {
     const readClient = await readPool.connect();
     try {
@@ -807,6 +980,8 @@ export async function activateRelease(
       const persisted = await loadPersistedReleaseForGates(readClient, releaseId);
       persistedLoaded = persisted.loaded;
       syllabusScope = persisted.syllabusScope;
+      missingItemKeys = persisted.missingItemKeys;
+      persistedSampleFingerprints = persisted.persistedSampleFingerprints;
     } finally {
       readClient.release();
     }
@@ -819,12 +994,36 @@ export async function activateRelease(
 
   assertFixtureProfileAllowedInEnv(effectiveProfile);
 
-  // Step 2: Evaluate ALL release gates (including Pinecone anchors & golden eval) BEFORE acquiring DB lock
+  // Optional file-backed --fingerprints-file verification on activate (bound to immutable release)
+  let explicitSampleFingerprints: ReadonlyArray<SampleQuestionFingerprint> | undefined =
+    options.sampleFingerprints;
+  if (options.fingerprintsFile) {
+    try {
+      const loadedFps = await resolveContainedActivateFingerprintsFile(
+        options.fingerprintsFile,
+        options.privateDir
+      );
+      explicitSampleFingerprints = [...(explicitSampleFingerprints ?? []), ...loadedFps];
+    } catch (err) {
+      throw new ReleaseGateError(
+        makePrerequisiteFailureReport({
+          namespace,
+          releaseProfile: effectiveProfile,
+          code: 'GATE0_MISSING_SAMPLE_FINGERPRINTS',
+          message: err instanceof Error ? err.message : String(err),
+        })
+      );
+    }
+  }
+
+  // Step 2: Evaluate ALL release gates (including Gate 0 private prerequisites + Pinecone anchors & golden eval) BEFORE acquiring DB lock
   const gateReport = await evaluateReleaseGates({
     loaded: persistedLoaded,
     namespace,
     releaseProfile: effectiveProfile,
-    sampleFingerprints: options.sampleFingerprints,
+    sampleFingerprints: explicitSampleFingerprints,
+    persistedSampleFingerprints,
+    missingItemKeys,
     pineconeAdapter: options.pineconeAdapter,
     goldenQueries: options.goldenQueries,
     enforceLatencyGate: options.enforceLatencyGate,
@@ -1124,6 +1323,8 @@ const BOOLEAN_FLAGS = new Set([
   'markdown',
   'allow-partial-fixture',
   'skip-latency-gate',
+  'safe-aggregate-only',
+  'release-mode',
   'help',
 ]);
 
@@ -1137,19 +1338,22 @@ Commands:
              (schemas, immutable IDs, opaque option_ids, production A2UI RendererState.commit,
               all 4 deterministic RPC dry-runs, ConceptCheck secret stripping, §17 scanner,
               exact duplicates, Exam Guide v1.2 sample fingerprints, editorial warnings)
-  publish    Run Draft PR QA + ALL Release-Blocking Gates (19/38/22/4 inventory, 16/11/12/12/9
-             Mock splits, 30/30 TS, v1.2 3.1/3.6/5.1, exact-revision Lesson+asset/Scenario/Item
-             approvals & adjudications, Pinecone anchors & golden retrieval eval) and publish
-             atomically & idempotently to Neon Postgres
-  activate   Re-verify Release-Blocking Gates against persisted release + candidate Pinecone
-             namespace and atomically switch active_release in one Postgres transaction
+  publish    Run Draft PR QA + ALL Release-Blocking Gates (12 canonical sample fingerprints,
+             19/38/22/4 inventory, 16/11/12/12/9 Mock splits, 30/30 TS, v1.2 3.1/3.6/5.1,
+             exact-revision Lesson+asset/Scenario/Item approvals & adjudications, Pinecone
+             anchors & golden retrieval eval) and publish atomically & idempotently to Neon
+  activate   Re-verify Release-Blocking Gates & immutable 12-fingerprint release binding against
+             persisted release + candidate Pinecone namespace and atomically switch active_release
   rollback   Atomically roll back active_release to a prior registered release pair
   status     Inspect active release pointer, published releases, and activation history
 
 Options:
   --public-dir, --dir <path>         Public content directory containing release-manifest.yaml
   --private-dir <path>               Private graded-content directory (topic-tests, mock-exams, approvals)
-  --fingerprints-file <path>         Exam Guide v1.2 sample-question fingerprints YAML/JSON file
+  --fingerprints-file <path>         Exam Guide v1.2 12-sample fingerprints YAML/JSON (validate/publish/activate)
+  --release-mode                     Require 12 distinct canonical Exam Guide v1.2 sample fingerprints on validate
+  --safe-aggregate-only              Emit ONLY safe aggregate metadata (counts/splits/codes/digests; zero stems/keys/rationales)
+  --private-diagnostics-out <path>   Optional local-only private detailed diagnostics file (never printed to stdout)
   --release-id <id>                  Append-only content_release_id (publish/activate)
   --to-release-id <id>               Explicit rollback target content_release_id
   --namespace <ns>                   Candidate versioned Pinecone namespace
@@ -1209,9 +1413,11 @@ function parseFlags(args: string[]): {
 
 async function writeArtifactIfRequested(
   filePath: string | undefined,
-  content: string
+  content: string,
+  label = 'output artifact'
 ): Promise<void> {
   if (!filePath) return;
+  assertRelativePathHasNoEscape(filePath, label);
   const resolved = path.resolve(process.cwd(), filePath);
   await fs.mkdir(path.dirname(resolved), { recursive: true });
   await fs.writeFile(resolved, content, 'utf8');
@@ -1280,6 +1486,7 @@ export async function runContentCliDetailed(
   }
 
   const wantsMarkdown = booleans.has('markdown');
+  const safeAggregateOnly = booleans.has('safe-aggregate-only');
 
   switch (command) {
     case 'validate': {
@@ -1292,12 +1499,36 @@ export async function runContentCliDetailed(
         privateDir: flags['private-dir'],
         fingerprintsFile: flags['fingerprints-file'],
         sampleFingerprints: deps?.sampleFingerprints,
+        releaseMode: booleans.has('release-mode'),
       });
+
+      // Optional local-only private detailed diagnostics file (NEVER printed to stdout!)
+      if (flags['private-diagnostics-out']) {
+        await writeArtifactIfRequested(
+          flags['private-diagnostics-out'],
+          JSON.stringify(report, null, 2),
+          '--private-diagnostics-out'
+        );
+      }
+
+      if (safeAggregateOnly || Boolean(flags['private-dir'])) {
+        const safeAgg = toSafeAggregateDraftPrReport(report);
+        const jsonText = JSON.stringify(safeAgg, null, 2);
+        const mdText = formatSafeAggregateDraftPrMarkdown(safeAgg);
+        await writeArtifactIfRequested(flags['out-json'], jsonText, '--out-json');
+        await writeArtifactIfRequested(flags['out-md'], mdText, '--out-md');
+        return {
+          exitCode: safeAgg.ok ? 0 : 1,
+          format: wantsMarkdown ? 'markdown' : 'json',
+          output: wantsMarkdown ? mdText : jsonText,
+          data: safeAgg,
+        };
+      }
 
       const jsonText = JSON.stringify(report, null, 2);
       const mdText = formatDraftPrQaMarkdown(report);
-      await writeArtifactIfRequested(flags['out-json'], jsonText);
-      await writeArtifactIfRequested(flags['out-md'], mdText);
+      await writeArtifactIfRequested(flags['out-json'], jsonText, '--out-json');
+      await writeArtifactIfRequested(flags['out-md'], mdText, '--out-md');
 
       return {
         exitCode: report.ok ? 0 : 1,
@@ -1329,10 +1560,30 @@ export async function runContentCliDetailed(
         enforceLatencyGate: !booleans.has('skip-latency-gate'),
       });
 
+      if (safeAggregateOnly && res.gateReport) {
+        const safeGate = toSafeAggregateReleaseGatesReport(res.gateReport, {
+          manifestHash: res.manifestHash,
+        });
+        const safeJson = JSON.stringify(safeGate, null, 2);
+        const safeMd = formatSafeAggregateReleaseGatesMarkdown(safeGate);
+        await writeArtifactIfRequested(flags['out-json'], safeJson, '--out-json');
+        await writeArtifactIfRequested(flags['out-md'], safeMd, '--out-md');
+        return {
+          exitCode: 0,
+          format: wantsMarkdown ? 'markdown' : 'json',
+          output: wantsMarkdown ? safeMd : safeJson,
+          data: safeGate,
+        };
+      }
+
       const jsonText = JSON.stringify(res);
-      await writeArtifactIfRequested(flags['out-json'], JSON.stringify(res, null, 2));
+      await writeArtifactIfRequested(flags['out-json'], JSON.stringify(res, null, 2), '--out-json');
       if (res.gateReport) {
-        await writeArtifactIfRequested(flags['out-md'], formatReleaseGatesMarkdown(res.gateReport));
+        await writeArtifactIfRequested(
+          flags['out-md'],
+          formatReleaseGatesMarkdown(res.gateReport),
+          '--out-md'
+        );
       }
 
       return {
@@ -1355,16 +1606,36 @@ export async function runContentCliDetailed(
         reason: flags.reason,
         databaseUrl: flags['database-url'],
         releaseProfile,
+        fingerprintsFile: flags['fingerprints-file'],
+        privateDir: flags['private-dir'],
         pineconeAdapter: deps?.pineconeAdapter,
         sampleFingerprints: deps?.sampleFingerprints,
         goldenQueries: deps?.goldenQueries,
         enforceLatencyGate: !booleans.has('skip-latency-gate'),
       });
 
+      if (safeAggregateOnly && res.gateReport) {
+        const safeGate = toSafeAggregateReleaseGatesReport(res.gateReport);
+        const safeJson = JSON.stringify(safeGate, null, 2);
+        const safeMd = formatSafeAggregateReleaseGatesMarkdown(safeGate);
+        await writeArtifactIfRequested(flags['out-json'], safeJson, '--out-json');
+        await writeArtifactIfRequested(flags['out-md'], safeMd, '--out-md');
+        return {
+          exitCode: 0,
+          format: wantsMarkdown ? 'markdown' : 'json',
+          output: wantsMarkdown ? safeMd : safeJson,
+          data: safeGate,
+        };
+      }
+
       const jsonText = JSON.stringify(res);
-      await writeArtifactIfRequested(flags['out-json'], JSON.stringify(res, null, 2));
+      await writeArtifactIfRequested(flags['out-json'], JSON.stringify(res, null, 2), '--out-json');
       if (res.gateReport) {
-        await writeArtifactIfRequested(flags['out-md'], formatReleaseGatesMarkdown(res.gateReport));
+        await writeArtifactIfRequested(
+          flags['out-md'],
+          formatReleaseGatesMarkdown(res.gateReport),
+          '--out-md'
+        );
       }
 
       return {

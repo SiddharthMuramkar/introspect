@@ -15,6 +15,7 @@ export interface QaFinding {
     | 'duplicate'
     | 'exam_guide_sample'
     | 'editorial'
+    | 'private_prerequisites'
     | 'release_inventory'
     | 'approvals'
     | 'adjudication'
@@ -57,6 +58,8 @@ export interface DraftPrQaSummary {
   sampleFingerprintsChecked: number;
   blockerCount: number;
   warningCount: number;
+  manifestHash?: string;
+  mockDomainSplits?: Record<string, Record<'d1' | 'd2' | 'd3' | 'd4' | 'd5', number>>;
 }
 
 export interface DraftPrQaReport {
@@ -79,6 +82,11 @@ export interface ReleaseGatesReport {
   releaseProfile: 'full_course' | 'fixture_slice';
   namespace: string;
   gates: {
+    privatePrerequisites?: {
+      passed: boolean;
+      blockerCount: number;
+      sampleFingerprintsChecked: number;
+    };
     draftPrQa: { passed: boolean; blockerCount: number; warningCount: number };
     inventoryAndSplits: { passed: boolean; blockerCount: number };
     approvalsAndAdjudications: { passed: boolean; blockerCount: number };

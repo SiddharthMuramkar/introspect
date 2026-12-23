@@ -9,6 +9,10 @@ import {
 } from '@/lib/content/hash';
 import { computeScenarioContentSha256 } from '@/lib/content/loader';
 import {
+  createSampleFingerprint,
+  type SampleQuestionFingerprint,
+} from '@/lib/content/qa/fingerprints';
+import {
   CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS,
   DISTRACTOR_FLAW_TYPES,
   SCENARIO_ARCHETYPES,
@@ -263,6 +267,8 @@ function buildUniqueItem(params: {
 export interface FullCourseFixtureHandle {
   dir: string;
   namespace: string;
+  fingerprintsFile: string;
+  sampleFingerprints: SampleQuestionFingerprint[];
   syllabus: SyllabusDocument;
   lessons: LessonDocument[];
   assets: WidgetAssetDocument[];
@@ -384,6 +390,7 @@ export async function createFullCourseFixture(options?: {
     fs.mkdir(path.join(dir, 'assets'), { recursive: true }),
     fs.mkdir(path.join(dir, 'topic-tests'), { recursive: true }),
     fs.mkdir(path.join(dir, 'mock-exams'), { recursive: true }),
+    fs.mkdir(path.join(dir, 'fingerprints'), { recursive: true }),
   ]);
 
   // 1. Syllabus (5 domains, 30 Task Statements, 19 Topics)
@@ -913,7 +920,22 @@ export async function createFullCourseFixture(options?: {
   };
   await fs.writeFile(path.join(dir, 'approvals.yaml'), stringifyYaml(approvalsLedger), 'utf8');
 
-  // 6. Release Manifest
+  // 6. 12 distinct canonical Exam Guide v1.2 sample-question fingerprints (synthetic, distinct from course items)
+  const sampleFingerprints: SampleQuestionFingerprint[] = Array.from({ length: 12 }, (_, idx) =>
+    createSampleFingerprint(
+      `eg_v1_2_sample_${String(idx + 1).padStart(2, '0')}`,
+      `Canonical Exam Guide v1.2 sample placeholder fingerprint number ${idx + 1} covering synthetic unique anchor token eg_v12_ref_${idx + 101} across blueprint evaluation.`
+    )
+  );
+  const fingerprintsRelPath = 'fingerprints/exam-guide-v1.2-samples.yaml';
+  const fingerprintsFile = path.join(dir, fingerprintsRelPath);
+  await fs.writeFile(
+    fingerprintsFile,
+    stringifyYaml({ schema_version: 1, samples: sampleFingerprints }),
+    'utf8'
+  );
+
+  // 7. Release Manifest
   const releaseManifest = {
     schema_version: 1,
     version_label: versionLabel,
@@ -925,6 +947,7 @@ export async function createFullCourseFixture(options?: {
     topic_tests: topicTestRelPaths,
     mock_exams: mockExamRelPaths,
     approvals: 'approvals.yaml',
+    fingerprints: fingerprintsRelPath,
   };
   await fs.writeFile(
     path.join(dir, 'release-manifest.yaml'),
@@ -938,6 +961,8 @@ export async function createFullCourseFixture(options?: {
   return {
     dir,
     namespace,
+    fingerprintsFile,
+    sampleFingerprints,
     syllabus,
     lessons,
     assets,

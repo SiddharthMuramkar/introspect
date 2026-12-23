@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { toSafeAggregateReleaseGatesReport } from '../src/lib/content/qa/safe-aggregate';
 import { ReleaseGateError, runContentCliDetailed } from '../src/lib/content/release-cli';
 
 function loadDotEnvDefaults(): void {
@@ -17,6 +18,10 @@ function loadDotEnvDefaults(): void {
   }
 }
 
+const safeAggregateRequested =
+  process.argv.includes('--safe-aggregate-only') ||
+  (process.argv[2] === 'validate' && process.argv.includes('--private-dir'));
+
 async function main() {
   loadDotEnvDefaults();
   const result = await runContentCliDetailed(process.argv.slice(2));
@@ -27,6 +32,25 @@ async function main() {
 }
 
 main().catch((err) => {
+  if (safeAggregateRequested) {
+    if (err instanceof ReleaseGateError) {
+      console.log(JSON.stringify(toSafeAggregateReleaseGatesReport(err.report), null, 2));
+    } else {
+      console.log(
+        JSON.stringify(
+          {
+            mode: 'safe_aggregate_only',
+            ok: false,
+            errorCode: 'CLI_EXECUTION_FAILED',
+          },
+          null,
+          2
+        )
+      );
+    }
+    process.exit(1);
+  }
+
   if (err instanceof ReleaseGateError) {
     console.error(err.message);
   } else {

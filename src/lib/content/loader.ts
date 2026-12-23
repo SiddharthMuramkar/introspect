@@ -105,11 +105,85 @@ async function fileExists(targetPath: string): Promise<boolean> {
   }
 }
 
+export function assertRelativePathHasNoEscape(rawPath: string, label: string): void {
+  if (rawPath.includes('\0')) {
+    throw new ContentValidationError(`Invalid NUL byte in ${label} path`);
+  }
+  if (!path.isAbsolute(rawPath)) {
+    const normalized = path.normalize(rawPath);
+    if (normalized === '..' || normalized.startsWith(`..${path.sep}`)) {
+      throw new ContentValidationError(
+        `Path traversal rejected for ${label}: relative path "${rawPath}" escapes working directory`
+      );
+    }
+  }
+}
+
+/**
+ * Enforces strict path containment using BOTH lexical resolution AND `fs.realpath`
+ * canonicalization so neither `..` traversal nor symlinks can escape `rootDir`.
+ */
+export async function assertPathStrictlyContained(
+  rootDir: string,
+  candidatePath: string,
+  label = 'content file'
+): Promise<string> {
+  if (candidatePath.includes('\0') || rootDir.includes('\0')) {
+    throw new ContentValidationError(`Invalid NUL byte in ${label} path`);
+  }
+  const resolvedRoot = path.resolve(rootDir);
+  const resolvedCandidate = path.resolve(resolvedRoot, candidatePath);
+  const lexicalRel = path.relative(resolvedRoot, resolvedCandidate);
+  if (
+    lexicalRel === '..' ||
+    lexicalRel.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(lexicalRel)
+  ) {
+    throw new ContentValidationError(
+      `Path traversal rejected for ${label}: "${candidatePath}" escapes base directory "${resolvedRoot}"`
+    );
+  }
+
+  let realRoot: string;
+  try {
+    realRoot = await fs.realpath(resolvedRoot);
+  } catch (err) {
+    throw new ContentValidationError(
+      `Failed resolving root directory "${resolvedRoot}" for ${label}: ${
+        err instanceof Error ? err.message : String(err)
+      }`
+    );
+  }
+
+  let realCandidate: string;
+  try {
+    realCandidate = await fs.realpath(resolvedCandidate);
+  } catch (err) {
+    throw new ContentValidationError(
+      `Content file not found or unresolvable (${label}): "${candidatePath}" (${
+        err instanceof Error ? err.message : String(err)
+      })`
+    );
+  }
+
+  const realRel = path.relative(realRoot, realCandidate);
+  if (realRel === '..' || realRel.startsWith(`..${path.sep}`) || path.isAbsolute(realRel)) {
+    throw new ContentValidationError(
+      `Path containment violation for ${label}: symlink or canonical path "${candidatePath}" escapes root directory "${realRoot}"`
+    );
+  }
+
+  return realCandidate;
+}
+
 function safeJoin(baseDir: string, relPath: string): string {
+  if (relPath.includes('\0')) {
+    throw new ContentValidationError(`Invalid NUL byte in path "${relPath}"`);
+  }
   const resolvedBase = path.resolve(baseDir);
   const candidate = path.resolve(resolvedBase, relPath);
   const relative = path.relative(resolvedBase, candidate);
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
     throw new ContentValidationError(
       `Path traversal rejected: "${relPath}" escapes base directory "${resolvedBase}"`
     );
@@ -134,19 +208,19 @@ async function resolveContentFilePath(
     if (!(await fileExists(privPath))) {
       throw new ContentValidationError(`Private content file not found: ${relPath}`);
     }
-    return privPath;
+    return assertPathStrictlyContained(privateDir, stripped, relPath);
   }
 
   if (allowPrivateFallback && privateDir) {
     const privCandidate = safeJoin(privateDir, relPath);
     if (await fileExists(privCandidate)) {
-      return privCandidate;
+      return assertPathStrictlyContained(privateDir, relPath, relPath);
     }
   }
 
   const pubCandidate = safeJoin(publicDir, relPath);
   if (await fileExists(pubCandidate)) {
-    return pubCandidate;
+    return assertPathStrictlyContained(publicDir, relPath, relPath);
   }
 
   throw new ContentValidationError(
@@ -193,14 +267,23 @@ async function readAndParseYaml<TSchema extends z.ZodTypeAny>(
 export async function loadContentRelease(
   options: LoadContentReleaseOptions
 ): Promise<LoadedContentRelease> {
+  assertRelativePathHasNoEscape(options.dir, '--public-dir');
+  if (options.privateDir) {
+    assertRelativePathHasNoEscape(options.privateDir, '--private-dir');
+  }
   const publicDir = path.resolve(options.dir);
   const privateDir = options.privateDir ? path.resolve(options.privateDir) : undefined;
   const requireApprovals = options.requireApprovals ?? true;
 
-  const manifestPath = safeJoin(publicDir, 'release-manifest.yaml');
-  if (!(await fileExists(manifestPath))) {
+  const manifestCandidate = safeJoin(publicDir, 'release-manifest.yaml');
+  if (!(await fileExists(manifestCandidate))) {
     throw new ContentValidationError(`release-manifest.yaml not found in ${publicDir}`);
   }
+  const manifestPath = await assertPathStrictlyContained(
+    publicDir,
+    'release-manifest.yaml',
+    'release-manifest.yaml'
+  );
   const manifest = await readAndParseYaml(manifestPath, ReleaseManifestSchema, 'release-manifest');
 
   // 1. Syllabus
@@ -418,12 +501,17 @@ export async function loadContentRelease(
     for (const scenarioRef of mockManifest.scenarios) {
       let scenario: MockScenarioDocument;
       if (typeof scenarioRef === 'string') {
-        const scenarioPath = safeJoin(mockBaseDir, scenarioRef);
-        if (!(await fileExists(scenarioPath))) {
+        const scenarioCandidate = safeJoin(mockBaseDir, scenarioRef);
+        if (!(await fileExists(scenarioCandidate))) {
           throw new ContentValidationError(
             `Mock Exam "${mockManifest.form_id}" scenario file not found: ${scenarioRef}`
           );
         }
+        const scenarioPath = await assertPathStrictlyContained(
+          mockBaseDir,
+          scenarioRef,
+          `${relMockPath}:${scenarioRef}`
+        );
         scenario = await readAndParseYaml(
           scenarioPath,
           MockScenarioSchema,

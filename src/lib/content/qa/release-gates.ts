@@ -34,7 +34,12 @@ import { detectOutOfScopeSubtree } from '@/lib/pinecone/corpus-manifest';
 import { runRetrievalEval } from '@/lib/pinecone/eval';
 import type { GoldenRetrievalQuery } from '@/lib/pinecone/golden-queries';
 import { getPineconeAdapter, type PineconeTestAdapter } from '@/lib/testing/adapters';
-import type { SampleQuestionFingerprint } from './fingerprints';
+import {
+  CANONICAL_EXAM_GUIDE_SAMPLE_COUNT,
+  computeSampleFingerprintsReleaseBinding,
+  validateCanonicalSampleFingerprints,
+  type SampleQuestionFingerprint,
+} from './fingerprints';
 import type { QaFinding, ReleaseGatesReport } from './types';
 import { runDraftPrQaOnLoadedRelease } from './validator';
 
@@ -86,6 +91,13 @@ export class ReleaseGateError extends Error {
   }
 }
 
+export interface PersistedSampleFingerprintsBinding {
+  checkedCount: number;
+  digestSha256: string | null;
+  boundManifestHash: string | null;
+  bindingSha256: string | null;
+}
+
 export interface EvaluateReleaseGatesOptions {
   loaded: LoadedContentRelease;
   namespace: string;
@@ -93,9 +105,139 @@ export interface EvaluateReleaseGatesOptions {
   publicDir?: string;
   privateDir?: string;
   sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
+  /** Persisted immutable 12-fingerprint release binding metadata (from Postgres on `activate`). */
+  persistedSampleFingerprints?: PersistedSampleFingerprintsBinding;
+  /** Any persisted items missing server-only `item_keys` rows (detected from Postgres on `activate`). */
+  missingItemKeys?: ReadonlyArray<string>;
   pineconeAdapter?: PineconeTestAdapter;
   goldenQueries?: ReadonlyArray<GoldenRetrievalQuery>;
   enforceLatencyGate?: boolean;
+}
+
+function evaluateGate0PrivatePrerequisites(
+  loaded: LoadedContentRelease,
+  options: {
+    sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
+    persistedSampleFingerprints?: PersistedSampleFingerprintsBinding;
+    missingItemKeys?: ReadonlyArray<string>;
+  }
+): { blockers: QaFinding[]; sampleFingerprintsChecked: number } {
+  const blockers: QaFinding[] = [];
+
+  // 1. Private graded bank completeness (Topic Tests + Mock Exams + server-only item_keys)
+  if (loaded.topicTests.length === 0 || loaded.mockExams.length === 0) {
+    blockers.push({
+      code: 'GATE0_MISSING_PRIVATE_GRADED_BANK',
+      severity: 'blocker',
+      category: 'private_prerequisites',
+      targetType: 'course',
+      targetId: loaded.syllabus.course_id,
+      message: `Full-course release requires private graded bank (Topic Tests=${loaded.topicTests.length}, Mock Exams=${loaded.mockExams.length})`,
+    });
+  }
+
+  const missingKeys = options.missingItemKeys ?? [];
+  if (missingKeys.length > 0) {
+    blockers.push({
+      code: 'GATE0_MISSING_PRIVATE_GRADED_BANK',
+      severity: 'blocker',
+      category: 'private_prerequisites',
+      targetType: 'course',
+      targetId: loaded.syllabus.course_id,
+      message: `Persisted release is missing server-only item_keys for ${missingKeys.length} graded item(s)`,
+    });
+  }
+
+  // 2. Canonical 12 distinct Exam Guide v1.2 sample fingerprints + immutable release binding
+  const provided = options.sampleFingerprints;
+  const persisted = options.persistedSampleFingerprints;
+  let checkedCount = 0;
+
+  if (provided !== undefined) {
+    const check = validateCanonicalSampleFingerprints(provided);
+    checkedCount = check.distinctCount;
+    if (!check.ok) {
+      for (const errMsg of check.errors) {
+        blockers.push({
+          code: 'GATE0_MISSING_SAMPLE_FINGERPRINTS',
+          severity: 'blocker',
+          category: 'private_prerequisites',
+          targetType: 'course',
+          targetId: loaded.syllabus.course_id,
+          message: errMsg,
+        });
+      }
+    } else if (persisted && check.digestSha256) {
+      // When activating with an explicit --fingerprints-file, verify it matches the immutable release binding!
+      const expectedBinding = computeSampleFingerprintsReleaseBinding(
+        loaded.manifestHash,
+        check.digestSha256,
+        check.distinctCount
+      );
+      if (
+        persisted.digestSha256 !== check.digestSha256 ||
+        persisted.boundManifestHash !== loaded.manifestHash ||
+        persisted.bindingSha256 !== expectedBinding
+      ) {
+        blockers.push({
+          code: 'GATE0_SAMPLE_FINGERPRINTS_BINDING_MISMATCH',
+          severity: 'blocker',
+          category: 'private_prerequisites',
+          targetType: 'course',
+          targetId: loaded.syllabus.course_id,
+          message:
+            'Provided 12-sample fingerprints digest does not match the immutable release binding persisted at publish time',
+        });
+      }
+    }
+  } else if (persisted) {
+    checkedCount = persisted.checkedCount;
+    if (
+      persisted.checkedCount < CANONICAL_EXAM_GUIDE_SAMPLE_COUNT ||
+      !persisted.digestSha256 ||
+      !/^[a-f0-9]{64}$/.test(persisted.digestSha256)
+    ) {
+      blockers.push({
+        code: 'GATE0_MISSING_SAMPLE_FINGERPRINTS',
+        severity: 'blocker',
+        category: 'private_prerequisites',
+        targetType: 'course',
+        targetId: loaded.syllabus.course_id,
+        message: `Persisted release lacks verified ${CANONICAL_EXAM_GUIDE_SAMPLE_COUNT}-fingerprint canonical Exam Guide v1.2 check (recorded count=${persisted.checkedCount})`,
+      });
+    } else {
+      const expectedBinding = computeSampleFingerprintsReleaseBinding(
+        loaded.manifestHash,
+        persisted.digestSha256,
+        persisted.checkedCount
+      );
+      if (
+        persisted.boundManifestHash !== loaded.manifestHash ||
+        persisted.bindingSha256 !== expectedBinding
+      ) {
+        blockers.push({
+          code: 'GATE0_SAMPLE_FINGERPRINTS_BINDING_MISMATCH',
+          severity: 'blocker',
+          category: 'private_prerequisites',
+          targetType: 'course',
+          targetId: loaded.syllabus.course_id,
+          message:
+            'Persisted 12-sample fingerprints release binding digest does not match immutable release manifest_hash',
+        });
+      }
+    }
+  } else {
+    blockers.push({
+      code: 'GATE0_MISSING_SAMPLE_FINGERPRINTS',
+      severity: 'blocker',
+      category: 'private_prerequisites',
+      targetType: 'course',
+      targetId: loaded.syllabus.course_id,
+      message: `Full-course release requires ${CANONICAL_EXAM_GUIDE_SAMPLE_COUNT} distinct canonical Exam Guide v1.2 sample fingerprints`,
+    });
+  }
+
+  return { blockers, sampleFingerprintsChecked: checkedCount };
 }
 
 function hasValidAdjudication(
@@ -950,7 +1092,12 @@ export async function evaluateReleaseGates(
     };
   }
 
-  // Full-course release profile: enforce ALL THREE hard gates unconditionally!
+  // Full-course release profile: enforce Gate 0 + Draft PR + ALL THREE hard gates unconditionally!
+  const gate0 = evaluateGate0PrivatePrerequisites(loaded, {
+    sampleFingerprints: options.sampleFingerprints,
+    persistedSampleFingerprints: options.persistedSampleFingerprints,
+    missingItemKeys: options.missingItemKeys,
+  });
   const gate1Blockers = evaluateGate1InventoryAndSplits(loaded);
   const gate2Blockers = evaluateGate2ApprovalsAndAdjudications(
     loaded,
@@ -964,6 +1111,7 @@ export async function evaluateReleaseGates(
   });
 
   const allBlockers = [
+    ...gate0.blockers,
     ...draftQa.blockers,
     ...gate1Blockers,
     ...gate2Blockers,
@@ -976,6 +1124,11 @@ export async function evaluateReleaseGates(
     releaseProfile,
     namespace,
     gates: {
+      privatePrerequisites: {
+        passed: gate0.blockers.length === 0,
+        blockerCount: gate0.blockers.length,
+        sampleFingerprintsChecked: gate0.sampleFingerprintsChecked,
+      },
       draftPrQa: {
         passed: draftQa.blockers.length === 0,
         blockerCount: draftQa.blockers.length,
@@ -1012,7 +1165,12 @@ export async function evaluateReleaseGates(
 export async function loadPersistedReleaseForGates(
   client: PoolClient,
   releaseId: string
-): Promise<{ loaded: LoadedContentRelease; syllabusScope: 'full' | 'subset' }> {
+): Promise<{
+  loaded: LoadedContentRelease;
+  syllabusScope: 'full' | 'subset';
+  missingItemKeys: string[];
+  persistedSampleFingerprints: PersistedSampleFingerprintsBinding;
+}> {
   const relRes = await client.query<{
     id: string;
     manifest_hash: string;
@@ -1226,6 +1384,10 @@ export async function loadPersistedReleaseForGates(
 
   const qaMeta = (relRow.manifest_json?.qa_metadata ?? {}) as {
     blind_solve_reviews?: BlindSolveRecordDocument[];
+    sample_fingerprints_checked?: number;
+    sample_fingerprints_digest_sha256?: string;
+    sample_fingerprints_bound_manifest_hash?: string;
+    sample_fingerprints_binding_sha256?: string;
     approval_blind_solve?: Record<
       string,
       {
@@ -1239,6 +1401,25 @@ export async function loadPersistedReleaseForGates(
       scenarios?: Record<string, string>;
       items?: Record<string, string>;
     };
+  };
+
+  const persistedSampleFingerprints: PersistedSampleFingerprintsBinding = {
+    checkedCount:
+      typeof qaMeta.sample_fingerprints_checked === 'number'
+        ? qaMeta.sample_fingerprints_checked
+        : 0,
+    digestSha256:
+      typeof qaMeta.sample_fingerprints_digest_sha256 === 'string'
+        ? qaMeta.sample_fingerprints_digest_sha256
+        : null,
+    boundManifestHash:
+      typeof qaMeta.sample_fingerprints_bound_manifest_hash === 'string'
+        ? qaMeta.sample_fingerprints_bound_manifest_hash
+        : null,
+    bindingSha256:
+      typeof qaMeta.sample_fingerprints_binding_sha256 === 'string'
+        ? qaMeta.sample_fingerprints_binding_sha256
+        : null,
   };
 
   const lessons: LoadedLessonBundle[] = lessonsRes.rows.map((row) => {
@@ -1267,10 +1448,15 @@ export async function loadPersistedReleaseForGates(
   const keyByItem = new Map(keysRes.rows.map((k) => [k.item_id, k]));
   const itemRowById = new Map(itemsRes.rows.map((i) => [i.item_id, i]));
   const itemHashes = new Map(itemsRes.rows.map((i) => [i.item_id, i.content_sha256]));
+  const missingItemKeys: string[] = [];
 
   const buildItemDoc = (itemId: string): TopicTestItemDocument | MockExamItemDocument => {
     const row = itemRowById.get(itemId)!;
-    const keyRow = keyByItem.get(itemId)!;
+    const keyRow = keyByItem.get(itemId);
+    const opts = optionsByItem.get(itemId) ?? [];
+    if (!keyRow) {
+      missingItemKeys.push(itemId);
+    }
     const boundaryNote = qaMeta.section_17_boundary_notes?.items?.[itemId];
     return {
       item_id: row.item_id,
@@ -1295,13 +1481,20 @@ export async function loadPersistedReleaseForGates(
       status: row.status,
       ...(boundaryNote ? { section_17_boundary_note: boundaryNote } : {}),
       slot_id: row.slot_id ?? undefined,
-      options: optionsByItem.get(itemId) ?? [],
-      answer_key: {
-        correct_option_id: keyRow.correct_option_id,
-        per_option_rationales: keyRow.per_option_rationales_json,
-        explanation_summary: keyRow.explanation_summary,
-        grading_source_refs: keyRow.grading_source_refs_json,
-      },
+      options: opts,
+      answer_key: keyRow
+        ? {
+            correct_option_id: keyRow.correct_option_id,
+            per_option_rationales: keyRow.per_option_rationales_json,
+            explanation_summary: keyRow.explanation_summary,
+            grading_source_refs: keyRow.grading_source_refs_json,
+          }
+        : {
+            correct_option_id: opts[0]?.option_id ?? 'opt_missingkey',
+            per_option_rationales: {},
+            explanation_summary: 'Missing server-only item_keys record.',
+            grading_source_refs: [],
+          },
     } as TopicTestItemDocument | MockExamItemDocument;
   };
 
@@ -1459,5 +1652,5 @@ export async function loadPersistedReleaseForGates(
     scenarioHashes,
   };
 
-  return { loaded, syllabusScope };
+  return { loaded, syllabusScope, missingItemKeys, persistedSampleFingerprints };
 }

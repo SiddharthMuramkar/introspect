@@ -129,6 +129,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         loaded,
         namespace: full.namespace,
         releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
         pineconeAdapter: full.pineconeAdapter,
       });
       expect(gateRes.ok).toBe(false);
@@ -158,6 +159,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         loaded,
         namespace: full.namespace,
         releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
         pineconeAdapter: full.pineconeAdapter,
       });
       expect(gateRes.ok).toBe(false);
@@ -200,6 +202,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         loaded,
         namespace: full.namespace,
         releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
         pineconeAdapter: full.pineconeAdapter,
       });
       expect(
@@ -245,6 +248,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         loaded,
         namespace: full.namespace,
         releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
         pineconeAdapter: full.pineconeAdapter,
       });
       expect(gateRes.ok).toBe(false);
@@ -263,6 +267,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         namespace: full.namespace,
         databaseUrl: db.connectionString,
         releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
         pineconeAdapter: full.pineconeAdapter,
       })
     ).rejects.toThrow(ReleaseGateError);
@@ -296,6 +301,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         loaded,
         namespace: full.namespace,
         releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
         pineconeAdapter: full.pineconeAdapter,
       });
       expect(
@@ -330,6 +336,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         loaded,
         namespace: full.namespace,
         releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
         pineconeAdapter: full.pineconeAdapter,
       });
       expect(gateRes.ok).toBe(false);
@@ -403,6 +410,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         loaded: loadedBefore,
         namespace: full.namespace,
         releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
         pineconeAdapter: full.pineconeAdapter,
       });
       expect(blocked.ok).toBe(false);
@@ -446,6 +454,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         loaded: loadedAfter,
         namespace: full.namespace,
         releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
         pineconeAdapter: full.pineconeAdapter,
       });
       expect(passed.ok, `Unexpected blockers after adjudication: ${JSON.stringify(passed.blockers)}`).toBe(
@@ -466,6 +475,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         namespace: full.namespace,
         databaseUrl: tamperDb.connectionString,
         releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
         pineconeAdapter: full.pineconeAdapter,
       });
       // Mutate lesson_assets.asset_json directly in DB without updating content_approvals
@@ -603,6 +613,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         loaded: loadedConceptualOk,
         namespace: full.namespace,
         releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
         pineconeAdapter: full.pineconeAdapter,
       });
       expect(okReport.ok, `Expected conceptual_only ref with conceptual_only constraint to pass, got: ${JSON.stringify(okReport.blockers)}`).toBe(true);
@@ -622,6 +633,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         loaded: loadedImplChecked,
         namespace: full.namespace,
         releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
         pineconeAdapter: full.pineconeAdapter,
       });
       expect(badImplReport.ok).toBe(false);

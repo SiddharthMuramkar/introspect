@@ -2,6 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
   ContentValidationError,
+  assertPathStrictlyContained,
+  assertRelativePathHasNoEscape,
   loadContentRelease,
   type LoadedContentRelease,
 } from '@/lib/content/loader';
@@ -13,6 +15,7 @@ import {
 import {
   detectDuplicateAndSampleMatches,
   loadSampleFingerprintsFile,
+  validateCanonicalSampleFingerprints,
   type FingerprintCandidateItem,
   type SampleQuestionFingerprint,
 } from './fingerprints';
@@ -45,6 +48,11 @@ export interface ValidateContentReleaseOptions {
   fingerprintsFile?: string;
   sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
   nearDuplicateThreshold?: number;
+  /**
+   * When true (`validate --release-mode`), requires 12 distinct canonical Exam Guide v1.2
+   * sample fingerprints in addition to all Draft PR deterministic checks.
+   */
+  releaseMode?: boolean;
 }
 
 async function fileExists(p: string): Promise<boolean> {
@@ -129,12 +137,29 @@ export function runDraftPrQaOnLoadedRelease(
     privateDir?: string;
     sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
     nearDuplicateThreshold?: number;
+    releaseMode?: boolean;
   }
 ): DraftPrQaReport {
   const blockers: QaFinding[] = [];
   const warnings: QaFinding[] = [];
   const section17BoundaryFlags: Section17BoundaryFlag[] = [];
   const sampleFingerprints = options?.sampleFingerprints ?? [];
+
+  if (options?.releaseMode) {
+    const fpCheck = validateCanonicalSampleFingerprints(sampleFingerprints);
+    if (!fpCheck.ok) {
+      for (const errMsg of fpCheck.errors) {
+        blockers.push({
+          code: 'GATE0_MISSING_SAMPLE_FINGERPRINTS',
+          severity: 'blocker',
+          category: 'private_prerequisites',
+          targetType: 'course',
+          targetId: loaded.syllabus.course_id,
+          message: errMsg,
+        });
+      }
+    }
+  }
 
   const topicById = new Map(loaded.syllabus.topics.map((t) => [t.topic_id, t]));
   const tsById = new Map(
@@ -460,7 +485,7 @@ export function runDraftPrQaOnLoadedRelease(
         targetId: v.targetId,
         ruleId: v.ruleId,
         field: v.field,
-        matchedText: v.matchedText,
+        matchedText: '[redacted]',
       });
       if (!hasSection17Adjudication) {
         warnings.push({
@@ -469,8 +494,8 @@ export function runDraftPrQaOnLoadedRelease(
           category: 'section_17',
           targetType: v.targetType,
           targetId: v.targetId,
-          message: `§17 boundary note detected on ${key} (${v.field}: "${v.matchedText}"); requires written human section_17_scope adjudication before publish`,
-          detail: { ruleId: v.ruleId, field: v.field, matchedText: v.matchedText },
+          message: `§17 boundary note detected on ${key} (${v.field}, rule=${v.ruleId}); requires written human section_17_scope adjudication before publish`,
+          detail: { ruleId: v.ruleId, field: v.field },
         });
       }
     } else {
@@ -480,8 +505,8 @@ export function runDraftPrQaOnLoadedRelease(
         category: 'section_17',
         targetType: v.targetType,
         targetId: v.targetId,
-        message: `Unflagged §17 out-of-scope violation on ${key} (${v.field}, matched "${v.matchedText}"): ${v.reason}`,
-        detail: { ruleId: v.ruleId, field: v.field, matchedText: v.matchedText },
+        message: `Unflagged §17 out-of-scope violation on ${key} (${v.field}, rule=${v.ruleId}): ${v.reason}`,
+        detail: { ruleId: v.ruleId, field: v.field },
       });
     }
   }
@@ -695,6 +720,25 @@ export function runDraftPrQaOnLoadedRelease(
     0
   );
 
+  const mockDomainSplits: Record<string, Record<'d1' | 'd2' | 'd3' | 'd4' | 'd5', number>> = {};
+  for (const mock of loaded.mockExams) {
+    const split: Record<'d1' | 'd2' | 'd3' | 'd4' | 'd5', number> = {
+      d1: 0,
+      d2: 0,
+      d3: 0,
+      d4: 0,
+      d5: 0,
+    };
+    for (const scen of mock.scenarios) {
+      for (const item of scen.items) {
+        if (item.status !== 'active') continue;
+        const d = `d${item.primary_task_statement_id.split('.')[0]}` as keyof typeof split;
+        if (d in split) split[d] += 1;
+      }
+    }
+    mockDomainSplits[mock.form_id] = split;
+  }
+
   const summary: DraftPrQaSummary = {
     syllabusScope: loaded.syllabus.syllabus_scope,
     examDomains: loaded.syllabus.exam_domains.length,
@@ -712,6 +756,8 @@ export function runDraftPrQaOnLoadedRelease(
     sampleFingerprintsChecked: sampleFingerprints.length,
     blockerCount: blockers.length,
     warningCount: warnings.length,
+    manifestHash: loaded.manifestHash,
+    mockDomainSplits,
   };
 
   return {
@@ -742,46 +788,121 @@ export async function resolveSampleFingerprints(options: {
 }): Promise<SampleQuestionFingerprint[]> {
   const combined: SampleQuestionFingerprint[] = [...(options.sampleFingerprints ?? [])];
 
-  const loadPathIfExists = async (candidate: string, required: boolean) => {
-    const resolved = path.resolve(candidate);
-    if (await fileExists(resolved)) {
-      const loaded = await loadSampleFingerprintsFile(resolved);
-      combined.push(...loaded);
-      return true;
+  const loadStrictlyContainedFile = async (
+    allowedRoots: string[],
+    rawTarget: string,
+    label: string,
+    required: boolean
+  ): Promise<boolean> => {
+    assertRelativePathHasNoEscape(rawTarget, label);
+    const resolvedTarget = path.resolve(rawTarget);
+    if (!(await fileExists(resolvedTarget))) {
+      if (required) {
+        throw new ContentValidationError(`Sample fingerprints file not found: ${resolvedTarget}`);
+      }
+      return false;
     }
-    if (required) {
-      throw new Error(`Sample fingerprints file not found: ${resolved}`);
+
+    let lastContainmentError: unknown = null;
+    for (const root of allowedRoots) {
+      try {
+        const realRoot = await fs.realpath(path.resolve(root));
+        const realTarget = await fs.realpath(resolvedTarget);
+        const rel = path.relative(realRoot, realTarget);
+        if (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)) {
+          const loaded = await loadSampleFingerprintsFile(realTarget);
+          combined.push(...loaded);
+          return true;
+        }
+      } catch (err) {
+        lastContainmentError = err;
+      }
     }
-    return false;
+
+    throw new ContentValidationError(
+      `Path containment violation for ${label}: "${rawTarget}" resolves outside allowed content root(s)${
+        lastContainmentError instanceof Error ? ` (${lastContainmentError.message})` : ''
+      }`
+    );
   };
 
+  const allowedRoots = [
+    ...(options.privateDir ? [options.privateDir] : []),
+    options.publicDir,
+  ];
+
   if (options.fingerprintsFile) {
-    await loadPathIfExists(options.fingerprintsFile, true);
+    // Allow explicit CLI --fingerprints-file strictly inside privateDir or publicDir
+    // (or cwd when a relative path inside cwd is provided and no privateDir restricts it)
+    const cliRoots = options.privateDir
+      ? [options.privateDir, options.publicDir]
+      : [options.publicDir, process.cwd()];
+    await loadStrictlyContainedFile(cliRoots, options.fingerprintsFile, '--fingerprints-file', true);
+    return combined;
+  }
+
+  if (options.sampleFingerprints !== undefined) {
     return combined;
   }
 
   if (options.manifestFingerprints) {
     const rel = options.manifestFingerprints;
     if (rel.startsWith('private:')) {
-      if (options.privateDir) {
-        await loadPathIfExists(path.join(options.privateDir, rel.slice('private:'.length)), true);
+      if (!options.privateDir) {
+        throw new ContentValidationError(
+          `Manifest references private fingerprints "${rel}" but no --private-dir was provided`
+        );
       }
-    } else if (options.privateDir && (await fileExists(path.join(options.privateDir, rel)))) {
-      await loadPathIfExists(path.join(options.privateDir, rel), true);
-    } else {
-      await loadPathIfExists(path.join(options.publicDir, rel), true);
+      const stripped = rel.slice('private:'.length);
+      const contained = await assertPathStrictlyContained(
+        options.privateDir,
+        stripped,
+        'manifest.fingerprints'
+      );
+      combined.push(...(await loadSampleFingerprintsFile(contained)));
+      return combined;
     }
+    if (options.privateDir) {
+      const privCandidate = path.resolve(options.privateDir, rel);
+      if (await fileExists(privCandidate)) {
+        const contained = await assertPathStrictlyContained(
+          options.privateDir,
+          rel,
+          'manifest.fingerprints'
+        );
+        combined.push(...(await loadSampleFingerprintsFile(contained)));
+        return combined;
+      }
+    }
+    const contained = await assertPathStrictlyContained(
+      options.publicDir,
+      rel,
+      'manifest.fingerprints'
+    );
+    combined.push(...(await loadSampleFingerprintsFile(contained)));
     return combined;
   }
 
-  // Auto-discover standard private fingerprints path if present
+  // Auto-discover standard private fingerprints path if present (strictly contained in privateDir)
   if (options.privateDir) {
-    const yamlPath = path.join(options.privateDir, 'fingerprints', 'exam-guide-v1.2-samples.yaml');
-    if (await loadPathIfExists(yamlPath, false)) return combined;
-    const jsonPath = path.join(options.privateDir, 'fingerprints', 'exam-guide-v1.2-samples.json');
-    await loadPathIfExists(jsonPath, false);
+    for (const relName of [
+      path.join('fingerprints', 'exam-guide-v1.2-samples.yaml'),
+      path.join('fingerprints', 'exam-guide-v1.2-samples.json'),
+    ]) {
+      const candidate = path.resolve(options.privateDir, relName);
+      if (await fileExists(candidate)) {
+        const contained = await assertPathStrictlyContained(
+          options.privateDir,
+          relName,
+          relName
+        );
+        combined.push(...(await loadSampleFingerprintsFile(contained)));
+        return combined;
+      }
+    }
   }
 
+  void allowedRoots;
   return combined;
 }
 
@@ -793,11 +914,17 @@ export async function resolveSampleFingerprints(options: {
 export async function validateContentRelease(
   options: ValidateContentReleaseOptions
 ): Promise<DraftPrQaReport> {
-  const publicDir = path.resolve(options.publicDir);
-  const privateDir = options.privateDir ? path.resolve(options.privateDir) : undefined;
+  let publicDir = options.publicDir;
+  let privateDir = options.privateDir;
 
   let loaded: LoadedContentRelease;
   try {
+    assertRelativePathHasNoEscape(options.publicDir, '--public-dir');
+    if (options.privateDir) {
+      assertRelativePathHasNoEscape(options.privateDir, '--private-dir');
+    }
+    publicDir = path.resolve(options.publicDir);
+    privateDir = options.privateDir ? path.resolve(options.privateDir) : undefined;
     loaded = await loadContentRelease({
       dir: publicDir,
       privateDir,
@@ -912,5 +1039,6 @@ export async function validateContentRelease(
     privateDir,
     sampleFingerprints,
     nearDuplicateThreshold: options.nearDuplicateThreshold,
+    releaseMode: options.releaseMode,
   });
 }
