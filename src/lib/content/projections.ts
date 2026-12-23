@@ -1,0 +1,822 @@
+import type { QueryResult, QueryResultRow } from 'pg';
+import type {
+  ContentWidgetKind,
+  ItemDifficulty,
+  ScenarioArchetype,
+} from './schemas';
+
+export interface DbQueryable {
+  query<T extends QueryResultRow = QueryResultRow>(
+    sql: string,
+    params?: unknown[]
+  ): Promise<QueryResult<T>>;
+}
+
+export class SecretLeakageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SecretLeakageError';
+  }
+}
+
+const FORBIDDEN_PUBLIC_KEY_NAMES = new Set([
+  'item_keys',
+  'answer_key',
+  'answerkey',
+  'correct_option_id',
+  'correctoptionid',
+  'correct_option_ids',
+  'correctoptionids',
+  'per_option_rationales',
+  'peroptionrationales',
+  'per_option_rationales_json',
+  'rationale',
+  'rationales',
+  'explanation_summary',
+  'explanationsummary',
+  'distractor_flaw_type',
+  'distractorflawtype',
+  'flaw_type',
+  'flawtype',
+  'grading_source_refs',
+  'gradingsourcerefs',
+  'grading_source_refs_json',
+  'server_only',
+  'serveronly',
+  'server_secrets',
+  'serversecrets',
+]);
+
+/**
+ * Defense-in-depth recursive sanitizer for ConceptCheck (and any Lesson widget asset)
+ * payloads before returning them in public read projections.
+ */
+export function stripConceptCheckSecrets<T>(value: T): T {
+  if (value === null || value === undefined || typeof value !== 'object') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stripConceptCheckSecrets(item)) as unknown as T;
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+    if (FORBIDDEN_PUBLIC_KEY_NAMES.has(key.toLowerCase())) {
+      continue;
+    }
+    out[key] = stripConceptCheckSecrets(val);
+  }
+  return out as T;
+}
+
+/**
+ * Defense-in-depth assertion verifying ZERO answer-key, rationale, distractor flaw_type,
+ * or server-only secret fields exist anywhere inside a public projection DTO.
+ */
+export function assertNoSecretFields(value: unknown, contextLabel: string): void {
+  const walk = (node: unknown, currentPath: string): void => {
+    if (node === null || node === undefined || typeof node !== 'object') {
+      return;
+    }
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) {
+        walk(node[i], `${currentPath}[${i}]`);
+      }
+      return;
+    }
+    for (const [key, val] of Object.entries(node as Record<string, unknown>)) {
+      if (FORBIDDEN_PUBLIC_KEY_NAMES.has(key.toLowerCase())) {
+        throw new SecretLeakageError(
+          `Security violation in ${contextLabel}: forbidden secret key "${key}" detected at ${currentPath}.${key}`
+        );
+      }
+      walk(val, `${currentPath}.${key}`);
+    }
+  };
+  walk(value, '$');
+}
+
+export interface ActiveReleasePairDTO {
+  contentReleaseId: string;
+  pineconeNamespace: string;
+  corpusVersion: string | null;
+  versionLabel: string;
+  manifestHash: string;
+  activatedBy: string | null;
+  activatedAt: string;
+}
+
+export interface PublicSourceRefDTO {
+  refType: 'section_key' | 'doc_slug';
+  refValue: string;
+  scopeConstraint: 'standard' | 'conceptual_only';
+  displayOrder: number;
+}
+
+export interface CourseOutlineDTO {
+  contentReleaseId: string;
+  course: {
+    courseId: string;
+    title: string;
+    examCode: string;
+    examGuideVersion: string;
+    summary: string;
+    outOfScopeRules: Array<Record<string, unknown>>;
+  };
+  examDomains: Array<{
+    domainId: string;
+    title: string;
+    weightPercent: number;
+    displayOrder: number;
+    taskStatements: Array<{
+      taskStatementId: string;
+      title: string;
+      description: string;
+      examGuideVersion: string;
+      isV12Addition: boolean;
+      displayOrder: number;
+    }>;
+    topics: Array<{
+      topicId: string;
+      title: string;
+      summary: string;
+      displayOrder: number;
+      taskStatementIds: string[];
+      lessons: Array<{
+        lessonId: string;
+        title: string;
+        slug: string;
+        displayOrder: number;
+        isLab: boolean;
+        contentSha256: string;
+      }>;
+      topicTests: Array<{
+        formId: string;
+        stableFormId: string;
+        title: string;
+        slug: string;
+        formRole: 'end_of_topic' | 'mid_topic';
+        displayOrder: number;
+        itemCount: number;
+      }>;
+    }>;
+  }>;
+  mockExams: Array<{
+    formId: string;
+    stableFormId: string;
+    title: string;
+    slug: string;
+    timeLimitSeconds: number;
+    displayOrder: number;
+    description: string;
+    scenarioCount: number;
+    itemCount: number;
+  }>;
+}
+
+export interface PublicLessonDTO {
+  contentReleaseId: string;
+  lessonId: string;
+  topicId: string;
+  title: string;
+  slug: string;
+  displayOrder: number;
+  isLab: boolean;
+  contentSha256: string;
+  blueprint: Record<string, unknown>;
+  sourceRefs: PublicSourceRefDTO[];
+  widgetAssets: Array<{
+    assetId: string;
+    widgetKind: ContentWidgetKind;
+    title: string;
+    contentSha256: string;
+    displayOrder: number;
+    asset: Record<string, unknown>;
+    sourceRefs: PublicSourceRefDTO[];
+  }>;
+}
+
+export interface PublicAssessmentOptionDTO {
+  optionId: string;
+  textMarkdown: string;
+  displayOrder: number;
+}
+
+export interface PublicAssessmentItemDTO {
+  itemId: string;
+  contentVersion: number;
+  itemKind: 'topic_test' | 'mock_exam';
+  slotId: string | null;
+  scenarioId: string | null;
+  primaryTaskStatementId: string;
+  secondaryTaskStatementIds: string[];
+  difficulty: ItemDifficulty;
+  stemMarkdown: string;
+  displayOrder: number;
+  options: PublicAssessmentOptionDTO[];
+}
+
+export interface PublicScenarioDTO {
+  scenarioId: string;
+  archetype: ScenarioArchetype;
+  title: string;
+  bodyMarkdown: string;
+  artifacts: Array<Record<string, unknown>>;
+  displayOrder: number;
+}
+
+export interface PublicAssessmentFormDTO {
+  contentReleaseId: string;
+  formId: string;
+  stableFormId: string;
+  formKind: 'topic_test' | 'mock_exam';
+  formRole: 'end_of_topic' | 'mid_topic' | 'mock';
+  topicId: string | null;
+  title: string;
+  slug: string;
+  timeLimitSeconds: number | null;
+  displayOrder: number;
+  description: string;
+  scenarios: PublicScenarioDTO[];
+  items: PublicAssessmentItemDTO[];
+}
+
+async function resolveTargetReleaseId(
+  db: DbQueryable,
+  releaseId?: string
+): Promise<string | null> {
+  if (releaseId) {
+    const check = await db.query<{ id: string }>(
+      `SELECT id FROM content_releases WHERE id = $1`,
+      [releaseId]
+    );
+    return check.rows[0]?.id ?? null;
+  }
+  const active = await db.query<{ content_release_id: string }>(
+    `SELECT content_release_id FROM active_release WHERE singleton_id = 1`
+  );
+  return active.rows[0]?.content_release_id ?? null;
+}
+
+/**
+ * Reads the single active (content_release_id, pinecone_namespace) release pair.
+ */
+export async function getActiveReleasePair(
+  db: DbQueryable
+): Promise<ActiveReleasePairDTO | null> {
+  const res = await db.query<{
+    content_release_id: string;
+    pinecone_namespace: string;
+    corpus_version: string | null;
+    version_label: string;
+    manifest_hash: string;
+    activated_by: string | null;
+    activated_at: Date;
+  }>(
+    `SELECT
+       ar.content_release_id,
+       ar.pinecone_namespace,
+       rp.corpus_version,
+       cr.version_label,
+       cr.manifest_hash,
+       ar.activated_by,
+       ar.activated_at
+     FROM active_release ar
+     JOIN release_pairs rp
+       ON rp.content_release_id = ar.content_release_id
+      AND rp.pinecone_namespace = ar.pinecone_namespace
+     JOIN content_releases cr
+       ON cr.id = ar.content_release_id
+    WHERE ar.singleton_id = 1`
+  );
+
+  const row = res.rows[0];
+  if (!row) return null;
+
+  return {
+    contentReleaseId: row.content_release_id,
+    pineconeNamespace: row.pinecone_namespace,
+    corpusVersion: row.corpus_version,
+    versionLabel: row.version_label,
+    manifestHash: row.manifest_hash,
+    activatedBy: row.activated_by,
+    activatedAt: row.activated_at.toISOString(),
+  };
+}
+
+/**
+ * Returns the public Course outline (domains, task statements, topics, lesson summaries,
+ * topic test summaries, and mock exam summaries) for the active or pinned content_release_id.
+ */
+export async function getCourseOutline(
+  db: DbQueryable,
+  releaseId?: string
+): Promise<CourseOutlineDTO | null> {
+  const targetReleaseId = await resolveTargetReleaseId(db, releaseId);
+  if (!targetReleaseId) return null;
+
+  const courseRes = await db.query<{
+    course_id: string;
+    title: string;
+    exam_code: string;
+    exam_guide_version: string;
+    summary: string;
+    out_of_scope_rules_json: Array<Record<string, unknown>>;
+  }>(
+    `SELECT course_id, title, exam_code, exam_guide_version, summary, out_of_scope_rules_json
+       FROM courses
+      WHERE content_release_id = $1
+      ORDER BY course_id ASC
+      LIMIT 1`,
+    [targetReleaseId]
+  );
+  const courseRow = courseRes.rows[0];
+  if (!courseRow) return null;
+
+  const [domainsRes, tsRes, topicsRes, topicTsRes, lessonsRes, formsRes] = await Promise.all([
+    db.query<{
+      domain_id: string;
+      title: string;
+      weight_percent: number;
+      display_order: number;
+    }>(
+      `SELECT domain_id, title, weight_percent, display_order
+         FROM exam_domains
+        WHERE content_release_id = $1
+        ORDER BY display_order ASC, domain_id ASC`,
+      [targetReleaseId]
+    ),
+    db.query<{
+      task_statement_id: string;
+      domain_id: string;
+      title: string;
+      description: string;
+      exam_guide_version: string;
+      is_v1_2_addition: boolean;
+      display_order: number;
+    }>(
+      `SELECT task_statement_id, domain_id, title, description, exam_guide_version,
+              is_v1_2_addition, display_order
+         FROM task_statements
+        WHERE content_release_id = $1
+        ORDER BY display_order ASC, task_statement_id ASC`,
+      [targetReleaseId]
+    ),
+    db.query<{
+      topic_id: string;
+      domain_id: string;
+      title: string;
+      summary: string;
+      display_order: number;
+    }>(
+      `SELECT topic_id, domain_id, title, summary, display_order
+         FROM topics
+        WHERE content_release_id = $1
+        ORDER BY display_order ASC, topic_id ASC`,
+      [targetReleaseId]
+    ),
+    db.query<{ topic_id: string; task_statement_id: string }>(
+      `SELECT topic_id, task_statement_id
+         FROM topic_task_statements
+        WHERE content_release_id = $1
+        ORDER BY display_order ASC, task_statement_id ASC`,
+      [targetReleaseId]
+    ),
+    db.query<{
+      lesson_id: string;
+      topic_id: string;
+      title: string;
+      slug: string;
+      display_order: number;
+      is_lab: boolean;
+      content_sha256: string;
+    }>(
+      `SELECT lesson_id, topic_id, title, slug, display_order, is_lab, content_sha256
+         FROM lessons
+        WHERE content_release_id = $1
+        ORDER BY display_order ASC, lesson_id ASC`,
+      [targetReleaseId]
+    ),
+    db.query<{
+      form_id: string;
+      stable_form_id: string;
+      form_kind: 'topic_test' | 'mock_exam';
+      form_role: 'end_of_topic' | 'mid_topic' | 'mock';
+      topic_id: string | null;
+      title: string;
+      slug: string;
+      time_limit_seconds: number | null;
+      display_order: number;
+      description: string;
+      item_count: string;
+      scenario_count: string;
+    }>(
+      `SELECT
+         af.form_id,
+         af.stable_form_id,
+         af.form_kind,
+         af.form_role,
+         af.topic_id,
+         af.title,
+         af.slug,
+         af.time_limit_seconds,
+         af.display_order,
+         af.description,
+         (SELECT count(*)::text FROM form_items fi
+           WHERE fi.content_release_id = af.content_release_id AND fi.form_id = af.form_id) AS item_count,
+         (SELECT count(*)::text FROM scenarios s
+           WHERE s.content_release_id = af.content_release_id AND s.form_id = af.form_id) AS scenario_count
+       FROM assessment_forms af
+      WHERE af.content_release_id = $1
+      ORDER BY af.display_order ASC, af.form_id ASC`,
+      [targetReleaseId]
+    ),
+  ]);
+
+  const tsByDomain = new Map<string, CourseOutlineDTO['examDomains'][number]['taskStatements']>();
+  for (const row of tsRes.rows) {
+    const list = tsByDomain.get(row.domain_id) ?? [];
+    list.push({
+      taskStatementId: row.task_statement_id,
+      title: row.title,
+      description: row.description,
+      examGuideVersion: row.exam_guide_version,
+      isV12Addition: row.is_v1_2_addition,
+      displayOrder: row.display_order,
+    });
+    tsByDomain.set(row.domain_id, list);
+  }
+
+  const tsByTopic = new Map<string, string[]>();
+  for (const row of topicTsRes.rows) {
+    const list = tsByTopic.get(row.topic_id) ?? [];
+    list.push(row.task_statement_id);
+    tsByTopic.set(row.topic_id, list);
+  }
+
+  const lessonsByTopic = new Map<
+    string,
+    CourseOutlineDTO['examDomains'][number]['topics'][number]['lessons']
+  >();
+  for (const row of lessonsRes.rows) {
+    const list = lessonsByTopic.get(row.topic_id) ?? [];
+    list.push({
+      lessonId: row.lesson_id,
+      title: row.title,
+      slug: row.slug,
+      displayOrder: row.display_order,
+      isLab: row.is_lab,
+      contentSha256: row.content_sha256,
+    });
+    lessonsByTopic.set(row.topic_id, list);
+  }
+
+  const topicTestsByTopic = new Map<
+    string,
+    CourseOutlineDTO['examDomains'][number]['topics'][number]['topicTests']
+  >();
+  const mockExams: CourseOutlineDTO['mockExams'] = [];
+
+  for (const form of formsRes.rows) {
+    if (form.form_kind === 'topic_test' && form.topic_id) {
+      const list = topicTestsByTopic.get(form.topic_id) ?? [];
+      list.push({
+        formId: form.form_id,
+        stableFormId: form.stable_form_id,
+        title: form.title,
+        slug: form.slug,
+        formRole: form.form_role as 'end_of_topic' | 'mid_topic',
+        displayOrder: form.display_order,
+        itemCount: Number(form.item_count),
+      });
+      topicTestsByTopic.set(form.topic_id, list);
+    } else if (form.form_kind === 'mock_exam') {
+      mockExams.push({
+        formId: form.form_id,
+        stableFormId: form.stable_form_id,
+        title: form.title,
+        slug: form.slug,
+        timeLimitSeconds: form.time_limit_seconds ?? 7200,
+        displayOrder: form.display_order,
+        description: form.description,
+        scenarioCount: Number(form.scenario_count),
+        itemCount: Number(form.item_count),
+      });
+    }
+  }
+
+  const topicsByDomain = new Map<string, CourseOutlineDTO['examDomains'][number]['topics']>();
+  for (const row of topicsRes.rows) {
+    const list = topicsByDomain.get(row.domain_id) ?? [];
+    list.push({
+      topicId: row.topic_id,
+      title: row.title,
+      summary: row.summary,
+      displayOrder: row.display_order,
+      taskStatementIds: tsByTopic.get(row.topic_id) ?? [],
+      lessons: lessonsByTopic.get(row.topic_id) ?? [],
+      topicTests: topicTestsByTopic.get(row.topic_id) ?? [],
+    });
+    topicsByDomain.set(row.domain_id, list);
+  }
+
+  const outline: CourseOutlineDTO = {
+    contentReleaseId: targetReleaseId,
+    course: {
+      courseId: courseRow.course_id,
+      title: courseRow.title,
+      examCode: courseRow.exam_code,
+      examGuideVersion: courseRow.exam_guide_version,
+      summary: courseRow.summary,
+      outOfScopeRules: courseRow.out_of_scope_rules_json,
+    },
+    examDomains: domainsRes.rows.map((d) => ({
+      domainId: d.domain_id,
+      title: d.title,
+      weightPercent: d.weight_percent,
+      displayOrder: d.display_order,
+      taskStatements: tsByDomain.get(d.domain_id) ?? [],
+      topics: topicsByDomain.get(d.domain_id) ?? [],
+    })),
+    mockExams,
+  };
+
+  assertNoSecretFields(outline, 'getCourseOutline');
+  return outline;
+}
+
+/**
+ * Returns a public Lesson blueprint, its official source references, and its
+ * Interactive Widget assets for the active or pinned content_release_id.
+ * Strictly strips any ConceptCheck answer keys, rationales, and server-only fields.
+ */
+export async function getPublicLesson(
+  db: DbQueryable,
+  lessonId: string,
+  releaseId?: string
+): Promise<PublicLessonDTO | null> {
+  const targetReleaseId = await resolveTargetReleaseId(db, releaseId);
+  if (!targetReleaseId) return null;
+
+  const lessonRes = await db.query<{
+    lesson_id: string;
+    topic_id: string;
+    title: string;
+    slug: string;
+    display_order: number;
+    is_lab: boolean;
+    blueprint_json: Record<string, unknown>;
+    content_sha256: string;
+  }>(
+    `SELECT lesson_id, topic_id, title, slug, display_order, is_lab, blueprint_json, content_sha256
+       FROM lessons
+      WHERE content_release_id = $1 AND lesson_id = $2`,
+    [targetReleaseId, lessonId]
+  );
+
+  const lessonRow = lessonRes.rows[0];
+  if (!lessonRow) return null;
+
+  const [lessonRefsRes, assetsRes] = await Promise.all([
+    db.query<{
+      ref_type: 'section_key' | 'doc_slug';
+      ref_value: string;
+      scope_constraint: 'standard' | 'conceptual_only';
+      display_order: number;
+    }>(
+      `SELECT ref_type, ref_value, scope_constraint, display_order
+         FROM source_refs
+        WHERE content_release_id = $1 AND owner_type = 'lesson' AND owner_id = $2
+        ORDER BY display_order ASC, ref_value ASC`,
+      [targetReleaseId, lessonId]
+    ),
+    db.query<{
+      asset_id: string;
+      widget_kind: ContentWidgetKind;
+      title: string;
+      asset_json: Record<string, unknown>;
+      content_sha256: string;
+      display_order: number;
+    }>(
+      `SELECT asset_id, widget_kind, title, asset_json, content_sha256, display_order
+         FROM lesson_assets
+        WHERE content_release_id = $1 AND lesson_id = $2
+        ORDER BY display_order ASC, asset_id ASC`,
+      [targetReleaseId, lessonId]
+    ),
+  ]);
+
+  const assetIds = assetsRes.rows.map((a) => a.asset_id);
+  const assetRefsByAssetId = new Map<string, PublicSourceRefDTO[]>();
+  if (assetIds.length > 0) {
+    const assetRefsRes = await db.query<{
+      owner_id: string;
+      ref_type: 'section_key' | 'doc_slug';
+      ref_value: string;
+      scope_constraint: 'standard' | 'conceptual_only';
+      display_order: number;
+    }>(
+      `SELECT owner_id, ref_type, ref_value, scope_constraint, display_order
+         FROM source_refs
+        WHERE content_release_id = $1
+          AND owner_type = 'lesson_asset'
+          AND owner_id = ANY($2::text[])
+        ORDER BY owner_id ASC, display_order ASC, ref_value ASC`,
+      [targetReleaseId, assetIds]
+    );
+    for (const row of assetRefsRes.rows) {
+      const list = assetRefsByAssetId.get(row.owner_id) ?? [];
+      list.push({
+        refType: row.ref_type,
+        refValue: row.ref_value,
+        scopeConstraint: row.scope_constraint,
+        displayOrder: row.display_order,
+      });
+      assetRefsByAssetId.set(row.owner_id, list);
+    }
+  }
+
+  const dto: PublicLessonDTO = {
+    contentReleaseId: targetReleaseId,
+    lessonId: lessonRow.lesson_id,
+    topicId: lessonRow.topic_id,
+    title: lessonRow.title,
+    slug: lessonRow.slug,
+    displayOrder: lessonRow.display_order,
+    isLab: lessonRow.is_lab,
+    contentSha256: lessonRow.content_sha256,
+    blueprint: stripConceptCheckSecrets(lessonRow.blueprint_json),
+    sourceRefs: lessonRefsRes.rows.map((r) => ({
+      refType: r.ref_type,
+      refValue: r.ref_value,
+      scopeConstraint: r.scope_constraint,
+      displayOrder: r.display_order,
+    })),
+    widgetAssets: assetsRes.rows.map((a) => ({
+      assetId: a.asset_id,
+      widgetKind: a.widget_kind,
+      title: a.title,
+      contentSha256: a.content_sha256,
+      displayOrder: a.display_order,
+      asset: stripConceptCheckSecrets(a.asset_json),
+      sourceRefs: assetRefsByAssetId.get(a.asset_id) ?? [],
+    })),
+  };
+
+  assertNoSecretFields(dto, 'getPublicLesson');
+  return dto;
+}
+
+/**
+ * Returns a public Topic Test or Mock Exam form with Scenarios, items, and opaque options.
+ * Strictly NEVER queries item_keys, correct_option_id, per-option rationales,
+ * explanation_summary, distractor_flaw_type, or grading source references.
+ */
+export async function getPublicAssessmentForm(
+  db: DbQueryable,
+  formId: string,
+  releaseId?: string
+): Promise<PublicAssessmentFormDTO | null> {
+  const targetReleaseId = await resolveTargetReleaseId(db, releaseId);
+  if (!targetReleaseId) return null;
+
+  const formRes = await db.query<{
+    form_id: string;
+    stable_form_id: string;
+    form_kind: 'topic_test' | 'mock_exam';
+    form_role: 'end_of_topic' | 'mid_topic' | 'mock';
+    topic_id: string | null;
+    title: string;
+    slug: string;
+    time_limit_seconds: number | null;
+    display_order: number;
+    description: string;
+  }>(
+    `SELECT
+       form_id, stable_form_id, form_kind, form_role, topic_id,
+       title, slug, time_limit_seconds, display_order, description
+     FROM assessment_forms
+    WHERE content_release_id = $1 AND form_id = $2`,
+    [targetReleaseId, formId]
+  );
+
+  const formRow = formRes.rows[0];
+  if (!formRow) return null;
+
+  const [scenariosRes, itemsRes] = await Promise.all([
+    db.query<{
+      scenario_id: string;
+      archetype: ScenarioArchetype;
+      title: string;
+      body_markdown: string;
+      artifacts_json: Array<Record<string, unknown>>;
+      display_order: number;
+    }>(
+      `SELECT scenario_id, archetype, title, body_markdown, artifacts_json, display_order
+         FROM scenarios
+        WHERE content_release_id = $1 AND form_id = $2
+        ORDER BY display_order ASC, scenario_id ASC`,
+      [targetReleaseId, formId]
+    ),
+    db.query<{
+      item_id: string;
+      content_version: number;
+      item_kind: 'topic_test' | 'mock_exam';
+      slot_id: string | null;
+      scenario_id: string | null;
+      primary_task_statement_id: string;
+      secondary_task_statement_ids: string[];
+      difficulty: ItemDifficulty;
+      stem_markdown: string;
+      display_order: number;
+    }>(
+      `SELECT
+         i.item_id,
+         i.content_version,
+         i.item_kind,
+         i.slot_id,
+         fi.scenario_id,
+         i.primary_task_statement_id,
+         i.secondary_task_statement_ids,
+         i.difficulty,
+         i.stem_markdown,
+         fi.display_order
+       FROM form_items fi
+       JOIN items i
+         ON i.content_release_id = fi.content_release_id
+        AND i.item_id = fi.item_id
+      WHERE fi.content_release_id = $1
+        AND fi.form_id = $2
+        AND i.status = 'active'
+      ORDER BY fi.display_order ASC, i.item_id ASC`,
+      [targetReleaseId, formId]
+    ),
+  ]);
+
+  const itemIds = itemsRes.rows.map((row) => row.item_id);
+  const optionsByItemId = new Map<string, PublicAssessmentOptionDTO[]>();
+
+  if (itemIds.length > 0) {
+    // Explicitly select ONLY public option columns — NEVER distractor_flaw_type!
+    const optionsRes = await db.query<{
+      item_id: string;
+      option_id: string;
+      text_markdown: string;
+      display_order: number;
+    }>(
+      `SELECT item_id, option_id, text_markdown, display_order
+         FROM item_options
+        WHERE content_release_id = $1
+          AND item_id = ANY($2::text[])
+        ORDER BY item_id ASC, display_order ASC, option_id ASC`,
+      [targetReleaseId, itemIds]
+    );
+
+    for (const opt of optionsRes.rows) {
+      const list = optionsByItemId.get(opt.item_id) ?? [];
+      list.push({
+        optionId: opt.option_id,
+        textMarkdown: opt.text_markdown,
+        displayOrder: opt.display_order,
+      });
+      optionsByItemId.set(opt.item_id, list);
+    }
+  }
+
+  const dto: PublicAssessmentFormDTO = {
+    contentReleaseId: targetReleaseId,
+    formId: formRow.form_id,
+    stableFormId: formRow.stable_form_id,
+    formKind: formRow.form_kind,
+    formRole: formRow.form_role,
+    topicId: formRow.topic_id,
+    title: formRow.title,
+    slug: formRow.slug,
+    timeLimitSeconds: formRow.time_limit_seconds,
+    displayOrder: formRow.display_order,
+    description: formRow.description,
+    scenarios: scenariosRes.rows.map((s) => ({
+      scenarioId: s.scenario_id,
+      archetype: s.archetype,
+      title: s.title,
+      bodyMarkdown: s.body_markdown,
+      artifacts: s.artifacts_json,
+      displayOrder: s.display_order,
+    })),
+    items: itemsRes.rows.map((i) => ({
+      itemId: i.item_id,
+      contentVersion: i.content_version,
+      itemKind: i.item_kind,
+      slotId: i.slot_id,
+      scenarioId: i.scenario_id,
+      primaryTaskStatementId: i.primary_task_statement_id,
+      secondaryTaskStatementIds: i.secondary_task_statement_ids,
+      difficulty: i.difficulty,
+      stemMarkdown: i.stem_markdown,
+      displayOrder: i.display_order,
+      options: optionsByItemId.get(i.item_id) ?? [],
+    })),
+  };
+
+  assertNoSecretFields(dto, 'getPublicAssessmentForm');
+  return dto;
+}

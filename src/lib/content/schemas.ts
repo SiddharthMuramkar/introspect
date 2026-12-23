@@ -1,0 +1,1034 @@
+import { z } from 'zod';
+
+/**
+ * Controlled 6-tag distractor flaw_type enum locked in CCAR-F content authoring spec.
+ */
+export const DISTRACTOR_FLAW_TYPES = [
+  'probabilistic_vs_deterministic',
+  'over_engineering',
+  'invented_or_misnamed_mechanic',
+  'wrong_scope_or_precedence',
+  'broken_error_or_escalation_handling',
+  'context_sla_or_isolation_mismatch',
+] as const;
+
+export type DistractorFlawType = (typeof DISTRACTOR_FLAW_TYPES)[number];
+
+export const DistractorFlawTypeSchema = z.enum(DISTRACTOR_FLAW_TYPES);
+
+export const SUPERSEDES_REASONS = [
+  'equivalent_refresh',
+  'objective_changed',
+  'invalid_key',
+] as const;
+
+export type SupersedesReason = (typeof SUPERSEDES_REASONS)[number];
+
+export const SupersedesReasonSchema = z.enum(SUPERSEDES_REASONS);
+
+export const WIDGET_KINDS = [
+  'config_inspector',
+  'architecture_diagram',
+  'simulation_lab',
+  'scenario_walkthrough',
+  'concept_check',
+] as const;
+
+export type ContentWidgetKind = (typeof WIDGET_KINDS)[number];
+
+export const SCENARIO_ARCHETYPES = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'] as const;
+export type ScenarioArchetype = (typeof SCENARIO_ARCHETYPES)[number];
+
+export const ITEM_DIFFICULTIES = [
+  'foundational',
+  'applied',
+  'architectural',
+  'easy',
+  'medium',
+  'hard',
+] as const;
+export type ItemDifficulty = (typeof ITEM_DIFFICULTIES)[number];
+
+/**
+ * Canonical 30 CCAR-F v1.2 Task Statements across Domains 1-5.
+ */
+export const CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS = [
+  '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7',
+  '2.1', '2.2', '2.3', '2.4', '2.5',
+  '3.1', '3.2', '3.3', '3.4', '3.5', '3.6',
+  '4.1', '4.2', '4.3', '4.4', '4.5', '4.6',
+  '5.1', '5.2', '5.3', '5.4', '5.5', '5.6',
+] as const;
+
+export const TaskStatementIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[1-5]\.[1-9]$/, 'Task Statement ID must match <domain>.<number> (e.g. 1.4, 5.6)');
+
+export const Sha256HexSchema = z
+  .string()
+  .regex(/^[a-f0-9]{64}$/, 'Expected 64-character lowercase SHA-256 hex digest');
+
+export const IsoTimestampSchema = z.iso.datetime({ offset: true });
+
+const HINTING_OPTION_PATTERNS: ReadonlyArray<{ pattern: RegExp; reason: string }> = [
+  {
+    pattern: /^(?:opt|option|choice|ans|answer|item)[_-]?[a-d1-4]$/i,
+    reason: 'sequential letter/number option label hints at original order',
+  },
+  {
+    pattern: /^[a-d][0-9]*$/i,
+    reason: 'short lettered label hints at original option order',
+  },
+  {
+    pattern: /^[0-9]+$/,
+    reason: 'pure numeric option_id is non-opaque',
+  },
+  {
+    pattern:
+      /(?:^|[_-])(correct|right|true|valid|best|answer|ans|key|winner|pass|good|wrong|incorrect|false|invalid|distractor|dist|fake|trap|bad|fail|flaw|miss)(?:$|[_-]|[0-9])/i,
+    reason: 'contains semantic keyword that leaks correctness or distractor role',
+  },
+  {
+    pattern: /(correct|answer|distractor|wrong|incorrect|invalid|right_opt|true_opt|false_opt)/i,
+    reason: 'contains hinting substring',
+  },
+];
+
+export function validateOpaqueOptionId(id: string): string | null {
+  if (!/^[a-z][a-z0-9_]{5,31}$/.test(id)) {
+    return 'option_id must be 6-32 lowercase alphanumeric/underscore characters starting with a letter (e.g. opt_k7m2p9x4)';
+  }
+  const core = id.startsWith('opt_') ? id.slice(4) : id;
+  if (core.length < 6) {
+    return 'opaque token portion of option_id must be at least 6 characters (e.g. opt_k7m2p9x4)';
+  }
+  if (/^(.)\1+$/.test(core)) {
+    return 'option_id cannot consist of a single repeated character';
+  }
+  for (const { pattern, reason } of HINTING_OPTION_PATTERNS) {
+    if (pattern.test(id) || pattern.test(core)) {
+      return `option_id "${id}" is not opaque: ${reason}`;
+    }
+  }
+  return null;
+}
+
+export const OpaqueOptionIdSchema = z
+  .string()
+  .trim()
+  .superRefine((val, ctx) => {
+    const err = validateOpaqueOptionId(val);
+    if (err) {
+      ctx.addIssue({
+        code: 'custom',
+        message: err,
+      });
+    }
+  });
+
+export const SourceRefSchema = z
+  .object({
+    ref_type: z.enum(['section_key', 'doc_slug']),
+    ref_value: z.string().trim().min(1),
+    scope_constraint: z.enum(['standard', 'conceptual_only']).default('standard'),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    if (val.ref_type === 'section_key' && !val.ref_value.includes('#')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ref_value'],
+        message: 'section_key ref_value must include a "#" section anchor (e.g. agent-sdk/hooks#outputs)',
+      });
+    }
+    if (val.ref_type === 'doc_slug' && val.ref_value.includes('#')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ref_value'],
+        message: 'doc_slug ref_value must not include a "#" anchor; use ref_type: "section_key" instead',
+      });
+    }
+  });
+
+export type SourceRefInput = z.infer<typeof SourceRefSchema>;
+
+// ============================================================================
+// Syllabus & §17 Exclusions Schema
+// ============================================================================
+
+export const OutOfScopeRuleSchema = z
+  .object({
+    rule_id: z.string().trim().min(1),
+    title: z.string().trim().min(1),
+    section_ref: z.string().trim().min(1),
+    description: z.string().trim().min(1),
+    redirect_concept: z.string().trim().min(1),
+    keywords: z.array(z.string().trim().min(1)).min(1),
+  })
+  .strict();
+
+export const ExamDomainSchema = z
+  .object({
+    domain_id: z.string().trim().regex(/^d[1-5]$/, 'domain_id must be d1..d5'),
+    title: z.string().trim().min(1),
+    weight_percent: z.number().int().min(1).max(100),
+    display_order: z.number().int().min(1),
+  })
+  .strict();
+
+export const TaskStatementSchema = z
+  .object({
+    task_statement_id: TaskStatementIdSchema,
+    domain_id: z.string().trim().regex(/^d[1-5]$/),
+    title: z.string().trim().min(1),
+    description: z.string().trim().min(1),
+    exam_guide_version: z.string().trim().min(1),
+    is_v1_2_addition: z.boolean().default(false),
+    display_order: z.number().int().min(1),
+  })
+  .strict();
+
+export const TopicDefinitionSchema = z
+  .object({
+    topic_id: z.string().trim().min(1),
+    domain_id: z.string().trim().regex(/^d[1-5]$/),
+    title: z.string().trim().min(1),
+    summary: z.string().trim().min(1),
+    task_statement_ids: z.array(TaskStatementIdSchema).min(1),
+    display_order: z.number().int().min(1),
+  })
+  .strict();
+
+export const SyllabusSchema = z
+  .object({
+    syllabus_scope: z.enum(['full', 'subset']).default('full'),
+    course_id: z.string().trim().min(1),
+    title: z.string().trim().min(1),
+    exam_code: z.string().trim().min(1),
+    exam_guide_version: z.string().trim().min(1),
+    summary: z.string().trim().min(1),
+    exam_domains: z.array(ExamDomainSchema).min(1),
+    task_statements: z.array(TaskStatementSchema).min(1),
+    topics: z.array(TopicDefinitionSchema).min(1),
+    out_of_scope_rules: z.array(OutOfScopeRuleSchema).min(1),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    const domainIds = new Set<string>();
+    let weightSum = 0;
+    for (let i = 0; i < val.exam_domains.length; i++) {
+      const d = val.exam_domains[i];
+      if (domainIds.has(d.domain_id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['exam_domains', i, 'domain_id'],
+          message: `Duplicate domain_id "${d.domain_id}"`,
+        });
+      }
+      domainIds.add(d.domain_id);
+      weightSum += d.weight_percent;
+    }
+
+    if (val.syllabus_scope === 'full') {
+      if (val.exam_domains.length !== 5) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['exam_domains'],
+          message: `Full syllabus requires exactly 5 Exam Domains, got ${val.exam_domains.length}`,
+        });
+      }
+      if (weightSum !== 100) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['exam_domains'],
+          message: `Full syllabus Exam Domain weights must sum to 100%, got ${weightSum}%`,
+        });
+      }
+    } else if (weightSum > 100) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['exam_domains'],
+        message: `Subset syllabus Exam Domain weights cannot exceed 100%, got ${weightSum}%`,
+      });
+    }
+
+    const tsMap = new Map<string, string>();
+    for (let i = 0; i < val.task_statements.length; i++) {
+      const ts = val.task_statements[i];
+      if (tsMap.has(ts.task_statement_id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['task_statements', i, 'task_statement_id'],
+          message: `Duplicate task_statement_id "${ts.task_statement_id}"`,
+        });
+      }
+      if (!domainIds.has(ts.domain_id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['task_statements', i, 'domain_id'],
+          message: `Task Statement "${ts.task_statement_id}" references unknown domain_id "${ts.domain_id}"`,
+        });
+      }
+      const expectedDomain = `d${ts.task_statement_id.split('.')[0]}`;
+      if (ts.domain_id !== expectedDomain) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['task_statements', i, 'domain_id'],
+          message: `Task Statement "${ts.task_statement_id}" must belong to domain "${expectedDomain}", got "${ts.domain_id}"`,
+        });
+      }
+      tsMap.set(ts.task_statement_id, ts.domain_id);
+    }
+
+    if (val.syllabus_scope === 'full') {
+      if (val.task_statements.length !== 30) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['task_statements'],
+          message: `Full syllabus requires all 30 Task Statements, got ${val.task_statements.length}`,
+        });
+      }
+      for (const requiredId of CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS) {
+        if (!tsMap.has(requiredId)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['task_statements'],
+            message: `Full syllabus missing canonical Task Statement "${requiredId}"`,
+          });
+        }
+      }
+    }
+
+    const topicIds = new Set<string>();
+    for (let i = 0; i < val.topics.length; i++) {
+      const topic = val.topics[i];
+      if (topicIds.has(topic.topic_id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['topics', i, 'topic_id'],
+          message: `Duplicate topic_id "${topic.topic_id}"`,
+        });
+      }
+      topicIds.add(topic.topic_id);
+      if (!domainIds.has(topic.domain_id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['topics', i, 'domain_id'],
+          message: `Topic "${topic.topic_id}" references unknown domain_id "${topic.domain_id}"`,
+        });
+      }
+      for (const tsId of topic.task_statement_ids) {
+        const tsDomain = tsMap.get(tsId);
+        if (!tsDomain) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['topics', i, 'task_statement_ids'],
+            message: `Topic "${topic.topic_id}" references unknown task_statement_id "${tsId}"`,
+          });
+        } else if (tsDomain !== topic.domain_id) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['topics', i, 'task_statement_ids'],
+            message: `Topic "${topic.topic_id}" (${topic.domain_id}) cannot include Task Statement "${tsId}" from domain "${tsDomain}"`,
+          });
+        }
+      }
+    }
+
+    const ruleIds = new Set<string>();
+    for (let i = 0; i < val.out_of_scope_rules.length; i++) {
+      const rule = val.out_of_scope_rules[i];
+      if (ruleIds.has(rule.rule_id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['out_of_scope_rules', i, 'rule_id'],
+          message: `Duplicate out_of_scope_rule rule_id "${rule.rule_id}"`,
+        });
+      }
+      ruleIds.add(rule.rule_id);
+    }
+  });
+
+export type SyllabusDocument = z.infer<typeof SyllabusSchema>;
+
+// ============================================================================
+// Interactive Widget Asset Schemas
+// ============================================================================
+
+const WidgetAssetBaseFields = {
+  asset_id: z.string().trim().min(1),
+  lesson_id: z.string().trim().min(1),
+  title: z.string().trim().min(1),
+  task_statement_ids: z.array(TaskStatementIdSchema).min(1),
+  source_refs: z.array(SourceRefSchema).min(1),
+  tutor_notes: z.string().trim().min(1).optional(),
+};
+
+export const ConfigInspectorAssetSchema = z
+  .object({
+    ...WidgetAssetBaseFields,
+    widget_kind: z.literal('config_inspector'),
+    subtitle: z.string().trim().min(1).optional(),
+    config_format: z.enum(['json', 'markdown', 'yaml']).default('json'),
+    tabs: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1),
+            label: z.string().trim().min(1),
+            file_kind: z.enum([
+              'mcp_json',
+              'claude_md',
+              'rules_md',
+              'hooks_json',
+              'settings_json',
+              'review_md',
+              'tool_schema_json',
+            ]),
+            language: z.enum(['json', 'markdown', 'yaml', 'typescript', 'python']),
+            content: z.string(),
+            summary: z.string().trim().min(1).optional(),
+          })
+          .strict()
+      )
+      .min(1),
+    validation_rules: z.array(z.record(z.string(), z.unknown())).default([]),
+    reference_solution: z.record(z.string(), z.string()).optional(),
+  })
+  .strict();
+
+export const ArchitectureDiagramAssetSchema = z
+  .object({
+    ...WidgetAssetBaseFields,
+    widget_kind: z.literal('architecture_diagram'),
+    subtitle: z.string().trim().min(1).optional(),
+    layout: z.enum(['dag_lr', 'dag_tb', 'sequence']).default('dag_lr'),
+    nodes: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1),
+            label: z.string().trim().min(1),
+            role: z.enum(['user', 'agent', 'hook', 'tool', 'human', 'policy']),
+            detail: z.string().trim().min(1).optional(),
+          })
+          .strict()
+      )
+      .min(2),
+    edges: z
+      .array(
+        z
+          .object({
+            from: z.string().trim().min(1),
+            to: z.string().trim().min(1),
+            label: z.string().trim().min(1),
+            kind: z.enum(['allow', 'deny', 'normalize', 'escalate', 'data']),
+          })
+          .strict()
+      )
+      .min(1),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    const nodeIds = new Set(val.nodes.map((n) => n.id));
+    if (nodeIds.size !== val.nodes.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['nodes'],
+        message: 'ArchitectureDiagram node ids must be unique',
+      });
+    }
+    for (let i = 0; i < val.edges.length; i++) {
+      const edge = val.edges[i];
+      if (!nodeIds.has(edge.from) || !nodeIds.has(edge.to)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['edges', i],
+          message: `ArchitectureDiagram edge (${edge.from} -> ${edge.to}) references unknown node`,
+        });
+      }
+    }
+  });
+
+export const SimulationLabAssetSchema = z
+  .object({
+    ...WidgetAssetBaseFields,
+    widget_kind: z.literal('simulation_lab'),
+    archetype: z.enum([
+      'agentic_loop',
+      'hook_lifecycle',
+      'tool_choice_router',
+      'context_compaction',
+      'validation_retry',
+    ]),
+    scenario_summary: z.string().trim().min(10),
+    initial_state: z.record(z.string(), z.unknown()),
+    expected_passing_config: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+
+export const ScenarioWalkthroughAssetSchema = z
+  .object({
+    ...WidgetAssetBaseFields,
+    widget_kind: z.literal('scenario_walkthrough'),
+    subtitle: z.string().trim().min(1).optional(),
+    stages: z
+      .array(
+        z
+          .object({
+            stage_id: z.string().trim().min(1),
+            prompt_markdown: z.string().trim().min(1),
+            choices: z
+              .array(
+                z
+                  .object({
+                    choice_id: z.string().trim().min(1),
+                    label: z.string().trim().min(1),
+                    consequence_markdown: z.string().trim().min(1),
+                    next_stage_id: z.string().trim().min(1).nullable().optional(),
+                  })
+                  .strict()
+              )
+              .min(2),
+          })
+          .strict()
+      )
+      .min(1),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    const stageIds = new Set(val.stages.map((s) => s.stage_id));
+    for (let i = 0; i < val.stages.length; i++) {
+      const stage = val.stages[i];
+      for (let j = 0; j < stage.choices.length; j++) {
+        const nextId = stage.choices[j].next_stage_id;
+        if (nextId && !stageIds.has(nextId)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['stages', i, 'choices', j, 'next_stage_id'],
+            message: `ScenarioWalkthrough next_stage_id "${nextId}" does not match any stage_id`,
+          });
+        }
+      }
+    }
+  });
+
+export const ConceptCheckAssetSchema = z
+  .object({
+    ...WidgetAssetBaseFields,
+    widget_kind: z.literal('concept_check'),
+    check_id: z.string().trim().min(1),
+    check_kind: z.enum(['single_choice', 'multi_select', 'spot_the_bug']),
+    prompt_markdown: z.string().trim().min(10),
+    options: z
+      .array(
+        z
+          .object({
+            option_id: OpaqueOptionIdSchema,
+            label: z.string().trim().min(1),
+            detail: z.string().trim().min(1).optional(),
+          })
+          .strict()
+      )
+      .min(2),
+    server_only: z
+      .object({
+        correct_option_ids: z.array(OpaqueOptionIdSchema).min(1),
+        per_option_rationales: z.record(z.string(), z.string().trim().min(8)),
+        explanation_summary: z.string().trim().min(10),
+        grading_source_refs: z.array(SourceRefSchema).min(1),
+      })
+      .strict(),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    const optionIds = new Set(val.options.map((o) => o.option_id));
+    if (optionIds.size !== val.options.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'ConceptCheck options must have unique option_ids',
+      });
+    }
+    if (val.check_kind === 'single_choice' && val.server_only.correct_option_ids.length !== 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['server_only', 'correct_option_ids'],
+        message: 'single_choice ConceptCheck must have exactly 1 correct_option_id',
+      });
+    }
+    for (const cid of val.server_only.correct_option_ids) {
+      if (!optionIds.has(cid)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['server_only', 'correct_option_ids'],
+          message: `correct_option_id "${cid}" does not exist in options`,
+        });
+      }
+    }
+    for (const opt of val.options) {
+      if (!val.server_only.per_option_rationales[opt.option_id]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['server_only', 'per_option_rationales'],
+          message: `Missing per_option_rationale for option "${opt.option_id}"`,
+        });
+      }
+    }
+  });
+
+export const WidgetAssetSchema = z.discriminatedUnion('widget_kind', [
+  ConfigInspectorAssetSchema,
+  ArchitectureDiagramAssetSchema,
+  SimulationLabAssetSchema,
+  ScenarioWalkthroughAssetSchema,
+  ConceptCheckAssetSchema,
+]);
+
+export type WidgetAssetDocument = z.infer<typeof WidgetAssetSchema>;
+
+// ============================================================================
+// Lesson Blueprint Schema
+// ============================================================================
+
+export const TeachingBeatSchema = z
+  .object({
+    beat_id: z.string().trim().min(1),
+    title: z.string().trim().min(1),
+    target_concept: z.string().trim().min(1),
+    exam_traps: z.array(z.string().trim().min(1)).default([]),
+    check_goal: z.string().trim().min(1),
+    asset_ids: z.array(z.string().trim().min(1)).default([]),
+  })
+  .strict();
+
+export const LessonSchema = z
+  .object({
+    lesson_id: z.string().trim().min(1),
+    topic_id: z.string().trim().min(1),
+    title: z.string().trim().min(1),
+    slug: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug must be URL-safe lowercase kebab-case'),
+    display_order: z.number().int().min(1),
+    is_lab: z.boolean().default(false),
+    learning_goal: z.string().trim().min(10),
+    summary: z.string().trim().min(10),
+    task_statement_ids: z.array(TaskStatementIdSchema).min(1),
+    v1_2_flags: z.array(z.string().trim().min(1)).default([]),
+    core_source_refs: z.array(SourceRefSchema).min(1),
+    out_of_scope_guardrails: z
+      .array(
+        z
+          .object({
+            rule_id: z.string().trim().min(1),
+            guidance: z.string().trim().min(1),
+          })
+          .strict()
+      )
+      .default([]),
+    teaching_beats: z.array(TeachingBeatSchema).min(1),
+    widget_asset_ids: z.array(z.string().trim().min(1)).default([]),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    const beatIds = new Set<string>();
+    const declaredAssets = new Set(val.widget_asset_ids);
+    for (let i = 0; i < val.teaching_beats.length; i++) {
+      const beat = val.teaching_beats[i];
+      if (beatIds.has(beat.beat_id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['teaching_beats', i, 'beat_id'],
+          message: `Duplicate beat_id "${beat.beat_id}"`,
+        });
+      }
+      beatIds.add(beat.beat_id);
+      for (const aid of beat.asset_ids) {
+        if (!declaredAssets.has(aid)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['teaching_beats', i, 'asset_ids'],
+            message: `Teaching beat "${beat.beat_id}" references asset_id "${aid}" not listed in widget_asset_ids`,
+          });
+        }
+      }
+    }
+  });
+
+export type LessonDocument = z.infer<typeof LessonSchema>;
+
+// ============================================================================
+// Graded Assessment Item, Topic Test & Mock Exam Schemas
+// ============================================================================
+
+export const SupersedesSchema = z
+  .object({
+    item_id: z.string().trim().min(1),
+    reason: SupersedesReasonSchema,
+    confirmed_by: z.string().trim().min(1).optional(),
+    confirmed_at: IsoTimestampSchema.optional(),
+    notes: z.string().trim().min(1).optional(),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    if (val.reason === 'equivalent_refresh') {
+      if (!val.confirmed_by) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['confirmed_by'],
+          message: 'equivalent_refresh requires explicit human reviewer confirmed_by',
+        });
+      }
+      if (!val.confirmed_at) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['confirmed_at'],
+          message: 'equivalent_refresh requires explicit human reviewer confirmed_at ISO timestamp',
+        });
+      }
+    }
+    if ((val.confirmed_by && !val.confirmed_at) || (!val.confirmed_by && val.confirmed_at)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['confirmed_at'],
+        message: 'confirmed_by and confirmed_at must either both be set or both omitted',
+      });
+    }
+  });
+
+export const GradedOptionSchema = z
+  .object({
+    option_id: OpaqueOptionIdSchema,
+    text_markdown: z.string().trim().min(1),
+    distractor_flaw_type: DistractorFlawTypeSchema.nullable().optional(),
+  })
+  .strict();
+
+export const ItemAnswerKeySchema = z
+  .object({
+    correct_option_id: OpaqueOptionIdSchema,
+    per_option_rationales: z.record(z.string(), z.string().trim().min(8)),
+    explanation_summary: z.string().trim().min(10),
+    grading_source_refs: z.array(SourceRefSchema).min(1),
+  })
+  .strict();
+
+function refineGradedItem(
+  val: {
+    item_id: string;
+    supersedes?: z.infer<typeof SupersedesSchema>;
+    primary_task_statement_id: string;
+    secondary_task_statement_ids: string[];
+    options: Array<z.infer<typeof GradedOptionSchema>>;
+    answer_key: z.infer<typeof ItemAnswerKeySchema>;
+  },
+  ctx: z.RefinementCtx
+): void {
+  if (val.supersedes && val.supersedes.item_id === val.item_id) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['supersedes', 'item_id'],
+      message: `Item "${val.item_id}" cannot supersede itself`,
+    });
+  }
+
+  const secondarySet = new Set<string>();
+  for (let i = 0; i < val.secondary_task_statement_ids.length; i++) {
+    const secId = val.secondary_task_statement_ids[i];
+    if (secId === val.primary_task_statement_id) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['secondary_task_statement_ids', i],
+        message: `secondary_task_statement_ids cannot repeat primary_task_statement_id "${secId}"`,
+      });
+    }
+    if (secondarySet.has(secId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['secondary_task_statement_ids', i],
+        message: `Duplicate secondary_task_statement_id "${secId}"`,
+      });
+    }
+    secondarySet.add(secId);
+  }
+
+  const optionIds = new Set<string>();
+  for (let i = 0; i < val.options.length; i++) {
+    const opt = val.options[i];
+    if (optionIds.has(opt.option_id)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options', i, 'option_id'],
+        message: `Duplicate option_id "${opt.option_id}" within item "${val.item_id}"`,
+      });
+    }
+    optionIds.add(opt.option_id);
+  }
+
+  if (!optionIds.has(val.answer_key.correct_option_id)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['answer_key', 'correct_option_id'],
+      message: `correct_option_id "${val.answer_key.correct_option_id}" does not match any option_id`,
+    });
+  }
+
+  for (let i = 0; i < val.options.length; i++) {
+    const opt = val.options[i];
+    const isCorrect = opt.option_id === val.answer_key.correct_option_id;
+    const hasFlaw = opt.distractor_flaw_type !== null && opt.distractor_flaw_type !== undefined;
+    if (isCorrect && hasFlaw) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options', i, 'distractor_flaw_type'],
+        message: `Correct option "${opt.option_id}" must have distractor_flaw_type: null`,
+      });
+    }
+    if (!isCorrect && !hasFlaw) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options', i, 'distractor_flaw_type'],
+        message: `Wrong option "${opt.option_id}" must declare one of the 6 canonical distractor_flaw_type tags`,
+      });
+    }
+  }
+
+  const rationaleKeys = Object.keys(val.answer_key.per_option_rationales);
+  for (const oid of optionIds) {
+    if (!val.answer_key.per_option_rationales[oid]) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['answer_key', 'per_option_rationales'],
+        message: `Missing per_option_rationale for option_id "${oid}"`,
+      });
+    }
+  }
+  for (const rKey of rationaleKeys) {
+    if (!optionIds.has(rKey)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['answer_key', 'per_option_rationales', rKey],
+        message: `per_option_rationales contains unknown option_id "${rKey}"`,
+      });
+    }
+  }
+}
+
+const BaseGradedItemFields = {
+  item_id: z.string().trim().min(1),
+  content_version: z.number().int().min(1).default(1),
+  supersedes: SupersedesSchema.optional(),
+  primary_task_statement_id: TaskStatementIdSchema,
+  secondary_task_statement_ids: z.array(TaskStatementIdSchema).default([]),
+  difficulty: z.enum(ITEM_DIFFICULTIES),
+  stem_markdown: z.string().trim().min(10),
+  source_refs: z.array(SourceRefSchema).default([]),
+  status: z.enum(['active', 'retired']).default('active'),
+  options: z.array(GradedOptionSchema).length(4, 'Graded items must have exactly 4 options (A-D)'),
+  answer_key: ItemAnswerKeySchema,
+};
+
+export const TopicTestItemSchema = z
+  .object({
+    ...BaseGradedItemFields,
+    slot_id: z.string().trim().min(1, 'Topic Test items require a stable non-empty slot_id'),
+  })
+  .strict()
+  .superRefine(refineGradedItem);
+
+export type TopicTestItemDocument = z.infer<typeof TopicTestItemSchema>;
+
+export const MockExamItemSchema = z
+  .object({
+    ...BaseGradedItemFields,
+    slot_id: z.string().trim().min(1).nullable().optional(),
+  })
+  .strict()
+  .superRefine(refineGradedItem);
+
+export type MockExamItemDocument = z.infer<typeof MockExamItemSchema>;
+
+export const TopicTestSchema = z
+  .object({
+    form_id: z.string().trim().min(1),
+    stable_form_id: z.string().trim().min(1),
+    form_kind: z.literal('topic_test'),
+    form_role: z.enum(['end_of_topic', 'mid_topic']),
+    topic_id: z.string().trim().min(1),
+    title: z.string().trim().min(1),
+    slug: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    display_order: z.number().int().min(1),
+    description: z.string().trim().default(''),
+    items: z.array(TopicTestItemSchema).min(1),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    const itemIds = new Set<string>();
+    const activeSlotIds = new Set<string>();
+    for (let i = 0; i < val.items.length; i++) {
+      const item = val.items[i];
+      if (itemIds.has(item.item_id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['items', i, 'item_id'],
+          message: `Duplicate item_id "${item.item_id}" in Topic Test "${val.form_id}"`,
+        });
+      }
+      itemIds.add(item.item_id);
+      if (item.status === 'active') {
+        if (activeSlotIds.has(item.slot_id)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['items', i, 'slot_id'],
+            message: `Duplicate active slot_id "${item.slot_id}" in Topic Test "${val.form_id}"`,
+          });
+        }
+        activeSlotIds.add(item.slot_id);
+      }
+    }
+  });
+
+export type TopicTestDocument = z.infer<typeof TopicTestSchema>;
+
+export const ScenarioArtifactSchema = z
+  .object({
+    artifact_id: z.string().trim().min(1),
+    title: z.string().trim().min(1),
+    kind: z.enum(['markdown', 'json', 'yaml', 'code', 'log', 'table']),
+    content: z.string().min(1),
+  })
+  .strict();
+
+export const MockScenarioSchema = z
+  .object({
+    scenario_id: z.string().trim().min(1),
+    archetype: z.enum(SCENARIO_ARCHETYPES),
+    title: z.string().trim().min(1),
+    body_markdown: z.string().trim().min(20),
+    artifacts: z.array(ScenarioArtifactSchema).default([]),
+    source_refs: z.array(SourceRefSchema).default([]),
+    display_order: z.number().int().min(1),
+    items: z.array(MockExamItemSchema).min(1),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    const itemIds = new Set<string>();
+    for (let i = 0; i < val.items.length; i++) {
+      const item = val.items[i];
+      if (itemIds.has(item.item_id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['items', i, 'item_id'],
+          message: `Duplicate item_id "${item.item_id}" in Scenario "${val.scenario_id}"`,
+        });
+      }
+      itemIds.add(item.item_id);
+    }
+  });
+
+export type MockScenarioDocument = z.infer<typeof MockScenarioSchema>;
+
+export const MockExamManifestSchema = z
+  .object({
+    form_id: z.string().trim().min(1),
+    stable_form_id: z.string().trim().min(1),
+    form_kind: z.literal('mock_exam'),
+    form_role: z.literal('mock'),
+    title: z.string().trim().min(1),
+    slug: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    time_limit_seconds: z.literal(7200),
+    display_order: z.number().int().min(1),
+    description: z.string().trim().default(''),
+    scenarios: z.array(z.union([z.string().trim().min(1), MockScenarioSchema])).min(1),
+  })
+  .strict();
+
+export type MockExamManifestDocument = z.infer<typeof MockExamManifestSchema>;
+
+export interface ResolvedMockExamDocument
+  extends Omit<MockExamManifestDocument, 'scenarios'> {
+  scenarios: MockScenarioDocument[];
+}
+
+// ============================================================================
+// Exact-Revision Approvals Ledger & Release Manifest Schemas
+// ============================================================================
+
+export const AdjudicationRecordSchema = z
+  .object({
+    category: z.enum([
+      'near_duplicate',
+      'section_17_scope',
+      'blind_solve_disagreement',
+      'equivalent_refresh',
+      'editorial',
+    ]),
+    status: z.enum(['resolved', 'accepted', 'confirmed']),
+    reviewer: z.string().trim().min(1),
+    reviewed_at: IsoTimestampSchema,
+    notes: z.string().trim().min(1),
+  })
+  .strict();
+
+export const ContentApprovalSchema = z
+  .object({
+    target_type: z.enum(['lesson', 'item', 'scenario', 'topic_test', 'mock_exam']),
+    target_id: z.string().trim().min(1),
+    content_sha256: Sha256HexSchema,
+    approved_by: z.string().trim().min(1),
+    approved_at: IsoTimestampSchema,
+    adjudications: z.array(AdjudicationRecordSchema).default([]),
+  })
+  .strict();
+
+export type ContentApprovalDocument = z.infer<typeof ContentApprovalSchema>;
+
+export const ApprovalsLedgerSchema = z
+  .object({
+    schema_version: z.literal(1),
+    approvals: z.array(ContentApprovalSchema),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    const seen = new Set<string>();
+    for (let i = 0; i < val.approvals.length; i++) {
+      const a = val.approvals[i];
+      const key = `${a.target_type}:${a.target_id}`;
+      if (seen.has(key)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['approvals', i],
+          message: `Duplicate approval entry for ${key}`,
+        });
+      }
+      seen.add(key);
+    }
+  });
+
+export type ApprovalsLedgerDocument = z.infer<typeof ApprovalsLedgerSchema>;
+
+export const ReleaseManifestSchema = z
+  .object({
+    schema_version: z.literal(1),
+    version_label: z.string().trim().min(1),
+    pinecone_namespace: z.string().trim().min(1),
+    corpus_version: z.string().trim().min(1).optional(),
+    syllabus: z.string().trim().min(1),
+    lessons: z.array(z.string().trim().min(1)).default([]),
+    widget_assets: z.array(z.string().trim().min(1)).default([]),
+    topic_tests: z.array(z.string().trim().min(1)).default([]),
+    mock_exams: z.array(z.string().trim().min(1)).default([]),
+    approvals: z.string().trim().min(1),
+  })
+  .strict();
+
+export type ReleaseManifestDocument = z.infer<typeof ReleaseManifestSchema>;

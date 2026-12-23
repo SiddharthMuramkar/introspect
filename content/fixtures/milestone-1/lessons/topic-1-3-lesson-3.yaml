@@ -1,0 +1,108 @@
+lesson_id: topic-1-3-lesson-3
+topic_id: topic-1-3
+title: "Topic 1.3 · Lesson 3: [Ex 1 A2UI Lab] Multi-Tool Support Agent w/ Hooks & Escalation"
+slug: topic-1-3-lesson-3-ex1-hooks-lab
+display_order: 3
+is_lab: true
+learning_goal: >
+  Configure deterministic PreToolUse and PostToolUse hooks, enforce programmatic customer
+  identity verification before downstream refund tools, and construct complete structured
+  human escalation handoff payloads for policy exceptions.
+summary: >
+  Hands-on Exercise 1 lab reconstructing a multi-tool customer support agent where Maya Chen
+  (cust_4821) requests a $640 refund on order ord_9912 exceeding the $500 autonomous cap.
+task_statement_ids:
+  - "1.4"
+  - "1.5"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-41-out-of-scope-topics"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "agent-sdk/hooks#how-hooks-work"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "agent-sdk/hooks#outputs"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "agent-sdk/hooks#add-context-and-block-a-tool"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "claude-code/hooks#pretooluse-decision-control"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "claude-code/hooks#posttooluse"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "agent-sdk/permissions#how-permissions-are-evaluated"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "agent-sdk/user-input#handle-tool-approval-requests"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_oauth_billing_cloud
+    guidance: >
+      Redirect questions about OAuth identity providers or cloud IAM token validation back
+      to programmatic in-session prerequisite gates via get_customer and PreToolUse checks.
+
+widget_asset_ids:
+  - asset_ex1_hook_lifecycle_sim
+  - asset_ex1_hooks_concept_check
+
+teaching_beats:
+  - beat_id: beat_1_identity_gate
+    title: "Programmatic Prerequisite Verification Gate"
+    target_concept: >
+      Why mandatory sequencing (get_customer before lookup_order/process_refund) must be
+      enforced programmatically in hook/tool state rather than through system prompt wording alone.
+    exam_traps:
+      - "Assuming strongly worded prompt instructions guarantee 100% tool-ordering compliance"
+    check_goal: "Learner explains why programmatic state gates beat prompt instructions for prerequisites."
+    asset_ids:
+      - asset_ex1_hook_lifecycle_sim
+
+  - beat_id: beat_2_post_tool_normalization
+    title: "PostToolUse Data Normalization"
+    target_concept: >
+      Intercepting raw MCP payloads (Unix timestamps and numeric status codes) in PostToolUse
+      so Claude reasons over normalized ISO-8601 dates and human-readable status strings.
+    exam_traps:
+      - "Attempting to normalize raw tool responses inside PreToolUse before the tool runs"
+    check_goal: "Learner enables PostToolUse normalization and identifies what fields are transformed."
+    asset_ids:
+      - asset_ex1_hook_lifecycle_sim
+
+  - beat_id: beat_3_pre_tool_denial
+    title: "Deterministic PreToolUse Refund Cap Denial"
+    target_concept: >
+      Using PreToolUse hookSpecificOutput with permissionDecision: \"deny\" and an explicit
+      permissionDecisionReason when amount_usd > 500 to guarantee zero autonomous payouts above cap.
+    exam_traps:
+      - "Using allow_warn or PostToolUse to catch over-limit refunds after execution"
+    check_goal: "Learner configures refundThresholdUsd <= 500 and preToolUseAction = deny_and_escalate."
+    asset_ids:
+      - asset_ex1_hook_lifecycle_sim
+      - asset_ex1_hooks_concept_check
+
+  - beat_id: beat_4_structured_handoff
+    title: "Complete Human Escalation Handoff"
+    target_concept: >
+      Packaging verified customerId, rootCause, refundAmount, and recommendedAction into a
+      structured escalation handoff so a Tier-2 specialist can act without re-interviewing the customer.
+    exam_traps:
+      - "Escalating with raw unverified chat transcript only, omitting root cause or recommended action"
+    check_goal: "Learner completes all four handoff fields and passes the 4/4 simulation verdict."
+    asset_ids:
+      - asset_ex1_hook_lifecycle_sim

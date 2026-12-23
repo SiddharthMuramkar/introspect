@@ -1,0 +1,240 @@
+scenario_id: mock-1-fixture-s1
+archetype: A1
+title: "Scenario 1: Northwind Retail & Logistics Support Escalation Platform"
+display_order: 1
+body_markdown: >
+  Northwind Logistics operates an Agent SDK customer support service handling shipment claims,
+  order lookups, and automated refunds across 40,000 daily tickets. The service exposes four MCP
+  tools: `get_customer`, `lookup_order`, `process_refund`, and `escalate_to_human`. Finance
+  policy caps autonomous refunds at $500 and requires verified customer identity before any
+  order or refund tool executes. Legacy fulfillment databases return Unix epoch timestamps and
+  numeric carrier status codes (`1` = processing, `2` = packed, `3` = shipped, `4` = delivered).
+artifacts:
+  - artifact_id: art_s1_hook_policy
+    title: "Current Support Agent Policy Summary"
+    kind: markdown
+    content: |
+      - Autonomous refund cap: $500 USD per order
+      - Required prerequisite before order/refund tools: `get_customer` verified in current session
+      - Raw `lookup_order` payload example: `{ "order_id": "ord_9912", "created_at": 1766448000, "status_code": 3, "amount_usd": 640 }`
+      - Tier-2 SLA: escalation packets must contain `customerId`, `rootCause`, `refundAmount`, `recommendedAction`
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "agent-sdk/hooks#add-context-and-block-a-tool"
+    scope_constraint: standard
+
+items:
+  - item_id: item_mk1_s1_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "1.5"
+    secondary_task_statement_ids:
+      - "1.4"
+    difficulty: applied
+    stem_markdown: >
+      Based on Northwind's support policy artifact, a verified customer requests a $640 refund on
+      `ord_9912`. Which hook design guarantees `process_refund` cannot execute while guiding the
+      agent directly to Tier-2 escalation?
+    options:
+      - option_id: opt_f4k9p2w7
+        text_markdown: >
+          Use a `PreToolUse` hook on `process_refund` returning `permissionDecision: "deny"` with
+          a `permissionDecisionReason` citing the $500 cap and instructing `escalate_to_human`.
+        distractor_flaw_type: null
+      - option_id: opt_m7q3v5n8
+        text_markdown: >
+          Use a `PostToolUse` hook on `process_refund` that flags refunds over $500 and requests
+          Tier-2 reversal after settlement.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_t2x6b9c4
+        text_markdown: >
+          Add a bold checklist to the system prompt reminding Claude to compare `amount_usd` to
+          500 before calling `process_refund`.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_r5h8d3j6
+        text_markdown: >
+          Set `deny_above_usd: 500` on the MCP tool JSON Schema so Claude's tokenizer refuses to
+          emit high-value refund arguments.
+        distractor_flaw_type: invented_or_misnamed_mechanic
+    answer_key:
+      correct_option_id: opt_f4k9p2w7
+      per_option_rationales:
+        opt_f4k9p2w7: >
+          PreToolUse deterministically blocks process_refund before execution and gives Claude an
+          explicit reason to invoke escalate_to_human.
+        opt_m7q3v5n8: >
+          PostToolUse runs only after process_refund has already executed, violating the $500 cap.
+        opt_t2x6b9c4: >
+          Prompt checklists are probabilistic and cannot enforce a mandatory financial boundary.
+        opt_r5h8d3j6: >
+          JSON Schema does not define a deny_above_usd tokenizer enforcement keyword.
+      explanation_summary: >
+        Northwind must enforce its $500 cap in PreToolUse with permissionDecision: "deny" and an
+        actionable escalation reason.
+      grading_source_refs:
+        - ref_type: section_key
+          ref_value: "claude-code/hooks#pretooluse-decision-control"
+          scope_constraint: standard
+
+  - item_id: item_mk1_s1_02_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "1.5"
+    secondary_task_statement_ids: []
+    difficulty: foundational
+    stem_markdown: >
+      Northwind's `lookup_order` tool returns `{ "created_at": 1766448000, "status_code": 3 }`.
+      Agents frequently confuse `status_code: 3` (`shipped`) with `delivered` and misread the
+      order age. Which change eliminates this defect cleanly?
+    options:
+      - option_id: opt_w3c7n9k5
+        text_markdown: >
+          Add a `PostToolUse` hook for `lookup_order` that converts `created_at` to ISO-8601 UTC
+          and translates `status_code` into `"processing" | "packed" | "shipped" | "delivered"`.
+        distractor_flaw_type: null
+      - option_id: opt_b8p4y2q6
+        text_markdown: >
+          Add a `PreToolUse` hook for `lookup_order` that converts `status_code` into a string
+          inside the incoming `order_id` query parameter.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_v6j9r4m2
+        text_markdown: >
+          Deploy a second LLM classifier subagent after every tool call solely to translate integer
+          status codes into English labels.
+        distractor_flaw_type: over_engineering
+      - option_id: opt_g2d5x8h3
+        text_markdown: >
+          Strip `created_at` and `status_code` from the response altogether so the agent asks the
+          customer when the order shipped.
+        distractor_flaw_type: broken_error_or_escalation_handling
+    answer_key:
+      correct_option_id: opt_w3c7n9k5
+      per_option_rationales:
+        opt_w3c7n9k5: >
+          PostToolUse deterministically normalizes the raw MCP output into unambiguous ISO-8601
+          and named status fields before Claude reasons over the tool result.
+        opt_b8p4y2q6: >
+          PreToolUse runs before lookup_order fetches the record, so status_code is not yet present.
+        opt_v6j9r4m2: >
+          Using an extra LLM subagent for a fixed integer lookup table adds unnecessary latency,
+          cost, and non-determinism.
+        opt_g2d5x8h3: >
+          Dropping authoritative order facts forces the customer to supply unverified shipping info.
+      explanation_summary: >
+        Normalize legacy numeric codes and Unix timestamps deterministically in PostToolUse before
+        model consumption.
+      grading_source_refs:
+        - ref_type: section_key
+          ref_value: "claude-code/hooks#posttooluse"
+          scope_constraint: standard
+
+  - item_id: item_mk1_s1_03_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "1.4"
+    secondary_task_statement_ids:
+      - "1.5"
+    difficulty: applied
+    stem_markdown: >
+      When Northwind's support agent escalates Maya Chen's $640 refund on `ord_9912` to Tier-2,
+      which `escalate_to_human` payload satisfies Northwind's Tier-2 SLA artifact?
+    options:
+      - option_id: opt_n4t8k6m2
+        text_markdown: >
+          A structured JSON object containing verified `customerId` (`cust_4821`), `rootCause`
+          (`$640 exceeds $500 autonomous cap on shipped order ord_9912`), `refundAmount` (`640`),
+          and `recommendedAction` (`Tier-2 manual refund approval`).
+        distractor_flaw_type: null
+      - option_id: opt_p9w2f7b4
+        text_markdown: >
+          The raw JSON output of `lookup_order` paired with the customer's last chat message,
+          omitting `rootCause` and `recommendedAction`.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_c5x3q8r9
+        text_markdown: >
+          A free-form apology paragraph written for the customer without structured fields so the
+          Tier-2 queue parser can infer the refund amount later.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_k8v6h2d5
+        text_markdown: >
+          A batch message job queued overnight for Tier-2 review while leaving the live support
+          session open without notifying the customer.
+        distractor_flaw_type: context_sla_or_isolation_mismatch
+    answer_key:
+      correct_option_id: opt_n4t8k6m2
+      per_option_rationales:
+        opt_n4t8k6m2: >
+          It supplies all four required structured fields in Northwind's SLA artifact so Tier-2 can
+          adjudicate immediately.
+        opt_p9w2f7b4: >
+          Omitting rootCause and recommendedAction violates the documented handoff contract.
+        opt_c5x3q8r9: >
+          Unstructured prose forces brittle downstream parsing instead of deterministic fields.
+        opt_k8v6h2d5: >
+          Delaying live escalation into an overnight batch violates live support SLA expectations.
+      explanation_summary: >
+        Structured handoff payloads must supply all required verified fields (customerId,
+        rootCause, refundAmount, recommendedAction) deterministically.
+      grading_source_refs:
+        - ref_type: section_key
+          ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+          scope_constraint: standard
+
+  - item_id: item_mk1_s1_04_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "1.4"
+    secondary_task_statement_ids:
+      - "1.5"
+    difficulty: architectural
+    stem_markdown: >
+      Northwind adds a rule that `lookup_order` and `process_refund` must never execute until
+      `get_customer` succeeds for the active support ticket. During peak traffic, multiple
+      customers share the same Node.js worker process. How should the prerequisite check be wired?
+    options:
+      - option_id: opt_d7m3r9w5
+        text_markdown: >
+          Record `customerVerified` inside the per-ticket session context upon `get_customer`
+          completion and check that session's flag inside `PreToolUse` before allowing `lookup_order`
+          or `process_refund`.
+        distractor_flaw_type: null
+      - option_id: opt_x4q8n2p6
+        text_markdown: >
+          Cache `customerVerified = true` in a process-level singleton variable shared across all
+          active tickets on the worker to reduce database lookups.
+        distractor_flaw_type: context_sla_or_isolation_mismatch
+      - option_id: opt_j9b5c3t7
+        text_markdown: >
+          Ask the customer to confirm in chat whether they already ran identity verification before
+          calling `lookup_order`.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_v2f6k8h4
+        text_markdown: >
+          Launch a fresh Docker container per individual tool call so each invocation starts with
+          empty filesystem state.
+        distractor_flaw_type: over_engineering
+    answer_key:
+      correct_option_id: opt_d7m3r9w5
+      per_option_rationales:
+        opt_d7m3r9w5: >
+          Session-scoped verification state checked in PreToolUse guarantees strict per-ticket
+          isolation and deterministic prerequisite enforcement under concurrency.
+        opt_x4q8n2p6: >
+          Process-wide mutable state leaks verification status across concurrent customers.
+        opt_j9b5c3t7: >
+          Relying on user self-report in chat is neither verified nor deterministic.
+        opt_v2f6k8h4: >
+          Spinning up a container per tool call introduces severe latency and infrastructure
+          overhead when session-scoped state solves isolation cleanly.
+      explanation_summary: >
+        Bind prerequisite verification state strictly to each session and enforce it in PreToolUse.
+      grading_source_refs:
+        - ref_type: section_key
+          ref_value: "agent-sdk/permissions#how-permissions-are-evaluated"
+          scope_constraint: standard
+        - ref_type: section_key
+          ref_value: "agent-sdk/hooks#how-hooks-work"
+          scope_constraint: standard

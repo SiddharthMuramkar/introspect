@@ -1,0 +1,97 @@
+syllabus_scope: subset
+course_id: ccar-f-v1.2
+title: "Claude Certified Architect – Foundations (CCAR-F v1.2) — Milestone 1 Fixture Slice"
+exam_code: CCA-F
+exam_guide_version: "1.2"
+summary: >
+  Milestone 1 sample fixture slice covering Exam Domain 1, Task Statements 1.4 and 1.5,
+  Topic 1.3 (Workflow Enforcement, SDK Hooks & Handoffs), Exercise 1 A2UI Simulation Lab,
+  one end-of-topic Topic Test, and one Mock Exam Scenario (archetype A1).
+
+exam_domains:
+  - domain_id: d1
+    title: "Agentic Architecture & Orchestration"
+    weight_percent: 27
+    display_order: 1
+
+task_statements:
+  - task_statement_id: "1.4"
+    domain_id: d1
+    title: "Implement multi-step workflows with enforcement and handoff patterns"
+    description: >
+      Design programmatic prerequisite gates, deterministic workflow transitions,
+      and structured human escalation handoff payloads for multi-step agentic tasks.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 4
+
+  - task_statement_id: "1.5"
+    domain_id: d1
+    title: "Apply Claude Agent SDK hooks for deterministic tool interception and data normalization"
+    description: >
+      Configure PreToolUse and PostToolUse hooks to enforce compliance policies,
+      block disallowed tool calls deterministically, and normalize raw tool outputs
+      before model reasoning.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 5
+
+topics:
+  - topic_id: topic-1-3
+    domain_id: d1
+    title: "Workflow Enforcement, SDK Hooks & Handoffs"
+    summary: >
+      Enforce mandatory prerequisite tool sequences, apply PreToolUse and PostToolUse hooks
+      for deterministic policy blocking and payload normalization, and build complete
+      human escalation handoffs.
+    task_statement_ids:
+      - "1.4"
+      - "1.5"
+    display_order: 3
+
+out_of_scope_rules:
+  - rule_id: sec17_streaming_sse
+    title: "Streaming & Server-Sent Events (SSE)"
+    section_ref: "CCAR-F v1.2 §17"
+    description: >
+      Low-level Messages API SSE chunk formats and streaming delta protocols are out of scope.
+    redirect_concept: "Agentic loop stop_reason handling and tool execution flow (Task Statement 1.1)"
+    keywords:
+      - sse
+      - text/event-stream
+      - content_block_delta
+
+  - rule_id: sec17_vision_computer_use
+    title: "Vision, Multimodal Inputs & Computer Use"
+    section_ref: "CCAR-F v1.2 §17"
+    description: >
+      Image encoding, PDF pixel vision pipelines, and GUI computer-use coordinates are out of scope.
+    redirect_concept: "Structured tool definitions and deterministic MCP integrations (Domain 2)"
+    keywords:
+      - computer_use
+      - screenshot
+      - image_block
+
+  - rule_id: sec17_embeddings_vectordb
+    title: "Embeddings, Vector Databases & Fine-Tuning"
+    section_ref: "CCAR-F v1.2 §17"
+    description: >
+      Custom embedding models, vector database tuning, and model fine-tuning are out of scope.
+    redirect_concept: "Context window management, compaction, and structured retrieval tools (Domain 5)"
+    keywords:
+      - fine-tuning
+      - embeddings
+      - vector_index
+
+  - rule_id: sec17_oauth_billing_cloud
+    title: "OAuth, Billing Math, Cloud Infra & MCP Hosting"
+    section_ref: "CCAR-F v1.2 §17"
+    description: >
+      OAuth server implementation, rate-limit billing arithmetic, cloud IAM/VPC setup,
+      and production MCP server hosting infrastructure are out of scope.
+    redirect_concept: "Deterministic SDK permission evaluation and hook enforcement (Task Statements 1.4 & 1.5)"
+    keywords:
+      - oauth
+      - rate_limit_math
+      - vpc
+      - mcp_hosting

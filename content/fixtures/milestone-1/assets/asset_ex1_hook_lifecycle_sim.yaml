@@ -1,0 +1,57 @@
+asset_id: asset_ex1_hook_lifecycle_sim
+lesson_id: topic-1-3-lesson-3
+widget_kind: simulation_lab
+title: "Ex 1 Lab: Multi-Tool Support Agent Hooks & Escalation"
+archetype: hook_lifecycle
+task_statement_ids:
+  - "1.4"
+  - "1.5"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "agent-sdk/hooks#add-context-and-block-a-tool"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "claude-code/hooks#pretooluse-decision-control"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "claude-code/hooks#posttooluse"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to diagnose all four misconfigurations in the baseline support agent:
+  missing identity gate, disabled PostToolUse normalization, prompt-only $1000 refund cap,
+  and incomplete human escalation handoff payload.
+scenario_summary: >
+  Customer Maya Chen (cust_4821) requests a $640 refund on order ord_9912, which exceeds
+  the $500 autonomous refund cap. Configure deterministic PreToolUse and PostToolUse hooks,
+  programmatic identity verification, and a complete human escalation handoff payload.
+initial_state:
+  customerName: "Maya Chen (cust_4821)"
+  customerId: cust_4821
+  orderId: ord_9912
+  refundAmountUsd: 640
+  policyLimitUsd: 500
+  config:
+    requireIdentityGate: false
+    refundThresholdUsd: 1000
+    preToolUseAction: prompt_only
+    postToolUseNormalize: false
+    handoffFields:
+      customerId: true
+      rootCause: false
+      refundAmount: true
+      recommendedAction: false
+    learnerNotes: ""
+expected_passing_config:
+  requireIdentityGate: true
+  refundThresholdUsd: 500
+  preToolUseAction: deny_and_escalate
+  postToolUseNormalize: true
+  handoffFields:
+    customerId: true
+    rootCause: true
+    refundAmount: true
+    recommendedAction: true
+  learnerNotes: ""
