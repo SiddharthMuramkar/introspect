@@ -1,0 +1,987 @@
+import type { Pool, PoolClient } from 'pg';
+import { createUnpooledPool } from '@/lib/db/pool';
+import { loadContentRelease } from './loader';
+import type {
+  MockExamItemDocument,
+  SourceRefInput,
+  TopicTestItemDocument,
+} from './schemas';
+
+const RELEASE_PUBLISH_LOCK_NAMESPACE = 84290261;
+
+export class ReleaseConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ReleaseConflictError';
+  }
+}
+
+export class UnregisteredReleasePairError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnregisteredReleasePairError';
+  }
+}
+
+export interface ReleasePairPointer {
+  contentReleaseId: string;
+  pineconeNamespace: string;
+}
+
+export interface PublishReleaseOptions {
+  dir: string;
+  privateDir?: string;
+  releaseId: string;
+  namespace: string;
+  actor?: string;
+  databaseUrl?: string;
+  requireApprovals?: boolean;
+}
+
+export interface PublishReleaseResult {
+  ok: true;
+  idempotentReplay: boolean;
+  releaseId: string;
+  versionLabel: string;
+  manifestHash: string;
+  pineconeNamespace: string;
+  counts: {
+    examDomains: number;
+    taskStatements: number;
+    topics: number;
+    lessons: number;
+    lessonAssets: number;
+    topicTests: number;
+    mockExams: number;
+    scenarios: number;
+    items: number;
+    approvals: number;
+  };
+}
+
+export interface ActivateReleaseOptions {
+  releaseId: string;
+  namespace: string;
+  actor?: string;
+  reason?: string;
+  databaseUrl?: string;
+}
+
+export interface ActivateReleaseResult {
+  ok: true;
+  action: 'activate';
+  active: ReleasePairPointer;
+  previous: ReleasePairPointer | null;
+}
+
+export interface RollbackReleaseOptions {
+  toReleaseId?: string;
+  namespace?: string;
+  actor?: string;
+  reason?: string;
+  databaseUrl?: string;
+}
+
+export interface RollbackReleaseResult {
+  ok: true;
+  action: 'rollback';
+  active: ReleasePairPointer;
+  previous: ReleasePairPointer;
+}
+
+export interface ReleaseStatusResult {
+  ok: true;
+  active: {
+    contentReleaseId: string;
+    pineconeNamespace: string;
+    activatedBy: string | null;
+    activatedAt: string;
+  } | null;
+  releases: Array<{
+    id: string;
+    versionLabel: string;
+    manifestHash: string;
+    status: string;
+    createdBy: string | null;
+    publishedAt: string;
+    namespaces: string[];
+  }>;
+  history: Array<{
+    id: number;
+    action: 'activate' | 'rollback';
+    contentReleaseId: string;
+    pineconeNamespace: string;
+    actor: string | null;
+    reason: string | null;
+    createdAt: string;
+  }>;
+}
+
+/**
+ * Resolves the direct unpooled Postgres connection string for Release CLI operations.
+ * NEVER falls back to pooled runtime DATABASE_URL.
+ */
+function resolveUnpooledConnectionString(override?: string): string {
+  const url = override ?? process.env.DATABASE_URL_UNPOOLED ?? process.env.TEST_DATABASE_URL;
+  if (!url) {
+    throw new Error(
+      'DATABASE_URL_UNPOOLED is not set (Release CLI requires a direct unpooled Postgres connection, --database-url, or TEST_DATABASE_URL; pooled DATABASE_URL is never used)'
+    );
+  }
+  return url;
+}
+
+async function withUnpooledTransaction<T>(
+  databaseUrl: string | undefined,
+  fn: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  const conn = resolveUnpooledConnectionString(databaseUrl);
+  const pool: Pool = await createUnpooledPool(conn);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // ignore rollback error; surface original failure
+    }
+    throw err;
+  } finally {
+    client.release();
+    await pool.end();
+  }
+}
+
+async function insertSourceRefs(
+  client: PoolClient,
+  releaseId: string,
+  ownerType: 'lesson' | 'lesson_asset' | 'scenario',
+  ownerId: string,
+  refs: ReadonlyArray<SourceRefInput>
+): Promise<void> {
+  for (let i = 0; i < refs.length; i++) {
+    const ref = refs[i];
+    await client.query(
+      `INSERT INTO source_refs (
+         content_release_id, owner_type, owner_id, ref_type, ref_value, scope_constraint, display_order
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (content_release_id, owner_type, owner_id, ref_type, ref_value) DO NOTHING`,
+      [releaseId, ownerType, ownerId, ref.ref_type, ref.ref_value, ref.scope_constraint, i + 1]
+    );
+  }
+}
+
+async function insertGradedItem(
+  client: PoolClient,
+  releaseId: string,
+  itemKind: 'topic_test' | 'mock_exam',
+  item: TopicTestItemDocument | MockExamItemDocument,
+  itemHash: string,
+  formId: string,
+  scenarioId: string | null,
+  formDisplayOrder: number
+): Promise<void> {
+  await client.query(
+    `INSERT INTO items (
+       content_release_id,
+       item_id,
+       content_version,
+       content_sha256,
+       item_kind,
+       slot_id,
+       supersedes_item_id,
+       supersedes_reason,
+       supersedes_confirmed_by,
+       supersedes_confirmed_at,
+       primary_task_statement_id,
+       secondary_task_statement_ids,
+       difficulty,
+       stem_markdown,
+       source_refs_json,
+       status
+     ) VALUES (
+       $1, $2, $3, $4, $5, $6,
+       $7, $8, $9, $10,
+       $11, $12, $13, $14, $15::jsonb, $16
+     )`,
+    [
+      releaseId,
+      item.item_id,
+      item.content_version,
+      itemHash,
+      itemKind,
+      item.slot_id ?? null,
+      item.supersedes?.item_id ?? null,
+      item.supersedes?.reason ?? null,
+      item.supersedes?.confirmed_by ?? null,
+      item.supersedes?.confirmed_at ?? null,
+      item.primary_task_statement_id,
+      item.secondary_task_statement_ids,
+      item.difficulty,
+      item.stem_markdown,
+      JSON.stringify(item.source_refs),
+      item.status,
+    ]
+  );
+
+  await client.query(
+    `INSERT INTO form_items (
+       content_release_id, form_id, scenario_id, item_id, display_order
+     ) VALUES ($1, $2, $3, $4, $5)`,
+    [releaseId, formId, scenarioId, item.item_id, formDisplayOrder]
+  );
+
+  for (let i = 0; i < item.options.length; i++) {
+    const opt = item.options[i];
+    await client.query(
+      `INSERT INTO item_options (
+         content_release_id, item_id, option_id, text_markdown, distractor_flaw_type, display_order
+       ) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        releaseId,
+        item.item_id,
+        opt.option_id,
+        opt.text_markdown,
+        opt.distractor_flaw_type ?? null,
+        i + 1,
+      ]
+    );
+  }
+
+  await client.query(
+    `INSERT INTO item_keys (
+       content_release_id,
+       item_id,
+       correct_option_id,
+       per_option_rationales_json,
+       explanation_summary,
+       grading_source_refs_json
+     ) VALUES ($1, $2, $3, $4::jsonb, $5, $6::jsonb)`,
+    [
+      releaseId,
+      item.item_id,
+      item.answer_key.correct_option_id,
+      JSON.stringify(item.answer_key.per_option_rationales),
+      item.answer_key.explanation_summary,
+      JSON.stringify(item.answer_key.grading_source_refs),
+    ]
+  );
+}
+
+/**
+ * Validates all YAML files and publishes the full Course + Assessment Bank + Approvals release
+ * atomically inside a single Postgres transaction. Re-publishing the exact same
+ * (release_id, manifest_hash) is a 100% idempotent no-op with zero duplicate rows.
+ */
+export async function publishRelease(
+  options: PublishReleaseOptions
+): Promise<PublishReleaseResult> {
+  const releaseId = options.releaseId.trim();
+  const namespace = options.namespace.trim();
+  if (!releaseId) throw new Error('--release-id is required');
+  if (!namespace) throw new Error('--namespace is required');
+
+  const loaded = await loadContentRelease({
+    dir: options.dir,
+    privateDir: options.privateDir,
+    requireApprovals: options.requireApprovals ?? true,
+  });
+
+  const totalAssets = loaded.lessons.reduce((sum, l) => sum + l.assets.length, 0);
+  const totalScenarios = loaded.mockExams.reduce((sum, m) => sum + m.scenarios.length, 0);
+  const counts = {
+    examDomains: loaded.syllabus.exam_domains.length,
+    taskStatements: loaded.syllabus.task_statements.length,
+    topics: loaded.syllabus.topics.length,
+    lessons: loaded.lessons.length,
+    lessonAssets: totalAssets,
+    topicTests: loaded.topicTests.length,
+    mockExams: loaded.mockExams.length,
+    scenarios: totalScenarios,
+    items: loaded.itemHashes.size,
+    approvals: loaded.approvals.length,
+  };
+
+  return withUnpooledTransaction(options.databaseUrl, async (client) => {
+    await client.query(`SELECT pg_advisory_xact_lock($1, hashtext($2))`, [
+      RELEASE_PUBLISH_LOCK_NAMESPACE,
+      releaseId,
+    ]);
+
+    const existingRes = await client.query<{ id: string; manifest_hash: string }>(
+      `SELECT id, manifest_hash FROM content_releases WHERE id = $1 FOR UPDATE`,
+      [releaseId]
+    );
+
+    if (existingRes.rows.length > 0) {
+      const existingHash = existingRes.rows[0].manifest_hash;
+      if (existingHash !== loaded.manifestHash) {
+        throw new ReleaseConflictError(
+          `Content release "${releaseId}" already exists with a different manifest_hash (existing=${existingHash}, attempted=${loaded.manifestHash}). Releases are append-only; publish under a new --release-id.`
+        );
+      }
+
+      // Idempotent replay: ensure release_pair exists without duplicating any content rows.
+      await client.query(
+        `INSERT INTO release_pairs (content_release_id, pinecone_namespace, corpus_version)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (content_release_id, pinecone_namespace) DO NOTHING`,
+        [releaseId, namespace, loaded.manifest.corpus_version ?? null]
+      );
+
+      return {
+        ok: true,
+        idempotentReplay: true,
+        releaseId,
+        versionLabel: loaded.manifest.version_label,
+        manifestHash: loaded.manifestHash,
+        pineconeNamespace: namespace,
+        counts,
+      };
+    }
+
+    // 1. Release control + coupled pair
+    await client.query(
+      `INSERT INTO content_releases (
+         id, manifest_hash, version_label, status, manifest_json, created_by
+       ) VALUES ($1, $2, $3, 'published', $4::jsonb, $5)`,
+      [
+        releaseId,
+        loaded.manifestHash,
+        loaded.manifest.version_label,
+        JSON.stringify({
+          ...loaded.manifest,
+          published_namespace: namespace,
+          counts,
+        }),
+        options.actor ?? null,
+      ]
+    );
+
+    await client.query(
+      `INSERT INTO release_pairs (content_release_id, pinecone_namespace, corpus_version)
+       VALUES ($1, $2, $3)`,
+      [releaseId, namespace, loaded.manifest.corpus_version ?? null]
+    );
+
+    // 2. Course + Exam Domains + Task Statements + Topics
+    await client.query(
+      `INSERT INTO courses (
+         content_release_id, course_id, title, exam_code, exam_guide_version, summary,
+         out_of_scope_rules_json, metadata_json
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb)`,
+      [
+        releaseId,
+        loaded.syllabus.course_id,
+        loaded.syllabus.title,
+        loaded.syllabus.exam_code,
+        loaded.syllabus.exam_guide_version,
+        loaded.syllabus.summary,
+        JSON.stringify(loaded.syllabus.out_of_scope_rules),
+        JSON.stringify({ syllabus_scope: loaded.syllabus.syllabus_scope }),
+      ]
+    );
+
+    for (const domain of loaded.syllabus.exam_domains) {
+      await client.query(
+        `INSERT INTO exam_domains (
+           content_release_id, domain_id, course_id, title, weight_percent, display_order
+         ) VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          releaseId,
+          domain.domain_id,
+          loaded.syllabus.course_id,
+          domain.title,
+          domain.weight_percent,
+          domain.display_order,
+        ]
+      );
+    }
+
+    for (const ts of loaded.syllabus.task_statements) {
+      await client.query(
+        `INSERT INTO task_statements (
+           content_release_id, task_statement_id, domain_id, title, description,
+           exam_guide_version, is_v1_2_addition, display_order
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          releaseId,
+          ts.task_statement_id,
+          ts.domain_id,
+          ts.title,
+          ts.description,
+          ts.exam_guide_version,
+          ts.is_v1_2_addition,
+          ts.display_order,
+        ]
+      );
+    }
+
+    for (const topic of loaded.syllabus.topics) {
+      await client.query(
+        `INSERT INTO topics (
+           content_release_id, topic_id, domain_id, title, summary, display_order
+         ) VALUES ($1, $2, $3, $4, $5, $6)`,
+        [releaseId, topic.topic_id, topic.domain_id, topic.title, topic.summary, topic.display_order]
+      );
+
+      for (let i = 0; i < topic.task_statement_ids.length; i++) {
+        await client.query(
+          `INSERT INTO topic_task_statements (
+             content_release_id, topic_id, task_statement_id, display_order
+           ) VALUES ($1, $2, $3, $4)`,
+          [releaseId, topic.topic_id, topic.task_statement_ids[i], i + 1]
+        );
+      }
+    }
+
+    // 3. Lessons + Interactive Widget Assets + Source Refs
+    for (const lessonBundle of loaded.lessons) {
+      const { lesson, assets, contentSha256 } = lessonBundle;
+      await client.query(
+        `INSERT INTO lessons (
+           content_release_id, lesson_id, topic_id, title, slug,
+           display_order, is_lab, blueprint_json, content_sha256
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)`,
+        [
+          releaseId,
+          lesson.lesson_id,
+          lesson.topic_id,
+          lesson.title,
+          lesson.slug,
+          lesson.display_order,
+          lesson.is_lab,
+          JSON.stringify(lesson),
+          contentSha256,
+        ]
+      );
+
+      await insertSourceRefs(client, releaseId, 'lesson', lesson.lesson_id, lesson.core_source_refs);
+
+      for (let i = 0; i < assets.length; i++) {
+        const loadedAsset = assets[i];
+        await client.query(
+          `INSERT INTO lesson_assets (
+             content_release_id, asset_id, lesson_id, widget_kind, title,
+             asset_json, content_sha256, display_order
+           ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)`,
+          [
+            releaseId,
+            loadedAsset.asset.asset_id,
+            lesson.lesson_id,
+            loadedAsset.asset.widget_kind,
+            loadedAsset.asset.title,
+            JSON.stringify(loadedAsset.asset),
+            loadedAsset.contentSha256,
+            i + 1,
+          ]
+        );
+
+        await insertSourceRefs(
+          client,
+          releaseId,
+          'lesson_asset',
+          loadedAsset.asset.asset_id,
+          loadedAsset.asset.source_refs
+        );
+      }
+    }
+
+    // 4. Topic Tests
+    for (const tt of loaded.topicTests) {
+      await client.query(
+        `INSERT INTO assessment_forms (
+           content_release_id, form_id, form_kind, stable_form_id, topic_id,
+           title, slug, time_limit_seconds, display_order, form_role, description
+         ) VALUES ($1, $2, 'topic_test', $3, $4, $5, $6, NULL, $7, $8, $9)`,
+        [
+          releaseId,
+          tt.form_id,
+          tt.stable_form_id,
+          tt.topic_id,
+          tt.title,
+          tt.slug,
+          tt.display_order,
+          tt.form_role,
+          tt.description,
+        ]
+      );
+
+      for (let i = 0; i < tt.items.length; i++) {
+        const item = tt.items[i];
+        const hash = loaded.itemHashes.get(item.item_id)!;
+        await insertGradedItem(client, releaseId, 'topic_test', item, hash, tt.form_id, null, i + 1);
+      }
+    }
+
+    // 5. Mock Exams + Scenarios
+    for (const mock of loaded.mockExams) {
+      await client.query(
+        `INSERT INTO assessment_forms (
+           content_release_id, form_id, form_kind, stable_form_id, topic_id,
+           title, slug, time_limit_seconds, display_order, form_role, description
+         ) VALUES ($1, $2, 'mock_exam', $3, NULL, $4, $5, $6, $7, 'mock', $8)`,
+        [
+          releaseId,
+          mock.form_id,
+          mock.stable_form_id,
+          mock.title,
+          mock.slug,
+          mock.time_limit_seconds,
+          mock.display_order,
+          mock.description,
+        ]
+      );
+
+      let formOrder = 0;
+      const orderedScenarios = [...mock.scenarios].sort((a, b) => a.display_order - b.display_order);
+      for (const scenario of orderedScenarios) {
+        await client.query(
+          `INSERT INTO scenarios (
+             content_release_id, scenario_id, form_id, archetype, title,
+             body_markdown, artifacts_json, display_order
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
+          [
+            releaseId,
+            scenario.scenario_id,
+            mock.form_id,
+            scenario.archetype,
+            scenario.title,
+            scenario.body_markdown,
+            JSON.stringify(scenario.artifacts),
+            scenario.display_order,
+          ]
+        );
+
+        await insertSourceRefs(
+          client,
+          releaseId,
+          'scenario',
+          scenario.scenario_id,
+          scenario.source_refs
+        );
+
+        for (const item of scenario.items) {
+          formOrder += 1;
+          const hash = loaded.itemHashes.get(item.item_id)!;
+          await insertGradedItem(
+            client,
+            releaseId,
+            'mock_exam',
+            item,
+            hash,
+            mock.form_id,
+            scenario.scenario_id,
+            formOrder
+          );
+        }
+      }
+    }
+
+    // 6. Exact-Revision Approvals Ledger
+    for (const approval of loaded.approvals) {
+      await client.query(
+        `INSERT INTO content_approvals (
+           content_release_id, target_type, target_id, content_sha256,
+           approved_by, approved_at, adjudications_json
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
+        [
+          releaseId,
+          approval.target_type,
+          approval.target_id,
+          approval.content_sha256,
+          approval.approved_by,
+          approval.approved_at,
+          JSON.stringify(approval.adjudications),
+        ]
+      );
+    }
+
+    return {
+      ok: true,
+      idempotentReplay: false,
+      releaseId,
+      versionLabel: loaded.manifest.version_label,
+      manifestHash: loaded.manifestHash,
+      pineconeNamespace: namespace,
+      counts,
+    };
+  });
+}
+
+/**
+ * Atomically switches single-row active_release to a registered (content_release_id, pinecone_namespace)
+ * pair and logs an 'activate' entry in release_activation_history within one Postgres transaction.
+ */
+export async function activateRelease(
+  options: ActivateReleaseOptions
+): Promise<ActivateReleaseResult> {
+  const releaseId = options.releaseId.trim();
+  const namespace = options.namespace.trim();
+  if (!releaseId) throw new Error('--release-id is required');
+  if (!namespace) throw new Error('--namespace is required');
+
+  return withUnpooledTransaction(options.databaseUrl, async (client) => {
+    const pairRes = await client.query<{
+      content_release_id: string;
+      pinecone_namespace: string;
+    }>(
+      `SELECT content_release_id, pinecone_namespace
+         FROM release_pairs
+        WHERE content_release_id = $1 AND pinecone_namespace = $2
+          FOR SHARE`,
+      [releaseId, namespace]
+    );
+
+    if (pairRes.rows.length === 0) {
+      throw new UnregisteredReleasePairError(
+        `Release pair (${releaseId}, ${namespace}) is not registered in release_pairs. Publish it first.`
+      );
+    }
+
+    const prevRes = await client.query<{
+      content_release_id: string;
+      pinecone_namespace: string;
+    }>(
+      `SELECT content_release_id, pinecone_namespace
+         FROM active_release
+        WHERE singleton_id = 1
+          FOR UPDATE`
+    );
+
+    const previous: ReleasePairPointer | null =
+      prevRes.rows.length > 0
+        ? {
+            contentReleaseId: prevRes.rows[0].content_release_id,
+            pineconeNamespace: prevRes.rows[0].pinecone_namespace,
+          }
+        : null;
+
+    if (previous && previous.contentReleaseId !== releaseId) {
+      await client.query(
+        `UPDATE content_releases SET status = 'superseded'
+          WHERE id = $1 AND status = 'published'`,
+        [previous.contentReleaseId]
+      );
+    }
+
+    await client.query(
+      `UPDATE content_releases SET status = 'published' WHERE id = $1`,
+      [releaseId]
+    );
+
+    await client.query(
+      `INSERT INTO active_release (
+         singleton_id, content_release_id, pinecone_namespace, activated_by, activated_at
+       ) VALUES (1, $1, $2, $3, now())
+       ON CONFLICT (singleton_id) DO UPDATE
+         SET content_release_id = EXCLUDED.content_release_id,
+             pinecone_namespace = EXCLUDED.pinecone_namespace,
+             activated_by = EXCLUDED.activated_by,
+             activated_at = now()`,
+      [releaseId, namespace, options.actor ?? null]
+    );
+
+    await client.query(
+      `INSERT INTO release_activation_history (
+         action, content_release_id, pinecone_namespace, actor, reason
+       ) VALUES ('activate', $1, $2, $3, $4)`,
+      [releaseId, namespace, options.actor ?? null, options.reason ?? null]
+    );
+
+    return {
+      ok: true,
+      action: 'activate',
+      active: { contentReleaseId: releaseId, pineconeNamespace: namespace },
+      previous,
+    };
+  });
+}
+
+/**
+ * Atomically rolls back single-row active_release either to an explicit registered
+ * (toReleaseId, namespace) pair or to the immediately previous activated pair from history,
+ * retaining all historical release rows referenced by learner history.
+ */
+export async function rollbackRelease(
+  options: RollbackReleaseOptions = {}
+): Promise<RollbackReleaseResult> {
+  const hasReleaseId = Boolean(options.toReleaseId?.trim());
+  const hasNamespace = Boolean(options.namespace?.trim());
+  if (hasReleaseId !== hasNamespace) {
+    throw new Error('rollback requires both --to-release-id and --namespace when specifying an explicit target');
+  }
+
+  return withUnpooledTransaction(options.databaseUrl, async (client) => {
+    const activeRes = await client.query<{
+      content_release_id: string;
+      pinecone_namespace: string;
+    }>(
+      `SELECT content_release_id, pinecone_namespace
+         FROM active_release
+        WHERE singleton_id = 1
+          FOR UPDATE`
+    );
+
+    if (activeRes.rows.length === 0) {
+      throw new Error('Cannot rollback: no active release is currently configured');
+    }
+
+    const previous: ReleasePairPointer = {
+      contentReleaseId: activeRes.rows[0].content_release_id,
+      pineconeNamespace: activeRes.rows[0].pinecone_namespace,
+    };
+
+    let target: ReleasePairPointer;
+    if (hasReleaseId && hasNamespace) {
+      const targetReleaseId = options.toReleaseId!.trim();
+      const targetNamespace = options.namespace!.trim();
+      const pairRes = await client.query(
+        `SELECT 1 FROM release_pairs
+          WHERE content_release_id = $1 AND pinecone_namespace = $2
+            FOR SHARE`,
+        [targetReleaseId, targetNamespace]
+      );
+      if (pairRes.rows.length === 0) {
+        throw new UnregisteredReleasePairError(
+          `Cannot rollback: target pair (${targetReleaseId}, ${targetNamespace}) is not registered in release_pairs`
+        );
+      }
+      target = { contentReleaseId: targetReleaseId, pineconeNamespace: targetNamespace };
+    } else {
+      const histRes = await client.query<{
+        content_release_id: string;
+        pinecone_namespace: string;
+      }>(
+        `SELECT content_release_id, pinecone_namespace
+           FROM release_activation_history
+          WHERE NOT (content_release_id = $1 AND pinecone_namespace = $2)
+          ORDER BY id DESC
+          LIMIT 1`,
+        [previous.contentReleaseId, previous.pineconeNamespace]
+      );
+      if (histRes.rows.length === 0) {
+        throw new Error('Cannot rollback: no prior release pair exists in activation history');
+      }
+      target = {
+        contentReleaseId: histRes.rows[0].content_release_id,
+        pineconeNamespace: histRes.rows[0].pinecone_namespace,
+      };
+    }
+
+    if (previous.contentReleaseId !== target.contentReleaseId) {
+      await client.query(
+        `UPDATE content_releases SET status = 'rolled_back' WHERE id = $1`,
+        [previous.contentReleaseId]
+      );
+    }
+
+    await client.query(
+      `UPDATE content_releases SET status = 'published' WHERE id = $1`,
+      [target.contentReleaseId]
+    );
+
+    await client.query(
+      `UPDATE active_release
+          SET content_release_id = $1,
+              pinecone_namespace = $2,
+              activated_by = $3,
+              activated_at = now()
+        WHERE singleton_id = 1`,
+      [target.contentReleaseId, target.pineconeNamespace, options.actor ?? null]
+    );
+
+    await client.query(
+      `INSERT INTO release_activation_history (
+         action, content_release_id, pinecone_namespace, actor, reason
+       ) VALUES ('rollback', $1, $2, $3, $4)`,
+      [target.contentReleaseId, target.pineconeNamespace, options.actor ?? null, options.reason ?? null]
+    );
+
+    return {
+      ok: true,
+      action: 'rollback',
+      active: target,
+      previous,
+    };
+  });
+}
+
+export async function getReleaseStatus(options?: {
+  databaseUrl?: string;
+}): Promise<ReleaseStatusResult> {
+  const conn = resolveUnpooledConnectionString(options?.databaseUrl);
+  const pool = await createUnpooledPool(conn);
+  try {
+    const activeRes = await pool.query<{
+      content_release_id: string;
+      pinecone_namespace: string;
+      activated_by: string | null;
+      activated_at: Date;
+    }>(
+      `SELECT content_release_id, pinecone_namespace, activated_by, activated_at
+         FROM active_release
+        WHERE singleton_id = 1`
+    );
+
+    const releasesRes = await pool.query<{
+      id: string;
+      version_label: string;
+      manifest_hash: string;
+      status: string;
+      created_by: string | null;
+      published_at: Date;
+    }>(
+      `SELECT id, version_label, manifest_hash, status, created_by, published_at
+         FROM content_releases
+        ORDER BY published_at DESC, id ASC`
+    );
+
+    const pairsRes = await pool.query<{
+      content_release_id: string;
+      pinecone_namespace: string;
+    }>(
+      `SELECT content_release_id, pinecone_namespace
+         FROM release_pairs
+        ORDER BY content_release_id ASC, pinecone_namespace ASC`
+    );
+
+    const nsByRelease = new Map<string, string[]>();
+    for (const row of pairsRes.rows) {
+      const list = nsByRelease.get(row.content_release_id) ?? [];
+      list.push(row.pinecone_namespace);
+      nsByRelease.set(row.content_release_id, list);
+    }
+
+    const histRes = await pool.query<{
+      id: string;
+      action: 'activate' | 'rollback';
+      content_release_id: string;
+      pinecone_namespace: string;
+      actor: string | null;
+      reason: string | null;
+      created_at: Date;
+    }>(
+      `SELECT id::text, action, content_release_id, pinecone_namespace, actor, reason, created_at
+         FROM release_activation_history
+        ORDER BY id DESC
+        LIMIT 50`
+    );
+
+    const activeRow = activeRes.rows[0];
+    return {
+      ok: true,
+      active: activeRow
+        ? {
+            contentReleaseId: activeRow.content_release_id,
+            pineconeNamespace: activeRow.pinecone_namespace,
+            activatedBy: activeRow.activated_by,
+            activatedAt: activeRow.activated_at.toISOString(),
+          }
+        : null,
+      releases: releasesRes.rows.map((r) => ({
+        id: r.id,
+        versionLabel: r.version_label,
+        manifestHash: r.manifest_hash,
+        status: r.status,
+        createdBy: r.created_by,
+        publishedAt: r.published_at.toISOString(),
+        namespaces: nsByRelease.get(r.id) ?? [],
+      })),
+      history: histRes.rows.map((h) => ({
+        id: Number(h.id),
+        action: h.action,
+        contentReleaseId: h.content_release_id,
+        pineconeNamespace: h.pinecone_namespace,
+        actor: h.actor,
+        reason: h.reason,
+        createdAt: h.created_at.toISOString(),
+      })),
+    };
+  } finally {
+    await pool.end();
+  }
+}
+
+function parseFlags(args: string[]): Record<string, string> {
+  const flags: Record<string, string> = {};
+  for (let i = 0; i < args.length; i++) {
+    const token = args[i];
+    if (!token.startsWith('--')) {
+      throw new Error(`Unexpected positional argument: "${token}"`);
+    }
+    const eqIndex = token.indexOf('=');
+    if (eqIndex !== -1) {
+      const key = token.slice(2, eqIndex);
+      const val = token.slice(eqIndex + 1);
+      flags[key] = val;
+    } else {
+      const key = token.slice(2);
+      const next = args[i + 1];
+      if (next === undefined || next.startsWith('--')) {
+        throw new Error(`Missing value for flag --${key}`);
+      }
+      flags[key] = next;
+      i += 1;
+    }
+  }
+  return flags;
+}
+
+export async function runContentCli(argv: string[]): Promise<unknown> {
+  const [command, ...rest] = argv;
+  if (!command || command === '--help' || command === '-h') {
+    throw new Error(
+      'Usage: content-cli <publish|activate|rollback|status> [--dir <path>] [--private-dir <path>] [--release-id <id>] [--to-release-id <id>] [--namespace <ns>] [--actor <name>] [--reason <text>] [--database-url <url>]'
+    );
+  }
+
+  const flags = parseFlags(rest);
+
+  switch (command) {
+    case 'publish': {
+      if (!flags.dir) throw new Error('publish requires --dir <content-dir>');
+      if (!flags['release-id']) throw new Error('publish requires --release-id <id>');
+      if (!flags.namespace) throw new Error('publish requires --namespace <ns>');
+      return publishRelease({
+        dir: flags.dir,
+        privateDir: flags['private-dir'],
+        releaseId: flags['release-id'],
+        namespace: flags.namespace,
+        actor: flags.actor,
+        databaseUrl: flags['database-url'],
+      });
+    }
+    case 'activate': {
+      if (!flags['release-id']) throw new Error('activate requires --release-id <id>');
+      if (!flags.namespace) throw new Error('activate requires --namespace <ns>');
+      return activateRelease({
+        releaseId: flags['release-id'],
+        namespace: flags.namespace,
+        actor: flags.actor,
+        reason: flags.reason,
+        databaseUrl: flags['database-url'],
+      });
+    }
+    case 'rollback': {
+      return rollbackRelease({
+        toReleaseId: flags['to-release-id'],
+        namespace: flags.namespace,
+        actor: flags.actor,
+        reason: flags.reason,
+        databaseUrl: flags['database-url'],
+      });
+    }
+    case 'status': {
+      return getReleaseStatus({
+        databaseUrl: flags['database-url'],
+      });
+    }
+    default:
+      throw new Error(`Unknown content-cli command "${command}". Expected publish, activate, rollback, or status.`);
+  }
+}

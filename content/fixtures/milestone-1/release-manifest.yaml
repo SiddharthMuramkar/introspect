@@ -1,0 +1,15 @@
+schema_version: 1
+version_label: milestone-1-fixture-v1
+pinecone_namespace: cca-f-knowledge-staging-m1
+corpus_version: "2026-12-23"
+syllabus: syllabus.yaml
+lessons:
+  - lessons/topic-1-3-lesson-3.yaml
+widget_assets:
+  - assets/asset_ex1_hook_lifecycle_sim.yaml
+  - assets/asset_ex1_hooks_concept_check.yaml
+topic_tests:
+  - topic-tests/tt-1-3-end.yaml
+mock_exams:
+  - mock-exams/mock-1-fixture/manifest.yaml
+approvals: approvals.yaml

@@ -1,0 +1,122 @@
+import crypto from 'node:crypto';
+
+/**
+ * Recursively produces a JSON-canonical structure with lexicographically sorted
+ * object keys and undefined object properties omitted.
+ */
+export function canonicalizeValue(value: unknown): unknown {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) {
+      throw new Error(`Cannot canonically serialize non-finite number: ${String(value)}`);
+    }
+    return Object.is(value, -0) ? 0 : value;
+  }
+  if (typeof value === 'boolean' || typeof value === 'string') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => (item === undefined ? null : canonicalizeValue(item)));
+  }
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of entries) {
+      out[k] = canonicalizeValue(v);
+    }
+    return out;
+  }
+  throw new Error(`Unsupported value type in canonicalization: ${typeof value}`);
+}
+
+export function canonicalStringify(value: unknown): string {
+  return JSON.stringify(canonicalizeValue(value));
+}
+
+export function computeCanonicalSha256(value: unknown): string {
+  return crypto.createHash('sha256').update(canonicalStringify(value), 'utf8').digest('hex');
+}
+
+export function computeWidgetAssetSha256(asset: Record<string, unknown>): string {
+  return computeCanonicalSha256(asset);
+}
+
+/**
+ * Computes the deterministic SHA-256 over a Lesson blueprint combined with all of its
+ * referenced Interactive Widget assets (sorted by asset_id). Editing either the Lesson
+ * or any referenced widget asset changes this hash and invalidates stale approvals (ADR-0004).
+ */
+export function computeLessonBundleSha256<
+  TAsset extends { asset_id: string },
+>(lesson: Record<string, unknown>, referencedAssets: ReadonlyArray<TAsset>): string {
+  const sortedAssets = [...referencedAssets].sort((a, b) =>
+    a.asset_id < b.asset_id ? -1 : a.asset_id > b.asset_id ? 1 : 0
+  );
+  return computeCanonicalSha256({
+    lesson,
+    widget_assets: sortedAssets,
+  });
+}
+
+export function computeItemContentSha256(item: Record<string, unknown>): string {
+  return computeCanonicalSha256(item);
+}
+
+export interface ReleaseHashInput {
+  version_label: string;
+  syllabus: unknown;
+  lessons: ReadonlyArray<{
+    lesson_id: string;
+    content_sha256: string;
+    lesson: unknown;
+    assets: ReadonlyArray<{ asset_id: string; content_sha256: string; asset: unknown }>;
+  }>;
+  topic_tests: ReadonlyArray<{ form_id: string; data: unknown }>;
+  mock_exams: ReadonlyArray<{ form_id: string; data: unknown }>;
+  approvals: ReadonlyArray<{ target_type: string; target_id: string; data: unknown }>;
+}
+
+/**
+ * Computes the deterministic release manifest_hash across all validated Course,
+ * Lesson/asset, assessment, and approval content (excluding deployment-specific
+ * pinecone_namespace so the same content release can pair cleanly via release_pairs).
+ */
+export function computeReleaseManifestHash(input: ReleaseHashInput): string {
+  const sortedLessons = [...input.lessons]
+    .sort((a, b) => (a.lesson_id < b.lesson_id ? -1 : a.lesson_id > b.lesson_id ? 1 : 0))
+    .map((entry) => ({
+      lesson_id: entry.lesson_id,
+      content_sha256: entry.content_sha256,
+      lesson: entry.lesson,
+      assets: [...entry.assets].sort((a, b) =>
+        a.asset_id < b.asset_id ? -1 : a.asset_id > b.asset_id ? 1 : 0
+      ),
+    }));
+
+  const sortedTopicTests = [...input.topic_tests].sort((a, b) =>
+    a.form_id < b.form_id ? -1 : a.form_id > b.form_id ? 1 : 0
+  );
+
+  const sortedMockExams = [...input.mock_exams].sort((a, b) =>
+    a.form_id < b.form_id ? -1 : a.form_id > b.form_id ? 1 : 0
+  );
+
+  const sortedApprovals = [...input.approvals].sort((a, b) => {
+    const ka = `${a.target_type}:${a.target_id}`;
+    const kb = `${b.target_type}:${b.target_id}`;
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  });
+
+  return computeCanonicalSha256({
+    version_label: input.version_label,
+    syllabus: input.syllabus,
+    lessons: sortedLessons,
+    topic_tests: sortedTopicTests,
+    mock_exams: sortedMockExams,
+    approvals: sortedApprovals,
+  });
+}
