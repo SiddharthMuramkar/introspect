@@ -1,0 +1,87 @@
+asset_id: asset_d2_t1_l1_concept_check
+lesson_id: topic-2-1-lesson-1
+widget_kind: concept_check
+title: "Concept Check: Diagnosing Overlapping Tool Descriptions"
+check_id: chk_d2_t1_l1_tool_boundary
+check_kind: spot_the_bug
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded comprehension check testing whether the learner recognizes that overlapping
+  tool names with terse descriptions—rather than missing model temperature tweaks—cause
+  systematic misrouting.
+prompt_markdown: >
+  Inspect these two freight-agent tool definitions. In production, Claude calls
+  `get_account_info` when it actually needs live invoice balances, and calls
+  `lookup_billing_account` when it only needs contact emails. What is the highest-impact
+  architectural fix?
+code_language: json
+code_snippet: |
+  [
+    {
+      "name": "get_account_info",
+      "description": "Gets account details.",
+      "input_schema": {
+        "type": "object",
+        "properties": { "id": { "type": "string" } },
+        "required": ["id"]
+      }
+    },
+    {
+      "name": "lookup_billing_account",
+      "description": "Looks up billing account information.",
+      "input_schema": {
+        "type": "object",
+        "properties": { "id": { "type": "string" } },
+        "required": ["id"]
+      }
+    }
+  ]
+options:
+  - option_id: opt_qnn7m9zf
+    label: "Merge both tools into one generic `query_data(type, payload)` dispatcher"
+    detail: "Accepts an arbitrary string type and untyped JSON payload object."
+  - option_id: opt_nznjcwfg
+    label: "Rewrite both descriptions with explicit return fields, preconditions, and cross-tool boundaries—or consolidate them if they share one lookup key"
+    detail: "Clarifies exact input ID format, fields returned, and when to prefer the sibling tool."
+  - option_id: opt_vjcdt7tj
+    label: "Duplicate the two tool definitions under `system` prompt bullet points without modifying the schemas"
+    detail: "Leaves both schemas minimal while adding reminders in conversational instructions."
+  - option_id: opt_7m5hh68z
+    label: "Pass `strict_routing: true` on each tool object so the API resolves overlaps automatically"
+    detail: "Enables an automatic API-side disambiguation flag across sibling tools."
+server_only:
+  correct_option_ids:
+    - opt_nznjcwfg
+  per_option_rationales:
+    opt_qnn7m9zf: >
+      Collapsing distinct reads into an untyped generic dispatcher weakens JSON Schema
+      enforcement and increases malformed parameter arguments.
+    opt_nznjcwfg: >
+      Claude primarily selects tools using names, descriptions, and parameter schemas;
+      stating exact returned fields, ID formats, and explicit exclusion boundaries—or
+      consolidating redundant lookups—directly resolves tool confusion.
+    opt_vjcdt7tj: >
+      Leaving terse, overlapping tool schemas untouched forces the model to reconcile
+      conflicting metadata at every turn rather than making selection self-evident at the
+      tool interface itself.
+    opt_7m5hh68z: >
+      No `strict_routing` property exists in the Messages API tool specification; clarity
+      must be authored directly in tool names, descriptions, and `input_schema`.
+  explanation_summary: >
+    Tool selection accuracy depends on unambiguous names, boundary-explicit descriptions
+    specifying inputs, outputs, and exclusions, and eliminating redundant overlapping tools.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard

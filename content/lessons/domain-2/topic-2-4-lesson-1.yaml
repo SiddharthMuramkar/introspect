@@ -1,0 +1,88 @@
+lesson_id: topic-2-4-lesson-1
+topic_id: topic-2-4
+title: "Topic 2.4 · Lesson 1: Selecting Built-In Tools for Incremental Codebase Navigation"
+slug: topic-2-4-lesson-1-builtin-tools-codebase-nav
+display_order: 1
+is_lab: false
+learning_goal: >
+  Combine Claude Code's built-in tools (Glob, Grep, Read, Edit, Write, Bash) to locate
+  symbols incrementally, inspect bounded file slices, apply targeted edits, and verify
+  changes without saturating the context window.
+summary: >
+  Multi-stage repository debugging walkthrough demonstrating how Glob, Grep, sliced Read,
+  unique-anchor Edit, Write, and scoped Bash work together across large codebases.
+task_statement_ids:
+  - "2.5"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/tools-reference"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_vision_computer_use
+    guidance: >
+      Focus strictly on Claude Code's text-based file, search, and shell built-in tools
+      rather than GUI desktop automation.
+
+widget_asset_ids:
+  - asset_d2_t4_l1_nav_walkthrough
+  - asset_d2_t4_l1_concept_check
+
+teaching_beats:
+  - beat_id: beat_1_glob_vs_grep
+    title: "`Glob` for File Path Patterns vs `Grep` for Content Search"
+    target_concept: >
+      Use `Glob` when locating files by path or filename convention (such as `src/billing/**/*.ts`
+      or `**/*.test.ts`), and use `Grep` when searching file contents for exact function names,
+      error messages, imports, or symbol callers across directories.
+    exam_traps:
+      - "Using `Glob` to search inside file contents for a function definition"
+      - "Using `Read` sequentially on dozens of files to find where a symbol is imported instead of running one `Grep`"
+    check_goal: "Learner picks `Glob` for path discovery and `Grep` for content/symbol matching."
+    asset_ids:
+      - asset_d2_t4_l1_nav_walkthrough
+      - asset_d2_t4_l1_concept_check
+
+  - beat_id: beat_2_incremental_read
+    title: "Incremental `Read` with Targeted Slices Over Whole-Repo Dumps"
+    target_concept: >
+      After `Grep` pinpoints exact file paths and line numbers, call `Read` on only the
+      relevant line range (`offset` and `limit`) around each call site or symbol definition.
+      Incremental reading keeps token usage low and avoids diluting attention with thousands
+      of unrelated lines.
+    exam_traps:
+      - "Loading every file in a module or dumping an entire 2,500-line file before checking `Grep` match line numbers"
+    check_goal: "Learner chooses targeted `Grep` + sliced `Read` over full-directory dumps in the walkthrough."
+    asset_ids:
+      - asset_d2_t4_l1_nav_walkthrough
+
+  - beat_id: beat_3_edit_vs_write
+    title: "Targeted `Edit` Replacements vs Full-File `Write` and Recovery"
+    target_concept: >
+      Prefer `Edit` for surgical modifications to existing files because it matches a unique
+      text anchor and leaves untouched code intact. Reserve `Write` for brand-new files or
+      deliberate full-file rewrites. When `Edit` fails because a short snippet matches multiple
+      places, supply more surrounding context lines to make the anchor unique—or fall back to
+      `Read` + `Write` only when rewriting a heavily duplicated file cleanly.
+    exam_traps:
+      - "Using `Write` to overwrite a 600-line existing file just to fix a 3-line bug"
+      - "Retrying an ambiguous `Edit` with the exact same non-unique snippet"
+    check_goal: "Learner selects `Edit` with unique surrounding context over full-file `Write` for surgical bug fixes."
+    asset_ids:
+      - asset_d2_t4_l1_nav_walkthrough
+      - asset_d2_t4_l1_concept_check
+
+  - beat_id: beat_4_scoped_bash
+    title: "Reserving `Bash` for Execution, Tests, and Git Operations"
+    target_concept: >
+      Built-in file and search tools (`Glob`, `Grep`, `Read`, `Edit`, `Write`) provide
+      structured outputs, safer diffing, and cleaner permission boundaries than shell
+      commands (`find`, `grep`, `cat`, `sed`). Reserve `Bash` for running targeted test
+      suites, typecheckers, linters, builds, and git inspection commands.
+    exam_traps:
+      - "Running `Bash` with `sed -i` or `cat` pipes to edit or read files when dedicated built-in tools exist"
+    check_goal: "Learner explains why dedicated built-in file tools beat ad-hoc `Bash` text pipelines and uses `Bash` for targeted verification."
+    asset_ids:
+      - asset_d2_t4_l1_nav_walkthrough

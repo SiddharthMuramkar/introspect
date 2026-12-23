@@ -1,0 +1,78 @@
+asset_id: asset_d2_t3_l2_mcp_primitives_diagram
+lesson_id: topic-2-3-lesson-2
+widget_kind: architecture_diagram
+title: "MCP Resources (Read-Only URI Context) vs MCP Tools (Executable Actions)"
+subtitle: "How Host discovery and Model tool dispatch travel over separate MCP primitives"
+layout: dag_lr
+task_statement_ids:
+  - "2.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-resources"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/architecture-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Walk the learner along both branches from the MCP Client: the top branch shows application-controlled
+  read-only discovery (`resources/list`, `resources/templates/list`, `resources/read`) supplying
+  catalog context without exploratory tool loops; the bottom branch shows model-controlled
+  execution (`tools/list`, `tools/call`) passing through validation and policy enforcement before
+  executing queries or state mutations.
+nodes:
+  - id: host_agent
+    label: "Claude Code / Agent Host"
+    role: agent
+    detail: "Attaches selected Resource context for the user and dispatches model-requested tool calls."
+  - id: mcp_client
+    label: "MCP Client Session"
+    role: hook
+    detail: "Maintains JSON-RPC connection to configured project (.mcp.json) and user (~/.claude.json) servers."
+  - id: resource_catalog
+    label: "MCP Resource Catalog (Read-Only)"
+    role: policy
+    detail: "Publishes static URIs via resources/list and parameterized RFC 6570 templates via resources/templates/list."
+  - id: resource_reader
+    label: "resources/read Handler"
+    role: tool
+    detail: "Returns immutable URI content (table schemas, issue summaries, repo docs) with zero side effects."
+  - id: tool_registry
+    label: "MCP Tool Registry (Executable)"
+    role: policy
+    detail: "Exposes strict JSON Schema tool definitions via tools/list for model-driven invocation."
+  - id: tool_executor
+    label: "tools/call Backend Executor"
+    role: tool
+    detail: "Runs filtered queries, calculations, or validated mutations and returns structured results or isError: true payloads."
+edges:
+  - from: host_agent
+    to: mcp_client
+    label: "Request catalog URIs or invoke model tool_use"
+    kind: data
+  - from: mcp_client
+    to: resource_catalog
+    label: "resources/list & resources/templates/list"
+    kind: allow
+  - from: resource_catalog
+    to: resource_reader
+    label: "resources/read (catalog://tables/{name}/schema)"
+    kind: data
+  - from: resource_reader
+    to: host_agent
+    label: "Read-only URI content injected as context"
+    kind: normalize
+  - from: mcp_client
+    to: tool_registry
+    label: "tools/list (model-controlled schemas)"
+    kind: allow
+  - from: tool_registry
+    to: tool_executor
+    label: "tools/call (validated arguments)"
+    kind: allow
+  - from: tool_executor
+    to: host_agent
+    label: "Tool result or structured isError: true payload"
+    kind: data

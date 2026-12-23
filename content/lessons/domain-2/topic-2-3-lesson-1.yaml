@@ -1,0 +1,94 @@
+lesson_id: topic-2-3-lesson-1
+topic_id: topic-2-3
+title: "Topic 2.3 · Lesson 1: [Lab] MCP Server Scoping (.mcp.json vs ~/.claude.json) & Environment Variables"
+slug: topic-2-3-lesson-1-mcp-scoping-and-env-vars
+display_order: 1
+is_lab: true
+learning_goal: >
+  Configure project-scoped (.mcp.json) and user-scoped (~/.claude.json) MCP servers with
+  clean stdio or HTTP transports and safe environment variable expansion without ever
+  committing credentials into version control.
+summary: >
+  Hands-on configuration lab auditing shared team .mcp.json and personal ~/.claude.json
+  files to fix hardcoded secrets, broken transport definitions, and server scoping mistakes.
+task_statement_ids:
+  - "2.4"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/architecture-overview"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_oauth_billing_cloud
+    guidance: >
+      Keep server configuration focused on local stdio and HTTP MCP client declarations,
+      config scoping, and environment variable expansion rather than external identity servers
+      or production infrastructure deployment.
+
+widget_asset_ids:
+  - asset_d2_t3_l1_mcp_config_inspector
+  - asset_d2_t3_l1_concept_check
+
+teaching_beats:
+  - beat_id: beat_1_project_vs_user_scoping
+    title: "Project `.mcp.json` vs User `~/.claude.json` Scoping"
+    target_concept: >
+      Place team-shared repository servers (issue trackers, internal docs, read-only schema
+      inspectors) in project-root `.mcp.json` so every contributor receives the same server
+      definitions via git. Place personal or experimental cross-project servers in user-level
+      `~/.claude.json` so individual tooling does not pollute shared project configuration.
+    exam_traps:
+      - "Instructing every developer to manually replicate shared team MCP servers in `~/.claude.json`"
+      - "Checking personal sandbox credentials or machine-specific home paths into shared `.mcp.json`"
+    check_goal: "Learner routes team-shared servers to `.mcp.json` and personal cross-project servers to `~/.claude.json`."
+    asset_ids:
+      - asset_d2_t3_l1_mcp_config_inspector
+      - asset_d2_t3_l1_concept_check
+
+  - beat_id: beat_2_env_var_expansion
+    title: "Safe Credential Expansion with `${ENV_VAR}` and `${ENV_VAR:-default}`"
+    target_concept: >
+      Shared `.mcp.json` files must never contain literal API tokens, bearer headers, or
+      passwords. Use `${VAR}` for required secrets supplied by each developer's shell or CI
+      environment, and `${VAR:-default}` for non-secret endpoints or fallback flags.
+    exam_traps:
+      - "Embedding literal API keys inside `.mcp.json` `env`, `args`, or `headers`"
+      - "Assuming `.mcp.json` is ignored by git automatically"
+    check_goal: "Learner replaces every hardcoded secret in ConfigInspector with `${ENV_VAR}` expansion and clears validateConfig."
+    asset_ids:
+      - asset_d2_t3_l1_mcp_config_inspector
+
+  - beat_id: beat_3_transport_declarations
+    title: "Configuring Local `stdio` vs Remote `http` Transports"
+    target_concept: >
+      Each MCP server entry in `mcpServers` defines exactly one transport: either a local
+      `stdio` process with `command` and string-array `args` (plus optional `env`), or a
+      remote Streamable HTTP endpoint with `"type": "http"`, `url`, and optional `headers`.
+      Mixing both `command` and `url` or omitting transport fields fails validation.
+    exam_traps:
+      - "Declaring both `command` and `url` on the same server object or passing a single string instead of a string array to `args`"
+    check_goal: "Learner repairs malformed transport and `args` entries in `.mcp.json` until zero errors remain."
+    asset_ids:
+      - asset_d2_t3_l1_mcp_config_inspector
+
+  - beat_id: beat_4_existing_vs_custom_servers
+    title: "Multi-Server Discovery & Community vs Custom MCP Servers"
+    target_concept: >
+      Claude Code merges tools discovered from all enabled project and user MCP servers into
+      one session namespace (`mcp__<server>__<tool>`). Prefer vetted community or vendor MCP
+      servers for standard external platforms (GitHub, Jira, Slack, Postgres), and build a
+      custom MCP server when exposing proprietary business workflows or enforcing domain
+      invariants directly in tool descriptions and schemas.
+    exam_traps:
+      - "Building a bespoke MCP server from scratch for a standard service that already has a maintained official server"
+    check_goal: "Learner evaluates when to adopt a maintained existing server versus authoring a custom MCP server."
+    asset_ids:
+      - asset_d2_t3_l1_concept_check

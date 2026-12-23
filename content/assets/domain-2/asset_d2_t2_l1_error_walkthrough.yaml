@@ -1,0 +1,118 @@
+asset_id: asset_d2_t2_l1_error_walkthrough
+lesson_id: topic-2-2-lesson-1
+widget_kind: scenario_walkthrough
+title: "Warehouse Inventory MCP Server: Structured Error Design Walkthrough"
+subtitle: "Decide how an MCP server should signal timeouts, zero-match queries, and business-rule denials"
+task_statement_ids:
+  - "2.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner through three realistic MCP handler failure modes on an inventory fulfillment
+  server. Reinforce the boundary between protocol errors, structured isError: true tool results
+  with retryability metadata, and valid empty query results with isError: false.
+stages:
+  - stage_id: stage_1_timeout
+    title: "Stage 1: Upstream ERP Inventory Timeout"
+    prompt_markdown: >
+      Your `check_warehouse_stock` MCP tool queries a regional ERP database that times out
+      after 4 seconds during a brief failover. How should the MCP tool handler respond so
+      the calling agent handles the outage reliably?
+    context_note: "The ERP normally recovers within 2 to 5 seconds; stock status is currently unknown."
+    choices:
+      - choice_id: ch_s1_structured_transient
+        label: "Return `isError: true` with `errorCategory: \"transient\"`, `isRetryable: true`, and `retryAfterMs: 2000`"
+        summary: "Typed MCP execution error giving Claude clear retry guidance without breaking transport."
+        consequence_markdown: >
+          The agent sees `isError: true` alongside `isRetryable: true` and waits cleanly for a
+          bounded retry—or informs the user that inventory lookup is temporarily unavailable—without
+          claiming zero units exist.
+        tradeoff_note: "Best practice: keeps JSON-RPC healthy while giving the model explicit recovery metadata."
+        risk_level: low
+        next_stage_id: stage_2_empty_lookup
+      - choice_id: ch_s1_empty_array
+        label: "Catch the timeout and return `{ \"items\": [], \"totalCount\": 0 }` with `isError: false`"
+        summary: "Masks the upstream timeout as a valid zero-stock lookup."
+        consequence_markdown: >
+          Because `isError` is `false`, the agent concludes the SKU is out of stock across every
+          warehouse and wrongly cancels the customer's priority fulfillment order.
+        tradeoff_note: "Critical bug: never disguise a backend failure as a valid empty query result."
+        risk_level: high
+        next_stage_id: stage_2_empty_lookup
+      - choice_id: ch_s1_generic_string
+        label: "Return `isError: true` with plain text `\"Error 500: Operation failed\"`"
+        summary: "Flags an error but omits category and retryability."
+        consequence_markdown: >
+          The agent knows the call failed, but cannot tell whether its SKU argument was invalid
+          or the ERP had a brief outage, causing erratic input rewrites instead of a clean retry.
+        tradeoff_note: "Opaque error strings force the model to guess recovery behavior."
+        risk_level: medium
+        next_stage_id: stage_2_empty_lookup
+
+  - stage_id: stage_2_empty_lookup
+    title: "Stage 2: Valid Query With Zero Matching Lots"
+    prompt_markdown: >
+      Next, the agent calls `list_cold_chain_lots(facility_id=\"DEN-02\", sku=\"VAC-409\")`.
+      The database query succeeds in 35ms and confirms facility `DEN-02` currently holds zero
+      matching lots. What should the MCP server return?
+    context_note: "Both parameters are valid and the ERP database responded cleanly with 0 rows."
+    choices:
+      - choice_id: ch_s2_clean_empty
+        label: "Return `isError: false` with `{ \"facility_id\": \"DEN-02\", \"sku\": \"VAC-409\", \"lots\": [], \"totalCount\": 0 }`"
+        summary: "Explicit valid empty result confirming the query succeeded."
+        consequence_markdown: >
+          Claude accurately recognizes that `DEN-02` has zero lots of `VAC-409` and moves
+          immediately to checking backup regional facilities without wasted retries.
+        tradeoff_note: "Correct separation: zero matches is normal domain data, not a tool error."
+        risk_level: low
+        next_stage_id: stage_3_policy_denial
+      - choice_id: ch_s2_mark_is_error
+        label: "Return `isError: true` with `errorCategory: \"transient\"` and message `\"No lots found\"`"
+        summary: "Treats an empty inventory query as a retryable execution failure."
+        consequence_markdown: >
+          The agent treats the empty result as a glitch, retries `list_cold_chain_lots` repeatedly
+          with the same inputs, and escalates a phantom outage to operations.
+        tradeoff_note: "Mislabeling valid empty results as errors creates noisy retry loops and false alarms."
+        risk_level: high
+        next_stage_id: stage_3_policy_denial
+
+  - stage_id: stage_3_policy_denial
+    title: "Stage 3: Non-Retryable Hazmat Transfer Rejection"
+    prompt_markdown: >
+      Finally, the agent invokes `create_interfacility_transfer` for a regulated reagent whose
+      destination facility lacks cold-storage certification. Retrying the exact same request
+      will always fail. How should the MCP tool respond?
+    context_note: "Certified alternate facilities (`SLC-01`, `PHX-04`) can accept the transfer."
+    choices:
+      - choice_id: ch_s3_structured_business
+        label: "Return `isError: true` with `errorCategory: \"business\"`, `isRetryable: false`, reason, and certified alternatives"
+        summary: "Signals a permanent policy block and provides actionable recovery options."
+        consequence_markdown: >
+          Claude stops retrying the rejected destination immediately, explains the cold-storage
+          certification constraint, and proposes routing the transfer to `SLC-01` or `PHX-04`.
+        tradeoff_note: "Optimal pattern: prevents retry loops while steering the agent toward a valid alternative."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: ch_s3_throw_jsonrpc
+        label: "Throw an unhandled JSON-RPC internal error (`-32603`) with a raw stack trace"
+        summary: "Escalates a normal business rule rejection into a protocol-level crash."
+        consequence_markdown: >
+          The host treats the tool failure as a broken MCP server connection, drops domain context,
+          and exposes noisy stack traces instead of guiding safe rerouting.
+        tradeoff_note: "Reserve protocol errors for transport/schema faults; domain rejections belong in `isError: true` tool results."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: ch_s3_retryable_true
+        label: "Return `isError: true` with `isRetryable: true` so the agent tries again later"
+        summary: "Marks a hard compliance restriction as transient."
+        consequence_markdown: >
+          The agent wastes multiple turns re-submitting the identical uncertified transfer before
+          hitting its iteration limit without offering valid certified facilities.
+        tradeoff_note: "Always set `isRetryable: false` when policy or validation rules block identical retries."
+        risk_level: high
+        next_stage_id: null
