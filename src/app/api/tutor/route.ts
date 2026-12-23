@@ -3,14 +3,22 @@ import { createUIMessageStreamResponse } from 'ai';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import { getActiveReleasePair } from '@/lib/content/projections';
 import type { TutorRequestBody } from '@/lib/contracts';
 import { runTutorTurn } from '@/lib/ai/tutor-agent';
+import { runProductionTutorTurn } from '@/lib/ai/tutor-turn-engine';
+import { getDbPool } from '@/lib/db/pool';
 import {
   acquireTurnLock,
   findSubmission,
   getSessionForUser,
   releaseTurnLockOnly,
 } from '@/lib/db/store';
+import {
+  admitTutorTurn,
+  finalizeTutorTurnFenced,
+  getTutorSessionForLearner,
+} from '@/lib/db/tutor-sessions';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 150;
@@ -43,6 +51,8 @@ const SurfaceProjectionSchema = z.object({
 const TutorRequestSchema = z.object({
   sessionId: z.string().min(1).max(120),
   messages: z.array(z.any()).default([]),
+  logicalTurnId: z.string().min(1).max(120).optional(),
+  retry: z.boolean().optional(),
   submissionId: z.string().min(1).max(120).optional(),
   widgetEvent: WidgetActionEventSchema.optional(),
   surfaceProjections: z.array(SurfaceProjectionSchema).optional(),
@@ -73,12 +83,99 @@ export async function POST(request: Request) {
 
   const body = parsed.data as TutorRequestBody;
 
-  const session = await getSessionForUser(body.sessionId, learner.learnerId);
-  if (!session) {
+  // 1. Production pinned `tutor_sessions` path (ADR-0004, ADR-0005, ADR-0006)
+  const prodSession = await getTutorSessionForLearner(body.sessionId, learner.learnerId);
+  if (prodSession) {
+    const pool = await getDbPool();
+    const activePair = await getActiveReleasePair(pool);
+    const resolvedNamespace =
+      activePair?.pineconeNamespace ?? prodSession.pinnedCorpusNamespace;
+
+    const logicalTurnId =
+      body.logicalTurnId ||
+      body.submissionId ||
+      `lt_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+
+    const admission = await admitTutorTurn({
+      sessionId: prodSession.id,
+      learnerId: learner.learnerId,
+      logicalTurnId,
+      resolvedNamespace,
+      submissionId: body.submissionId ?? null,
+    });
+
+    if (!admission.admitted) {
+      if (admission.reason === 'LOGICAL_TURN_ALREADY_COMPLETED') {
+        return NextResponse.json(
+          {
+            ok: true,
+            idempotentReplay: true,
+            code: admission.reason,
+            turn: admission.existingTurn,
+          },
+          { status: 200 }
+        );
+      }
+      return NextResponse.json(
+        {
+          error: 'A tutor turn is already in progress for this learner.',
+          code: 'TURN_LOCK_CONFLICT',
+          runningTurnId: admission.existingTurn.id,
+        },
+        { status: 409 }
+      );
+    }
+
+    const turn = admission.turn;
+
+    try {
+      const stream = await runProductionTutorTurn({
+        sessionId: prodSession.id,
+        learnerId: learner.learnerId,
+        turn,
+        requestBody: body,
+        abortSignal: request.signal,
+        requestStartMs,
+      });
+
+      return createUIMessageStreamResponse({
+        stream,
+        headers: {
+          'X-Introspect-Turn-Id': turn.id,
+          'X-Introspect-Logical-Turn-Id': turn.logicalTurnId,
+          'X-Introspect-Turn-Generation': String(turn.generation),
+          'X-Introspect-Region': process.env.VERCEL_REGION || 'local',
+        },
+      });
+    } catch (err) {
+      console.error('[api/tutor] production turn setup error:', err);
+      await finalizeTutorTurnFenced({
+        turnId: turn.id,
+        sessionId: prodSession.id,
+        learnerId: learner.learnerId,
+        logicalTurnId: turn.logicalTurnId,
+        expectedGeneration: turn.generation,
+        status: 'failed',
+        finishReason: 'setup_error',
+        inputTokens: null,
+        completionTokens: null,
+        cachedTokens: null,
+        userMessageText: null,
+        assistantMessageText: null,
+      }).catch(() => {});
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : 'Failed to start tutor turn' },
+        { status: 500 }
+      );
+    }
+  }
+
+  // 2. Legacy prototype `lesson_workspace_sessions` fallback (keeps foundation tests & prototype green)
+  const legacySession = await getSessionForUser(body.sessionId, learner.learnerId);
+  if (!legacySession) {
     return NextResponse.json({ error: 'Session not found' }, { status: 404 });
   }
 
-  // Idempotent checkpoint deduplication when submissionId is already recorded
   if (body.submissionId) {
     const existingSub = await findSubmission(body.sessionId, body.submissionId);
     if (existingSub) {

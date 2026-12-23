@@ -1,0 +1,517 @@
+import type { UIMessage } from 'ai';
+import type { PublicLessonDTO } from '@/lib/content/projections';
+import type {
+  CitationRecord,
+  CompactionSummary,
+  LessonProgressDTO,
+  SurfaceProjection,
+  TeachingBeatDTO,
+} from '@/lib/contracts';
+import type { StoredMessageRow } from '@/lib/db/tutor-sessions';
+import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
+import { getServerClock } from '@/lib/testing/adapters';
+import { TUTOR_MAX_INPUT_TOKENS } from './lithosai';
+
+const FORBIDDEN_PERSIST_KEYS = new Set([
+  'reasoning',
+  'reasoning_content',
+  'reasoningtext',
+  'thinking',
+  'answerkey',
+  'answer_key',
+  'correctoptionid',
+  'correct_option_id',
+  'correctoptionids',
+  'correct_option_ids',
+  'rationale',
+  'rationales',
+  'per_option_rationales',
+  'peroptionrationales',
+  'serversecrets',
+  'server_secrets',
+  'server_only',
+  'serveronly',
+  'distractor_flaw_type',
+  'distractorflawtype',
+  'flaw_type',
+  'flawtype',
+]);
+
+export function stripSecretsAndReasoningDeep<T>(value: T): T {
+  if (value === null || value === undefined || typeof value !== 'object') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stripSecretsAndReasoningDeep(item)) as unknown as T;
+  }
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (FORBIDDEN_PERSIST_KEYS.has(k.toLowerCase())) continue;
+    out[k] = stripSecretsAndReasoningDeep(v);
+  }
+  return out as T;
+}
+
+/**
+ * Sanitizes a single UIMessage for TEXT persistence in Neon `messages.message_text`:
+ * - Strips ALL raw reasoning parts/fields (`reasoning`, `reasoning_content`, `thinking`, `reasoningText`)
+ * - Strips ALL unpaired/incomplete tool calls
+ * - Strips ALL secret grading fields (`answerKey`, `rationale`, `correctOptionId`, `serverSecrets`)
+ */
+export function sanitizeMessageForPersistence(msg: UIMessage): UIMessage | null {
+  if (!msg || (msg.role !== 'user' && msg.role !== 'assistant')) return null;
+  const rawParts = Array.isArray(msg.parts) ? msg.parts : [];
+  const cleanParts: UIMessage['parts'] = [];
+
+  for (const part of rawParts) {
+    if (!part || typeof part !== 'object') continue;
+    const p = part as Record<string, unknown>;
+    const type = typeof p.type === 'string' ? p.type : '';
+
+    // NEVER persist raw reasoning or transient status/telemetry parts
+    if (
+      type === 'reasoning' ||
+      type.startsWith('reasoning-') ||
+      type === 'data-telemetry' ||
+      type === 'data-citation' ||
+      type === 'data-turn-status'
+    ) {
+      continue;
+    }
+
+    // Only keep completed tool calls; drop any unpaired/pending tool invocations
+    if (type.startsWith('tool-') || type === 'dynamic-tool') {
+      const state = p.state;
+      if (state === 'output-available' || state === 'output-error' || state === 'output-denied') {
+        const sanitizedToolPart = stripSecretsAndReasoningDeep(p);
+        cleanParts.push(sanitizedToolPart as unknown as UIMessage['parts'][number]);
+      }
+      continue;
+    }
+
+    if (type === 'text') {
+      if (typeof p.text === 'string' && p.text.length > 0) {
+        cleanParts.push({ type: 'text', text: p.text });
+      }
+      continue;
+    }
+
+    if (type === 'data-a2ui' || type === 'data-widget-fallback') {
+      cleanParts.push(stripSecretsAndReasoningDeep(part));
+    }
+  }
+
+  if (cleanParts.length === 0) return null;
+  return {
+    id: msg.id || `msg_${Date.now().toString(36)}`,
+    role: msg.role,
+    parts: cleanParts,
+  };
+}
+
+export function extractPlainTextFromMessage(msg: UIMessage): string {
+  if (!Array.isArray(msg.parts)) return '';
+  return msg.parts
+    .filter((p): p is Extract<typeof p, { type: 'text' }> => p?.type === 'text')
+    .map((p) => p.text)
+    .join('\n')
+    .trim();
+}
+
+/**
+ * Deterministic token count heuristic (~4 chars/token + small structural overhead)
+ * used for 32,768-token prompt budget projection and compaction triggers.
+ */
+export function estimateTokens(text: string): number {
+  if (!text) return 0;
+  return Math.ceil(text.length / 4);
+}
+
+export function estimateMessageTokens(msg: UIMessage): number {
+  const serialized = JSON.stringify(msg.parts ?? []);
+  return Math.ceil(serialized.length / 4) + 12;
+}
+
+/**
+ * Builds the BYTE-IDENTICAL immutable initial system prompt prefix for a pinned Lesson.
+ * Contains ONLY static Tutor pedagogy, pinned Lesson blueprint/beats, §17 rules,
+ * and preloaded core official citations [1..k] sorted by citation_index ASC.
+ *
+ * NEVER includes dynamic beat progress, live turn state, or dynamic search_docs results
+ * so LithosAI 256-token auto prefix caching hits every turn (including after compaction).
+ */
+export function buildLessonImmutableSystemPrompt(params: {
+  lesson: PublicLessonDTO;
+  beats: TeachingBeatDTO[];
+  preloadedCitations: CitationRecord[];
+  outOfScopeRules: OutOfScopeRuleSummary[];
+}): string {
+  const { lesson, beats, preloadedCitations, outOfScopeRules } = params;
+  const blueprint = lesson.blueprint;
+  const learningGoal =
+    typeof blueprint.learning_goal === 'string' ? blueprint.learning_goal.trim() : '';
+  const summary = typeof blueprint.summary === 'string' ? blueprint.summary.trim() : '';
+  const taskStatements = Array.isArray(blueprint.task_statement_ids)
+    ? blueprint.task_statement_ids.map(String).join(', ')
+    : '';
+
+  const beatsOutline = beats
+    .map(
+      (b) =>
+        `${b.beatIndex + 1}. [${b.beatId}] ${b.title} — Concept: ${b.targetConcept} | Check goal: ${b.checkGoal}`
+    )
+    .join('\n');
+
+  const sec17Lines =
+    outOfScopeRules.length > 0
+      ? outOfScopeRules
+          .map(
+            (r) =>
+              `- ${r.title} (${r.sectionRef}): ${r.description} -> Redirect to: ${r.redirectConcept}`
+          )
+          .join('\n')
+      : `- Streaming/SSE, vision/computer use, embeddings/vector databases, fine-tuning, OAuth, billing/rate-limit math, cloud infra, and MCP hosting are out of scope under CCAR-F v1.2 §17. Give a brief boundary note and redirect to the nearest in-scope CCA-F concept.`;
+
+  const preloadOnly = preloadedCitations
+    .filter((c) => c.sourceStage === 'preload')
+    .sort((a, b) => a.index - b.index);
+
+  const sourcesBlock =
+    preloadOnly.length > 0
+      ? preloadOnly
+          .map(
+            (c) =>
+              `[${c.index}] ${c.docTitle} — ${c.headingPath} (${c.docSlug}, version=${c.corpusVersion ?? 'pinned'})\n${c.excerpt}`
+          )
+          .join('\n\n')
+      : '(No preloaded official sources loaded; call search_docs before citing technical claims.)';
+
+  return `You are the Introspect CCA-F AI Tutor guiding a learner through ${lesson.title}.
+Pinned Lesson ID: ${lesson.lessonId} | Release: ${lesson.contentReleaseId}${taskStatements ? ` | Task Statements: ${taskStatements}` : ''}.
+${summary ? `Lesson Summary: ${summary}` : ''}
+${learningGoal ? `Learning Goal: ${learningGoal}` : ''}
+
+## Authored Teaching Beats
+${beatsOutline}
+
+## Strict Grounding, Citation & Honesty Rules
+- Cite ONLY server-verified official source handles in bracket form like [1], [2]. Every technical claim about Claude Agent SDK hooks, Claude Code, MCP, Anthropic APIs, or CCA-F exam scope MUST cite a loaded [n] handle.
+- NEVER write raw external URLs (no http:// or https:// links) in your prose. The UI renders [n] handles as verified clickable citations.
+- Call search_docs whenever the learner asks about an exact CLI flag, SDK symbol, config key, or rule absent from the loaded sources below.
+- If a claim, flag, or API cannot be verified in loaded sources or search_docs results, state honestly that it cannot be verified in official CCA-F documentation—NEVER guess or fabricate flags, symbols, or URLs.
+
+## Pure Documentation Lookup & §17 Out-of-Scope Boundary Rules
+- When the learner asks a pure documentation lookup question (using search_docs) or an exam-scope question without asking for an interactive exercise, answer in concise grounded prose with [n] citations and ZERO unsolicited Interactive Widgets.
+- If the learner asks about an out-of-scope CCAR-F v1.2 §17 subject, provide a brief boundary note explaining it is excluded under §17 (citing a loaded §17 source [n] if present) and redirect them to the nearest in-scope CCA-F concept:
+${sec17Lines}
+
+## Beat Progression Rules
+- Guide the learner through the current teaching beat actively with clear explanations and targeted diagnostic questions.
+- Only call advance_beat when the learner demonstrates genuine understanding of the current beat's check goal. Never mark a Lesson complete early; learners explicitly complete the Lesson at the closing beat.
+- Keep responses concise, technically exact, calm, and actionable.
+
+## Preloaded Official CCA-F Sources (Immutable Prefix)
+${sourcesBlock}`;
+}
+
+function buildDynamicContextTail(params: {
+  beats: TeachingBeatDTO[];
+  progress: LessonProgressDTO;
+  dynamicCitations: CitationRecord[];
+  surfaceProjections?: SurfaceProjection[];
+}): string {
+  const currentBeat = params.beats[params.progress.currentBeatIndex] ?? params.beats[0];
+  const lines: string[] = [
+    '[LIVE_LESSON_CONTEXT]',
+    `lesson_status: ${params.progress.status}`,
+    `current_beat: ${params.progress.currentBeatIndex + 1}/${params.progress.totalBeats} (${currentBeat?.beatId ?? 'beat_1'}: ${currentBeat?.title ?? ''})`,
+    `completed_beats: [${params.progress.completedBeats.join(', ')}]`,
+    `skipped_beats: [${params.progress.skippedBeats.map((s) => s.beatIndex).join(', ')}]`,
+    `followups_count: ${params.progress.followups.length}`,
+  ];
+
+  if (params.surfaceProjections && params.surfaceProjections.length > 0) {
+    lines.push('surface_projections:');
+    for (const p of params.surfaceProjections.slice(0, 6)) {
+      lines.push(
+        `- ${p.surfaceId} (${p.widgetKind}, rev=${p.revision}): ${JSON.stringify(p.summary).slice(0, 400)}`
+      );
+    }
+  }
+
+  if (params.dynamicCitations.length > 0) {
+    lines.push('dynamic_search_docs_citations:');
+    for (const c of params.dynamicCitations) {
+      lines.push(
+        `- [${c.index}] ${c.docTitle} — ${c.headingPath} (${c.docSlug}, version=${c.corpusVersion ?? 'active'})`
+      );
+    }
+  }
+
+  return lines.join('\n');
+}
+
+function attachTailToLatestUserMessage(messages: UIMessage[], tail: string): UIMessage[] {
+  const cloned = messages.map((m) => ({
+    ...m,
+    parts: Array.isArray(m.parts) ? m.parts.map((p) => ({ ...p })) : [],
+  }));
+
+  for (let i = cloned.length - 1; i >= 0; i--) {
+    if (cloned[i].role === 'user') {
+      cloned[i].parts.push({ type: 'text', text: `\n\n${tail}` });
+      return cloned;
+    }
+  }
+
+  cloned.push({
+    id: `live_ctx_${Date.now().toString(36)}`,
+    role: 'user',
+    parts: [{ type: 'text', text: tail }],
+  });
+  return cloned;
+}
+
+function summarizeDroppedMessages(params: {
+  dropped: StoredMessageRow[];
+  existingSummary: CompactionSummary | null;
+  beats: TeachingBeatDTO[];
+  progress: LessonProgressDTO;
+}): CompactionSummary {
+  const { dropped, existingSummary, beats, progress } = params;
+  const nowIso = getServerClock().now().toISOString();
+
+  const learnerGoals = new Set<string>(existingSummary?.learnerGoals ?? []);
+  const misconceptions = new Set<string>(existingSummary?.misconceptions ?? []);
+  const coveredConcepts = new Set<string>(existingSummary?.coveredConcepts ?? []);
+
+  for (const beatIdx of progress.completedBeats) {
+    const b = beats[beatIdx];
+    if (b) coveredConcepts.add(`${b.beatId}: ${b.title}`);
+  }
+
+  for (const row of dropped) {
+    const text = extractPlainTextFromMessage(row.message).replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const snippet = text.length > 140 ? `${text.slice(0, 137)}...` : text;
+    if (row.role === 'user') {
+      if (learnerGoals.size < 6) {
+        learnerGoals.add(snippet);
+      }
+    } else if (
+      /misconception|actually|instead|not quite|careful|deterministic|out of scope/i.test(text) &&
+      misconceptions.size < 6
+    ) {
+      misconceptions.add(snippet);
+    }
+  }
+
+  const currentBeat = beats[progress.currentBeatIndex] ?? beats[0];
+  const nextMove = currentBeat
+    ? `Continue Beat ${currentBeat.beatIndex + 1}/${progress.totalBeats} (${currentBeat.title}): ${currentBeat.checkGoal}`
+    : 'Continue guiding the learner through the Lesson.';
+
+  const maxDroppedSeq = dropped.reduce(
+    (max, row) => Math.max(max, row.seq),
+    existingSummary?.compactedUpToSeq ?? 0
+  );
+
+  return {
+    version: (existingSummary?.version ?? 0) + 1,
+    compactedUpToSeq: maxDroppedSeq,
+    learnerGoals: [...learnerGoals].slice(0, 6),
+    misconceptions: [...misconceptions].slice(0, 6),
+    coveredConcepts: [...coveredConcepts].slice(0, 10),
+    nextMove,
+    beatProgress: {
+      currentBeatIndex: progress.currentBeatIndex,
+      totalBeats: progress.totalBeats,
+      completedBeats: [...progress.completedBeats],
+      skippedBeats: progress.skippedBeats.map((s) => s.beatIndex),
+      followupsCount: progress.followups.length,
+    },
+    updatedAt: nowIso,
+  };
+}
+
+function formatCompactionSummaryBlock(summary: CompactionSummary): string {
+  const parts: string[] = [
+    `[COMPACTION_SUMMARY v${summary.version} | compacted_up_to_seq=${summary.compactedUpToSeq}]`,
+    `Beat Progress: beat ${summary.beatProgress.currentBeatIndex + 1}/${summary.beatProgress.totalBeats}, completed=[${summary.beatProgress.completedBeats.join(',')}], skipped=[${summary.beatProgress.skippedBeats.join(',')}], followups=${summary.beatProgress.followupsCount}`,
+  ];
+  if (summary.learnerGoals.length > 0) {
+    parts.push(`Learner Goals & Questions:\n- ${summary.learnerGoals.join('\n- ')}`);
+  }
+  if (summary.misconceptions.length > 0) {
+    parts.push(`Noted Misconceptions & Clarifications:\n- ${summary.misconceptions.join('\n- ')}`);
+  }
+  if (summary.coveredConcepts.length > 0) {
+    parts.push(`Covered Beats/Concepts: ${summary.coveredConcepts.join('; ')}`);
+  }
+  parts.push(`Next Move: ${summary.nextMove}`);
+  return parts.join('\n');
+}
+
+export interface CompactedPromptResult {
+  /** Byte-identical immutable initial system prompt (NEVER modified by compaction). */
+  immutableSystemPrompt: string;
+  /** Prompt messages ready for convertToModelMessages (with dynamic tail ONLY at latest user turn). */
+  promptMessages: UIMessage[];
+  compacted: boolean;
+  updatedSummary: CompactionSummary | null;
+  projectedInputTokens: number;
+}
+
+/**
+ * Projects input token count and compacts ONLY the model prompt (NEVER Neon history)
+ * when projected tokens exceed `maxInputTokens` (default 32,768).
+ *
+ * Invariants:
+ * 1. `immutableSystemPrompt` is preserved byte-identically for LithosAI prefix caching.
+ * 2. When compacting, maintains a versioned `CompactionSummary` + recent complete turns.
+ * 3. Dynamic live state (`[LIVE_LESSON_CONTEXT]`) is appended strictly at the tail of the latest user turn.
+ */
+export function buildCompactedPromptContext(params: {
+  immutableSystemPrompt: string;
+  committedMessages: StoredMessageRow[];
+  pendingUserMessage: UIMessage | null;
+  existingSummary: CompactionSummary | null;
+  beats: TeachingBeatDTO[];
+  progress: LessonProgressDTO;
+  dynamicCitations: CitationRecord[];
+  surfaceProjections?: SurfaceProjection[];
+  maxInputTokens?: number;
+}): CompactedPromptResult {
+  const maxInputTokens = params.maxInputTokens ?? TUTOR_MAX_INPUT_TOKENS;
+  const systemTokens = estimateTokens(params.immutableSystemPrompt);
+  const dynamicTail = buildDynamicContextTail({
+    beats: params.beats,
+    progress: params.progress,
+    dynamicCitations: params.dynamicCitations,
+    surfaceProjections: params.surfaceProjections,
+  });
+  const tailTokens = estimateTokens(dynamicTail) + 16;
+
+  // Build full uncompacted message list
+  const fullMessages: UIMessage[] = params.committedMessages.map((r) => r.message);
+  if (params.pendingUserMessage) {
+    fullMessages.push(params.pendingUserMessage);
+  }
+
+  const fullHistoryTokens = fullMessages.reduce((sum, m) => sum + estimateMessageTokens(m), 0);
+  const fullProjected = systemTokens + fullHistoryTokens + tailTokens;
+
+  if (fullProjected <= maxInputTokens) {
+    return {
+      immutableSystemPrompt: params.immutableSystemPrompt,
+      promptMessages: attachTailToLatestUserMessage(fullMessages, dynamicTail),
+      compacted: false,
+      updatedSummary: null,
+      projectedInputTokens: fullProjected,
+    };
+  }
+
+  // Compaction required: keep the current user turn intact + as many recent complete turns as fit.
+  // Identify the active user message at the tail (either pendingUserMessage or last committed user msg on retry).
+  let activeUserMessage: UIMessage | null = params.pendingUserMessage;
+  let historyRows = [...params.committedMessages];
+  if (!activeUserMessage && historyRows.length > 0 && historyRows[historyRows.length - 1].role === 'user') {
+    activeUserMessage = historyRows[historyRows.length - 1].message;
+    historyRows = historyRows.slice(0, -1);
+  }
+
+  // Group prior committed history into complete turns (user + assistant pairs)
+  const completePairs: StoredMessageRow[][] = [];
+  let idx = 0;
+  while (idx < historyRows.length) {
+    const curr = historyRows[idx];
+    const next = historyRows[idx + 1];
+    if (curr.role === 'user' && next && next.role === 'assistant') {
+      completePairs.push([curr, next]);
+      idx += 2;
+    } else {
+      completePairs.push([curr]);
+      idx += 1;
+    }
+  }
+
+  // Try keeping up to 2 recent complete turns, stepping down to 1 or 0 if needed to fit strictly <= maxInputTokens
+  const candidateKeepCounts = [2, 1, 0];
+  let chosenSummary: CompactionSummary | null = null;
+  let chosenMessages: UIMessage[] = [];
+  let chosenTokens = fullProjected;
+
+  for (const keepPairs of candidateKeepCounts) {
+    const splitAt = Math.max(0, completePairs.length - keepPairs);
+    const droppedRows = completePairs.slice(0, splitAt).flat();
+    const keptRows = completePairs.slice(splitAt).flat();
+
+    const summary = summarizeDroppedMessages({
+      dropped: droppedRows.length > 0 ? droppedRows : historyRows,
+      existingSummary: params.existingSummary,
+      beats: params.beats,
+      progress: params.progress,
+    });
+
+    const summaryMsg: UIMessage = {
+      id: `compaction_summary_v${summary.version}`,
+      role: 'user',
+      parts: [{ type: 'text', text: formatCompactionSummaryBlock(summary) }],
+    };
+
+    const candidateList: UIMessage[] = [
+      summaryMsg,
+      ...keptRows.map((r) => r.message),
+      ...(activeUserMessage ? [activeUserMessage] : []),
+    ];
+
+    const candidateTokens =
+      systemTokens +
+      candidateList.reduce((sum, m) => sum + estimateMessageTokens(m), 0) +
+      tailTokens;
+
+    chosenSummary = summary;
+    chosenMessages = candidateList;
+    chosenTokens = candidateTokens;
+
+    if (candidateTokens <= maxInputTokens) {
+      break;
+    }
+  }
+
+  // If the single remaining active user message STILL pushes projected input over maxInputTokens,
+  // trim only its excess text in the prompt copy (never mutating Neon storage!) to respect 32,768 strictly.
+  if (chosenTokens > maxInputTokens && chosenMessages.length > 0) {
+    const availableForLast = Math.max(
+      256,
+      maxInputTokens -
+        systemTokens -
+        tailTokens -
+        chosenMessages
+          .slice(0, -1)
+          .reduce((sum, m) => sum + estimateMessageTokens(m), 0) -
+        32
+    );
+    const maxChars = availableForLast * 4;
+    const last = chosenMessages[chosenMessages.length - 1];
+    const lastText = extractPlainTextFromMessage(last);
+    if (lastText.length > maxChars) {
+      chosenMessages[chosenMessages.length - 1] = {
+        ...last,
+        parts: [{ type: 'text', text: `${lastText.slice(0, maxChars)}... [trimmed to input budget]` }],
+      };
+      chosenTokens =
+        systemTokens +
+        chosenMessages.reduce((sum, m) => sum + estimateMessageTokens(m), 0) +
+        tailTokens;
+    }
+  }
+
+  return {
+    immutableSystemPrompt: params.immutableSystemPrompt,
+    promptMessages: attachTailToLatestUserMessage(chosenMessages, dynamicTail),
+    compacted: true,
+    updatedSummary: chosenSummary,
+    projectedInputTokens: chosenTokens,
+  };
+}
