@@ -1,14 +1,19 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import type { PoolClient } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
-import { closeDbPools, dbQuery } from '@/lib/db/pool';
+import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import { computeLearnerMastery } from '@/lib/mastery';
+import { gradeAttemptInTx } from '@/lib/assessments/grading';
 import { isApprovedCitationUrl } from '@/lib/pinecone/corpus-manifest';
 import type { ActiveAttemptDetailDTO, AttemptResultsDTO } from '@/lib/assessments/types';
+import type { TopicDetailDTO } from '@/lib/course/home-service';
 import {
   TEST_SESSION_COOKIE_NAME,
   createFixedClock,
@@ -29,6 +34,7 @@ import { POST as attemptAbandonPost } from '@/app/api/attempts/[attemptId]/aband
 import { GET as attemptResultsGet } from '@/app/api/attempts/[attemptId]/results/route';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
+import { GET as topicDetailGet } from '@/app/api/course/topics/[topicId]/route';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
 const APP_ORIGIN = 'http://127.0.0.1:3199';
@@ -523,6 +529,510 @@ describe('Ticket #33 — Atomic $0 Grading, Immutable Outcomes, Tutor Unlock & R
     expect(crossLearnerRes.status).toBe(404);
     const crossBody = await crossLearnerRes.json();
     assertNoSecretFields(crossBody, 'GET /results (other learner)');
+  });
+
+  it('backfills legacy pre-0007 submitted attempts safely on concurrent Results reads, idempotent submit, computeLearnerMastery, and Topic Detail history', async () => {
+    const pool = await getDbPool();
+    const correctByItem = await loadCorrectOptionByItemId(RELEASE_ID);
+
+    // Helper: insert a raw pre-0007 submitted attempt directly in Postgres with ZERO attempt_outcomes rows
+    const insertPre0007SubmittedAttempt = async (opts: {
+      attemptId: string;
+      learnerId: string;
+      startedAtIso: string;
+      submittedAtIso: string | null;
+      updatedAtIso: string;
+      correctTarget: number;
+      leaveRestBlank?: boolean;
+    }) => {
+      await dbQuery(
+        `INSERT INTO attempts (
+           id, learner_id, form_id, form_kind, topic_id,
+           pinned_content_release_id, pinned_corpus_namespace,
+           status, started_at, submitted_at, updated_at
+         )
+         VALUES ($1, $2, 'tt-1-3-end', 'topic_test', 'topic-1-3', $3, $4, 'submitted', $5, $6, $7)`,
+        [
+          opts.attemptId,
+          opts.learnerId,
+          RELEASE_ID,
+          NAMESPACE,
+          opts.startedAtIso,
+          opts.submittedAtIso,
+          opts.updatedAtIso,
+        ]
+      );
+
+      const itemsRes = await dbQuery<{
+        item_id: string;
+        content_version: number;
+        slot_id: string;
+      }>(
+        `SELECT i.item_id, i.content_version, i.slot_id
+           FROM form_items fi
+           JOIN items i
+             ON i.content_release_id = fi.content_release_id
+            AND i.item_id = fi.item_id
+          WHERE fi.content_release_id = $1
+            AND fi.form_id = 'tt-1-3-end'
+          ORDER BY fi.display_order ASC`,
+        [RELEASE_ID]
+      );
+      expect(itemsRes.rows).toHaveLength(6);
+
+      const letters = ['A', 'B', 'C', 'D'] as const;
+      for (let pos = 0; pos < itemsRes.rows.length; pos += 1) {
+        const item = itemsRes.rows[pos];
+        await dbQuery(
+          `INSERT INTO attempt_items (attempt_id, item_position, item_id, item_revision_id, slot_id, scenario_id)
+           VALUES ($1, $2, $3, $4, $5, NULL)`,
+          [
+            opts.attemptId,
+            pos,
+            item.item_id,
+            `${RELEASE_ID}:${item.item_id}:v${item.content_version}`,
+            item.slot_id,
+          ]
+        );
+
+        const itemOptsRes = await dbQuery<{ option_id: string }>(
+          `SELECT option_id
+             FROM item_options
+            WHERE content_release_id = $1
+              AND item_id = $2
+            ORDER BY display_order ASC`,
+          [RELEASE_ID, item.item_id]
+        );
+        for (let oIdx = 0; oIdx < itemOptsRes.rows.length; oIdx += 1) {
+          await dbQuery(
+            `INSERT INTO attempt_options (attempt_id, item_position, display_letter, option_id, display_order)
+             VALUES ($1, $2, $3, $4, $5)`,
+            [opts.attemptId, pos, letters[oIdx], itemOptsRes.rows[oIdx].option_id, oIdx]
+          );
+        }
+
+        const correctOpt = correctByItem.get(item.item_id)!;
+        const wrongOpt = itemOptsRes.rows.find((o) => o.option_id !== correctOpt)!.option_id;
+
+        if (pos < opts.correctTarget) {
+          await dbQuery(
+            `INSERT INTO responses (attempt_id, item_position, selected_option_id, flagged, sequence_rev, updated_at)
+             VALUES ($1, $2, $3, false, 1, $4)`,
+            [opts.attemptId, pos, correctOpt, opts.updatedAtIso]
+          );
+        } else if (!opts.leaveRestBlank) {
+          await dbQuery(
+            `INSERT INTO responses (attempt_id, item_position, selected_option_id, flagged, sequence_rev, updated_at)
+             VALUES ($1, $2, $3, true, 1, $4)`,
+            [opts.attemptId, pos, wrongOpt, opts.updatedAtIso]
+          );
+        }
+      }
+
+      // Confirm ZERO attempt_outcomes rows exist prior to upgrade backfill
+      const checkRes = await dbQuery<{ count: string }>(
+        `SELECT count(*)::text AS count FROM attempt_outcomes WHERE attempt_id = $1`,
+        [opts.attemptId]
+      );
+      expect(Number(checkRes.rows[0].count)).toBe(0);
+    };
+
+    // Case A: Concurrent GET /api/attempts/[id]/results + idempotent POST /submit on a pre-0007 attempt
+    const learnerA = await upsertLearnerByWorkOsUserId('wos_t33_legacy_a', 'legacy-a@example.com');
+    const tokenA = mintTestSessionToken({ workosUserId: learnerA.workosUserId, email: learnerA.email });
+    const legacyIdA = 'att_pre0007_concurrent_a';
+
+    await insertPre0007SubmittedAttempt({
+      attemptId: legacyIdA,
+      learnerId: learnerA.id,
+      startedAtIso: '2026-12-23T08:00:00.000Z',
+      submittedAtIso: '2026-12-23T08:04:10.000Z', // 250s elapsed
+      updatedAtIso: '2026-12-23T08:04:10.000Z',
+      correctTarget: 5,
+      leaveRestBlank: true, // 5 correct, 1 blank -> 83.33%
+    });
+
+    const concurrentResponses = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        attemptResultsGet(
+          new Request(`${APP_ORIGIN}/api/attempts/${legacyIdA}/results`, {
+            headers: { Cookie: cookieHeader(tokenA) },
+          }),
+          { params: Promise.resolve({ attemptId: legacyIdA }) }
+        )
+      )
+    );
+    for (const res of concurrentResponses) {
+      expect(res.status).toBe(200);
+    }
+    const payloadsA = (await Promise.all(
+      concurrentResponses.map((r) => r.json())
+    )) as AttemptResultsDTO[];
+    for (const dto of payloadsA) {
+      expect(dto.correctCount).toBe(5);
+      expect(dto.totalItems).toBe(6);
+      expect(dto.unansweredCount).toBe(1);
+      expect(dto.accuracyPct).toBe(83.33);
+      expect(dto.elapsedSeconds).toBe(250);
+      expect(dto.defaultFilter).toBe('missed');
+      expect(dto.masteryDelta.topic?.after.band).toBe('mastered');
+      expect(dto.items).toHaveLength(6);
+      for (const item of dto.items) {
+        expect(item.options).toHaveLength(4);
+        for (const opt of item.options) {
+          expect(opt.rationale.length).toBeGreaterThan(10);
+        }
+        expect(item.sourceRefs.length).toBeGreaterThanOrEqual(1);
+        for (const ref of item.sourceRefs) {
+          expect(isAllowedOfficialUrl(ref.url)).toBe(true);
+        }
+      }
+    }
+
+    // Exactly ONE outcome row & SIX item rows written atomically
+    const outcomeCountA = await dbQuery<{ outcomes: string; items: string }>(
+      `SELECT
+         (SELECT count(*)::text FROM attempt_outcomes WHERE attempt_id = $1) AS outcomes,
+         (SELECT count(*)::text FROM attempt_outcome_items WHERE attempt_id = $1) AS items`,
+      [legacyIdA]
+    );
+    expect(Number(outcomeCountA.rows[0].outcomes)).toBe(1);
+    expect(Number(outcomeCountA.rows[0].items)).toBe(6);
+
+    // Idempotent POST /submit still succeeds cleanly and returns the Results URL
+    const replaySubmitA = await attemptSubmitPost(
+      new Request(`${APP_ORIGIN}/api/attempts/${legacyIdA}/submit`, {
+        method: 'POST',
+        headers: { Cookie: cookieHeader(tokenA), Origin: APP_ORIGIN },
+      }),
+      { params: Promise.resolve({ attemptId: legacyIdA }) }
+    );
+    expect(replaySubmitA.status).toBe(200);
+    expect(await replaySubmitA.json()).toMatchObject({
+      ok: true,
+      attemptId: legacyIdA,
+      status: 'submitted',
+      resultsUrl: `/attempts/${legacyIdA}/results`,
+    });
+
+    // Case B: Direct computeLearnerMastery + Topic Detail BEFORE calling /results or /submit
+    // (including NULL submitted_at falling back deterministically to updated_at!)
+    const learnerB = await upsertLearnerByWorkOsUserId('wos_t33_legacy_b', 'legacy-b@example.com');
+    const tokenB = mintTestSessionToken({ workosUserId: learnerB.workosUserId, email: learnerB.email });
+    const legacyIdB = 'att_pre0007_mastery_b';
+
+    await insertPre0007SubmittedAttempt({
+      attemptId: legacyIdB,
+      learnerId: learnerB.id,
+      startedAtIso: '2026-12-23T09:00:00.000Z',
+      submittedAtIso: null,
+      updatedAtIso: '2026-12-23T09:02:00.000Z', // 120s elapsed via COALESCE(submitted_at, updated_at, started_at)
+      correctTarget: 5,
+      leaveRestBlank: false,
+    });
+
+    const masteryB = await computeLearnerMastery(pool, learnerB.id);
+    expect(masteryB.topicsById['topic-1-3']).toMatchObject({
+      band: 'mastered',
+      accuracyPct: 83.33,
+      coveredSlots: 6,
+      requiredSlots: 6,
+      correctSlots: 5,
+    });
+    expect(masteryB.domainsById['d1']).toMatchObject({
+      band: 'mastered',
+      accuracyPct: 83.33,
+    });
+
+    // Topic Detail also shows the backfilled pre-0007 attempt immediately!
+    const topicResB = await topicDetailGet(
+      new Request(`${APP_ORIGIN}/api/course/topics/topic-1-3`, {
+        headers: { Cookie: cookieHeader(tokenB) },
+      }),
+      { params: Promise.resolve({ topicId: 'topic-1-3' }) }
+    );
+    expect(topicResB.status).toBe(200);
+    const topicB = (await topicResB.json()) as TopicDetailDTO;
+    expect(topicB.mastery.band).toBe('mastered');
+    expect(topicB.pastAttempts).toHaveLength(1);
+    expect(topicB.pastAttempts[0]).toMatchObject({
+      attemptId: legacyIdB,
+      correctCount: 5,
+      totalItems: 6,
+      accuracyPct: 83.33,
+      elapsedSeconds: 120,
+      resultsUrl: `/attempts/${legacyIdB}/results`,
+    });
+
+    // Case C: Direct idempotent POST /submit on a pre-0007 attempt materializes outcome immediately
+    const learnerC = await upsertLearnerByWorkOsUserId('wos_t33_legacy_c', 'legacy-c@example.com');
+    const tokenC = mintTestSessionToken({ workosUserId: learnerC.workosUserId, email: learnerC.email });
+    const legacyIdC = 'att_pre0007_submit_c';
+
+    await insertPre0007SubmittedAttempt({
+      attemptId: legacyIdC,
+      learnerId: learnerC.id,
+      startedAtIso: '2026-12-23T09:30:00.000Z',
+      submittedAtIso: '2026-12-23T09:31:30.000Z',
+      updatedAtIso: '2026-12-23T09:31:30.000Z',
+      correctTarget: 6,
+    });
+
+    const submitC = await attemptSubmitPost(
+      new Request(`${APP_ORIGIN}/api/attempts/${legacyIdC}/submit`, {
+        method: 'POST',
+        headers: { Cookie: cookieHeader(tokenC), Origin: APP_ORIGIN },
+      }),
+      { params: Promise.resolve({ attemptId: legacyIdC }) }
+    );
+    expect(submitC.status).toBe(200);
+    expect(await submitC.json()).toMatchObject({
+      ok: true,
+      attemptId: legacyIdC,
+      status: 'submitted',
+      resultsUrl: `/attempts/${legacyIdC}/results`,
+    });
+
+    const outcomeC = await dbQuery<{ correct_count: number; elapsed_seconds: number }>(
+      `SELECT correct_count, elapsed_seconds FROM attempt_outcomes WHERE attempt_id = $1`,
+      [legacyIdC]
+    );
+    expect(outcomeC.rows).toEqual([{ correct_count: 6, elapsed_seconds: 90 }]);
+  });
+
+  it('returns generic 500 on grading integrity failure with zero correct_option_id or secret leakage and rolls back submit cleanly', async () => {
+    const learner = await upsertLearnerByWorkOsUserId('wos_t33_err_500', 'err500@example.com');
+    const token = mintTestSessionToken({ workosUserId: learner.workosUserId, email: learner.email });
+
+    const attempt = await startAttempt(token, 'tt-1-3-end');
+    const correctByItem = await loadCorrectOptionByItemId(RELEASE_ID);
+    const item0 = attempt.items[0];
+    const secretCorrectOptId = correctByItem.get(item0.itemId)!;
+
+    // Deliberately delete the correct option row from attempt_options to trigger OPTION_KEY_MISMATCH
+    await dbQuery(
+      `DELETE FROM attempt_options
+        WHERE attempt_id = $1
+          AND item_position = 0
+          AND option_id = $2`,
+      [attempt.attemptId, secretCorrectOptId]
+    );
+
+    const submitRes = await attemptSubmitPost(
+      new Request(`${APP_ORIGIN}/api/attempts/${attempt.attemptId}/submit`, {
+        method: 'POST',
+        headers: { Cookie: cookieHeader(token), Origin: APP_ORIGIN },
+      }),
+      { params: Promise.resolve({ attemptId: attempt.attemptId }) }
+    );
+    expect(submitRes.status).toBe(500);
+
+    const body = (await submitRes.json()) as Record<string, unknown>;
+    expect(body).toEqual({ error: 'Unable to complete assessment submission.' });
+    assertNoSecretFields(body, 'POST /submit (500 integrity error)');
+    const serialized = JSON.stringify(body);
+    expect(serialized).not.toContain(secretCorrectOptId);
+    expect(serialized).not.toContain('correct_option_id');
+    expect(serialized).not.toContain('opt_');
+
+    // Verify atomic transaction rolled back completely
+    const statusRes = await dbQuery<{ status: string }>(
+      `SELECT status FROM attempts WHERE id = $1`,
+      [attempt.attemptId]
+    );
+    expect(statusRes.rows[0].status).toBe('in_progress');
+    const outcomeRes = await dbQuery<{ count: string }>(
+      `SELECT count(*)::text AS count FROM attempt_outcomes WHERE attempt_id = $1`,
+      [attempt.attemptId]
+    );
+    expect(Number(outcomeRes.rows[0].count)).toBe(0);
+
+    // Clean up attempt so learner is tidy
+    await attemptAbandonPost(
+      new Request(`${APP_ORIGIN}/api/attempts/${attempt.attemptId}/abandon`, {
+        method: 'POST',
+        headers: {
+          Cookie: cookieHeader(token),
+          Origin: APP_ORIGIN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ confirmed: true }),
+      }),
+      { params: Promise.resolve({ attemptId: attempt.attemptId }) }
+    );
+  });
+
+  it('pins ONE active content_release_id for both pre-submit and post-submit Mastery inside gradeAttemptInTx even under concurrent active_release cutover', async () => {
+    const pool = await getDbPool();
+    const cutoverReleaseId = 'rel-t33-cutover-v2';
+    const cutoverNamespace = 'ns-t33-cutover-v2';
+    const cutoverTitle = 'CUTOVER_V2_TOPIC_TITLE_MUST_NOT_MIX';
+
+    // Publish a second release that renames topic-1-3 and drops carry-forward on slot 1 via objective_changed
+    const manifestHash = crypto.createHash('sha256').update(cutoverReleaseId).digest('hex');
+    await dbQuery(
+      `INSERT INTO content_releases (id, manifest_hash, version_label, status, manifest_json, created_by)
+       VALUES ($1, $2, 'v2-cutover', 'published', '{}'::jsonb, 't33-pin-test')`,
+      [cutoverReleaseId, manifestHash]
+    );
+    await dbQuery(
+      `INSERT INTO release_pairs (content_release_id, pinecone_namespace, corpus_version)
+       VALUES ($1, $2, '2026-12-23')`,
+      [cutoverReleaseId, cutoverNamespace]
+    );
+    await dbQuery(
+      `INSERT INTO courses (content_release_id, course_id, title, exam_code, exam_guide_version, summary, out_of_scope_rules_json, metadata_json)
+       SELECT $2, course_id, title, exam_code, exam_guide_version, summary, out_of_scope_rules_json, metadata_json
+         FROM courses WHERE content_release_id = $1`,
+      [RELEASE_ID, cutoverReleaseId]
+    );
+    await dbQuery(
+      `INSERT INTO exam_domains (content_release_id, domain_id, course_id, title, weight_percent, display_order)
+       SELECT $2, domain_id, course_id, title, weight_percent, display_order
+         FROM exam_domains WHERE content_release_id = $1`,
+      [RELEASE_ID, cutoverReleaseId]
+    );
+    await dbQuery(
+      `INSERT INTO task_statements (content_release_id, task_statement_id, domain_id, title, description, exam_guide_version, is_v1_2_addition, display_order)
+       SELECT $2, task_statement_id, domain_id, title, description, exam_guide_version, is_v1_2_addition, display_order
+         FROM task_statements WHERE content_release_id = $1`,
+      [RELEASE_ID, cutoverReleaseId]
+    );
+    await dbQuery(
+      `INSERT INTO topics (content_release_id, topic_id, domain_id, title, summary, display_order)
+       SELECT $2, topic_id, domain_id, $3, summary, display_order
+         FROM topics WHERE content_release_id = $1`,
+      [RELEASE_ID, cutoverReleaseId, cutoverTitle]
+    );
+    await dbQuery(
+      `INSERT INTO assessment_forms (content_release_id, form_id, form_kind, stable_form_id, topic_id, title, slug, time_limit_seconds, display_order, form_role, description)
+       SELECT $2, form_id, form_kind, stable_form_id, topic_id, title, slug, time_limit_seconds, display_order, form_role, description
+         FROM assessment_forms WHERE content_release_id = $1`,
+      [RELEASE_ID, cutoverReleaseId]
+    );
+    // Keep only 5 of 6 items active in cutoverReleaseId + replace item 1 with objective_changed so
+    // any unpinned second active_release read would produce a totally different title & slot count!
+    await dbQuery(
+      `INSERT INTO items (
+         content_release_id, item_id, content_version, content_sha256, item_kind, slot_id,
+         supersedes_item_id, supersedes_reason, supersedes_confirmed_by, supersedes_confirmed_at,
+         primary_task_statement_id, secondary_task_statement_ids, difficulty, stem_markdown, source_refs_json, status
+       )
+       SELECT $2,
+              CASE WHEN slot_id = 'slot_tt_d1_t3_01' THEN 'item_tt_d1_t3_01_v2_cutover' ELSE item_id END,
+              content_version, content_sha256, item_kind, slot_id,
+              CASE WHEN slot_id = 'slot_tt_d1_t3_01' THEN item_id ELSE NULL END,
+              CASE WHEN slot_id = 'slot_tt_d1_t3_01' THEN 'objective_changed' ELSE NULL END,
+              NULL, NULL,
+              primary_task_statement_id, secondary_task_statement_ids, difficulty, stem_markdown, source_refs_json, status
+         FROM items
+        WHERE content_release_id = $1
+          AND item_kind = 'topic_test'`,
+      [RELEASE_ID, cutoverReleaseId]
+    );
+    await dbQuery(
+      `INSERT INTO form_items (content_release_id, form_id, scenario_id, item_id, display_order)
+       SELECT $2, fi.form_id, fi.scenario_id,
+              CASE WHEN i.slot_id = 'slot_tt_d1_t3_01' THEN 'item_tt_d1_t3_01_v2_cutover' ELSE fi.item_id END,
+              fi.display_order
+         FROM form_items fi
+         JOIN items i ON i.content_release_id = fi.content_release_id AND i.item_id = fi.item_id
+        WHERE fi.content_release_id = $1
+          AND i.item_kind = 'topic_test'`,
+      [RELEASE_ID, cutoverReleaseId]
+    );
+
+    const learner = await upsertLearnerByWorkOsUserId('wos_t33_pin_rel', 'pinrel@example.com');
+    const token = mintTestSessionToken({ workosUserId: learner.workosUserId, email: learner.email });
+    const attempt = await startAttempt(token, 'tt-1-3-end');
+    const correctByItem = await loadCorrectOptionByItemId(RELEASE_ID);
+
+    for (const item of attempt.items) {
+      await saveAnswer(
+        token,
+        attempt.attemptId,
+        item.itemPosition,
+        correctByItem.get(item.itemId)!,
+        false,
+        1
+      );
+    }
+
+    // Run gradeAttemptInTx inside a real Postgres transaction while simulating a concurrent
+    // committed active_release cutover on a SEPARATE connection right after INSERT INTO attempt_outcomes!
+    const client = await pool.connect();
+    let cutoverTriggered = false;
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `UPDATE attempts SET status = 'submitted', submitted_at = now(), updated_at = now() WHERE id = $1`,
+        [attempt.attemptId]
+      );
+
+      const proxyClient = new Proxy(client, {
+        get(target, prop, receiver) {
+          if (prop === 'query') {
+            return async (...args: unknown[]) => {
+              const sql = typeof args[0] === 'string' ? args[0] : '';
+              const res = await (target.query as (...a: unknown[]) => Promise<unknown>)(...args);
+              if (!cutoverTriggered && sql.includes('INSERT INTO attempt_outcomes')) {
+                cutoverTriggered = true;
+                // Commit an out-of-band release cutover on a SEPARATE pooled connection!
+                await pool.query(
+                  `UPDATE active_release
+                      SET content_release_id = $1,
+                          pinecone_namespace = $2,
+                          activated_at = now()
+                    WHERE singleton_id = 1`,
+                  [cutoverReleaseId, cutoverNamespace]
+                );
+              }
+              return res;
+            };
+          }
+          const val = Reflect.get(target, prop, receiver);
+          return typeof val === 'function' ? val.bind(target) : val;
+        },
+      }) as PoolClient;
+
+      const graded = await gradeAttemptInTx(proxyClient, {
+        attemptId: attempt.attemptId,
+        learnerId: learner.id,
+        formId: attempt.formId,
+        formKind: attempt.formKind,
+        topicId: attempt.topicId,
+        pinnedContentReleaseId: RELEASE_ID,
+        startedAt: new Date(attempt.startedAt),
+        finalizedAt: new Date(),
+        finalStatus: 'submitted',
+      });
+
+      await client.query('COMMIT');
+
+      expect(cutoverTriggered).toBe(true);
+      // Because active_release was pinned ONCE at tx start to RELEASE_ID:
+      // - Title MUST match RELEASE_ID (NOT CUTOVER_V2_TOPIC_TITLE_MUST_NOT_MIX!)
+      // - Post-submit Mastery MUST be Mastered (6/6 on RELEASE_ID), NOT Developing (5/6 on cutoverReleaseId)!
+      expect(graded.masteryDelta.topic?.title).not.toBe(cutoverTitle);
+      expect(graded.masteryDelta.topic?.before.band).toBe('not_started');
+      expect(graded.masteryDelta.topic?.after).toMatchObject({
+        band: 'mastered',
+        accuracyPct: 100,
+        coveredSlots: 6,
+        requiredSlots: 6,
+      });
+    } finally {
+      client.release();
+      // Restore RELEASE_ID as active so any subsequent tests stay unaffected
+      await pool.query(
+        `UPDATE active_release
+            SET content_release_id = $1,
+                pinecone_namespace = $2,
+                activated_at = now()
+          WHERE singleton_id = 1`,
+        [RELEASE_ID, NAMESPACE]
+      );
+    }
   });
 
   it('keeps src/components/results and src/lib/mastery 100% free of A2UI runtime imports and dangerouslySetInnerHTML', async () => {

@@ -29,9 +29,10 @@ export async function GET(
 
     return NextResponse.json(outcome.results, { status: 200 });
   } catch (err) {
-    console.error('[api/attempts/[attemptId]/results] GET error:', err);
+    const errorTag = err instanceof Error ? err.name : 'UnknownError';
+    console.error(`[api/attempts/[attemptId]/results] GET error (${errorTag})`);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to load attempt results' },
+      { error: 'Unable to load assessment results.' },
       { status: 500 }
     );
   }

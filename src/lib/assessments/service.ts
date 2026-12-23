@@ -16,7 +16,7 @@ import {
 } from '@/lib/db/learner-lock';
 import { getDbPool, withTransaction } from '@/lib/db/pool';
 import { getServerClock } from '@/lib/testing/adapters';
-import { gradeAttemptInTx } from './grading';
+import { ensureAttemptOutcomeInTx, gradeAttemptInTx } from './grading';
 import { cryptoShuffle, shuffleOptionsToDisplayLetters } from './shuffle';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -980,8 +980,10 @@ export async function submitAttempt(params: {
         status: AttemptStatus;
         started_at: Date | string;
         submitted_at: Date | string | null;
+        updated_at: Date | string | null;
       }>(
-        `SELECT id, form_id, form_kind, topic_id, pinned_content_release_id, status, started_at, submitted_at
+        `SELECT id, form_id, form_kind, topic_id, pinned_content_release_id, status,
+                started_at, submitted_at, updated_at
            FROM attempts
           WHERE id = $1
             AND learner_id = $2
@@ -1002,11 +1004,18 @@ export async function submitAttempt(params: {
       const resultsUrl = `/attempts/${encodeURIComponent(attempt.id)}/results`;
 
       if (attempt.status === 'submitted') {
+        // Ensure historic pre-0007 submitted attempts also have an immutable graded outcome.
+        await ensureAttemptOutcomeInTx(client, {
+          attemptId: attempt.id,
+          learnerId: params.learnerId,
+        });
         return {
           ok: true,
           attemptId: attempt.id,
           status: 'submitted',
-          submittedAt: toIso(attempt.submitted_at) ?? now.toISOString(),
+          submittedAt:
+            toIso(attempt.submitted_at ?? attempt.updated_at ?? attempt.started_at) ??
+            now.toISOString(),
           resultsUrl,
         };
       }

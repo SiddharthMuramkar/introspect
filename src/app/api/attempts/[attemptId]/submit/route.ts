@@ -50,9 +50,10 @@ export async function POST(
     assertNoSecretFields(result, 'POST /api/attempts/[attemptId]/submit');
     return NextResponse.json(result, { status: 200 });
   } catch (err) {
-    console.error('[api/attempts/[attemptId]/submit] POST error:', err);
+    const errorTag = err instanceof Error ? err.name : 'UnknownError';
+    console.error(`[api/attempts/[attemptId]/submit] POST error (${errorTag})`);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to submit attempt' },
+      { error: 'Unable to complete assessment submission.' },
       { status: 500 }
     );
   }

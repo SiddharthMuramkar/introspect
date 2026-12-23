@@ -206,8 +206,30 @@ interface RawTopicTestOutcomeItemRow {
 export async function computeLearnerMastery(
   db: DbQueryable,
   learnerId: string,
-  options?: { contentReleaseId?: string }
+  options?: { contentReleaseId?: string; skipLegacyBackfill?: boolean }
 ): Promise<LearnerMasterySnapshot> {
+  if (!options?.skipLegacyBackfill) {
+    // Fast-path check: only invoke legacy pre-0007 backfill when an owned submitted/expired
+    // Topic Test attempt has no immutable attempt_outcomes row yet (upgrade compatibility).
+    const missingLegacyRes = await db.query<{ id: string }>(
+      `SELECT a.id
+         FROM attempts a
+         LEFT JOIN attempt_outcomes ao ON ao.attempt_id = a.id
+        WHERE a.learner_id = $1
+          AND a.form_kind = 'topic_test'
+          AND a.status IN ('submitted', 'expired')
+          AND ao.attempt_id IS NULL
+        LIMIT 1`,
+      [learnerId]
+    );
+    if (missingLegacyRes.rows.length > 0) {
+      const { backfillLegacyTopicTestOutcomesForLearner } = await import(
+        '@/lib/assessments/grading'
+      );
+      await backfillLegacyTopicTestOutcomesForLearner(db, learnerId);
+    }
+  }
+
   let activeReleaseId = options?.contentReleaseId ?? null;
   if (!activeReleaseId) {
     const activeRes = await db.query<{ content_release_id: string }>(

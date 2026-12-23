@@ -945,7 +945,7 @@ export async function getTopicDetailForLearner(
 
   const lessonIds = matchedTopic.lessons.map((l) => l.lessonId);
 
-  const [progressRes, topicTestFormsRes, masterySnapshot, pastAttemptsRes] = await Promise.all([
+  const [progressRes, topicTestFormsRes, masterySnapshot] = await Promise.all([
     lessonIds.length > 0
       ? db.query<RawLearnerLessonProgressRow>(
           `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at
@@ -987,46 +987,49 @@ export async function getTopicDetailForLearner(
       [outline.contentReleaseId, matchedTopic.topicId]
     ),
     computeLearnerMastery(db, learnerId, { contentReleaseId: outline.contentReleaseId }),
-    // Strictly ONLY submitted Topic Test attempts with immutable graded outcomes — NEVER abandoned!
-    db.query<{
-      attempt_id: string;
-      form_id: string;
-      form_title: string;
-      status: 'submitted' | 'expired';
-      submitted_at: Date | string | null;
-      graded_at: Date | string;
-      correct_count: number;
-      total_items: number;
-      unanswered_count: number;
-      accuracy_pct: string;
-      elapsed_seconds: number;
-    }>(
-      `SELECT
-         a.id AS attempt_id,
-         a.form_id,
-         COALESCE(af.title, a.form_id) AS form_title,
-         a.status,
-         a.submitted_at,
-         ao.graded_at,
-         ao.correct_count,
-         ao.total_items,
-         ao.unanswered_count,
-         ao.accuracy_pct::text AS accuracy_pct,
-         ao.elapsed_seconds
-       FROM attempts a
-       JOIN attempt_outcomes ao ON ao.attempt_id = a.id
-       LEFT JOIN assessment_forms af
-         ON af.content_release_id = a.pinned_content_release_id
-        AND af.form_id = a.form_id
-      WHERE a.learner_id = $1
-        AND a.form_kind = 'topic_test'
-        AND a.topic_id = $2
-        AND a.status = 'submitted'
-      ORDER BY COALESCE(a.submitted_at, ao.graded_at) DESC, a.id DESC
-      LIMIT 50`,
-      [learnerId, matchedTopic.topicId]
-    ),
   ]);
+
+  // Run after computeLearnerMastery so any legacy pre-0007 submitted Topic Tests are
+  // backfilled into attempt_outcomes first and immediately appear in pastAttempts.
+  // Strictly ONLY submitted Topic Test attempts with immutable graded outcomes — NEVER abandoned!
+  const pastAttemptsRes = await db.query<{
+    attempt_id: string;
+    form_id: string;
+    form_title: string;
+    status: 'submitted' | 'expired';
+    submitted_at: Date | string | null;
+    graded_at: Date | string;
+    correct_count: number;
+    total_items: number;
+    unanswered_count: number;
+    accuracy_pct: string;
+    elapsed_seconds: number;
+  }>(
+    `SELECT
+       a.id AS attempt_id,
+       a.form_id,
+       COALESCE(af.title, a.form_id) AS form_title,
+       a.status,
+       a.submitted_at,
+       ao.graded_at,
+       ao.correct_count,
+       ao.total_items,
+       ao.unanswered_count,
+       ao.accuracy_pct::text AS accuracy_pct,
+       ao.elapsed_seconds
+     FROM attempts a
+     JOIN attempt_outcomes ao ON ao.attempt_id = a.id
+     LEFT JOIN assessment_forms af
+       ON af.content_release_id = a.pinned_content_release_id
+      AND af.form_id = a.form_id
+    WHERE a.learner_id = $1
+      AND a.form_kind = 'topic_test'
+      AND a.topic_id = $2
+      AND a.status = 'submitted'
+    ORDER BY COALESCE(a.submitted_at, ao.graded_at) DESC, a.id DESC
+    LIMIT 50`,
+    [learnerId, matchedTopic.topicId]
+  );
 
   const progressByLessonId = new Map<string, RawLearnerLessonProgressRow>();
   for (const row of progressRes.rows) {

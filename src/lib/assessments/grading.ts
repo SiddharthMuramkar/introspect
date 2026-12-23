@@ -1,5 +1,6 @@
-import type { PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { DbQueryable } from '@/lib/content/projections';
+import { lockLearnerRow } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import {
@@ -29,6 +30,22 @@ import type {
 const MANIFEST_BY_SLUG = new Map<string, CuratedDocEntry>(
   CURATED_CORPUS_MANIFEST.map((entry) => [entry.docSlug, entry])
 );
+
+export type GradingIntegrityErrorCode = 'MISSING_PINNED_ITEMS' | 'OPTION_KEY_MISMATCH';
+
+/**
+ * Sanitized internal integrity error thrown when pinned attempt data cannot be graded.
+ * Deliberately NEVER includes `correct_option_id`, option keys, or rationales in `message`.
+ */
+export class GradingIntegrityError extends Error {
+  readonly code: GradingIntegrityErrorCode;
+
+  constructor(code: GradingIntegrityErrorCode) {
+    super(`GRADING_INTEGRITY_ERROR:${code}`);
+    this.name = 'GradingIntegrityError';
+    this.code = code;
+  }
+}
 
 function toIso(value: Date | string | null | undefined): string | null {
   if (!value) return null;
@@ -280,10 +297,24 @@ export async function gradeAttemptInTx(
     };
   }
 
-  // 2. Compute pre-submission Mastery snapshot BEFORE inserting outcome rows (Topic Tests only)
+  // 2. Pin ONE active content_release_id for both pre-submit and post-submit Mastery
+  //    inside this grading transaction so a concurrent Content Release cutover can NEVER
+  //    mix two different active releases in `mastery_delta_json`.
+  //    Pass skipLegacyBackfill: true to prevent recursion during legacy upgrade backfill.
+  let pinnedActiveMasteryReleaseId: string | null = null;
+  if (ctx.formKind === 'topic_test') {
+    const activeRelRes = await client.query<{ content_release_id: string }>(
+      `SELECT content_release_id FROM active_release WHERE singleton_id = 1 LIMIT 1`
+    );
+    pinnedActiveMasteryReleaseId = activeRelRes.rows[0]?.content_release_id ?? null;
+  }
+
   const preMastery =
-    ctx.formKind === 'topic_test'
-      ? await computeLearnerMastery(client, ctx.learnerId)
+    ctx.formKind === 'topic_test' && pinnedActiveMasteryReleaseId
+      ? await computeLearnerMastery(client, ctx.learnerId, {
+          contentReleaseId: pinnedActiveMasteryReleaseId,
+          skipLegacyBackfill: true,
+        })
       : null;
 
   // 3. Load pinned items, server-only item_keys, responses, shuffled options, and topic mappings
@@ -376,9 +407,7 @@ export async function gradeAttemptInTx(
   );
 
   if (itemsRes.rows.length === 0) {
-    throw new Error(
-      `Cannot grade attempt "${ctx.attemptId}": no pinned items/item_keys found in release "${ctx.pinnedContentReleaseId}".`
-    );
+    throw new GradingIntegrityError('MISSING_PINNED_ITEMS');
   }
 
   const optionsByPosition = new Map<number, RawAttemptOptionForGrading[]>();
@@ -442,9 +471,7 @@ export async function gradeAttemptInTx(
 
     const correctOption = posOptions.find((o) => o.option_id === row.correct_option_id);
     if (!correctOption) {
-      throw new Error(
-        `Grading integrity error for attempt "${ctx.attemptId}" item "${row.item_id}": correct_option_id "${row.correct_option_id}" missing from attempt_options.`
-      );
+      throw new GradingIntegrityError('OPTION_KEY_MISMATCH');
     }
 
     const selectedOption = selectedOptionId
@@ -735,10 +762,19 @@ export async function gradeAttemptInTx(
     );
   }
 
-  // 7. Recompute post-submission Mastery snapshot & persist mastery_delta_json inside same tx
+  // 7. Recompute post-submission Mastery snapshot against the EXACT SAME pinned
+  //    `pinnedActiveMasteryReleaseId` & persist mastery_delta_json inside same tx.
   let masteryDelta: AttemptMasteryDeltaDTO = initialMasteryDelta;
-  if (ctx.formKind === 'topic_test' && preMastery && ctx.topicId) {
-    const postMastery = await computeLearnerMastery(client, ctx.learnerId);
+  if (
+    ctx.formKind === 'topic_test' &&
+    preMastery &&
+    pinnedActiveMasteryReleaseId &&
+    ctx.topicId
+  ) {
+    const postMastery = await computeLearnerMastery(client, ctx.learnerId, {
+      contentReleaseId: pinnedActiveMasteryReleaseId,
+      skipLegacyBackfill: true,
+    });
     const beforeTopic = preMastery.topicsById[ctx.topicId] ?? null;
     const afterTopic = postMastery.topicsById[ctx.topicId] ?? null;
 
@@ -780,6 +816,189 @@ export async function gradeAttemptInTx(
     elapsedSeconds,
     masteryDelta,
   };
+}
+
+function isPoolClient(db: DbQueryable): db is PoolClient {
+  return typeof (db as Partial<PoolClient>).release === 'function';
+}
+
+function isPoolWithConnect(db: DbQueryable): db is Pool {
+  return typeof (db as Partial<Pool>).connect === 'function';
+}
+
+/**
+ * Executes a short learner-serialized transaction on `db`:
+ * - If `db` is already a transactional `PoolClient`, acquires the learner row lock and runs in-place.
+ * - If `db` is a `Pool`, checks out a client, opens a transaction, locks the learner row (`FOR UPDATE`),
+ *   runs `fn`, and commits/rolls back cleanly.
+ */
+async function runInLearnerSerializedTx<T>(
+  db: DbQueryable,
+  learnerId: string,
+  fn: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  if (isPoolClient(db)) {
+    await lockLearnerRow(db, learnerId);
+    return fn(db);
+  }
+
+  const pool = isPoolWithConnect(db) ? db : await getDbPool();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await lockLearnerRow(client, learnerId);
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // ignore rollback error
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Idempotently ensures an immutable `attempt_outcomes` + `attempt_outcome_items` record
+ * exists for an owned `submitted` or `expired` attempt (including historic pre-0007 attempts
+ * created before migration `0007_attempt_outcomes.sql`).
+ *
+ * Serializes on the `attempts` row via `FOR UPDATE`, derives `finalizedAt` deterministically
+ * from `COALESCE(submitted_at, updated_at, started_at)`, and relies on `gradeAttemptInTx`'s
+ * `ON CONFLICT (attempt_id) DO NOTHING` guard so concurrent calls never double-grade.
+ */
+export async function ensureAttemptOutcomeInTx(
+  client: PoolClient,
+  params: { attemptId: string; learnerId: string }
+): Promise<GradeAttemptTxResult | null> {
+  const attemptRes = await client.query<{
+    id: string;
+    learner_id: string;
+    form_id: string;
+    form_kind: AssessmentFormKind;
+    topic_id: string | null;
+    pinned_content_release_id: string;
+    status: AttemptStatus;
+    started_at: Date | string;
+    submitted_at: Date | string | null;
+    updated_at: Date | string | null;
+  }>(
+    `SELECT id, learner_id, form_id, form_kind, topic_id, pinned_content_release_id,
+            status, started_at, submitted_at, updated_at
+       FROM attempts
+      WHERE id = $1
+        AND learner_id = $2
+      FOR UPDATE`,
+    [params.attemptId, params.learnerId]
+  );
+
+  const attempt = attemptRes.rows[0];
+  if (!attempt || (attempt.status !== 'submitted' && attempt.status !== 'expired')) {
+    return null;
+  }
+
+  // Fast check: if outcome already exists, return immediately without touching pinned content tables
+  const existingOutcomeRes = await client.query<{
+    total_items: number;
+    correct_count: number;
+    unanswered_count: number;
+    accuracy_pct: string;
+    elapsed_seconds: number;
+    mastery_delta_json: AttemptMasteryDeltaDTO;
+  }>(
+    `SELECT total_items, correct_count, unanswered_count, accuracy_pct,
+            elapsed_seconds, mastery_delta_json
+       FROM attempt_outcomes
+      WHERE attempt_id = $1
+      LIMIT 1`,
+    [attempt.id]
+  );
+
+  if (existingOutcomeRes.rows.length > 0) {
+    const row = existingOutcomeRes.rows[0];
+    return {
+      alreadyGraded: true,
+      attemptId: attempt.id,
+      totalItems: Number(row.total_items),
+      correctCount: Number(row.correct_count),
+      unansweredCount: Number(row.unanswered_count),
+      accuracyPct: Number(row.accuracy_pct),
+      elapsedSeconds: Number(row.elapsed_seconds),
+      masteryDelta: row.mastery_delta_json ?? {
+        appliesToMastery: attempt.form_kind === 'topic_test',
+        topic: null,
+        examDomain: null,
+      },
+    };
+  }
+
+  // Defensive check: skip corrupt legacy rows that have zero attempt_items
+  const itemCountRes = await client.query<{ count: string }>(
+    `SELECT count(*)::text AS count FROM attempt_items WHERE attempt_id = $1`,
+    [attempt.id]
+  );
+  if (Number(itemCountRes.rows[0]?.count ?? 0) === 0) {
+    return null;
+  }
+
+  const startedAt =
+    attempt.started_at instanceof Date ? attempt.started_at : new Date(attempt.started_at);
+  const rawFinalized = attempt.submitted_at ?? attempt.updated_at ?? attempt.started_at;
+  const finalizedAt =
+    rawFinalized instanceof Date ? rawFinalized : new Date(rawFinalized);
+
+  return gradeAttemptInTx(client, {
+    attemptId: attempt.id,
+    learnerId: attempt.learner_id,
+    formId: attempt.form_id,
+    formKind: attempt.form_kind,
+    topicId: attempt.topic_id,
+    pinnedContentReleaseId: attempt.pinned_content_release_id,
+    startedAt,
+    finalizedAt,
+    finalStatus: attempt.status,
+  });
+}
+
+/**
+ * Idempotently backfills immutable `attempt_outcomes` & `attempt_outcome_items` for any
+ * legacy pre-0007 submitted/expired Topic Test attempts owned by `learnerId` in chronological
+ * order (`COALESCE(submitted_at, updated_at, started_at) ASC, id ASC`), serialized on the
+ * learner's row so concurrent reads/submits produce a single deterministic write.
+ */
+export async function backfillLegacyTopicTestOutcomesForLearner(
+  db: DbQueryable,
+  learnerId: string
+): Promise<number> {
+  return runInLearnerSerializedTx(db, learnerId, async (client) => {
+    const missingRes = await client.query<{ id: string }>(
+      `SELECT a.id
+         FROM attempts a
+         LEFT JOIN attempt_outcomes ao ON ao.attempt_id = a.id
+        WHERE a.learner_id = $1
+          AND a.form_kind = 'topic_test'
+          AND a.status IN ('submitted', 'expired')
+          AND ao.attempt_id IS NULL
+        ORDER BY COALESCE(a.submitted_at, a.updated_at, a.started_at) ASC, a.id ASC`,
+      [learnerId]
+    );
+
+    let backfilledCount = 0;
+    for (const row of missingRes.rows) {
+      const graded = await ensureAttemptOutcomeInTx(client, {
+        attemptId: row.id,
+        learnerId,
+      });
+      if (graded && !graded.alreadyGraded) {
+        backfilledCount += 1;
+      }
+    }
+    return backfilledCount;
+  });
 }
 
 export type GetAttemptResultsOutcome =
@@ -881,8 +1100,8 @@ export async function getAttemptResultsForLearner(
     };
   }
 
-  const [outcomeRes, itemsRes] = await Promise.all([
-    db.query<{
+  const loadOutcomeAndItems = async () => {
+    const outcomeRes = await db.query<{
       total_items: number;
       correct_count: number;
       unanswered_count: number;
@@ -908,8 +1127,9 @@ export async function getAttemptResultsForLearner(
         AND learner_id = $2
       LIMIT 1`,
       [attempt.id, learnerId]
-    ),
-    db.query<{
+    );
+
+    const itemsRes = await db.query<{
       item_position: number;
       item_id: string;
       item_revision_id: string;
@@ -951,8 +1171,43 @@ export async function getAttemptResultsForLearner(
         AND learner_id = $2
       ORDER BY item_position ASC`,
       [attempt.id, learnerId]
-    ),
-  ]);
+    );
+
+    return { outcomeRes, itemsRes };
+  };
+
+  let { outcomeRes, itemsRes } = await loadOutcomeAndItems();
+
+  // Upgrade compatibility: if an owned pre-0007 submitted/expired attempt has no
+  // `attempt_outcomes` row yet, backfill it deterministically once under lock from
+  // its pinned `attempt_items`/`attempt_options`/`responses`/`items`/`item_keys`.
+  if (outcomeRes.rows.length === 0) {
+    const ensured = await runInLearnerSerializedTx(db, learnerId, async (client) => {
+      // If this is a Topic Test and earlier legacy attempts also exist, backfill in
+      // chronological order first so Mastery deltas stay historically accurate.
+      if (attempt.form_kind === 'topic_test') {
+        const earlierRes = await client.query<{ id: string }>(
+          `SELECT a.id
+             FROM attempts a
+             LEFT JOIN attempt_outcomes ao ON ao.attempt_id = a.id
+            WHERE a.learner_id = $1
+              AND a.form_kind = 'topic_test'
+              AND a.status IN ('submitted', 'expired')
+              AND ao.attempt_id IS NULL
+            ORDER BY COALESCE(a.submitted_at, a.updated_at, a.started_at) ASC, a.id ASC`,
+          [learnerId]
+        );
+        for (const row of earlierRes.rows) {
+          await ensureAttemptOutcomeInTx(client, { attemptId: row.id, learnerId });
+        }
+      }
+      return ensureAttemptOutcomeInTx(client, { attemptId: attempt.id, learnerId });
+    });
+
+    if (ensured) {
+      ({ outcomeRes, itemsRes } = await loadOutcomeAndItems());
+    }
+  }
 
   const outcome = outcomeRes.rows[0];
   if (!outcome) {
