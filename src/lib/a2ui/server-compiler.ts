@@ -42,6 +42,10 @@ import type {
   WidgetKind,
 } from '@/lib/contracts';
 import {
+  DEBRIEF_SUMMARY_SURFACE_ID,
+  type DebriefSummaryDTO,
+} from '@/lib/debrief/types';
+import {
   DEFAULT_SIMULATION_CONFIG,
   LESSON_SCENARIO_SUMMARY,
   SCENARIO_CUSTOMER_NAME,
@@ -151,6 +155,13 @@ export const CONFIG_INSPECTOR_TUTOR_PATCH_ALLOWLIST = new Set([
 ]);
 
 export const SCENARIO_WALKTHROUGH_TUTOR_PATCH_ALLOWLIST = new Set([
+  'tutorAnnotation',
+  'citations',
+  'hint',
+  'explanationNote',
+]);
+
+export const DEBRIEF_SUMMARY_TUTOR_PATCH_ALLOWLIST = new Set([
   'tutorAnnotation',
   'citations',
   'hint',
@@ -991,12 +1002,85 @@ export function compileScenarioWalkthroughSurface(params: {
 }
 
 // ============================================================================
+// 6. DebriefSummary Compiler (100% Server-Built from Frozen Neon Outcomes)
+// ============================================================================
+
+/**
+ * Compiles the anchor Stage `DebriefSummary` surface deterministically on the server
+ * from frozen Neon `attempt_outcomes` + `attempt_outcome_items` data.
+ * NEVER LLM-generated and NEVER registered as a Tutor creation tool.
+ */
+export function compileDebriefSummarySurface(summary: DebriefSummaryDTO): {
+  surfaceId: string;
+  title: string;
+  state: Record<string, unknown>;
+  createSurfaceMessage: Record<string, unknown>;
+} {
+  const surfaceId = DEBRIEF_SUMMARY_SURFACE_ID;
+  assertValidUax31Identifier(surfaceId, 'surfaceId');
+
+  const title = 'Debrief Summary';
+  const state: Record<string, unknown> = {
+    attemptId: summary.attemptId,
+    formId: summary.formId,
+    formKind: summary.formKind,
+    formTitle: summary.formTitle,
+    topicId: summary.topicId,
+    topicTitle: summary.topicTitle,
+    pinnedContentReleaseId: summary.pinnedContentReleaseId,
+    status: summary.status,
+    submittedAt: summary.submittedAt,
+    gradedAt: summary.gradedAt,
+    overallScore: deepClone(summary.overallScore),
+    masteryDelta: deepClone(summary.masteryDelta),
+    topicBreakdown: deepClone(summary.topicBreakdown),
+    taskStatementBreakdown: deepClone(summary.taskStatementBreakdown),
+    itemChips: deepClone(summary.itemChips),
+    recommendedLessons: deepClone(summary.recommendedLessons),
+    resultsUrl: summary.resultsUrl,
+    topicUrl: summary.topicUrl,
+    ungradedDrillsNote: summary.ungradedDrillsNote,
+    serverBuiltNotice: summary.serverBuiltNotice,
+    tutorAnnotation: '',
+    explanationNote: '',
+    hint: null,
+    citations: [],
+  };
+
+  const createSurfaceMessage: Record<string, unknown> = {
+    version: '1.0',
+    createSurface: {
+      surfaceId,
+      catalogId: CCAF_CATALOG_ID,
+      components: [
+        {
+          id: 'root',
+          component: 'DebriefSummary',
+          title: summary.formTitle,
+          attemptId: summary.attemptId,
+          statePath: '/debriefSummary',
+        },
+      ],
+      dataModel: {
+        debriefSummary: state,
+      },
+    },
+  };
+
+  assertZeroSecretsSerialized(createSurfaceMessage, 'compileDebriefSummarySurface');
+  validateA2uiMessages([createSurfaceMessage]);
+
+  return { surfaceId, title, state, createSurfaceMessage };
+}
+
+// ============================================================================
 // patch_widget Allowlist Enforcement (NEVER mutates learner-owned fields!)
 // ============================================================================
 
 function getAllowlistForWidgetKind(widgetKind?: WidgetKind): Set<string> {
   if (widgetKind === 'config_inspector') return CONFIG_INSPECTOR_TUTOR_PATCH_ALLOWLIST;
   if (widgetKind === 'scenario_walkthrough') return SCENARIO_WALKTHROUGH_TUTOR_PATCH_ALLOWLIST;
+  if (widgetKind === 'debrief_summary') return DEBRIEF_SUMMARY_TUTOR_PATCH_ALLOWLIST;
   return TUTOR_PATCH_ALLOWLIST;
 }
 

@@ -5,6 +5,7 @@ import {
   streamText,
   toUIMessageStream,
   tool,
+  type Tool,
   type UIMessage,
   type UIMessageChunk,
 } from 'ai';
@@ -53,9 +54,17 @@ import type {
 import { getDbPool } from '@/lib/db/pool';
 import {
   finalizeTutorTurnFenced,
+  getTutorSessionForLearner,
   hasCommittedUserMessageForLogicalTurn,
   upsertTutorSessionCitations,
+  type StoredMessageRow,
+  type TutorSessionRow,
 } from '@/lib/db/tutor-sessions';
+import {
+  getDebriefStrategy,
+  loadDebriefSessionById,
+  type LoadedDebriefSessionContext,
+} from '@/lib/debrief';
 import {
   auditTutorProseCitations,
   stripRawUrlsFromProse,
@@ -72,9 +81,12 @@ import {
 import { searchOfficialDocs } from '@/lib/testing/adapters';
 import {
   buildCompactedPromptContext,
+  buildDebriefCompactedPromptContext,
+  buildDebriefImmutableSystemPrompt,
   buildLessonImmutableSystemPrompt,
   extractPlainTextFromMessage,
   sanitizeMessageForPersistence,
+  type CompactedPromptResult,
 } from './compaction';
 import {
   LITHOSAI_TOOL_CHOICE,
@@ -97,10 +109,27 @@ const ALL_WIDGET_TOOL_NAMES = [
   'patch_widget',
 ] as const;
 
-type ToolName =
-  | 'search_docs'
-  | 'advance_beat'
-  | (typeof ALL_WIDGET_TOOL_NAMES)[number];
+const DEBRIEF_DRILL_WIDGET_TOOL_NAMES = [
+  'open_config_inspector',
+  'open_architecture_diagram',
+  'open_concept_check',
+  'patch_widget',
+] as const;
+
+function extractFocusItemPositionFromRequest(requestBody: TutorRequestBody): number | null {
+  const ctx = requestBody.widgetEvent?.context;
+  if (!ctx || typeof ctx !== 'object') return null;
+  const raw =
+    typeof ctx.focusItemPosition === 'number'
+      ? ctx.focusItemPosition
+      : typeof ctx.itemPosition === 'number'
+        ? ctx.itemPosition
+        : null;
+  if (raw !== null && Number.isInteger(raw) && raw >= 0) {
+    return raw;
+  }
+  return null;
+}
 
 declare global {
   var __introspectActiveTurnControllers: Map<string, AbortController> | undefined;
@@ -140,7 +169,7 @@ export function unregisterActiveTurnAbort(turnId: string): void {
 function hasExplicitWidgetRequest(userText: string, hasWidgetEvent: boolean): boolean {
   if (hasWidgetEvent) return true;
   const lower = userText.toLowerCase();
-  return /\b(widget|simulation|simulation_lab|lab|inspector|config inspector|diagram|architecture|sequence diagram|scenario walkthrough|walkthrough|concept check|quiz me|spot the bug|interactive exercise|open stage|open the stage)\b/.test(
+  return /\b(widget|simulation|simulation_lab|lab|inspector|config inspector|diagram|architecture|sequence diagram|scenario walkthrough|walkthrough|concept check|quiz me|spot the bug|interactive exercise|open stage|open the stage|drill|remedial|practice check|practice question|test me)\b/.test(
     lower
   );
 }
@@ -209,8 +238,8 @@ export async function runProductionTutorTurn(
     deadlineMs = TUTOR_APPLICATION_DEADLINE_MS,
   } = params;
 
-  const loaded = await startOrResumeLessonSession({ learnerId, sessionId });
-  if (!loaded.ok) {
+  const sessionRow = await getTutorSessionForLearner(sessionId, learnerId);
+  if (!sessionRow) {
     await finalizeTutorTurnFenced({
       turnId: turn.id,
       sessionId,
@@ -225,17 +254,82 @@ export async function runProductionTutorTurn(
       userMessageText: null,
       assistantMessageText: null,
     });
-    throw new Error(loaded.error);
+    throw new Error('Session not found');
   }
 
-  const ctx = loaded.context;
+  const isDebrief = sessionRow.sessionKind === 'debrief';
+  let loadedSession: TutorSessionRow;
+  let committedMessages: StoredMessageRow[];
+  let initialSurfaces: Awaited<ReturnType<typeof listProductionSurfaces>>;
+  let initialCitations: CitationRecord[];
+  let debriefContext: LoadedDebriefSessionContext | null = null;
+  let lessonLoadedContext: Extract<
+    Awaited<ReturnType<typeof startOrResumeLessonSession>>,
+    { ok: true }
+  >['context'] | null = null;
+
+  if (isDebrief) {
+    const focusPos = extractFocusItemPositionFromRequest(requestBody);
+    const loadedDebrief = await loadDebriefSessionById({
+      learnerId,
+      sessionId,
+      focusItemPosition: focusPos,
+    });
+    if (!loadedDebrief.ok) {
+      await finalizeTutorTurnFenced({
+        turnId: turn.id,
+        sessionId,
+        learnerId,
+        logicalTurnId: turn.logicalTurnId,
+        expectedGeneration: turn.generation,
+        status: 'failed',
+        finishReason: 'session_load_failed',
+        inputTokens: null,
+        completionTokens: null,
+        cachedTokens: null,
+        userMessageText: null,
+        assistantMessageText: null,
+      });
+      throw new Error(loadedDebrief.message);
+    }
+    debriefContext = loadedDebrief.context;
+    loadedSession = debriefContext.session;
+    committedMessages = debriefContext.messages;
+    initialSurfaces = debriefContext.surfaces;
+    initialCitations = debriefContext.citations;
+  } else {
+    const loadedLesson = await startOrResumeLessonSession({ learnerId, sessionId });
+    if (!loadedLesson.ok) {
+      await finalizeTutorTurnFenced({
+        turnId: turn.id,
+        sessionId,
+        learnerId,
+        logicalTurnId: turn.logicalTurnId,
+        expectedGeneration: turn.generation,
+        status: 'failed',
+        finishReason: 'session_load_failed',
+        inputTokens: null,
+        completionTokens: null,
+        cachedTokens: null,
+        userMessageText: null,
+        assistantMessageText: null,
+      });
+      throw new Error(loadedLesson.error);
+    }
+    lessonLoadedContext = loadedLesson.context;
+    loadedSession = lessonLoadedContext.session;
+    committedMessages = lessonLoadedContext.messages;
+    initialSurfaces = lessonLoadedContext.surfaces;
+    initialCitations = lessonLoadedContext.citations;
+  }
+
   const pool = await getDbPool();
   // Resolve Neon's active (content_release_id, pinecone_namespace) ONCE for this turn
   const activePair = await getActiveReleasePair(pool);
   const resolvedNamespace =
     turn.resolvedNamespace ||
     activePair?.pineconeNamespace ||
-    ctx.session.pinnedCorpusNamespace;
+    loadedSession.pinnedCorpusNamespace;
   const resolvedCorpusVersion = activePair?.corpusVersion || resolvedNamespace;
 
   // Check if the user message for this logicalTurnId is already committed (safe retry!)
@@ -249,25 +343,28 @@ export async function runProductionTutorTurn(
 
   const userMessageForIntent =
     incomingUserMessage ??
-    [...ctx.messages].reverse().find((m) => m.role === 'user')?.message ??
+    [...committedMessages].reverse().find((m) => m.role === 'user')?.message ??
     null;
   const latestUserText = userMessageForIntent
     ? extractPlainTextFromMessage(userMessageForIntent)
     : '';
+  const hasInteractiveWidgetEvent = Boolean(
+    requestBody.widgetEvent && requestBody.widgetEvent.name !== 'focus_debrief_item'
+  );
   const explicitWidgetRequest = hasExplicitWidgetRequest(
     latestUserText,
-    Boolean(requestBody.widgetEvent)
+    hasInteractiveWidgetEvent
   );
   const pureLookupIntent = isPureLookupOrScopeIntent(
     latestUserText,
-    Boolean(requestBody.widgetEvent)
+    hasInteractiveWidgetEvent
   );
 
   // Build surface projections for dynamic tail (from request or persisted surfaces)
   const effectiveProjections: SurfaceProjection[] =
     requestBody.surfaceProjections && requestBody.surfaceProjections.length > 0
       ? requestBody.surfaceProjections
-      : ctx.surfaces.map((s) => ({
+      : initialSurfaces.map((s) => ({
           surfaceId: s.surfaceId,
           widgetKind: s.widgetKind,
           placement: s.placement,
@@ -277,27 +374,51 @@ export async function runProductionTutorTurn(
           }),
         }));
 
-  // Build BYTE-IDENTICAL immutable initial system prompt (static pedagogy + preloaded [1..k])
-  const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
-    lesson: ctx.lesson,
-    beats: ctx.beats,
-    preloadedCitations: ctx.citations,
-    outOfScopeRules: ctx.outOfScopeRules,
-  });
+  // Build BYTE-IDENTICAL immutable initial system prompt & compact prompt ONLY if > 32,768 tokens
+  const dynamicCitations = initialCitations.filter((c) => c.sourceStage === 'search_docs');
+  let compacted: CompactedPromptResult;
 
-  // Compact ONLY the model prompt when projected tokens > 32,768 (never mutates Neon messages!)
-  const dynamicCitations = ctx.citations.filter((c) => c.sourceStage === 'search_docs');
-  const compacted = buildCompactedPromptContext({
-    immutableSystemPrompt,
-    committedMessages: ctx.messages,
-    pendingUserMessage: incomingUserMessage,
-    existingSummary: ctx.session.compactionSummary,
-    beats: ctx.beats,
-    progress: ctx.progress,
-    dynamicCitations,
-    surfaceProjections: effectiveProjections,
-    maxInputTokens,
-  });
+  if (isDebrief && debriefContext) {
+    const immutableSystemPrompt = buildDebriefImmutableSystemPrompt({
+      debriefSummary: debriefContext.debriefSummary,
+      preloadedItems: debriefContext.preloadedItems,
+      triageSummaryLines: debriefContext.triageSummaryLines,
+      preloadedCitations: debriefContext.citations,
+      outOfScopeRules: debriefContext.outOfScopeRules,
+    });
+    compacted = buildDebriefCompactedPromptContext({
+      immutableSystemPrompt,
+      committedMessages,
+      pendingUserMessage: incomingUserMessage,
+      existingSummary: loadedSession.compactionSummary,
+      debriefSummary: debriefContext.debriefSummary,
+      preloadedItems: debriefContext.preloadedItems,
+      focusedItem: debriefContext.focusedItem,
+      dynamicCitations,
+      surfaceProjections: effectiveProjections,
+      maxInputTokens,
+    });
+  } else if (lessonLoadedContext) {
+    const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
+      lesson: lessonLoadedContext.lesson,
+      beats: lessonLoadedContext.beats,
+      preloadedCitations: lessonLoadedContext.citations,
+      outOfScopeRules: lessonLoadedContext.outOfScopeRules,
+    });
+    compacted = buildCompactedPromptContext({
+      immutableSystemPrompt,
+      committedMessages,
+      pendingUserMessage: incomingUserMessage,
+      existingSummary: loadedSession.compactionSummary,
+      beats: lessonLoadedContext.beats,
+      progress: lessonLoadedContext.progress,
+      dynamicCitations,
+      surfaceProjections: effectiveProjections,
+      maxInputTokens,
+    });
+  } else {
+    throw new Error('Failed to load session context');
+  }
 
   // Unified AbortController: client disconnect + POST /api/tutor/stop + 120s application deadline
   const turnAbort = new AbortController();
@@ -319,7 +440,7 @@ export async function runProductionTutorTurn(
 
   let currentStepIndex = 0;
   let spentCompletionTokens = 0;
-  let currentCitations: CitationRecord[] = [...ctx.citations];
+  let currentCitations: CitationRecord[] = [...initialCitations];
   let accumulatedAssistantText = '';
   let finalized = false;
 
@@ -411,9 +532,18 @@ export async function runProductionTutorTurn(
   };
 
   const originalUiMessages: TutorUIMessage[] = [
-    ...ctx.messages.map((m) => m.message as TutorUIMessage),
+    ...committedMessages.map((m) => m.message as TutorUIMessage),
     ...(incomingUserMessage ? [incomingUserMessage as TutorUIMessage] : []),
   ];
+
+  const defaultDrillTaskStatement =
+    debriefContext?.focusedItem?.primaryTaskStatementId ??
+    debriefContext?.preloadedItems[0]?.primaryTaskStatementId ??
+    '1.5';
+  const defaultDrillExamDomain =
+    debriefContext?.focusedItem?.domainId ??
+    debriefContext?.preloadedItems[0]?.domainId ??
+    LESSON_EXAM_DOMAIN;
 
   const stream = createUIMessageStream<TutorUIMessage>({
     originalMessages: originalUiMessages,
@@ -534,7 +664,7 @@ export async function runProductionTutorTurn(
         }
       };
 
-      const tools = {
+      const allTools = {
         search_docs: tool({
           description:
             'Hybrid search (2-clause dense + BM25 RRF) across the active curated official CCA-F documentation corpus. Returns verified [n] citations.',
@@ -1103,8 +1233,8 @@ export async function runProductionTutorTurn(
             prompt: z.string().min(10).max(600),
             codeSnippet: z.string().max(3000).optional(),
             codeLanguage: z.string().max(32).optional(),
-            examDomain: z.string().min(2).max(120).default(LESSON_EXAM_DOMAIN),
-            taskStatement: z.string().min(1).max(32).default('1.5'),
+            examDomain: z.string().min(2).max(120).default(defaultDrillExamDomain),
+            taskStatement: z.string().min(1).max(32).default(defaultDrillTaskStatement),
             options: z
               .array(
                 z.object({
@@ -1304,6 +1434,47 @@ export async function runProductionTutorTurn(
         }),
       };
 
+      // Partition toolset cleanly by session_kind:
+      // - Debrief sessions expose ONLY remedial Drill tools (open_concept_check,
+      //   open_config_inspector, open_architecture_diagram), patch_widget, search_docs,
+      //   and optional formKind strategy read-only tools (#36). NEVER open_debrief_summary or advance_beat!
+      // - Lesson sessions expose the full Lesson toolset.
+      const extraDebriefTools: Record<string, Tool> =
+        isDebrief && debriefContext
+          ? getDebriefStrategy(debriefContext.results.formKind).buildExtraTools?.(
+              debriefContext
+            ) ?? {}
+          : {};
+      const extraDebriefToolNames = Object.keys(extraDebriefTools);
+
+      const tools: Record<string, Tool> = isDebrief
+        ? {
+            search_docs: allTools.search_docs,
+            open_concept_check: allTools.open_concept_check,
+            open_config_inspector: allTools.open_config_inspector,
+            open_architecture_diagram: allTools.open_architecture_diagram,
+            patch_widget: allTools.patch_widget,
+            ...extraDebriefTools,
+          }
+        : {
+            search_docs: allTools.search_docs,
+            advance_beat: allTools.advance_beat,
+            open_config_inspector: allTools.open_config_inspector,
+            open_architecture_diagram: allTools.open_architecture_diagram,
+            open_simulation_lab: allTools.open_simulation_lab,
+            open_scenario_walkthrough: allTools.open_scenario_walkthrough,
+            open_concept_check: allTools.open_concept_check,
+            patch_widget: allTools.patch_widget,
+          };
+
+      const fullActiveToolNames: string[] = isDebrief
+        ? ['search_docs', ...DEBRIEF_DRILL_WIDGET_TOOL_NAMES, ...extraDebriefToolNames]
+        : ['search_docs', 'advance_beat', ...ALL_WIDGET_TOOL_NAMES];
+
+      const lookupOnlyToolNames: string[] = isDebrief
+        ? ['search_docs', ...extraDebriefToolNames]
+        : ['search_docs'];
+
       const modelMessages = await convertToModelMessages(compacted.promptMessages, {
         tools,
         ignoreIncompleteToolCalls: true,
@@ -1326,18 +1497,14 @@ export async function runProductionTutorTurn(
 
           // Final step (4th step, idx 3) or low completion budget -> disable tools for clean reply
           if (stepNumber >= TUTOR_MAX_STEPS - 1 || remaining <= RESERVED_FINAL_RESPONSE_TOKENS) {
-            return { activeTools: [] as ToolName[] };
+            return { activeTools: [] as string[] };
           }
           // Pure search_docs lookup guard: block widget tools before and after search_docs
           if (isUnsolicitedWidgetBlocked()) {
-            return { activeTools: ['search_docs'] as ToolName[] };
+            return { activeTools: lookupOnlyToolNames };
           }
           return {
-            activeTools: [
-              'search_docs',
-              'advance_beat',
-              ...ALL_WIDGET_TOOL_NAMES,
-            ] as ToolName[],
+            activeTools: fullActiveToolNames,
           };
         },
         stopWhen: ({ steps }) => {
@@ -1485,7 +1652,7 @@ export async function runProductionTutorTurn(
           cachedTokens,
           compacted: compacted.compacted,
           compactionVersion:
-            compacted.updatedSummary?.version ?? ctx.session.compactionVersion,
+            compacted.updatedSummary?.version ?? loadedSession.compactionVersion,
           resolvedNamespace,
           stepCount: steps.length,
         };
