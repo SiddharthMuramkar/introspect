@@ -1,6 +1,6 @@
 # Staging & Preview Environment Specification and Runbook
 
-This document records the Staging/Preview topology, private graded-content Git storage boundaries, secret/variable names (never values), verification results from Ticket #25, remaining WorkOS Staging dashboard-plane configuration gated on `workos auth login`, and exact commands to rerun every check.
+This document records the Staging/Preview topology, private graded-content Git storage boundaries, secret/variable names (never values), verification results from Ticket #25 (including verified WorkOS Staging readback), the remaining separate deploy-key workflow proof requirement on `main`, and exact commands to rerun every check.
 
 > **Security invariant:** Never store, print, commit, or log any secret value (deploy key private keys, API keys, database URLs with credentials, cookie passwords, or test learner credentials) in this repository, CI logs, or issue comments. Production provisioning is strictly out of scope here (tracked in #50).
 
@@ -86,26 +86,28 @@ Both local temporary private key files were shredded and deleted immediately aft
 
 ---
 
-## 4. WorkOS Staging Configuration & Auth Blocker
+## 4. WorkOS Staging Configuration (Verified via Readback)
 
 ### Verified via WorkOS User Management REST API
 - **Test learner (`TEST_LEARNER_EMAIL`):** Verified present in WorkOS Staging (`userId: user_01MAGDEPJ3B8GNDQ46CXCMVTH9`, `emailVerified: true`, created `2026-12-23T02:59:57.633Z`). No invitations were sent.
 
-### Remaining WorkOS Dashboard-Plane Settings (Blocked on `workos auth login`)
-`workos whoami` / `workos auth status` is currently **not logged in**, so WorkOS dashboard-plane settings (sign-up mode and exact AuthKit URI lists) cannot be read or modified non-interactively by an agent.
+### Verified via Authenticated WorkOS MCP Readback (2026-12-23)
+WorkOS project `introspect` (**Staging environment only**) was configured and verified by readback:
 
-**Required login step:** Run `workos auth login` (interactive browser device flow), then configure and read back the following exact settings on WorkOS project `introspect` (**Staging environment only**):
-
-1. **Public sign-up:** **OFF** (invite or pre-created users only).
-2. **Callback URIs** (replace list with exact values — no wildcards, no other hosts):
-   - `https://introspect-staging.vercel.app/callback`
+1. **Public sign-up:** `authkitSettings.userlandSettings.allowSignUp = false` (**OFF** — pre-created/invited users only).
+2. **Callback URIs** (`defaultAuthkitApplication`, exact list — no wildcards, no other hosts):
+   - `https://introspect-staging.vercel.app/callback` (**default**)
    - `http://localhost:3000/callback`
-3. **Logout URIs** (replace list with exact values — no wildcards, no other hosts):
-   - `https://introspect-staging.vercel.app/`
+3. **Logout URIs** (`defaultAuthkitApplication`, exact list — no wildcards, no other hosts):
+   - `https://introspect-staging.vercel.app/` (**default**)
    - `http://localhost:3000/`
-4. **Web origins / CORS** (replace list with exact values — no wildcards, no other hosts):
+4. **Web origins / CORS** (`defaultAuthkitApplication`, exact list — no wildcards, no other hosts):
    - `https://introspect-staging.vercel.app`
    - `http://localhost:3000`
+
+### Remaining `#25` Release Prerequisites (Separate from WorkOS)
+- Run `.github/workflows/verify-content-deploy-keys.yml` on `main` (preserving the separate read-only deploy-key workflow proof requirement).
+- Scope private content credentials strictly to a protected trusted lane (remove repo-wide `CONTENT_DEPLOY_KEY` and configure `staging` environment protection rules + branch policy before running full private QA with private credentials).
 
 ---
 
@@ -186,4 +188,4 @@ curl -sS -o /dev/null -w "Unauth HTTP %{http_code}\n" https://introspect-staging
 
 ### E. Verify WorkOS Staging test learner and dashboard-plane settings
 1. **Test learner existence (API key, in-memory only — never echo credentials):** Query `GET https://api.workos.com/user_management/users?email=<encoded>` with `Authorization: Bearer $WORKOS_API_KEY` and verify the user ID and `email_verified: true`.
-2. **Dashboard-plane settings (after `workos auth login`):** Verify public sign-up is off and the Callback, Logout, and Web Origin lists match Section 4 exactly with no wildcards or extra hosts.
+2. **Dashboard-plane settings (verified via WorkOS MCP readback on 2026-12-23):** Confirm `authkitSettings.userlandSettings.allowSignUp === false` and that `defaultAuthkitApplication` Callback, Logout, and Web Origin lists match Section 4 exactly with no wildcards or extra hosts (with staging HTTPS set as defaults).
