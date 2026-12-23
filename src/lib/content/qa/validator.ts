@@ -1,0 +1,1044 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {
+  ContentValidationError,
+  assertPathStrictlyContained,
+  assertRelativePathHasNoEscape,
+  loadContentRelease,
+  type LoadedContentRelease,
+} from '@/lib/content/loader';
+import {
+  validateOpaqueOptionId,
+  type MockExamItemDocument,
+  type TopicTestItemDocument,
+} from '@/lib/content/schemas';
+import {
+  detectDuplicateAndSampleMatches,
+  loadSampleFingerprintsFile,
+  validateCanonicalSampleFingerprints,
+  type FingerprintCandidateItem,
+  type SampleQuestionFingerprint,
+} from './fingerprints';
+import { runWidgetAssetQaDryRun } from './rpc-dry-run';
+import { scanSection17Exclusions, type Section17ScanInput } from './section17-scanner';
+import type {
+  DraftPrQaReport,
+  DraftPrQaSummary,
+  QaFinding,
+  Section17BoundaryFlag,
+} from './types';
+
+export const EDITORIAL_OPTION_LENGTH_MAX_RATIO = 1.6 as const;
+export const EDITORIAL_NEGATIVE_STEM_MAX_RATIO = 0.05 as const; // 5%
+export const EDITORIAL_MIN_ITEMS_PER_TASK_STATEMENT = 4 as const;
+export const EDITORIAL_MOCK_DIFFICULTY_TARGETS = {
+  foundational: 0.2,
+  applied: 0.5,
+  architectural: 0.3,
+} as const;
+export const EDITORIAL_MOCK_DIFFICULTY_TOLERANCE = 0.08 as const; // +/- 8 percentage points
+
+const NEGATIVE_STEM_UPPERCASE_RE = /\b(?:NOT|EXCEPT|LEAST|FALSE)\b/;
+const NEGATIVE_STEM_PHRASE_RE =
+  /\b(?:which\b[^?.!]*\b(?:not|except|least|false)|all of the following[^?.!]*except|least likely|least effective|least appropriate|is false|are false)\b/i;
+
+export interface ValidateContentReleaseOptions {
+  publicDir: string;
+  privateDir?: string;
+  fingerprintsFile?: string;
+  sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
+  nearDuplicateThreshold?: number;
+  /**
+   * When true (`validate --release-mode`), requires 12 distinct canonical Exam Guide v1.2
+   * sample fingerprints in addition to all Draft PR deterministic checks.
+   */
+  releaseMode?: boolean;
+}
+
+async function fileExists(p: string): Promise<boolean> {
+  try {
+    const stat = await fs.stat(p);
+    return stat.isFile();
+  } catch {
+    return false;
+  }
+}
+
+function classifyLoaderIssue(issue: string): QaFinding {
+  const lower = issue.toLowerCase();
+  if (lower.includes('option_id') || lower.includes('opaque')) {
+    return {
+      code: 'NON_OPAQUE_OPTION_ID',
+      severity: 'blocker',
+      category: 'structural_integrity',
+      message: issue,
+    };
+  }
+  if (lower.includes('duplicate')) {
+    return {
+      code: 'DUPLICATE_IMMUTABLE_ID',
+      severity: 'blocker',
+      category: 'structural_integrity',
+      message: issue,
+    };
+  }
+  if (lower.includes('primary_task_statement_id') || lower.includes('task_statement_id')) {
+    return {
+      code: 'TASK_STATEMENT_MISALIGNMENT',
+      severity: 'blocker',
+      category: 'structural_integrity',
+      message: issue,
+    };
+  }
+  if (lower.includes('slot_id')) {
+    return {
+      code: 'INVALID_SLOT_ID',
+      severity: 'blocker',
+      category: 'structural_integrity',
+      message: issue,
+    };
+  }
+  return {
+    code: 'SCHEMA_VALIDATION_ERROR',
+    severity: 'blocker',
+    category: 'schema',
+    message: issue,
+  };
+}
+
+function computeMedian(values: ReadonlyArray<number>): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[mid];
+  return (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function normalizeDifficultyBucket(
+  raw: string
+): 'foundational' | 'applied' | 'architectural' {
+  if (raw === 'easy' || raw === 'foundational') return 'foundational';
+  if (raw === 'hard' || raw === 'architectural') return 'architectural';
+  return 'applied';
+}
+
+export function isNegativeStem(stem: string): boolean {
+  return NEGATIVE_STEM_UPPERCASE_RE.test(stem) || NEGATIVE_STEM_PHRASE_RE.test(stem);
+}
+
+/**
+ * Runs all deterministic Draft PR QA checks on an already-loaded ContentRelease
+ * without requiring human approvals yet. Reused by both `validate` CLI and `publish` release gates.
+ */
+export function runDraftPrQaOnLoadedRelease(
+  loaded: LoadedContentRelease,
+  options?: {
+    publicDir?: string;
+    privateDir?: string;
+    sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
+    nearDuplicateThreshold?: number;
+    releaseMode?: boolean;
+  }
+): DraftPrQaReport {
+  const blockers: QaFinding[] = [];
+  const warnings: QaFinding[] = [];
+  const section17BoundaryFlags: Section17BoundaryFlag[] = [];
+  const sampleFingerprints = options?.sampleFingerprints ?? [];
+
+  if (options?.releaseMode) {
+    const fpCheck = validateCanonicalSampleFingerprints(sampleFingerprints);
+    if (!fpCheck.ok) {
+      for (const errMsg of fpCheck.errors) {
+        blockers.push({
+          code: 'GATE0_MISSING_SAMPLE_FINGERPRINTS',
+          severity: 'blocker',
+          category: 'private_prerequisites',
+          targetType: 'course',
+          targetId: loaded.syllabus.course_id,
+          message: errMsg,
+        });
+      }
+    }
+  }
+
+  const topicById = new Map(loaded.syllabus.topics.map((t) => [t.topic_id, t]));
+  const tsById = new Map(
+    loaded.syllabus.task_statements.map((ts) => [ts.task_statement_id, ts])
+  );
+  const approvalByKey = new Map(
+    loaded.approvals.map((a) => [`${a.target_type}:${a.target_id}`, a])
+  );
+
+  // Collect all active graded items across Topic Tests & Mock Exams
+  const activeGradedItems: Array<{
+    item: TopicTestItemDocument | MockExamItemDocument;
+    bank: 'topic_test' | 'mock_exam';
+    formId: string;
+    topicId?: string;
+  }> = [];
+
+  for (const tt of loaded.topicTests) {
+    for (const item of tt.items) {
+      if (item.status === 'active') {
+        activeGradedItems.push({
+          item,
+          bank: 'topic_test',
+          formId: tt.form_id,
+          topicId: tt.topic_id,
+        });
+      }
+    }
+  }
+  for (const mock of loaded.mockExams) {
+    for (const scen of mock.scenarios) {
+      for (const item of scen.items) {
+        if (item.status === 'active') {
+          activeGradedItems.push({
+            item,
+            bank: 'mock_exam',
+            formId: mock.form_id,
+          });
+        }
+      }
+    }
+  }
+
+  // ============================================================================
+  // 1. Structural & ID Integrity (defense-in-depth on top of Zod loader)
+  // ============================================================================
+  for (const entry of activeGradedItems) {
+    const { item } = entry;
+    for (const opt of item.options) {
+      const opaqueErr = validateOpaqueOptionId(opt.option_id);
+      if (opaqueErr) {
+        blockers.push({
+          code: 'NON_OPAQUE_OPTION_ID',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'item',
+          targetId: item.item_id,
+          message: `Item "${item.item_id}" has non-opaque option_id "${opt.option_id}": ${opaqueErr}`,
+        });
+      }
+    }
+
+    const ts = tsById.get(item.primary_task_statement_id);
+    if (!ts) {
+      blockers.push({
+        code: 'TASK_STATEMENT_MISALIGNMENT',
+        severity: 'blocker',
+        category: 'structural_integrity',
+        targetType: 'item',
+        targetId: item.item_id,
+        message: `Item "${item.item_id}" references unknown primary_task_statement_id "${item.primary_task_statement_id}"`,
+      });
+    } else if (entry.topicId) {
+      const topic = topicById.get(entry.topicId);
+      if (topic && !topic.task_statement_ids.includes(item.primary_task_statement_id)) {
+        blockers.push({
+          code: 'TASK_STATEMENT_MISALIGNMENT',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'item',
+          targetId: item.item_id,
+          message: `Topic Test item "${item.item_id}" primary_task_statement_id "${item.primary_task_statement_id}" does not belong to Topic "${entry.topicId}"`,
+        });
+      }
+    }
+  }
+
+  // ============================================================================
+  // 2. Production A2UI Compilation (RendererState.commit) & All 4 RPC Dry-Runs
+  // ============================================================================
+  let widgetDryRunsExecuted = 0;
+  const totalWidgetAssets = loaded.lessons.reduce((sum, l) => sum + l.assets.length, 0);
+
+  for (const bundle of loaded.lessons) {
+    const topic = topicById.get(bundle.lesson.topic_id);
+    const examDomain = topic?.domain_id ?? 'd1';
+
+    for (const loadedAsset of bundle.assets) {
+      widgetDryRunsExecuted += 1;
+      const dryRun = runWidgetAssetQaDryRun(loadedAsset.asset, examDomain);
+      if (!dryRun.ok) {
+        for (const errMsg of dryRun.errors) {
+          const isSecretError = /security violation|secret|leak/i.test(errMsg);
+          const isCompilerError = /a2ui|uax|renderer|compile|codeSnippet|component/i.test(errMsg);
+          blockers.push({
+            code: isSecretError
+              ? 'CONCEPT_CHECK_SECRET_LEAK'
+              : isCompilerError
+                ? 'A2UI_COMPILATION_FAILED'
+                : 'WIDGET_RPC_DRY_RUN_FAILED',
+            severity: 'blocker',
+            category: isSecretError
+              ? 'secret_stripping'
+              : isCompilerError
+                ? 'a2ui_compilation'
+                : 'rpc_dry_run',
+            targetType: 'lesson_asset',
+            targetId: loadedAsset.asset.asset_id,
+            message: errMsg,
+            detail: {
+              lessonId: bundle.lesson.lesson_id,
+              widgetKind: loadedAsset.asset.widget_kind,
+              rpcExecuted: dryRun.rpcExecuted,
+            },
+          });
+        }
+      }
+    }
+  }
+
+  // ============================================================================
+  // 3. Explicit §17 Exclusion Scanner (Lessons, Assets, Scenarios, Items)
+  // ============================================================================
+  const sec17Inputs: Section17ScanInput[] = [];
+  const boundaryNoteTargets = new Set<string>();
+
+  for (const bundle of loaded.lessons) {
+    const lesson = bundle.lesson;
+    if (lesson.section_17_boundary_note) {
+      boundaryNoteTargets.add(`lesson:${lesson.lesson_id}`);
+    }
+    sec17Inputs.push(
+      { targetType: 'lesson', targetId: lesson.lesson_id, field: 'title', text: lesson.title },
+      { targetType: 'lesson', targetId: lesson.lesson_id, field: 'learning_goal', text: lesson.learning_goal },
+      { targetType: 'lesson', targetId: lesson.lesson_id, field: 'summary', text: lesson.summary }
+    );
+    for (let i = 0; i < lesson.teaching_beats.length; i++) {
+      const beat = lesson.teaching_beats[i];
+      sec17Inputs.push(
+        { targetType: 'lesson', targetId: lesson.lesson_id, field: `teaching_beats[${i}].title`, text: beat.title },
+        { targetType: 'lesson', targetId: lesson.lesson_id, field: `teaching_beats[${i}].target_concept`, text: beat.target_concept },
+        { targetType: 'lesson', targetId: lesson.lesson_id, field: `teaching_beats[${i}].check_goal`, text: beat.check_goal }
+      );
+      for (let t = 0; t < beat.exam_traps.length; t++) {
+        sec17Inputs.push({
+          targetType: 'lesson',
+          targetId: lesson.lesson_id,
+          field: `teaching_beats[${i}].exam_traps[${t}]`,
+          text: beat.exam_traps[t],
+        });
+      }
+    }
+
+    for (const loadedAsset of bundle.assets) {
+      const asset = loadedAsset.asset;
+      if (lesson.section_17_boundary_note) {
+        boundaryNoteTargets.add(`lesson_asset:${asset.asset_id}`);
+      }
+      sec17Inputs.push({
+        targetType: 'lesson_asset',
+        targetId: asset.asset_id,
+        field: 'title',
+        text: asset.title,
+      });
+      if (asset.tutor_notes) {
+        sec17Inputs.push({
+          targetType: 'lesson_asset',
+          targetId: asset.asset_id,
+          field: 'tutor_notes',
+          text: asset.tutor_notes,
+        });
+      }
+      if (asset.widget_kind === 'simulation_lab') {
+        sec17Inputs.push({
+          targetType: 'lesson_asset',
+          targetId: asset.asset_id,
+          field: 'scenario_summary',
+          text: asset.scenario_summary,
+        });
+      } else if (asset.widget_kind === 'concept_check') {
+        sec17Inputs.push(
+          { targetType: 'lesson_asset', targetId: asset.asset_id, field: 'prompt_markdown', text: asset.prompt_markdown },
+          { targetType: 'lesson_asset', targetId: asset.asset_id, field: 'server_only.explanation_summary', text: asset.server_only.explanation_summary }
+        );
+        for (const opt of asset.options) {
+          sec17Inputs.push({
+            targetType: 'lesson_asset',
+            targetId: asset.asset_id,
+            field: `options.${opt.option_id}`,
+            text: `${opt.label} ${opt.detail ?? ''}`,
+          });
+        }
+        for (const [oid, rat] of Object.entries(asset.server_only.per_option_rationales)) {
+          sec17Inputs.push({
+            targetType: 'lesson_asset',
+            targetId: asset.asset_id,
+            field: `server_only.per_option_rationales.${oid}`,
+            text: rat,
+          });
+        }
+      } else if (asset.widget_kind === 'scenario_walkthrough') {
+        for (const st of asset.stages) {
+          sec17Inputs.push({
+            targetType: 'lesson_asset',
+            targetId: asset.asset_id,
+            field: `stages.${st.stage_id}.prompt_markdown`,
+            text: st.prompt_markdown,
+          });
+          for (const ch of st.choices) {
+            sec17Inputs.push({
+              targetType: 'lesson_asset',
+              targetId: asset.asset_id,
+              field: `stages.${st.stage_id}.choices.${ch.choice_id}`,
+              text: `${ch.label} ${ch.consequence_markdown}`,
+            });
+          }
+        }
+      } else if (asset.widget_kind === 'config_inspector') {
+        for (const tab of asset.tabs) {
+          sec17Inputs.push({
+            targetType: 'lesson_asset',
+            targetId: asset.asset_id,
+            field: `tabs.${tab.id}.content`,
+            text: `${tab.content} ${tab.summary ?? ''}`,
+          });
+        }
+      } else if (asset.widget_kind === 'architecture_diagram') {
+        for (const node of asset.nodes) {
+          sec17Inputs.push({
+            targetType: 'lesson_asset',
+            targetId: asset.asset_id,
+            field: `nodes.${node.id}`,
+            text: `${node.label} ${node.detail ?? ''}`,
+          });
+        }
+      }
+    }
+  }
+
+  for (const mock of loaded.mockExams) {
+    for (const scen of mock.scenarios) {
+      if (scen.section_17_boundary_note) {
+        boundaryNoteTargets.add(`scenario:${scen.scenario_id}`);
+      }
+      sec17Inputs.push(
+        { targetType: 'scenario', targetId: scen.scenario_id, field: 'title', text: scen.title },
+        { targetType: 'scenario', targetId: scen.scenario_id, field: 'body_markdown', text: scen.body_markdown }
+      );
+      for (const art of scen.artifacts) {
+        sec17Inputs.push({
+          targetType: 'scenario',
+          targetId: scen.scenario_id,
+          field: `artifacts.${art.artifact_id}`,
+          text: `${art.title} ${art.content}`,
+        });
+      }
+    }
+  }
+
+  for (const { item } of activeGradedItems) {
+    if (item.section_17_boundary_note) {
+      boundaryNoteTargets.add(`item:${item.item_id}`);
+    }
+    sec17Inputs.push({
+      targetType: 'item',
+      targetId: item.item_id,
+      field: 'stem_markdown',
+      text: item.stem_markdown,
+    });
+    for (const opt of item.options) {
+      sec17Inputs.push({
+        targetType: 'item',
+        targetId: item.item_id,
+        field: `options.${opt.option_id}`,
+        text: opt.text_markdown,
+      });
+    }
+    sec17Inputs.push({
+      targetType: 'item',
+      targetId: item.item_id,
+      field: 'answer_key.explanation_summary',
+      text: item.answer_key.explanation_summary,
+    });
+    for (const [oid, rat] of Object.entries(item.answer_key.per_option_rationales)) {
+      sec17Inputs.push({
+        targetType: 'item',
+        targetId: item.item_id,
+        field: `answer_key.per_option_rationales.${oid}`,
+        text: rat,
+      });
+    }
+  }
+
+  const sec17Matches = scanSection17Exclusions(sec17Inputs, loaded.syllabus.out_of_scope_rules);
+  for (const v of sec17Matches) {
+    const key = `${v.targetType}:${v.targetId}`;
+    const hasBoundaryNote = boundaryNoteTargets.has(key);
+    const parentApproval =
+      approvalByKey.get(key) ??
+      (v.targetType === 'lesson_asset'
+        ? loaded.lessons
+            .filter((l) => l.assets.some((a) => a.asset.asset_id === v.targetId))
+            .map((l) => approvalByKey.get(`lesson:${l.lesson.lesson_id}`))
+            .find(Boolean)
+        : undefined);
+    const hasSection17Adjudication = Boolean(
+      parentApproval?.adjudications.some((adj) => adj.category === 'section_17_scope')
+    );
+
+    if (hasBoundaryNote || hasSection17Adjudication) {
+      section17BoundaryFlags.push({
+        targetType: v.targetType,
+        targetId: v.targetId,
+        ruleId: v.ruleId,
+        field: v.field,
+        matchedText: '[redacted]',
+      });
+      if (!hasSection17Adjudication) {
+        warnings.push({
+          code: 'SECTION_17_BOUNDARY_REQUIRES_ADJUDICATION',
+          severity: 'warning',
+          category: 'section_17',
+          targetType: v.targetType,
+          targetId: v.targetId,
+          message: `§17 boundary note detected on ${key} (${v.field}, rule=${v.ruleId}); requires written human section_17_scope adjudication before publish`,
+          detail: { ruleId: v.ruleId, field: v.field },
+        });
+      }
+    } else {
+      blockers.push({
+        code: 'SECTION_17_EXCLUSION_VIOLATION',
+        severity: 'blocker',
+        category: 'section_17',
+        targetType: v.targetType,
+        targetId: v.targetId,
+        message: `Unflagged §17 out-of-scope violation on ${key} (${v.field}, rule=${v.ruleId}): ${v.reason}`,
+        detail: { ruleId: v.ruleId, field: v.field },
+      });
+    }
+  }
+
+  // Also record explicit section_17_boundary_note targets even if they didn't hit a regex keyword
+  for (const key of boundaryNoteTargets) {
+    const [targetType, targetId] = key.split(':') as ['lesson' | 'lesson_asset' | 'scenario' | 'item', string];
+    if (!section17BoundaryFlags.some((f) => f.targetType === targetType && f.targetId === targetId)) {
+      section17BoundaryFlags.push({
+        targetType,
+        targetId,
+        ruleId: 'explicit_boundary_note',
+        field: 'section_17_boundary_note',
+        matchedText: 'section_17_boundary_note',
+      });
+    }
+  }
+
+  // ============================================================================
+  // 4. Exact Duplicate, Duplicate Options, Exam Guide v1.2 Sample Fingerprints & Near-Duplicates
+  // ============================================================================
+  const fpCandidates: FingerprintCandidateItem[] = activeGradedItems.map((entry) => ({
+    itemId: entry.item.item_id,
+    bank: entry.bank,
+    stem: entry.item.stem_markdown,
+    options: entry.item.options.map((o) => o.text_markdown),
+  }));
+
+  for (const bundle of loaded.lessons) {
+    for (const loadedAsset of bundle.assets) {
+      if (loadedAsset.asset.widget_kind === 'concept_check') {
+        fpCandidates.push({
+          itemId: loadedAsset.asset.asset_id,
+          bank: 'concept_check',
+          stem: loadedAsset.asset.prompt_markdown,
+          options: loadedAsset.asset.options.map((o) => o.label),
+        });
+      }
+    }
+  }
+
+  const dupScan = detectDuplicateAndSampleMatches(fpCandidates, {
+    sampleFingerprints,
+    nearDuplicateThreshold: options?.nearDuplicateThreshold,
+  });
+
+  for (const dup of dupScan.exactDuplicates) {
+    blockers.push({
+      code: 'EXACT_DUPLICATE_ITEM',
+      severity: 'blocker',
+      category: 'duplicate',
+      targetType: 'item',
+      targetId: dup.itemIds[0],
+      message: `Exact duplicate stem detected across items [${dup.itemIds.join(', ')}] (sha256=${dup.fingerprint.slice(0, 12)}…)`,
+      detail: { itemIds: dup.itemIds, banks: dup.banks, fingerprint: dup.fingerprint },
+    });
+  }
+
+  for (const dupOpt of dupScan.duplicateOptions) {
+    blockers.push({
+      code: 'DUPLICATE_OPTION_TEXT',
+      severity: 'blocker',
+      category: 'duplicate',
+      targetType: 'item',
+      targetId: dupOpt.itemId,
+      message: `Item "${dupOpt.itemId}" contains duplicate normalized option text`,
+    });
+  }
+
+  for (const sm of dupScan.sampleMatches) {
+    blockers.push({
+      code:
+        sm.matchKind === 'exact_sha256'
+          ? 'EXAM_GUIDE_SAMPLE_MATCH'
+          : 'EXAM_GUIDE_SAMPLE_SHINGLE_MATCH',
+      severity: 'blocker',
+      category: 'exam_guide_sample',
+      targetType: 'item',
+      targetId: sm.itemId,
+      message: `Item "${sm.itemId}" matched excluded Exam Guide v1.2 sample question "${sm.sampleId}" (${sm.matchKind}${
+        sm.jaccard !== undefined ? `, jaccard=${sm.jaccard}, containment=${sm.containment}` : ''
+      })`,
+      detail: { ...sm },
+    });
+  }
+
+  for (const nd of dupScan.nearDuplicates) {
+    warnings.push({
+      code: 'NEAR_DUPLICATE_ITEM',
+      severity: 'warning',
+      category: 'editorial',
+      targetType: 'item',
+      targetId: nd.itemA,
+      message: `Near-duplicate stems between "${nd.itemA}" and "${nd.itemB}" (Jaccard=${nd.similarity}); requires human adjudication before publish`,
+      detail: { itemA: nd.itemA, itemB: nd.itemB, similarity: nd.similarity },
+    });
+  }
+
+  // ============================================================================
+  // 5. Non-Blocking Editorial Warnings
+  // ============================================================================
+  // 5a. Option length balance (> 1.6x median option length)
+  for (const { item } of activeGradedItems) {
+    const lengths = item.options.map((o) => o.text_markdown.trim().length);
+    const median = computeMedian(lengths);
+    const maxLen = Math.max(...lengths);
+    if (median > 0 && maxLen > EDITORIAL_OPTION_LENGTH_MAX_RATIO * median) {
+      const ratio = Number((maxLen / median).toFixed(2));
+      warnings.push({
+        code: 'EDITORIAL_OPTION_LENGTH_IMBALANCE',
+        severity: 'warning',
+        category: 'editorial',
+        targetType: 'item',
+        targetId: item.item_id,
+        message: `Option length imbalance on "${item.item_id}": longest option (${maxLen} chars) is ${ratio}x the median (${median} chars), exceeding ${EDITORIAL_OPTION_LENGTH_MAX_RATIO}x target`,
+        detail: { maxLen, median, ratio },
+      });
+    }
+  }
+
+  // 5b. Negative stem ratio (> 5% of items)
+  if (activeGradedItems.length > 0) {
+    const negativeItems = activeGradedItems
+      .filter(({ item }) => isNegativeStem(item.stem_markdown))
+      .map(({ item }) => item.item_id);
+    const negRatio = negativeItems.length / activeGradedItems.length;
+    if (negRatio > EDITORIAL_NEGATIVE_STEM_MAX_RATIO) {
+      warnings.push({
+        code: 'EDITORIAL_NEGATIVE_STEM_RATIO',
+        severity: 'warning',
+        category: 'editorial',
+        targetType: 'course',
+        targetId: loaded.syllabus.course_id,
+        message: `Negative stem ratio ${(negRatio * 100).toFixed(1)}% (${negativeItems.length}/${activeGradedItems.length}) exceeds ${(EDITORIAL_NEGATIVE_STEM_MAX_RATIO * 100).toFixed(0)}% editorial target`,
+        detail: { count: negativeItems.length, total: activeGradedItems.length, ratio: Number(negRatio.toFixed(4)), itemIds: negativeItems.slice(0, 20) },
+      });
+    }
+  }
+
+  // 5c. Mock Exam difficulty distribution (~20% foundational, ~50% applied, ~30% architectural)
+  for (const mock of loaded.mockExams) {
+    const mockActiveItems = mock.scenarios.flatMap((s) =>
+      s.items.filter((i) => i.status === 'active')
+    );
+    if (mockActiveItems.length >= 10 || loaded.syllabus.syllabus_scope === 'full') {
+      const counts = { foundational: 0, applied: 0, architectural: 0 };
+      for (const item of mockActiveItems) {
+        counts[normalizeDifficultyBucket(item.difficulty)] += 1;
+      }
+      const total = mockActiveItems.length || 1;
+      const pcts = {
+        foundational: counts.foundational / total,
+        applied: counts.applied / total,
+        architectural: counts.architectural / total,
+      };
+      const deviations: string[] = [];
+      for (const bucket of ['foundational', 'applied', 'architectural'] as const) {
+        const target = EDITORIAL_MOCK_DIFFICULTY_TARGETS[bucket];
+        if (Math.abs(pcts[bucket] - target) > EDITORIAL_MOCK_DIFFICULTY_TOLERANCE) {
+          deviations.push(
+            `${bucket}=${(pcts[bucket] * 100).toFixed(1)}% (target ${(target * 100).toFixed(0)}%)`
+          );
+        }
+      }
+      if (deviations.length > 0) {
+        warnings.push({
+          code: 'EDITORIAL_MOCK_DIFFICULTY_SKEW',
+          severity: 'warning',
+          category: 'editorial',
+          targetType: 'mock_exam',
+          targetId: mock.form_id,
+          message: `Mock Exam "${mock.form_id}" difficulty distribution deviates from ~20/50/30% target: ${deviations.join(', ')}`,
+          detail: { total: mockActiveItems.length, counts, percentages: pcts },
+        });
+      }
+    }
+  }
+
+  // 5d. Task Statement depth (< 4 authored items per Task Statement)
+  const itemCountByTs = new Map<string, number>();
+  for (const ts of loaded.syllabus.task_statements) {
+    itemCountByTs.set(ts.task_statement_id, 0);
+  }
+  for (const { item } of activeGradedItems) {
+    itemCountByTs.set(
+      item.primary_task_statement_id,
+      (itemCountByTs.get(item.primary_task_statement_id) ?? 0) + 1
+    );
+  }
+  for (const [tsId, count] of itemCountByTs) {
+    if (count < EDITORIAL_MIN_ITEMS_PER_TASK_STATEMENT) {
+      warnings.push({
+        code: 'EDITORIAL_TASK_STATEMENT_DEPTH',
+        severity: 'warning',
+        category: 'editorial',
+        targetType: 'syllabus',
+        targetId: tsId,
+        message: `Task Statement "${tsId}" has only ${count} active item(s) across the bank (editorial target >= ${EDITORIAL_MIN_ITEMS_PER_TASK_STATEMENT})`,
+        detail: { taskStatementId: tsId, itemCount: count, minimumTarget: EDITORIAL_MIN_ITEMS_PER_TASK_STATEMENT },
+      });
+    }
+  }
+
+  const topicTestItemsCount = loaded.topicTests.reduce(
+    (sum, tt) => sum + tt.items.filter((i) => i.status === 'active').length,
+    0
+  );
+  const mockExamItemsCount = loaded.mockExams.reduce(
+    (sum, m) =>
+      sum + m.scenarios.reduce((sSum, s) => sSum + s.items.filter((i) => i.status === 'active').length, 0),
+    0
+  );
+
+  const mockDomainSplits: Record<string, Record<'d1' | 'd2' | 'd3' | 'd4' | 'd5', number>> = {};
+  for (const mock of loaded.mockExams) {
+    const split: Record<'d1' | 'd2' | 'd3' | 'd4' | 'd5', number> = {
+      d1: 0,
+      d2: 0,
+      d3: 0,
+      d4: 0,
+      d5: 0,
+    };
+    for (const scen of mock.scenarios) {
+      for (const item of scen.items) {
+        if (item.status !== 'active') continue;
+        const d = `d${item.primary_task_statement_id.split('.')[0]}` as keyof typeof split;
+        if (d in split) split[d] += 1;
+      }
+    }
+    mockDomainSplits[mock.form_id] = split;
+  }
+
+  const summary: DraftPrQaSummary = {
+    syllabusScope: loaded.syllabus.syllabus_scope,
+    examDomains: loaded.syllabus.exam_domains.length,
+    taskStatements: loaded.syllabus.task_statements.length,
+    topics: loaded.syllabus.topics.length,
+    lessons: loaded.lessons.length,
+    widgetAssets: totalWidgetAssets,
+    topicTests: loaded.topicTests.length,
+    topicTestItems: topicTestItemsCount,
+    mockExams: loaded.mockExams.length,
+    scenarios: loaded.mockExams.reduce((sum, m) => sum + m.scenarios.length, 0),
+    mockExamItems: mockExamItemsCount,
+    totalItems: topicTestItemsCount + mockExamItemsCount,
+    widgetDryRunsExecuted,
+    sampleFingerprintsChecked: sampleFingerprints.length,
+    blockerCount: blockers.length,
+    warningCount: warnings.length,
+    manifestHash: loaded.manifestHash,
+    mockDomainSplits,
+  };
+
+  return {
+    ok: blockers.length === 0,
+    evaluatedAt: new Date().toISOString(),
+    publicDir: options?.publicDir ?? '',
+    ...(options?.privateDir ? { privateDir: options.privateDir } : {}),
+    summary,
+    blockers,
+    warnings,
+    adjudicationFlags: {
+      nearDuplicates: dupScan.nearDuplicates,
+      section17BoundaryFlags,
+    },
+  };
+}
+
+/**
+ * Resolves Exam Guide v1.2 sample fingerprints from explicit options, manifest reference,
+ * or default private-dir path (`fingerprints/exam-guide-v1.2-samples.yaml` / `.json`).
+ */
+export async function resolveSampleFingerprints(options: {
+  publicDir: string;
+  privateDir?: string;
+  fingerprintsFile?: string;
+  manifestFingerprints?: string;
+  sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
+}): Promise<SampleQuestionFingerprint[]> {
+  const combined: SampleQuestionFingerprint[] = [...(options.sampleFingerprints ?? [])];
+
+  const loadStrictlyContainedFile = async (
+    allowedRoots: string[],
+    rawTarget: string,
+    label: string,
+    required: boolean
+  ): Promise<boolean> => {
+    assertRelativePathHasNoEscape(rawTarget, label);
+    const resolvedTarget = path.resolve(rawTarget);
+    if (!(await fileExists(resolvedTarget))) {
+      if (required) {
+        throw new ContentValidationError(`Sample fingerprints file not found: ${resolvedTarget}`);
+      }
+      return false;
+    }
+
+    let lastContainmentError: unknown = null;
+    for (const root of allowedRoots) {
+      try {
+        const realRoot = await fs.realpath(path.resolve(root));
+        const realTarget = await fs.realpath(resolvedTarget);
+        const rel = path.relative(realRoot, realTarget);
+        if (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)) {
+          const loaded = await loadSampleFingerprintsFile(realTarget);
+          combined.push(...loaded);
+          return true;
+        }
+      } catch (err) {
+        lastContainmentError = err;
+      }
+    }
+
+    throw new ContentValidationError(
+      `Path containment violation for ${label}: "${rawTarget}" resolves outside allowed content root(s)${
+        lastContainmentError instanceof Error ? ` (${lastContainmentError.message})` : ''
+      }`
+    );
+  };
+
+  const allowedRoots = [
+    ...(options.privateDir ? [options.privateDir] : []),
+    options.publicDir,
+  ];
+
+  if (options.fingerprintsFile) {
+    // Allow explicit CLI --fingerprints-file strictly inside privateDir or publicDir
+    // (or cwd when a relative path inside cwd is provided and no privateDir restricts it)
+    const cliRoots = options.privateDir
+      ? [options.privateDir, options.publicDir]
+      : [options.publicDir, process.cwd()];
+    await loadStrictlyContainedFile(cliRoots, options.fingerprintsFile, '--fingerprints-file', true);
+    return combined;
+  }
+
+  if (options.sampleFingerprints !== undefined) {
+    return combined;
+  }
+
+  if (options.manifestFingerprints) {
+    const rel = options.manifestFingerprints;
+    if (rel.startsWith('private:')) {
+      if (!options.privateDir) {
+        throw new ContentValidationError(
+          `Manifest references private fingerprints "${rel}" but no --private-dir was provided`
+        );
+      }
+      const stripped = rel.slice('private:'.length);
+      const contained = await assertPathStrictlyContained(
+        options.privateDir,
+        stripped,
+        'manifest.fingerprints'
+      );
+      combined.push(...(await loadSampleFingerprintsFile(contained)));
+      return combined;
+    }
+    if (options.privateDir) {
+      const privCandidate = path.resolve(options.privateDir, rel);
+      if (await fileExists(privCandidate)) {
+        const contained = await assertPathStrictlyContained(
+          options.privateDir,
+          rel,
+          'manifest.fingerprints'
+        );
+        combined.push(...(await loadSampleFingerprintsFile(contained)));
+        return combined;
+      }
+    }
+    const contained = await assertPathStrictlyContained(
+      options.publicDir,
+      rel,
+      'manifest.fingerprints'
+    );
+    combined.push(...(await loadSampleFingerprintsFile(contained)));
+    return combined;
+  }
+
+  // Auto-discover standard private fingerprints path if present (strictly contained in privateDir)
+  if (options.privateDir) {
+    for (const relName of [
+      path.join('fingerprints', 'exam-guide-v1.2-samples.yaml'),
+      path.join('fingerprints', 'exam-guide-v1.2-samples.json'),
+    ]) {
+      const candidate = path.resolve(options.privateDir, relName);
+      if (await fileExists(candidate)) {
+        const contained = await assertPathStrictlyContained(
+          options.privateDir,
+          relName,
+          relName
+        );
+        combined.push(...(await loadSampleFingerprintsFile(contained)));
+        return combined;
+      }
+    }
+  }
+
+  void allowedRoots;
+  return combined;
+}
+
+/**
+ * Full Draft PR deterministic QA entry point (`pnpm content:cli validate`).
+ * Runs fast without requiring human approvals yet; catches schema/YAML/loader issues
+ * cleanly into structured `blockers` so callers receive actionable JSON & Markdown reports.
+ */
+export async function validateContentRelease(
+  options: ValidateContentReleaseOptions
+): Promise<DraftPrQaReport> {
+  let publicDir = options.publicDir;
+  let privateDir = options.privateDir;
+
+  let loaded: LoadedContentRelease;
+  try {
+    assertRelativePathHasNoEscape(options.publicDir, '--public-dir');
+    if (options.privateDir) {
+      assertRelativePathHasNoEscape(options.privateDir, '--private-dir');
+    }
+    publicDir = path.resolve(options.publicDir);
+    privateDir = options.privateDir ? path.resolve(options.privateDir) : undefined;
+    loaded = await loadContentRelease({
+      dir: publicDir,
+      privateDir,
+      requireApprovals: false,
+    });
+  } catch (err) {
+    const blockers: QaFinding[] = [];
+    if (err instanceof ContentValidationError) {
+      if (err.issues.length > 0) {
+        for (const issue of err.issues) {
+          blockers.push(classifyLoaderIssue(issue));
+        }
+      } else {
+        blockers.push(classifyLoaderIssue(err.message));
+      }
+    } else {
+      blockers.push({
+        code: 'SCHEMA_VALIDATION_ERROR',
+        severity: 'blocker',
+        category: 'schema',
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
+
+    return {
+      ok: false,
+      evaluatedAt: new Date().toISOString(),
+      publicDir,
+      ...(privateDir ? { privateDir } : {}),
+      summary: {
+        syllabusScope: 'unknown',
+        examDomains: 0,
+        taskStatements: 0,
+        topics: 0,
+        lessons: 0,
+        widgetAssets: 0,
+        topicTests: 0,
+        topicTestItems: 0,
+        mockExams: 0,
+        scenarios: 0,
+        mockExamItems: 0,
+        totalItems: 0,
+        widgetDryRunsExecuted: 0,
+        sampleFingerprintsChecked: options.sampleFingerprints?.length ?? 0,
+        blockerCount: blockers.length,
+        warningCount: 0,
+      },
+      blockers,
+      warnings: [],
+      adjudicationFlags: {
+        nearDuplicates: [],
+        section17BoundaryFlags: [],
+      },
+    };
+  }
+
+  let sampleFingerprints: SampleQuestionFingerprint[];
+  try {
+    sampleFingerprints = await resolveSampleFingerprints({
+      publicDir,
+      privateDir,
+      fingerprintsFile: options.fingerprintsFile,
+      manifestFingerprints: loaded.manifest.fingerprints,
+      sampleFingerprints: options.sampleFingerprints,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      ok: false,
+      evaluatedAt: new Date().toISOString(),
+      publicDir,
+      ...(privateDir ? { privateDir } : {}),
+      summary: {
+        syllabusScope: loaded.syllabus.syllabus_scope,
+        examDomains: loaded.syllabus.exam_domains.length,
+        taskStatements: loaded.syllabus.task_statements.length,
+        topics: loaded.syllabus.topics.length,
+        lessons: loaded.lessons.length,
+        widgetAssets: loaded.lessons.reduce((sum, l) => sum + l.assets.length, 0),
+        topicTests: loaded.topicTests.length,
+        topicTestItems: loaded.topicTests.reduce((sum, t) => sum + t.items.length, 0),
+        mockExams: loaded.mockExams.length,
+        scenarios: loaded.mockExams.reduce((sum, m) => sum + m.scenarios.length, 0),
+        mockExamItems: loaded.mockExams.reduce(
+          (sum, m) => sum + m.scenarios.reduce((sSum, s) => sSum + s.items.length, 0),
+          0
+        ),
+        totalItems: loaded.itemHashes.size,
+        widgetDryRunsExecuted: 0,
+        sampleFingerprintsChecked: 0,
+        blockerCount: 1,
+        warningCount: 0,
+      },
+      blockers: [
+        {
+          code: 'FINGERPRINTS_LOAD_ERROR',
+          severity: 'blocker',
+          category: 'exam_guide_sample',
+          message: msg,
+        },
+      ],
+      warnings: [],
+      adjudicationFlags: {
+        nearDuplicates: [],
+        section17BoundaryFlags: [],
+      },
+    };
+  }
+
+  return runDraftPrQaOnLoadedRelease(loaded, {
+    publicDir,
+    privateDir,
+    sampleFingerprints,
+    nearDuplicateThreshold: options.nearDuplicateThreshold,
+    releaseMode: options.releaseMode,
+  });
+}

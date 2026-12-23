@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { runContentCli } from '../src/lib/content/release-cli';
+import { toSafeAggregateReleaseGatesReport } from '../src/lib/content/qa/safe-aggregate';
+import { ReleaseGateError, runContentCliDetailed } from '../src/lib/content/release-cli';
 
 function loadDotEnvDefaults(): void {
   const envPath = path.resolve(process.cwd(), '.env');
@@ -17,13 +18,43 @@ function loadDotEnvDefaults(): void {
   }
 }
 
+const safeAggregateRequested =
+  process.argv.includes('--safe-aggregate-only') ||
+  (process.argv[2] === 'validate' && process.argv.includes('--private-dir'));
+
 async function main() {
   loadDotEnvDefaults();
-  const result = await runContentCli(process.argv.slice(2));
-  console.log(JSON.stringify(result));
+  const result = await runContentCliDetailed(process.argv.slice(2));
+  console.log(result.output);
+  if (result.exitCode !== 0) {
+    process.exit(result.exitCode);
+  }
 }
 
 main().catch((err) => {
-  console.error('Content CLI failed:', err instanceof Error ? err.message : String(err));
+  if (safeAggregateRequested) {
+    if (err instanceof ReleaseGateError) {
+      console.log(JSON.stringify(toSafeAggregateReleaseGatesReport(err.report), null, 2));
+    } else {
+      console.log(
+        JSON.stringify(
+          {
+            mode: 'safe_aggregate_only',
+            ok: false,
+            errorCode: 'CLI_EXECUTION_FAILED',
+          },
+          null,
+          2
+        )
+      );
+    }
+    process.exit(1);
+  }
+
+  if (err instanceof ReleaseGateError) {
+    console.error(err.message);
+  } else {
+    console.error('Content CLI failed:', err instanceof Error ? err.message : String(err));
+  }
   process.exit(1);
 });
