@@ -17,7 +17,14 @@ import {
   isAllowedOfficialUrl,
   makeSafeExcerpt,
 } from '@/lib/lesson/citations';
+import type { ActiveAssessmentAttemptSummary } from '@/lib/assessments/types';
 import { getServerClock } from '@/lib/testing/adapters';
+import {
+  expireStaleTutorTurnsInTx,
+  getActiveAssessmentAttemptInTx,
+  runLazyAttemptExpiryHookInTx,
+  withLearnerSerializationLock,
+} from './learner-lock';
 import { dbQuery, withTransaction } from './pool';
 
 export const DEFAULT_TURN_LEASE_MS = 150_000;
@@ -711,6 +718,11 @@ export type AdmitTurnResult =
   | { admitted: true; turn: TurnSummaryDTO }
   | {
       admitted: false;
+      reason: 'ASSESSMENT_LOCK_ACTIVE';
+      activeAttempt: ActiveAssessmentAttemptSummary;
+    }
+  | {
+      admitted: false;
       reason: 'TURN_LOCK_CONFLICT' | 'LOGICAL_TURN_ALREADY_COMPLETED';
       existingTurn: TurnSummaryDTO;
     };
@@ -726,22 +738,20 @@ export async function admitTutorTurn(params: {
   const now = getServerClock().now();
   const leaseExpiresAt = new Date(now.getTime() + (params.leaseDurationMs ?? DEFAULT_TURN_LEASE_MS));
 
-  return withTransaction(async (client) => {
-    // Serialize turn admission on the learner row in a short transaction (ADR-0005)
-    await client.query(`SELECT id FROM learners WHERE id = $1 FOR UPDATE`, [params.learnerId]);
-
+  return withLearnerSerializationLock(params.learnerId, async (client) => {
     // Expire any stale running turns whose lease has passed according to server clock
-    await client.query(
-      `UPDATE turns
-          SET status = 'failed',
-              finish_reason = 'lease_expired',
-              generation = generation + 1,
-              updated_at = $2
-        WHERE learner_id = $1
-          AND status = 'running'
-          AND lease_expires_at <= $2`,
-      [params.learnerId, now]
-    );
+    await expireStaleTutorTurnsInTx(client, params.learnerId, now);
+
+    // Run lazy expiry hook (#35) and enforce global unassisted assessment lock atomically
+    await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
+    const activeAttempt = await getActiveAssessmentAttemptInTx(client, params.learnerId, now);
+    if (activeAttempt) {
+      return {
+        admitted: false,
+        reason: 'ASSESSMENT_LOCK_ACTIVE',
+        activeAttempt,
+      };
+    }
 
     // Check if another active turn is still running for this learner
     const runningRes = await client.query<RawTurnRow>(

@@ -11,6 +11,10 @@ import { getActiveReleasePair } from '@/lib/content/projections';
 import type { TutorRequestBody } from '@/lib/contracts';
 import { runTutorTurn } from '@/lib/ai/tutor-agent';
 import { runProductionTutorTurn } from '@/lib/ai/tutor-turn-engine';
+import {
+  assertNoActiveAssessmentLock,
+  buildAssessmentLockErrorPayload,
+} from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import {
   acquireTurnLock,
@@ -70,6 +74,12 @@ export async function POST(request: Request) {
   const learner = await resolveAuthenticatedLearner(request);
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // Enforce global unassisted assessment lock across all Tutor requests (ADR-0001, ADR-0005)
+  const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+  if (!lockCheck.ok) {
+    return NextResponse.json(lockCheck.payload, { status: 403 });
   }
 
   let rawBody: unknown;
@@ -151,6 +161,12 @@ export async function POST(request: Request) {
     });
 
     if (!admission.admitted) {
+      if (admission.reason === 'ASSESSMENT_LOCK_ACTIVE') {
+        return NextResponse.json(
+          buildAssessmentLockErrorPayload(admission.activeAttempt),
+          { status: 403 }
+        );
+      }
       if (admission.reason === 'LOGICAL_TURN_ALREADY_COMPLETED') {
         return NextResponse.json(
           {

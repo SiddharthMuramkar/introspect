@@ -17,6 +17,7 @@ import {
   extractSurfaceState,
 } from '@/lib/a2ui/server-compiler';
 import { executeAtomicSurfaceRpc } from '@/lib/a2ui/surface-store';
+import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import {
   findSubmission,
   getSessionForUser,
@@ -61,6 +62,11 @@ export async function POST(request: Request) {
   const learner = await resolveAuthenticatedLearner(request);
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+  if (!lockCheck.ok) {
+    return NextResponse.json(lockCheck.payload, { status: 403 });
   }
 
   let rawBody: unknown;

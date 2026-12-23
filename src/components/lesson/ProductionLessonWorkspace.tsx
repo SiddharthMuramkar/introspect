@@ -42,7 +42,12 @@ import {
   WidgetCallbacksContext,
   type WidgetCallbacksValue,
 } from '@/components/a2ui/ccaf-catalog-react';
+import type {
+  ActiveAssessmentAttemptSummary,
+  AssessmentGateStatusDTO,
+} from '@/lib/assessments/types';
 import { TopNav } from '@/components/chrome/TopNav';
+import { AssessmentLockBanner } from './AssessmentLockBanner';
 import { CitationText } from './CitationText';
 import { SOURCE_CARD_ID, SourceCard } from './SourceCard';
 
@@ -321,6 +326,9 @@ export function ProductionLessonWorkspace({
 
   // Live streaming & fallback banners
   const [composerInput, setComposerInput] = useState('');
+  const [assessmentLock, setAssessmentLock] =
+    useState<ActiveAssessmentAttemptSummary | null>(null);
+  const [checkingLock, setCheckingLock] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [stillWorking, setStillWorking] = useState(false);
   const [streamingAssistantText, setStreamingAssistantText] = useState('');
@@ -494,6 +502,64 @@ export function ProductionLessonWorkspace({
     [lessonId, hydrateFromSession]
   );
 
+  const extractAssessmentLockFrom403 = useCallback(
+    (body: Record<string, unknown> | null): ActiveAssessmentAttemptSummary | null => {
+      if (!body || body.error !== 'assessment_lock_active') return null;
+      if (typeof body.attemptId !== 'string' || typeof body.resumeUrl !== 'string') return null;
+      return {
+        attemptId: body.attemptId,
+        formId: typeof body.formId === 'string' ? body.formId : '',
+        formKind: body.formKind === 'mock_exam' ? 'mock_exam' : 'topic_test',
+        topicId: typeof body.topicId === 'string' ? body.topicId : null,
+        title: typeof body.title === 'string' ? body.title : 'Active assessment',
+        resumeUrl: body.resumeUrl,
+        startedAt: new Date().toISOString(),
+        expiresAt: null,
+        remainingSeconds: null,
+      };
+    },
+    []
+  );
+
+  const checkAssessmentLockStatus = useCallback(async () => {
+    setCheckingLock(true);
+    try {
+      const res = await fetch('/api/assessments/gate-status', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      if (!res.ok) return;
+      const status = (await res.json()) as AssessmentGateStatusDTO;
+      setAssessmentLock(status.activeAttempt ?? null);
+    } catch {
+      // Ignore transient network errors; existing banner/draft stays intact
+    } finally {
+      setCheckingLock(false);
+    }
+  }, []);
+
+  // Re-check assessment lock on mount, window focus, and tab visibility return so the banner
+  // clears automatically once an attempt closes in another tab!
+  useEffect(() => {
+    void checkAssessmentLockStatus();
+
+    const onFocus = () => {
+      void checkAssessmentLockStatus();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void checkAssessmentLockStatus();
+      }
+    };
+
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [checkAssessmentLockStatus]);
+
   useEffect(() => {
     void fetchSession(false);
     return () => {
@@ -607,6 +673,16 @@ export function ProductionLessonWorkspace({
           return;
         }
 
+        if (res.status === 403) {
+          const errBody = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+          const lockInfo = extractAssessmentLockFrom403(errBody);
+          if (lockInfo) {
+            setAssessmentLock(lockInfo);
+          }
+          // Preserve dirtyDraftOverlay and localStorage draft completely intact!
+          return;
+        }
+
         if (res.status === 409) {
           const conflictBody = (await res.json()) as SurfaceStatePatchResponse;
           const serverRev = conflictBody.currentRevision ?? conflictBody.revision;
@@ -662,7 +738,7 @@ export function ProductionLessonWorkspace({
         // Keep local draft intact in browser storage for retry
       }
     },
-    []
+    [extractAssessmentLockFrom403]
   );
 
   // Flush dirty drafts via `fetch(..., { keepalive: true })` on visibilitychange (hidden) & pagehide
@@ -838,8 +914,15 @@ export function ProductionLessonWorkspace({
         }),
       });
       const body = (await res.json().catch(() => null)) as
-        | (RpcResponse & { error?: string })
+        | (RpcResponse & { error?: string } & Record<string, unknown>)
         | null;
+      if (res.status === 403) {
+        const lockInfo = extractAssessmentLockFrom403(body);
+        if (lockInfo) {
+          setAssessmentLock(lockInfo);
+          throw new Error('Assessment lock active: finish or abandon your active assessment first.');
+        }
+      }
       if (!res.ok || !body?.ok) {
         throw new Error(body?.error || `RPC failed (${res.status})`);
       }
@@ -853,7 +936,7 @@ export function ProductionLessonWorkspace({
       };
       return body;
     },
-    []
+    [extractAssessmentLockFrom403]
   );
 
   const handleStepSimulation = useCallback(
@@ -1000,7 +1083,23 @@ export function ProductionLessonWorkspace({
         }
 
         if (!res.ok) {
-          const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
+          const errJson = (await res.json().catch(() => null)) as
+            | ({ error?: string } & Record<string, unknown>)
+            | null;
+          if (res.status === 403) {
+            const lockInfo = extractAssessmentLockFrom403(errJson);
+            if (lockInfo) {
+              setAssessmentLock(lockInfo);
+              // Preserve unsaved local draft cleanly without showing a destructive error
+              if (optimisticUserMsg) {
+                setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg!.id));
+                if (params.userText) {
+                  setComposerInput((prev) => (prev.trim().length > 0 ? prev : params.userText!));
+                }
+              }
+              return;
+            }
+          }
           throw new Error(errJson?.error || `Tutor request failed (${res.status})`);
         }
 
@@ -1102,13 +1201,20 @@ export function ProductionLessonWorkspace({
         setIsStreaming(false);
       }
     },
-    [sessionId, isStreaming, stillWorkingDelayMs, clearStillWorkingTimer, fetchSession]
+    [
+      sessionId,
+      isStreaming,
+      stillWorkingDelayMs,
+      clearStillWorkingTimer,
+      fetchSession,
+      extractAssessmentLockFrom403,
+    ]
   );
 
   const handleSendMessage = useCallback(
     (overrideText?: string, extra?: { submissionId?: string; widgetEvent?: WidgetActionEvent }) => {
       const trimmed = (overrideText ?? composerInput).trim();
-      if (!trimmed || isStreaming || !sessionId) return;
+      if (!trimmed || isStreaming || !sessionId || assessmentLock) return;
       if (!overrideText) setComposerInput('');
       void executeTutorTurn({
         userText: trimmed,
@@ -1118,7 +1224,7 @@ export function ProductionLessonWorkspace({
         widgetEvent: extra?.widgetEvent,
       });
     },
-    [composerInput, isStreaming, sessionId, executeTutorTurn]
+    [composerInput, isStreaming, sessionId, assessmentLock, executeTutorTurn]
   );
 
   const handleAskTutorAboutElement = useCallback(
@@ -1541,6 +1647,7 @@ export function ProductionLessonWorkspace({
                     <button
                       key={prompt}
                       type="button"
+                      disabled={Boolean(assessmentLock) || isStreaming}
                       onClick={() => handleSendMessage(prompt)}
                       className="btn-secondary text-left"
                     >
@@ -1673,6 +1780,7 @@ export function ProductionLessonWorkspace({
                 </p>
                 <button
                   type="button"
+                  disabled={Boolean(assessmentLock) || isStreaming}
                   onClick={handleRetryIncomplete}
                   className="btn-secondary mt-3"
                   data-testid="retry-reply-button"
@@ -1736,7 +1844,7 @@ export function ProductionLessonWorkspace({
           ) : (
             <button
               type="submit"
-              disabled={!composerInput.trim() || !sessionId}
+              disabled={!composerInput.trim() || !sessionId || Boolean(assessmentLock)}
               className="btn-primary"
               data-testid="tutor-send-button"
             >
@@ -1841,6 +1949,15 @@ export function ProductionLessonWorkspace({
         <div className="shrink-0">
           <TopNav learnerEmail={learnerEmail} />
         </div>
+
+        {/* Calm Cross-Tab Assessment Lock Banner (auto-clears on focus when attempt ends) */}
+        {assessmentLock && (
+          <AssessmentLockBanner
+            lock={assessmentLock}
+            checking={checkingLock}
+            onCheckAgain={() => void checkAssessmentLockStatus()}
+          />
+        )}
 
         {/* Mobile Tutor | Stage Switcher (ONLY rendered once Stage opens, strictly < lg) */}
         {!loading && !sessionError && hasStage && (
