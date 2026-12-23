@@ -1,0 +1,77 @@
+asset_id: asset_d3_t2_l1_skill_fork_diagram
+lesson_id: topic-3-2-lesson-1
+widget_kind: architecture_diagram
+title: "Progressive Disclosure & context: fork Skill Execution"
+subtitle: "How SKILL.md frontmatter keeps main context lean while enforcing allowed-tools in a forked subagent"
+layout: dag_lr
+task_statement_ids:
+  - "3.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Walk the learner from the Main Session through lightweight skill metadata discovery, into the
+  forked subagent isolated by `context: fork`, through the `allowed-tools` policy gate, and back
+  to the main session with a compact findings summary.
+nodes:
+  - id: main_session
+    label: "Main Claude Code Session"
+    role: agent
+    detail: "Sees only compact skill names & descriptions at startup; invokes /schema-audit or delegates on demand."
+  - id: skill_registry
+    label: "SKILL.md Frontmatter Loader"
+    role: policy
+    detail: "Reads name, description, context: fork, allowed-tools, and disable-model-invocation before loading full instructions."
+  - id: forked_subagent
+    label: "Forked Skill Subagent (context: fork)"
+    role: agent
+    detail: "Runs the full SKILL.md playbook and companion scripts in an isolated transcript so raw logs stay off the main thread."
+  - id: tool_policy_gate
+    label: "allowed-tools Policy Boundary"
+    role: hook
+    detail: "Permits only Read, Grep, and Glob during audit; blocks Edit, Write, and mutating Bash commands."
+  - id: readonly_tools
+    label: "Read-Only Codebase Inspection"
+    role: tool
+    detail: "Scans dozens of schema and migration files across the repository without mutating state."
+  - id: summary_return
+    label: "Synthesized Audit Summary"
+    role: user
+    detail: "Returns a compact structured report to the main session while discarding verbose intermediate tool output."
+edges:
+  - from: main_session
+    to: skill_registry
+    label: "Invoke /schema-audit $ARGUMENTS"
+    kind: data
+  - from: skill_registry
+    to: forked_subagent
+    label: "Spawn isolated subagent (context: fork)"
+    kind: allow
+  - from: forked_subagent
+    to: tool_policy_gate
+    label: "Request tool calls"
+    kind: data
+  - from: tool_policy_gate
+    to: readonly_tools
+    label: "Allow Read / Grep / Glob"
+    kind: allow
+  - from: tool_policy_gate
+    to: forked_subagent
+    label: "Deny Edit / Write / Bash"
+    kind: deny
+  - from: readonly_tools
+    to: forked_subagent
+    label: "Raw file contents & matches"
+    kind: normalize
+  - from: forked_subagent
+    to: summary_return
+    label: "Return concise findings only"
+    kind: data
+  - from: summary_return
+    to: main_session
+    label: "Keep parent context clean"
+    kind: allow

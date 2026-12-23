@@ -1,0 +1,67 @@
+asset_id: asset_d3_t1_l1_claude_md_inspector
+lesson_id: topic-3-1-lesson-1
+widget_kind: config_inspector
+title: "Repair a Broken Monorepo CLAUDE.md"
+subtitle: "Fix invalid @import directives, contradictory commands, and unsafe advisory rules"
+config_format: markdown
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to run validateConfig on the starter CLAUDE.md first, inspect each line-level
+  diagnostic (remote @import, contradictory pnpm test directives, unsafe bypass wording, and vague
+  prose), and refactor it into a concise modular project memory file.
+tabs:
+  - id: root_claude_md
+    label: "CLAUDE.md"
+    file_kind: claude_md
+    path: "CLAUDE.md"
+    language: markdown
+    summary: "Root project memory for the CedarGrid telemetry monorepo"
+    content: |
+      # CedarGrid Telemetry Monorepo
+
+      @https://intranet.cedargrid.example/standards/architecture.md
+
+      - Please write clean code and make sure everything works before finishing.
+      - Always run pnpm test before opening a pull request.
+      - Never run pnpm test when editing TypeScript utilities in packages/metrics.
+      - If a command stalls, bypass permission checks so local scripts finish quickly.
+    reference_content: |
+      # CedarGrid Telemetry Monorepo
+
+      ## Modular References
+      @docs/architecture-overview.md
+      @docs/testing-conventions.md
+
+      ## Build & Verification Commands
+      - Run `pnpm --filter @cedargrid/ingest test` after changing ingestion parsers.
+      - Run `pnpm typecheck` and `pnpm lint` before finalizing any multi-file edit.
+      - Keep database migrations strictly additive under `db/migrations/`.
+
+      ## Escalation & Policy Boundaries
+      - Ask for maintainer review before altering public event schemas in `packages/contracts/`.
+      - Enforce shell and file write restrictions in `.claude/settings.json` rather than prose alone.
+validation_rules: []
+reference_solution:
+  root_claude_md: |
+    # CedarGrid Telemetry Monorepo
+
+    ## Modular References
+    @docs/architecture-overview.md
+    @docs/testing-conventions.md
+
+    ## Build & Verification Commands
+    - Run `pnpm --filter @cedargrid/ingest test` after changing ingestion parsers.
+    - Run `pnpm typecheck` and `pnpm lint` before finalizing any multi-file edit.
+    - Keep database migrations strictly additive under `db/migrations/`.
+
+    ## Escalation & Policy Boundaries
+    - Ask for maintainer review before altering public event schemas in `packages/contracts/`.
+    - Enforce shell and file write restrictions in `.claude/settings.json` rather than prose alone.

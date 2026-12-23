@@ -1,0 +1,61 @@
+asset_id: asset_d3_t4_l2_review_md_inspector
+lesson_id: topic-3-4-lesson-2
+widget_kind: config_inspector
+title: "Upgrade a Noisy REVIEW.md to High-Signal PR Criteria"
+subtitle: "Add blocking severity definitions, explicit skip boundaries, and false-positive guardrails"
+config_format: markdown
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to run validateConfig on the noisy starter REVIEW.md, observe the missing
+  severity error and scope/false-positive/noise warnings, and replace it with a crisp high-signal
+  REVIEW.md contract.
+tabs:
+  - id: repo_review_md
+    label: "REVIEW.md"
+    file_kind: review_md
+    path: "REVIEW.md"
+    language: markdown
+    summary: "Automated PR code review specification for Solstice Analytics"
+    content: |
+      # Solstice Analytics Pull Request Review
+
+      - Flag every possible issue you see across all changed files.
+      - Comment on formatting and whitespace style nits so code stays consistent.
+      - Leave helpful suggestions whenever you think something could be refactored differently.
+    reference_content: |
+      # Solstice Analytics Pull Request Review
+
+      ## Severity Criteria
+      - **Blocking (must-fix):** Security vulnerabilities (injection, broken access checks, secret exposure), data-loss risks, concurrency races, unhandled error paths, and backward-incompatible API or database migration breaks.
+      - **Advisory (non-blocking):** Maintainability improvements or minor readability suggestions that do not affect correctness or safety.
+
+      ## Review Scope Boundaries
+      - **Always check:** `services/query-engine/`, `services/billing/`, and `db/migrations/`.
+      - **Out-of-scope / skip:** Auto-generated OpenAPI clients under `packages/generated/`, lockfiles (`pnpm-lock.yaml`), and snapshot fixture files.
+
+      ## False-Positive Guardrails
+      - Only report high-confidence defects backed by evidence directly traceable to the diff and referenced callers.
+      - Do not flag formatting, import ordering, or style nits already enforced by Prettier and ESLint in CI.
+      - Verify before flagging missing validation whether an upstream schema boundary already enforces the invariant.
+validation_rules: []
+reference_solution:
+  repo_review_md: |
+    # Solstice Analytics Pull Request Review
+
+    ## Severity Criteria
+    - **Blocking (must-fix):** Security vulnerabilities (injection, broken access checks, secret exposure), data-loss risks, concurrency races, unhandled error paths, and backward-incompatible API or database migration breaks.
+    - **Advisory (non-blocking):** Maintainability improvements or minor readability suggestions that do not affect correctness or safety.
+
+    ## Review Scope Boundaries
+    - **Always check:** `services/query-engine/`, `services/billing/`, and `db/migrations/`.
+    - **Out-of-scope / skip:** Auto-generated OpenAPI clients under `packages/generated/`, lockfiles (`pnpm-lock.yaml`), and snapshot fixture files.
+
+    ## False-Positive Guardrails
+    - Only report high-confidence defects backed by evidence directly traceable to the diff and referenced callers.
+    - Do not flag formatting, import ordering, or style nits already enforced by Prettier and ESLint in CI.
+    - Verify before flagging missing validation whether an upstream schema boundary already enforces the invariant.

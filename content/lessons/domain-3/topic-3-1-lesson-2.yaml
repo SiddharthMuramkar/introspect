@@ -1,0 +1,86 @@
+lesson_id: topic-3-1-lesson-2
+topic_id: topic-3-1
+title: "Topic 3.1 · Lesson 2: Path-Specific Rules Under .claude/rules/ & Glob Scoping"
+slug: topic-3-1-lesson-2-path-specific-rules
+display_order: 2
+is_lab: false
+learning_goal: >
+  Author modular .claude/rules/*.md files with valid YAML `paths:` glob frontmatter so
+  specialized engineering standards load conditionally only when Claude edits matching paths,
+  keeping baseline session context lean and relevant.
+summary: >
+  Teaches conditional context loading with .claude/rules/, exact YAML `paths:` array syntax,
+  glob precision and brace expansion, unconditional vs path-scoped rules, and when to prefer
+  .claude/rules/ over root or subdirectory CLAUDE.md files.
+task_statement_ids:
+  - "3.3"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_embeddings_vectordb
+    guidance: >
+      Keep conditional rule loading focused on deterministic path glob matching in .claude/rules/
+      rather than semantic retrieval pipelines.
+
+widget_asset_ids:
+  - asset_d3_t1_l2_rules_md_inspector
+  - asset_d3_t1_l2_rules_check
+
+teaching_beats:
+  - beat_id: beat_1_conditional_context
+    title: "Conditional Context Loading with .claude/rules/"
+    target_concept: >
+      Splitting domain-specific standards (SQL migrations, REST handlers, React accessibility)
+      into separate Markdown files under .claude/rules/ with `paths:` frontmatter ensures Claude
+      loads those instructions only when working on matching files instead of bloating every session.
+    exam_traps:
+      - "Copying SQL migration rules, test rules, and frontend rules into root CLAUDE.md where they consume tokens on unrelated tasks"
+    check_goal: "Learner explains how path-scoped rules preserve context budget while activating automatically on matching edits."
+    asset_ids:
+      - asset_d3_t1_l2_rules_md_inspector
+
+  - beat_id: beat_2_yaml_paths_frontmatter
+    title: "Exact YAML Frontmatter Syntax (`paths:` vs. `globs:`)"
+    target_concept: >
+      Claude Code expects a YAML frontmatter block delimited by `---` containing `paths:` as an
+      array of quoted relative glob strings (e.g., `paths: ["services/billing/**/*.ts"]`); omitting
+      `paths:` makes the rule load unconditionally alongside CLAUDE.md.
+    exam_traps:
+      - "Writing `globs:` instead of `paths:`, or supplying a bare scalar string instead of a YAML array"
+      - "Forgetting quotes around YAML glob patterns starting with `*` or containing `{ts,tsx}` brace groups"
+    check_goal: "Learner diagnoses and fixes invalid frontmatter keys, unclosed delimiters, and scalar path entries."
+    asset_ids:
+      - asset_d3_t1_l2_rules_md_inspector
+      - asset_d3_t1_l2_rules_check
+
+  - beat_id: beat_3_glob_precision
+    title: "Writing Accurate, Portable Relative Globs"
+    target_concept: >
+      Use forward-slash repository-relative globs with balanced brace/bracket syntax such as
+      `src/api/**/*.{ts,tsx}` or `db/migrations/**/*.sql`; avoid leading slashes, Windows
+      backslashes, malformed wildcards (`***`), or overly broad catch-alls like `**/*`.
+    exam_traps:
+      - "Using `paths: [\"**/*\"]` on a specialized database rule, defeating conditional loading completely"
+    check_goal: "Learner narrows overly broad globs and corrects malformed patterns in ConfigInspector."
+    asset_ids:
+      - asset_d3_t1_l2_rules_md_inspector
+
+  - beat_id: beat_4_rules_vs_nested_claudemd
+    title: "Choosing .claude/rules/ vs. Subdirectory CLAUDE.md"
+    target_concept: >
+      Use `.claude/rules/` with `paths:` globs when a convention spans scattered directories or
+      specific file extensions (such as `**/*.spec.ts` or `services/*/migrations/*.sql`), and use
+      a subdirectory `CLAUDE.md` when instructions apply cohesively to one self-contained package.
+    exam_traps:
+      - "Duplicating the same test-file standard into 14 separate package CLAUDE.md files instead of one `.claude/rules/testing.md` rule"
+    check_goal: "Learner selects `.claude/rules/` for cross-cutting file patterns and nested CLAUDE.md for single-folder ownership."
+    asset_ids:
+      - asset_d3_t1_l2_rules_check

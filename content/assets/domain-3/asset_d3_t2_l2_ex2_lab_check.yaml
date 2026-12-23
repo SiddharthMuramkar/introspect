@@ -1,0 +1,73 @@
+asset_id: asset_d3_t2_l2_ex2_lab_check
+lesson_id: topic-3-2-lesson-2
+widget_kind: concept_check
+title: "Lab Check: Responsibility Split Across Modular Claude Code Configs"
+check_id: chk_d3_t2_l2_ex2_modular
+check_kind: single_choice
+task_statement_ids:
+  - "3.2"
+  - "3.1"
+  - "3.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+tutor_notes: >
+  Confirms the learner understands the exact division of labor between CLAUDE.md, .claude/rules/,
+  .claude/settings.json, and forked SKILL.md workflows after finishing Exercise 2.
+prompt_markdown: >
+  After refactoring the Meridian Ledger workspace, the team adds four new artifacts: (1) a global
+  `pnpm typecheck` command, (2) a SQL constraint needed only when editing `db/migrations/**/*.sql`,
+  (3) a hard ban on reading `.env.production`, and (4) an on-demand 12-step reconciliation audit
+  that scans 50 files and must not bloat the main session. Which mapping assigns every artifact to
+  its intended Claude Code mechanism?
+options:
+  - option_id: opt_7cy7jv4d
+    label: "(1) ./CLAUDE.md, (2) .claude/rules/ with `paths:`, (3) .claude/settings.json `permissions.deny`, (4) .claude/skills/ SKILL.md with `context: fork`"
+    detail: "Matches each concern to startup memory, conditional path rules, deterministic enforcement, and isolated on-demand skill execution."
+  - option_id: opt_kzgw6h4n
+    label: "(1) .claude/settings.json, (2) ./CLAUDE.md, (3) .claude/rules/ with `paths:`, (4) ~/.claude/CLAUDE.md"
+    detail: "Places advisory build commands in settings.json and security denials in advisory Markdown rules."
+  - option_id: opt_b5hrvwpp
+    label: "(1) CLAUDE.local.md, (2) .claude/skills/ SKILL.md, (3) ./CLAUDE.md uppercase rule, (4) .claude/rules/ with `paths: [\"**/*\"]`"
+    detail: "Relies on gitignored local memory for team commands and prose warnings for secret protection."
+  - option_id: opt_xg5d84zr
+    label: "(1) ./CLAUDE.md, (2) .claude/settings.json `permissions.ask`, (3) .claude/skills/ `allowed-tools`, (4) nested db/CLAUDE.md"
+    detail: "Conflates interactive permission prompts with conditional Markdown standards and forked skill isolation."
+server_only:
+  correct_option_ids:
+    - opt_7cy7jv4d
+  per_option_rationales:
+    opt_7cy7jv4d: >
+      Shared repo commands belong in ./CLAUDE.md, path-conditional SQL standards belong in
+      .claude/rules/*.md with `paths:`, hard file blocks require deterministic `permissions.deny`
+      in .claude/settings.json, and verbose on-demand audits belong in a forked SKILL.md.
+    opt_kzgw6h4n: >
+      settings.json configures deterministic permissions and hooks rather than build documentation,
+      and Markdown path rules cannot deterministically block secret file reads.
+    opt_b5hrvwpp: >
+      CLAUDE.local.md is gitignored (not shared), prose warnings in CLAUDE.md are advisory rather
+      than enforced, and a catch-all `**/*` path rule bloats every turn instead of isolating an audit.
+    opt_xg5d84zr: >
+      `permissions.ask` gates tool execution rather than injecting SQL conventions, and a nested
+      CLAUDE.md does not provide forked subagent execution for a 50-file audit workflow.
+  explanation_summary: >
+    Modular Claude Code architecture separates concerns cleanly: always-on team commands in
+    ./CLAUDE.md, path-scoped conventions in .claude/rules/, deterministic bans in settings.json
+    and hooks, and verbose on-demand playbooks in forked SKILL.md skills.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/settings"
+      scope_constraint: standard

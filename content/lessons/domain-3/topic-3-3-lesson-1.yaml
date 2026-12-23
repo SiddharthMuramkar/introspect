@@ -1,0 +1,84 @@
+lesson_id: topic-3-3-lesson-1
+topic_id: topic-3-3
+title: "Topic 3.3 · Lesson 1: Choosing Plan Mode vs. Direct Execution"
+slug: topic-3-3-lesson-1-plan-mode-vs-direct
+display_order: 1
+is_lab: false
+learning_goal: >
+  Decide reliably when to enter read-only Plan Mode for multi-file exploration, risk analysis,
+  and architectural alignment versus executing directly on narrow, well-specified code changes.
+summary: >
+  Explores how Plan Mode isolates codebase exploration from file writes, highlights concrete
+  signals for planning before editing, shows when direct execution saves turns on localized
+  tasks, and practices reviewing and refining a plan before committing changes.
+task_statement_ids:
+  - "3.4"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_vision_computer_use
+    guidance: >
+      Keep Plan Mode walkthroughs focused on repository exploration, architectural planning, and
+      code-edit safety rather than desktop UI inspection tools.
+
+widget_asset_ids:
+  - asset_d3_t3_l1_plan_mode_walkthrough
+  - asset_d3_t3_l1_plan_mode_check
+
+teaching_beats:
+  - beat_id: beat_1_plan_mode_readonly_boundary
+    title: "Read-Only Exploration Boundary in Plan Mode"
+    target_concept: >
+      Plan Mode restricts Claude Code to read-only codebase inspection (Read, Grep, Glob, and
+      read-only checks) while synthesizing a concrete step-by-step design, ensuring zero accidental
+      file mutations before the engineer approves the approach.
+    exam_traps:
+      - "Assuming Plan Mode merely asks Claude to write a summary while still permitting background Edit and Write calls"
+    check_goal: "Learner explains why Plan Mode eliminates partial broken edits during exploratory analysis."
+    asset_ids:
+      - asset_d3_t3_l1_plan_mode_walkthrough
+
+  - beat_id: beat_2_when_to_plan
+    title: "High-Signal Triggers for Plan Mode"
+    target_concept: >
+      Enter Plan Mode when modifying unfamiliar subsystems, coordinating edits across multiple
+      packages or shared interfaces, evaluating competing architectural tradeoffs, or resolving
+      ambiguous requirements whose blast radius is unclear.
+    exam_traps:
+      - "Jumping straight into direct execution on a cross-service contract refactor before mapping all callers and tests"
+    check_goal: "Learner selects Plan Mode for ambiguous cross-cutting changes in the walkthrough."
+    asset_ids:
+      - asset_d3_t3_l1_plan_mode_walkthrough
+      - asset_d3_t3_l1_plan_mode_check
+
+  - beat_id: beat_3_when_to_execute_directly
+    title: "When Direct Execution Is Faster and Safer"
+    target_concept: >
+      Use direct execution when the change is narrow, localized, and unambiguously specified—such
+      as fixing a confirmed off-by-one bug in one function, renaming a local variable, or adding a
+      well-defined unit test—where a formal planning cycle adds unnecessary turn overhead.
+    exam_traps:
+      - "Mandating a multi-step Plan Mode review for a one-line typo or clearly bounded single-file fix"
+    check_goal: "Learner distinguishes low-ambiguity localized tasks from tasks requiring upfront planning."
+    asset_ids:
+      - asset_d3_t3_l1_plan_mode_check
+
+  - beat_id: beat_4_challenging_and_executing_plan
+    title: "Challenging Plan Assumptions Before Execution"
+    target_concept: >
+      Review the generated plan critically for missed consumers, backward-compatibility gaps, or
+      missing test coverage while still in Plan Mode; adjusting a plan costs seconds, whereas
+      untangling partial multi-file edits after the fact wastes turns and pollutes context.
+    exam_traps:
+      - "Rubber-stamping the first draft plan and hoping to patch missed consumers mid-implementation"
+    check_goal: "Learner revises a flawed draft plan before approving transition into edit mode."
+    asset_ids:
+      - asset_d3_t3_l1_plan_mode_walkthrough

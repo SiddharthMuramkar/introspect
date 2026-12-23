@@ -1,0 +1,92 @@
+lesson_id: topic-3-4-lesson-2
+topic_id: topic-3-4
+title: "Topic 3.4 · Lesson 2: Automated PR Review with REVIEW.md & Independent Reviewer Instances"
+slug: topic-3-4-lesson-2-review-md-automation
+display_order: 2
+is_lab: false
+learning_goal: >
+  Author high-signal repository REVIEW.md guidelines with explicit severity tiers, scope
+  exclusions, and false-positive guardrails, and run automated PR reviews in a fresh independent
+  Claude Code instance to avoid self-review confirmation bias.
+summary: >
+  Covers CCAR-F v1.2 Task Statement 3.6 automated code review: differentiating REVIEW.md from
+  CLAUDE.md, defining blocking vs advisory criteria and skip lists, eliminating noisy style nits
+  handled by deterministic linters, and isolating PR review into a fresh-context instance.
+task_statement_ids:
+  - "3.6"
+v1_2_flags:
+  - "3.6"
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_oauth_billing_cloud
+    guidance: >
+      Keep automated code review design centered on REVIEW.md criteria, deterministic CI tooling,
+      and independent fresh-context Claude Code instances rather than enterprise IAM or billing setup.
+
+widget_asset_ids:
+  - asset_d3_t4_l2_review_md_inspector
+  - asset_d3_t4_l2_review_check
+
+teaching_beats:
+  - beat_id: beat_1_review_md_purpose
+    title: "Separating REVIEW.md from CLAUDE.md"
+    target_concept: >
+      `REVIEW.md` at the repository root defines review-specific policies—what blocks a pull
+      request, which high-risk paths deserve deep scrutiny, and what findings to suppress—keeping
+      automated code review sharp without conflating review rubrics with everyday authoring notes
+      in `CLAUDE.md`.
+    exam_traps:
+      - "Assuming automated PR reviewers automatically infer team merge-blocking criteria from generic build commands in CLAUDE.md"
+    check_goal: "Learner explains what belongs in REVIEW.md versus CLAUDE.md."
+    asset_ids:
+      - asset_d3_t4_l2_review_md_inspector
+
+  - beat_id: beat_2_severity_and_scope_boundaries
+    title: "Explicit Blocking vs. Advisory Severity & Scope Boundaries"
+    target_concept: >
+      Define unambiguous blocking criteria (correctness bugs, security flaws, data loss, broken
+      migrations) versus non-blocking advisory notes, and declare explicit skip lists (lockfiles,
+      generated OpenAPI/GraphQL code, vendored assets) so review capacity targets authored code.
+    exam_traps:
+      - "Leaving severity undefined so every minor refactor suggestion blocks CI merge gates"
+      - "Reviewing auto-generated lockfiles and compiled bundles alongside hand-written business logic"
+    check_goal: "Learner repairs a noisy REVIEW.md by adding clear severity tiers and scope skip rules."
+    asset_ids:
+      - asset_d3_t4_l2_review_md_inspector
+
+  - beat_id: beat_3_false_positive_guardrails
+    title: "False-Positive Guardrails & Delegating Style to Linters"
+    target_concept: >
+      Instruct automated reviewers to report only high-confidence defects backed by concrete code
+      evidence and explicitly exclude formatting, whitespace, and naming nits already enforced by
+      deterministic linters and formatters, preserving engineer trust in PR comments.
+    exam_traps:
+      - "Asking Claude Code review to comment on every possible style preference or whitespace detail"
+    check_goal: "Learner removes noisy style directives and adds evidence-based false-positive guardrails."
+    asset_ids:
+      - asset_d3_t4_l2_review_md_inspector
+      - asset_d3_t4_l2_review_check
+
+  - beat_id: beat_4_fresh_context_reviewer
+    title: "Independent Fresh-Context Reviewer Instances"
+    target_concept: >
+      Run automated PR review in a separate fresh-context Claude Code instance (such as a CI
+      headless reviewer job or clean session reading the git diff and REVIEW.md) rather than
+      asking the same session that authored the code to review its own patch, eliminating
+      self-review confirmation bias and unexamined authoring assumptions.
+    exam_traps:
+      - "Asking the authoring Claude session 'looks good, right?' at the end of a long coding thread and treating that as an independent review"
+    check_goal: "Learner explains why fresh-context independent review catches defects that same-session self-review misses."
+    asset_ids:
+      - asset_d3_t4_l2_review_check
