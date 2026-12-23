@@ -1,0 +1,1042 @@
+import crypto from 'node:crypto';
+import type { PoolClient } from 'pg';
+import { abortActiveTurnInProcess } from '@/lib/ai/tutor-turn-engine';
+import {
+  assertNoSecretFields,
+  getActiveReleasePair,
+  getPublicAssessmentForm,
+  type DbQueryable,
+} from '@/lib/content/projections';
+import {
+  expireStaleTutorTurnsInTx,
+  getActiveAssessmentAttempt,
+  getActiveAssessmentAttemptInTx,
+  runLazyAttemptExpiryHookInTx,
+  withLearnerSerializationLock,
+} from '@/lib/db/learner-lock';
+import { getDbPool, withTransaction } from '@/lib/db/pool';
+import { getServerClock } from '@/lib/testing/adapters';
+import { cryptoShuffle, shuffleOptionsToDisplayLetters } from './shuffle';
+import type {
+  ActiveAssessmentAttemptSummary,
+  ActiveAttemptDetailDTO,
+  ActiveTutorTurnHint,
+  AssessmentBriefingDTO,
+  AssessmentFormKind,
+  AssessmentGateStatusDTO,
+  AttemptItemDTO,
+  AttemptOptionDTO,
+  AttemptStatus,
+  DisplayLetter,
+  SaveResponseResultDTO,
+  SubmittedAttemptHistoryItem,
+} from './types';
+
+function toIso(val: Date | string | null | undefined): string | null {
+  if (!val) return null;
+  return val instanceof Date ? val.toISOString() : String(val);
+}
+
+function buildReturnUrl(topicId: string | null, formId: string, formKind: AssessmentFormKind): string {
+  if (formKind === 'topic_test' && topicId) {
+    return `/topics/${encodeURIComponent(topicId)}/tests/${encodeURIComponent(formId)}`;
+  }
+  if (formKind === 'mock_exam') {
+    return `/mocks/${encodeURIComponent(formId)}`;
+  }
+  return '/';
+}
+
+async function queryActiveTutorTurn(
+  db: DbQueryable,
+  learnerId: string,
+  now: Date
+): Promise<ActiveTutorTurnHint | null> {
+  const res = await db.query<{
+    id: string;
+    session_id: string;
+    lesson_id: string | null;
+    created_at: Date | string;
+  }>(
+    `SELECT t.id, t.session_id, ts.lesson_id, t.created_at
+       FROM turns t
+       LEFT JOIN tutor_sessions ts ON ts.id = t.session_id
+      WHERE t.learner_id = $1
+        AND t.status = 'running'
+        AND t.lease_expires_at > $2
+      ORDER BY t.created_at DESC
+      LIMIT 1`,
+    [learnerId, now]
+  );
+
+  const row = res.rows[0];
+  if (!row) return null;
+  return {
+    turnId: row.id,
+    sessionId: row.session_id,
+    lessonId: row.lesson_id,
+    startedAt: toIso(row.created_at) ?? now.toISOString(),
+  };
+}
+
+/**
+ * Clean extension seam for Ticket #33 (deterministic $0 grading & Mastery outcomes).
+ * Runs inside the exact same transaction as transitioning `in_progress` -> `submitted`.
+ */
+export type AttemptSubmittedHook = (
+  client: PoolClient,
+  context: {
+    attemptId: string;
+    learnerId: string;
+    formId: string;
+    formKind: AssessmentFormKind;
+    pinnedContentReleaseId: string;
+    submittedAt: Date;
+  }
+) => Promise<void>;
+
+let attemptSubmittedHook: AttemptSubmittedHook | null = null;
+
+export function registerAttemptSubmittedHook(hook: AttemptSubmittedHook | null): void {
+  attemptSubmittedHook = hook;
+}
+
+/**
+ * Loads the pre-start briefing for a Topic Test or Mock Exam.
+ * Strictly read-only: NEVER creates an `attempts` row, NEVER includes abandoned attempts
+ * in history, and strictly omits all answer keys, rationales, and grading refs.
+ */
+export async function getAssessmentBriefing(
+  learnerId: string,
+  formId: string
+): Promise<AssessmentBriefingDTO | null> {
+  const cleanFormId = formId.trim();
+  if (!cleanFormId) return null;
+
+  const pool = await getDbPool();
+  const now = getServerClock().now();
+
+  const form = await getPublicAssessmentForm(pool, cleanFormId);
+  if (!form) return null;
+
+  const [topicRes, historyRes, activeAttempt, activeTutorTurn] = await Promise.all([
+    form.topicId
+      ? pool.query<{ title: string }>(
+          `SELECT title
+             FROM topics
+            WHERE content_release_id = $1
+              AND topic_id = $2
+            LIMIT 1`,
+          [form.contentReleaseId, form.topicId]
+        )
+      : Promise.resolve({ rows: [] as Array<{ title: string }> }),
+    // Explicitly ONLY submitted/expired attempts appear in history — abandoned attempts NEVER appear!
+    pool.query<{
+      id: string;
+      status: 'submitted' | 'expired';
+      started_at: Date | string;
+      submitted_at: Date | string | null;
+      question_count: string;
+      answered_count: string;
+    }>(
+      `SELECT
+         a.id,
+         a.status,
+         a.started_at,
+         a.submitted_at,
+         (SELECT count(*)::text FROM attempt_items ai WHERE ai.attempt_id = a.id) AS question_count,
+         (SELECT count(*)::text FROM responses r WHERE r.attempt_id = a.id AND r.selected_option_id IS NOT NULL) AS answered_count
+       FROM attempts a
+      WHERE a.learner_id = $1
+        AND a.form_id = $2
+        AND a.status IN ('submitted', 'expired')
+      ORDER BY COALESCE(a.submitted_at, a.started_at) DESC, a.id DESC
+      LIMIT 25`,
+      [learnerId, form.formId]
+    ),
+    getActiveAssessmentAttempt(learnerId, pool),
+    queryActiveTutorTurn(pool, learnerId, now),
+  ]);
+
+  const pastAttempts: SubmittedAttemptHistoryItem[] = historyRes.rows.map((row) => ({
+    attemptId: row.id,
+    status: row.status,
+    startedAt: toIso(row.started_at) ?? now.toISOString(),
+    submittedAt: toIso(row.submitted_at),
+    answeredCount: Number(row.answered_count),
+    questionCount: Number(row.question_count),
+    resultsUrl: `/attempts/${encodeURIComponent(row.id)}/results`,
+  }));
+
+  const isMock = form.formKind === 'mock_exam';
+  const timeLimitMinutes =
+    isMock && typeof form.timeLimitSeconds === 'number'
+      ? Math.round(form.timeLimitSeconds / 60)
+      : null;
+
+  const dto: AssessmentBriefingDTO = {
+    formId: form.formId,
+    stableFormId: form.stableFormId,
+    formKind: form.formKind,
+    formRole: form.formRole,
+    topicId: form.topicId,
+    topicTitle: topicRes.rows[0]?.title ?? null,
+    title: form.title,
+    description: form.description,
+    questionCount: form.items.length,
+    timeLimitMinutes,
+    timingPolicy: isMock ? 'timed' : 'untimed',
+    unassistedPolicySummary:
+      'Unassisted assessment: Tutor replies, widget actions, and Lesson draft saves pause across all tabs until you submit or abandon this attempt. Answer keys and rationales stay withheld until submission.',
+    pastAttempts,
+    activeAttempt,
+    activeTutorTurn,
+  };
+
+  assertNoSecretFields(dto, 'getAssessmentBriefing');
+  return dto;
+}
+
+/**
+ * Lightweight status endpoint for Wait-for-reply polling and Lesson cross-tab lock checks.
+ */
+export async function getAssessmentGateStatus(
+  learnerId: string
+): Promise<AssessmentGateStatusDTO> {
+  const now = getServerClock().now();
+  const pool = await getDbPool();
+
+  const [activeTutorTurn, activeAttempt] = await Promise.all([
+    queryActiveTutorTurn(pool, learnerId, now),
+    getActiveAssessmentAttempt(learnerId),
+  ]);
+
+  const dto: AssessmentGateStatusDTO = {
+    hasActiveTutorTurn: activeTutorTurn !== null,
+    activeTutorTurn,
+    activeAttempt,
+  };
+  assertNoSecretFields(dto, 'getAssessmentGateStatus');
+  return dto;
+}
+
+export type StartAssessmentResult =
+  | {
+      ok: true;
+      attemptId: string;
+      formId: string;
+      formKind: AssessmentFormKind;
+      topicId: string | null;
+      title: string;
+      resumeUrl: string;
+      pinnedContentReleaseId: string;
+    }
+  | {
+      ok: false;
+      status: 404 | 400;
+      error: 'form_not_found' | 'form_has_no_items';
+      message: string;
+    }
+  | {
+      ok: false;
+      status: 409;
+      error: 'attempt_active';
+      activeAttempt: ActiveAssessmentAttemptSummary;
+    }
+  | {
+      ok: false;
+      status: 409;
+      error: 'tutor_turn_active';
+      activeTurn: ActiveTutorTurnHint;
+    };
+
+/**
+ * Starts a new unassisted assessment attempt serialized on the learner's row (`FOR UPDATE`).
+ * - Expires stale Tutor turns.
+ * - Rejects with 409 `attempt_active` if an `in_progress` attempt already exists.
+ * - Rejects with 409 `tutor_turn_active` if a Tutor turn is running unless `action === 'stop_tutor_and_start'`,
+ *   in which case it atomically stops and bumps generation on the running turn to fence in-flight workers.
+ * - Pins to active `(content_release_id, pinecone_namespace)` and persists shuffled items & A–D options.
+ */
+export async function startAssessmentAttempt(params: {
+  learnerId: string;
+  formId: string;
+  action?: 'start' | 'stop_tutor_and_start';
+}): Promise<StartAssessmentResult> {
+  const cleanFormId = params.formId.trim();
+  const action = params.action ?? 'start';
+  const now = getServerClock().now();
+
+  let stoppedTurnIds: string[] = [];
+
+  const txOutcome = await withLearnerSerializationLock<StartAssessmentResult>(
+    params.learnerId,
+    async (client) => {
+      // 1. Expire stale Tutor turns & run lazy mock expiry hook
+      await expireStaleTutorTurnsInTx(client, params.learnerId, now);
+      await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
+
+      // 2. Enforce at most ONE in_progress attempt per learner globally
+      const activeAttempt = await getActiveAssessmentAttemptInTx(client, params.learnerId, now);
+      if (activeAttempt) {
+        return {
+          ok: false,
+          status: 409,
+          error: 'attempt_active',
+          activeAttempt,
+        };
+      }
+
+      // 3. Gate on active Tutor turn
+      const activeTurn = await queryActiveTutorTurn(client, params.learnerId, now);
+      if (activeTurn) {
+        if (action === 'stop_tutor_and_start') {
+          const stoppedRes = await client.query<{ id: string }>(
+            `UPDATE turns
+                SET status = 'stopped',
+                    generation = generation + 1,
+                    finish_reason = 'stopped',
+                    updated_at = $2
+              WHERE learner_id = $1
+                AND status = 'running'
+              RETURNING id`,
+            [params.learnerId, now]
+          );
+          stoppedTurnIds = stoppedRes.rows.map((r) => r.id);
+        } else {
+          return {
+            ok: false,
+            status: 409,
+            error: 'tutor_turn_active',
+            activeTurn,
+          };
+        }
+      }
+
+      // 4. Resolve active release pair & public assessment form (zero item_keys!)
+      const activePair = await getActiveReleasePair(client);
+      if (!activePair) {
+        return {
+          ok: false,
+          status: 404,
+          error: 'form_not_found',
+          message: 'No active content release is currently published.',
+        };
+      }
+
+      const form = await getPublicAssessmentForm(
+        client,
+        cleanFormId,
+        activePair.contentReleaseId
+      );
+      if (!form) {
+        return {
+          ok: false,
+          status: 404,
+          error: 'form_not_found',
+          message: `Assessment form "${cleanFormId}" not found in the active release.`,
+        };
+      }
+
+      if (form.items.length === 0) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'form_has_no_items',
+          message: `Assessment form "${cleanFormId}" contains no active items.`,
+        };
+      }
+
+      // Load content_sha256 for exact pinned item_revision_id
+      const itemIds = form.items.map((i) => i.itemId);
+      const revRes = await client.query<{
+        item_id: string;
+        content_version: number;
+        content_sha256: string;
+      }>(
+        `SELECT item_id, content_version, content_sha256
+           FROM items
+          WHERE content_release_id = $1
+            AND item_id = ANY($2::text[])`,
+        [activePair.contentReleaseId, itemIds]
+      );
+      const shaByItemId = new Map(
+        revRes.rows.map((r) => [
+          r.item_id,
+          `${activePair.contentReleaseId}:${r.item_id}:v${r.content_version}:${r.content_sha256.slice(0, 12)}`,
+        ])
+      );
+
+      // 5. Create attempts row pinned to (content_release_id, pinecone_namespace)
+      const attemptId = `att_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+      const expiresAt =
+        form.formKind === 'mock_exam' && typeof form.timeLimitSeconds === 'number'
+          ? new Date(now.getTime() + form.timeLimitSeconds * 1000)
+          : null;
+
+      await client.query(
+        `INSERT INTO attempts (
+           id, learner_id, form_id, form_kind, topic_id,
+           pinned_content_release_id, pinned_corpus_namespace,
+           status, started_at, expires_at, updated_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'in_progress', $8, $9, $8)`,
+        [
+          attemptId,
+          params.learnerId,
+          form.formId,
+          form.formKind,
+          form.topicId,
+          activePair.contentReleaseId,
+          activePair.pineconeNamespace,
+          now,
+          expiresAt,
+        ]
+      );
+
+      // 6. Shuffle items for Topic Tests (preserve Scenario/item order for Mock Exams)
+      //    and cryptographically shuffle A–D options mapped to opaque option_ids!
+      const orderedItems =
+        form.formKind === 'topic_test' ? cryptoShuffle(form.items) : [...form.items];
+
+      for (let pos = 0; pos < orderedItems.length; pos += 1) {
+        const item = orderedItems[pos];
+        const itemRevisionId =
+          shaByItemId.get(item.itemId) ??
+          `${activePair.contentReleaseId}:${item.itemId}:v${item.contentVersion}`;
+
+        await client.query(
+          `INSERT INTO attempt_items (
+             attempt_id, item_position, item_id, item_revision_id, slot_id, scenario_id
+           )
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [attemptId, pos, item.itemId, itemRevisionId, item.slotId, item.scenarioId]
+        );
+
+        const shuffledOptions = shuffleOptionsToDisplayLetters(item.options);
+        for (const opt of shuffledOptions) {
+          await client.query(
+            `INSERT INTO attempt_options (
+               attempt_id, item_position, display_letter, option_id, display_order
+             )
+             VALUES ($1, $2, $3, $4, $5)`,
+            [attemptId, pos, opt.displayLetter, opt.optionId, opt.displayOrder]
+          );
+        }
+      }
+
+      return {
+        ok: true,
+        attemptId,
+        formId: form.formId,
+        formKind: form.formKind,
+        topicId: form.topicId,
+        title: form.title,
+        resumeUrl: `/attempts/${encodeURIComponent(attemptId)}`,
+        pinnedContentReleaseId: activePair.contentReleaseId,
+      };
+    }
+  );
+
+  // Best-effort abort of any stopped in-process Tutor stream AFTER committing the DB fence
+  for (const turnId of stoppedTurnIds) {
+    abortActiveTurnInProcess(turnId);
+  }
+
+  assertNoSecretFields(txOutcome, 'startAssessmentAttempt');
+  return txOutcome;
+}
+
+/**
+ * Loads a learner-owned attempt with persisted shuffled items, A–D opaque options,
+ * and saved responses. Strictly NEVER queries `item_keys`, rationales, `distractor_flaw_type`,
+ * or grading source refs. Abandoned attempts return zero items.
+ */
+export async function getAttemptForLearner(
+  learnerId: string,
+  attemptId: string
+): Promise<ActiveAttemptDetailDTO | null> {
+  const cleanAttemptId = attemptId.trim();
+  if (!cleanAttemptId) return null;
+
+  const pool = await getDbPool();
+  const attemptRes = await pool.query<{
+    id: string;
+    learner_id: string;
+    form_id: string;
+    form_kind: AssessmentFormKind;
+    topic_id: string | null;
+    pinned_content_release_id: string;
+    status: AttemptStatus;
+    started_at: Date | string;
+    expires_at: Date | string | null;
+    submitted_at: Date | string | null;
+    abandoned_at: Date | string | null;
+    form_title: string | null;
+    form_description: string | null;
+  }>(
+    `SELECT
+       a.id,
+       a.learner_id,
+       a.form_id,
+       a.form_kind,
+       a.topic_id,
+       a.pinned_content_release_id,
+       a.status,
+       a.started_at,
+       a.expires_at,
+       a.submitted_at,
+       a.abandoned_at,
+       af.title AS form_title,
+       af.description AS form_description
+     FROM attempts a
+     LEFT JOIN assessment_forms af
+       ON af.content_release_id = a.pinned_content_release_id
+      AND af.form_id = a.form_id
+    WHERE a.id = $1
+      AND a.learner_id = $2
+    LIMIT 1`,
+    [cleanAttemptId, learnerId]
+  );
+
+  const attempt = attemptRes.rows[0];
+  if (!attempt) return null;
+
+  const returnUrl = buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind);
+  const resultsUrl = `/attempts/${encodeURIComponent(attempt.id)}/results`;
+
+  // Abandoned attempts strictly withhold all items, options, keys, rationales, and evidence.
+  if (attempt.status === 'abandoned') {
+    const abandonedDto: ActiveAttemptDetailDTO = {
+      attemptId: attempt.id,
+      learnerId: attempt.learner_id,
+      formId: attempt.form_id,
+      formKind: attempt.form_kind,
+      topicId: attempt.topic_id,
+      title: attempt.form_title ?? attempt.form_id,
+      description: attempt.form_description ?? '',
+      pinnedContentReleaseId: attempt.pinned_content_release_id,
+      status: 'abandoned',
+      startedAt: toIso(attempt.started_at) ?? new Date().toISOString(),
+      expiresAt: toIso(attempt.expires_at),
+      submittedAt: null,
+      abandonedAt: toIso(attempt.abandoned_at),
+      questionCount: 0,
+      answeredCount: 0,
+      flaggedCount: 0,
+      returnUrl,
+      resultsUrl,
+      items: [],
+    };
+    assertNoSecretFields(abandonedDto, 'getAttemptForLearner(abandoned)');
+    return abandonedDto;
+  }
+
+  // Explicitly select ONLY public columns — NEVER item_keys, rationales, or distractor_flaw_type!
+  const [itemsRes, optionsRes, responsesRes] = await Promise.all([
+    pool.query<{
+      item_position: number;
+      item_id: string;
+      item_revision_id: string;
+      slot_id: string | null;
+      scenario_id: string | null;
+      stem_markdown: string;
+    }>(
+      `SELECT
+         ai.item_position,
+         ai.item_id,
+         ai.item_revision_id,
+         ai.slot_id,
+         ai.scenario_id,
+         i.stem_markdown
+       FROM attempt_items ai
+       JOIN items i
+         ON i.content_release_id = $2
+        AND i.item_id = ai.item_id
+      WHERE ai.attempt_id = $1
+      ORDER BY ai.item_position ASC`,
+      [attempt.id, attempt.pinned_content_release_id]
+    ),
+    pool.query<{
+      item_position: number;
+      display_letter: DisplayLetter;
+      option_id: string;
+      display_order: number;
+      text_markdown: string;
+    }>(
+      `SELECT
+         ao.item_position,
+         ao.display_letter,
+         ao.option_id,
+         ao.display_order,
+         io.text_markdown
+       FROM attempt_options ao
+       JOIN attempt_items ai
+         ON ai.attempt_id = ao.attempt_id
+        AND ai.item_position = ao.item_position
+       JOIN item_options io
+         ON io.content_release_id = $2
+        AND io.item_id = ai.item_id
+        AND io.option_id = ao.option_id
+      WHERE ao.attempt_id = $1
+      ORDER BY ao.item_position ASC, ao.display_order ASC`,
+      [attempt.id, attempt.pinned_content_release_id]
+    ),
+    pool.query<{
+      item_position: number;
+      selected_option_id: string | null;
+      flagged: boolean;
+      sequence_rev: number;
+      updated_at: Date | string;
+    }>(
+      `SELECT item_position, selected_option_id, flagged, sequence_rev, updated_at
+         FROM responses
+        WHERE attempt_id = $1`,
+      [attempt.id]
+    ),
+  ]);
+
+  const optionsByPosition = new Map<number, AttemptOptionDTO[]>();
+  for (const opt of optionsRes.rows) {
+    const pos = Number(opt.item_position);
+    const list = optionsByPosition.get(pos) ?? [];
+    list.push({
+      displayLetter: opt.display_letter,
+      optionId: opt.option_id,
+      textMarkdown: opt.text_markdown,
+      displayOrder: Number(opt.display_order),
+    });
+    optionsByPosition.set(pos, list);
+  }
+
+  const responseByPosition = new Map<
+    number,
+    {
+      selectedOptionId: string | null;
+      flagged: boolean;
+      sequenceRev: number;
+      updatedAt: string | null;
+    }
+  >();
+  for (const r of responsesRes.rows) {
+    responseByPosition.set(Number(r.item_position), {
+      selectedOptionId: r.selected_option_id,
+      flagged: Boolean(r.flagged),
+      sequenceRev: Number(r.sequence_rev),
+      updatedAt: toIso(r.updated_at),
+    });
+  }
+
+  const items: AttemptItemDTO[] = itemsRes.rows.map((row) => {
+    const pos = Number(row.item_position);
+    const saved = responseByPosition.get(pos);
+    return {
+      itemPosition: pos,
+      itemId: row.item_id,
+      itemRevisionId: row.item_revision_id,
+      slotId: row.slot_id,
+      scenarioId: row.scenario_id,
+      stemMarkdown: row.stem_markdown,
+      options: optionsByPosition.get(pos) ?? [],
+      response: saved ?? {
+        selectedOptionId: null,
+        flagged: false,
+        sequenceRev: 0,
+        updatedAt: null,
+      },
+    };
+  });
+
+  const answeredCount = items.filter((i) => i.response.selectedOptionId !== null).length;
+  const flaggedCount = items.filter((i) => i.response.flagged).length;
+
+  const dto: ActiveAttemptDetailDTO = {
+    attemptId: attempt.id,
+    learnerId: attempt.learner_id,
+    formId: attempt.form_id,
+    formKind: attempt.form_kind,
+    topicId: attempt.topic_id,
+    title: attempt.form_title ?? attempt.form_id,
+    description: attempt.form_description ?? '',
+    pinnedContentReleaseId: attempt.pinned_content_release_id,
+    status: attempt.status,
+    startedAt: toIso(attempt.started_at) ?? new Date().toISOString(),
+    expiresAt: toIso(attempt.expires_at),
+    submittedAt: toIso(attempt.submitted_at),
+    abandonedAt: toIso(attempt.abandoned_at),
+    questionCount: items.length,
+    answeredCount,
+    flaggedCount,
+    returnUrl,
+    resultsUrl,
+    items,
+  };
+
+  assertNoSecretFields(dto, 'getAttemptForLearner');
+  return dto;
+}
+
+export type SaveAttemptResponseOutcome =
+  | SaveResponseResultDTO
+  | { ok: false; status: 400 | 404 | 409; error: string; message: string };
+
+/**
+ * Atomically saves a learner's pick and/or flag for a single item position with
+ * strictly monotonic per-item `sequence_rev`. Stale out-of-order writes with
+ * `sequenceRev <= existing.sequence_rev` NEVER roll back newer picks.
+ */
+export async function saveAttemptResponse(params: {
+  learnerId: string;
+  attemptId: string;
+  itemPosition: number;
+  selectedOptionId: string | null;
+  flagged: boolean;
+  sequenceRev: number;
+}): Promise<SaveAttemptResponseOutcome> {
+  const now = getServerClock().now();
+
+  return withTransaction(async (client) => {
+    const attemptRes = await client.query<{
+      id: string;
+      status: AttemptStatus;
+    }>(
+      `SELECT id, status
+         FROM attempts
+        WHERE id = $1
+          AND learner_id = $2
+        FOR UPDATE`,
+      [params.attemptId, params.learnerId]
+    );
+
+    const attempt = attemptRes.rows[0];
+    if (!attempt) {
+      return {
+        ok: false,
+        status: 404,
+        error: 'attempt_not_found',
+        message: 'Attempt not found.',
+      };
+    }
+
+    if (attempt.status !== 'in_progress') {
+      return {
+        ok: false,
+        status: 409,
+        error: 'attempt_not_in_progress',
+        message: `Attempt is already ${attempt.status} and can no longer be edited.`,
+      };
+    }
+
+    const itemRes = await client.query<{ item_position: number }>(
+      `SELECT item_position
+         FROM attempt_items
+        WHERE attempt_id = $1
+          AND item_position = $2
+        LIMIT 1`,
+      [params.attemptId, params.itemPosition]
+    );
+    if (itemRes.rows.length === 0) {
+      return {
+        ok: false,
+        status: 404,
+        error: 'item_not_found',
+        message: `Question position ${params.itemPosition} not found in attempt.`,
+      };
+    }
+
+    if (params.selectedOptionId !== null) {
+      const optRes = await client.query<{ option_id: string }>(
+        `SELECT option_id
+           FROM attempt_options
+          WHERE attempt_id = $1
+            AND item_position = $2
+            AND option_id = $3
+          LIMIT 1`,
+        [params.attemptId, params.itemPosition, params.selectedOptionId]
+      );
+      if (optRes.rows.length === 0) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'invalid_option_id',
+          message: 'Selected option does not belong to this question.',
+        };
+      }
+    }
+
+    const existingRes = await client.query<{
+      selected_option_id: string | null;
+      flagged: boolean;
+      sequence_rev: number;
+      updated_at: Date | string;
+    }>(
+      `SELECT selected_option_id, flagged, sequence_rev, updated_at
+         FROM responses
+        WHERE attempt_id = $1
+          AND item_position = $2
+        FOR UPDATE`,
+      [params.attemptId, params.itemPosition]
+    );
+
+    const existing = existingRes.rows[0];
+    if (existing && params.sequenceRev <= Number(existing.sequence_rev)) {
+      return {
+        ok: true,
+        stale: true,
+        itemPosition: params.itemPosition,
+        selectedOptionId: existing.selected_option_id,
+        flagged: Boolean(existing.flagged),
+        sequenceRev: Number(existing.sequence_rev),
+        savedAt: toIso(existing.updated_at) ?? now.toISOString(),
+      };
+    }
+
+    const upsertRes = await client.query<{
+      selected_option_id: string | null;
+      flagged: boolean;
+      sequence_rev: number;
+      updated_at: Date | string;
+    }>(
+      `INSERT INTO responses (
+         attempt_id, item_position, selected_option_id, flagged, sequence_rev, updated_at
+       )
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (attempt_id, item_position) DO UPDATE
+          SET selected_option_id = EXCLUDED.selected_option_id,
+              flagged = EXCLUDED.flagged,
+              sequence_rev = EXCLUDED.sequence_rev,
+              updated_at = EXCLUDED.updated_at
+        WHERE responses.sequence_rev < EXCLUDED.sequence_rev
+       RETURNING selected_option_id, flagged, sequence_rev, updated_at`,
+      [
+        params.attemptId,
+        params.itemPosition,
+        params.selectedOptionId,
+        params.flagged,
+        params.sequenceRev,
+        now,
+      ]
+    );
+
+    await client.query(`UPDATE attempts SET updated_at = $2 WHERE id = $1`, [
+      params.attemptId,
+      now,
+    ]);
+
+    const saved = upsertRes.rows[0];
+    return {
+      ok: true,
+      stale: false,
+      itemPosition: params.itemPosition,
+      selectedOptionId: saved.selected_option_id,
+      flagged: Boolean(saved.flagged),
+      sequenceRev: Number(saved.sequence_rev),
+      savedAt: toIso(saved.updated_at) ?? now.toISOString(),
+    };
+  });
+}
+
+export type AbandonAttemptOutcome =
+  | {
+      ok: true;
+      attemptId: string;
+      status: 'abandoned';
+      returnUrl: string;
+    }
+  | { ok: false; status: 400 | 404 | 409; error: string; message: string };
+
+/**
+ * Explicitly confirmed abandonment of an active attempt.
+ * Atomically releases the global `in_progress` lock, reveals ZERO keys/rationales/evidence,
+ * and ensures the attempt never appears in history or Mastery.
+ */
+export async function abandonAttempt(params: {
+  learnerId: string;
+  attemptId: string;
+  confirmed: boolean;
+}): Promise<AbandonAttemptOutcome> {
+  if (params.confirmed !== true) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'confirmation_required',
+      message: 'Explicit confirmation (`confirmed: true`) is required to abandon an attempt.',
+    };
+  }
+
+  const now = getServerClock().now();
+
+  const outcome = await withLearnerSerializationLock<AbandonAttemptOutcome>(
+    params.learnerId,
+    async (client) => {
+      const res = await client.query<{
+        id: string;
+        form_id: string;
+        form_kind: AssessmentFormKind;
+        topic_id: string | null;
+        status: AttemptStatus;
+      }>(
+        `SELECT id, form_id, form_kind, topic_id, status
+           FROM attempts
+          WHERE id = $1
+            AND learner_id = $2
+          FOR UPDATE`,
+        [params.attemptId, params.learnerId]
+      );
+
+      const attempt = res.rows[0];
+      if (!attempt) {
+        return {
+          ok: false,
+          status: 404,
+          error: 'attempt_not_found',
+          message: 'Attempt not found.',
+        };
+      }
+
+      const returnUrl = buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind);
+
+      if (attempt.status === 'abandoned') {
+        return {
+          ok: true,
+          attemptId: attempt.id,
+          status: 'abandoned',
+          returnUrl,
+        };
+      }
+
+      if (attempt.status !== 'in_progress') {
+        return {
+          ok: false,
+          status: 409,
+          error: 'attempt_already_finalized',
+          message: `Cannot abandon an attempt that is already ${attempt.status}.`,
+        };
+      }
+
+      await client.query(
+        `UPDATE attempts
+            SET status = 'abandoned',
+                abandoned_at = $2,
+                updated_at = $2
+          WHERE id = $1`,
+        [attempt.id, now]
+      );
+
+      return {
+        ok: true,
+        attemptId: attempt.id,
+        status: 'abandoned',
+        returnUrl,
+      };
+    }
+  );
+
+  assertNoSecretFields(outcome, 'abandonAttempt');
+  return outcome;
+}
+
+export type SubmitAttemptOutcome =
+  | {
+      ok: true;
+      attemptId: string;
+      status: 'submitted';
+      submittedAt: string;
+      resultsUrl: string;
+    }
+  | { ok: false; status: 404 | 409; error: string; message: string };
+
+/**
+ * Atomically transitions an `in_progress` attempt to `submitted`, releasing the global
+ * unassisted lock cleanly and invoking the `#33` deterministic grading hook inside the
+ * same transaction when registered.
+ */
+export async function submitAttempt(params: {
+  learnerId: string;
+  attemptId: string;
+}): Promise<SubmitAttemptOutcome> {
+  const now = getServerClock().now();
+
+  const outcome = await withLearnerSerializationLock<SubmitAttemptOutcome>(
+    params.learnerId,
+    async (client) => {
+      const res = await client.query<{
+        id: string;
+        form_id: string;
+        form_kind: AssessmentFormKind;
+        pinned_content_release_id: string;
+        status: AttemptStatus;
+        submitted_at: Date | string | null;
+      }>(
+        `SELECT id, form_id, form_kind, pinned_content_release_id, status, submitted_at
+           FROM attempts
+          WHERE id = $1
+            AND learner_id = $2
+          FOR UPDATE`,
+        [params.attemptId, params.learnerId]
+      );
+
+      const attempt = res.rows[0];
+      if (!attempt) {
+        return {
+          ok: false,
+          status: 404,
+          error: 'attempt_not_found',
+          message: 'Attempt not found.',
+        };
+      }
+
+      const resultsUrl = `/attempts/${encodeURIComponent(attempt.id)}/results`;
+
+      if (attempt.status === 'submitted') {
+        return {
+          ok: true,
+          attemptId: attempt.id,
+          status: 'submitted',
+          submittedAt: toIso(attempt.submitted_at) ?? now.toISOString(),
+          resultsUrl,
+        };
+      }
+
+      if (attempt.status !== 'in_progress') {
+        return {
+          ok: false,
+          status: 409,
+          error: 'attempt_not_in_progress',
+          message: `Cannot submit an attempt with status "${attempt.status}".`,
+        };
+      }
+
+      await client.query(
+        `UPDATE attempts
+            SET status = 'submitted',
+                submitted_at = $2,
+                updated_at = $2
+          WHERE id = $1`,
+        [attempt.id, now]
+      );
+
+      if (attemptSubmittedHook) {
+        await attemptSubmittedHook(client, {
+          attemptId: attempt.id,
+          learnerId: params.learnerId,
+          formId: attempt.form_id,
+          formKind: attempt.form_kind,
+          pinnedContentReleaseId: attempt.pinned_content_release_id,
+          submittedAt: now,
+        });
+      }
+
+      return {
+        ok: true,
+        attemptId: attempt.id,
+        status: 'submitted',
+        submittedAt: now.toISOString(),
+        resultsUrl,
+      };
+    }
+  );
+
+  assertNoSecretFields(outcome, 'submitAttempt');
+  return outcome;
+}

@@ -12,6 +12,7 @@ import {
   extractSurfaceState,
 } from '@/lib/a2ui/server-compiler';
 import { patchProductionSurfaceWithRevision } from '@/lib/a2ui/surface-store';
+import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import {
   getSessionForUser,
   getSurfaceRow,
@@ -68,6 +69,11 @@ export async function PATCH(
   const learner = await resolveAuthenticatedLearner(request);
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+  if (!lockCheck.ok) {
+    return NextResponse.json(lockCheck.payload, { status: 403 });
   }
 
   const { surfaceId } = await context.params;

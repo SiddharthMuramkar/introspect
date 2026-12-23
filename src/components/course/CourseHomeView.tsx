@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { TopNav } from '@/components/chrome/TopNav';
+import { CourseHomeAbandonControl } from '@/components/assessments/CourseHomeAbandonControl';
 import type { CourseHomeDTO, CourseHomeTopicSummaryDTO } from '@/lib/course/home-service';
 
 export interface CourseHomeViewProps {
@@ -56,6 +57,13 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
             >
               {primaryAction.ctaLabel}
             </Link>
+
+            {primaryAction.kind === 'resume_attempt' && primaryAction.attemptId && (
+              <CourseHomeAbandonControl
+                attemptId={primaryAction.attemptId}
+                learnerId={data.learnerId}
+              />
+            )}
 
             {primaryAction.secondaryActions.map((action) => (
               <Link

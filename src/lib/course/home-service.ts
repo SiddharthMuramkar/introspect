@@ -5,6 +5,7 @@ import {
   type CourseOutlineDTO,
   type DbQueryable,
 } from '@/lib/content/projections';
+import { getActiveAssessmentAttempt } from '@/lib/db/learner-lock';
 import {
   CANONICAL_EXAM_DOMAINS,
   CANONICAL_MOCK_EXAMS,
@@ -343,7 +344,7 @@ export function resolveCourseHomePrimaryAction(
 
   const baselineMockHref = resolveBaselineMockHref(mockExams);
 
-  // Priority 0 (seam for #32): active unassisted Topic Test or Mock Exam attempt
+  // Priority 0 (#32): active unassisted Topic Test or Mock Exam attempt
   if (activeAttempt) {
     const isMock = activeAttempt.formKind === 'mock_exam';
     const timeNote =
@@ -354,8 +355,8 @@ export function resolveCourseHomePrimaryAction(
       kind: 'resume_attempt',
       isBrandNewLearner: false,
       headline: isMock ? 'Resume your timed Mock Exam.' : 'Resume your Topic Test.',
-      description: `An unassisted assessment is currently in progress${timeNote}. Resume to finish or abandon it before returning to Tutor-led Lessons.`,
-      ctaLabel: `Resume ${activeAttempt.title}`,
+      description: `${activeAttempt.title} is currently in progress${timeNote}. Resume to finish or abandon it before returning to Tutor-led Lessons.`,
+      ctaLabel: isMock ? `Resume ${activeAttempt.title}` : 'Resume Topic Test',
       ctaHref: `/attempts/${encodeURIComponent(activeAttempt.attemptId)}`,
       lessonId: null,
       topicId: null,
@@ -683,7 +684,7 @@ export async function getCourseHomeForLearner(
     completedTopicTestFormIds?: ReadonlySet<string>;
   }
 ): Promise<CourseHomeDTO> {
-  const [activePair, outline, progressRes] = await Promise.all([
+  const [activePair, outline, progressRes, liveActiveAttempt, submittedFormsRes] = await Promise.all([
     getActiveReleasePair(db),
     getCourseOutline(db),
     db.query<RawLearnerLessonProgressRow>(
@@ -693,7 +694,24 @@ export async function getCourseHomeForLearner(
         ORDER BY updated_at DESC, lesson_id ASC`,
       [learnerId]
     ),
+    options?.activeAttempt !== undefined
+      ? Promise.resolve(options.activeAttempt)
+      : getActiveAssessmentAttempt(learnerId, db),
+    options?.completedTopicTestFormIds !== undefined
+      ? Promise.resolve(null)
+      : db.query<{ form_id: string }>(
+          `SELECT DISTINCT form_id
+             FROM attempts
+            WHERE learner_id = $1
+              AND form_kind = 'topic_test'
+              AND status IN ('submitted', 'expired')`,
+          [learnerId]
+        ),
   ]);
+
+  const completedTopicTestFormIds =
+    options?.completedTopicTestFormIds ??
+    new Set((submittedFormsRes?.rows ?? []).map((r) => r.form_id));
 
   const progressByLessonId = new Map<string, RawLearnerLessonProgressRow>();
   for (const row of progressRes.rows) {
@@ -731,8 +749,8 @@ export async function getCourseHomeForLearner(
     examDomains,
     mockExams,
     inProgressLessonsByRecency,
-    activeAttempt: options?.activeAttempt ?? null,
-    completedTopicTestFormIds: options?.completedTopicTestFormIds,
+    activeAttempt: liveActiveAttempt ?? null,
+    completedTopicTestFormIds,
   });
 
   const publishedTopics = examDomains.reduce((sum, d) => sum + d.topics.length, 0);

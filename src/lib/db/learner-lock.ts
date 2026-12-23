@@ -1,0 +1,221 @@
+import type { PoolClient } from 'pg';
+import type { DbQueryable } from '@/lib/content/projections';
+import type {
+  ActiveAssessmentAttemptSummary,
+  AssessmentFormKind,
+  AssessmentLockErrorPayload,
+} from '@/lib/assessments/types';
+import { getServerClock } from '@/lib/testing/adapters';
+import { getDbPool, withTransaction } from './pool';
+
+interface RawActiveAttemptRow {
+  id: string;
+  form_id: string;
+  form_kind: AssessmentFormKind;
+  topic_id: string | null;
+  title: string | null;
+  started_at: Date | string;
+  expires_at: Date | string | null;
+}
+
+function toIso(val: Date | string | null | undefined): string | null {
+  if (!val) return null;
+  return val instanceof Date ? val.toISOString() : String(val);
+}
+
+/**
+ * Acquires the per-learner row lock (`SELECT id FROM learners WHERE id = $1 FOR UPDATE`)
+ * inside an active transaction. Must NEVER be held across network/LLM/Pinecone calls (ADR-0005).
+ */
+export async function lockLearnerRow(client: PoolClient, learnerId: string): Promise<void> {
+  await client.query(`SELECT id FROM learners WHERE id = $1 FOR UPDATE`, [learnerId]);
+}
+
+/**
+ * Executes a short serialized critical section locked on the learner's row (`FOR UPDATE`).
+ * Resolves concurrent Tutor turn admission vs. assessment start with a single deterministic
+ * winner and zero deadlocks (ADR-0005).
+ */
+export async function withLearnerSerializationLock<T>(
+  learnerId: string,
+  fn: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  return withTransaction(async (client) => {
+    await lockLearnerRow(client, learnerId);
+    return fn(client);
+  });
+}
+
+/**
+ * Expires any stale running Tutor turns whose lease has passed according to server clock,
+ * bumping their generation counter so stalled workers remain fenced.
+ */
+export async function expireStaleTutorTurnsInTx(
+  client: PoolClient,
+  learnerId: string,
+  now: Date = getServerClock().now()
+): Promise<number> {
+  const res = await client.query(
+    `UPDATE turns
+        SET status = 'failed',
+            finish_reason = 'lease_expired',
+            generation = generation + 1,
+            updated_at = $2
+      WHERE learner_id = $1
+        AND status = 'running'
+        AND lease_expires_at <= $2`,
+    [learnerId, now]
+  );
+  return res.rowCount ?? 0;
+}
+
+export type LazyAttemptExpiryHandler = (
+  client: PoolClient,
+  learnerId: string,
+  now: Date
+) => Promise<number>;
+
+let lazyExpiryHandler: LazyAttemptExpiryHandler | null = null;
+
+/**
+ * Clean extension hook for Ticket #35 (timed Mock Exam lazy expiry finalization).
+ * Registered handlers execute atomically inside the learner serialization lock
+ * before any Tutor admission, 403 assessment lock check, or new attempt start.
+ */
+export function registerLazyAttemptExpiryHandler(
+  handler: LazyAttemptExpiryHandler | null
+): void {
+  lazyExpiryHandler = handler;
+}
+
+export async function runLazyAttemptExpiryHookInTx(
+  client: PoolClient,
+  learnerId: string,
+  now: Date = getServerClock().now()
+): Promise<number> {
+  if (lazyExpiryHandler) {
+    return lazyExpiryHandler(client, learnerId, now);
+  }
+  return 0;
+}
+
+function mapActiveAttemptRow(
+  row: RawActiveAttemptRow,
+  nowMs: number
+): ActiveAssessmentAttemptSummary {
+  const startedAt = toIso(row.started_at) ?? new Date(nowMs).toISOString();
+  const expiresAt = toIso(row.expires_at);
+  const remainingSeconds =
+    expiresAt !== null
+      ? Math.max(0, Math.floor((new Date(expiresAt).getTime() - nowMs) / 1000))
+      : null;
+
+  return {
+    attemptId: row.id,
+    formId: row.form_id,
+    formKind: row.form_kind,
+    topicId: row.topic_id,
+    title: row.title ?? row.form_id,
+    resumeUrl: `/attempts/${encodeURIComponent(row.id)}`,
+    startedAt,
+    expiresAt,
+    remainingSeconds,
+  };
+}
+
+/**
+ * Reads the learner's active `in_progress` assessment attempt inside an existing transaction
+ * or queryable handle.
+ */
+export async function getActiveAssessmentAttemptInTx(
+  db: DbQueryable,
+  learnerId: string,
+  now: Date = getServerClock().now()
+): Promise<ActiveAssessmentAttemptSummary | null> {
+  const res = await db.query<RawActiveAttemptRow>(
+    `SELECT
+       a.id,
+       a.form_id,
+       a.form_kind,
+       a.topic_id,
+       af.title,
+       a.started_at,
+       a.expires_at
+     FROM attempts a
+     LEFT JOIN assessment_forms af
+       ON af.content_release_id = a.pinned_content_release_id
+      AND af.form_id = a.form_id
+    WHERE a.learner_id = $1
+      AND a.status = 'in_progress'
+    LIMIT 1`,
+    [learnerId]
+  );
+
+  if (res.rows.length === 0) return null;
+  return mapActiveAttemptRow(res.rows[0], now.getTime());
+}
+
+/**
+ * Returns the learner's active `in_progress` assessment attempt, running the lazy
+ * expiry hook first when a timed attempt expiry handler is active.
+ */
+export async function getActiveAssessmentAttempt(
+  learnerId: string,
+  db?: DbQueryable
+): Promise<ActiveAssessmentAttemptSummary | null> {
+  const now = getServerClock().now();
+  if (db) {
+    return getActiveAssessmentAttemptInTx(db, learnerId, now);
+  }
+  if (lazyExpiryHandler) {
+    return withLearnerSerializationLock(learnerId, async (client) => {
+      await runLazyAttemptExpiryHookInTx(client, learnerId, now);
+      return getActiveAssessmentAttemptInTx(client, learnerId, now);
+    });
+  }
+  const pool = await getDbPool();
+  return getActiveAssessmentAttemptInTx(pool, learnerId, now);
+}
+
+export function buildAssessmentLockErrorPayload(
+  activeAttempt: ActiveAssessmentAttemptSummary
+): AssessmentLockErrorPayload {
+  return {
+    error: 'assessment_lock_active',
+    message: `An unassisted ${
+      activeAttempt.formKind === 'mock_exam' ? 'Mock Exam' : 'Topic Test'
+    } (${activeAttempt.title}) is currently in progress. Finish or abandon it before using the Tutor or saving widget state.`,
+    attemptId: activeAttempt.attemptId,
+    formId: activeAttempt.formId,
+    formKind: activeAttempt.formKind,
+    topicId: activeAttempt.topicId,
+    title: activeAttempt.title,
+    resumeUrl: activeAttempt.resumeUrl,
+  };
+}
+
+/**
+ * Enforces the global unassisted assessment boundary (`ADR-0001`, `ADR-0005`).
+ * Called at the entry of `POST /api/tutor`, `POST /api/a2ui/rpc`, and
+ * `PATCH /api/a2ui/surfaces/[surfaceId]/state`.
+ */
+export async function assertNoActiveAssessmentLock(
+  learnerId: string
+): Promise<
+  | { ok: true }
+  | {
+      ok: false;
+      activeAttempt: ActiveAssessmentAttemptSummary;
+      payload: AssessmentLockErrorPayload;
+    }
+> {
+  const activeAttempt = await getActiveAssessmentAttempt(learnerId);
+  if (!activeAttempt) {
+    return { ok: true };
+  }
+  return {
+    ok: false,
+    activeAttempt,
+    payload: buildAssessmentLockErrorPayload(activeAttempt),
+  };
+}
