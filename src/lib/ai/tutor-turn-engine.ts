@@ -394,6 +394,7 @@ export async function runProductionTutorTurn(
       debriefSummary: debriefContext.debriefSummary,
       preloadedItems: debriefContext.preloadedItems,
       focusedItem: debriefContext.focusedItem,
+      focusedScenario: debriefContext.focusedScenario,
       dynamicCitations,
       surfaceProjections: effectiveProjections,
       maxInputTokens,
@@ -1442,7 +1443,21 @@ export async function runProductionTutorTurn(
       const extraDebriefTools: Record<string, Tool> =
         isDebrief && debriefContext
           ? getDebriefStrategy(debriefContext.results.formKind).buildExtraTools?.(
-              debriefContext
+              debriefContext,
+              {
+                resolvedNamespace,
+                resolvedCorpusVersion,
+                onCitationsUpdated: (updatedCitations) => {
+                  currentCitations = updatedCitations;
+                  if (!turnAbort.signal.aborted) {
+                    writer.write({
+                      type: 'data-citation',
+                      data: { citations: updatedCitations },
+                      transient: true,
+                    });
+                  }
+                },
+              }
             ) ?? {}
           : {};
       const extraDebriefToolNames = Object.keys(extraDebriefTools);

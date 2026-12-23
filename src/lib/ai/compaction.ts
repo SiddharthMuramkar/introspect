@@ -13,6 +13,7 @@ import type {
   TeachingBeatDTO,
 } from '@/lib/contracts';
 import type {
+  DebriefFocusedScenarioDTO,
   DebriefPreloadedItemDTO,
   DebriefSummaryDTO,
 } from '@/lib/debrief/types';
@@ -557,8 +558,13 @@ function formatPinnedDebriefItemBlock(item: DebriefPreloadedItemDTO): string {
       ? `Verified Official Refs: ${item.sourceRefs.map((r) => `${r.label} (${r.refValue})`).join('; ')}`
       : 'Verified Official Refs: (none recorded)';
 
+  const scenarioSuffix =
+    item.scenarioNumber && item.scenarioId
+      ? `, Scenario ${item.scenarioNumber} (${item.scenarioId}${item.scenarioArchetype ? `, ${item.scenarioArchetype}` : ''})`
+      : '';
+
   return [
-    `### Question ${item.questionNumber} (position=${item.itemPosition}, item_id=${item.itemId}, revision=${item.itemRevisionId}, Task Statement ${item.primaryTaskStatementId}) — ${statusTag}`,
+    `### Question ${item.questionNumber} (position=${item.itemPosition}, item_id=${item.itemId}, revision=${item.itemRevisionId}, Task Statement ${item.primaryTaskStatementId}${scenarioSuffix}) — ${statusTag}`,
     `Stem: ${item.stemMarkdown}`,
     `Learner pick: ${item.selectedDisplayLetter ?? 'Unanswered'} | Correct answer: ${item.correctDisplayLetter}`,
     `Options & Pinned Rationales:\n${optionsLines}`,
@@ -593,12 +599,69 @@ export function buildDebriefImmutableSystemPrompt(params: {
   } = params;
 
   const score = debriefSummary.overallScore;
+  const isMockExam = debriefSummary.formKind === 'mock_exam';
+  const mockSummary = debriefSummary.mockSummary ?? null;
+
   const breakdownLines = debriefSummary.taskStatementBreakdown
     .map(
       (ts) =>
         `- Task Statement ${ts.taskStatementId} (${ts.title}): ${ts.correct}/${ts.total} (${ts.accuracyPct}%)${ts.belowThreshold ? ' [BELOW 80%]' : ''}`
     )
     .join('\n');
+
+  const mockHeaderSection =
+    isMockExam && mockSummary
+      ? (() => {
+          const domainLines = mockSummary.domainBreakdown
+            .map(
+              (d) =>
+                `- ${d.code} (${d.weightPercent}%): ${d.title} — ${d.correct}/${d.total} (${d.accuracyPct}%)${d.belowThreshold ? ' [BELOW 80%]' : ''}`
+            )
+            .join('\n');
+          const scenarioLines = mockSummary.scenarioBreakdown
+            .map(
+              (sc) =>
+                `- Scenario ${sc.scenarioNumber} (scenarioId=${sc.scenarioId}, ${sc.archetype}): ${sc.title} — ${sc.correct}/${sc.total} correct (${sc.missed} missed)`
+            )
+            .join('\n');
+          const clusterLine = mockSummary.topGapCluster
+            ? `${mockSummary.topGapCluster.label}: ${mockSummary.topGapCluster.summary} (Preloaded questions: ${mockSummary.preloadedItemPositions.map((p) => `Q${p + 1}`).join(', ')})`
+            : 'None (perfect score — zero missed questions).';
+          const reviewLine = mockSummary.isPractice
+            ? 'Practice retake — never raises or clears Task Statement review suggestions.'
+            : mockSummary.reviewSuggestionsRaised.length > 0
+              ? `Raised/refreshed (<80%): ${mockSummary.reviewSuggestionsRaised
+                  .map((ev) => `TS ${ev.taskStatementId} (${ev.correct}/${ev.total}, ${ev.accuracyPct}%)`)
+                  .join('; ')}`
+              : 'All Task Statements achieved >=80% — zero review suggestions raised.';
+
+          return `
+## Mock Exam Triage Summary
+Attempt Kind: ${mockSummary.isFirstAttempt ? 'First attempt' : 'Practice'}${mockSummary.autoSubmittedOnExpiry ? ' (Auto-submitted on 120-minute timer expiry)' : ''}
+Top Recurring Gap Cluster: ${clusterLine}
+Review Suggestions: ${reviewLine}
+
+### 5-Exam Domain Breakdown
+${domainLines || '(No domain breakdown recorded.)'}
+
+### 4-Scenario Breakdown
+${scenarioLines || '(No scenario breakdown recorded.)'}`;
+        })()
+      : '';
+
+  const mockLazyLoaderSection = isMockExam
+    ? `
+## Attempt-Scoped Lazy Loaders (60-Item Mock Exam Context Budget)
+- Only compact overall/domain/scenario triage plus the top recurring gap cluster (${preloadedItems.length} of ${score.totalItems} items) are preloaded below so the session stays comfortably within the 32,768-token prompt budget.
+- Whenever the learner asks about any question NOT preloaded below, call \`load_attempt_item\` (with \`questionNumber\`, \`itemPosition\`, or \`itemId\`) to fetch its exact pinned revision, options, per-option rationales, official sources, and Scenario brief from THIS learner's submitted attempt.
+- Whenever the learner asks to inspect misses in another Scenario, call \`load_scenario_misses\` (with \`scenarioId\` or \`scenarioNumber\` 1..4) to load that pinned Scenario brief and all missed/flagged items in it.
+- NEVER fabricate or guess stems, options, or rationales for questions not yet loaded; call \`load_attempt_item\` or \`load_scenario_misses\` first.
+- These loaders are strictly read-only and scoped to THIS learner's own submitted/expired attempt.`
+    : '';
+
+  const ungradedPolicySentence = isMockExam
+    ? 'Always remind the learner when relevant that remedial Drills inside a Mock Exam Debrief are ungraded practice, NEVER alter Topic/Domain Mastery, and NEVER clear open Task Statement review suggestions (only scoring >=80% on an unassisted Topic Test or a first attempt on a different Mock Exam form clears a review suggestion).'
+    : 'Always remind the learner when relevant that remedial Drills are ungraded practice and excluded from Mastery—only unassisted Topic Tests update Mastery.';
 
   const triageBlock =
     triageSummaryLines.length > 0
@@ -637,12 +700,14 @@ export function buildDebriefImmutableSystemPrompt(params: {
   return `You are the Introspect CCA-F AI Tutor conducting a post-submission Assessment Debrief for "${debriefSummary.formTitle}".
 Attempt ID: ${debriefSummary.attemptId} | Form: ${debriefSummary.formId} (${debriefSummary.formKind}) | Pinned Content Release: ${debriefSummary.pinnedContentReleaseId}.
 Overall Score: ${score.accuracyPct}% (${score.correctCount}/${score.totalItems} correct, ${score.missedCount} missed, ${score.unansweredCount} unanswered, ${score.flaggedCount} flagged).
+${mockHeaderSection}
 
 ## Task Statement Breakdown
 ${breakdownLines || '(No task statement breakdown recorded.)'}
 
 ## Debrief Triage
 ${triageBlock}
+${mockLazyLoaderSection}
 
 ## Strict Grounding, Citation & Pinned Revision Rules
 - ALWAYS unpack the learner's mistakes using the EXACT pinned stems, options, and per-option rationales from this attempt below—even if a newer Course release exists.
@@ -658,7 +723,7 @@ ${triageBlock}
   2. open_config_inspector (Stage, multi-file CCA-F configuration drill with $0 deterministic validation).
   3. open_architecture_diagram (Stage, dag_lr / dag_tb / sequence flow drill).
 - Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote). NEVER overwrite learner-owned edits or DebriefSummary scores/items.
-- Always remind the learner when relevant that remedial Drills are ungraded practice and excluded from Mastery—only unassisted Topic Tests update Mastery.
+- ${ungradedPolicySentence}
 - If a widget tool returns retryAllowed=true, fix the validation error and retry ONCE. If fallbackActivated=true, continue clearly in grounded prose with [n] citations.
 
 ## Pure Documentation Lookup & §17 Out-of-Scope Boundary Rules
@@ -677,6 +742,7 @@ function buildDebriefDynamicContextTail(params: {
   debriefSummary: DebriefSummaryDTO;
   preloadedItems: DebriefPreloadedItemDTO[];
   focusedItem: DebriefPreloadedItemDTO | null;
+  focusedScenario?: DebriefFocusedScenarioDTO | null;
   dynamicCitations: CitationRecord[];
   surfaceProjections?: SurfaceProjection[];
 }): string {
@@ -693,6 +759,16 @@ function buildDebriefDynamicContextTail(params: {
     lines.push(
       `focused_question: Question ${params.focusedItem.questionNumber} (position=${params.focusedItem.itemPosition}, item_id=${params.focusedItem.itemId}, Task Statement ${params.focusedItem.primaryTaskStatementId})`
     );
+    if (params.focusedScenario) {
+      lines.push(
+        `focused_scenario: Scenario ${params.focusedScenario.scenarioNumber} (scenarioId=${params.focusedScenario.scenarioId}, ${params.focusedScenario.archetype}) — ${params.focusedScenario.title}`
+      );
+      if (!alreadyPreloaded) {
+        lines.push(
+          `focused_scenario_brief_excerpt: ${params.focusedScenario.bodyMarkdown.slice(0, 1400)}`
+        );
+      }
+    }
     if (!alreadyPreloaded) {
       lines.push('focused_question_pinned_detail:');
       lines.push(formatPinnedDebriefItemBlock(params.focusedItem));
@@ -785,6 +861,7 @@ export function buildDebriefCompactedPromptContext(params: {
   debriefSummary: DebriefSummaryDTO;
   preloadedItems: DebriefPreloadedItemDTO[];
   focusedItem: DebriefPreloadedItemDTO | null;
+  focusedScenario?: DebriefFocusedScenarioDTO | null;
   dynamicCitations: CitationRecord[];
   surfaceProjections?: SurfaceProjection[];
   maxInputTokens?: number;
@@ -795,6 +872,7 @@ export function buildDebriefCompactedPromptContext(params: {
     debriefSummary: params.debriefSummary,
     preloadedItems: params.preloadedItems,
     focusedItem: params.focusedItem,
+    focusedScenario: params.focusedScenario,
     dynamicCitations: params.dynamicCitations,
     surfaceProjections: params.surfaceProjections,
   });

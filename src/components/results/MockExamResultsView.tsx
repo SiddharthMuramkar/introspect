@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ExternalLink, Flag } from 'lucide-react';
+import { ExternalLink, Flag, MessageSquare } from 'lucide-react';
 import { TopNav } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import type {
@@ -18,6 +18,8 @@ export interface MockExamResultsViewProps {
   results: AttemptResultsDTO;
   mockMeta: MockResultMetadataDTO;
   learnerEmail: string | null;
+  /** Optional server-provided flag indicating an existing 1-to-1 Debrief session. */
+  hasExistingDebrief?: boolean;
   /** Clean extension slot for Ticket #36 (Mock Exam Debrief CTA). */
   debriefActionSlot?: React.ReactNode;
   /** Clean per-item extension hook for Ticket #36 ("Ask Tutor in Debrief"). */
@@ -64,11 +66,33 @@ export function MockExamResultsView({
   results,
   mockMeta,
   learnerEmail,
+  hasExistingDebrief: initialHasExistingDebrief = false,
   debriefActionSlot,
   renderItemActions,
 }: MockExamResultsViewProps) {
   const [activeFilter, setActiveFilter] = useState<ResultsFilterTab>(results.defaultFilter);
   const [selectedScenarioId, setSelectedScenarioId] = useState<string>('all');
+  const [hasExistingDebrief, setHasExistingDebrief] = useState<boolean>(initialHasExistingDebrief);
+
+  // Lightweight read-only $0 check to update CTA label ("Resume Debrief") when a Debrief exists
+  useEffect(() => {
+    if (debriefActionSlot || initialHasExistingDebrief) return;
+    let cancelled = false;
+    fetch(`/api/debrief?attemptId=${encodeURIComponent(results.attemptId)}`, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+    })
+      .then((res) => (res.ok ? (res.json() as Promise<{ exists?: boolean }>) : null))
+      .then((data) => {
+        if (!cancelled && data?.exists) {
+          setHasExistingDebrief(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [results.attemptId, debriefActionSlot, initialHasExistingDebrief]);
 
   const scenarioLabelById = useMemo(() => {
     const map = new Map<string, { number: number; title: string }>();
@@ -287,7 +311,15 @@ export function MockExamResultsView({
               Back to Course Home
             </Link>
 
-            {debriefActionSlot}
+            {debriefActionSlot ?? (
+              <Link
+                href={results.debriefUrl}
+                data-testid="results-open-debrief-cta"
+                className="btn-secondary max-w-full shrink whitespace-normal text-center"
+              >
+                {hasExistingDebrief ? 'Resume Debrief' : 'Open Debrief with Tutor'}
+              </Link>
+            )}
 
             <Link
               href={results.returnUrl}
@@ -792,11 +824,20 @@ export function MockExamResultsView({
                       </div>
                     )}
 
-                    {renderItemActions && (
-                      <div className="mt-4 border-t border-line pt-3.5">
-                        {renderItemActions(item)}
-                      </div>
-                    )}
+                    <div className="mt-4 border-t border-line pt-3.5">
+                      {renderItemActions ? (
+                        renderItemActions(item)
+                      ) : (
+                        <Link
+                          href={`${results.debriefUrl}?focusItem=${item.itemPosition}`}
+                          data-testid={`ask-tutor-debrief-${item.itemPosition}`}
+                          className="btn-secondary inline-flex items-center gap-2 text-note"
+                        >
+                          <MessageSquare aria-hidden="true" className="size-4 shrink-0" />
+                          <span>Ask Tutor in Debrief</span>
+                        </Link>
+                      )}
+                    </div>
                   </li>
                 );
               })}

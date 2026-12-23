@@ -1,9 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import { ArrowUpRight, BookOpen, Flag, MessageSquare } from 'lucide-react';
+import { MockTriagePanel } from '@/components/debrief/MockTriagePanel';
 import type {
+  DebriefMockScenarioOverviewDTO,
+  DebriefMockSummaryDTO,
   DebriefOverallScoreDTO,
   DebriefRecommendedLessonDTO,
   DebriefSummaryItemChipDTO,
@@ -151,15 +155,25 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
   )
     ? (summaryState.recommendedLessons as DebriefRecommendedLessonDTO[])
     : [];
+  const mockSummary = isRecord(summaryState?.mockSummary)
+    ? (summaryState.mockSummary as unknown as DebriefMockSummaryDTO)
+    : null;
+
+  const [selectedScenarioFilter, setSelectedScenarioFilter] = useState<string>('all');
 
   const priorityChips = allChips.filter((c) => !c.isCorrect || c.flagged);
-  const displayChips = priorityChips.length > 0 ? priorityChips : allChips;
+  const baseDisplayChips = priorityChips.length > 0 ? priorityChips : allChips;
+  const displayChips =
+    mockSummary && selectedScenarioFilter !== 'all'
+      ? baseDisplayChips.filter((c) => c.scenarioId === selectedScenarioFilter)
+      : baseDisplayChips;
   const showingAllForPerfect = priorityChips.length === 0 && allChips.length > 0;
 
   const handleJumpToItem = (chip: DebriefSummaryItemChipDTO) => {
+    const scenarioPrefix = chip.scenarioNumber ? ` in Scenario ${chip.scenarioNumber}` : '';
     const prompt = !chip.isCorrect
-      ? `Walk me through Question ${chip.questionNumber} (Task Statement ${chip.primaryTaskStatementId}): explain why ${chip.selectedDisplayLetter ? `option ${chip.selectedDisplayLetter}` : 'leaving it blank'} missed the rule and why option ${chip.correctDisplayLetter} is right.`
-      : `Walk me through Question ${chip.questionNumber} (Task Statement ${chip.primaryTaskStatementId}) to double-check my reasoning and run an enrichment drill if helpful.`;
+      ? `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (Task Statement ${chip.primaryTaskStatementId}): explain why ${chip.selectedDisplayLetter ? `option ${chip.selectedDisplayLetter}` : 'leaving it blank'} missed the rule and why option ${chip.correctDisplayLetter} is right.`
+      : `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (Task Statement ${chip.primaryTaskStatementId}) to double-check my reasoning and run an enrichment drill if helpful.`;
 
     if (callbacks.onAskTutorAboutElement) {
       callbacks.onAskTutorAboutElement(prompt, {
@@ -172,6 +186,20 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         isCorrect: chip.isCorrect,
         isUnanswered: chip.isUnanswered,
         flagged: chip.flagged,
+        ...(chip.scenarioId ? { scenarioId: chip.scenarioId } : {}),
+        ...(chip.scenarioNumber ? { scenarioNumber: chip.scenarioNumber } : {}),
+      });
+    }
+  };
+
+  const handleAskScenarioMisses = (scenario: DebriefMockScenarioOverviewDTO) => {
+    const prompt = `Load my missed questions in Scenario ${scenario.scenarioNumber} (${scenario.scenarioId}: ${scenario.title}) and walk me through the recurring gaps using pinned rationales and official rules.`;
+    if (callbacks.onAskTutorAboutElement) {
+      callbacks.onAskTutorAboutElement(prompt, {
+        action: 'ask_scenario_misses',
+        surfaceId,
+        scenarioId: scenario.scenarioId,
+        scenarioNumber: scenario.scenarioNumber,
       });
     }
   };
@@ -208,8 +236,9 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         </h2>
 
         <p className="text-note text-ink-faint">
-          Assembled deterministically from your submitted Neon attempt. Remedial Drills inside this
-          Debrief are ungraded practice and never alter Mastery.
+          {mockSummary
+            ? 'Assembled deterministically from your submitted Neon Mock Exam. Remedial Drills inside this Debrief are ungraded practice and never alter Mastery or clear review suggestions.'
+            : 'Assembled deterministically from your submitted Neon attempt. Remedial Drills inside this Debrief are ungraded practice and never alter Mastery.'}
         </p>
       </header>
 
@@ -265,7 +294,17 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         </dl>
       )}
 
-      {/* Mastery Delta */}
+      {/* Mock Exam Triage Panel (First attempt vs Practice, Top Gap Cluster, 5-Domain, Scenarios, Review Flags) */}
+      {mockSummary && (
+        <MockTriagePanel
+          mockSummary={mockSummary}
+          allChips={allChips}
+          onJumpToItem={handleJumpToItem}
+          onAskScenarioMisses={handleAskScenarioMisses}
+        />
+      )}
+
+      {/* Mastery Delta (Topic Tests only) */}
       {masteryDelta?.appliesToMastery && (masteryDelta.topic || masteryDelta.examDomain) && (
         <section
           aria-label="Mastery delta"
@@ -374,7 +413,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
       )}
 
       {/* Missed / Flagged Quick-Jump Chips */}
-      {displayChips.length > 0 && (
+      {baseDisplayChips.length > 0 && (
         <section
           aria-label="Question quick jump"
           data-testid="debrief-item-chips"
@@ -387,48 +426,99 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                 : 'Missed & flagged items — jump into Tutor review'}
             </h3>
             <p className="mt-0.5 text-note text-ink-faint">
-              Select a chip to focus that pinned question in the Tutor composer.
+              {mockSummary
+                ? 'Select any question to focus its pinned revision and Scenario in the Tutor composer (items outside the preloaded cluster load on demand).'
+                : 'Select a chip to focus that pinned question in the Tutor composer.'}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {displayChips.map((chip) => {
-              const statusTone = chip.isCorrect
-                ? 'border-line bg-canvas text-ink hover:border-ink-faint'
-                : chip.isUnanswered
-                  ? 'border-warn bg-raised text-ink hover:border-accent'
-                  : 'border-bad bg-raised text-ink hover:border-accent';
+          {mockSummary && mockSummary.scenarioBreakdown.length > 0 && (
+            <div
+              role="group"
+              aria-label="Filter quick-jump chips by Scenario"
+              className="flex flex-wrap gap-1.5"
+            >
+              <button
+                type="button"
+                aria-pressed={selectedScenarioFilter === 'all'}
+                onClick={() => setSelectedScenarioFilter('all')}
+                className={`rounded-full border px-2.5 py-1 font-mono text-note transition-colors ${
+                  selectedScenarioFilter === 'all'
+                    ? 'border-accent bg-raised text-accent'
+                    : 'border-line bg-canvas text-ink-muted hover:text-ink'
+                }`}
+              >
+                All ({baseDisplayChips.length})
+              </button>
+              {mockSummary.scenarioBreakdown.map((sc) => {
+                const count = baseDisplayChips.filter((c) => c.scenarioId === sc.scenarioId).length;
+                const active = selectedScenarioFilter === sc.scenarioId;
+                return (
+                  <button
+                    key={sc.scenarioId}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedScenarioFilter(sc.scenarioId)}
+                    className={`rounded-full border px-2.5 py-1 font-mono text-note tabular-nums transition-colors ${
+                      active
+                        ? 'border-accent bg-raised text-accent'
+                        : 'border-line bg-canvas text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    S{sc.scenarioNumber} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-              return (
-                <button
-                  key={chip.itemPosition}
-                  type="button"
-                  data-testid={`debrief-chip-item-${chip.itemPosition}`}
-                  onClick={() => handleJumpToItem(chip)}
-                  className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-note transition-colors ${statusTone}`}
-                >
-                  <MessageSquare aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
-                  <span className="font-mono font-semibold tabular-nums">
-                    Q{chip.questionNumber}
-                  </span>
-                  <span className="font-mono text-ink-faint">
-                    TS {chip.primaryTaskStatementId}
-                  </span>
-                  <span className="font-mono text-ink-muted">
-                    {chip.isCorrect
-                      ? chip.correctDisplayLetter
-                      : `${chip.selectedDisplayLetter ?? 'Blank'} → ${chip.correctDisplayLetter}`}
-                  </span>
-                  {chip.flagged && (
-                    <Flag
-                      aria-label="Flagged"
-                      className="size-3 shrink-0 text-warn"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          {displayChips.length === 0 ? (
+            <p className="text-note text-ink-faint">
+              Zero missed or flagged items in this Scenario.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {displayChips.map((chip) => {
+                const statusTone = chip.isCorrect
+                  ? 'border-line bg-canvas text-ink hover:border-ink-faint'
+                  : chip.isUnanswered
+                    ? 'border-warn bg-raised text-ink hover:border-accent'
+                    : 'border-bad bg-raised text-ink hover:border-accent';
+
+                return (
+                  <button
+                    key={chip.itemPosition}
+                    type="button"
+                    data-testid={`debrief-chip-item-${chip.itemPosition}`}
+                    onClick={() => handleJumpToItem(chip)}
+                    className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-note transition-colors ${statusTone}`}
+                  >
+                    <MessageSquare aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
+                    <span className="font-mono font-semibold tabular-nums">
+                      Q{chip.questionNumber}
+                    </span>
+                    {chip.scenarioNumber ? (
+                      <span className="font-mono text-ink-faint">S{chip.scenarioNumber}</span>
+                    ) : null}
+                    <span className="font-mono text-ink-faint">
+                      TS {chip.primaryTaskStatementId}
+                    </span>
+                    <span className="font-mono text-ink-muted">
+                      {chip.isCorrect
+                        ? chip.correctDisplayLetter
+                        : `${chip.selectedDisplayLetter ?? 'Blank'} → ${chip.correctDisplayLetter}`}
+                    </span>
+                    {chip.flagged && (
+                      <Flag
+                        aria-label="Flagged"
+                        className="size-3 shrink-0 text-warn"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
 
