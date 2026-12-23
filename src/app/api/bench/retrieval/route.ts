@@ -214,14 +214,19 @@ export async function POST(request: Request) {
 
   const benchStart = performance.now();
   try {
-    // Unmeasured 1-query warm-up so cold TLS setup does not skew the first evaluated mode's warm p95
+    // Unmeasured 4-way parallel warm-up so all 4 pooled TLS connections to Pinecone
+    // are established before measuring the first evaluated mode's warm p95
     if (queries.length > 0) {
-      await searchDocs({
-        query: queries[0].query,
-        mode: 'rrf2',
-        topK: 1,
-        namespace,
-      }).catch(() => {});
+      await Promise.all(
+        Array.from({ length: 4 }, (_, idx) =>
+          searchDocs({
+            query: queries[idx % queries.length].query,
+            mode: 'rrf2',
+            topK: 1,
+            namespace,
+          }).catch(() => {})
+        )
+      );
     }
 
     // Run modes sequentially so reranker/Pinecone latency measurements aren't skewed by cross-mode contention
