@@ -1,0 +1,32 @@
+asset_id: asset_d4_t2_l3_ex3_validation_sim
+lesson_id: topic-4-2-lesson-3
+widget_kind: simulation_lab
+title: "Ex 3 Lab: Helios Freight Manifest Validation & Bounded Self-Repair"
+archetype: validation_retry
+task_statement_ids:
+  - "4.3"
+  - "4.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to run all three key traces in the validation_retry state machine:
+  (1) happy-path validation commit, (2) schema error -> 1 bounded retry -> recovery or safe
+  fallback preserving committed state, and (3) schema-valid semantic mismatch (sum != total)
+  demonstrating why deterministic post-schema verification is mandatory.
+scenario_summary: >
+  Helios Freight Logistics extracts structured customs manifests (manifest mfst_7419) into
+  downstream billing. Step through syntactic JSON Schema validation, deterministic cross-field
+  subtotal verification ($17,950 line sum vs. $18,450 declared total), single-retry diagnostic
+  self-repair, and safe fallback emission when retry budget is exhausted.
+initial_state:
+  currentState: schema_ready
+  companyName: "Helios Freight Logistics"
+  manifestId: mfst_7419
+  maxRetries: 1
+  declaredTotalUsd: 18450
+  computedLineSumUsd: 17950
