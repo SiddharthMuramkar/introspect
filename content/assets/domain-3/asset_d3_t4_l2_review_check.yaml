@@ -1,0 +1,64 @@
+asset_id: asset_d3_t4_l2_review_check
+lesson_id: topic-3-4-lesson-2
+widget_kind: concept_check
+title: "Concept Check: Independent Reviewers & REVIEW.md Signal Quality"
+check_id: chk_d3_t4_l2_review_md
+check_kind: single_choice
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
+tutor_notes: >
+  Verifies both core pillars of automated PR review: eliminating self-review confirmation bias via
+  a fresh independent instance and maintaining high comment signal via REVIEW.md criteria.
+prompt_markdown: >
+  Engineers at LoomWorks notice two problems with their AI-assisted PR workflow: (1) asking the
+  same Claude Code session that just authored a feature to review its own diff misses subtle
+  edge-case bugs it assumed away while coding, and (2) when they enable automated PR comments,
+  reviewers get flooded with minor indentation nits on generated files. What fixes both problems?
+options:
+  - option_id: opt_7cmqz3zn
+    label: "Run PR review in a fresh, independent headless Claude instance guided by a repo `REVIEW.md` defining blocking severity, skipped generated paths, and linter delegation"
+    detail: "Eliminates self-review confirmation bias while filtering out generated-file and formatting noise."
+  - option_id: opt_wt2m28pb
+    label: "Keep reviewing inside the original authoring session, but add a closing prompt asking Claude to pretend it has never seen the code before"
+    detail: "Leaves all prior authoring rationalizations inside the active conversation context."
+  - option_id: opt_vrt98gp8
+    label: "Delete ESLint and Prettier from CI so Claude Code review is the single place that reports formatting and logic issues together"
+    detail: "Replaces deterministic linters with probabilistic model review and worsens comment noise."
+  - option_id: opt_zqw5y67j
+    label: "Move all review criteria into each developer's `~/.claude/CLAUDE.md` and ask authors to self-approve before pushing"
+    detail: "Removes shared repo review standards and retains self-review bias."
+server_only:
+  correct_option_ids:
+    - opt_7cmqz3zn
+  per_option_rationales:
+    opt_7cmqz3zn: >
+      A fresh independent reviewer instance inspects the diff without inheriting the author
+      session's assumptions, while a shared `REVIEW.md` establishes blocking criteria, skips
+      generated artifacts, and keeps formatting nits in deterministic linters.
+    opt_wt2m28pb: >
+      Prompting the authoring session to pretend it is a fresh reviewer cannot erase the prior
+      reasoning trajectory still sitting in its context window, leaving confirmation bias intact.
+    opt_vrt98gp8: >
+      Deterministic linters and formatters enforce style faster and with zero false positives;
+      removing them increases noise and distracts Claude review from correctness and security bugs.
+    opt_zqw5y67j: >
+      Personal `~/.claude/CLAUDE.md` files are not shared across CI or teammates, and author
+      self-approval fails to provide independent verification.
+  explanation_summary: >
+    Effective automated code review combines an independent fresh-context Claude Code instance
+    with a repository `REVIEW.md` specifying blocking vs advisory severity, skipped generated
+    paths, and false-positive guardrails that leave formatting to deterministic linters.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/github-actions"
+      scope_constraint: standard

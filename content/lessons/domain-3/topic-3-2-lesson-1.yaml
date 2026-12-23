@@ -1,0 +1,91 @@
+lesson_id: topic-3-2-lesson-1
+topic_id: topic-3-2
+title: "Topic 3.2 · Lesson 1: Custom Slash Commands vs. SKILL.md Agent Skills"
+slug: topic-3-2-lesson-1-commands-and-skills
+display_order: 1
+is_lab: false
+learning_goal: >
+  Choose cleanly between custom slash commands and modular SKILL.md Agent Skills, configure
+  project vs. personal scopes, and use YAML frontmatter fields including context: fork,
+  allowed-tools, and disable-model-invocation to keep workflows isolated and least-privilege.
+summary: >
+  Explains how .claude/commands/ and .claude/skills/<name>/SKILL.md extend Claude Code,
+  how progressive disclosure keeps skill metadata lean until invoked, and why forked skills
+  with scoped allowed-tools prevent context pollution and unintended side effects.
+task_statement_ids:
+  - "3.2"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_vision_computer_use
+    guidance: >
+      Keep skill design focused on text/code workflows, SKILL.md frontmatter, and built-in
+      developer tool scoping rather than desktop automation modalities.
+
+widget_asset_ids:
+  - asset_d3_t2_l1_skill_fork_diagram
+  - asset_d3_t2_l1_skills_check
+
+teaching_beats:
+  - beat_id: beat_1_commands_vs_skills
+    title: "Slash Commands vs. Modular SKILL.md Agent Skills"
+    target_concept: >
+      Custom slash commands (.claude/commands/*.md) capture concise user-triggered prompt
+      templates accepting $ARGUMENTS, whereas Agent Skills (.claude/skills/<name>/SKILL.md)
+      bundle YAML frontmatter, on-demand instructions, and companion scripts or reference templates
+      under progressive disclosure.
+    exam_traps:
+      - "Assuming every SKILL.md body is eagerly loaded into every session prompt like root CLAUDE.md"
+    check_goal: "Learner contrasts progressive-disclosure SKILL.md packaging with eagerly loaded CLAUDE.md rules."
+    asset_ids:
+      - asset_d3_t2_l1_skill_fork_diagram
+
+  - beat_id: beat_2_project_vs_personal_scope
+    title: "Project vs. Personal Sharing Scope"
+    target_concept: >
+      Commit team-wide workflows into .claude/skills/<name>/SKILL.md or .claude/commands/ so
+      every contributor receives the same procedure automatically; place individual shortcuts in
+      ~/.claude/skills/ or ~/.claude/commands/ when they should stay private to one developer.
+    exam_traps:
+      - "Authoring a team release-verification skill inside ~/.claude/skills/ and wondering why CI and teammates cannot invoke it"
+    check_goal: "Learner maps shared engineering skills versus individual productivity commands to the right directory."
+    asset_ids:
+      - asset_d3_t2_l1_skills_check
+
+  - beat_id: beat_3_context_fork_isolation
+    title: "Isolating Noisy Workflows with context: fork"
+    target_concept: >
+      Setting `context: fork` in SKILL.md YAML frontmatter executes the skill inside an isolated
+      subagent context so high-volume file reads, grep listings, or build diagnostics stay out of
+      the parent conversation and only a concise synthesized summary returns.
+    exam_traps:
+      - "Running a repository-wide dependency audit inline without `context: fork`, filling the main conversation window with raw file dumps"
+    check_goal: "Learner traces how `context: fork` separates subagent exploration from the parent session transcript."
+    asset_ids:
+      - asset_d3_t2_l1_skill_fork_diagram
+      - asset_d3_t2_l1_skills_check
+
+  - beat_id: beat_4_allowed_tools_and_invocation
+    title: "Scoping allowed-tools & Controlling Model Auto-Invocation"
+    target_concept: >
+      Declare `allowed-tools` in SKILL.md frontmatter to enforce least-privilege tool access
+      (such as Read, Grep, Glob for read-only audits) and set `disable-model-invocation: true`
+      on side-effecting deployment or database workflows so only explicit user `/skill-name`
+      invocation can trigger them.
+    exam_traps:
+      - "Allowing Claude to auto-invoke a production release skill purely from a casual mention in chat"
+    check_goal: "Learner pairs `allowed-tools` with `disable-model-invocation: true` for high-impact workflows."
+    asset_ids:
+      - asset_d3_t2_l1_skill_fork_diagram
+      - asset_d3_t2_l1_skills_check

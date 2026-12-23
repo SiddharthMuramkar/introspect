@@ -1,0 +1,96 @@
+lesson_id: topic-3-2-lesson-2
+topic_id: topic-3-2
+title: "Topic 3.2 · Lesson 2: [Ex 2 A2UI Lab] Modular Claude Code Configs, Path Rules & Forked Skills"
+slug: topic-3-2-lesson-2-ex2-modular-config-lab
+display_order: 2
+is_lab: true
+learning_goal: >
+  Design and repair a complete modular Claude Code workspace combining a lean CLAUDE.md with
+  @import references, path-scoped .claude/rules/*.md files, deterministic settings.json
+  permissions and hooks, and a forked read-only SKILL.md audit workflow.
+summary: >
+  Hands-on Exercise 2 lab set in the Meridian Ledger TypeScript + SQL monorepo. Learners
+  untangle a broken monolithic config across CLAUDE.md, .claude/rules/ledger-migrations.md,
+  and .claude/settings.json, then verify how a forked SKILL.md completes the architecture.
+task_statement_ids:
+  - "3.2"
+  - "3.1"
+  - "3.3"
+v1_2_flags:
+  - "3.1"
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_oauth_billing_cloud
+    guidance: >
+      Keep lab remediation focused on repository-level CLAUDE.md, .claude/rules/, settings.json,
+      hooks, and SKILL.md modularity rather than cloud infrastructure or identity directories.
+
+widget_asset_ids:
+  - asset_d3_t2_l2_ex2_workspace_inspector
+  - asset_d3_t2_l2_ex2_lab_check
+
+teaching_beats:
+  - beat_id: beat_1_refactor_root_claude_md
+    title: "Refactor Root CLAUDE.md with @import Modularity"
+    target_concept: >
+      Replace contradictory commands, remote URL imports, and unsafe advisory directives in root
+      CLAUDE.md with concise project commands and local relative @docs/ imports so startup context
+      stays crisp and trustworthy.
+    exam_traps:
+      - "Keeping hundreds of domain-specific SQL and test standards inline in root CLAUDE.md alongside conflicting instructions"
+    check_goal: "Learner resolves every CLAUDE.md diagnostic in Tab 1 while keeping shared team commands verifiable."
+    asset_ids:
+      - asset_d3_t2_l2_ex2_workspace_inspector
+
+  - beat_id: beat_2_extract_path_rules
+    title: "Scope Database & Ledger Rules via .claude/rules/"
+    target_concept: >
+      Move SQL migration and double-entry ledger invariants into .claude/rules/ledger-migrations.md
+      with a valid YAML `paths:` array targeting only `db/migrations/**/*.sql` and
+      `services/ledger/src/**/*.ts`, removing broken `globs:` keys and malformed globs.
+    exam_traps:
+      - "Using `globs:` or `paths: [\"**/*\"]`, causing migration rules to fire even during docs or UI edits"
+    check_goal: "Learner fixes frontmatter syntax and glob precision in Tab 2 with zero errors or warnings."
+    asset_ids:
+      - asset_d3_t2_l2_ex2_workspace_inspector
+
+  - beat_id: beat_3_enforce_settings_and_hooks
+    title: "Lock Down Tool Boundaries in .claude/settings.json"
+    target_concept: >
+      Replace dangerous `Bash(*)` and `bypassPermissions` settings with least-privilege `allow`,
+      explicit `ask` and `deny` rules (ensuring zero allow/deny overlap and no hardcoded secrets),
+      and attach a deterministic `PreToolUse` command hook on `Edit|Write` for immutable ledger schemas.
+    exam_traps:
+      - "Leaving `Bash(*)` enabled alongside a CLAUDE.md warning not to run destructive shell scripts"
+    check_goal: "Learner passes deterministic validateConfig checks across all three workspace tabs simultaneously."
+    asset_ids:
+      - asset_d3_t2_l2_ex2_workspace_inspector
+
+  - beat_id: beat_4_pair_forked_audit_skill
+    title: "Complete the Workspace with a Forked SKILL.md Audit"
+    target_concept: >
+      Pair lean memory, conditional path rules, and enforced settings with a project
+      `.claude/skills/ledger-audit/SKILL.md` using `context: fork` and read-only `allowed-tools`
+      so heavy cross-repo compliance audits never pollute the active implementation thread.
+    exam_traps:
+      - "Putting an interactive on-demand compliance audit playbook into `.claude/rules/` instead of a forked SKILL.md"
+    check_goal: "Learner selects the right responsibility split across CLAUDE.md, .claude/rules/, settings.json, and SKILL.md."
+    asset_ids:
+      - asset_d3_t2_l2_ex2_lab_check

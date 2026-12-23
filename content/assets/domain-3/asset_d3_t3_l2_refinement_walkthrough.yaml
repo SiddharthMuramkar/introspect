@@ -1,0 +1,99 @@
+asset_id: asset_d3_t3_l2_refinement_walkthrough
+lesson_id: topic-3-3-lesson-2
+widget_kind: scenario_walkthrough
+title: "Iterative Refinement Walkthrough: Bramble Commerce Invoice Normalizer"
+subtitle: "Guide Claude with concrete I/O examples, test-driven loops, and decisive course-correction"
+task_statement_ids:
+  - "3.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Walk the learner through specifying a tricky CSV-to-invoice parser with concrete I/O examples
+  and failing tests, then recovering decisively when Claude drifts into a brittle regex approach.
+stages:
+  - stage_id: stage_1_spec
+    title: "Stage 1: Frame the Initial Specification"
+    prompt_markdown: >
+      Bramble Commerce ingests vendor CSV files containing quoted commas in product descriptions,
+      parenthesized negative credits like `($42.50)`, and occasional blank trailing rows. You want
+      Claude Code to implement `parseVendorInvoiceCsv`. How do you prompt the first iteration?
+    context_note: "Deterministic edge-case verification beats open-ended prose."
+    choices:
+      - choice_id: choice_examples_and_failing_tests
+        label: "Provide 3 concrete CSV input -> JSON output examples (covering quoted commas, `($42.50)` credits, and blank lines) and ask Claude to write failing unit tests first"
+        summary: "Concrete I/O fixtures paired with test-first verification."
+        consequence_markdown: >
+          Claude encodes all three edge cases into `tests/invoice-csv.test.ts`, runs `pnpm test` to
+          confirm the suite fails on the unimplemented parser, and has an exact executable contract.
+        tradeoff_note: "Turns ambiguous prose into deterministic red-green feedback."
+        risk_level: low
+        next_stage_id: stage_2_drift
+      - choice_id: choice_abstract_prose_only
+        label: "Tell Claude to 'build a clean, robust invoice CSV parser that handles all vendor edge cases gracefully' without examples or tests"
+        summary: "Leave formatting and credit-sign conventions implicit."
+        consequence_markdown: >
+          Claude assumes credits start with `-` instead of accounting parentheses and splits rows
+          on raw commas, producing code that passes a trivial smoke check but breaks on real vendor
+          files.
+        tradeoff_note: "Vague instructions shift edge-case discovery into expensive late rework."
+        risk_level: high
+        next_stage_id: stage_2_drift
+
+  - stage_id: stage_2_drift
+    title: "Stage 2: Handle Mid-Stream Assumption Drift"
+    prompt_markdown: >
+      During implementation, you notice Claude has spent two failed test runs trying to patch a
+      dense 140-character regex to handle escaped quotes inside CSV fields, and the terminal logs
+      are filling the context window. What should you do next?
+    context_note: "Early course-correction avoids compounding sunk-cost complexity."
+    choices:
+      - choice_id: choice_interrupt_rewind_reframe
+        label: "Interrupt and rewind the regex attempts, then direct Claude to use a tiny state-machine character scanner (or existing CSV library) against the failing tests"
+        summary: "Stop dead-end iteration early and reset onto a clean strategy."
+        consequence_markdown: >
+          Rewinding drops the tangled regex diffs and noisy failure traces. Claude implements a
+          clear character-state parser in 35 lines and immediately passes all quoted-comma, credit,
+          and blank-line test cases.
+        tradeoff_note: "Preserves clean context and eliminates brittle patchwork."
+        risk_level: low
+        next_stage_id: stage_3_checkpoint
+      - choice_id: choice_keep_patching_regex
+        label: "Ask Claude to add a fourth lookahead clause to the regex and keep retrying until the tests pass"
+        summary: "Keep layering patches onto a flawed approach."
+        consequence_markdown: >
+          Each retry appends another failed stack trace and fragile lookahead hack, bloating the
+          context window and leaving unmaintainable code that still fails on escaped double quotes.
+        tradeoff_note: "Stacking patches after repeated failures degrades both code and context quality."
+        risk_level: high
+        next_stage_id: stage_3_checkpoint
+
+  - stage_id: stage_3_checkpoint
+    title: "Stage 3: Finish With Incremental Checkpoints"
+    prompt_markdown: >
+      The core CSV parser and unit tests are now green. Next you need to wire it into the nightly
+      CLI importer and update the schema validator. How do you sequence the remaining work?
+    context_note: "Small verified increments protect green progress."
+    choices:
+      - choice_id: choice_commit_checkpoint_then_wire
+        label: "Checkpoint the green parser + tests cleanly, then wire the CLI importer in a focused next step verified by an integration test"
+        summary: "Lock in verified progress before expanding scope."
+        consequence_markdown: >
+          Each increment stays small, independently reviewable, and easy to bisect if the CLI
+          integration step uncovers a schema mismatch.
+        tradeoff_note: "Standard iterative discipline for reliable agentic collaboration."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: choice_bundle_unrelated_refactor
+        label: "Skip checkpointing and ask Claude to rewrite the CLI importer, schema validator, and unrelated billing report formatting in one combined pass"
+        summary: "Expand scope without locking in verified progress."
+        consequence_markdown: >
+          A regression in the unrelated billing formatter breaks the suite, forcing you to disentangle
+          three concerns across one massive uncheckpointed diff.
+        tradeoff_note: "Combining unrelated edits erodes reviewability and rollback safety."
+        risk_level: high
+        next_stage_id: null
