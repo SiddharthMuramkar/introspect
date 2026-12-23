@@ -1,0 +1,497 @@
+'use client';
+
+import Link from 'next/link';
+import type { ComponentContext } from '@a2ui/web_core/v1_0';
+import { ArrowUpRight, BookOpen, Flag, MessageSquare } from 'lucide-react';
+import type {
+  DebriefOverallScoreDTO,
+  DebriefRecommendedLessonDTO,
+  DebriefSummaryItemChipDTO,
+} from '@/lib/debrief/types';
+import type {
+  TaskStatementBreakdownRowDTO,
+  TopicBreakdownRowDTO,
+} from '@/lib/assessments/types';
+import {
+  formatAccuracyPct,
+  type AttemptMasteryDeltaDTO,
+  type MasteryBand,
+  type MasteryDeltaEntryDTO,
+  type MasterySummaryDTO,
+} from '@/lib/mastery/types';
+import {
+  isRecord,
+  resolveStatePath,
+  resolveTextProp,
+  Sources,
+  TutorNote,
+  useDataModelSlice,
+  useWidgetCallbacks,
+} from './shared';
+
+function formatElapsedShort(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function getAccuracyClass(pct: number): string {
+  if (pct >= 80) return 'text-ok';
+  if (pct >= 65) return 'text-warn';
+  return 'text-bad';
+}
+
+function getBandClass(band: MasteryBand): string {
+  switch (band) {
+    case 'mastered':
+      return 'text-ok';
+    case 'developing':
+      return 'text-accent';
+    case 'needs_review':
+      return 'text-bad';
+    case 'not_started':
+    default:
+      return 'text-ink-muted';
+  }
+}
+
+function formatMasterySnap(snap: MasterySummaryDTO): string {
+  if (snap.band === 'not_started' || snap.accuracyPct === null) {
+    return snap.bandLabel;
+  }
+  return `${snap.bandLabel} (${formatAccuracyPct(snap.accuracyPct)})`;
+}
+
+function DeltaRow({
+  label,
+  entry,
+  testId,
+}: {
+  label: string;
+  entry: MasteryDeltaEntryDTO;
+  testId: string;
+}) {
+  return (
+    <div
+      data-testid={testId}
+      className="flex flex-col gap-1 rounded-lg border border-line bg-raised px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+    >
+      <div className="min-w-0">
+        <p className="text-note text-ink-faint">{label}</p>
+        <p className="text-ui font-medium text-ink break-words">{entry.title}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 font-mono text-note tabular-nums">
+        <span className={getBandClass(entry.before.band)}>
+          {formatMasterySnap(entry.before)}
+        </span>
+        <span aria-hidden="true" className="text-ink-faint">
+          →
+        </span>
+        <span className={`font-semibold ${getBandClass(entry.after.band)}`}>
+          {formatMasterySnap(entry.after)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 100% Server-Built `DebriefSummary` Interactive Widget.
+ * Assembled deterministically from submitted Neon `attempt_outcomes` + `attempt_outcome_items`
+ * data — NEVER LLM-generated.
+ */
+export function DebriefSummaryView({ context }: { context: ComponentContext }) {
+  const callbacks = useWidgetCallbacks();
+  const props = context.componentModel.properties;
+  const surfaceId = context.dataContext.surface?.id ?? 'stage_debrief_summary';
+  const statePath = resolveStatePath(props.statePath, '/debriefSummary');
+
+  const summaryState = useDataModelSlice<Record<string, unknown>>(context, statePath);
+  const titleProp = resolveTextProp(context, props.title, 'Debrief Summary');
+
+  const formTitle =
+    typeof summaryState?.formTitle === 'string' && summaryState.formTitle
+      ? summaryState.formTitle
+      : titleProp;
+  const pinnedReleaseId =
+    typeof summaryState?.pinnedContentReleaseId === 'string'
+      ? summaryState.pinnedContentReleaseId
+      : '';
+  const resultsUrl =
+    typeof summaryState?.resultsUrl === 'string' ? summaryState.resultsUrl : null;
+  const ungradedDrillsNote =
+    typeof summaryState?.ungradedDrillsNote === 'string'
+      ? summaryState.ungradedDrillsNote
+      : 'Ungraded Drills — excluded from Mastery';
+
+  const overallScore = isRecord(summaryState?.overallScore)
+    ? (summaryState.overallScore as unknown as DebriefOverallScoreDTO)
+    : null;
+  const masteryDelta = isRecord(summaryState?.masteryDelta)
+    ? (summaryState.masteryDelta as unknown as AttemptMasteryDeltaDTO)
+    : null;
+  const topicBreakdown: TopicBreakdownRowDTO[] = Array.isArray(summaryState?.topicBreakdown)
+    ? (summaryState.topicBreakdown as TopicBreakdownRowDTO[])
+    : [];
+  const taskStatementBreakdown: TaskStatementBreakdownRowDTO[] = Array.isArray(
+    summaryState?.taskStatementBreakdown
+  )
+    ? (summaryState.taskStatementBreakdown as TaskStatementBreakdownRowDTO[])
+    : [];
+  const allChips: DebriefSummaryItemChipDTO[] = Array.isArray(summaryState?.itemChips)
+    ? (summaryState.itemChips as DebriefSummaryItemChipDTO[])
+    : [];
+  const recommendedLessons: DebriefRecommendedLessonDTO[] = Array.isArray(
+    summaryState?.recommendedLessons
+  )
+    ? (summaryState.recommendedLessons as DebriefRecommendedLessonDTO[])
+    : [];
+
+  const priorityChips = allChips.filter((c) => !c.isCorrect || c.flagged);
+  const displayChips = priorityChips.length > 0 ? priorityChips : allChips;
+  const showingAllForPerfect = priorityChips.length === 0 && allChips.length > 0;
+
+  const handleJumpToItem = (chip: DebriefSummaryItemChipDTO) => {
+    const prompt = !chip.isCorrect
+      ? `Walk me through Question ${chip.questionNumber} (Task Statement ${chip.primaryTaskStatementId}): explain why ${chip.selectedDisplayLetter ? `option ${chip.selectedDisplayLetter}` : 'leaving it blank'} missed the rule and why option ${chip.correctDisplayLetter} is right.`
+      : `Walk me through Question ${chip.questionNumber} (Task Statement ${chip.primaryTaskStatementId}) to double-check my reasoning and run an enrichment drill if helpful.`;
+
+    if (callbacks.onAskTutorAboutElement) {
+      callbacks.onAskTutorAboutElement(prompt, {
+        action: 'focus_debrief_item',
+        surfaceId,
+        focusItemPosition: chip.itemPosition,
+        itemPosition: chip.itemPosition,
+        questionNumber: chip.questionNumber,
+        primaryTaskStatementId: chip.primaryTaskStatementId,
+        isCorrect: chip.isCorrect,
+        isUnanswered: chip.isUnanswered,
+        flagged: chip.flagged,
+      });
+    }
+  };
+
+  return (
+    <article
+      data-testid="debrief-summary-widget"
+      data-surface-id={surfaceId}
+      className="panel space-y-6 p-5 sm:p-6"
+    >
+      {/* Header & Server-Built Provenance */}
+      <header className="space-y-2 border-b border-line pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-note">
+          <span
+            data-testid="debrief-summary-server-built"
+            className="text-accent"
+          >
+            Server-built Debrief Summary
+            {pinnedReleaseId ? ` · ${pinnedReleaseId}` : ''}
+          </span>
+          <span
+            data-testid="debrief-ungraded-drills-note"
+            className="rounded border border-line bg-raised px-2 py-0.5 text-ink-muted"
+          >
+            {ungradedDrillsNote}
+          </span>
+        </div>
+
+        <h2
+          data-testid="debrief-summary-title"
+          className="text-lead font-medium text-ink break-words"
+        >
+          {formTitle}
+        </h2>
+
+        <p className="text-note text-ink-faint">
+          Assembled deterministically from your submitted Neon attempt. Remedial Drills inside this
+          Debrief are ungraded practice and never alter Mastery.
+        </p>
+      </header>
+
+      {/* Overall Score Grid */}
+      {overallScore && (
+        <dl
+          data-testid="debrief-summary-score"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+        >
+          <div className="rounded-lg border border-line bg-raised p-3.5">
+            <dt className="text-note text-ink-faint">Score</dt>
+            <dd
+              data-testid="debrief-summary-accuracy"
+              className={`mt-1 font-mono text-lead font-semibold tabular-nums ${getAccuracyClass(
+                overallScore.accuracyPct
+              )}`}
+            >
+              {formatAccuracyPct(overallScore.accuracyPct)}
+            </dd>
+            <p
+              data-testid="debrief-summary-correct-count"
+              className="mt-0.5 font-mono text-note text-ink-muted tabular-nums"
+            >
+              {overallScore.correctCount} / {overallScore.totalItems} correct
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-line bg-raised p-3.5">
+            <dt className="text-note text-ink-faint">Elapsed time</dt>
+            <dd
+              data-testid="debrief-summary-elapsed"
+              className="mt-1 font-mono text-lead font-medium text-ink tabular-nums"
+            >
+              {formatElapsedShort(overallScore.elapsedSeconds)}
+            </dd>
+            <p className="mt-0.5 text-note text-ink-faint">Submitted sitting</p>
+          </div>
+
+          <div className="col-span-2 rounded-lg border border-line bg-raised p-3.5 sm:col-span-1">
+            <dt className="text-note text-ink-faint">Review focus</dt>
+            <dd className="mt-1 font-mono text-ui font-medium text-ink tabular-nums">
+              {overallScore.isPerfectScore
+                ? '100% · Perfect'
+                : `${overallScore.missedCount} missed`}
+            </dd>
+            <p className="mt-0.5 font-mono text-note text-ink-faint tabular-nums">
+              {overallScore.flaggedCount} flagged
+              {overallScore.unansweredCount > 0
+                ? ` · ${overallScore.unansweredCount} blank`
+                : ''}
+            </p>
+          </div>
+        </dl>
+      )}
+
+      {/* Mastery Delta */}
+      {masteryDelta?.appliesToMastery && (masteryDelta.topic || masteryDelta.examDomain) && (
+        <section
+          aria-label="Mastery delta"
+          data-testid="debrief-summary-mastery-delta"
+          className="space-y-2.5"
+        >
+          <h3 className="text-note font-medium text-ink-muted">Mastery impact (from Topic Test)</h3>
+          <div className="space-y-2">
+            {masteryDelta.topic && (
+              <DeltaRow
+                label="Topic Mastery"
+                entry={masteryDelta.topic}
+                testId="debrief-mastery-delta-topic"
+              />
+            )}
+            {masteryDelta.examDomain && (
+              <DeltaRow
+                label="Exam Domain Mastery"
+                entry={masteryDelta.examDomain}
+                testId="debrief-mastery-delta-domain"
+              />
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Topic & Task Statement Breakdown (< 80% highlighted) */}
+      {(topicBreakdown.length > 0 || taskStatementBreakdown.length > 0) && (
+        <section
+          aria-label="Topic and Task Statement breakdown"
+          data-testid="debrief-summary-breakdown"
+          className="space-y-3 border-t border-line pt-4"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-note font-medium text-ink-muted">
+              Topic &amp; Task Statement breakdown
+            </h3>
+            <span className="font-mono text-note text-ink-faint">Below 80% highlighted</span>
+          </div>
+
+          {topicBreakdown.length > 0 && (
+            <ul className="space-y-2">
+              {topicBreakdown.map((row) => (
+                <li
+                  key={row.topicId}
+                  data-testid={`debrief-topic-breakdown-${row.topicId}`}
+                  data-below-threshold={row.belowThreshold ? 'true' : 'false'}
+                  className={`flex flex-col gap-1.5 rounded-lg border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between ${
+                    row.belowThreshold ? 'border-warn bg-raised' : 'border-line bg-canvas'
+                  }`}
+                >
+                  <span className="text-ui font-medium text-ink break-words">{row.title}</span>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2.5 font-mono text-note tabular-nums">
+                    <span className="text-ink">
+                      {row.correct}/{row.total}
+                    </span>
+                    <span className={`font-semibold ${getAccuracyClass(row.accuracyPct)}`}>
+                      {formatAccuracyPct(row.accuracyPct)}
+                    </span>
+                    {row.belowThreshold && (
+                      <span className="rounded border border-warn bg-surface px-1.5 py-0.5 text-warn">
+                        Below 80%
+                      </span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {taskStatementBreakdown.length > 0 && (
+            <ul className="space-y-2">
+              {taskStatementBreakdown.map((row) => (
+                <li
+                  key={row.taskStatementId}
+                  data-testid={`debrief-ts-breakdown-${row.taskStatementId}`}
+                  data-below-threshold={row.belowThreshold ? 'true' : 'false'}
+                  className={`flex flex-col gap-1.5 rounded-lg border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between ${
+                    row.belowThreshold ? 'border-warn bg-raised' : 'border-line bg-canvas'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <span className="font-mono text-note font-medium text-accent">
+                      TS {row.taskStatementId}
+                    </span>{' '}
+                    <span className="text-note text-ink break-words">{row.title}</span>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2.5 font-mono text-note tabular-nums">
+                    <span className="text-ink">
+                      {row.correct}/{row.total}
+                    </span>
+                    <span className={`font-semibold ${getAccuracyClass(row.accuracyPct)}`}>
+                      {formatAccuracyPct(row.accuracyPct)}
+                    </span>
+                    {row.belowThreshold && (
+                      <span className="rounded border border-warn bg-surface px-1.5 py-0.5 text-warn">
+                        Below 80%
+                      </span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* Missed / Flagged Quick-Jump Chips */}
+      {displayChips.length > 0 && (
+        <section
+          aria-label="Question quick jump"
+          data-testid="debrief-item-chips"
+          className="space-y-3 border-t border-line pt-4"
+        >
+          <div>
+            <h3 className="text-note font-medium text-ink-muted">
+              {showingAllForPerfect
+                ? 'All questions — pick any item for enrichment review or Drills'
+                : 'Missed & flagged items — jump into Tutor review'}
+            </h3>
+            <p className="mt-0.5 text-note text-ink-faint">
+              Select a chip to focus that pinned question in the Tutor composer.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {displayChips.map((chip) => {
+              const statusTone = chip.isCorrect
+                ? 'border-line bg-canvas text-ink hover:border-ink-faint'
+                : chip.isUnanswered
+                  ? 'border-warn bg-raised text-ink hover:border-accent'
+                  : 'border-bad bg-raised text-ink hover:border-accent';
+
+              return (
+                <button
+                  key={chip.itemPosition}
+                  type="button"
+                  data-testid={`debrief-chip-item-${chip.itemPosition}`}
+                  onClick={() => handleJumpToItem(chip)}
+                  className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-note transition-colors ${statusTone}`}
+                >
+                  <MessageSquare aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
+                  <span className="font-mono font-semibold tabular-nums">
+                    Q{chip.questionNumber}
+                  </span>
+                  <span className="font-mono text-ink-faint">
+                    TS {chip.primaryTaskStatementId}
+                  </span>
+                  <span className="font-mono text-ink-muted">
+                    {chip.isCorrect
+                      ? chip.correctDisplayLetter
+                      : `${chip.selectedDisplayLetter ?? 'Blank'} → ${chip.correctDisplayLetter}`}
+                  </span>
+                  {chip.flagged && (
+                    <Flag
+                      aria-label="Flagged"
+                      className="size-3 shrink-0 text-warn"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Recommended Lessons (preserves Debrief when clicked!) */}
+      {recommendedLessons.length > 0 && (
+        <section
+          aria-label="Recommended Lessons"
+          data-testid="debrief-recommended-lessons"
+          className="space-y-3 border-t border-line pt-4"
+        >
+          <div>
+            <h3 className="text-note font-medium text-ink-muted">Recommended Lessons</h3>
+            <p className="mt-0.5 text-note text-ink-faint">
+              Following a Lesson keeps this Debrief saved so you can resume anytime.
+            </p>
+          </div>
+
+          <ul className="space-y-2">
+            {recommendedLessons.map((lesson) => (
+              <li key={lesson.lessonId}>
+                <Link
+                  href={lesson.href}
+                  data-testid={`debrief-recommended-lesson-${lesson.lessonId}`}
+                  className="flex items-start justify-between gap-3 rounded-lg border border-line bg-raised px-3.5 py-3 text-ui transition-colors hover:border-ink-faint"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <BookOpen aria-hidden="true" className="size-4 shrink-0 text-accent" />
+                      <span className="font-medium text-ink break-words">{lesson.title}</span>
+                      {lesson.isLab && (
+                        <span className="rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-note text-ink-muted">
+                          Lab
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-note text-ink-muted">{lesson.reason}</p>
+                  </div>
+                  <ArrowUpRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Allowlisted Tutor Note & Citations */}
+      <div className="space-y-3 empty:hidden">
+        <TutorNote state={summaryState} />
+        <Sources indices={summaryState?.citations} />
+      </div>
+
+      {/* Quiet link back to deterministic $0 Results */}
+      {resultsUrl && (
+        <div className="border-t border-line pt-3">
+          <Link
+            href={resultsUrl}
+            data-testid="debrief-summary-results-link"
+            className="btn-quiet text-note"
+          >
+            Back to $0 Results
+          </Link>
+        </div>
+      )}
+    </article>
+  );
+}

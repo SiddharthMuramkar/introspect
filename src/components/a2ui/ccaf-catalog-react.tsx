@@ -21,6 +21,7 @@ import {
 import { ArchitectureDiagramView } from './widgets/ArchitectureDiagram';
 import { ConceptCheckView } from './widgets/ConceptCheck';
 import { ConfigInspectorView } from './widgets/ConfigInspector';
+import { DebriefSummaryView } from './widgets/DebriefSummary';
 import { ScenarioWalkthroughView } from './widgets/ScenarioWalkthrough';
 import { SimulationLabView } from './widgets/SimulationLab';
 
@@ -57,14 +58,7 @@ const ScenarioWalkthroughImpl = createBinderlessComponentImplementation(
 
 const DebriefSummaryImpl = createBinderlessComponentImplementation(
   DebriefSummaryApi,
-  ({ context }) => {
-    const title = String(context.componentModel.properties.title ?? 'Debrief Summary');
-    return (
-      <div className="panel p-5 text-ui">
-        <p className="font-medium text-ink">{title}</p>
-      </div>
-    );
-  }
+  ({ context }) => <DebriefSummaryView context={context} />
 );
 
 export const CCAF_REACT_COMPONENTS: ReactComponentImplementation[] = [
