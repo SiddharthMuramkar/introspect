@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { TopNav } from '@/components/chrome/TopNav';
 import { CourseHomeAbandonControl } from '@/components/assessments/CourseHomeAbandonControl';
+import { ActiveMockCountdown } from '@/components/course/ActiveMockCountdown';
 import type { CourseHomeDTO, CourseHomeTopicSummaryDTO } from '@/lib/course/home-service';
 import { formatAccuracyPct, type MasteryBand, type MasterySummaryDTO } from '@/lib/mastery/types';
 
@@ -46,7 +47,7 @@ function formatTopicTestSummary(topic: CourseHomeTopicSummaryDTO): string {
 }
 
 export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
-  const { primaryAction, examDomains, mockExams, totals } = data;
+  const { primaryAction, examDomains, mockExams, totals, activeAttempt } = data;
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
@@ -56,11 +57,22 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
         <section
           aria-labelledby="course-home-headline"
           data-testid="course-home-primary-action"
+          data-priority-kind={primaryAction.kind}
           className="max-w-3xl"
         >
-          <p className="text-note text-ink-faint">
-            CCA-F (CCAR-F v{data.course.examGuideVersion}) Course
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-note text-ink-faint">
+              CCA-F (CCAR-F v{data.course.examGuideVersion}) Course
+            </p>
+            {primaryAction.kind === 'resume_attempt' &&
+              activeAttempt?.formKind === 'mock_exam' &&
+              activeAttempt.expiresAt && (
+                <ActiveMockCountdown
+                  expiresAt={activeAttempt.expiresAt}
+                  serverNow={data.serverNow}
+                />
+              )}
+          </div>
           <h1
             id="course-home-headline"
             className="mt-3 font-display text-display text-balance text-ink"
@@ -156,6 +168,17 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-3">
+                    {domain.openReviewFlagCount > 0 && (
+                      <span
+                        data-testid={`exam-domain-review-flag-${domain.domainId}`}
+                        className="rounded border border-warn bg-raised px-2.5 py-0.5 font-mono text-note font-medium text-warn tabular-nums"
+                      >
+                        {domain.openReviewFlagCount}{' '}
+                        {domain.openReviewFlagCount === 1
+                          ? 'review suggestion'
+                          : 'review suggestions'}
+                      </span>
+                    )}
                     <span
                       data-testid={`exam-domain-mastery-${domain.domainId}`}
                       data-mastery-band={domain.mastery.band}
@@ -193,6 +216,19 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                           </div>
 
                           <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-note tabular-nums">
+                            {topic.openReviewFlags.length > 0 && (
+                              <span
+                                data-testid={`topic-review-flag-${topic.topicId}`}
+                                className="rounded border border-warn bg-raised px-2 py-0.5 font-mono font-medium text-warn"
+                              >
+                                Review TS {topic.openReviewFlags[0].taskStatementId} (
+                                {topic.openReviewFlags[0].lastCorrect}/
+                                {topic.openReviewFlags[0].lastTotal})
+                                {topic.openReviewFlags.length > 1
+                                  ? ` +${topic.openReviewFlags.length - 1}`
+                                  : ''}
+                              </span>
+                            )}
                             <span
                               data-testid={`topic-mastery-${topic.topicId}`}
                               data-mastery-band={topic.mastery.band}
@@ -253,7 +289,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                 Tracked separately from Topic Test Mastery.
               </p>
             </div>
-            <Link href="/mocks" className="btn-quiet">
+            <Link href="/mocks" data-testid="course-home-all-mocks-link" className="btn-quiet">
               All Mock Exams
             </Link>
           </div>
@@ -261,6 +297,14 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
           <ul className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
             {mockExams.map((mock) => {
               const minutes = Math.round(mock.timeLimitSeconds / 60);
+              const firstScore = mock.firstAttemptScore;
+              const scoreColor =
+                firstScore && firstScore.overallAccuracyPct >= 80
+                  ? 'text-ok'
+                  : firstScore && firstScore.overallAccuracyPct >= 65
+                    ? 'text-warn'
+                    : 'text-bad';
+
               return (
                 <li key={mock.formId}>
                   <Link
@@ -270,14 +314,36 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <span className="text-ui font-medium text-ink">{mock.title}</span>
-                      <span className="font-mono text-note text-ink-faint tabular-nums">
-                        {minutes} min · Unassisted
-                      </span>
+                      {mock.isActiveAttempt ? (
+                        <span
+                          data-testid={`mock-summary-active-${mock.formId}`}
+                          className="rounded border border-warn bg-raised px-2 py-0.5 font-mono text-note font-medium text-warn"
+                        >
+                          In progress
+                        </span>
+                      ) : firstScore ? (
+                        <span
+                          data-testid={`mock-summary-first-score-${mock.formId}`}
+                          className={`font-mono text-note font-semibold tabular-nums ${scoreColor}`}
+                        >
+                          First attempt: {formatAccuracyPct(firstScore.overallAccuracyPct)} (
+                          {firstScore.overallCorrect}/{firstScore.overallTotal})
+                        </span>
+                      ) : (
+                        <span className="font-mono text-note text-ink-faint tabular-nums">
+                          {minutes} min · Unassisted
+                        </span>
+                      )}
                     </div>
                     <p className="mt-2 text-note text-ink-muted">{mock.description}</p>
                     <p className="mt-2.5 font-mono text-note text-ink-faint tabular-nums">
                       {mock.scenarioCount} {mock.scenarioCount === 1 ? 'Scenario' : 'Scenarios'} ·{' '}
                       {mock.itemCount > 0 ? `${mock.itemCount} questions` : '60 questions target'}
+                      {mock.practiceCount > 0
+                        ? ` · ${mock.practiceCount} Practice ${
+                            mock.practiceCount === 1 ? 'retake' : 'retakes'
+                          }`
+                        : ''}
                     </p>
                   </Link>
                 </li>

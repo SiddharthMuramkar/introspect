@@ -8,13 +8,18 @@ import {
   type DbQueryable,
 } from '@/lib/content/projections';
 import {
+  ensureOverdueAttemptsFinalized,
   expireStaleTutorTurnsInTx,
   getActiveAssessmentAttempt,
   getActiveAssessmentAttemptInTx,
   runLazyAttemptExpiryHookInTx,
   withLearnerSerializationLock,
 } from '@/lib/db/learner-lock';
-import { getDbPool, withTransaction } from '@/lib/db/pool';
+import { getDbPool } from '@/lib/db/pool';
+import {
+  evaluateTopicTestReviewFlagClearanceInTx,
+  recordMockResultAndReviewFlagsInTx,
+} from '@/lib/mocks/review-flags';
 import { getServerClock } from '@/lib/testing/adapters';
 import { ensureAttemptOutcomeInTx, gradeAttemptInTx } from './grading';
 import { cryptoShuffle, shuffleOptionsToDisplayLetters } from './shuffle';
@@ -27,6 +32,7 @@ import type {
   AssessmentGateStatusDTO,
   AttemptItemDTO,
   AttemptOptionDTO,
+  AttemptScenarioDTO,
   AttemptStatus,
   DisplayLetter,
   SaveResponseResultDTO,
@@ -116,6 +122,7 @@ export async function getAssessmentBriefing(
 
   const pool = await getDbPool();
   const now = getServerClock().now();
+  await ensureOverdueAttemptsFinalized(learnerId, pool);
 
   const form = await getPublicAssessmentForm(pool, cleanFormId);
   if (!form) return null;
@@ -380,9 +387,13 @@ export async function startAssessmentAttempt(params: {
 
       // 5. Create attempts row pinned to (content_release_id, pinecone_namespace)
       const attemptId = `att_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+      const mockLimitSeconds =
+        typeof form.timeLimitSeconds === 'number' && form.timeLimitSeconds > 0
+          ? form.timeLimitSeconds
+          : 7200;
       const expiresAt =
-        form.formKind === 'mock_exam' && typeof form.timeLimitSeconds === 'number'
-          ? new Date(now.getTime() + form.timeLimitSeconds * 1000)
+        form.formKind === 'mock_exam'
+          ? new Date(now.getTime() + mockLimitSeconds * 1000)
           : null;
 
       await client.query(
@@ -405,10 +416,22 @@ export async function startAssessmentAttempt(params: {
         ]
       );
 
-      // 6. Shuffle items for Topic Tests (preserve Scenario/item order for Mock Exams)
-      //    and cryptographically shuffle A–D options mapped to opaque option_ids!
+      // 6. Shuffle items for Topic Tests; preserve Scenario order (1..4) and
+      //    within-Scenario item order (1..15) for Mock Exams while shuffling
+      //    A–D options mapped to opaque option_ids for both!
+      const scenarioOrderById = new Map(
+        form.scenarios.map((s) => [s.scenarioId, s.displayOrder])
+      );
       const orderedItems =
-        form.formKind === 'topic_test' ? cryptoShuffle(form.items) : [...form.items];
+        form.formKind === 'topic_test'
+          ? cryptoShuffle(form.items)
+          : [...form.items].sort((a, b) => {
+              const sA = a.scenarioId ? (scenarioOrderById.get(a.scenarioId) ?? 999) : 999;
+              const sB = b.scenarioId ? (scenarioOrderById.get(b.scenarioId) ?? 999) : 999;
+              if (sA !== sB) return sA - sB;
+              if (a.displayOrder !== b.displayOrder) return a.displayOrder - b.displayOrder;
+              return a.itemId.localeCompare(b.itemId);
+            });
 
       for (let pos = 0; pos < orderedItems.length; pos += 1) {
         const item = orderedItems[pos];
@@ -471,6 +494,8 @@ export async function getAttemptForLearner(
   if (!cleanAttemptId) return null;
 
   const pool = await getDbPool();
+  await ensureOverdueAttemptsFinalized(learnerId, pool);
+  const now = getServerClock().now();
   const attemptRes = await pool.query<{
     id: string;
     learner_id: string;
@@ -544,7 +569,7 @@ export async function getAttemptForLearner(
   }
 
   // Explicitly select ONLY public columns — NEVER item_keys, rationales, or distractor_flaw_type!
-  const [itemsRes, optionsRes, responsesRes] = await Promise.all([
+  const [itemsRes, optionsRes, responsesRes, scenariosRes] = await Promise.all([
     pool.query<{
       item_position: number;
       item_id: string;
@@ -605,6 +630,32 @@ export async function getAttemptForLearner(
         WHERE attempt_id = $1`,
       [attempt.id]
     ),
+    attempt.form_kind === 'mock_exam'
+      ? pool.query<{
+          scenario_id: string;
+          archetype: string;
+          title: string;
+          body_markdown: string;
+          artifacts_json: Array<Record<string, unknown>>;
+          display_order: number;
+        }>(
+          `SELECT scenario_id, archetype, title, body_markdown, artifacts_json, display_order
+             FROM scenarios
+            WHERE content_release_id = $1
+              AND form_id = $2
+            ORDER BY display_order ASC, scenario_id ASC`,
+          [attempt.pinned_content_release_id, attempt.form_id]
+        )
+      : Promise.resolve({
+          rows: [] as Array<{
+            scenario_id: string;
+            archetype: string;
+            title: string;
+            body_markdown: string;
+            artifacts_json: Array<Record<string, unknown>>;
+            display_order: number;
+          }>,
+        }),
   ]);
 
   const optionsByPosition = new Map<number, AttemptOptionDTO[]>();
@@ -661,6 +712,18 @@ export async function getAttemptForLearner(
   const answeredCount = items.filter((i) => i.response.selectedOptionId !== null).length;
   const flaggedCount = items.filter((i) => i.response.flagged).length;
 
+  const scenarios: AttemptScenarioDTO[] | undefined =
+    attempt.form_kind === 'mock_exam'
+      ? scenariosRes.rows.map((s) => ({
+          scenarioId: s.scenario_id,
+          archetype: s.archetype,
+          title: s.title,
+          bodyMarkdown: s.body_markdown,
+          artifacts: Array.isArray(s.artifacts_json) ? s.artifacts_json : [],
+          displayOrder: Number(s.display_order),
+        }))
+      : undefined;
+
   const dto: ActiveAttemptDetailDTO = {
     attemptId: attempt.id,
     learnerId: attempt.learner_id,
@@ -675,11 +738,13 @@ export async function getAttemptForLearner(
     expiresAt: toIso(attempt.expires_at),
     submittedAt: toIso(attempt.submitted_at),
     abandonedAt: toIso(attempt.abandoned_at),
+    serverNow: now.toISOString(),
     questionCount: items.length,
     answeredCount,
     flaggedCount,
     returnUrl,
     resultsUrl,
+    ...(scenarios ? { scenarios } : {}),
     items,
   };
 
@@ -706,12 +771,15 @@ export async function saveAttemptResponse(params: {
 }): Promise<SaveAttemptResponseOutcome> {
   const now = getServerClock().now();
 
-  return withTransaction(async (client) => {
+  return withLearnerSerializationLock(params.learnerId, async (client) => {
+    await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
+
     const attemptRes = await client.query<{
       id: string;
       status: AttemptStatus;
+      expires_at: Date | string | null;
     }>(
-      `SELECT id, status
+      `SELECT id, status, expires_at
          FROM attempts
         WHERE id = $1
           AND learner_id = $2
@@ -726,6 +794,19 @@ export async function saveAttemptResponse(params: {
         status: 404,
         error: 'attempt_not_found',
         message: 'Attempt not found.',
+      };
+    }
+
+    if (
+      attempt.status === 'expired' ||
+      (attempt.expires_at !== null &&
+        new Date(attempt.expires_at).getTime() <= now.getTime())
+    ) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'attempt_expired',
+        message: 'Time has expired and this attempt has been finalized.',
       };
     }
 
@@ -880,6 +961,8 @@ export async function abandonAttempt(params: {
   const outcome = await withLearnerSerializationLock<AbandonAttemptOutcome>(
     params.learnerId,
     async (client) => {
+      await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
+
       const res = await client.query<{
         id: string;
         form_id: string;
@@ -951,16 +1034,16 @@ export type SubmitAttemptOutcome =
   | {
       ok: true;
       attemptId: string;
-      status: 'submitted';
+      status: 'submitted' | 'expired';
       submittedAt: string;
       resultsUrl: string;
     }
   | { ok: false; status: 404 | 409; error: string; message: string };
 
 /**
- * Atomically transitions an `in_progress` attempt to `submitted`, releasing the global
- * unassisted lock cleanly and invoking the `#33` deterministic grading hook inside the
- * same transaction when registered.
+ * Atomically transitions an `in_progress` attempt to `submitted` (or `expired` if at/past
+ * server `expires_at`), releasing the global unassisted lock cleanly, grading at $0, and
+ * recording Mock Exam results / Task Statement review flags inside the exact same transaction.
  */
 export async function submitAttempt(params: {
   learnerId: string;
@@ -971,6 +1054,8 @@ export async function submitAttempt(params: {
   const outcome = await withLearnerSerializationLock<SubmitAttemptOutcome>(
     params.learnerId,
     async (client) => {
+      await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
+
       const res = await client.query<{
         id: string;
         form_id: string;
@@ -979,11 +1064,12 @@ export async function submitAttempt(params: {
         pinned_content_release_id: string;
         status: AttemptStatus;
         started_at: Date | string;
+        expires_at: Date | string | null;
         submitted_at: Date | string | null;
         updated_at: Date | string | null;
       }>(
         `SELECT id, form_id, form_kind, topic_id, pinned_content_release_id, status,
-                started_at, submitted_at, updated_at
+                started_at, expires_at, submitted_at, updated_at
            FROM attempts
           WHERE id = $1
             AND learner_id = $2
@@ -1003,7 +1089,7 @@ export async function submitAttempt(params: {
 
       const resultsUrl = `/attempts/${encodeURIComponent(attempt.id)}/results`;
 
-      if (attempt.status === 'submitted') {
+      if (attempt.status === 'submitted' || attempt.status === 'expired') {
         // Ensure historic pre-0007 submitted attempts also have an immutable graded outcome.
         await ensureAttemptOutcomeInTx(client, {
           attemptId: attempt.id,
@@ -1012,7 +1098,7 @@ export async function submitAttempt(params: {
         return {
           ok: true,
           attemptId: attempt.id,
-          status: 'submitted',
+          status: attempt.status,
           submittedAt:
             toIso(attempt.submitted_at ?? attempt.updated_at ?? attempt.started_at) ??
             now.toISOString(),
@@ -1029,13 +1115,24 @@ export async function submitAttempt(params: {
         };
       }
 
+      const expiresAtDate =
+        attempt.expires_at !== null
+          ? attempt.expires_at instanceof Date
+            ? attempt.expires_at
+            : new Date(attempt.expires_at)
+          : null;
+      const isExpiredNow =
+        expiresAtDate !== null && expiresAtDate.getTime() <= now.getTime();
+      const finalStatus: 'submitted' | 'expired' = isExpiredNow ? 'expired' : 'submitted';
+      const finalizedAt = isExpiredNow && expiresAtDate ? expiresAtDate : now;
+
       await client.query(
         `UPDATE attempts
-            SET status = 'submitted',
-                submitted_at = $2,
-                updated_at = $2
+            SET status = $2,
+                submitted_at = $3,
+                updated_at = $4
           WHERE id = $1`,
-        [attempt.id, now]
+        [attempt.id, finalStatus, finalizedAt, now]
       );
 
       const startedAtDate =
@@ -1049,9 +1146,26 @@ export async function submitAttempt(params: {
         topicId: attempt.topic_id,
         pinnedContentReleaseId: attempt.pinned_content_release_id,
         startedAt: startedAtDate,
-        finalizedAt: now,
-        finalStatus: 'submitted',
+        finalizedAt,
+        finalStatus,
       });
+
+      if (attempt.form_kind === 'mock_exam') {
+        await recordMockResultAndReviewFlagsInTx(client, {
+          attemptId: attempt.id,
+          learnerId: params.learnerId,
+          formId: attempt.form_id,
+          pinnedContentReleaseId: attempt.pinned_content_release_id,
+          finalizedAt,
+          autoSubmittedOnExpiry: isExpiredNow,
+        });
+      } else if (attempt.form_kind === 'topic_test') {
+        await evaluateTopicTestReviewFlagClearanceInTx(client, {
+          attemptId: attempt.id,
+          learnerId: params.learnerId,
+          finalizedAt,
+        });
+      }
 
       if (attemptSubmittedHook) {
         await attemptSubmittedHook(client, {
@@ -1060,15 +1174,15 @@ export async function submitAttempt(params: {
           formId: attempt.form_id,
           formKind: attempt.form_kind,
           pinnedContentReleaseId: attempt.pinned_content_release_id,
-          submittedAt: now,
+          submittedAt: finalizedAt,
         });
       }
 
       return {
         ok: true,
         attemptId: attempt.id,
-        status: 'submitted',
-        submittedAt: now.toISOString(),
+        status: finalStatus,
+        submittedAt: finalizedAt.toISOString(),
         resultsUrl,
       };
     }

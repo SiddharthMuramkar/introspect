@@ -67,6 +67,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
     examDomain,
     topic,
     mastery,
+    openReviewFlags,
     taskStatements,
     progressSummary,
     primaryAction,
@@ -133,10 +134,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                 ? `Mastery: ${mastery.bandLabel}`
                 : `Mastery: ${mastery.bandLabel} · ${formatAccuracyPct(mastery.accuracyPct)}`}
             </span>
-            <span
-              data-testid="topic-detail-slot-coverage"
-              className="text-ink-muted"
-            >
+            <span data-testid="topic-detail-slot-coverage" className="text-ink-muted">
               {mastery.coveredSlots} / {mastery.requiredSlots} Topic Test slots covered
             </span>
           </div>
@@ -163,6 +161,61 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
             </Link>
           </div>
         </section>
+
+        {/* Conditional Open Mock Exam Review Suggestions — rendered ONLY when open */}
+        {openReviewFlags.length > 0 && (
+          <section
+            aria-labelledby="topic-review-suggestions-heading"
+            data-testid="topic-review-suggestions"
+            className="panel mt-10 border-warn p-5 sm:p-6"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2
+                id="topic-review-suggestions-heading"
+                className="text-body font-medium text-warn"
+              >
+                Open Mock Exam review{' '}
+                {openReviewFlags.length === 1 ? 'suggestion' : 'suggestions'}
+              </h2>
+              <span className="font-mono text-note text-ink-muted">
+                Cleared at ≥ 80% unassisted
+              </span>
+            </div>
+            <p className="mt-1.5 text-note text-ink-muted">
+              Raised by a first Mock Exam attempt below 80%. Score ≥ 80% on this Task Statement in
+              a Topic Test or a first attempt on a different Mock Exam form to clear it.
+            </p>
+            <ul className="mt-4 divide-y divide-line border-t border-line">
+              {openReviewFlags.map((flag) => (
+                <li
+                  key={flag.taskStatementId}
+                  data-testid={`topic-review-flag-row-${flag.taskStatementId}`}
+                  className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                >
+                  <div className="min-w-0">
+                    <p className="text-ui font-medium text-ink break-words">
+                      <span className="font-mono text-accent">
+                        Task Statement {flag.taskStatementId}
+                      </span>{' '}
+                      · {flag.taskStatementTitle}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-4 font-mono text-note tabular-nums">
+                    <span className="font-semibold text-warn">
+                      {flag.lastCorrect}/{flag.lastTotal} ({formatAccuracyPct(flag.lastAccuracyPct)})
+                    </span>
+                    <Link
+                      href={`/attempts/${encodeURIComponent(flag.sourceAttemptId)}/results`}
+                      className="btn-quiet font-sans"
+                    >
+                      Source Mock Results
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {taskStatements.length > 0 && (
           <section
@@ -396,6 +449,15 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                         {formatAccuracyPct(attempt.accuracyPct)} ({attempt.correctCount} /{' '}
                         {attempt.totalItems})
                       </span>
+                      {attempt.hasDebriefSession && (
+                        <Link
+                          href={attempt.debriefUrl}
+                          data-testid={`topic-past-attempt-debrief-${attempt.attemptId}`}
+                          className="btn-quiet"
+                        >
+                          Resume Debrief
+                        </Link>
+                      )}
                       <Link
                         href={attempt.resultsUrl}
                         data-testid={`topic-past-attempt-link-${attempt.attemptId}`}

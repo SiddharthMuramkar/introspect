@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { getAttemptForLearner } from '@/lib/assessments/service';
 import { TopicTestRunner } from '@/components/assessments/TopicTestRunner';
+import { MockExamRunner } from '@/components/mocks/MockExamRunner';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,7 @@ export default async function AttemptRunnerPage(props: {
   }
 
   if (attempt.status === 'abandoned') {
+    const isMock = attempt.formKind === 'mock_exam';
     return (
       <div className="min-h-dvh bg-canvas text-ink">
         <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-16 sm:px-8">
@@ -34,11 +36,11 @@ export default async function AttemptRunnerPage(props: {
           <h1 className="font-display text-display text-ink">{attempt.title}</h1>
           <p className="text-lead text-ink-muted">
             This attempt was abandoned. The unassisted lock has been released and no answer keys,
-            rationales, history entries, or Mastery changes were recorded.
+            rationales, history entries, Mastery changes, or review suggestions were recorded.
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-6">
             <Link href={attempt.returnUrl} className="btn-primary">
-              Return to Topic Test
+              {isMock ? 'Return to Mock Exam' : 'Return to Topic Test'}
             </Link>
             <Link href="/" className="btn-quiet">
               Course Home
@@ -47,6 +49,10 @@ export default async function AttemptRunnerPage(props: {
         </main>
       </div>
     );
+  }
+
+  if (attempt.formKind === 'mock_exam') {
+    return <MockExamRunner initialAttempt={attempt} />;
   }
 
   return <TopicTestRunner initialAttempt={attempt} />;
