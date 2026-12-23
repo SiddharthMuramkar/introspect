@@ -2,7 +2,9 @@ import crypto from 'node:crypto';
 import {
   fetchCoreLessonSources,
   searchDocs,
+  type PineconeRuTrackingOptions,
   type RetrievedChunk,
+  type SearchDocsDeps,
   type SearchDocsParams,
   type SearchDocsResult,
   type SourceRef,
@@ -91,7 +93,11 @@ function getRegistry(): AdapterRegistry {
  * in non-production environments.
  */
 export function isTestAdaptersEnabled(): boolean {
-  if (process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production') {
+  if (
+    process.env.NODE_ENV === 'production' ||
+    process.env.VERCEL_ENV === 'production' ||
+    process.env.VERCEL_ENV === 'preview'
+  ) {
     return false;
   }
   return process.env.NODE_ENV === 'test' || process.env.INTROSPECT_TEST_ADAPTERS === '1';
@@ -249,8 +255,8 @@ export function createInMemoryPineconeAdapter(
  */
 export async function fetchLessonSources(
   refs: SourceRef[],
-  options?: { namespace?: string; maxChunks?: number }
-): Promise<{ chunks: RetrievedChunk[]; pineconeMs: number; resolvedNamespace: string }> {
+  options?: { namespace?: string; maxChunks?: number; ruTracking?: PineconeRuTrackingOptions }
+): Promise<{ chunks: RetrievedChunk[]; pineconeMs: number; resolvedNamespace: string; ruUnitsConsumed?: number }> {
   const adapter = getPineconeAdapter();
   if (adapter) {
     return adapter.fetchCoreLessonSources(refs, options);
@@ -258,12 +264,15 @@ export async function fetchLessonSources(
   return fetchCoreLessonSources(refs, options);
 }
 
-export async function searchOfficialDocs(params: SearchDocsParams): Promise<SearchDocsResult> {
+export async function searchOfficialDocs(
+  params: SearchDocsParams,
+  deps?: SearchDocsDeps
+): Promise<SearchDocsResult> {
   const adapter = getPineconeAdapter();
   if (adapter) {
     return adapter.searchDocs(params);
   }
-  return searchDocs(params);
+  return searchDocs(params, deps);
 }
 
 export function setWorkOsTestAdapter(adapter: WorkOsTestAdapter | null): void {

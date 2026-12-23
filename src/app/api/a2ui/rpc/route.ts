@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { verifySameOrigin } from '@/lib/auth/security';
+import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
-import { getServerClock } from '@/lib/testing/adapters';
+import { getServerClock, isTestAdaptersEnabled } from '@/lib/testing/adapters';
+import {
+  buildNeonOutagePayload,
+  isNeonOutageError,
+} from '@/lib/limits/degradation';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 import type {
   ConceptCheckGradingResult,
   RpcResponse,
@@ -51,7 +56,7 @@ const RpcRequestSchema = z.object({
 export async function POST(request: Request) {
   const t0 = performance.now();
 
-  const originCheck = verifySameOrigin(request);
+  const originCheck = verifyCookieCsrf(request);
   if (!originCheck.ok) {
     return NextResponse.json(
       { error: 'Cross-origin request forbidden', reason: originCheck.reason },
@@ -59,14 +64,24 @@ export async function POST(request: Request) {
     );
   }
 
-  const learner = await resolveAuthenticatedLearner(request);
-  if (!learner) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
-  if (!lockCheck.ok) {
-    return NextResponse.json(lockCheck.payload, { status: 403 });
+  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  try {
+    learner = await resolveAuthenticatedLearner(request);
+    if (!learner) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+    if (!lockCheck.ok) {
+      return NextResponse.json(lockCheck.payload, { status: 403 });
+    }
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
   }
 
   let rawBody: unknown;
@@ -87,7 +102,18 @@ export async function POST(request: Request) {
   const { sessionId, surfaceId, submissionId, fn, args } = parsed.data;
 
   // 1. Production `tutor_sessions` + atomic `surfaces` & `submissions` path
-  const prodSession = await getTutorSessionForLearner(sessionId, learner.learnerId);
+  let prodSession: Awaited<ReturnType<typeof getTutorSessionForLearner>>;
+  try {
+    prodSession = await getTutorSessionForLearner(sessionId, learner.learnerId);
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
+  }
   if (prodSession) {
     try {
       const outcome = await executeAtomicSurfaceRpc({
@@ -126,15 +152,24 @@ export async function POST(request: Request) {
       if (err instanceof RpcValidationError) {
         return NextResponse.json({ error: err.message }, { status: err.statusCode });
       }
-      console.error('[api/a2ui/rpc] production error:', err);
+      if (isNeonOutageError(err)) {
+        return NextResponse.json(
+          buildNeonOutagePayload({ operation: 'mutation' }),
+          { status: 503, headers: { 'Retry-After': '15' } }
+        );
+      }
+      console.error('[api/a2ui/rpc] production error:', normalizeRedactedErrorClass(err));
       return NextResponse.json(
-        { error: err instanceof Error ? err.message : 'RPC execution failed' },
+        { error: 'RPC execution failed' },
         { status: 500 }
       );
     }
   }
 
-  // 2. Legacy prototype `lesson_workspace_sessions` fallback
+  // 2. Legacy prototype `lesson_workspace_sessions` fallback (test/dev adapters only)
+  if (!isTestAdaptersEnabled()) {
+    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+  }
   const region = process.env.VERCEL_REGION || 'local';
   const session = await getSessionForUser(sessionId, learner.learnerId);
   if (!session) {
@@ -322,9 +357,15 @@ export async function POST(request: Request) {
 
     return NextResponse.json(responsePayload);
   } catch (err) {
-    console.error('[api/a2ui/rpc] error:', err);
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'mutation' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error('[api/a2ui/rpc] error:', normalizeRedactedErrorClass(err));
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'RPC execution failed' },
+      { error: 'RPC execution failed' },
       { status: 500 }
     );
   }

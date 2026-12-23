@@ -328,9 +328,13 @@ function formatDurationShort(totalSeconds: number): string {
 }
 
 function resolveBaselineMockHref(mockExams: readonly CourseHomeMockExamDTO[]): string {
-  const canonicalMock1 = mockExams.find(
-    (m) => m.formId === 'mock-exam-1' || m.stableFormId === 'mock-exam-1'
-  );
+  const canonicalMock1 =
+    mockExams.find(
+      (m) =>
+        m.formId === 'mock-exam-1' ||
+        m.stableFormId === 'mock-exam-1' ||
+        m.displayOrder === 1
+    ) ?? mockExams[0];
   return canonicalMock1 ? canonicalMock1.href : '/mocks/mock-exam-1';
 }
 
@@ -871,48 +875,82 @@ export function resolveCourseHomePrimaryAction(
     return buildPostMocksPolishAction(examDomains, orderedMocks);
   }
 
-  // All active Lessons completed (while not all 5 Exam Domains are Mastered yet)
-  const nextMockForCompletedLessons = untouchedMocks[0] ?? null;
+  // All active Lessons completed (while NOT all 5 Exam Domains are Mastered yet).
+  // Per Priority 4 vs Priority 5: NEVER promote Mock Exam as the primary CTA until all
+  // five Exam Domains are Mastered; guide the learner to the next unattempted/unmastered
+  // Topic Test (or unmastered Topic) while keeping Mock Exam 1 as an optional secondary CTA.
   const allTopicTests = examDomains.flatMap((domain) =>
     domain.topics.flatMap((topic) =>
       topic.topicTests.map((test) => ({
         topicId: topic.topicId,
+        topicTitle: topic.title,
+        topicMastered: topic.mastery?.band === 'mastered',
         test,
       }))
     )
   );
-  const nextUnattemptedTopicTest =
-    allTopicTests.find((entry) => !completedTopicTestFormIds.has(entry.test.formId)) ?? null;
+  const nextPriorityTopicTest =
+    allTopicTests.find(
+      (entry) => !completedTopicTestFormIds.has(entry.test.formId) && !entry.topicMastered
+    ) ??
+    allTopicTests.find((entry) => !completedTopicTestFormIds.has(entry.test.formId)) ??
+    allTopicTests.find((entry) => !entry.topicMastered) ??
+    null;
 
-  const secondaryActions: CourseHomeSecondaryActionDTO[] = [];
-  if (nextUnattemptedTopicTest) {
-    secondaryActions.push({
-      kind: 'topic_test',
-      label: `Take ${nextUnattemptedTopicTest.test.title}`,
-      href: nextUnattemptedTopicTest.test.href,
-    });
+  if (nextPriorityTopicTest) {
+    return {
+      kind: 'all_lessons_completed',
+      isBrandNewLearner: false,
+      headline: 'Verify Topic Mastery before Mock Exams.',
+      description: `All active Lessons are completed, but not all five Exam Domains are Mastered yet. Take ${nextPriorityTopicTest.test.title} unassisted to establish Mastery in ${nextPriorityTopicTest.topicTitle}.`,
+      ctaLabel: `Take ${nextPriorityTopicTest.test.title}`,
+      ctaHref: nextPriorityTopicTest.test.href,
+      lessonId: null,
+      topicId: nextPriorityTopicTest.topicId,
+      attemptId: null,
+      secondaryActions: [
+        {
+          kind: 'baseline_mock',
+          label: 'Take Mock Exam 1',
+          href: baselineMockHref,
+        },
+        {
+          kind: 'course_overview',
+          label: 'Course overview',
+          href: '/course/overview',
+        },
+      ],
+    };
   }
-  secondaryActions.push({
-    kind: 'course_overview',
-    label: 'Course overview',
-    href: '/course/overview',
-  });
+
+  // Fallback only when no Topic Tests exist in the active release
+  const firstUnmasteredTopic =
+    examDomains.flatMap((d) => d.topics).find((t) => t.mastery?.band !== 'mastered') ?? null;
 
   return {
     kind: 'all_lessons_completed',
     isBrandNewLearner: false,
     headline: 'All active Lessons completed.',
-    description:
-      'Put your architecture judgment under realistic exam timing with a timed Mock Exam, or verify Mastery on any unassisted Topic Test.',
-    ctaLabel: nextMockForCompletedLessons
-      ? `Take ${nextMockForCompletedLessons.title}`
-      : 'Take Mock Exam 1',
-    ctaHref: nextMockForCompletedLessons?.href ?? baselineMockHref,
+    description: firstUnmasteredTopic
+      ? `Review ${firstUnmasteredTopic.title} to complete Mastery across all five Exam Domains, or take an optional baseline Mock Exam.`
+      : 'Review your Exam Domains or benchmark your standing with an optional timed Mock Exam.',
+    ctaLabel: firstUnmasteredTopic ? `Review ${firstUnmasteredTopic.title}` : 'Review Course overview',
+    ctaHref: firstUnmasteredTopic ? firstUnmasteredTopic.href : '/course/overview',
     lessonId: null,
-    topicId: nextUnattemptedTopicTest?.topicId ?? null,
+    topicId: firstUnmasteredTopic?.topicId ?? null,
     attemptId: null,
-    mockFormId: nextMockForCompletedLessons?.formId ?? 'mock-exam-1',
-    secondaryActions,
+    secondaryActions: [
+      {
+        kind: 'baseline_mock',
+        label: 'Take Mock Exam 1',
+        href: baselineMockHref,
+      },
+      {
+        kind: 'course_overview',
+        label: 'Course overview',
+        href: '/course/overview',
+      },
+    ],
   };
 }
 
@@ -1063,6 +1101,7 @@ function buildMockExamSummaries(
   const liveMocks = outline?.mockExams ?? [];
   const liveByStableId = new Map(liveMocks.map((m) => [m.stableFormId, m]));
   const liveByFormId = new Map(liveMocks.map((m) => [m.formId, m]));
+  const liveByDisplayOrder = new Map(liveMocks.map((m) => [m.displayOrder, m]));
 
   const enrich = (base: {
     formId: string;
@@ -1115,6 +1154,7 @@ function buildMockExamSummaries(
     const match =
       liveByStableId.get(canonical.stableFormId) ??
       liveByFormId.get(canonical.formId) ??
+      liveByDisplayOrder.get(canonical.displayOrder) ??
       (canonical.displayOrder === 1 && liveMocks.length > 0 && !usedLiveIds.has(liveMocks[0].formId)
         ? liveMocks[0]
         : undefined);

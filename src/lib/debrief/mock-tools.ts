@@ -13,6 +13,7 @@ import { upsertTutorSessionCitations } from '@/lib/db/tutor-sessions';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { roundAccuracyPct } from '@/lib/mastery/types';
 import type { SourceRef } from '@/lib/pinecone/client';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 import { fetchLessonSources } from '@/lib/testing/adapters';
 import { selectMockExamPreloadedItems } from './mock-triage';
 import type {
@@ -547,6 +548,7 @@ async function hydrateCitationsForLoadedItems(
     const fetched = await fetchLessonSources(exactRefs.slice(0, 8), {
       namespace: targetNamespace,
       maxChunks: 6,
+      ruTracking: { learnerId: context.session.learnerId },
     });
     if (fetched.chunks.length === 0) return [];
 
@@ -567,7 +569,7 @@ async function hydrateCitationsForLoadedItems(
   } catch (err) {
     console.warn(
       '[debrief/mock-tools] lazy citation hydration failed (degrading honestly):',
-      err instanceof Error ? err.message : String(err)
+      normalizeRedactedErrorClass(err)
     );
     return [];
   }
@@ -619,6 +621,15 @@ export function buildMockDebriefExtraTools(
           .describe('Pinned item_id within this attempt.'),
       }),
       execute: async (input) => {
+        if (hooks?.abortSignal?.aborted) {
+          return {
+            ok: false,
+            denied: true,
+            status: 499,
+            error: 'turn_aborted',
+            message: 'Debrief turn was stopped before loading the item.',
+          };
+        }
         const result = await loadAttemptItemForDebrief({
           learnerId: boundLearnerId,
           boundAttemptId,
@@ -694,6 +705,15 @@ export function buildMockDebriefExtraTools(
           .describe('Include flagged items answered correctly in this Scenario.'),
       }),
       execute: async (input) => {
+        if (hooks?.abortSignal?.aborted) {
+          return {
+            ok: false,
+            denied: true,
+            status: 499,
+            error: 'turn_aborted',
+            message: 'Debrief turn was stopped before loading scenario misses.',
+          };
+        }
         const result = await loadScenarioMissesForDebrief({
           learnerId: boundLearnerId,
           boundAttemptId,

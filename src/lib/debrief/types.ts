@@ -274,6 +274,7 @@ export interface LoadedDebriefSessionContext {
 export interface DebriefExtraToolHooks {
   resolvedNamespace?: string;
   resolvedCorpusVersion?: string;
+  abortSignal?: AbortSignal;
   onCitationsUpdated?: (citations: CitationRecord[]) => void;
 }
 

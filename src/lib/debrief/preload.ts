@@ -14,6 +14,7 @@ import {
   fetchLessonSources,
   searchOfficialDocs,
 } from '@/lib/testing/adapters';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 import type {
   DebriefPreloadedItemDTO,
   DebriefStrategy,
@@ -276,7 +277,7 @@ export async function ensureDebriefSessionPreloaded(params: {
       } catch (err) {
         console.warn(
           '[debrief/preload] focused-item citation fetch failed (degrading honestly):',
-          err instanceof Error ? err.message : String(err)
+          normalizeRedactedErrorClass(err)
         );
       }
     }
@@ -298,44 +299,81 @@ export async function ensureDebriefSessionPreloaded(params: {
 
   let totalPineconeMs = 0;
   const collected: RetrievedChunk[] = [];
+  const candidateNamespaces =
+    activeNamespace && activeNamespace !== targetNamespace
+      ? [targetNamespace, activeNamespace]
+      : [targetNamespace];
+  let resolvedCorpusVersion = corpusVersionHint || session.pinnedCorpusNamespace;
 
   try {
-    // 1. Fetch exact authored section_key / doc_slug anchors against the pinned namespace
-    if (exactRefs.length > 0) {
-      const exactRes = await fetchLessonSources(exactRefs, {
-        namespace: targetNamespace,
-        maxChunks: 16,
-      });
-      totalPineconeMs += exactRes.pineconeMs;
-      collected.push(...exactRes.chunks);
-    }
+    let lastNamespaceErr: unknown = null;
 
-    // 2. If exact section anchors returned fewer chunks than referenced docs, fetch by doc_slug
-    if (collected.length === 0 && docSlugRefs.length > 0) {
-      const slugRes = await fetchLessonSources(docSlugRefs, {
-        namespace: targetNamespace,
-        maxChunks: 16,
-      });
-      totalPineconeMs += slugRes.pineconeMs;
-      collected.push(...slugRes.chunks);
-    }
+    for (const ns of candidateNamespaces) {
+      try {
+        // 1. Fetch exact authored section_key / doc_slug anchors against candidate namespace
+        if (exactRefs.length > 0) {
+          const exactRes = await fetchLessonSources(exactRefs, {
+            namespace: ns,
+            maxChunks: 16,
+            ruTracking: { learnerId: session.learnerId },
+          });
+          totalPineconeMs += exactRes.pineconeMs;
+          collected.push(...exactRes.chunks);
+        }
 
-    // 3. Augment via searchOfficialDocs against pinned/active namespace when needed so
-    //    missed-item concepts have verified [n] excerpts available immediately on turn 1
-    if (collected.length < Math.min(2, Math.max(1, itemsForInitialPreload.length))) {
-      for (const q of searchQueries.slice(0, 3)) {
-        const searchRes = await searchOfficialDocs({
-          query: q.query,
-          examDomain: q.examDomain,
-          taskStatement: q.taskStatement,
-          mode: 'rrf2',
-          topK: 4,
-          expandNeighbors: true,
-          namespace: targetNamespace,
-        });
-        totalPineconeMs += searchRes.pineconeMs;
-        collected.push(...searchRes.chunks);
+        // 2. If exact section anchors returned fewer chunks than referenced docs, fetch by doc_slug
+        if (collected.length === 0 && docSlugRefs.length > 0) {
+          const slugRes = await fetchLessonSources(docSlugRefs, {
+            namespace: ns,
+            maxChunks: 16,
+            ruTracking: { learnerId: session.learnerId },
+          });
+          totalPineconeMs += slugRes.pineconeMs;
+          collected.push(...slugRes.chunks);
+        }
+
+        // 3. Augment via searchOfficialDocs against candidate namespace when needed so
+        //    missed-item concepts have verified [n] excerpts available immediately on turn 1
+        if (collected.length < Math.min(2, Math.max(1, itemsForInitialPreload.length))) {
+          for (const q of searchQueries.slice(0, 3)) {
+            const searchRes = await searchOfficialDocs(
+              {
+                query: q.query,
+                examDomain: q.examDomain,
+                taskStatement: q.taskStatement,
+                mode: 'rrf2',
+                topK: 4,
+                expandNeighbors: true,
+                namespace: ns,
+              },
+              { ruTracking: { learnerId: session.learnerId } }
+            );
+            totalPineconeMs += searchRes.pineconeMs;
+            collected.push(...searchRes.chunks);
+          }
+        }
+
+        if (collected.length > 0) {
+          if (ns && ns !== targetNamespace) {
+            resolvedCorpusVersion = corpusVersionHint || ns;
+          }
+          break;
+        }
+      } catch (nsErr) {
+        lastNamespaceErr = nsErr;
+        if (ns !== candidateNamespaces[candidateNamespaces.length - 1]) {
+          console.warn(
+            '[debrief/preload] pinned namespace unavailable; falling back to active namespace:',
+            normalizeRedactedErrorClass(nsErr)
+          );
+          continue;
+        }
+        throw nsErr;
       }
+    }
+
+    if (collected.length === 0 && lastNamespaceErr) {
+      throw lastNamespaceErr;
     }
 
     const deduped = dedupeChunks(collected).slice(0, 16);
@@ -344,7 +382,7 @@ export async function ensureDebriefSessionPreloaded(params: {
         session.id,
         deduped,
         'preload',
-        corpusVersionHint || session.pinnedCorpusNamespace
+        resolvedCorpusVersion
       );
     }
     await markTutorSessionPreloaded(session.id);
@@ -352,7 +390,7 @@ export async function ensureDebriefSessionPreloaded(params: {
   } catch (err) {
     console.warn(
       '[debrief/preload] official chunk preload failed (degrading honestly):',
-      err instanceof Error ? err.message : String(err)
+      normalizeRedactedErrorClass(err)
     );
     return undefined;
   }

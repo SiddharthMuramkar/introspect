@@ -36,7 +36,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:18.7-trixie
+        image: postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
         env:
           POSTGRES_USER: introspect
           POSTGRES_PASSWORD: introspect
@@ -51,17 +51,17 @@ jobs:
 
     steps:
       - name: Checkout public repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
 
       - name: Setup pnpm (pinned)
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: '12.21.0'
 
       - name: Setup Node.js (pinned)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '26.15.0'
           cache: 'pnpm'
@@ -78,26 +78,41 @@ jobs:
             --out-json fixture-qa-report.json \
             --out-md fixture-qa-report.md
 
+      - name: Validate real public course content tree (public-only, secret-free)
+        run: |
+          set -euo pipefail
+          pnpm content:cli validate \
+            --public-dir content \
+            --public-only \
+            --json \
+            --out-json public-course-qa-report.json \
+            --out-md public-course-qa-report.md
+
       - name: Run Content QA unit & real-Postgres integration test suite
         env:
           TEST_DATABASE_URL: postgresql://introspect:introspect@127.0.0.1:5439/introspect_test
         run: pnpm test tests/content-qa
 
-      - name: Publish public fixture QA summary to GitHub Step Summary
+      - name: Publish public QA summaries to GitHub Step Summary
         if: always()
         run: |
           if [ -f fixture-qa-report.md ]; then
             cat fixture-qa-report.md >> "${GITHUB_STEP_SUMMARY}"
           fi
+          if [ -f public-course-qa-report.md ]; then
+            cat public-course-qa-report.md >> "${GITHUB_STEP_SUMMARY}"
+          fi
 
-      - name: Upload public fixture QA report artifacts
+      - name: Upload public QA report artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: public-fixture-qa-reports
           path: |
             fixture-qa-report.json
             fixture-qa-report.md
+            public-course-qa-report.json
+            public-course-qa-report.md
           if-no-files-found: ignore
           retention-days: 14
 
@@ -123,18 +138,18 @@ jobs:
 
     steps:
       - name: Checkout trusted validator codebase (workflow ref only)
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.ref }}
           persist-credentials: false
 
       - name: Setup pnpm (pinned)
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: '12.21.0'
 
       - name: Setup Node.js (pinned)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '26.15.0'
           cache: 'pnpm'
@@ -143,7 +158,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Checkout approved public content data ref (data-only sparse checkout)
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ inputs.public_ref }}
           path: content-public-data
@@ -163,7 +178,7 @@ jobs:
           echo "Verified CONTENT_DEPLOY_KEY secret is configured."
 
       - name: Checkout private graded-content repository (read-only data ref)
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: SiddharthMuramkar/introspect-content
           ref: ${{ inputs.private_ref }}
@@ -235,7 +250,7 @@ jobs:
 
       - name: Upload safe aggregate-only QA artifacts (zero private content)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: private-qa-safe-aggregate
           path: |

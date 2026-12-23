@@ -80,8 +80,10 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
       expect(publicJobSerialized).not.toMatch(/content-private/i);
       expect(publicJobSerialized).not.toMatch(/content-qa-report/i);
 
-      // Pinned versions in public job
-      expect(publicJob.services?.postgres?.image).toBe('postgres:18.7-trixie');
+      // Pinned versions in public job (digest-pinned Postgres + SHA-pinned GitHub Actions)
+      expect(publicJob.services?.postgres?.image).toMatch(
+        /^postgres:18\.7-trixie@sha256:[a-f0-9]{64}$/
+      );
       const pubPnpmStep = publicJob.steps.find((s) => s.uses?.startsWith('pnpm/action-setup@'));
       expect(String(pubPnpmStep?.with?.version)).toBe('12.21.0');
       const pubNodeStep = publicJob.steps.find((s) => s.uses?.startsWith('actions/setup-node@'));
@@ -90,8 +92,25 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
         true
       );
       expect(
+        publicJob.steps.some(
+          (s) =>
+            (s.run ?? '').includes('pnpm content:cli validate') &&
+            (s.run ?? '').includes('--public-dir content') &&
+            (s.run ?? '').includes('--public-only')
+        )
+      ).toBe(true);
+      expect(
         publicJob.steps.some((s) => (s.run ?? '').includes('pnpm test tests/content-qa'))
       ).toBe(true);
+
+      // Every GitHub Action across both jobs MUST be full 40-char commit-SHA pinned
+      for (const job of Object.values(doc.jobs)) {
+        for (const step of job.steps) {
+          if (step.uses) {
+            expect(step.uses).toMatch(/@[a-f0-9]{40}$/);
+          }
+        }
+      }
 
       // 2. Private graded-content QA job MUST run ONLY on workflow_dispatch behind environment: staging
       const privateJob = doc.jobs['content-qa-private'];
@@ -511,10 +530,23 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
         pineconeAdapter: full.pineconeAdapter,
       });
 
-      // Exact matching --fingerprints-file on activate -> PASSES!
+      // Outside-cwd --fingerprints-file WITHOUT explicit --private-dir MUST fail closed (path containment)
+      await expect(
+        activateRelease({
+          releaseId: 'rel-activate-fp-check',
+          namespace: full.namespace,
+          fingerprintsFile: full.fingerprintsFile,
+          databaseUrl: db.connectionString,
+          releaseProfile: 'full_course',
+          pineconeAdapter: full.pineconeAdapter,
+        })
+      ).rejects.toThrow(/Path containment violation/i);
+
+      // Exact matching --fingerprints-file inside --private-dir on activate -> PASSES!
       const actOk = await activateRelease({
         releaseId: 'rel-activate-fp-check',
         namespace: full.namespace,
+        privateDir: full.dir,
         fingerprintsFile: full.fingerprintsFile,
         databaseUrl: db.connectionString,
         releaseProfile: 'full_course',
@@ -534,6 +566,7 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
           activateRelease({
             releaseId: 'rel-activate-fp-check',
             namespace: full.namespace,
+            privateDir: full.dir,
             fingerprintsFile: altFpPath,
             databaseUrl: db.connectionString,
             releaseProfile: 'full_course',
@@ -643,6 +676,27 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
           pineconeAdapter: full.pineconeAdapter,
         })
       ).rejects.toThrow(/GATE0_MISSING_PRIVATE_GRADED_BANK|item_keys/i);
+    });
+
+    it('validates real public content/ cleanly with --public-only and rejects combining --public-only with --release-mode', async () => {
+      const publicContentDir = path.resolve(process.cwd(), 'content');
+      const report = await validateContentRelease({
+        publicDir: publicContentDir,
+        publicOnly: true,
+      });
+      expect(report.ok, JSON.stringify(report.blockers)).toBe(true);
+      expect(report.blockers).toHaveLength(0);
+      expect(report.warnings).toHaveLength(0);
+      expect(report.summary.lessons).toBe(38);
+      expect(report.summary.widgetAssets).toBe(78);
+
+      await expect(
+        validateContentRelease({
+          publicDir: publicContentDir,
+          publicOnly: true,
+          releaseMode: true,
+        })
+      ).rejects.toThrow(/public-only.*release-mode|cannot be combined/i);
     });
   });
 });

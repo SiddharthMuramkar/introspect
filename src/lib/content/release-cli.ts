@@ -388,7 +388,7 @@ async function resolveContainedActivateFingerprintsFile(
 ): Promise<SampleQuestionFingerprint[]> {
   assertRelativePathHasNoEscape(filePath, '--fingerprints-file');
   const resolved = path.resolve(filePath);
-  const allowedRoots = privateDir ? [path.resolve(privateDir)] : [process.cwd(), path.dirname(resolved)];
+  const allowedRoots = privateDir ? [path.resolve(privateDir)] : [process.cwd()];
   let realTarget: string;
   try {
     realTarget = await fs.realpath(resolved);
@@ -1325,6 +1325,7 @@ const BOOLEAN_FLAGS = new Set([
   'skip-latency-gate',
   'safe-aggregate-only',
   'release-mode',
+  'public-only',
   'help',
 ]);
 
@@ -1352,6 +1353,7 @@ Options:
   --private-dir <path>               Private graded-content directory (topic-tests, mock-exams, approvals)
   --fingerprints-file <path>         Exam Guide v1.2 12-sample fingerprints YAML/JSON (validate/publish/activate)
   --release-mode                     Require 12 distinct canonical Exam Guide v1.2 sample fingerprints on validate
+  --public-only                      Validate ONLY public Course YAML (syllabus, lessons, widget assets; skips private graded banks)
   --safe-aggregate-only              Emit ONLY safe aggregate metadata (counts/splits/codes/digests; zero stems/keys/rationales)
   --private-diagnostics-out <path>   Optional local-only private detailed diagnostics file (never printed to stdout)
   --release-id <id>                  Append-only content_release_id (publish/activate)
@@ -1500,6 +1502,7 @@ export async function runContentCliDetailed(
         fingerprintsFile: flags['fingerprints-file'],
         sampleFingerprints: deps?.sampleFingerprints,
         releaseMode: booleans.has('release-mode'),
+        publicOnly: booleans.has('public-only'),
       });
 
       // Optional local-only private detailed diagnostics file (NEVER printed to stdout!)

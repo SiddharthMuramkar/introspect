@@ -94,6 +94,8 @@ export interface LoadContentReleaseOptions {
   privateDir?: string;
   /** Enforce exact-revision approval hashes for every Lesson (+ assets) and graded item (default true). */
   requireApprovals?: boolean;
+  /** Validate ONLY public Course YAML (syllabus, lessons, widget assets), skipping private graded banks & approvals. */
+  publicOnly?: boolean;
 }
 
 async function fileExists(targetPath: string): Promise<boolean> {
@@ -273,7 +275,8 @@ export async function loadContentRelease(
   }
   const publicDir = path.resolve(options.dir);
   const privateDir = options.privateDir ? path.resolve(options.privateDir) : undefined;
-  const requireApprovals = options.requireApprovals ?? true;
+  const publicOnly = options.publicOnly === true;
+  const requireApprovals = publicOnly ? false : (options.requireApprovals ?? true);
 
   const manifestCandidate = safeJoin(publicDir, 'release-manifest.yaml');
   if (!(await fileExists(manifestCandidate))) {
@@ -446,7 +449,7 @@ export async function loadContentRelease(
   };
 
   const topicTests: TopicTestDocument[] = [];
-  for (const relTestPath of manifest.topic_tests) {
+  for (const relTestPath of publicOnly ? [] : manifest.topic_tests) {
     const testPath = await resolveContentFilePath(relTestPath, publicDir, privateDir, true);
     const tt = await readAndParseYaml(testPath, TopicTestSchema, relTestPath);
 
@@ -478,7 +481,7 @@ export async function loadContentRelease(
   }
 
   const mockExams: ResolvedMockExamDocument[] = [];
-  for (const relMockPath of manifest.mock_exams) {
+  for (const relMockPath of publicOnly ? [] : manifest.mock_exams) {
     const mockPath = await resolveContentFilePath(relMockPath, publicDir, privateDir, true);
     const mockManifest = await readAndParseYaml(mockPath, MockExamManifestSchema, relMockPath);
 
@@ -544,26 +547,28 @@ export async function loadContentRelease(
     approvals: ContentApprovalDocument[];
     blind_solve_reviews?: BlindSolveRecordDocument[];
   } = { approvals: [] };
-  try {
-    const approvalsPath = await resolveContentFilePath(
-      manifest.approvals,
-      publicDir,
-      privateDir,
-      true
-    );
-    approvalsLedger = await readAndParseYaml(
-      approvalsPath,
-      ApprovalsLedgerSchema,
-      manifest.approvals
-    );
-  } catch (err) {
-    if (requireApprovals) {
-      throw err;
-    }
-    // Draft PR validation may run before approvals.yaml exists; only swallow missing-file errors.
-    const msg = err instanceof Error ? err.message : String(err);
-    if (!/not found|no --private-dir/i.test(msg)) {
-      throw err;
+  if (!publicOnly) {
+    try {
+      const approvalsPath = await resolveContentFilePath(
+        manifest.approvals,
+        publicDir,
+        privateDir,
+        true
+      );
+      approvalsLedger = await readAndParseYaml(
+        approvalsPath,
+        ApprovalsLedgerSchema,
+        manifest.approvals
+      );
+    } catch (err) {
+      if (requireApprovals) {
+        throw err;
+      }
+      // Draft PR validation may run before approvals.yaml exists; only swallow missing-file errors.
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/not found|no --private-dir/i.test(msg)) {
+        throw err;
+      }
     }
   }
 

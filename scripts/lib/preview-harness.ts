@@ -938,7 +938,12 @@ export class PreviewHttpClient {
   }
 
   async createOrResumeDebrief(body: { attemptId: string; focusItemPosition?: number }) {
-    return this.jsonRequest<SessionStateResponse & Record<string, unknown>>('/api/debrief', {
+    return this.jsonRequest<
+      Partial<SessionStateResponse> & {
+        session?: { id?: string; sessionId?: string; [k: string]: unknown };
+        [k: string]: unknown;
+      }
+    >('/api/debrief', {
       method: 'POST',
       authenticated: true,
       body: JSON.stringify(body),
@@ -946,13 +951,15 @@ export class PreviewHttpClient {
   }
 
   async getDebriefSession(sessionId: string) {
-    return this.jsonRequest<SessionStateResponse & Record<string, unknown>>(
-      `/api/debrief/${encodeURIComponent(sessionId)}`,
-      {
-        method: 'GET',
-        authenticated: true,
+    return this.jsonRequest<
+      Partial<SessionStateResponse> & {
+        session?: { id?: string; sessionId?: string; [k: string]: unknown };
+        [k: string]: unknown;
       }
-    );
+    >(`/api/debrief/${encodeURIComponent(sessionId)}`, {
+      method: 'GET',
+      authenticated: true,
+    });
   }
 
   async getMocks() {
@@ -1846,6 +1853,22 @@ export function writeScrubbedReportFiles(options: {
   return { scrubbedReport, scrubbedMarkdown, scrubbedJson };
 }
 
+export function extractDebriefSessionId(
+  payload: Record<string, unknown> | null | undefined
+): string | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const nested = payload.session;
+  if (nested && typeof nested === 'object') {
+    const rec = nested as Record<string, unknown>;
+    if (typeof rec.sessionId === 'string' && rec.sessionId.trim()) return rec.sessionId.trim();
+    if (typeof rec.id === 'string' && rec.id.trim()) return rec.id.trim();
+  }
+  if (typeof payload.sessionId === 'string' && payload.sessionId.trim()) {
+    return payload.sessionId.trim();
+  }
+  return null;
+}
+
 export function discoverCourseTargets(homeData: Record<string, unknown> | null): {
   lessonId: string;
   topicTestFormId: string;
@@ -1859,7 +1882,13 @@ export function discoverCourseTargets(homeData: Record<string, unknown> | null):
     return { lessonId, topicTestFormId, mockFormId };
   }
 
-  const domains = Array.isArray(homeData.domains) ? homeData.domains : [];
+  const domains = Array.isArray(homeData.examDomains)
+    ? homeData.examDomains
+    : Array.isArray(homeData.domains)
+      ? homeData.domains
+      : [];
+  let foundLesson = false;
+  let foundTopicTest = false;
   for (const dom of domains) {
     if (!dom || typeof dom !== 'object') continue;
     const topics = Array.isArray((dom as Record<string, unknown>).topics)
@@ -1869,14 +1898,16 @@ export function discoverCourseTargets(homeData: Record<string, unknown> | null):
       const lessons = Array.isArray(topic.lessons)
         ? (topic.lessons as Array<Record<string, unknown>>)
         : [];
-      if (lessons[0] && typeof lessons[0].lessonId === 'string') {
+      if (!foundLesson && lessons[0] && typeof lessons[0].lessonId === 'string') {
         lessonId = lessons[0].lessonId;
+        foundLesson = true;
       }
       const tests = Array.isArray(topic.topicTests)
         ? (topic.topicTests as Array<Record<string, unknown>>)
         : [];
-      if (tests[0] && typeof tests[0].formId === 'string') {
+      if (!foundTopicTest && tests[0] && typeof tests[0].formId === 'string') {
         topicTestFormId = tests[0].formId;
+        foundTopicTest = true;
       }
     }
   }
@@ -1884,8 +1915,10 @@ export function discoverCourseTargets(homeData: Record<string, unknown> | null):
   const mocks = Array.isArray(homeData.mockExams)
     ? (homeData.mockExams as Array<Record<string, unknown>>)
     : [];
-  if (mocks[0] && typeof mocks[0].formId === 'string') {
-    mockFormId = mocks[0].formId;
+  const publishedMock =
+    mocks.find((m) => m && m.isPublished !== false && typeof m.formId === 'string') ?? mocks[0];
+  if (publishedMock && typeof publishedMock.formId === 'string') {
+    mockFormId = publishedMock.formId;
   }
 
   return { lessonId, topicTestFormId, mockFormId };

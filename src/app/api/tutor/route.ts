@@ -7,12 +7,16 @@ import {
   linkSubmissionToLogicalTurn,
 } from '@/lib/a2ui/surface-store';
 import {
+  LITHOSAI_MODEL_ID,
+  LITHOSAI_REASONING_EFFORT,
+  LITHOSAI_TOOL_CHOICE,
   createTutorTurnRuntimeContext,
   runWithTutorTurnContext,
   type TutorTurnRuntimeContext,
 } from '@/lib/ai/lithosai';
 import { runTutorTurn } from '@/lib/ai/tutor-agent';
 import { runProductionTutorTurn } from '@/lib/ai/tutor-turn-engine';
+import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
 import { getActiveReleasePair } from '@/lib/content/projections';
 import type { DataTurnStatusPayload, TutorRequestBody } from '@/lib/contracts';
@@ -55,9 +59,8 @@ import {
 import { recordOperationalTelemetry } from '@/lib/telemetry/logger';
 import {
   normalizeRedactedErrorClass,
-  scrubTelemetryString,
 } from '@/lib/telemetry/redaction';
-import { getServerClock } from '@/lib/testing/adapters';
+import { getServerClock, isTestAdaptersEnabled } from '@/lib/testing/adapters';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 150;
@@ -163,6 +166,14 @@ export async function POST(request: Request) {
     request.headers.get('traceparent')?.trim() ||
     `trace_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
 
+  const csrfCheck = verifyCookieCsrf(request);
+  if (!csrfCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: csrfCheck.reason },
+      { status: 403 }
+    );
+  }
+
   let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
   try {
     learner = await resolveAuthenticatedLearner(request);
@@ -253,7 +264,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = parsed.data as TutorRequestBody;
+  const parsedBody = parsed.data as TutorRequestBody;
+  const body: TutorRequestBody = isTestAdaptersEnabled()
+    ? parsedBody
+    : { ...parsedBody, injectWidgetFault: undefined };
 
   // 1. Production pinned `tutor_sessions` path (ADR-0004, ADR-0005, ADR-0006)
   let prodSession: Awaited<ReturnType<typeof getTutorSessionForLearner>>;
@@ -490,28 +504,28 @@ export async function POST(request: Request) {
 
       activeReservationId = budgetRes.reservation.id;
     } catch (err) {
-      await finalizeTutorTurnFenced({
-        turnId: turn.id,
-        sessionId: prodSession.id,
-        learnerId: learner.learnerId,
-        logicalTurnId: turn.logicalTurnId,
-        expectedGeneration: turn.generation,
-        status: 'failed',
-        finishReason: 'reservation_error',
-        inputTokens: null,
-        completionTokens: null,
-        cachedTokens: null,
-        userMessageText: null,
-        assistantMessageText: null,
-      }).catch(() => {});
-
-      if (isNeonOutageError(err)) {
-        return NextResponse.json(
-          buildNeonOutagePayload({ operation: 'mutation' }),
-          { status: 503, headers: { 'Retry-After': '15' } }
-        );
-      }
       if (!isMissingTableError(err)) {
+        await finalizeTutorTurnFenced({
+          turnId: turn.id,
+          sessionId: prodSession.id,
+          learnerId: learner.learnerId,
+          logicalTurnId: turn.logicalTurnId,
+          expectedGeneration: turn.generation,
+          status: 'failed',
+          finishReason: 'reservation_error',
+          inputTokens: null,
+          completionTokens: null,
+          cachedTokens: null,
+          userMessageText: null,
+          assistantMessageText: null,
+        }).catch(() => {});
+
+        if (isNeonOutageError(err)) {
+          return NextResponse.json(
+            buildNeonOutagePayload({ operation: 'mutation' }),
+            { status: 503, headers: { 'Retry-After': '15' } }
+          );
+        }
         throw err;
       }
     }
@@ -572,7 +586,8 @@ export async function POST(request: Request) {
         (turnCtx.usage.usageKnown ? turnCtx.usage.cachedTokens : null);
 
       const usageKnown =
-        observedTurnStatus !== null || turnCtx.usage.usageKnown;
+        (observedTurnStatus !== null && observedTurnStatus.completionTokens !== null) ||
+        turnCtx.usage.usageKnown;
 
       const costMicrousd =
         usageKnown && inputTokens !== null && completionTokens !== null
@@ -825,6 +840,12 @@ export async function POST(request: Request) {
           'X-Introspect-Turn-Id': turn.id,
           'X-Introspect-Logical-Turn-Id': turn.logicalTurnId,
           'X-Introspect-Turn-Generation': String(turn.generation),
+          'X-Introspect-Model': LITHOSAI_MODEL_ID,
+          'X-Introspect-Reasoning-Effort': LITHOSAI_REASONING_EFFORT,
+          'X-Introspect-Tool-Choice': LITHOSAI_TOOL_CHOICE,
+          'X-Introspect-Server-Overhead-Ms': String(
+            Math.max(0, Math.round(performance.now() - requestStartMs))
+          ),
           'X-Introspect-Region': process.env.VERCEL_REGION || 'local',
         },
       });
@@ -875,18 +896,17 @@ export async function POST(request: Request) {
       }
 
       return NextResponse.json(
-        {
-          error:
-            err instanceof Error
-              ? scrubTelemetryString(err.message)
-              : 'Failed to start tutor turn',
-        },
+        { error: 'Failed to start tutor turn' },
         { status: 500 }
       );
     }
   }
 
-  // 2. Legacy prototype `lesson_workspace_sessions` fallback (keeps foundation tests & prototype green)
+  // 2. Legacy prototype `lesson_workspace_sessions` fallback (test/dev adapters only)
+  if (!isTestAdaptersEnabled()) {
+    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+  }
+
   let legacySession: Awaited<ReturnType<typeof getSessionForUser>>;
   try {
     legacySession = await getSessionForUser(body.sessionId, learner.learnerId);
@@ -953,7 +973,7 @@ export async function POST(request: Request) {
     console.error('[api/tutor] setup error:', normalizeRedactedErrorClass(err));
     await releaseTurnLockOnly(body.sessionId, turnId).catch(() => {});
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to start tutor turn' },
+      { error: 'Failed to start tutor turn' },
       { status: 500 }
     );
   }

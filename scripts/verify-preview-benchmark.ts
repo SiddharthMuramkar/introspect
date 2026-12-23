@@ -15,6 +15,7 @@ import {
   computeLatencyStats,
   detectNeonPoolErrorStrings,
   discoverCourseTargets,
+  extractDebriefSessionId,
   findAlwaysForbiddenSecretKeyPath,
   findHarnessSecretLeakPath,
   loadDotEnvDefaults,
@@ -890,12 +891,15 @@ export async function runPreviewBenchmark(
     await client.submitAttempt(attemptId);
     await client.getAttemptResults(attemptId);
     const debriefRes = await client.createOrResumeDebrief({ attemptId });
-    if (debriefRes.ok && debriefRes.data?.sessionId) {
-      debriefSessionId = debriefRes.data.sessionId;
+    const resolvedDebriefId = extractDebriefSessionId(
+      debriefRes.data as Record<string, unknown> | null
+    );
+    if (debriefRes.ok && resolvedDebriefId) {
+      debriefSessionId = resolvedDebriefId;
       initSessionTrackers(
         debriefSessionId,
-        debriefRes.data.citations,
-        debriefRes.data.surfaces
+        debriefRes.data?.citations,
+        debriefRes.data?.surfaces
       );
     } else {
       neonPoolErrorsAll.push(...detectNeonPoolErrorStrings([debriefRes.rawText]));

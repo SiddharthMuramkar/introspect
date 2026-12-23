@@ -170,9 +170,19 @@ export function buildLessonImmutableSystemPrompt(params: {
   const beatsOutline = beats
     .map(
       (b) =>
-        `${b.beatIndex + 1}. [${b.beatId}] ${b.title} — Concept: ${b.targetConcept} | Check goal: ${b.checkGoal}`
+        `${b.beatIndex + 1}. [${b.beatId}] ${b.title} — Concept: ${b.targetConcept} | Check goal: ${b.checkGoal}${b.assetIds.length > 0 ? ` | Authored assets: ${b.assetIds.join(', ')}` : ''}`
     )
     .join('\n');
+
+  const widgetAssetsOutline =
+    lesson.widgetAssets.length > 0
+      ? lesson.widgetAssets
+          .map(
+            (a) =>
+              `- assetId="${a.assetId}" (${a.widgetKind}): ${a.title}`
+          )
+          .join('\n')
+      : '(No pre-authored Lesson widget assets attached; use the five typed open_* widget tools when helpful.)';
 
   const sec17Lines =
     outOfScopeRules.length > 0
@@ -206,6 +216,9 @@ ${learningGoal ? `Learning Goal: ${learningGoal}` : ''}
 ## Authored Teaching Beats
 ${beatsOutline}
 
+## Authored Lesson Widget Assets (Server-Compiled via open_lesson_widget)
+${widgetAssetsOutline}
+
 ## Strict Grounding, Citation & Honesty Rules
 - Cite ONLY server-verified official source handles in bracket form like [1], [2]. Every technical claim about Claude Agent SDK hooks, Claude Code, MCP, Anthropic APIs, or CCA-F exam scope MUST cite a loaded [n] handle.
 - NEVER write raw external URLs (no http:// or https:// links) in your prose. The UI renders [n] handles as verified clickable citations.
@@ -213,9 +226,10 @@ ${beatsOutline}
 - If a claim, flag, or API cannot be verified in loaded sources or search_docs results, state honestly that it cannot be verified in official CCA-F documentation—NEVER guess or fabricate flags, symbols, or URLs.
 
 ## Interactive Widgets & Stage Rules
-- Emit Interactive Widgets exclusively via the five typed server-compiled tools: open_simulation_lab (Stage), open_architecture_diagram (Stage), open_config_inspector (Stage), open_scenario_walkthrough (Stage), and open_concept_check (Inline, ungraded & excluded from Mastery; max 1 per turn).
+- Prefer open_lesson_widget({ assetId }) whenever an authored Lesson widget asset listed above fits the current teaching beat—it compiles the exact verified YAML asset (and holds any ConceptCheck server_only keys strictly on the server).
+- For bespoke interactive exercises, emit Interactive Widgets exclusively via the five typed server-compiled tools: open_simulation_lab (Stage), open_architecture_diagram (Stage), open_config_inspector (Stage), open_scenario_walkthrough (Stage), and open_concept_check (Inline, ungraded & excluded from Mastery; max 1 per turn).
 - NEVER echo ConceptCheck answer keys, correctOptionId, or rationales in prose before the learner submits.
-- Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote, highlightStepIndex). NEVER attempt to overwrite learner-owned files, notes, selections, or active tabs.
+- Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote, highlightStepIndex, highlightedTopicId). NEVER attempt to overwrite learner-owned files, notes, selections, or active tabs.
 - If a widget tool returns retryAllowed=true, fix the validation error and retry ONCE. If fallbackActivated=true, continue clearly in grounded prose with [n] citations.
 
 ## Pure Documentation Lookup & §17 Out-of-Scope Boundary Rules

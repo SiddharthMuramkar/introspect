@@ -46,10 +46,47 @@ import type {
   ActiveAssessmentAttemptSummary,
   AssessmentGateStatusDTO,
 } from '@/lib/assessments/types';
+import type { DependencyDegradationMode } from '@/lib/limits/degradation';
 import { TopNav } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from './AssessmentLockBanner';
 import { CitationText } from './CitationText';
+import { DegradationNotice } from './DegradationNotice';
 import { SOURCE_CARD_ID, SourceCard } from './SourceCard';
+
+const VALID_DEGRADATION_MODES = new Set<DependencyDegradationMode>([
+  'lithosai_unavailable',
+  'quota_exceeded',
+  'spend_cap_reached',
+  'answer_disclosure_paused',
+  'pinecone_unavailable',
+  'pinecone_ru_capped',
+  'neon_unavailable',
+  'auth_provider_unavailable',
+]);
+
+interface DegradationNoticeState {
+  mode: DependencyDegradationMode;
+  message: string | null;
+  retryAfterSeconds: number | null;
+}
+
+function extractDegradationNotice(
+  payload: unknown
+): DegradationNoticeState | null {
+  if (!isRecord(payload)) return null;
+  const mode = payload.degradationMode;
+  if (typeof mode !== 'string' || !VALID_DEGRADATION_MODES.has(mode as DependencyDegradationMode)) {
+    return null;
+  }
+  return {
+    mode: mode as DependencyDegradationMode,
+    message: typeof payload.error === 'string' ? payload.error : null,
+    retryAfterSeconds:
+      typeof payload.retryAfterSeconds === 'number' && Number.isFinite(payload.retryAfterSeconds)
+        ? payload.retryAfterSeconds
+        : null,
+  };
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -328,6 +365,8 @@ export function ProductionLessonWorkspace({
   const [composerInput, setComposerInput] = useState('');
   const [assessmentLock, setAssessmentLock] =
     useState<ActiveAssessmentAttemptSummary | null>(null);
+  const [degradationNotice, setDegradationNotice] =
+    useState<DegradationNoticeState | null>(null);
   const [checkingLock, setCheckingLock] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [stillWorking, setStillWorking] = useState(false);
@@ -683,6 +722,16 @@ export function ProductionLessonWorkspace({
           return;
         }
 
+        if (res.status === 503 || res.status === 429) {
+          const errBody = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+          const notice = extractDegradationNotice(errBody);
+          if (notice) {
+            setDegradationNotice(notice);
+          }
+          // Preserve dirtyDraftOverlay and localStorage draft completely intact!
+          return;
+        }
+
         if (res.status === 409) {
           const conflictBody = (await res.json()) as SurfaceStatePatchResponse;
           const serverRev = conflictBody.currentRevision ?? conflictBody.revision;
@@ -923,9 +972,16 @@ export function ProductionLessonWorkspace({
           throw new Error('Assessment lock active: finish or abandon your active assessment first.');
         }
       }
+      if (res.status === 503 || res.status === 429) {
+        const notice = extractDegradationNotice(body);
+        if (notice) {
+          setDegradationNotice(notice);
+        }
+      }
       if (!res.ok || !body?.ok) {
         throw new Error(body?.error || `RPC failed (${res.status})`);
       }
+      setDegradationNotice(null);
 
       setSurfaces((prev) =>
         prev.map((s) => (s.surfaceId === req.surfaceId ? body.surface : s))
@@ -1100,8 +1156,22 @@ export function ProductionLessonWorkspace({
               return;
             }
           }
+          if (res.status === 429 || res.status === 503) {
+            const notice = extractDegradationNotice(errJson);
+            if (notice) {
+              setDegradationNotice(notice);
+              if (optimisticUserMsg) {
+                setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg!.id));
+                if (params.userText) {
+                  setComposerInput((prev) => (prev.trim().length > 0 ? prev : params.userText!));
+                }
+              }
+              return;
+            }
+          }
           throw new Error(errJson?.error || `Tutor request failed (${res.status})`);
         }
+        setDegradationNotice(null);
 
         const contentType = res.headers.get('content-type') ?? '';
         if (contentType.includes('application/json')) {
@@ -1957,6 +2027,18 @@ export function ProductionLessonWorkspace({
             checking={checkingLock}
             onCheckAgain={() => void checkAssessmentLockStatus()}
           />
+        )}
+
+        {/* Calm Dependency Degradation / Quota / Outage Notice */}
+        {degradationNotice && (
+          <div className="shrink-0 border-b border-line bg-surface px-5 py-3">
+            <DegradationNotice
+              mode={degradationNotice.mode}
+              message={degradationNotice.message}
+              retryAfterSeconds={degradationNotice.retryAfterSeconds}
+              onDismiss={() => setDegradationNotice(null)}
+            />
+          </div>
         )}
 
         {/* Mobile Tutor | Stage Switcher (ONLY rendered once Stage opens, strictly < lg) */}

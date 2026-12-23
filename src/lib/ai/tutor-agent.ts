@@ -50,7 +50,7 @@ import {
   LESSON_SCENARIO_SUMMARY,
   normalizeSimulationConfig,
 } from '@/lib/lesson/lesson-1-3-blueprint';
-import { searchOfficialDocs } from '@/lib/testing/adapters';
+import { isTestAdaptersEnabled, searchOfficialDocs } from '@/lib/testing/adapters';
 import {
   LITHOSAI_TOOL_CHOICE,
   createLithosChatModel,
@@ -522,6 +522,7 @@ export async function runTutorTurn(
         try {
           // Test-only fault injection hook for proving 1-retry recovery & fallback resilience
           if (
+            isTestAdaptersEnabled() &&
             requestBody.injectWidgetFault === 'retry_then_succeed' &&
             priorFailures === 0
           ) {
@@ -529,7 +530,7 @@ export async function runTutorTurn(
               `Injected widget validation fault (attempt 1) for ${kind}: invalid A2UI schema payload — retry once with valid parameters.`
             );
           }
-          if (requestBody.injectWidgetFault === 'force_fallback') {
+          if (isTestAdaptersEnabled() && requestBody.injectWidgetFault === 'force_fallback') {
             throw new Error(
               `Injected persistent widget validation fault (attempt ${priorFailures + 1}) for ${kind}.`
             );

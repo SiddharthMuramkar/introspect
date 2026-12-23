@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { verifySameOrigin } from '@/lib/auth/security';
+import { verifyCookieCsrf } from '@/lib/auth/security';
 import { requireLearner } from '@/lib/auth/session';
 import { saveAttemptResponse } from '@/lib/assessments/service';
+import {
+  buildNeonOutagePayload,
+  isNeonOutageError,
+} from '@/lib/limits/degradation';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,25 +19,30 @@ const SaveResponseSchema = z
   })
   .strict();
 
-function hasBearerAuth(request: Request): boolean {
-  return Boolean(request.headers.get('authorization')?.trim().match(/^Bearer\s+/i));
-}
-
 export async function PUT(
   request: Request,
   context: { params: Promise<{ attemptId: string; itemPosition: string }> }
 ) {
-  if (!hasBearerAuth(request) || request.headers.get('origin')) {
-    const originCheck = verifySameOrigin(request);
-    if (!originCheck.ok) {
-      return NextResponse.json(
-        { error: 'Cross-origin request forbidden', reason: originCheck.reason },
-        { status: 403 }
-      );
-    }
+  const originCheck = verifyCookieCsrf(request);
+  if (!originCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: originCheck.reason },
+      { status: 403 }
+    );
   }
 
-  const learner = await requireLearner(request);
+  let learner: Awaited<ReturnType<typeof requireLearner>>;
+  try {
+    learner = await requireLearner(request);
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
+  }
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -80,9 +90,18 @@ export async function PUT(
 
     return NextResponse.json(result, { status: 200 });
   } catch (err) {
-    console.error('[api/attempts/[attemptId]/responses/[itemPosition]] PUT error:', err);
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'mutation' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error(
+      '[api/attempts/[attemptId]/responses/[itemPosition]] PUT error:',
+      normalizeRedactedErrorClass(err)
+    );
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to save response' },
+      { error: 'Failed to save response' },
       { status: 500 }
     );
   }

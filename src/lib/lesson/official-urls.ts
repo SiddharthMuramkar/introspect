@@ -33,7 +33,8 @@ export function isAllowedOfficialUrl(rawUrl: string | null | undefined): boolean
       return true;
     }
     if (
-      trimmed.startsWith(EXAM_GUIDE_V1_2_PDF_URL) &&
+      `${parsed.origin}${parsed.pathname}` === EXAM_GUIDE_V1_2_PDF_URL &&
+      parsed.search === '' &&
       (parsed.hash === '' || /^#page=\d+$/.test(parsed.hash))
     ) {
       return true;

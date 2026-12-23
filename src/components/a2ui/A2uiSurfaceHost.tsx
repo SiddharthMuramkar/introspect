@@ -15,6 +15,7 @@ import {
 } from '@a2ui/web_core/v1_0';
 import { marked } from 'marked';
 import type { PersistedSurfaceDTO, WidgetActionEvent } from '@/lib/contracts';
+import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { getCcafReactCatalog } from './ccaf-catalog-react';
 import { SurfaceErrorBoundary, SurfaceErrorFallback } from './SurfaceErrorBoundary';
 import { isRecord, useWidgetCallbacks } from './widgets/shared';
@@ -54,6 +55,16 @@ function ensureA2uiRuntimeSetup() {
   if (!markdownInitialized) {
     const safeRenderer = new marked.Renderer();
     safeRenderer.html = ({ text }) => escapeHtml(text);
+    safeRenderer.link = ({ href, title, text }) => {
+      const safeLabel = escapeHtml(text || href || '');
+      if (href && isAllowedOfficialUrl(href)) {
+        const safeHref = escapeHtml(href);
+        const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
+        return `<a href="${safeHref}"${titleAttr} target="_blank" rel="noopener noreferrer">${safeLabel}</a>`;
+      }
+      return safeLabel;
+    };
+    safeRenderer.image = ({ text }) => escapeHtml(text || '');
     const renderer: MarkdownRenderer = async (md: string) => {
       const parsed = await marked.parse(md, {
         async: true,

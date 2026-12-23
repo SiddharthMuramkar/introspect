@@ -53,6 +53,12 @@ export interface ValidateContentReleaseOptions {
    * sample fingerprints in addition to all Draft PR deterministic checks.
    */
   releaseMode?: boolean;
+  /**
+   * When true (`validate --public-only`), validates ONLY the public Course tree
+   * (syllabus, lessons, widget assets, RPC dry-runs, §17 scanner) without requiring
+   * private graded banks, approvals, or sample fingerprints. Forbidden with `releaseMode`.
+   */
+  publicOnly?: boolean;
 }
 
 async function fileExists(p: string): Promise<boolean> {
@@ -138,6 +144,7 @@ export function runDraftPrQaOnLoadedRelease(
     sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
     nearDuplicateThreshold?: number;
     releaseMode?: boolean;
+    publicOnly?: boolean;
   }
 ): DraftPrQaReport {
   const blockers: QaFinding[] = [];
@@ -696,17 +703,19 @@ export function runDraftPrQaOnLoadedRelease(
       (itemCountByTs.get(item.primary_task_statement_id) ?? 0) + 1
     );
   }
-  for (const [tsId, count] of itemCountByTs) {
-    if (count < EDITORIAL_MIN_ITEMS_PER_TASK_STATEMENT) {
-      warnings.push({
-        code: 'EDITORIAL_TASK_STATEMENT_DEPTH',
-        severity: 'warning',
-        category: 'editorial',
-        targetType: 'syllabus',
-        targetId: tsId,
-        message: `Task Statement "${tsId}" has only ${count} active item(s) across the bank (editorial target >= ${EDITORIAL_MIN_ITEMS_PER_TASK_STATEMENT})`,
-        detail: { taskStatementId: tsId, itemCount: count, minimumTarget: EDITORIAL_MIN_ITEMS_PER_TASK_STATEMENT },
-      });
+  if (!options?.publicOnly) {
+    for (const [tsId, count] of itemCountByTs) {
+      if (count < EDITORIAL_MIN_ITEMS_PER_TASK_STATEMENT) {
+        warnings.push({
+          code: 'EDITORIAL_TASK_STATEMENT_DEPTH',
+          severity: 'warning',
+          category: 'editorial',
+          targetType: 'syllabus',
+          targetId: tsId,
+          message: `Task Statement "${tsId}" has only ${count} active item(s) across the bank (editorial target >= ${EDITORIAL_MIN_ITEMS_PER_TASK_STATEMENT})`,
+          detail: { taskStatementId: tsId, itemCount: count, minimumTarget: EDITORIAL_MIN_ITEMS_PER_TASK_STATEMENT },
+        });
+      }
     }
   }
 
@@ -917,6 +926,17 @@ export async function validateContentRelease(
   let publicDir = options.publicDir;
   let privateDir = options.privateDir;
 
+  if (options.publicOnly && options.releaseMode) {
+    throw new ContentValidationError(
+      '--public-only cannot be combined with --release-mode'
+    );
+  }
+  if (options.publicOnly && options.privateDir) {
+    throw new ContentValidationError(
+      '--public-only cannot be combined with --private-dir'
+    );
+  }
+
   let loaded: LoadedContentRelease;
   try {
     assertRelativePathHasNoEscape(options.publicDir, '--public-dir');
@@ -929,6 +949,7 @@ export async function validateContentRelease(
       dir: publicDir,
       privateDir,
       requireApprovals: false,
+      publicOnly: options.publicOnly,
     });
   } catch (err) {
     const blockers: QaFinding[] = [];
@@ -981,57 +1002,59 @@ export async function validateContentRelease(
     };
   }
 
-  let sampleFingerprints: SampleQuestionFingerprint[];
-  try {
-    sampleFingerprints = await resolveSampleFingerprints({
-      publicDir,
-      privateDir,
-      fingerprintsFile: options.fingerprintsFile,
-      manifestFingerprints: loaded.manifest.fingerprints,
-      sampleFingerprints: options.sampleFingerprints,
-    });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return {
-      ok: false,
-      evaluatedAt: new Date().toISOString(),
-      publicDir,
-      ...(privateDir ? { privateDir } : {}),
-      summary: {
-        syllabusScope: loaded.syllabus.syllabus_scope,
-        examDomains: loaded.syllabus.exam_domains.length,
-        taskStatements: loaded.syllabus.task_statements.length,
-        topics: loaded.syllabus.topics.length,
-        lessons: loaded.lessons.length,
-        widgetAssets: loaded.lessons.reduce((sum, l) => sum + l.assets.length, 0),
-        topicTests: loaded.topicTests.length,
-        topicTestItems: loaded.topicTests.reduce((sum, t) => sum + t.items.length, 0),
-        mockExams: loaded.mockExams.length,
-        scenarios: loaded.mockExams.reduce((sum, m) => sum + m.scenarios.length, 0),
-        mockExamItems: loaded.mockExams.reduce(
-          (sum, m) => sum + m.scenarios.reduce((sSum, s) => sSum + s.items.length, 0),
-          0
-        ),
-        totalItems: loaded.itemHashes.size,
-        widgetDryRunsExecuted: 0,
-        sampleFingerprintsChecked: 0,
-        blockerCount: 1,
-        warningCount: 0,
-      },
-      blockers: [
-        {
-          code: 'FINGERPRINTS_LOAD_ERROR',
-          severity: 'blocker',
-          category: 'exam_guide_sample',
-          message: msg,
+  let sampleFingerprints: SampleQuestionFingerprint[] = [];
+  if (!options.publicOnly) {
+    try {
+      sampleFingerprints = await resolveSampleFingerprints({
+        publicDir,
+        privateDir,
+        fingerprintsFile: options.fingerprintsFile,
+        manifestFingerprints: loaded.manifest.fingerprints,
+        sampleFingerprints: options.sampleFingerprints,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return {
+        ok: false,
+        evaluatedAt: new Date().toISOString(),
+        publicDir,
+        ...(privateDir ? { privateDir } : {}),
+        summary: {
+          syllabusScope: loaded.syllabus.syllabus_scope,
+          examDomains: loaded.syllabus.exam_domains.length,
+          taskStatements: loaded.syllabus.task_statements.length,
+          topics: loaded.syllabus.topics.length,
+          lessons: loaded.lessons.length,
+          widgetAssets: loaded.lessons.reduce((sum, l) => sum + l.assets.length, 0),
+          topicTests: loaded.topicTests.length,
+          topicTestItems: loaded.topicTests.reduce((sum, t) => sum + t.items.length, 0),
+          mockExams: loaded.mockExams.length,
+          scenarios: loaded.mockExams.reduce((sum, m) => sum + m.scenarios.length, 0),
+          mockExamItems: loaded.mockExams.reduce(
+            (sum, m) => sum + m.scenarios.reduce((sSum, s) => sSum + s.items.length, 0),
+            0
+          ),
+          totalItems: loaded.itemHashes.size,
+          widgetDryRunsExecuted: 0,
+          sampleFingerprintsChecked: 0,
+          blockerCount: 1,
+          warningCount: 0,
         },
-      ],
-      warnings: [],
-      adjudicationFlags: {
-        nearDuplicates: [],
-        section17BoundaryFlags: [],
-      },
-    };
+        blockers: [
+          {
+            code: 'FINGERPRINTS_LOAD_ERROR',
+            severity: 'blocker',
+            category: 'exam_guide_sample',
+            message: msg,
+          },
+        ],
+        warnings: [],
+        adjudicationFlags: {
+          nearDuplicates: [],
+          section17BoundaryFlags: [],
+        },
+      };
+    }
   }
 
   return runDraftPrQaOnLoadedRelease(loaded, {
@@ -1040,5 +1063,6 @@ export async function validateContentRelease(
     sampleFingerprints,
     nearDuplicateThreshold: options.nearDuplicateThreshold,
     releaseMode: options.releaseMode,
+    publicOnly: options.publicOnly,
   });
 }

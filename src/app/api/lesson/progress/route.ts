@@ -1,8 +1,15 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { getLessonProgress } from '@/lib/db/tutor-sessions';
 import { applyLessonProgressActionForLearner } from '@/lib/lesson/session-service';
+import {
+  buildNeonOutagePayload,
+  isNeonOutageError,
+} from '@/lib/limits/degradation';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,7 +46,18 @@ const ProgressActionSchema = z.discriminatedUnion('action', [
 ]);
 
 export async function GET(request: Request) {
-  const learner = await resolveAuthenticatedLearner(request);
+  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  try {
+    learner = await resolveAuthenticatedLearner(request);
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
+  }
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -50,18 +68,66 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'lessonId query parameter is required' }, { status: 400 });
   }
 
-  const progress = await getLessonProgress(learner.learnerId, lessonId);
-  if (!progress) {
-    return NextResponse.json({ error: 'Lesson progress not found' }, { status: 404 });
-  }
+  try {
+    const progress = await getLessonProgress(learner.learnerId, lessonId);
+    if (!progress) {
+      return NextResponse.json({ error: 'Lesson progress not found' }, { status: 404 });
+    }
 
-  return NextResponse.json({ ok: true, progress });
+    return NextResponse.json({ ok: true, progress });
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'read' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error('[api/lesson/progress] GET error:', normalizeRedactedErrorClass(err));
+    return NextResponse.json(
+      { error: 'Failed to load lesson progress' },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(request: Request) {
-  const learner = await resolveAuthenticatedLearner(request);
+  const csrfCheck = verifyCookieCsrf(request);
+  if (!csrfCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: csrfCheck.reason },
+      { status: 403 }
+    );
+  }
+
+  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  try {
+    learner = await resolveAuthenticatedLearner(request);
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
+  }
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  try {
+    const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+    if (!lockCheck.ok) {
+      return NextResponse.json(lockCheck.payload, { status: 403 });
+    }
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
   }
 
   let rawBody: unknown;
@@ -108,9 +174,15 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true, progress: result.progress });
   } catch (err) {
-    console.error('[api/lesson/progress] POST error:', err);
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'mutation' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error('[api/lesson/progress] POST error:', normalizeRedactedErrorClass(err));
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to update lesson progress' },
+      { error: 'Failed to update lesson progress' },
       { status: 500 }
     );
   }

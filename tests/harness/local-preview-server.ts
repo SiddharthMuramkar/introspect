@@ -882,26 +882,38 @@ export async function startLocalPreviewServer(
         });
       }
 
-      // 4. Course Home
+      // 4. Course Home (matches exact production CourseHomeDTO shape: examDomains + mockExams)
       if (pathname === '/api/course/home' && method === 'GET') {
-        const m = masteryByLearner.get(learner.learnerId) ?? { d1Accuracy: 0, d1Band: 'Not Started' };
+        const m = masteryByLearner.get(learner.learnerId) ?? { d1Accuracy: 0, d1Band: 'not_started' };
         const payload: Record<string, unknown> = {
           learnerId: learner.learnerId,
-          domains: [
+          examDomains: [
             {
               domainId: 'd1',
               code: 'D1',
               title: 'Agentic Architecture & Orchestration',
               weightPercent: 27,
-              masteryBand: m.d1Band,
-              accuracyPercent: m.d1Accuracy,
+              mastery: {
+                band: m.d1Band,
+                bandLabel: m.d1Band === 'Mastered' ? 'Mastered' : 'Not Started',
+                accuracyPct: m.d1Accuracy,
+                coveredSlots: m.d1Accuracy > 0 ? 6 : 0,
+                requiredSlots: 6,
+                correctSlots: m.d1Accuracy > 0 ? 6 : 0,
+              },
               topics: [
                 {
                   topicId: 'topic-1-3',
                   domainId: 'd1',
                   title: 'Topic 1.3: Hooks & Escalation',
-                  masteryBand: m.d1Band,
-                  accuracyPercent: m.d1Accuracy,
+                  mastery: {
+                    band: m.d1Band,
+                    bandLabel: m.d1Band === 'Mastered' ? 'Mastered' : 'Not Started',
+                    accuracyPct: m.d1Accuracy,
+                    coveredSlots: m.d1Accuracy > 0 ? 6 : 0,
+                    requiredSlots: 6,
+                    correctSlots: m.d1Accuracy > 0 ? 6 : 0,
+                  },
                   lessons: [
                     {
                       lessonId: 'topic-1-3-lesson-3',
@@ -930,6 +942,7 @@ export async function startLocalPreviewServer(
               timeLimitSeconds: 7200,
               scenarioCount: 4,
               itemCount: 60,
+              isPublished: true,
             },
           ],
         };
@@ -1436,7 +1449,22 @@ export async function startLocalPreviewServer(
         }
         if (attempt.debriefSessionId) {
           const existing = sessions.get(attempt.debriefSessionId)!;
-          return sendJson(res, 200, formatSessionPayload(existing, learner));
+          return sendJson(res, 200, {
+            session: {
+              id: existing.sessionId,
+              sessionId: existing.sessionId,
+              learnerId: learner.learnerId,
+              sessionKind: 'debrief',
+              attemptId: attempt.attemptId,
+              formId: attempt.formId,
+              formKind: attempt.formKind,
+              isNew: false,
+            },
+            surfaces: [...existing.surfaces.values()].map((s) => s.dto),
+            messages: existing.messages,
+            citations: existing.citations,
+            activeAssessmentLock: null,
+          });
         }
 
         const sessionId = `sess_debrief_${crypto.randomUUID().slice(0, 8)}`;
@@ -1460,7 +1488,22 @@ export async function startLocalPreviewServer(
         };
         sessions.set(sessionId, created);
         attempt.debriefSessionId = sessionId;
-        return sendJson(res, 201, formatSessionPayload(created, learner));
+        return sendJson(res, 201, {
+          session: {
+            id: created.sessionId,
+            sessionId: created.sessionId,
+            learnerId: learner.learnerId,
+            sessionKind: 'debrief',
+            attemptId: attempt.attemptId,
+            formId: attempt.formId,
+            formKind: attempt.formKind,
+            isNew: true,
+          },
+          surfaces: [...created.surfaces.values()].map((s) => s.dto),
+          messages: created.messages,
+          citations: created.citations,
+          activeAssessmentLock: null,
+        });
       }
 
       const debriefGetMatch = pathname.match(/^\/api\/debrief\/([^/]+)$/);
@@ -1478,7 +1521,20 @@ export async function startLocalPreviewServer(
         if (faults.failDebriefCase === 'lose_debrief_on_lesson_link') {
           return sendJson(res, 404, { error: 'Debrief session lost' });
         }
-        return sendJson(res, 200, formatSessionPayload(session, learner));
+        return sendJson(res, 200, {
+          session: {
+            id: session.sessionId,
+            sessionId: session.sessionId,
+            learnerId: learner.learnerId,
+            sessionKind: 'debrief',
+            attemptId: session.attemptId,
+            isNew: false,
+          },
+          surfaces: [...session.surfaces.values()].map((s) => s.dto),
+          messages: session.messages,
+          citations: session.citations,
+          activeAssessmentLock: null,
+        });
       }
 
       // 12. POST /api/tutor (SSE UIMessageStream)

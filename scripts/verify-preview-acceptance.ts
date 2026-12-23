@@ -10,6 +10,7 @@ import {
   buildDynamicRpcArgs,
   cacheSurfaceSnapshots,
   discoverCourseTargets,
+  extractDebriefSessionId,
   findAlwaysForbiddenSecretKeyPath,
   findHarnessSecretLeakPath,
   loadDotEnvDefaults,
@@ -358,20 +359,36 @@ function evaluateTeachingRubric(
 
 function extractMasteryFingerprint(homeData: Record<string, unknown> | null): string {
   if (!homeData) return '{}';
-  const domains = Array.isArray(homeData.domains) ? homeData.domains : [];
+  const domains = Array.isArray(homeData.examDomains)
+    ? homeData.examDomains
+    : Array.isArray(homeData.domains)
+      ? homeData.domains
+      : [];
   const compact = domains.map((d) => {
     const dom = d as Record<string, unknown>;
+    const domMastery =
+      dom.mastery && typeof dom.mastery === 'object'
+        ? (dom.mastery as Record<string, unknown>)
+        : null;
     const topics = Array.isArray(dom.topics) ? dom.topics : [];
     return {
       domainId: dom.domainId,
-      masteryBand: dom.masteryBand ?? dom.mastery ?? null,
-      accuracyPercent: dom.accuracyPercent ?? null,
+      masteryBand: domMastery?.band ?? dom.masteryBand ?? dom.mastery ?? null,
+      accuracyPct: domMastery?.accuracyPct ?? dom.accuracyPercent ?? null,
+      coveredSlots: domMastery?.coveredSlots ?? null,
+      correctSlots: domMastery?.correctSlots ?? null,
       topics: topics.map((t) => {
         const top = t as Record<string, unknown>;
+        const topMastery =
+          top.mastery && typeof top.mastery === 'object'
+            ? (top.mastery as Record<string, unknown>)
+            : null;
         return {
           topicId: top.topicId,
-          masteryBand: top.masteryBand ?? top.mastery ?? null,
-          accuracyPercent: top.accuracyPercent ?? null,
+          masteryBand: topMastery?.band ?? top.masteryBand ?? top.mastery ?? null,
+          accuracyPct: topMastery?.accuracyPct ?? top.accuracyPercent ?? null,
+          coveredSlots: topMastery?.coveredSlots ?? null,
+          correctSlots: topMastery?.correctSlots ?? null,
         };
       }),
     };
@@ -1294,7 +1311,9 @@ export async function runPreviewAcceptance(
 
     const debrief1 = await primaryClient.createOrResumeDebrief({ attemptId: topicAttemptId });
     const debrief2 = await primaryClient.createOrResumeDebrief({ attemptId: topicAttemptId });
-    debriefSessionId = debrief1.data?.sessionId ?? null;
+    const debrief1Id = extractDebriefSessionId(debrief1.data as Record<string, unknown> | null);
+    const debrief2Id = extractDebriefSessionId(debrief2.data as Record<string, unknown> | null);
+    debriefSessionId = debrief1Id;
 
     const loadedDebrief = debriefSessionId
       ? await primaryClient.getDebriefSession(debriefSessionId)
@@ -1319,8 +1338,7 @@ export async function runPreviewAcceptance(
         }).valid
       : false;
 
-    const idempotent1to1 =
-      Boolean(debriefSessionId) && debrief1.data?.sessionId === debrief2.data?.sessionId;
+    const idempotent1to1 = Boolean(debriefSessionId) && debrief1Id === debrief2Id;
 
     const ok =
       submitRes.ok &&
@@ -1492,7 +1510,9 @@ export async function runPreviewAcceptance(
     }
     const submitMock = await primaryClient.submitAttempt(mockAttemptId);
     const mockDebrief = await primaryClient.createOrResumeDebrief({ attemptId: mockAttemptId });
-    const mockDebriefSessionId = mockDebrief.data?.sessionId ?? null;
+    const mockDebriefSessionId = extractDebriefSessionId(
+      mockDebrief.data as Record<string, unknown> | null
+    );
 
     const mockDebriefCitations = new Map<number, CitationRecord>();
     const mockDebriefSurfaces = new Map<string, Record<string, unknown>>();

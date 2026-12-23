@@ -273,7 +273,9 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     expect(resumePrimary.ctaHref).toBe('/attempts/att_mock_active_1');
     expect(resumePrimary.ctaLabel).toContain('Mock Exam 1');
 
-    // Priority 3: complete ALL lessons for Learner A -> primary action points to Mock Exam 1
+    // Priority 4: complete ALL lessons (without mastering all 5 Exam Domains) ->
+    // primary CTA points to next unattempted Topic Test (NOT Mock Exam 1, which is Priority 5),
+    // while keeping Mock Exam 1 available as an optional secondary baseline action.
     const allLessonsRes = await dbQuery<{ lesson_id: string }>(
       `SELECT lesson_id FROM lessons WHERE content_release_id = 'rel-t29-multi-v1'`
     );
@@ -295,7 +297,10 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
       )
     ).json()) as CourseHomeDTO;
     expect(homeAComplete.primaryAction.kind).toBe('all_lessons_completed');
-    expect(homeAComplete.primaryAction.ctaHref).toBe('/mocks/mock-exam-1');
+    expect(homeAComplete.primaryAction.ctaHref).toMatch(/^\/topics\/[^/]+\/tests\//);
+    expect(homeAComplete.primaryAction.secondaryActions.map((a) => a.href)).toContain(
+      '/mocks/mock-exam-1'
+    );
   });
 
   it('serves Topic detail with live learner statuses, Mid/End split Topic Tests on Topics 1.2, 3.1, and 4.2, zero hard locks, zero secrets, and 404 for unknown topicId', async () => {
@@ -462,7 +467,7 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     expect(body.primaryAction.lessonId).toBe('topic-1-3-lesson-3');
     expect(body.primaryAction.ctaHref).toBe('/lessons/topic-1-3-lesson-3');
     expect(body.primaryAction.secondaryActions.map((a) => a.href)).toEqual([
-      '/mocks/mock-exam-1',
+      '/mocks/mock-1-fixture',
       '/course/overview',
     ]);
   });

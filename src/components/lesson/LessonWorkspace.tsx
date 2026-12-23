@@ -252,8 +252,8 @@ const STARTERS = [
     prompt: 'Explain PreToolUse permissionDecision vs prompt-only guardrails.',
   },
   {
-    label: 'Quiz me',
-    prompt: 'Quiz me with a quick Concept Check on PostToolUse payload normalization.',
+    label: 'Check my understanding',
+    prompt: 'Give me a Concept Check on PostToolUse payload normalization.',
   },
 ];
 

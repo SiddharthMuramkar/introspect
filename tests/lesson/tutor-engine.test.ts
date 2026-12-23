@@ -1239,4 +1239,241 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     );
     expect(Number(countAfter.rows[0].cnt)).toBe(2);
   });
+
+  it('opens authored Lesson widget assets via open_lesson_widget (simulation_lab + concept_check) with zero server_only leakage', async () => {
+    await activateRelease({
+      releaseId: 'rel-eng-v1',
+      namespace: 'ns-eng-v1',
+      actor: 'test',
+      databaseUrl: db.connectionString,
+    });
+    setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS_V1, { namespace: 'ns-eng-v1' }));
+
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_t28_open_lesson_widget',
+      email: 'openwidget@example.com',
+    });
+
+    const startRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    expect(startRes.status).toBe(200);
+    const { sessionId } = (await startRes.json()) as { sessionId: string };
+
+    let step = 0;
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async () => {
+        step += 1;
+        if (step === 1) {
+          return makeToolCallSseResponse({
+            toolCallId: 'call_open_cc',
+            toolName: 'open_lesson_widget',
+            args: {
+              assetId: 'asset_ex1_hooks_concept_check',
+              tutorAnnotation: 'Check your understanding of PreToolUse vs PostToolUse.',
+            },
+          });
+        }
+        if (step === 2) {
+          return makeToolCallSseResponse({
+            toolCallId: 'call_open_sim',
+            toolName: 'open_lesson_widget',
+            args: {
+              assetId: 'asset_ex1_hook_lifecycle_sim',
+              tutorAnnotation: 'Inspect how PreToolUse blocks payouts above $500.',
+            },
+          });
+        }
+        return makeTextSseResponse({
+          content: 'Try the Concept Check inline and test the Hook Lifecycle simulator on the stage [1].',
+        });
+      },
+    });
+
+    const res = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_open_lesson_widget_1',
+          messages: [
+            {
+              id: 'msg_olw_1',
+              role: 'user',
+              parts: [{ type: 'text', text: 'Give me the authored concept check and simulator.' }],
+            },
+          ],
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    const sse = await res.text();
+    expect(sse).toContain('data-a2ui');
+    expect(sse).toContain('chk_ex1_pre_vs_post_hook');
+    expect(sse).toContain('simulation_lab');
+    // Zero server_only answer keys or rationales may leak into the SSE stream!
+    expect(sse).not.toContain('correct_option_ids');
+    expect(sse).not.toContain('correctOptionIds');
+    expect(sse).not.toContain('server_only');
+    expect(sse).not.toContain(
+      'Financial and compliance blocks must run in PreToolUse with permissionDecision'
+    );
+    expect(sse).not.toContain(
+      'PostToolUse runs after the tool has already executed, so the $640 refund would already'
+    );
+
+    // Server-side secrets MUST be persisted in surfaces.server_secrets_json for RPC grading
+    const surfaces = await dbQuery<{
+      widget_kind: string;
+      placement: string;
+      server_secrets_json: string | null;
+    }>(
+      `SELECT widget_kind, placement, server_secrets_json FROM surfaces WHERE session_id = $1`,
+      [sessionId]
+    );
+    const ccSurface = surfaces.rows.find((r) => r.widget_kind === 'concept_check');
+    expect(ccSurface).toBeDefined();
+    expect(ccSurface?.placement).toBe('inline');
+    expect(ccSurface?.server_secrets_json).toBeTruthy();
+    expect(surfaces.rows.some((r) => r.widget_kind === 'simulation_lab' && r.placement === 'stage')).toBe(
+      true
+    );
+  });
+
+  it('rejects cookie-authenticated POST /api/tutor without matching Origin (403 CSRF) and settles unknown provider usage as ceiling_retained', async () => {
+    await activateRelease({
+      releaseId: 'rel-eng-v1',
+      namespace: 'ns-eng-v1',
+      actor: 'test',
+      databaseUrl: db.connectionString,
+    });
+    setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS_V1, { namespace: 'ns-eng-v1' }));
+
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_t28_csrf_and_ceiling',
+      email: 'csrfceiling@example.com',
+    });
+
+    const startRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    expect(startRes.status).toBe(200);
+    const { sessionId } = (await startRes.json()) as { sessionId: string };
+
+    let lithosCalls = 0;
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async () => {
+        lithosCalls += 1;
+        // Stream completes WITHOUT provider usage object -> usage MUST remain unknown (ceiling_retained!)
+        return buildSseResponse([
+          {
+            id: 'chatcmpl_nousage',
+            object: 'chat.completion.chunk',
+            created: 1766448000,
+            model: LITHOSAI_MODEL_ID,
+            choices: [
+              {
+                index: 0,
+                delta: { role: 'assistant', content: 'PreToolUse enforces refund thresholds [1].' },
+                finish_reason: null,
+              },
+            ],
+          },
+          {
+            id: 'chatcmpl_nousage',
+            object: 'chat.completion.chunk',
+            created: 1766448000,
+            model: LITHOSAI_MODEL_ID,
+            choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+          },
+        ]);
+      },
+    });
+
+    // 1. Missing Origin header on cookie-auth POST /api/tutor -> 403 CSRF!
+    const missingOriginRes = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_csrf_missing',
+          messages: [{ id: 'm1', role: 'user', parts: [{ type: 'text', text: 'Hi' }] }],
+        }),
+      })
+    );
+    expect(missingOriginRes.status).toBe(403);
+    expect(lithosCalls).toBe(0);
+
+    // 2. Cross-origin Origin header on cookie-auth POST /api/tutor -> 403 CSRF!
+    const crossOriginRes = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://evil.example',
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_csrf_evil',
+          messages: [{ id: 'm2', role: 'user', parts: [{ type: 'text', text: 'Hi' }] }],
+        }),
+      })
+    );
+    expect(crossOriginRes.status).toBe(403);
+    expect(lithosCalls).toBe(0);
+
+    // 3. Same-origin POST /api/tutor with unknown provider usage -> settles reservation as ceiling_retained (NOT $0!)
+    const okRes = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_unknown_usage_1',
+          messages: [{ id: 'm3', role: 'user', parts: [{ type: 'text', text: 'Explain PreToolUse.' }] }],
+        }),
+      })
+    );
+    expect(okRes.status).toBe(200);
+    await okRes.text();
+    expect(lithosCalls).toBe(1);
+
+    const resRow = await dbQuery<{
+      status: string;
+      reserved_cost_microusd: string;
+      actual_cost_microusd: string | null;
+      actual_completion_tokens: number | null;
+    }>(
+      `SELECT status, reserved_cost_microusd::text, actual_cost_microusd::text, actual_completion_tokens
+         FROM spend_reservations
+        WHERE logical_turn_id = 'lt_unknown_usage_1'`
+    );
+    expect(resRow.rows).toHaveLength(1);
+    expect(resRow.rows[0].status).toBe('ceiling_retained');
+    expect(Number(resRow.rows[0].reserved_cost_microusd)).toBeGreaterThan(0);
+    expect(resRow.rows[0].actual_cost_microusd).toBeNull();
+    expect(resRow.rows[0].actual_completion_tokens).toBeNull();
+  });
 });

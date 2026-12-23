@@ -1,11 +1,17 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
 import { abortActiveTurnInProcess } from '@/lib/ai/tutor-turn-engine';
 import {
   getTutorSessionForLearner,
   stopRunningTutorTurn,
 } from '@/lib/db/tutor-sessions';
+import {
+  buildNeonOutagePayload,
+  isNeonOutageError,
+} from '@/lib/limits/degradation';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +28,26 @@ const StopTurnSchema = z
  * and cannot commit late messages or progress (ADR-0005).
  */
 export async function POST(request: Request) {
-  const learner = await resolveAuthenticatedLearner(request);
+  const csrfCheck = verifyCookieCsrf(request);
+  if (!csrfCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: csrfCheck.reason },
+      { status: 403 }
+    );
+  }
+
+  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  try {
+    learner = await resolveAuthenticatedLearner(request);
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
+  }
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -43,12 +68,12 @@ export async function POST(request: Request) {
   }
 
   const { sessionId, turnId } = parsed.data;
-  const session = await getTutorSessionForLearner(sessionId, learner.learnerId);
-  if (!session) {
-    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
-  }
-
   try {
+    const session = await getTutorSessionForLearner(sessionId, learner.learnerId);
+    if (!session) {
+      return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+    }
+
     const stopped = await stopRunningTutorTurn({
       sessionId: session.id,
       learnerId: learner.learnerId,
@@ -72,9 +97,15 @@ export async function POST(request: Request) {
       stopped: false,
     });
   } catch (err) {
-    console.error('[api/tutor/stop] POST error:', err);
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'mutation' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error('[api/tutor/stop] POST error:', normalizeRedactedErrorClass(err));
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to stop turn' },
+      { error: 'Failed to stop turn' },
       { status: 500 }
     );
   }

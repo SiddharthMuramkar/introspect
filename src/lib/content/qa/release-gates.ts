@@ -660,11 +660,19 @@ function evaluateGate2ApprovalsAndAdjudications(
     }
   }
 
-  // 4c. Key-free blind-solve disagreements
+  // 4c. Key-free blind-solve completeness (full_course) & disagreement adjudication
+  const blindSolveReviewedItemIds = new Set<string>();
   const blindDisagreementItemIds = new Set<string>();
   for (const approval of loaded.approvals) {
     if (approval.target_type !== 'item') continue;
     const item = itemById.get(approval.target_id);
+    if (
+      (approval.blind_solve_status === 'agreed' ||
+        approval.blind_solve_status === 'disagreement') &&
+      Boolean(approval.blind_solve_selected_option_id)
+    ) {
+      blindSolveReviewedItemIds.add(approval.target_id);
+    }
     const answerDisagrees =
       Boolean(approval.blind_solve_selected_option_id) &&
       Boolean(item) &&
@@ -674,11 +682,34 @@ function evaluateGate2ApprovalsAndAdjudications(
     }
   }
   for (const review of loaded.blindSolveReviews) {
+    if (
+      (review.blind_solve_status === 'agreed' ||
+        review.blind_solve_status === 'disagreement') &&
+      Boolean(review.selected_option_id)
+    ) {
+      blindSolveReviewedItemIds.add(review.item_id);
+    }
     const item = itemById.get(review.item_id);
     const answerDisagrees =
       Boolean(item) && review.selected_option_id !== item!.answer_key.correct_option_id;
     if (review.blind_solve_status === 'disagreement' || answerDisagrees) {
       blindDisagreementItemIds.add(review.item_id);
+    }
+  }
+
+  if (requireScenarioApprovals) {
+    for (const [itemId, item] of itemById) {
+      if (item.status !== 'active') continue;
+      if (!blindSolveReviewedItemIds.has(itemId)) {
+        blockers.push({
+          code: 'GATE2_MISSING_BLIND_SOLVE_REVIEW',
+          severity: 'blocker',
+          category: 'adjudication',
+          targetType: 'item',
+          targetId: itemId,
+          message: `Active graded item "${itemId}" lacks a completed key-free blind-solve review record`,
+        });
+      }
     }
   }
 

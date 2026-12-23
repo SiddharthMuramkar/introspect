@@ -123,6 +123,7 @@ export interface AllowlistedTutorPatch {
   activeTraceEdgeIds?: string[];
   explanationNote?: string;
   highlightStepIndex?: number | null;
+  highlightedTopicId?: string | null;
 }
 
 /**
@@ -139,6 +140,7 @@ export const TUTOR_PATCH_ALLOWLIST = new Set([
   'activeTraceEdgeIds',
   'explanationNote',
   'highlightStepIndex',
+  'highlightedTopicId',
 ]);
 
 /**
@@ -166,6 +168,7 @@ export const DEBRIEF_SUMMARY_TUTOR_PATCH_ALLOWLIST = new Set([
   'citations',
   'hint',
   'explanationNote',
+  'highlightedTopicId',
 ]);
 
 /**

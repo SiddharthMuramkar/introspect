@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner, type AuthenticatedLearner } from '@/lib/auth/session';
 import {
   LESSON_ID,
@@ -7,6 +8,7 @@ import {
   type SessionStateResponse,
 } from '@/lib/contracts';
 import { getActiveReleasePair } from '@/lib/content/projections';
+import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import {
   createFreshSession,
@@ -24,7 +26,12 @@ import {
   buildProductionSessionStateResponse,
   startOrResumeLessonSession,
 } from '@/lib/lesson/session-service';
-import { fetchLessonSources } from '@/lib/testing/adapters';
+import {
+  buildNeonOutagePayload,
+  isNeonOutageError,
+} from '@/lib/limits/degradation';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
+import { fetchLessonSources, isTestAdaptersEnabled } from '@/lib/testing/adapters';
 
 export const dynamic = 'force-dynamic';
 
@@ -119,6 +126,10 @@ export async function GET(request: Request) {
         return NextResponse.json(buildProductionSessionStateResponse(res.context, learner));
       }
 
+      if (!isTestAdaptersEnabled()) {
+        return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+      }
+
       const legacySession = await getSessionForUser(requestedSessionId, learner.learnerId);
       if (!legacySession) {
         return NextResponse.json({ error: 'Session not found' }, { status: 404 });
@@ -152,7 +163,14 @@ export async function GET(request: Request) {
     }
 
     // 3. Fallback when no content release is published yet & no lessonId specified
-    //    (keeps prototype & foundation auth tests cleanly green)
+    //    (test/dev prototype adapters only; never exposed in production/preview)
+    if (!isTestAdaptersEnabled()) {
+      return NextResponse.json(
+        { error: 'No active published content release.', code: 'NO_ACTIVE_RELEASE' },
+        { status: 503 }
+      );
+    }
+
     const resolved = await getOrCreateActiveSession(learner.learnerId, LESSON_ID);
     const preloadPineconeMs = await ensureLegacySessionPreloaded(resolved.session);
     const payload = await buildLegacySessionStateResponse(
@@ -166,18 +184,41 @@ export async function GET(request: Request) {
 
     return NextResponse.json(payload);
   } catch (err) {
-    console.error('[api/lesson/session] GET error:', err);
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'read' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error('[api/lesson/session] GET error:', normalizeRedactedErrorClass(err));
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Internal server error' },
+      { error: 'Failed to load lesson session' },
       { status: 500 }
     );
   }
 }
 
 export async function POST(request: Request) {
+  if (!isTestAdaptersEnabled()) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+
+  const csrfCheck = verifyCookieCsrf(request);
+  if (!csrfCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: csrfCheck.reason },
+      { status: 403 }
+    );
+  }
+
   const learner = await resolveAuthenticatedLearner(request);
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+  if (!lockCheck.ok) {
+    return NextResponse.json(lockCheck.payload, { status: 403 });
   }
 
   let rawBody: unknown;
@@ -204,18 +245,41 @@ export async function POST(request: Request) {
     }
     return NextResponse.json(payload);
   } catch (err) {
-    console.error('[api/lesson/session] POST error:', err);
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'mutation' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error('[api/lesson/session] POST error:', normalizeRedactedErrorClass(err));
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Internal server error' },
+      { error: 'Failed to initialize fresh session' },
       { status: 500 }
     );
   }
 }
 
 export async function DELETE(request: Request) {
+  if (!isTestAdaptersEnabled()) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+
+  const csrfCheck = verifyCookieCsrf(request);
+  if (!csrfCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: csrfCheck.reason },
+      { status: 403 }
+    );
+  }
+
   const learner = await resolveAuthenticatedLearner(request);
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+  if (!lockCheck.ok) {
+    return NextResponse.json(lockCheck.payload, { status: 403 });
   }
 
   try {
@@ -227,9 +291,15 @@ export async function DELETE(request: Request) {
     }
     return NextResponse.json(payload);
   } catch (err) {
-    console.error('[api/lesson/session] DELETE error:', err);
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'mutation' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error('[api/lesson/session] DELETE error:', normalizeRedactedErrorClass(err));
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Internal server error' },
+      { error: 'Failed to initialize fresh session' },
       { status: 500 }
     );
   }

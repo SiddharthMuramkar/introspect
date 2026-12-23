@@ -128,6 +128,24 @@ export function verifySameOrigin(
   return { ok: false, reason: 'Missing Origin and Referer headers' };
 }
 
+export function hasBearerAuth(request: Request): boolean {
+  return Boolean(request.headers.get('authorization')?.trim().match(/^Bearer\s+/i));
+}
+
+/**
+ * Enforces same-origin CSRF checks on cookie-authenticated mutations, and also validates
+ * any explicit `Origin` header even when Bearer auth is present. Pure server-to-server
+ * Bearer requests without an `Origin` header pass cleanly.
+ */
+export function verifyCookieCsrf(
+  request: Request
+): { ok: true; origin: string | null } | { ok: false; reason: string } {
+  if (hasBearerAuth(request) && !request.headers.get('origin')) {
+    return { ok: true, origin: null };
+  }
+  return verifySameOrigin(request);
+}
+
 export function parseCookieHeader(
   cookieHeader: string | null | undefined,
   name: string

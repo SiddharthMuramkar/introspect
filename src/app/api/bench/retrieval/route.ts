@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { verifyCookieCsrf } from '@/lib/auth/security';
 import { requireLearner } from '@/lib/auth/session';
 import {
   DEFAULT_READ_NAMESPACE,
@@ -9,6 +10,8 @@ import {
   GOLDEN_RETRIEVAL_QUERIES,
   type GoldenRetrievalQuery,
 } from '@/lib/pinecone/golden-queries';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
+import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -183,6 +186,18 @@ async function evaluateMode(
 }
 
 export async function POST(request: Request) {
+  if (!isTestAdaptersEnabled()) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+
+  const csrfCheck = verifyCookieCsrf(request);
+  if (!csrfCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: csrfCheck.reason },
+      { status: 403 }
+    );
+  }
+
   const learner = await requireLearner(request);
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -245,9 +260,9 @@ export async function POST(request: Request) {
       executedAt: new Date().toISOString(),
     });
   } catch (err) {
-    console.error('[api/bench/retrieval] error:', err);
+    console.error('[api/bench/retrieval] error:', normalizeRedactedErrorClass(err));
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Retrieval benchmark failed' },
+      { error: 'Retrieval benchmark failed' },
       { status: 500 }
     );
   }

@@ -305,10 +305,13 @@ export async function getMockExamsIndexForLearner(
   const liveMocks = outline?.mockExams ?? [];
   const liveByStableId = new Map(liveMocks.map((m) => [m.stableFormId, m]));
   const liveByFormId = new Map(liveMocks.map((m) => [m.formId, m]));
+  const liveByDisplayOrder = new Map(liveMocks.map((m) => [m.displayOrder, m]));
 
   const mocks: MockExamSummaryDTO[] = CANONICAL_MOCK_EXAMS.map((canonical) => {
     const live =
-      liveByStableId.get(canonical.stableFormId) ?? liveByFormId.get(canonical.formId);
+      liveByStableId.get(canonical.stableFormId) ??
+      liveByFormId.get(canonical.formId) ??
+      liveByDisplayOrder.get(canonical.displayOrder);
     const formId = live?.formId ?? canonical.formId;
     const stableFormId = live?.stableFormId ?? canonical.stableFormId;
     const timeLimitSeconds = live?.timeLimitSeconds ?? canonical.timeLimitSeconds;
@@ -382,7 +385,7 @@ export async function getMockExamBriefingForLearner(
   await ensureOverdueAttemptsFinalized(learnerId, db);
   const now = getServerClock().now();
 
-  const [outline, liveForm, activeAttempt, activeTutorTurn, masterySnapshot, openReviewFlags] =
+  const [outline, directLiveForm, activeAttempt, activeTutorTurn, masterySnapshot, openReviewFlags] =
     await Promise.all([
       getCourseOutline(db),
       getPublicAssessmentForm(db, cleanFormId),
@@ -395,6 +398,19 @@ export async function getMockExamBriefingForLearner(
   const canonical = CANONICAL_MOCK_EXAMS.find(
     (m) => m.formId === cleanFormId || m.stableFormId === cleanFormId
   );
+
+  let liveForm = directLiveForm;
+  if (!liveForm && canonical && outline) {
+    const matchedOutlineMock = outline.mockExams.find(
+      (m) =>
+        m.stableFormId === canonical.stableFormId ||
+        m.formId === canonical.formId ||
+        m.displayOrder === canonical.displayOrder
+    );
+    if (matchedOutlineMock) {
+      liveForm = await getPublicAssessmentForm(db, matchedOutlineMock.formId);
+    }
+  }
 
   if ((!liveForm || liveForm.formKind !== 'mock_exam') && !canonical) {
     return null;

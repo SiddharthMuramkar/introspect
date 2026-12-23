@@ -387,7 +387,8 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       };
       await fs.writeFile(tt11Path, stringifyYaml(tt11), 'utf8');
 
-      // Recompute hashes in approvals.yaml AND mark item 4 as blind_solve_status: 'disagreement' (no adjudication)
+      // Recompute hashes in approvals.yaml, mark item 4 as blind_solve_status: 'disagreement' (no adjudication),
+      // AND strip blind-solve review from item 5 to prove Gate 2 rejects missing key-free blind-solve reviews!
       const appPath = path.join(missingAdjs.dir, 'approvals.yaml');
       const ledger = parseYaml(await fs.readFile(appPath, 'utf8')) as {
         schema_version: 1;
@@ -401,6 +402,10 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         }
         if (app.target_type === 'item' && app.target_id === 'item_mk1_s1_04_v1') {
           app.blind_solve_status = 'disagreement';
+        }
+        if (app.target_type === 'item' && app.target_id === 'item_mk1_s1_05_v1') {
+          delete app.blind_solve_status;
+          delete app.blind_solve_selected_option_id;
         }
       }
       await fs.writeFile(appPath, stringifyYaml(ledger), 'utf8');
@@ -418,9 +423,16 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       expect(blockerCodes.has('GATE2_MISSING_NEAR_DUPLICATE_ADJUDICATION')).toBe(true);
       expect(blockerCodes.has('GATE2_MISSING_SECTION_17_ADJUDICATION')).toBe(true);
       expect(blockerCodes.has('GATE2_MISSING_BLIND_SOLVE_ADJUDICATION')).toBe(true);
+      expect(blockerCodes.has('GATE2_MISSING_BLIND_SOLVE_REVIEW')).toBe(true);
       expect(blockerCodes.has('GATE2_MISSING_EQUIVALENT_REFRESH_ADJUDICATION')).toBe(true);
 
-      // Now add written human adjudications for all 4 conditions -> Gate 2 MUST PASS!
+      // Restore blind-solve review on item 5 AND add written human adjudications for all 4 conditions -> Gate 2 MUST PASS!
+      const item5Approval = ledger.approvals.find(
+        (a) => a.target_type === 'item' && a.target_id === 'item_mk1_s1_05_v1'
+      )!;
+      item5Approval.blind_solve_status = 'agreed';
+      item5Approval.blind_solve_selected_option_id =
+        loadedPre.mockExams[0].scenarios[0].items[4].answer_key.correct_option_id;
       const ts = '2026-12-23T12:15:00Z';
       const addAdj = (
         targetId: string,

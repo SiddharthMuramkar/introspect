@@ -5,6 +5,7 @@ import { DebriefWorkspace } from '@/components/debrief/DebriefWorkspace';
 import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
 import { getAttemptForLearner } from '@/lib/assessments/service';
 import { getCurrentLearner } from '@/lib/auth/session';
+import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 
 export const dynamic = 'force-dynamic';
@@ -40,6 +41,7 @@ export default async function AttemptDebriefPage(props: {
     redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
   }
 
+  await ensureOverdueAttemptsFinalized(learner.learnerId);
   const outcome = await getAttemptResultsForLearner(learner.learnerId, attemptId);
 
   if (!outcome.ok) {
@@ -61,7 +63,9 @@ export default async function AttemptDebriefPage(props: {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-6">
               <Link href={returnUrl} className="btn-primary">
-                Back to Topic Test
+                {abandoned?.formKind === 'mock_exam'
+                  ? 'Back to Mock Exams'
+                  : 'Back to Topic Test'}
               </Link>
               <Link href="/" className="btn-quiet">
                 Course Home

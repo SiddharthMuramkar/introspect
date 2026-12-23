@@ -1,30 +1,41 @@
 import { NextResponse } from 'next/server';
-import { verifySameOrigin } from '@/lib/auth/security';
+import { verifyCookieCsrf } from '@/lib/auth/security';
 import { requireLearner } from '@/lib/auth/session';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import { submitAttempt } from '@/lib/assessments/service';
+import {
+  buildNeonOutagePayload,
+  isNeonOutageError,
+} from '@/lib/limits/degradation';
+import { recordInterruptedMockIncident } from '@/lib/telemetry/incidents';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
-
-function hasBearerAuth(request: Request): boolean {
-  return Boolean(request.headers.get('authorization')?.trim().match(/^Bearer\s+/i));
-}
 
 export async function POST(
   request: Request,
   context: { params: Promise<{ attemptId: string }> }
 ) {
-  if (!hasBearerAuth(request) || request.headers.get('origin')) {
-    const originCheck = verifySameOrigin(request);
-    if (!originCheck.ok) {
-      return NextResponse.json(
-        { error: 'Cross-origin request forbidden', reason: originCheck.reason },
-        { status: 403 }
-      );
-    }
+  const originCheck = verifyCookieCsrf(request);
+  if (!originCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: originCheck.reason },
+      { status: 403 }
+    );
   }
 
-  const learner = await requireLearner(request);
+  let learner: Awaited<ReturnType<typeof requireLearner>>;
+  try {
+    learner = await requireLearner(request);
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
+  }
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -50,8 +61,26 @@ export async function POST(
     assertNoSecretFields(result, 'POST /api/attempts/[attemptId]/submit');
     return NextResponse.json(result, { status: 200 });
   } catch (err) {
-    const errorTag = err instanceof Error ? err.name : 'UnknownError';
+    const errorTag = normalizeRedactedErrorClass(err);
     console.error(`[api/attempts/[attemptId]/submit] POST error (${errorTag})`);
+
+    // Best-effort audit trail for interrupted Mock Exam submissions (never pauses or extends expires_at)
+    await recordInterruptedMockIncident({
+      attemptId,
+      learnerId: learner.learnerId,
+      incidentKind: isNeonOutageError(err)
+        ? 'mock_exam_dependency_outage'
+        : 'mock_exam_platform_interruption',
+      notes: `submit_error:${errorTag}`,
+    }).catch(() => {});
+
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'mutation' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+
     return NextResponse.json(
       { error: 'Unable to complete assessment submission.' },
       { status: 500 }

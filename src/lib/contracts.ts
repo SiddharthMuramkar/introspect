@@ -215,9 +215,9 @@ export interface DataTurnStatusPayload {
   status: TurnStatus;
   finishReason: string | null;
   canRetry: boolean;
-  inputTokens: number;
-  completionTokens: number;
-  cachedTokens: number;
+  inputTokens: number | null;
+  completionTokens: number | null;
+  cachedTokens: number | null;
   compacted: boolean;
   compactionVersion: number;
   resolvedNamespace: string;
