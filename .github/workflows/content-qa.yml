@@ -1,0 +1,132 @@
+name: Content QA Validator (Draft PR & Release Gates)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'content/**'
+      - 'src/lib/content/**'
+      - 'scripts/content-cli.ts'
+      - 'tests/content-qa/**'
+      - '.github/workflows/content-qa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  content-qa:
+    name: Draft PR Deterministic Content QA & Suite
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: introspect
+          POSTGRES_PASSWORD: introspect
+          POSTGRES_DB: introspect_test
+        ports:
+          - 5439:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout public repository
+        uses: actions/checkout@v4
+
+      - name: Check whether private content deploy key is available
+        id: check-private-key
+        env:
+          HAS_KEY: ${{ secrets.CONTENT_DEPLOY_KEY != '' }}
+        run: |
+          if [ "${HAS_KEY}" = "true" ]; then
+            echo "has_private_key=true" >> "${GITHUB_OUTPUT}"
+            echo "Private content deploy key detected (read-only); will checkout introspect-content."
+          else
+            echo "has_private_key=false" >> "${GITHUB_OUTPUT}"
+            echo "CONTENT_DEPLOY_KEY unavailable (e.g. fork PR); running public QA & fixture validation."
+          fi
+
+      - name: Checkout private graded-content repository (read-only)
+        if: steps.check-private-key.outputs.has_private_key == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: SiddharthMuramkar/introspect-content
+          ssh-key: ${{ secrets.CONTENT_DEPLOY_KEY }}
+          path: content-private
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate public Milestone 1 fixture slice (always runs)
+        run: |
+          set -euo pipefail
+          pnpm content:cli validate \
+            --public-dir content/fixtures/milestone-1 \
+            --json \
+            --out-json fixture-qa-report.json \
+            --out-md fixture-qa-report.md
+
+      - name: Validate full Course & private graded-content bank (when available)
+        if: steps.check-private-key.outputs.has_private_key == 'true'
+        run: |
+          set -euo pipefail
+          if [ -f content/release-manifest.yaml ]; then
+            ARGS=(
+              validate
+              --public-dir content
+              --private-dir content-private
+              --json
+              --out-json content-qa-report.json
+              --out-md content-qa-report.md
+            )
+            if [ -f content-private/fingerprints/exam-guide-v1.2-samples.yaml ]; then
+              ARGS+=(--fingerprints-file content-private/fingerprints/exam-guide-v1.2-samples.yaml)
+            elif [ -f content-private/fingerprints/exam-guide-v1.2-samples.json ]; then
+              ARGS+=(--fingerprints-file content-private/fingerprints/exam-guide-v1.2-samples.json)
+            fi
+            pnpm content:cli "${ARGS[@]}"
+          else
+            echo "No content/release-manifest.yaml in public repo yet; skipped full-course validate."
+          fi
+
+      - name: Run Content QA unit & real-Postgres integration test suite
+        env:
+          TEST_DATABASE_URL: postgresql://introspect:introspect@127.0.0.1:5439/introspect_test
+        run: pnpm test tests/content-qa
+
+      - name: Publish QA summary to GitHub Step Summary
+        if: always()
+        run: |
+          if [ -f content-qa-report.md ]; then
+            cat content-qa-report.md >> "${GITHUB_STEP_SUMMARY}"
+          fi
+          if [ -f fixture-qa-report.md ]; then
+            cat fixture-qa-report.md >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload Content QA report artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: content-qa-reports
+          path: |
+            fixture-qa-report.json
+            fixture-qa-report.md
+            content-qa-report.json
+            content-qa-report.md
+          if-no-files-found: ignore
+          retention-days: 14

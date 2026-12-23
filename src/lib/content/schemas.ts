@@ -381,13 +381,16 @@ export const ConfigInspectorAssetSchema = z
               'mcp_json',
               'claude_md',
               'rules_md',
+              'claude_json',
               'hooks_json',
               'settings_json',
               'review_md',
               'tool_schema_json',
             ]),
+            path: z.string().trim().min(1).optional(),
             language: z.enum(['json', 'markdown', 'yaml', 'typescript', 'python']),
             content: z.string(),
+            reference_content: z.string().optional(),
             summary: z.string().trim().min(1).optional(),
           })
           .strict()
@@ -478,14 +481,19 @@ export const ScenarioWalkthroughAssetSchema = z
         z
           .object({
             stage_id: z.string().trim().min(1),
+            title: z.string().trim().min(1).optional(),
             prompt_markdown: z.string().trim().min(1),
+            context_note: z.string().trim().min(1).optional(),
             choices: z
               .array(
                 z
                   .object({
                     choice_id: z.string().trim().min(1),
                     label: z.string().trim().min(1),
+                    summary: z.string().trim().min(1).optional(),
                     consequence_markdown: z.string().trim().min(1),
+                    tradeoff_note: z.string().trim().min(1).optional(),
+                    risk_level: z.enum(['low', 'medium', 'high']).optional(),
                     next_stage_id: z.string().trim().min(1).nullable().optional(),
                   })
                   .strict()
@@ -521,6 +529,8 @@ export const ConceptCheckAssetSchema = z
     check_id: z.string().trim().min(1),
     check_kind: z.enum(['single_choice', 'multi_select', 'spot_the_bug']),
     prompt_markdown: z.string().trim().min(10),
+    code_snippet: z.string().trim().min(4).optional(),
+    code_language: z.string().trim().min(1).optional(),
     options: z
       .array(
         z
@@ -631,6 +641,7 @@ export const LessonSchema = z
       .default([]),
     teaching_beats: z.array(TeachingBeatSchema).min(1),
     widget_asset_ids: z.array(z.string().trim().min(1)).default([]),
+    section_17_boundary_note: z.string().trim().min(1).optional(),
   })
   .strict()
   .superRefine((val, ctx) => {
@@ -827,6 +838,7 @@ const BaseGradedItemFields = {
   stem_markdown: z.string().trim().min(10),
   source_refs: z.array(SourceRefSchema).default([]),
   status: z.enum(['active', 'retired']).default('active'),
+  section_17_boundary_note: z.string().trim().min(1).optional(),
   options: z.array(GradedOptionSchema).length(4, 'Graded items must have exactly 4 options (A-D)'),
   answer_key: ItemAnswerKeySchema,
 };
@@ -914,6 +926,7 @@ export const MockScenarioSchema = z
     artifacts: z.array(ScenarioArtifactSchema).default([]),
     source_refs: z.array(SourceRefSchema).default([]),
     display_order: z.number().int().min(1),
+    section_17_boundary_note: z.string().trim().min(1).optional(),
     items: z.array(MockExamItemSchema).min(1),
   })
   .strict()
@@ -972,12 +985,55 @@ export const AdjudicationRecordSchema = z
       'equivalent_refresh',
       'editorial',
     ]),
-    status: z.enum(['resolved', 'accepted', 'confirmed']),
+    status: z.enum(['resolved', 'accepted', 'confirmed']).optional(),
+    resolution: z.string().trim().min(1).optional(),
     reviewer: z.string().trim().min(1),
-    reviewed_at: IsoTimestampSchema,
-    notes: z.string().trim().min(1),
+    reviewed_at: IsoTimestampSchema.optional(),
+    adjudicated_at: IsoTimestampSchema.optional(),
+    notes: z.string().trim().min(1).optional(),
+    rationale: z.string().trim().min(1).optional(),
+    related_target_id: z.string().trim().min(1).optional(),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    if (!val.status && !val.resolution) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['resolution'],
+        message: 'Adjudication requires either status or resolution',
+      });
+    }
+    if (!val.reviewed_at && !val.adjudicated_at) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['adjudicated_at'],
+        message: 'Adjudication requires either reviewed_at or adjudicated_at ISO timestamp',
+      });
+    }
+    if (!val.notes && !val.rationale) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['rationale'],
+        message: 'Adjudication requires written notes or rationale',
+      });
+    }
+  });
+
+export type AdjudicationRecordDocument = z.infer<typeof AdjudicationRecordSchema>;
+
+export const BlindSolveRecordSchema = z
+  .object({
+    item_id: z.string().trim().min(1),
+    content_sha256: Sha256HexSchema.optional(),
+    reviewer: z.string().trim().min(1),
+    solved_at: IsoTimestampSchema,
+    selected_option_id: OpaqueOptionIdSchema,
+    blind_solve_status: z.enum(['agreed', 'disagreement']),
+    notes: z.string().trim().min(1).optional(),
   })
   .strict();
+
+export type BlindSolveRecordDocument = z.infer<typeof BlindSolveRecordSchema>;
 
 export const ContentApprovalSchema = z
   .object({
@@ -986,6 +1042,10 @@ export const ContentApprovalSchema = z
     content_sha256: Sha256HexSchema,
     approved_by: z.string().trim().min(1),
     approved_at: IsoTimestampSchema,
+    blind_solve_status: z.enum(['agreed', 'disagreement', 'not_applicable']).optional(),
+    blind_solver: z.string().trim().min(1).optional(),
+    blind_solved_at: IsoTimestampSchema.optional(),
+    blind_solve_selected_option_id: OpaqueOptionIdSchema.optional(),
     adjudications: z.array(AdjudicationRecordSchema).default([]),
   })
   .strict();
@@ -996,6 +1056,7 @@ export const ApprovalsLedgerSchema = z
   .object({
     schema_version: z.literal(1),
     approvals: z.array(ContentApprovalSchema),
+    blind_solve_reviews: z.array(BlindSolveRecordSchema).optional(),
   })
   .strict()
   .superRefine((val, ctx) => {
@@ -1028,6 +1089,7 @@ export const ReleaseManifestSchema = z
     topic_tests: z.array(z.string().trim().min(1)).default([]),
     mock_exams: z.array(z.string().trim().min(1)).default([]),
     approvals: z.string().trim().min(1),
+    fingerprints: z.string().trim().min(1).optional(),
   })
   .strict();
 

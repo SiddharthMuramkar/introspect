@@ -1,0 +1,184 @@
+import type { RetrievalEvalReport } from '@/lib/pinecone/eval';
+
+export type QaFindingSeverity = 'blocker' | 'warning';
+
+export interface QaFinding {
+  code: string;
+  severity: QaFindingSeverity;
+  category:
+    | 'schema'
+    | 'structural_integrity'
+    | 'a2ui_compilation'
+    | 'rpc_dry_run'
+    | 'secret_stripping'
+    | 'section_17'
+    | 'duplicate'
+    | 'exam_guide_sample'
+    | 'editorial'
+    | 'release_inventory'
+    | 'approvals'
+    | 'adjudication'
+    | 'pinecone_anchors'
+    | 'retrieval_eval';
+  targetType?: 'course' | 'syllabus' | 'lesson' | 'lesson_asset' | 'topic_test' | 'mock_exam' | 'scenario' | 'item' | 'pinecone';
+  targetId?: string;
+  message: string;
+  detail?: Record<string, unknown>;
+}
+
+export interface NearDuplicatePairFlag {
+  itemA: string;
+  itemB: string;
+  similarity: number;
+}
+
+export interface Section17BoundaryFlag {
+  targetType: 'lesson' | 'lesson_asset' | 'scenario' | 'item';
+  targetId: string;
+  ruleId: string;
+  field: string;
+  matchedText: string;
+}
+
+export interface DraftPrQaSummary {
+  syllabusScope: 'full' | 'subset' | 'unknown';
+  examDomains: number;
+  taskStatements: number;
+  topics: number;
+  lessons: number;
+  widgetAssets: number;
+  topicTests: number;
+  topicTestItems: number;
+  mockExams: number;
+  scenarios: number;
+  mockExamItems: number;
+  totalItems: number;
+  widgetDryRunsExecuted: number;
+  sampleFingerprintsChecked: number;
+  blockerCount: number;
+  warningCount: number;
+}
+
+export interface DraftPrQaReport {
+  ok: boolean;
+  evaluatedAt: string;
+  publicDir: string;
+  privateDir?: string;
+  summary: DraftPrQaSummary;
+  blockers: QaFinding[];
+  warnings: QaFinding[];
+  adjudicationFlags: {
+    nearDuplicates: NearDuplicatePairFlag[];
+    section17BoundaryFlags: Section17BoundaryFlag[];
+  };
+}
+
+export interface ReleaseGatesReport {
+  ok: boolean;
+  evaluatedAt: string;
+  releaseProfile: 'full_course' | 'fixture_slice';
+  namespace: string;
+  gates: {
+    draftPrQa: { passed: boolean; blockerCount: number; warningCount: number };
+    inventoryAndSplits: { passed: boolean; blockerCount: number };
+    approvalsAndAdjudications: { passed: boolean; blockerCount: number };
+    pineconeAnchorsAndEval: {
+      passed: boolean;
+      blockerCount: number;
+      checkedSourceRefs: number;
+      unresolvedRefs: number;
+      retrievalEval?: {
+        gatePassed: boolean;
+        recallAt5: number;
+        mrrAt5: number;
+        anchorRegressions: number;
+        p95Ms: number;
+      };
+    };
+  };
+  blockers: QaFinding[];
+  warnings: QaFinding[];
+  retrievalEvalReport?: RetrievalEvalReport;
+}
+
+export function formatDraftPrQaMarkdown(report: DraftPrQaReport): string {
+  const lines: string[] = [
+    '# Content QA Validation Report (Draft PR)',
+    '',
+    `- **Status:** ${report.ok ? 'PASS' : 'FAIL'}`,
+    `- **Evaluated At:** ${report.evaluatedAt}`,
+    `- **Public Dir:** \`${report.publicDir}\``,
+    ...(report.privateDir ? [`- **Private Dir:** \`${report.privateDir}\``] : []),
+    `- **Blockers:** ${report.blockers.length}`,
+    `- **Editorial Warnings (Non-Blocking):** ${report.warnings.length}`,
+    '',
+    '## Inventory Checked',
+    '',
+    `| Metric | Count |`,
+    `| --- | ---: |`,
+    `| Exam Domains | ${report.summary.examDomains} |`,
+    `| Task Statements | ${report.summary.taskStatements} |`,
+    `| Topics | ${report.summary.topics} |`,
+    `| Lessons | ${report.summary.lessons} |`,
+    `| Widget Assets (Compiled + RPC Dry-Run) | ${report.summary.widgetAssets} (${report.summary.widgetDryRunsExecuted} ran) |`,
+    `| Topic Tests / Items | ${report.summary.topicTests} / ${report.summary.topicTestItems} |`,
+    `| Mock Exams / Scenarios / Items | ${report.summary.mockExams} / ${report.summary.scenarios} / ${report.summary.mockExamItems} |`,
+    `| Exam Guide v1.2 Sample Fingerprints Checked | ${report.summary.sampleFingerprintsChecked} |`,
+  ];
+
+  if (report.blockers.length > 0) {
+    lines.push('', '## Hard Blockers', '');
+    for (const b of report.blockers) {
+      const target = b.targetId ? ` \`${b.targetType ?? 'target'}:${b.targetId}\`` : '';
+      lines.push(`- **[${b.code}]**${target}: ${b.message}`);
+    }
+  }
+
+  if (report.warnings.length > 0) {
+    lines.push('', '## Non-Blocking Editorial Warnings', '');
+    for (const w of report.warnings) {
+      const target = w.targetId ? ` \`${w.targetType ?? 'target'}:${w.targetId}\`` : '';
+      lines.push(`- **[${w.code}]**${target}: ${w.message}`);
+    }
+  }
+
+  return `${lines.join('\n')}\n`;
+}
+
+export function formatReleaseGatesMarkdown(report: ReleaseGatesReport): string {
+  const lines: string[] = [
+    '# Content Release Gate Evaluation Report',
+    '',
+    `- **Status:** ${report.ok ? 'PASS' : 'FAIL'}`,
+    `- **Profile:** \`${report.releaseProfile}\``,
+    `- **Candidate Pinecone Namespace:** \`${report.namespace}\``,
+    `- **Evaluated At:** ${report.evaluatedAt}`,
+    '',
+    '## Gate Summary',
+    '',
+    '| Gate | Status | Blockers |',
+    '| --- | --- | ---: |',
+    `| Draft PR Deterministic QA | ${report.gates.draftPrQa.passed ? 'PASS' : 'FAIL'} | ${report.gates.draftPrQa.blockerCount} |`,
+    `| Gate 1: Release Inventory & Mock Domain Splits | ${report.gates.inventoryAndSplits.passed ? 'PASS' : 'FAIL'} | ${report.gates.inventoryAndSplits.blockerCount} |`,
+    `| Gate 2: Exact-Revision Approvals & Adjudications | ${report.gates.approvalsAndAdjudications.passed ? 'PASS' : 'FAIL'} | ${report.gates.approvalsAndAdjudications.blockerCount} |`,
+    `| Gate 3: Pinecone Anchors & Golden Retrieval Eval | ${report.gates.pineconeAnchorsAndEval.passed ? 'PASS' : 'FAIL'} | ${report.gates.pineconeAnchorsAndEval.blockerCount} |`,
+  ];
+
+  if (report.blockers.length > 0) {
+    lines.push('', '## Release Blockers', '');
+    for (const b of report.blockers) {
+      const target = b.targetId ? ` \`${b.targetType ?? 'target'}:${b.targetId}\`` : '';
+      lines.push(`- **[${b.code}]**${target}: ${b.message}`);
+    }
+  }
+
+  if (report.warnings.length > 0) {
+    lines.push('', '## Editorial Warnings (Non-Blocking)', '');
+    for (const w of report.warnings) {
+      const target = w.targetId ? ` \`${w.targetType ?? 'target'}:${w.targetId}\`` : '';
+      lines.push(`- **[${w.code}]**${target}: ${w.message}`);
+    }
+  }
+
+  return `${lines.join('\n')}\n`;
+}

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import type { z } from 'zod';
 import {
+  computeCanonicalSha256,
   computeItemContentSha256,
   computeLessonBundleSha256,
   computeReleaseManifestHash,
@@ -17,6 +18,7 @@ import {
   SyllabusSchema,
   TopicTestSchema,
   WidgetAssetSchema,
+  type BlindSolveRecordDocument,
   type ContentApprovalDocument,
   type LessonDocument,
   type MockExamItemDocument,
@@ -28,6 +30,26 @@ import {
   type TopicTestItemDocument,
   type WidgetAssetDocument,
 } from './schemas';
+
+export function computeScenarioContentSha256(scenario: {
+  scenario_id: string;
+  archetype: string;
+  title: string;
+  body_markdown: string;
+  artifacts: unknown[];
+  source_refs: unknown[];
+  display_order: number;
+}): string {
+  return computeCanonicalSha256({
+    scenario_id: scenario.scenario_id,
+    archetype: scenario.archetype,
+    title: scenario.title,
+    body_markdown: scenario.body_markdown,
+    artifacts: scenario.artifacts,
+    source_refs: scenario.source_refs,
+    display_order: scenario.display_order,
+  });
+}
 
 export class ContentValidationError extends Error {
   readonly issues: string[];
@@ -60,7 +82,9 @@ export interface LoadedContentRelease {
   topicTests: TopicTestDocument[];
   mockExams: ResolvedMockExamDocument[];
   approvals: ContentApprovalDocument[];
+  blindSolveReviews: BlindSolveRecordDocument[];
   itemHashes: Map<string, string>;
+  scenarioHashes: Map<string, string>;
 }
 
 export interface LoadContentReleaseOptions {
@@ -303,6 +327,7 @@ export async function loadContentRelease(
   const globalActiveSlotIds = new Set<string>();
   const scenarioIds = new Set<string>();
   const itemHashes = new Map<string, string>();
+  const scenarioHashes = new Map<string, string>();
 
   const validateGradedItemCrossRefs = (
     item: TopicTestItemDocument | MockExamItemDocument,
@@ -412,6 +437,7 @@ export async function loadContentRelease(
         crossIssues.push(`Duplicate scenario_id "${scenario.scenario_id}"`);
       }
       scenarioIds.add(scenario.scenario_id);
+      scenarioHashes.set(scenario.scenario_id, computeScenarioContentSha256(scenario));
 
       for (const item of scenario.items) {
         validateGradedItemCrossRefs(item, `Mock Exam ${mockManifest.form_id}/${scenario.scenario_id}`);
@@ -426,12 +452,32 @@ export async function loadContentRelease(
   }
 
   // 5. Approvals ledger & exact-revision SHA-256 verification
-  const approvalsPath = await resolveContentFilePath(manifest.approvals, publicDir, privateDir, true);
-  const approvalsLedger = await readAndParseYaml(
-    approvalsPath,
-    ApprovalsLedgerSchema,
-    manifest.approvals
-  );
+  let approvalsLedger: {
+    approvals: ContentApprovalDocument[];
+    blind_solve_reviews?: BlindSolveRecordDocument[];
+  } = { approvals: [] };
+  try {
+    const approvalsPath = await resolveContentFilePath(
+      manifest.approvals,
+      publicDir,
+      privateDir,
+      true
+    );
+    approvalsLedger = await readAndParseYaml(
+      approvalsPath,
+      ApprovalsLedgerSchema,
+      manifest.approvals
+    );
+  } catch (err) {
+    if (requireApprovals) {
+      throw err;
+    }
+    // Draft PR validation may run before approvals.yaml exists; only swallow missing-file errors.
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/not found|no --private-dir/i.test(msg)) {
+      throw err;
+    }
+  }
 
   const approvalByKey = new Map(
     approvalsLedger.approvals.map((a) => [`${a.target_type}:${a.target_id}`, a])
@@ -501,6 +547,8 @@ export async function loadContentRelease(
     topicTests,
     mockExams,
     approvals: approvalsLedger.approvals,
+    blindSolveReviews: approvalsLedger.blind_solve_reviews ?? [],
     itemHashes,
+    scenarioHashes,
   };
 }
