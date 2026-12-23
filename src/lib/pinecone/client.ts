@@ -1,4 +1,10 @@
 import { Pinecone } from '@pinecone-database/pinecone';
+import type { Pool } from 'pg';
+import {
+  checkPineconeRuBudget,
+  recordPineconeRuUsage,
+  type PineconeRuConfig,
+} from '@/lib/limits/pinecone-ru';
 import { isApprovedCitationUrl } from './corpus-manifest';
 import {
   PINECONE_RERANK_MODEL,
@@ -77,6 +83,19 @@ export interface SearchDocsResult {
   neighborExpansionCount: number;
   resolvedNamespace: string;
   mode: string;
+  /** True when fresh discretionary lookup was skipped due to the 95% RU cap or outage. */
+  degraded?: boolean;
+  degradationReason?: 'pinecone_ru_capped' | 'pinecone_unavailable' | null;
+  degradationMessage?: string | null;
+  ruUnitsConsumed?: number;
+}
+
+export interface PineconeRuTrackingOptions {
+  enabled?: boolean;
+  pool?: Pool;
+  learnerId?: string | null;
+  config?: Partial<PineconeRuConfig>;
+  now?: Date;
 }
 
 export interface PineconeSearchRequest {
@@ -94,6 +113,7 @@ export interface PineconeSearchRequest {
 export interface PineconeSearchResponse {
   namespace?: string;
   matches?: Array<{ _id: string; _score?: number | null; [key: string]: unknown }>;
+  usage?: { readUnits?: number };
 }
 
 export interface PineconeFetchRequest {
@@ -108,6 +128,7 @@ export interface PineconeFetchResponse {
   namespace?: string;
   documents?: Record<string, Record<string, unknown>>;
   pagination?: { next?: string };
+  usage?: { readUnits?: number };
 }
 
 export interface PineconeRerankRequest {
@@ -137,6 +158,7 @@ export interface PineconeSearchTransport {
 export interface SearchDocsDeps {
   transport?: PineconeSearchTransport;
   logger?: Pick<Console, 'warn'>;
+  ruTracking?: PineconeRuTrackingOptions;
 }
 
 // Module-scope singleton reused across warm Vercel Fluid Compute invocations
@@ -234,20 +256,51 @@ function normalizeRecord(
   };
 }
 
+function shouldRunRuTracking(tracking?: PineconeRuTrackingOptions): {
+  active: boolean;
+  explicit: boolean;
+} {
+  if (tracking?.enabled === false) {
+    return { active: false, explicit: true };
+  }
+  if (tracking?.enabled === true || Boolean(tracking?.pool)) {
+    return { active: true, explicit: true };
+  }
+  if (process.env.DATABASE_URL) {
+    return { active: true, explicit: false };
+  }
+  return { active: false, explicit: false };
+}
+
 /**
  * Deterministic Lesson-start / Debrief preload via paginated `documents.fetch({ filter })`,
  * explicitly handling both section refs (`section_key`) and page refs (`doc_slug`),
  * sorted deterministically by `(section_key, chunk_index)`.
+ *
+ * Deterministic preloads (`discretionary: false`) are NEVER blocked by the 95%
+ * discretionary Pinecone RU cap, while still recording RU usage for 70%/90% alerts.
  */
 export async function fetchCoreLessonSources(
   refs: SourceRef[],
-  options?: { namespace?: string; maxChunks?: number; transport?: PineconeSearchTransport }
-): Promise<{ chunks: RetrievedChunk[]; pineconeMs: number; resolvedNamespace: string }> {
+  options?: {
+    namespace?: string;
+    maxChunks?: number;
+    transport?: PineconeSearchTransport;
+    ruTracking?: PineconeRuTrackingOptions;
+  }
+): Promise<{
+  chunks: RetrievedChunk[];
+  pineconeMs: number;
+  resolvedNamespace: string;
+  ruUnitsConsumed?: number;
+}> {
   const start = performance.now();
   const namespace = options?.namespace ?? DEFAULT_READ_NAMESPACE;
   const transport = options?.transport ?? createSdkSearchTransport(namespace);
   const byId = new Map<string, RetrievedChunk>();
   let resolvedNamespace = namespace;
+  let fetchPageCount = 0;
+  let reportedReadUnits = 0;
 
   const sectionKeys = refs
     .filter((r): r is { type: 'section'; sectionKey: string } => r.type === 'section')
@@ -259,6 +312,7 @@ export async function fetchCoreLessonSources(
   const fetchByFilter = async (filter: object) => {
     let paginationToken: string | undefined;
     do {
+      fetchPageCount += 1;
       const res = await transport.fetch({
         filter,
         includeFields: [...INCLUDE_FIELDS],
@@ -266,6 +320,9 @@ export async function fetchCoreLessonSources(
         ...(paginationToken ? { paginationToken } : {}),
       });
       if (res.namespace) resolvedNamespace = res.namespace;
+      if (typeof res.usage?.readUnits === 'number' && res.usage.readUnits >= 0) {
+        reportedReadUnits += res.usage.readUnits;
+      }
       for (const [docId, fields] of Object.entries(res.documents ?? {})) {
         const rec = normalizeRecord(docId, fields as Record<string, unknown>, null);
         if (rec.citationUrl) {
@@ -292,11 +349,32 @@ export async function fetchCoreLessonSources(
     return a.chunkIndex - b.chunkIndex;
   });
 
+  const ruUnits =
+    reportedReadUnits > 0 ? reportedReadUnits : Math.max(1, fetchPageCount) * 4;
+
+  const trackingState = shouldRunRuTracking(options?.ruTracking);
+  if (trackingState.active && fetchPageCount > 0) {
+    try {
+      await recordPineconeRuUsage({
+        operation: 'preload',
+        discretionary: false,
+        ruUnits,
+        learnerId: options?.ruTracking?.learnerId ?? null,
+        pool: options?.ruTracking?.pool,
+        config: options?.ruTracking?.config,
+        now: options?.ruTracking?.now,
+      });
+    } catch (err) {
+      if (trackingState.explicit) throw err;
+    }
+  }
+
   const maxChunks = options?.maxChunks ?? 16;
   return {
     chunks: ordered.slice(0, maxChunks),
     pineconeMs: Math.round(performance.now() - start),
     resolvedNamespace,
+    ...(trackingState.active ? { ruUnitsConsumed: ruUnits } : {}),
   };
 }
 
@@ -306,6 +384,7 @@ export async function fetchCoreLessonSources(
  * - Optional: 3-clause RRF (+ pinecone-sparse-english-v0) or selective standalone bge-reranker-v2-m3 w/ logged 429/error fallback
  * - Optional metadata filters (strictly selective allowlisted fields) with automatic unscoped retry when filtered hits < 2
  * - Selective sibling neighbor expansion (#idx-1/#idx+1) when chunk_count > 1
+ * - Enforces Pinecone RU 95% discretionary cap cleanly (returning structured `pinecone_ru_capped` degradation)
  */
 export async function searchDocs(
   params: SearchDocsParams,
@@ -317,6 +396,37 @@ export async function searchDocs(
   const namespace = params.namespace ?? DEFAULT_READ_NAMESPACE;
   const transport = deps?.transport ?? createSdkSearchTransport(namespace);
   const logger = deps?.logger ?? console;
+
+  const trackingState = shouldRunRuTracking(deps?.ruTracking);
+  if (trackingState.active) {
+    try {
+      const budgetCheck = await checkPineconeRuBudget({
+        operation: 'search_docs',
+        discretionary: true,
+        pool: deps?.ruTracking?.pool,
+        config: deps?.ruTracking?.config,
+        now: deps?.ruTracking?.now,
+      });
+      if (!budgetCheck.allowed) {
+        return {
+          chunks: [],
+          pineconeMs: 0,
+          rerankMs: null,
+          rerankFallbackReason: null,
+          unscopedRetryUsed: false,
+          neighborExpansionCount: 0,
+          resolvedNamespace: namespace,
+          mode,
+          degraded: true,
+          degradationReason: 'pinecone_ru_capped',
+          degradationMessage: budgetCheck.degradationMessage,
+          ruUnitsConsumed: 0,
+        };
+      }
+    } catch (err) {
+      if (trackingState.explicit) throw err;
+    }
+  }
 
   const filterClauses: Record<string, unknown> = {};
   if (params.examDomain) filterClauses.exam_domains = { $eq: params.examDomain };
@@ -369,13 +479,23 @@ export async function searchDocs(
     });
   };
 
+  let searchCallCount = 0;
+  let reportedSearchRu = 0;
   const t0 = performance.now();
+  searchCallCount += 1;
   let res = await runSearch(hasFilter ? filterClauses : undefined);
+  if (typeof res.usage?.readUnits === 'number' && res.usage.readUnits >= 0) {
+    reportedSearchRu += res.usage.readUnits;
+  }
   let unscopedRetryUsed = false;
 
   // Automatic unscoped retry when filtered hits < 2
   if (hasFilter && (res.matches?.length ?? 0) < 2) {
+    searchCallCount += 1;
     const unscoped = await runSearch(undefined);
+    if (typeof unscoped.usage?.readUnits === 'number' && unscoped.usage.readUnits >= 0) {
+      reportedSearchRu += unscoped.usage.readUnits;
+    }
     unscopedRetryUsed = true;
     const seen = new Set((res.matches ?? []).map((m) => m._id));
     const merged = [
@@ -392,6 +512,7 @@ export async function searchDocs(
 
   let rerankMs: number | null = null;
   let rerankFallbackReason: string | null = null;
+  let rerankSucceeded = false;
 
   if (mode === 'rrf2_rerank' && chunks.length > 1) {
     const r0 = performance.now();
@@ -409,6 +530,7 @@ export async function searchDocs(
         parameters: { truncate: 'END' },
       });
       rerankMs = Math.round(performance.now() - r0);
+      rerankSucceeded = true;
       const reordered: RetrievedChunk[] = [];
       for (const item of reranked.data ?? []) {
         const match = chunks[item.index];
@@ -439,6 +561,7 @@ export async function searchDocs(
 
   // Selective sibling neighbor expansion (#idx-1 / #idx+1) for top-2 multi-chunk sections when enabled
   let neighborExpansionCount = 0;
+  let neighborRu = 0;
   if (params.expandNeighbors && chunks.length > 0) {
     const existingIds = new Set(chunks.map((c) => c.id));
     const neighborIds: string[] = [];
@@ -463,11 +586,44 @@ export async function searchDocs(
         ids: neighborIds.slice(0, 4),
         includeFields: [...INCLUDE_FIELDS],
       });
+      neighborRu =
+        typeof fetched.usage?.readUnits === 'number' && fetched.usage.readUnits >= 0
+          ? fetched.usage.readUnits
+          : 2;
       const neighbors = Object.entries(fetched.documents ?? {})
         .map(([id, fields]) => normalizeRecord(id, fields as Record<string, unknown>, null))
         .filter((c) => Boolean(c.citationUrl));
       neighborExpansionCount = neighbors.length;
       chunks = [...chunks, ...neighbors];
+    }
+  }
+
+  const totalSearchRu =
+    (reportedSearchRu > 0 ? reportedSearchRu : searchCallCount * 10) + neighborRu;
+
+  if (trackingState.active) {
+    try {
+      await recordPineconeRuUsage({
+        operation: 'search_docs',
+        discretionary: true,
+        ruUnits: totalSearchRu,
+        learnerId: deps?.ruTracking?.learnerId ?? null,
+        pool: deps?.ruTracking?.pool,
+        config: deps?.ruTracking?.config,
+        now: deps?.ruTracking?.now,
+      });
+      if (rerankSucceeded) {
+        await recordPineconeRuUsage({
+          operation: 'rerank',
+          discretionary: true,
+          learnerId: deps?.ruTracking?.learnerId ?? null,
+          pool: deps?.ruTracking?.pool,
+          config: deps?.ruTracking?.config,
+          now: deps?.ruTracking?.now,
+        });
+      }
+    } catch (err) {
+      if (trackingState.explicit) throw err;
     }
   }
 
@@ -480,5 +636,13 @@ export async function searchDocs(
     neighborExpansionCount,
     resolvedNamespace: res.namespace || namespace,
     mode,
+    ...(trackingState.active
+      ? {
+          degraded: false,
+          degradationReason: null,
+          degradationMessage: null,
+          ruUnitsConsumed: totalSearchRu,
+        }
+      : {}),
   };
 }
