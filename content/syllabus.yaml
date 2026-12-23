@@ -1,0 +1,629 @@
+syllabus_scope: full
+course_id: ccar-f-v1.2
+title: "Claude Certified Architect – Foundations (CCAR-F v1.2)"
+exam_code: CCA-F
+exam_guide_version: "1.2"
+summary: >
+  Full official syllabus for Anthropic's Claude Certified Architect – Foundations
+  (CCA-F / CCAR-F v1.2) certification covering all 5 weighted Exam Domains
+  (27% / 18% / 20% / 20% / 15%), 19 Topics, 30 Task Statements (including v1.2
+  additions 3.1, 3.6, and 5.1), and explicit §17 out-of-scope guardrails.
+
+exam_domains:
+  - domain_id: d1
+    title: "Agentic Architecture & Orchestration"
+    weight_percent: 27
+    display_order: 1
+
+  - domain_id: d2
+    title: "Tool Design & MCP Integration"
+    weight_percent: 18
+    display_order: 2
+
+  - domain_id: d3
+    title: "Claude Code Configuration & Workflows"
+    weight_percent: 20
+    display_order: 3
+
+  - domain_id: d4
+    title: "Prompt Engineering & Structured Output"
+    weight_percent: 20
+    display_order: 4
+
+  - domain_id: d5
+    title: "Context Management & Reliability"
+    weight_percent: 15
+    display_order: 5
+
+task_statements:
+  # Domain 1 — Agentic Architecture & Orchestration (27%)
+  - task_statement_id: "1.1"
+    domain_id: d1
+    title: "Design and implement agentic loops for autonomous task execution"
+    description: >
+      Manage the iterative model-tool execution lifecycle by inspecting API stop_reason
+      values (tool_use, end_turn, max_tokens), returning tool results cleanly, and
+      enforcing safe termination boundaries without brittle heuristic parsing.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 1
+
+  - task_statement_id: "1.2"
+    domain_id: d1
+    title: "Orchestrate multi-agent systems with coordinator-subagent patterns"
+    description: >
+      Structure hub-and-spoke coordinator architectures that decompose goals across
+      focused subagents with scoped responsibilities, bounded permissions, and
+      structured result synthesis.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 2
+
+  - task_statement_id: "1.3"
+    domain_id: d1
+    title: "Configure subagent invocation, context passing, and spawning"
+    description: >
+      Configure explicit AgentDefinition declarations, pass curated context payloads
+      across isolated subagent boundaries without assuming implicit conversation
+      inheritance, and invoke independent subagents concurrently.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 3
+
+  - task_statement_id: "1.4"
+    domain_id: d1
+    title: "Implement multi-step workflows with enforcement and handoff patterns"
+    description: >
+      Enforce mandatory prerequisite steps programmatically rather than relying on
+      prompt instructions alone, and build complete structured handoff packets when
+      escalating to human operators.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 4
+
+  - task_statement_id: "1.5"
+    domain_id: d1
+    title: "Apply Claude Agent SDK hooks for deterministic tool interception and data normalization"
+    description: >
+      Configure PreToolUse and PostToolUse hooks to deterministically block policy
+      violations, enforce runtime compliance boundaries, and normalize heterogeneous
+      tool outputs before the model reasons over them.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 5
+
+  - task_statement_id: "1.6"
+    domain_id: d1
+    title: "Design task decomposition strategies for complex workflows"
+    description: >
+      Select appropriately among single-turn prompts, deterministic prompt chaining,
+      dynamic decomposition, and multi-agent delegation based on task predictability,
+      verification needs, and blast radius.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 6
+
+  - task_statement_id: "1.7"
+    domain_id: d1
+    title: "Manage session state, resumption, and forking"
+    description: >
+      Persist and resume long-running Claude Agent SDK sessions using session IDs,
+      fork exploration branches safely with fork_session without corrupting primary
+      transcripts, and recover cleanly after crashes or stale tool state.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 7
+
+  # Domain 2 — Tool Design & MCP Integration (18%)
+  - task_statement_id: "2.1"
+    domain_id: d2
+    title: "Design clear tool interfaces with effective descriptions"
+    description: >
+      Write unambiguous tool names, boundary-clarifying descriptions, and strict JSON
+      Schema parameter definitions so models select the intended tool reliably and avoid
+      overlapping or vague interfaces.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 8
+
+  - task_statement_id: "2.2"
+    domain_id: d2
+    title: "Implement structured error responses for MCP tools"
+    description: >
+      Return actionable structured error payloads using MCP isError flags, categorize
+      transient vs non-retryable failures, and distinguish valid empty query results
+      from execution errors.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 9
+
+  - task_statement_id: "2.3"
+    domain_id: d2
+    title: "Distribute tools appropriately across agents and configure tool choice"
+    description: >
+      Assign minimal role-scoped tool sets per agent to prevent tool confusion and
+      excess privilege, and configure tool_choice modes (auto, any, tool) to enforce
+      structured invocation order when required.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 10
+
+  - task_statement_id: "2.4"
+    domain_id: d2
+    title: "Integrate MCP servers into Claude Code and agent workflows"
+    description: >
+      Configure project-scoped (.mcp.json) and user-scoped (~/.claude.json) MCP
+      servers with safe environment variable expansion, and choose appropriately between
+      read-only MCP Resources and executable MCP Tools.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 11
+
+  - task_statement_id: "2.5"
+    domain_id: d2
+    title: "Select and apply built-in tools effectively"
+    description: >
+      Use Claude Code built-in tools (Glob, Grep, Read, Edit, Write, Bash) for
+      incremental, low-noise codebase navigation and targeted edits rather than dumping
+      entire repositories into context.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 12
+
+  # Domain 3 — Claude Code Configuration & Workflows (20%)
+  - task_statement_id: "3.1"
+    domain_id: d3
+    title: "Configure CLAUDE.md hierarchy and enforced settings"
+    description: >
+      Organize user, project, and local CLAUDE.md files with @import modularity, and
+      enforce mandatory team guardrails deterministically through settings.json
+      allow/ask/deny permission precedence and command hooks (exit code 2).
+    exam_guide_version: "1.2"
+    is_v1_2_addition: true
+    display_order: 13
+
+  - task_statement_id: "3.2"
+    domain_id: d3
+    title: "Create and configure custom slash commands and Agent Skills"
+    description: >
+      Author reusable project and personal slash commands and modular SKILL.md Agent
+      Skills using YAML frontmatter, context: fork isolation, and allowed-tools
+      scoping.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 14
+
+  - task_statement_id: "3.3"
+    domain_id: d3
+    title: "Apply path-specific rules for conditional context loading"
+    description: >
+      Define modular .claude/rules/ markdown files with YAML glob frontmatter so
+      domain-specific standards load automatically only when editing matching paths.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 15
+
+  - task_statement_id: "3.4"
+    domain_id: d3
+    title: "Determine when to use Plan Mode versus direct execution"
+    description: >
+      Choose read-only Plan Mode for architectural exploration, ambiguous multi-file
+      changes, and risk assessment before committing edits, and direct execution for
+      narrow, well-specified tasks.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 16
+
+  - task_statement_id: "3.5"
+    domain_id: d3
+    title: "Apply iterative refinement techniques for effective collaboration"
+    description: >
+      Guide Claude Code efficiently through concrete input/output examples, test-first
+      feedback loops, incremental checkpoints, and timely course-correction when
+      assumptions drift.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 17
+
+  - task_statement_id: "3.6"
+    domain_id: d3
+    title: "Integrate Claude Code into CI/CD pipelines and automated code review"
+    description: >
+      Run Claude Code headlessly in CI (-p, --output-format json, --json-schema,
+      --max-turns, explicit tool permissions) and configure repository REVIEW.md
+      guidelines with independent fresh-context PR reviewers.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: true
+    display_order: 18
+
+  # Domain 4 — Prompt Engineering & Structured Output (20%)
+  - task_statement_id: "4.1"
+    domain_id: d4
+    title: "Design prompts with explicit criteria to improve precision and reduce false positives"
+    description: >
+      Specify concrete decision rubrics, categorical severity definitions, explicit
+      exclusions, and XML tag boundaries so models evaluate evidence consistently with
+      minimal false positives.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 19
+
+  - task_statement_id: "4.2"
+    domain_id: d4
+    title: "Apply few-shot prompting to improve output consistency and handle edge cases"
+    description: >
+      Curate targeted, realistic few-shot examples demonstrating tricky boundary cases,
+      abstention behavior, and exact formatting to stabilize model classification and
+      extraction quality.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 20
+
+  - task_statement_id: "4.3"
+    domain_id: d4
+    title: "Enforce structured output using JSON schemas and tool use"
+    description: >
+      Constrain model responses to strict JSON Schemas and typed tool inputs, modeling
+      nullable or unknown fields explicitly so the model reports missing data instead
+      of fabricating values.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 21
+
+  - task_statement_id: "4.4"
+    domain_id: d4
+    title: "Implement validation, retry, and feedback loops for extraction quality"
+    description: >
+      Build bounded deterministic validation-and-retry pipelines that distinguish
+      syntactic schema errors from semantic rule violations and supply specific
+      diagnostic feedback without unbounded retries.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 22
+
+  - task_statement_id: "4.5"
+    domain_id: d4
+    title: "Design efficient batch processing strategies with the Message Batches API"
+    description: >
+      Identify workloads suited for asynchronous 24-hour Message Batches processing
+      versus interactive latency-sensitive flows, correlate results via custom_id, and
+      resubmit only failed or errored rows selectively.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 23
+
+  - task_statement_id: "4.6"
+    domain_id: d4
+    title: "Design multi-instance and multi-pass review architectures"
+    description: >
+      Separate generation from verification using fresh-context independent reviewer
+      instances to eliminate self-review confirmation bias, and layer per-file passes
+      with cross-file integration passes.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 24
+
+  # Domain 5 — Context Management & Reliability (15%)
+  - task_statement_id: "5.1"
+    domain_id: d5
+    title: "Manage context window budgets, tool overhead, and progressive disclosure"
+    description: >
+      Control token consumption from verbose tool definitions and bloated logs through
+      progressive disclosure, trim raw tool outputs cleanly, and maintain stable prompt
+      prefixes for conceptual prefix-caching awareness.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: true
+    display_order: 25
+
+  - task_statement_id: "5.2"
+    domain_id: d5
+    title: "Design effective escalation and ambiguity resolution patterns"
+    description: >
+      Define explicit deterministic escalation triggers for policy exceptions, high-risk
+      actions, or irreconcilable user ambiguity, and route approval gates through
+      canUseTool or structured handoffs rather than guessing.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 26
+
+  - task_statement_id: "5.3"
+    domain_id: d5
+    title: "Implement error propagation strategies across multi-agent systems"
+    description: >
+      Propagate structured subagent failures back to coordinators while preserving
+      partial successes, distinguishing hard failures from empty coverage, and reporting
+      incomplete coverage transparently in final outputs.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 27
+
+  - task_statement_id: "5.4"
+    domain_id: d5
+    title: "Manage context preservation, compaction, and codebase exploration"
+    description: >
+      Apply context compaction and externalized scratchpad summaries that retain exact
+      identifiers, amounts, constraints, and decisions across sliding windows and
+      extended repository investigations.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 28
+
+  - task_statement_id: "5.5"
+    domain_id: d5
+    title: "Design human review workflows and confidence calibration"
+    description: >
+      Replace uncalibrated self-reported LLM confidence scores with stratified human
+      review sampling, per-field accuracy tracking, and targeted audit queues for
+      high-impact or ambiguous categories.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 29
+
+  - task_statement_id: "5.6"
+    domain_id: d5
+    title: "Preserve information provenance and handle conflicting sources in synthesis"
+    description: >
+      Maintain claim-level source attribution and temporal metadata across synthesis
+      steps, and surface conflicting authoritative sources explicitly rather than
+      silently averaging or flattening contradictions.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 30
+
+topics:
+  # Domain 1 Topics (4)
+  - topic_id: topic-1-1
+    domain_id: d1
+    title: "Agentic Loop Mechanics & Model-Driven Control"
+    summary: >
+      Drive autonomous model-tool loops strictly via stop_reason signals (tool_use,
+      end_turn, max_tokens), clean tool result feedback, and deterministic loop guards.
+    task_statement_ids:
+      - "1.1"
+    display_order: 1
+
+  - topic_id: topic-1-2
+    domain_id: d1
+    title: "Multi-Agent Orchestration & Subagent Spawning"
+    summary: >
+      Design coordinator-subagent topologies with explicit AgentDefinition contracts,
+      scoped toolsets, explicit context passing, and parallel subagent execution.
+    task_statement_ids:
+      - "1.2"
+      - "1.3"
+    display_order: 2
+
+  - topic_id: topic-1-3
+    domain_id: d1
+    title: "Workflow Enforcement, SDK Hooks & Handoffs"
+    summary: >
+      Enforce mandatory prerequisite tool sequences, apply PreToolUse and PostToolUse
+      SDK hooks for deterministic policy blocking and payload normalization, and build
+      complete human escalation handoffs.
+    task_statement_ids:
+      - "1.4"
+      - "1.5"
+    display_order: 3
+
+  - topic_id: topic-1-4
+    domain_id: d1
+    title: "Task Decomposition, Session Resume & Forking"
+    summary: >
+      Match task decomposition patterns to workflow complexity, and safely manage
+      persistent SDK sessions using resume, fork_session, and crash recovery.
+    task_statement_ids:
+      - "1.6"
+      - "1.7"
+    display_order: 4
+
+  # Domain 2 Topics (4)
+  - topic_id: topic-2-1
+    domain_id: d2
+    title: "Tool Interfaces, Descriptions & Scoped Distribution"
+    summary: >
+      Author unambiguous tool schemas and descriptions, assign minimal role-scoped tool
+      sets per agent, and configure tool_choice (auto, any, tool) cleanly.
+    task_statement_ids:
+      - "2.1"
+      - "2.3"
+    display_order: 5
+
+  - topic_id: topic-2-2
+    domain_id: d2
+    title: "Structured MCP Error Responses"
+    summary: >
+      Return typed MCP isError payloads with retryability guidance and clear separation
+      between valid empty result sets and transient execution errors.
+    task_statement_ids:
+      - "2.2"
+    display_order: 6
+
+  - topic_id: topic-2-3
+    domain_id: d2
+    title: "MCP Server Integration, Scoping & Resources"
+    summary: >
+      Configure project .mcp.json and user ~/.claude.json MCP servers safely and choose
+      properly between read-only MCP Resources and executable MCP Tools.
+    task_statement_ids:
+      - "2.4"
+    display_order: 7
+
+  - topic_id: topic-2-4
+    domain_id: d2
+    title: "Built-In Tools & Incremental Codebase Navigation"
+    summary: >
+      Combine Glob, Grep, Read, Edit, Write, and Bash to navigate large repositories
+      incrementally and execute targeted changes without saturating context.
+    task_statement_ids:
+      - "2.5"
+    display_order: 8
+
+  # Domain 3 Topics (4)
+  - topic_id: topic-3-1
+    domain_id: d3
+    title: "CLAUDE.md, Path Rules & Enforced Config"
+    summary: >
+      Structure user/project/local CLAUDE.md hierarchies with @import, author glob-scoped
+      .claude/rules/ files, and enforce policy deterministically via settings.json
+      allow/ask/deny precedence and command hooks (exit code 2).
+    task_statement_ids:
+      - "3.1"
+      - "3.3"
+    display_order: 9
+
+  - topic_id: topic-3-2
+    domain_id: d3
+    title: "Custom Slash Commands & Agent Skills"
+    summary: >
+      Build modular reusable slash commands and SKILL.md Agent Skills with YAML
+      frontmatter, context: fork isolation, and allowed-tools restrictions.
+    task_statement_ids:
+      - "3.2"
+    display_order: 10
+
+  - topic_id: topic-3-3
+    domain_id: d3
+    title: "Plan Mode, Direct Execution & Iterative Refinement"
+    summary: >
+      Decide between read-only Plan Mode and direct execution, and drive reliable code
+      changes through concrete I/O examples, tests, and structured course-correction.
+    task_statement_ids:
+      - "3.4"
+      - "3.5"
+    display_order: 11
+
+  - topic_id: topic-3-4
+    domain_id: d3
+    title: "Claude Code in CI/CD & Automated Review"
+    summary: >
+      Automate headless Claude Code execution in CI (-p, --output-format json,
+      --json-schema, --max-turns) and implement independent PR review using REVIEW.md.
+    task_statement_ids:
+      - "3.6"
+    display_order: 12
+
+  # Domain 4 Topics (4)
+  - topic_id: topic-4-1
+    domain_id: d4
+    title: "Explicit Criteria & Few-Shot Prompting"
+    summary: >
+      Reduce false positives with concrete evaluation criteria and XML delimiters, and
+      stabilize tricky boundary decisions with targeted few-shot examples.
+    task_statement_ids:
+      - "4.1"
+      - "4.2"
+    display_order: 13
+
+  - topic_id: topic-4-2
+    domain_id: d4
+    title: "Structured Output Schemas & Validation-Retry"
+    summary: >
+      Enforce strict JSON Schema outputs with nullable unknown fields and implement
+      bounded validation-retry pipelines with semantic diagnostic feedback.
+    task_statement_ids:
+      - "4.3"
+      - "4.4"
+    display_order: 14
+
+  - topic_id: topic-4-3
+    domain_id: d4
+    title: "Message Batches API & SLA Tradeoffs"
+    summary: >
+      Match asynchronous 24-hour Message Batches workflows to non-interactive workloads,
+      correlate rows via custom_id, and resubmit only failed items cleanly.
+    task_statement_ids:
+      - "4.5"
+    display_order: 15
+
+  - topic_id: topic-4-4
+    domain_id: d4
+    title: "Multi-Instance & Multi-Pass Review"
+    summary: >
+      Isolate generation from verification with fresh-context reviewer instances and
+      combine focused per-file audits with cross-file integration passes.
+    task_statement_ids:
+      - "4.6"
+    display_order: 16
+
+  # Domain 5 Topics (3)
+  - topic_id: topic-5-1
+    domain_id: d5
+    title: "Context Budgets, Sliding Windows & Exploration"
+    summary: >
+      Manage context window budgets, tool-definition overhead, conceptual prefix-caching
+      stability, compaction fidelity, and externalized exploration scratchpads.
+    task_statement_ids:
+      - "5.1"
+      - "5.4"
+    display_order: 17
+
+  - topic_id: topic-5-2
+    domain_id: d5
+    title: "Escalation, Ambiguity & Error Propagation"
+    summary: >
+      Trigger deterministic human escalation via policy gates and canUseTool, and
+      propagate structured multi-agent errors without masking partial failures.
+    task_statement_ids:
+      - "5.2"
+      - "5.3"
+    display_order: 18
+
+  - topic_id: topic-5-3
+    domain_id: d5
+    title: "Confidence Calibration & Information Provenance"
+    summary: >
+      Calibrate extraction reliability through stratified human sampling and per-field
+      metrics, and preserve claim-level provenance while surfacing source conflicts.
+    task_statement_ids:
+      - "5.5"
+      - "5.6"
+    display_order: 19
+
+out_of_scope_rules:
+  - rule_id: sec17_streaming_sse
+    title: "Streaming & Server-Sent Events (SSE)"
+    section_ref: "CCAR-F v1.2 §17"
+    description: >
+      Low-level Messages API SSE chunk formats and streaming delta protocols are out of scope.
+    redirect_concept: "Agentic loop stop_reason handling and tool execution flow (Task Statement 1.1)"
+    keywords:
+      - sse
+      - text/event-stream
+      - content_block_delta
+
+  - rule_id: sec17_vision_computer_use
+    title: "Vision, Multimodal Inputs & Computer Use"
+    section_ref: "CCAR-F v1.2 §17"
+    description: >
+      Image encoding, PDF pixel vision pipelines, Files API uploads, and GUI computer-use
+      coordinates are out of scope.
+    redirect_concept: "Structured tool definitions and deterministic MCP integrations (Domain 2)"
+    keywords:
+      - computer_use
+      - screenshot
+      - image_block
+
+  - rule_id: sec17_embeddings_vectordb
+    title: "Embeddings, Vector Databases & Fine-Tuning"
+    section_ref: "CCAR-F v1.2 §17"
+    description: >
+      Custom embedding models, vector database tuning, and model fine-tuning are out of scope.
+    redirect_concept: "Context window management, compaction, and structured retrieval tools (Domain 5)"
+    keywords:
+      - fine-tuning
+      - embeddings
+      - vector_index
+
+  - rule_id: sec17_oauth_billing_cloud
+    title: "OAuth, Billing Math, Cloud Infra & MCP Hosting"
+    section_ref: "CCAR-F v1.2 §17"
+    description: >
+      Third-party cloud providers (Bedrock/Vertex/Foundry), OAuth server implementation,
+      Enterprise SSO/SAML/SCIM, rate-limit billing arithmetic, and production MCP server
+      hosting infrastructure are out of scope.
+    redirect_concept: "Deterministic SDK permission evaluation, settings precedence, and hook enforcement (Task Statements 1.4, 1.5, 3.1)"
+    keywords:
+      - oauth
+      - rate_limit_math
+      - vpc
+      - mcp_hosting
