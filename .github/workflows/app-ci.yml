@@ -1,0 +1,143 @@
+name: Application CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [main, staging, feat/introspect-v1-spec-23]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  build:
+    name: Workflow lint, typecheck and production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - &checkout
+        name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Lint GitHub Actions workflows
+        run: >-
+          docker run --rm --network none
+          --volume "${GITHUB_WORKSPACE}:/repo:ro" --workdir /repo
+          rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+      - &setup-pnpm
+        name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: '12.21.0'
+      - &setup-node
+        name: Set up Node.js and restore pnpm store
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '26.15.0'
+          cache: pnpm
+      - &install
+        name: Install from lockfile
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Build
+        run: pnpm build
+
+  test:
+    name: Vitest with PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres: &postgres
+        image: postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
+        env:
+          POSTGRES_USER: introspect
+          POSTGRES_PASSWORD: introspect
+          POSTGRES_DB: introspect_test
+        ports:
+          - 5439:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U introspect -d introspect_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://introspect:introspect@127.0.0.1:5439/introspect_test
+    steps:
+      - *checkout
+      - *setup-pnpm
+      - *setup-node
+      - *install
+      - name: Verify fresh and repeated migrations
+        env:
+          DATABASE_URL_UNPOOLED: ${{ env.TEST_DATABASE_URL }}
+        run: |
+          pnpm db:migrate
+          pnpm db:migrate
+      - name: Run all Vitest tests
+        run: pnpm test --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/vitest-report.json"
+      - name: Require every Vitest test to pass
+        run: node scripts/ci/check-test-report.mjs vitest "$RUNNER_TEMP/vitest-report.json"
+
+  browser:
+    name: Playwright (${{ matrix.project }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop-chrome, mobile-390]
+    services:
+      postgres: *postgres
+    env:
+      TEST_DATABASE_URL: postgresql://introspect:introspect@127.0.0.1:5439/introspect_test
+    steps:
+      - *checkout
+      - *setup-pnpm
+      - *setup-node
+      - *install
+      - name: Install Chromium and system dependencies
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run browser tests against the local app
+        env:
+          PLAYWRIGHT_PROJECT: ${{ matrix.project }}
+          PLAYWRIGHT_JSON_OUTPUT: ${{ runner.temp }}/playwright-report.json
+        run: >-
+          pnpm test:e2e --project "$PLAYWRIGHT_PROJECT" --retries=0
+          --trace off --output "$RUNNER_TEMP/playwright"
+      - name: Require every browser test to pass
+        env:
+          PLAYWRIGHT_PROJECT: ${{ matrix.project }}
+        run: node scripts/ci/check-test-report.mjs playwright "$RUNNER_TEMP/playwright-report.json" "$PLAYWRIGHT_PROJECT"
+
+  required:
+    name: App CI Gate
+    if: always()
+    needs: [build, test, browser]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require every application gate to pass
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+        run: |
+          printf 'Build %s\nVitest %s\nPlaywright %s\n' "$BUILD_RESULT" "$TEST_RESULT" "$BROWSER_RESULT" | tee "$GITHUB_STEP_SUMMARY"
+          [[ "$BUILD_RESULT" == success && "$TEST_RESULT" == success && "$BROWSER_RESULT" == success ]]

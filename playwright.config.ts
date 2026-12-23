@@ -14,7 +14,9 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   workers: 1,
-  reporter: 'list',
+  reporter: process.env.PLAYWRIGHT_JSON_OUTPUT
+    ? [['list'], ['json', { outputFile: process.env.PLAYWRIGHT_JSON_OUTPUT }]]
+    : 'list',
   timeout: 45_000,
   use: {
     baseURL: E2E_BASE_URL,
