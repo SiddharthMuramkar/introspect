@@ -1,0 +1,89 @@
+name: Verify Content Deploy Keys (Read-Only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-repo-key:
+    name: Verify repository CONTENT_DEPLOY_KEY (CI QA, read-only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout private content repository with repo deploy key
+        uses: actions/checkout@v4
+        with:
+          repository: SiddharthMuramkar/introspect-content
+          ssh-key: ${{ secrets.CONTENT_DEPLOY_KEY }}
+          path: content-private
+          persist-credentials: true
+
+      - name: Verify expected content repository structure
+        run: |
+          set -euo pipefail
+          test -f content-private/README.md
+          for dir in topic-tests mock-exams approvals fingerprints; do
+            test -d "content-private/${dir}"
+          done
+          echo "Verified private content repo top-level structure (contents not printed)."
+
+      - name: Assert deploy key cannot push (read-only enforced)
+        working-directory: content-private
+        run: |
+          set +e
+          OUT="$(git push --dry-run origin HEAD:refs/heads/verify-readonly-repo-key 2>&1)"
+          RC=$?
+          set -e
+          echo "Dry-run push exit code: ${RC}"
+          if [ "${RC}" -eq 0 ]; then
+            echo "::error::Repository CONTENT_DEPLOY_KEY unexpectedly permitted a dry-run push!"
+            exit 1
+          fi
+          if ! printf '%s' "${OUT}" | grep -qi "read only"; then
+            echo "::error::Expected GitHub read-only rejection message, got unexpected failure."
+            printf '%s\n' "${OUT}"
+            exit 1
+          fi
+          echo "Confirmed: repository CONTENT_DEPLOY_KEY is strictly read-only."
+
+  verify-staging-env-key:
+    name: Verify staging environment CONTENT_DEPLOY_KEY (Release publish, read-only)
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Checkout private content repository with staging environment deploy key
+        uses: actions/checkout@v4
+        with:
+          repository: SiddharthMuramkar/introspect-content
+          ssh-key: ${{ secrets.CONTENT_DEPLOY_KEY }}
+          path: content-private
+          persist-credentials: true
+
+      - name: Verify expected content repository structure
+        run: |
+          set -euo pipefail
+          test -f content-private/README.md
+          for dir in topic-tests mock-exams approvals fingerprints; do
+            test -d "content-private/${dir}"
+          done
+          echo "Verified private content repo top-level structure (contents not printed)."
+
+      - name: Assert staging deploy key cannot push (read-only enforced)
+        working-directory: content-private
+        run: |
+          set +e
+          OUT="$(git push --dry-run origin HEAD:refs/heads/verify-readonly-staging-key 2>&1)"
+          RC=$?
+          set -e
+          echo "Dry-run push exit code: ${RC}"
+          if [ "${RC}" -eq 0 ]; then
+            echo "::error::Staging environment CONTENT_DEPLOY_KEY unexpectedly permitted a dry-run push!"
+            exit 1
+          fi
+          if ! printf '%s' "${OUT}" | grep -qi "read only"; then
+            echo "::error::Expected GitHub read-only rejection message, got unexpected failure."
+            printf '%s\n' "${OUT}"
+            exit 1
+          fi
+          echo "Confirmed: staging environment CONTENT_DEPLOY_KEY is strictly read-only."
