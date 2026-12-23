@@ -1,0 +1,379 @@
+{
+  "schemaVersion": 1,
+  "baselineVersion": "ccar-f-v1.2-2026-12-23",
+  "capturedAt": "2026-12-23T06:00:00Z",
+  "llmsTxtManifests": [
+    {
+      "portal": "code_docs",
+      "url": "https://code.claude.com/docs/llms.txt",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000001",
+      "trackedUrls": [
+        "https://code.claude.com/docs/en/agent-sdk/hooks.md",
+        "https://code.claude.com/docs/en/hooks.md",
+        "https://code.claude.com/docs/en/hooks-guide.md",
+        "https://code.claude.com/docs/en/agent-sdk/agent-loop.md",
+        "https://code.claude.com/docs/en/agent-sdk/overview.md",
+        "https://code.claude.com/docs/en/agent-sdk/permissions.md",
+        "https://code.claude.com/docs/en/agent-sdk/user-input.md",
+        "https://code.claude.com/docs/en/agent-sdk/subagents.md",
+        "https://code.claude.com/docs/en/sub-agents.md",
+        "https://code.claude.com/docs/en/agent-sdk/sessions.md",
+        "https://code.claude.com/docs/en/mcp.md",
+        "https://code.claude.com/docs/en/agent-sdk/mcp.md",
+        "https://code.claude.com/docs/en/tools-reference.md",
+        "https://code.claude.com/docs/en/memory.md",
+        "https://code.claude.com/docs/en/settings.md",
+        "https://code.claude.com/docs/en/permissions.md",
+        "https://code.claude.com/docs/en/skills.md",
+        "https://code.claude.com/docs/en/common-workflows.md",
+        "https://code.claude.com/docs/en/best-practices.md",
+        "https://code.claude.com/docs/en/headless.md",
+        "https://code.claude.com/docs/en/code-review-customize.md",
+        "https://code.claude.com/docs/en/github-actions.md",
+        "https://code.claude.com/docs/en/context-window.md"
+      ]
+    },
+    {
+      "portal": "platform_docs",
+      "url": "https://platform.claude.com/docs/llms.txt",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000002",
+      "trackedUrls": [
+        "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons.md",
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works.md",
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools.md",
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls.md",
+        "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/be-clear-and-direct.md",
+        "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/use-xml-tags.md",
+        "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/multishot-prompting.md",
+        "https://platform.claude.com/docs/en/build-with-claude/structured-outputs.md",
+        "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/chain-prompts.md",
+        "https://platform.claude.com/docs/en/build-with-claude/batch-processing.md",
+        "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations.md",
+        "https://platform.claude.com/docs/en/build-with-claude/compaction.md",
+        "https://platform.claude.com/docs/en/build-with-claude/citations.md",
+        "https://platform.claude.com/docs/en/build-with-claude/prompt-caching.md"
+      ]
+    },
+    {
+      "portal": "mcp_spec",
+      "url": "https://modelcontextprotocol.io/llms.txt",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000003",
+      "trackedUrls": [
+        "https://modelcontextprotocol.io/specification/2026-07-28/server/tools.md",
+        "https://modelcontextprotocol.io/specification/2026-07-28/server/resources.md",
+        "https://modelcontextprotocol.io/docs/learn/architecture.md"
+      ]
+    }
+  ],
+  "officialUrls": [
+    {
+      "docSlug": "agent-sdk/hooks",
+      "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/hooks.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/hooks",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111101"
+    },
+    {
+      "docSlug": "claude-code/hooks",
+      "sourceUrl": "https://code.claude.com/docs/en/hooks.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/hooks",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111102"
+    },
+    {
+      "docSlug": "claude-code/hooks-guide",
+      "sourceUrl": "https://code.claude.com/docs/en/hooks-guide.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/hooks-guide",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111103"
+    },
+    {
+      "docSlug": "agent-sdk/agent-loop",
+      "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/agent-loop.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/agent-loop",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111104"
+    },
+    {
+      "docSlug": "agent-sdk/overview",
+      "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/overview.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/overview",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111105"
+    },
+    {
+      "docSlug": "agent-sdk/permissions",
+      "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/permissions.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/permissions",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111106"
+    },
+    {
+      "docSlug": "agent-sdk/user-input",
+      "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/user-input.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/user-input",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111107"
+    },
+    {
+      "docSlug": "agent-sdk/subagents",
+      "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/subagents.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/subagents",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111108"
+    },
+    {
+      "docSlug": "claude-code/sub-agents",
+      "sourceUrl": "https://code.claude.com/docs/en/sub-agents.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/sub-agents",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111109"
+    },
+    {
+      "docSlug": "agent-sdk/sessions",
+      "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/sessions.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/sessions",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111110"
+    },
+    {
+      "docSlug": "platform/handling-stop-reasons",
+      "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+      "docSlug": "platform/how-tool-use-works",
+      "sourceUrl": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111112"
+    },
+    {
+      "docSlug": "platform/define-tools",
+      "sourceUrl": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111113"
+    },
+    {
+      "docSlug": "platform/handle-tool-calls",
+      "sourceUrl": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111114"
+    },
+    {
+      "docSlug": "claude-code/mcp",
+      "sourceUrl": "https://code.claude.com/docs/en/mcp.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/mcp",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111115"
+    },
+    {
+      "docSlug": "agent-sdk/mcp",
+      "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/mcp.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/mcp",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111116"
+    },
+    {
+      "docSlug": "claude-code/tools-reference",
+      "sourceUrl": "https://code.claude.com/docs/en/tools-reference.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/tools-reference",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111117"
+    },
+    {
+      "docSlug": "mcp/spec-server-tools",
+      "sourceUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools.md",
+      "canonicalUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "sourcePortal": "mcp_spec",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111118"
+    },
+    {
+      "docSlug": "mcp/spec-server-resources",
+      "sourceUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/resources.md",
+      "canonicalUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/resources",
+      "sourcePortal": "mcp_spec",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111119"
+    },
+    {
+      "docSlug": "mcp/architecture-overview",
+      "sourceUrl": "https://modelcontextprotocol.io/docs/learn/architecture.md",
+      "canonicalUrl": "https://modelcontextprotocol.io/docs/learn/architecture",
+      "sourcePortal": "mcp_spec",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111120"
+    },
+    {
+      "docSlug": "claude-code/memory",
+      "sourceUrl": "https://code.claude.com/docs/en/memory.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/memory",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111121"
+    },
+    {
+      "docSlug": "claude-code/settings",
+      "sourceUrl": "https://code.claude.com/docs/en/settings.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/settings",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111122"
+    },
+    {
+      "docSlug": "claude-code/permissions",
+      "sourceUrl": "https://code.claude.com/docs/en/permissions.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/permissions",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111123"
+    },
+    {
+      "docSlug": "claude-code/skills",
+      "sourceUrl": "https://code.claude.com/docs/en/skills.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/skills",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111124"
+    },
+    {
+      "docSlug": "claude-code/common-workflows",
+      "sourceUrl": "https://code.claude.com/docs/en/common-workflows.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/common-workflows",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111125"
+    },
+    {
+      "docSlug": "claude-code/best-practices",
+      "sourceUrl": "https://code.claude.com/docs/en/best-practices.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/best-practices",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111126"
+    },
+    {
+      "docSlug": "claude-code/headless",
+      "sourceUrl": "https://code.claude.com/docs/en/headless.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/headless",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111127"
+    },
+    {
+      "docSlug": "claude-code/code-review-customize",
+      "sourceUrl": "https://code.claude.com/docs/en/code-review-customize.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/code-review-customize",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111128"
+    },
+    {
+      "docSlug": "claude-code/github-actions",
+      "sourceUrl": "https://code.claude.com/docs/en/github-actions.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/github-actions",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111129"
+    },
+    {
+      "docSlug": "platform/prompt-engineering-be-clear",
+      "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/be-clear-and-direct.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/be-clear-and-direct",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111130"
+    },
+    {
+      "docSlug": "platform/prompt-engineering-xml-tags",
+      "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/use-xml-tags.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/use-xml-tags",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111131"
+    },
+    {
+      "docSlug": "platform/multishot-prompting",
+      "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/multishot-prompting.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/multishot-prompting",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111132"
+    },
+    {
+      "docSlug": "platform/structured-outputs",
+      "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111133"
+    },
+    {
+      "docSlug": "platform/chain-prompts",
+      "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/chain-prompts.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/chain-prompts",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111134"
+    },
+    {
+      "docSlug": "platform/batch-processing",
+      "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/batch-processing.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111135"
+    },
+    {
+      "docSlug": "platform/reduce-hallucinations",
+      "sourceUrl": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111136"
+    },
+    {
+      "docSlug": "platform/compaction",
+      "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/compaction.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/compaction",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111137"
+    },
+    {
+      "docSlug": "claude-code/context-window",
+      "sourceUrl": "https://code.claude.com/docs/en/context-window.md",
+      "canonicalUrl": "https://code.claude.com/docs/en/context-window",
+      "sourcePortal": "code_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111138"
+    },
+    {
+      "docSlug": "platform/citations",
+      "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/citations.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/citations",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111139"
+    },
+    {
+      "docSlug": "platform/prompt-caching-overview",
+      "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+      "sourcePortal": "platform_docs",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111140"
+    },
+    {
+      "docSlug": "anthropic-research/building-effective-agents",
+      "sourceUrl": "https://www.anthropic.com/research/building-effective-agents",
+      "canonicalUrl": "https://www.anthropic.com/research/building-effective-agents",
+      "sourcePortal": "anthropic_research",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111141"
+    },
+    {
+      "docSlug": "anthropic-research/multi-agent-research-system",
+      "sourceUrl": "https://www.anthropic.com/research/multi-agent-research-system",
+      "canonicalUrl": "https://www.anthropic.com/research/multi-agent-research-system",
+      "sourcePortal": "anthropic_research",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111142"
+    },
+    {
+      "docSlug": "anthropic-articles/effective-context-engineering",
+      "sourceUrl": "https://claude.com/resources/articles/effective-context-engineering-for-ai-agents",
+      "canonicalUrl": "https://claude.com/resources/articles/effective-context-engineering-for-ai-agents",
+      "sourcePortal": "anthropic_articles",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111143"
+    }
+  ],
+  "examGuidePdf": {
+    "docSlug": "exam-guide/ccar-f-v1.2",
+    "url": "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
+    "etag": "\"ccar-f-v1.2-baseline-etag\"",
+    "lastModified": "Tue, 01 Dec 2026 00:00:00 GMT",
+    "contentLength": 1450200,
+    "sha256": "2222222222222222222222222222222222222222222222222222222222222201"
+  }
+}
