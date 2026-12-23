@@ -149,7 +149,7 @@ export async function POST(request: Request) {
       const fresh = await createFreshSession(
         learner.userId,
         LESSON_ID,
-        reasoningEffort ?? 'low'
+        reasoningEffort ?? 'none'
       );
       const preloadPineconeMs = await ensureSessionPreloaded(fresh);
       const payload = await buildSessionStateResponse(fresh.id, learner, preloadPineconeMs);

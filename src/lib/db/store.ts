@@ -248,7 +248,7 @@ export function parseSessionMessages(messagesJson: string): UIMessage[] {
 export async function createFreshSession(
   userId: string,
   lessonId: string,
-  reasoningEffort: ReasoningEffort = 'low'
+  reasoningEffort: ReasoningEffort = 'none'
 ): Promise<SessionRow> {
   const id = `sess_${crypto.randomUUID().replace(/-/g, '')}`;
   const res = await dbQuery<RawSessionDbRow>(

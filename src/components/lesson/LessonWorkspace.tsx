@@ -269,7 +269,8 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
     'Topic 1.3 · Lesson 3: Multi-Tool Support Agent w/ Hooks & Escalation',
   );
   const [phase, setPhase] = useState<LessonPhase>('intro');
-  const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort>('low');
+  const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort>('none');
+  const [modelVariant, setModelVariant] = useState<'base' | 'fast'>('fast');
   const [region, setRegion] = useState<string>('local');
   const [preloadPineconeMs, setPreloadPineconeMs] = useState<number | undefined>(undefined);
 
@@ -302,6 +303,7 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
   const stateRef = useRef({
     sessionId,
     reasoningEffort,
+    modelVariant,
     surfaces,
     dirtyDraftOverlay,
     injectWidgetFault,
@@ -309,6 +311,7 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
   stateRef.current = {
     sessionId,
     reasoningEffort,
+    modelVariant,
     surfaces,
     dirtyDraftOverlay,
     injectWidgetFault,
@@ -456,6 +459,7 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
             messages,
             submissionId,
             reasoningEffort: stateRef.current.reasoningEffort,
+            modelVariant: stateRef.current.modelVariant,
             widgetEvent,
             surfaceProjections: buildSurfaceProjections(
               stateRef.current.surfaces,
@@ -886,6 +890,27 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
                     }`}
                   >
                     {eff}
+                  </button>
+                ))}
+              </div>
+
+              {/* Model Variant Toggle */}
+              <div
+                className="flex items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5 text-xs"
+                title="LithosAI model variant (Fast vs Base)"
+              >
+                {(['fast', 'base'] as const).map((variant) => (
+                  <button
+                    key={variant}
+                    type="button"
+                    onClick={() => setModelVariant(variant)}
+                    className={`rounded-md px-2 py-0.5 font-mono transition ${
+                      modelVariant === variant
+                        ? 'bg-emerald-600 text-white'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {variant}
                   </button>
                 ))}
               </div>
