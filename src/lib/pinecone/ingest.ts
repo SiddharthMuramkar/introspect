@@ -1,0 +1,400 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  CURATED_CORPUS_MANIFEST,
+  STAGING_CORPUS_MANIFEST,
+  validateCorpusManifest,
+  type CuratedDocEntry,
+} from './corpus-manifest';
+import {
+  CorpusRejectionError,
+  chunkExamGuidePdfText,
+  chunkMarkdownDocument,
+  type ChunkDocument,
+} from './chunker';
+import {
+  DEFAULT_STAGING_WRITE_NAMESPACE,
+  getKnowledgeIndex,
+  getPineconeClient,
+} from './client';
+import {
+  PINECONE_API_VERSION,
+  PINECONE_DEFAULT_UPSERT_BATCH_SIZE,
+  PINECONE_DENSE_DIMENSION,
+  PINECONE_DENSE_METRIC,
+  PINECONE_DENSE_MODEL,
+  PINECONE_FILTERABLE_METADATA_FIELDS,
+  PINECONE_INDEX_CLOUD,
+  PINECONE_INDEX_REGION,
+  PINECONE_MAX_UPSERT_BATCH_SIZE,
+  PINECONE_SPARSE_MODEL,
+  assertValidPineconeDirectHost,
+  buildDocumentIndexCreateOptions,
+  buildNamespaceCreateOptions,
+  validateChunkDocumentSchema,
+  type NamespaceCreateOptions,
+} from './index-schema';
+
+export interface CorpusFetcher {
+  fetchMarkdown(entry: CuratedDocEntry): Promise<string>;
+  fetchExamGuidePdfText(entry: CuratedDocEntry): Promise<string>;
+}
+
+export interface PineconeIngestTransport {
+  ensureNamespace?(options: NamespaceCreateOptions): Promise<void>;
+  deleteAll?(): Promise<void>;
+  upsertDocuments(
+    documents: ChunkDocument[]
+  ): Promise<{ upsertedCount?: number; embedTotalTokens?: number }>;
+}
+
+export interface IngestDocSummary {
+  docSlug: string;
+  sourceUrl: string;
+  canonicalUrl: string;
+  chunks: number;
+  sectionKeys: string[];
+  scopeStatuses: string[];
+}
+
+export interface CorpusIngestReport {
+  ingestedAt: string;
+  namespace: string;
+  dryRun: boolean;
+  resetApplied: boolean;
+  indexSpec: {
+    apiVersion: typeof PINECONE_API_VERSION;
+    cloud: typeof PINECONE_INDEX_CLOUD;
+    region: typeof PINECONE_INDEX_REGION;
+    denseModel: typeof PINECONE_DENSE_MODEL;
+    denseDimension: typeof PINECONE_DENSE_DIMENSION;
+    denseMetric: typeof PINECONE_DENSE_METRIC;
+    sparseModel: typeof PINECONE_SPARSE_MODEL;
+    filterableMetadataFields: ReadonlyArray<string>;
+  };
+  pageCount: number;
+  totalChunks: number;
+  totalUpserted: number;
+  totalEmbedTokens: number;
+  batchCount: number;
+  docs: IngestDocSummary[];
+}
+
+export interface IngestCorpusOptions {
+  namespace: string;
+  manifest?: ReadonlyArray<CuratedDocEntry>;
+  reset?: boolean;
+  dryRun?: boolean;
+  batchSize?: number;
+  extraSampleQuestionFingerprints?: ReadonlyArray<string>;
+  fetcher?: CorpusFetcher;
+  transport?: PineconeIngestTransport;
+  logger?: Pick<Console, 'log' | 'warn'>;
+}
+
+/**
+ * Default HTTP corpus fetcher for live ingestion against official Anthropic/MCP portals.
+ */
+export function createHttpCorpusFetcher(fetchImpl: typeof fetch = fetch): CorpusFetcher {
+  return {
+    async fetchMarkdown(entry) {
+      const res = await fetchImpl(entry.sourceUrl, {
+        headers: { 'User-Agent': 'Introspect-CCA-F-CorpusIngest/1.0' },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} fetching ${entry.sourceUrl}`);
+      }
+      return res.text();
+    },
+    async fetchExamGuidePdfText(entry) {
+      const res = await fetchImpl(entry.sourceUrl, {
+        headers: { 'User-Agent': 'Introspect-CCA-F-CorpusIngest/1.0' },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} fetching ${entry.sourceUrl}`);
+      }
+      const buf = Buffer.from(await res.arrayBuffer());
+      const tmpPdf = path.join(os.tmpdir(), `ccar-f-exam-guide-${Date.now()}.pdf`);
+      await fs.writeFile(tmpPdf, buf);
+      try {
+        return execFileSync('pdftotext', ['-layout', tmpPdf, '-'], {
+          encoding: 'utf8',
+          maxBuffer: 25 * 1024 * 1024,
+        });
+      } finally {
+        await fs.rm(tmpPdf, { force: true });
+      }
+    },
+  };
+}
+
+/**
+ * Default Pinecone transport using direct HTTPS host addressing and selective
+ * 10-field namespace metadata creation (API 2026-10).
+ */
+export function createPineconeIngestTransport(
+  namespace: string,
+  options?: { host?: string }
+): PineconeIngestTransport {
+  const rawHost = options?.host ?? process.env.PINECONE_INDEX_HOST ?? '';
+  const directHost = assertValidPineconeDirectHost(rawHost);
+  const index = getKnowledgeIndex(namespace);
+  const rootIndex = getPineconeClient().index({ host: directHost });
+
+  return {
+    async ensureNamespace(nsOpts) {
+      try {
+        await rootIndex.namespaces.create({
+          name: nsOpts.name,
+          schema: nsOpts.schema,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        // Ignore 409 / already exists when re-ingesting into an existing namespace
+        if (!/already exists|409|conflict/i.test(msg)) {
+          throw err;
+        }
+      }
+    },
+    async deleteAll() {
+      try {
+        await index.documents.delete({ deleteAll: true });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (!/404|not found/i.test(msg)) {
+          throw err;
+        }
+      }
+    },
+    async upsertDocuments(documents) {
+      const res = await index.documents.upsert({
+        documents: documents as unknown as Array<{ _id: string; [key: string]: unknown }>,
+      });
+      return {
+        upsertedCount: res.upsertedCount ?? documents.length,
+        embedTotalTokens: res.usage?.embedTotalTokens ?? 0,
+      };
+    },
+  };
+}
+
+/**
+ * Ensures the immutable Pinecone Builder Document Index exists with the exact ADR-0002 schema.
+ */
+export async function ensureDocumentIndex(
+  indexName: string,
+  options?: { deletionProtection?: 'enabled' | 'disabled'; waitUntilReady?: boolean }
+): Promise<void> {
+  const pc = getPineconeClient();
+  const createOpts = buildDocumentIndexCreateOptions(indexName, {
+    deletionProtection: options?.deletionProtection ?? 'disabled',
+    waitUntilReady: options?.waitUntilReady ?? true,
+    suppressConflicts: true,
+  });
+  await pc.createIndex(createOpts);
+}
+
+/**
+ * Fetches, chunks, validates, and (unless dryRun) upserts the curated official CCA-F corpus
+ * into a versioned Pinecone Document Index namespace.
+ *
+ * Fail-closed guarantee: ALL documents are fetched, chunked, and schema-/guard-validated
+ * BEFORE a single batch is upserted or deleted.
+ */
+export async function ingestCorpus(options: IngestCorpusOptions): Promise<CorpusIngestReport> {
+  const namespace = options.namespace.trim();
+  if (!namespace) {
+    throw new Error('Target Pinecone namespace must be non-empty');
+  }
+
+  const batchSize = options.batchSize ?? PINECONE_DEFAULT_UPSERT_BATCH_SIZE;
+  if (
+    !Number.isInteger(batchSize) ||
+    batchSize < 1 ||
+    batchSize > PINECONE_MAX_UPSERT_BATCH_SIZE
+  ) {
+    throw new Error(
+      `Invalid batchSize ${batchSize}: Pinecone integrated-embedding upserts require 1..${PINECONE_MAX_UPSERT_BATCH_SIZE} documents per batch`
+    );
+  }
+
+  const manifest = options.manifest ?? CURATED_CORPUS_MANIFEST;
+  const manifestValidation = validateCorpusManifest(manifest);
+  if (!manifestValidation.valid) {
+    throw new CorpusRejectionError(
+      'DISALLOWED_URL',
+      'manifest',
+      manifestValidation.errors.join('; ')
+    );
+  }
+
+  const fetcher = options.fetcher ?? createHttpCorpusFetcher();
+  const dryRun = options.dryRun === true;
+  const allChunks: ChunkDocument[] = [];
+  const docSummaries: IngestDocSummary[] = [];
+
+  // Phase 1: Fetch, chunk, and validate EVERY document before any mutation
+  for (const entry of manifest) {
+    const chunks =
+      entry.kind === 'exam_guide_pdf'
+        ? chunkExamGuidePdfText(entry, await fetcher.fetchExamGuidePdfText(entry), {
+            extraSampleQuestionFingerprints: options.extraSampleQuestionFingerprints,
+          })
+        : chunkMarkdownDocument(entry, await fetcher.fetchMarkdown(entry), {
+            extraSampleQuestionFingerprints: options.extraSampleQuestionFingerprints,
+          });
+
+    for (const chunk of chunks) {
+      const schemaCheck = validateChunkDocumentSchema(
+        chunk as unknown as Record<string, unknown>
+      );
+      if (!schemaCheck.valid) {
+        throw new CorpusRejectionError(
+          'INVALID_CHUNK_SCHEMA',
+          entry.docSlug,
+          schemaCheck.errors.join('; ')
+        );
+      }
+    }
+
+    allChunks.push(...chunks);
+    docSummaries.push({
+      docSlug: entry.docSlug,
+      sourceUrl: entry.sourceUrl,
+      canonicalUrl: entry.canonicalUrl,
+      chunks: chunks.length,
+      sectionKeys: Array.from(new Set(chunks.map((c) => c.section_key))),
+      scopeStatuses: Array.from(new Set(chunks.map((c) => c.scope_status))),
+    });
+  }
+
+  let totalUpserted = 0;
+  let totalEmbedTokens = 0;
+  let batchCount = 0;
+  let resetApplied = false;
+
+  // Phase 2: Ensure namespace metadata schema + optional reset + batched upserts
+  if (!dryRun) {
+    const transport = options.transport ?? createPineconeIngestTransport(namespace);
+    if (transport.ensureNamespace) {
+      await transport.ensureNamespace(buildNamespaceCreateOptions(namespace));
+    }
+    if (options.reset && transport.deleteAll) {
+      await transport.deleteAll();
+      resetApplied = true;
+    }
+
+    for (let i = 0; i < allChunks.length; i += batchSize) {
+      const batch = allChunks.slice(i, i + batchSize);
+      const res = await transport.upsertDocuments(batch);
+      totalUpserted += res.upsertedCount ?? batch.length;
+      totalEmbedTokens += res.embedTotalTokens ?? 0;
+      batchCount += 1;
+    }
+  }
+
+  return {
+    ingestedAt: new Date().toISOString(),
+    namespace,
+    dryRun,
+    resetApplied,
+    indexSpec: {
+      apiVersion: PINECONE_API_VERSION,
+      cloud: PINECONE_INDEX_CLOUD,
+      region: PINECONE_INDEX_REGION,
+      denseModel: PINECONE_DENSE_MODEL,
+      denseDimension: PINECONE_DENSE_DIMENSION,
+      denseMetric: PINECONE_DENSE_METRIC,
+      sparseModel: PINECONE_SPARSE_MODEL,
+      filterableMetadataFields: [...PINECONE_FILTERABLE_METADATA_FIELDS],
+    },
+    pageCount: manifest.length,
+    totalChunks: allChunks.length,
+    totalUpserted,
+    totalEmbedTokens,
+    batchCount,
+    docs: docSummaries,
+  };
+}
+
+export interface RunCorpusIngestCliDeps {
+  manifestOverride?: ReadonlyArray<CuratedDocEntry>;
+  fetcher?: CorpusFetcher;
+  transportFactory?: (namespace: string) => PineconeIngestTransport;
+}
+
+/**
+ * CLI argument parser & runner for `scripts/corpus-ingest.ts`.
+ */
+export async function runCorpusIngestCli(
+  argv: ReadonlyArray<string>,
+  deps?: RunCorpusIngestCliDeps
+): Promise<CorpusIngestReport> {
+  let namespace = process.env.PINECONE_WRITE_NAMESPACE || DEFAULT_STAGING_WRITE_NAMESPACE;
+  let manifestKind: 'full' | 'staging' = 'full';
+  let reset = false;
+  let dryRun = false;
+  let batchSize = PINECONE_DEFAULT_UPSERT_BATCH_SIZE as number;
+  let outPath: string | undefined;
+  let ensureIndexName: string | undefined;
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--namespace') {
+      namespace = argv[++i] ?? '';
+    } else if (arg === '--manifest') {
+      const val = argv[++i];
+      if (val !== 'full' && val !== 'staging') {
+        throw new Error(`Invalid --manifest value "${val}" (expected "full" or "staging")`);
+      }
+      manifestKind = val;
+    } else if (arg === '--reset') {
+      reset = true;
+    } else if (arg === '--dry-run') {
+      dryRun = true;
+    } else if (arg === '--batch-size') {
+      batchSize = Number(argv[++i]);
+    } else if (arg === '--out') {
+      outPath = argv[++i];
+    } else if (arg === '--ensure-index') {
+      ensureIndexName = argv[++i];
+    } else if (arg === '--help' || arg === '-h') {
+      throw new Error(
+        'Usage: tsx scripts/corpus-ingest.ts [--namespace <ns>] [--manifest full|staging] [--reset] [--dry-run] [--batch-size <1..96>] [--ensure-index <name>] [--out <path>]'
+      );
+    } else {
+      throw new Error(`Unknown flag "${arg}"`);
+    }
+  }
+
+  if (ensureIndexName && !dryRun) {
+    await ensureDocumentIndex(ensureIndexName);
+  }
+
+  const manifest =
+    deps?.manifestOverride ??
+    (manifestKind === 'staging' ? STAGING_CORPUS_MANIFEST : CURATED_CORPUS_MANIFEST);
+
+  const transport =
+    !dryRun && deps?.transportFactory ? deps.transportFactory(namespace) : undefined;
+
+  const report = await ingestCorpus({
+    namespace,
+    manifest,
+    reset,
+    dryRun,
+    batchSize,
+    fetcher: deps?.fetcher,
+    transport,
+  });
+
+  if (outPath) {
+    const resolved = path.resolve(process.cwd(), outPath);
+    await fs.mkdir(path.dirname(resolved), { recursive: true });
+    await fs.writeFile(resolved, JSON.stringify(report, null, 2), 'utf8');
+  }
+
+  return report;
+}

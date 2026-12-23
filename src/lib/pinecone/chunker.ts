@@ -1,17 +1,51 @@
 import crypto from 'node:crypto';
+import { marked, type Token, type Tokens } from 'marked';
 import {
   DOC_VERSION,
   EXAM_GUIDE_VERSION,
+  detectOutOfScopeSubtree,
+  isAllowedOfficialHostUrl,
+  isApprovedCitationUrl,
   type CuratedDocEntry,
   type ScopeStatus,
 } from './corpus-manifest';
+import { validateChunkDocumentSchema } from './index-schema';
+
+export const CHUNK_MIN_TOKENS = 100 as const;
+export const CHUNK_TARGET_MIN_TOKENS = 300 as const;
+export const CHUNK_TARGET_MAX_TOKENS = 500 as const;
+export const CHUNK_HARD_MAX_TOKENS = 800 as const;
+
+const CHARS_PER_TOKEN = 4;
+const TARGET_MAX_CHARS = 1800; // ~450 tokens (inside 300–500 target)
+const HARD_MAX_CHARS = 3100; // ~775 tokens (strictly <= 800 hard max)
+const MIN_MERGE_CHARS = CHUNK_MIN_TOKENS * CHARS_PER_TOKEN; // ~100 tokens min floor
+
+export type CorpusRejectionCode =
+  | 'DISALLOWED_URL'
+  | 'OUT_OF_SCOPE_SUBTREE'
+  | 'SAMPLE_QUESTION_REJECTED'
+  | 'AUTHORED_CONTENT_REJECTED'
+  | 'INVALID_CHUNK_SCHEMA';
+
+export class CorpusRejectionError extends Error {
+  readonly code: CorpusRejectionCode;
+  readonly docSlug: string;
+
+  constructor(code: CorpusRejectionCode, docSlug: string, message: string) {
+    super(`[${code}] (${docSlug}): ${message}`);
+    this.name = 'CorpusRejectionError';
+    this.code = code;
+    this.docSlug = docSlug;
+  }
+}
 
 export interface ChunkDocument {
   _id: string;
   chunk_text: string;
   heading_path: string;
   identifiers: string;
-  // Filterable metadata (exact 10 fields on cca-f-knowledge-staging-v20261223-1)
+  // Filterable metadata (exact 10 fields on Pinecone Document Index)
   section_key: string;
   doc_slug: string;
   source_portal: string;
@@ -33,10 +67,14 @@ export interface ChunkDocument {
   pdf_page?: number;
 }
 
-const TARGET_MAX_CHARS = 1800; // ~450 tokens target
-const HARD_MAX_CHARS = 3000; // ~750 tokens (<800 hard max)
-const MIN_MERGE_CHARS = 420; // ~105 tokens min merge floor
-const PROSE_OVERLAP_CHARS = 220; // ~12% prose-only overlap
+/**
+ * Deterministic token estimator (~4 chars per token for English prose + code).
+ */
+export function estimateTokens(text: string): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return Math.ceil(trimmed.length / CHARS_PER_TOKEN);
+}
 
 export function slugifyAnchor(heading: string): string {
   const slug = heading
@@ -48,6 +86,105 @@ export function slugifyAnchor(heading: string): string {
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-');
   return slug || 'overview';
+}
+
+const SAMPLE_QUESTION_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
+  { label: 'sample_question_numbered', regex: /\bsample\s+question\s+\d+\b/i },
+  { label: 'section_9_sample_questions', regex: /(?:^|\n)\s*(?:#{1,4}\s*)?9\.\s*sample\s+questions\b/i },
+  { label: 'correct_answer_key', regex: /\bcorrect\s+answer\s*:\s*[A-D]\b/i },
+  { label: 'exam_answer_key_heading', regex: /(?:^|\n)\s*(?:#{1,4}\s*)?(?:10\.\s*)?sample\s+question\s+answer\s+key\b/i },
+];
+
+const AUTHORED_CONTENT_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
+  { label: 'correct_option_id', regex: /\bcorrect_option_id\s*:/i },
+  { label: 'per_option_rationales', regex: /\bper_option_rationales\s*:/i },
+  { label: 'distractor_flaw_type', regex: /\bdistractor_flaw_type\s*:/i },
+  { label: 'grading_source_refs', regex: /\bgrading_source_refs\s*:/i },
+  { label: 'lesson_teaching_beats', regex: /\bteaching_beats\s*:/i },
+  { label: 'answer_key_yaml', regex: /(?:^|\n)\s*answer_key\s*:\s*\n/i },
+];
+
+/**
+ * Detects Exam Guide sample question markers or operator-supplied private fingerprints.
+ */
+export function detectSampleQuestionContent(
+  text: string,
+  extraFingerprints?: ReadonlyArray<string>
+): string | null {
+  for (const { label, regex } of SAMPLE_QUESTION_PATTERNS) {
+    if (regex.test(text)) {
+      return `Detected Exam Guide sample question marker (${label})`;
+    }
+  }
+  if (extraFingerprints && extraFingerprints.length > 0) {
+    const normalized = text.toLowerCase().replace(/\s+/g, ' ');
+    for (const fp of extraFingerprints) {
+      const needle = fp.trim().toLowerCase().replace(/\s+/g, ' ');
+      if (needle.length >= 16 && normalized.includes(needle)) {
+        return `Matched excluded Exam Guide sample question fingerprint`;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Detects authored Introspect Lesson, Topic Test, Mock Exam, or answer-key content
+ * that must NEVER enter Pinecone (ADR-0002).
+ */
+export function detectAuthoredContent(text: string): string | null {
+  for (const { label, regex } of AUTHORED_CONTENT_PATTERNS) {
+    if (regex.test(text)) {
+      return `Detected app-authored Lesson/Assessment content marker (${label})`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Validates that a manifest entry passes strict official URL allowlist and §17 subtree guards.
+ */
+export function assertEntryAllowedForIngestion(entry: CuratedDocEntry): void {
+  if (!isAllowedOfficialHostUrl(entry.sourceUrl)) {
+    throw new CorpusRejectionError(
+      'DISALLOWED_URL',
+      entry.docSlug,
+      `sourceUrl "${entry.sourceUrl}" is not on the approved official documentation allowlist`
+    );
+  }
+  if (!isAllowedOfficialHostUrl(entry.canonicalUrl)) {
+    throw new CorpusRejectionError(
+      'DISALLOWED_URL',
+      entry.docSlug,
+      `canonicalUrl "${entry.canonicalUrl}" is not on the approved official documentation allowlist`
+    );
+  }
+
+  const sourceSubtree = detectOutOfScopeSubtree(entry.sourceUrl, entry.docSlug);
+  if (sourceSubtree.excluded) {
+    throw new CorpusRejectionError(
+      'OUT_OF_SCOPE_SUBTREE',
+      entry.docSlug,
+      sourceSubtree.reason ?? 'Excluded §17 out-of-scope documentation subtree'
+    );
+  }
+
+  const canonicalSubtree = detectOutOfScopeSubtree(entry.canonicalUrl, entry.docSlug);
+  if (canonicalSubtree.excluded) {
+    throw new CorpusRejectionError(
+      'OUT_OF_SCOPE_SUBTREE',
+      entry.docSlug,
+      canonicalSubtree.reason ?? 'Excluded §17 out-of-scope documentation subtree'
+    );
+  }
+
+  if (!isApprovedCitationUrl(entry.canonicalUrl) || !isApprovedCitationUrl(entry.sourceUrl)) {
+    throw new CorpusRejectionError(
+      'DISALLOWED_URL',
+      entry.docSlug,
+      `Entry URL failed approved citation allowlist check`
+    );
+  }
 }
 
 /**
@@ -88,7 +225,6 @@ export function extractTechnicalSymbols(text: string, headingPath: string): {
     }
   }
 
-  // Prioritize known CCA-F exact identifiers first, then remaining extracted tokens, cap at 40
   const priority = new Set([
     'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'hookEventName',
     'permissionDecision', 'permissionDecisionReason', 'updatedInput', 'additionalContext',
@@ -112,80 +248,103 @@ export function extractTechnicalSymbols(text: string, headingPath: string): {
   return { symbols, identifiers };
 }
 
+interface ContentBlock {
+  kind: 'prose' | 'code' | 'table';
+  text: string;
+}
+
 interface RawSection {
   headingPath: string;
   sectionAnchor: string;
-  body: string;
+  blocks: ContentBlock[];
   scopeStatusOverride?: ScopeStatus;
   pdfPage?: number;
 }
 
+function serializeCodeToken(token: Tokens.Code): string {
+  const lang = (token.lang ?? '').trim();
+  const body = token.text;
+  const useTilde = /```/.test(body);
+  const fence = useTilde ? '~~~' : '```';
+  return `${fence}${lang}\n${body}\n${fence}`;
+}
+
+function serializeTableToken(token: Tokens.Table): string {
+  const escapeCell = (s: string) => s.replace(/\n+/g, ' ').trim();
+  const headerCells = token.header.map((c) => escapeCell(c.text));
+  const sepCells = token.header.map((_, i) => {
+    const align = token.align[i];
+    if (align === 'left') return ':---';
+    if (align === 'right') return '---:';
+    if (align === 'center') return ':---:';
+    return '---';
+  });
+  const lines = [
+    `| ${headerCells.join(' | ')} |`,
+    `| ${sepCells.join(' | ')} |`,
+    ...token.rows.map((row) => `| ${row.map((c) => escapeCell(c.text)).join(' | ')} |`),
+  ];
+  return lines.join('\n');
+}
+
+function blocksTextLength(blocks: ReadonlyArray<ContentBlock>): number {
+  if (blocks.length === 0) return 0;
+  return blocks.reduce((acc, b, idx) => acc + b.text.length + (idx > 0 ? 2 : 0), 0);
+}
+
 /**
- * Splits a markdown file into heading-scoped sections (H1–H4), preserving fenced code blocks
- * so `#` comments inside code fences are never misparsed as headings.
+ * Markdown-AST heading splitter (`marked.lexer`) targeting H1–H4 headings:
+ * - Preserves fenced code blocks and tables as typed AST blocks
+ * - Never misparses `#` comments inside fenced code blocks as headings
+ * - Keeps H5/H6 headings inside their enclosing H1–H4 section body
+ * - Merges tiny sections under ~100 min tokens with neighbors
  */
-function parseMarkdownSections(
+function parseMarkdownSectionsAst(
   markdown: string,
   docTitle: string,
   overviewOnly?: boolean
 ): RawSection[] {
-  // Strip YAML frontmatter if present
-  let clean = markdown.replace(/^---\n[\s\S]*?\n---\n/, '');
-  // Strip MDX import/export lines or JSX self-closing callout noise lightly while preserving text
+  let clean = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
   clean = clean.replace(/^(?:import|export)\s+.*$/gm, '').trim();
 
-  const lines = clean.split('\n');
+  const tokens = marked.lexer(clean);
   const headingStack: Array<{ level: number; text: string }> = [];
   const sections: RawSection[] = [];
   let currentHeadingPath = docTitle;
   let currentAnchor = 'overview';
-  let buffer: string[] = [];
-  let inFence = false;
-  let fenceChar = '';
+  let currentBlocks: ContentBlock[] = [];
   const anchorCounts = new Map<string, number>();
 
   const flush = () => {
-    const body = buffer.join('\n').trim();
-    if (body.length > 0) {
+    if (currentBlocks.length > 0) {
       sections.push({
         headingPath: currentHeadingPath,
         sectionAnchor: currentAnchor,
-        body,
+        blocks: currentBlocks,
       });
     }
-    buffer = [];
+    currentBlocks = [];
   };
 
-  for (const line of lines) {
-    const fenceMatch = line.match(/^(\s*)(`{3,}|~{3,})/);
-    if (fenceMatch) {
-      const marker = fenceMatch[2][0];
-      if (!inFence) {
-        inFence = true;
-        fenceChar = marker;
-      } else if (marker === fenceChar) {
-        inFence = false;
-        fenceChar = '';
-      }
-      buffer.push(line);
+  for (const token of tokens as Token[]) {
+    if (token.type === 'space') {
       continue;
     }
 
-    if (!inFence) {
-      const headingMatch = line.match(/^(#{1,4})\s+(.+?)\s*#*$/);
-      if (headingMatch) {
+    if (token.type === 'heading') {
+      const h = token as Tokens.Heading;
+      if (h.depth >= 1 && h.depth <= 4) {
         flush();
-        const level = headingMatch[1].length;
-        const text = headingMatch[2].replace(/\s*\{#[^}]+\}\s*$/, '').trim();
-        const explicitIdMatch = headingMatch[2].match(/\{#([^}]+)\}/);
+        const rawText = h.text.trim();
+        const explicitIdMatch = rawText.match(/\{#([^}]+)\}/);
+        const text = rawText.replace(/\s*\{#[^}]+\}\s*$/, '').trim();
 
-        while (headingStack.length > 0 && headingStack[headingStack.length - 1].level >= level) {
+        while (headingStack.length > 0 && headingStack[headingStack.length - 1].level >= h.depth) {
           headingStack.pop();
         }
-        headingStack.push({ level, text });
+        headingStack.push({ level: h.depth, text });
 
-        const pathParts = [docTitle, ...headingStack.map((h) => h.text)];
-        // Deduplicate if H1 equals docTitle
+        const pathParts = [docTitle, ...headingStack.map((item) => item.text)];
         if (pathParts.length > 1 && pathParts[0].toLowerCase() === pathParts[1].toLowerCase()) {
           pathParts.shift();
         }
@@ -197,141 +356,137 @@ function parseMarkdownSections(
         currentAnchor = count === 0 ? baseAnchor : `${baseAnchor}-${count}`;
         continue;
       }
+
+      // H5–H6 stay inside the enclosing H1–H4 section body
+      const raw = h.raw.trim();
+      if (raw) currentBlocks.push({ kind: 'prose', text: raw });
+      continue;
     }
 
-    buffer.push(line);
+    if (token.type === 'code') {
+      currentBlocks.push({
+        kind: 'code',
+        text: serializeCodeToken(token as Tokens.Code),
+      });
+      continue;
+    }
+
+    if (token.type === 'table') {
+      currentBlocks.push({
+        kind: 'table',
+        text: serializeTableToken(token as Tokens.Table),
+      });
+      continue;
+    }
+
+    const raw = (token.raw ?? '').trim();
+    if (raw) {
+      currentBlocks.push({ kind: 'prose', text: raw });
+    }
   }
   flush();
 
   if (overviewOnly) {
-    // Keep only conceptual overview / how-it-works sections (first ~2-3 sections, excluding API implementation/code)
     return sections.slice(0, 3).map((s) => ({
       ...s,
       scopeStatusOverride: 'conceptual_only' as ScopeStatus,
     }));
   }
 
-  // Merge tiny sections under MIN_MERGE_CHARS with their neighbor if same document
+  // Merge tiny sections under MIN_MERGE_CHARS (~100 tokens) cleanly with a neighbor
   const merged: RawSection[] = [];
+  let pendingLeadingTiny: RawSection | null = null;
+
   for (const sec of sections) {
-    if (
-      merged.length > 0 &&
-      sec.body.length < MIN_MERGE_CHARS &&
-      merged[merged.length - 1].body.length + sec.body.length < TARGET_MAX_CHARS
-    ) {
-      merged[merged.length - 1].body += `\n\n### ${sec.headingPath.split(' > ').pop()}\n${sec.body}`;
+    const secLen = blocksTextLength(sec.blocks);
+    if (pendingLeadingTiny) {
+      const subTitle = pendingLeadingTiny.headingPath.split(' > ').pop();
+      const leadingBlocks: ContentBlock[] = [
+        ...(subTitle ? [{ kind: 'prose' as const, text: `### ${subTitle}` }] : []),
+        ...pendingLeadingTiny.blocks,
+      ];
+      sec.blocks = [...leadingBlocks, ...sec.blocks];
+      pendingLeadingTiny = null;
+    }
+
+    const updatedLen = blocksTextLength(sec.blocks);
+    if (updatedLen < MIN_MERGE_CHARS) {
+      if (
+        merged.length > 0 &&
+        blocksTextLength(merged[merged.length - 1].blocks) + updatedLen + 20 <= TARGET_MAX_CHARS
+      ) {
+        const subTitle = sec.headingPath.split(' > ').pop();
+        merged[merged.length - 1].blocks.push(
+          ...(subTitle ? [{ kind: 'prose' as const, text: `### ${subTitle}` }] : []),
+          ...sec.blocks
+        );
+      } else if (merged.length === 0) {
+        pendingLeadingTiny = sec;
+      } else {
+        merged.push(sec);
+      }
     } else {
       merged.push(sec);
     }
   }
+
+  if (pendingLeadingTiny) {
+    merged.push(pendingLeadingTiny);
+  }
+
   return merged;
 }
 
-interface ContentBlock {
-  kind: 'prose' | 'code' | 'table';
-  text: string;
-}
-
 /**
- * Splits a section body into atomic blocks: prose paragraphs, intact fenced code blocks, and markdown tables.
- */
-function splitIntoBlocks(body: string): ContentBlock[] {
-  const lines = body.split('\n');
-  const blocks: ContentBlock[] = [];
-  let i = 0;
-
-  while (i < lines.length) {
-    const line = lines[i];
-
-    // Fenced code block
-    const fenceMatch = line.match(/^(\s*)(`{3,}|~{3,})/);
-    if (fenceMatch) {
-      const ch = fenceMatch[2][0];
-      const codeLines = [line];
-      i++;
-      while (i < lines.length) {
-        codeLines.push(lines[i]);
-        if (new RegExp(`^\\s*${ch}{3,}\\s*$`).test(lines[i])) {
-          i++;
-          break;
-        }
-        i++;
-      }
-      blocks.push({ kind: 'code', text: codeLines.join('\n') });
-      continue;
-    }
-
-    // Markdown table (header + separator row)
-    if (
-      line.includes('|') &&
-      i + 1 < lines.length &&
-      /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])
-    ) {
-      const tableLines = [line, lines[i + 1]];
-      i += 2;
-      while (i < lines.length && lines[i].includes('|') && lines[i].trim() !== '') {
-        tableLines.push(lines[i]);
-        i++;
-      }
-      blocks.push({ kind: 'table', text: tableLines.join('\n') });
-      continue;
-    }
-
-    // Blank line separator
-    if (line.trim() === '') {
-      i++;
-      continue;
-    }
-
-    // Prose paragraph / list block
-    const proseLines = [line];
-    i++;
-    while (
-      i < lines.length &&
-      lines[i].trim() !== '' &&
-      !/^\s*(`{3,}|~{3,})/.test(lines[i]) &&
-      !(lines[i].includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1]))
-    ) {
-      proseLines.push(lines[i]);
-      i++;
-    }
-    blocks.push({ kind: 'prose', text: proseLines.join('\n') });
-  }
-
-  return blocks;
-}
-
-/**
- * Splits an oversized code block (>HARD_MAX_CHARS) only at newline boundaries, preserving fence markers.
+ * Splits an oversized code block ONLY at newline boundaries, preserving the exact
+ * opening fence + language tag and matching closing fence in every split chunk.
  */
 function splitOversizedCode(codeText: string, maxChars: number): string[] {
   if (codeText.length <= maxChars) return [codeText];
   const lines = codeText.split('\n');
   const openFence = lines[0];
-  const closeFence = /^\s*(`{3,}|~{3,})\s*$/.test(lines[lines.length - 1])
-    ? lines[lines.length - 1]
-    : '```';
-  const inner = lines.slice(1, lines[lines.length - 1] === closeFence ? -1 : undefined);
+  const fenceChar = openFence.trim().startsWith('~') ? '~' : '`';
+  const hasCloseFence =
+    lines.length > 1 && new RegExp(`^\\s*${fenceChar}{3,}\\s*$`).test(lines[lines.length - 1]);
+  const closeFence = hasCloseFence ? lines[lines.length - 1] : fenceChar.repeat(3);
+  const inner = lines.slice(1, hasCloseFence ? -1 : undefined);
+  const overhead = openFence.length + closeFence.length + 2;
+  const maxInnerLine = Math.max(40, maxChars - overhead);
+
+  const normalizedLines: string[] = [];
+  for (const line of inner) {
+    if (line.length <= maxInnerLine) {
+      normalizedLines.push(line);
+    } else {
+      for (let pos = 0; pos < line.length; pos += maxInnerLine) {
+        normalizedLines.push(line.slice(pos, pos + maxInnerLine));
+      }
+    }
+  }
+
   const parts: string[] = [];
   let cur: string[] = [];
-  let curLen = openFence.length + closeFence.length + 4;
+  let curLen = overhead;
 
-  for (const l of inner) {
+  for (const l of normalizedLines) {
     if (cur.length > 0 && curLen + l.length + 1 > maxChars) {
       parts.push([openFence, ...cur, closeFence].join('\n'));
       cur = [l];
-      curLen = openFence.length + closeFence.length + 4 + l.length;
+      curLen = overhead + l.length + 1;
     } else {
       cur.push(l);
       curLen += l.length + 1;
     }
   }
-  if (cur.length > 0) parts.push([openFence, ...cur, closeFence].join('\n'));
+  if (cur.length > 0) {
+    parts.push([openFence, ...cur, closeFence].join('\n'));
+  }
   return parts;
 }
 
 /**
- * Splits an oversized markdown table by row groups, repeating header + separator row.
+ * Splits an oversized markdown table by row groups, repeating the header + separator
+ * rows in every split chunk.
  */
 function splitOversizedTable(tableText: string, maxChars: number): string[] {
   if (tableText.length <= maxChars) return [tableText];
@@ -341,88 +496,168 @@ function splitOversizedTable(tableText: string, maxChars: number): string[] {
   const rows = lines.slice(2);
   const parts: string[] = [];
   let cur: string[] = [];
-  let curLen = header.length + 1;
+  let curLen = header.length;
 
   for (const row of rows) {
-    if (cur.length > 0 && curLen + row.length + 1 > maxChars) {
+    const safeRow =
+      header.length + 1 + row.length <= maxChars
+        ? row
+        : row.slice(0, Math.max(20, maxChars - header.length - 1));
+    if (cur.length > 0 && curLen + safeRow.length + 1 > maxChars) {
       parts.push(`${header}\n${cur.join('\n')}`);
-      cur = [row];
-      curLen = header.length + 1 + row.length;
+      cur = [safeRow];
+      curLen = header.length + 1 + safeRow.length;
     } else {
-      cur.push(row);
-      curLen += row.length + 1;
+      cur.push(safeRow);
+      curLen += safeRow.length + 1;
     }
   }
-  if (cur.length > 0) parts.push(`${header}\n${cur.join('\n')}`);
+  if (cur.length > 0) {
+    parts.push(`${header}\n${cur.join('\n')}`);
+  }
   return parts;
 }
 
+/**
+ * Splits prose into chunks bounded by maxChars, preferring sentence boundaries,
+ * then newline/word boundaries, and never exceeding maxChars.
+ */
 function splitOversizedProse(proseText: string, maxChars: number): string[] {
   if (proseText.length <= maxChars) return [proseText];
-  const sentences = proseText.split(/(?<=[.!?])\s+/);
+  const sentences = proseText.split(/(?<=[.!?])\s+|\n+/);
   const parts: string[] = [];
   let cur = '';
+
+  const pushWordSafe = (segment: string) => {
+    const words = segment.split(/\s+/);
+    let buf = '';
+    for (const w of words) {
+      if (w.length > maxChars) {
+        if (buf.trim()) {
+          parts.push(buf.trim());
+          buf = '';
+        }
+        for (let i = 0; i < w.length; i += maxChars) {
+          parts.push(w.slice(i, i + maxChars));
+        }
+        continue;
+      }
+      if (buf && buf.length + 1 + w.length > maxChars) {
+        parts.push(buf.trim());
+        buf = w;
+      } else {
+        buf = buf ? `${buf} ${w}` : w;
+      }
+    }
+    if (buf.trim()) parts.push(buf.trim());
+  };
+
   for (const s of sentences) {
-    if (cur && cur.length + s.length + 1 > maxChars) {
+    const trimmed = s.trim();
+    if (!trimmed) continue;
+    if (trimmed.length > maxChars) {
+      if (cur.trim()) {
+        parts.push(cur.trim());
+        cur = '';
+      }
+      pushWordSafe(trimmed);
+      continue;
+    }
+    if (cur && cur.length + 1 + trimmed.length > maxChars) {
       parts.push(cur.trim());
-      cur = s;
+      cur = trimmed;
     } else {
-      cur = cur ? `${cur} ${s}` : s;
+      cur = cur ? `${cur} ${trimmed}` : trimmed;
     }
   }
   if (cur.trim()) parts.push(cur.trim());
   return parts;
 }
 
+/**
+ * Extracts a clean 10–15% (target 12.5%) prose-only trailing overlap snippet
+ * aligned to a word boundary.
+ */
+function buildProseOverlapTail(prevProseText: string, maxAllowedOverlapChars: number): string | null {
+  if (prevProseText.length < 160 || maxAllowedOverlapChars < 60) return null;
+  const targetChars = Math.min(
+    maxAllowedOverlapChars,
+    Math.max(80, Math.round(prevProseText.length * 0.125))
+  );
+  const rawTail = prevProseText.slice(-targetChars).trim();
+  const wordAligned = rawTail.includes(' ') ? rawTail.replace(/^\S+\s+/, '') : rawTail;
+  return wordAligned.length >= 40 ? wordAligned : null;
+}
+
 function chunkSectionBlocks(section: RawSection): string[] {
   const headerPrefix = `[${section.headingPath}]\n\n`;
-  const maxBodyChars = HARD_MAX_CHARS - headerPrefix.length;
-  const targetBodyChars = TARGET_MAX_CHARS - headerPrefix.length;
+  const maxBodyChars = Math.max(400, HARD_MAX_CHARS - headerPrefix.length);
+  const targetBodyChars = Math.min(maxBodyChars, Math.max(400, TARGET_MAX_CHARS - headerPrefix.length));
 
-  const rawBlocks = splitIntoBlocks(section.body);
   const normalized: ContentBlock[] = [];
-  for (const block of rawBlocks) {
-    if (block.text.length <= maxBodyChars) {
-      normalized.push(block);
-    } else if (block.kind === 'code') {
-      for (const p of splitOversizedCode(block.text, maxBodyChars)) {
+  for (const block of section.blocks) {
+    if (block.kind === 'code') {
+      const limit = block.text.length <= maxBodyChars ? maxBodyChars : Math.min(targetBodyChars, maxBodyChars);
+      for (const p of splitOversizedCode(block.text, block.text.length <= maxBodyChars ? maxBodyChars : Math.max(1200, limit))) {
         normalized.push({ kind: 'code', text: p });
       }
     } else if (block.kind === 'table') {
-      for (const p of splitOversizedTable(block.text, maxBodyChars)) {
+      for (const p of splitOversizedTable(block.text, block.text.length <= maxBodyChars ? maxBodyChars : Math.max(1200, targetBodyChars))) {
         normalized.push({ kind: 'table', text: p });
       }
-    } else {
-      for (const p of splitOversizedProse(block.text, maxBodyChars)) {
+    } else if (block.text.length > targetBodyChars) {
+      for (const p of splitOversizedProse(block.text, targetBodyChars)) {
         normalized.push({ kind: 'prose', text: p });
       }
+    } else {
+      normalized.push(block);
     }
   }
 
-  const chunks: string[] = [];
+  const emittedBodies: Array<{ body: string; hasCodeOrTable: boolean }> = [];
   let curBlocks: ContentBlock[] = [];
   let curLen = 0;
 
   const emitChunk = () => {
     if (curBlocks.length === 0) return;
-    const text = curBlocks.map((b) => b.text).join('\n\n').trim();
-    if (text) chunks.push(`${headerPrefix}${text}`);
+    const body = curBlocks.map((b) => b.text).join('\n\n').trim();
+    if (body) {
+      emittedBodies.push({
+        body,
+        hasCodeOrTable: curBlocks.some((b) => b.kind !== 'prose'),
+      });
+    }
   };
 
   for (const block of normalized) {
     const wouldBe = curLen + (curLen > 0 ? 2 : 0) + block.text.length;
-    if (curBlocks.length > 0 && wouldBe > targetBodyChars) {
+    const exceedsTarget = wouldBe > targetBodyChars;
+    const exceedsHard = wouldBe > maxBodyChars;
+
+    // Keep intact code blocks with their preceding short lead-in prose if still <= hard max,
+    // otherwise start a clean new chunk.
+    const shouldSplit =
+      curBlocks.length > 0 &&
+      (exceedsHard || (exceedsTarget && !(block.kind === 'code' && curLen < 320 && !exceedsHard)));
+
+    if (shouldSplit) {
+      const prevBlocks = curBlocks;
       emitChunk();
-      // 10–15% prose-only overlap from tail of previous chunk
-      const lastProse = [...curBlocks].reverse().find((b) => b.kind === 'prose');
-      if (lastProse && block.kind === 'prose') {
-        const tail = lastProse.text.slice(-PROSE_OVERLAP_CHARS).trim();
-        const cleanTail = tail.replace(/^\S*\s+/, '');
-        curBlocks = cleanTail.length > 40 ? [{ kind: 'prose', text: cleanTail }, block] : [block];
+
+      // Apply 10–15% prose-only overlap strictly between prose chunks (never across code/tables)
+      const prevTailBlock = prevBlocks[prevBlocks.length - 1];
+      if (prevTailBlock?.kind === 'prose' && block.kind === 'prose') {
+        const prevAllProse = prevBlocks
+          .filter((b) => b.kind === 'prose')
+          .map((b) => b.text)
+          .join('\n\n');
+        const remainingForOverlap = maxBodyChars - block.text.length - 4;
+        const overlap = buildProseOverlapTail(prevAllProse, Math.min(360, remainingForOverlap));
+        curBlocks = overlap ? [{ kind: 'prose', text: overlap }, block] : [block];
       } else {
         curBlocks = [block];
       }
-      curLen = curBlocks.reduce((acc, b) => acc + b.text.length + 2, 0);
+      curLen = blocksTextLength(curBlocks);
     } else {
       curBlocks.push(block);
       curLen = wouldBe;
@@ -430,25 +665,69 @@ function chunkSectionBlocks(section: RawSection): string[] {
   }
   emitChunk();
 
-  return chunks;
+  // Merge a tiny trailing prose chunk (< 100 tokens) back into the previous prose chunk if it stays <= hard max
+  if (emittedBodies.length >= 2) {
+    const last = emittedBodies[emittedBodies.length - 1];
+    const prev = emittedBodies[emittedBodies.length - 2];
+    if (
+      !last.hasCodeOrTable &&
+      !prev.hasCodeOrTable &&
+      last.body.length < MIN_MERGE_CHARS &&
+      prev.body.length + 2 + last.body.length <= maxBodyChars
+    ) {
+      prev.body = `${prev.body}\n\n${last.body}`;
+      emittedBodies.pop();
+    }
+  }
+
+  return emittedBodies.map(({ body }) => `${headerPrefix}${body}`);
 }
 
-export function chunkMarkdownDocument(
-  entry: CuratedDocEntry,
-  markdown: string
-): ChunkDocument[] {
-  const sections = parseMarkdownSections(markdown, entry.docTitle, entry.overviewOnly);
-  return materializeSections(entry, sections);
+export interface ChunkMarkdownOptions {
+  extraSampleQuestionFingerprints?: ReadonlyArray<string>;
 }
 
 /**
- * Parses Exam Guide v1.2 PDF page-separated text (from `pdftotext`), keeping §4–§8 & §17
- * while strictly EXCLUDING §9 (the 12 public sample questions) per ADR-0002 / Issue #10.
+ * Chunks an official Markdown document using Markdown-AST heading boundaries (H1–H4),
+ * enforcing the strict official URL allowlist, §17 doc subtree exclusion, zero sample-question
+ * leakage, and zero app-authored Lesson/Assessment content.
+ */
+export function chunkMarkdownDocument(
+  entry: CuratedDocEntry,
+  markdown: string,
+  options?: ChunkMarkdownOptions
+): ChunkDocument[] {
+  assertEntryAllowedForIngestion(entry);
+
+  const authoredReason = detectAuthoredContent(markdown);
+  if (authoredReason) {
+    throw new CorpusRejectionError('AUTHORED_CONTENT_REJECTED', entry.docSlug, authoredReason);
+  }
+
+  const sampleReason = detectSampleQuestionContent(
+    markdown,
+    options?.extraSampleQuestionFingerprints
+  );
+  if (sampleReason) {
+    throw new CorpusRejectionError('SAMPLE_QUESTION_REJECTED', entry.docSlug, sampleReason);
+  }
+
+  const sections = parseMarkdownSectionsAst(markdown, entry.docTitle, entry.overviewOnly);
+  return materializeSections(entry, sections, options?.extraSampleQuestionFingerprints);
+}
+
+/**
+ * Parses Exam Guide v1.2 PDF page-separated text (from `pdftotext`), keeping §3–§8 & §17
+ * (`#page=N` citation anchors) while strictly EXCLUDING §9 (12 public sample questions)
+ * and §10 Answer Key per ADR-0002.
  */
 export function chunkExamGuidePdfText(
   entry: CuratedDocEntry,
-  rawPdfText: string
+  rawPdfText: string,
+  options?: ChunkMarkdownOptions
 ): ChunkDocument[] {
+  assertEntryAllowedForIngestion(entry);
+
   const pages = rawPdfText.split('\f');
   const sections: RawSection[] = [];
 
@@ -465,10 +744,8 @@ export function chunkExamGuidePdfText(
       buffer = [];
       return;
     }
-    // Only include exam blueprint, domains, scenarios, exercises, and §17 scope rules (skip §9 sample questions and boilerplate admin sections if needed)
     const isOutOfScopeSection =
-      currentSectionNumber === 17 ||
-      /out[- ]of[- ]scope/i.test(currentSectionTitle);
+      currentSectionNumber === 17 || /out[- ]of[- ]scope/i.test(currentSectionTitle);
     const keep =
       currentSectionNumber === 3 ||
       (currentSectionNumber >= 4 && currentSectionNumber <= 8) ||
@@ -481,8 +758,8 @@ export function chunkExamGuidePdfText(
       sections.push({
         headingPath: `${entry.docTitle} > ${currentSectionTitle}`,
         sectionAnchor: currentAnchor,
-        body,
-        scopeStatusOverride: isOutOfScopeSection ? 'out_of_scope_rule' : 'in_scope',
+        blocks: [{ kind: 'prose', text: body }],
+        scopeStatusOverride: isOutOfScopeSection ? 'out_of_scope_rule' : entry.scopeStatus,
         pdfPage: currentPage,
       });
     }
@@ -498,12 +775,13 @@ export function chunkExamGuidePdfText(
         buffer.push('');
         continue;
       }
-      // Match major numbered section headers in Exam Guide v1.2 e.g. "4. Exam Content Outline", "9. Sample Questions", "17. In-Scope and Out-of-Scope"
       const secMatch = trimmed.match(/^(\d{1,2})\.\s+([A-Z][^\n]{3,90})$/);
       const domainMatch = trimmed.match(/^(Domain\s+[1-5]\s*[:–-].{3,100})$/i);
       const taskMatch = trimmed.match(/^(Task Statement\s+\d\.\d\s*[:–-].{3,120})$/i);
       const exMatch = trimmed.match(/^(Exercise\s+[1-4]\s*[:–-].{3,120})$/i);
-      const outScopeSub = trimmed.match(/^(Out-of-Scope Topics|Explicitly Out-of-Scope|In-Scope Technologies.*)$/i);
+      const outScopeSub = trimmed.match(
+        /^(Out-of-Scope Topics|Explicitly Out-of-Scope|In-Scope Technologies.*)$/i
+      );
 
       if (secMatch) {
         flush();
@@ -512,7 +790,7 @@ export function chunkExamGuidePdfText(
         currentSectionTitle = `${num}. ${secMatch[2]}`;
         currentAnchor = `page-${pageNum}-${slugifyAnchor(secMatch[2]).slice(0, 40)}`;
         currentPage = pageNum;
-        // Strictly exclude §9 Sample Questions (and §10 Answer Key if separate)
+        // Strictly exclude §9 Sample Questions and §10 Answer Key
         excludedSampleSection =
           num === 9 || /sample question|answer key/i.test(secMatch[2]);
         continue;
@@ -534,12 +812,13 @@ export function chunkExamGuidePdfText(
   }
   flush();
 
-  return materializeSections(entry, sections);
+  return materializeSections(entry, sections, options?.extraSampleQuestionFingerprints);
 }
 
 function materializeSections(
   entry: CuratedDocEntry,
-  sections: RawSection[]
+  sections: RawSection[],
+  extraSampleQuestionFingerprints?: ReadonlyArray<string>
 ): ChunkDocument[] {
   const docs: ChunkDocument[] = [];
   const usedSectionKeys = new Map<string, number>();
@@ -556,6 +835,17 @@ function materializeSections(
 
     for (let idx = 0; idx < chunkCount; idx++) {
       const chunkText = chunkTexts[idx];
+
+      // Defense-in-depth post-chunk guard against sample-question or authored-content leakage
+      const leakedSample = detectSampleQuestionContent(chunkText, extraSampleQuestionFingerprints);
+      if (leakedSample) {
+        throw new CorpusRejectionError('SAMPLE_QUESTION_REJECTED', entry.docSlug, leakedSample);
+      }
+      const leakedAuthored = detectAuthoredContent(chunkText);
+      if (leakedAuthored) {
+        throw new CorpusRejectionError('AUTHORED_CONTENT_REJECTED', entry.docSlug, leakedAuthored);
+      }
+
       const { symbols, identifiers } = extractTechnicalSymbols(chunkText, sec.headingPath);
       const contentHash = crypto.createHash('sha256').update(chunkText).digest('hex').slice(0, 16);
       const padded = String(idx).padStart(3, '0');
@@ -564,6 +854,14 @@ function materializeSections(
         entry.kind === 'exam_guide_pdf' && sec.pdfPage
           ? `${entry.canonicalUrl}#page=${sec.pdfPage}`
           : `${entry.canonicalUrl}#${sectionAnchor}`;
+
+      if (!isApprovedCitationUrl(citationUrl)) {
+        throw new CorpusRejectionError(
+          'DISALLOWED_URL',
+          entry.docSlug,
+          `Computed citationUrl "${citationUrl}" failed strict official allowlist`
+        );
+      }
 
       const doc: ChunkDocument = {
         _id,
@@ -591,6 +889,16 @@ function materializeSections(
       if (sec.pdfPage !== undefined) {
         doc.pdf_page = sec.pdfPage;
       }
+
+      const schemaCheck = validateChunkDocumentSchema(doc as unknown as Record<string, unknown>);
+      if (!schemaCheck.valid) {
+        throw new CorpusRejectionError(
+          'INVALID_CHUNK_SCHEMA',
+          entry.docSlug,
+          schemaCheck.errors.join('; ')
+        );
+      }
+
       docs.push(doc);
     }
   }

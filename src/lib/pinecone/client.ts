@@ -1,5 +1,9 @@
 import { Pinecone } from '@pinecone-database/pinecone';
 import { isApprovedCitationUrl } from './corpus-manifest';
+import {
+  PINECONE_RERANK_MODEL,
+  assertValidPineconeDirectHost,
+} from './index-schema';
 
 export const DEFAULT_READ_NAMESPACE =
   process.env.PINECONE_NAMESPACE || 'cca-f-knowledge-staging';
@@ -75,6 +79,66 @@ export interface SearchDocsResult {
   mode: string;
 }
 
+export interface PineconeSearchRequest {
+  topK: number;
+  scoreBy: Array<Record<string, unknown>>;
+  fusion: {
+    type: 'rrf';
+    rankConstant: number;
+    clauses: Record<string, { weight: number }>;
+  };
+  includeFields: string[];
+  filter?: object;
+}
+
+export interface PineconeSearchResponse {
+  namespace?: string;
+  matches?: Array<{ _id: string; _score?: number | null; [key: string]: unknown }>;
+}
+
+export interface PineconeFetchRequest {
+  ids?: string[];
+  filter?: object;
+  includeFields: string[];
+  limit?: number;
+  paginationToken?: string;
+}
+
+export interface PineconeFetchResponse {
+  namespace?: string;
+  documents?: Record<string, Record<string, unknown>>;
+  pagination?: { next?: string };
+}
+
+export interface PineconeRerankRequest {
+  model: string;
+  query: string;
+  documents: Array<{ id: string; text: string }>;
+  rankFields: string[];
+  topN: number;
+  returnDocuments: boolean;
+  parameters: { truncate: 'END' | 'NONE' };
+}
+
+export interface PineconeRerankResponse {
+  data?: Array<{ index: number; score: number }>;
+}
+
+/**
+ * Injectable transport seam for deterministic unit/CLI testing of runtime retrieval,
+ * unscoped retry, sibling expansion, and reranker 429/error fallback without network calls.
+ */
+export interface PineconeSearchTransport {
+  search(request: PineconeSearchRequest): Promise<PineconeSearchResponse>;
+  fetch(request: PineconeFetchRequest): Promise<PineconeFetchResponse>;
+  rerank?(request: PineconeRerankRequest): Promise<PineconeRerankResponse>;
+}
+
+export interface SearchDocsDeps {
+  transport?: PineconeSearchTransport;
+  logger?: Pick<Console, 'warn'>;
+}
+
 // Module-scope singleton reused across warm Vercel Fluid Compute invocations
 let cachedClient: Pinecone | null = null;
 
@@ -90,10 +154,62 @@ export function getPineconeClient(): Pinecone {
 export function getKnowledgeIndex(namespace: string = DEFAULT_READ_NAMESPACE) {
   const host = process.env.PINECONE_INDEX_HOST;
   if (!host) throw new Error('PINECONE_INDEX_HOST is not set');
-  return getPineconeClient().index({ host, namespace });
+  const validatedHost = assertValidPineconeDirectHost(host);
+  return getPineconeClient().index({ host: validatedHost, namespace });
 }
 
-function normalizeRecord(id: string, raw: Record<string, unknown>, score: number | null): RetrievedChunk {
+function createSdkSearchTransport(namespace: string): PineconeSearchTransport {
+  const index = getKnowledgeIndex(namespace);
+  return {
+    async search(req) {
+      const res = await index.documents.search({
+        topK: req.topK,
+        scoreBy: req.scoreBy as unknown as Parameters<typeof index.documents.search>[0]['scoreBy'],
+        fusion: req.fusion,
+        includeFields: req.includeFields,
+        ...(req.filter ? { filter: req.filter } : {}),
+      });
+      return {
+        namespace: res.namespace,
+        matches: res.matches as PineconeSearchResponse['matches'],
+      };
+    },
+    async fetch(req) {
+      const res = await index.documents.fetch(
+        req as Parameters<typeof index.documents.fetch>[0]
+      );
+      return {
+        namespace: res.namespace,
+        documents: res.documents as Record<string, Record<string, unknown>> | undefined,
+        pagination: res.pagination,
+      };
+    },
+    async rerank(req) {
+      const pc = getPineconeClient();
+      const res = await pc.inference.rerank(req);
+      return {
+        data: res.data?.map((d) => ({ index: d.index, score: d.score })),
+      };
+    },
+  };
+}
+
+function isRateLimit429Error(err: unknown): boolean {
+  if (err && typeof err === 'object') {
+    const rec = err as { status?: unknown; statusCode?: unknown; code?: unknown };
+    if (rec.status === 429 || rec.statusCode === 429 || rec.code === 429) {
+      return true;
+    }
+  }
+  const msg = err instanceof Error ? err.message : String(err);
+  return /\b429\b|too many requests|rate[- ]?limit/i.test(msg);
+}
+
+function normalizeRecord(
+  id: string,
+  raw: Record<string, unknown>,
+  score: number | null
+): RetrievedChunk {
   const rawCitationUrl = String(raw.citation_url ?? raw.canonical_url ?? '');
   const safeCitationUrl = isApprovedCitationUrl(rawCitationUrl) ? rawCitationUrl : '';
   return {
@@ -125,12 +241,13 @@ function normalizeRecord(id: string, raw: Record<string, unknown>, score: number
  */
 export async function fetchCoreLessonSources(
   refs: SourceRef[],
-  options?: { namespace?: string; maxChunks?: number }
+  options?: { namespace?: string; maxChunks?: number; transport?: PineconeSearchTransport }
 ): Promise<{ chunks: RetrievedChunk[]; pineconeMs: number; resolvedNamespace: string }> {
   const start = performance.now();
-  const index = getKnowledgeIndex(options?.namespace ?? DEFAULT_READ_NAMESPACE);
+  const namespace = options?.namespace ?? DEFAULT_READ_NAMESPACE;
+  const transport = options?.transport ?? createSdkSearchTransport(namespace);
   const byId = new Map<string, RetrievedChunk>();
-  let resolvedNamespace = options?.namespace ?? DEFAULT_READ_NAMESPACE;
+  let resolvedNamespace = namespace;
 
   const sectionKeys = refs
     .filter((r): r is { type: 'section'; sectionKey: string } => r.type === 'section')
@@ -142,7 +259,7 @@ export async function fetchCoreLessonSources(
   const fetchByFilter = async (filter: object) => {
     let paginationToken: string | undefined;
     do {
-      const res = await index.documents.fetch({
+      const res = await transport.fetch({
         filter,
         includeFields: [...INCLUDE_FIELDS],
         limit: 100,
@@ -185,17 +302,21 @@ export async function fetchCoreLessonSources(
 
 /**
  * Runtime `search_docs` hybrid retrieval:
- * - Default: 2-clause server-side RRF (dense llama-text-embed-v2 + BM25 on chunk_text/heading_path/identifiers)
- * - Optional: 3-clause RRF (+ pinecone-sparse-english-v0) or selective standalone bge-reranker-v2-m3 w/ logged 429 fallback
- * - Optional metadata filters with automatic unscoped retry on weak/empty filtered hits
+ * - Default: 2-clause server-side RRF (dense llama-text-embed-v2 + BM25 on chunk_text/heading_path/identifiers, rankConstant: 60)
+ * - Optional: 3-clause RRF (+ pinecone-sparse-english-v0) or selective standalone bge-reranker-v2-m3 w/ logged 429/error fallback
+ * - Optional metadata filters (strictly selective allowlisted fields) with automatic unscoped retry when filtered hits < 2
  * - Selective sibling neighbor expansion (#idx-1/#idx+1) when chunk_count > 1
  */
-export async function searchDocs(params: SearchDocsParams): Promise<SearchDocsResult> {
+export async function searchDocs(
+  params: SearchDocsParams,
+  deps?: SearchDocsDeps
+): Promise<SearchDocsResult> {
   const mode = params.mode ?? 'rrf2';
   const topK = params.topK ?? 6;
   const candidateK = mode === 'rrf2_rerank' ? Math.max(24, topK) : topK;
   const namespace = params.namespace ?? DEFAULT_READ_NAMESPACE;
-  const index = getKnowledgeIndex(namespace);
+  const transport = deps?.transport ?? createSdkSearchTransport(namespace);
+  const logger = deps?.logger ?? console;
 
   const filterClauses: Record<string, unknown> = {};
   if (params.examDomain) filterClauses.exam_domains = { $eq: params.examDomain };
@@ -235,9 +356,9 @@ export async function searchDocs(params: SearchDocsParams): Promise<SearchDocsRe
   }
 
   const runSearch = async (filter?: object) => {
-    return index.documents.search({
+    return transport.search({
       topK: candidateK,
-      scoreBy: scoreBy as unknown as Parameters<typeof index.documents.search>[0]['scoreBy'],
+      scoreBy,
       fusion: {
         type: 'rrf',
         rankConstant: 60,
@@ -252,11 +373,10 @@ export async function searchDocs(params: SearchDocsParams): Promise<SearchDocsRe
   let res = await runSearch(hasFilter ? filterClauses : undefined);
   let unscopedRetryUsed = false;
 
-  // Automatic unscoped retry on weak/empty filtered hits (Issue #10)
+  // Automatic unscoped retry when filtered hits < 2
   if (hasFilter && (res.matches?.length ?? 0) < 2) {
     const unscoped = await runSearch(undefined);
     unscopedRetryUsed = true;
-    // Merge filtered hits first, then unscoped hits deduped by _id
     const seen = new Set((res.matches ?? []).map((m) => m._id));
     const merged = [
       ...(res.matches ?? []),
@@ -276,9 +396,11 @@ export async function searchDocs(params: SearchDocsParams): Promise<SearchDocsRe
   if (mode === 'rrf2_rerank' && chunks.length > 1) {
     const r0 = performance.now();
     try {
-      const pc = getPineconeClient();
-      const reranked = await pc.inference.rerank({
-        model: 'bge-reranker-v2-m3',
+      if (!transport.rerank) {
+        throw new Error('Rerank transport is not configured');
+      }
+      const reranked = await transport.rerank({
+        model: PINECONE_RERANK_MODEL,
         query: params.query,
         documents: chunks.map((c) => ({ id: c.id, text: c.chunkText.slice(0, 2600) })),
         rankFields: ['text'],
@@ -294,12 +416,21 @@ export async function searchDocs(params: SearchDocsParams): Promise<SearchDocsRe
           reordered.push({ ...match, score: item.score });
         }
       }
-      if (reordered.length > 0) chunks = reordered;
+      if (reordered.length > 0) {
+        chunks = reordered;
+      } else {
+        chunks = chunks.slice(0, topK);
+      }
     } catch (err) {
       rerankMs = Math.round(performance.now() - r0);
       const msg = err instanceof Error ? err.message : String(err);
-      rerankFallbackReason = msg.includes('429') ? `429_rate_limit: ${msg}` : `rerank_error: ${msg}`;
-      console.warn('[pinecone] bge-reranker-v2-m3 fallback to raw RRF:', rerankFallbackReason);
+      rerankFallbackReason = isRateLimit429Error(err)
+        ? `429_rate_limit: ${msg}`
+        : `rerank_error: ${msg}`;
+      logger.warn(
+        `[pinecone] ${PINECONE_RERANK_MODEL} fallback to raw RRF:`,
+        rerankFallbackReason
+      );
       chunks = chunks.slice(0, topK);
     }
   } else {
@@ -315,16 +446,20 @@ export async function searchDocs(params: SearchDocsParams): Promise<SearchDocsRe
       if (c.chunkCount > 1) {
         if (c.chunkIndex > 0) {
           const prevId = `${c.sectionKey}#${String(c.chunkIndex - 1).padStart(3, '0')}`;
-          if (!existingIds.has(prevId)) neighborIds.push(prevId);
+          if (!existingIds.has(prevId) && !neighborIds.includes(prevId)) {
+            neighborIds.push(prevId);
+          }
         }
         if (c.chunkIndex + 1 < c.chunkCount) {
           const nextId = `${c.sectionKey}#${String(c.chunkIndex + 1).padStart(3, '0')}`;
-          if (!existingIds.has(nextId)) neighborIds.push(nextId);
+          if (!existingIds.has(nextId) && !neighborIds.includes(nextId)) {
+            neighborIds.push(nextId);
+          }
         }
       }
     }
     if (neighborIds.length > 0) {
-      const fetched = await index.documents.fetch({
+      const fetched = await transport.fetch({
         ids: neighborIds.slice(0, 4),
         includeFields: [...INCLUDE_FIELDS],
       });
