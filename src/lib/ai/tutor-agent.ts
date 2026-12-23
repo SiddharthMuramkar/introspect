@@ -152,10 +152,15 @@ export function sanitizeMessagesForPersistence(messages: UIMessage[]): UIMessage
           state === 'output-denied'
         ) {
           if (type === 'tool-emit_concept_check' || p.toolName === 'emit_concept_check') {
-            cleanParts.push({
+            const sanitizedPart: Record<string, unknown> = {
               ...p,
               input: stripConceptCheckSecrets(p.input),
-            } as unknown as UIMessage['parts'][number]);
+            };
+            if (typeof p.errorText === 'string') {
+              sanitizedPart.errorText =
+                'Invalid ConceptCheck parameters (details redacted server-side).';
+            }
+            cleanParts.push(sanitizedPart as unknown as UIMessage['parts'][number]);
           } else {
             cleanParts.push(part);
           }
@@ -1056,6 +1061,31 @@ export async function runTutorTurn(
                 input: stripConceptCheckSecrets(chunk.input),
               };
               writer.write(redactedChunk as Parameters<typeof writer.write>[0]);
+              continue;
+            }
+            if (
+              chunk.type === 'tool-input-error' &&
+              (chunk.toolName === 'emit_concept_check' ||
+                conceptCheckToolCallIds.has(chunk.toolCallId))
+            ) {
+              conceptCheckToolCallIds.add(chunk.toolCallId);
+              const redactedErrChunk = {
+                ...chunk,
+                input: stripConceptCheckSecrets(chunk.input),
+                errorText: 'Invalid ConceptCheck parameters (details redacted server-side).',
+              };
+              writer.write(redactedErrChunk as Parameters<typeof writer.write>[0]);
+              continue;
+            }
+            if (
+              chunk.type === 'tool-output-error' &&
+              conceptCheckToolCallIds.has(chunk.toolCallId)
+            ) {
+              const redactedErrChunk = {
+                ...chunk,
+                errorText: 'ConceptCheck tool execution error (details redacted server-side).',
+              };
+              writer.write(redactedErrChunk as Parameters<typeof writer.write>[0]);
               continue;
             }
 

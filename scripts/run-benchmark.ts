@@ -600,6 +600,8 @@ class ApiClient {
           toolCallId: String(chunk.toolCallId ?? ''),
           output: chunk.output,
         });
+      } else if (type === 'finish') {
+        streamDone = true;
       } else if (type === 'error') {
         streamErrors.push(String(chunk.errorText ?? 'unknown stream error'));
       }
@@ -607,12 +609,18 @@ class ApiClient {
 
     try {
       while (!streamDone) {
+        let idleTimer: ReturnType<typeof setTimeout> | null = null;
         const chunkRead = await Promise.race([
           reader.read(),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('SSE stream chunk idle timeout (35s)')), 35_000)
-          ),
-        ]);
+          new Promise<never>((_, reject) => {
+            idleTimer = setTimeout(
+              () => reject(new Error('SSE stream chunk idle timeout (35s)')),
+              35_000
+            );
+          }),
+        ]).finally(() => {
+          if (idleTimer) clearTimeout(idleTimer);
+        });
         const { done, value } = chunkRead;
         if (done) break;
         const decoded = decoder.decode(value, { stream: true });
