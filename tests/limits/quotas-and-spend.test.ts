@@ -1,0 +1,565 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
+import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
+import { runMigrations } from '@/lib/db/migrate';
+import {
+  LITHOSAI_BASE_MAX_PRICING,
+  MICROUSD_PER_USD,
+  computeLithosAttemptCostMicrousd,
+  computeWorstCaseAttemptReservation,
+} from '@/lib/limits/pricing';
+import {
+  DEFAULT_TUTOR_QUOTA_CONFIG,
+  setTutorQuotaConfigOverrideForTests,
+} from '@/lib/limits/quotas';
+import {
+  getAggregateSpendSummary,
+  reconcileRetainedSpendReservation,
+  reserveTutorAttemptBudget,
+  settleSpendReservation,
+} from '@/lib/limits/spend';
+import {
+  getPineconeRuUsageSummary,
+  recordPineconeRuUsage,
+  setPineconeRuConfigOverrideForTests,
+} from '@/lib/limits/pinecone-ru';
+import {
+  fetchCoreLessonSources,
+  searchDocs,
+  type PineconeSearchTransport,
+} from '@/lib/pinecone/client';
+import {
+  clearAlertSinks,
+  listOperationalAlerts,
+  registerAlertSink,
+  type OperationalAlertRecord,
+} from '@/lib/telemetry/alerts';
+import {
+  createFixedClock,
+  resetAllTestAdapters,
+  setServerClock,
+} from '@/lib/testing/adapters';
+import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+
+describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservations & Pinecone RU 95% Cap (Real Postgres)', () => {
+  let db: IsolatedTestDatabase;
+  const prevEnv = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
+  };
+
+  beforeAll(async () => {
+    db = await createIsolatedTestDatabase('t37_quotas');
+    process.env.DATABASE_URL = db.connectionString;
+    process.env.DATABASE_URL_UNPOOLED = db.connectionString;
+    await runMigrations({ connectionString: db.connectionString });
+  });
+
+  afterEach(async () => {
+    clearAlertSinks();
+    setTutorQuotaConfigOverrideForTests(null);
+    setPineconeRuConfigOverrideForTests(null);
+    resetAllTestAdapters();
+    // Clean reservation/RU/alert ledgers between tests for deterministic assertions
+    await dbQuery(`TRUNCATE spend_reservations, pinecone_ru_usage, operational_alerts RESTART IDENTITY CASCADE`);
+  });
+
+  afterAll(async () => {
+    clearAlertSinks();
+    setTutorQuotaConfigOverrideForTests(null);
+    setPineconeRuConfigOverrideForTests(null);
+    resetAllTestAdapters();
+    await closeDbPools();
+    process.env.DATABASE_URL = prevEnv.DATABASE_URL;
+    process.env.DATABASE_URL_UNPOOLED = prevEnv.DATABASE_URL_UNPOOLED;
+    await db.drop();
+  });
+
+  it('uses exact integer micro-USD Base max pricing with zero float drift and locked worst-case ceilings', () => {
+    expect(LITHOSAI_BASE_MAX_PRICING.modelId).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
+    expect(LITHOSAI_BASE_MAX_PRICING.lockedReasoningLevel).toBe('max');
+    expect(LITHOSAI_BASE_MAX_PRICING.lockedToolChoice).toBe('auto');
+
+    const worstCase = computeWorstCaseAttemptReservation();
+    expect(worstCase.reservedInputTokens).toBe(32_768);
+    expect(worstCase.reservedCompletionTokens).toBe(32_768);
+    // 32,768 * $0.50/1M = 16,384 microusd; 32,768 * $2.00/1M = 65,536 microusd => 81,920 microusd
+    expect(worstCase.reservedCostMicrousd).toBe(81_920);
+    expect(Number.isInteger(worstCase.reservedCostMicrousd)).toBe(true);
+
+    // Cached input discount verified with exact BigInt ceiling math
+    const uncachedCost = computeLithosAttemptCostMicrousd({
+      inputTokens: 10_000,
+      completionTokens: 1_000,
+      cachedTokens: 0,
+    });
+    const cachedCost = computeLithosAttemptCostMicrousd({
+      inputTokens: 10_000,
+      completionTokens: 1_000,
+      cachedTokens: 8_000,
+    });
+    expect(uncachedCost).toBe(5_000 + 2_000);
+    expect(cachedCost).toBe(1_000 + 800 + 2_000);
+    expect(cachedCost).toBeLessThan(uncachedCost);
+
+    // Default spec quotas match exactly
+    expect(DEFAULT_TUTOR_QUOTA_CONFIG.maxInFlightPerLearner).toBe(1);
+    expect(DEFAULT_TUTOR_QUOTA_CONFIG.maxStartsPerMinute).toBe(5);
+    expect(DEFAULT_TUTOR_QUOTA_CONFIG.maxLogicalTurnsPer24h).toBe(30);
+    expect(DEFAULT_TUTOR_QUOTA_CONFIG.maxCompletionTokensPer24h).toBe(250_000);
+    expect(DEFAULT_TUTOR_QUOTA_CONFIG.aggregateDailyCapMicrousd).toBe(10 * MICROUSD_PER_USD);
+    expect(DEFAULT_TUTOR_QUOTA_CONFIG.aggregateMonthlyCapMicrousd).toBe(200 * MICROUSD_PER_USD);
+  });
+
+  it('enforces 1 in-flight turn per learner with ZERO overshoot under 10 concurrent Promise.all reservations', async () => {
+    const clock = createFixedClock('2026-12-23T12:00:00.000Z');
+    setServerClock(clock);
+
+    const learner = await upsertLearnerByWorkOsUserId('wos_t37_inflight_race', 'inflight@example.com');
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, idx) =>
+        reserveTutorAttemptBudget({
+          learnerId: learner.id,
+          mode: 'lesson',
+          logicalTurnId: `lt_race_${idx}`,
+        })
+      )
+    );
+
+    const allowed = results.filter((r) => r.allowed);
+    const rejected = results.filter((r) => !r.allowed);
+
+    expect(allowed).toHaveLength(1);
+    expect(rejected).toHaveLength(9);
+    for (const r of rejected) {
+      if (!r.allowed) {
+        expect(r.reason).toBe('IN_FLIGHT_TURN_EXCEEDED');
+      }
+    }
+
+    // Verify exactly 1 reserved row in Postgres
+    const rows = await dbQuery<{ status: string }>(
+      `SELECT status FROM spend_reservations WHERE learner_id = $1`,
+      [learner.id]
+    );
+    expect(rows.rows).toHaveLength(1);
+    expect(rows.rows[0].status).toBe('reserved');
+
+    // Once settled, a subsequent reservation succeeds immediately
+    if (allowed[0].allowed) {
+      await settleSpendReservation({
+        reservationId: allowed[0].reservation.id,
+        outcome: {
+          status: 'settled',
+          actualCompletionTokens: 120,
+          actualCostMicrousd: 500,
+        },
+      });
+    }
+
+    const afterSettle = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'lesson',
+      logicalTurnId: 'lt_after_settle',
+    });
+    expect(afterSettle.allowed).toBe(true);
+  });
+
+  it('enforces $10/day & $200/month aggregate spend caps with ZERO overshoot under 10 concurrent learners (deadlock-free)', async () => {
+    const clock = createFixedClock('2026-12-23T12:00:00.000Z');
+    setServerClock(clock);
+
+    // Create 10 distinct learners racing concurrently against the global spend_ledger_locks mutex
+    const learners = await Promise.all(
+      Array.from({ length: 10 }, (_, idx) =>
+        upsertLearnerByWorkOsUserId(`wos_t37_daily_race_${idx}`, `daily_${idx}@example.com`)
+      )
+    );
+
+    const sinkAlerts: OperationalAlertRecord[] = [];
+    registerAlertSink((a) => {
+      sinkAlerts.push(a);
+    });
+
+    // Each worst-case attempt reserves $3.00 (3_000_000 microusd) against the real $10.00/day cap:
+    // Exactly 3 ($9.00 <= $10.00) MUST succeed and 7 MUST be rejected ($12.00 > $10.00)!
+    const raceResults = await Promise.all(
+      learners.map((learner, idx) =>
+        reserveTutorAttemptBudget({
+          learnerId: learner.id,
+          mode: 'lesson',
+          logicalTurnId: `lt_agg_daily_${idx}`,
+          reservedCostMicrousd: 3_000_000,
+          reservedCompletionTokens: 10_000,
+        })
+      )
+    );
+
+    const allowed = raceResults.filter((r) => r.allowed);
+    const rejected = raceResults.filter((r) => !r.allowed);
+
+    expect(allowed).toHaveLength(3);
+    expect(rejected).toHaveLength(7);
+    for (const r of rejected) {
+      if (!r.allowed) {
+        expect(r.reason).toBe('AGGREGATE_DAILY_SPEND_CAP_REACHED');
+        expect(r.retryAfterSeconds).toBeGreaterThan(0);
+      }
+    }
+
+    const summary = await getAggregateSpendSummary();
+    expect(summary.dailyMicrousd).toBe(9_000_000);
+    expect(summary.dailyMicrousd).toBeLessThanOrEqual(10_000_000);
+    expect(summary.monthlyMicrousd).toBe(9_000_000);
+
+    // At $9/$10 (90%), BOTH spend_70 (warning) and spend_90 (critical) alerts MUST have fired!
+    const kinds = new Set(sinkAlerts.map((a) => a.alertKind));
+    expect(kinds.has('spend_70')).toBe(true);
+    expect(kinds.has('spend_90')).toBe(true);
+
+    // Settle all 3 reservations to actual $3.00 each so they stay recorded as spent
+    for (const r of allowed) {
+      if (r.allowed) {
+        await settleSpendReservation({
+          reservationId: r.reservation.id,
+          outcome: {
+            status: 'settled',
+            actualCompletionTokens: 1_000,
+            actualCostMicrousd: 3_000_000,
+          },
+        });
+      }
+    }
+
+    // Advance ServerClock to next UTC day (+24h): $10/day resets while $200/month accumulates!
+    clock.advanceMs(24 * 60 * 60 * 1000);
+    const nextDaySummary = await getAggregateSpendSummary();
+    expect(nextDaySummary.dailyMicrousd).toBe(0);
+    expect(nextDaySummary.monthlyMicrousd).toBe(9_000_000);
+
+    // Now race 8 learners against the $200/month cap (already $9 spent this month; cap $15/month -> only 2 x $3 = $6 fit!)
+    const monthlyRace = await Promise.all(
+      learners.slice(0, 8).map((learner, idx) =>
+        reserveTutorAttemptBudget({
+          learnerId: learner.id,
+          mode: 'debrief',
+          logicalTurnId: `lt_agg_month_${idx}`,
+          reservedCostMicrousd: 3_000_000,
+          reservedCompletionTokens: 10_000,
+          config: {
+            aggregateDailyCapMicrousd: 10_000_000,
+            aggregateMonthlyCapMicrousd: 15_000_000,
+          },
+        })
+      )
+    );
+
+    const monthlyAllowed = monthlyRace.filter((r) => r.allowed);
+    const monthlyRejected = monthlyRace.filter((r) => !r.allowed);
+    expect(monthlyAllowed).toHaveLength(2);
+    expect(monthlyRejected).toHaveLength(6);
+    for (const r of monthlyRejected) {
+      if (!r.allowed) {
+        expect(r.reason).toBe('AGGREGATE_MONTHLY_SPEND_CAP_REACHED');
+      }
+    }
+
+    const monthEndSummary = await getAggregateSpendSummary({
+      config: { aggregateMonthlyCapMicrousd: 15_000_000 },
+    });
+    expect(monthEndSummary.monthlyMicrousd).toBe(15_000_000);
+
+    // Advance ServerClock into next calendar month (2027-01-01): monthly cap resets cleanly!
+    clock.set('2027-01-01T00:05:00.000Z');
+    const janSummary = await getAggregateSpendSummary();
+    expect(janSummary.monthlyMicrousd).toBe(0);
+    expect(janSummary.dailyMicrousd).toBe(0);
+  });
+
+  it('enforces 5 starts/min, 30 logical turns/24h (without double-counting retries), 250k completion tokens/24h, settlement release, ceiling retention, and rolling clock expiry', async () => {
+    const clock = createFixedClock('2026-12-23T08:00:00.000Z');
+    setServerClock(clock);
+
+    const learner = await upsertLearnerByWorkOsUserId('wos_t37_rolling', 'rolling@example.com');
+
+    // 1. 5 starts per rolling 60s (using concurrency race with maxInFlight raised to test starts/min atomicity!)
+    const startRace = await Promise.all(
+      Array.from({ length: 8 }, (_, idx) =>
+        reserveTutorAttemptBudget({
+          learnerId: learner.id,
+          mode: 'lesson',
+          logicalTurnId: `lt_min_${idx}`,
+          reservedCompletionTokens: 1_000,
+          reservedCostMicrousd: 10_000,
+          config: { maxInFlightPerLearner: 10 },
+        })
+      )
+    );
+
+    const allowedMin = startRace.filter((r) => r.allowed);
+    const rejectedMin = startRace.filter((r) => !r.allowed);
+    expect(allowedMin).toHaveLength(5);
+    expect(rejectedMin).toHaveLength(3);
+    for (const r of rejectedMin) {
+      if (!r.allowed) expect(r.reason).toBe('STARTS_PER_MINUTE_EXCEEDED');
+    }
+
+    // Settle all 5 to low actual tokens
+    for (const r of allowedMin) {
+      if (r.allowed) {
+        await settleSpendReservation({
+          reservationId: r.reservation.id,
+          outcome: {
+            status: 'settled',
+            actualCompletionTokens: 100,
+            actualCostMicrousd: 500,
+          },
+        });
+      }
+    }
+
+    // Pre-output retry on an EXISTING logicalTurnId from that minute MUST NOT double-count starts/min!
+    const existingLogicalTurnId = allowedMin[0].allowed ? allowedMin[0].reservation.logicalTurnId : '';
+    const retryWithinMin = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'lesson',
+      logicalTurnId: existingLogicalTurnId,
+      attemptNumber: 2,
+      reservedCompletionTokens: 1_000,
+      reservedCostMicrousd: 10_000,
+    });
+    expect(retryWithinMin.allowed).toBe(true);
+    if (retryWithinMin.allowed) {
+      await settleSpendReservation({
+        reservationId: retryWithinMin.reservation.id,
+        outcome: { status: 'settled', actualCompletionTokens: 100, actualCostMicrousd: 500 },
+      });
+    }
+
+    // Advance ServerClock +61s -> rolling 60s window expires, starts succeed again!
+    clock.advanceMs(61_000);
+
+    // 2. Reach exactly 30 distinct logical turns in rolling 24h (already have 5, add 25 more across 5 minutes)
+    let lastLogicalTurnId = '';
+    for (let i = 5; i < 30; i += 1) {
+      if (i % 5 === 0) clock.advanceMs(61_000);
+      lastLogicalTurnId = `lt_24h_${i}`;
+      const res = await reserveTutorAttemptBudget({
+        learnerId: learner.id,
+        mode: 'drill',
+        logicalTurnId: lastLogicalTurnId,
+        reservedCompletionTokens: 500,
+        reservedCostMicrousd: 5_000,
+      });
+      expect(res.allowed).toBe(true);
+      if (res.allowed) {
+        await settleSpendReservation({
+          reservationId: res.reservation.id,
+          outcome: { status: 'settled', actualCompletionTokens: 100, actualCostMicrousd: 500 },
+        });
+      }
+    }
+
+    clock.advanceMs(61_000);
+
+    // 31st distinct logical turn MUST be rejected with DAILY_LOGICAL_TURNS_EXCEEDED!
+    const turn31 = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'lesson',
+      logicalTurnId: 'lt_24h_31_blocked',
+      reservedCompletionTokens: 500,
+      reservedCostMicrousd: 5_000,
+    });
+    expect(turn31.allowed).toBe(false);
+    if (!turn31.allowed) {
+      expect(turn31.reason).toBe('DAILY_LOGICAL_TURNS_EXCEEDED');
+    }
+
+    // Pre-output retry on the 30th logical turn (`attemptNumber: 2`, same `logicalTurnId`) MUST STILL SUCCEED!
+    const retryTurn30 = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'drill',
+      logicalTurnId: lastLogicalTurnId,
+      attemptNumber: 2,
+      reservedCompletionTokens: 500,
+      reservedCostMicrousd: 5_000,
+    });
+    expect(retryTurn30.allowed).toBe(true);
+    if (retryTurn30.allowed) {
+      // Aborted before send -> 'released' frees tokens & cost completely!
+      await settleSpendReservation({
+        reservationId: retryTurn30.reservation.id,
+        outcome: { status: 'released' },
+      });
+    }
+
+    // Advance clock +24h+1s -> rolling 24h turn window expires cleanly!
+    clock.advanceMs(24 * 60 * 60 * 1000 + 1_000);
+
+    // 3. Test 250,000 completion tokens / 24h + ceiling_retained + settlement excess release!
+    // 7 attempts * 32,768 = 229,376 tokens; 8th would be 262,144 > 250,000 -> MUST reject!
+    const retainedIds: string[] = [];
+    for (let i = 0; i < 7; i += 1) {
+      if (i === 5) clock.advanceMs(61_000);
+      const res = await reserveTutorAttemptBudget({
+        learnerId: learner.id,
+        mode: 'lesson',
+        logicalTurnId: `lt_tok_${i}`,
+        // Default 32,768 completion tokens
+      });
+      expect(res.allowed).toBe(true);
+      if (res.allowed) {
+        // Provider died with UNKNOWN usage -> retain full 32,768 ceiling!
+        await settleSpendReservation({
+          reservationId: res.reservation.id,
+          outcome: { status: 'ceiling_retained' },
+        });
+        retainedIds.push(res.reservation.id);
+      }
+    }
+
+    clock.advanceMs(61_000);
+    // 8th attempt wants 32,768 tokens -> 229,376 + 32,768 = 262,144 > 250,000 -> REJECTED!
+    const tokenBlocked = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'lesson',
+      logicalTurnId: 'lt_tok_8_blocked',
+    });
+    expect(tokenBlocked.allowed).toBe(false);
+    if (!tokenBlocked.allowed) {
+      expect(tokenBlocked.reason).toBe('DAILY_COMPLETION_TOKENS_EXCEEDED');
+    }
+
+    // Reconcile ONE retained reservation down from 32,768 -> 200 actual tokens: frees 32,568 tokens!
+    const reconciled = await reconcileRetainedSpendReservation({
+      reservationId: retainedIds[0],
+      actualCompletionTokens: 200,
+      actualCostMicrousd: 1_000,
+    });
+    expect(reconciled.updated).toBe(true);
+    expect(reconciled.reservation?.status).toBe('settled');
+
+    // Now 8th attempt fits (196,808 + 32,768 = 229,576 <= 250,000) and SUCCEEDS!
+    const tokenAfterReconcile = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'lesson',
+      logicalTurnId: 'lt_tok_8_after_reconcile',
+    });
+    expect(tokenAfterReconcile.allowed).toBe(true);
+  });
+
+  it('tracks Pinecone RU alerts at 70%/90% and caps discretionary search_docs at 95% while NEVER blocking deterministic preloads', async () => {
+    const clock = createFixedClock('2026-12-23T10:00:00.000Z');
+    setServerClock(clock);
+    const pool = await getDbPool();
+
+    const firedAlerts: OperationalAlertRecord[] = [];
+    registerAlertSink((a) => {
+      firedAlerts.push(a);
+    });
+
+    const ruConfig = { monthlyRuBudget: 100 };
+
+    // Consume 70 RU (70%) -> pinecone_ru_70 warning fires
+    await recordPineconeRuUsage({
+      operation: 'search_docs',
+      discretionary: true,
+      ruUnits: 70,
+      config: ruConfig,
+      pool,
+    });
+    expect(firedAlerts.map((a) => a.alertKind)).toContain('pinecone_ru_70');
+    expect(firedAlerts.map((a) => a.alertKind)).not.toContain('pinecone_ru_90');
+
+    // Consume +20 RU -> 90 RU (90%) -> pinecone_ru_90 critical fires
+    await recordPineconeRuUsage({
+      operation: 'search_docs',
+      discretionary: true,
+      ruUnits: 20,
+      config: ruConfig,
+      pool,
+    });
+    expect(firedAlerts.map((a) => a.alertKind)).toContain('pinecone_ru_90');
+
+    // Consume +5 RU -> 95 RU (95%) -> pinecone_ru_95_cap critical fires
+    await recordPineconeRuUsage({
+      operation: 'search_docs',
+      discretionary: true,
+      ruUnits: 5,
+      config: ruConfig,
+      pool,
+    });
+    expect(firedAlerts.map((a) => a.alertKind)).toContain('pinecone_ru_95_cap');
+
+    const searchSpy = vi.fn();
+    const transport: PineconeSearchTransport = {
+      async search(req) {
+        searchSpy(req);
+        return { namespace: 'ns-test', matches: [] };
+      },
+      async fetch() {
+        return {
+          namespace: 'ns-test',
+          documents: {
+            'agent-sdk/hooks#pretooluse#000': {
+              chunk_text: 'PreToolUse hooks enforce deterministic denials.',
+              heading_path: 'Hooks > PreToolUse',
+              section_key: 'agent-sdk/hooks#pretooluse',
+              doc_slug: 'agent-sdk/hooks',
+              source_portal: 'platform.claude.com',
+              exam_domains: ['d1'],
+              task_statements: ['1.5'],
+              product_area: 'agent-sdk',
+              scope_status: 'core',
+              symbols: ['PreToolUse'],
+              citation_url: 'https://platform.claude.com/docs/en/agent-sdk/hooks#pretooluse',
+              doc_title: 'Agent SDK Hooks',
+              doc_version: '2026-12',
+              chunk_index: 0,
+              chunk_count: 1,
+            },
+          },
+        };
+      },
+    };
+
+    // Discretionary searchDocs MUST be capped cleanly WITHOUT calling transport.search!
+    const cappedSearch = await searchDocs(
+      { query: 'PreToolUse permissionDecision', namespace: 'ns-test' },
+      {
+        transport,
+        ruTracking: { enabled: true, pool, config: ruConfig, now: clock.now() },
+      }
+    );
+    expect(searchSpy).not.toHaveBeenCalled();
+    expect(cappedSearch.degraded).toBe(true);
+    expect(cappedSearch.degradationReason).toBe('pinecone_ru_capped');
+    expect(cappedSearch.degradationMessage).toMatch(/95%|saved evidence|unavailable/i);
+    expect(cappedSearch.chunks).toEqual([]);
+
+    // Deterministic preload (`fetchCoreLessonSources`) MUST NEVER be blocked by the 95% cap!
+    const preloaded = await fetchCoreLessonSources(
+      [{ type: 'section', sectionKey: 'agent-sdk/hooks#pretooluse' }],
+      {
+        namespace: 'ns-test',
+        transport,
+        ruTracking: { enabled: true, pool, config: ruConfig, now: clock.now() },
+      }
+    );
+    expect(preloaded.chunks).toHaveLength(1);
+    expect(preloaded.chunks[0].sectionKey).toBe('agent-sdk/hooks#pretooluse');
+
+    // Preload still recorded its RU (95 + 4 = 99 RU)
+    const ruSummary = await getPineconeRuUsageSummary({ pool, config: ruConfig, now: clock.now() });
+    expect(ruSummary.monthlyRu).toBe(99);
+    expect(ruSummary.discretionaryCapActive).toBe(true);
+
+    // Confirm all 3 alert rows persisted cleanly in Postgres
+    const persistedAlerts = await listOperationalAlerts({ pool });
+    const persistedKinds = new Set(persistedAlerts.map((a) => a.alertKind));
+    expect(persistedKinds.has('pinecone_ru_70')).toBe(true);
+    expect(persistedKinds.has('pinecone_ru_90')).toBe(true);
+    expect(persistedKinds.has('pinecone_ru_95_cap')).toBe(true);
+  });
+});
