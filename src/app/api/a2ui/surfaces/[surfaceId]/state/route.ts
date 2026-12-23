@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireLearner } from '@/lib/auth/session';
+import { resolveAuthenticatedLearner } from '@/lib/auth/session';
 import type {
   PersistedSurfaceDTO,
   SurfaceStatePatchResponse,
@@ -37,7 +37,7 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ surfaceId: string }> }
 ) {
-  const learner = await requireLearner(request);
+  const learner = await resolveAuthenticatedLearner(request);
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -64,7 +64,7 @@ export async function PATCH(
 
   const { sessionId, expectedRevision, draftPatch } = parsed.data;
 
-  const session = await getSessionForUser(sessionId, learner.userId);
+  const session = await getSessionForUser(sessionId, learner.learnerId);
   if (!session) {
     return NextResponse.json({ error: 'Session not found' }, { status: 404 });
   }

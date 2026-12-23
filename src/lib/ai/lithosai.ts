@@ -1,13 +1,14 @@
 import { OpenAICompatibleChatLanguageModel } from '@ai-sdk/openai-compatible';
 import { z } from 'zod';
-import type { ReasoningEffort } from '@/lib/contracts';
+import { getLithosAdapter } from '@/lib/testing/adapters';
 
-export const LITHOSAI_MODELS = {
-  base: 'deepseek-ai/DeepSeek-V4.1-Flash',
-  fast: 'deepseek-ai/DeepSeek-V4.1-Flash-fast',
-} as const;
-
-export type LithosModelVariant = keyof typeof LITHOSAI_MODELS;
+/**
+ * Permanently locked production Tutor inference policy (ADR-0006).
+ * Zero runtime, API, UI, session, or degradation overrides are permitted.
+ */
+export const LITHOSAI_MODEL_ID = 'deepseek-ai/DeepSeek-V4.1-Flash' as const;
+export const LITHOSAI_REASONING_EFFORT = 'max' as const;
+export const LITHOSAI_TOOL_CHOICE = 'auto' as const;
 
 export interface LithosTraceCapture {
   traceresponse: string | null;
@@ -29,7 +30,7 @@ export function createLithosTraceCapture(): LithosTraceCapture {
  * Union error schema matching BOTH:
  * 1) Standard OpenAI nested `{ error: { message, type?, code? } }`
  * 2) LithosAI flat 400 `{ detail?, message?, error?: string }`
- * Note: Every branch requires an error/detail/message key so valid SSE chunks never match.
+ * Every branch requires an error/detail/message key so valid SSE chunks never match.
  */
 const openAiNestedErrorSchema = z.object({
   error: z.object({
@@ -69,7 +70,7 @@ export const lithosErrorSchema = z.union([
   lithosFlatStringErrorSchema,
 ]);
 
-type LithosErrorPayload = z.infer<typeof lithosErrorSchema>;
+export type LithosErrorPayload = z.infer<typeof lithosErrorSchema>;
 
 function formatLithosError(data: LithosErrorPayload): string {
   if ('error' in data && data.error && typeof data.error === 'object' && 'message' in data.error) {
@@ -93,37 +94,40 @@ export const lithosErrorStructure = {
   errorToMessage: formatLithosError,
 };
 
-export function getLithosProviderOptions(reasoningEffort: ReasoningEffort) {
+export function getLithosProviderOptions() {
   return {
     lithosai: {
-      reasoningEffort,
+      reasoningEffort: LITHOSAI_REASONING_EFFORT,
     },
-  };
+  } as const;
 }
 
 /**
- * Instantiates OpenAICompatibleChatLanguageModel directly (NOT createOpenAICompatible, per Issue #7)
- * so LithosAI flat 400 error payloads, reasoning_effort body serialization, and W3C traceresponse
- * capture work deterministically on every request.
+ * Instantiates OpenAICompatibleChatLanguageModel directly (never createOpenAICompatible)
+ * so LithosAI flat 400 error payloads, locked Base 1214 / reasoning_effort="max" /
+ * tool_choice="auto" body serialization, structured outputs, usage streaming, and W3C
+ * traceresponse capture work deterministically on every request with zero overrides.
  */
 export function createLithosChatModel(options?: {
-  variant?: LithosModelVariant;
-  reasoningEffort?: ReasoningEffort;
   traceCapture?: LithosTraceCapture;
 }): {
   model: OpenAICompatibleChatLanguageModel;
-  modelId: string;
+  modelId: typeof LITHOSAI_MODEL_ID;
   traceCapture: LithosTraceCapture;
 } {
-  const variant = options?.variant ?? 'base';
-  const modelId = LITHOSAI_MODELS[variant];
-  const baseUrl = (process.env.LITHOSAI_BASE_URL || 'https://api.lithosai.cloud/v1').replace(/\/+$/, '');
+  const testAdapter = getLithosAdapter();
+  const baseUrl = (
+    testAdapter?.baseUrl ||
+    process.env.LITHOSAI_BASE_URL ||
+    'https://api.lithosai.cloud/v1'
+  ).replace(/\/+$/, '');
   const traceCapture = options?.traceCapture ?? createLithosTraceCapture();
+  const transportFetch = testAdapter?.fetch ?? fetch;
 
   const customFetch: typeof fetch = async (input, init) => {
     const t0 = performance.now();
     traceCapture.requestCount += 1;
-    const response = await fetch(input, init);
+    const response = await transportFetch(input, init);
     const headerMs = Math.round(performance.now() - t0);
     if (traceCapture.firstResponseHeaderMs === null) {
       traceCapture.firstResponseHeaderMs = headerMs;
@@ -139,11 +143,11 @@ export function createLithosChatModel(options?: {
     return response;
   };
 
-  const model = new OpenAICompatibleChatLanguageModel(modelId, {
+  const model = new OpenAICompatibleChatLanguageModel(LITHOSAI_MODEL_ID, {
     provider: 'lithosai.chat',
     url: ({ path }) => `${baseUrl}${path}`,
     headers: () => {
-      const apiKey = process.env.LITHOSAI_API_KEY;
+      const apiKey = testAdapter?.apiKey ?? process.env.LITHOSAI_API_KEY;
       if (!apiKey) {
         throw new Error('LITHOSAI_API_KEY is not set');
       }
@@ -156,16 +160,17 @@ export function createLithosChatModel(options?: {
     errorStructure: lithosErrorStructure,
     fetch: customFetch,
     transformRequestBody: (args) => {
-      // Guarantee reasoning_effort is explicitly serialized in the JSON request body
-      if (args.reasoning_effort === undefined && options?.reasoningEffort) {
-        return {
-          ...args,
-          reasoning_effort: options.reasoningEffort,
-        };
-      }
-      return args;
+      const next: Record<string, unknown> = { ...args };
+      delete next.reasoningEffort;
+      delete next.modelVariant;
+      delete next.variant;
+      // Permanently enforce Base 1214, max reasoning effort, and auto tool choice
+      next.model = LITHOSAI_MODEL_ID;
+      next.reasoning_effort = LITHOSAI_REASONING_EFFORT;
+      next.tool_choice = LITHOSAI_TOOL_CHOICE;
+      return next;
     },
   });
 
-  return { model, modelId, traceCapture };
+  return { model, modelId: LITHOSAI_MODEL_ID, traceCapture };
 }

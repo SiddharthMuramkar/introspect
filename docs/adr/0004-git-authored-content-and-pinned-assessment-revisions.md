@@ -1,0 +1,16 @@
+# Git-Authored Content Releases, Coupled Neon-Pinecone Pointer, and Pinned Assessment Revisions
+
+In v1, all authored **Course** content (38 **Lessons**, authored A2UI **Interactive Widget** assets, 22 **Topic Tests**, and 4 fixed **Mock Exams** across 16 **Scenarios**) is authored as typed YAML files in Git under `content/`, validated in CI and pre-publish gates with exact-revision approval hashes (`content_sha256` covering both content and referenced widget assets), and published idempotently to **Neon** Postgres via CLI rather than edited through a Neon Admin CMS. One atomic **Neon** active-release pointer selects both `content_release_id` and the exact versioned `pinecone_namespace` in a single Postgres transaction, while every **Topic Test** and **Mock Exam** attempt pins to its starting revision and semantic item replacements allocate new immutable `item_id`s under stable `slot_id`s (`ADR-0003`).
+
+## Considered Options
+
+- **Neon-first Admin CMS UI or hybrid seed-then-edit:** Offers browser-based editing, but adds a full CRUD/auth/publishing surface to build and secure in v1, weakens PR diff review and deterministic compiler/QA gates, and risks split-brain drift between Git and Postgres.
+- **Mutating graded items or answer keys in place:** Minimizes versioning tables, but silently alters historical **Mock Exam** scores, invalidates persisted **Debrief** transcripts, and can destabilize active in-progress attempts.
+- **Two-phase cutover (Pinecone `cca-f-knowledge-live` alias swap followed by Neon release activation):** Risks a split-brain window between two independent network calls where live **Lessons** or **Debriefs** query a namespace missing newly referenced `section_key`s (or vice versa).
+
+## Consequences
+
+- Draft PRs run deterministic schema, production A2UI compilation (`RendererState.commit` against `https://introspect.app/catalogs/ccaf/v1/catalog.json`), deterministic RPC dry-runs, and `ConceptCheck` key/rationale-stripping checks before human approval; publishing hard-blocks until release-manifest counts, exact-revision `content_sha256` approvals, documented human adjudication (near-duplicate similarity, §17 scope-scanner flags, blind-solve disagreements), and paired `(content_release_id, pinecone_namespace)` citation/golden-eval checks all pass.
+- Runtime **Tutor** turns resolve Neon's active `(content_release_id, pinecone_namespace)` pair once per turn and query that exact Pinecone namespace (`ADR-0002`); resumed **Lessons** and **Debriefs** render historical `[n]` citations from saved Neon evidence while routing new `search_docs` queries to the active namespace; prior `(content_release_id, pinecone_namespace)` pairs remain retained through the rollback window and until in-flight reads finish for one-transaction rollback.
+- Every graded attempt pins to its starting `content_release_id`, grades against opaque non-hinting `option_id`s with answer keys and rationales strictly server-side, and preserves historical scores, rationales, and **Debriefs** across content refreshes.
+- **Neon** schema design must model versioned content releases, the atomic `(content_release_id, pinecone_namespace)` active pointer, immutable versioned `item_id`s with `supersedes.reason` metadata, stable `slot_id`s, and per-attempt revision pinning.

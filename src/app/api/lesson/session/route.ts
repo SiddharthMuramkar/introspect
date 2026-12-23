@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireLearner, type AuthenticatedLearner } from '@/lib/auth/session';
+import { resolveAuthenticatedLearner, type AuthenticatedLearner } from '@/lib/auth/session';
 import {
   LESSON_ID,
   LESSON_TITLE,
@@ -13,26 +13,26 @@ import {
   loadSessionBundle,
   logTelemetry,
   markSessionPreloaded,
-  updateSessionReasoningEffort,
   upsertCitations,
   type SessionRow,
 } from '@/lib/db/store';
 import { CORE_LESSON_SOURCE_REFS } from '@/lib/lesson/lesson-1-3-blueprint';
-import { fetchCoreLessonSources } from '@/lib/pinecone/client';
+import { fetchLessonSources } from '@/lib/testing/adapters';
 
 export const dynamic = 'force-dynamic';
 
-const PostSessionSchema = z.object({
-  action: z.enum(['reset', 'set_effort']),
-  sessionId: z.string().min(1).max(120).optional(),
-  reasoningEffort: z.enum(['low', 'none']).optional(),
-});
+const PostSessionSchema = z
+  .object({
+    action: z.enum(['reset']),
+    sessionId: z.string().min(1).max(120).optional(),
+  })
+  .strict();
 
 async function ensureSessionPreloaded(session: SessionRow): Promise<number | undefined> {
   if (session.preloadedAt) return undefined;
 
   const region = process.env.VERCEL_REGION || 'local';
-  const preloadRes = await fetchCoreLessonSources(CORE_LESSON_SOURCE_REFS, {
+  const preloadRes = await fetchLessonSources(CORE_LESSON_SOURCE_REFS, {
     maxChunks: 16,
   });
 
@@ -63,17 +63,17 @@ async function buildSessionStateResponse(
   learner: AuthenticatedLearner,
   preloadPineconeMs?: number
 ): Promise<SessionStateResponse | null> {
-  const bundle = await loadSessionBundle(sessionId, learner.userId);
+  const bundle = await loadSessionBundle(sessionId, learner.learnerId);
   if (!bundle) return null;
 
   return {
     sessionId: bundle.session.id,
     lessonId: bundle.session.lessonId,
     lessonTitle: LESSON_TITLE,
-    userId: learner.userId,
+    learnerId: learner.learnerId,
+    workosUserId: learner.workosUserId,
     userEmail: learner.email,
     phase: bundle.session.phase,
-    reasoningEffort: bundle.session.reasoningEffort,
     activeTurnId: bundle.session.activeTurnId,
     messages: bundle.messages,
     surfaces: bundle.surfaces,
@@ -85,7 +85,7 @@ async function buildSessionStateResponse(
 }
 
 export async function GET(request: Request) {
-  const learner = await requireLearner(request);
+  const learner = await resolveAuthenticatedLearner(request);
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -96,12 +96,12 @@ export async function GET(request: Request) {
 
     let session: SessionRow | null = null;
     if (requestedSessionId) {
-      session = await getSessionForUser(requestedSessionId, learner.userId);
+      session = await getSessionForUser(requestedSessionId, learner.learnerId);
       if (!session) {
         return NextResponse.json({ error: 'Session not found' }, { status: 404 });
       }
     } else {
-      const resolved = await getOrCreateActiveSession(learner.userId, LESSON_ID);
+      const resolved = await getOrCreateActiveSession(learner.learnerId, LESSON_ID);
       session = resolved.session;
     }
 
@@ -122,7 +122,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const learner = await requireLearner(request);
+  const learner = await resolveAuthenticatedLearner(request);
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -142,50 +142,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const { action, sessionId, reasoningEffort } = parsed.data;
-
   try {
-    if (action === 'reset') {
-      const fresh = await createFreshSession(
-        learner.userId,
-        LESSON_ID,
-        reasoningEffort ?? 'none'
-      );
-      const preloadPineconeMs = await ensureSessionPreloaded(fresh);
-      const payload = await buildSessionStateResponse(fresh.id, learner, preloadPineconeMs);
-      if (!payload) {
-        return NextResponse.json({ error: 'Failed to initialize fresh session' }, { status: 500 });
-      }
-      return NextResponse.json(payload);
-    }
-
-    // action === 'set_effort'
-    if (!reasoningEffort) {
-      return NextResponse.json(
-        { error: 'reasoningEffort ("low" | "none") is required for set_effort' },
-        { status: 400 }
-      );
-    }
-
-    let targetSessionId = sessionId;
-    if (!targetSessionId) {
-      const active = await getOrCreateActiveSession(learner.userId, LESSON_ID);
-      targetSessionId = active.session.id;
-      await ensureSessionPreloaded(active.session);
-    }
-
-    const updated = await updateSessionReasoningEffort(
-      targetSessionId,
-      learner.userId,
-      reasoningEffort
-    );
-    if (!updated) {
-      return NextResponse.json({ error: 'Session not found' }, { status: 404 });
-    }
-
-    const payload = await buildSessionStateResponse(updated.id, learner);
+    const fresh = await createFreshSession(learner.learnerId, LESSON_ID);
+    const preloadPineconeMs = await ensureSessionPreloaded(fresh);
+    const payload = await buildSessionStateResponse(fresh.id, learner, preloadPineconeMs);
     if (!payload) {
-      return NextResponse.json({ error: 'Failed to load session' }, { status: 500 });
+      return NextResponse.json({ error: 'Failed to initialize fresh session' }, { status: 500 });
     }
     return NextResponse.json(payload);
   } catch (err) {
@@ -198,13 +160,13 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const learner = await requireLearner(request);
+  const learner = await resolveAuthenticatedLearner(request);
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
-    const fresh = await createFreshSession(learner.userId, LESSON_ID, 'low');
+    const fresh = await createFreshSession(learner.learnerId, LESSON_ID);
     const preloadPineconeMs = await ensureSessionPreloaded(fresh);
     const payload = await buildSessionStateResponse(fresh.id, learner, preloadPineconeMs);
     if (!payload) {

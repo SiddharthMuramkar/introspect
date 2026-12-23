@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Component, type ErrorInfo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, type ErrorInfo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { A2uiSurface, type ReactCatalogComponent } from '@a2ui/react';
 import {
   basicCatalog,
@@ -14,9 +14,9 @@ import {
   type SurfaceModel,
 } from '@a2ui/web_core/v1_0';
 import { marked } from 'marked';
-import { AlertTriangle, MessageSquare, RotateCcw } from 'lucide-react';
 import type { PersistedSurfaceDTO, WidgetActionEvent } from '@/lib/contracts';
-import { getCcafReactCatalog, useWidgetCallbacks } from './ccaf-catalog-react';
+import { getCcafReactCatalog } from './ccaf-catalog-react';
+import { isRecord, useWidgetCallbacks } from './widgets/shared';
 
 let stylesInitialized = false;
 let markdownInitialized = false;
@@ -61,8 +61,35 @@ function ensureA2uiRuntimeSetup() {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+/** Stands in for a widget that could not be loaded, or that crashed while rendering. */
+function WidgetProblem({
+  detail,
+  onReload,
+  onContinueInChat,
+}: {
+  detail: string;
+  onReload: () => void;
+  onContinueInChat?: () => void;
+}) {
+  return (
+    <div role="alert" className="border-l-2 border-bad pl-4 text-ui">
+      <p>This exercise didn’t load. Anything you entered is still saved.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <button type="button" onClick={onReload} className="btn-secondary">
+          Reload
+        </button>
+        {onContinueInChat && (
+          <button type="button" onClick={onContinueInChat} className="btn-quiet">
+            Continue in chat
+          </button>
+        )}
+      </div>
+      <details className="mt-3 text-note text-ink-faint">
+        <summary>Details</summary>
+        <p className="mt-1 break-words">{detail}</p>
+      </details>
+    </div>
+  );
 }
 
 interface ErrorBoundaryProps {
@@ -96,40 +123,14 @@ class A2uiErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState
   render() {
     if (this.state.error) {
       return (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 text-slate-100">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-            <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-rose-200">
-                Widget failed to render cleanly
-              </div>
-              <p className="mt-1 text-xs text-rose-300/90">{this.state.error.message}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    this.setState({ error: null });
-                    this.props.onReload();
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-slate-700"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reload widget
-                </button>
-                {this.props.onContinueInChat && (
-                  <button
-                    type="button"
-                    onClick={this.props.onContinueInChat}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-indigo-500/40 bg-indigo-600/20 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:bg-indigo-600/35"
-                  >
-                    <MessageSquare className="h-3.5 w-3.5" />
-                    Continue in chat
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <WidgetProblem
+          detail={this.state.error.message}
+          onReload={() => {
+            this.setState({ error: null });
+            this.props.onReload();
+          }}
+          onContinueInChat={this.props.onContinueInChat}
+        />
       );
     }
 
@@ -278,46 +279,16 @@ export function A2uiSurfaceHost({ surface, onContinueInChat }: A2uiSurfaceHostPr
 
   if (surfaceError) {
     return (
-      <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 text-slate-100">
-        <div className="flex items-start gap-2.5">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-semibold text-rose-200">
-              Unable to load widget ({surface.title})
-            </div>
-            <p className="mt-1 text-xs text-rose-300/90">{surfaceError}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setReloadEpoch((n) => n + 1)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-slate-700"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reload widget
-              </button>
-              {onContinueInChat && (
-                <button
-                  type="button"
-                  onClick={onContinueInChat}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-indigo-500/40 bg-indigo-600/20 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:bg-indigo-600/35"
-                >
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  Continue in chat
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      <WidgetProblem
+        detail={`${surface.title}: ${surfaceError}`}
+        onReload={() => setReloadEpoch((n) => n + 1)}
+        onContinueInChat={onContinueInChat}
+      />
     );
   }
 
   if (!surfaceModel) {
-    return (
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-400">
-        Initializing A2UI surface...
-      </div>
-    );
+    return <p className="text-ui text-ink-faint">Opening…</p>;
   }
 
   return (

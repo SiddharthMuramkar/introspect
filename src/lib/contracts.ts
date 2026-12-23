@@ -11,8 +11,6 @@ export type LessonPhase =
   | 'debrief'
   | 'complete';
 
-export type ReasoningEffort = 'low' | 'none';
-
 export type WidgetKind =
   | 'simulation_lab'
   | 'concept_check'
@@ -120,7 +118,6 @@ export interface TelemetryEntry {
   eventType: string;
   turnId?: string | null;
   modelId?: string | null;
-  reasoningEffort?: string | null;
   ttfcMs?: number | null;
   ttfpMs?: number | null;
   totalMs?: number | null;
@@ -144,10 +141,10 @@ export interface SessionStateResponse {
   sessionId: string;
   lessonId: string;
   lessonTitle: string;
-  userId: string;
+  learnerId: string;
+  workosUserId: string;
   userEmail: string | null;
   phase: LessonPhase;
-  reasoningEffort: ReasoningEffort;
   activeTurnId: string | null;
   messages: UIMessage[];
   surfaces: PersistedSurfaceDTO[];
@@ -155,6 +152,16 @@ export interface SessionStateResponse {
   telemetry: TelemetryEntry[];
   preloadPineconeMs?: number;
   region: string;
+}
+
+export interface LearnerDraftDTO {
+  id: string;
+  learnerId: string;
+  draftKey: string;
+  payload: Record<string, unknown>;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface RpcRequest {
@@ -191,8 +198,6 @@ export interface TutorRequestBody {
   sessionId: string;
   messages: UIMessage[];
   submissionId?: string;
-  reasoningEffort?: ReasoningEffort;
-  modelVariant?: 'base' | 'fast';
   widgetEvent?: WidgetActionEvent;
   surfaceProjections?: SurfaceProjection[];
   /** Test-only fault injection hook: 'retry_then_succeed' | 'force_fallback' */

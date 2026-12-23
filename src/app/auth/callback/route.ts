@@ -1,3 +1,2 @@
-import { handleAuth } from '@workos-inc/authkit-nextjs';
-
-export const GET = handleAuth({ returnPathname: '/prototype/lesson-1-3' });
+export const dynamic = 'force-dynamic';
+export { GET } from '@/app/callback/route';
