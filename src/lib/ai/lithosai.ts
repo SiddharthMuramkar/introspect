@@ -10,6 +10,14 @@ export const LITHOSAI_MODEL_ID = 'deepseek-ai/DeepSeek-V4.1-Flash' as const;
 export const LITHOSAI_REASONING_EFFORT = 'max' as const;
 export const LITHOSAI_TOOL_CHOICE = 'auto' as const;
 
+/**
+ * Locked cumulative per-attempt Tutor budgets (Issue #28 & ADR-0006).
+ */
+export const TUTOR_MAX_INPUT_TOKENS = 32_768 as const;
+export const TUTOR_MAX_COMPLETION_TOKENS = 32_768 as const;
+export const TUTOR_MAX_STEPS = 4 as const;
+export const TUTOR_APPLICATION_DEADLINE_MS = 120_000 as const;
+
 export interface LithosTraceCapture {
   traceresponse: string | null;
   firstResponseHeaderMs: number | null;
@@ -110,6 +118,8 @@ export function getLithosProviderOptions() {
  */
 export function createLithosChatModel(options?: {
   traceCapture?: LithosTraceCapture;
+  /** Optional per-step completion token ceiling callback (never exceeds TUTOR_MAX_COMPLETION_TOKENS). */
+  getStepMaxCompletionTokens?: () => number;
 }): {
   model: OpenAICompatibleChatLanguageModel;
   modelId: typeof LITHOSAI_MODEL_ID;
@@ -168,6 +178,23 @@ export function createLithosChatModel(options?: {
       next.model = LITHOSAI_MODEL_ID;
       next.reasoning_effort = LITHOSAI_REASONING_EFFORT;
       next.tool_choice = LITHOSAI_TOOL_CHOICE;
+      if (options?.getStepMaxCompletionTokens) {
+        const stepCap = Math.max(
+          1,
+          Math.min(TUTOR_MAX_COMPLETION_TOKENS, Math.floor(options.getStepMaxCompletionTokens()))
+        );
+        const requested =
+          typeof next.max_tokens === 'number'
+            ? next.max_tokens
+            : typeof next.max_completion_tokens === 'number'
+              ? next.max_completion_tokens
+              : stepCap;
+        const effectiveCap = Math.max(1, Math.min(requested, stepCap));
+        next.max_tokens = effectiveCap;
+        if ('max_completion_tokens' in next) {
+          next.max_completion_tokens = effectiveCap;
+        }
+      }
       return next;
     },
   });

@@ -1,18 +1,19 @@
 'use client';
 
 import type { CitationRecord } from '@/lib/contracts';
+import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 
 export const SOURCE_CARD_ID = 'source-card';
 
-function isWebUrl(url: string): boolean {
-  return url.startsWith('https://') || url.startsWith('http://');
-}
-
 /**
- * The one card that shows where a citation comes from. Every .citation-pill points at it with
- * popovertarget, so the browser anchors it to the pill and handles Escape and click-outside.
+ * Verified source inspector popover for clickable [n] citation pills.
+ * Renders all retrieved metadata & excerpts strictly as untrusted React text,
+ * and exposes an external link ONLY when the URL passes the official allowlist.
  */
 export function SourceCard({ citation }: { citation: CitationRecord | undefined }) {
+  const verifiedUrl =
+    citation && isAllowedOfficialUrl(citation.citationUrl) ? citation.citationUrl : null;
+
   return (
     <dialog
       id={SOURCE_CARD_ID}
@@ -20,29 +21,48 @@ export function SourceCard({ citation }: { citation: CitationRecord | undefined 
       aria-labelledby="source-card-title"
       className="source-card"
     >
-      <p id="source-card-title" className="font-medium">
-        {citation?.docTitle ?? 'Source not available'}
-      </p>
+      <div className="flex items-start justify-between gap-3">
+        <p id="source-card-title" className="font-medium text-ink">
+          {citation ? `[${citation.index}] ${citation.docTitle}` : 'Source not available'}
+        </p>
+      </div>
       {citation && (
         <>
-          <p className="mt-0.5 text-note text-ink-faint">{citation.headingPath}</p>
-          <p className="mt-3 max-h-56 overflow-y-auto text-ink-muted" tabIndex={0}>
+          <p className="mt-1 text-note text-ink-faint">{citation.headingPath}</p>
+          {citation.corpusVersion && (
+            <p className="mt-1 text-note text-ink-faint" data-testid="source-card-corpus-version">
+              Corpus version: {citation.corpusVersion}
+            </p>
+          )}
+          <p
+            className="mt-3 max-h-56 overflow-y-auto text-ink-muted whitespace-pre-wrap break-words"
+            tabIndex={0}
+            data-testid="source-card-excerpt"
+          >
             {citation.excerpt}
           </p>
+          {verifiedUrl && (
+            <p
+              className="mt-2 truncate font-mono text-note text-ink-faint"
+              data-testid="source-card-url"
+            >
+              {verifiedUrl}
+            </p>
+          )}
         </>
       )}
       <div className="mt-3 flex items-center justify-between gap-5">
-        {citation && isWebUrl(citation.citationUrl) ? (
+        {verifiedUrl ? (
           <a
-            href={citation.citationUrl}
+            href={verifiedUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="font-medium text-accent underline underline-offset-4 hover:text-accent-hover"
           >
-            Read the official docs
+            Read official docs
           </a>
         ) : (
-          <span />
+          <span className="text-note text-ink-faint">Unverified URL withheld</span>
         )}
         <button
           type="button"

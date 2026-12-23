@@ -22,6 +22,7 @@ export type SurfacePlacement = 'stage' | 'inline';
 export interface CitationRecord {
   index: number;
   chunkId: string;
+  contentSha256?: string;
   docSlug: string;
   sectionKey: string;
   docTitle: string;
@@ -29,7 +30,107 @@ export interface CitationRecord {
   citationUrl: string;
   scopeStatus: string;
   excerpt: string;
+  corpusVersion?: string;
   sourceStage: 'preload' | 'search_docs';
+}
+
+export type TurnStatus =
+  | 'running'
+  | 'completed'
+  | 'stopped'
+  | 'incomplete_length'
+  | 'incomplete_empty'
+  | 'failed';
+
+export type LessonProgressStatus = 'not_started' | 'in_progress' | 'completed';
+
+export interface TeachingBeatDTO {
+  beatIndex: number;
+  beatId: string;
+  title: string;
+  targetConcept: string;
+  examTraps: string[];
+  checkGoal: string;
+  assetIds: string[];
+}
+
+export interface SkippedBeatRecord {
+  beatIndex: number;
+  beatId: string;
+  title: string;
+  reason?: string;
+  skippedAt: string;
+}
+
+export interface LessonFollowupRecord {
+  id: string;
+  beatIndex: number;
+  beatId: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface LessonProgressDTO {
+  learnerId: string;
+  lessonId: string;
+  status: LessonProgressStatus;
+  currentBeatIndex: number;
+  totalBeats: number;
+  completedBeats: number[];
+  skippedBeats: SkippedBeatRecord[];
+  followups: LessonFollowupRecord[];
+  completedAt: string | null;
+  updatedAt: string;
+}
+
+export interface TurnSummaryDTO {
+  id: string;
+  sessionId: string;
+  logicalTurnId: string;
+  generation: number;
+  status: TurnStatus;
+  finishReason: string | null;
+  inputTokens: number | null;
+  completionTokens: number | null;
+  cachedTokens: number | null;
+  resolvedNamespace: string | null;
+  submissionId: string | null;
+  leaseExpiresAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DataTurnStatusPayload {
+  turnId: string;
+  logicalTurnId: string;
+  generation: number;
+  status: TurnStatus;
+  finishReason: string | null;
+  canRetry: boolean;
+  inputTokens: number;
+  completionTokens: number;
+  cachedTokens: number;
+  compacted: boolean;
+  compactionVersion: number;
+  resolvedNamespace: string;
+  stepCount: number;
+}
+
+export interface CompactionSummary {
+  version: number;
+  compactedUpToSeq: number;
+  learnerGoals: string[];
+  misconceptions: string[];
+  coveredConcepts: string[];
+  nextMove: string;
+  beatProgress: {
+    currentBeatIndex: number;
+    totalBeats: number;
+    completedBeats: number[];
+    skippedBeats: number[];
+    followupsCount: number;
+  };
+  updatedAt: string;
 }
 
 export interface PersistedSurfaceDTO {
@@ -152,6 +253,19 @@ export interface SessionStateResponse {
   telemetry: TelemetryEntry[];
   preloadPineconeMs?: number;
   region: string;
+  /** Production pinned-release Lesson fields (populated for tutor_sessions rows) */
+  pinnedContentReleaseId?: string;
+  pinnedCorpusNamespace?: string;
+  activeContentReleaseId?: string | null;
+  activeCorpusNamespace?: string | null;
+  lessonSummary?: string;
+  learningGoal?: string;
+  taskStatementIds?: string[];
+  beats?: TeachingBeatDTO[];
+  progress?: LessonProgressDTO;
+  compactionVersion?: number;
+  latestIncompleteTurn?: TurnSummaryDTO | null;
+  runningTurn?: TurnSummaryDTO | null;
 }
 
 export interface LearnerDraftDTO {
@@ -197,6 +311,8 @@ export interface SurfaceStatePatchResponse {
 export interface TutorRequestBody {
   sessionId: string;
   messages: UIMessage[];
+  logicalTurnId?: string;
+  retry?: boolean;
   submissionId?: string;
   widgetEvent?: WidgetActionEvent;
   surfaceProjections?: SurfaceProjection[];
@@ -235,6 +351,7 @@ export type TutorDataParts = {
   citation: DataCitationPayload;
   telemetry: DataTelemetryPayload;
   'widget-fallback': DataWidgetFallbackPayload;
+  'turn-status': DataTurnStatusPayload;
 };
 
 export type TutorUIMessage = UIMessage<unknown, TutorDataParts>;

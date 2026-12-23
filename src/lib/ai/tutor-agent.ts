@@ -175,7 +175,6 @@ export function sanitizeMessagesForPersistence(messages: UIMessage[]): UIMessage
       }
 
       if (
-        type === 'reasoning' ||
         type === 'step-start' ||
         type === 'data-a2ui' ||
         type === 'data-widget-fallback'

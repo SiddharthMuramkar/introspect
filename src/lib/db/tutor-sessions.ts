@@ -1,0 +1,1052 @@
+import crypto from 'node:crypto';
+import type { UIMessage } from 'ai';
+import type {
+  CitationRecord,
+  CompactionSummary,
+  LessonFollowupRecord,
+  LessonProgressDTO,
+  LessonProgressStatus,
+  SkippedBeatRecord,
+  TeachingBeatDTO,
+  TurnStatus,
+  TurnSummaryDTO,
+} from '@/lib/contracts';
+import type { RetrievedChunk } from '@/lib/pinecone/client';
+import {
+  computeChunkSha256,
+  isAllowedOfficialUrl,
+  makeSafeExcerpt,
+} from '@/lib/lesson/citations';
+import { getServerClock } from '@/lib/testing/adapters';
+import { dbQuery, withTransaction } from './pool';
+
+export const DEFAULT_TURN_LEASE_MS = 150_000;
+
+export interface TutorSessionRow {
+  id: string;
+  learnerId: string;
+  sessionKind: 'lesson' | 'debrief';
+  lessonId: string | null;
+  attemptId: string | null;
+  pinnedContentReleaseId: string;
+  pinnedCorpusNamespace: string;
+  currentBeatIndex: number;
+  compactionSummary: CompactionSummary | null;
+  compactionVersion: number;
+  preloadedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoredMessageRow {
+  id: number;
+  sessionId: string;
+  turnId: string | null;
+  seq: number;
+  role: 'user' | 'assistant';
+  messageText: string;
+  message: UIMessage;
+  createdAt: string;
+}
+
+interface RawTutorSessionRow {
+  id: string;
+  learner_id: string;
+  session_kind: 'lesson' | 'debrief';
+  lesson_id: string | null;
+  attempt_id: string | null;
+  pinned_content_release_id: string;
+  pinned_corpus_namespace: string;
+  current_beat_index: number;
+  compaction_summary_json: string | null;
+  compaction_version: number;
+  preloaded_at: Date | string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
+}
+
+interface RawTurnRow {
+  id: string;
+  session_id: string;
+  learner_id: string;
+  logical_turn_id: string;
+  generation: string | number;
+  status: TurnStatus;
+  lease_expires_at: Date | string;
+  finish_reason: string | null;
+  input_tokens: number | null;
+  completion_tokens: number | null;
+  cached_tokens: number | null;
+  resolved_namespace: string | null;
+  submission_id: string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
+}
+
+interface RawMessageRow {
+  id: string | number;
+  session_id: string;
+  turn_id: string | null;
+  seq: number;
+  role: 'user' | 'assistant';
+  message_text: string;
+  created_at: Date | string;
+}
+
+interface RawCitationRow {
+  citation_index: number;
+  chunk_id: string;
+  content_sha256: string;
+  doc_slug: string;
+  section_key: string;
+  doc_title: string;
+  heading_path: string;
+  citation_url: string;
+  excerpt: string;
+  corpus_version: string;
+  source_stage: 'preload' | 'search_docs';
+}
+
+interface RawLessonProgressRow {
+  learner_id: string;
+  lesson_id: string;
+  status: LessonProgressStatus;
+  current_beat_index: number;
+  total_beats: number;
+  completed_beats_json: string;
+  skipped_beats_json: string;
+  followups_json: string;
+  completed_at: Date | string | null;
+  updated_at: Date | string;
+}
+
+function toIso(val: Date | string | null | undefined): string | null {
+  if (!val) return null;
+  return val instanceof Date ? val.toISOString() : String(val);
+}
+
+function safeParseJson<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function mapTutorSessionRow(row: RawTutorSessionRow): TutorSessionRow {
+  return {
+    id: row.id,
+    learnerId: row.learner_id,
+    sessionKind: row.session_kind,
+    lessonId: row.lesson_id,
+    attemptId: row.attempt_id,
+    pinnedContentReleaseId: row.pinned_content_release_id,
+    pinnedCorpusNamespace: row.pinned_corpus_namespace,
+    currentBeatIndex: Number(row.current_beat_index),
+    compactionSummary: safeParseJson<CompactionSummary | null>(row.compaction_summary_json, null),
+    compactionVersion: Number(row.compaction_version),
+    preloadedAt: toIso(row.preloaded_at),
+    createdAt: toIso(row.created_at) ?? new Date().toISOString(),
+    updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
+  };
+}
+
+function mapTurnRow(row: RawTurnRow): TurnSummaryDTO {
+  return {
+    id: row.id,
+    sessionId: row.session_id,
+    logicalTurnId: row.logical_turn_id,
+    generation: Number(row.generation),
+    status: row.status,
+    finishReason: row.finish_reason,
+    inputTokens: row.input_tokens,
+    completionTokens: row.completion_tokens,
+    cachedTokens: row.cached_tokens,
+    resolvedNamespace: row.resolved_namespace,
+    submissionId: row.submission_id,
+    leaseExpiresAt: toIso(row.lease_expires_at) ?? new Date().toISOString(),
+    createdAt: toIso(row.created_at) ?? new Date().toISOString(),
+    updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
+  };
+}
+
+function mapCitationRow(row: RawCitationRow): CitationRecord {
+  return {
+    index: Number(row.citation_index),
+    chunkId: row.chunk_id,
+    contentSha256: row.content_sha256,
+    docSlug: row.doc_slug,
+    sectionKey: row.section_key,
+    docTitle: row.doc_title,
+    headingPath: row.heading_path,
+    citationUrl: row.citation_url,
+    scopeStatus: 'in_scope',
+    excerpt: row.excerpt,
+    corpusVersion: row.corpus_version,
+    sourceStage: row.source_stage,
+  };
+}
+
+function parseStoredUiMessage(row: RawMessageRow): UIMessage {
+  try {
+    const parsed = JSON.parse(row.message_text) as unknown;
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      !Array.isArray(parsed) &&
+      typeof (parsed as Record<string, unknown>).id === 'string' &&
+      Array.isArray((parsed as Record<string, unknown>).parts)
+    ) {
+      return parsed as UIMessage;
+    }
+  } catch {
+    // Fall through to plain text wrapper
+  }
+  return {
+    id: `msg_${row.seq}`,
+    role: row.role,
+    parts: [{ type: 'text', text: row.message_text }],
+  };
+}
+
+function mapStoredMessageRow(row: RawMessageRow): StoredMessageRow {
+  return {
+    id: Number(row.id),
+    sessionId: row.session_id,
+    turnId: row.turn_id,
+    seq: Number(row.seq),
+    role: row.role,
+    messageText: row.message_text,
+    message: parseStoredUiMessage(row),
+    createdAt: toIso(row.created_at) ?? new Date().toISOString(),
+  };
+}
+
+function mapLessonProgressRow(row: RawLessonProgressRow): LessonProgressDTO {
+  const completedBeats = safeParseJson<number[]>(row.completed_beats_json, [])
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n >= 0)
+    .sort((a, b) => a - b);
+  const skippedBeats = safeParseJson<SkippedBeatRecord[]>(row.skipped_beats_json, []);
+  const followups = safeParseJson<LessonFollowupRecord[]>(row.followups_json, []);
+
+  return {
+    learnerId: row.learner_id,
+    lessonId: row.lesson_id,
+    status: row.status,
+    currentBeatIndex: Number(row.current_beat_index),
+    totalBeats: Number(row.total_beats),
+    completedBeats,
+    skippedBeats,
+    followups,
+    completedAt: toIso(row.completed_at),
+    updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
+  };
+}
+
+export async function findLessonSessionByLearnerAndLesson(
+  learnerId: string,
+  lessonId: string
+): Promise<TutorSessionRow | null> {
+  const res = await dbQuery<RawTutorSessionRow>(
+    `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
+            pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+            compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+       FROM tutor_sessions
+      WHERE learner_id = $1
+        AND session_kind = 'lesson'
+        AND lesson_id = $2
+      LIMIT 1`,
+    [learnerId, lessonId]
+  );
+  return res.rows.length > 0 ? mapTutorSessionRow(res.rows[0]) : null;
+}
+
+export async function getTutorSessionForLearner(
+  sessionId: string,
+  learnerId: string
+): Promise<TutorSessionRow | null> {
+  const res = await dbQuery<RawTutorSessionRow>(
+    `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
+            pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+            compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+       FROM tutor_sessions
+      WHERE id = $1
+        AND learner_id = $2
+      LIMIT 1`,
+    [sessionId, learnerId]
+  );
+  return res.rows.length > 0 ? mapTutorSessionRow(res.rows[0]) : null;
+}
+
+export async function createOrGetPinnedLessonSession(params: {
+  learnerId: string;
+  lessonId: string;
+  pinnedContentReleaseId: string;
+  pinnedCorpusNamespace: string;
+  totalBeats: number;
+}): Promise<{ session: TutorSessionRow; isNew: boolean; progress: LessonProgressDTO }> {
+  const now = getServerClock().now();
+  const safeTotalBeats = Math.max(1, params.totalBeats);
+
+  return withTransaction(async (client) => {
+    const newId = `tsess_${crypto.randomUUID().replace(/-/g, '')}`;
+    const insertRes = await client.query<RawTutorSessionRow>(
+      `INSERT INTO tutor_sessions (
+         id, learner_id, session_kind, lesson_id, attempt_id,
+         pinned_content_release_id, pinned_corpus_namespace,
+         current_beat_index, compaction_version, created_at, updated_at
+       )
+       VALUES ($1, $2, 'lesson', $3, NULL, $4, $5, 0, 0, $6, $6)
+       ON CONFLICT (learner_id, lesson_id) WHERE session_kind = 'lesson'
+       DO NOTHING
+       RETURNING id, learner_id, session_kind, lesson_id, attempt_id,
+                 pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+                 compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at`,
+      [
+        newId,
+        params.learnerId,
+        params.lessonId,
+        params.pinnedContentReleaseId,
+        params.pinnedCorpusNamespace,
+        now,
+      ]
+    );
+
+    let session: TutorSessionRow;
+    let isNew = false;
+
+    if (insertRes.rows.length === 1) {
+      session = mapTutorSessionRow(insertRes.rows[0]);
+      isNew = true;
+    } else {
+      const existingRes = await client.query<RawTutorSessionRow>(
+        `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
+                pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+                compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+           FROM tutor_sessions
+          WHERE learner_id = $1
+            AND session_kind = 'lesson'
+            AND lesson_id = $2
+          LIMIT 1`,
+        [params.learnerId, params.lessonId]
+      );
+      session = mapTutorSessionRow(existingRes.rows[0]);
+    }
+
+    // Initialize lesson_progress to in_progress if not yet created or still not_started
+    const progRes = await client.query<RawLessonProgressRow>(
+      `INSERT INTO lesson_progress (
+         learner_id, lesson_id, status, current_beat_index, total_beats,
+         completed_beats_json, skipped_beats_json, followups_json, updated_at
+       )
+       VALUES ($1, $2, 'in_progress', 0, $3, '[]', '[]', '[]', $4)
+       ON CONFLICT (learner_id, lesson_id) DO UPDATE
+          SET status = CASE
+                WHEN lesson_progress.status = 'not_started' THEN 'in_progress'
+                ELSE lesson_progress.status
+              END,
+              total_beats = GREATEST(lesson_progress.total_beats, EXCLUDED.total_beats),
+              updated_at = CASE
+                WHEN lesson_progress.status = 'not_started' THEN EXCLUDED.updated_at
+                ELSE lesson_progress.updated_at
+              END
+       RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
+                 completed_beats_json, skipped_beats_json, followups_json,
+                 completed_at, updated_at`,
+      [params.learnerId, params.lessonId, safeTotalBeats, now]
+    );
+
+    return {
+      session,
+      isNew,
+      progress: mapLessonProgressRow(progRes.rows[0]),
+    };
+  });
+}
+
+export async function markTutorSessionPreloaded(sessionId: string): Promise<void> {
+  const now = getServerClock().now();
+  await dbQuery(
+    `UPDATE tutor_sessions
+        SET preloaded_at = COALESCE(preloaded_at, $2),
+            updated_at = $2
+      WHERE id = $1`,
+    [sessionId, now]
+  );
+}
+
+export async function listTutorSessionCitations(sessionId: string): Promise<CitationRecord[]> {
+  const res = await dbQuery<RawCitationRow>(
+    `SELECT citation_index, chunk_id, content_sha256, doc_slug, section_key,
+            doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage
+       FROM citations
+      WHERE session_id = $1
+      ORDER BY citation_index ASC`,
+    [sessionId]
+  );
+  return res.rows.map(mapCitationRow);
+}
+
+export interface UpsertTutorCitationsResult {
+  allCitations: CitationRecord[];
+  addedCitations: CitationRecord[];
+  rejectedCount: number;
+  resolvedByChunk: Array<{ chunk: RetrievedChunk; citation: CitationRecord }>;
+}
+
+/**
+ * Persists server-verified official citations for a tutor_sessions row:
+ * - Strictly enforces isAllowedOfficialUrl on every chunk.
+ * - Reuses existing [n] handle when (chunk_id, content_sha256, citation_url) matches.
+ * - Allocates a NEW monotonic [n+1] handle when chunk content or URL changes in a newer
+ *   corpus while preserving historical [m] citations untouched.
+ */
+export async function upsertTutorSessionCitations(
+  sessionId: string,
+  chunks: RetrievedChunk[],
+  sourceStage: 'preload' | 'search_docs',
+  defaultCorpusVersion: string
+): Promise<UpsertTutorCitationsResult> {
+  const now = getServerClock().now();
+
+  return withTransaction(async (client) => {
+    await client.query(`SELECT id FROM tutor_sessions WHERE id = $1 FOR UPDATE`, [sessionId]);
+
+    const existingRes = await client.query<RawCitationRow>(
+      `SELECT citation_index, chunk_id, content_sha256, doc_slug, section_key,
+              doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage
+         FROM citations
+        WHERE session_id = $1
+        ORDER BY citation_index ASC`,
+      [sessionId]
+    );
+
+    const allCitations = existingRes.rows.map(mapCitationRow);
+    const identityMap = new Map<string, CitationRecord>();
+    for (const row of allCitations) {
+      identityMap.set(`${row.chunkId}\0${row.contentSha256 ?? ''}\0${row.citationUrl}`, row);
+    }
+
+    let nextIndex =
+      allCitations.length > 0 ? allCitations[allCitations.length - 1].index + 1 : 1;
+
+    const addedCitations: CitationRecord[] = [];
+    const resolvedByChunk: Array<{ chunk: RetrievedChunk; citation: CitationRecord }> = [];
+    let rejectedCount = 0;
+
+    for (const chunk of chunks) {
+      if (!isAllowedOfficialUrl(chunk.citationUrl)) {
+        rejectedCount += 1;
+        continue;
+      }
+
+      const contentSha256 = computeChunkSha256(chunk.chunkText);
+      const identityKey = `${chunk.id}\0${contentSha256}\0${chunk.citationUrl}`;
+      const existing = identityMap.get(identityKey);
+      if (existing) {
+        resolvedByChunk.push({ chunk, citation: existing });
+        continue;
+      }
+
+      const excerpt = makeSafeExcerpt(chunk.chunkText);
+      const corpusVersion = chunk.docVersion?.trim() || defaultCorpusVersion || 'unknown';
+      const assignedIndex = nextIndex;
+
+      const insertRes = await client.query<RawCitationRow>(
+        `INSERT INTO citations (
+           session_id, citation_index, chunk_id, content_sha256, doc_slug, section_key,
+           doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage, created_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         RETURNING citation_index, chunk_id, content_sha256, doc_slug, section_key,
+                   doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage`,
+        [
+          sessionId,
+          assignedIndex,
+          chunk.id,
+          contentSha256,
+          chunk.docSlug,
+          chunk.sectionKey,
+          chunk.docTitle,
+          chunk.headingPath,
+          chunk.citationUrl,
+          excerpt,
+          corpusVersion,
+          sourceStage,
+          now,
+        ]
+      );
+
+      const created = mapCitationRow(insertRes.rows[0]);
+      allCitations.push(created);
+      addedCitations.push(created);
+      identityMap.set(identityKey, created);
+      resolvedByChunk.push({ chunk, citation: created });
+      nextIndex += 1;
+    }
+
+    return {
+      allCitations,
+      addedCitations,
+      rejectedCount,
+      resolvedByChunk,
+    };
+  });
+}
+
+export async function listTutorSessionMessages(sessionId: string): Promise<StoredMessageRow[]> {
+  const res = await dbQuery<RawMessageRow>(
+    `SELECT id, session_id, turn_id, seq, role, message_text, created_at
+       FROM messages
+      WHERE session_id = $1
+      ORDER BY seq ASC`,
+    [sessionId]
+  );
+  return res.rows.map(mapStoredMessageRow);
+}
+
+export async function getLessonProgress(
+  learnerId: string,
+  lessonId: string
+): Promise<LessonProgressDTO | null> {
+  const res = await dbQuery<RawLessonProgressRow>(
+    `SELECT learner_id, lesson_id, status, current_beat_index, total_beats,
+            completed_beats_json, skipped_beats_json, followups_json,
+            completed_at, updated_at
+       FROM lesson_progress
+      WHERE learner_id = $1 AND lesson_id = $2
+      LIMIT 1`,
+    [learnerId, lessonId]
+  );
+  return res.rows.length > 0 ? mapLessonProgressRow(res.rows[0]) : null;
+}
+
+export type LessonProgressAction =
+  | { action: 'advance_beat'; beatIndex?: number }
+  | { action: 'skip_beat'; beatIndex?: number; reason?: string }
+  | { action: 'add_followup'; beatIndex?: number; note: string }
+  | { action: 'complete_lesson' };
+
+export type UpdateLessonProgressResult =
+  | { ok: true; progress: LessonProgressDTO }
+  | { ok: false; code: 'SESSION_NOT_FOUND' | 'PREMATURE_COMPLETION' | 'INVALID_BEAT'; error: string };
+
+export async function applyLessonProgressMutation(params: {
+  sessionId: string;
+  learnerId: string;
+  beats: TeachingBeatDTO[];
+  mutation: LessonProgressAction;
+  fencedTurn?: { turnId: string; expectedGeneration: number };
+}): Promise<UpdateLessonProgressResult | { ok: false; code: 'FENCED'; error: string }> {
+  const now = getServerClock().now();
+  const totalBeats = Math.max(1, params.beats.length);
+
+  return withTransaction(async (client) => {
+    const sessRes = await client.query<RawTutorSessionRow>(
+      `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
+              pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+              compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+         FROM tutor_sessions
+        WHERE id = $1 AND learner_id = $2 AND session_kind = 'lesson'
+        FOR UPDATE`,
+      [params.sessionId, params.learnerId]
+    );
+    if (sessRes.rows.length === 0 || !sessRes.rows[0].lesson_id) {
+      return { ok: false, code: 'SESSION_NOT_FOUND', error: 'Lesson session not found' };
+    }
+    const lessonId = sessRes.rows[0].lesson_id;
+
+    // Optional generation fencing when called from an in-flight Tutor tool
+    if (params.fencedTurn) {
+      const turnCheck = await client.query<{ id: string }>(
+        `SELECT id
+           FROM turns
+          WHERE id = $1
+            AND session_id = $2
+            AND status = 'running'
+            AND generation = $3
+          FOR UPDATE`,
+        [params.fencedTurn.turnId, params.sessionId, params.fencedTurn.expectedGeneration]
+      );
+      if (turnCheck.rows.length === 0) {
+        return { ok: false, code: 'FENCED', error: 'Turn was stopped or superseded' };
+      }
+    }
+
+    const progRes = await client.query<RawLessonProgressRow>(
+      `INSERT INTO lesson_progress (
+         learner_id, lesson_id, status, current_beat_index, total_beats,
+         completed_beats_json, skipped_beats_json, followups_json, updated_at
+       )
+       VALUES ($1, $2, 'in_progress', 0, $3, '[]', '[]', '[]', $4)
+       ON CONFLICT (learner_id, lesson_id) DO UPDATE
+          SET total_beats = EXCLUDED.total_beats
+       RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
+                 completed_beats_json, skipped_beats_json, followups_json,
+                 completed_at, updated_at`,
+      [params.learnerId, lessonId, totalBeats, now]
+    );
+
+    const current = mapLessonProgressRow(progRes.rows[0]);
+    const completedSet = new Set<number>(current.completedBeats);
+    const skippedList = [...current.skippedBeats];
+    const followupsList = [...current.followups];
+    let nextBeatIndex = current.currentBeatIndex;
+    let nextStatus: LessonProgressStatus =
+      current.status === 'not_started' ? 'in_progress' : current.status;
+    let completedAt: Date | null = current.completedAt ? new Date(current.completedAt) : null;
+
+    const closingBeatIndex = totalBeats - 1;
+    const mutation = params.mutation;
+
+    if (mutation.action === 'advance_beat') {
+      const targetIdx = mutation.beatIndex ?? current.currentBeatIndex;
+      if (targetIdx < 0 || targetIdx >= totalBeats) {
+        return { ok: false, code: 'INVALID_BEAT', error: `Invalid beat index ${targetIdx}` };
+      }
+      completedSet.add(targetIdx);
+      if (targetIdx === current.currentBeatIndex && current.currentBeatIndex < closingBeatIndex) {
+        nextBeatIndex = current.currentBeatIndex + 1;
+      }
+    } else if (mutation.action === 'skip_beat') {
+      const targetIdx = mutation.beatIndex ?? current.currentBeatIndex;
+      if (targetIdx < 0 || targetIdx >= totalBeats) {
+        return { ok: false, code: 'INVALID_BEAT', error: `Invalid beat index ${targetIdx}` };
+      }
+      const beatMeta = params.beats[targetIdx];
+      const alreadySkippedIdx = skippedList.findIndex((s) => s.beatIndex === targetIdx);
+      const record: SkippedBeatRecord = {
+        beatIndex: targetIdx,
+        beatId: beatMeta?.beatId ?? `beat_${targetIdx + 1}`,
+        title: beatMeta?.title ?? `Beat ${targetIdx + 1}`,
+        ...(mutation.reason?.trim() ? { reason: mutation.reason.trim() } : {}),
+        skippedAt: now.toISOString(),
+      };
+      if (alreadySkippedIdx >= 0) {
+        skippedList[alreadySkippedIdx] = record;
+      } else {
+        skippedList.push(record);
+      }
+      if (targetIdx === current.currentBeatIndex && current.currentBeatIndex < closingBeatIndex) {
+        nextBeatIndex = current.currentBeatIndex + 1;
+      }
+    } else if (mutation.action === 'add_followup') {
+      const targetIdx = mutation.beatIndex ?? current.currentBeatIndex;
+      if (targetIdx < 0 || targetIdx >= totalBeats) {
+        return { ok: false, code: 'INVALID_BEAT', error: `Invalid beat index ${targetIdx}` };
+      }
+      const beatMeta = params.beats[targetIdx];
+      followupsList.push({
+        id: `fu_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
+        beatIndex: targetIdx,
+        beatId: beatMeta?.beatId ?? `beat_${targetIdx + 1}`,
+        note: mutation.note.trim(),
+        createdAt: now.toISOString(),
+      });
+    } else if (mutation.action === 'complete_lesson') {
+      if (current.currentBeatIndex < closingBeatIndex) {
+        return {
+          ok: false,
+          code: 'PREMATURE_COMPLETION',
+          error: `Lesson can only be completed at the closing beat (beat ${totalBeats} of ${totalBeats}; currently on beat ${current.currentBeatIndex + 1}).`,
+        };
+      }
+      const closingSkipped = skippedList.some((s) => s.beatIndex === closingBeatIndex);
+      if (!closingSkipped) {
+        completedSet.add(closingBeatIndex);
+      }
+      nextStatus = 'completed';
+      completedAt = completedAt ?? now;
+    }
+
+    const sortedCompleted = [...completedSet].sort((a, b) => a - b);
+
+    const updatedProgRes = await client.query<RawLessonProgressRow>(
+      `UPDATE lesson_progress
+          SET status = $3,
+              current_beat_index = $4,
+              total_beats = $5,
+              completed_beats_json = $6,
+              skipped_beats_json = $7,
+              followups_json = $8,
+              completed_at = $9,
+              updated_at = $10
+        WHERE learner_id = $1 AND lesson_id = $2
+        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
+                  completed_beats_json, skipped_beats_json, followups_json,
+                  completed_at, updated_at`,
+      [
+        params.learnerId,
+        lessonId,
+        nextStatus,
+        nextBeatIndex,
+        totalBeats,
+        JSON.stringify(sortedCompleted),
+        JSON.stringify(skippedList),
+        JSON.stringify(followupsList),
+        completedAt,
+        now,
+      ]
+    );
+
+    await client.query(
+      `UPDATE tutor_sessions
+          SET current_beat_index = $2,
+              updated_at = $3
+        WHERE id = $1`,
+      [params.sessionId, nextBeatIndex, now]
+    );
+
+    return { ok: true, progress: mapLessonProgressRow(updatedProgRes.rows[0]) };
+  });
+}
+
+// ============================================================================
+// Turn Lease Admission, Learner-Row Serialization, Stop Fencing & Finalization
+// ============================================================================
+
+export type AdmitTurnResult =
+  | { admitted: true; turn: TurnSummaryDTO }
+  | {
+      admitted: false;
+      reason: 'TURN_LOCK_CONFLICT' | 'LOGICAL_TURN_ALREADY_COMPLETED';
+      existingTurn: TurnSummaryDTO;
+    };
+
+export async function admitTutorTurn(params: {
+  sessionId: string;
+  learnerId: string;
+  logicalTurnId: string;
+  resolvedNamespace: string;
+  submissionId?: string | null;
+  leaseDurationMs?: number;
+}): Promise<AdmitTurnResult> {
+  const now = getServerClock().now();
+  const leaseExpiresAt = new Date(now.getTime() + (params.leaseDurationMs ?? DEFAULT_TURN_LEASE_MS));
+
+  return withTransaction(async (client) => {
+    // Serialize turn admission on the learner row in a short transaction (ADR-0005)
+    await client.query(`SELECT id FROM learners WHERE id = $1 FOR UPDATE`, [params.learnerId]);
+
+    // Expire any stale running turns whose lease has passed according to server clock
+    await client.query(
+      `UPDATE turns
+          SET status = 'failed',
+              finish_reason = 'lease_expired',
+              generation = generation + 1,
+              updated_at = $2
+        WHERE learner_id = $1
+          AND status = 'running'
+          AND lease_expires_at <= $2`,
+      [params.learnerId, now]
+    );
+
+    // Check if another active turn is still running for this learner
+    const runningRes = await client.query<RawTurnRow>(
+      `SELECT id, session_id, learner_id, logical_turn_id, generation, status,
+              lease_expires_at, finish_reason, input_tokens, completion_tokens,
+              cached_tokens, resolved_namespace, submission_id, created_at, updated_at
+         FROM turns
+        WHERE learner_id = $1
+          AND status = 'running'
+        LIMIT 1`,
+      [params.learnerId]
+    );
+    if (runningRes.rows.length > 0) {
+      return {
+        admitted: false,
+        reason: 'TURN_LOCK_CONFLICT',
+        existingTurn: mapTurnRow(runningRes.rows[0]),
+      };
+    }
+
+    // Prevent duplicating an already-completed logical turn
+    const completedRes = await client.query<RawTurnRow>(
+      `SELECT id, session_id, learner_id, logical_turn_id, generation, status,
+              lease_expires_at, finish_reason, input_tokens, completion_tokens,
+              cached_tokens, resolved_namespace, submission_id, created_at, updated_at
+         FROM turns
+        WHERE session_id = $1
+          AND logical_turn_id = $2
+          AND status = 'completed'
+        ORDER BY generation DESC
+        LIMIT 1`,
+      [params.sessionId, params.logicalTurnId]
+    );
+    if (completedRes.rows.length > 0) {
+      return {
+        admitted: false,
+        reason: 'LOGICAL_TURN_ALREADY_COMPLETED',
+        existingTurn: mapTurnRow(completedRes.rows[0]),
+      };
+    }
+
+    const genRes = await client.query<{ max_gen: string | number | null }>(
+      `SELECT MAX(generation) AS max_gen
+         FROM turns
+        WHERE session_id = $1
+          AND logical_turn_id = $2`,
+      [params.sessionId, params.logicalTurnId]
+    );
+    const nextGeneration = Number(genRes.rows[0]?.max_gen ?? 0) + 1;
+    const turnId = `turn_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+
+    const insertRes = await client.query<RawTurnRow>(
+      `INSERT INTO turns (
+         id, session_id, learner_id, logical_turn_id, generation, status,
+         lease_expires_at, resolved_namespace, submission_id, created_at, updated_at
+       )
+       VALUES ($1, $2, $3, $4, $5, 'running', $6, $7, $8, $9, $9)
+       RETURNING id, session_id, learner_id, logical_turn_id, generation, status,
+                 lease_expires_at, finish_reason, input_tokens, completion_tokens,
+                 cached_tokens, resolved_namespace, submission_id, created_at, updated_at`,
+      [
+        turnId,
+        params.sessionId,
+        params.learnerId,
+        params.logicalTurnId,
+        nextGeneration,
+        leaseExpiresAt,
+        params.resolvedNamespace,
+        params.submissionId ?? null,
+        now,
+      ]
+    );
+
+    return { admitted: true, turn: mapTurnRow(insertRes.rows[0]) };
+  });
+}
+
+/**
+ * Atomically stops a running turn and increments its generation counter under the
+ * learner row lock so any in-flight/stalled worker is fenced and cannot commit late writes.
+ */
+export async function stopRunningTutorTurn(params: {
+  sessionId: string;
+  learnerId: string;
+  turnId?: string;
+}): Promise<TurnSummaryDTO | null> {
+  const now = getServerClock().now();
+
+  return withTransaction(async (client) => {
+    await client.query(`SELECT id FROM learners WHERE id = $1 FOR UPDATE`, [params.learnerId]);
+
+    const res = params.turnId
+      ? await client.query<RawTurnRow>(
+          `UPDATE turns
+              SET status = 'stopped',
+                  generation = generation + 1,
+                  finish_reason = 'stopped',
+                  updated_at = $4
+            WHERE id = $1
+              AND session_id = $2
+              AND learner_id = $3
+              AND status = 'running'
+            RETURNING id, session_id, learner_id, logical_turn_id, generation, status,
+                      lease_expires_at, finish_reason, input_tokens, completion_tokens,
+                      cached_tokens, resolved_namespace, submission_id, created_at, updated_at`,
+          [params.turnId, params.sessionId, params.learnerId, now]
+        )
+      : await client.query<RawTurnRow>(
+          `UPDATE turns
+              SET status = 'stopped',
+                  generation = generation + 1,
+                  finish_reason = 'stopped',
+                  updated_at = $3
+            WHERE session_id = $1
+              AND learner_id = $2
+              AND status = 'running'
+            RETURNING id, session_id, learner_id, logical_turn_id, generation, status,
+                      lease_expires_at, finish_reason, input_tokens, completion_tokens,
+                      cached_tokens, resolved_namespace, submission_id, created_at, updated_at`,
+          [params.sessionId, params.learnerId, now]
+        );
+
+    return res.rows.length > 0 ? mapTurnRow(res.rows[0]) : null;
+  });
+}
+
+export async function hasCommittedUserMessageForLogicalTurn(
+  sessionId: string,
+  logicalTurnId: string
+): Promise<boolean> {
+  const res = await dbQuery<{ ok: number }>(
+    `SELECT 1 AS ok
+       FROM messages m
+       JOIN turns t ON t.id = m.turn_id
+      WHERE m.session_id = $1
+        AND t.logical_turn_id = $2
+        AND m.role = 'user'
+      LIMIT 1`,
+    [sessionId, logicalTurnId]
+  );
+  return res.rows.length > 0;
+}
+
+export async function finalizeTutorTurnFenced(params: {
+  turnId: string;
+  sessionId: string;
+  learnerId: string;
+  logicalTurnId: string;
+  expectedGeneration: number;
+  status: Exclude<TurnStatus, 'running'>;
+  finishReason: string | null;
+  inputTokens: number | null;
+  completionTokens: number | null;
+  cachedTokens: number | null;
+  userMessageText: string | null;
+  assistantMessageText: string | null;
+  compactionSummary?: CompactionSummary | null;
+}): Promise<{ committed: boolean; fenced: boolean; turn: TurnSummaryDTO | null }> {
+  const now = getServerClock().now();
+
+  return withTransaction(async (client) => {
+    await client.query(
+      `SELECT id FROM tutor_sessions WHERE id = $1 AND learner_id = $2 FOR UPDATE`,
+      [params.sessionId, params.learnerId]
+    );
+
+    const turnRes = await client.query<RawTurnRow>(
+      `UPDATE turns
+          SET status = $4,
+              finish_reason = $5,
+              input_tokens = $6,
+              completion_tokens = $7,
+              cached_tokens = $8,
+              updated_at = $9
+        WHERE id = $1
+          AND session_id = $2
+          AND status = 'running'
+          AND generation = $3
+        RETURNING id, session_id, learner_id, logical_turn_id, generation, status,
+                  lease_expires_at, finish_reason, input_tokens, completion_tokens,
+                  cached_tokens, resolved_namespace, submission_id, created_at, updated_at`,
+      [
+        params.turnId,
+        params.sessionId,
+        params.expectedGeneration,
+        params.status,
+        params.finishReason,
+        params.inputTokens,
+        params.completionTokens,
+        params.cachedTokens,
+        now,
+      ]
+    );
+
+    if (turnRes.rows.length === 0) {
+      return { committed: false, fenced: true, turn: null };
+    }
+
+    const shouldCommitUserMessage =
+      params.userMessageText !== null &&
+      (params.status === 'completed' ||
+        params.status === 'incomplete_length' ||
+        params.status === 'incomplete_empty');
+
+    const seqRes = await client.query<{ max_seq: number | null }>(
+      `SELECT MAX(seq) AS max_seq FROM messages WHERE session_id = $1`,
+      [params.sessionId]
+    );
+    let nextSeq = Number(seqRes.rows[0]?.max_seq ?? 0) + 1;
+
+    if (shouldCommitUserMessage) {
+      const existingUserMsg = await client.query<{ ok: number }>(
+        `SELECT 1 AS ok
+           FROM messages m
+           JOIN turns t ON t.id = m.turn_id
+          WHERE m.session_id = $1
+            AND t.logical_turn_id = $2
+            AND m.role = 'user'
+          LIMIT 1`,
+        [params.sessionId, params.logicalTurnId]
+      );
+      if (existingUserMsg.rows.length === 0) {
+        await client.query(
+          `INSERT INTO messages (session_id, turn_id, seq, role, message_text, created_at)
+           VALUES ($1, $2, $3, 'user', $4, $5)`,
+          [params.sessionId, params.turnId, nextSeq, params.userMessageText, now]
+        );
+        nextSeq += 1;
+      }
+    }
+
+    if (params.status === 'completed' && params.assistantMessageText !== null) {
+      await client.query(
+        `INSERT INTO messages (session_id, turn_id, seq, role, message_text, created_at)
+         VALUES ($1, $2, $3, 'assistant', $4, $5)`,
+        [params.sessionId, params.turnId, nextSeq, params.assistantMessageText, now]
+      );
+    }
+
+    if (params.compactionSummary) {
+      await client.query(
+        `UPDATE tutor_sessions
+            SET compaction_summary_json = $2,
+                compaction_version = $3,
+                updated_at = $4
+          WHERE id = $1`,
+        [
+          params.sessionId,
+          JSON.stringify(params.compactionSummary),
+          params.compactionSummary.version,
+          now,
+        ]
+      );
+    } else {
+      await client.query(`UPDATE tutor_sessions SET updated_at = $2 WHERE id = $1`, [
+        params.sessionId,
+        now,
+      ]);
+    }
+
+    return { committed: true, fenced: false, turn: mapTurnRow(turnRes.rows[0]) };
+  });
+}
+
+export async function getRunningTurnForSession(sessionId: string): Promise<TurnSummaryDTO | null> {
+  const now = getServerClock().now();
+  const res = await dbQuery<RawTurnRow>(
+    `SELECT id, session_id, learner_id, logical_turn_id, generation, status,
+            lease_expires_at, finish_reason, input_tokens, completion_tokens,
+            cached_tokens, resolved_namespace, submission_id, created_at, updated_at
+       FROM turns
+      WHERE session_id = $1
+        AND status = 'running'
+        AND lease_expires_at > $2
+      ORDER BY created_at DESC
+      LIMIT 1`,
+    [sessionId, now]
+  );
+  return res.rows.length > 0 ? mapTurnRow(res.rows[0]) : null;
+}
+
+/**
+ * Returns the most recent incomplete (`incomplete_length` | `incomplete_empty`) turn
+ * for a session ONLY if that logical_turn_id has not subsequently completed.
+ */
+export async function getLatestIncompleteTurnForSession(
+  sessionId: string
+): Promise<TurnSummaryDTO | null> {
+  const res = await dbQuery<RawTurnRow>(
+    `SELECT t.id, t.session_id, t.learner_id, t.logical_turn_id, t.generation, t.status,
+            t.lease_expires_at, t.finish_reason, t.input_tokens, t.completion_tokens,
+            t.cached_tokens, t.resolved_namespace, t.submission_id, t.created_at, t.updated_at
+       FROM turns t
+      WHERE t.session_id = $1
+        AND t.status IN ('incomplete_length', 'incomplete_empty')
+        AND NOT EXISTS (
+          SELECT 1
+            FROM turns t2
+           WHERE t2.session_id = t.session_id
+             AND t2.logical_turn_id = t.logical_turn_id
+             AND t2.status = 'completed'
+        )
+      ORDER BY t.created_at DESC, t.generation DESC
+      LIMIT 1`,
+    [sessionId]
+  );
+  return res.rows.length > 0 ? mapTurnRow(res.rows[0]) : null;
+}

@@ -6,6 +6,8 @@ import {
   LESSON_TITLE,
   type SessionStateResponse,
 } from '@/lib/contracts';
+import { getActiveReleasePair } from '@/lib/content/projections';
+import { getDbPool } from '@/lib/db/pool';
 import {
   createFreshSession,
   getOrCreateActiveSession,
@@ -16,7 +18,12 @@ import {
   upsertCitations,
   type SessionRow,
 } from '@/lib/db/store';
+import { getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
 import { CORE_LESSON_SOURCE_REFS } from '@/lib/lesson/lesson-1-3-blueprint';
+import {
+  buildProductionSessionStateResponse,
+  startOrResumeLessonSession,
+} from '@/lib/lesson/session-service';
 import { fetchLessonSources } from '@/lib/testing/adapters';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +35,7 @@ const PostSessionSchema = z
   })
   .strict();
 
-async function ensureSessionPreloaded(session: SessionRow): Promise<number | undefined> {
+async function ensureLegacySessionPreloaded(session: SessionRow): Promise<number | undefined> {
   if (session.preloadedAt) return undefined;
 
   const region = process.env.VERCEL_REGION || 'local';
@@ -58,7 +65,7 @@ async function ensureSessionPreloaded(session: SessionRow): Promise<number | und
   return preloadRes.pineconeMs;
 }
 
-async function buildSessionStateResponse(
+async function buildLegacySessionStateResponse(
   sessionId: string,
   learner: AuthenticatedLearner,
   preloadPineconeMs?: number
@@ -92,21 +99,67 @@ export async function GET(request: Request) {
 
   try {
     const url = new URL(request.url);
-    const requestedSessionId = url.searchParams.get('sessionId');
+    const requestedSessionId = url.searchParams.get('sessionId')?.trim() || null;
+    const requestedLessonId = url.searchParams.get('lessonId')?.trim() || null;
 
-    let session: SessionRow | null = null;
+    // 1. Direct lookup by sessionId: check production tutor_sessions first, then legacy fallback
     if (requestedSessionId) {
-      session = await getSessionForUser(requestedSessionId, learner.learnerId);
-      if (!session) {
+      const prodSession = await getTutorSessionForLearner(
+        requestedSessionId,
+        learner.learnerId
+      );
+      if (prodSession) {
+        const res = await startOrResumeLessonSession({
+          learnerId: learner.learnerId,
+          sessionId: requestedSessionId,
+        });
+        if (!res.ok) {
+          return NextResponse.json({ error: res.error, code: res.code }, { status: 404 });
+        }
+        return NextResponse.json(buildProductionSessionStateResponse(res.context, learner));
+      }
+
+      const legacySession = await getSessionForUser(requestedSessionId, learner.learnerId);
+      if (!legacySession) {
         return NextResponse.json({ error: 'Session not found' }, { status: 404 });
       }
-    } else {
-      const resolved = await getOrCreateActiveSession(learner.learnerId, LESSON_ID);
-      session = resolved.session;
+      const preloadPineconeMs = await ensureLegacySessionPreloaded(legacySession);
+      const payload = await buildLegacySessionStateResponse(
+        legacySession.id,
+        learner,
+        preloadPineconeMs
+      );
+      if (!payload) {
+        return NextResponse.json({ error: 'Failed to load session' }, { status: 500 });
+      }
+      return NextResponse.json(payload);
     }
 
-    const preloadPineconeMs = await ensureSessionPreloaded(session);
-    const payload = await buildSessionStateResponse(session.id, learner, preloadPineconeMs);
+    // 2. Explicit lessonId OR active published release -> production pinned tutor_sessions flow
+    const pool = await getDbPool();
+    const activePair = await getActiveReleasePair(pool);
+    if (requestedLessonId || activePair) {
+      const targetLessonId = requestedLessonId || LESSON_ID;
+      const res = await startOrResumeLessonSession({
+        learnerId: learner.learnerId,
+        lessonId: targetLessonId,
+      });
+      if (!res.ok) {
+        const status = res.code === 'NO_ACTIVE_RELEASE' ? 503 : 404;
+        return NextResponse.json({ error: res.error, code: res.code }, { status });
+      }
+      return NextResponse.json(buildProductionSessionStateResponse(res.context, learner));
+    }
+
+    // 3. Fallback when no content release is published yet & no lessonId specified
+    //    (keeps prototype & foundation auth tests cleanly green)
+    const resolved = await getOrCreateActiveSession(learner.learnerId, LESSON_ID);
+    const preloadPineconeMs = await ensureLegacySessionPreloaded(resolved.session);
+    const payload = await buildLegacySessionStateResponse(
+      resolved.session.id,
+      learner,
+      preloadPineconeMs
+    );
     if (!payload) {
       return NextResponse.json({ error: 'Failed to load session' }, { status: 500 });
     }
@@ -144,8 +197,8 @@ export async function POST(request: Request) {
 
   try {
     const fresh = await createFreshSession(learner.learnerId, LESSON_ID);
-    const preloadPineconeMs = await ensureSessionPreloaded(fresh);
-    const payload = await buildSessionStateResponse(fresh.id, learner, preloadPineconeMs);
+    const preloadPineconeMs = await ensureLegacySessionPreloaded(fresh);
+    const payload = await buildLegacySessionStateResponse(fresh.id, learner, preloadPineconeMs);
     if (!payload) {
       return NextResponse.json({ error: 'Failed to initialize fresh session' }, { status: 500 });
     }
@@ -167,8 +220,8 @@ export async function DELETE(request: Request) {
 
   try {
     const fresh = await createFreshSession(learner.learnerId, LESSON_ID);
-    const preloadPineconeMs = await ensureSessionPreloaded(fresh);
-    const payload = await buildSessionStateResponse(fresh.id, learner, preloadPineconeMs);
+    const preloadPineconeMs = await ensureLegacySessionPreloaded(fresh);
+    const payload = await buildLegacySessionStateResponse(fresh.id, learner, preloadPineconeMs);
     if (!payload) {
       return NextResponse.json({ error: 'Failed to initialize fresh session' }, { status: 500 });
     }

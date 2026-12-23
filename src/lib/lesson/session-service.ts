@@ -1,0 +1,376 @@
+import type { AuthenticatedLearner } from '@/lib/auth/session';
+import {
+  getActiveReleasePair,
+  getCourseOutline,
+  getPublicLesson,
+  type ActiveReleasePairDTO,
+  type PublicLessonDTO,
+} from '@/lib/content/projections';
+import type {
+  CitationRecord,
+  LessonPhase,
+  LessonProgressDTO,
+  SessionStateResponse,
+  TeachingBeatDTO,
+  TurnSummaryDTO,
+} from '@/lib/contracts';
+import { getDbPool } from '@/lib/db/pool';
+import {
+  applyLessonProgressMutation,
+  createOrGetPinnedLessonSession,
+  findLessonSessionByLearnerAndLesson,
+  getLatestIncompleteTurnForSession,
+  getLessonProgress,
+  getRunningTurnForSession,
+  getTutorSessionForLearner,
+  listTutorSessionCitations,
+  listTutorSessionMessages,
+  markTutorSessionPreloaded,
+  upsertTutorSessionCitations,
+  type LessonProgressAction,
+  type StoredMessageRow,
+  type TutorSessionRow,
+} from '@/lib/db/tutor-sessions';
+import type { SourceRef } from '@/lib/pinecone/client';
+import { fetchLessonSources } from '@/lib/testing/adapters';
+
+export interface OutOfScopeRuleSummary {
+  ruleId: string;
+  title: string;
+  sectionRef: string;
+  description: string;
+  redirectConcept: string;
+  keywords: string[];
+}
+
+export interface LoadedTutorSessionContext {
+  session: TutorSessionRow;
+  lesson: PublicLessonDTO;
+  beats: TeachingBeatDTO[];
+  progress: LessonProgressDTO;
+  messages: StoredMessageRow[];
+  citations: CitationRecord[];
+  activeReleasePair: ActiveReleasePairDTO | null;
+  outOfScopeRules: OutOfScopeRuleSummary[];
+  runningTurn: TurnSummaryDTO | null;
+  latestIncompleteTurn: TurnSummaryDTO | null;
+  preloadPineconeMs?: number;
+}
+
+export function parseTeachingBeats(blueprint: Record<string, unknown>): TeachingBeatDTO[] {
+  const rawBeats = Array.isArray(blueprint.teaching_beats) ? blueprint.teaching_beats : [];
+  if (rawBeats.length === 0) {
+    return [
+      {
+        beatIndex: 0,
+        beatId: 'beat_1_core',
+        title: 'Core Lesson Concept',
+        targetConcept:
+          typeof blueprint.learning_goal === 'string'
+            ? blueprint.learning_goal
+            : 'Master the Lesson objective.',
+        examTraps: [],
+        checkGoal: 'Demonstrate understanding of the core concept.',
+        assetIds: [],
+      },
+    ];
+  }
+
+  return rawBeats.map((raw, idx) => {
+    const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    return {
+      beatIndex: idx,
+      beatId: typeof obj.beat_id === 'string' && obj.beat_id ? obj.beat_id : `beat_${idx + 1}`,
+      title: typeof obj.title === 'string' && obj.title ? obj.title : `Beat ${idx + 1}`,
+      targetConcept: typeof obj.target_concept === 'string' ? obj.target_concept : '',
+      examTraps: Array.isArray(obj.exam_traps) ? obj.exam_traps.map(String) : [],
+      checkGoal: typeof obj.check_goal === 'string' ? obj.check_goal : '',
+      assetIds: Array.isArray(obj.asset_ids) ? obj.asset_ids.map(String) : [],
+    };
+  });
+}
+
+function mapPublicSourceRefsToPinecone(lesson: PublicLessonDTO): SourceRef[] {
+  const refs: SourceRef[] = [];
+  const seen = new Set<string>();
+  for (const r of lesson.sourceRefs) {
+    const key = `${r.refType}:${r.refValue}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (r.refType === 'section_key') {
+      refs.push({ type: 'section', sectionKey: r.refValue });
+    } else if (r.refType === 'doc_slug') {
+      refs.push({ type: 'page', docSlug: r.refValue });
+    }
+  }
+  return refs;
+}
+
+function derivePhaseFromProgress(progress: LessonProgressDTO): LessonPhase {
+  if (progress.status === 'completed') return 'complete';
+  if (progress.currentBeatIndex === 0 && progress.completedBeats.length === 0) return 'intro';
+  if (progress.currentBeatIndex >= progress.totalBeats - 1) return 'debrief';
+  if (progress.currentBeatIndex >= 2) return 'concept_check';
+  return 'simulation';
+}
+
+async function loadOutOfScopeRulesForRelease(releaseId: string): Promise<OutOfScopeRuleSummary[]> {
+  const pool = await getDbPool();
+  const outline = await getCourseOutline(pool, releaseId);
+  if (!outline) return [];
+  return outline.course.outOfScopeRules.map((raw) => ({
+    ruleId: String(raw.rule_id ?? ''),
+    title: String(raw.title ?? ''),
+    sectionRef: String(raw.section_ref ?? 'CCAR-F v1.2 §17'),
+    description: String(raw.description ?? ''),
+    redirectConcept: String(raw.redirect_concept ?? ''),
+    keywords: Array.isArray(raw.keywords) ? raw.keywords.map(String) : [],
+  }));
+}
+
+export async function ensureTutorSessionPreloaded(
+  session: TutorSessionRow,
+  lesson: PublicLessonDTO,
+  corpusVersionHint?: string | null
+): Promise<number | undefined> {
+  if (session.preloadedAt) return undefined;
+
+  const sourceRefs = mapPublicSourceRefsToPinecone(lesson);
+  if (sourceRefs.length === 0) {
+    await markTutorSessionPreloaded(session.id);
+    return 0;
+  }
+
+  try {
+    const preloadRes = await fetchLessonSources(sourceRefs, {
+      namespace: session.pinnedCorpusNamespace,
+      maxChunks: 16,
+    });
+    await upsertTutorSessionCitations(
+      session.id,
+      preloadRes.chunks,
+      'preload',
+      corpusVersionHint || session.pinnedCorpusNamespace
+    );
+    await markTutorSessionPreloaded(session.id);
+    return preloadRes.pineconeMs;
+  } catch (err) {
+    console.warn(
+      '[lesson/session-service] preload fetch failed (degrading honestly):',
+      err instanceof Error ? err.message : String(err)
+    );
+    return undefined;
+  }
+}
+
+export type StartOrResumeResult =
+  | { ok: true; context: LoadedTutorSessionContext }
+  | {
+      ok: false;
+      code: 'NO_ACTIVE_RELEASE' | 'SESSION_NOT_FOUND' | 'LESSON_NOT_FOUND';
+      error: string;
+    };
+
+/**
+ * Starts or resumes the learner's single current Lesson session pinned to its
+ * starting (content_release_id, pinecone_namespace).
+ */
+export async function startOrResumeLessonSession(params: {
+  learnerId: string;
+  lessonId?: string;
+  sessionId?: string;
+}): Promise<StartOrResumeResult> {
+  const pool = await getDbPool();
+  const activePair = await getActiveReleasePair(pool);
+
+  let session: TutorSessionRow | null = null;
+  let lesson: PublicLessonDTO | null = null;
+  let preloadPineconeMs: number | undefined;
+
+  if (params.sessionId) {
+    session = await getTutorSessionForLearner(params.sessionId, params.learnerId);
+    if (!session || session.sessionKind !== 'lesson' || !session.lessonId) {
+      return { ok: false, code: 'SESSION_NOT_FOUND', error: 'Session not found' };
+    }
+    lesson = await getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId);
+    if (!lesson) {
+      return { ok: false, code: 'LESSON_NOT_FOUND', error: 'Pinned lesson blueprint not found' };
+    }
+    preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson);
+  } else {
+    const targetLessonId = params.lessonId?.trim();
+    if (!targetLessonId) {
+      return { ok: false, code: 'LESSON_NOT_FOUND', error: 'lessonId is required' };
+    }
+
+    // 1. Resume existing pinned session FIRST (even across Course release switches!)
+    session = await findLessonSessionByLearnerAndLesson(params.learnerId, targetLessonId);
+    if (session) {
+      lesson = await getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId);
+      if (!lesson) {
+        return {
+          ok: false,
+          code: 'LESSON_NOT_FOUND',
+          error: `Pinned lesson "${targetLessonId}" not found in release "${session.pinnedContentReleaseId}"`,
+        };
+      }
+      preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson);
+    } else {
+      // 2. Create a new session pinned to Neon's active (content_release_id, pinecone_namespace)
+      if (!activePair) {
+        return {
+          ok: false,
+          code: 'NO_ACTIVE_RELEASE',
+          error: 'No active content release is published.',
+        };
+      }
+      lesson = await getPublicLesson(pool, targetLessonId, activePair.contentReleaseId);
+      if (!lesson) {
+        return {
+          ok: false,
+          code: 'LESSON_NOT_FOUND',
+          error: `Lesson "${targetLessonId}" was not found in active release "${activePair.contentReleaseId}".`,
+        };
+      }
+
+      const beats = parseTeachingBeats(lesson.blueprint);
+      const created = await createOrGetPinnedLessonSession({
+        learnerId: params.learnerId,
+        lessonId: targetLessonId,
+        pinnedContentReleaseId: activePair.contentReleaseId,
+        pinnedCorpusNamespace: activePair.pineconeNamespace,
+        totalBeats: beats.length,
+      });
+      session = created.session;
+
+      // Re-fetch pinned lesson if a concurrent request pinned an earlier release
+      if (session.pinnedContentReleaseId !== activePair.contentReleaseId) {
+        lesson =
+          (await getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId)) ?? lesson;
+      }
+
+      preloadPineconeMs = await ensureTutorSessionPreloaded(
+        session,
+        lesson,
+        activePair.corpusVersion
+      );
+    }
+  }
+
+  const beats = parseTeachingBeats(lesson.blueprint);
+  const [messages, citations, existingProgress, runningTurn, latestIncompleteTurn, outOfScopeRules] =
+    await Promise.all([
+      listTutorSessionMessages(session.id),
+      listTutorSessionCitations(session.id),
+      getLessonProgress(params.learnerId, lesson.lessonId),
+      getRunningTurnForSession(session.id),
+      getLatestIncompleteTurnForSession(session.id),
+      loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId),
+    ]);
+
+  const progress: LessonProgressDTO = existingProgress ?? {
+    learnerId: params.learnerId,
+    lessonId: lesson.lessonId,
+    status: 'in_progress',
+    currentBeatIndex: session.currentBeatIndex,
+    totalBeats: beats.length,
+    completedBeats: [],
+    skippedBeats: [],
+    followups: [],
+    completedAt: null,
+    updatedAt: session.updatedAt,
+  };
+
+  return {
+    ok: true,
+    context: {
+      session,
+      lesson,
+      beats,
+      progress,
+      messages,
+      citations,
+      activeReleasePair: activePair,
+      outOfScopeRules,
+      runningTurn,
+      latestIncompleteTurn,
+      preloadPineconeMs,
+    },
+  };
+}
+
+export function buildProductionSessionStateResponse(
+  context: LoadedTutorSessionContext,
+  learner: AuthenticatedLearner
+): SessionStateResponse {
+  const { session, lesson, beats, progress, messages, citations, activeReleasePair } = context;
+  const blueprint = lesson.blueprint;
+
+  return {
+    sessionId: session.id,
+    lessonId: lesson.lessonId,
+    lessonTitle: lesson.title,
+    learnerId: learner.learnerId,
+    workosUserId: learner.workosUserId,
+    userEmail: learner.email,
+    phase: derivePhaseFromProgress(progress),
+    activeTurnId: context.runningTurn?.id ?? null,
+    messages: messages.map((m) => m.message),
+    surfaces: [],
+    citations,
+    telemetry: [],
+    ...(context.preloadPineconeMs !== undefined
+      ? { preloadPineconeMs: context.preloadPineconeMs }
+      : {}),
+    region: process.env.VERCEL_REGION || 'local',
+    pinnedContentReleaseId: session.pinnedContentReleaseId,
+    pinnedCorpusNamespace: session.pinnedCorpusNamespace,
+    activeContentReleaseId: activeReleasePair?.contentReleaseId ?? null,
+    activeCorpusNamespace: activeReleasePair?.pineconeNamespace ?? null,
+    lessonSummary: typeof blueprint.summary === 'string' ? blueprint.summary : '',
+    learningGoal: typeof blueprint.learning_goal === 'string' ? blueprint.learning_goal : '',
+    taskStatementIds: Array.isArray(blueprint.task_statement_ids)
+      ? blueprint.task_statement_ids.map(String)
+      : [],
+    beats,
+    progress,
+    compactionVersion: session.compactionVersion,
+    latestIncompleteTurn: context.latestIncompleteTurn,
+    runningTurn: context.runningTurn,
+  };
+}
+
+export async function applyLessonProgressActionForLearner(params: {
+  sessionId: string;
+  learnerId: string;
+  mutation: LessonProgressAction;
+  fencedTurn?: { turnId: string; expectedGeneration: number };
+}) {
+  const pool = await getDbPool();
+  const session = await getTutorSessionForLearner(params.sessionId, params.learnerId);
+  if (!session || session.sessionKind !== 'lesson' || !session.lessonId) {
+    return {
+      ok: false as const,
+      code: 'SESSION_NOT_FOUND' as const,
+      error: 'Session not found',
+    };
+  }
+
+  const lesson = await getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId);
+  if (!lesson) {
+    return {
+      ok: false as const,
+      code: 'SESSION_NOT_FOUND' as const,
+      error: 'Pinned lesson not found',
+    };
+  }
+
+  const beats = parseTeachingBeats(lesson.blueprint);
+  return applyLessonProgressMutation({
+    sessionId: session.id,
+    learnerId: params.learnerId,
+    beats,
+    mutation: params.mutation,
+    fencedTurn: params.fencedTurn,
+  });
+}
