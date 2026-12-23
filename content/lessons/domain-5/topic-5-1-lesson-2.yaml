@@ -1,0 +1,106 @@
+lesson_id: topic-5-1-lesson-2
+topic_id: topic-5-1
+title: "Topic 5.1 · Lesson 2: Context Compaction, Fact Ledgers & Exploration Scratchpads"
+slug: topic-5-1-lesson-2-compaction-scratchpads-exploration
+display_order: 2
+is_lab: true
+learning_goal: >
+  Apply prompt-only context compaction that preserves exact identifiers, numeric amounts,
+  and architectural decisions across sliding windows, and externalize codebase exploration
+  findings into structured scratchpads so long investigations remain reliable.
+summary: >
+  Interactive compaction lab covering Task Statements 5.4 and 5.1: avoiding lossy prose
+  summaries during sliding-window compaction, preserving immutable audit history, and using
+  externalized scratchpad files during extended repository exploration.
+task_statement_ids:
+  - "5.4"
+  - "5.1"
+v1_2_flags:
+  - "5.1"
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: conceptual_only
+
+out_of_scope_guardrails:
+  - rule_id: sec17_embeddings_vectordb
+    guidance: >
+      Redirect questions about external memory indexing pipelines back to structured
+      compaction summaries, pinned case-fact blocks, and externalized markdown scratchpads.
+
+widget_asset_ids:
+  - asset_d5_t1_l2_compaction_sim
+  - asset_d5_t1_l2_compaction_concept_check
+
+teaching_beats:
+  - beat_id: beat_1_compaction_triggers
+    title: "Recognizing Context Saturation Before Quality Collapses"
+    target_concept: >
+      Long multi-turn sessions accumulate verbose tool results and superseded drafts until
+      projected input approaches the context ceiling. Trigger compaction proactively before
+      hard truncation silently drops early requirements or forces error-prone reasoning.
+    exam_traps:
+      - "Waiting until the API rejects the request for exceeding maximum context length"
+      - "Applying naive FIFO message dropping that erases turn-one policy constraints"
+    check_goal: "Learner steps through budget growth in the compaction lab and identifies why proactive compaction beats truncation."
+    asset_ids:
+      - asset_d5_t1_l2_compaction_sim
+
+  - beat_id: beat_2_fact_preserving_summaries
+    title: "Preserving Exact Facts, Amounts & Decisions Across Compaction"
+    target_concept: >
+      Free-form narrative summaries routinely round dollar amounts, paraphrase order IDs, or
+      omit edge-case constraints. Compaction prompts must maintain a structured case-facts
+      block recording exact identifiers, numeric thresholds, approved decisions, and open
+      questions verbatim.
+    exam_traps:
+      - "Compacting older turns into vague prose like 'the customer asked about a large refund'"
+      - "Dropping unresolved edge-case constraints when summarizing multi-turn negotiations"
+    check_goal: "Learner contrasts a lossy prose summary against a structured fact-preserving compaction block."
+    asset_ids:
+      - asset_d5_t1_l2_compaction_sim
+      - asset_d5_t1_l2_compaction_concept_check
+
+  - beat_id: beat_3_prompt_only_and_prefix_safety
+    title: "Prompt-Only Compaction & Immutable Audit History"
+    target_concept: >
+      Compaction reshapes only the active prompt sent to the model while preserving the full
+      verbatim transcript in durable storage for compliance and review. Keep the static leading
+      system prefix untouched during compaction so conceptual prefix caching continues to hit
+      on subsequent turns.
+    exam_traps:
+      - "Overwriting persisted database conversation records with compacted summaries"
+      - "Rewriting the top of the system prompt with live compaction timestamps on every cycle"
+    check_goal: "Learner verifies in the lab that prefix stability and durable history both stay intact after compaction."
+    asset_ids:
+      - asset_d5_t1_l2_compaction_sim
+
+  - beat_id: beat_4_exploration_scratchpads
+    title: "Externalized Scratchpads for Extended Codebase Exploration"
+    target_concept: >
+      During multi-module repository investigations, reading dozens of files saturates context
+      with obsolete search trails. Persist verified file paths, architecture findings, and next
+      steps into an externalized scratchpad document, then reset stale conversation noise and
+      resume cleanly from the scratchpad.
+    exam_traps:
+      - "Keeping an entire multi-hour codebase exploration in a single bloated session without externalized notes"
+      - "Clearing the session without writing verified file paths and decisions to persistent notes first"
+    check_goal: "Learner explains when to checkpoint findings into a scratchpad and start a clean context window."
+    asset_ids:
+      - asset_d5_t1_l2_compaction_concept_check

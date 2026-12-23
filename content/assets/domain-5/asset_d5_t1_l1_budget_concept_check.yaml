@@ -1,0 +1,66 @@
+asset_id: asset_d5_t1_l1_budget_concept_check
+lesson_id: topic-5-1-lesson-1
+widget_kind: concept_check
+title: "Concept Check: Context Budgets & Prefix Stability"
+check_id: chk_d5_t1_l1_budget
+check_kind: single_choice
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: conceptual_only
+tutor_notes: >
+  Ungraded comprehension check verifying conceptual prefix-caching stability and progressive
+  disclosure under Task Statement 5.1 without touching low-level caching API syntax.
+prompt_markdown: >
+  A multi-turn billing assistant embeds the current server timestamp and open queue length
+  on line 1 of its system prompt and registers all 55 enterprise MCP tools on every turn.
+  Latency climbs and reasoning drifts as sessions grow. Which architectural adjustment best
+  restores context efficiency and conceptual prefix stability?
+options:
+  - option_id: opt_fpprynym
+    label: "Keep static instructions and a role-scoped tool set at the front, load rare guides on demand, and move dynamic metadata to the tail"
+    detail: "Preserves a stable leading prompt prefix while shrinking per-turn schema overhead."
+  - option_id: opt_d3ytscwq
+    label: "Sort the 55 tool definitions alphabetically on each turn and prepend a fresh timestamp header for auditability"
+    detail: "Retains the full catalog in the prompt while updating the opening line each turn."
+  - option_id: opt_xz3jnc6m
+    label: "Inline all 55 tool examples and every billing runbook directly inside the system prompt so no lookups are needed"
+    detail: "Preloads complete reference documentation up front on turn one."
+  - option_id: opt_zk2mkckv
+    label: "Remove tool descriptions entirely and let the model infer parameter formats from tool names alone"
+    detail: "Eliminates schema documentation to minimize initial token counts."
+server_only:
+  correct_option_ids:
+    - opt_fpprynym
+  per_option_rationales:
+    opt_fpprynym: >
+      Placing immutable rules and minimal scoped tools at the beginning while deferring
+      specialized references via progressive disclosure and pushing changing values to the
+      end protects both context headroom and leading-prefix reuse.
+    opt_d3ytscwq: >
+      Changing the very first line on every request breaks conceptual prefix reuse across
+      turns, and keeping all 55 tools continues to crowd out working context.
+    opt_xz3jnc6m: >
+      Stuffing every runbook and example into the initial context window worsens token bloat
+      and increases lost-in-the-middle attention failures instead of solving them.
+    opt_zk2mkckv: >
+      Stripping descriptions saves tokens at the cost of ambiguous tool interfaces and
+      frequent malformed or misrouted tool invocations.
+  explanation_summary: >
+    Efficient context engineering combines minimal role-scoped tools, progressive disclosure
+    of specialized docs, and a byte-stable leading prefix with dynamic state placed at the end.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-caching-overview"
+      scope_constraint: conceptual_only

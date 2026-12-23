@@ -1,0 +1,96 @@
+lesson_id: topic-5-3-lesson-1
+topic_id: topic-5-3
+title: "Topic 5.3 · Lesson 1: Confidence Calibration & Stratified Human Review"
+slug: topic-5-3-lesson-1-confidence-calibration-human-review
+display_order: 1
+is_lab: false
+learning_goal: >
+  Replace uncalibrated self-reported model confidence scores with empirical per-field
+  accuracy tracking, stratified human-review sampling across risk tiers, and targeted audit
+  queues for high-impact or ambiguous categories.
+summary: >
+  Covers Task Statement 5.5: building empirically calibrated human-in-the-loop quality
+  assurance workflows that uncover hidden category-level extraction errors instead of
+  trusting verbalized confidence numbers or overall averages.
+task_statement_ids:
+  - "5.5"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_embeddings_vectordb
+    guidance: >
+      Redirect questions about model retraining or representation tuning back to empirical
+      human-review sampling, per-field accuracy calibration, and targeted audit routing.
+
+widget_asset_ids:
+  - asset_d5_t3_l1_calibration_walkthrough
+  - asset_d5_t3_l1_calibration_concept_check
+
+teaching_beats:
+  - beat_id: beat_1_uncalibrated_confidence_trap
+    title: "Why Self-Reported Confidence Scores Are Uncalibrated"
+    target_concept: >
+      Asking an LLM to output a 0 to 100 confidence score alongside extracted values produces
+      poorly calibrated numbers that routinely cluster above 90 percent even on hallucinated
+      or misread clauses. Verbalized confidence cannot serve as a standalone auto-approval gate
+      without empirical validation against human ground truth.
+    exam_traps:
+      - "Auto-approving every extraction where the model reports confidence >= 0.90"
+      - "Asking the same model instance to double-check its own confidence score as calibration"
+    check_goal: "Learner diagnoses why self-reported confidence fails as an operational quality threshold."
+    asset_ids:
+      - asset_d5_t3_l1_calibration_walkthrough
+      - asset_d5_t3_l1_calibration_concept_check
+
+  - beat_id: beat_2_per_field_and_category_metrics
+    title: "Per-Field & Per-Category Accuracy Tracking"
+    target_concept: >
+      High headline accuracy across easy boilerplate fields such as vendor name or invoice date
+      frequently masks severe failure rates on rare or nuanced fields such as liability caps,
+      effective renewals, or multi-column tables. Track precision and accuracy separately per
+      field and document category.
+    exam_traps:
+      - "Using a single 96 percent aggregate accuracy score to certify every extracted field for automation"
+      - "Averaging accuracy across high-volume easy templates and low-volume complex contracts"
+    check_goal: "Learner disaggregates accuracy metrics by field and document class to spot hidden error pockets."
+    asset_ids:
+      - asset_d5_t3_l1_calibration_walkthrough
+
+  - beat_id: beat_3_stratified_human_sampling
+    title: "Stratified Human-Review Sampling Across Risk Tiers"
+    target_concept: >
+      When human reviewers can inspect only a bounded slice of production volume, stratify the
+      sample across document types, template formats, financial tiers, and historical error
+      classes—including a baseline slice of supposedly routine outputs—so silent drift in any
+      stratum is detected rapidly.
+    exam_traps:
+      - "Reviewing only items the model explicitly flagged as uncertain, creating a blind spot on silent errors"
+      - "Using pure uniform random sampling that under-represents rare high-value contract types"
+    check_goal: "Learner constructs a stratified audit allocation covering both high-risk and routine strata."
+    asset_ids:
+      - asset_d5_t3_l1_calibration_walkthrough
+      - asset_d5_t3_l1_calibration_concept_check
+
+  - beat_id: beat_4_targeted_audit_queues
+    title: "Targeted Audit Queues & Ongoing Recalibration"
+    target_concept: >
+      Route high-consequence transactions, empirically low-accuracy fields, cross-field rule
+      conflicts, and novel document layouts into prioritized human review queues. Recalibrate
+      routing thresholds whenever prompts, models, or incoming document distributions shift.
+    exam_traps:
+      - "Treating a one-time pre-launch benchmark as permanent calibration after templates evolve"
+      - "Routing every document to manual review instead of focusing reviewer capacity on calibrated risk signals"
+    check_goal: "Learner combines deterministic risk triggers with continuous empirical recalibration."
+    asset_ids:
+      - asset_d5_t3_l1_calibration_walkthrough

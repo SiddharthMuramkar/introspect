@@ -1,0 +1,73 @@
+asset_id: asset_d5_t2_l2_error_propagation_arch
+lesson_id: topic-5-2-lesson-2
+widget_kind: architecture_diagram
+title: "Coordinator-Subagent Structured Error Propagation"
+subtitle: "Isolate worker faults, distinguish execution failures from verified empty results, and disclose coverage gaps honestly."
+layout: dag_tb
+task_statement_ids:
+  - "5.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >
+  Walk top-to-bottom from the coordinator dispatching parallel specialists, contrasting
+  a verified empty result, a partial/full success, and a bounded-retry failure envelope
+  that flows into explicit coverage-gap disclosure rather than silent masking.
+nodes:
+  - id: coordinator
+    label: "Coordinator Orchestrator"
+    role: agent
+    detail: "Dispatches independent verification subagents and requires typed status envelopes from every slice."
+  - id: worker_patents
+    label: "Patents Subagent (Succeeded)"
+    role: tool
+    detail: "Completes query cleanly and returns status='ok' with 6 cited patent filings."
+  - id: worker_litigation
+    label: "Litigation Subagent (Verified Empty)"
+    role: tool
+    detail: "Healthy archive check returns status='ok' with findings=[] confirming zero open lawsuits."
+  - id: worker_registry
+    label: "Supplier Registry Subagent (Failed 503)"
+    role: hook
+    detail: "Exhausts bounded retries on upstream 503 and returns status='error', retryable=true, attempted_scope='supplier_registry'."
+  - id: synthesis_gate
+    label: "Completeness & Coverage-Gap Gate"
+    role: policy
+    detail: "Preserves verified patent and litigation outputs, blocks false all-clear sign-off, and records supplier registry as unverified."
+  - id: human_brief
+    label: "Executive Brief + Coverage Gaps"
+    role: human
+    detail: "Delivers partial verified findings alongside explicit failed-source diagnostics and follow-up actions."
+edges:
+  - from: coordinator
+    to: worker_patents
+    label: "Dispatch patent check"
+    kind: data
+  - from: coordinator
+    to: worker_litigation
+    label: "Dispatch litigation check"
+    kind: data
+  - from: coordinator
+    to: worker_registry
+    label: "Dispatch supplier check"
+    kind: data
+  - from: worker_patents
+    to: synthesis_gate
+    label: "status=ok (6 findings)"
+    kind: allow
+  - from: worker_litigation
+    to: synthesis_gate
+    label: "status=ok (verified 0 findings)"
+    kind: allow
+  - from: worker_registry
+    to: synthesis_gate
+    label: "status=error (503 after retries)"
+    kind: deny
+  - from: synthesis_gate
+    to: human_brief
+    label: "Publish partial results + explicit gap"
+    kind: escalate

@@ -1,0 +1,63 @@
+asset_id: asset_d5_t3_l1_calibration_concept_check
+lesson_id: topic-5-3-lesson-1
+widget_kind: concept_check
+title: "Concept Check: Stratified Sampling & Per-Field Calibration"
+check_id: chk_d5_t3_l1_calibration
+check_kind: single_choice
+task_statement_ids:
+  - "5.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded comprehension check verifying why stratified human review and per-field accuracy
+  outperform self-reported LLM confidence cutoffs or aggregate scores alone.
+prompt_markdown: >
+  An insurance intake pipeline extracts eight fields from claims packets and achieves 96%
+  overall field accuracy. Auto-approval uses the model's self-reported `confidence >= 0.90`.
+  Auditors discover that policy exclusion dates are wrong on 28% of complex commercial claims,
+  even when the model outputs confidence 0.95. What is the strongest corrective design?
+options:
+  - option_id: opt_s4z7dg9s
+    label: "Track empirical accuracy per field and claim category, route complex exclusion-date fields to targeted human review, and maintain stratified baseline audits"
+    detail: "Replaces verbalized confidence with disaggregated empirical quality metrics and risk-tier routing."
+  - option_id: opt_t7wfwpzc
+    label: "Prompt Claude to output confidence on a 1 to 1000 scale and auto-approve anything above 950"
+    detail: "Increases numerical granularity of self-reported confidence values."
+  - option_id: opt_x52mvpbn
+    label: "Accept the pipeline as production-ready because 96% overall field accuracy exceeds the 95% target"
+    detail: "Relies on blended aggregate accuracy across easy and difficult fields."
+  - option_id: opt_3k52r4fz
+    label: "Have the same model session review its own JSON output and lower its confidence if it spots a mistake"
+    detail: "Uses in-context self-critique to recalibrate numerical confidence."
+server_only:
+  correct_option_ids:
+    - opt_s4z7dg9s
+  per_option_rationales:
+    opt_s4z7dg9s: >
+      Disaggregating ground-truth accuracy by field and claim class exposes the 28% commercial
+      exclusion-date error rate, letting the team route high-risk fields directly to human
+      review while stratified baseline sampling guards against silent drift elsewhere.
+    opt_t7wfwpzc: >
+      Changing the numeric scale does not calibrate verbalized model confidence; errors still
+      receive inflated scores near the top of the range.
+    opt_x52mvpbn: >
+      Aggregate accuracy across easy fields like claimant name conceals severe failures on
+      high-impact fields like policy exclusion dates.
+    opt_3k52r4fz: >
+      Same-session self-review suffers from confirmation bias and still lacks empirical
+      ground-truth calibration against human audits.
+  explanation_summary: >
+    Replace uncalibrated self-reported confidence scores and blended averages with per-field
+    empirical accuracy tracking, targeted risk routing, and stratified human review sampling.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

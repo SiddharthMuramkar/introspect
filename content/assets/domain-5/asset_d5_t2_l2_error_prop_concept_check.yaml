@@ -1,0 +1,64 @@
+asset_id: asset_d5_t2_l2_error_prop_concept_check
+lesson_id: topic-5-2-lesson-2
+widget_kind: concept_check
+title: "Concept Check: Subagent Failure Envelopes & Coverage Gaps"
+check_id: chk_d5_t2_l2_error_prop
+check_kind: single_choice
+task_statement_ids:
+  - "5.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded comprehension check verifying how coordinators handle one failing specialist
+  subagent without either masking the outage or discarding valid peer findings.
+prompt_markdown: >
+  A coordinator launches four parallel due-diligence subagents covering patents, litigation,
+  financials, and export-sanctions screening. Three return verified outputs, while the
+  sanctions subagent hits a permanent HTTP 403 permission rejection from the screening service.
+  How should the subagent and coordinator handle this failure?
+options:
+  - option_id: opt_fpgx5396
+    label: "Return a typed non-retryable error envelope from the sanctions subagent, preserve the three verified outputs, and flag sanctions screening as incomplete"
+    detail: "Keeps completed peer work while surfacing the exact failed coverage area."
+  - option_id: opt_8cmn5xmg
+    label: "Have the sanctions subagent return an empty list of sanctions matches with ok status so the report finishes smoothly"
+    detail: "Treats the blocked lookup as zero discovered sanctions issues."
+  - option_id: opt_k5nbjv5f
+    label: "Abort the entire pipeline immediately and discard the completed patent, litigation, and financial analyses"
+    detail: "Enforces all-or-nothing execution with zero partial-result retention."
+  - option_id: opt_yfm59kfn
+    label: "Loop indefinitely retrying the HTTP 403 request inside the sanctions subagent until access succeeds"
+    detail: "Applies unbounded retries to a permanent authorization rejection."
+server_only:
+  correct_option_ids:
+    - opt_fpgx5396
+  per_option_rationales:
+    opt_fpgx5396: >
+      Propagating a structured non-retryable error prevents misrepresenting an access failure
+      as a clean bill of health while allowing the coordinator to retain the three completed
+      investigations and disclose the unverified sanctions gap transparently.
+    opt_8cmn5xmg: >
+      Swallowing the 403 error into an empty matches list falsely certifies that sanctions
+      screening found zero issues when no screening actually ran.
+    opt_k5nbjv5f: >
+      Throwing away three finished specialist analyses wastes latency and work when partial
+      verified coverage paired with explicit gap reporting is far more useful.
+    opt_yfm59kfn: >
+      HTTP 403 indicates a permanent permissions error that retries cannot resolve; infinite
+      retries stall the coordinator indefinitely.
+  explanation_summary: >
+    Subagents must distinguish permanent errors from retryable outages and empty results,
+    returning structured failure envelopes so coordinators preserve partial successes and
+    disclose coverage gaps transparently.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard

@@ -1,0 +1,63 @@
+asset_id: asset_d5_t2_l1_escalation_concept_check
+lesson_id: topic-5-2-lesson-1
+widget_kind: concept_check
+title: "Concept Check: Escalation Criteria & canUseTool"
+check_id: chk_d5_t2_l1_escalation
+check_kind: single_choice
+task_statement_ids:
+  - "5.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded comprehension check distinguishing deterministic authority triggers and canUseTool
+  approval gates from sentiment-based heuristics or silent guessing.
+prompt_markdown: >
+  A polite VIP customer asks a support agent to waive an early-termination fee that policy
+  explicitly restricts to finance managers. Minutes later, a frustrated customer asks for a
+  routine copy of last month's receipt, which the agent is authorized to send. How should the
+  escalation policy handle these two requests?
+options:
+  - option_id: opt_2k88b9s5
+    label: "Escalate the polite VIP fee waiver via deterministic policy criteria and fulfill the routine receipt request autonomously"
+    detail: "Binds escalation to explicit authority limits rather than customer tone."
+  - option_id: opt_qf37r6wt
+    label: "Escalate the frustrated customer based on negative sentiment and auto-approve the polite VIP waiver to preserve goodwill"
+    detail: "Uses tone scoring as the primary escalation gate."
+  - option_id: opt_3f8mz5ds
+    label: "Auto-approve both requests because neither customer explicitly typed the word human"
+    detail: "Restricts escalation exclusively to literal keyword triggers."
+  - option_id: opt_n77w4pkz
+    label: "Escalate every billing conversation to a manager regardless of policy authority or request complexity"
+    detail: "Disables autonomous fulfillment across all billing intents."
+server_only:
+  correct_option_ids:
+    - opt_2k88b9s5
+  per_option_rationales:
+    opt_2k88b9s5: >
+      Deterministic escalation depends on objective authority limits and policy exceptions, so
+      the fee waiver must go to a finance manager while an authorized receipt download completes
+      directly without unnecessary delay.
+    opt_qf37r6wt: >
+      Relying on customer sentiment fails in both directions by granting unauthorized policy
+      exceptions to polite callers and delaying routine authorized requests for frustrated ones.
+    opt_3f8mz5ds: >
+      Policy exceptions require escalation even when the user never asks for a person; waiting
+      for explicit human requests misses unauthorized financial actions.
+    opt_n77w4pkz: >
+      Routing routine authorized actions to managers wastes human reviewer capacity and defeats
+      bounded autonomous delegation.
+  explanation_summary: >
+    Trigger human escalation using explicit policy boundaries, irreversible risk, or direct
+    user requests for a human—not subjective tone or sentiment scores.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/user-input"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard
