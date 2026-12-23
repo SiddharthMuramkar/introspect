@@ -7,6 +7,13 @@ import {
 } from '@/lib/content/projections';
 import { getActiveAssessmentAttempt } from '@/lib/db/learner-lock';
 import {
+  computeLearnerMastery,
+  createNotStartedMastery,
+  formatAccuracyPct,
+  type LearnerMasterySnapshot,
+  type MasterySummaryDTO,
+} from '@/lib/mastery';
+import {
   CANONICAL_EXAM_DOMAINS,
   CANONICAL_MOCK_EXAMS,
   CCAR_F_EXAM_FORMAT,
@@ -38,6 +45,7 @@ export interface CourseHomePrimaryActionDTO {
   kind:
     | 'resume_attempt'
     | 'continue_lesson'
+    | 'review_topic'
     | 'start_lesson'
     | 'next_lesson'
     | 'all_lessons_completed';
@@ -90,6 +98,7 @@ export interface CourseHomeTopicSummaryDTO {
   hasSplitTopicTests: boolean;
   href: string;
   unlocked: true;
+  mastery: MasterySummaryDTO;
   lessons: CourseHomeTopicLessonSummaryDTO[];
   topicTests: CourseHomeTopicTestSummaryDTO[];
 }
@@ -106,6 +115,7 @@ export interface CourseHomeExamDomainDTO {
   totalLessons: number;
   completedLessons: number;
   inProgressLessons: number;
+  mastery: MasterySummaryDTO;
   topics: CourseHomeTopicSummaryDTO[];
 }
 
@@ -183,6 +193,20 @@ export interface TopicDetailTopicTestDTO {
   unlocked: true;
 }
 
+export interface TopicDetailPastAttemptDTO {
+  attemptId: string;
+  formId: string;
+  formTitle: string;
+  status: 'submitted' | 'expired';
+  submittedAt: string;
+  correctCount: number;
+  totalItems: number;
+  unansweredCount: number;
+  accuracyPct: number;
+  elapsedSeconds: number;
+  resultsUrl: string;
+}
+
 export interface TopicDetailPrimaryActionDTO {
   kind: 'continue_lesson' | 'start_lesson' | 'take_topic_test' | 'review_lesson';
   ctaLabel: string;
@@ -208,6 +232,7 @@ export interface TopicDetailDTO {
     taskStatementIds: string[];
     unlocked: true;
   };
+  mastery: MasterySummaryDTO;
   taskStatements: TopicDetailTaskStatementDTO[];
   progressSummary: {
     totalLessons: number;
@@ -218,6 +243,7 @@ export interface TopicDetailDTO {
   primaryAction: TopicDetailPrimaryActionDTO;
   lessons: TopicDetailLessonDTO[];
   topicTests: TopicDetailTopicTestDTO[];
+  pastAttempts: TopicDetailPastAttemptDTO[];
 }
 
 export interface InProgressLessonRecencyEntry {
@@ -322,14 +348,17 @@ function findLesson11OrFirstAvailable(
 /**
  * Pure priority resolver for the single Course Home primary action.
  *
- * Precedence:
- * 0. Active in_progress assessment attempt (seam reserved for Ticket #32; defaults to null)
+ * Exact Priority Cascade (Spec + ADR-0003):
+ * 0. Active in_progress assessment attempt -> Resume (+ quiet Abandon control)
  * 1. Most recently updated in_progress Lesson -> "Continue <Lesson Title>"
- * 2. Brand-new learner (no in_progress or completed Lessons) -> start Lesson 1.1 + quiet
- *    Mock Exam 1 baseline and Course overview links
- *    (Returning learner with some completed Lessons & remaining not_started Lessons -> next Lesson)
- * 3. All active Lessons completed -> next-step CTA to Mock Exam 1 (with quiet link to next
- *    unattempted Topic Test & Course overview), strictly keeping one filled primary CTA.
+ * 2. Needs Review Topics (< 65% Topic Test Mastery) -> lowest accuracy first,
+ *    then Exam Domain display order, then Topic display order within Domain
+ * 3. Next incomplete Topic / Lesson:
+ *    - Brand-new learner (zero completed Lessons & zero Mastery evidence) -> start Lesson 1.1
+ *      with quiet Mock Exam 1 baseline and Course overview links
+ *    - Returning learner with incomplete Topics/Lessons -> start next incomplete Lesson
+ *    - All active Lessons completed -> Take Mock Exam 1 (with quiet link to next unattempted
+ *      Topic Test & Course overview), strictly keeping one filled primary CTA.
  */
 export function resolveCourseHomePrimaryAction(
   input: ResolvePrimaryActionInput
@@ -402,20 +431,87 @@ export function resolveCourseHomePrimaryAction(
     };
   }
 
+  // Priority 2 (#33): Needs Review Topics — lowest accuracy first, then Exam Domain order,
+  // then Topic display order within the Domain.
+  const needsReviewTopics = examDomains
+    .flatMap((domain) =>
+      domain.topics
+        .filter((topic) => topic.mastery?.band === 'needs_review')
+        .map((topic) => ({
+          domainDisplayOrder: domain.displayOrder,
+          topic,
+        }))
+    )
+    .sort((a, b) => {
+      const mA = a.topic.mastery;
+      const mB = b.topic.mastery;
+      // Exact rational comparison when both have coveredSlots > 0 to avoid float ties
+      if (mA && mB && mA.coveredSlots > 0 && mB.coveredSlots > 0) {
+        const diff = mA.correctSlots * mB.coveredSlots - mB.correctSlots * mA.coveredSlots;
+        if (diff !== 0) return diff;
+      } else {
+        const accA = mA?.accuracyPct ?? 0;
+        const accB = mB?.accuracyPct ?? 0;
+        if (accA !== accB) return accA - accB;
+      }
+      if (a.domainDisplayOrder !== b.domainDisplayOrder) {
+        return a.domainDisplayOrder - b.domainDisplayOrder;
+      }
+      if (a.topic.displayOrder !== b.topic.displayOrder) {
+        return a.topic.displayOrder - b.topic.displayOrder;
+      }
+      return a.topic.topicId.localeCompare(b.topic.topicId);
+    });
+
+  if (needsReviewTopics.length > 0) {
+    const top = needsReviewTopics[0].topic;
+    const secondaryActions: CourseHomeSecondaryActionDTO[] = [];
+    if (top.topicTests.length > 0) {
+      secondaryActions.push({
+        kind: 'topic_test',
+        label: `Retake ${top.topicTests[0].title}`,
+        href: top.topicTests[0].href,
+      });
+    }
+    secondaryActions.push({
+      kind: 'course_overview',
+      label: 'Course overview',
+      href: '/course/overview',
+    });
+
+    return {
+      kind: 'review_topic',
+      isBrandNewLearner: false,
+      headline: 'Address your lowest-scoring Topic.',
+      description: `${top.title} is currently Needs Review (${formatAccuracyPct(
+        top.mastery?.accuracyPct
+      )} on Topic Tests). Revisit its Lessons or retake its unassisted Topic Test to strengthen this gap.`,
+      ctaLabel: `Review ${top.title}`,
+      ctaHref: top.href,
+      lessonId: null,
+      topicId: top.topicId,
+      attemptId: null,
+      secondaryActions,
+    };
+  }
+
   const allLessons = examDomains.flatMap((domain) =>
     domain.topics.flatMap((topic) =>
       topic.lessons.map((lesson) => ({
         domainId: domain.domainId,
         topicId: topic.topicId,
+        topicMastered: topic.mastery?.band === 'mastered',
         lesson,
       }))
     )
   );
   const completedCount = allLessons.filter((entry) => entry.lesson.status === 'completed').length;
-  const firstIncomplete = allLessons.find((entry) => entry.lesson.status !== 'completed') ?? null;
+  const hasAnyMasteryEvidence = examDomains.some((d) =>
+    d.topics.some((t) => t.mastery && t.mastery.coveredSlots > 0)
+  );
 
-  // Priority 2a: brand-new learner with zero completed & zero in_progress Lessons
-  if (completedCount === 0) {
+  // Priority 3a: brand-new learner with zero completed Lessons & zero Mastery evidence
+  if (completedCount === 0 && !hasAnyMasteryEvidence) {
     const starter = findLesson11OrFirstAvailable(examDomains);
     return {
       kind: 'start_lesson',
@@ -443,17 +539,22 @@ export function resolveCourseHomePrimaryAction(
     };
   }
 
-  // Priority 2b: returning learner with completed Lessons and remaining not_started Lessons
-  if (firstIncomplete) {
+  // Priority 3b: next incomplete Topic / Lesson (skipping Topics already Mastered if unstarted Lessons remain elsewhere)
+  const firstIncompleteUnmastered =
+    allLessons.find((entry) => entry.lesson.status !== 'completed' && !entry.topicMastered) ??
+    allLessons.find((entry) => entry.lesson.status !== 'completed') ??
+    null;
+
+  if (firstIncompleteUnmastered) {
     return {
       kind: 'next_lesson',
       isBrandNewLearner: false,
       headline: 'Continue through the Course.',
-      description: `Start your next unstarted Lesson (${firstIncomplete.lesson.title}) or jump into any unlocked Topic or Topic Test below.`,
-      ctaLabel: `Start ${firstIncomplete.lesson.title}`,
-      ctaHref: firstIncomplete.lesson.href,
-      lessonId: firstIncomplete.lesson.lessonId,
-      topicId: firstIncomplete.topicId,
+      description: `Start your next unstarted Lesson (${firstIncompleteUnmastered.lesson.title}) or jump into any unlocked Topic or Topic Test below.`,
+      ctaLabel: `Start ${firstIncompleteUnmastered.lesson.title}`,
+      ctaHref: firstIncompleteUnmastered.lesson.href,
+      lessonId: firstIncompleteUnmastered.lesson.lessonId,
+      topicId: firstIncompleteUnmastered.topicId,
       attemptId: null,
       secondaryActions: [
         {
@@ -470,7 +571,7 @@ export function resolveCourseHomePrimaryAction(
     };
   }
 
-  // Priority 3: all active Lessons completed -> recommend Mock Exam 1 or next unattempted Topic Test
+  // Priority 3c: all active Lessons completed -> recommend Mock Exam 1 or next unattempted Topic Test
   const allTopicTests = examDomains.flatMap((domain) =>
     domain.topics.flatMap((topic) =>
       topic.topicTests.map((test) => ({
@@ -511,9 +612,22 @@ export function resolveCourseHomePrimaryAction(
   };
 }
 
+function toMasterySummary(entry: MasterySummaryDTO | undefined, fallbackRequired = 0): MasterySummaryDTO {
+  if (!entry) return createNotStartedMastery(fallbackRequired);
+  return {
+    band: entry.band,
+    bandLabel: entry.bandLabel,
+    accuracyPct: entry.accuracyPct,
+    coveredSlots: entry.coveredSlots,
+    requiredSlots: entry.requiredSlots,
+    correctSlots: entry.correctSlots,
+  };
+}
+
 function buildMergedExamDomains(
   outline: CourseOutlineDTO | null,
-  progressByLessonId: ReadonlyMap<string, RawLearnerLessonProgressRow>
+  progressByLessonId: ReadonlyMap<string, RawLearnerLessonProgressRow>,
+  masterySnapshot: LearnerMasterySnapshot | null
 ): CourseHomeExamDomainDTO[] {
   const liveDomainsById = new Map(
     (outline?.examDomains ?? []).map((domain) => [domain.domainId, domain])
@@ -562,6 +676,7 @@ function buildMergedExamDomains(
       const completedLessons = lessons.filter((l) => l.status === 'completed').length;
       const inProgressLessons = lessons.filter((l) => l.status === 'in_progress').length;
       const totalLessons = lessons.length;
+      const fallbackRequired = topicTests.reduce((sum, tt) => sum + tt.itemCount, 0);
 
       return {
         topicId: topic.topicId,
@@ -579,6 +694,7 @@ function buildMergedExamDomains(
           topicTests.length > 1 || topicTests.some((t) => t.formRole === 'mid_topic'),
         href: `/topics/${encodeURIComponent(topic.topicId)}`,
         unlocked: true,
+        mastery: toMasterySummary(masterySnapshot?.topicsById[topic.topicId], fallbackRequired),
         lessons,
         topicTests,
       };
@@ -587,6 +703,7 @@ function buildMergedExamDomains(
     const totalLessons = topics.reduce((sum, t) => sum + t.totalLessons, 0);
     const completedLessons = topics.reduce((sum, t) => sum + t.completedLessons, 0);
     const inProgressLessons = topics.reduce((sum, t) => sum + t.inProgressLessons, 0);
+    const domainFallbackRequired = topics.reduce((sum, t) => sum + t.mastery.requiredSlots, 0);
 
     merged.push({
       domainId: canonical.domainId,
@@ -600,6 +717,10 @@ function buildMergedExamDomains(
       totalLessons,
       completedLessons,
       inProgressLessons,
+      mastery: toMasterySummary(
+        masterySnapshot?.domainsById[canonical.domainId],
+        domainFallbackRequired
+      ),
       topics,
     });
   }
@@ -684,30 +805,32 @@ export async function getCourseHomeForLearner(
     completedTopicTestFormIds?: ReadonlySet<string>;
   }
 ): Promise<CourseHomeDTO> {
-  const [activePair, outline, progressRes, liveActiveAttempt, submittedFormsRes] = await Promise.all([
-    getActiveReleasePair(db),
-    getCourseOutline(db),
-    db.query<RawLearnerLessonProgressRow>(
-      `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at
-         FROM lesson_progress
-        WHERE learner_id = $1
-        ORDER BY updated_at DESC, lesson_id ASC`,
-      [learnerId]
-    ),
-    options?.activeAttempt !== undefined
-      ? Promise.resolve(options.activeAttempt)
-      : getActiveAssessmentAttempt(learnerId, db),
-    options?.completedTopicTestFormIds !== undefined
-      ? Promise.resolve(null)
-      : db.query<{ form_id: string }>(
-          `SELECT DISTINCT form_id
-             FROM attempts
-            WHERE learner_id = $1
-              AND form_kind = 'topic_test'
-              AND status IN ('submitted', 'expired')`,
-          [learnerId]
-        ),
-  ]);
+  const [activePair, outline, progressRes, liveActiveAttempt, submittedFormsRes, masterySnapshot] =
+    await Promise.all([
+      getActiveReleasePair(db),
+      getCourseOutline(db),
+      db.query<RawLearnerLessonProgressRow>(
+        `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at
+           FROM lesson_progress
+          WHERE learner_id = $1
+          ORDER BY updated_at DESC, lesson_id ASC`,
+        [learnerId]
+      ),
+      options?.activeAttempt !== undefined
+        ? Promise.resolve(options.activeAttempt)
+        : getActiveAssessmentAttempt(learnerId, db),
+      options?.completedTopicTestFormIds !== undefined
+        ? Promise.resolve(null)
+        : db.query<{ form_id: string }>(
+            `SELECT DISTINCT form_id
+               FROM attempts
+              WHERE learner_id = $1
+                AND form_kind = 'topic_test'
+                AND status IN ('submitted', 'expired')`,
+            [learnerId]
+          ),
+      computeLearnerMastery(db, learnerId),
+    ]);
 
   const completedTopicTestFormIds =
     options?.completedTopicTestFormIds ??
@@ -718,7 +841,7 @@ export async function getCourseHomeForLearner(
     progressByLessonId.set(row.lesson_id, row);
   }
 
-  const examDomains = buildMergedExamDomains(outline, progressByLessonId);
+  const examDomains = buildMergedExamDomains(outline, progressByLessonId, masterySnapshot);
   const mockExams = buildMockExamSummaries(outline);
 
   const lessonMetaById = new Map<string, { title: string; topicId: string }>();
@@ -822,7 +945,7 @@ export async function getTopicDetailForLearner(
 
   const lessonIds = matchedTopic.lessons.map((l) => l.lessonId);
 
-  const [progressRes, topicTestFormsRes] = await Promise.all([
+  const [progressRes, topicTestFormsRes, masterySnapshot] = await Promise.all([
     lessonIds.length > 0
       ? db.query<RawLearnerLessonProgressRow>(
           `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at
@@ -863,7 +986,50 @@ export async function getTopicDetailForLearner(
                af.form_id ASC`,
       [outline.contentReleaseId, matchedTopic.topicId]
     ),
+    computeLearnerMastery(db, learnerId, { contentReleaseId: outline.contentReleaseId }),
   ]);
+
+  // Run after computeLearnerMastery so any legacy pre-0007 submitted Topic Tests are
+  // backfilled into attempt_outcomes first and immediately appear in pastAttempts.
+  // Strictly ONLY submitted Topic Test attempts with immutable graded outcomes — NEVER abandoned!
+  const pastAttemptsRes = await db.query<{
+    attempt_id: string;
+    form_id: string;
+    form_title: string;
+    status: 'submitted' | 'expired';
+    submitted_at: Date | string | null;
+    graded_at: Date | string;
+    correct_count: number;
+    total_items: number;
+    unanswered_count: number;
+    accuracy_pct: string;
+    elapsed_seconds: number;
+  }>(
+    `SELECT
+       a.id AS attempt_id,
+       a.form_id,
+       COALESCE(af.title, a.form_id) AS form_title,
+       a.status,
+       a.submitted_at,
+       ao.graded_at,
+       ao.correct_count,
+       ao.total_items,
+       ao.unanswered_count,
+       ao.accuracy_pct::text AS accuracy_pct,
+       ao.elapsed_seconds
+     FROM attempts a
+     JOIN attempt_outcomes ao ON ao.attempt_id = a.id
+     LEFT JOIN assessment_forms af
+       ON af.content_release_id = a.pinned_content_release_id
+      AND af.form_id = a.form_id
+    WHERE a.learner_id = $1
+      AND a.form_kind = 'topic_test'
+      AND a.topic_id = $2
+      AND a.status = 'submitted'
+    ORDER BY COALESCE(a.submitted_at, ao.graded_at) DESC, a.id DESC
+    LIMIT 50`,
+    [learnerId, matchedTopic.topicId]
+  );
 
   const progressByLessonId = new Map<string, RawLearnerLessonProgressRow>();
   for (const row of progressRes.rows) {
@@ -964,6 +1130,26 @@ export async function getTopicDetailForLearner(
     };
   }
 
+  const pastAttempts: TopicDetailPastAttemptDTO[] = pastAttemptsRes.rows.map((row) => ({
+    attemptId: row.attempt_id,
+    formId: row.form_id,
+    formTitle: row.form_title,
+    status: row.status,
+    submittedAt: toIsoString(row.submitted_at ?? row.graded_at) ?? new Date().toISOString(),
+    correctCount: Number(row.correct_count),
+    totalItems: Number(row.total_items),
+    unansweredCount: Number(row.unanswered_count),
+    accuracyPct: Number(row.accuracy_pct),
+    elapsedSeconds: Number(row.elapsed_seconds),
+    resultsUrl: `/attempts/${encodeURIComponent(row.attempt_id)}/results`,
+  }));
+
+  const fallbackRequiredSlots = topicTests.reduce((sum, tt) => sum + tt.itemCount, 0);
+  const topicMastery = toMasterySummary(
+    masterySnapshot.topicsById[matchedTopic.topicId],
+    fallbackRequiredSlots
+  );
+
   const canonicalDomain = CANONICAL_EXAM_DOMAINS.find(
     (d) => d.domainId === matchedDomain.domainId
   );
@@ -986,6 +1172,7 @@ export async function getTopicDetailForLearner(
       taskStatementIds: matchedTopic.taskStatementIds,
       unlocked: true,
     },
+    mastery: topicMastery,
     taskStatements,
     progressSummary: {
       totalLessons,
@@ -996,6 +1183,7 @@ export async function getTopicDetailForLearner(
     primaryAction,
     lessons,
     topicTests,
+    pastAttempts,
   };
 
   assertNoSecretFields(dto, 'getTopicDetailForLearner');

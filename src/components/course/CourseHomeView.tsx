@@ -2,10 +2,32 @@ import Link from 'next/link';
 import { TopNav } from '@/components/chrome/TopNav';
 import { CourseHomeAbandonControl } from '@/components/assessments/CourseHomeAbandonControl';
 import type { CourseHomeDTO, CourseHomeTopicSummaryDTO } from '@/lib/course/home-service';
+import { formatAccuracyPct, type MasteryBand, type MasterySummaryDTO } from '@/lib/mastery/types';
 
 export interface CourseHomeViewProps {
   data: CourseHomeDTO;
   learnerEmail: string | null;
+}
+
+function getMasteryBadgeClass(band: MasteryBand): string {
+  switch (band) {
+    case 'mastered':
+      return 'border-ok bg-raised text-ok';
+    case 'developing':
+      return 'border-line bg-raised text-accent';
+    case 'needs_review':
+      return 'border-bad bg-raised text-bad';
+    case 'not_started':
+    default:
+      return 'border-line bg-canvas text-ink-muted';
+  }
+}
+
+function formatMasteryBadgeText(mastery: MasterySummaryDTO): string {
+  if (mastery.band === 'not_started' || mastery.accuracyPct === null) {
+    return mastery.bandLabel;
+  }
+  return `${mastery.bandLabel} · ${formatAccuracyPct(mastery.accuracyPct)}`;
 }
 
 function formatLessonCount(topic: CourseHomeTopicSummaryDTO): string {
@@ -53,7 +75,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
             <Link
               href={primaryAction.ctaHref}
               data-testid="primary-action-cta"
-              className="btn-primary btn-lg"
+              className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
             >
               {primaryAction.ctaLabel}
             </Link>
@@ -133,12 +155,23 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                     </p>
                   </div>
 
-                  <span
-                    data-testid={`exam-domain-weight-${domain.domainId}`}
-                    className="font-mono text-ui font-medium text-accent tabular-nums"
-                  >
-                    {domain.weightPercent}%
-                  </span>
+                  <div className="flex shrink-0 flex-wrap items-center gap-3">
+                    <span
+                      data-testid={`exam-domain-mastery-${domain.domainId}`}
+                      data-mastery-band={domain.mastery.band}
+                      className={`rounded border px-2.5 py-0.5 font-mono text-note font-medium tabular-nums ${getMasteryBadgeClass(
+                        domain.mastery.band
+                      )}`}
+                    >
+                      {formatMasteryBadgeText(domain.mastery)}
+                    </span>
+                    <span
+                      data-testid={`exam-domain-weight-${domain.domainId}`}
+                      className="font-mono text-ui font-medium text-accent tabular-nums"
+                    >
+                      {domain.weightPercent}%
+                    </span>
+                  </div>
                 </div>
 
                 {domain.hasPublishedContent ? (
@@ -159,7 +192,16 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                             </p>
                           </div>
 
-                          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-note tabular-nums">
+                          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-note tabular-nums">
+                            <span
+                              data-testid={`topic-mastery-${topic.topicId}`}
+                              data-mastery-band={topic.mastery.band}
+                              className={`rounded border px-2 py-0.5 font-mono font-medium ${getMasteryBadgeClass(
+                                topic.mastery.band
+                              )}`}
+                            >
+                              {formatMasteryBadgeText(topic.mastery)}
+                            </span>
                             <span
                               data-testid={`topic-lesson-count-${topic.topicId}`}
                               className="font-mono text-ink-muted"
