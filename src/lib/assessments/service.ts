@@ -16,6 +16,7 @@ import {
 } from '@/lib/db/learner-lock';
 import { getDbPool, withTransaction } from '@/lib/db/pool';
 import { getServerClock } from '@/lib/testing/adapters';
+import { gradeAttemptInTx } from './grading';
 import { cryptoShuffle, shuffleOptionsToDisplayLetters } from './shuffle';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -138,6 +139,9 @@ export async function getAssessmentBriefing(
       submitted_at: Date | string | null;
       question_count: string;
       answered_count: string;
+      correct_count: number | null;
+      accuracy_pct: string | null;
+      elapsed_seconds: number | null;
     }>(
       `SELECT
          a.id,
@@ -145,8 +149,12 @@ export async function getAssessmentBriefing(
          a.started_at,
          a.submitted_at,
          (SELECT count(*)::text FROM attempt_items ai WHERE ai.attempt_id = a.id) AS question_count,
-         (SELECT count(*)::text FROM responses r WHERE r.attempt_id = a.id AND r.selected_option_id IS NOT NULL) AS answered_count
+         (SELECT count(*)::text FROM responses r WHERE r.attempt_id = a.id AND r.selected_option_id IS NOT NULL) AS answered_count,
+         ao.correct_count,
+         ao.accuracy_pct::text AS accuracy_pct,
+         ao.elapsed_seconds
        FROM attempts a
+       LEFT JOIN attempt_outcomes ao ON ao.attempt_id = a.id
       WHERE a.learner_id = $1
         AND a.form_id = $2
         AND a.status IN ('submitted', 'expired')
@@ -165,6 +173,9 @@ export async function getAssessmentBriefing(
     submittedAt: toIso(row.submitted_at),
     answeredCount: Number(row.answered_count),
     questionCount: Number(row.question_count),
+    correctCount: row.correct_count !== null ? Number(row.correct_count) : null,
+    accuracyPct: row.accuracy_pct !== null ? Number(row.accuracy_pct) : null,
+    elapsedSeconds: row.elapsed_seconds !== null ? Number(row.elapsed_seconds) : null,
     resultsUrl: `/attempts/${encodeURIComponent(row.id)}/results`,
   }));
 
@@ -964,11 +975,13 @@ export async function submitAttempt(params: {
         id: string;
         form_id: string;
         form_kind: AssessmentFormKind;
+        topic_id: string | null;
         pinned_content_release_id: string;
         status: AttemptStatus;
+        started_at: Date | string;
         submitted_at: Date | string | null;
       }>(
-        `SELECT id, form_id, form_kind, pinned_content_release_id, status, submitted_at
+        `SELECT id, form_id, form_kind, topic_id, pinned_content_release_id, status, started_at, submitted_at
            FROM attempts
           WHERE id = $1
             AND learner_id = $2
@@ -1015,6 +1028,21 @@ export async function submitAttempt(params: {
           WHERE id = $1`,
         [attempt.id, now]
       );
+
+      const startedAtDate =
+        attempt.started_at instanceof Date ? attempt.started_at : new Date(attempt.started_at);
+
+      await gradeAttemptInTx(client, {
+        attemptId: attempt.id,
+        learnerId: params.learnerId,
+        formId: attempt.form_id,
+        formKind: attempt.form_kind,
+        topicId: attempt.topic_id,
+        pinnedContentReleaseId: attempt.pinned_content_release_id,
+        startedAt: startedAtDate,
+        finalizedAt: now,
+        finalStatus: 'submitted',
+      });
 
       if (attemptSubmittedHook) {
         await attemptSubmittedHook(client, {

@@ -319,16 +319,16 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     await expect(testPage.getByTestId('pre-submit-flush-guard')).toHaveCount(0, { timeout: 5_000 });
     await expect(testPage.getByTestId('save-status')).toHaveText('Saved');
 
-    // Submit with 4 unanswered -> lands on lightweight Results page with zero secret leaks!
+    // Submit with 4 unanswered -> lands directly on deterministic $0 Results page!
     await testPage.getByTestId('confirm-submit-button').click();
     await expect(testPage).toHaveURL(new RegExp(`/attempts/${activeAttemptId}/results$`), {
       timeout: 15_000,
     });
-    await expect(testPage.getByTestId('attempt-results-placeholder')).toBeVisible();
+    await expect(testPage.getByTestId('attempt-results-view')).toBeVisible();
+    await expect(testPage.getByTestId('results-deterministic-badge')).toContainText('$0');
     await expect(testPage.getByTestId('results-answered-summary')).toHaveText('2 / 6');
     const resultsText = (await testPage.locator('main').textContent()) ?? '';
     expect(resultsText).not.toContain('correct_option_id');
-    expect(resultsText).not.toContain('PreToolUse runs deterministically before tool execution');
 
     // 9. Focus Tab 1 -> AssessmentLockBanner auto-clears & local composer draft is STILL intact!
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));

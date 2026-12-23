@@ -1,10 +1,50 @@
 import Link from 'next/link';
 import { TopNav } from '@/components/chrome/TopNav';
 import type { LessonCompletionStatus, TopicDetailDTO } from '@/lib/course/home-service';
+import { formatAccuracyPct, type MasteryBand } from '@/lib/mastery/types';
 
 export interface TopicDetailViewProps {
   detail: TopicDetailDTO;
   learnerEmail: string | null;
+}
+
+function getMasteryBadgeClass(band: MasteryBand): string {
+  switch (band) {
+    case 'mastered':
+      return 'border-ok bg-raised text-ok';
+    case 'developing':
+      return 'border-line bg-raised text-accent';
+    case 'needs_review':
+      return 'border-bad bg-raised text-bad';
+    case 'not_started':
+    default:
+      return 'border-line bg-surface text-ink-muted';
+  }
+}
+
+function formatElapsedShort(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function formatAttemptDate(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
 }
 
 function getLessonStatusPresentation(status: LessonCompletionStatus): {
@@ -23,8 +63,17 @@ function getLessonStatusPresentation(status: LessonCompletionStatus): {
 }
 
 export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) {
-  const { examDomain, topic, taskStatements, progressSummary, primaryAction, lessons, topicTests } =
-    detail;
+  const {
+    examDomain,
+    topic,
+    mastery,
+    taskStatements,
+    progressSummary,
+    primaryAction,
+    lessons,
+    topicTests,
+    pastAttempts,
+  } = detail;
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
@@ -72,7 +121,27 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
             <p className="mt-4 max-w-[60ch] text-lead text-ink-muted">{topic.summary}</p>
           )}
 
-          <p className="mt-4 font-mono text-note text-ink-muted tabular-nums">
+          <div className="mt-5 flex flex-wrap items-center gap-3 font-mono text-note tabular-nums">
+            <span
+              data-testid="topic-detail-mastery"
+              data-mastery-band={mastery.band}
+              className={`rounded border px-2.5 py-0.5 font-medium ${getMasteryBadgeClass(
+                mastery.band
+              )}`}
+            >
+              {mastery.band === 'not_started' || mastery.accuracyPct === null
+                ? `Mastery: ${mastery.bandLabel}`
+                : `Mastery: ${mastery.bandLabel} · ${formatAccuracyPct(mastery.accuracyPct)}`}
+            </span>
+            <span
+              data-testid="topic-detail-slot-coverage"
+              className="text-ink-muted"
+            >
+              {mastery.coveredSlots} / {mastery.requiredSlots} Topic Test slots covered
+            </span>
+          </div>
+
+          <p className="mt-3 font-mono text-note text-ink-muted tabular-nums">
             {progressSummary.completedLessons} / {progressSummary.totalLessons}{' '}
             {progressSummary.totalLessons === 1 ? 'lesson' : 'lessons'} completed · All Lessons and
             Topic Tests unlocked
@@ -82,7 +151,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
             <Link
               href={primaryAction.ctaHref}
               data-testid="topic-primary-cta"
-              className="btn-primary btn-lg"
+              className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
             >
               {primaryAction.ctaLabel}
             </Link>
@@ -269,6 +338,82 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
           ) : (
             <p className="mt-5 text-ui text-ink-muted">
               No Topic Tests are published for this Topic in the active Content Release yet.
+            </p>
+          )}
+        </section>
+
+        <section
+          aria-labelledby="topic-past-attempts-heading"
+          data-testid="topic-past-attempts-section"
+          className="mt-12 border-t border-line pt-10"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-4">
+            <div>
+              <h2 id="topic-past-attempts-heading" className="text-body font-medium text-ink">
+                Past submitted attempts
+              </h2>
+              <p className="mt-1 text-note text-ink-faint">
+                Immutable deterministic $0 Results for every submitted Topic Test in this Topic.
+                Abandoned attempts are excluded.
+              </p>
+            </div>
+            <span className="font-mono text-note text-ink-faint tabular-nums">
+              {pastAttempts.length}{' '}
+              {pastAttempts.length === 1 ? 'submitted attempt' : 'submitted attempts'}
+            </span>
+          </div>
+
+          {pastAttempts.length > 0 ? (
+            <ul className="mt-5 divide-y divide-line border-y border-line">
+              {pastAttempts.map((attempt) => {
+                const scoreClass =
+                  attempt.accuracyPct >= 80
+                    ? 'text-ok'
+                    : attempt.accuracyPct >= 65
+                      ? 'text-warn'
+                      : 'text-bad';
+                return (
+                  <li
+                    key={attempt.attemptId}
+                    data-testid={`topic-past-attempt-${attempt.attemptId}`}
+                    className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-ui font-medium text-ink break-words">
+                        {attempt.formTitle}
+                      </p>
+                      <p className="mt-1 font-mono text-note text-ink-faint tabular-nums">
+                        {formatAttemptDate(attempt.submittedAt)} ·{' '}
+                        {formatElapsedShort(attempt.elapsedSeconds)} elapsed
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
+                      <span
+                        data-testid={`topic-past-attempt-score-${attempt.attemptId}`}
+                        className={`font-mono text-note font-semibold tabular-nums ${scoreClass}`}
+                      >
+                        {formatAccuracyPct(attempt.accuracyPct)} ({attempt.correctCount} /{' '}
+                        {attempt.totalItems})
+                      </span>
+                      <Link
+                        href={attempt.resultsUrl}
+                        data-testid={`topic-past-attempt-link-${attempt.attemptId}`}
+                        className="inline-flex min-h-10 items-center rounded-full border border-line px-4 py-1.5 text-ui font-medium text-ink hover:bg-raised"
+                      >
+                        View Results
+                      </Link>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p
+              data-testid="topic-past-attempts-empty"
+              className="mt-5 text-ui text-ink-muted"
+            >
+              No submitted Topic Test attempts yet.
             </p>
           )}
         </section>

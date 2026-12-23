@@ -1,8 +1,12 @@
+import type { AttemptMasteryDeltaDTO } from '@/lib/mastery/types';
+
 export type AssessmentFormKind = 'topic_test' | 'mock_exam';
 
 export type AttemptStatus = 'in_progress' | 'submitted' | 'abandoned' | 'expired';
 
 export type DisplayLetter = 'A' | 'B' | 'C' | 'D';
+
+export type ResultsFilterTab = 'missed' | 'all' | 'flagged';
 
 export interface ActiveAssessmentAttemptSummary {
   attemptId: string;
@@ -41,6 +45,9 @@ export interface SubmittedAttemptHistoryItem {
   submittedAt: string | null;
   answeredCount: number;
   questionCount: number;
+  correctCount: number | null;
+  accuracyPct: number | null;
+  elapsedSeconds: number | null;
   resultsUrl: string;
 }
 
@@ -123,4 +130,96 @@ export interface SaveResponseResultDTO {
   flagged: boolean;
   sequenceRev: number;
   savedAt: string;
+}
+
+export interface ResultsVerifiedSourceRefDTO {
+  refType: 'section_key' | 'doc_slug';
+  refValue: string;
+  label: string;
+  docTitle: string;
+  url: string;
+  scopeConstraint: 'standard' | 'conceptual_only';
+}
+
+export interface ResultsOptionDTO {
+  displayLetter: DisplayLetter;
+  optionId: string;
+  textMarkdown: string;
+  rationale: string;
+  isCorrect: boolean;
+  isSelected: boolean;
+}
+
+export interface ResultsItemDTO {
+  itemPosition: number;
+  itemId: string;
+  itemRevisionId: string;
+  slotId: string | null;
+  domainId: string;
+  topicId: string | null;
+  primaryTaskStatementId: string;
+  selectedOptionId: string | null;
+  selectedDisplayLetter: DisplayLetter | null;
+  correctOptionId: string;
+  correctDisplayLetter: DisplayLetter;
+  isCorrect: boolean;
+  isUnanswered: boolean;
+  flagged: boolean;
+  stemMarkdown: string;
+  options: ResultsOptionDTO[];
+  explanationSummary: string;
+  sourceRefs: ResultsVerifiedSourceRefDTO[];
+}
+
+export interface TopicBreakdownRowDTO {
+  topicId: string;
+  title: string;
+  domainId: string;
+  correct: number;
+  total: number;
+  accuracyPct: number;
+  belowThreshold: boolean;
+}
+
+export interface TaskStatementBreakdownRowDTO {
+  taskStatementId: string;
+  title: string;
+  topicId: string | null;
+  domainId: string;
+  correct: number;
+  total: number;
+  accuracyPct: number;
+  belowThreshold: boolean;
+}
+
+export interface AttemptResultsDTO {
+  attemptId: string;
+  learnerId: string;
+  formId: string;
+  formKind: AssessmentFormKind;
+  topicId: string | null;
+  topicTitle: string | null;
+  title: string;
+  pinnedContentReleaseId: string;
+  status: 'submitted' | 'expired';
+  startedAt: string;
+  submittedAt: string | null;
+  gradedAt: string;
+  totalItems: number;
+  answeredCount: number;
+  correctCount: number;
+  missedCount: number;
+  unansweredCount: number;
+  flaggedCount: number;
+  accuracyPct: number;
+  elapsedSeconds: number;
+  defaultFilter: 'missed' | 'all';
+  deterministicCostLabel: '$0 deterministic';
+  returnUrl: string;
+  topicUrl: string | null;
+  debriefUrl: string;
+  topicBreakdown: TopicBreakdownRowDTO[];
+  taskStatementBreakdown: TaskStatementBreakdownRowDTO[];
+  masteryDelta: AttemptMasteryDeltaDTO;
+  items: ResultsItemDTO[];
 }

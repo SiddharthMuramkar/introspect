@@ -1,0 +1,1049 @@
+import type { PoolClient } from 'pg';
+import type { DbQueryable } from '@/lib/content/projections';
+import { getDbPool } from '@/lib/db/pool';
+import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import {
+  computeLearnerMastery,
+  roundAccuracyPct,
+  type AttemptMasteryDeltaDTO,
+  type MasteryDeltaEntryDTO,
+  type MasterySummaryDTO,
+} from '@/lib/mastery';
+import {
+  CURATED_CORPUS_MANIFEST,
+  isApprovedCitationUrl,
+  type CuratedDocEntry,
+} from '@/lib/pinecone/corpus-manifest';
+import type {
+  AssessmentFormKind,
+  AttemptResultsDTO,
+  AttemptStatus,
+  DisplayLetter,
+  ResultsItemDTO,
+  ResultsOptionDTO,
+  ResultsVerifiedSourceRefDTO,
+  TaskStatementBreakdownRowDTO,
+  TopicBreakdownRowDTO,
+} from './types';
+
+const MANIFEST_BY_SLUG = new Map<string, CuratedDocEntry>(
+  CURATED_CORPUS_MANIFEST.map((entry) => [entry.docSlug, entry])
+);
+
+function toIso(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  return value instanceof Date ? value.toISOString() : String(value);
+}
+
+function buildReturnUrl(topicId: string | null, formId: string, formKind: AssessmentFormKind): string {
+  if (formKind === 'topic_test' && topicId) {
+    return `/topics/${encodeURIComponent(topicId)}/tests/${encodeURIComponent(formId)}`;
+  }
+  if (formKind === 'mock_exam') {
+    return `/mocks/${encodeURIComponent(formId)}`;
+  }
+  return '/';
+}
+
+function formatAnchorLabel(anchor: string): string {
+  return anchor
+    .replace(/^#/, '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^([a-z])/, (m) => m.toUpperCase());
+}
+
+interface RawSourceRefLike {
+  ref_type?: unknown;
+  refType?: unknown;
+  ref_value?: unknown;
+  refValue?: unknown;
+  scope_constraint?: unknown;
+  scopeConstraint?: unknown;
+}
+
+/**
+ * Deterministically resolves authored `grading_source_refs_json` (`section_key` or `doc_slug`)
+ * to verified canonical official documentation URLs from the curated corpus manifest.
+ * Strictly filters through BOTH `isApprovedCitationUrl` and `isAllowedOfficialUrl` so
+ * unallowlisted or out-of-scope URLs are never persisted or displayed.
+ */
+export function resolveVerifiedGradingSourceRefs(
+  rawRefs: unknown
+): ResultsVerifiedSourceRefDTO[] {
+  if (!Array.isArray(rawRefs)) return [];
+
+  const resolved: ResultsVerifiedSourceRefDTO[] = [];
+  const seenUrls = new Set<string>();
+
+  for (const item of rawRefs) {
+    if (!item || typeof item !== 'object') continue;
+    const raw = item as RawSourceRefLike;
+    const refType =
+      raw.ref_type === 'section_key' || raw.ref_type === 'doc_slug'
+        ? raw.ref_type
+        : raw.refType === 'section_key' || raw.refType === 'doc_slug'
+          ? raw.refType
+          : null;
+    const refValue =
+      typeof raw.ref_value === 'string'
+        ? raw.ref_value.trim()
+        : typeof raw.refValue === 'string'
+          ? raw.refValue.trim()
+          : '';
+    if (!refType || !refValue) continue;
+
+    const scopeConstraint: 'standard' | 'conceptual_only' =
+      raw.scope_constraint === 'conceptual_only' || raw.scopeConstraint === 'conceptual_only'
+        ? 'conceptual_only'
+        : 'standard';
+
+    const hashIdx = refValue.indexOf('#');
+    const docSlug = hashIdx >= 0 ? refValue.slice(0, hashIdx) : refValue;
+    const anchor = hashIdx >= 0 ? refValue.slice(hashIdx + 1) : null;
+
+    const manifestEntry = MANIFEST_BY_SLUG.get(docSlug);
+    if (!manifestEntry) continue;
+
+    let url: string;
+    let label: string;
+
+    if (manifestEntry.kind === 'exam_guide_pdf') {
+      const pageMatch = anchor?.match(/^page[-=](\d+)/i);
+      const pageNum = pageMatch ? Number.parseInt(pageMatch[1], 10) : null;
+      if (pageNum && Number.isFinite(pageNum) && pageNum > 0) {
+        url = `${manifestEntry.canonicalUrl}#page=${pageNum}`;
+        label = `${manifestEntry.docTitle} (p. ${pageNum})`;
+      } else {
+        url = manifestEntry.canonicalUrl;
+        label = manifestEntry.docTitle;
+      }
+    } else if (anchor && anchor.length > 0) {
+      url = `${manifestEntry.canonicalUrl}#${anchor}`;
+      label = `${manifestEntry.docTitle} — ${formatAnchorLabel(anchor)}`;
+    } else {
+      url = manifestEntry.canonicalUrl;
+      label = manifestEntry.docTitle;
+    }
+
+    if (!isApprovedCitationUrl(url) || !isAllowedOfficialUrl(url)) {
+      continue;
+    }
+
+    if (seenUrls.has(url)) continue;
+    seenUrls.add(url);
+
+    resolved.push({
+      refType,
+      refValue,
+      label,
+      docTitle: manifestEntry.docTitle,
+      url,
+      scopeConstraint,
+    });
+  }
+
+  return resolved;
+}
+
+function extractSummary(entry: MasterySummaryDTO): MasterySummaryDTO {
+  return {
+    band: entry.band,
+    bandLabel: entry.bandLabel,
+    accuracyPct: entry.accuracyPct,
+    coveredSlots: entry.coveredSlots,
+    requiredSlots: entry.requiredSlots,
+    correctSlots: entry.correctSlots,
+  };
+}
+
+function buildMasteryDeltaEntry(
+  id: string,
+  title: string,
+  before: MasterySummaryDTO,
+  after: MasterySummaryDTO
+): MasteryDeltaEntryDTO {
+  return {
+    id,
+    title,
+    before: extractSummary(before),
+    after: extractSummary(after),
+    bandChanged: before.band !== after.band,
+    accuracyChanged:
+      before.accuracyPct !== after.accuracyPct ||
+      before.coveredSlots !== after.coveredSlots ||
+      before.correctSlots !== after.correctSlots,
+  };
+}
+
+export interface GradeAttemptTxContext {
+  attemptId: string;
+  learnerId: string;
+  formId: string;
+  formKind: AssessmentFormKind;
+  topicId: string | null;
+  pinnedContentReleaseId: string;
+  startedAt: Date;
+  finalizedAt: Date;
+  finalStatus?: 'submitted' | 'expired';
+}
+
+export interface GradeAttemptTxResult {
+  alreadyGraded: boolean;
+  attemptId: string;
+  totalItems: number;
+  correctCount: number;
+  unansweredCount: number;
+  accuracyPct: number;
+  elapsedSeconds: number;
+  masteryDelta: AttemptMasteryDeltaDTO;
+}
+
+interface RawAttemptItemForGrading {
+  item_position: number;
+  item_id: string;
+  item_revision_id: string;
+  slot_id: string | null;
+  primary_task_statement_id: string;
+  task_statement_title: string;
+  domain_id: string;
+  domain_display_order: number;
+  task_statement_display_order: number;
+  stem_markdown: string;
+  correct_option_id: string;
+  per_option_rationales_json: Record<string, string>;
+  explanation_summary: string;
+  grading_source_refs_json: unknown;
+  selected_option_id: string | null;
+  flagged: boolean | null;
+}
+
+interface RawAttemptOptionForGrading {
+  item_position: number;
+  display_letter: DisplayLetter;
+  option_id: string;
+  display_order: number;
+  text_markdown: string;
+}
+
+/**
+ * Atomically grades a submitted or expired attempt at $0 tokens inside the caller's
+ * active Postgres transaction from its pinned item revisions and server-only `item_keys`.
+ *
+ * - 100% idempotent: if `attempt_outcomes` already exists for `attemptId`, returns immediately
+ *   without double-grading or mutating existing frozen records.
+ * - Counts blanks (`selected_option_id IS NULL`) strictly as `is_correct = false`.
+ * - Freezes stems, shuffled options, per-option rationales, explanation summaries, and
+ *   verified official source URLs into `attempt_outcome_items` so later Content Releases
+ *   NEVER mutate historical Results or Debriefs (`ADR-0004`).
+ * - Captures pre-submit vs. post-submit Topic & Exam Domain Mastery delta for Topic Tests
+ *   (and leaves Mastery untouched for Mock Exams per `ADR-0003`).
+ * - Exported cleanly for reuse by Ticket #35 (Mock Exam submission & 120m server expiry).
+ */
+export async function gradeAttemptInTx(
+  client: PoolClient,
+  ctx: GradeAttemptTxContext
+): Promise<GradeAttemptTxResult> {
+  // 1. Idempotency guard — never double-grade an already finalized attempt
+  const existingRes = await client.query<{
+    total_items: number;
+    correct_count: number;
+    unanswered_count: number;
+    accuracy_pct: string;
+    elapsed_seconds: number;
+    mastery_delta_json: AttemptMasteryDeltaDTO;
+  }>(
+    `SELECT total_items, correct_count, unanswered_count, accuracy_pct,
+            elapsed_seconds, mastery_delta_json
+       FROM attempt_outcomes
+      WHERE attempt_id = $1
+      LIMIT 1`,
+    [ctx.attemptId]
+  );
+
+  if (existingRes.rows.length > 0) {
+    const row = existingRes.rows[0];
+    return {
+      alreadyGraded: true,
+      attemptId: ctx.attemptId,
+      totalItems: Number(row.total_items),
+      correctCount: Number(row.correct_count),
+      unansweredCount: Number(row.unanswered_count),
+      accuracyPct: Number(row.accuracy_pct),
+      elapsedSeconds: Number(row.elapsed_seconds),
+      masteryDelta: row.mastery_delta_json ?? {
+        appliesToMastery: ctx.formKind === 'topic_test',
+        topic: null,
+        examDomain: null,
+      },
+    };
+  }
+
+  // 2. Compute pre-submission Mastery snapshot BEFORE inserting outcome rows (Topic Tests only)
+  const preMastery =
+    ctx.formKind === 'topic_test'
+      ? await computeLearnerMastery(client, ctx.learnerId)
+      : null;
+
+  // 3. Load pinned items, server-only item_keys, responses, shuffled options, and topic mappings
+  //    sequentially on the transactional PoolClient (no overlapping client.query calls).
+  const itemsRes = await client.query<RawAttemptItemForGrading>(
+    `SELECT
+       ai.item_position,
+       ai.item_id,
+       ai.item_revision_id,
+       COALESCE(ai.slot_id, i.slot_id) AS slot_id,
+       i.primary_task_statement_id,
+       ts.title AS task_statement_title,
+       ts.domain_id,
+       ed.display_order AS domain_display_order,
+       ts.display_order AS task_statement_display_order,
+       i.stem_markdown,
+       ik.correct_option_id,
+       ik.per_option_rationales_json,
+       ik.explanation_summary,
+       ik.grading_source_refs_json,
+       r.selected_option_id,
+       r.flagged
+     FROM attempt_items ai
+     JOIN items i
+       ON i.content_release_id = $2
+      AND i.item_id = ai.item_id
+     JOIN item_keys ik
+       ON ik.content_release_id = $2
+      AND ik.item_id = ai.item_id
+     JOIN task_statements ts
+       ON ts.content_release_id = $2
+      AND ts.task_statement_id = i.primary_task_statement_id
+     JOIN exam_domains ed
+       ON ed.content_release_id = $2
+      AND ed.domain_id = ts.domain_id
+     LEFT JOIN responses r
+       ON r.attempt_id = ai.attempt_id
+      AND r.item_position = ai.item_position
+    WHERE ai.attempt_id = $1
+    ORDER BY ai.item_position ASC`,
+    [ctx.attemptId, ctx.pinnedContentReleaseId]
+  );
+
+  const optionsRes = await client.query<RawAttemptOptionForGrading>(
+    `SELECT
+       ao.item_position,
+       ao.display_letter,
+       ao.option_id,
+       ao.display_order,
+       io.text_markdown
+     FROM attempt_options ao
+     JOIN attempt_items ai
+       ON ai.attempt_id = ao.attempt_id
+      AND ai.item_position = ao.item_position
+     JOIN item_options io
+       ON io.content_release_id = $2
+      AND io.item_id = ai.item_id
+      AND io.option_id = ao.option_id
+    WHERE ao.attempt_id = $1
+    ORDER BY ao.item_position ASC, ao.display_order ASC`,
+    [ctx.attemptId, ctx.pinnedContentReleaseId]
+  );
+
+  const topicsRes = await client.query<{
+    topic_id: string;
+    domain_id: string;
+    title: string;
+    display_order: number;
+    domain_display_order: number;
+  }>(
+    `SELECT t.topic_id, t.domain_id, t.title, t.display_order,
+            ed.display_order AS domain_display_order
+       FROM topics t
+       JOIN exam_domains ed
+         ON ed.content_release_id = t.content_release_id
+        AND ed.domain_id = t.domain_id
+      WHERE t.content_release_id = $1`,
+    [ctx.pinnedContentReleaseId]
+  );
+
+  const topicTsRes = await client.query<{ topic_id: string; task_statement_id: string }>(
+    `SELECT tts.topic_id, tts.task_statement_id
+       FROM topic_task_statements tts
+       JOIN topics t
+         ON t.content_release_id = tts.content_release_id
+        AND t.topic_id = tts.topic_id
+      WHERE tts.content_release_id = $1
+      ORDER BY t.display_order ASC, tts.display_order ASC`,
+    [ctx.pinnedContentReleaseId]
+  );
+
+  if (itemsRes.rows.length === 0) {
+    throw new Error(
+      `Cannot grade attempt "${ctx.attemptId}": no pinned items/item_keys found in release "${ctx.pinnedContentReleaseId}".`
+    );
+  }
+
+  const optionsByPosition = new Map<number, RawAttemptOptionForGrading[]>();
+  for (const opt of optionsRes.rows) {
+    const pos = Number(opt.item_position);
+    const list = optionsByPosition.get(pos) ?? [];
+    list.push(opt);
+    optionsByPosition.set(pos, list);
+  }
+
+  const topicMetaById = new Map(
+    topicsRes.rows.map((t) => [
+      t.topic_id,
+      {
+        topicId: t.topic_id,
+        domainId: t.domain_id,
+        title: t.title,
+        displayOrder: Number(t.display_order),
+        domainDisplayOrder: Number(t.domain_display_order),
+      },
+    ])
+  );
+
+  const topicIdByTaskStatementId = new Map<string, string>();
+  for (const row of topicTsRes.rows) {
+    if (!topicIdByTaskStatementId.has(row.task_statement_id)) {
+      topicIdByTaskStatementId.set(row.task_statement_id, row.topic_id);
+    }
+  }
+
+  // 4. Grade every item deterministically (blanks = false) & freeze pinned payloads
+  interface GradedRow {
+    itemPosition: number;
+    itemId: string;
+    itemRevisionId: string;
+    slotId: string | null;
+    domainId: string;
+    domainDisplayOrder: number;
+    topicId: string | null;
+    primaryTaskStatementId: string;
+    taskStatementTitle: string;
+    taskStatementDisplayOrder: number;
+    selectedOptionId: string | null;
+    selectedDisplayLetter: DisplayLetter | null;
+    correctOptionId: string;
+    correctDisplayLetter: DisplayLetter;
+    isCorrect: boolean;
+    flagged: boolean;
+    pinnedStemMarkdown: string;
+    pinnedOptions: ResultsOptionDTO[];
+    pinnedExplanationSummary: string;
+    pinnedGradingSourceRefs: ResultsVerifiedSourceRefDTO[];
+  }
+
+  const gradedRows: GradedRow[] = [];
+
+  for (const row of itemsRes.rows) {
+    const pos = Number(row.item_position);
+    const posOptions = optionsByPosition.get(pos) ?? [];
+    const selectedOptionId = row.selected_option_id ?? null;
+
+    const correctOption = posOptions.find((o) => o.option_id === row.correct_option_id);
+    if (!correctOption) {
+      throw new Error(
+        `Grading integrity error for attempt "${ctx.attemptId}" item "${row.item_id}": correct_option_id "${row.correct_option_id}" missing from attempt_options.`
+      );
+    }
+
+    const selectedOption = selectedOptionId
+      ? posOptions.find((o) => o.option_id === selectedOptionId) ?? null
+      : null;
+
+    // Blanks are strictly graded incorrect!
+    const isCorrect = selectedOptionId !== null && selectedOptionId === row.correct_option_id;
+    const rationalesMap =
+      row.per_option_rationales_json && typeof row.per_option_rationales_json === 'object'
+        ? row.per_option_rationales_json
+        : {};
+
+    const pinnedOptions: ResultsOptionDTO[] = posOptions.map((o) => ({
+      displayLetter: o.display_letter,
+      optionId: o.option_id,
+      textMarkdown: o.text_markdown,
+      rationale: typeof rationalesMap[o.option_id] === 'string' ? rationalesMap[o.option_id] : '',
+      isCorrect: o.option_id === row.correct_option_id,
+      isSelected: selectedOptionId !== null && o.option_id === selectedOptionId,
+    }));
+
+    const resolvedTopicId =
+      ctx.topicId ?? topicIdByTaskStatementId.get(row.primary_task_statement_id) ?? null;
+
+    const pinnedGradingSourceRefs = resolveVerifiedGradingSourceRefs(row.grading_source_refs_json);
+
+    gradedRows.push({
+      itemPosition: pos,
+      itemId: row.item_id,
+      itemRevisionId: row.item_revision_id,
+      slotId: row.slot_id,
+      domainId: row.domain_id,
+      domainDisplayOrder: Number(row.domain_display_order),
+      topicId: resolvedTopicId,
+      primaryTaskStatementId: row.primary_task_statement_id,
+      taskStatementTitle: row.task_statement_title,
+      taskStatementDisplayOrder: Number(row.task_statement_display_order),
+      selectedOptionId,
+      selectedDisplayLetter: selectedOption?.display_letter ?? null,
+      correctOptionId: row.correct_option_id,
+      correctDisplayLetter: correctOption.display_letter,
+      isCorrect,
+      flagged: Boolean(row.flagged),
+      pinnedStemMarkdown: row.stem_markdown,
+      pinnedOptions,
+      pinnedExplanationSummary: row.explanation_summary,
+      pinnedGradingSourceRefs,
+    });
+  }
+
+  // 5. Compute overall score, elapsed seconds, and per-Topic / per-Task-Statement breakdowns
+  const totalItems = gradedRows.length;
+  const correctCount = gradedRows.filter((r) => r.isCorrect).length;
+  const unansweredCount = gradedRows.filter((r) => r.selectedOptionId === null).length;
+  const accuracyPct = roundAccuracyPct(correctCount, totalItems);
+  const elapsedSeconds = Math.max(
+    0,
+    Math.round((ctx.finalizedAt.getTime() - ctx.startedAt.getTime()) / 1000)
+  );
+
+  // Per-Topic breakdown
+  const topicAggMap = new Map<
+    string,
+    {
+      topicId: string;
+      title: string;
+      domainId: string;
+      domainDisplayOrder: number;
+      topicDisplayOrder: number;
+      correct: number;
+      total: number;
+    }
+  >();
+
+  for (const r of gradedRows) {
+    if (!r.topicId) continue;
+    const existing = topicAggMap.get(r.topicId);
+    if (existing) {
+      existing.total += 1;
+      if (r.isCorrect) existing.correct += 1;
+    } else {
+      const meta = topicMetaById.get(r.topicId);
+      topicAggMap.set(r.topicId, {
+        topicId: r.topicId,
+        title: meta?.title ?? r.topicId,
+        domainId: meta?.domainId ?? r.domainId,
+        domainDisplayOrder: meta?.domainDisplayOrder ?? r.domainDisplayOrder,
+        topicDisplayOrder: meta?.displayOrder ?? 0,
+        correct: r.isCorrect ? 1 : 0,
+        total: 1,
+      });
+    }
+  }
+
+  const topicBreakdown: TopicBreakdownRowDTO[] = [...topicAggMap.values()]
+    .sort((a, b) => {
+      if (a.domainDisplayOrder !== b.domainDisplayOrder) {
+        return a.domainDisplayOrder - b.domainDisplayOrder;
+      }
+      if (a.topicDisplayOrder !== b.topicDisplayOrder) {
+        return a.topicDisplayOrder - b.topicDisplayOrder;
+      }
+      return a.topicId.localeCompare(b.topicId);
+    })
+    .map((t) => ({
+      topicId: t.topicId,
+      title: t.title,
+      domainId: t.domainId,
+      correct: t.correct,
+      total: t.total,
+      accuracyPct: roundAccuracyPct(t.correct, t.total),
+      belowThreshold: t.correct * 100 < 80 * t.total,
+    }));
+
+  // Per-Task-Statement breakdown
+  const tsAggMap = new Map<
+    string,
+    {
+      taskStatementId: string;
+      title: string;
+      topicId: string | null;
+      domainId: string;
+      domainDisplayOrder: number;
+      tsDisplayOrder: number;
+      correct: number;
+      total: number;
+    }
+  >();
+
+  for (const r of gradedRows) {
+    const existing = tsAggMap.get(r.primaryTaskStatementId);
+    if (existing) {
+      existing.total += 1;
+      if (r.isCorrect) existing.correct += 1;
+    } else {
+      tsAggMap.set(r.primaryTaskStatementId, {
+        taskStatementId: r.primaryTaskStatementId,
+        title: r.taskStatementTitle,
+        topicId: r.topicId,
+        domainId: r.domainId,
+        domainDisplayOrder: r.domainDisplayOrder,
+        tsDisplayOrder: r.taskStatementDisplayOrder,
+        correct: r.isCorrect ? 1 : 0,
+        total: 1,
+      });
+    }
+  }
+
+  const taskStatementBreakdown: TaskStatementBreakdownRowDTO[] = [...tsAggMap.values()]
+    .sort((a, b) => {
+      if (a.domainDisplayOrder !== b.domainDisplayOrder) {
+        return a.domainDisplayOrder - b.domainDisplayOrder;
+      }
+      if (a.tsDisplayOrder !== b.tsDisplayOrder) {
+        return a.tsDisplayOrder - b.tsDisplayOrder;
+      }
+      return a.taskStatementId.localeCompare(b.taskStatementId);
+    })
+    .map((ts) => ({
+      taskStatementId: ts.taskStatementId,
+      title: ts.title,
+      topicId: ts.topicId,
+      domainId: ts.domainId,
+      correct: ts.correct,
+      total: ts.total,
+      accuracyPct: roundAccuracyPct(ts.correct, ts.total),
+      belowThreshold: ts.correct * 100 < 80 * ts.total,
+    }));
+
+  const initialMasteryDelta: AttemptMasteryDeltaDTO = {
+    appliesToMastery: ctx.formKind === 'topic_test',
+    topic: null,
+    examDomain: null,
+  };
+
+  // 6. Insert attempt_outcomes + attempt_outcome_items atomically
+  const insertedRes = await client.query<{ attempt_id: string }>(
+    `INSERT INTO attempt_outcomes (
+       attempt_id,
+       learner_id,
+       form_id,
+       form_kind,
+       topic_id,
+       pinned_content_release_id,
+       total_items,
+       correct_count,
+       unanswered_count,
+       accuracy_pct,
+       elapsed_seconds,
+       topic_breakdown_json,
+       task_statement_breakdown_json,
+       mastery_delta_json,
+       graded_at
+     )
+     VALUES (
+       $1, $2, $3, $4, $5, $6,
+       $7, $8, $9, $10, $11,
+       $12::jsonb, $13::jsonb, $14::jsonb, $15
+     )
+     ON CONFLICT (attempt_id) DO NOTHING
+     RETURNING attempt_id`,
+    [
+      ctx.attemptId,
+      ctx.learnerId,
+      ctx.formId,
+      ctx.formKind,
+      ctx.topicId,
+      ctx.pinnedContentReleaseId,
+      totalItems,
+      correctCount,
+      unansweredCount,
+      accuracyPct,
+      elapsedSeconds,
+      JSON.stringify(topicBreakdown),
+      JSON.stringify(taskStatementBreakdown),
+      JSON.stringify(initialMasteryDelta),
+      ctx.finalizedAt,
+    ]
+  );
+
+  if (insertedRes.rows.length === 0) {
+    return {
+      alreadyGraded: true,
+      attemptId: ctx.attemptId,
+      totalItems,
+      correctCount,
+      unansweredCount,
+      accuracyPct,
+      elapsedSeconds,
+      masteryDelta: initialMasteryDelta,
+    };
+  }
+
+  for (const row of gradedRows) {
+    await client.query(
+      `INSERT INTO attempt_outcome_items (
+         attempt_id,
+         learner_id,
+         item_position,
+         item_id,
+         item_revision_id,
+         slot_id,
+         form_kind,
+         domain_id,
+         topic_id,
+         primary_task_statement_id,
+         selected_option_id,
+         selected_display_letter,
+         correct_option_id,
+         correct_display_letter,
+         is_correct,
+         flagged,
+         pinned_stem_markdown,
+         pinned_options_json,
+         pinned_explanation_summary,
+         pinned_grading_source_refs_json,
+         graded_at
+       )
+       VALUES (
+         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+         $11, $12, $13, $14, $15, $16,
+         $17, $18::jsonb, $19, $20::jsonb, $21
+       )`,
+      [
+        ctx.attemptId,
+        ctx.learnerId,
+        row.itemPosition,
+        row.itemId,
+        row.itemRevisionId,
+        row.slotId,
+        ctx.formKind,
+        row.domainId,
+        row.topicId,
+        row.primaryTaskStatementId,
+        row.selectedOptionId,
+        row.selectedDisplayLetter,
+        row.correctOptionId,
+        row.correctDisplayLetter,
+        row.isCorrect,
+        row.flagged,
+        row.pinnedStemMarkdown,
+        JSON.stringify(row.pinnedOptions),
+        row.pinnedExplanationSummary,
+        JSON.stringify(row.pinnedGradingSourceRefs),
+        ctx.finalizedAt,
+      ]
+    );
+  }
+
+  // 7. Recompute post-submission Mastery snapshot & persist mastery_delta_json inside same tx
+  let masteryDelta: AttemptMasteryDeltaDTO = initialMasteryDelta;
+  if (ctx.formKind === 'topic_test' && preMastery && ctx.topicId) {
+    const postMastery = await computeLearnerMastery(client, ctx.learnerId);
+    const beforeTopic = preMastery.topicsById[ctx.topicId] ?? null;
+    const afterTopic = postMastery.topicsById[ctx.topicId] ?? null;
+
+    const topicDelta =
+      beforeTopic && afterTopic
+        ? buildMasteryDeltaEntry(ctx.topicId, afterTopic.title, beforeTopic, afterTopic)
+        : null;
+
+    const domainId = afterTopic?.domainId ?? beforeTopic?.domainId ?? null;
+    const beforeDomain = domainId ? preMastery.domainsById[domainId] ?? null : null;
+    const afterDomain = domainId ? postMastery.domainsById[domainId] ?? null : null;
+
+    const examDomainDelta =
+      domainId && beforeDomain && afterDomain
+        ? buildMasteryDeltaEntry(domainId, afterDomain.title, beforeDomain, afterDomain)
+        : null;
+
+    masteryDelta = {
+      appliesToMastery: true,
+      topic: topicDelta,
+      examDomain: examDomainDelta,
+    };
+
+    await client.query(
+      `UPDATE attempt_outcomes
+          SET mastery_delta_json = $2::jsonb
+        WHERE attempt_id = $1`,
+      [ctx.attemptId, JSON.stringify(masteryDelta)]
+    );
+  }
+
+  return {
+    alreadyGraded: false,
+    attemptId: ctx.attemptId,
+    totalItems,
+    correctCount,
+    unansweredCount,
+    accuracyPct,
+    elapsedSeconds,
+    masteryDelta,
+  };
+}
+
+export type GetAttemptResultsOutcome =
+  | { ok: true; results: AttemptResultsDTO }
+  | {
+      ok: false;
+      status: 403 | 404 | 409;
+      error: 'attempt_not_found' | 'attempt_in_progress' | 'attempt_abandoned' | 'outcome_not_found';
+      message: string;
+    };
+
+/**
+ * Loads the immutable deterministic $0 Results DTO for a learner-owned submitted or expired
+ * attempt. Strictly rejects `in_progress`, `abandoned`, and other learners' attempts so
+ * answer keys, per-option rationales, and grading refs are NEVER leaked early.
+ *
+ * Reads strictly from frozen `attempt_outcomes` and `attempt_outcome_items` so later
+ * Content Releases NEVER mutate historical scores, stems, options, rationales, or links.
+ */
+export async function getAttemptResultsForLearner(
+  learnerId: string,
+  attemptId: string,
+  dbOverride?: DbQueryable
+): Promise<GetAttemptResultsOutcome> {
+  const cleanAttemptId = attemptId.trim();
+  if (!cleanAttemptId) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'attempt_not_found',
+      message: 'Attempt not found.',
+    };
+  }
+
+  const db = dbOverride ?? (await getDbPool());
+
+  const attemptRes = await db.query<{
+    id: string;
+    learner_id: string;
+    form_id: string;
+    form_kind: AssessmentFormKind;
+    topic_id: string | null;
+    pinned_content_release_id: string;
+    status: AttemptStatus;
+    started_at: Date | string;
+    submitted_at: Date | string | null;
+    form_title: string | null;
+    topic_title: string | null;
+  }>(
+    `SELECT
+       a.id,
+       a.learner_id,
+       a.form_id,
+       a.form_kind,
+       a.topic_id,
+       a.pinned_content_release_id,
+       a.status,
+       a.started_at,
+       a.submitted_at,
+       af.title AS form_title,
+       t.title AS topic_title
+     FROM attempts a
+     LEFT JOIN assessment_forms af
+       ON af.content_release_id = a.pinned_content_release_id
+      AND af.form_id = a.form_id
+     LEFT JOIN topics t
+       ON t.content_release_id = a.pinned_content_release_id
+      AND t.topic_id = a.topic_id
+    WHERE a.id = $1
+    LIMIT 1`,
+    [cleanAttemptId]
+  );
+
+  const attempt = attemptRes.rows[0];
+  if (!attempt || attempt.learner_id !== learnerId) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'attempt_not_found',
+      message: 'Attempt not found.',
+    };
+  }
+
+  if (attempt.status === 'in_progress') {
+    return {
+      ok: false,
+      status: 409,
+      error: 'attempt_in_progress',
+      message: 'Results are not available while an attempt is still in progress.',
+    };
+  }
+
+  if (attempt.status === 'abandoned') {
+    return {
+      ok: false,
+      status: 403,
+      error: 'attempt_abandoned',
+      message: 'Abandoned attempts do not produce Results or reveal answer keys.',
+    };
+  }
+
+  const [outcomeRes, itemsRes] = await Promise.all([
+    db.query<{
+      total_items: number;
+      correct_count: number;
+      unanswered_count: number;
+      accuracy_pct: string;
+      elapsed_seconds: number;
+      topic_breakdown_json: TopicBreakdownRowDTO[];
+      task_statement_breakdown_json: TaskStatementBreakdownRowDTO[];
+      mastery_delta_json: AttemptMasteryDeltaDTO;
+      graded_at: Date | string;
+    }>(
+      `SELECT
+         total_items,
+         correct_count,
+         unanswered_count,
+         accuracy_pct,
+         elapsed_seconds,
+         topic_breakdown_json,
+         task_statement_breakdown_json,
+         mastery_delta_json,
+         graded_at
+       FROM attempt_outcomes
+      WHERE attempt_id = $1
+        AND learner_id = $2
+      LIMIT 1`,
+      [attempt.id, learnerId]
+    ),
+    db.query<{
+      item_position: number;
+      item_id: string;
+      item_revision_id: string;
+      slot_id: string | null;
+      domain_id: string;
+      topic_id: string | null;
+      primary_task_statement_id: string;
+      selected_option_id: string | null;
+      selected_display_letter: DisplayLetter | null;
+      correct_option_id: string;
+      correct_display_letter: DisplayLetter;
+      is_correct: boolean;
+      flagged: boolean;
+      pinned_stem_markdown: string;
+      pinned_options_json: ResultsOptionDTO[];
+      pinned_explanation_summary: string;
+      pinned_grading_source_refs_json: ResultsVerifiedSourceRefDTO[];
+    }>(
+      `SELECT
+         item_position,
+         item_id,
+         item_revision_id,
+         slot_id,
+         domain_id,
+         topic_id,
+         primary_task_statement_id,
+         selected_option_id,
+         selected_display_letter,
+         correct_option_id,
+         correct_display_letter,
+         is_correct,
+         flagged,
+         pinned_stem_markdown,
+         pinned_options_json,
+         pinned_explanation_summary,
+         pinned_grading_source_refs_json
+       FROM attempt_outcome_items
+      WHERE attempt_id = $1
+        AND learner_id = $2
+      ORDER BY item_position ASC`,
+      [attempt.id, learnerId]
+    ),
+  ]);
+
+  const outcome = outcomeRes.rows[0];
+  if (!outcome) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'outcome_not_found',
+      message: 'Graded outcome not found for this attempt.',
+    };
+  }
+
+  const items: ResultsItemDTO[] = itemsRes.rows.map((row) => {
+    const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
+      ? row.pinned_grading_source_refs_json
+      : [];
+    // Defense-in-depth: re-verify official URL allowlist on read as well
+    const verifiedSources = rawSources.filter(
+      (s) => s && typeof s.url === 'string' && isAllowedOfficialUrl(s.url)
+    );
+
+    return {
+      itemPosition: Number(row.item_position),
+      itemId: row.item_id,
+      itemRevisionId: row.item_revision_id,
+      slotId: row.slot_id,
+      domainId: row.domain_id,
+      topicId: row.topic_id,
+      primaryTaskStatementId: row.primary_task_statement_id,
+      selectedOptionId: row.selected_option_id,
+      selectedDisplayLetter: row.selected_display_letter,
+      correctOptionId: row.correct_option_id,
+      correctDisplayLetter: row.correct_display_letter,
+      isCorrect: Boolean(row.is_correct),
+      isUnanswered: row.selected_option_id === null,
+      flagged: Boolean(row.flagged),
+      stemMarkdown: row.pinned_stem_markdown,
+      options: Array.isArray(row.pinned_options_json) ? row.pinned_options_json : [],
+      explanationSummary: row.pinned_explanation_summary,
+      sourceRefs: verifiedSources,
+    };
+  });
+
+  const totalItems = Number(outcome.total_items);
+  const correctCount = Number(outcome.correct_count);
+  const unansweredCount = Number(outcome.unanswered_count);
+  const answeredCount = Math.max(0, totalItems - unansweredCount);
+  const missedCount = Math.max(0, totalItems - correctCount);
+  const flaggedCount = items.filter((i) => i.flagged).length;
+
+  const returnUrl = buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind);
+  const topicUrl = attempt.topic_id ? `/topics/${encodeURIComponent(attempt.topic_id)}` : null;
+
+  const results: AttemptResultsDTO = {
+    attemptId: attempt.id,
+    learnerId: attempt.learner_id,
+    formId: attempt.form_id,
+    formKind: attempt.form_kind,
+    topicId: attempt.topic_id,
+    topicTitle: attempt.topic_title ?? null,
+    title: attempt.form_title ?? attempt.form_id,
+    pinnedContentReleaseId: attempt.pinned_content_release_id,
+    status: attempt.status,
+    startedAt: toIso(attempt.started_at) ?? new Date().toISOString(),
+    submittedAt: toIso(attempt.submitted_at),
+    gradedAt: toIso(outcome.graded_at) ?? new Date().toISOString(),
+    totalItems,
+    answeredCount,
+    correctCount,
+    missedCount,
+    unansweredCount,
+    flaggedCount,
+    accuracyPct: Number(outcome.accuracy_pct),
+    elapsedSeconds: Number(outcome.elapsed_seconds),
+    defaultFilter: missedCount > 0 ? 'missed' : 'all',
+    deterministicCostLabel: '$0 deterministic',
+    returnUrl,
+    topicUrl,
+    debriefUrl: `/attempts/${encodeURIComponent(attempt.id)}/debrief`,
+    topicBreakdown: Array.isArray(outcome.topic_breakdown_json)
+      ? outcome.topic_breakdown_json
+      : [],
+    taskStatementBreakdown: Array.isArray(outcome.task_statement_breakdown_json)
+      ? outcome.task_statement_breakdown_json
+      : [],
+    masteryDelta: outcome.mastery_delta_json ?? {
+      appliesToMastery: attempt.form_kind === 'topic_test',
+      topic: null,
+      examDomain: null,
+    },
+    items,
+  };
+
+  return { ok: true, results };
+}
