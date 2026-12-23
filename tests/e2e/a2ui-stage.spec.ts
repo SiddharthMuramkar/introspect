@@ -1,0 +1,496 @@
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
+import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+
+const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
+const TEST_DB_URL =
+  process.env.TEST_DATABASE_URL ||
+  process.env.DATABASE_URL ||
+  'postgresql://introspect:introspect@127.0.0.1:5439/introspect_test';
+
+const E2E_RELEASE_ID = 'rel-e2e-stage-t31-v1';
+const E2E_NAMESPACE = 'ns-e2e-stage-t31-v1';
+
+test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (Desktop 1280px + Mobile 390px)', () => {
+  test.beforeAll(async () => {
+    await publishRelease({
+      dir: MILESTONE_1_DIR,
+      releaseId: E2E_RELEASE_ID,
+      namespace: E2E_NAMESPACE,
+      actor: 'e2e-t31',
+      databaseUrl: TEST_DB_URL,
+    });
+    await activateRelease({
+      releaseId: E2E_RELEASE_ID,
+      namespace: E2E_NAMESPACE,
+      actor: 'e2e-t31',
+      databaseUrl: TEST_DB_URL,
+    });
+  });
+
+  test('opens ConfigInspector (multi-file tabs) & ScenarioWalkthrough, preserves edits/active file/scroll across tab switches, mobile toggles & reloads, validates at $0 with line diagnostics & reference diff, preserves drafts under patch_widget, and commits branching ScenarioWalkthrough decisions with Tutor trade-off discussion', async ({
+    page,
+  }, testInfo) => {
+    const isMobileProject = testInfo.project.name.includes('mobile');
+    const learnerKey = `wos_e2e_t31_${testInfo.project.name}_${Date.now()}`;
+
+    const initialMcpContent = JSON.stringify(
+      {
+        mcpServers: {
+          billing: {
+            command: 'npx',
+            args: ['-y', '@acme/billing-mcp'],
+            env: {
+              BILLING_API_KEY: 'sk-ant-hardcoded-key-do-not-ship',
+            },
+          },
+        },
+      },
+      null,
+      2
+    );
+
+    const referenceMcpContent = JSON.stringify(
+      {
+        mcpServers: {
+          billing: {
+            command: 'npx',
+            args: ['-y', '@acme/billing-mcp'],
+            env: {
+              BILLING_API_KEY: '${BILLING_API_KEY}',
+            },
+          },
+        },
+      },
+      null,
+      2
+    );
+
+    const longRulesContent = [
+      '---',
+      'paths:',
+      '  - "src/hooks/**/*.ts"',
+      '---',
+      '# Hook Rules',
+      ...Array.from(
+        { length: 28 },
+        (_, i) => `- Rule ${i + 1}: Keep deterministic PreToolUse checks pure and fast.`
+      ),
+    ].join('\n');
+
+    await page.goto('/');
+
+    // 1. Authenticate test learner
+    const authRes = await page.evaluate(async (workosUserId) => {
+      const res = await fetch('/auth/test-session', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workosUserId,
+          email: `${workosUserId}@example.com`,
+        }),
+      });
+      return { status: res.status };
+    }, learnerKey);
+    expect(authRes.status).toBe(200);
+
+    // 2. Register scripted LithosAI + Pinecone test adapter for ConfigInspector + ScenarioWalkthrough
+    const adapterRes = await page.evaluate(
+      async ({ namespace, initialMcp, referenceMcp, longRules }) => {
+        const res = await fetch('/api/tutor/test-adapter', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            reset: true,
+            namespace,
+            chunks: [
+              {
+                id: 'claude-code/mcp#env-expansion#000',
+                chunkText:
+                  'Use ${ENV_VAR} expansion inside .mcp.json instead of hardcoding credentials so team MCP configs can be committed safely.',
+                headingPath: 'Claude Code MCP > Environment Variable Expansion',
+                sectionKey: 'claude-code/mcp#env-expansion',
+                docSlug: 'claude-code/mcp',
+                docTitle: 'Claude Code — MCP Configuration',
+                citationUrl: 'https://code.claude.com/docs/en/mcp#env-expansion',
+                docVersion: '2026-12-23',
+              },
+            ],
+            replies: [
+              // Turn 1: Open multi-file ConfigInspector + multi-stage branching ScenarioWalkthrough
+              {
+                matchUserText: 'Open my Stage widgets',
+                steps: [
+                  {
+                    toolCalls: [
+                      {
+                        id: 'call_cfg_e2e',
+                        name: 'open_config_inspector',
+                        args: {
+                          surfaceId: 'cfg_ccaf_e2e',
+                          title: 'CCA-F Config Lab',
+                          subtitle: 'Audit .mcp.json secrets, rules globs, and CLAUDE.md memory.',
+                          configFormat: 'mcp_json',
+                          tabs: [
+                            {
+                              id: 'mcp',
+                              label: '.mcp.json',
+                              path: '.mcp.json',
+                              fileKind: 'mcp_json',
+                              language: 'json',
+                              content: initialMcp,
+                              referenceContent: referenceMcp,
+                              summary: 'Shared project MCP server definition.',
+                            },
+                            {
+                              id: 'rules',
+                              label: '.claude/rules/hooks.md',
+                              path: '.claude/rules/hooks.md',
+                              fileKind: 'rules_md',
+                              language: 'markdown',
+                              content: longRules,
+                              summary: 'Path-scoped Claude Code rules.',
+                            },
+                            {
+                              id: 'claude_md',
+                              label: 'CLAUDE.md',
+                              path: 'CLAUDE.md',
+                              fileKind: 'claude_md',
+                              language: 'markdown',
+                              content:
+                                '# Project Memory\n## Commands\n- Run `pnpm test` before merging.',
+                              summary: 'Repository-level project memory.',
+                            },
+                          ],
+                          activeFileId: 'mcp',
+                          citations: [1],
+                        },
+                      },
+                      {
+                        id: 'call_scn_e2e',
+                        name: 'open_scenario_walkthrough',
+                        args: {
+                          surfaceId: 'scn_refund_e2e',
+                          scenarioId: 'refund_branch_e2e',
+                          title: 'Enterprise Refund Escalation',
+                          subtitle: 'Commit architectural decisions and inspect consequences.',
+                          stages: [
+                            {
+                              stageId: 'stage_gate',
+                              title: 'Stage 1: Over-Cap Enforcement',
+                              prompt:
+                                'A customer requests a $640 refund, above the $500 limit. Choose your guardrail.',
+                              contextNote: 'Compliance requires zero unauthorized payouts.',
+                              choices: [
+                                {
+                                  choiceId: 'pre_tool_deny',
+                                  label: 'PreToolUse hook returning permissionDecision: "deny"',
+                                  summary: 'Blocks process_refund deterministically before payout.',
+                                  nextStageId: 'stage_handoff',
+                                  consequence:
+                                    'Payout blocked cleanly before execution with full audit log.',
+                                  tradeoffNote:
+                                    'Adds deterministic harness code that must stay synchronized with policy.',
+                                  riskLevel: 'low',
+                                },
+                                {
+                                  choiceId: 'prompt_reminder',
+                                  label: 'System prompt reminder only',
+                                  summary: 'Relies on model compliance without hooks.',
+                                  nextStageId: 'stage_handoff',
+                                  consequence:
+                                    'Probabilistic enforcement risks an unauthorized $640 payout.',
+                                  tradeoffNote:
+                                    'Fast to write, unacceptable for financial policy boundaries.',
+                                  riskLevel: 'high',
+                                },
+                              ],
+                            },
+                            {
+                              stageId: 'stage_handoff',
+                              title: 'Stage 2: Human Escalation Handoff',
+                              prompt: 'How should the blocked refund escalate to support?',
+                              choices: [
+                                {
+                                  choiceId: 'structured_brief',
+                                  label: 'Structured escalation brief (customerId, orderId, amount, reason)',
+                                  summary: 'Provides verified identifiers for immediate approval.',
+                                  nextStageId: null,
+                                  consequence:
+                                    'Human reviewer approves cleanly with complete context.',
+                                  tradeoffNote:
+                                    'Requires typed schema validation on escalation tool outputs.',
+                                  riskLevel: 'low',
+                                },
+                                {
+                                  choiceId: 'unstructured_ping',
+                                  label: 'Free-text ping without order ID',
+                                  summary: 'Sends a vague alert to support.',
+                                  nextStageId: null,
+                                  consequence:
+                                    'Support agent must manually search billing logs.',
+                                  riskLevel: 'medium',
+                                },
+                              ],
+                            },
+                          ],
+                          citations: [1],
+                        },
+                      },
+                    ],
+                    finishReason: 'tool_calls',
+                  },
+                  {
+                    content:
+                      'Opened your ConfigInspector and Enterprise Refund Escalation ScenarioWalkthrough on Stage [1].',
+                    finishReason: 'stop',
+                  },
+                ],
+              },
+              // Turn 2: Triggered by ConfigInspector "Ask Tutor" button -> calls patch_widget with
+              // allowlisted feedback PLUS forbidden overwrite attempts (files/draftFiles/activeFileId)!
+              {
+                matchUserText: 'ConfigInspector',
+                steps: [
+                  {
+                    toolCalls: [
+                      {
+                        id: 'call_patch_cfg_e2e',
+                        name: 'patch_widget',
+                        args: {
+                          surfaceId: 'stage_cfg_ccaf_e2e',
+                          tutorAnnotation:
+                            'Replace hardcoded API credentials in .mcp.json with `${BILLING_API_KEY}` [1].',
+                          hint: 'Environment variable expansion keeps committed .mcp.json files secret-free.',
+                          citations: [1],
+                          // Forbidden learner fields — MUST NEVER alter learner edits or active tab!
+                          files: { mcp: 'OVERWRITTEN_BY_TUTOR' },
+                          draftFiles: { mcp: 'OVERWRITTEN_BY_TUTOR', rules: 'WIPED' },
+                          activeTab: 'claude_md',
+                          activeFileId: 'claude_md',
+                        },
+                      },
+                    ],
+                    finishReason: 'tool_calls',
+                  },
+                  {
+                    content:
+                      'I added a targeted hint on your ConfigInspector while keeping your edits and active tab untouched [1].',
+                    finishReason: 'stop',
+                  },
+                ],
+              },
+              // Turn 3: Triggered by ScenarioWalkthrough "Discuss trade-offs with Tutor"
+              {
+                matchUserText: 'ScenarioWalkthrough',
+                content:
+                  'Choosing a deterministic PreToolUse hook trades a small amount of harness code for guaranteed zero over-cap payouts [1].',
+                finishReason: 'stop',
+              },
+            ],
+          }),
+        });
+        return { status: res.status };
+      },
+      {
+        namespace: E2E_NAMESPACE,
+        initialMcp: initialMcpContent,
+        referenceMcp: referenceMcpContent,
+        longRules: longRulesContent,
+      }
+    );
+    expect(adapterRes.status).toBe(200);
+
+    // 3. Open Lesson & trigger Tutor to open both Stage widgets
+    await page.goto('/lessons/topic-1-3-lesson-3');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Multi-Tool Support Agent');
+
+    await page.locator('#lesson-tutor-composer').fill('Open my Stage widgets now');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('message-assistant').first()).toContainText(
+      'Opened your ConfigInspector',
+      { timeout: 10_000 }
+    );
+
+    // 4. Switch to Stage (on mobile 390px, tap Stage tab first!)
+    if (isMobileProject) {
+      await expect(page.getByTestId('mobile-pane-switcher')).toBeVisible();
+      await page.getByTestId('mobile-tab-stage').click();
+    }
+    await expect(page.getByTestId('stage-panel')).toBeVisible();
+    await expect(page.getByTestId('stage-tab-stage_cfg_ccaf_e2e')).toBeVisible();
+    await expect(page.getByTestId('stage-tab-stage_scn_refund_e2e')).toBeVisible();
+
+    // Activate ConfigInspector Stage tab
+    await page.getByTestId('stage-tab-stage_cfg_ccaf_e2e').click();
+    const cfgPanel = page.getByTestId('stage-tabpanel-stage_cfg_ccaf_e2e');
+    await expect(cfgPanel.getByTestId('config-inspector-widget')).toBeVisible();
+
+    // 5. Run $0 deterministic Validate config BEFORE fixing -> line diagnostics + Reference diff appear!
+    await cfgPanel.getByTestId('config-inspector-validate-btn').click();
+    await expect(cfgPanel.getByTestId('config-inspector-diagnostics')).toBeVisible({
+      timeout: 5_000,
+    });
+    await expect(cfgPanel.getByTestId('config-diagnostic-0')).toContainText(
+      'MCP_JSON_HARDCODED_SECRET'
+    );
+
+    // Toggle Reference diff panel and verify added/removed hunks render!
+    await cfgPanel.getByTestId('config-inspector-diff-toggle').click();
+    const diffPanel = cfgPanel.getByTestId('config-inspector-reference-diff');
+    await expect(diffPanel).toBeVisible();
+    await expect(diffPanel).toContainText('${BILLING_API_KEY}');
+
+    // 6. Edit .mcp.json in the code editor, switch to `.claude/rules/hooks.md`, edit & scroll!
+    const editedMcp = initialMcpContent.replace(
+      'sk-ant-hardcoded-key-do-not-ship',
+      'sk-ant-still-editing-draft-777'
+    );
+    const editor = cfgPanel.getByTestId('config-inspector-editor');
+    await editor.fill(editedMcp);
+
+    // Switch to `rules` file tab & scroll editor down
+    await cfgPanel.getByTestId('config-file-tab-rules').click();
+    await expect(cfgPanel.getByTestId('config-file-tab-rules')).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    await expect(editor).toHaveAttribute('data-active-file-id', 'rules');
+    await editor.evaluate((el) => {
+      el.scrollTop = 180;
+      el.dispatchEvent(new Event('scroll'));
+    });
+    const savedEditorScroll = await editor.evaluate((el) => el.scrollTop);
+    expect(savedEditorScroll).toBeGreaterThan(50);
+
+    // Wait for debounced PATCH to persist both draftFiles.mcp and activeFileId='rules'
+    await page.waitForTimeout(750);
+
+    // Switch Stage tabs (ConfigInspector -> ScenarioWalkthrough -> ConfigInspector) & toggle mobile Tutor|Stage
+    await page.getByTestId('stage-tab-stage_scn_refund_e2e').click();
+    const scnPanelEarly = page.getByTestId('stage-tabpanel-stage_scn_refund_e2e');
+    // Select an unsaved draft choice in ScenarioWalkthrough BEFORE reload to verify draft persistence across reload!
+    await scnPanelEarly.getByTestId('scenario-choice-pre_tool_deny').click();
+    await page.waitForTimeout(700);
+    if (isMobileProject) {
+      await page.getByTestId('mobile-tab-tutor').click();
+      await page.getByTestId('mobile-tab-stage').click();
+    }
+    await page.getByTestId('stage-tab-stage_cfg_ccaf_e2e').click();
+
+    // Verify active file tab AND editor scroll survived tab switches & mobile toggle!
+    await expect(cfgPanel.getByTestId('config-file-tab-rules')).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    const scrollAfterSwitch = await editor.evaluate((el) => el.scrollTop);
+    expect(scrollAfterSwitch).toBeGreaterThanOrEqual(Math.min(100, savedEditorScroll - 15));
+
+    // 7. Full page reload -> verify edited `.mcp.json`, active file tab `rules`, AND editor scroll persist!
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Multi-Tool Support Agent');
+    if (isMobileProject) {
+      await page.getByTestId('mobile-tab-stage').click();
+    }
+    await page.getByTestId('stage-tab-stage_cfg_ccaf_e2e').click();
+    await expect(cfgPanel.getByTestId('config-file-tab-rules')).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    const scrollAfterReload = await cfgPanel
+      .getByTestId('config-inspector-editor')
+      .evaluate((el) => el.scrollTop);
+    expect(scrollAfterReload).toBeGreaterThanOrEqual(Math.min(100, savedEditorScroll - 15));
+
+    // Confirm edited `.mcp.json` draft is intact!
+    await cfgPanel.getByTestId('config-file-tab-mcp').click();
+    await expect(cfgPanel.getByTestId('config-inspector-editor')).toHaveValue(editedMcp);
+
+    // Switch back to `rules` tab and wait for PATCH so activeFileId='rules' is committed before patch_widget test
+    await cfgPanel.getByTestId('config-file-tab-rules').click();
+    await page.waitForTimeout(700);
+
+    // 8. Click targeted "Ask Tutor about this file" -> Tutor calls patch_widget with feedback + forbidden overwrites!
+    await cfgPanel.getByTestId('config-inspector-ask-tutor').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'keeping your edits and active tab untouched',
+      { timeout: 10_000 }
+    );
+
+    if (isMobileProject) {
+      await page.getByTestId('mobile-tab-stage').click();
+    }
+    await page.getByTestId('stage-tab-stage_cfg_ccaf_e2e').click();
+
+    // Verify Tutor feedback rendered cleanly via patch_widget!
+    await expect(cfgPanel.getByTestId('tutor-widget-note')).toContainText(
+      'Replace hardcoded API credentials'
+    );
+    await expect(cfgPanel.getByTestId('tutor-widget-note')).toContainText(
+      'Environment variable expansion'
+    );
+    // PROVE active file tab stayed `rules` (NOT claude_md) and learner-edited `.mcp.json` stayed untouched!
+    await expect(cfgPanel.getByTestId('config-file-tab-rules')).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    await cfgPanel.getByTestId('config-file-tab-mcp').click();
+    await expect(cfgPanel.getByTestId('config-inspector-editor')).toHaveValue(editedMcp);
+
+    // 9. Switch to ScenarioWalkthrough tab, commit branching choices at $0, verify history & Discuss trade-offs!
+    await page.getByTestId('stage-tab-stage_scn_refund_e2e').click();
+    const scnPanel = page.getByTestId('stage-tabpanel-stage_scn_refund_e2e');
+    await expect(scnPanel.getByTestId('scenario-walkthrough-widget')).toBeVisible();
+    await expect(scnPanel.getByTestId('scenario-active-stage')).toContainText(
+      'Stage 1: Over-Cap Enforcement'
+    );
+
+    // Verify unsaved ScenarioWalkthrough choice draft persisted across reload, then commit at $0 tokens!
+    await expect(
+      scnPanel.getByTestId('scenario-choice-pre_tool_deny').locator('input[type="radio"]')
+    ).toBeChecked();
+    await scnPanel.getByTestId('scenario-commit-choice').click();
+
+    await expect(scnPanel.getByTestId('scenario-decision-history')).toBeVisible({
+      timeout: 5_000,
+    });
+    await expect(scnPanel.getByTestId('scenario-history-entry-0')).toContainText(
+      'Payout blocked cleanly before execution'
+    );
+    await expect(scnPanel.getByTestId('scenario-tradeoff-note-0')).toContainText(
+      'Adds deterministic harness code'
+    );
+    await expect(scnPanel.getByTestId('scenario-risk-badge-0')).toHaveAttribute(
+      'data-risk-level',
+      'low'
+    );
+    await expect(scnPanel.getByTestId('scenario-active-stage')).toContainText(
+      'Stage 2: Human Escalation Handoff'
+    );
+
+    // Commit terminal Stage 2 choice -> walkthrough completes!
+    await scnPanel.getByTestId('scenario-choice-structured_brief').click();
+    await scnPanel.getByTestId('scenario-commit-choice').click();
+    await expect(scnPanel.getByTestId('scenario-completed-banner')).toBeVisible({
+      timeout: 5_000,
+    });
+    await expect(scnPanel.getByTestId('scenario-history-entry-1')).toContainText(
+      'Human reviewer approves cleanly'
+    );
+
+    // Click "Discuss trade-offs with Tutor" -> sends scoped architectural question!
+    await scnPanel.getByTestId('scenario-discuss-tradeoffs').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'deterministic PreToolUse hook trades a small amount of harness code',
+      { timeout: 10_000 }
+    );
+
+    // 10. Verify zero horizontal overflow on both desktop (1280px) and mobile (390px)!
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+});

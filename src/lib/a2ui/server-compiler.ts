@@ -14,6 +14,14 @@ import {
   isForbiddenSecretKey,
 } from './redaction';
 import {
+  inferConfigFileFormat,
+} from './config-inspector';
+import {
+  normalizeScenarioStages,
+  type ScenarioChoiceInput,
+  type ScenarioStageInput,
+} from './scenario-walkthrough';
+import {
   SIMULATION_ARCHETYPE_TABLES,
   SIMULATION_TABLE_VERSION,
   createInitialSimulationMachineState,
@@ -23,6 +31,10 @@ import type {
   ConceptCheckGradingResult,
   ConceptCheckKind,
   ConceptCheckOption,
+  ConfigFileDiff,
+  ConfigFileFormat,
+  ConfigValidationResult,
+  ScenarioCommitResult,
   SimulationArchetype,
   SimulationConfigDraft,
   SimulationMachineState,
@@ -52,16 +64,12 @@ export interface ConceptCheckServerSecrets {
 export interface ConfigInspectorTab {
   id: string;
   label: string;
-  fileKind?:
-    | 'mcp_json'
-    | 'claude_md'
-    | 'rules_md'
-    | 'hooks_json'
-    | 'settings_json'
-    | 'review_md'
-    | 'tool_schema_json';
-  language: 'json' | 'markdown' | 'yaml' | 'typescript' | 'python';
+  path?: string;
+  fileKind?: ConfigFileFormat;
+  format?: ConfigFileFormat;
+  language?: 'json' | 'markdown' | 'yaml' | 'typescript' | 'python';
   content: string;
+  referenceContent?: string;
   summary?: string;
 }
 
@@ -96,24 +104,15 @@ export interface SequenceMessage {
   detail?: string;
 }
 
-export interface ScenarioWalkthroughChoice {
-  choiceId: string;
-  label: string;
-  consequenceMarkdown: string;
-  nextStageId?: string | null;
-}
+export type ScenarioWalkthroughChoice = ScenarioChoiceInput;
 
-export interface ScenarioWalkthroughStage {
-  stageId: string;
-  promptMarkdown: string;
-  choices: ScenarioWalkthroughChoice[];
-}
+export type ScenarioWalkthroughStage = ScenarioStageInput;
 
 export interface AllowlistedTutorPatch {
   tutorAnnotation?: string;
   diagnostics?: Array<string | Record<string, unknown>>;
   highlightLines?: Record<string, number[]> | number[];
-  referenceDiff?: string | Record<string, string>;
+  referenceDiff?: string | Record<string, string> | ConfigFileDiff[];
   citations?: number[];
   hint?: string;
   activeTraceNodeIds?: string[];
@@ -139,11 +138,32 @@ export const TUTOR_PATCH_ALLOWLIST = new Set([
 ]);
 
 /**
+ * Per-widget strict Tutor patch allowlists.
+ */
+export const CONFIG_INSPECTOR_TUTOR_PATCH_ALLOWLIST = new Set([
+  'tutorAnnotation',
+  'diagnostics',
+  'highlightLines',
+  'referenceDiff',
+  'citations',
+  'hint',
+  'explanationNote',
+]);
+
+export const SCENARIO_WALKTHROUGH_TUTOR_PATCH_ALLOWLIST = new Set([
+  'tutorAnnotation',
+  'citations',
+  'hint',
+  'explanationNote',
+]);
+
+/**
  * Explicitly forbidden learner-owned fields that `patch_widget` must NEVER overwrite.
  */
 export const LEARNER_OWNED_FIELDS = new Set([
   'files',
   'draftFiles',
+  'tabs',
   'notes',
   'learnerNotes',
   'config',
@@ -153,7 +173,13 @@ export const LEARNER_OWNED_FIELDS = new Set([
   'selectedChoiceId',
   'activeTab',
   'activeFile',
+  'activeFileId',
   'userInput',
+  'history',
+  'committedHistory',
+  'currentStageId',
+  'completed',
+  'stages',
 ]);
 
 const LEARNER_DRAFT_ALLOWLIST = new Set([
@@ -167,6 +193,7 @@ const LEARNER_DRAFT_ALLOWLIST = new Set([
   'selectedChoiceId',
   'activeTab',
   'activeFile',
+  'activeFileId',
   'userInput',
   'selectedEventId',
 ]);
@@ -213,6 +240,34 @@ export function validateA2uiMessages(messages: Array<Record<string, unknown>>): 
 
 function deepClone<T>(value: T): T {
   return structuredClone(value);
+}
+
+/**
+ * `@a2ui/web_core` v1.0 integrity-checker interprets any nested object key literally named
+ * `path` (or `@path`) as an RFC 6901 JSON Pointer and rejects file paths containing `~`
+ * (such as `~/.claude.json`). When embedding arbitrary ConfigInspector metadata (tabs,
+ * diagnostics, referenceDiff) into an A2UI `dataModel`, rename `path` -> `filePath` while
+ * preserving the full `path` property on RPC `result` objects returned to callers.
+ */
+function sanitizeDataModelKeysForA2ui<T>(value: T): T {
+  if (value === null || value === undefined || typeof value !== 'object') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeDataModelKeysForA2ui(item)) as unknown as T;
+  }
+  const obj = value as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === 'path' && typeof v === 'string') {
+      if (!('filePath' in obj)) {
+        out.filePath = v;
+      }
+      continue;
+    }
+    out[k] = sanitizeDataModelKeysForA2ui(v);
+  }
+  return out as T;
 }
 
 export function getRootStateKey(createSurfaceMessage: Record<string, unknown>): {
@@ -539,26 +594,24 @@ export function compileConceptCheckSurface(params: {
 export function compileConfigInspectorSurface(params: {
   surfaceId?: string;
   useStagePrefix?: boolean;
+  sessionId?: string;
   title: string;
   subtitle?: string;
   configFormat?:
     | 'json'
     | 'markdown'
     | 'yaml'
-    | 'mcp_json'
-    | 'claude_md'
-    | 'rules_md'
-    | 'hooks_json'
-    | 'settings_json'
-    | 'review_md'
-    | 'tool_schema_json';
+    | ConfigFileFormat;
   tabs: ConfigInspectorTab[];
+  referenceFiles?: Record<string, string>;
   activeTab?: string;
+  activeFileId?: string;
   tutorAnnotation?: string;
   explanationNote?: string;
+  hint?: string | null;
   diagnostics?: Array<string | Record<string, unknown>>;
   highlightLines?: Record<string, number[]> | number[];
-  referenceDiff?: string | Record<string, string>;
+  referenceDiff?: string | Record<string, string> | ConfigFileDiff[] | null;
   citations?: number[];
 }): {
   surfaceId: string;
@@ -569,6 +622,17 @@ export function compileConfigInspectorSurface(params: {
   if (!params.tabs || params.tabs.length === 0) {
     throw new Error('ConfigInspector requires at least one tab');
   }
+  const seenTabIds = new Set<string>();
+  for (const tab of params.tabs) {
+    if (!tab.id || !tab.id.trim()) {
+      throw new Error('ConfigInspector tab id must be a non-empty string');
+    }
+    if (seenTabIds.has(tab.id)) {
+      throw new Error(`ConfigInspector duplicate tab id "${tab.id}"`);
+    }
+    seenTabIds.add(tab.id);
+  }
+
   const surfaceId = params.useStagePrefix
     ? makeStageSurfaceId(params.surfaceId || 'cfg_inspector')
     : params.surfaceId
@@ -578,26 +642,65 @@ export function compileConfigInspectorSurface(params: {
       : 'cfg_ex1_hooks_reference';
 
   const title = params.title.trim();
-  const configFormat = params.configFormat ?? 'json';
-  const activeTab = params.activeTab ?? params.tabs[0].id;
+  const normalizedTabs = params.tabs.map((tab) => {
+    const filePath = tab.path?.trim() || tab.label.trim() || tab.id;
+    const format = inferConfigFileFormat({
+      format: tab.format,
+      fileKind: tab.fileKind,
+      path: filePath,
+      label: tab.label,
+      fileId: tab.id,
+    });
+    const language =
+      tab.language ??
+      (format === 'claude_md' || format === 'rules_md' || format === 'review_md'
+        ? 'markdown'
+        : 'json');
+    return {
+      id: tab.id,
+      label: tab.label,
+      filePath,
+      fileKind: format,
+      format,
+      language,
+      content: tab.content,
+      ...(typeof tab.referenceContent === 'string' ? { referenceContent: tab.referenceContent } : {}),
+      ...(tab.summary ? { summary: tab.summary } : {}),
+    };
+  });
+
+  const configFormat = params.configFormat ?? normalizedTabs[0].format ?? 'json';
+  const requestedActive = params.activeFileId ?? params.activeTab;
+  const activeTab =
+    requestedActive && seenTabIds.has(requestedActive) ? requestedActive : normalizedTabs[0].id;
+
   const files: Record<string, string> = {};
-  for (const tab of params.tabs) {
+  const referenceFiles: Record<string, string> = { ...(params.referenceFiles ?? {}) };
+  for (const tab of normalizedTabs) {
     files[tab.id] = tab.content;
+    if (typeof tab.referenceContent === 'string') {
+      referenceFiles[tab.id] = tab.referenceContent;
+    }
   }
 
   const state: Record<string, unknown> = {
     title,
+    ...(params.sessionId ? { sessionId: params.sessionId } : {}),
     activeTab,
     activeFile: activeTab,
-    tabs: params.tabs,
+    activeFileId: activeTab,
+    tabs: normalizedTabs,
     files,
     draftFiles: { ...files },
+    referenceFiles,
     notes: '',
     tutorAnnotation: params.tutorAnnotation ?? '',
     explanationNote: params.explanationNote ?? '',
-    diagnostics: params.diagnostics ?? [],
+    hint: params.hint ?? null,
+    diagnostics: sanitizeDataModelKeysForA2ui(params.diagnostics ?? []),
     highlightLines: params.highlightLines ?? {},
-    referenceDiff: params.referenceDiff ?? null,
+    referenceDiff: sanitizeDataModelKeysForA2ui(params.referenceDiff ?? null),
+    lastValidation: null,
     citations: params.citations ?? [],
   };
 
@@ -818,17 +921,19 @@ export function compileArchitectureDiagramSurface(params: {
 }
 
 // ============================================================================
-// 5. ScenarioWalkthrough Compiler (clean seam for #31)
+// 5. ScenarioWalkthrough Compiler (authoritative branching stage model)
 // ============================================================================
 
 export function compileScenarioWalkthroughSurface(params: {
   surfaceId?: string;
+  sessionId?: string;
   scenarioId?: string;
   title: string;
   subtitle?: string;
   stages: ScenarioWalkthroughStage[];
   tutorAnnotation?: string;
   explanationNote?: string;
+  hint?: string | null;
   citations?: number[];
 }): {
   surfaceId: string;
@@ -836,22 +941,7 @@ export function compileScenarioWalkthroughSurface(params: {
   state: Record<string, unknown>;
   createSurfaceMessage: Record<string, unknown>;
 } {
-  if (!params.stages || params.stages.length === 0) {
-    throw new Error('ScenarioWalkthrough requires at least 1 stage');
-  }
-  const stageIds = new Set(params.stages.map((s) => s.stageId));
-  for (const stage of params.stages) {
-    if (!stage.choices || stage.choices.length < 2) {
-      throw new Error(`ScenarioWalkthrough stage "${stage.stageId}" requires at least 2 choices`);
-    }
-    for (const choice of stage.choices) {
-      if (choice.nextStageId && !stageIds.has(choice.nextStageId)) {
-        throw new Error(
-          `ScenarioWalkthrough choice "${choice.choiceId}" references unknown nextStageId "${choice.nextStageId}"`
-        );
-      }
-    }
-  }
+  const normalizedStages = normalizeScenarioStages(params.stages);
 
   const scenarioId = params.scenarioId?.trim() || 'scenario_1';
   const surfaceId = makeStageSurfaceId(params.surfaceId || `scenario_${scenarioId}`);
@@ -860,14 +950,17 @@ export function compileScenarioWalkthroughSurface(params: {
   const state: Record<string, unknown> = {
     scenarioId,
     title,
-    stages: params.stages,
-    currentStageId: params.stages[0].stageId,
+    ...(params.sessionId ? { sessionId: params.sessionId } : {}),
+    stages: normalizedStages,
+    currentStageId: normalizedStages[0].stageId,
     selectedChoiceId: null,
+    history: [],
     committedHistory: [],
     completed: false,
     notes: '',
     tutorAnnotation: params.tutorAnnotation ?? '',
     explanationNote: params.explanationNote ?? '',
+    hint: params.hint ?? null,
     citations: params.citations ?? [],
   };
 
@@ -901,11 +994,40 @@ export function compileScenarioWalkthroughSurface(params: {
 // patch_widget Allowlist Enforcement (NEVER mutates learner-owned fields!)
 // ============================================================================
 
-export function partitionTutorPatchFields(rawPatch: Record<string, unknown>): {
+function getAllowlistForWidgetKind(widgetKind?: WidgetKind): Set<string> {
+  if (widgetKind === 'config_inspector') return CONFIG_INSPECTOR_TUTOR_PATCH_ALLOWLIST;
+  if (widgetKind === 'scenario_walkthrough') return SCENARIO_WALKTHROUGH_TUTOR_PATCH_ALLOWLIST;
+  return TUTOR_PATCH_ALLOWLIST;
+}
+
+function inferWidgetKindFromComponentName(componentName: string): WidgetKind | undefined {
+  switch (componentName) {
+    case 'ConfigInspector':
+      return 'config_inspector';
+    case 'ScenarioWalkthrough':
+      return 'scenario_walkthrough';
+    case 'ArchitectureDiagram':
+      return 'architecture_diagram';
+    case 'SimulationLab':
+      return 'simulation_lab';
+    case 'ConceptCheck':
+      return 'concept_check';
+    case 'DebriefSummary':
+      return 'debrief_summary';
+    default:
+      return undefined;
+  }
+}
+
+export function partitionTutorPatchFields(
+  rawPatch: Record<string, unknown>,
+  widgetKind?: WidgetKind
+): {
   allowed: Record<string, unknown>;
   rejectedLearnerFields: string[];
   rejectedUnknownOrSecretFields: string[];
 } {
+  const allowlist = getAllowlistForWidgetKind(widgetKind);
   const allowed: Record<string, unknown> = {};
   const rejectedLearnerFields: string[] = [];
   const rejectedUnknownOrSecretFields: string[] = [];
@@ -914,7 +1036,7 @@ export function partitionTutorPatchFields(rawPatch: Record<string, unknown>): {
     if (value === undefined) continue;
     if (LEARNER_OWNED_FIELDS.has(key)) {
       rejectedLearnerFields.push(key);
-    } else if (isForbiddenSecretKey(key) || !TUTOR_PATCH_ALLOWLIST.has(key)) {
+    } else if (isForbiddenSecretKey(key) || !allowlist.has(key)) {
       rejectedUnknownOrSecretFields.push(key);
     } else {
       const nestedSecret = findForbiddenSecretKeyPath(value);
@@ -933,12 +1055,12 @@ export function partitionTutorPatchFields(rawPatch: Record<string, unknown>): {
  * Patches ONLY allowlisted Tutor-owned feedback fields on an existing surface.
  * NEVER touches learner-owned fields (`files`, `draftFiles`, `notes`, `learnerNotes`,
  * `config`, `selectedOptionId`, `selectedOptionIds`, `selectedChoiceId`, `activeTab`,
- * `activeFile`, `userInput`).
+ * `activeFile`, `activeFileId`, `userInput`, `history`, `committedHistory`, `currentStageId`).
  */
 export function applyAllowlistedPatch(
   existingCreateSurfaceMessage: Record<string, unknown>,
   patch: Record<string, unknown>,
-  options?: { ignoreForbidden?: boolean }
+  options?: { ignoreForbidden?: boolean; widgetKind?: WidgetKind }
 ): {
   updateMessages: Array<Record<string, unknown>>;
   nextCreateSurfaceMessage: Record<string, unknown>;
@@ -946,14 +1068,17 @@ export function applyAllowlistedPatch(
   patchedFields: string[];
   ignoredFields: string[];
 } {
-  const { surfaceId, rootKey, statePath } = getRootStateKey(existingCreateSurfaceMessage);
+  const { surfaceId, rootKey, statePath, componentName } = getRootStateKey(
+    existingCreateSurfaceMessage
+  );
+  const effectiveKind = options?.widgetKind ?? inferWidgetKindFromComponentName(componentName);
   const { allowed, rejectedLearnerFields, rejectedUnknownOrSecretFields } =
-    partitionTutorPatchFields(patch);
+    partitionTutorPatchFields(patch, effectiveKind);
   const allRejected = [...rejectedLearnerFields, ...rejectedUnknownOrSecretFields];
 
   if (!options?.ignoreForbidden && allRejected.length > 0) {
     throw new Error(
-      `Forbidden patch field(s): ${allRejected.join(', ')}. Tutor patches may only update allowlisted feedback fields: ${[...TUTOR_PATCH_ALLOWLIST].join(', ')}`
+      `Forbidden patch field(s): ${allRejected.join(', ')}. Tutor patches may only update allowlisted feedback fields: ${[...getAllowlistForWidgetKind(effectiveKind)].join(', ')}`
     );
   }
 
@@ -980,14 +1105,15 @@ export function applyAllowlistedPatch(
   const patchedFields: string[] = [];
 
   for (const [key, value] of entries) {
-    stateObj[key] = value;
+    const safeValue = sanitizeDataModelKeysForA2ui(value);
+    stateObj[key] = safeValue;
     patchedFields.push(key);
     updateMessages.push({
       version: '1.0',
       updateDataModel: {
         surfaceId,
         path: `${statePath}/${key}`,
-        value,
+        value: safeValue,
       },
     });
   }
@@ -1076,12 +1202,11 @@ export function applyLearnerDraftMerge(
       stateObj.selectedOptionId = arr[0] ?? null;
     } else if (key === 'selectedChoiceId') {
       stateObj.selectedChoiceId = typeof value === 'string' ? value : null;
-    } else if (key === 'activeTab' || key === 'activeFile') {
+    } else if (key === 'activeTab' || key === 'activeFile' || key === 'activeFileId') {
       const tab = typeof value === 'string' ? value : '';
       stateObj.activeTab = tab;
-      if (key === 'activeFile' || stateObj.activeFile !== undefined) {
-        stateObj.activeFile = tab;
-      }
+      stateObj.activeFile = tab;
+      stateObj.activeFileId = tab;
     } else if (key === 'files' || key === 'draftFiles') {
       if (value && typeof value === 'object' && !Array.isArray(value)) {
         const prevMap =
@@ -1115,6 +1240,8 @@ export function applyRpcResultToSurface(
     | SimulationRunResult
     | SimulationMachineState
     | ConceptCheckGradingResult
+    | ConfigValidationResult
+    | ScenarioCommitResult
     | Record<string, unknown>,
   options?: {
     config?: SimulationConfigDraft;
@@ -1155,18 +1282,32 @@ export function applyRpcResultToSurface(
     stateObj.grading = grading;
   } else if (kind === 'config_inspector') {
     const r = result as Record<string, unknown>;
-    if (Array.isArray(r.diagnostics)) stateObj.diagnostics = r.diagnostics;
-    stateObj.lastValidation = r;
+    if (Array.isArray(r.diagnostics)) {
+      stateObj.diagnostics = sanitizeDataModelKeysForA2ui(r.diagnostics);
+    }
+    if (r.highlightLines && typeof r.highlightLines === 'object') {
+      stateObj.highlightLines = r.highlightLines;
+    }
+    if (Array.isArray(r.referenceDiff)) {
+      stateObj.referenceDiff = sanitizeDataModelKeysForA2ui(r.referenceDiff);
+    }
+    stateObj.lastValidation = sanitizeDataModelKeysForA2ui(r);
   } else if (kind === 'scenario_walkthrough') {
     const r = result as Record<string, unknown>;
-    if (typeof r.nextStageId === 'string') {
+    if (typeof r.currentStageId === 'string') {
+      stateObj.currentStageId = r.currentStageId;
+    } else if (typeof r.nextStageId === 'string') {
       stateObj.currentStageId = r.nextStageId;
     }
     if (typeof r.completed === 'boolean') {
       stateObj.completed = r.completed;
     }
-    if (Array.isArray(r.committedHistory)) {
+    if (Array.isArray(r.history)) {
+      stateObj.history = r.history;
+      stateObj.committedHistory = r.history;
+    } else if (Array.isArray(r.committedHistory)) {
       stateObj.committedHistory = r.committedHistory;
+      stateObj.history = r.committedHistory;
     }
     stateObj.selectedChoiceId = null;
   } else {

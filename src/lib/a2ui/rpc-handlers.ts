@@ -14,11 +14,20 @@ import {
   normalizeSimulationConfig,
 } from '@/lib/lesson/lesson-1-3-blueprint';
 import {
+  validateConfigFiles,
+  type ConfigFileTabMeta,
+} from './config-inspector';
+import {
+  ScenarioWalkthroughError,
+  commitScenarioStageDecision,
+  type ScenarioStageInput,
+} from './scenario-walkthrough';
+import {
   applyRpcResultToSurface,
   extractSurfaceState,
   type ConceptCheckServerSecrets,
-  type ScenarioWalkthroughStage,
 } from './server-compiler';
+import type { ScenarioHistoryEntry } from '@/lib/contracts';
 import {
   executeDeclarativeSimulationStep,
   isSimulationArchetype,
@@ -279,7 +288,7 @@ function handleCheckConceptAnswer(params: {
 }
 
 /**
- * Extensible deterministic seam for #31's 7-format ConfigInspector validation.
+ * Deterministic $0 7-format CCA-F ConfigInspector validator & reference diff engine.
  */
 function handleValidateConfig(params: {
   surface: ProductionSurfaceRowInternal;
@@ -292,36 +301,42 @@ function handleValidateConfig(params: {
     throw new RpcValidationError(`Surface "${surface.surfaceId}" is not a config_inspector`, 400);
   }
   const currentState = extractSurfaceState(surface.publicSnapshot);
+  const tabs = Array.isArray(currentState.tabs)
+    ? (currentState.tabs as ConfigFileTabMeta[])
+    : [];
+
+  const storedFiles =
+    currentState.draftFiles && typeof currentState.draftFiles === 'object' && !Array.isArray(currentState.draftFiles)
+      ? (currentState.draftFiles as Record<string, string>)
+      : currentState.files && typeof currentState.files === 'object' && !Array.isArray(currentState.files)
+        ? (currentState.files as Record<string, string>)
+        : {};
+
   const filesInput =
     args.files && typeof args.files === 'object' && !Array.isArray(args.files)
-      ? (args.files as Record<string, string>)
-      : (currentState.draftFiles as Record<string, string> | undefined) ??
-        (currentState.files as Record<string, string> | undefined) ??
-        {};
+      ? { ...storedFiles, ...(args.files as Record<string, string>) }
+      : storedFiles;
 
-  const diagnostics: Array<{ fileId: string; severity: 'error' | 'warning'; message: string }> = [];
-  for (const [fileId, content] of Object.entries(filesInput)) {
-    if (typeof content !== 'string') continue;
-    const trimmed = content.trim();
-    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-      try {
-        JSON.parse(trimmed);
-      } catch (err) {
-        diagnostics.push({
-          fileId,
-          severity: 'error',
-          message: `Invalid JSON syntax: ${err instanceof Error ? err.message : 'parse error'}`,
-        });
-      }
-    }
-  }
+  const storedRefFiles =
+    currentState.referenceFiles &&
+    typeof currentState.referenceFiles === 'object' &&
+    !Array.isArray(currentState.referenceFiles)
+      ? (currentState.referenceFiles as Record<string, string>)
+      : {};
+  const referenceFiles =
+    args.referenceFiles &&
+    typeof args.referenceFiles === 'object' &&
+    !Array.isArray(args.referenceFiles)
+      ? { ...storedRefFiles, ...(args.referenceFiles as Record<string, string>) }
+      : storedRefFiles;
 
-  const result = {
+  const result = validateConfigFiles({
+    files: filesInput,
+    tabs,
+    referenceFiles,
     submissionId,
-    passed: diagnostics.length === 0,
-    diagnostics,
-    validatedAt: nowIso,
-  };
+    nowIso,
+  });
 
   const nextCreateSurfaceMessage = applyRpcResultToSurface(
     surface.publicSnapshot,
@@ -333,7 +348,7 @@ function handleValidateConfig(params: {
 }
 
 /**
- * Extensible deterministic seam for #31's branching ScenarioWalkthrough commits.
+ * Deterministic $0 branching ScenarioWalkthrough transition handler.
  */
 function handleCommitScenarioStage(params: {
   surface: ProductionSurfaceRowInternal;
@@ -350,56 +365,45 @@ function handleCommitScenarioStage(params: {
   }
   const currentState = extractSurfaceState(surface.publicSnapshot);
   const stages = Array.isArray(currentState.stages)
-    ? (currentState.stages as ScenarioWalkthroughStage[])
+    ? (currentState.stages as ScenarioStageInput[])
     : [];
-  const currentStageId =
-    typeof args.stageId === 'string' && args.stageId
-      ? args.stageId
-      : typeof currentState.currentStageId === 'string'
-        ? currentState.currentStageId
-        : stages[0]?.stageId;
-  const choiceId = typeof args.choiceId === 'string' ? args.choiceId.trim() : '';
-  if (!choiceId) {
-    throw new RpcValidationError('args.choiceId is required for commitScenarioStage', 400);
-  }
+  const history = Array.isArray(currentState.history)
+    ? (currentState.history as ScenarioHistoryEntry[])
+    : Array.isArray(currentState.committedHistory)
+      ? (currentState.committedHistory as ScenarioHistoryEntry[])
+      : [];
 
-  const stage = stages.find((s) => s.stageId === currentStageId);
-  if (!stage) {
-    throw new RpcValidationError(`Unknown ScenarioWalkthrough stage "${currentStageId}"`, 400);
-  }
-  const choice = stage.choices.find((c) => c.choiceId === choiceId);
-  if (!choice) {
+  let result;
+  try {
+    result = commitScenarioStageDecision({
+      state: {
+        stages,
+        currentStageId:
+          typeof currentState.currentStageId === 'string'
+            ? currentState.currentStageId
+            : undefined,
+        history,
+        committedHistory: history,
+        completed: Boolean(currentState.completed),
+        selectedChoiceId:
+          typeof currentState.selectedChoiceId === 'string'
+            ? currentState.selectedChoiceId
+            : null,
+      },
+      stageId: typeof args.stageId === 'string' ? args.stageId : undefined,
+      choiceId: typeof args.choiceId === 'string' ? args.choiceId : '',
+      submissionId,
+      nowIso,
+    });
+  } catch (err) {
+    if (err instanceof ScenarioWalkthroughError) {
+      throw new RpcValidationError(err.message, err.statusCode);
+    }
     throw new RpcValidationError(
-      `Unknown choice "${choiceId}" for stage "${stage.stageId}"`,
+      err instanceof Error ? err.message : 'Failed to commit scenario stage',
       400
     );
   }
-
-  const prevHistory = Array.isArray(currentState.committedHistory)
-    ? [...(currentState.committedHistory as Array<Record<string, unknown>>)]
-    : [];
-  const entry = {
-    submissionId,
-    stageId: stage.stageId,
-    choiceId: choice.choiceId,
-    choiceLabel: choice.label,
-    consequenceMarkdown: choice.consequenceMarkdown,
-    nextStageId: choice.nextStageId ?? null,
-    committedAt: nowIso,
-  };
-  const committedHistory = [...prevHistory, entry];
-  const completed = !choice.nextStageId;
-
-  const result = {
-    submissionId,
-    stageId: stage.stageId,
-    choiceId: choice.choiceId,
-    consequenceMarkdown: choice.consequenceMarkdown,
-    nextStageId: choice.nextStageId ?? stage.stageId,
-    completed,
-    committedHistory,
-    committedAt: nowIso,
-  };
 
   const nextCreateSurfaceMessage = applyRpcResultToSurface(
     surface.publicSnapshot,

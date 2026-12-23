@@ -32,6 +32,95 @@ export type ArchitectureLayout = 'dag_lr' | 'dag_tb' | 'sequence';
 
 export type ConceptCheckKind = 'single_choice' | 'multi_select' | 'spot_the_bug';
 
+export type ConfigFileFormat =
+  | 'claude_md'
+  | 'rules_md'
+  | 'mcp_json'
+  | 'claude_json'
+  | 'settings_json'
+  | 'hooks_json'
+  | 'review_md'
+  | 'tool_schema_json';
+
+export type ConfigDiagnosticSeverity = 'error' | 'warning' | 'info';
+
+export interface ConfigDiagnostic {
+  fileId: string;
+  path: string;
+  format: ConfigFileFormat;
+  line: number;
+  column?: number;
+  severity: ConfigDiagnosticSeverity;
+  code: string;
+  message: string;
+  suggestion?: string;
+}
+
+export interface ConfigDiffLine {
+  type: 'equal' | 'added' | 'removed';
+  line: string;
+  oldLineNumber: number | null;
+  newLineNumber: number | null;
+}
+
+export interface ConfigFileDiff {
+  fileId: string;
+  path: string;
+  hasChanges: boolean;
+  addedCount: number;
+  removedCount: number;
+  hunks: ConfigDiffLine[];
+  unifiedDiff: string;
+}
+
+export interface ConfigValidationResult {
+  submissionId?: string;
+  valid: boolean;
+  passed: boolean;
+  summary: string;
+  diagnostics: ConfigDiagnostic[];
+  highlightLines: Record<string, number[]>;
+  referenceDiff: ConfigFileDiff[];
+  checkedAt: string;
+  validatedAt: string;
+}
+
+export type ScenarioRiskLevel = 'low' | 'medium' | 'high';
+
+export interface ScenarioHistoryEntry {
+  stageId: string;
+  stageTitle: string;
+  choiceId: string;
+  choiceLabel: string;
+  consequence: string;
+  consequenceMarkdown: string;
+  tradeoffNote?: string;
+  riskLevel?: ScenarioRiskLevel;
+  citations?: Array<string | number>;
+  nextStageId: string | null;
+  committedAt: string;
+  submissionId: string;
+}
+
+export interface ScenarioCommitResult {
+  submissionId: string;
+  stageId: string;
+  stageTitle: string;
+  choiceId: string;
+  choiceLabel: string;
+  consequence: string;
+  consequenceMarkdown: string;
+  tradeoffNote?: string;
+  riskLevel?: ScenarioRiskLevel;
+  citations?: Array<string | number>;
+  nextStageId: string | null;
+  currentStageId: string;
+  completed: boolean;
+  history: ScenarioHistoryEntry[];
+  committedHistory: ScenarioHistoryEntry[];
+  committedAt: string;
+}
+
 export type RpcFn =
   | 'validateConfig'
   | 'stepSimulation'
@@ -370,6 +459,8 @@ export interface RpcResponse {
     | SimulationRunResult
     | SimulationMachineState
     | ConceptCheckGradingResult
+    | ConfigValidationResult
+    | ScenarioCommitResult
     | Record<string, unknown>;
   surface: PersistedSurfaceDTO;
 }

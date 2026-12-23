@@ -101,6 +101,7 @@ export const ConfigInspectorPropsSchema = z
         'mcp_json',
         'claude_md',
         'rules_md',
+        'claude_json',
         'hooks_json',
         'settings_json',
         'review_md',
