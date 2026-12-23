@@ -1,5 +1,6 @@
-import type { PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { DbQueryable } from '@/lib/content/projections';
+import { finalizeExpiredMockAttemptsInTx } from '@/lib/assessments/mock-expiry';
 import type {
   ActiveAssessmentAttemptSummary,
   AssessmentFormKind,
@@ -23,6 +24,10 @@ function toIso(val: Date | string | null | undefined): string | null {
   return val instanceof Date ? val.toISOString() : String(val);
 }
 
+function isPoolWithConnect(db: DbQueryable): db is Pool {
+  return 'connect' in db && typeof (db as Pool).connect === 'function';
+}
+
 /**
  * Acquires the per-learner row lock (`SELECT id FROM learners WHERE id = $1 FOR UPDATE`)
  * inside an active transaction. Must NEVER be held across network/LLM/Pinecone calls (ADR-0005).
@@ -44,6 +49,33 @@ export async function withLearnerSerializationLock<T>(
     await lockLearnerRow(client, learnerId);
     return fn(client);
   });
+}
+
+async function withLearnerLockOnDb<T>(
+  db: DbQueryable | undefined,
+  learnerId: string,
+  fn: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  if (!db) {
+    return withLearnerSerializationLock(learnerId, fn);
+  }
+  if (isPoolWithConnect(db)) {
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      await lockLearnerRow(client, learnerId);
+      const result = await fn(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+  // Caller already provided a transactional PoolClient
+  return fn(db as PoolClient);
 }
 
 /**
@@ -75,17 +107,21 @@ export type LazyAttemptExpiryHandler = (
   now: Date
 ) => Promise<number>;
 
-let lazyExpiryHandler: LazyAttemptExpiryHandler | null = null;
-
 /**
- * Clean extension hook for Ticket #35 (timed Mock Exam lazy expiry finalization).
- * Registered handlers execute atomically inside the learner serialization lock
- * before any Tutor admission, 403 assessment lock check, or new attempt start.
+ * Default lazy Mock Exam expiry finalizer (`#35`).
+ * Executes atomically inside the learner serialization lock before any Tutor admission,
+ * 403 assessment lock check, response write, submit, or new attempt start.
  */
+let lazyExpiryHandler: LazyAttemptExpiryHandler | null = finalizeExpiredMockAttemptsInTx;
+
 export function registerLazyAttemptExpiryHandler(
   handler: LazyAttemptExpiryHandler | null
 ): void {
   lazyExpiryHandler = handler;
+}
+
+export function resetDefaultLazyAttemptExpiryHandler(): void {
+  lazyExpiryHandler = finalizeExpiredMockAttemptsInTx;
 }
 
 export async function runLazyAttemptExpiryHookInTx(
@@ -156,25 +192,66 @@ export async function getActiveAssessmentAttemptInTx(
 }
 
 /**
- * Returns the learner's active `in_progress` assessment attempt, running the lazy
- * expiry hook first when a timed attempt expiry handler is active.
+ * Lightweight pre-read helper: checks if the learner has an overdue timed `in_progress`
+ * attempt (`expires_at <= now`) and, ONLY when one exists, acquires the learner
+ * serialization lock and atomically finalizes it via `runLazyAttemptExpiryHookInTx`.
+ */
+export async function ensureOverdueAttemptsFinalized(
+  learnerId: string,
+  db?: DbQueryable
+): Promise<number> {
+  if (!lazyExpiryHandler) return 0;
+  const now = getServerClock().now();
+  const reader = db ?? (await getDbPool());
+
+  const checkRes = await reader.query<{ id: string }>(
+    `SELECT id
+       FROM attempts
+      WHERE learner_id = $1
+        AND status = 'in_progress'
+        AND expires_at IS NOT NULL
+        AND expires_at <= $2
+      LIMIT 1`,
+    [learnerId, now]
+  );
+
+  if (checkRes.rows.length === 0) {
+    return 0;
+  }
+
+  return withLearnerLockOnDb(db, learnerId, (client) =>
+    runLazyAttemptExpiryHookInTx(client, learnerId, now)
+  );
+}
+
+/**
+ * Returns the learner's active `in_progress` assessment attempt, atomically finalizing
+ * any overdue timed Mock Exam first so expired attempts NEVER stick or cause false 403 locks.
  */
 export async function getActiveAssessmentAttempt(
   learnerId: string,
   db?: DbQueryable
 ): Promise<ActiveAssessmentAttemptSummary | null> {
   const now = getServerClock().now();
-  if (db) {
-    return getActiveAssessmentAttemptInTx(db, learnerId, now);
+  const reader = db ?? (await getDbPool());
+  const candidate = await getActiveAssessmentAttemptInTx(reader, learnerId, now);
+
+  if (!candidate) {
+    return null;
   }
-  if (lazyExpiryHandler) {
-    return withLearnerSerializationLock(learnerId, async (client) => {
+
+  if (
+    lazyExpiryHandler &&
+    candidate.expiresAt !== null &&
+    new Date(candidate.expiresAt).getTime() <= now.getTime()
+  ) {
+    return withLearnerLockOnDb(db, learnerId, async (client) => {
       await runLazyAttemptExpiryHookInTx(client, learnerId, now);
       return getActiveAssessmentAttemptInTx(client, learnerId, now);
     });
   }
-  const pool = await getDbPool();
-  return getActiveAssessmentAttemptInTx(pool, learnerId, now);
+
+  return candidate;
 }
 
 export function buildAssessmentLockErrorPayload(
@@ -196,8 +273,8 @@ export function buildAssessmentLockErrorPayload(
 
 /**
  * Enforces the global unassisted assessment boundary (`ADR-0001`, `ADR-0005`).
- * Called at the entry of `POST /api/tutor`, `POST /api/a2ui/rpc`, and
- * `PATCH /api/a2ui/surfaces/[surfaceId]/state`.
+ * Runs lazy Mock Exam expiry BEFORE evaluating any 403 lock so overdue attempts
+ * atomically finalize and release the Tutor lock instead of sticking.
  */
 export async function assertNoActiveAssessmentLock(
   learnerId: string

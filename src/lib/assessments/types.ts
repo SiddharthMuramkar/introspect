@@ -1,4 +1,5 @@
 import type { AttemptMasteryDeltaDTO } from '@/lib/mastery/types';
+import type { MockResultMetadataDTO } from '@/lib/mocks/types';
 
 export type AssessmentFormKind = 'topic_test' | 'mock_exam';
 
@@ -100,6 +101,15 @@ export interface AttemptItemDTO {
   response: AttemptResponseStateDTO;
 }
 
+export interface AttemptScenarioDTO {
+  scenarioId: string;
+  archetype: string;
+  title: string;
+  bodyMarkdown: string;
+  artifacts: Array<Record<string, unknown>>;
+  displayOrder: number;
+}
+
 export interface ActiveAttemptDetailDTO {
   attemptId: string;
   learnerId: string;
@@ -114,11 +124,13 @@ export interface ActiveAttemptDetailDTO {
   expiresAt: string | null;
   submittedAt: string | null;
   abandonedAt: string | null;
+  serverNow?: string;
   questionCount: number;
   answeredCount: number;
   flaggedCount: number;
   returnUrl: string;
   resultsUrl: string;
+  scenarios?: AttemptScenarioDTO[];
   items: AttemptItemDTO[];
 }
 
@@ -221,5 +233,6 @@ export interface AttemptResultsDTO {
   topicBreakdown: TopicBreakdownRowDTO[];
   taskStatementBreakdown: TaskStatementBreakdownRowDTO[];
   masteryDelta: AttemptMasteryDeltaDTO;
+  mockMeta?: MockResultMetadataDTO | null;
   items: ResultsItemDTO[];
 }
