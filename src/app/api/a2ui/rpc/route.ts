@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { verifySameOrigin } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
 import { getServerClock } from '@/lib/testing/adapters';
 import type {
@@ -8,9 +9,14 @@ import type {
   SimulationRunResult,
 } from '@/lib/contracts';
 import {
+  RpcValidationError,
+  executeDeterministicRpcHandler,
+} from '@/lib/a2ui/rpc-handlers';
+import {
   applyRpcResultToSurface,
   extractSurfaceState,
 } from '@/lib/a2ui/server-compiler';
+import { executeAtomicSurfaceRpc } from '@/lib/a2ui/surface-store';
 import {
   findSubmission,
   getSessionForUser,
@@ -19,6 +25,7 @@ import {
   recordSubmission,
   updateSurfaceForce,
 } from '@/lib/db/store';
+import { getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
 import {
   DEFAULT_SIMULATION_CONFIG,
   normalizeSimulationConfig,
@@ -31,12 +38,26 @@ const RpcRequestSchema = z.object({
   sessionId: z.string().min(1).max(120),
   surfaceId: z.string().min(1).max(80),
   submissionId: z.string().min(1).max(120),
-  fn: z.enum(['stepSimulation', 'checkConceptAnswer']),
+  fn: z.enum([
+    'validateConfig',
+    'stepSimulation',
+    'commitScenarioStage',
+    'checkConceptAnswer',
+  ]),
   args: z.record(z.string(), z.unknown()).default({}),
 });
 
 export async function POST(request: Request) {
   const t0 = performance.now();
+
+  const originCheck = verifySameOrigin(request);
+  if (!originCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: originCheck.reason },
+      { status: 403 }
+    );
+  }
+
   const learner = await resolveAuthenticatedLearner(request);
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -58,14 +79,69 @@ export async function POST(request: Request) {
   }
 
   const { sessionId, surfaceId, submissionId, fn, args } = parsed.data;
-  const region = process.env.VERCEL_REGION || 'local';
 
+  // 1. Production `tutor_sessions` + atomic `surfaces` & `submissions` path
+  const prodSession = await getTutorSessionForLearner(sessionId, learner.learnerId);
+  if (prodSession) {
+    try {
+      const outcome = await executeAtomicSurfaceRpc({
+        sessionId: prodSession.id,
+        surfaceId,
+        submissionId,
+        fn,
+        args,
+        startedAtMs: t0,
+        execute: (surfaceRow) =>
+          executeDeterministicRpcHandler({
+            fn,
+            surface: surfaceRow,
+            submissionId,
+            args,
+          }),
+      });
+
+      if (outcome.kind === 'not_found') {
+        return NextResponse.json({ error: outcome.error }, { status: 404 });
+      }
+      if (outcome.kind === 'payload_mismatch') {
+        return NextResponse.json(
+          {
+            error: 'submission_payload_mismatch',
+            message: `submissionId "${submissionId}" was already committed with different RPC arguments.`,
+            submissionId,
+            surfaceId,
+          },
+          { status: 409 }
+        );
+      }
+
+      return NextResponse.json(outcome.response, { status: 200 });
+    } catch (err) {
+      if (err instanceof RpcValidationError) {
+        return NextResponse.json({ error: err.message }, { status: err.statusCode });
+      }
+      console.error('[api/a2ui/rpc] production error:', err);
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : 'RPC execution failed' },
+        { status: 500 }
+      );
+    }
+  }
+
+  // 2. Legacy prototype `lesson_workspace_sessions` fallback
+  const region = process.env.VERCEL_REGION || 'local';
   const session = await getSessionForUser(sessionId, learner.learnerId);
   if (!session) {
     return NextResponse.json({ error: 'Session not found' }, { status: 404 });
   }
 
-  // Idempotent replay check before running state transitions
+  if (fn !== 'stepSimulation' && fn !== 'checkConceptAnswer') {
+    return NextResponse.json(
+      { error: `RPC fn "${fn}" is only supported on production tutor_sessions` },
+      { status: 400 }
+    );
+  }
+
   const existingSubmission = await findSubmission(sessionId, submissionId);
   if (existingSubmission) {
     const cached = JSON.parse(existingSubmission.responseJson) as RpcResponse;
@@ -125,7 +201,6 @@ export async function POST(request: Request) {
         runCount: simResult.runCount,
       };
     } else {
-      // checkConceptAnswer — server-side grading using server_secrets_json ONLY
       if (surfaceRow.widgetKind !== 'concept_check') {
         return NextResponse.json(
           { error: `Surface "${surfaceId}" is not a concept_check` },
@@ -169,6 +244,7 @@ export async function POST(request: Request) {
         correctOptionId: secrets.correctOptionId,
         rationale: secrets.rationale,
         citationIndices,
+        excludedFromMastery: true,
         scoredAt: getServerClock().now().toISOString(),
       };
 
@@ -203,6 +279,9 @@ export async function POST(request: Request) {
       idempotentReplay: false,
       rpcMs,
       revision: updatedSurface.revision,
+      submissionId,
+      surfaceId,
+      fn,
       result,
       surface: updatedSurface,
     };

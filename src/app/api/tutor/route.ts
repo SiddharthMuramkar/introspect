@@ -2,6 +2,10 @@ import crypto from 'node:crypto';
 import { createUIMessageStreamResponse } from 'ai';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import {
+  getProductionSubmission,
+  linkSubmissionToLogicalTurn,
+} from '@/lib/a2ui/surface-store';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
 import { getActiveReleasePair } from '@/lib/content/projections';
 import type { TutorRequestBody } from '@/lib/contracts';
@@ -34,10 +38,12 @@ const WidgetActionEventSchema = z.object({
 const SurfaceProjectionSchema = z.object({
   surfaceId: z.string().min(1).max(80),
   widgetKind: z.enum([
-    'simulation_lab',
-    'concept_check',
     'config_inspector',
     'architecture_diagram',
+    'simulation_lab',
+    'scenario_walkthrough',
+    'concept_check',
+    'debrief_summary',
   ]),
   placement: z.enum(['stage', 'inline']),
   revision: z.number().int().min(1),
@@ -91,10 +97,50 @@ export async function POST(request: Request) {
     const resolvedNamespace =
       activePair?.pineconeNamespace ?? prodSession.pinnedCorpusNamespace;
 
-    const logicalTurnId =
+    let logicalTurnId =
       body.logicalTurnId ||
-      body.submissionId ||
-      `lt_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+      (body.submissionId ? `lt_sub_${body.submissionId}` : `lt_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`);
+
+    // Decoupled submission <-> logical_turn_id 1-to-1 linking (retrying a missing Tutor reply
+    // reuses the same logicalTurnId and NEVER re-runs the committed RPC submission!)
+    if (body.submissionId) {
+      const existingSub = await getProductionSubmission(prodSession.id, body.submissionId);
+      if (existingSub?.logicalTurnId) {
+        if (body.logicalTurnId && body.logicalTurnId !== existingSub.logicalTurnId) {
+          return NextResponse.json(
+            {
+              error: 'Submission is already linked to a different logical Tutor turn.',
+              code: 'SUBMISSION_ALREADY_LINKED',
+              existingLogicalTurnId: existingSub.logicalTurnId,
+            },
+            { status: 409 }
+          );
+        }
+        logicalTurnId = existingSub.logicalTurnId;
+      }
+
+      const linkRes = await linkSubmissionToLogicalTurn({
+        sessionId: prodSession.id,
+        submissionId: body.submissionId,
+        logicalTurnId,
+      });
+      if (!linkRes.ok) {
+        return NextResponse.json(
+          {
+            error:
+              linkRes.reason === 'SUBMISSION_ALREADY_LINKED'
+                ? 'Submission is already linked to another logical Tutor turn.'
+                : 'Logical turn ID is already linked to another submission.',
+            code: linkRes.reason,
+            ...(linkRes.existingLogicalTurnId
+              ? { existingLogicalTurnId: linkRes.existingLogicalTurnId }
+              : {}),
+          },
+          { status: 409 }
+        );
+      }
+      logicalTurnId = linkRes.logicalTurnId;
+    }
 
     const admission = await admitTutorTurn({
       sessionId: prodSession.id,

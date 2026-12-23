@@ -12,12 +12,31 @@ export type LessonPhase =
   | 'complete';
 
 export type WidgetKind =
-  | 'simulation_lab'
-  | 'concept_check'
   | 'config_inspector'
-  | 'architecture_diagram';
+  | 'architecture_diagram'
+  | 'simulation_lab'
+  | 'scenario_walkthrough'
+  | 'concept_check'
+  | 'debrief_summary';
 
 export type SurfacePlacement = 'stage' | 'inline';
+
+export type SimulationArchetype =
+  | 'agentic_loop'
+  | 'hook_lifecycle'
+  | 'tool_choice_router'
+  | 'context_compaction'
+  | 'validation_retry';
+
+export type ArchitectureLayout = 'dag_lr' | 'dag_tb' | 'sequence';
+
+export type ConceptCheckKind = 'single_choice' | 'multi_select' | 'spot_the_bug';
+
+export type RpcFn =
+  | 'validateConfig'
+  | 'stepSimulation'
+  | 'commitScenarioStage'
+  | 'checkConceptAnswer';
 
 export interface CitationRecord {
   index: number;
@@ -133,6 +152,16 @@ export interface CompactionSummary {
   updatedAt: string;
 }
 
+export interface SurfaceSummaryDTO {
+  surfaceId: string;
+  placement: SurfacePlacement;
+  widgetKind: WidgetKind;
+  title: string;
+  revision: number;
+  isActiveStageTab: boolean;
+  displayOrder: number;
+}
+
 export interface PersistedSurfaceDTO {
   surfaceId: string;
   placement: SurfacePlacement;
@@ -140,6 +169,9 @@ export interface PersistedSurfaceDTO {
   catalogId: string;
   title: string;
   revision: number;
+  isActiveStageTab?: boolean;
+  displayOrder?: number;
+  state?: Record<string, unknown>;
   /** Compact canonical A2UI v1.0 createSurface message (never contains server_secrets) */
   createSurfaceMessage: Record<string, unknown>;
 }
@@ -182,6 +214,40 @@ export interface SimulationRunResult {
   executedAt: string;
 }
 
+export interface SimulationMachineEventOption {
+  id: string;
+  label: string;
+  kind: 'normal' | 'branch' | 'fault';
+  description: string;
+}
+
+export interface SimulationMachineTraceEntry {
+  stepIndex: number;
+  fromState: string;
+  event: string;
+  toState: string;
+  outcome: 'allow' | 'deny' | 'normalize' | 'escalate' | 'retry' | 'compact' | 'complete' | 'violation';
+  summary: string;
+  detail: string;
+  passed: boolean;
+  timestamp: string;
+}
+
+export interface SimulationMachineState {
+  archetype: SimulationArchetype;
+  tableVersion: string;
+  currentState: string;
+  currentStateLabel: string;
+  isTerminal: boolean;
+  stepCount: number;
+  availableEvents: SimulationMachineEventOption[];
+  variables: Record<string, unknown>;
+  verdict: string;
+  passed: boolean;
+  trace: SimulationMachineTraceEntry[];
+  lastSubmissionId: string | null;
+}
+
 export interface ConceptCheckOption {
   id: string;
   label: string;
@@ -190,11 +256,16 @@ export interface ConceptCheckOption {
 
 export interface ConceptCheckGradingResult {
   submissionId: string;
+  checkKind?: ConceptCheckKind;
   selectedOptionId: string;
+  selectedOptionIds?: string[];
   isCorrect: boolean;
   correctOptionId: string;
+  correctOptionIds?: string[];
   rationale: string;
+  perOptionRationales?: Record<string, string>;
   citationIndices: number[];
+  excludedFromMastery?: true;
   scoredAt: string;
 }
 
@@ -282,7 +353,7 @@ export interface RpcRequest {
   sessionId: string;
   surfaceId: string;
   submissionId: string;
-  fn: 'stepSimulation' | 'checkConceptAnswer';
+  fn: RpcFn;
   args: Record<string, unknown>;
 }
 
@@ -291,20 +362,36 @@ export interface RpcResponse {
   idempotentReplay: boolean;
   rpcMs: number;
   revision: number;
-  result: SimulationRunResult | ConceptCheckGradingResult;
+  submissionId?: string;
+  surfaceId?: string;
+  fn?: RpcFn;
+  logicalTurnId?: string | null;
+  result:
+    | SimulationRunResult
+    | SimulationMachineState
+    | ConceptCheckGradingResult
+    | Record<string, unknown>;
   surface: PersistedSurfaceDTO;
 }
 
 export interface SurfaceStatePatchRequest {
   sessionId: string;
   expectedRevision: number;
-  draftPatch: Record<string, unknown>;
+  patch?: Record<string, unknown>;
+  draftPatch?: Record<string, unknown>;
+  baseState?: Record<string, unknown>;
+  activeStageTab?: boolean;
 }
 
 export interface SurfaceStatePatchResponse {
   ok: boolean;
   conflict?: boolean;
+  error?: 'revision_conflict';
+  surfaceId?: string;
   revision: number;
+  currentRevision?: number;
+  currentState?: Record<string, unknown>;
+  state?: Record<string, unknown>;
   surface: PersistedSurfaceDTO;
 }
 
