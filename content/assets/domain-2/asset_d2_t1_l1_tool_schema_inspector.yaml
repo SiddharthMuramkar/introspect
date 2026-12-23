@@ -1,0 +1,182 @@
+asset_id: asset_d2_t1_l1_tool_schema_inspector
+lesson_id: topic-2-1-lesson-1
+widget_kind: config_inspector
+title: "Tool Interface & JSON Schema Audit Lab"
+subtitle: "Fix overlapping names, sparse descriptions, and broken Messages API input_schema contracts"
+config_format: json
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to run validateConfig on both starter tool definitions, fix every
+  structural error (`parameters` -> `input_schema`, invalid space in tool name, mismatched
+  `required` property) and every schema quality warning (sparse description, missing
+  parameter descriptions, missing `items` on array parameters).
+tabs:
+  - id: issue_freight_credit
+    label: "issue_freight_credit.schema.json"
+    file_kind: tool_schema_json
+    path: "tools/issue_freight_credit.schema.json"
+    language: json
+    summary: "Freight billing credit tool with broken Messages API schema key and missing required property"
+    content: |
+      {
+        "name": "issue_freight_credit",
+        "description": "Issue credit",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "amount_cents": {
+              "type": "integer"
+            },
+            "reason_code": {
+              "type": "string"
+            }
+          },
+          "required": ["shipment_id", "amount_cents", "reason_code"]
+        }
+      }
+    reference_content: |
+      {
+        "name": "issue_freight_credit",
+        "description": "Applies a billing credit to a delivered freight shipment invoice after verifying the shipment record. Do not use this tool to cancel pending pickups or check delivery status; use cancel_pickup or get_shipment_status instead. Returns the created credit ledger ID and updated invoice balance in integer cents.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "shipment_id": {
+              "type": "string",
+              "description": "Canonical shipment identifier in SHP-######## format verified via get_shipment_status."
+            },
+            "amount_cents": {
+              "type": "integer",
+              "description": "Positive credit amount in integer USD cents (for example, 12500 for $125.00)."
+            },
+            "reason_code": {
+              "type": "string",
+              "enum": ["carrier_delay", "damaged_pallet", "billing_overcharge"],
+              "description": "Standardized credit reason code matching the freight dispute taxonomy."
+            },
+            "idempotency_key": {
+              "type": "string",
+              "description": "Unique client-supplied request token preventing duplicate credits on transient retries."
+            }
+          },
+          "required": ["shipment_id", "amount_cents", "reason_code", "idempotency_key"]
+        }
+      }
+  - id: query_customs_holds
+    label: "query_customs_holds.schema.json"
+    file_kind: tool_schema_json
+    path: "tools/query_customs_holds.schema.json"
+    language: json
+    summary: "Customs hold lookup tool with invalid tool name characters and untyped array parameter"
+    content: |
+      {
+        "name": "query customs holds",
+        "description": "Search holds in warehouse.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "warehouse_code": {
+              "type": "string"
+            },
+            "status_filters": {
+              "type": "array"
+            }
+          },
+          "required": ["warehouse_code"]
+        }
+      }
+    reference_content: |
+      {
+        "name": "query_customs_holds",
+        "description": "Lists active customs clearance holds for a single port warehouse filtered by hold status. Use this read-only tool to inspect hold reasons and required documents; do not use it to release holds or inspect domestic transit tracking. Returns up to limit matching hold records sorted by oldest hold timestamp first.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "warehouse_code": {
+              "type": "string",
+              "description": "Three-letter port warehouse code in uppercase (for example, LAX or RTM)."
+            },
+            "status_filters": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["awaiting_invoice", "inspection_pending", "tariff_review"]
+              },
+              "description": "Optional list of hold statuses to include; omit to return all active holds."
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Maximum number of hold records to return per page (1 to 50; defaults to 20)."
+            }
+          },
+          "required": ["warehouse_code"]
+        }
+      }
+validation_rules: []
+reference_solution:
+  issue_freight_credit: |
+    {
+      "name": "issue_freight_credit",
+      "description": "Applies a billing credit to a delivered freight shipment invoice after verifying the shipment record. Do not use this tool to cancel pending pickups or check delivery status; use cancel_pickup or get_shipment_status instead. Returns the created credit ledger ID and updated invoice balance in integer cents.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "shipment_id": {
+            "type": "string",
+            "description": "Canonical shipment identifier in SHP-######## format verified via get_shipment_status."
+          },
+          "amount_cents": {
+            "type": "integer",
+            "description": "Positive credit amount in integer USD cents (for example, 12500 for $125.00)."
+          },
+          "reason_code": {
+            "type": "string",
+            "enum": ["carrier_delay", "damaged_pallet", "billing_overcharge"],
+            "description": "Standardized credit reason code matching the freight dispute taxonomy."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "description": "Unique client-supplied request token preventing duplicate credits on transient retries."
+          }
+        },
+        "required": ["shipment_id", "amount_cents", "reason_code", "idempotency_key"]
+      }
+    }
+  query_customs_holds: |
+    {
+      "name": "query_customs_holds",
+      "description": "Lists active customs clearance holds for a single port warehouse filtered by hold status. Use this read-only tool to inspect hold reasons and required documents; do not use it to release holds or inspect domestic transit tracking. Returns up to limit matching hold records sorted by oldest hold timestamp first.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "warehouse_code": {
+            "type": "string",
+            "description": "Three-letter port warehouse code in uppercase (for example, LAX or RTM)."
+          },
+          "status_filters": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["awaiting_invoice", "inspection_pending", "tariff_review"]
+            },
+            "description": "Optional list of hold statuses to include; omit to return all active holds."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of hold records to return per page (1 to 50; defaults to 20)."
+          }
+        },
+        "required": ["warehouse_code"]
+      }
+    }

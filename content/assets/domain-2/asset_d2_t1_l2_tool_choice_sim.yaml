@@ -1,0 +1,30 @@
+asset_id: asset_d2_t1_l2_tool_choice_sim
+lesson_id: topic-2-1-lesson-2
+widget_kind: simulation_lab
+title: "tool_choice Dispatch & Thinking Compatibility Lab"
+archetype: tool_choice_router
+task_statement_ids:
+  - "2.3"
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Walk the learner through all four tool_choice modes (auto, any, tool, none) on an invoice
+  intake triage agent. Highlight why tool_choice: { type: "tool", name: "extract_invoice" }
+  guarantees a mandatory first extraction step when thinking is off, why tool_choice: "any"
+  lets Claude select among multiple structured schemas, and why extended thinking requires
+  tool_choice: "auto" (or "none").
+scenario_summary: >
+  A procurement triage agent receives incoming vendor invoices alongside 4 scoped tools.
+  Step through Messages API tool_choice modes ("auto", "any", "tool", and "none") to verify
+  dispatch guarantees and extended-thinking compatibility rules before deploying the workflow.
+initial_state:
+  currentState: router_ready

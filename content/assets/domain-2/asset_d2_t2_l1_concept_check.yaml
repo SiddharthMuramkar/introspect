@@ -1,0 +1,64 @@
+asset_id: asset_d2_t2_l1_concept_check
+lesson_id: topic-2-2-lesson-1
+widget_kind: concept_check
+title: "Concept Check: Empty Query Results vs Transient MCP Errors"
+check_id: chk_d2_t2_l1_mcp_iserror
+check_kind: single_choice
+task_statement_ids:
+  - "2.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded comprehension check verifying the critical Domain 2.2 distinction between a
+  transient upstream timeout (`isError: true`, retryable) and a valid zero-match result
+  (`isError: false`, empty list).
+prompt_markdown: >
+  A medical-device support MCP server runs `find_recall_notices(serial_number)`. During a
+  brief database connection drop, the handler catches the timeout and returns
+  `{ "notices": [], "count": 0 }` with `isError: false`. Why is this response design dangerous,
+  and how should it be fixed?
+options:
+  - option_id: opt_vqy32kf6
+    label: "It disguises an outage as a clean recall check; return `isError: true` with `errorCategory: \"transient\"` and `isRetryable: true` on timeouts, reserving empty arrays with `isError: false` strictly for verified zero-match queries"
+    detail: "Separates unknown failure state from confirmed absence of recalls."
+  - option_id: opt_vdmydrr7
+    label: "Empty arrays are forbidden in MCP responses; return `isError: true` for both timeouts and zero-match queries"
+    detail: "Treats any zero-length result set as an execution failure."
+  - option_id: opt_mmwbvgty
+    label: "Keep `isError: false` on timeouts but add a note in the system prompt telling Claude to assume empty arrays might mean a database crash"
+    detail: "Relies on model guesswork to reinterpret normal tool outputs."
+  - option_id: opt_22rbr4mx
+    label: "Close the MCP server process immediately whenever a database query times out so the host disconnects"
+    detail: "Crashes the transport on transient backend glitches."
+server_only:
+  correct_option_ids:
+    - opt_vqy32kf6
+  per_option_rationales:
+    opt_vqy32kf6: >
+      Returning `notices: []` with `isError: false` during an outage misleads the agent into
+      certifying a device has no active recalls. Flagging `isError: true` with transient
+      retryability metadata keeps failures distinct from verified zero-match results.
+    opt_vdmydrr7: >
+      Valid queries that find zero matching recalls are normal domain data and should return
+      `isError: false` with an empty array so the agent does not waste retries or raise false outages.
+    opt_mmwbvgty: >
+      Prompt hints cannot let Claude distinguish a real empty query from a silent timeout when
+      both return the identical payload shape.
+    opt_22rbr4mx: >
+      Killing the MCP server process turns a recoverable transient query failure into a full
+      session outage across every tool on that server.
+  explanation_summary: >
+    Always distinguish verified zero-match results (`isError: false` with empty records) from
+    execution failures (`isError: true` with explicit category and retryability fields).
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard
