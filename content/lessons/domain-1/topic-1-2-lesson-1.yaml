@@ -1,0 +1,87 @@
+lesson_id: topic-1-2-lesson-1
+topic_id: topic-1-2
+title: "Topic 1.2 · Lesson 1: Hub-and-Spoke Coordinators & Scoped Toolsets"
+slug: topic-1-2-lesson-1-coordinator-hub-spoke
+display_order: 1
+is_lab: false
+learning_goal: >
+  Architect coordinator-subagent multi-agent systems using hub-and-spoke communication,
+  bounded role decomposition, least-privilege tool scoping, and centralized synthesis.
+summary: >
+  Explores why multi-agent systems route coordination through a central coordinator rather
+  than peer-to-peer meshes, how to scope minimal toolsets per specialist subagent, and how
+  to balance goal-oriented delegation against coordinator synthesis authority.
+task_statement_ids:
+  - "1.2"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_oauth_billing_cloud
+    guidance: >
+      Keep tool-scoping discussions centered on Claude Agent SDK AgentDefinition tools and
+      coordinator boundaries rather than cloud IAM or deployment infrastructure.
+
+widget_asset_ids:
+  - asset_d1_t2_l1_topology_arch
+  - asset_d1_t2_l1_delegation_walkthrough
+
+teaching_beats:
+  - beat_id: beat_1_hub_and_spoke
+    title: "Hub-and-Spoke Coordination vs. Peer Mesh Sprawl"
+    target_concept: >
+      Routing all task delegation, intermediate results, and error aggregation through a
+      single coordinator preserves auditability, prevents circular calls, and keeps
+      synthesis consistent across workstreams.
+    exam_traps:
+      - "Letting specialist subagents call each other directly in an unmanaged peer-to-peer graph"
+    check_goal: "Learner contrasts hub-and-spoke routing against ad-hoc peer-to-peer chaining."
+    asset_ids:
+      - asset_d1_t2_l1_topology_arch
+
+  - beat_id: beat_2_role_boundaries
+    title: "Orthogonal Specialist Decomposition"
+    target_concept: >
+      Splitting complex workflows along clear capability and context boundaries (for example
+      research, code audit, and compliance verification) rather than creating redundant
+      overlapping agents.
+    exam_traps:
+      - "Defining overlapping subagent roles that duplicate the same queries and inflate cost"
+    check_goal: "Learner selects clean non-overlapping specialist responsibilities in the walkthrough."
+    asset_ids:
+      - asset_d1_t2_l1_topology_arch
+      - asset_d1_t2_l1_delegation_walkthrough
+
+  - beat_id: beat_3_scoped_toolsets
+    title: "Least-Privilege Tool Scoping per Subagent"
+    target_concept: >
+      Granting each subagent only the minimal tools required for its role—such as read-only
+      search for researchers and diff/test runners for auditors—while withholding mutating
+      or deployment tools from exploratory workers.
+    exam_traps:
+      - "Passing the entire 25-tool production catalog to every subagent 'just in case'"
+    check_goal: "Learner restricts subagent tool access to minimize blast radius and tool confusion."
+    asset_ids:
+      - asset_d1_t2_l1_delegation_walkthrough
+
+  - beat_id: beat_4_synthesis_governance
+    title: "Goal-Oriented Delegation & Concise Return Payloads"
+    target_concept: >
+      Delegating outcome-focused briefs with explicit output schemas while retaining final
+      cross-source synthesis, conflict detection, and gap checks inside the coordinator.
+    exam_traps:
+      - "Having subagents dump raw multi-megabyte logs back into the coordinator context window"
+    check_goal: "Learner chooses concise attributed summaries over raw dumps for coordinator synthesis."
+    asset_ids:
+      - asset_d1_t2_l1_topology_arch
+      - asset_d1_t2_l1_delegation_walkthrough

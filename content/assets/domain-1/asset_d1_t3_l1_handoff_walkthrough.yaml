@@ -1,0 +1,90 @@
+asset_id: asset_d1_t3_l1_handoff_walkthrough
+lesson_id: topic-1-3-lesson-1
+widget_kind: scenario_walkthrough
+title: "Warranty Claims Workflow: Prerequisite Gating & Tier-2 Handoff"
+subtitle: "Enforce serial verification and design escalation packets for Harborline Appliances"
+task_statement_ids:
+  - "1.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner through Stage 1 (per-session verification state under concurrency) and
+  Stage 2 (complete structured handoff packet for a Tier-2 warranty specialist).
+stages:
+  - stage_id: stage_1_prereq_state
+    title: "Stage 1: Enforcing Serial Verification Across Concurrent Claims"
+    prompt_markdown: >
+      Harborline Appliances runs a single Node.js Agent SDK service processing 200 concurrent
+      warranty chats. Policy mandates `verify_serial_owner` must succeed before `ship_replacement`
+      can run. How should you enforce this prerequisite?
+    context_note: "Multiple customers share the same server process concurrently."
+    choices:
+      - choice_id: choice_session_gate
+        label: "Store verified serial ownership in per-session state keyed by session_id and block ship_replacement in PreToolUse until verified"
+        summary: "Deterministic session-isolated enforcement prior to tool execution."
+        consequence_markdown: >
+          Every ticket gets isolated verification state, and PreToolUse deterministically
+          prevents `ship_replacement` from running until `verify_serial_owner` succeeds for
+          that exact session.
+        tradeoff_note: "Zero cross-customer leakage and 100% deterministic ordering."
+        risk_level: low
+        next_stage_id: stage_2_escalation_packet
+      - choice_id: choice_global_cache
+        label: "Set a module-level `let serialVerified = true` boolean inside the worker when verification succeeds"
+        summary: "Use one shared in-memory flag to minimize lookup boilerplate."
+        consequence_markdown: >
+          A process-global boolean immediately leaks verification from Customer A to unverified
+          Customer B on the same worker, causing unauthorized replacement shipments.
+        tradeoff_note: "Severe multi-tenant isolation defect under concurrent load."
+        risk_level: high
+        next_stage_id: stage_2_escalation_packet
+      - choice_id: choice_prompt_checklist
+        label: "Add a bold numbered checklist in the system prompt instructing Claude never to skip verification"
+        summary: "Rely on clear instruction formatting without programmatic state checks."
+        consequence_markdown: >
+          Prompt reminders reduce mistakes but remain probabilistic; persuasive user messages
+          can still cause the model to jump directly to `ship_replacement`.
+        tradeoff_note: "Insufficient for mandatory compliance prerequisites."
+        risk_level: high
+        next_stage_id: stage_2_escalation_packet
+
+  - stage_id: stage_2_escalation_packet
+    title: "Stage 2: Escalating an Out-of-Policy Commercial Warranty Claim"
+    prompt_markdown: >
+      A verified customer requests replacement of a commercial espresso boiler valued at $1,250,
+      which exceeds the $750 autonomous replacement cap. You escalate to Harborline's Tier-2
+      warranty team. What should the `escalate_warranty_claim` payload contain?
+    context_note: "Tier-2 specialists handle 120 escalations per shift and have a 5-minute SLA."
+    choices:
+      - choice_id: choice_structured_4field
+        label: "Structured JSON with verified customer/serial IDs, policy block root cause, item value ($1,250 vs $750 cap), and recommended specialist action"
+        summary: "Concise, complete structured packet ready for immediate Tier-2 adjudication."
+        consequence_markdown: >
+          Specialists see every verified identifier, exact policy threshold triggered, and
+          recommended next step immediately without re-interviewing the customer or mining logs.
+        tradeoff_note: "Optimal handoff design for fast, accurate human review."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: choice_raw_transcript
+        label: "Only the unedited raw chat transcript plus a timestamp so Tier-2 can form their own impression"
+        summary: "Pass raw messages without summarizing verified facts or root cause."
+        consequence_markdown: >
+          Specialists waste minutes scanning noisy back-and-forth chat to hunt down serial IDs,
+          dollar values, and why the agent stopped—breaching the 5-minute SLA.
+        tradeoff_note: "Raw transcripts can be linked as optional audit history, never as the sole handoff."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_boolean_flag
+        label: "Send only `{ escalated: true, customerEmail }` and ask Tier-2 to re-run verification"
+        summary: "Minimal pointer forcing specialists to restart discovery from zero."
+        consequence_markdown: >
+          Dropping verified facts forces duplicate database lookups and frustrates customers
+          who already supplied serial numbers and proof of purchase.
+        tradeoff_note: "Discards completed agent work and slows resolution."
+        risk_level: high
+        next_stage_id: null

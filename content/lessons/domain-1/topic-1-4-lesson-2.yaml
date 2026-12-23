@@ -1,0 +1,90 @@
+lesson_id: topic-1-4-lesson-2
+topic_id: topic-1-4
+title: "Topic 1.4 · Lesson 2: Session Resumption, Branch Forking & Crash Recovery"
+slug: topic-1-4-lesson-2-session-resume-fork-recovery
+display_order: 2
+is_lab: false
+learning_goal: >
+  Manage persistent Claude Agent SDK sessions using session_id resumption, branch safely
+  across competing exploration paths via fork_session, recognize when stale context calls
+  for a fresh summarized session, and design crash-safe durable checkpoints.
+summary: >
+  Covers Task Statement 1.7: capturing session_id on init, resuming interrupted work cleanly,
+  forking from shared checkpoints without corrupting the primary transcript, replacing stale
+  sessions with concise structured summaries, and pairing session IDs with idempotent external
+  checkpoint records for crash recovery.
+task_statement_ids:
+  - "1.7"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_oauth_billing_cloud
+    guidance: >
+      Keep session persistence anchored to Claude Agent SDK session_id, resume, fork_session,
+      and application-level checkpoint state rather than enterprise session IAM or SSO tokens.
+
+widget_asset_ids:
+  - asset_d1_t4_l2_session_arch
+  - asset_d1_t4_l2_session_check
+
+teaching_beats:
+  - beat_id: beat_1_session_id_persistence
+    title: "Capturing session_id & Linear Resumption"
+    target_concept: >
+      Capturing the SDK session_id emitted at session initialization and passing resume: sessionId
+      to continue an interrupted multi-step workflow without losing prior context or re-running
+      completed discovery work.
+    exam_traps:
+      - "Manually re-concatenating old prose into a brand-new session when native resume applies"
+    check_goal: "Learner traces linear resumption from a saved session_id in the architecture diagram."
+    asset_ids:
+      - asset_d1_t4_l2_session_arch
+
+  - beat_id: beat_2_resume_vs_fresh_summary
+    title: "When NOT to Resume: Stale Files & Context Drift"
+    target_concept: >
+      Recognizing when underlying repository files or external systems have changed heavily
+      since the last run—where resuming replays outdated file contents in context—and instead
+      starting a fresh session seeded with a structured summary of verified decisions.
+    exam_traps:
+      - "Blindly resuming a multi-day-old session after 40 commits rewrote the target modules"
+    check_goal: "Learner selects a fresh session with structured summary when underlying code drifted."
+    asset_ids:
+      - asset_d1_t4_l2_session_arch
+      - asset_d1_t4_l2_session_check
+
+  - beat_id: beat_3_fork_session_branching
+    title: "Parallel Exploration With fork_session"
+    target_concept: >
+      Setting fork_session: true alongside resume: sessionId to spawn an isolated branch with
+      a new session ID from a shared analysis checkpoint—allowing two competing architecture
+      or refactor designs to be explored without mutating the original session history.
+    exam_traps:
+      - "Running two speculative refactor attempts sequentially in the same un-forked session"
+    check_goal: "Learner distinguishes resume (in-place continuation) from fork_session (isolated branch)."
+    asset_ids:
+      - asset_d1_t4_l2_session_arch
+
+  - beat_id: beat_4_crash_and_stale_state_recovery
+    title: "Crash-Resilient Checkpoints & Idempotent Recovery"
+    target_concept: >
+      Persisting the SDK session_id alongside durable external workflow checkpoints (completed
+      item IDs, pending targets, and idempotency keys) so post-crash restarts know exactly
+      which side effects already landed before resuming.
+    exam_traps:
+      - "Relying solely on transcript memory to guess whether an external write committed before a crash"
+    check_goal: "Learner explains why durable external checkpoints complement SDK session_id persistence."
+    asset_ids:
+      - asset_d1_t4_l2_session_arch
+      - asset_d1_t4_l2_session_check

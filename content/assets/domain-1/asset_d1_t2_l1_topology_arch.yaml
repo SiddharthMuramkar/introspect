@@ -1,0 +1,76 @@
+asset_id: asset_d1_t2_l1_topology_arch
+lesson_id: topic-1-2-lesson-1
+widget_kind: architecture_diagram
+title: "Hub-and-Spoke Coordinator-Subagent Topology"
+subtitle: "Centralized task delegation, role-scoped tools, and structured result synthesis"
+layout: dag_tb
+task_statement_ids:
+  - "1.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >
+  Point out that subagents never talk directly to one another; every brief flows down from
+  the coordinator and every structured summary flows back up to the coordinator.
+nodes:
+  - id: caller
+    label: "Engineering Lead"
+    role: user
+    detail: "Submits a release-readiness audit request for service v4.2."
+  - id: coordinator
+    label: "Release Coordinator Agent"
+    role: agent
+    detail: "Owns decomposition, Task tool dispatch, gap checks, and final synthesis."
+  - id: docs_agent
+    label: "Docs & Policy Subagent"
+    role: tool
+    detail: "Scoped tools: read_docs, search_changelog (read-only)."
+  - id: code_agent
+    label: "Code & Test Subagent"
+    role: tool
+    detail: "Scoped tools: grep_repo, read_file, run_unit_tests (no deploy)."
+  - id: risk_agent
+    label: "Dependency Risk Subagent"
+    role: tool
+    detail: "Scoped tools: read_lockfile, check_advisories (read-only)."
+  - id: brief_out
+    label: "Synthesized Readiness Report"
+    role: human
+    detail: "Attributed findings with explicit coverage gaps and conflict notes."
+edges:
+  - from: caller
+    to: coordinator
+    label: "Audit goal + target release"
+    kind: data
+  - from: coordinator
+    to: docs_agent
+    label: "Scoped brief + output schema"
+    kind: allow
+  - from: coordinator
+    to: code_agent
+    label: "Scoped brief + file targets"
+    kind: allow
+  - from: coordinator
+    to: risk_agent
+    label: "Scoped brief + lockfile path"
+    kind: allow
+  - from: docs_agent
+    to: coordinator
+    label: "Concise cited findings"
+    kind: normalize
+  - from: code_agent
+    to: coordinator
+    label: "Test summary + regressions"
+    kind: normalize
+  - from: risk_agent
+    to: coordinator
+    label: "Advisory list + severity"
+    kind: normalize
+  - from: coordinator
+    to: brief_out
+    label: "Merged verified brief"
+    kind: allow

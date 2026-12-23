@@ -1,0 +1,83 @@
+lesson_id: topic-1-1-lesson-2
+topic_id: topic-1-1
+title: "Topic 1.1 · Lesson 2: Interactive Agentic Loop Debugger"
+slug: topic-1-1-lesson-2-agentic-loop-debugger
+display_order: 2
+is_lab: false
+learning_goal: >
+  Trace multi-turn stop_reason transitions interactively, recover cleanly from structured
+  is_error: true tool failures inside the loop, and diagnose prose-parsing termination faults.
+summary: >
+  Hands-on state-machine debugger using the agentic_loop simulation engine to step through
+  tool_use dispatch, structured error recovery, clean end_turn completion, and anti-pattern
+  fault injection.
+task_statement_ids:
+  - "1.1"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_streaming_sse
+    guidance: >
+      Keep troubleshooting anchored to turn-level stop_reason transitions and tool_result
+      error payloads rather than incremental chunk streaming internals.
+
+widget_asset_ids:
+  - asset_d1_t1_l2_loop_sim
+  - asset_d1_t1_l2_recovery_check
+
+teaching_beats:
+  - beat_id: beat_1_dispatch_tool_use
+    title: "Stepping Through tool_use Dispatch"
+    target_concept: >
+      Observing how the loop harness transitions from idle to awaiting_model and dispatches
+      a tool handler only when response.stop_reason equals 'tool_use'.
+    exam_traps:
+      - "Assuming the model executes tools itself rather than returning a tool_use block to the harness"
+    check_goal: "Learner executes send_user_request -> model_returns_tool_use -> execute_tool_success."
+    asset_ids:
+      - asset_d1_t1_l2_loop_sim
+
+  - beat_id: beat_2_error_recovery_loop
+    title: "In-Loop Recovery with is_error: true"
+    target_concept: >
+      Returning a structured tool_result containing is_error: true and actionable details so
+      Claude can repair arguments or fall back instead of crashing the loop harness.
+    exam_traps:
+      - "Throwing an uncaught exception from a single tool failure and discarding session state"
+    check_goal: "Learner triggers inject_tool_error and traces model_recovers_after_error."
+    asset_ids:
+      - asset_d1_t1_l2_loop_sim
+      - asset_d1_t1_l2_recovery_check
+
+  - beat_id: beat_3_clean_end_turn
+    title: "Verifying Clean end_turn Completion"
+    target_concept: >
+      Confirming that the loop exits cleanly when Claude has sufficient tool evidence and
+      returns stop_reason: 'end_turn'.
+    exam_traps:
+      - "Continuing to call the API in a fixed loop even after stop_reason === 'end_turn'"
+    check_goal: "Learner reaches the completed terminal state via model_returns_end_turn."
+    asset_ids:
+      - asset_d1_t1_l2_loop_sim
+
+  - beat_id: beat_4_diagnose_prose_trap
+    title: "Injecting & Diagnosing the Prose-Parsing Fault"
+    target_concept: >
+      Triggering the inject_parse_text_antipattern branch to see why regex-matching prose
+      breaks when Claude narrates intermediate reasoning alongside tool calls.
+    exam_traps:
+      - "Treating natural-language text as an authoritative loop control signal"
+    check_goal: "Learner explains why stop_reason is deterministic whereas prose markers are not."
+    asset_ids:
+      - asset_d1_t1_l2_loop_sim

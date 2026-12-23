@@ -1,0 +1,68 @@
+asset_id: asset_d1_t1_l1_loop_arch
+lesson_id: topic-1-1-lesson-1
+widget_kind: architecture_diagram
+title: "Model-Driven Agentic Loop Control Flow"
+subtitle: "How stop_reason governs tool dispatch, clean completion, and truncation guards"
+layout: dag_lr
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  Walk the learner left-to-right across the diagram, emphasizing that the harness never
+  parses natural-language prose to decide whether to continue—only response.stop_reason.
+nodes:
+  - id: user_goal
+    label: "User Request"
+    role: user
+    detail: "Initial task prompt appended to messages history."
+  - id: loop_harness
+    label: "Agentic Loop Harness"
+    role: agent
+    detail: "Sends messages + tool schemas and maintains safety iteration cap."
+  - id: stop_router
+    label: "stop_reason Evaluator"
+    role: policy
+    detail: "Deterministic switch on tool_use, end_turn, or max_tokens."
+  - id: tool_runner
+    label: "Tool Executor"
+    role: tool
+    detail: "Runs all tool_use blocks and returns matched tool_result blocks."
+  - id: final_output
+    label: "Final Response"
+    role: human
+    detail: "Delivered to caller only when stop_reason === 'end_turn'."
+  - id: truncation_guard
+    label: "Truncation Handler"
+    role: hook
+    detail: "Handles stop_reason === 'max_tokens' via continuation or bounded error."
+edges:
+  - from: user_goal
+    to: loop_harness
+    label: "Append user prompt"
+    kind: data
+  - from: loop_harness
+    to: stop_router
+    label: "Inspect response.stop_reason"
+    kind: data
+  - from: stop_router
+    to: tool_runner
+    label: "stop_reason === 'tool_use'"
+    kind: allow
+  - from: tool_runner
+    to: loop_harness
+    label: "Append tool_result(tool_use_id)"
+    kind: normalize
+  - from: stop_router
+    to: final_output
+    label: "stop_reason === 'end_turn'"
+    kind: allow
+  - from: stop_router
+    to: truncation_guard
+    label: "stop_reason === 'max_tokens'"
+    kind: escalate
