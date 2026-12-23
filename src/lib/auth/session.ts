@@ -1,10 +1,29 @@
 import crypto from 'node:crypto';
+import { cookies } from 'next/headers';
 import { withAuth } from '@workos-inc/authkit-nextjs';
+import {
+  isServerSessionRevoked,
+  upsertLearnerByWorkOsUserId,
+} from '@/lib/db/learners';
+import {
+  TEST_SESSION_COOKIE_NAME,
+  getServerClock,
+  getWorkOsTestAdapter,
+  isTestAdaptersEnabled,
+  verifyTestSessionToken,
+} from '@/lib/testing/adapters';
+import { parseCookieHeader } from './security';
 
 export interface AuthenticatedLearner {
+  /** Internal immutable Postgres UUID (`learners.id`) used for all ownership checks. */
+  learnerId: string;
+  /** Immutable WorkOS subject ID (`learners.workos_user_id`). */
+  workosUserId: string;
+  /** Alias for `learnerId` kept for internal route compatibility. */
   userId: string;
   email: string | null;
-  authMethod: 'cookie' | 'bearer_jwt';
+  authMethod: 'cookie' | 'bearer_jwt' | 'test_cookie' | 'test_bearer';
+  sessionId: string | null;
 }
 
 interface JwkKey {
@@ -27,6 +46,10 @@ const JWKS_MIN_REFRESH_INTERVAL_MS = 10 * 1000;
 
 let jwksCache: JwksCacheEntry | null = null;
 
+export function clearJwksCacheForTests(): void {
+  jwksCache = null;
+}
+
 function decodeBase64UrlJson(segment: string): Record<string, unknown> | null {
   try {
     const raw = Buffer.from(segment, 'base64url').toString('utf8');
@@ -40,20 +63,21 @@ function decodeBase64UrlJson(segment: string): Record<string, unknown> | null {
   }
 }
 
-async function fetchWorkOsJwks(clientId: string, forceRefresh = false): Promise<Map<string, JwkKey> | null> {
-  const now = Date.now();
-  if (
-    !forceRefresh &&
-    jwksCache &&
-    now - jwksCache.fetchedAt < JWKS_TTL_MS
-  ) {
+async function fetchWorkOsJwks(
+  clientId: string,
+  forceRefresh = false
+): Promise<Map<string, JwkKey> | null> {
+  const testAdapter = getWorkOsTestAdapter();
+  if (testAdapter?.jwksFetcher) {
+    const injected = await testAdapter.jwksFetcher(clientId, forceRefresh);
+    return injected as Map<string, JwkKey> | null;
+  }
+
+  const now = getServerClock().nowMs();
+  if (!forceRefresh && jwksCache && now - jwksCache.fetchedAt < JWKS_TTL_MS) {
     return jwksCache.keysByKid;
   }
-  if (
-    forceRefresh &&
-    jwksCache &&
-    now - jwksCache.fetchedAt < JWKS_MIN_REFRESH_INTERVAL_MS
-  ) {
+  if (forceRefresh && jwksCache && now - jwksCache.fetchedAt < JWKS_MIN_REFRESH_INTERVAL_MS) {
     return jwksCache.keysByKid;
   }
 
@@ -78,7 +102,10 @@ async function fetchWorkOsJwks(clientId: string, forceRefresh = false): Promise<
     jwksCache = { fetchedAt: now, keysByKid: map };
     return map;
   } catch (err) {
-    console.error('[auth] WorkOS JWKS fetch error:', err instanceof Error ? err.message : String(err));
+    console.error(
+      '[auth] WorkOS JWKS fetch error:',
+      err instanceof Error ? err.message : String(err)
+    );
     return jwksCache?.keysByKid ?? null;
   }
 }
@@ -87,8 +114,7 @@ function isValidWorkOsIssuer(iss: unknown, clientId: string): boolean {
   if (typeof iss !== 'string' || iss.trim().length === 0) return false;
   const normalizedIss = iss.trim().replace(/\/+$/, '');
 
-  const configuredIssuers = process.env.WORKOS_ISSUER
-    ?.split(',')
+  const configuredIssuers = process.env.WORKOS_ISSUER?.split(',')
     .map((s) => s.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
@@ -106,7 +132,6 @@ function isValidWorkOsIssuer(iss: unknown, clientId: string): boolean {
   try {
     const url = new URL(normalizedIss);
     if (url.protocol !== 'https:') return false;
-    // Allow WorkOS hosted AuthKit domain issuers (e.g., https://<slug>.authkit.app)
     if (url.hostname.endsWith('.authkit.app')) return true;
   } catch {
     return false;
@@ -115,7 +140,26 @@ function isValidWorkOsIssuer(iss: unknown, clientId: string): boolean {
   return false;
 }
 
-async function verifyBearerWorkOsJwt(token: string): Promise<AuthenticatedLearner | null> {
+interface VerifiedIdentity {
+  workosUserId: string;
+  email: string | null;
+  authMethod: AuthenticatedLearner['authMethod'];
+  sessionId: string | null;
+}
+
+async function verifyBearerWorkOsJwt(token: string): Promise<VerifiedIdentity | null> {
+  const testAdapter = getWorkOsTestAdapter();
+  if (testAdapter?.verifyBearerToken) {
+    const res = await testAdapter.verifyBearerToken(token);
+    if (!res) return null;
+    return {
+      workosUserId: res.workosUserId,
+      email: res.email,
+      authMethod: 'test_bearer',
+      sessionId: res.sessionId ?? null,
+    };
+  }
+
   const clientId = process.env.WORKOS_CLIENT_ID;
   if (!clientId) {
     console.error('[auth] WORKOS_CLIENT_ID not set; cannot verify Bearer JWT');
@@ -135,10 +179,13 @@ async function verifyBearerWorkOsJwt(token: string): Promise<AuthenticatedLearne
   const kid = typeof header.kid === 'string' ? header.kid : null;
   if (!kid) return null;
 
-  const sub = typeof payload.sub === 'string' && payload.sub.trim().length > 0 ? payload.sub.trim() : null;
+  const sub =
+    typeof payload.sub === 'string' && payload.sub.trim().length > 0
+      ? payload.sub.trim()
+      : null;
   if (!sub) return null;
 
-  const nowSec = Math.floor(Date.now() / 1000);
+  const nowSec = Math.floor(getServerClock().nowMs() / 1000);
   if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) return null;
   if (payload.exp <= nowSec - 5) return null;
   if (typeof payload.nbf === 'number' && payload.nbf > nowSec + 5) return null;
@@ -166,30 +213,74 @@ async function verifyBearerWorkOsJwt(token: string): Promise<AuthenticatedLearne
     return null;
   }
 
-  const email = typeof payload.email === 'string' && payload.email.length > 0 ? payload.email : null;
+  const email =
+    typeof payload.email === 'string' && payload.email.length > 0 ? payload.email : null;
+  const sid = typeof payload.sid === 'string' && payload.sid.length > 0 ? payload.sid : null;
   return {
-    userId: sub,
+    workosUserId: sub,
     email,
     authMethod: 'bearer_jwt',
+    sessionId: sid,
   };
 }
 
-export async function requireLearner(request: Request): Promise<AuthenticatedLearner | null> {
-  const authHeader = request.headers.get('authorization');
-  if (authHeader && /^Bearer\s+/i.test(authHeader)) {
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (!token) return null;
-    // Never bypass or fall back to cookies when an invalid Bearer token is presented
-    return verifyBearerWorkOsJwt(token);
+async function resolveTestCookieIdentity(request?: Request): Promise<VerifiedIdentity | null> {
+  if (!isTestAdaptersEnabled()) return null;
+
+  const testAdapter = getWorkOsTestAdapter();
+  if (testAdapter?.resolveCookieIdentity) {
+    const resolved = await testAdapter.resolveCookieIdentity(request);
+    if (resolved) {
+      return {
+        workosUserId: resolved.workosUserId,
+        email: resolved.email,
+        authMethod: 'test_cookie',
+        sessionId: resolved.sessionId ?? null,
+      };
+    }
+  }
+
+  let rawToken: string | null = null;
+  if (request) {
+    rawToken = parseCookieHeader(request.headers.get('cookie'), TEST_SESSION_COOKIE_NAME);
+  } else {
+    try {
+      const cookieStore = await cookies();
+      rawToken = cookieStore.get(TEST_SESSION_COOKIE_NAME)?.value ?? null;
+    } catch {
+      rawToken = null;
+    }
+  }
+
+  if (!rawToken) return null;
+  const payload = verifyTestSessionToken(rawToken);
+  if (!payload) return null;
+
+  return {
+    workosUserId: payload.workosUserId,
+    email: payload.email,
+    authMethod: 'test_cookie',
+    sessionId: payload.sessionId,
+  };
+}
+
+async function resolveWorkOsCookieIdentity(): Promise<VerifiedIdentity | null> {
+  // In test mode when WorkOS credentials are unset, skip calling AuthKit withAuth()
+  if (
+    isTestAdaptersEnabled() &&
+    (!process.env.WORKOS_CLIENT_ID || !process.env.WORKOS_COOKIE_PASSWORD)
+  ) {
+    return null;
   }
 
   try {
     const auth = await withAuth();
     if (auth.user) {
       return {
-        userId: auth.user.id,
+        workosUserId: auth.user.id,
         email: auth.user.email ?? null,
         authMethod: 'cookie',
+        sessionId: 'sessionId' in auth && typeof auth.sessionId === 'string' ? auth.sessionId : null,
       };
     }
   } catch {
@@ -197,4 +288,76 @@ export async function requireLearner(request: Request): Promise<AuthenticatedLea
   }
 
   return null;
+}
+
+async function finalizeAuthenticatedLearner(
+  identity: VerifiedIdentity | null
+): Promise<AuthenticatedLearner | null> {
+  if (!identity) return null;
+
+  if (identity.sessionId) {
+    const revoked = await isServerSessionRevoked(identity.sessionId);
+    if (revoked) {
+      return null;
+    }
+  }
+
+  const learnerRow = await upsertLearnerByWorkOsUserId(
+    identity.workosUserId,
+    identity.email
+  );
+
+  return {
+    learnerId: learnerRow.id,
+    workosUserId: learnerRow.workosUserId,
+    userId: learnerRow.id,
+    email: learnerRow.email,
+    authMethod: identity.authMethod,
+    sessionId: identity.sessionId,
+  };
+}
+
+/**
+ * Resolves and verifies the authenticated learner from an incoming HTTP Request,
+ * upserting the internal `learners` row keyed by immutable `workos_user_id`.
+ *
+ * Security invariants:
+ * - When an `Authorization: Bearer ...` header is present, ONLY Bearer JWT verification
+ *   runs — invalid or expired Bearer tokens NEVER fall back to cookies.
+ * - Revoked sessions (`revoked_sessions`) are rejected immediately even if a cookie or
+ *   token has not yet expired.
+ */
+export async function resolveAuthenticatedLearner(
+  request?: Request
+): Promise<AuthenticatedLearner | null> {
+  if (request) {
+    const authHeader = request.headers.get('authorization');
+    if (authHeader && /^Bearer\b/i.test(authHeader.trim())) {
+      const token = authHeader.trim().replace(/^Bearer\s+/i, '').trim();
+      if (!token) return null;
+      const bearerIdentity = await verifyBearerWorkOsJwt(token);
+      return finalizeAuthenticatedLearner(bearerIdentity);
+    }
+  }
+
+  const testIdentity = await resolveTestCookieIdentity(request);
+  if (testIdentity) {
+    return finalizeAuthenticatedLearner(testIdentity);
+  }
+
+  const cookieIdentity = await resolveWorkOsCookieIdentity();
+  return finalizeAuthenticatedLearner(cookieIdentity);
+}
+
+/**
+ * Alias for `resolveAuthenticatedLearner` used by API route handlers.
+ */
+export const requireLearner = resolveAuthenticatedLearner;
+
+/**
+ * Server Component helper to resolve the signed-in learner (supporting both
+ * WorkOS AuthKit cookies and test adapter cookies in non-production test mode).
+ */
+export async function getCurrentLearner(): Promise<AuthenticatedLearner | null> {
+  return resolveAuthenticatedLearner(undefined);
 }

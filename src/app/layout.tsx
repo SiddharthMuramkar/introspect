@@ -1,10 +1,23 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { Instrument_Serif, Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const instrumentSerif = Instrument_Serif({
+  subsets: ['latin'],
+  weight: '400',
+  variable: '--font-instrument-serif',
+});
+const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono' });
+
 export const metadata: Metadata = {
-  title: 'Introspect · CCA-F Topic 1.3 Prototype',
-  description:
-    'Throwaway Issue #12 A2UI v1.0 Tutor + Stage workbench for Topic 1.3 Lesson 3 (Multi-Tool Support Agent with Hooks & Escalation).',
+  title: 'Introspect',
+  description: 'Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.',
+};
+
+export const viewport: Viewport = {
+  themeColor: '#0c0f14',
+  colorScheme: 'dark',
 };
 
 export default function RootLayout({
@@ -13,10 +26,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark a2ui-dark">
-      <body className="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-100">
-        {children}
-      </body>
+    <html
+      lang="en"
+      className={`${inter.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} dark a2ui-dark`}
+    >
+      <body className="min-h-dvh antialiased">{children}</body>
     </html>
   );
 }

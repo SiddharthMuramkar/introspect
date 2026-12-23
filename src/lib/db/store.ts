@@ -4,7 +4,6 @@ import type {
   CitationRecord,
   LessonPhase,
   PersistedSurfaceDTO,
-  ReasoningEffort,
   SurfacePlacement,
   TelemetryEntry,
   WidgetKind,
@@ -14,13 +13,12 @@ import { dbQuery, withTransaction } from './pool';
 
 export interface SessionRow {
   id: string;
-  userId: string;
+  learnerId: string;
   lessonId: string;
   phase: LessonPhase;
   activeTurnId: string | null;
   activeTurnStartedAt: string | null;
-  reasoningEffort: ReasoningEffort;
-  /** Stored as TEXT in Neon (never JSONB) to preserve byte-identical key order for prefix caching */
+  /** Stored as TEXT in Postgres (never JSONB) to preserve byte-identical key order for prefix caching */
   messagesJson: string;
   preloadedAt: string | null;
   createdAt: string;
@@ -52,12 +50,11 @@ export interface SessionBundle {
 
 interface RawSessionDbRow {
   id: string;
-  user_id: string;
+  learner_id: string;
   lesson_id: string;
   phase: string;
   active_turn_id: string | null;
   active_turn_started_at: Date | string | null;
-  reasoning_effort: string;
   messages_json: string;
   preloaded_at: Date | string | null;
   created_at: Date | string;
@@ -94,7 +91,6 @@ interface RawTelemetryDbRow {
   event_type: string;
   turn_id: string | null;
   model_id: string | null;
-  reasoning_effort: string | null;
   ttfc_ms: number | null;
   ttfp_ms: number | null;
   total_ms: number | null;
@@ -130,19 +126,17 @@ function toIso(val: Date | string | null | undefined): string | null {
 }
 
 function mapSessionRow(row: RawSessionDbRow): SessionRow {
-  const effort: ReasoningEffort = row.reasoning_effort === 'none' ? 'none' : 'low';
   const validPhases: LessonPhase[] = ['intro', 'simulation', 'concept_check', 'debrief', 'complete'];
   const phase: LessonPhase = validPhases.includes(row.phase as LessonPhase)
     ? (row.phase as LessonPhase)
     : 'intro';
   return {
     id: row.id,
-    userId: row.user_id,
+    learnerId: row.learner_id,
     lessonId: row.lesson_id,
     phase,
     activeTurnId: row.active_turn_id,
     activeTurnStartedAt: toIso(row.active_turn_started_at),
-    reasoningEffort: effort,
     messagesJson: row.messages_json,
     preloadedAt: toIso(row.preloaded_at),
     createdAt: toIso(row.created_at) ?? new Date().toISOString(),
@@ -203,7 +197,6 @@ function mapTelemetryRow(row: RawTelemetryDbRow): TelemetryEntry {
     eventType: row.event_type,
     turnId: row.turn_id,
     modelId: row.model_id,
-    reasoningEffort: row.reasoning_effort,
     ttfcMs: row.ttfc_ms,
     ttfpMs: row.ttfp_ms,
     totalMs: row.total_ms,
@@ -246,76 +239,58 @@ export function parseSessionMessages(messagesJson: string): UIMessage[] {
 }
 
 export async function createFreshSession(
-  userId: string,
-  lessonId: string,
-  reasoningEffort: ReasoningEffort = 'none'
+  learnerId: string,
+  lessonId: string
 ): Promise<SessionRow> {
   const id = `sess_${crypto.randomUUID().replace(/-/g, '')}`;
   const res = await dbQuery<RawSessionDbRow>(
-    `INSERT INTO proto_sessions (id, user_id, lesson_id, phase, reasoning_effort, messages_json)
-     VALUES ($1, $2, $3, 'intro', $4, '[]')
-     RETURNING id, user_id, lesson_id, phase, active_turn_id, active_turn_started_at,
-               reasoning_effort, messages_json, preloaded_at, created_at, updated_at`,
-    [id, userId, lessonId, reasoningEffort]
+    `INSERT INTO lesson_workspace_sessions (id, learner_id, lesson_id, phase, messages_json)
+     VALUES ($1, $2, $3, 'intro', '[]')
+     RETURNING id, learner_id, lesson_id, phase, active_turn_id, active_turn_started_at,
+               messages_json, preloaded_at, created_at, updated_at`,
+    [id, learnerId, lessonId]
   );
   return mapSessionRow(res.rows[0]);
 }
 
 export async function getOrCreateActiveSession(
-  userId: string,
+  learnerId: string,
   lessonId: string
 ): Promise<{ session: SessionRow; isNew: boolean }> {
   const existing = await dbQuery<RawSessionDbRow>(
-    `SELECT id, user_id, lesson_id, phase, active_turn_id, active_turn_started_at,
-            reasoning_effort, messages_json, preloaded_at, created_at, updated_at
-       FROM proto_sessions
-      WHERE user_id = $1 AND lesson_id = $2
+    `SELECT id, learner_id, lesson_id, phase, active_turn_id, active_turn_started_at,
+            messages_json, preloaded_at, created_at, updated_at
+       FROM lesson_workspace_sessions
+      WHERE learner_id = $1 AND lesson_id = $2
       ORDER BY updated_at DESC
       LIMIT 1`,
-    [userId, lessonId]
+    [learnerId, lessonId]
   );
   if (existing.rows.length > 0) {
     return { session: mapSessionRow(existing.rows[0]), isNew: false };
   }
-  const session = await createFreshSession(userId, lessonId, 'low');
+  const session = await createFreshSession(learnerId, lessonId);
   return { session, isNew: true };
 }
 
 export async function getSessionForUser(
   sessionId: string,
-  userId: string
+  learnerId: string
 ): Promise<SessionRow | null> {
   const res = await dbQuery<RawSessionDbRow>(
-    `SELECT id, user_id, lesson_id, phase, active_turn_id, active_turn_started_at,
-            reasoning_effort, messages_json, preloaded_at, created_at, updated_at
-       FROM proto_sessions
-      WHERE id = $1 AND user_id = $2
+    `SELECT id, learner_id, lesson_id, phase, active_turn_id, active_turn_started_at,
+            messages_json, preloaded_at, created_at, updated_at
+       FROM lesson_workspace_sessions
+      WHERE id = $1 AND learner_id = $2
       LIMIT 1`,
-    [sessionId, userId]
-  );
-  return res.rows.length > 0 ? mapSessionRow(res.rows[0]) : null;
-}
-
-export async function updateSessionReasoningEffort(
-  sessionId: string,
-  userId: string,
-  reasoningEffort: ReasoningEffort
-): Promise<SessionRow | null> {
-  const res = await dbQuery<RawSessionDbRow>(
-    `UPDATE proto_sessions
-        SET reasoning_effort = $3,
-            updated_at = NOW()
-      WHERE id = $1 AND user_id = $2
-      RETURNING id, user_id, lesson_id, phase, active_turn_id, active_turn_started_at,
-                reasoning_effort, messages_json, preloaded_at, created_at, updated_at`,
-    [sessionId, userId, reasoningEffort]
+    [sessionId, learnerId]
   );
   return res.rows.length > 0 ? mapSessionRow(res.rows[0]) : null;
 }
 
 export async function markSessionPreloaded(sessionId: string): Promise<void> {
   await dbQuery(
-    `UPDATE proto_sessions
+    `UPDATE lesson_workspace_sessions
         SET preloaded_at = COALESCE(preloaded_at, NOW()),
             updated_at = NOW()
       WHERE id = $1`,
@@ -325,9 +300,9 @@ export async function markSessionPreloaded(sessionId: string): Promise<void> {
 
 export async function loadSessionBundle(
   sessionId: string,
-  userId: string
+  learnerId: string
 ): Promise<SessionBundle | null> {
-  const session = await getSessionForUser(sessionId, userId);
+  const session = await getSessionForUser(sessionId, learnerId);
   if (!session) return null;
 
   const [surfacesRes, citationsRes, telemetryRes] = await Promise.all([
@@ -335,7 +310,7 @@ export async function loadSessionBundle(
     dbQuery<RawSurfaceDbRow>(
       `SELECT session_id, surface_id, placement, widget_kind, catalog_id, title,
               revision, create_surface_json
-         FROM proto_surfaces
+         FROM lesson_workspace_surfaces
         WHERE session_id = $1
         ORDER BY created_at ASC, surface_id ASC`,
       [sessionId]
@@ -343,18 +318,18 @@ export async function loadSessionBundle(
     dbQuery<RawCitationDbRow>(
       `SELECT citation_index, chunk_id, doc_slug, section_key, doc_title, heading_path,
               citation_url, scope_status, excerpt, source_stage
-         FROM proto_citations
+         FROM lesson_workspace_citations
         WHERE session_id = $1
         ORDER BY citation_index ASC`,
       [sessionId]
     ),
     dbQuery<RawTelemetryDbRow>(
-      `SELECT id, event_type, turn_id, model_id, reasoning_effort,
+      `SELECT id, event_type, turn_id, model_id,
               ttfc_ms, ttfp_ms, total_ms, server_overhead_ms, pinecone_ms, rpc_ms,
               prompt_tokens, completion_tokens, cached_tokens, prefix_cache_ratio,
               widget_valid, widget_retried, fallback_used, traceresponse, region,
               meta_json, created_at
-         FROM proto_telemetry
+         FROM lesson_workspace_telemetry
         WHERE session_id = $1
         ORDER BY created_at DESC, id DESC
         LIMIT 30`,
@@ -373,19 +348,19 @@ export async function loadSessionBundle(
 
 export async function acquireTurnLock(
   sessionId: string,
-  userId: string,
+  learnerId: string,
   turnId: string
 ): Promise<boolean> {
   const res = await dbQuery<{ id: string }>(
-    `UPDATE proto_sessions
+    `UPDATE lesson_workspace_sessions
         SET active_turn_id = $1,
             active_turn_started_at = NOW(),
             updated_at = NOW()
       WHERE id = $2
-        AND user_id = $3
+        AND learner_id = $3
         AND (active_turn_id IS NULL OR active_turn_started_at < NOW() - INTERVAL '90 seconds')
       RETURNING id`,
-    [turnId, sessionId, userId]
+    [turnId, sessionId, learnerId]
   );
   return res.rows.length === 1;
 }
@@ -398,7 +373,7 @@ export async function releaseTurnLockAndSaveMessages(
 ): Promise<void> {
   if (phase) {
     await dbQuery(
-      `UPDATE proto_sessions
+      `UPDATE lesson_workspace_sessions
           SET messages_json = $3,
               phase = $4,
               active_turn_id = NULL,
@@ -410,7 +385,7 @@ export async function releaseTurnLockAndSaveMessages(
     );
   } else {
     await dbQuery(
-      `UPDATE proto_sessions
+      `UPDATE lesson_workspace_sessions
           SET messages_json = $3,
               active_turn_id = NULL,
               active_turn_started_at = NULL,
@@ -427,7 +402,7 @@ export async function releaseTurnLockOnly(
   turnId: string
 ): Promise<void> {
   await dbQuery(
-    `UPDATE proto_sessions
+    `UPDATE lesson_workspace_sessions
         SET active_turn_id = NULL,
             active_turn_started_at = NULL,
             updated_at = NOW()
@@ -454,7 +429,7 @@ export async function upsertSurface(params: {
       : null;
 
   const res = await dbQuery<RawSurfaceDbRow>(
-    `INSERT INTO proto_surfaces (
+    `INSERT INTO lesson_workspace_surfaces (
        session_id, surface_id, placement, widget_kind, catalog_id, title,
        revision, create_surface_json, server_secrets_json
      )
@@ -464,9 +439,9 @@ export async function upsertSurface(params: {
             widget_kind = EXCLUDED.widget_kind,
             catalog_id = EXCLUDED.catalog_id,
             title = EXCLUDED.title,
-            revision = proto_surfaces.revision + 1,
+            revision = lesson_workspace_surfaces.revision + 1,
             create_surface_json = EXCLUDED.create_surface_json,
-            server_secrets_json = COALESCE(EXCLUDED.server_secrets_json, proto_surfaces.server_secrets_json),
+            server_secrets_json = COALESCE(EXCLUDED.server_secrets_json, lesson_workspace_surfaces.server_secrets_json),
             updated_at = NOW()
      RETURNING session_id, surface_id, placement, widget_kind, catalog_id, title,
                revision, create_surface_json`,
@@ -491,7 +466,7 @@ export async function getSurfaceRow(
   const res = await dbQuery<RawSurfaceDbRow>(
     `SELECT session_id, surface_id, placement, widget_kind, catalog_id, title,
             revision, create_surface_json, server_secrets_json
-       FROM proto_surfaces
+       FROM lesson_workspace_surfaces
       WHERE session_id = $1 AND surface_id = $2
       LIMIT 1`,
     [sessionId, surfaceId]
@@ -503,7 +478,7 @@ export async function listSessionSurfaces(sessionId: string): Promise<PersistedS
   const res = await dbQuery<RawSurfaceDbRow>(
     `SELECT session_id, surface_id, placement, widget_kind, catalog_id, title,
             revision, create_surface_json
-       FROM proto_surfaces
+       FROM lesson_workspace_surfaces
       WHERE session_id = $1
       ORDER BY created_at ASC, surface_id ASC`,
     [sessionId]
@@ -521,7 +496,7 @@ export async function updateSurfaceWithRevision(
   | { updated: false; currentRow: PersistedSurfaceDTO | null }
 > {
   const res = await dbQuery<RawSurfaceDbRow>(
-    `UPDATE proto_surfaces
+    `UPDATE lesson_workspace_surfaces
         SET revision = revision + 1,
             create_surface_json = $4,
             updated_at = NOW()
@@ -541,7 +516,7 @@ export async function updateSurfaceWithRevision(
   const currentRes = await dbQuery<RawSurfaceDbRow>(
     `SELECT session_id, surface_id, placement, widget_kind, catalog_id, title,
             revision, create_surface_json
-       FROM proto_surfaces
+       FROM lesson_workspace_surfaces
       WHERE session_id = $1 AND surface_id = $2
       LIMIT 1`,
     [sessionId, surfaceId]
@@ -558,7 +533,7 @@ export async function updateSurfaceForce(
   nextCreateSurfaceJson: string
 ): Promise<PersistedSurfaceDTO | null> {
   const res = await dbQuery<RawSurfaceDbRow>(
-    `UPDATE proto_surfaces
+    `UPDATE lesson_workspace_surfaces
         SET revision = revision + 1,
             create_surface_json = $3,
             updated_at = NOW()
@@ -577,7 +552,7 @@ export async function findSubmission(
 ): Promise<SubmissionRow | null> {
   const res = await dbQuery<RawSubmissionDbRow>(
     `SELECT session_id, submission_id, surface_id, kind, request_json, response_json, created_at
-       FROM proto_submissions
+       FROM lesson_workspace_submissions
       WHERE session_id = $1 AND submission_id = $2
       LIMIT 1`,
     [sessionId, submissionId]
@@ -594,7 +569,7 @@ export async function recordSubmission(params: {
   responseJson: string;
 }): Promise<{ inserted: boolean; row: SubmissionRow }> {
   const res = await dbQuery<RawSubmissionDbRow>(
-    `INSERT INTO proto_submissions (
+    `INSERT INTO lesson_workspace_submissions (
        session_id, submission_id, surface_id, kind, request_json, response_json
      )
      VALUES ($1, $2, $3, $4, $5, $6)
@@ -631,7 +606,7 @@ export async function listCitations(sessionId: string): Promise<CitationRecord[]
   const res = await dbQuery<RawCitationDbRow>(
     `SELECT citation_index, chunk_id, doc_slug, section_key, doc_title, heading_path,
             citation_url, scope_status, excerpt, source_stage
-       FROM proto_citations
+       FROM lesson_workspace_citations
       WHERE session_id = $1
       ORDER BY citation_index ASC`,
     [sessionId]
@@ -646,12 +621,14 @@ export async function upsertCitations(
 ): Promise<{ allCitations: CitationRecord[]; addedCitations: CitationRecord[] }> {
   return withTransaction(async (client) => {
     // Serialize citation index assignment per session so concurrent search_docs calls stay monotonic
-    await client.query(`SELECT id FROM proto_sessions WHERE id = $1 FOR UPDATE`, [sessionId]);
+    await client.query(`SELECT id FROM lesson_workspace_sessions WHERE id = $1 FOR UPDATE`, [
+      sessionId,
+    ]);
 
     const existingRes = await client.query<RawCitationDbRow>(
       `SELECT citation_index, chunk_id, doc_slug, section_key, doc_title, heading_path,
               citation_url, scope_status, excerpt, source_stage
-         FROM proto_citations
+         FROM lesson_workspace_citations
         WHERE session_id = $1
         ORDER BY citation_index ASC`,
       [sessionId]
@@ -669,7 +646,7 @@ export async function upsertCitations(
       const assignedIndex = nextIndex;
 
       const insertRes = await client.query<RawCitationDbRow>(
-        `INSERT INTO proto_citations (
+        `INSERT INTO lesson_workspace_citations (
            session_id, citation_index, chunk_id, doc_slug, section_key, doc_title,
            heading_path, citation_url, scope_status, excerpt, source_stage
          )
@@ -710,24 +687,23 @@ export async function logTelemetry(
   entry: TelemetryEntry
 ): Promise<void> {
   await dbQuery(
-    `INSERT INTO proto_telemetry (
-       session_id, event_type, turn_id, model_id, reasoning_effort,
+    `INSERT INTO lesson_workspace_telemetry (
+       session_id, event_type, turn_id, model_id,
        ttfc_ms, ttfp_ms, total_ms, server_overhead_ms, pinecone_ms, rpc_ms,
        prompt_tokens, completion_tokens, cached_tokens, prefix_cache_ratio,
        widget_valid, widget_retried, fallback_used, traceresponse, region, meta_json
      )
      VALUES (
-       $1, $2, $3, $4, $5,
-       $6, $7, $8, $9, $10, $11,
-       $12, $13, $14, $15,
-       $16, $17, $18, $19, $20, $21
+       $1, $2, $3, $4,
+       $5, $6, $7, $8, $9, $10,
+       $11, $12, $13, $14,
+       $15, $16, $17, $18, $19, $20
      )`,
     [
       sessionId,
       entry.eventType,
       entry.turnId ?? null,
       entry.modelId ?? null,
-      entry.reasoningEffort ?? null,
       entry.ttfcMs ?? null,
       entry.ttfpMs ?? null,
       entry.totalMs ?? null,

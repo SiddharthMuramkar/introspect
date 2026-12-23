@@ -1,28 +1,16 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
-import {
-  Activity,
-  AlertCircle,
-  Cpu,
-  Layers,
-  LogOut,
-  MessageSquare,
-  RefreshCw,
-  RotateCcw,
-  Send,
-  Sparkles,
-  Square,
-} from 'lucide-react';
+import { Ellipsis } from 'lucide-react';
 import type {
   CitationRecord,
   DataA2uiPayload,
   DataWidgetFallbackPayload,
   LessonPhase,
   PersistedSurfaceDTO,
-  ReasoningEffort,
   RpcRequest,
   RpcResponse,
   SessionStateResponse,
@@ -34,14 +22,17 @@ import type {
   TutorRequestBody,
   TutorUIMessage,
   WidgetActionEvent,
+  WidgetKind,
 } from '@/lib/contracts';
 import { CCAF_CATALOG_ID } from '@/lib/a2ui/ccaf-catalog-shared';
+import { signOutAndPurgeDrafts } from '@/lib/auth/client-storage';
 import { DynamicA2uiSurface } from '@/components/a2ui/DynamicA2uiSurface';
 import {
   WidgetCallbacksContext,
   type WidgetCallbacksValue,
 } from '@/components/a2ui/ccaf-catalog-react';
 import { CitationText } from './CitationText';
+import { SOURCE_CARD_ID, SourceCard } from './SourceCard';
 import { TelemetryDrawer } from './TelemetryDrawer';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -251,11 +242,50 @@ function mergeCitations(
   return [...map.values()].sort((a, b) => a.index - b.index);
 }
 
-const QUICK_START_PROMPTS = [
-  'Walk me through Maya Chen’s $640 refund scenario and why hooks matter here.',
-  'Explain PreToolUse permissionDecision vs prompt-only guardrails.',
-  'Quiz me with a quick Concept Check on PostToolUse payload normalization.',
+const STARTERS = [
+  {
+    label: 'Start the lesson',
+    prompt: 'Walk me through Maya Chen’s $640 refund scenario and why hooks matter here.',
+  },
+  {
+    label: 'Hooks or prompt rules?',
+    prompt: 'Explain PreToolUse permissionDecision vs prompt-only guardrails.',
+  },
+  {
+    label: 'Quiz me',
+    prompt: 'Quiz me with a quick Concept Check on PostToolUse payload normalization.',
+  },
 ];
+
+const LESSON_PHASES: LessonPhase[] = [
+  'intro',
+  'simulation',
+  'concept_check',
+  'debrief',
+  'complete',
+];
+
+const STAGE_LABELS: Record<WidgetKind, string> = {
+  simulation_lab: 'Lab',
+  config_inspector: 'Config',
+  architecture_diagram: 'Diagram',
+  concept_check: 'Concept Check',
+};
+
+/** Drops syllabus codes: "Topic 1.3 · Lesson 3: [Ex 1 A2UI Lab] Agent w/ Hooks" becomes "Agent with Hooks". */
+function toDisplayTitle(raw: string): string {
+  return raw
+    .replace(/^Topic\s+[\d.]+\s*·\s*Lesson\s+\d+:\s*/i, '')
+    .replace(/^\[[^\]]*\]\s*/, '')
+    .replace(/\bw\/\s*/g, 'with ')
+    .trim();
+}
+
+/** "Lab" says enough, unless two open widgets are the same kind. */
+function stageLabel(surface: PersistedSurfaceDTO, all: PersistedSurfaceDTO[]): string {
+  const sameKind = all.filter((s) => s.widgetKind === surface.widgetKind);
+  return sameKind.length > 1 ? surface.title : STAGE_LABELS[surface.widgetKind];
+}
 
 export interface LessonWorkspaceProps {
   userEmail: string | null;
@@ -269,8 +299,6 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
     'Topic 1.3 · Lesson 3: Multi-Tool Support Agent w/ Hooks & Escalation',
   );
   const [phase, setPhase] = useState<LessonPhase>('intro');
-  const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort>('none');
-  const [modelVariant, setModelVariant] = useState<'base' | 'fast'>('fast');
   const [region, setRegion] = useState<string>('local');
   const [preloadPineconeMs, setPreloadPineconeMs] = useState<number | undefined>(undefined);
 
@@ -299,19 +327,17 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
   const pendingWidgetEventRef = useRef<WidgetActionEvent | undefined>(undefined);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const followChatRef = useRef(true);
+  const citationPillRef = useRef<HTMLElement | null>(null);
 
   const stateRef = useRef({
     sessionId,
-    reasoningEffort,
-    modelVariant,
     surfaces,
     dirtyDraftOverlay,
     injectWidgetFault,
   });
   stateRef.current = {
     sessionId,
-    reasoningEffort,
-    modelVariant,
     surfaces,
     dirtyDraftOverlay,
     injectWidgetFault,
@@ -458,8 +484,6 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
             sessionId: stateRef.current.sessionId,
             messages,
             submissionId,
-            reasoningEffort: stateRef.current.reasoningEffort,
-            modelVariant: stateRef.current.modelVariant,
             widgetEvent,
             surfaceProjections: buildSurfaceProjections(
               stateRef.current.surfaces,
@@ -525,7 +549,6 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
       setSessionId(data.sessionId);
       setLessonTitle(data.lessonTitle);
       setPhase(data.phase);
-      setReasoningEffort(data.reasoningEffort);
       setRegion(data.region);
       setPreloadPineconeMs(data.preloadPineconeMs);
       setCitations(data.citations ?? []);
@@ -571,13 +594,37 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
     }
   }, [loadingSession, sessionId, flushAllPendingDrafts]);
 
-  // Scroll chat to bottom when messages update
+  // Follow the conversation as it grows, unless the learner has scrolled up to read. Widgets load
+  // after their message, so this watches the height instead of the messages.
   useEffect(() => {
-    const el = chatScrollRef.current;
-    if (el) {
-      el.scrollTop = el.scrollHeight;
+    const scroller = chatScrollRef.current;
+    const conversation = scroller?.firstElementChild;
+    if (!scroller || !conversation) return;
+    const observer = new ResizeObserver(() => {
+      if (followChatRef.current) scroller.scrollTop = scroller.scrollHeight;
+    });
+    observer.observe(conversation);
+    return () => observer.disconnect();
+  }, [loadingSession]);
+
+  // A reply that is still streaming replaces its own pills, which would leave the source card adrift
+  useEffect(() => {
+    const card = document.getElementById(SOURCE_CARD_ID);
+    if (citationPillRef.current?.isConnected === false && card?.matches(':popover-open')) {
+      card.hidePopover();
     }
-  }, [messages.length, isTutorStreaming]);
+  }, [messages]);
+
+  const handleOpenCitation = useCallback((index: number, pill: HTMLElement) => {
+    // The browser toggles the card after this click. Close it first when the learner picks a
+    // different pill, so the toggle reopens it there instead of just closing it.
+    const card = document.getElementById(SOURCE_CARD_ID);
+    if (citationPillRef.current !== pill && card?.matches(':popover-open')) {
+      card.hidePopover();
+    }
+    citationPillRef.current = pill;
+    setActiveCitationIndex(index);
+  }, []);
 
   const handleDraftChange = useCallback(
     (surfaceId: string, draftPatch: Record<string, unknown>) => {
@@ -711,6 +758,7 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
       }
 
       setMobileTab('tutor');
+      followChatRef.current = true;
       void sendMessage(
         { text: summaryText },
         { body: { widgetEvent: event, submissionId: event.submissionId } },
@@ -724,6 +772,7 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
     if (!trimmed || isTutorStreaming) return;
     clearError();
     if (!textOverride) setComposerInput('');
+    followChatRef.current = true;
     void sendMessage({ text: trimmed }, { body: { submissionId: makeId('turn') } });
   };
 
@@ -788,7 +837,7 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
       onTriggerCheckpoint: handleTriggerCheckpoint,
       isTutorStreaming,
       citations,
-      onOpenCitation: (idx) => setActiveCitationIndex(idx),
+      onOpenCitation: handleOpenCitation,
       dirtyDraftOverlay,
     }),
     [
@@ -798,6 +847,7 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
       handleTriggerCheckpoint,
       isTutorStreaming,
       citations,
+      handleOpenCitation,
       dirtyDraftOverlay,
     ],
   );
@@ -822,261 +872,190 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
 
   if (loadingSession) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-300">
-        <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/80 px-5 py-3.5 text-sm">
-          <RefreshCw className="h-4 w-4 animate-spin text-indigo-400" />
-          Restoring CCA-F Topic 1.3 Lesson session...
-        </div>
+      <div
+        role="status"
+        className="grid h-dvh place-items-center bg-canvas text-ui text-ink-muted"
+      >
+        Opening your lesson…
       </div>
     );
   }
 
+  const isNewConversation = messages.length === 0;
+  const hasStage = stageSurfaces.length > 0;
+  const displayTitle = toDisplayTitle(lessonTitle);
+  const progress = Math.max(0, LESSON_PHASES.indexOf(phase)) / (LESSON_PHASES.length - 1);
+
   return (
     <WidgetCallbacksContext.Provider value={widgetCallbacks}>
-      <div className="flex h-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
-        {/* Top Bar */}
-        <header className="shrink-0 border-b border-slate-800 bg-slate-900/90 px-4 py-2.5 backdrop-blur">
-          <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className="truncate text-sm font-semibold text-white">
-                Topic 1.3 · Lesson 3
-              </span>
-              <span className="hidden truncate text-xs text-slate-400 xl:inline">
-                {lessonTitle.replace(/^Topic 1\.3 · Lesson 3:\s*/i, '')}
-              </span>
-              <span className="rounded-full border border-indigo-500/35 bg-indigo-500/10 px-2 py-0.5 font-mono text-[11px] text-indigo-300">
-                D1
-              </span>
-              <span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
-                TS 1.4–1.5
-              </span>
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
-                phase: {phase}
-              </span>
-            </div>
+      <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
+        <header className="relative flex h-14 shrink-0 items-center gap-5 border-b border-line px-5">
+          <Link href="/" className="text-ui font-semibold text-accent">
+            Introspect
+          </Link>
+          {!isNewConversation && (
+            <p className="min-w-0 truncate text-ui text-ink-faint">{displayTitle}</p>
+          )}
 
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Reasoning Effort Toggle */}
-              <div
-                className="flex items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5 text-[11px]"
-                title="Tutor reasoning effort"
-              >
-                <span className="hidden items-center gap-1 px-2 text-slate-400 sm:inline-flex">
-                  <Cpu className="h-3 w-3" />
-                  Effort
-                </span>
-                {(['low', 'none'] as const).map((eff) => (
-                  <button
-                    key={eff}
-                    type="button"
-                    onClick={() => {
-                      setReasoningEffort(eff);
-                      if (sessionId) {
-                        void fetch('/api/lesson/session', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            action: 'set_effort',
-                            sessionId,
-                            reasoningEffort: eff,
-                          }),
-                        }).catch(() => {});
-                      }
-                    }}
-                    className={`rounded-md px-2 py-0.5 font-mono transition ${
-                      reasoningEffort === eff
-                        ? 'bg-indigo-600 text-white'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {eff}
-                  </button>
-                ))}
-              </div>
+          <button
+            type="button"
+            popoverTarget="lesson-menu"
+            aria-label="Lesson menu"
+            className="-mr-2 ml-auto grid size-10 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-raised hover:text-ink"
+          >
+            <Ellipsis aria-hidden="true" className="size-5" />
+          </button>
+          <div id="lesson-menu" popover="auto" className="lesson-menu">
+            {userEmail && (
+              <p className="truncate px-3 pt-2 pb-1.5 text-note text-ink-faint">{userEmail}</p>
+            )}
+            <button
+              type="button"
+              popoverTarget="lesson-menu"
+              popoverTargetAction="hide"
+              onClick={handleResetSession}
+              disabled={isResetting || isTutorStreaming}
+              className="lesson-menu-item"
+            >
+              Start over
+            </button>
+            <button
+              type="button"
+              popoverTarget="lesson-menu"
+              popoverTargetAction="hide"
+              onClick={() => setDrawerOpen(true)}
+              className="lesson-menu-item"
+            >
+              Diagnostics
+              {injectWidgetFault && <span className="text-note text-warn">Test fault on</span>}
+            </button>
+            <button
+              type="button"
+              popoverTarget="lesson-menu"
+              popoverTargetAction="hide"
+              onClick={() => void signOutAndPurgeDrafts()}
+              className="lesson-menu-item"
+            >
+              Sign out
+            </button>
+          </div>
 
-              {/* Model Variant Toggle */}
-              <div
-                className="flex items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5 text-xs"
-                title="LithosAI model variant (Fast vs Base)"
-              >
-                {(['fast', 'base'] as const).map((variant) => (
-                  <button
-                    key={variant}
-                    type="button"
-                    onClick={() => setModelVariant(variant)}
-                    className={`rounded-md px-2 py-0.5 font-mono transition ${
-                      modelVariant === variant
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {variant}
-                  </button>
-                ))}
-              </div>
-
-              {/* Telemetry Drawer Toggle */}
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-800"
-              >
-                <Activity className="h-3.5 w-3.5 text-indigo-400" />
-                <span>Telemetry</span>
-                <span className="rounded bg-slate-950 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                  {telemetry.length}
-                </span>
-                {injectWidgetFault && (
-                  <span className="h-2 w-2 rounded-full bg-amber-400" title="Fault injection active" />
-                )}
-              </button>
-
-              {/* Reset Session */}
-              <button
-                type="button"
-                onClick={handleResetSession}
-                disabled={isResetting || isTutorStreaming}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-50"
-              >
-                <RotateCcw className={`h-3.5 w-3.5 ${isResetting ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">Reset</span>
-              </button>
-
-              {/* User + Sign Out */}
-              {userEmail && (
-                <span className="hidden font-mono text-[11px] text-slate-400 md:inline">
-                  {userEmail}
-                </span>
-              )}
-              <a
-                href="/sign-out"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Sign out</span>
-              </a>
-            </div>
+          <div
+            role="progressbar"
+            aria-label="Lesson progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progress * 100)}
+            className="absolute inset-x-0 -bottom-px h-0.5"
+          >
+            <div
+              className="h-full bg-accent transition-[width] duration-500"
+              style={{ width: `${progress * 100}%` }}
+            />
           </div>
         </header>
 
-        {/* Mobile Sticky Segmented Tab Bar (<lg) */}
-        <div className="sticky top-0 z-20 flex shrink-0 border-b border-slate-800 bg-slate-900/95 p-1.5 lg:hidden">
-          <button
-            type="button"
-            onClick={() => setMobileTab('tutor')}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
-              mobileTab === 'tutor'
-                ? 'bg-indigo-600 text-white'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <MessageSquare className="h-3.5 w-3.5" />
-            Tutor
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileTab('stage')}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
-              mobileTab === 'stage'
-                ? 'bg-indigo-600 text-white'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            Stage ({stageSurfaces.length})
-          </button>
-        </div>
-
-        {/* Session Error Banner */}
         {sessionError && (
-          <div className="shrink-0 border-b border-rose-500/30 bg-rose-950/50 px-4 py-2 text-xs text-rose-200">
-            <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2">
-              <span>{sessionError}</span>
-              <button
-                type="button"
-                onClick={() => void loadSession()}
-                className="rounded border border-rose-400/40 px-2 py-0.5 text-xs hover:bg-rose-900/60"
-              >
-                Retry
-              </button>
-            </div>
+          <div
+            role="alert"
+            className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-b border-line px-5 py-3 text-ui"
+          >
+            <span className="text-bad">{sessionError}</span>
+            <button type="button" onClick={() => void loadSession()} className="btn-quiet">
+              Try again
+            </button>
           </div>
         )}
 
-        {/* Main 12-col Hybrid Tutor + Stage Grid (CSS-hidden on mobile so state/scroll never unmounts) */}
-        <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col lg:grid lg:grid-cols-12">
-          {/* LEFT 5 COLS: TUTOR CHAT */}
+        {/* Small screens switch between the two panes. Nothing to switch until the Stage is in use. */}
+        {hasStage && (
+          <div className="flex shrink-0 gap-6 border-b border-line px-5 lg:hidden">
+            {(['tutor', 'stage'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                aria-pressed={mobileTab === tab}
+                onClick={() => setMobileTab(tab)}
+                className="tab"
+              >
+                {tab === 'tutor' ? 'Tutor' : 'Lab'}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Panes are hidden with CSS on small screens so state and scroll never unmount. */}
+        <div
+          className={`flex min-h-0 flex-1 flex-col ${
+            hasStage ? 'lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]' : ''
+          }`}
+        >
           <section
-            aria-label="Tutor Conversation"
-            className={`${
-              mobileTab === 'tutor' ? 'flex' : 'hidden lg:flex'
-            } min-h-0 flex-1 flex-col border-slate-800 bg-slate-950 lg:col-span-5 lg:border-r`}
+            aria-label="Tutor"
+            className={`@container ${
+              !hasStage || mobileTab === 'tutor' ? 'flex' : 'hidden lg:flex'
+            } min-h-0 flex-1 flex-col`}
           >
-            <div ref={chatScrollRef} className="flex-1 space-y-4 overflow-y-auto p-4">
-              {messages.length === 0 && (
-                <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-indigo-300">
-                    <Sparkles className="h-4 w-4" />
-                    Tutor Ready · Topic 1.3 Lesson 3
+            <div
+              ref={chatScrollRef}
+              onScroll={(e) => {
+                const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
+                followChatRef.current = scrollHeight - scrollTop - clientHeight < 80;
+              }}
+              className="min-h-0 flex-1 overflow-y-auto"
+            >
+              <div className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col gap-7 px-5 py-8">
+                {isNewConversation && (
+                  <div className="my-auto py-6">
+                    <h1 className="font-display text-display text-balance">{displayTitle}</h1>
+                    <p className="mt-6 max-w-[54ch] text-lead text-ink-muted">
+                      Maya Chen wants a $640 refund. Decide what your agent may do on its own, and
+                      when it has to hand off to a person.
+                    </p>
+                    <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3">
+                      {STARTERS.map(({ label, prompt }, i) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => handleSendComposer(prompt)}
+                          disabled={!sessionId}
+                          className={i === 0 ? 'btn-primary btn-lg' : 'btn-quiet'}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-                    Ask a question below, use a quick-start prompt, or adjust the Hook Lifecycle
-                    Simulation Lab on the Stage right away.
-                  </p>
-                  <div className="mt-3 flex flex-col gap-1.5">
-                    {QUICK_START_PROMPTS.map((prompt) => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        onClick={() => handleSendComposer(prompt)}
-                        className="rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-2 text-left text-xs text-slate-200 transition hover:border-indigo-500/50 hover:bg-slate-900"
-                      >
-                        {prompt}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+                )}
 
-              {messages.map((msg) => {
-                const isUser = msg.role === 'user';
-                const textParts = (msg.parts ?? [])
-                  .filter((p): p is Extract<typeof p, { type: 'text' }> => p.type === 'text')
-                  .map((p) => p.text)
-                  .join('\n');
+                {messages.map((msg) => {
+                  const isUser = msg.role === 'user';
+                  const textParts = (msg.parts ?? [])
+                    .filter((p): p is Extract<typeof p, { type: 'text' }> => p.type === 'text')
+                    .map((p) => p.text)
+                    .join('\n');
 
-                const inlineParts = (msg.parts ?? []).filter(
-                  (p): p is Extract<typeof p, { type: 'data-a2ui' }> =>
-                    p.type === 'data-a2ui' && p.data.placement === 'inline',
-                );
+                  const inlineParts = (msg.parts ?? []).filter(
+                    (p): p is Extract<typeof p, { type: 'data-a2ui' }> =>
+                      p.type === 'data-a2ui' && p.data.placement === 'inline',
+                  );
 
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
-                  >
+                  return (
                     <div
-                      className={`max-w-[95%] rounded-2xl px-4 py-3 ${
-                        isUser
-                          ? 'bg-indigo-600/25 border border-indigo-500/40 text-slate-100'
-                          : 'w-full bg-slate-900/80 border border-slate-800 text-slate-100'
-                      }`}
+                      key={msg.id}
+                      className={isUser ? 'flex flex-col items-end gap-5' : 'flex flex-col gap-5'}
                     >
-                      <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                        <span>{isUser ? 'Learner' : 'Tutor'}</span>
-                      </div>
-
+                      <span className="sr-only">{isUser ? 'You said' : 'Tutor said'}</span>
                       {textParts &&
                         (isUser ? (
-                          <div className="whitespace-pre-wrap text-xs leading-relaxed text-slate-100">
+                          <p className="max-w-[85%] rounded-[1.125rem] bg-raised px-4 py-2.5 text-body leading-normal break-words whitespace-pre-wrap">
                             {textParts}
-                          </div>
+                          </p>
                         ) : (
                           <CitationText
                             text={textParts}
                             citations={citations}
-                            activeCitationIndex={activeCitationIndex}
-                            onActiveCitationChange={setActiveCitationIndex}
+                            onOpenCitation={handleOpenCitation}
                           />
                         ))}
 
@@ -1086,7 +1065,7 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
                         );
                         if (!liveSurface) return null;
                         return (
-                          <div key={liveSurface.surfaceId} className="mt-3">
+                          <div key={liveSurface.surfaceId} className="w-full">
                             <DynamicA2uiSurface
                               surface={liveSurface}
                               onContinueInChat={() => composerRef.current?.focus()}
@@ -1095,77 +1074,95 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
                         );
                       })}
                     </div>
+                  );
+                })}
+
+                {/* Persist inline surfaces across reloads if message.parts omitted data-a2ui */}
+                {unattachedInlineSurfaces.map((inlineSurface) => (
+                  <div key={inlineSurface.surfaceId}>
+                    <DynamicA2uiSurface
+                      surface={inlineSurface}
+                      onContinueInChat={() => composerRef.current?.focus()}
+                    />
                   </div>
-                );
-              })}
+                ))}
 
-              {/* Persist inline surfaces across reloads if message.parts omitted data-a2ui */}
-              {unattachedInlineSurfaces.map((inlineSurface) => (
-                <div key={inlineSurface.surfaceId}>
-                  <DynamicA2uiSurface
-                    surface={inlineSurface}
-                    onContinueInChat={() => composerRef.current?.focus()}
-                  />
-                </div>
-              ))}
+                {isTutorStreaming && (
+                  <p role="status" className="text-ui text-ink-faint">
+                    Tutor is replying…
+                  </p>
+                )}
 
-              {isTutorStreaming && (
-                <div className="flex items-center gap-2 text-xs text-indigo-300">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-400" />
-                  Tutor is thinking &amp; streaming...
-                </div>
-              )}
-
-              {chatError && (
-                <div className="rounded-xl border border-rose-500/40 bg-rose-950/40 p-3 text-xs text-rose-200">
-                  <div className="flex items-center gap-2 font-semibold">
-                    <AlertCircle className="h-4 w-4 text-rose-400" />
-                    Tutor stream error
+                {/* Shown in the conversation so it is visible even when the Stage is closed. */}
+                {widgetFallback && (
+                  <div role="alert" className="border-l-2 border-warn pl-4 text-ui">
+                    <p>The exercise didn’t load properly. Anything you entered is still there.</p>
+                    {widgetFallback.canRetry && (
+                      <button
+                        type="button"
+                        disabled={isTutorStreaming}
+                        onClick={handleRetryFallbackWidget}
+                        className="btn-quiet"
+                      >
+                        Try again
+                      </button>
+                    )}
+                    <details className="text-note text-ink-faint">
+                      <summary>Details</summary>
+                      <p className="mt-1 break-words">
+                        {widgetFallback.widgetKind}: {widgetFallback.reason} (retries:{' '}
+                        {widgetFallback.retriesAttempted})
+                      </p>
+                    </details>
                   </div>
-                  <p className="mt-1 text-rose-300">{chatError.message}</p>
-                </div>
-              )}
+                )}
+
+                {chatError && (
+                  <div role="alert" className="border-l-2 border-bad pl-4 text-ui">
+                    <p>The tutor didn’t finish replying. Send your message again.</p>
+                    <details className="text-note text-ink-faint">
+                      <summary>Details</summary>
+                      <p className="mt-1 break-words">{chatError.message}</p>
+                    </details>
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Composer */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 handleSendComposer();
               }}
-              className="shrink-0 border-t border-slate-800 bg-slate-900/70 p-3"
+              className="shrink-0 px-5 pt-2 pb-5"
             >
-              <div className="flex items-end gap-2">
+              <div className="mx-auto flex w-full max-w-[43.5rem] items-end gap-2 rounded-[1.625rem] border border-line bg-surface p-1.5 focus-within:border-ink-faint">
+                <label htmlFor="tutor-composer" className="sr-only">
+                  Message the tutor
+                </label>
                 <textarea
+                  id="tutor-composer"
                   ref={composerRef}
-                  rows={2}
+                  rows={1}
                   value={composerInput}
                   onChange={(e) => setComposerInput(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
+                      // Enter also confirms IME candidates; don't send half-composed text.
+                      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                       e.preventDefault();
                       handleSendComposer();
                     }
                   }}
-                  placeholder="Ask Tutor about hooks, escalation, or your simulation results..."
-                  className="min-h-[44px] flex-1 resize-none rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                  placeholder="Ask about this lesson"
+                  className="field-sizing-content max-h-48 min-h-10 w-full flex-1 resize-none bg-transparent px-3.5 py-2 text-body leading-normal text-ink outline-none placeholder:text-ink-faint"
                 />
                 {isTutorStreaming ? (
-                  <button
-                    type="button"
-                    onClick={() => stop()}
-                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-rose-500/50 bg-rose-600/20 px-3.5 text-xs font-semibold text-rose-200 hover:bg-rose-600/35"
-                  >
-                    <Square className="h-3.5 w-3.5" />
+                  <button type="button" onClick={() => stop()} className="btn-secondary">
                     Stop
                   </button>
                 ) : (
-                  <button
-                    type="submit"
-                    disabled={!composerInput.trim()}
-                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    <Send className="h-3.5 w-3.5" />
+                  <button type="submit" disabled={!composerInput.trim()} className="btn-primary">
                     Send
                   </button>
                 )}
@@ -1173,100 +1170,62 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
             </form>
           </section>
 
-          {/* RIGHT 7 COLS: PERSISTENT STAGE */}
-          <section
-            aria-label="Interactive Stage"
-            className={`${
-              mobileTab === 'stage' ? 'flex' : 'hidden lg:flex'
-            } min-h-0 flex-1 flex-col bg-slate-950/60 lg:col-span-7`}
-          >
-            {/* Stage Tab Strip & Autosave Indicator */}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/70 px-4 py-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                {stageSurfaces.length === 0 ? (
-                  <span className="text-xs font-medium text-slate-400">Stage</span>
+          {hasStage && (
+            <section
+              aria-label="Lab"
+              className={`${
+                mobileTab === 'stage' ? 'flex' : 'hidden lg:flex'
+              } min-h-0 flex-1 flex-col border-line lg:border-l`}
+            >
+              <div className="flex min-h-12 shrink-0 items-center gap-6 px-6">
+                {stageSurfaces.length === 1 ? (
+                  <h2 className="text-ui font-medium max-lg:sr-only">
+                    {stageLabel(stageSurfaces[0], stageSurfaces)}
+                  </h2>
                 ) : (
-                  stageSurfaces.map((s) => {
-                    const active = activeStageSurface?.surfaceId === s.surfaceId;
-                    return (
-                      <button
-                        key={s.surfaceId}
-                        type="button"
-                        onClick={() => setActiveStageSurfaceId(s.surfaceId)}
-                        className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-                          active
-                            ? 'bg-indigo-600/25 text-indigo-200 border border-indigo-500/50'
-                            : 'border border-transparent text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                        }`}
-                      >
-                        {s.title}
-                      </button>
-                    );
-                  })
+                  <div className="flex min-w-0 gap-6 overflow-x-auto">
+                    {stageSurfaces.map((s) => {
+                      const active = activeStageSurface?.surfaceId === s.surfaceId;
+                      return (
+                        <button
+                          key={s.surfaceId}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setActiveStageSurfaceId(s.surfaceId)}
+                          className="tab"
+                        >
+                          {stageLabel(s, stageSurfaces)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <p role="status" className="ml-auto shrink-0 text-note text-ink-faint">
+                  {saveStatus === 'saving'
+                    ? 'Saving…'
+                    : saveStatus === 'error'
+                      ? 'Not saved. Kept in this browser.'
+                      : 'Saved'}
+                </p>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-8">
+                {activeStageSurface && (
+                  <div className="mx-auto max-w-[60rem]">
+                    <DynamicA2uiSurface
+                      surface={activeStageSurface}
+                      onContinueInChat={() => {
+                        setMobileTab('tutor');
+                        composerRef.current?.focus();
+                      }}
+                    />
+                  </div>
                 )}
               </div>
-
-              {activeStageSurface && (
-                <div className="flex items-center gap-2 font-mono text-[11px] text-slate-400">
-                  <span>
-                    {saveStatus === 'saving'
-                      ? 'Saving...'
-                      : saveStatus === 'error'
-                        ? 'Save failed (local backup kept)'
-                        : `Saved rev ${activeStageSurface.revision}`}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Non-destructive Widget Fallback Banner */}
-            {widgetFallback && (
-              <div className="shrink-0 border-b border-amber-500/35 bg-amber-950/40 px-4 py-2.5 text-xs text-amber-100">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="font-semibold">
-                      Widget update fallback ({widgetFallback.widgetKind}):
-                    </span>{' '}
-                    <span className="text-amber-200">{widgetFallback.reason}</span>
-                    <span className="ml-2 font-mono text-[11px] text-amber-300/80">
-                      (retries: {widgetFallback.retriesAttempted}; existing Stage preserved)
-                    </span>
-                  </div>
-                  {widgetFallback.canRetry && (
-                    <button
-                      type="button"
-                      disabled={isTutorStreaming}
-                      onClick={handleRetryFallbackWidget}
-                      className="rounded-md border border-amber-400/40 bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-100 hover:bg-amber-500/35 disabled:opacity-50"
-                    >
-                      Retry widget
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Stage Content */}
-            <div className="flex-1 overflow-y-auto p-4">
-              {activeStageSurface ? (
-                <DynamicA2uiSurface
-                  surface={activeStageSurface}
-                  onContinueInChat={() => {
-                    setMobileTab('tutor');
-                    composerRef.current?.focus();
-                  }}
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-800 p-8 text-center text-xs text-slate-400">
-                  No active Stage widgets yet. Start a Tutor turn or reset the session to load the
-                  Hook Lifecycle Simulation Lab.
-                </div>
-              )}
-            </div>
-          </section>
+            </section>
+          )}
         </div>
 
-        {/* Telemetry Drawer */}
         <TelemetryDrawer
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
@@ -1279,6 +1238,7 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
           injectWidgetFault={injectWidgetFault}
           onChangeInjectWidgetFault={setInjectWidgetFault}
         />
+        <SourceCard citation={citations.find((c) => c.index === activeCitationIndex)} />
       </div>
     </WidgetCallbacksContext.Provider>
   );

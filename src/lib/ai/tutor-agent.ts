@@ -16,7 +16,6 @@ import {
   type DataTelemetryPayload,
   type LessonPhase,
   type PersistedSurfaceDTO,
-  type ReasoningEffort,
   type SurfaceProjection,
   type TutorRequestBody,
   type TutorUIMessage,
@@ -51,11 +50,11 @@ import {
   LESSON_SCENARIO_SUMMARY,
   normalizeSimulationConfig,
 } from '@/lib/lesson/lesson-1-3-blueprint';
-import { searchDocs } from '@/lib/pinecone/client';
+import { searchOfficialDocs } from '@/lib/testing/adapters';
 import {
+  LITHOSAI_TOOL_CHOICE,
   createLithosChatModel,
   getLithosProviderOptions,
-  type LithosModelVariant,
 } from './lithosai';
 
 const SIM_SURFACE_ID = 'sim_ex1_hook_lifecycle';
@@ -339,7 +338,7 @@ function inspectProseCitations(text: string, validIndices: Set<number>) {
 
 export interface RunTutorTurnParams {
   sessionId: string;
-  userId: string;
+  learnerId: string;
   turnId: string;
   requestBody: TutorRequestBody;
   abortSignal?: AbortSignal;
@@ -349,17 +348,14 @@ export interface RunTutorTurnParams {
 export async function runTutorTurn(
   params: RunTutorTurnParams
 ): Promise<ReadableStream<UIMessageChunk>> {
-  const { sessionId, userId, turnId, requestBody, abortSignal, requestStartMs } = params;
+  const { sessionId, learnerId, turnId, requestBody, abortSignal, requestStartMs } = params;
 
-  const bundle = await loadSessionBundle(sessionId, userId);
+  const bundle = await loadSessionBundle(sessionId, learnerId);
   if (!bundle) {
     await releaseTurnLockOnly(sessionId, turnId);
     throw new Error('Session not found for learner');
   }
 
-  const reasoningEffort: ReasoningEffort =
-    requestBody.reasoningEffort ?? bundle.session.reasoningEffort ?? 'low';
-  const modelVariant: LithosModelVariant = requestBody.modelVariant ?? 'base';
   const region = process.env.VERCEL_REGION || 'local';
 
   // Sanitize incoming UI messages before persisting or forwarding
@@ -416,10 +412,7 @@ export async function runTutorTurn(
     }
   }
 
-  const { model, modelId, traceCapture } = createLithosChatModel({
-    variant: modelVariant,
-    reasoningEffort,
-  });
+  const { model, modelId, traceCapture } = createLithosChatModel();
 
   const releaseOnce = async (
     messagesToSave: UIMessage[] | null,
@@ -469,7 +462,6 @@ export async function runTutorTurn(
           turnId,
           phase: nextPhase,
           modelId,
-          reasoningEffort,
           ttfcMs: firstContentMs !== null ? Math.round(firstContentMs - requestStartMs) : null,
           ttfpMs: firstA2uiMs !== null ? Math.round(firstA2uiMs - requestStartMs) : null,
           totalMs: Math.round(performance.now() - requestStartMs),
@@ -945,7 +937,7 @@ export async function runTutorTurn(
             topK: z.number().int().min(1).max(8).default(5),
           }),
           execute: async (input) => {
-            const searchRes = await searchDocs({
+            const searchRes = await searchOfficialDocs({
               query: input.query,
               examDomain: input.examDomain,
               productArea: input.productArea,
@@ -1009,10 +1001,11 @@ export async function runTutorTurn(
         system: systemPrompt,
         messages: modelMessages,
         tools,
+        toolChoice: LITHOSAI_TOOL_CHOICE,
         maxOutputTokens: 4096,
         stopWhen: stepCountIs(5),
         abortSignal: turnAbort.signal,
-        providerOptions: getLithosProviderOptions(reasoningEffort),
+        providerOptions: getLithosProviderOptions(),
       });
 
       try {
@@ -1152,7 +1145,6 @@ export async function runTutorTurn(
           turnId,
           phase: nextPhase,
           modelId,
-          reasoningEffort,
           ttfcMs,
           ttfpMs,
           totalMs,

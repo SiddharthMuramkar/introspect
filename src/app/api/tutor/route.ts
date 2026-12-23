@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { createUIMessageStreamResponse } from 'ai';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireLearner } from '@/lib/auth/session';
+import { resolveAuthenticatedLearner } from '@/lib/auth/session';
 import type { TutorRequestBody } from '@/lib/contracts';
 import { runTutorTurn } from '@/lib/ai/tutor-agent';
 import {
@@ -13,7 +13,7 @@ import {
 } from '@/lib/db/store';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 150;
 
 const WidgetActionEventSchema = z.object({
   name: z.string().min(1).max(120),
@@ -36,12 +36,14 @@ const SurfaceProjectionSchema = z.object({
   summary: z.record(z.string(), z.unknown()),
 });
 
+/**
+ * Zod strips unknown properties (including any legacy reasoningEffort/modelVariant keys)
+ * so Tutor inference remains permanently locked to LithosAI Base 1214 / max / auto (ADR-0006).
+ */
 const TutorRequestSchema = z.object({
   sessionId: z.string().min(1).max(120),
   messages: z.array(z.any()).default([]),
   submissionId: z.string().min(1).max(120).optional(),
-  reasoningEffort: z.enum(['low', 'none']).optional(),
-  modelVariant: z.enum(['base', 'fast']).optional(),
   widgetEvent: WidgetActionEventSchema.optional(),
   surfaceProjections: z.array(SurfaceProjectionSchema).optional(),
   injectWidgetFault: z.enum(['retry_then_succeed', 'force_fallback']).optional(),
@@ -49,7 +51,7 @@ const TutorRequestSchema = z.object({
 
 export async function POST(request: Request) {
   const requestStartMs = performance.now();
-  const learner = await requireLearner(request);
+  const learner = await resolveAuthenticatedLearner(request);
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -71,7 +73,7 @@ export async function POST(request: Request) {
 
   const body = parsed.data as TutorRequestBody;
 
-  const session = await getSessionForUser(body.sessionId, learner.userId);
+  const session = await getSessionForUser(body.sessionId, learner.learnerId);
   if (!session) {
     return NextResponse.json({ error: 'Session not found' }, { status: 404 });
   }
@@ -93,7 +95,7 @@ export async function POST(request: Request) {
   }
 
   const turnId = `turn_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
-  const locked = await acquireTurnLock(body.sessionId, learner.userId, turnId);
+  const locked = await acquireTurnLock(body.sessionId, learner.learnerId, turnId);
   if (!locked) {
     return NextResponse.json(
       {
@@ -107,7 +109,7 @@ export async function POST(request: Request) {
   try {
     const stream = await runTutorTurn({
       sessionId: body.sessionId,
-      userId: learner.userId,
+      learnerId: learner.learnerId,
       turnId,
       requestBody: body,
       abortSignal: request.signal,

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireLearner } from '@/lib/auth/session';
+import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import { getServerClock } from '@/lib/testing/adapters';
 import type {
   ConceptCheckGradingResult,
   RpcResponse,
@@ -36,7 +37,7 @@ const RpcRequestSchema = z.object({
 
 export async function POST(request: Request) {
   const t0 = performance.now();
-  const learner = await requireLearner(request);
+  const learner = await resolveAuthenticatedLearner(request);
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
   const { sessionId, surfaceId, submissionId, fn, args } = parsed.data;
   const region = process.env.VERCEL_REGION || 'local';
 
-  const session = await getSessionForUser(sessionId, learner.userId);
+  const session = await getSessionForUser(sessionId, learner.learnerId);
   if (!session) {
     return NextResponse.json({ error: 'Session not found' }, { status: 404 });
   }
@@ -168,7 +169,7 @@ export async function POST(request: Request) {
         correctOptionId: secrets.correctOptionId,
         rationale: secrets.rationale,
         citationIndices,
-        scoredAt: new Date().toISOString(),
+        scoredAt: getServerClock().now().toISOString(),
       };
 
       result = gradingResult;

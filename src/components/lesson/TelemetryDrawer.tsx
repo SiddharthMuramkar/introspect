@@ -1,8 +1,11 @@
 'use client';
 
-import React from 'react';
-import { Activity, BookMarked, Bug, Layers, X } from 'lucide-react';
-import type { CitationRecord, PersistedSurfaceDTO, TelemetryEntry } from '@/lib/contracts';
+import { type ReactNode, useEffect, useRef } from 'react';
+import type {
+  CitationRecord,
+  PersistedSurfaceDTO,
+  TelemetryEntry,
+} from '@/lib/contracts';
 
 export interface TelemetryDrawerProps {
   open: boolean;
@@ -29,6 +32,68 @@ function fmtRatio(val: number | null | undefined): string {
   return `${Math.round(val * 100)}%`;
 }
 
+function Metric({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="text-ink-faint">{name}</dt>
+      <dd className="tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
+function TurnDetails({ entry }: { entry: TelemetryEntry }) {
+  return (
+    <details>
+      <summary className="py-2.5 marker:text-ink-faint">
+        <span className="inline-grid w-[calc(100%-1.5rem)] grid-cols-[minmax(0,1fr)_auto] gap-x-4 align-top">
+          <span className="break-words">{entry.eventType}</span>
+          <span className="tabular-nums">{fmtMs(entry.totalMs ?? entry.rpcMs)}</span>
+          <span className="col-span-2 text-note break-words text-ink-faint">
+            {entry.modelId ?? 'rpc'}
+          </span>
+        </span>
+      </summary>
+      <dl className="grid grid-cols-1 gap-x-10 gap-y-1 pb-4 pl-5 text-note sm:grid-cols-2">
+        <Metric name="First content">{fmtMs(entry.ttfcMs)}</Metric>
+        <Metric name="First prose">{fmtMs(entry.ttfpMs)}</Metric>
+        <Metric name="Total">{fmtMs(entry.totalMs)}</Metric>
+        <Metric name="Server overhead">{fmtMs(entry.serverOverheadMs)}</Metric>
+        <Metric name="Pinecone">{fmtMs(entry.pineconeMs)}</Metric>
+        <Metric name="RPC">{fmtMs(entry.rpcMs)}</Metric>
+        <Metric name="Tokens in">{entry.promptTokens ?? '—'}</Metric>
+        <Metric name="Tokens out">{entry.completionTokens ?? '—'}</Metric>
+        <Metric name="Tokens cached">
+          {entry.cachedTokens ?? '—'} ({fmtRatio(entry.prefixCacheRatio)})
+        </Metric>
+        {entry.widgetValid !== null && entry.widgetValid !== undefined && (
+          <Metric name="Widget valid">
+            <span className={entry.widgetValid ? 'text-ok' : 'text-bad'}>
+              {entry.widgetValid ? 'Yes' : 'No'}
+            </span>
+          </Metric>
+        )}
+        {entry.widgetRetried && (
+          <Metric name="Widget retried">
+            <span className="text-warn">Yes</span>
+          </Metric>
+        )}
+        {entry.fallbackUsed && (
+          <Metric name="Fell back to chat">
+            <span className="text-bad">Yes</span>
+          </Metric>
+        )}
+        {entry.traceresponse && (
+          <div className="flex gap-3 sm:col-span-2">
+            <dt className="text-ink-faint">Trace</dt>
+            <dd className="min-w-0 font-mono break-all">{entry.traceresponse}</dd>
+          </div>
+        )}
+      </dl>
+    </details>
+  );
+}
+
+/** Read-only diagnostics drawer (zero model or reasoning-effort controls). */
 export function TelemetryDrawer({
   open,
   onClose,
@@ -41,212 +106,170 @@ export function TelemetryDrawer({
   injectWidgetFault,
   onChangeInjectWidgetFault,
 }: TelemetryDrawerProps) {
-  if (!open) return null;
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || dialog.open === open) return;
+    if (open) {
+      document.activeElement?.closest<HTMLElement>('[popover]')?.hidePopover();
+      dialog.showModal();
+    } else {
+      dialog.close();
+    }
+  }, [open]);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs">
-      <div
-        className="flex h-full w-full max-w-xl flex-col border-l border-slate-800 bg-slate-950 text-slate-100 shadow-2xl"
-        role="dialog"
-        aria-label="Prototype Telemetry & A2UI Inspector"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
-          <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Activity className="h-4 w-4 text-indigo-400" />
-              Telemetry &amp; A2UI Inspector
-            </div>
-            <div className="mt-0.5 font-mono text-[11px] text-slate-400">
-              session={sessionId.slice(0, 12)} · region={region}
-              {preloadPineconeMs !== undefined ? ` · preload=${fmtMs(preloadPineconeMs)}` : ''}
-            </div>
+    <dialog
+      ref={dialogRef}
+      closedby="any"
+      onClose={onClose}
+      aria-labelledby="diagnostics-title"
+      className="side-panel"
+    >
+      {open && (
+        <>
+          <div className="sticky top-0 flex items-center justify-between gap-5 border-b border-line bg-canvas px-5 py-3">
+            <h1 id="diagnostics-title" className="text-lead font-medium">
+              Diagnostics
+            </h1>
+            <form method="dialog">
+              <button type="submit" className="btn-quiet">
+                Close
+              </button>
+            </form>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close telemetry drawer"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
 
-        {/* Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs">
-          {/* Fault Injection Debug Toggle */}
-          <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-semibold text-slate-200">
-                <Bug className="h-3.5 w-3.5 text-amber-400" />
-                Widget Fault Injection (Test Only)
+          <div className="space-y-10 px-5 py-6 text-ui">
+            <section aria-labelledby="diagnostics-fault-section">
+              <h2 id="diagnostics-fault-section" className="font-medium">
+                Widget resilience
+              </h2>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                <div className="max-w-[19rem]">
+                  <label htmlFor="diagnostics-fault">Break the next widget</label>
+                  <p id="diagnostics-fault-help" className="text-note text-ink-faint">
+                    For testing. The server rejects it, so you can check that the lesson recovers.
+                  </p>
+                </div>
+                <select
+                  id="diagnostics-fault"
+                  aria-describedby="diagnostics-fault-help"
+                  value={injectWidgetFault ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    onChangeInjectWidgetFault(
+                      v === 'retry_then_succeed' || v === 'force_fallback' ? v : null,
+                    );
+                  }}
+                  className="field"
+                >
+                  <option value="">Off</option>
+                  <option value="retry_then_succeed">Once, then recover</option>
+                  <option value="force_fallback">Every time</option>
+                </select>
               </div>
-              <select
-                value={injectWidgetFault ?? ''}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  onChangeInjectWidgetFault(
-                    v === 'retry_then_succeed' || v === 'force_fallback' ? v : null,
-                  );
-                }}
-                className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-200"
-              >
-                <option value="">None (normal)</option>
-                <option value="retry_then_succeed">retry_then_succeed</option>
-                <option value="force_fallback">force_fallback</option>
-              </select>
-            </div>
-            <p className="mt-1 text-[11px] text-slate-400">
-              Injects server-side A2UI validation failure on the next Tutor turn to verify
-              auto-repair and non-destructive fallback.
-            </p>
-          </section>
+            </section>
 
-          {/* Active Surfaces */}
-          <section>
-            <div className="mb-2 flex items-center gap-2 font-semibold uppercase tracking-wider text-slate-400">
-              <Layers className="h-3.5 w-3.5 text-indigo-400" />
-              Active A2UI Surfaces ({surfaces.length})
-            </div>
-            {surfaces.length === 0 ? (
-              <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 text-slate-500">
-                No surfaces registered yet.
-              </div>
-            ) : (
-              <div className="overflow-hidden rounded-lg border border-slate-800">
-                <table className="w-full text-left font-mono text-[11px]">
-                  <thead className="bg-slate-900 text-slate-400">
-                    <tr>
-                      <th className="px-3 py-2">Surface ID</th>
-                      <th className="px-3 py-2">Placement</th>
-                      <th className="px-3 py-2">Widget</th>
-                      <th className="px-3 py-2 text-right">Rev</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/80 bg-slate-950">
-                    {surfaces.map((s) => (
-                      <tr key={s.surfaceId}>
-                        <td className="px-3 py-2 text-slate-200">{s.surfaceId}</td>
-                        <td className="px-3 py-2 text-cyan-300">{s.placement}</td>
-                        <td className="px-3 py-2 text-indigo-300">{s.widgetKind}</td>
-                        <td className="px-3 py-2 text-right text-slate-300">{s.revision}</td>
+            <section aria-labelledby="diagnostics-widgets">
+              <h2 id="diagnostics-widgets" className="font-medium">
+                Open widgets
+              </h2>
+              {surfaces.length === 0 ? (
+                <p className="mt-2 text-ink-faint">None yet.</p>
+              ) : (
+                <div
+                  role="region"
+                  aria-labelledby="diagnostics-widgets"
+                  tabIndex={0}
+                  className="mt-2 overflow-x-auto"
+                >
+                  <table className="w-full text-left text-note whitespace-nowrap">
+                    <thead className="text-ink-faint">
+                      <tr>
+                        <th scope="col" className="py-1.5 pr-5 font-normal">
+                          ID
+                        </th>
+                        <th scope="col" className="py-1.5 pr-5 font-normal">
+                          Place
+                        </th>
+                        <th scope="col" className="py-1.5 pr-5 font-normal">
+                          Kind
+                        </th>
+                        <th scope="col" className="py-1.5 text-right font-normal">
+                          Revision
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+                    </thead>
+                    <tbody className="divide-y divide-line border-t border-line">
+                      {surfaces.map((s) => (
+                        <tr key={s.surfaceId}>
+                          <td className="py-2 pr-5 font-mono">{s.surfaceId}</td>
+                          <td className="py-2 pr-5">{s.placement}</td>
+                          <td className="py-2 pr-5">{s.widgetKind}</td>
+                          <td className="py-2 text-right tabular-nums">{s.revision}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
 
-          {/* Citations Index */}
-          <section>
-            <div className="mb-2 flex items-center gap-2 font-semibold uppercase tracking-wider text-slate-400">
-              <BookMarked className="h-3.5 w-3.5 text-emerald-400" />
-              Citation Index ({citations.length})
-            </div>
-            {citations.length === 0 ? (
-              <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 text-slate-500">
-                No citations loaded yet.
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                {citations.map((c) => (
-                  <div
-                    key={`${c.index}-${c.chunkId}`}
-                    className="rounded-lg border border-slate-800 bg-slate-900/50 p-2.5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-semibold text-indigo-300">
-                          [{c.index}]
-                        </span>
-                        <span className="font-medium text-slate-200">{c.docTitle}</span>
-                      </div>
-                      <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
-                        {c.scopeStatus} · {c.sourceStage}
+            <section aria-labelledby="diagnostics-sources">
+              <h2 id="diagnostics-sources" className="font-medium">
+                Sources
+              </h2>
+              {citations.length === 0 ? (
+                <p className="mt-2 text-ink-faint">None yet.</p>
+              ) : (
+                <ul className="mt-3 space-y-3">
+                  {citations.map((c) => (
+                    <li key={`${c.index}-${c.chunkId}`} className="flex gap-3">
+                      <span className="w-6 shrink-0 text-right text-ink-faint tabular-nums">
+                        {c.index}
                       </span>
-                    </div>
-                    <div className="mt-1 font-mono text-[11px] text-slate-400">
-                      {c.headingPath}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Per-turn Latency & Token Metrics */}
-          <section>
-            <div className="mb-2 font-semibold uppercase tracking-wider text-slate-400">
-              Turn &amp; RPC Metrics ({telemetry.length})
-            </div>
-            {telemetry.length === 0 ? (
-              <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 text-slate-500">
-                No telemetry events recorded yet.
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {[...telemetry].reverse().map((entry, idx) => (
-                  <div
-                    key={entry.id ?? `${entry.eventType}-${idx}`}
-                    className="rounded-lg border border-slate-800 bg-slate-900/60 p-3 font-mono text-[11px]"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-indigo-300">{entry.eventType}</span>
-                      <span className="text-slate-400">
-                        {entry.modelId ?? 'rpc'}
-                        {entry.reasoningEffort ? ` (${entry.reasoningEffort})` : ''}
-                      </span>
-                    </div>
-
-                    <div className="mt-2 grid grid-cols-3 gap-2 text-[10px] text-slate-300">
-                      <div>TTFC: {fmtMs(entry.ttfcMs)}</div>
-                      <div>TTFP: {fmtMs(entry.ttfpMs)}</div>
-                      <div>Total: {fmtMs(entry.totalMs)}</div>
-                      <div>Overhead: {fmtMs(entry.serverOverheadMs)}</div>
-                      <div>Pinecone: {fmtMs(entry.pineconeMs)}</div>
-                      <div>RPC: {fmtMs(entry.rpcMs)}</div>
-                      <div>In tok: {entry.promptTokens ?? '—'}</div>
-                      <div>Out tok: {entry.completionTokens ?? '—'}</div>
-                      <div>
-                        Cached: {entry.cachedTokens ?? '—'} ({fmtRatio(entry.prefixCacheRatio)})
+                      <div className="min-w-0 break-words">
+                        <p>{c.docTitle}</p>
+                        <p className="text-note text-ink-faint">{c.headingPath}</p>
+                        <p className="text-note text-ink-faint">
+                          {c.scopeStatus}, from {c.sourceStage}
+                        </p>
                       </div>
-                    </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
-                    {(entry.widgetValid !== undefined ||
-                      entry.widgetRetried ||
-                      entry.fallbackUsed ||
-                      entry.traceresponse) && (
-                      <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-800 pt-1.5 text-[10px] text-slate-400">
-                        {entry.widgetValid !== null && entry.widgetValid !== undefined && (
-                          <span
-                            className={
-                              entry.widgetValid ? 'text-emerald-300' : 'text-rose-300'
-                            }
-                          >
-                            widgetValid={String(entry.widgetValid)}
-                          </span>
-                        )}
-                        {entry.widgetRetried && (
-                          <span className="text-amber-300">retried=true</span>
-                        )}
-                        {entry.fallbackUsed && (
-                          <span className="text-rose-300">fallback=true</span>
-                        )}
-                        {entry.traceresponse && (
-                          <span className="truncate text-slate-500">
-                            trace={entry.traceresponse}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      </div>
-    </div>
+            <section aria-labelledby="diagnostics-turns">
+              <h2 id="diagnostics-turns" className="font-medium">
+                Turns and calls
+              </h2>
+              {telemetry.length === 0 ? (
+                <p className="mt-2 text-ink-faint">None yet.</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-line border-y border-line">
+                  {telemetry
+                    .map((entry, i) => (
+                      <li key={entry.id ?? `${entry.eventType}-${i}`}>
+                        <TurnDetails entry={entry} />
+                      </li>
+                    ))
+                    .reverse()}
+                </ul>
+              )}
+            </section>
+
+            <p className="text-note break-words text-ink-faint">
+              Session <span className="font-mono break-all">{sessionId}</span>, region {region}
+              {preloadPineconeMs !== undefined
+                ? `, sources loaded in ${fmtMs(preloadPineconeMs)}`
+                : ''}
+            </p>
+          </div>
+        </>
+      )}
+    </dialog>
   );
 }
