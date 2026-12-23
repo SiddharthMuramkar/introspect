@@ -9,7 +9,7 @@ const TEST_DB_URL =
 
 export default defineConfig({
   testDir: './tests/e2e',
-  outputDir: '/tmp/introspect-playwright-results',
+  outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR || '/tmp/introspect-playwright-results',
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
