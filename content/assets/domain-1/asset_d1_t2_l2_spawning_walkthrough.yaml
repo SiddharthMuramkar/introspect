@@ -1,0 +1,95 @@
+asset_id: asset_d1_t2_l2_spawning_walkthrough
+lesson_id: topic-1-2-lesson-2
+widget_kind: scenario_walkthrough
+title: "Debugging Subagent Context Passing & Parallel Dispatch"
+subtitle: "Fix silent context loss and slow sequential execution in Solara Energy's compliance workflow"
+task_statement_ids:
+  - "1.3"
+  - "1.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >
+  Walk through both stages carefully: Stage 1 highlights explicit context passing across
+  isolated subagent windows, and Stage 2 shows single-turn parallel Task fan-out.
+stages:
+  - stage_id: stage_1_context_loss
+    title: "Stage 1: Missing Scope Exclusion in Subagent Output"
+    prompt_markdown: >
+      In turn 1, a Solara Energy analyst tells the coordinator: "Compare solar interconnection
+      tariffs in Oregon and Nevada, and exclude residential rooftop programs under 50 kW."
+      The coordinator spawns `tariff_researcher` with the prompt "Compare solar interconnection
+      tariffs in Oregon and Nevada." The subagent returns mostly residential rooftop rules.
+      What caused this and how do you fix it?
+    context_note: "Subagents start with an isolated context window."
+    choices:
+      - choice_id: choice_explicit_payload
+        label: "Pass the full curated brief—including the >50 kW exclusion and required fields—explicitly in the Task prompt"
+        summary: "Treat every Task invocation as self-contained with explicit scope and exclusions."
+        consequence_markdown: >
+          Because subagents do not inherit the coordinator's prior chat turns automatically,
+          passing an explicit structured brief guarantees `tariff_researcher` honors the
+          commercial-only (>50 kW) filter on its first pass.
+        tradeoff_note: "Low token overhead and eliminates implicit-history assumptions."
+        risk_level: low
+        next_stage_id: stage_2_parallelism
+      - choice_id: choice_enable_inherit_flag
+        label: "Set `inheritParentConversation: true` inside AgentDefinition so subagents read parent turns"
+        summary: "Rely on an automatic parent-history inheritance toggle."
+        consequence_markdown: >
+          `AgentDefinition` does not expose an automatic `inheritParentConversation` flag;
+          subagent isolation is intentional so workers stay focused on curated task inputs.
+        tradeoff_note: "Relies on a non-existent SDK option and leaves the defect unresolved."
+        risk_level: high
+        next_stage_id: stage_2_parallelism
+      - choice_id: choice_paste_entire_transcript
+        label: "Dump the coordinator's entire multi-hour raw transcript verbatim into every subagent call"
+        summary: "Forward every historical message and tool log into every worker."
+        consequence_markdown: >
+          Forwarding bloated unrelated conversation history wastes subagent context budget and
+          dilutes attention away from the immediate tariff comparison brief.
+        tradeoff_note: "Better to curate a concise explicit context packet than forward noise."
+        risk_level: medium
+        next_stage_id: stage_2_parallelism
+
+  - stage_id: stage_2_parallelism
+    title: "Stage 2: Cutting Latency Across Independent Regional Queries"
+    prompt_markdown: >
+      The coordinator must gather independent tariff filings from Oregon, Nevada, and Arizona
+      before synthesizing a comparison table. Currently it spawns one `tariff_researcher`
+      subagent, waits for its result, then spawns the second, then the third—taking 90 seconds.
+      How should the coordinator dispatch these three independent investigations?
+    context_note: "The three state lookups share no intermediate dependencies."
+    choices:
+      - choice_id: choice_parallel_single_turn
+        label: "Emit three Task tool calls in a single coordinator turn with state-specific explicit briefs"
+        summary: "Run Oregon, Nevada, and Arizona subagents concurrently, then synthesize once all return."
+        consequence_markdown: >
+          Emitting all three independent `Task` invocations in the same coordinator turn runs
+          them in parallel, cutting wall-clock latency by roughly two-thirds while keeping
+          each state's raw retrieval isolated from the others.
+        tradeoff_note: "Ideal concurrency pattern when branches are independent."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: choice_chain_subagents
+        label: "Have Oregon's subagent spawn Nevada's subagent, which then spawns Arizona's subagent"
+        summary: "Delegate state sequencing linearly across nested workers."
+        consequence_markdown: >
+          Chaining subagents sequentially keeps full 90-second latency, violates hub-and-spoke
+          control, and compounds failure propagation if Nevada errors out.
+        tradeoff_note: "Adds complexity without any speed or reliability gain."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_single_subagent_all
+        label: "Assign all three states to one subagent sequentially to avoid parallel Task calls"
+        summary: "Combine all three states into a single worker context."
+        consequence_markdown: >
+          A single worker still fetches filings serially and packs three jurisdictions' raw
+          documents into one context window, raising both latency and cross-state confusion.
+        tradeoff_note: "Misses both the speed and isolation advantages of parallel subagents."
+        risk_level: medium
+        next_stage_id: null

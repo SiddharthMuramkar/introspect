@@ -1,0 +1,88 @@
+lesson_id: topic-1-4-lesson-1
+topic_id: topic-1-4
+title: "Topic 1.4 · Lesson 1: Task Decomposition: Prompt Chaining vs. Dynamic Planning vs. Subagents"
+slug: topic-1-4-lesson-1-task-decomposition-strategies
+display_order: 1
+is_lab: false
+learning_goal: >
+  Select the simplest effective task decomposition pattern—single-turn prompt, deterministic
+  prompt chaining with programmatic gates, dynamic adaptive decomposition, or multi-agent
+  delegation—based on workflow predictability, verification requirements, and blast radius.
+summary: >
+  Covers Task Statement 1.6: matching orchestration complexity to problem structure, inserting
+  deterministic code gates between chained stages, recognizing when open-ended exploration
+  demands dynamic decomposition, and avoiding unnecessary multi-agent over-engineering.
+task_statement_ids:
+  - "1.6"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_oauth_billing_cloud
+    guidance: >
+      Evaluate orchestration patterns by predictability, latency, verification needs, and
+      context hygiene rather than cloud billing arithmetic or infrastructure pricing formulas.
+
+widget_asset_ids:
+  - asset_d1_t4_l1_decomp_walkthrough
+  - asset_d1_t4_l1_pattern_check
+
+teaching_beats:
+  - beat_id: beat_1_predictability_spectrum
+    title: "Starting With the Simplest Effective Pattern"
+    target_concept: >
+      Following Anthropic's agent-engineering principle: only add chaining, autonomous loops,
+      or multi-agent subagents when simpler approaches measurably fall short on accuracy,
+      verification, or context isolation.
+    exam_traps:
+      - "Defaulting to a multi-agent coordinator for a single predictable classification prompt"
+    check_goal: "Learner rejects unnecessary multi-agent complexity when simpler patterns suffice."
+    asset_ids:
+      - asset_d1_t4_l1_pattern_check
+
+  - beat_id: beat_2_prompt_chaining_gates
+    title: "Deterministic Prompt Chaining With Code Gates"
+    target_concept: >
+      Decomposing predictable multi-step pipelines (such as extract -> validate -> format)
+      into fixed sequential model calls separated by deterministic programmatic assertions
+      that catch defects before downstream stages execute.
+    exam_traps:
+      - "Using an open-ended autonomous loop for a fixed 3-step document normalization pipeline"
+    check_goal: "Learner picks prompt chaining with deterministic gates for Cascadia's nightly tariff ETL."
+    asset_ids:
+      - asset_d1_t4_l1_decomp_walkthrough
+
+  - beat_id: beat_3_dynamic_decomposition
+    title: "Dynamic Adaptive Decomposition for Open-Ended Work"
+    target_concept: >
+      Using dynamic agentic decomposition when subsequent steps cannot be predicted up front
+      and depend directly on runtime evidence—such as diagnosing an unfamiliar distributed
+      latency regression or refactoring an undocumented legacy module.
+    exam_traps:
+      - "Forcing an unpredictable debugging investigation into a rigid 3-step static prompt chain"
+    check_goal: "Learner selects dynamic adaptive decomposition for open-ended incident diagnosis."
+    asset_ids:
+      - asset_d1_t4_l1_decomp_walkthrough
+      - asset_d1_t4_l1_pattern_check
+
+  - beat_id: beat_4_when_to_add_subagents
+    title: "Combining Outer Determinism With Scoped Parallel Subagents"
+    target_concept: >
+      Escalating to multi-agent subagents when work naturally splits into independent
+      high-context branches that benefit from parallel execution and isolated context windows,
+      while keeping outer verification gates deterministic.
+    exam_traps:
+      - "Spawning subagents sequentially for tiny tightly coupled steps that share one context"
+    check_goal: "Learner distinguishes when multi-agent parallelism outperforms a single loop."
+    asset_ids:
+      - asset_d1_t4_l1_pattern_check
