@@ -144,10 +144,15 @@ describe('Weekly Upstream Drift Monitor against real Postgres (0003_content_rele
       OFFICIAL_LLMS_TXT_MANIFESTS.map((m) => m.url).sort()
     );
 
-    const manifestNonPdfSlugs = CURATED_CORPUS_MANIFEST.filter((e) => e.kind !== 'exam_guide_pdf')
-      .map((e) => e.docSlug)
-      .sort();
-    expect(baselines.officialUrls.map((u) => u.docSlug).sort()).toEqual(manifestNonPdfSlugs);
+    const expectedSources = CURATED_CORPUS_MANIFEST.filter((entry) => entry.kind !== 'exam_guide_pdf')
+      .map(({ docSlug, sourceUrl, canonicalUrl, sourcePortal }) =>
+        ({ docSlug, sourceUrl, canonicalUrl, sourcePortal }))
+      .sort((a, b) => a.docSlug.localeCompare(b.docSlug));
+    const trackedSources = baselines.officialUrls
+      .map(({ docSlug, sourceUrl, canonicalUrl, sourcePortal }) =>
+        ({ docSlug, sourceUrl, canonicalUrl, sourcePortal }))
+      .sort((a, b) => a.docSlug.localeCompare(b.docSlug));
+    expect(trackedSources).toEqual(expectedSources);
     expect(baselines.examGuidePdf.docSlug).toBe('exam-guide/ccar-f-v1.2');
     expect(baselines.examGuidePdf.url).toBe(EXAM_GUIDE_V1_2_PDF_URL);
 
