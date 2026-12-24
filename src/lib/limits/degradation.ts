@@ -237,23 +237,43 @@ export async function executeWithNeonFailClosed<T>(
 // WorkOS Auth Degradation (Existing Valid Sessions Continue; Sign-In/Renewal -> 503)
 // ============================================================================
 
-export function isWorkOsOutageError(err: unknown): boolean {
-  if (!err) return false;
-  if (typeof err === 'object') {
-    const rec = err as { status?: unknown; statusCode?: unknown; code?: unknown };
-    if (typeof rec.status === 'number' && (rec.status >= 500 || rec.status === 429)) return true;
-    if (typeof rec.statusCode === 'number' && (rec.statusCode >= 500 || rec.statusCode === 429)) {
-      return true;
+export function getWorkOsErrorStatus(error: unknown): number | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const { status, statusCode } = error as { status?: unknown; statusCode?: unknown };
+  return [status, statusCode].find(
+    (value): value is number => typeof value === 'number' && value >= 400 && value <= 599
+  );
+}
+
+export function isWorkOsOutageError(error: unknown): boolean {
+  const visited = new Set<object>();
+  while (error && typeof error === 'object' && !visited.has(error)) {
+    visited.add(error);
+
+    const status = getWorkOsErrorStatus(error);
+    if (status !== undefined) {
+      return status === 408 || status === 429 || status >= 500;
     }
+
+    const { code, cause, name, message } = error as {
+      code?: unknown;
+      cause?: unknown;
+      name?: unknown;
+      message?: unknown;
+    };
     if (
-      typeof rec.code === 'string' &&
-      /ECONNRESET|ETIMEDOUT|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|UND_ERR/i.test(rec.code)
+      name === 'TimeoutError' ||
+      (typeof code === 'string' &&
+        /^(ECONNRESET|ETIMEDOUT|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|UND_ERR_[A-Z_]+)$/i.test(code))
     ) {
       return true;
     }
+    if (!cause && typeof message === 'string' && /^(fetch failed|network error)$/i.test(message)) {
+      return true;
+    }
+    error = cause;
   }
-  const msg = err instanceof Error ? err.message : String(err);
-  return /workos|jwks|authkit|503|502|504|500|fetch failed|timeout|unavailable/i.test(msg);
+  return false;
 }
 
 export interface WorkOsOutagePayload {
@@ -261,6 +281,23 @@ export interface WorkOsOutagePayload {
   code: 'AUTH_PROVIDER_UNAVAILABLE';
   degradationMode: 'auth_provider_unavailable';
   retryAfterSeconds: number;
+}
+
+type WorkOsFlow = 'existing_session' | 'sign_in' | 'session_renewal';
+
+export function buildWorkOsOutagePayload(
+  flow: WorkOsFlow,
+  retryAfterSeconds = 30
+): WorkOsOutagePayload {
+  return {
+    error:
+      flow === 'sign_in'
+        ? 'Sign-in is temporarily unavailable while our authentication provider recovers. Please try again shortly.'
+        : 'Session renewal is temporarily unavailable while our authentication provider recovers. Please try again shortly.',
+    code: 'AUTH_PROVIDER_UNAVAILABLE',
+    degradationMode: 'auth_provider_unavailable',
+    retryAfterSeconds,
+  };
 }
 
 export type WorkOsDegradationResult<TSession> =
@@ -284,21 +321,12 @@ export type WorkOsDegradationResult<TSession> =
  *   return a clean `503 auth_provider_unavailable` temporary error rather than a 500 crash.
  */
 export async function evaluateWorkOsWithDegradation<TSession>(params: {
-  flow: 'existing_session' | 'sign_in' | 'session_renewal';
+  flow: WorkOsFlow;
   verifyExistingSession?: () => Promise<TSession | null>;
   callWorkOsProvider: () => Promise<TSession | null>;
   retryAfterSeconds?: number;
 }): Promise<WorkOsDegradationResult<TSession>> {
-  const retryAfterSeconds = params.retryAfterSeconds ?? 30;
-  const outagePayload: WorkOsOutagePayload = {
-    error:
-      params.flow === 'sign_in'
-        ? 'Sign-in is temporarily unavailable while our authentication provider recovers. Please try again shortly.'
-        : 'Session renewal is temporarily unavailable while our authentication provider recovers. Please try again shortly.',
-    code: 'AUTH_PROVIDER_UNAVAILABLE',
-    degradationMode: 'auth_provider_unavailable',
-    retryAfterSeconds,
-  };
+  const outagePayload = buildWorkOsOutagePayload(params.flow, params.retryAfterSeconds);
 
   if (params.flow === 'existing_session' && params.verifyExistingSession) {
     const existing = await params.verifyExistingSession();
