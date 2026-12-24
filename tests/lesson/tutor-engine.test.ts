@@ -798,16 +798,34 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     );
     expect([403, 404]).toContain(crossStop.status);
 
-    // Owner stops Turn 1 -> atomically marks stopped + bumps generation
+    // A delayed Stop for a different logical turn must leave the current turn running.
+    const ownerStopHeaders = {
+      'Content-Type': 'application/json',
+      Origin: APP_ORIGIN,
+      Cookie: cookieHeader(tokenA),
+    };
+    const delayedStop = await tutorStopPost(
+      new Request(`${APP_ORIGIN}/api/tutor/stop`, {
+        method: 'POST',
+        headers: ownerStopHeaders,
+        body: JSON.stringify({ sessionId, logicalTurnId: 'lt_previous' }),
+      })
+    );
+    expect(delayedStop.status).toBe(200);
+    expect(await delayedStop.json()).toEqual({ ok: true, stopped: false });
+
+    const runningTurn = await dbQuery<{ id: string; status: string }>(
+      "SELECT id, status FROM turns WHERE session_id = $1 AND logical_turn_id = 'lt_stop_1'",
+      [sessionId]
+    );
+    expect(runningTurn.rows[0].status).toBe('running');
+
+    // The exact physical turn ID takes precedence when it is available.
     const stopRes = await tutorStopPost(
       new Request(`${APP_ORIGIN}/api/tutor/stop`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: APP_ORIGIN,
-          Cookie: cookieHeader(tokenA),
-        },
-        body: JSON.stringify({ sessionId }),
+        headers: ownerStopHeaders,
+        body: JSON.stringify({ sessionId, turnId: runningTurn.rows[0].id, logicalTurnId: 'lt_previous' }),
       })
     );
     expect(stopRes.status).toBe(200);

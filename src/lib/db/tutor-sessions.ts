@@ -837,6 +837,7 @@ export async function stopRunningTutorTurn(params: {
   sessionId: string;
   learnerId: string;
   turnId?: string;
+  logicalTurnId?: string;
 }): Promise<TurnSummaryDTO | null> {
   const now = getServerClock().now();
 
@@ -868,10 +869,11 @@ export async function stopRunningTutorTurn(params: {
             WHERE session_id = $1
               AND learner_id = $2
               AND status = 'running'
+              AND ($4::text IS NULL OR logical_turn_id = $4)
             RETURNING id, session_id, learner_id, logical_turn_id, generation, status,
                       lease_expires_at, finish_reason, input_tokens, completion_tokens,
                       cached_tokens, resolved_namespace, submission_id, created_at, updated_at`,
-          [params.sessionId, params.learnerId, now]
+          [params.sessionId, params.learnerId, now, params.logicalTurnId ?? null]
         );
 
     return res.rows.length > 0 ? mapTurnRow(res.rows[0]) : null;

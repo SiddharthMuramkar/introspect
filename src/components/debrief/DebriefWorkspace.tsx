@@ -391,7 +391,7 @@ export function DebriefWorkspace({
 
   // Refs for scroll preservation, timers, and latest state
   const activeAbortRef = useRef<AbortController | null>(null);
-  const activeTurnIdRef = useRef<string | null>(null);
+  const activeTurnRef = useRef<{ logicalTurnId: string; turnId?: string } | null>(null);
   const stillWorkingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const citationPillRef = useRef<HTMLElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -1127,7 +1127,8 @@ export function DebriefWorkspace({
 
       const controller = new AbortController();
       activeAbortRef.current = controller;
-      activeTurnIdRef.current = null;
+      const activeTurn: { logicalTurnId: string; turnId?: string } = { logicalTurnId: params.logicalTurnId };
+      activeTurnRef.current = activeTurn;
 
       let optimisticUserMsg: UIMessage | null = null;
       if (!params.retry && params.userText) {
@@ -1182,7 +1183,7 @@ export function DebriefWorkspace({
 
         const serverTurnId = res.headers.get('X-Introspect-Turn-Id');
         if (serverTurnId) {
-          activeTurnIdRef.current = serverTurnId;
+          activeTurn.turnId = serverTurnId;
         }
 
         if (!res.ok) {
@@ -1311,7 +1312,7 @@ export function DebriefWorkspace({
       } finally {
         clearStillWorkingTimer();
         activeAbortRef.current = null;
-        activeTurnIdRef.current = null;
+        activeTurnRef.current = null;
         setStreamingAssistantText('');
         setLiveFallbacks([]);
         setIsStreaming(false);
@@ -1405,8 +1406,8 @@ export function DebriefWorkspace({
   );
 
   const handleStopTurn = async () => {
-    if (!isStreaming || !sessionId) return;
-    const turnIdToStop = activeTurnIdRef.current ?? undefined;
+    const activeTurn = activeTurnRef.current;
+    if (!isStreaming || !sessionId || !activeTurn) return;
     clearStillWorkingTimer();
 
     const stopRequest = fetch('/api/tutor/stop', {
@@ -1415,13 +1416,15 @@ export function DebriefWorkspace({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         sessionId,
-        ...(turnIdToStop ? { turnId: turnIdToStop } : {}),
+        ...activeTurn,
       }),
     }).catch(() => {});
 
     activeAbortRef.current?.abort();
     await stopRequest;
-    setStatusNotice('Reply stopped.');
+    if (activeTurnRef.current === activeTurn) {
+      setStatusNotice('Reply stopped.');
+    }
   };
 
   const handleRetryIncomplete = () => {

@@ -19,6 +19,7 @@ const StopTurnSchema = z
   .object({
     sessionId: z.string().min(1).max(120),
     turnId: z.string().min(1).max(120).optional(),
+    logicalTurnId: z.string().min(1).max(120).optional(),
   })
   .strict();
 
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { sessionId, turnId } = parsed.data;
+  const { sessionId, turnId, logicalTurnId } = parsed.data;
   try {
     const session = await getTutorSessionForLearner(sessionId, learner.learnerId);
     if (!session) {
@@ -78,6 +79,7 @@ export async function POST(request: Request) {
       sessionId: session.id,
       learnerId: learner.learnerId,
       turnId,
+      logicalTurnId,
     });
 
     if (stopped) {

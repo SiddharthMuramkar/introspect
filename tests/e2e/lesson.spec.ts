@@ -148,7 +148,12 @@ test.describe('Production Lesson Workspace (/lessons/[lessonId])', () => {
     // 4. Send Turn 1 (slow) -> immediate reasoning status -> still-working notice -> Stop!
     const composer = page.locator('#lesson-tutor-composer');
     await composer.fill('Walk me through a slow reasoning check');
-    await page.getByTestId('tutor-send-button').click();
+    const [slowTurnRequest] = await Promise.all([
+      page.waitForRequest((request) => new URL(request.url()).pathname === '/api/tutor'),
+      page.getByTestId('tutor-send-button').click(),
+    ]);
+    const slowTurnId = slowTurnRequest.postDataJSON().logicalTurnId;
+    expect(slowTurnId).toEqual(expect.any(String));
 
     await expect(page.getByTestId('tutor-reasoning-status')).toContainText(
       'Tutor is reasoning'
@@ -159,7 +164,11 @@ test.describe('Production Lesson Workspace (/lessons/[lessonId])', () => {
 
     const stopButton = page.getByTestId('tutor-stop-button');
     await expect(stopButton).toBeVisible();
-    await stopButton.click();
+    const [stopRequest] = await Promise.all([
+      page.waitForRequest((request) => new URL(request.url()).pathname === '/api/tutor/stop'),
+      stopButton.click(),
+    ]);
+    expect(stopRequest.postDataJSON().logicalTurnId).toBe(slowTurnId);
 
     await expect(page.getByTestId('tutor-status-notice')).toContainText('Reply stopped.');
     await expect(page.getByText('SHOULD_BE_STOPPED_BEFORE_COMMIT')).toHaveCount(0);
