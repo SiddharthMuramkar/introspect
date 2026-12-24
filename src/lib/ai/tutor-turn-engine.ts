@@ -2124,7 +2124,8 @@ export async function runProductionTutorTurn(
         const cleanedAssistantText = scrubSecretText(
           accumulatedAssistantText,
           redactionState.knownSecretLiterals
-        ).trim();
+        );
+        const hasAssistantText = cleanedAssistantText.trim().length > 0;
 
         let outcomeStatus: Exclude<TurnStatus, 'running'>;
         if (
@@ -2135,7 +2136,7 @@ export async function runProductionTutorTurn(
         ) {
           outcomeStatus = 'incomplete_length';
         } else if (
-          cleanedAssistantText.length === 0 &&
+          !hasAssistantText &&
           emittedA2uiForMessage.length === 0 &&
           emittedFallbacksForMessage.length === 0
         ) {
@@ -2148,7 +2149,7 @@ export async function runProductionTutorTurn(
         auditTutorProseCitations(cleanedAssistantText, validIndices);
 
         const assistantParts: UIMessage['parts'] = [];
-        if (cleanedAssistantText.length > 0) {
+        if (hasAssistantText) {
           assistantParts.push({ type: 'text', text: cleanedAssistantText });
         }
         for (const a2uiPayload of emittedA2uiForMessage) {

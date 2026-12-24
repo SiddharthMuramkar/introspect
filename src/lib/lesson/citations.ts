@@ -75,7 +75,7 @@ export function createTutorProseUrlFilter() {
 
       while (remaining.length > 0) {
         if (skippingUrl) {
-          const end = remaining.search(/[\s)>\]`"']/);
+          const end = remaining.search(/[\s)>\[\]`"']/);
           if (end < 0) return output;
           remaining = remaining.slice(end);
           skippingUrl = false;
