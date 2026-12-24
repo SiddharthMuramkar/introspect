@@ -243,7 +243,7 @@ export async function startOrResumeLessonSession(params: {
     }
 
     // Warm path: session is already preloaded, so fetch lesson + all session reads in ONE Promise.all
-    // without calling ensureTutorSessionPreloaded or getActiveReleasePair.
+    // without calling ensureTutorSessionPreloaded (and reusing activeReleasePair when provided).
     if (session.preloadedAt) {
       const [
         fetchedLesson,
@@ -254,6 +254,7 @@ export async function startOrResumeLessonSession(params: {
         runningTurn,
         latestIncompleteTurn,
         outOfScopeRules,
+        resolvedActivePair,
       ] = await Promise.all([
         getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId),
         listTutorSessionMessages(session.id),
@@ -263,6 +264,9 @@ export async function startOrResumeLessonSession(params: {
         forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
         forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
         loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+        params.activeReleasePair !== undefined
+          ? Promise.resolve(params.activeReleasePair)
+          : getActiveReleasePair(pool),
       ]);
 
       if (!fetchedLesson) {
@@ -292,7 +296,7 @@ export async function startOrResumeLessonSession(params: {
           messages,
           surfaces,
           citations,
-          activeReleasePair: activePair,
+          activeReleasePair: resolvedActivePair,
           outOfScopeRules,
           runningTurn,
           latestIncompleteTurn,
@@ -325,6 +329,7 @@ export async function startOrResumeLessonSession(params: {
           runningTurn,
           latestIncompleteTurn,
           outOfScopeRules,
+          resolvedActivePair,
         ] = await Promise.all([
           getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId),
           listTutorSessionMessages(session.id),
@@ -334,6 +339,9 @@ export async function startOrResumeLessonSession(params: {
           forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
           forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
           loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+          params.activeReleasePair !== undefined
+            ? Promise.resolve(params.activeReleasePair)
+            : getActiveReleasePair(pool),
         ]);
 
         if (!fetchedLesson) {
@@ -363,7 +371,7 @@ export async function startOrResumeLessonSession(params: {
             messages,
             surfaces,
             citations,
-            activeReleasePair: activePair,
+            activeReleasePair: resolvedActivePair,
             outOfScopeRules,
             runningTurn,
             latestIncompleteTurn,
@@ -436,6 +444,7 @@ export async function startOrResumeLessonSession(params: {
     runningTurn,
     latestIncompleteTurn,
     outOfScopeRules,
+    resolvedActivePair,
   ] = await Promise.all([
     listTutorSessionMessages(session.id),
     listProductionSurfaces(session.id),
@@ -444,6 +453,9 @@ export async function startOrResumeLessonSession(params: {
     forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
     forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
     loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+    activePair !== null || params.activeReleasePair !== undefined
+      ? Promise.resolve(activePair)
+      : getActiveReleasePair(pool),
   ]);
 
   const progress = buildLessonProgress({
@@ -464,7 +476,7 @@ export async function startOrResumeLessonSession(params: {
       messages,
       surfaces,
       citations,
-      activeReleasePair: activePair,
+      activeReleasePair: resolvedActivePair,
       outOfScopeRules,
       runningTurn,
       latestIncompleteTurn,

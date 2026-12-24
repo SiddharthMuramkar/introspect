@@ -132,9 +132,12 @@ describe('Warm Lesson session overhead guarantees (real Postgres)', () => {
     fetchCoreSpy.mockClear();
 
     const pool = await getDbPool();
+    const activePair = await getActiveReleasePair(pool);
+    expect(activePair?.contentReleaseId).toBe(RELEASE_V1);
+
     const querySpy = vi.spyOn(pool, 'query');
 
-    // Standard resume by sessionId (without existingSession / forTutorTurn)
+    // Standard resume by sessionId (without existingSession / activeReleasePair / forTutorTurn)
     const baseline = await startOrResumeLessonSession({
       learnerId: learnerAId,
       sessionId,
@@ -143,22 +146,34 @@ describe('Warm Lesson session overhead guarantees (real Postgres)', () => {
     if (!baseline.ok) return;
     const baselineSqls = querySpy.mock.calls.map((c) => sqlOf(c[0]));
 
-    // Even standard sessionId path must NOT call getActiveReleasePair
-    expect(baselineSqls.filter((s) => /FROM\s+active_release\b/i.test(s))).toHaveLength(0);
+    // Standard sessionId resume MUST populate activeReleasePair in parallel so GET /api/lesson/session
+    // reports the live active release alongside the session's pinned release (e.g. during rollback).
+    expect(baseline.context.activeReleasePair).toEqual(activePair);
+    expect(baselineSqls.filter((s) => /FROM\s+active_release\b/i.test(s))).toHaveLength(1);
 
-    // Warm Tutor-turn path with existingSession + forTutorTurn: true
+    // Warm resume by lessonId must also report the live activeReleasePair
+    const resumeByLesson = await startOrResumeLessonSession({
+      learnerId: learnerAId,
+      lessonId: 'topic-1-3-lesson-3',
+    });
+    expect(resumeByLesson.ok).toBe(true);
+    if (!resumeByLesson.ok) return;
+    expect(resumeByLesson.context.activeReleasePair).toEqual(activePair);
+
+    // Warm Tutor-turn path with existingSession + activeReleasePair + forTutorTurn: true
     querySpy.mockClear();
     const fast = await startOrResumeLessonSession({
       learnerId: learnerAId,
       sessionId,
       existingSession: existingSession!,
+      activeReleasePair: activePair,
       forTutorTurn: true,
     });
     expect(fast.ok).toBe(true);
     if (!fast.ok) return;
     const fastSqls = querySpy.mock.calls.map((c) => sqlOf(c[0]));
 
-    // Identical lesson/messages/surfaces/citations/progress/outOfScopeRules
+    // Identical lesson/messages/surfaces/citations/progress/outOfScopeRules/activeReleasePair
     expect(fast.context.runningTurn).toBeNull();
     expect(fast.context.latestIncompleteTurn).toBeNull();
     expect(fast.context).toEqual({
@@ -169,9 +184,10 @@ describe('Warm Lesson session overhead guarantees (real Postgres)', () => {
 
     // Strictly fewer queries & zero skipped-table reads
     // Warm Lesson fast path runs 10 queries in ONE Promise.all (5 inside getPublicLesson + messages +
-    // surfaces + citations + progress + courses), vs 13 on standard warm sessionId load
-    // (and 21 across 9 sequential RTTs before this optimization).
-    expect(baselineSqls).toHaveLength(13);
+    // surfaces + citations + progress + courses), vs 14 on standard warm sessionId load
+    // (which includes active_release in parallel in the same Promise.all wave,
+    // down from 21 queries across 9 sequential RTTs before this optimization).
+    expect(baselineSqls).toHaveLength(14);
     expect(fastSqls).toHaveLength(10);
     expect(fastSqls.length).toBeLessThan(baselineSqls.length);
     expect(baselineSqls.filter((s) => /FROM\s+tutor_sessions\b/i.test(s))).toHaveLength(1);
@@ -187,6 +203,7 @@ describe('Warm Lesson session overhead guarantees (real Postgres)', () => {
       learnerId: learnerBId,
       sessionId,
       existingSession: existingSession!,
+      activeReleasePair: activePair,
       forTutorTurn: true,
     });
     expect(crossLearner).toEqual({
@@ -196,9 +213,6 @@ describe('Warm Lesson session overhead guarantees (real Postgres)', () => {
     });
 
     // Reusing activeReleasePair when creating a new session avoids querying active_release
-    const activePair = await getActiveReleasePair(pool);
-    expect(activePair?.contentReleaseId).toBe(RELEASE_V1);
-
     querySpy.mockClear();
     const createdForB = await startOrResumeLessonSession({
       learnerId: learnerBId,
