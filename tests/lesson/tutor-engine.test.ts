@@ -414,6 +414,60 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
 
   it.each([
     {
+      topic: 'hard tool policies',
+      learnerQuestion: 'Can I enforce a refund ceiling just by writing it in the system prompt?',
+      guidance: /probabilistic prompt instructions[^\n]*deterministic enforcement[^\n]*PreToolUse[^\n]*permissionDecision[^\n]*deny/i,
+    },
+    {
+      topic: 'MCP tool errors',
+      learnerQuestion: 'Is a generic server error enough for the agent when an MCP tool fails?',
+      guidance: /tool result[^\n]*isError: true[^\n]*errorCategory[^\n]*isRetryable[^\n]*retry[^\n]*fix[^\n]*escalate/i,
+    },
+  ])('equips the Lesson Tutor to correct misconceptions about $topic', async ({ topic, learnerQuestion, guidance }) => {
+    let modelInstructions: string | undefined;
+    setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS_V1, { namespace: 'ns-eng-v1' }));
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        const payload = JSON.parse(String(init?.body ?? '{}')) as {
+          messages: Array<{ role: string; content: string }>;
+        };
+        modelInstructions = payload.messages.find((message) => message.role === 'system')?.content;
+        return makeTextSseResponse({ content: 'Let’s examine the control together.' });
+      },
+    });
+
+    const token = mintTestSessionToken({ workosUserId: `wos_t28_eng_${topic.replaceAll(' ', '_')}` });
+    const session = await sessionGet(new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+      headers: { Cookie: cookieHeader(token) },
+    }));
+    expect(session.status).toBe(200);
+    const { sessionId } = await session.json();
+    const response = await tutorPost(new Request(`${APP_ORIGIN}/api/tutor`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: APP_ORIGIN,
+        Cookie: cookieHeader(token),
+      },
+      body: JSON.stringify({
+        sessionId,
+        logicalTurnId: 'lt_misconception',
+        messages: [{
+          id: 'msg_misconception',
+          role: 'user',
+          parts: [{ type: 'text', text: learnerQuestion }],
+        }],
+      }),
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('"status":"completed"');
+    expect(modelInstructions).toMatch(guidance);
+  });
+
+  it.each([
+    {
       name: 'keeps a requested ConceptCheck available after documentation search',
       id: 'requested',
       userText: 'Look up the official hooks docs, then open an inline ConceptCheck quiz for me.',
