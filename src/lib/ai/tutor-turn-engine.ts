@@ -120,8 +120,12 @@ const RESERVED_DEBRIEF_LOADER_INPUT_TOKENS = 3_072;
 const RESERVED_SEARCH_RESULT_INPUT_TOKENS = 1_024;
 const RESERVED_WIDGET_RESULT_INPUT_TOKENS = 384;
 const MAX_MODEL_SEARCH_HITS = 4;
+const MAX_MERGED_SEARCH_HITS = 6;
 const MAX_MODEL_SEARCH_SNIPPET = 420;
 const MODEL_INPUT_FRAMING_TOKENS = 384;
+const FINAL_RESPONSE_CLOSING_INSTRUCTION =
+  '[FINAL_RESPONSE_ONLY] Tool calls are closed for this final step. Write your complete, concise learner-facing reply now in plain markdown citing verified [n] handles inline. Do not call any tools or output XML/DSML tool tags.';
+const DSML_ARTIFACT_RE = /<[｜|]\s*DSML\s*[｜|][^]*$/i;
 
 function modelSearchEvidence(hits: Array<{
   handle: string;
@@ -286,7 +290,13 @@ const WIDGET_TOPIC_FILLER = new Set([
   'walkthrough', 'want', 'widget', 'with', 'would',
 ]);
 
-function pinnedEvidenceMatchesWidgetTopic(userText: string, citations: readonly CitationRecord[]): boolean {
+function pinnedEvidenceMatchesWidgetTopic(
+  userText: string,
+  citations: readonly CitationRecord[],
+  pinnedContextText = ''
+): boolean {
+  const savedCitations = citations.filter((citation) => citation.excerpt.trim().length > 0);
+  if (savedCitations.length === 0) return false;
   const topicText = userText
     .replace(/[_-]/g, ' ')
     .toLowerCase()
@@ -294,10 +304,17 @@ function pinnedEvidenceMatchesWidgetTopic(userText: string, citations: readonly 
   const terms = (text: string) =>
     (text.match(/[a-z][a-z0-9]{3,}/g) ?? []).map((word) => word.replace(/(.{4})s$/, '$1'));
   const topicTerms = terms(topicText).filter((word) => !WIDGET_TOPIC_FILLER.has(word));
-  return citations.some((citation) => {
-    if (citation.sourceStage !== 'preload' || !citation.excerpt.trim()) return false;
-    if (topicTerms.length === 0) return true;
-    const sourceTerms = new Set(terms(`${citation.docTitle} ${citation.headingPath} ${citation.excerpt}`.toLowerCase()));
+  if (topicTerms.length === 0) return true;
+  if (pinnedContextText.trim().length > 0) {
+    const contextTerms = new Set(terms(pinnedContextText.toLowerCase()));
+    if (topicTerms.some((word) => contextTerms.has(word))) {
+      return true;
+    }
+  }
+  return savedCitations.some((citation) => {
+    const sourceTerms = new Set(
+      terms(`${citation.docTitle} ${citation.headingPath} ${citation.excerpt}`.toLowerCase())
+    );
     return topicTerms.some((word) => sourceTerms.has(word));
   });
 }
@@ -308,7 +325,7 @@ function pinnedEvidenceMatchesWidgetTopic(userText: string, citations: readonly 
  */
 function isPureLookupOrScopeIntent(userText: string): boolean {
   const lower = userText.toLowerCase();
-  return /\b(flag|cli|sdk|symbol|config key|docs|documentation|look up|lookup|search_docs|§17|section 17|out of scope|oauth|fine-?tun|embedding|vector db|computer use|vision|billing|rate limit|sse|streaming)\b/.test(
+  return /\b(cli flag|sdk symbol|config key|docs|documentation|look up|lookup|search_docs|§17|section 17|out of scope|oauth|fine-?tun|embedding|vector db|computer use|vision|billing|rate limit|sse|streaming)\b/.test(
     lower
   );
 }
@@ -363,7 +380,12 @@ export async function runProductionTutorTurn(
     deadlineMs = TUTOR_APPLICATION_DEADLINE_MS,
   } = params;
 
-  const sessionRow = await getTutorSessionForLearner(sessionId, learnerId);
+  const pool = await getDbPool();
+  const [sessionRow, activePair, alreadyHasUserMessage] = await Promise.all([
+    getTutorSessionForLearner(sessionId, learnerId),
+    getActiveReleasePair(pool),
+    hasCommittedUserMessageForLogicalTurn(sessionId, turn.logicalTurnId),
+  ]);
   if (!sessionRow) {
     await finalizeTutorTurnFenced({
       turnId: turn.id,
@@ -448,9 +470,7 @@ export async function runProductionTutorTurn(
     initialCitations = lessonLoadedContext.citations;
   }
 
-  const pool = await getDbPool();
   // Resolve Neon's active (content_release_id, pinecone_namespace) ONCE for this turn
-  const activePair = await getActiveReleasePair(pool);
   const resolvedNamespace =
     turn.resolvedNamespace ||
     activePair?.pineconeNamespace ||
@@ -458,10 +478,6 @@ export async function runProductionTutorTurn(
   const resolvedCorpusVersion = activePair?.corpusVersion || resolvedNamespace;
 
   // Check if the user message for this logicalTurnId is already committed (safe retry!)
-  const alreadyHasUserMessage = await hasCommittedUserMessageForLogicalTurn(
-    sessionId,
-    turn.logicalTurnId
-  );
   const incomingUserMessage = alreadyHasUserMessage
     ? null
     : extractIncomingUserMessage(requestBody);
@@ -576,10 +592,12 @@ export async function runProductionTutorTurn(
   // Per-turn widget & redaction guards
   const redactionState = createSseRedactionState();
   const widgetFailuresByKind = new Map<WidgetKind, number>();
+  let lastWidgetRepairNote: { widgetKind: WidgetKind; error: string } | null = null;
   let searchDocsCalledThisTurn = false;
-  let searchInProgress = false;
+  let searchQueue: Promise<void> = Promise.resolve();
   let searchAttempts = 0;
   let searchDegraded = false;
+  const seenSearchQueries = new Set<string>();
   let verifiedSearchEvidence: ReturnType<typeof modelSearchEvidence> = [];
   let inlineConceptChecksThisTurn = 0;
   const emittedA2uiForMessage: DataA2uiPayload[] = [];
@@ -587,6 +605,15 @@ export async function runProductionTutorTurn(
 
   const isUnsolicitedWidgetBlocked = () =>
     pureLookupIntent || (searchDocsCalledThisTurn && widgetIntent !== 'requested');
+
+  const requestedWidgetTool = requestedWidgetKind ? `open_${requestedWidgetKind}` : undefined;
+  const hasMatchingAuthoredWidget = Boolean(
+    !isDebrief &&
+      requestedWidgetKind &&
+      lessonLoadedContext?.lesson.widgetAssets.some(
+        (asset) => asset.widgetKind === requestedWidgetKind
+      )
+  );
 
   const { model, traceCapture } = createLithosChatModel({
     getStepMaxCompletionTokens: () => {
@@ -781,6 +808,7 @@ export async function runProductionTutorTurn(
           widgetFailuresByKind.set(kind, nextFailures);
 
           if (nextFailures === 1) {
+            lastWidgetRepairNote = { widgetKind: kind, error: safeReason };
             return {
               ok: false,
               retryAllowed: true,
@@ -791,6 +819,7 @@ export async function runProductionTutorTurn(
             };
           }
 
+          lastWidgetRepairNote = null;
           // Second failure: leave ALL committed surfaces & drafts untouched, emit data-widget-fallback
           const fallbackPayload: DataWidgetFallbackPayload = {
             ...(surfaceIdHint ? { surfaceId: surfaceIdHint } : {}),
@@ -836,50 +865,111 @@ export async function runProductionTutorTurn(
             topK: z.number().int().min(1).max(8).default(5),
           }),
           execute: async (input) => {
-            if (turnAbort.signal.aborted) {
-              return { ok: false, aborted: true, results: [] };
-            }
-            if (searchInProgress || verifiedSearchEvidence.length > 0 || searchDegraded || searchAttempts >= 2) {
-              return {
-                ok: false,
-                skipped: true,
-                instruction: 'Use available verified evidence. If it does not support a claim, say so.',
-                results: [],
-              };
-            }
-            searchDocsCalledThisTurn = true;
-            searchInProgress = true;
-            searchAttempts += 1;
-            const searchStartMs = performance.now();
-            const telemetryMode = isDebrief ? 'debrief' : 'lesson';
-            try {
-              const searchRes = await searchOfficialDocs(
-                {
-                  query: input.query,
-                  examDomain: input.examDomain,
-                  taskStatement: input.taskStatement,
-                  productArea: input.productArea,
-                  symbols: typeof input.symbols === 'string' ? [input.symbols] : input.symbols,
-                  mode: 'rrf2',
-                  topK: input.topK ?? 5,
-                  expandNeighbors: true,
-                  namespace: resolvedNamespace,
-                },
-                {
-                  ruTracking: { learnerId },
-                }
-              );
+            const buildSearchFollowUpInstruction = (handles: string[]) => {
+              const handleList = handles.length > 0 ? handles.join(', ') : '[n]';
+              if (
+                requestedWidgetTool &&
+                requestedWidgetKind &&
+                !openedWidgetKinds.has(requestedWidgetKind) &&
+                (!isDebrief ||
+                  (DEBRIEF_DRILL_WIDGET_TOOL_NAMES as readonly string[]).includes(
+                    requestedWidgetTool
+                  ))
+              ) {
+                return `Verified official evidence loaded (${handleList}). Next, call ${requestedWidgetTool}${hasMatchingAuthoredWidget ? ' (or open_lesson_widget if an authored asset fits)' : ''} using these verified citations, then give a concise explanation citing [n] handles inline.`;
+              }
+              return `Verified official evidence loaded (${handleList}). Do not call search_docs again unless another distinct rule is missing; write your concise learner-facing answer now citing these [n] handles inline.`;
+            };
 
-              if (searchRes.degraded) {
-                searchDegraded = true;
-                const reason =
-                  searchRes.degradationReason === 'pinecone_ru_capped'
-                    ? 'pinecone_ru_capped'
-                    : 'pinecone_unavailable';
-                const degradation = buildPineconeDegradationPayload({
-                  reason,
-                  savedCitationsAvailable: currentCitations.length,
-                });
+            const normalizedQuery = input.query.trim().toLowerCase().replace(/\s+/g, ' ');
+            const runSerialized = async () => {
+              if (turnAbort.signal.aborted) {
+                return { ok: false as const, aborted: true, results: [] };
+              }
+              const duplicateQuery =
+                verifiedSearchEvidence.length > 0 && seenSearchQueries.has(normalizedQuery);
+              if (searchDegraded || searchAttempts >= 2 || duplicateQuery) {
+                const handles = verifiedSearchEvidence.map((item) => item.handle);
+                if (verifiedSearchEvidence.length > 0) {
+                  return {
+                    ok: true as const,
+                    alreadyLoaded: true as const,
+                    resultCount: verifiedSearchEvidence.length,
+                    citationHandles: handles,
+                    instruction: buildSearchFollowUpInstruction(handles),
+                    results: verifiedSearchEvidence,
+                  };
+                }
+                return {
+                  ok: false as const,
+                  skipped: true,
+                  instruction:
+                    'Use available verified evidence. If it does not support a claim, say so.',
+                  results: [],
+                };
+              }
+              seenSearchQueries.add(normalizedQuery);
+              searchDocsCalledThisTurn = true;
+              searchAttempts += 1;
+              const searchStartMs = performance.now();
+              const telemetryMode = isDebrief ? 'debrief' : 'lesson';
+              try {
+                const searchRes = await searchOfficialDocs(
+                  {
+                    query: input.query,
+                    examDomain: input.examDomain,
+                    taskStatement: input.taskStatement,
+                    productArea: input.productArea,
+                    symbols: typeof input.symbols === 'string' ? [input.symbols] : input.symbols,
+                    mode: 'rrf2',
+                    topK: input.topK ?? 5,
+                    expandNeighbors: true,
+                    namespace: resolvedNamespace,
+                  },
+                  {
+                    ruTracking: { learnerId },
+                  }
+                );
+
+                if (searchRes.degraded) {
+                  searchDegraded = true;
+                  const reason =
+                    searchRes.degradationReason === 'pinecone_ru_capped'
+                      ? 'pinecone_ru_capped'
+                      : 'pinecone_unavailable';
+                  const degradation = buildPineconeDegradationPayload({
+                    reason,
+                    savedCitationsAvailable: currentCitations.length,
+                  });
+
+                  await recordOperationalTelemetry({
+                    requestId: `pinecone_${turn.id}_${crypto.randomUUID().slice(0, 8)}`,
+                    traceId: turn.id,
+                    learnerId,
+                    mode: telemetryMode,
+                    provider: 'pinecone',
+                    providerStatus: reason === 'pinecone_ru_capped' ? 'degraded' : 'unavailable',
+                    httpStatus: reason === 'pinecone_ru_capped' ? 429 : 503,
+                    latencyMs: Math.round(searchRes.pineconeMs || performance.now() - searchStartMs),
+                    redactedErrorClass: reason,
+                  }).catch(() => {});
+
+                  if (reason === 'pinecone_unavailable') {
+                    await evaluateDependencyOutageAlert({ provider: 'pinecone' }).catch(() => {});
+                  }
+
+                  return {
+                    ok: false as const,
+                    degraded: true,
+                    unavailable: true,
+                    degradationCode: degradation.code,
+                    degradationReason: reason,
+                    savedCitationsAvailable: currentCitations.length,
+                    error: searchRes.degradationMessage ?? degradation.message,
+                    resultCount: 0,
+                    results: [],
+                  };
+                }
 
                 await recordOperationalTelemetry({
                   requestId: `pinecone_${turn.id}_${crypto.randomUUID().slice(0, 8)}`,
@@ -887,122 +977,122 @@ export async function runProductionTutorTurn(
                   learnerId,
                   mode: telemetryMode,
                   provider: 'pinecone',
-                  providerStatus: reason === 'pinecone_ru_capped' ? 'degraded' : 'unavailable',
-                  httpStatus: reason === 'pinecone_ru_capped' ? 429 : 503,
+                  providerStatus: 'ok',
+                  httpStatus: 200,
                   latencyMs: Math.round(searchRes.pineconeMs || performance.now() - searchStartMs),
-                  redactedErrorClass: reason,
+                  redactedErrorClass: null,
                 }).catch(() => {});
 
-                if (reason === 'pinecone_unavailable') {
-                  await evaluateDependencyOutageAlert({ provider: 'pinecone' }).catch(() => {});
+                const upserted = await upsertTutorSessionCitations(
+                  sessionId,
+                  searchRes.chunks,
+                  'search_docs',
+                  resolvedCorpusVersion
+                );
+                currentCitations = upserted.allCitations;
+
+                if (!turnAbort.signal.aborted) {
+                  writer.write({
+                    type: 'data-citation',
+                    data: { citations: upserted.allCitations },
+                    transient: true,
+                  });
                 }
 
+                const results = upserted.resolvedByChunk.map(({ chunk, citation }) => ({
+                  citationIndex: citation.index,
+                  handle: `[${citation.index}]`,
+                  docTitle: citation.docTitle,
+                  docSlug: citation.docSlug,
+                  headingPath: citation.headingPath,
+                  corpusVersion: citation.corpusVersion,
+                  scopeStatus: chunk.scopeStatus,
+                  snippet: chunk.chunkText.slice(0, 750),
+                }));
+
+                const compactHits = modelSearchEvidence(results);
+                const seenHandles = new Set(verifiedSearchEvidence.map((item) => item.handle));
+                for (const hit of compactHits) {
+                  if (!seenHandles.has(hit.handle) && verifiedSearchEvidence.length < MAX_MERGED_SEARCH_HITS) {
+                    verifiedSearchEvidence.push(hit);
+                    seenHandles.add(hit.handle);
+                  }
+                }
+
+                const citationHandles = compactHits.map((hit) => hit.handle);
                 return {
-                  ok: false,
+                  ok: true as const,
+                  alreadyLoaded: false as const,
+                  resolvedNamespace: searchRes.resolvedNamespace,
+                  unscopedRetryUsed: searchRes.unscopedRetryUsed,
+                  rejectedUnallowlistedCount: upserted.rejectedCount,
+                  resultCount: results.length,
+                  citationHandles,
+                  instruction: buildSearchFollowUpInstruction(
+                    verifiedSearchEvidence.map((item) => item.handle)
+                  ),
+                  results,
+                };
+              } catch (err) {
+                searchDegraded = true;
+                const redactedClass = normalizeRedactedErrorClass(err);
+                console.warn('[tutor-turn-engine] search_docs unavailable:', redactedClass);
+                await recordOperationalTelemetry({
+                  requestId: `pinecone_${turn.id}_${crypto.randomUUID().slice(0, 8)}`,
+                  traceId: turn.id,
+                  learnerId,
+                  mode: telemetryMode,
+                  provider: 'pinecone',
+                  providerStatus: 'unavailable',
+                  httpStatus: 503,
+                  latencyMs: Math.round(performance.now() - searchStartMs),
+                  redactedErrorClass: redactedClass,
+                }).catch(() => {});
+                await evaluateDependencyOutageAlert({ provider: 'pinecone' }).catch(() => {});
+                const degradation = buildPineconeDegradationPayload({
+                  reason: 'pinecone_unavailable',
+                  savedCitationsAvailable: currentCitations.length,
+                });
+                return {
+                  ok: false as const,
                   degraded: true,
                   unavailable: true,
                   degradationCode: degradation.code,
-                  degradationReason: reason,
+                  degradationReason: 'pinecone_unavailable',
                   savedCitationsAvailable: currentCitations.length,
-                  error: searchRes.degradationMessage ?? degradation.message,
-                  resultCount: 0,
+                  error: degradation.message,
                   results: [],
                 };
               }
+            };
 
-              await recordOperationalTelemetry({
-                requestId: `pinecone_${turn.id}_${crypto.randomUUID().slice(0, 8)}`,
-                traceId: turn.id,
-                learnerId,
-                mode: telemetryMode,
-                provider: 'pinecone',
-                providerStatus: 'ok',
-                httpStatus: 200,
-                latencyMs: Math.round(searchRes.pineconeMs || performance.now() - searchStartMs),
-                redactedErrorClass: null,
-              }).catch(() => {});
-
-              const upserted = await upsertTutorSessionCitations(
-                sessionId,
-                searchRes.chunks,
-                'search_docs',
-                resolvedCorpusVersion
-              );
-              currentCitations = upserted.allCitations;
-
-              if (!turnAbort.signal.aborted) {
-                writer.write({
-                  type: 'data-citation',
-                  data: { citations: upserted.allCitations },
-                  transient: true,
-                });
-              }
-
-              const results = upserted.resolvedByChunk.map(({ chunk, citation }) => ({
-                citationIndex: citation.index,
-                handle: `[${citation.index}]`,
-                docTitle: citation.docTitle,
-                docSlug: citation.docSlug,
-                headingPath: citation.headingPath,
-                corpusVersion: citation.corpusVersion,
-                scopeStatus: chunk.scopeStatus,
-                snippet: chunk.chunkText.slice(0, 750),
-              }));
-
-              verifiedSearchEvidence = modelSearchEvidence(results);
-
-              return {
-                ok: true,
-                resolvedNamespace: searchRes.resolvedNamespace,
-                unscopedRetryUsed: searchRes.unscopedRetryUsed,
-                rejectedUnallowlistedCount: upserted.rejectedCount,
-                resultCount: results.length,
-                results,
-              };
-            } catch (err) {
-              searchDegraded = true;
-              const redactedClass = normalizeRedactedErrorClass(err);
-              console.warn('[tutor-turn-engine] search_docs unavailable:', redactedClass);
-              await recordOperationalTelemetry({
-                requestId: `pinecone_${turn.id}_${crypto.randomUUID().slice(0, 8)}`,
-                traceId: turn.id,
-                learnerId,
-                mode: telemetryMode,
-                provider: 'pinecone',
-                providerStatus: 'unavailable',
-                httpStatus: 503,
-                latencyMs: Math.round(performance.now() - searchStartMs),
-                redactedErrorClass: redactedClass,
-              }).catch(() => {});
-              await evaluateDependencyOutageAlert({ provider: 'pinecone' }).catch(() => {});
-              const degradation = buildPineconeDegradationPayload({
-                reason: 'pinecone_unavailable',
-                savedCitationsAvailable: currentCitations.length,
-              });
-              return {
-                ok: false,
-                degraded: true,
-                unavailable: true,
-                degradationCode: degradation.code,
-                degradationReason: 'pinecone_unavailable',
-                savedCitationsAvailable: currentCitations.length,
-                error: degradation.message,
-                results: [],
-              };
-            } finally {
-              searchInProgress = false;
+            if (turnAbort.signal.aborted) {
+              return { ok: false as const, aborted: true, results: [] };
             }
+
+            const nextRun = searchQueue.then(runSerialized, runSerialized);
+            searchQueue = nextRun.then(
+              () => undefined,
+              () => undefined
+            );
+            return nextRun;
           },
-          toModelOutput: ({ output }) => output.ok
-            ? {
-                type: 'json',
-                value: {
-                  ok: true,
-                  resultCount: output.resultCount,
-                  results: modelSearchEvidence(output.results),
-                },
-              }
-            : { type: 'json', value: output },
+          toModelOutput: ({ output }) =>
+            output.ok
+              ? {
+                  type: 'json',
+                  value: {
+                    ok: true,
+                    ...(output.alreadyLoaded ? { alreadyLoaded: true } : {}),
+                    resultCount: output.resultCount,
+                    citationHandles: output.citationHandles,
+                    instruction: output.instruction,
+                    results: output.alreadyLoaded
+                      ? output.results
+                      : modelSearchEvidence(output.results),
+                  },
+                }
+              : { type: 'json', value: output },
         }),
 
         advance_beat: tool({
@@ -2080,19 +2170,33 @@ export async function runProductionTutorTurn(
         ? ['search_docs', ...extraDebriefToolNames]
         : ['search_docs'];
 
-      const requestedWidgetTool = requestedWidgetKind ? `open_${requestedWidgetKind}` : undefined;
       const namedWidgetAvailable = requestedWidgetTool !== undefined && requestedWidgetTool in tools;
-      const hasMatchingAuthoredWidget = Boolean(
-        requestedWidgetKind && lessonLoadedContext?.lesson.widgetAssets.some(
-          (asset) => asset.widgetKind === requestedWidgetKind
-        )
-      );
 
       const hasAnySavedEvidence = initialCitations.some(
         (citation) => citation.excerpt.trim().length > 0
       );
-      const relatedPinnedEvidence = namedWidgetAvailable &&
-        pinnedEvidenceMatchesWidgetTopic(latestUserText, initialCitations);
+      const pinnedContextText = isDebrief && debriefContext
+        ? [
+            debriefContext.debriefSummary.formTitle,
+            ...debriefContext.preloadedItems.map(
+              (item) => `${item.stemMarkdown} ${item.explanationSummary}`
+            ),
+          ].join(' ')
+        : lessonLoadedContext
+          ? [
+              lessonLoadedContext.lesson.title,
+              typeof lessonLoadedContext.lesson.blueprint.summary === 'string'
+                ? lessonLoadedContext.lesson.blueprint.summary
+                : '',
+              typeof lessonLoadedContext.lesson.blueprint.learning_goal === 'string'
+                ? lessonLoadedContext.lesson.blueprint.learning_goal
+                : '',
+              ...lessonLoadedContext.beats.map((b) => `${b.title} ${b.targetConcept} ${b.checkGoal}`),
+            ].join(' ')
+          : '';
+      const relatedPinnedEvidence =
+        namedWidgetAvailable &&
+        pinnedEvidenceMatchesWidgetTopic(latestUserText, initialCitations, pinnedContextText);
       const sourceLookupRequested = namedWidgetAvailable && explicitlyRequestsSourceLookup(latestUserText);
 
       const modelMessages = await convertToModelMessages(compacted.promptMessages, {
@@ -2100,21 +2204,24 @@ export async function runProductionTutorTurn(
         ignoreIncompleteToolCalls: true,
       });
       const latestModelRequest = modelMessages.findLast((message) => message.role === 'user');
-      if (namedWidgetAvailable && latestModelRequest) {
+      const widgetRequestDirective = namedWidgetAvailable
+        ? `[CURRENT_WIDGET_REQUEST] Prioritize opening the learner's requested widget with ${requestedWidgetTool}. ` +
+          (hasMatchingAuthoredWidget
+            ? 'Prefer open_lesson_widget if an authored asset of the requested kind fits this exercise. '
+            : '') +
+          (sourceLookupRequested || !relatedPinnedEvidence
+            ? 'Use search_docs for supporting evidence before opening it. If the lookup found no evidence, disclose that before relying on pinned excerpts. '
+            : `Do NOT call search_docs on this step (only ${requestedWidgetTool}${hasMatchingAuthoredWidget ? ' or open_lesson_widget' : ''} is enabled); call ${requestedWidgetTool} directly now using the relevant verified sources already supplied above. `) +
+          'Use only evidence that supports the exercise. If evidence is insufficient, say what cannot be verified. ' +
+          'After opening it, explain it briefly with relevant verified [n] handles.'
+        : null;
+      if (widgetRequestDirective && latestModelRequest) {
         const content = typeof latestModelRequest.content === 'string'
           ? [{ type: 'text' as const, text: latestModelRequest.content }]
           : latestModelRequest.content;
         latestModelRequest.content = [...content, {
           type: 'text',
-          text: `[CURRENT_WIDGET_REQUEST] Prioritize opening the learner's requested widget with ${requestedWidgetTool}. ` +
-            (hasMatchingAuthoredWidget
-              ? 'Prefer open_lesson_widget if an authored asset of the requested kind fits this exercise. '
-              : '') +
-            (sourceLookupRequested || !relatedPinnedEvidence
-              ? 'Use search_docs for supporting evidence before opening it. If the lookup found no evidence, disclose that before relying on pinned excerpts. '
-              : 'Use the relevant verified sources already supplied to open it directly. ') +
-            'Use only evidence that supports the exercise. If evidence is insufficient, say what cannot be verified. ' +
-            'After opening it, explain it briefly with relevant verified [n] handles.',
+          text: widgetRequestDirective,
         }];
       }
 
@@ -2129,7 +2236,10 @@ export async function runProductionTutorTurn(
             verifiedSearchEvidence.length > 0 ||
             (!canSearch && hasAnySavedEvidence);
           if (needsFirstLookup || !hasEvidence) return searchTool;
-          return [requestedWidgetTool, ...(hasMatchingAuthoredWidget ? ['open_lesson_widget'] : [])];
+          return [
+            requestedWidgetTool,
+            ...(hasMatchingAuthoredWidget ? ['open_lesson_widget'] : []),
+          ];
         }
         const candidates = isUnsolicitedWidgetBlocked() ? lookupOnlyToolNames : fullActiveToolNames;
         return canSearch ? candidates : candidates.filter((name) => name !== 'search_docs');
@@ -2143,21 +2253,45 @@ export async function runProductionTutorTurn(
           toolName !== 'search_docs' && !ALL_WIDGET_TOOL_NAMES.some((name) => name === toolName)))) {
           return undefined;
         }
-        if (verifiedSearchEvidence.length === 0 && openedWidgetKinds.size === 0) return undefined;
-        const content = typeof latestModelRequest.content === 'string'
-          ? [{ type: 'text' as const, text: latestModelRequest.content }]
-          : latestModelRequest.content;
-        return [{
-          ...latestModelRequest,
-          content: [...content, {
-            type: 'text',
-            text: '[VERIFIED_CURRENT_TURN_TOOL_CONTEXT] ' + JSON.stringify({
+        if (
+          verifiedSearchEvidence.length === 0 &&
+          openedWidgetKinds.size === 0 &&
+          lastWidgetRepairNote === null
+        ) {
+          return undefined;
+        }
+        const compactParts: Array<{ type: 'text'; text: string }> = [
+          { type: 'text', text: latestUserText || 'Continue with the current request.' },
+        ];
+        if (widgetRequestDirective) {
+          compactParts.push({ type: 'text', text: widgetRequestDirective });
+        }
+        compactParts.push({
+          type: 'text',
+          text:
+            '[VERIFIED_CURRENT_TURN_TOOL_CONTEXT] ' +
+            JSON.stringify({
               officialEvidence: verifiedSearchEvidence,
               openedWidgets: [...openedWidgetKinds],
               configInspectorSources: [...configSources],
+              ...(lastWidgetRepairNote
+                ? {
+                    widgetRepairRequired: {
+                      widgetKind: lastWidgetRepairNote.widgetKind,
+                      error: lastWidgetRepairNote.error,
+                      instruction:
+                        'Fix the validation error and retry calling the requested widget tool ONCE now.',
+                    },
+                  }
+                : {}),
             }),
-          }],
-        }];
+        });
+        return [
+          {
+            role: 'user',
+            content: compactParts,
+          },
+        ];
       }
 
       function promptCandidates(
@@ -2196,7 +2330,7 @@ export async function runProductionTutorTurn(
 
       function budgetAfter(steps: readonly StepResult<typeof tools>[]) {
         let remaining = maxInputTokens;
-        let scale = 1;
+        let maxObservedRatio = 0;
         let completionUsed = 0;
         for (const [index, step] of steps.entries()) {
           const estimate = stepInputEstimates[index];
@@ -2204,11 +2338,22 @@ export async function runProductionTutorTurn(
           remaining -= observed ?? estimate;
           completionUsed += step.usage.outputTokens ?? stepCompletionCaps[index];
           if (observed !== undefined && estimate > 0) {
-            scale = Math.max(scale, observed / estimate);
+            maxObservedRatio = Math.max(maxObservedRatio, observed / estimate);
           }
         }
+        const scale =
+          maxObservedRatio > 0
+            ? Math.max(0.75, maxObservedRatio * 1.05)
+            : 1;
         return { remaining, scale, completionUsed };
       }
+
+      const closingNoteMessage: ModelMessage = {
+        role: 'user',
+        content: FINAL_RESPONSE_CLOSING_INSTRUCTION,
+      };
+      const withClosingNote = (messages: ModelMessage[], stepNumber: number): ModelMessage[] =>
+        stepNumber > 0 ? [...messages, closingNoteMessage] : messages;
 
       const result = streamText({
         model,
@@ -2230,7 +2375,9 @@ export async function runProductionTutorTurn(
               ? RESERVED_SEARCH_RESULT_INPUT_TOKENS
               : RESERVED_WIDGET_RESULT_INPUT_TOKENS;
           const finalInputReserve =
-            (estimatedInput(candidates[candidates.length - 1], []) + resultReserve) * scale;
+            (estimatedInput(withClosingNote(candidates[candidates.length - 1], stepNumber + 1), []) +
+              resultReserve) *
+            scale;
           const canUseTools =
             availableTools.length > 0 && stepNumber < TUTOR_MAX_STEPS - 1 &&
             TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens >=
@@ -2240,8 +2387,11 @@ export async function runProductionTutorTurn(
                 estimatedInput(messages, availableTools) * scale + finalInputReserve <= inputRemaining)
             : undefined;
           const activeTools = toolMessages ? availableTools : [];
-          const messages = toolMessages ?? candidates.find((candidate) =>
-            estimatedInput(candidate, []) * scale <= inputRemaining);
+          const messages =
+            toolMessages ??
+            candidates
+              .map((candidate) => withClosingNote(candidate, stepNumber))
+              .find((candidate) => estimatedInput(candidate, []) * scale <= inputRemaining);
           if (!messages) {
             throw new Error('Tutor prompt exceeds the available input budget');
           }
@@ -2255,7 +2405,7 @@ export async function runProductionTutorTurn(
           if (completionUsed >= TUTOR_MAX_COMPLETION_TOKENS) return true;
           const responses = steps.flatMap((step) => step.response.messages);
           inputBudgetExhausted = !promptCandidates(steps, responses).some((messages) =>
-            estimatedInput(messages, []) * scale <= remaining);
+            estimatedInput(withClosingNote(messages, steps.length), []) * scale <= remaining);
           return inputBudgetExhausted;
         },
         abortSignal: turnAbort.signal,
@@ -2340,8 +2490,11 @@ export async function runProductionTutorTurn(
           : null;
 
         // Classify outcome: incomplete_length vs incomplete_empty vs completed
+        const dsmlStrippedText = DSML_ARTIFACT_RE.test(accumulatedAssistantText)
+          ? accumulatedAssistantText.replace(DSML_ARTIFACT_RE, '').trimEnd()
+          : accumulatedAssistantText;
         const cleanedAssistantText = scrubSecretText(
-          accumulatedAssistantText,
+          dsmlStrippedText,
           redactionState.knownSecretLiterals
         );
         const hasAssistantText = cleanedAssistantText.trim().length > 0;
