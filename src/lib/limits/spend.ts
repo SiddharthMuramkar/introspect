@@ -280,16 +280,28 @@ export async function reserveTutorAttemptBudget(
       [params.learnerId, now, params.turnId ?? null, logicalTurnId]
     );
 
+    // A stopped, generation-fenced worker can still settle its spend later. Its
+    // ceiling continues to count toward cash and token quotas during that interval.
     const activeResvRes = await client.query<{
       cnt: number;
       earliest_created: Date | string | null;
     }>(
-      `SELECT COUNT(*)::int AS cnt, MIN(created_at) AS earliest_created
-         FROM spend_reservations
-        WHERE learner_id = $1
-          AND status = 'reserved'
-          AND created_at > $2
-          AND created_at <= $3`,
+      `SELECT COUNT(*)::int AS cnt, MIN(s.created_at) AS earliest_created
+         FROM spend_reservations s
+        WHERE s.learner_id = $1
+          AND s.status = 'reserved'
+          AND s.created_at > $2
+          AND s.created_at <= $3
+          AND NOT EXISTS (
+            SELECT 1
+              FROM turns t
+             WHERE t.id = s.turn_id
+               AND t.learner_id = s.learner_id
+               AND t.session_id = s.session_id
+               AND t.logical_turn_id = s.logical_turn_id
+               AND t.status = 'stopped'
+               AND t.generation > 1
+          )`,
       [params.learnerId, leaseCutoff, now]
     );
 

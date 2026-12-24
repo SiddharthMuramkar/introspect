@@ -22,9 +22,12 @@ import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import { POST as tutorStopPost } from '@/app/api/tutor/stop/route';
+import { admitTutorTurn, finalizeTutorTurnFenced } from '@/lib/db/tutor-sessions';
 import {
-  finalizeTutorTurnFenced,
-} from '@/lib/db/tutor-sessions';
+  getAggregateSpendSummary,
+  reserveTutorAttemptBudget,
+  settleSpendReservation,
+} from '@/lib/limits/spend';
 import { applyLessonProgressActionForLearner } from '@/lib/lesson/session-service';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
@@ -1087,6 +1090,80 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       `SELECT status, finish_reason FROM turns WHERE id = 'turn_orphan_1'`
     );
     expect(orphanStatus.rows[0]).toEqual({ status: 'failed', finish_reason: 'lease_expired' });
+  });
+
+  it('starts a fresh Tutor turn immediately after Stop while the fenced worker still holds its spend ceiling', async () => {
+    setServerClock(createFixedClock('2026-12-23T12:20:00.000Z'));
+    setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS_V1));
+    const token = mintTestSessionToken({ workosUserId: 'wos_t28_stop_reserved_worker' });
+    const session = await sessionGet(new Request(
+      `${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`,
+      { headers: { Cookie: cookieHeader(token) } }
+    ));
+    const { sessionId } = await session.json() as { sessionId: string };
+    const { rows: [{ learner_id: learnerId }] } = await dbQuery<{ learner_id: string }>(
+      'SELECT learner_id FROM tutor_sessions WHERE id = $1', [sessionId]
+    );
+
+    // Create the DB state of a remote worker whose provider response has not settled yet.
+    const context = { sessionId, learnerId, logicalTurnId: 'lt_remote_stopped' };
+    const prior = await admitTutorTurn({ ...context, resolvedNamespace: 'ns-eng-v1' });
+    if (!prior.admitted) throw new Error('Expected the remote worker to admit its turn');
+    const held = await reserveTutorAttemptBudget({ ...context, turnId: prior.turn.id, mode: 'lesson' });
+    if (!held.allowed) throw new Error('Expected the remote worker to reserve its provider budget');
+
+    const headers = {
+      'Content-Type': 'application/json',
+      Origin: APP_ORIGIN,
+      Cookie: cookieHeader(token),
+    };
+    const nextTurn = () => tutorPost(new Request(`${APP_ORIGIN}/api/tutor`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        sessionId,
+        logicalTurnId: 'lt_after_remote_stop',
+        messages: [{
+          id: 'msg_after_remote_stop',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Continue with the next teaching beat.' }],
+        }],
+      }),
+    }));
+
+    expect((await nextTurn()).status).toBe(409);
+    const stop = await tutorStopPost(new Request(`${APP_ORIGIN}/api/tutor/stop`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ sessionId, turnId: prior.turn.id }),
+    }));
+    expect(stop.status).toBe(200);
+    expect(await stop.json()).toMatchObject({ stopped: true, status: 'stopped', generation: 2 });
+
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async () => makeTextSseResponse({ content: 'Recovered while the remote turn settled [1].' }),
+    });
+    const recovery = await nextTurn();
+    expect(recovery.status).toBe(200);
+    expect(await recovery.text()).toContain('Recovered while the remote turn settled [1].');
+
+    const reservationId = held.reservation.id;
+    const outstanding = await dbQuery<{ status: string; settled_at: string | null }>(
+      'SELECT status, settled_at FROM spend_reservations WHERE id = $1', [reservationId]
+    );
+    expect(outstanding.rows[0]).toEqual({ status: 'reserved', settled_at: null });
+    const beforeLateSettlement = await getAggregateSpendSummary();
+    const late = await settleSpendReservation({
+      reservationId,
+      outcome: { status: 'settled', actualCompletionTokens: 150, actualCostMicrousd: 500 },
+    });
+    expect(late.updated).toBe(true);
+    const afterLateSettlement = await getAggregateSpendSummary();
+    const adjustment = held.reservation.reservedCostMicrousd - 500;
+    expect(beforeLateSettlement.dailyMicrousd - afterLateSettlement.dailyMicrousd).toBe(adjustment);
+    expect(beforeLateSettlement.monthlyMicrousd - afterLateSettlement.monthlyMicrousd).toBe(adjustment);
   });
 
   it('marks length-stopped and empty replies incomplete without corrupting history and retries safely using the same logical_turn_id without duplicating user messages', async () => {
