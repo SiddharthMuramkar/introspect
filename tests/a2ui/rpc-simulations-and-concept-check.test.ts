@@ -25,6 +25,7 @@ import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import { POST as assessmentStartPost } from '@/app/api/assessments/[formId]/start/route';
+import { POST as signOutPost } from '@/app/sign-out/route';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
 const APP_ORIGIN = 'http://127.0.0.1:3199';
@@ -613,7 +614,7 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
     expect(surfRow.rows[0].revision).toBe(2); // NEVER re-executed!
   });
 
-  it('executes warm unlocked RPC in <= 4 DB round trips (<= 3 on replay/409) without BEGIN/COMMIT while preserving exact JSON payload', async () => {
+  it('executes warm unlocked RPC in at most 3 DB round trips (2 on replay or mismatch) and preserves the checkpoint response', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace: 'ns-t30-rpc-v1' }));
 
     const token = mintTestSessionToken({
@@ -699,8 +700,10 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
       }
     };
 
-    // 1. Warm fresh RPC: auth (revoked_sessions + learners) + 1 probe SELECT + 1 merged UPDATE+INSERT CTE = 4 RTTs total, 0 BEGIN/COMMIT
-    const fresh = await recordQueries(() =>
+    const sendRpc = (args: Record<string, unknown> = {
+      action: 'step',
+      event: 'verify_customer_identity',
+    }) =>
       rpcPost(
         new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
           method: 'POST',
@@ -714,11 +717,12 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
             surfaceId: compiled.surfaceId,
             submissionId: 'sub_rtt_fresh_1',
             fn: 'stepSimulation',
-            args: { action: 'step', event: 'verify_customer_identity' },
+            args,
           }),
         })
-      )
-    );
+      );
+
+    const fresh = await recordQueries(sendRpc);
     expect(fresh.value.status).toBe(200);
     const freshBody = (await fresh.value.json()) as {
       ok: boolean;
@@ -741,67 +745,40 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
     expect(freshBody.surface.revision).toBe(2);
     expect(freshBody.result.stepCount).toBe(1);
 
-    // 2 auth queries + 2 RPC queries (probe + merged UPDATE+INSERT CTE), zero transactions/BEGIN/COMMIT
-    expect(fresh.queries.length).toBeLessThanOrEqual(4);
+    expect(fresh.queries.length).toBeLessThanOrEqual(3);
     expect(fresh.transactionConnects).toBe(0);
     expect(fresh.queries.some((q) => /^BEGIN\b/i.test(q))).toBe(false);
     expect(fresh.queries.some((q) => /^COMMIT\b/i.test(q))).toBe(false);
 
-    // 2. Idempotent replay: auth (2) + 1 probe SELECT = 3 RTTs total, zero revision bump, zero duplicate submission
-    const replay = await recordQueries(() =>
-      rpcPost(
-        new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Origin: APP_ORIGIN,
-            Cookie: cookieHeader(token),
-          },
-          body: JSON.stringify({
-            sessionId,
-            surfaceId: compiled.surfaceId,
-            submissionId: 'sub_rtt_fresh_1',
-            fn: 'stepSimulation',
-            args: { action: 'step', event: 'verify_customer_identity' },
-          }),
-        })
-      )
-    );
+    const replay = await recordQueries(sendRpc);
     expect(replay.value.status).toBe(200);
     const replayBody = (await replay.value.json()) as typeof freshBody;
     expect(replayBody.idempotentReplay).toBe(true);
     expect(replayBody.revision).toBe(2);
     expect(replayBody.result).toEqual(freshBody.result);
     expect(replayBody.surface).toEqual(freshBody.surface);
-    expect(replay.queries.length).toBeLessThanOrEqual(3);
+    expect(replay.queries.length).toBeLessThanOrEqual(2);
 
-    // 3. Mismatched payload reuse: auth (2) + 1 probe SELECT = 3 RTTs total, exact 409 response
-    const mismatch = await recordQueries(() =>
-      rpcPost(
-        new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Origin: APP_ORIGIN,
-            Cookie: cookieHeader(token),
-          },
-          body: JSON.stringify({
-            sessionId,
-            surfaceId: compiled.surfaceId,
-            submissionId: 'sub_rtt_fresh_1',
-            fn: 'stepSimulation',
-            args: { action: 'reset' },
-          }),
-        })
-      )
-    );
+    const mismatch = await recordQueries(() => sendRpc({ action: 'reset' }));
     expect(mismatch.value.status).toBe(409);
     expect(await mismatch.value.json()).toMatchObject({
       error: 'submission_payload_mismatch',
       submissionId: 'sub_rtt_fresh_1',
       surfaceId: compiled.surfaceId,
     });
-    expect(mismatch.queries.length).toBeLessThanOrEqual(3);
+    expect(mismatch.queries.length).toBeLessThanOrEqual(2);
+
+    const signOut = await signOutPost(
+      new Request(`${APP_ORIGIN}/sign-out`, {
+        method: 'POST',
+        headers: { Origin: APP_ORIGIN, Cookie: cookieHeader(token), Accept: 'application/json' },
+      })
+    );
+    expect(signOut.status).toBe(200);
+    const revoked = await recordQueries(sendRpc);
+    expect(revoked.value.status).toBe(401);
+    expect(await revoked.value.json()).toEqual({ error: 'Unauthorized' });
+    expect(revoked.queries.length).toBeLessThanOrEqual(1);
 
     // Confirm exactly 1 submission row & revision stays 2
     const counts = await dbQuery<{ sub_count: string; rev: number }>(

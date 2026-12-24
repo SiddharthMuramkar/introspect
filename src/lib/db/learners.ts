@@ -74,6 +74,17 @@ export async function upsertLearnerByWorkOsUserId(
   workosUserId: string,
   email: string | null
 ): Promise<LearnerRow> {
+  const learner = await upsertLearnerForSession(workosUserId, email, null);
+  if (!learner) throw new Error('Learner upsert returned no row');
+  return learner;
+}
+
+/** Resolve a verified identity and reject revoked sessions in one database round trip. */
+export async function upsertLearnerForSession(
+  workosUserId: string,
+  email: string | null,
+  sessionId: string | null
+): Promise<LearnerRow | null> {
   const trimmedId = workosUserId.trim();
   if (!trimmedId) {
     throw new Error('workosUserId is required');
@@ -82,7 +93,10 @@ export async function upsertLearnerByWorkOsUserId(
 
   const res = await dbQuery<RawLearnerDbRow>(
     `INSERT INTO learners (workos_user_id, email)
-     VALUES ($1, $2)
+     SELECT $1, $2
+     WHERE NOT EXISTS (
+       SELECT 1 FROM revoked_sessions WHERE session_id = $3
+     )
      ON CONFLICT (workos_user_id) DO UPDATE
        SET email = COALESCE(EXCLUDED.email, learners.email),
            updated_at = CASE
@@ -91,9 +105,9 @@ export async function upsertLearnerByWorkOsUserId(
              ELSE learners.updated_at
            END
      RETURNING id, workos_user_id, email, created_at, updated_at`,
-    [trimmedId, normalizedEmail]
+    [trimmedId, normalizedEmail, sessionId?.trim() || null]
   );
-  return mapLearnerRow(res.rows[0]);
+  return res.rows.length > 0 ? mapLearnerRow(res.rows[0]) : null;
 }
 
 export async function revokeServerSession(
@@ -108,16 +122,6 @@ export async function revokeServerSession(
      ON CONFLICT (session_id) DO NOTHING`,
     [cleanId, learnerId ?? null]
   );
-}
-
-export async function isServerSessionRevoked(sessionId: string): Promise<boolean> {
-  const cleanId = sessionId.trim();
-  if (!cleanId) return false;
-  const res = await dbQuery<{ ok: number }>(
-    `SELECT 1 AS ok FROM revoked_sessions WHERE session_id = $1 LIMIT 1`,
-    [cleanId]
-  );
-  return res.rows.length > 0;
 }
 
 export async function listLearnerDrafts(learnerId: string): Promise<LearnerDraftDTO[]> {
