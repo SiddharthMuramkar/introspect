@@ -600,7 +600,7 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
       apiKey: 'test-key',
       baseUrl: 'https://lithosai.test/v1',
       fetch: async (_input, init) => {
-        if (stepOpen++ > 0) return makeTextSse('Opened your multi-file ConfigInspector on Stage [1].');
+        if (stepOpen++ > 0) return makeTextSse('Opened your multi-file ConfigInspector on Stage.');
         const { tools } = JSON.parse(String(init?.body ?? '{}')) as {
           tools: Array<{ function: { name: string } }>;
         };
@@ -658,6 +658,7 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
                     },
                   ],
                   activeFileId: 'mcp',
+                  citations: [999, 1, 1],
                 },
               },
             ]);
@@ -688,7 +689,17 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
     expect(openRes.status).toBe(200);
     const openStream = await openRes.text();
     expect(openStream).toContain('"widgetKind":"config_inspector"');
-    expect(openStream).toContain('Opened your multi-file ConfigInspector on Stage [1].');
+    expect(openStream).toContain('Opened your multi-file ConfigInspector on Stage.');
+    expect(openStream).toContain('Configuration exercise sources [1]');
+    expect(openStream).not.toContain('Configuration exercise sources [999]');
+    const resumed = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?sessionId=${sessionId}`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    expect(resumed.status).toBe(200);
+    const resumedBody = await resumed.json();
+    expect(JSON.stringify(resumedBody.messages)).toContain('Configuration exercise sources [1]');
 
     // 2. Run deterministic $0 `validateConfig` RPC against broken .mcp.json -> returns error + referenceDiff!
     const val1Res = await rpcPost(
@@ -789,6 +800,7 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
       [sessionId]
     );
     const baseRev2State = JSON.parse(beforeDraftRow.rows[0].state_json) as Record<string, unknown>;
+    expect(baseRev2State.citations).toEqual([1]);
 
     // Device B edits `rules` file & switches activeFileId -> rev 3
     const devB = await surfacePatch(

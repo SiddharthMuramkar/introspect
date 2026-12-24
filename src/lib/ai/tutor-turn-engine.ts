@@ -72,6 +72,7 @@ import {
 import {
   auditTutorProseCitations,
   createTutorProseUrlFilter,
+  isAllowedOfficialUrl,
 } from '@/lib/lesson/citations';
 import {
   DEFAULT_SIMULATION_CONFIG,
@@ -680,6 +681,7 @@ export async function runProductionTutorTurn(
     originalMessages: originalUiMessages,
     execute: async ({ writer }) => {
       const openedWidgetKinds = new Set<WidgetKind>();
+      const configSources = new Set<number>();
       const emitValidatedA2ui = (payload: DataA2uiPayload) => {
         const redactedPayload = redactSecretsDeep(payload, {
           scrubStrings: true,
@@ -1352,7 +1354,7 @@ export async function runProductionTutorTurn(
         // 1. open_config_inspector (Stage)
         open_config_inspector: tool({
           description:
-            'Open a persistent Stage ConfigInspector widget displaying editable multi-file tabs across all 7 CCA-F configuration formats (claude_md, rules_md, mcp_json, claude_json/settings_json, hooks_json, review_md, tool_schema_json) with optional reference files for deterministic $0 validation and diffing.',
+            'Open a persistent Stage ConfigInspector widget displaying editable multi-file tabs across all 7 CCA-F configuration formats (claude_md, rules_md, mcp_json, claude_json/settings_json, hooks_json, review_md, tool_schema_json) with optional reference files for deterministic $0 validation and diffing. Include the loaded official source indices that support the configuration exercise.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             title: z.string().min(2).max(120),
@@ -1429,6 +1431,9 @@ export async function runProductionTutorTurn(
               };
             }
             return executeWidgetWithSelfRepair('config_inspector', input.surfaceId, async () => {
+              const citations = currentCitations
+                .filter((citation) => input.citations?.includes(citation.index) && isAllowedOfficialUrl(citation.citationUrl))
+                .map((citation) => citation.index);
               const compiled = compileConfigInspectorSurface({
                 surfaceId: input.surfaceId,
                 useStagePrefix: true,
@@ -1442,7 +1447,7 @@ export async function runProductionTutorTurn(
                 activeFileId: input.activeFileId,
                 tutorAnnotation: input.tutorAnnotation,
                 hint: input.hint,
-                citations: input.citations,
+                citations,
               });
 
               const persisted = await upsertProductionSurface({
@@ -1464,6 +1469,7 @@ export async function runProductionTutorTurn(
                 revision: persisted.revision,
                 messages: [compiled.createSurfaceMessage],
               });
+              for (const index of citations) configSources.add(index);
 
               return {
                 ok: true,
@@ -1471,6 +1477,7 @@ export async function runProductionTutorTurn(
                 placement: persisted.placement,
                 widgetKind: persisted.widgetKind,
                 revision: persisted.revision,
+                citations,
               };
             });
           },
@@ -2132,6 +2139,7 @@ export async function runProductionTutorTurn(
             text: '[VERIFIED_CURRENT_TURN_TOOL_CONTEXT] ' + JSON.stringify({
               officialEvidence: verifiedSearchEvidence,
               openedWidgets: [...openedWidgetKinds],
+              configInspectorSources: [...configSources],
             }),
           }],
         }];
@@ -2342,11 +2350,18 @@ export async function runProductionTutorTurn(
         }
 
         const validIndices = new Set(currentCitations.map((c) => c.index));
-        auditTutorProseCitations(cleanedAssistantText, validIndices);
+        const citationAudit = auditTutorProseCitations(cleanedAssistantText, validIndices);
+        // Attribute the saved exercise only to sources it actually used. This
+        // does not vouch for other claims in the model's response.
+        const showConfigSources = outcomeStatus === 'completed' && configSources.size > 0 &&
+          !citationAudit.citedIndices.some((index) => configSources.has(index));
+        const sourceLine = showConfigSources
+          ? `\n\nConfiguration exercise sources ${[...configSources].map((index) => `[${index}]`).join(' ')}`
+          : '';
 
         const assistantParts: UIMessage['parts'] = [];
-        if (hasAssistantText) {
-          assistantParts.push({ type: 'text', text: cleanedAssistantText });
+        if (hasAssistantText || sourceLine) {
+          assistantParts.push({ type: 'text', text: cleanedAssistantText + sourceLine });
         }
         for (const a2uiPayload of emittedA2uiForMessage) {
           assistantParts.push({
@@ -2386,6 +2401,13 @@ export async function runProductionTutorTurn(
         if (commitResult.fenced) {
           writer.setOutcome({ status: 'aborted' });
           return;
+        }
+
+        if (sourceLine && commitResult.committed) {
+          const id = `sources_${turn.id}`;
+          writer.write({ type: 'text-start', id });
+          writer.write({ type: 'text-delta', id, delta: sourceLine });
+          writer.write({ type: 'text-end', id });
         }
 
         const statusPayload: DataTurnStatusPayload = {
