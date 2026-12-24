@@ -513,6 +513,40 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     }
   });
 
+  it('resolves required anchors after the first 500 matching chunks', async () => {
+    const earlyChunk = full.pineconeChunks.find(
+      (chunk) => chunk.sectionKey === 'agent-sdk/hooks#outputs'
+    )!;
+    const manyEarlyChunks = Array.from({ length: 501 }, (_, index) => ({
+      ...earlyChunk,
+      id: `${earlyChunk.sectionKey}#bulk-${index}`,
+      chunkIndex: index + 1,
+      chunkCount: 502,
+    }));
+    const anchorAdapter = createInMemoryPineconeAdapter(
+      [...full.pineconeChunks, ...manyEarlyChunks],
+      { namespace: full.namespace }
+    );
+    const loaded = await loadContentRelease({ dir: full.dir });
+
+    const report = await evaluateReleaseGates({
+      loaded,
+      namespace: full.namespace,
+      releaseProfile: 'full_course',
+      publicDir: full.dir,
+      pineconeAdapter: {
+        fetchCoreLessonSources: anchorAdapter.fetchCoreLessonSources,
+        searchDocs: full.pineconeAdapter.searchDocs,
+      },
+    });
+
+    expect(report.gates.pineconeAnchorsAndEval).toMatchObject({
+      passed: true,
+      unresolvedRefs: 0,
+      retrievalEval: { anchorRegressions: 0, gatePassed: true },
+    });
+  });
+
   it('Gate 3: hard-blocks on unresolved Pinecone anchor, out_of_scope_rule ref, conceptual_only violation, and failing golden retrieval eval (Recall@5, MRR@5, anchor regression) on BOTH publish and activate', async () => {
     // 3a. Unresolved Pinecone anchor (drop agent-sdk/hooks#outputs chunk -> 0 chunks)
     const missingAnchorChunks = full.pineconeChunks.filter(

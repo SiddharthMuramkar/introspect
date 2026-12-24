@@ -139,7 +139,8 @@ async function checkRequiredAnchors(
 
   const fetched = await fetchRefsFn([...requiredAnchors], {
     namespace,
-    maxChunks: Math.max(200, requiredAnchors.length * 4),
+    // A single reference can have enough chunks to fill any shared result cap.
+    maxChunks: Number.POSITIVE_INFINITY,
   });
 
   const presentSectionKeys = new Set(

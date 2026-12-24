@@ -864,7 +864,7 @@ async function evaluateGate3PineconeAnchorsAndEval(
   }
   const uniqueSourceRefs = [...uniqueRefMap.values()];
 
-  // Fetch chunks in batches of 40 with generous maxChunks so nothing truncates
+  // Batch references while keeping every matching chunk for resolution and scope checks.
   const chunksBySectionKey = new Map<string, RetrievedChunk[]>();
   const chunksByDocSlug = new Map<string, RetrievedChunk[]>();
 
@@ -874,7 +874,7 @@ async function evaluateGate3PineconeAnchorsAndEval(
       const batch = uniqueSourceRefs.slice(i, i + BATCH_SIZE);
       const res = await fetchRefsFn(batch, {
         namespace,
-        maxChunks: Math.max(500, batch.length * 10),
+        maxChunks: Number.POSITIVE_INFINITY,
       });
       for (const chunk of res.chunks) {
         if (chunk.sectionKey) {
