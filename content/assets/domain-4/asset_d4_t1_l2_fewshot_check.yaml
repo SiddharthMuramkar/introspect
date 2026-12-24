@@ -1,0 +1,62 @@
+asset_id: asset_d4_t1_l2_fewshot_check
+lesson_id: topic-4-1-lesson-2
+widget_kind: concept_check
+title: "Concept Check: Curating Effective Few-Shot Examples"
+check_id: chk_d4_t1_l2_fewshot
+check_kind: single_choice
+task_statement_ids:
+  - "4.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/multishot-prompting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Check that the learner understands why balanced edge-case and abstention examples beat
+  large sets of homogeneous happy-path examples.
+prompt_markdown: >
+  A security-triage prompt includes five few-shot examples, all of which identify a confirmed
+  credential leak in source code. On clean repositories with dummy test fixtures, Claude
+  repeatedly flags benign placeholder keys as leaks. What is the best few-shot fix?
+options:
+  - option_id: opt_pxv54tjy
+    label: "Add targeted negative examples showing benign test-fixture placeholders that produce an empty findings list"
+    detail: "Teaches the boundary between real credentials and synthetic test fixtures."
+  - option_id: opt_rdt64n83
+    label: "Double the prompt to ten confirmed credential-leak examples covering more programming languages"
+    detail: "Expands positive coverage without demonstrating when to abstain."
+  - option_id: opt_yj5cc6z5
+    label: "Set temperature to 1.0 so Claude explores broader interpretations of placeholder strings"
+    detail: "Increases sampling randomness rather than clarifying boundary decisions."
+  - option_id: opt_5vmnn393
+    label: "Remove the output schema and let Claude explain each file in free-form paragraphs"
+    detail: "Relaxes output structure instead of addressing label skew."
+server_only:
+  correct_option_ids:
+    - opt_pxv54tjy
+  per_option_rationales:
+    opt_pxv54tjy: >
+      When every example demonstrates a positive finding, Claude is biased toward reporting
+      leaks; adding realistic benign-fixture abstention examples establishes the exact decision
+      boundary and shows the valid empty-findings output.
+    opt_rdt64n83: >
+      Adding even more positive-only leak examples intensifies class-imbalance bias and makes
+      over-flagging on benign test fixtures worse.
+    opt_yj5cc6z5: >
+      Raising temperature increases output variance and inconsistency rather than teaching
+      the distinction between real secrets and synthetic test fixtures.
+    opt_5vmnn393: >
+      Removing structured formatting degrades downstream parsing without correcting the skewed
+      few-shot demonstrations causing false alerts.
+  explanation_summary: >
+    Few-shot sets must balance positive detections with realistic borderline negative and
+    abstention demonstrations so Claude learns when not to trigger a finding.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/multishot-prompting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

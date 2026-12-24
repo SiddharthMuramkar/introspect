@@ -1,0 +1,633 @@
+import type {
+  ActiveTutorTurnHint,
+  AttemptScenarioDTO,
+} from '@/lib/assessments/types';
+import {
+  assertNoSecretFields,
+  getActiveReleasePair,
+  getCourseOutline,
+  getPublicAssessmentForm,
+  type CourseOutlineDTO,
+  type DbQueryable,
+} from '@/lib/content/projections';
+import { CANONICAL_EXAM_DOMAINS, CANONICAL_MOCK_EXAMS } from '@/lib/course/blueprint';
+import {
+  ensureOverdueAttemptsFinalized,
+  getActiveAssessmentAttempt,
+} from '@/lib/db/learner-lock';
+import {
+  computeLearnerMastery,
+  createNotStartedMastery,
+  formatAccuracyPct,
+  type LearnerMasterySnapshot,
+} from '@/lib/mastery';
+import { getServerClock } from '@/lib/testing/adapters';
+import { getOpenReviewFlagsForLearner } from './review-flags';
+import type {
+  MockAttemptKind,
+  MockBriefingHistoryItemDTO,
+  MockDomainBreakdownRowDTO,
+  MockExamBriefingDTO,
+  MockExamIndexDTO,
+  MockExamSummaryDTO,
+  MockFirstAttemptSummaryDTO,
+  MockPracticeSummaryDTO,
+  MockReadinessGapDTO,
+  MockResultMetadataDTO,
+  MockReviewSuggestionEventDTO,
+  MockScenarioBreakdownRowDTO,
+  OpenReviewFlagDTO,
+} from './types';
+
+function toIso(value: Date | string | null | undefined): string {
+  if (!value) return new Date(0).toISOString();
+  return value instanceof Date ? value.toISOString() : String(value);
+}
+
+function toIsoNullable(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  return value instanceof Date ? value.toISOString() : String(value);
+}
+
+interface RawMockResultRow {
+  attempt_id: string;
+  stable_form_id: string;
+  form_id: string;
+  attempt_kind: MockAttemptKind;
+  auto_submitted_on_expiry: boolean;
+  overall_correct: number;
+  overall_total: number;
+  overall_accuracy_pct: string;
+  domain_breakdown_json: MockDomainBreakdownRowDTO[];
+  scenario_breakdown_json: MockScenarioBreakdownRowDTO[];
+  raised_task_statements_json: MockReviewSuggestionEventDTO[];
+  cleared_task_statements_json: MockReviewSuggestionEventDTO[];
+  recorded_at: Date | string;
+}
+
+export interface LearnerMockResultsSummaryByForm {
+  firstAttemptByStableFormId: Map<string, MockFirstAttemptSummaryDTO>;
+  practiceCountByStableFormId: Map<string, number>;
+  latestPracticeByStableFormId: Map<string, MockPracticeSummaryDTO>;
+  totalFirstAttempts: number;
+  hasAnyMockResult: boolean;
+}
+
+/**
+ * Loads all `mock_results` rows for a learner grouped by `stable_form_id`,
+ * preserving first-attempt scores strictly separately from `Practice` counts.
+ */
+export async function getLearnerMockResultsByForm(
+  db: DbQueryable,
+  learnerId: string
+): Promise<LearnerMockResultsSummaryByForm> {
+  const res = await db.query<RawMockResultRow>(
+    `SELECT
+       attempt_id,
+       stable_form_id,
+       form_id,
+       attempt_kind,
+       auto_submitted_on_expiry,
+       overall_correct,
+       overall_total,
+       overall_accuracy_pct::text AS overall_accuracy_pct,
+       domain_breakdown_json,
+       scenario_breakdown_json,
+       raised_task_statements_json,
+       cleared_task_statements_json,
+       recorded_at
+     FROM mock_results
+    WHERE learner_id = $1
+    ORDER BY recorded_at DESC, attempt_id DESC`,
+    [learnerId]
+  );
+
+  const firstAttemptByStableFormId = new Map<string, MockFirstAttemptSummaryDTO>();
+  const practiceCountByStableFormId = new Map<string, number>();
+  const latestPracticeByStableFormId = new Map<string, MockPracticeSummaryDTO>();
+
+  for (const row of res.rows) {
+    const resultsUrl = `/attempts/${encodeURIComponent(row.attempt_id)}/results`;
+    const recordedAt = toIso(row.recorded_at);
+
+    if (row.attempt_kind === 'first_attempt') {
+      if (!firstAttemptByStableFormId.has(row.stable_form_id)) {
+        firstAttemptByStableFormId.set(row.stable_form_id, {
+          attemptId: row.attempt_id,
+          overallCorrect: Number(row.overall_correct),
+          overallTotal: Number(row.overall_total),
+          overallAccuracyPct: Number(row.overall_accuracy_pct),
+          autoSubmittedOnExpiry: Boolean(row.auto_submitted_on_expiry),
+          domainBreakdown: Array.isArray(row.domain_breakdown_json)
+            ? row.domain_breakdown_json
+            : [],
+          recordedAt,
+          resultsUrl,
+        });
+      }
+    } else {
+      practiceCountByStableFormId.set(
+        row.stable_form_id,
+        (practiceCountByStableFormId.get(row.stable_form_id) ?? 0) + 1
+      );
+      if (!latestPracticeByStableFormId.has(row.stable_form_id)) {
+        latestPracticeByStableFormId.set(row.stable_form_id, {
+          attemptId: row.attempt_id,
+          overallCorrect: Number(row.overall_correct),
+          overallTotal: Number(row.overall_total),
+          overallAccuracyPct: Number(row.overall_accuracy_pct),
+          autoSubmittedOnExpiry: Boolean(row.auto_submitted_on_expiry),
+          recordedAt,
+          resultsUrl,
+        });
+      }
+    }
+  }
+
+  return {
+    firstAttemptByStableFormId,
+    practiceCountByStableFormId,
+    latestPracticeByStableFormId,
+    totalFirstAttempts: firstAttemptByStableFormId.size,
+    hasAnyMockResult: res.rows.length > 0,
+  };
+}
+
+/**
+ * Builds the readiness gap list used on first attempts of Mock Exams 2–4:
+ * - Every canonical Exam Domain (`d1`..`d5`) currently below `Mastered`
+ * - Every currently `'open'` Task Statement review suggestion (`review_flags`)
+ */
+export function buildMockReadinessGaps(params: {
+  outline: CourseOutlineDTO | null;
+  masterySnapshot: LearnerMasterySnapshot | null;
+  openReviewFlags: readonly OpenReviewFlagDTO[];
+}): { allDomainsMastered: boolean; readinessGaps: MockReadinessGapDTO[] } {
+  const { outline, masterySnapshot, openReviewFlags } = params;
+  const gaps: MockReadinessGapDTO[] = [];
+
+  const liveDomainById = new Map(
+    (outline?.examDomains ?? []).map((d) => [d.domainId, d])
+  );
+
+  let masteredCount = 0;
+
+  for (const canonical of CANONICAL_EXAM_DOMAINS) {
+    const liveDomain = liveDomainById.get(canonical.domainId);
+    const domainMastery =
+      masterySnapshot?.domainsById[canonical.domainId] ?? createNotStartedMastery(0);
+
+    if (domainMastery.band === 'mastered') {
+      masteredCount += 1;
+      continue;
+    }
+
+    const domainTopics = liveDomain?.topics ?? [];
+    const targetTopic =
+      domainTopics.find(
+        (t) => masterySnapshot?.topicsById[t.topicId]?.band === 'needs_review'
+      ) ??
+      domainTopics.find(
+        (t) => masterySnapshot?.topicsById[t.topicId]?.band !== 'mastered'
+      ) ??
+      domainTopics[0] ??
+      null;
+
+    const accuracyText =
+      domainMastery.accuracyPct !== null
+        ? ` (${formatAccuracyPct(domainMastery.accuracyPct)})`
+        : '';
+
+    gaps.push({
+      kind: 'domain_below_mastered',
+      id: canonical.domainId,
+      label: `${canonical.code}: ${liveDomain?.title ?? canonical.title}`,
+      detail: `${domainMastery.bandLabel}${accuracyText} · below 80% Mastered`,
+      href: targetTopic ? `/topics/${encodeURIComponent(targetTopic.topicId)}` : '/',
+      domainId: canonical.domainId,
+      topicId: targetTopic?.topicId ?? null,
+      taskStatementId: null,
+    });
+  }
+
+  for (const flag of openReviewFlags) {
+    gaps.push({
+      kind: 'open_review_flag',
+      id: `ts:${flag.taskStatementId}`,
+      label: `Task Statement ${flag.taskStatementId}: ${flag.taskStatementTitle}`,
+      detail: `Review suggested (${flag.lastCorrect}/${flag.lastTotal} · ${formatAccuracyPct(
+        flag.lastAccuracyPct
+      )}) in ${flag.topicTitle}`,
+      href: flag.topicHref,
+      domainId: flag.domainId,
+      topicId: flag.topicId,
+      taskStatementId: flag.taskStatementId,
+    });
+  }
+
+  return {
+    allDomainsMastered: masteredCount === CANONICAL_EXAM_DOMAINS.length,
+    readinessGaps: gaps,
+  };
+}
+
+function isColdBaselineMockForm(
+  formId: string,
+  stableFormId: string,
+  displayOrder: number
+): boolean {
+  return (
+    displayOrder === 1 ||
+    stableFormId === 'mock-exam-1' ||
+    formId === 'mock-exam-1'
+  );
+}
+
+async function queryActiveTutorTurn(
+  db: DbQueryable,
+  learnerId: string,
+  now: Date
+): Promise<ActiveTutorTurnHint | null> {
+  const res = await db.query<{
+    id: string;
+    session_id: string;
+    lesson_id: string | null;
+    created_at: Date | string;
+  }>(
+    `SELECT t.id, t.session_id, ts.lesson_id, t.created_at
+       FROM turns t
+       LEFT JOIN tutor_sessions ts ON ts.id = t.session_id
+      WHERE t.learner_id = $1
+        AND t.status = 'running'
+        AND t.lease_expires_at > $2
+      ORDER BY t.created_at DESC
+      LIMIT 1`,
+    [learnerId, now]
+  );
+
+  const row = res.rows[0];
+  if (!row) return null;
+  return {
+    turnId: row.id,
+    sessionId: row.session_id,
+    lessonId: row.lesson_id,
+    startedAt: toIso(row.created_at),
+  };
+}
+
+/**
+ * Loads the `/mocks` index projection with all four fixed Mock Exams, first-attempt scores
+ * and per-Domain %, practice counts, readiness gaps, open review flags, and any active attempt.
+ */
+export async function getMockExamsIndexForLearner(
+  db: DbQueryable,
+  learnerId: string
+): Promise<MockExamIndexDTO> {
+  // Always finalize overdue timed attempts FIRST so index reflects completed scores & flags
+  await ensureOverdueAttemptsFinalized(learnerId, db);
+
+  const [activePair, outline, activeAttempt, masterySnapshot, openReviewFlags, mockResultsSummary] =
+    await Promise.all([
+      getActiveReleasePair(db),
+      getCourseOutline(db),
+      getActiveAssessmentAttempt(learnerId, db),
+      computeLearnerMastery(db, learnerId),
+      getOpenReviewFlagsForLearner(db, learnerId),
+      getLearnerMockResultsByForm(db, learnerId),
+    ]);
+
+  const { allDomainsMastered, readinessGaps } = buildMockReadinessGaps({
+    outline,
+    masterySnapshot,
+    openReviewFlags,
+  });
+
+  const liveMocks = outline?.mockExams ?? [];
+  const liveByStableId = new Map(liveMocks.map((m) => [m.stableFormId, m]));
+  const liveByFormId = new Map(liveMocks.map((m) => [m.formId, m]));
+  const liveByDisplayOrder = new Map(liveMocks.map((m) => [m.displayOrder, m]));
+
+  const mocks: MockExamSummaryDTO[] = CANONICAL_MOCK_EXAMS.map((canonical) => {
+    const live =
+      liveByStableId.get(canonical.stableFormId) ??
+      liveByFormId.get(canonical.formId) ??
+      liveByDisplayOrder.get(canonical.displayOrder);
+    const formId = live?.formId ?? canonical.formId;
+    const stableFormId = live?.stableFormId ?? canonical.stableFormId;
+    const timeLimitSeconds = live?.timeLimitSeconds ?? canonical.timeLimitSeconds;
+    const displayOrder = live?.displayOrder ?? canonical.displayOrder;
+
+    const firstAttempt =
+      mockResultsSummary.firstAttemptByStableFormId.get(stableFormId) ?? null;
+    const practiceCount =
+      mockResultsSummary.practiceCountByStableFormId.get(stableFormId) ?? 0;
+    const latestPracticeAttempt =
+      mockResultsSummary.latestPracticeByStableFormId.get(stableFormId) ?? null;
+
+    const formActiveAttempt =
+      activeAttempt &&
+      activeAttempt.formKind === 'mock_exam' &&
+      activeAttempt.formId === formId
+        ? activeAttempt
+        : null;
+
+    return {
+      formId,
+      stableFormId,
+      title: live?.title ?? canonical.title,
+      description: live?.description ?? canonical.description,
+      displayOrder,
+      timeLimitSeconds,
+      timeLimitMinutes: Math.round(timeLimitSeconds / 60),
+      scenarioCount: live ? live.scenarioCount : canonical.scenarioCount,
+      itemCount: live ? live.itemCount : canonical.itemCount,
+      isPublished: Boolean(live && live.itemCount > 0),
+      isColdBaselineForm: isColdBaselineMockForm(formId, stableFormId, displayOrder),
+      href: `/mocks/${encodeURIComponent(formId)}`,
+      unlocked: true,
+      firstAttempt,
+      practiceCount,
+      latestPracticeAttempt,
+      activeAttempt: formActiveAttempt,
+    };
+  });
+
+  const dto: MockExamIndexDTO = {
+    learnerId,
+    contentReleaseId: activePair?.contentReleaseId ?? outline?.contentReleaseId ?? null,
+    activeAttempt,
+    allDomainsMastered,
+    readinessGaps,
+    openReviewFlags,
+    mocks,
+  };
+
+  assertNoSecretFields(dto, 'getMockExamsIndexForLearner');
+  return dto;
+}
+
+/**
+ * Loads the strictly read-only pre-start briefing for a single Mock Exam (`/mocks/[formId]`).
+ * NEVER creates an `attempts` row or starts a timer!
+ *
+ * - Mock Exam 1: `showReadinessWarning = false` (optional cold baseline)
+ * - Mock Exams 2–4 (first attempt): `showReadinessWarning = readinessGaps.length > 0`
+ * - Retakes (`nextAttemptKind === 'practice'`): `showReadinessWarning = false`, clearly labeled Practice
+ */
+export async function getMockExamBriefingForLearner(
+  db: DbQueryable,
+  learnerId: string,
+  formId: string
+): Promise<MockExamBriefingDTO | null> {
+  const cleanFormId = formId.trim();
+  if (!cleanFormId) return null;
+
+  await ensureOverdueAttemptsFinalized(learnerId, db);
+  const now = getServerClock().now();
+
+  const [outline, directLiveForm, activeAttempt, activeTutorTurn, masterySnapshot, openReviewFlags] =
+    await Promise.all([
+      getCourseOutline(db),
+      getPublicAssessmentForm(db, cleanFormId),
+      getActiveAssessmentAttempt(learnerId, db),
+      queryActiveTutorTurn(db, learnerId, now),
+      computeLearnerMastery(db, learnerId),
+      getOpenReviewFlagsForLearner(db, learnerId),
+    ]);
+
+  const canonical = CANONICAL_MOCK_EXAMS.find(
+    (m) => m.formId === cleanFormId || m.stableFormId === cleanFormId
+  );
+
+  let liveForm = directLiveForm;
+  if (!liveForm && canonical && outline) {
+    const matchedOutlineMock = outline.mockExams.find(
+      (m) =>
+        m.stableFormId === canonical.stableFormId ||
+        m.formId === canonical.formId ||
+        m.displayOrder === canonical.displayOrder
+    );
+    if (matchedOutlineMock) {
+      liveForm = await getPublicAssessmentForm(db, matchedOutlineMock.formId);
+    }
+  }
+
+  if ((!liveForm || liveForm.formKind !== 'mock_exam') && !canonical) {
+    return null;
+  }
+
+  const resolvedFormId = liveForm?.formId ?? canonical!.formId;
+  const resolvedStableFormId = liveForm?.stableFormId ?? canonical!.stableFormId;
+  const displayOrder = liveForm?.displayOrder ?? canonical!.displayOrder;
+  const timeLimitSeconds =
+    liveForm?.timeLimitSeconds ?? canonical?.timeLimitSeconds ?? 7200;
+  const questionCount = liveForm ? liveForm.items.length : canonical!.itemCount;
+  const scenarioCount = liveForm ? liveForm.scenarios.length : canonical!.scenarioCount;
+  const isPublished = Boolean(liveForm && liveForm.items.length > 0);
+
+  const [mockResultsSummary, historyRes] = await Promise.all([
+    getLearnerMockResultsByForm(db, learnerId),
+    db.query<{
+      id: string;
+      status: 'submitted' | 'expired';
+      started_at: Date | string;
+      submitted_at: Date | string | null;
+      question_count: string;
+      answered_count: string;
+      correct_count: number | null;
+      accuracy_pct: string | null;
+      elapsed_seconds: number | null;
+      attempt_kind: MockAttemptKind | null;
+      auto_submitted_on_expiry: boolean | null;
+    }>(
+      `SELECT
+         a.id,
+         a.status,
+         a.started_at,
+         a.submitted_at,
+         (SELECT count(*)::text FROM attempt_items ai WHERE ai.attempt_id = a.id) AS question_count,
+         (SELECT count(*)::text FROM responses r WHERE r.attempt_id = a.id AND r.selected_option_id IS NOT NULL) AS answered_count,
+         ao.correct_count,
+         ao.accuracy_pct::text AS accuracy_pct,
+         ao.elapsed_seconds,
+         mr.attempt_kind,
+         mr.auto_submitted_on_expiry
+       FROM attempts a
+       LEFT JOIN attempt_outcomes ao ON ao.attempt_id = a.id
+       LEFT JOIN mock_results mr ON mr.attempt_id = a.id
+      WHERE a.learner_id = $1
+        AND a.form_kind = 'mock_exam'
+        AND (a.form_id = $2 OR mr.stable_form_id = $3)
+        AND a.status IN ('submitted', 'expired')
+      ORDER BY COALESCE(a.submitted_at, a.started_at) DESC, a.id DESC
+      LIMIT 30`,
+      [learnerId, resolvedFormId, resolvedStableFormId]
+    ),
+  ]);
+
+  const firstAttemptScore =
+    mockResultsSummary.firstAttemptByStableFormId.get(resolvedStableFormId) ?? null;
+  const practiceCount =
+    mockResultsSummary.practiceCountByStableFormId.get(resolvedStableFormId) ?? 0;
+  const nextAttemptKind: MockAttemptKind =
+    firstAttemptScore === null ? 'first_attempt' : 'practice';
+  const isColdBaselineForm = isColdBaselineMockForm(
+    resolvedFormId,
+    resolvedStableFormId,
+    displayOrder
+  );
+
+  const { readinessGaps } = buildMockReadinessGaps({
+    outline,
+    masterySnapshot,
+    openReviewFlags,
+  });
+
+  const showReadinessWarning =
+    !isColdBaselineForm &&
+    nextAttemptKind === 'first_attempt' &&
+    readinessGaps.length > 0;
+
+  const pastAttempts: MockBriefingHistoryItemDTO[] = historyRes.rows.map((row) => ({
+    attemptId: row.id,
+    status: row.status,
+    startedAt: toIso(row.started_at),
+    submittedAt: toIsoNullable(row.submitted_at),
+    answeredCount: Number(row.answered_count),
+    questionCount: Number(row.question_count),
+    correctCount: row.correct_count !== null ? Number(row.correct_count) : null,
+    accuracyPct: row.accuracy_pct !== null ? Number(row.accuracy_pct) : null,
+    elapsedSeconds: row.elapsed_seconds !== null ? Number(row.elapsed_seconds) : null,
+    resultsUrl: `/attempts/${encodeURIComponent(row.id)}/results`,
+    attemptKind: row.attempt_kind ?? 'practice',
+    autoSubmittedOnExpiry: Boolean(row.auto_submitted_on_expiry ?? row.status === 'expired'),
+  }));
+
+  const dto: MockExamBriefingDTO = {
+    formId: resolvedFormId,
+    stableFormId: resolvedStableFormId,
+    title: liveForm?.title ?? canonical!.title,
+    description: liveForm?.description ?? canonical!.description,
+    displayOrder,
+    questionCount,
+    scenarioCount,
+    timeLimitMinutes: Math.round(timeLimitSeconds / 60),
+    timeLimitSeconds,
+    timingPolicy: 'timed',
+    unassistedPolicySummary:
+      'Strict 120-minute unassisted exam: the server wall clock begins when you start with no pause and no grace period. Tutor replies, widget actions, and Lesson draft saves pause across all tabs until submission, expiry, or abandonment. Answer keys remain withheld until finalization.',
+    isPublished,
+    isColdBaselineForm,
+    nextAttemptKind,
+    firstAttemptScore,
+    practiceCount,
+    showReadinessWarning,
+    readinessGaps,
+    pastAttempts,
+    activeAttempt,
+    activeTutorTurn,
+  };
+
+  assertNoSecretFields(dto, 'getMockExamBriefingForLearner');
+  return dto;
+}
+
+/**
+ * Loads Mock-specific immutable metadata (`first_attempt` vs `practice`, `autoSubmittedOnExpiry`,
+ * per-Domain & per-Scenario breakdowns, pinned Scenarios, item->Scenario map, and
+ * raised/cleared Task Statement review suggestions) for a finalized Mock Exam Results view.
+ */
+export async function getMockResultMetadataForAttempt(
+  db: DbQueryable,
+  learnerId: string,
+  attemptId: string,
+  pinnedContentReleaseId: string,
+  formId: string
+): Promise<MockResultMetadataDTO | null> {
+  const [mrRes, scenariosRes, attemptItemsRes] = await Promise.all([
+    db.query<RawMockResultRow>(
+      `SELECT
+         attempt_id,
+         stable_form_id,
+         form_id,
+         attempt_kind,
+         auto_submitted_on_expiry,
+         overall_correct,
+         overall_total,
+         overall_accuracy_pct::text AS overall_accuracy_pct,
+         domain_breakdown_json,
+         scenario_breakdown_json,
+         raised_task_statements_json,
+         cleared_task_statements_json,
+         recorded_at
+       FROM mock_results
+      WHERE attempt_id = $1
+        AND learner_id = $2
+      LIMIT 1`,
+      [attemptId, learnerId]
+    ),
+    db.query<{
+      scenario_id: string;
+      archetype: string;
+      title: string;
+      body_markdown: string;
+      artifacts_json: Array<Record<string, unknown>>;
+      display_order: number;
+    }>(
+      `SELECT scenario_id, archetype, title, body_markdown, artifacts_json, display_order
+         FROM scenarios
+        WHERE content_release_id = $1
+          AND form_id = $2
+        ORDER BY display_order ASC, scenario_id ASC`,
+      [pinnedContentReleaseId, formId]
+    ),
+    db.query<{ item_position: number; scenario_id: string | null }>(
+      `SELECT item_position, scenario_id
+         FROM attempt_items
+        WHERE attempt_id = $1
+        ORDER BY item_position ASC`,
+      [attemptId]
+    ),
+  ]);
+
+  const row = mrRes.rows[0];
+  if (!row) return null;
+
+  const scenarios: AttemptScenarioDTO[] = scenariosRes.rows.map((s) => ({
+    scenarioId: s.scenario_id,
+    archetype: s.archetype,
+    title: s.title,
+    bodyMarkdown: s.body_markdown,
+    artifacts: Array.isArray(s.artifacts_json) ? s.artifacts_json : [],
+    displayOrder: Number(s.display_order),
+  }));
+
+  const itemScenarioByPosition: Record<number, string | null> = {};
+  for (const item of attemptItemsRes.rows) {
+    itemScenarioByPosition[Number(item.item_position)] = item.scenario_id;
+  }
+
+  return {
+    attemptId: row.attempt_id,
+    stableFormId: row.stable_form_id,
+    attemptKind: row.attempt_kind,
+    isFirstAttempt: row.attempt_kind === 'first_attempt',
+    isPractice: row.attempt_kind === 'practice',
+    autoSubmittedOnExpiry: Boolean(row.auto_submitted_on_expiry),
+    domainBreakdown: Array.isArray(row.domain_breakdown_json)
+      ? row.domain_breakdown_json
+      : [],
+    scenarioBreakdown: Array.isArray(row.scenario_breakdown_json)
+      ? row.scenario_breakdown_json
+      : [],
+    scenarios,
+    itemScenarioByPosition,
+    reviewSuggestionsRaised: Array.isArray(row.raised_task_statements_json)
+      ? row.raised_task_statements_json
+      : [],
+    reviewSuggestionsCleared: Array.isArray(row.cleared_task_statements_json)
+      ? row.cleared_task_statements_json
+      : [],
+    recordedAt: toIso(row.recorded_at),
+  };
+}

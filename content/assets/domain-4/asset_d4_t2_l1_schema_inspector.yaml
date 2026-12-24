@@ -1,0 +1,161 @@
+asset_id: asset_d4_t2_l1_schema_inspector
+lesson_id: topic-4-2-lesson-1
+widget_kind: config_inspector
+title: "Config Inspector: Vendor Contract Extraction Tool Schema"
+subtitle: "Fix Anthropic input_schema errors and convert optional clauses to nullable fields"
+config_format: json
+task_statement_ids:
+  - "4.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to inspect extract_vendor_contract.schema.json: replace `parameters`
+  with Anthropic `input_schema`, remove the undeclared `governing_law` from `required`
+  (or declare it), add missing property descriptions and array `items`, and make
+  `renewal_notice_days` and `termination_fee_usd` nullable so Claude never fabricates
+  numbers when clauses are absent from a contract.
+tabs:
+  - id: vendor_contract_schema
+    label: "extract_vendor_contract.schema.json"
+    file_kind: tool_schema_json
+    path: "schemas/extract_vendor_contract.schema.json"
+    language: json
+    summary: "Starter tool schema containing Anthropic key, required-field, and nullable-design defects."
+    content: |
+      {
+        "name": "extract_vendor_contract",
+        "description": "Extract contract data.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "vendor_name": {
+              "type": "string"
+            },
+            "billing_cadence": {
+              "type": "string",
+              "enum": ["monthly", "quarterly", "annual"]
+            },
+            "renewal_notice_days": {
+              "type": "integer",
+              "description": "Notice window in days before automatic renewal."
+            },
+            "termination_fee_usd": {
+              "type": "number"
+            },
+            "covered_regions": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "vendor_name",
+            "billing_cadence",
+            "renewal_notice_days",
+            "termination_fee_usd",
+            "governing_law"
+          ]
+        }
+      }
+    reference_content: |
+      {
+        "name": "extract_vendor_contract",
+        "description": "Extract key commercial terms from a parsed vendor agreement text. Use null for any clause not explicitly stated in the source contract instead of guessing.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "vendor_name": {
+              "type": "string",
+              "description": "Legal entity name of the vendor exactly as stated in the contract header."
+            },
+            "billing_cadence": {
+              "type": "string",
+              "enum": ["monthly", "quarterly", "annual", "other"],
+              "description": "Contracted billing interval; choose 'other' if the schedule is milestone-based or non-standard."
+            },
+            "billing_cadence_other_detail": {
+              "type": ["string", "null"],
+              "description": "Verbatim description of the billing schedule when billing_cadence is 'other'; null otherwise."
+            },
+            "renewal_notice_days": {
+              "type": ["integer", "null"],
+              "description": "Required written notice period in calendar days before auto-renewal, or null if no auto-renewal clause exists."
+            },
+            "termination_fee_usd": {
+              "type": ["number", "null"],
+              "description": "Explicit early-termination fee in USD, or null if not specified in the agreement."
+            },
+            "covered_regions": {
+              "type": "array",
+              "description": "Geographic regions explicitly listed as in-scope; empty array if omitted.",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "vendor_name",
+            "billing_cadence",
+            "billing_cadence_other_detail",
+            "renewal_notice_days",
+            "termination_fee_usd",
+            "covered_regions"
+          ],
+          "additionalProperties": false
+        }
+      }
+validation_rules: []
+reference_solution:
+  vendor_contract_schema: |
+    {
+      "name": "extract_vendor_contract",
+      "description": "Extract key commercial terms from a parsed vendor agreement text. Use null for any clause not explicitly stated in the source contract instead of guessing.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "vendor_name": {
+            "type": "string",
+            "description": "Legal entity name of the vendor exactly as stated in the contract header."
+          },
+          "billing_cadence": {
+            "type": "string",
+            "enum": ["monthly", "quarterly", "annual", "other"],
+            "description": "Contracted billing interval; choose 'other' if the schedule is milestone-based or non-standard."
+          },
+          "billing_cadence_other_detail": {
+            "type": ["string", "null"],
+            "description": "Verbatim description of the billing schedule when billing_cadence is 'other'; null otherwise."
+          },
+          "renewal_notice_days": {
+            "type": ["integer", "null"],
+            "description": "Required written notice period in calendar days before auto-renewal, or null if no auto-renewal clause exists."
+          },
+          "termination_fee_usd": {
+            "type": ["number", "null"],
+            "description": "Explicit early-termination fee in USD, or null if not specified in the agreement."
+          },
+          "covered_regions": {
+            "type": "array",
+            "description": "Geographic regions explicitly listed as in-scope; empty array if omitted.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "vendor_name",
+          "billing_cadence",
+          "billing_cadence_other_detail",
+          "renewal_notice_days",
+          "termination_fee_usd",
+          "covered_regions"
+        ],
+        "additionalProperties": false
+      }
+    }

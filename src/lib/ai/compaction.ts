@@ -1,0 +1,1025 @@
+import type { UIMessage } from 'ai';
+import {
+  isForbiddenSecretKey,
+  redactSecretsDeep,
+  scrubSecretText,
+} from '@/lib/a2ui/redaction';
+import type { PublicLessonDTO } from '@/lib/content/projections';
+import type {
+  CitationRecord,
+  CompactionSummary,
+  LessonProgressDTO,
+  SurfaceProjection,
+  TeachingBeatDTO,
+} from '@/lib/contracts';
+import type {
+  DebriefFocusedScenarioDTO,
+  DebriefPreloadedItemDTO,
+  DebriefSummaryDTO,
+} from '@/lib/debrief/types';
+import type { StoredMessageRow } from '@/lib/db/tutor-sessions';
+import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
+import { getServerClock } from '@/lib/testing/adapters';
+import { TUTOR_MAX_INPUT_TOKENS } from './lithosai';
+
+const FORBIDDEN_REASONING_KEYS = new Set([
+  'reasoning',
+  'reasoning_content',
+  'reasoningtext',
+  'thinking',
+]);
+const RECENT_DYNAMIC_CITATIONS = 24;
+
+const FINAL_REPLY_CITATION_GUIDANCE = `- In the final learner-visible reply, place verified [n] handles beside the claims they support whenever relevant official evidence is available.
+- Include handles in the reply even when a tool result or widget already contains citations.
+- If no relevant verified evidence is available, explain that limitation.`;
+
+export function stripSecretsAndReasoningDeep<T>(
+  value: T,
+  knownSecretLiterals: readonly string[] = []
+): T {
+  const walk = (node: unknown): unknown => {
+    if (node === null || node === undefined) return node;
+    if (typeof node === 'string') {
+      return scrubSecretText(node, knownSecretLiterals);
+    }
+    if (typeof node !== 'object') return node;
+    if (Array.isArray(node)) {
+      return node.map((item) => walk(item));
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      const lower = k.toLowerCase();
+      if (FORBIDDEN_REASONING_KEYS.has(lower) || isForbiddenSecretKey(k)) continue;
+      out[k] = walk(v);
+    }
+    return out;
+  };
+  return walk(value) as T;
+}
+
+/**
+ * Sanitizes a single UIMessage for TEXT persistence in Neon `messages.message_text`:
+ * - Strips ALL raw reasoning parts/fields (`reasoning`, `reasoning_content`, `thinking`, `reasoningText`)
+ * - Strips ALL unpaired/incomplete tool calls
+ * - Strips ALL secret grading fields (`answerKey`, `rationale`, `correctOptionId`, `flawType`, `serverSecrets`, etc.)
+ * - Scrubs secret text patterns & known secret literals from text/error parts
+ */
+export function sanitizeMessageForPersistence(
+  msg: UIMessage,
+  knownSecretLiterals: readonly string[] = []
+): UIMessage | null {
+  if (!msg || (msg.role !== 'user' && msg.role !== 'assistant')) return null;
+  const rawParts = Array.isArray(msg.parts) ? msg.parts : [];
+  const cleanParts: UIMessage['parts'] = [];
+
+  for (const part of rawParts) {
+    if (!part || typeof part !== 'object') continue;
+    const p = part as Record<string, unknown>;
+    const type = typeof p.type === 'string' ? p.type : '';
+
+    // NEVER persist raw reasoning or transient status/telemetry parts
+    if (
+      type === 'reasoning' ||
+      type.startsWith('reasoning-') ||
+      type === 'data-telemetry' ||
+      type === 'data-citation' ||
+      type === 'data-turn-status'
+    ) {
+      continue;
+    }
+
+    // Only keep completed tool calls; drop any unpaired/pending tool invocations
+    if (type.startsWith('tool-') || type === 'dynamic-tool') {
+      const state = p.state;
+      if (state === 'output-available' || state === 'output-error' || state === 'output-denied') {
+        const sanitizedToolPart = stripSecretsAndReasoningDeep(p, knownSecretLiterals);
+        cleanParts.push(sanitizedToolPart as unknown as UIMessage['parts'][number]);
+      }
+      continue;
+    }
+
+    if (type === 'text') {
+      if (typeof p.text === 'string' && p.text.length > 0) {
+        const cleanText = scrubSecretText(p.text, knownSecretLiterals);
+        if (cleanText.length > 0) {
+          cleanParts.push({ type: 'text', text: cleanText });
+        }
+      }
+      continue;
+    }
+
+    if (type === 'data-a2ui' || type === 'data-widget-fallback') {
+      const redactedPart = redactSecretsDeep(
+        stripSecretsAndReasoningDeep(part, knownSecretLiterals),
+        { scrubStrings: true, knownSecretLiterals }
+      );
+      cleanParts.push(redactedPart);
+    }
+  }
+
+  if (cleanParts.length === 0) return null;
+  return {
+    id: msg.id || `msg_${Date.now().toString(36)}`,
+    role: msg.role,
+    parts: cleanParts,
+  };
+}
+
+export function extractPlainTextFromMessage(msg: UIMessage): string {
+  if (!Array.isArray(msg.parts)) return '';
+  return msg.parts
+    .filter((p): p is Extract<typeof p, { type: 'text' }> => p?.type === 'text')
+    .map((p) => p.text)
+    .join('\n')
+    .trim();
+}
+
+/**
+ * Deterministic token count heuristic (~4 chars/token + small structural overhead)
+ * used for 32,768-token prompt budget projection and compaction triggers.
+ */
+export function estimateTokens(text: string): number {
+  if (!text) return 0;
+  return Math.ceil(text.length / 4);
+}
+
+export function estimateMessageTokens(msg: UIMessage): number {
+  const serialized = JSON.stringify(msg.parts ?? []);
+  return Math.ceil(serialized.length / 4) + 12;
+}
+
+/** Budget the serialized provider payload, including punctuation and UTF-8 text. */
+export function estimateModelInputTokens(value: unknown): number {
+  return Math.ceil(Buffer.byteLength(JSON.stringify(value), 'utf8') / 3);
+}
+
+/**
+ * Builds the BYTE-IDENTICAL immutable initial system prompt prefix for a pinned Lesson.
+ * Contains ONLY static Tutor pedagogy, pinned Lesson blueprint/beats, §17 rules,
+ * and preloaded core official citations [1..k] sorted by citation_index ASC.
+ *
+ * NEVER includes dynamic beat progress, live turn state, or dynamic search_docs results
+ * so LithosAI 256-token auto prefix caching hits every turn (including after compaction).
+ */
+export function buildLessonImmutableSystemPrompt(params: {
+  lesson: PublicLessonDTO;
+  beats: TeachingBeatDTO[];
+  preloadedCitations: CitationRecord[];
+  outOfScopeRules: OutOfScopeRuleSummary[];
+}): string {
+  const { lesson, beats, preloadedCitations, outOfScopeRules } = params;
+  const blueprint = lesson.blueprint;
+  const learningGoal =
+    typeof blueprint.learning_goal === 'string' ? blueprint.learning_goal.trim() : '';
+  const summary = typeof blueprint.summary === 'string' ? blueprint.summary.trim() : '';
+  const taskStatements = Array.isArray(blueprint.task_statement_ids)
+    ? blueprint.task_statement_ids.map(String).join(', ')
+    : '';
+
+  const beatsOutline = beats
+    .map(
+      (b) =>
+        `${b.beatIndex + 1}. [${b.beatId}] ${b.title} — Concept: ${b.targetConcept} | Check goal: ${b.checkGoal}${b.assetIds.length > 0 ? ` | Authored assets: ${b.assetIds.join(', ')}` : ''}`
+    )
+    .join('\n');
+
+  const widgetAssetsOutline =
+    lesson.widgetAssets.length > 0
+      ? lesson.widgetAssets
+          .map(
+            (a) =>
+              `- assetId="${a.assetId}" (${a.widgetKind}): ${a.title}`
+          )
+          .join('\n')
+      : '(No pre-authored Lesson widget assets attached; use the five typed open_* widget tools when helpful.)';
+
+  const sec17Lines =
+    outOfScopeRules.length > 0
+      ? outOfScopeRules
+          .map(
+            (r) =>
+              `- ${r.title} (${r.sectionRef}): ${r.description} -> Redirect to: ${r.redirectConcept}`
+          )
+          .join('\n')
+      : `- Streaming/SSE, vision/computer use, embeddings/vector databases, fine-tuning, OAuth, billing/rate-limit math, cloud infra, and MCP hosting are out of scope under CCAR-F v1.2 §17. Give a brief boundary note and redirect to the nearest in-scope CCA-F concept.`;
+
+  const preloadOnly = preloadedCitations
+    .filter((c) => c.sourceStage === 'preload')
+    .sort((a, b) => a.index - b.index);
+
+  const sourcesBlock =
+    preloadOnly.length > 0
+      ? preloadOnly
+          .map(
+            (c) =>
+              `[${c.index}] ${c.docTitle} — ${c.headingPath} (${c.docSlug}, version=${c.corpusVersion ?? 'pinned'})\n${c.excerpt}`
+          )
+          .join('\n\n')
+      : '(No preloaded official sources loaded; call search_docs before citing technical claims.)';
+
+  return `You are the Introspect CCA-F AI Tutor guiding a learner through ${lesson.title}.
+Pinned Lesson ID: ${lesson.lessonId} | Release: ${lesson.contentReleaseId}${taskStatements ? ` | Task Statements: ${taskStatements}` : ''}.
+${summary ? `Lesson Summary: ${summary}` : ''}
+${learningGoal ? `Learning Goal: ${learningGoal}` : ''}
+
+## Authored Teaching Beats
+${beatsOutline}
+
+## Authored Lesson Widget Assets (Server-Compiled via open_lesson_widget)
+${widgetAssetsOutline}
+
+## Strict Grounding, Citation & Honesty Rules
+- Cite ONLY server-verified official source handles in bracket form like [1], [2]. Every technical claim about Claude Agent SDK hooks, Claude Code, MCP, Anthropic APIs, or CCA-F exam scope MUST cite a loaded [n] handle.
+${FINAL_REPLY_CITATION_GUIDANCE}
+- NEVER write raw external URLs (no http:// or https:// links) in your prose. The UI renders [n] handles as verified clickable citations.
+- Call search_docs whenever the learner asks about an exact CLI flag, SDK symbol, config key, or rule absent from the loaded sources below.
+- If a claim, flag, or API cannot be verified in loaded sources or search_docs results, state honestly that it cannot be verified in official CCA-F documentation—NEVER guess or fabricate flags, symbols, or URLs.
+
+## Interactive Widgets & Stage Rules
+- Prefer open_lesson_widget({ assetId }) whenever an authored Lesson widget asset listed above fits the current teaching beat—it compiles the exact verified YAML asset (and holds any ConceptCheck server_only keys strictly on the server).
+- For bespoke interactive exercises, emit Interactive Widgets exclusively via the five typed server-compiled tools: open_simulation_lab (Stage), open_architecture_diagram (Stage), open_config_inspector (Stage), open_scenario_walkthrough (Stage), and open_concept_check (Inline, ungraded & excluded from Mastery; max 1 per turn).
+- NEVER echo ConceptCheck answer keys, correctOptionId, or rationales in prose before the learner submits.
+- Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote, highlightStepIndex, highlightedTopicId). NEVER attempt to overwrite learner-owned files, notes, selections, or active tabs.
+- If a widget tool returns retryAllowed=true, fix the validation error and retry ONCE. If fallbackActivated=true, continue clearly in grounded prose with [n] citations.
+
+## Pure Documentation Lookup & §17 Out-of-Scope Boundary Rules
+- When the learner asks a pure documentation lookup question (using search_docs) or an exam-scope question without asking for an interactive exercise, answer in concise grounded prose with [n] citations and ZERO unsolicited Interactive Widgets.
+- If the learner asks about an out-of-scope CCAR-F v1.2 §17 subject, provide a brief boundary note explaining it is excluded under §17 (citing a loaded §17 source [n] if present) and redirect them to the nearest in-scope CCA-F concept:
+${sec17Lines}
+
+## Beat Progression Rules
+- Guide the learner through the current teaching beat actively with clear explanations and targeted diagnostic questions.
+- Only call advance_beat when the learner demonstrates genuine understanding of the current beat's check goal. Never mark a Lesson complete early; learners explicitly complete the Lesson at the closing beat.
+- Keep responses concise, technically exact, calm, and actionable.
+
+## Preloaded Official CCA-F Sources (Immutable Prefix)
+${sourcesBlock}`;
+}
+
+function buildDynamicContextTail(params: {
+  beats: TeachingBeatDTO[];
+  progress: LessonProgressDTO;
+  dynamicCitations: CitationRecord[];
+  surfaceProjections?: SurfaceProjection[];
+}): string {
+  const currentBeat = params.beats[params.progress.currentBeatIndex] ?? params.beats[0];
+  const lines: string[] = [
+    '[LIVE_LESSON_CONTEXT]',
+    `lesson_status: ${params.progress.status}`,
+    `current_beat: ${params.progress.currentBeatIndex + 1}/${params.progress.totalBeats} (${currentBeat?.beatId ?? 'beat_1'}: ${currentBeat?.title ?? ''})`,
+    `completed_beats: [${params.progress.completedBeats.join(', ')}]`,
+    `skipped_beats: [${params.progress.skippedBeats.map((s) => s.beatIndex).join(', ')}]`,
+    `followups_count: ${params.progress.followups.length}`,
+  ];
+
+  if (params.surfaceProjections && params.surfaceProjections.length > 0) {
+    lines.push('surface_projections:');
+    for (const p of params.surfaceProjections.slice(0, 6)) {
+      lines.push(
+        `- ${p.surfaceId} (${p.widgetKind}, rev=${p.revision}): ${JSON.stringify(p.summary).slice(0, 400)}`
+      );
+    }
+  }
+
+  if (params.dynamicCitations.length > 0) {
+    lines.push('dynamic_search_docs_citations:');
+    for (const c of params.dynamicCitations.slice(-RECENT_DYNAMIC_CITATIONS)) {
+      lines.push(
+        `- [${c.index}] ${c.docTitle} — ${c.headingPath} (${c.docSlug}, version=${c.corpusVersion ?? 'active'})`
+      );
+    }
+  }
+
+  return lines.join('\n');
+}
+
+function attachTailToLatestUserMessage(messages: UIMessage[], tail: string): UIMessage[] {
+  const cloned = messages.map((m) => ({
+    ...m,
+    parts: Array.isArray(m.parts) ? m.parts.map((p) => ({ ...p })) : [],
+  }));
+
+  for (let i = cloned.length - 1; i >= 0; i--) {
+    if (cloned[i].role === 'user') {
+      cloned[i].parts.push({ type: 'text', text: `\n\n${tail}` });
+      return cloned;
+    }
+  }
+
+  cloned.push({
+    id: `live_ctx_${Date.now().toString(36)}`,
+    role: 'user',
+    parts: [{ type: 'text', text: tail }],
+  });
+  return cloned;
+}
+
+function summarizeDroppedMessages(params: {
+  dropped: StoredMessageRow[];
+  existingSummary: CompactionSummary | null;
+  beats: TeachingBeatDTO[];
+  progress: LessonProgressDTO;
+}): CompactionSummary {
+  const { dropped, existingSummary, beats, progress } = params;
+  const nowIso = getServerClock().now().toISOString();
+
+  const learnerGoals = new Set<string>(existingSummary?.learnerGoals ?? []);
+  const misconceptions = new Set<string>(existingSummary?.misconceptions ?? []);
+  const coveredConcepts = new Set<string>(existingSummary?.coveredConcepts ?? []);
+
+  for (const beatIdx of progress.completedBeats) {
+    const b = beats[beatIdx];
+    if (b) coveredConcepts.add(`${b.beatId}: ${b.title}`);
+  }
+
+  for (const row of dropped) {
+    const text = extractPlainTextFromMessage(row.message).replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const snippet = text.length > 140 ? `${text.slice(0, 137)}...` : text;
+    if (row.role === 'user') {
+      if (learnerGoals.size < 6) {
+        learnerGoals.add(snippet);
+      }
+    } else if (
+      /misconception|actually|instead|not quite|careful|deterministic|out of scope/i.test(text) &&
+      misconceptions.size < 6
+    ) {
+      misconceptions.add(snippet);
+    }
+  }
+
+  const currentBeat = beats[progress.currentBeatIndex] ?? beats[0];
+  const nextMove = currentBeat
+    ? `Continue Beat ${currentBeat.beatIndex + 1}/${progress.totalBeats} (${currentBeat.title}): ${currentBeat.checkGoal}`
+    : 'Continue guiding the learner through the Lesson.';
+
+  const maxDroppedSeq = dropped.reduce(
+    (max, row) => Math.max(max, row.seq),
+    existingSummary?.compactedUpToSeq ?? 0
+  );
+
+  return {
+    version: (existingSummary?.version ?? 0) + 1,
+    compactedUpToSeq: maxDroppedSeq,
+    learnerGoals: [...learnerGoals].slice(0, 6),
+    misconceptions: [...misconceptions].slice(0, 6),
+    coveredConcepts: [...coveredConcepts].slice(0, 10),
+    nextMove,
+    beatProgress: {
+      currentBeatIndex: progress.currentBeatIndex,
+      totalBeats: progress.totalBeats,
+      completedBeats: [...progress.completedBeats],
+      skippedBeats: progress.skippedBeats.map((s) => s.beatIndex),
+      followupsCount: progress.followups.length,
+    },
+    updatedAt: nowIso,
+  };
+}
+
+function formatCompactionSummaryBlock(summary: CompactionSummary): string {
+  const parts: string[] = [
+    `[COMPACTION_SUMMARY v${summary.version} | compacted_up_to_seq=${summary.compactedUpToSeq}]`,
+    `Beat Progress: beat ${summary.beatProgress.currentBeatIndex + 1}/${summary.beatProgress.totalBeats}, completed=[${summary.beatProgress.completedBeats.join(',')}], skipped=[${summary.beatProgress.skippedBeats.join(',')}], followups=${summary.beatProgress.followupsCount}`,
+  ];
+  if (summary.learnerGoals.length > 0) {
+    parts.push(`Learner Goals & Questions:\n- ${summary.learnerGoals.join('\n- ')}`);
+  }
+  if (summary.misconceptions.length > 0) {
+    parts.push(`Noted Misconceptions & Clarifications:\n- ${summary.misconceptions.join('\n- ')}`);
+  }
+  if (summary.coveredConcepts.length > 0) {
+    parts.push(`Covered Beats/Concepts: ${summary.coveredConcepts.join('; ')}`);
+  }
+  parts.push(`Next Move: ${summary.nextMove}`);
+  return parts.join('\n');
+}
+
+export interface CompactedPromptResult {
+  /** Byte-identical immutable initial system prompt (NEVER modified by compaction). */
+  immutableSystemPrompt: string;
+  /** Prompt messages ready for convertToModelMessages (with dynamic tail ONLY at latest user turn). */
+  promptMessages: UIMessage[];
+  compacted: boolean;
+  updatedSummary: CompactionSummary | null;
+  projectedInputTokens: number;
+}
+
+/**
+ * Projects input token count and compacts ONLY the model prompt (NEVER Neon history)
+ * when projected tokens exceed `maxInputTokens` (default 32,768).
+ */
+export function buildCompactedPromptContext(params: {
+  immutableSystemPrompt: string;
+  committedMessages: StoredMessageRow[];
+  pendingUserMessage: UIMessage | null;
+  existingSummary: CompactionSummary | null;
+  beats: TeachingBeatDTO[];
+  progress: LessonProgressDTO;
+  dynamicCitations: CitationRecord[];
+  surfaceProjections?: SurfaceProjection[];
+  maxInputTokens?: number;
+}): CompactedPromptResult {
+  const maxInputTokens = params.maxInputTokens ?? TUTOR_MAX_INPUT_TOKENS;
+  const systemTokens = estimateTokens(params.immutableSystemPrompt);
+  const dynamicTail = buildDynamicContextTail({
+    beats: params.beats,
+    progress: params.progress,
+    dynamicCitations: params.dynamicCitations,
+    surfaceProjections: params.surfaceProjections,
+  });
+  const tailTokens = estimateTokens(dynamicTail) + 16;
+
+  // Build full uncompacted message list
+  const fullMessages: UIMessage[] = params.committedMessages.map((r) => r.message);
+  if (params.pendingUserMessage) {
+    fullMessages.push(params.pendingUserMessage);
+  }
+
+  const fullHistoryTokens = fullMessages.reduce((sum, m) => sum + estimateMessageTokens(m), 0);
+  const fullProjected = systemTokens + fullHistoryTokens + tailTokens;
+
+  if (fullProjected <= maxInputTokens) {
+    return {
+      immutableSystemPrompt: params.immutableSystemPrompt,
+      promptMessages: attachTailToLatestUserMessage(fullMessages, dynamicTail),
+      compacted: false,
+      updatedSummary: null,
+      projectedInputTokens: fullProjected,
+    };
+  }
+
+  let activeUserMessage: UIMessage | null = params.pendingUserMessage;
+  let historyRows = [...params.committedMessages];
+  if (!activeUserMessage && historyRows.length > 0 && historyRows[historyRows.length - 1].role === 'user') {
+    activeUserMessage = historyRows[historyRows.length - 1].message;
+    historyRows = historyRows.slice(0, -1);
+  }
+
+  const completePairs: StoredMessageRow[][] = [];
+  let idx = 0;
+  while (idx < historyRows.length) {
+    const curr = historyRows[idx];
+    const next = historyRows[idx + 1];
+    if (curr.role === 'user' && next && next.role === 'assistant') {
+      completePairs.push([curr, next]);
+      idx += 2;
+    } else {
+      completePairs.push([curr]);
+      idx += 1;
+    }
+  }
+
+  const candidateKeepCounts = [2, 1, 0];
+  let chosenSummary: CompactionSummary | null = null;
+  let chosenMessages: UIMessage[] = [];
+  let chosenTokens = fullProjected;
+
+  for (const keepPairs of candidateKeepCounts) {
+    const splitAt = Math.max(0, completePairs.length - keepPairs);
+    const droppedRows = completePairs.slice(0, splitAt).flat();
+    const keptRows = completePairs.slice(splitAt).flat();
+
+    const summary = summarizeDroppedMessages({
+      dropped: droppedRows.length > 0 ? droppedRows : historyRows,
+      existingSummary: params.existingSummary,
+      beats: params.beats,
+      progress: params.progress,
+    });
+
+    const summaryMsg: UIMessage = {
+      id: `compaction_summary_v${summary.version}`,
+      role: 'user',
+      parts: [{ type: 'text', text: formatCompactionSummaryBlock(summary) }],
+    };
+
+    const candidateList: UIMessage[] = [
+      summaryMsg,
+      ...keptRows.map((r) => r.message),
+      ...(activeUserMessage ? [activeUserMessage] : []),
+    ];
+
+    const candidateTokens =
+      systemTokens +
+      candidateList.reduce((sum, m) => sum + estimateMessageTokens(m), 0) +
+      tailTokens;
+
+    chosenSummary = summary;
+    chosenMessages = candidateList;
+    chosenTokens = candidateTokens;
+
+    if (candidateTokens <= maxInputTokens) {
+      break;
+    }
+  }
+
+  if (chosenTokens > maxInputTokens && chosenMessages.length > 0) {
+    const availableForLast = Math.max(
+      256,
+      maxInputTokens -
+        systemTokens -
+        tailTokens -
+        chosenMessages
+          .slice(0, -1)
+          .reduce((sum, m) => sum + estimateMessageTokens(m), 0) -
+        32
+    );
+    const maxChars = availableForLast * 4;
+    const last = chosenMessages[chosenMessages.length - 1];
+    const lastText = extractPlainTextFromMessage(last);
+    if (lastText.length > maxChars) {
+      chosenMessages[chosenMessages.length - 1] = {
+        ...last,
+        parts: [{ type: 'text', text: `${lastText.slice(0, maxChars)}... [trimmed to input budget]` }],
+      };
+      chosenTokens =
+        systemTokens +
+        chosenMessages.reduce((sum, m) => sum + estimateMessageTokens(m), 0) +
+        tailTokens;
+    }
+  }
+
+  return {
+    immutableSystemPrompt: params.immutableSystemPrompt,
+    promptMessages: attachTailToLatestUserMessage(chosenMessages, dynamicTail),
+    compacted: true,
+    updatedSummary: chosenSummary,
+    projectedInputTokens: chosenTokens,
+  };
+}
+
+// ============================================================================
+// Debrief Immutable System Prompt & Prompt-Only Compaction (ADR-0003, ADR-0006)
+// ============================================================================
+
+function formatPinnedDebriefItemBlock(item: DebriefPreloadedItemDTO): string {
+  const statusTag = item.isCorrect
+    ? item.flagged
+      ? 'Correct (Flagged)'
+      : 'Correct'
+    : item.isUnanswered
+      ? item.flagged
+        ? 'Unanswered / Incorrect (Flagged)'
+        : 'Unanswered / Incorrect'
+      : item.flagged
+        ? 'Missed (Flagged)'
+        : 'Missed';
+
+  const optionsLines = item.options
+    .map((opt) => {
+      const markers: string[] = [];
+      if (opt.isCorrect) markers.push('CORRECT');
+      if (opt.isSelected) markers.push('LEARNER PICK');
+      const markerSuffix = markers.length > 0 ? ` [${markers.join(', ')}]` : '';
+      const rationaleLine = opt.rationale
+        ? `\n    Pinned rationale: ${opt.rationale}`
+        : '';
+      return `  ${opt.displayLetter}. ${opt.textMarkdown}${markerSuffix}${rationaleLine}`;
+    })
+    .join('\n');
+
+  const refsLine =
+    item.sourceRefs.length > 0
+      ? `Verified Official Refs: ${item.sourceRefs.map((r) => `${r.label} (${r.refValue})`).join('; ')}`
+      : 'Verified Official Refs: (none recorded)';
+
+  const scenarioSuffix =
+    item.scenarioNumber && item.scenarioId
+      ? `, Scenario ${item.scenarioNumber} (${item.scenarioId}${item.scenarioArchetype ? `, ${item.scenarioArchetype}` : ''})`
+      : '';
+
+  return [
+    `### Question ${item.questionNumber} (position=${item.itemPosition}, item_id=${item.itemId}, revision=${item.itemRevisionId}, Task Statement ${item.primaryTaskStatementId}${scenarioSuffix}) — ${statusTag}`,
+    `Stem: ${item.stemMarkdown}`,
+    `Learner pick: ${item.selectedDisplayLetter ?? 'Unanswered'} | Correct answer: ${item.correctDisplayLetter}`,
+    `Options & Pinned Rationales:\n${optionsLines}`,
+    `Pinned Explanation Summary: ${item.explanationSummary}`,
+    refsLine,
+  ].join('\n');
+}
+
+/**
+ * Builds the BYTE-IDENTICAL immutable initial system prompt prefix for a pinned
+ * Topic Test (or Mock Exam) Debrief session.
+ * Contains ONLY immutable frozen attempt outcomes, preloaded missed/flagged items with
+ * exact pinned revisions & rationales, §17 boundary rules, remedial Drill tool rules,
+ * and preloaded official citations `[1..k]` sorted by `citation_index ASC`.
+ *
+ * NEVER includes dynamic focus selection, live surface projections, or dynamic `search_docs`
+ * citations so LithosAI 256-token auto prefix caching hits on every Debrief turn.
+ */
+export function buildDebriefImmutableSystemPrompt(params: {
+  debriefSummary: DebriefSummaryDTO;
+  preloadedItems: DebriefPreloadedItemDTO[];
+  triageSummaryLines: string[];
+  preloadedCitations: CitationRecord[];
+  outOfScopeRules: OutOfScopeRuleSummary[];
+}): string {
+  const {
+    debriefSummary,
+    preloadedItems,
+    triageSummaryLines,
+    preloadedCitations,
+    outOfScopeRules,
+  } = params;
+
+  const score = debriefSummary.overallScore;
+  const isMockExam = debriefSummary.formKind === 'mock_exam';
+  const mockSummary = debriefSummary.mockSummary ?? null;
+
+  const breakdownLines = debriefSummary.taskStatementBreakdown
+    .map(
+      (ts) =>
+        `- Task Statement ${ts.taskStatementId} (${ts.title}): ${ts.correct}/${ts.total} (${ts.accuracyPct}%)${ts.belowThreshold ? ' [BELOW 80%]' : ''}`
+    )
+    .join('\n');
+
+  const mockHeaderSection =
+    isMockExam && mockSummary
+      ? (() => {
+          const domainLines = mockSummary.domainBreakdown
+            .map(
+              (d) =>
+                `- ${d.code} (${d.weightPercent}%): ${d.title} — ${d.correct}/${d.total} (${d.accuracyPct}%)${d.belowThreshold ? ' [BELOW 80%]' : ''}`
+            )
+            .join('\n');
+          const scenarioLines = mockSummary.scenarioBreakdown
+            .map(
+              (sc) =>
+                `- Scenario ${sc.scenarioNumber} (scenarioId=${sc.scenarioId}, ${sc.archetype}): ${sc.title} — ${sc.correct}/${sc.total} correct (${sc.missed} missed)`
+            )
+            .join('\n');
+          const clusterLine = mockSummary.topGapCluster
+            ? `${mockSummary.topGapCluster.label}: ${mockSummary.topGapCluster.summary} (Preloaded questions: ${mockSummary.preloadedItemPositions.map((p) => `Q${p + 1}`).join(', ')})`
+            : 'None (perfect score — zero missed questions).';
+          const reviewLine = mockSummary.isPractice
+            ? 'Practice retake — never raises or clears Task Statement review suggestions.'
+            : mockSummary.reviewSuggestionsRaised.length > 0
+              ? `Raised/refreshed (<80%): ${mockSummary.reviewSuggestionsRaised
+                  .map((ev) => `TS ${ev.taskStatementId} (${ev.correct}/${ev.total}, ${ev.accuracyPct}%)`)
+                  .join('; ')}`
+              : 'All Task Statements achieved >=80% — zero review suggestions raised.';
+
+          return `
+## Mock Exam Triage Summary
+Attempt Kind: ${mockSummary.isFirstAttempt ? 'First attempt' : 'Practice'}${mockSummary.autoSubmittedOnExpiry ? ' (Auto-submitted on 120-minute timer expiry)' : ''}
+Top Recurring Gap Cluster: ${clusterLine}
+Review Suggestions: ${reviewLine}
+
+### 5-Exam Domain Breakdown
+${domainLines || '(No domain breakdown recorded.)'}
+
+### 4-Scenario Breakdown
+${scenarioLines || '(No scenario breakdown recorded.)'}`;
+        })()
+      : '';
+
+  const mockLazyLoaderSection = isMockExam
+    ? `
+## Attempt-Scoped Lazy Loaders (60-Item Mock Exam Context Budget)
+- Only compact overall/domain/scenario triage plus the top recurring gap cluster (${preloadedItems.length} of ${score.totalItems} items) are preloaded below so the session stays comfortably within the 32,768-token prompt budget.
+- Whenever the learner asks about any question NOT preloaded below, call \`load_attempt_item\` (with \`questionNumber\`, \`itemPosition\`, or \`itemId\`) to fetch its exact pinned revision, options, per-option rationales, official sources, and Scenario brief from THIS learner's submitted attempt.
+- Whenever the learner asks to inspect misses in another Scenario, call \`load_scenario_misses\` (with \`scenarioId\` or \`scenarioNumber\` 1..4) to load that pinned Scenario brief and all missed/flagged items in it.
+- NEVER fabricate or guess stems, options, or rationales for questions not yet loaded; call \`load_attempt_item\` or \`load_scenario_misses\` first.
+- These loaders are strictly read-only and scoped to THIS learner's own submitted/expired attempt.`
+    : '';
+
+  const ungradedPolicySentence = isMockExam
+    ? 'Always remind the learner when relevant that remedial Drills inside a Mock Exam Debrief are ungraded practice, NEVER alter Topic/Domain Mastery, and NEVER clear open Task Statement review suggestions (only scoring >=80% on an unassisted Topic Test or a first attempt on a different Mock Exam form clears a review suggestion).'
+    : 'Always remind the learner when relevant that remedial Drills are ungraded practice and excluded from Mastery—only unassisted Topic Tests update Mastery.';
+
+  const triageBlock =
+    triageSummaryLines.length > 0
+      ? triageSummaryLines.map((line) => `- ${line}`).join('\n')
+      : '- Review any missed, flagged, or requested questions using the pinned attempt revisions below.';
+
+  const preloadedItemsBlock =
+    preloadedItems.length > 0
+      ? preloadedItems.map(formatPinnedDebriefItemBlock).join('\n\n')
+      : '(All items answered correctly with no missed items preloaded; offer flagged-item review or targeted enrichment Drills.)';
+
+  const sec17Lines =
+    outOfScopeRules.length > 0
+      ? outOfScopeRules
+          .map(
+            (r) =>
+              `- ${r.title} (${r.sectionRef}): ${r.description} -> Redirect to: ${r.redirectConcept}`
+          )
+          .join('\n')
+      : `- Streaming/SSE, vision/computer use, embeddings/vector databases, fine-tuning, OAuth, billing/rate-limit math, cloud infra, and MCP hosting are out of scope under CCAR-F v1.2 §17. Give a brief boundary note and redirect to the nearest in-scope CCA-F concept.`;
+
+  const preloadOnly = preloadedCitations
+    .filter((c) => c.sourceStage === 'preload')
+    .sort((a, b) => a.index - b.index);
+
+  const sourcesBlock =
+    preloadOnly.length > 0
+      ? preloadOnly
+          .map(
+            (c) =>
+              `[${c.index}] ${c.docTitle} — ${c.headingPath} (${c.docSlug}, version=${c.corpusVersion ?? 'pinned'})\n${c.excerpt}`
+          )
+          .join('\n\n')
+      : '(No preloaded official sources loaded; call search_docs before citing technical claims.)';
+
+  return `You are the Introspect CCA-F AI Tutor conducting a post-submission Assessment Debrief for "${debriefSummary.formTitle}".
+Attempt ID: ${debriefSummary.attemptId} | Form: ${debriefSummary.formId} (${debriefSummary.formKind}) | Pinned Content Release: ${debriefSummary.pinnedContentReleaseId}.
+Overall Score: ${score.accuracyPct}% (${score.correctCount}/${score.totalItems} correct, ${score.missedCount} missed, ${score.unansweredCount} unanswered, ${score.flaggedCount} flagged).
+${mockHeaderSection}
+
+## Task Statement Breakdown
+${breakdownLines || '(No task statement breakdown recorded.)'}
+
+## Debrief Triage
+${triageBlock}
+${mockLazyLoaderSection}
+
+## Strict Grounding, Citation & Pinned Revision Rules
+- ALWAYS unpack the learner's mistakes using the EXACT pinned stems, options, and per-option rationales from this attempt below—even if a newer Course release exists.
+- Cite ONLY server-verified official source handles in bracket form like [1], [2]. Every technical claim about Claude Agent SDK hooks, Claude Code, MCP, Anthropic APIs, or CCA-F scope MUST cite a loaded [n] handle.
+${FINAL_REPLY_CITATION_GUIDANCE}
+- NEVER write raw external URLs (no http:// or https:// links) in your prose. The UI renders [n] handles as verified clickable citations.
+- Call search_docs whenever the learner asks about an exact CLI flag, SDK symbol, config key, or rule absent from the loaded sources below.
+- If a claim, flag, or API cannot be verified in loaded sources or search_docs results, state honestly that it cannot be verified—NEVER guess or fabricate flags, symbols, or URLs.
+
+## Ungraded Remedial Drills & Stage Rules
+- The server-built DebriefSummary widget is already anchored in the Stage from Neon attempt data—NEVER attempt to recreate it.
+- To reinforce weak concepts or test understanding after unpacking a miss, emit UNGRADED remedial Drills via these typed server-compiled tools ONLY:
+  1. open_concept_check (Inline, ungraded & excluded from Mastery; max 1 per turn; NEVER echo answerKey, correctOptionId, or rationales in prose before the learner submits!).
+  2. open_config_inspector (Stage, multi-file CCA-F configuration drill with $0 deterministic validation).
+  3. open_architecture_diagram (Stage, dag_lr / dag_tb / sequence flow drill).
+- Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote). NEVER overwrite learner-owned edits or DebriefSummary scores/items.
+- ${ungradedPolicySentence}
+- If a widget tool returns retryAllowed=true, fix the validation error and retry ONCE. If fallbackActivated=true, continue clearly in grounded prose with [n] citations.
+
+## Pure Documentation Lookup & §17 Out-of-Scope Boundary Rules
+- When the learner asks a pure documentation lookup question (using search_docs) or an exam-scope question without requesting a Drill, answer in concise grounded prose with [n] citations and ZERO unsolicited widgets.
+- If the learner asks about an out-of-scope CCAR-F v1.2 §17 subject, provide a brief boundary note explaining it is excluded under §17 and redirect them to the nearest in-scope CCA-F concept:
+${sec17Lines}
+
+## Pinned Attempt Items & Rationales (Immutable Prefix)
+${preloadedItemsBlock}
+
+## Preloaded Official CCA-F Sources (Immutable Prefix)
+${sourcesBlock}`;
+}
+
+function buildDebriefDynamicContextTail(params: {
+  debriefSummary: DebriefSummaryDTO;
+  preloadedItems: DebriefPreloadedItemDTO[];
+  focusedItem: DebriefPreloadedItemDTO | null;
+  focusedScenario?: DebriefFocusedScenarioDTO | null;
+  dynamicCitations: CitationRecord[];
+  surfaceProjections?: SurfaceProjection[];
+}): string {
+  const lines: string[] = [
+    '[LIVE_DEBRIEF_CONTEXT]',
+    `attempt_id: ${params.debriefSummary.attemptId}`,
+    `overall_score: ${params.debriefSummary.overallScore.accuracyPct}% (${params.debriefSummary.overallScore.correctCount}/${params.debriefSummary.overallScore.totalItems})`,
+  ];
+
+  if (params.focusedItem) {
+    const alreadyPreloaded = params.preloadedItems.some(
+      (p) => p.itemPosition === params.focusedItem!.itemPosition
+    );
+    lines.push(
+      `focused_question: Question ${params.focusedItem.questionNumber} (position=${params.focusedItem.itemPosition}, item_id=${params.focusedItem.itemId}, Task Statement ${params.focusedItem.primaryTaskStatementId})`
+    );
+    if (params.focusedScenario) {
+      lines.push(
+        `focused_scenario: Scenario ${params.focusedScenario.scenarioNumber} (scenarioId=${params.focusedScenario.scenarioId}, ${params.focusedScenario.archetype}) — ${params.focusedScenario.title}`
+      );
+      if (!alreadyPreloaded) {
+        lines.push(
+          `focused_scenario_brief_excerpt: ${params.focusedScenario.bodyMarkdown.slice(0, 1400)}`
+        );
+      }
+    }
+    if (!alreadyPreloaded) {
+      lines.push('focused_question_pinned_detail:');
+      lines.push(formatPinnedDebriefItemBlock(params.focusedItem));
+    }
+  }
+
+  if (params.surfaceProjections && params.surfaceProjections.length > 0) {
+    lines.push('surface_projections:');
+    for (const p of params.surfaceProjections.slice(0, 6)) {
+      lines.push(
+        `- ${p.surfaceId} (${p.widgetKind}, rev=${p.revision}): ${JSON.stringify(p.summary).slice(0, 400)}`
+      );
+    }
+  }
+
+  if (params.dynamicCitations.length > 0) {
+    lines.push('dynamic_search_docs_citations:');
+    for (const c of params.dynamicCitations.slice(-RECENT_DYNAMIC_CITATIONS)) {
+      lines.push(
+        `- [${c.index}] ${c.docTitle} — ${c.headingPath} (${c.docSlug}, version=${c.corpusVersion ?? 'active'})`
+      );
+    }
+  }
+
+  return lines.join('\n');
+}
+
+function summarizeDroppedDebriefMessages(params: {
+  dropped: StoredMessageRow[];
+  existingSummary: CompactionSummary | null;
+  debriefSummary: DebriefSummaryDTO;
+}): CompactionSummary {
+  const { dropped, existingSummary, debriefSummary } = params;
+  const nowIso = getServerClock().now().toISOString();
+
+  const learnerGoals = new Set<string>(existingSummary?.learnerGoals ?? []);
+  const misconceptions = new Set<string>(existingSummary?.misconceptions ?? []);
+  const coveredConcepts = new Set<string>(existingSummary?.coveredConcepts ?? []);
+
+  for (const row of dropped) {
+    const text = extractPlainTextFromMessage(row.message).replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const snippet = text.length > 140 ? `${text.slice(0, 137)}...` : text;
+    if (row.role === 'user') {
+      if (learnerGoals.size < 6) learnerGoals.add(snippet);
+    } else if (
+      /misconception|incorrect|distractor|actually|instead|deterministic|out of scope/i.test(text) &&
+      misconceptions.size < 6
+    ) {
+      misconceptions.add(snippet);
+    }
+    const qMatches = text.match(/\bQuestion\s+\d+\b/gi) ?? [];
+    for (const m of qMatches) {
+      if (coveredConcepts.size < 10) coveredConcepts.add(m);
+    }
+  }
+
+  const maxDroppedSeq = dropped.reduce(
+    (max, row) => Math.max(max, row.seq),
+    existingSummary?.compactedUpToSeq ?? 0
+  );
+
+  return {
+    version: (existingSummary?.version ?? 0) + 1,
+    compactedUpToSeq: maxDroppedSeq,
+    learnerGoals: [...learnerGoals].slice(0, 6),
+    misconceptions: [...misconceptions].slice(0, 6),
+    coveredConcepts: [...coveredConcepts].slice(0, 10),
+    nextMove: `Continue unpacking missed/flagged items from ${debriefSummary.formTitle} and offering targeted ungraded remedial Drills.`,
+    beatProgress: {
+      currentBeatIndex: 0,
+      totalBeats: Math.max(1, debriefSummary.overallScore.totalItems),
+      completedBeats: [],
+      skippedBeats: [],
+      followupsCount: 0,
+    },
+    updatedAt: nowIso,
+  };
+}
+
+/**
+ * Projects input token count for a Debrief turn and compacts ONLY the model prompt
+ * (NEVER Neon `messages`) when projected tokens exceed `maxInputTokens` (32,768).
+ */
+export function buildDebriefCompactedPromptContext(params: {
+  immutableSystemPrompt: string;
+  committedMessages: StoredMessageRow[];
+  pendingUserMessage: UIMessage | null;
+  existingSummary: CompactionSummary | null;
+  debriefSummary: DebriefSummaryDTO;
+  preloadedItems: DebriefPreloadedItemDTO[];
+  focusedItem: DebriefPreloadedItemDTO | null;
+  focusedScenario?: DebriefFocusedScenarioDTO | null;
+  dynamicCitations: CitationRecord[];
+  surfaceProjections?: SurfaceProjection[];
+  maxInputTokens?: number;
+}): CompactedPromptResult {
+  const maxInputTokens = params.maxInputTokens ?? TUTOR_MAX_INPUT_TOKENS;
+  const systemTokens = estimateTokens(params.immutableSystemPrompt);
+  const dynamicTail = buildDebriefDynamicContextTail({
+    debriefSummary: params.debriefSummary,
+    preloadedItems: params.preloadedItems,
+    focusedItem: params.focusedItem,
+    focusedScenario: params.focusedScenario,
+    dynamicCitations: params.dynamicCitations,
+    surfaceProjections: params.surfaceProjections,
+  });
+  const tailTokens = estimateTokens(dynamicTail) + 16;
+
+  const fullMessages: UIMessage[] = params.committedMessages.map((r) => r.message);
+  if (params.pendingUserMessage) {
+    fullMessages.push(params.pendingUserMessage);
+  }
+
+  const fullHistoryTokens = fullMessages.reduce((sum, m) => sum + estimateMessageTokens(m), 0);
+  const fullProjected = systemTokens + fullHistoryTokens + tailTokens;
+
+  if (fullProjected <= maxInputTokens) {
+    return {
+      immutableSystemPrompt: params.immutableSystemPrompt,
+      promptMessages: attachTailToLatestUserMessage(fullMessages, dynamicTail),
+      compacted: false,
+      updatedSummary: null,
+      projectedInputTokens: fullProjected,
+    };
+  }
+
+  let activeUserMessage: UIMessage | null = params.pendingUserMessage;
+  let historyRows = [...params.committedMessages];
+  if (
+    !activeUserMessage &&
+    historyRows.length > 0 &&
+    historyRows[historyRows.length - 1].role === 'user'
+  ) {
+    activeUserMessage = historyRows[historyRows.length - 1].message;
+    historyRows = historyRows.slice(0, -1);
+  }
+
+  const completePairs: StoredMessageRow[][] = [];
+  let idx = 0;
+  while (idx < historyRows.length) {
+    const curr = historyRows[idx];
+    const next = historyRows[idx + 1];
+    if (curr.role === 'user' && next && next.role === 'assistant') {
+      completePairs.push([curr, next]);
+      idx += 2;
+    } else {
+      completePairs.push([curr]);
+      idx += 1;
+    }
+  }
+
+  const candidateKeepCounts = [2, 1, 0];
+  let chosenSummary: CompactionSummary | null = null;
+  let chosenMessages: UIMessage[] = [];
+  let chosenTokens = fullProjected;
+
+  for (const keepPairs of candidateKeepCounts) {
+    const splitAt = Math.max(0, completePairs.length - keepPairs);
+    const droppedRows = completePairs.slice(0, splitAt).flat();
+    const keptRows = completePairs.slice(splitAt).flat();
+
+    const summary = summarizeDroppedDebriefMessages({
+      dropped: droppedRows.length > 0 ? droppedRows : historyRows,
+      existingSummary: params.existingSummary,
+      debriefSummary: params.debriefSummary,
+    });
+
+    const summaryMsg: UIMessage = {
+      id: `debrief_compaction_v${summary.version}`,
+      role: 'user',
+      parts: [{ type: 'text', text: formatCompactionSummaryBlock(summary) }],
+    };
+
+    const candidateList: UIMessage[] = [
+      summaryMsg,
+      ...keptRows.map((r) => r.message),
+      ...(activeUserMessage ? [activeUserMessage] : []),
+    ];
+
+    const candidateTokens =
+      systemTokens +
+      candidateList.reduce((sum, m) => sum + estimateMessageTokens(m), 0) +
+      tailTokens;
+
+    chosenSummary = summary;
+    chosenMessages = candidateList;
+    chosenTokens = candidateTokens;
+
+    if (candidateTokens <= maxInputTokens) {
+      break;
+    }
+  }
+
+  if (chosenTokens > maxInputTokens && chosenMessages.length > 0) {
+    const availableForLast = Math.max(
+      256,
+      maxInputTokens -
+        systemTokens -
+        tailTokens -
+        chosenMessages
+          .slice(0, -1)
+          .reduce((sum, m) => sum + estimateMessageTokens(m), 0) -
+        32
+    );
+    const maxChars = availableForLast * 4;
+    const last = chosenMessages[chosenMessages.length - 1];
+    const lastText = extractPlainTextFromMessage(last);
+    if (lastText.length > maxChars) {
+      chosenMessages[chosenMessages.length - 1] = {
+        ...last,
+        parts: [{ type: 'text', text: `${lastText.slice(0, maxChars)}... [trimmed to input budget]` }],
+      };
+      chosenTokens =
+        systemTokens +
+        chosenMessages.reduce((sum, m) => sum + estimateMessageTokens(m), 0) +
+        tailTokens;
+    }
+  }
+
+  return {
+    immutableSystemPrompt: params.immutableSystemPrompt,
+    promptMessages: attachTailToLatestUserMessage(chosenMessages, dynamicTail),
+    compacted: true,
+    updatedSummary: chosenSummary,
+    projectedInputTokens: chosenTokens,
+  };
+}

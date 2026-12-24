@@ -1,0 +1,475 @@
+@import "tailwindcss";
+
+/*
+ * Introspect visual system
+ *
+ * Near-black canvas, one cream accent, one serif headline. Palette and type
+ * match the Pi Field Guide.
+ *
+ * Build new UI with these tokens only:
+ *   colour  canvas, surface, raised, line, ink, ink-muted, ink-faint, accent
+ *   status  ok, warn, bad (never decoration)
+ *   type    text-display (one per screen, font-display), text-lead, text-body, text-ui, text-note
+ *   actions .btn-primary (one per view), .btn-secondary, .btn-quiet
+ *   parts   .panel (never one inside another), .choice, .field, .tab, .code-block
+ */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-instrument-serif), Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #0c0f14;
+  --color-surface: #131822;
+  --color-raised: #1a202b;
+  --color-line: #252d3b;
+  --color-ink: #f4f5f7;
+  --color-ink-muted: #b8c0cc;
+  --color-ink-faint: #8a94a6;
+  --color-accent: #fce0b1;
+  --color-accent-hover: #fff0d8;
+  --color-ok: #34d399;
+  --color-warn: #f0a43b;
+  --color-bad: #fb7185;
+
+  /* Anything a learner has to read is at least text-ui. text-note is for status and captions. */
+  --text-display: clamp(2.25rem, 9cqi, 4.25rem);
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.02em;
+  --text-lead: 1.1875rem;
+  --text-lead--line-height: 1.6;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.7;
+  --text-ui: 0.9375rem;
+  --text-ui--line-height: 1.5;
+  --text-note: 0.8125rem;
+  --text-note--line-height: 1.5;
+}
+
+@layer base {
+  :root,
+  .a2ui-dark {
+    color-scheme: dark;
+    scrollbar-color: #5c6779 transparent;
+
+    --a2ui-color-background: var(--color-canvas);
+    --a2ui-color-on-background: var(--color-ink);
+    --a2ui-color-surface: var(--color-surface);
+    --a2ui-color-on-surface: var(--color-ink);
+    --a2ui-color-primary: var(--color-accent);
+    --a2ui-color-primary-hover: var(--color-accent-hover);
+    --a2ui-color-on-primary: var(--color-canvas);
+    --a2ui-color-secondary: var(--color-line);
+    --a2ui-color-on-secondary: var(--color-ink);
+    --a2ui-color-border: var(--color-line);
+    --a2ui-color-input: var(--color-canvas);
+    --a2ui-color-on-input: var(--color-ink);
+    --a2ui-border-radius: 0.5rem;
+  }
+
+  html,
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  ::selection {
+    background-color: rgb(252 224 177 / 0.28);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .btn-primary,
+  .btn-secondary {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    padding: 0.5rem 1.25rem;
+    border-radius: 999px;
+    font-size: var(--text-ui);
+    font-weight: 500;
+    line-height: 1.25;
+  }
+
+  .btn-primary {
+    background-color: var(--color-accent);
+    color: var(--color-canvas);
+  }
+
+  .btn-primary:hover {
+    background-color: var(--color-accent-hover);
+  }
+
+  .btn-secondary {
+    background-color: var(--color-line);
+    color: var(--color-ink);
+  }
+
+  .btn-secondary:hover {
+    background-color: #303949;
+  }
+
+  .btn-primary:disabled,
+  .btn-secondary:disabled {
+    background-color: var(--color-raised);
+    color: var(--color-ink-faint);
+    cursor: not-allowed;
+  }
+
+  .btn-lg {
+    min-height: 3.25rem;
+    padding-inline: 1.75rem;
+    font-size: 1.0625rem;
+  }
+
+  .btn-quiet {
+    padding-block: 0.375rem;
+    color: var(--color-ink-muted);
+    font-size: var(--text-ui);
+    font-weight: 500;
+    text-underline-offset: 0.25em;
+  }
+
+  .btn-quiet:hover {
+    color: var(--color-ink);
+    text-decoration-line: underline;
+  }
+
+  .btn-quiet:disabled {
+    color: var(--color-ink-faint);
+    text-decoration-line: none;
+    cursor: not-allowed;
+  }
+
+  /* The header is fixed at the top of the lesson, so the menu can sit at a fixed offset under it. */
+  .lesson-menu {
+    inset: 3.75rem 0.75rem auto auto;
+    width: 16rem;
+    margin: 0;
+    padding: 0.375rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.75rem;
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui--line-height);
+  }
+
+  .lesson-menu-item {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    text-align: start;
+  }
+
+  .lesson-menu-item:hover {
+    background-color: var(--color-raised);
+  }
+
+  .lesson-menu-item:disabled {
+    background-color: transparent;
+    color: var(--color-ink-faint);
+    cursor: not-allowed;
+  }
+
+  /* Tutor markdown */
+  .prose-tutor {
+    max-width: 68ch;
+    color: #e4e7ec;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    overflow-wrap: break-word;
+  }
+
+  .prose-tutor > *:first-child {
+    margin-top: 0;
+  }
+
+  .prose-tutor > *:last-child {
+    margin-bottom: 0;
+  }
+
+  .prose-tutor p {
+    margin-block: 0.9em;
+  }
+
+  .prose-tutor :is(h1, h2, h3, h4) {
+    margin-top: 1.6em;
+    margin-bottom: 0.4em;
+    color: var(--color-ink);
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .prose-tutor :is(ul, ol) {
+    margin-block: 0.9em;
+    padding-left: 1.375rem;
+  }
+
+  .prose-tutor ul {
+    list-style-type: disc;
+  }
+
+  .prose-tutor ol {
+    list-style-type: decimal;
+  }
+
+  .prose-tutor li {
+    margin-block: 0.35em;
+  }
+
+  .prose-tutor li::marker {
+    color: var(--color-ink-faint);
+  }
+
+  .prose-tutor strong {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+
+  .prose-tutor code {
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.375rem;
+    background-color: var(--color-raised);
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+  }
+
+  .prose-tutor pre {
+    margin-block: 1.1em;
+  }
+
+  .prose-tutor pre,
+  .code-block {
+    padding: 1rem 1.125rem;
+    overflow-x: auto;
+    border: 1px solid var(--color-line);
+    border-radius: 0.75rem;
+    background-color: var(--color-surface);
+    line-height: 1.6;
+  }
+
+  .prose-tutor pre code,
+  .code-block code {
+    padding: 0;
+    background-color: transparent;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+
+    @media (width < 40rem) {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .prose-tutor blockquote {
+    margin-block: 0.9em;
+    padding-left: 1rem;
+    border-left: 2px solid var(--color-line);
+    color: var(--color-ink-muted);
+  }
+
+  .prose-tutor a {
+    color: var(--color-accent);
+    text-decoration-line: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .citation-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    margin-inline: 0.125rem;
+    padding: 0.1875rem 0.25rem;
+    border-radius: 0.375rem;
+    background-color: var(--color-raised);
+    color: var(--color-accent);
+    font-size: var(--text-note);
+    font-weight: 500;
+    line-height: 1;
+    vertical-align: super;
+    cursor: pointer;
+  }
+
+  .citation-pill:hover {
+    background-color: var(--color-line);
+  }
+
+  /*
+   * Opens beside the pill that was pressed. On a phone, and in browsers without anchor
+   * positioning, it sits at the bottom of the screen.
+   */
+  .source-card {
+    inset: auto 1rem 1rem;
+    width: min(26rem, 100% - 2rem);
+    max-width: none;
+    margin: 0 auto;
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.75rem;
+    background-color: var(--color-raised);
+    color: var(--color-ink);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui--line-height);
+  }
+
+  @media (width >= 40rem) {
+    @supports (position-area: block-end) {
+      .source-card {
+        inset: auto;
+        margin: 0.5rem 0;
+        position-area: block-end span-inline-end;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+      }
+    }
+  }
+
+  /* Set aria-pressed on the button. The selected look follows from it. */
+  .tab {
+    flex-shrink: 0;
+    padding-block: 0.625rem;
+    border-bottom: 2px solid transparent;
+    color: var(--color-ink-faint);
+    font-size: var(--text-ui);
+    font-weight: 500;
+  }
+
+  .tab:hover {
+    color: var(--color-ink);
+  }
+
+  .tab[aria-pressed="true"] {
+    border-color: var(--color-accent);
+    color: var(--color-ink);
+  }
+
+  /* One group of related controls or results. */
+  .panel {
+    border: 1px solid var(--color-line);
+    border-radius: 0.75rem;
+    background-color: var(--color-surface);
+  }
+
+  /* A radio button or checkbox and its text. The whole row is the target. */
+  .choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.625rem;
+    cursor: pointer;
+  }
+
+  .choice:hover {
+    border-color: var(--color-ink-faint);
+  }
+
+  .choice:has(:checked) {
+    border-color: var(--color-accent);
+    background-color: rgb(252 224 177 / 0.07);
+  }
+
+  .choice:has(:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .choice:has(:disabled) {
+    border-color: var(--color-line);
+    background-color: transparent;
+    cursor: default;
+  }
+
+  .choice[data-result="right"] {
+    border-color: var(--color-ok);
+  }
+
+  .choice[data-result="wrong"] {
+    border-color: var(--color-bad);
+  }
+
+  :is(input[type="checkbox"], input[type="radio"]) {
+    flex-shrink: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    accent-color: var(--color-accent);
+    cursor: inherit;
+  }
+
+  .choice :is(input[type="checkbox"], input[type="radio"]) {
+    margin-top: 0.125rem;
+    outline: none;
+  }
+
+  /* 1rem keeps iOS from zooming in when the field takes focus. */
+  .field {
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #4e5869;
+    border-radius: 0.5rem;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  .field::placeholder {
+    color: var(--color-ink-faint);
+  }
+
+  .field:hover {
+    border-color: var(--color-ink-faint);
+  }
+
+  /* Diagnostics */
+  .side-panel {
+    inset: 0 0 0 auto;
+    width: min(38rem, 100%);
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid var(--color-line);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  .side-panel:modal {
+    overscroll-behavior: contain;
+  }
+
+  .side-panel::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background-color: rgb(4 6 10 / 0.65);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

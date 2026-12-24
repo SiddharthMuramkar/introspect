@@ -1,0 +1,13 @@
+form_id: mock-1-fixture
+stable_form_id: mock-1-fixture
+form_kind: mock_exam
+form_role: mock
+title: "Mock Exam 1 (Milestone 1 Fixture Slice — Scenario A1)"
+slug: mock-1-fixture
+time_limit_seconds: 7200
+display_order: 1
+description: >
+  Milestone 1 sample Mock Exam fixture slice exercising Scenario archetype A1
+  (Retail & Logistics Support Escalation) under the fixed 120-minute Mock Exam contract.
+scenarios:
+  - scenarios/s1.yaml

@@ -1,0 +1,64 @@
+asset_id: asset_d2_t3_l2_concept_check
+lesson_id: topic-2-3-lesson-2
+widget_kind: concept_check
+title: "Concept Check: Choosing MCP Resources vs MCP Tools"
+check_id: chk_d2_t3_l2_resources_vs_tools
+check_kind: single_choice
+task_statement_ids:
+  - "2.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-resources"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded comprehension check confirming the learner uses read-only MCP Resources and URI
+  templates for browsable reference schemas/catalogs while keeping executable filtered queries
+  and mutations as MCP Tools.
+prompt_markdown: >
+  Your analytics MCP server sits in front of a warehouse containing 320 read-only table
+  schemas plus an endpoint that runs parameterized read-only SQL reports. Currently, agents
+  burn four exploratory tool turns listing databases, schemas, and table columns before
+  running a report. What is the cleanest MCP primitive architecture?
+options:
+  - option_id: opt_bgr6fy3g
+    label: "Expose all 320 schemas and report execution exclusively as 321 individual MCP Tools"
+    detail: "Creates one dedicated zero-argument tool per warehouse table."
+  - option_id: opt_p696zjtz
+    label: "Expose table schemas as read-only MCP Resources via a URI template (`warehouse://tables/{table_name}/schema` + catalog index) and keep parameterized report execution as an MCP Tool"
+    detail: "Separates browsable URI reference context from executable report queries."
+  - option_id: opt_zd7dv75c
+    label: "Expose report execution as an MCP Resource so clients pass SQL mutations inside `resources/read` URIs"
+    detail: "Routes dynamic query execution through the Resource reader."
+  - option_id: opt_rv3wftx3
+    label: "Return all 320 full table DDL definitions inside every `resources/list` response payload"
+    detail: "Embeds complete schema bodies directly in catalog metadata."
+server_only:
+  correct_option_ids:
+    - opt_p696zjtz
+  per_option_rationales:
+    opt_bgr6fy3g: >
+      Registering 321 tools bloats tool definitions in every model prompt and severely degrades
+      tool-selection accuracy.
+    opt_p696zjtz: >
+      Read-only catalog schemas fit MCP Resources and parameterized URI templates (`resources/templates/list`
+      + `resources/read`) so context can be browsed cleanly, while executing parameterized SQL
+      reports belongs in a model-invoked MCP Tool.
+    opt_zd7dv75c: >
+      MCP Resources represent read-only URI-addressable context rather than dynamic execution
+      endpoints; arbitrary report execution belongs in an MCP Tool with strict input validation.
+    opt_rv3wftx3: >
+      `resources/list` should return lightweight URI metadata; stuffing 320 complete DDL bodies
+      into discovery metadata wastes context on irrelevant tables.
+  explanation_summary: >
+    Expose read-only reference catalogs and schemas via MCP Resources and URI templates, and
+    reserve MCP Tools for parameterized queries, computations, and state-changing actions.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-resources"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard

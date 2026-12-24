@@ -1,0 +1,263 @@
+name: Content QA Validator (Public PR & Protected Private Lane)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'content/**'
+      - 'src/lib/content/**'
+      - 'scripts/content-cli.ts'
+      - 'tests/content-qa/**'
+      - '.github/workflows/content-qa.yml'
+  push:
+    branches: [staging]
+  workflow_dispatch:
+    inputs:
+      public_ref:
+        description: 'Full commit SHA of the approved public content'
+        type: string
+        required: true
+      private_ref:
+        description: 'Full commit SHA of the approved private graded content'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ============================================================================
+  # 1. Public Pull Request Job (100% Secret-Free — NEVER accesses private repo)
+  # ============================================================================
+  content-qa-public:
+    name: Public Draft PR Content QA (Secret-Free)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
+        env:
+          POSTGRES_USER: introspect
+          POSTGRES_PASSWORD: introspect
+          POSTGRES_DB: introspect_test
+        ports:
+          - 5439:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout public repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm (pinned)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: '12.21.0'
+
+      - name: Setup Node.js (pinned)
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '26.15.0'
+          cache: 'pnpm'
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate public Milestone 1 fixture slice
+        run: |
+          set -euo pipefail
+          pnpm content:cli validate \
+            --public-dir content/fixtures/milestone-1 \
+            --json \
+            --out-json fixture-qa-report.json \
+            --out-md fixture-qa-report.md
+
+      - name: Validate real public course content tree (public-only, secret-free)
+        run: |
+          set -euo pipefail
+          pnpm content:cli validate \
+            --public-dir content \
+            --public-only \
+            --json \
+            --out-json public-course-qa-report.json \
+            --out-md public-course-qa-report.md
+
+      - name: Run Content QA unit & real-Postgres integration test suite
+        env:
+          TEST_DATABASE_URL: postgresql://introspect:introspect@127.0.0.1:5439/introspect_test
+        run: pnpm test tests/content-qa
+
+      - name: Publish public QA summaries to GitHub Step Summary
+        if: always()
+        run: |
+          if [ -f fixture-qa-report.md ]; then
+            cat fixture-qa-report.md >> "${GITHUB_STEP_SUMMARY}"
+          fi
+          if [ -f public-course-qa-report.md ]; then
+            cat public-course-qa-report.md >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload public QA report artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: public-fixture-qa-reports
+          path: |
+            fixture-qa-report.json
+            fixture-qa-report.md
+            public-course-qa-report.json
+            public-course-qa-report.md
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ============================================================================
+  # 2. Private Graded-Content QA Lane (trusted staging pushes and manual runs)
+  #    - Runs validator code from the exact reviewed workflow commit
+  #    - Treats each approved public and private commit strictly as data
+  #    - Fails closed on missing refs or deploy key; key proof runs separately
+  #    - Emits ONLY --safe-aggregate-only metadata (zero stems/keys/rationales)
+  #    - SECURITY PREREQUISITE: Before running this lane with live private
+  #      credentials, remove any repository-level CONTENT_DEPLOY_KEY secret
+  #      and configure `staging` environment protection rules (required reviewers
+  #      + deployment branch policy) so only approved branches/actors can access
+  #      the environment-scoped read-only CONTENT_DEPLOY_KEY.
+  # ============================================================================
+  content-qa-private:
+    name: Private Graded-Content QA (Protected Staging Environment)
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/staging') ||
+      (github.event_name == 'workflow_dispatch' &&
+        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'))
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: read
+
+    steps:
+      - name: Resolve and validate immutable data commits
+        id: data-refs
+        env:
+          PUBLIC_SHA: ${{ github.event_name == 'push' && github.sha || inputs.public_ref }}
+          PRIVATE_SHA: ${{ github.event_name == 'push' && vars.STAGING_CONTENT_RC_SHA || inputs.private_ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${PUBLIC_SHA}" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::Public content must be an immutable 40-character commit SHA."
+            exit 1
+          fi
+          if [[ ! "${PRIVATE_SHA}" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::Private content must be an immutable 40-character commit SHA. Set the staging STAGING_CONTENT_RC_SHA variable for staging pushes."
+            exit 1
+          fi
+          printf 'public_sha=%s\nprivate_sha=%s\n' "${PUBLIC_SHA}" "${PRIVATE_SHA}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout trusted validator at workflow commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup pnpm (pinned)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: '12.21.0'
+
+      - name: Setup Node.js (pinned)
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '26.15.0'
+          cache: 'pnpm'
+
+      - name: Install trusted validator dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Checkout approved public content commit (data-only sparse checkout)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ steps.data-refs.outputs.public_sha }}
+          path: content-public-data
+          sparse-checkout: |
+            content
+          persist-credentials: false
+
+      - name: Fail closed if CONTENT_DEPLOY_KEY secret is missing
+        env:
+          HAS_KEY: ${{ secrets.CONTENT_DEPLOY_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if [ "${HAS_KEY}" != "true" ]; then
+            echo "::error::CONTENT_DEPLOY_KEY is required for private graded-content QA and is missing."
+            exit 1
+          fi
+          echo "Verified CONTENT_DEPLOY_KEY secret is configured."
+
+      - name: Checkout private graded-content repository (data-only commit)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: SiddharthMuramkar/introspect-content
+          ref: ${{ steps.data-refs.outputs.private_sha }}
+          ssh-key: ${{ secrets.CONTENT_DEPLOY_KEY }}
+          path: content-private
+          persist-credentials: false
+
+      - name: Fail closed on missing private graded-content & fingerprint prerequisites
+        id: verify-prereqs
+        run: |
+          set -euo pipefail
+          test -f content-public-data/content/release-manifest.yaml || {
+            echo "::error::Missing required content-public-data/content/release-manifest.yaml"
+            exit 1
+          }
+          for dir in topic-tests mock-exams approvals fingerprints; do
+            test -d "content-private/${dir}" || {
+              echo "::error::Missing required private content directory: content-private/${dir}"
+              exit 1
+            }
+          done
+          if [ -f content-private/fingerprints/exam-guide-v1.2-samples.yaml ]; then
+            echo "fingerprints_file=content-private/fingerprints/exam-guide-v1.2-samples.yaml" >> "${GITHUB_OUTPUT}"
+          elif [ -f content-private/fingerprints/exam-guide-v1.2-samples.json ]; then
+            echo "fingerprints_file=content-private/fingerprints/exam-guide-v1.2-samples.json" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::error::Missing required private Exam Guide v1.2 sample fingerprints file (content-private/fingerprints/exam-guide-v1.2-samples.{yaml,json})"
+            exit 1
+          fi
+          echo "Verified all private graded-content and sample fingerprint prerequisites exist."
+
+      - name: Run deterministic QA on private bank (safe aggregate-only output)
+        run: |
+          set -euo pipefail
+          pnpm content:cli validate \
+            --public-dir content-public-data/content \
+            --private-dir content-private \
+            --fingerprints-file "${{ steps.verify-prereqs.outputs.fingerprints_file }}" \
+            --release-mode \
+            --safe-aggregate-only \
+            --json \
+            --out-json private-qa-aggregate.json \
+            --out-md private-qa-aggregate.md
+
+      - name: Publish safe aggregate-only summary to GitHub Step Summary
+        if: always()
+        run: |
+          if [ -f private-qa-aggregate.md ]; then
+            cat private-qa-aggregate.md >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload safe aggregate-only QA artifacts (zero private content)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: private-qa-safe-aggregate
+          path: |
+            private-qa-aggregate.json
+            private-qa-aggregate.md
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,0 +1,56 @@
+asset_id: asset_d2_t4_l1_concept_check
+lesson_id: topic-2-4-lesson-1
+widget_kind: concept_check
+title: "Concept Check: Built-In Tool Selection for Large Codebases"
+check_id: chk_d2_t4_l1_builtin_nav
+check_kind: single_choice
+task_statement_ids:
+  - "2.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/tools-reference"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded comprehension check confirming the learner pairs `Grep` + sliced `Read` +
+  targeted `Edit` (with expanded surrounding context when anchors repeat) over full-file
+  `Write` or `Bash` shell pipes.
+prompt_markdown: >
+  While refactoring an authentication middleware helper inside a 1,100-line TypeScript file,
+  your `Edit` tool call fails because the 2-line `old_string` snippet appears in three
+  different route handlers in the same file. What is the safest, lowest-noise next step?
+options:
+  - option_id: opt_n75stfpk
+    label: "Use `Write` to replace the entire 1,100-line file using only the 40 lines currently in context"
+    detail: "Overwrites the file directly without re-reading untouched sections."
+  - option_id: opt_v59dvp6k
+    label: "Run `Bash` with `sed -i` across the repository to update the 2-line pattern automatically"
+    detail: "Replaces matching strings in place via shell regex."
+  - option_id: opt_3y75mr44
+    label: "Use `Read` around the target line range and re-run `Edit` with additional surrounding context lines so `old_string` matches only the intended handler"
+    detail: "Disambiguates the exact replacement site while leaving untouched code intact."
+  - option_id: opt_k8h4vm2k
+    label: "Run `Glob` with the 2-line snippet to narrow down which occurrence belongs to the target handler"
+    detail: "Attempts to disambiguate code lines using a filename matcher."
+server_only:
+  correct_option_ids:
+    - opt_3y75mr44
+  per_option_rationales:
+    opt_n75stfpk: >
+      Calling `Write` with partial context destroys over a thousand lines of existing code in
+      the file; `Write` should only overwrite an existing file when you intentionally rewrite
+      its complete verified contents.
+    opt_v59dvp6k: >
+      Global `sed -i` modifies every matching handler indiscriminately—the exact bug `Edit`'s
+      uniqueness guard prevented—and bypasses structured file editing.
+    opt_3y75mr44: >
+      Expanding `old_string` with verified surrounding lines from a targeted `Read` makes the
+      anchor unique so `Edit` applies a clean surgical patch without disturbing sibling handlers.
+    opt_k8h4vm2k: >
+      `Glob` matches file paths and names, not code content inside a file.
+  explanation_summary: >
+    When `Edit` rejects an ambiguous anchor, inspect the target lines with sliced `Read` and
+    expand surrounding context in `Edit` to create a unique match before falling back to full-file `Write`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/tools-reference"
+      scope_constraint: standard

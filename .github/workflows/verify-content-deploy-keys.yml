@@ -1,0 +1,75 @@
+name: Verify Content Deploy Keys (Read-Only)
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-repo-secret-absent:
+    name: Verify repository-level CONTENT_DEPLOY_KEY is absent (secret-free public PR boundary)
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/staging') ||
+      (github.event_name == 'workflow_dispatch' &&
+        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assert no repository-level CONTENT_DEPLOY_KEY secret exists
+        env:
+          HAS_REPO_KEY: ${{ secrets.CONTENT_DEPLOY_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if [ "${HAS_REPO_KEY}" = "true" ]; then
+            echo "::error::Repository-level CONTENT_DEPLOY_KEY must be removed; scope private deploy keys strictly to protected environments."
+            exit 1
+          fi
+          echo "Confirmed: repository-level CONTENT_DEPLOY_KEY is absent (public PR workflows remain secret-free)."
+
+  verify-staging-env-key:
+    name: Verify protected staging environment CONTENT_DEPLOY_KEY (read-only)
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/staging') ||
+      (github.event_name == 'workflow_dispatch' &&
+        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'))
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Checkout private content repository with staging environment deploy key
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: SiddharthMuramkar/introspect-content
+          ssh-key: ${{ secrets.CONTENT_DEPLOY_KEY }}
+          path: content-private
+          persist-credentials: true
+
+      - name: Verify expected content repository structure
+        run: |
+          set -euo pipefail
+          test -f content-private/README.md
+          for dir in topic-tests mock-exams approvals fingerprints; do
+            test -d "content-private/${dir}"
+          done
+          echo "Verified private content repo top-level structure (contents not printed)."
+
+      - name: Assert staging deploy key cannot push (read-only enforced) and purge credentials
+        working-directory: content-private
+        run: |
+          set +e
+          OUT="$(git push --dry-run origin HEAD:refs/heads/verify-readonly-staging-key 2>&1)"
+          RC=$?
+          set -e
+          rm -rf .git
+          echo "Dry-run push exit code: ${RC}"
+          if [ "${RC}" -eq 0 ]; then
+            echo "::error::Staging environment CONTENT_DEPLOY_KEY unexpectedly permitted a dry-run push!"
+            exit 1
+          fi
+          if ! printf '%s' "${OUT}" | grep -qi "read only"; then
+            echo "::error::Expected GitHub read-only rejection message, got unexpected failure."
+            printf '%s\n' "${OUT}"
+            exit 1
+          fi
+          echo "Confirmed: staging environment CONTENT_DEPLOY_KEY is strictly read-only and purged .git credentials."

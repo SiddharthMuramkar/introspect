@@ -1,0 +1,64 @@
+asset_id: asset_d5_t3_l2_provenance_concept_check
+lesson_id: topic-5-3-lesson-2
+widget_kind: concept_check
+title: "Concept Check: Provenance & Conflicting Authoritative Sources"
+check_id: chk_d5_t3_l2_provenance
+check_kind: single_choice
+task_statement_ids:
+  - "5.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded comprehension check confirming that conflicting authoritative sources must be
+  presented side-by-side with scope and dates rather than averaged or silently smoothed.
+prompt_markdown: >
+  A research synthesis agent retrieves two authoritative 2026 energy reports: Report A
+  (grid-utility metering scope) states regional solar adoption reached 18.4%, while Report B
+  (including off-grid commercial rooftops) states 23.2%. How should the synthesized executive
+  summary present regional solar adoption?
+options:
+  - option_id: opt_kbmtrsb4
+    label: "Report both 18.4% (Report A, grid-utility scope) and 23.2% (Report B, including off-grid rooftops) with their publication dates and scope difference"
+    detail: "Preserves claim-level attribution and surfaces the methodological discrepancy explicitly."
+  - option_id: opt_znvpcsp7
+    label: "Report the midpoint 20.8% citing both reports together so executives see a single consensus number"
+    detail: "Averages conflicting measurements across distinct methodologies."
+  - option_id: opt_mjk64rwx
+    label: "Report only 23.2% because the higher figure appears later in the prompt context window"
+    detail: "Silently discards the narrower authoritative measurement."
+  - option_id: opt_kvqd6cxp
+    label: "Omit exact percentages entirely and list both report URLs in a general references footer"
+    detail: "Drops quantitative claims and claim-level citations to avoid conflict."
+server_only:
+  correct_option_ids:
+    - opt_kbmtrsb4
+  per_option_rationales:
+    opt_kbmtrsb4: >
+      Citing both figures side-by-side along with their publication dates and distinct
+      measurement scopes preserves factual accuracy and lets decision-makers understand why
+      two authoritative sources diverge.
+    opt_znvpcsp7: >
+      Averaging 18.4% and 23.2% fabricates a 20.8% figure that appears in neither source and
+      obscures an important scope boundary.
+    opt_mjk64rwx: >
+      Silently dropping Report A hides a legitimate methodological difference and misleads
+      readers comparing against grid-utility benchmarks.
+    opt_kvqd6cxp: >
+      Stripping specific metrics and moving URLs to an unlinked footer destroys both
+      decision utility and claim-level provenance.
+  explanation_summary: >
+    When authoritative sources disagree due to scope, timing, or methodology, surface each
+    claim with its source attribution, date, and scope explicitly instead of averaging or
+    silently omitting contradictions.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/citations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

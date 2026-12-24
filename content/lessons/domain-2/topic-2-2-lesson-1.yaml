@@ -1,0 +1,93 @@
+lesson_id: topic-2-2-lesson-1
+topic_id: topic-2-2
+title: "Topic 2.2 · Lesson 1: Structured MCP Error Responses & Recovery Metadata"
+slug: topic-2-2-lesson-1-structured-mcp-errors
+display_order: 1
+is_lab: false
+learning_goal: >
+  Design structured MCP tool error responses using isError flags, retryability metadata,
+  and explicit error categories so agents recover cleanly from transient faults without
+  confusing empty query results for system failures.
+summary: >
+  Decision walkthrough covering how MCP servers communicate tool execution failures via
+  isError payloads, classify retryable versus non-retryable conditions, and distinguish
+  valid empty results from backend outages.
+task_statement_ids:
+  - "2.2"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_oauth_billing_cloud
+    guidance: >
+      Keep error handling focused on structured MCP tool payloads and agent recovery rather
+      than external identity-provider error codes or cloud rate-limit billing calculations.
+
+widget_asset_ids:
+  - asset_d2_t2_l1_error_walkthrough
+  - asset_d2_t2_l1_concept_check
+
+teaching_beats:
+  - beat_id: beat_1_protocol_vs_tool_errors
+    title: "MCP Tool Execution Errors (`isError: true`) vs Protocol Faults"
+    target_concept: >
+      MCP separates JSON-RPC protocol errors (unknown tool name, malformed request envelope)
+      from domain tool execution failures returned inside the tool result with `isError: true`
+      (mapped to `is_error: true` in Messages API `tool_result` blocks). Returning `isError: true`
+      gives Claude structured visibility to recover inside the agent loop instead of aborting
+      the connection.
+    exam_traps:
+      - "Throwing an unhandled JSON-RPC protocol exception for expected business rejections or upstream timeouts"
+      - "Returning a plain English error sentence with `isError: false` so harnesses treat the failure as a successful result"
+    check_goal: "Learner distinguishes transport/protocol failures from recoverable tool execution errors flagged with isError: true."
+    asset_ids:
+      - asset_d2_t2_l1_error_walkthrough
+
+  - beat_id: beat_2_structured_error_taxonomy
+    title: "Error Categories and `isRetryable` Metadata"
+    target_concept: >
+      Uniform opaque strings such as `"Operation failed"` leave the model guessing whether to
+      retry, change inputs, or escalate. Include structured fields such as `errorCategory`
+      (`transient`, `validation`, `business`, `permission`), `isRetryable` (`true`/`false`),
+      optional `retryAfterMs`, and human-readable remediation guidance.
+    exam_traps:
+      - "Returning generic HTTP 500 or raw stack traces without signaling whether retrying with identical inputs can succeed"
+    check_goal: "Learner classifies transient timeouts, input validation defects, business rule denials, and permission blocks by retryability."
+    asset_ids:
+      - asset_d2_t2_l1_error_walkthrough
+
+  - beat_id: beat_3_empty_results_vs_failures
+    title: "Distinguishing Valid Empty Results from Tool Failures"
+    target_concept: >
+      A successful search that finds zero matching records is NOT an error: return `isError: false`
+      with an explicit empty collection (`records: []`, `totalCount: 0`). Conversely, when a
+      database or upstream API times out, NEVER return an empty list with `isError: false`—flag
+      `isError: true` and `errorCategory: "transient"` so the agent does not falsely tell the
+      user that no records exist.
+    exam_traps:
+      - "Catching upstream timeouts in the MCP handler and returning `{ records: [] }` with `isError: false`"
+      - "Marking a valid zero-match customer query with `isError: true`, causing unnecessary retries or escalations"
+    check_goal: "Learner accurately separates valid empty queries from backend failures in both the walkthrough and ConceptCheck."
+    asset_ids:
+      - asset_d2_t2_l1_error_walkthrough
+      - asset_d2_t2_l1_concept_check
+
+  - beat_id: beat_4_actionable_recovery_and_escalation
+    title: "Actionable Non-Retryable Feedback Without Retry Loops"
+    target_concept: >
+      When a tool fails due to missing arguments, malformed identifiers, or a hard policy rule,
+      set `isError: true`, `isRetryable: false`, and provide the exact field constraint or
+      permitted alternative action so Claude either fixes the arguments cleanly or escalates
+      immediately instead of burning turns on identical retries.
+    exam_traps:
+      - "Retrying non-retryable business or permission errors three times in a loop before surfacing the block"
+    check_goal: "Learner selects structured non-retryable error guidance over blind retries or silent drops."
+    asset_ids:
+      - asset_d2_t2_l1_error_walkthrough

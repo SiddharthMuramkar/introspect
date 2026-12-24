@@ -1,0 +1,92 @@
+lesson_id: topic-3-4-lesson-1
+topic_id: topic-3-4
+title: "Topic 3.4 · Lesson 1: Headless Claude Code in CI/CD Pipelines"
+slug: topic-3-4-lesson-1-headless-ci-cd
+display_order: 1
+is_lab: false
+learning_goal: >
+  Run Claude Code safely and deterministically in non-interactive CI/CD jobs using `-p` print
+  mode, `--output-format json`, `--json-schema`, `--max-turns`, and explicit least-privilege
+  tool allowlists.
+summary: >
+  Covers CCAR-F v1.2 Task Statement 3.6 headless automation: invoking `claude -p` without TTY
+  hangs, enforcing machine-parseable JSON Schema output for CI gates, capping runaway turns with
+  `--max-turns`, and bounding CI tool permissions via `--allowedTools` and `--disallowedTools`.
+task_statement_ids:
+  - "3.6"
+v1_2_flags:
+  - "3.6"
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_oauth_billing_cloud
+    guidance: >
+      Focus on Claude Code CLI flags, structured JSON output, turn bounds, and tool permissions
+      in CI pipelines rather than cloud provider deployment or enterprise identity federation.
+
+widget_asset_ids:
+  - asset_d3_t4_l1_ci_pipeline_diagram
+  - asset_d3_t4_l1_headless_ci_check
+
+teaching_beats:
+  - beat_id: beat_1_headless_print_mode
+    title: "Non-Interactive Execution with `claude -p`"
+    target_concept: >
+      CI runners have no interactive terminal; invoking `claude -p "<prompt>"` (print/headless
+      mode) processes piped diffs or prompt input cleanly and exits once finished instead of
+      blocking on interactive TUI input.
+    exam_traps:
+      - "Launching interactive `claude` inside a GitHub Actions step where no TTY exists, causing the job to hang until timeout"
+    check_goal: "Learner selects `-p` headless mode for non-interactive CI automation."
+    asset_ids:
+      - asset_d3_t4_l1_ci_pipeline_diagram
+
+  - beat_id: beat_2_structured_json_schema
+    title: "Deterministic CI Parsing via `--output-format json` & `--json-schema`"
+    target_concept: >
+      Combine `--output-format json` with `--json-schema '<schema>'` so headless Claude Code
+      emits schema-validated structured findings that downstream CI steps (jq, PR annotators,
+      merge gates) consume deterministically without fragile regex scraping of Markdown prose.
+    exam_traps:
+      - "Grepping free-form Markdown prose for words like 'CRITICAL' or 'PASS' to decide whether a CI merge check succeeds"
+    check_goal: "Learner pairs `--output-format json` and `--json-schema` to drive deterministic CI exit decisions."
+    asset_ids:
+      - asset_d3_t4_l1_ci_pipeline_diagram
+      - asset_d3_t4_l1_headless_ci_check
+
+  - beat_id: beat_3_bounded_max_turns
+    title: "Bounding Autonomous CI Loops with `--max-turns`"
+    target_concept: >
+      Always cap headless CI executions with `--max-turns <N>` so unexpected test failures or
+      tool loops terminate predictably within CI time and cost envelopes rather than spinning
+      indefinitely.
+    exam_traps:
+      - "Running headless Claude in CI without `--max-turns`, allowing a flaky dependency error to burn the entire runner timeout"
+    check_goal: "Learner explains why `--max-turns` is an essential reliability guardrail in automated pipelines."
+    asset_ids:
+      - asset_d3_t4_l1_ci_pipeline_diagram
+      - asset_d3_t4_l1_headless_ci_check
+
+  - beat_id: beat_4_ci_tool_permissions
+    title: "Least-Privilege CI Tool Boundaries (`--allowedTools`)"
+    target_concept: >
+      In headless mode, interactive approval prompts cannot be answered by a human; grant only the
+      exact minimal tool set needed via `--allowedTools` (such as `Read`, `Grep`, `Glob`, and
+      read-only git commands for a PR check) rather than granting blanket shell access or
+      unguarded permission bypasses.
+    exam_traps:
+      - "Passing blanket unrestricted permissions to a pull-request analysis job triggered on untrusted branch diffs"
+    check_goal: "Learner configures tight `--allowedTools` permissions matched to the CI job's exact role."
+    asset_ids:
+      - asset_d3_t4_l1_ci_pipeline_diagram
+      - asset_d3_t4_l1_headless_ci_check

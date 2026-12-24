@@ -1,0 +1,56 @@
+asset_id: asset_d4_t3_l1_batches_check
+lesson_id: topic-4-3-lesson-1
+widget_kind: concept_check
+title: "Concept Check: Message Batches SLA Fit & Partial Failure Recovery"
+check_id: chk_d4_t3_l1_batches
+check_kind: single_choice
+task_statement_ids:
+  - "4.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  Verify that the learner understands both the 24-hour asynchronous SLA boundary and
+  selective resubmission of failed custom_id rows.
+prompt_markdown: >
+  An overnight compliance sweep submits 12,000 policy documents through the Message Batches
+  API. When the batch completes, 11,840 rows return `succeeded` and 160 rows return `errored`
+  or `expired`. What is the recommended recovery pattern?
+options:
+  - option_id: opt_7zzwjgph
+    label: "Persist all 11,840 `succeeded` rows keyed by `custom_id`, diagnose the 160 failed rows, and submit a follow-up batch containing only those 160 `custom_id`s"
+    detail: "Preserves completed work and isolates recovery strictly to failed records."
+  - option_id: opt_ymkcqxyf
+    label: "Discard the partial results and resubmit all 12,000 documents as a fresh batch so output line ordering matches input order"
+    detail: "Wastes completed work and wrongly assumes batches preserve line order."
+  - option_id: opt_g4syzcd2
+    label: "Match the first 11,840 input documents positionally to the succeeded JSONL lines and drop the trailing 160 inputs"
+    detail: "Corrupts record mapping because batch JSONL lines are unordered."
+  - option_id: opt_zjb9xg8j
+    label: "Enable `atomic_rollback: true` on the batch request so the API automatically retries errored items synchronously"
+    detail: "Relies on an invented Message Batches API parameter."
+server_only:
+  correct_option_ids:
+    - opt_7zzwjgph
+  per_option_rationales:
+    opt_7zzwjgph: >
+      Batch results are correlated by caller-assigned custom_id; persisting succeeded rows
+      immediately and resubmitting only the 160 failed or expired custom_ids after inspecting
+      error causes minimizes redundant work and prevents data corruption.
+    opt_ymkcqxyf: >
+      Resubmitting all 12,000 rows wastes processing on 11,840 already-valid outputs, and
+      Message Batches JSONL outputs are not guaranteed to match submission order anyway.
+    opt_g4syzcd2: >
+      Positional zipping silently misaligns records because batch responses can arrive out of
+      order; correlation must always use custom_id.
+    opt_zjb9xg8j: >
+      There is no `atomic_rollback` flag in the Message Batches API; partial failure handling
+      is the caller's responsibility using per-row result statuses and custom_id tracking.
+  explanation_summary: >
+    Correlate Message Batches JSONL outputs strictly via custom_id, persist succeeded items,
+    and resubmit only the diagnosed subset of errored or expired rows.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/batch-processing"
+      scope_constraint: standard

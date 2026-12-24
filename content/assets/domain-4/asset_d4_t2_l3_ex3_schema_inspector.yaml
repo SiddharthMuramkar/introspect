@@ -1,0 +1,183 @@
+asset_id: asset_d4_t2_l3_ex3_schema_inspector
+lesson_id: topic-4-2-lesson-3
+widget_kind: config_inspector
+title: "Ex 3 Lab: Shipment Manifest Tool Schema Inspector"
+subtitle: "Repair extract_shipment_manifest.schema.json with strict Anthropic input_schema and nullable broker fields"
+config_format: json
+task_statement_ids:
+  - "4.3"
+  - "4.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  The starter schema for Helios Freight Logistics has four intentional bugs: camelCase
+  `inputSchema` instead of `input_schema`, missing `items` on `line_items`, an undeclared
+  `port_of_entry` in `required`, and non-nullable `customs_broker_id` forcing fabricated
+  IDs when domestic freight manifests omit a customs broker. Have the learner repair all
+  issues and verify with validateConfig.
+tabs:
+  - id: shipment_manifest_schema
+    label: "extract_shipment_manifest.schema.json"
+    file_kind: tool_schema_json
+    path: "schemas/extract_shipment_manifest.schema.json"
+    language: json
+    summary: "Helios Freight starter extraction schema with structural errors and fabrication-prone non-nullable fields."
+    content: |
+      {
+        "name": "extract_shipment_manifest",
+        "description": "Extract manifest.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "manifest_id": {
+              "type": "string"
+            },
+            "incoterm": {
+              "type": "string",
+              "enum": ["FOB", "CIF", "DDP"]
+            },
+            "customs_broker_id": {
+              "type": "string",
+              "description": "Customs broker identifier."
+            },
+            "declared_total_usd": {
+              "type": "number"
+            },
+            "line_items": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "manifest_id",
+            "incoterm",
+            "customs_broker_id",
+            "declared_total_usd",
+            "line_items",
+            "port_of_entry"
+          ]
+        }
+      }
+    reference_content: |
+      {
+        "name": "extract_shipment_manifest",
+        "description": "Extract structured freight manifest fields from parsed commercial shipping text for Helios Freight Logistics. Emit null for optional broker metadata not explicitly printed in the source manifest.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "manifest_id": {
+              "type": "string",
+              "description": "Unique shipment manifest identifier verbatim from the document header."
+            },
+            "incoterm": {
+              "type": "string",
+              "enum": ["FOB", "CIF", "DDP", "other"],
+              "description": "Commercial Incoterm printed on the manifest; use 'other' if a non-standard term appears."
+            },
+            "incoterm_other_detail": {
+              "type": ["string", "null"],
+              "description": "Verbatim Incoterm string when incoterm is 'other', or null otherwise."
+            },
+            "customs_broker_id": {
+              "type": ["string", "null"],
+              "description": "Assigned customs broker license or account ID, or null when no broker is listed on the manifest."
+            },
+            "declared_total_usd": {
+              "type": "number",
+              "description": "Declared total shipment charge in USD printed in the manifest summary."
+            },
+            "line_items": {
+              "type": "array",
+              "description": "Individual freight line items whose extended charges must reconcile with declared_total_usd in post-schema validation.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sku": {
+                    "type": "string"
+                  },
+                  "charge_usd": {
+                    "type": "number"
+                  }
+                },
+                "required": ["sku", "charge_usd"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "manifest_id",
+            "incoterm",
+            "incoterm_other_detail",
+            "customs_broker_id",
+            "declared_total_usd",
+            "line_items"
+          ],
+          "additionalProperties": false
+        }
+      }
+validation_rules: []
+reference_solution:
+  shipment_manifest_schema: |
+    {
+      "name": "extract_shipment_manifest",
+      "description": "Extract structured freight manifest fields from parsed commercial shipping text for Helios Freight Logistics. Emit null for optional broker metadata not explicitly printed in the source manifest.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "manifest_id": {
+            "type": "string",
+            "description": "Unique shipment manifest identifier verbatim from the document header."
+          },
+          "incoterm": {
+            "type": "string",
+            "enum": ["FOB", "CIF", "DDP", "other"],
+            "description": "Commercial Incoterm printed on the manifest; use 'other' if a non-standard term appears."
+          },
+          "incoterm_other_detail": {
+            "type": ["string", "null"],
+            "description": "Verbatim Incoterm string when incoterm is 'other', or null otherwise."
+          },
+          "customs_broker_id": {
+            "type": ["string", "null"],
+            "description": "Assigned customs broker license or account ID, or null when no broker is listed on the manifest."
+          },
+          "declared_total_usd": {
+            "type": "number",
+            "description": "Declared total shipment charge in USD printed in the manifest summary."
+          },
+          "line_items": {
+            "type": "array",
+            "description": "Individual freight line items whose extended charges must reconcile with declared_total_usd in post-schema validation.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sku": {
+                  "type": "string"
+                },
+                "charge_usd": {
+                  "type": "number"
+                }
+              },
+              "required": ["sku", "charge_usd"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "manifest_id",
+          "incoterm",
+          "incoterm_other_detail",
+          "customs_broker_id",
+          "declared_total_usd",
+          "line_items"
+        ],
+        "additionalProperties": false
+      }
+    }

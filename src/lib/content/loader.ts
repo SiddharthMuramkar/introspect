@@ -1,0 +1,647 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { parse as parseYaml } from 'yaml';
+import type { z } from 'zod';
+import {
+  computeCanonicalSha256,
+  computeItemContentSha256,
+  computeLessonBundleSha256,
+  computeReleaseManifestHash,
+  computeWidgetAssetSha256,
+} from './hash';
+import {
+  ApprovalsLedgerSchema,
+  LessonSchema,
+  MockExamManifestSchema,
+  MockScenarioSchema,
+  ReleaseManifestSchema,
+  SyllabusSchema,
+  TopicTestSchema,
+  WidgetAssetSchema,
+  type BlindSolveRecordDocument,
+  type ContentApprovalDocument,
+  type LessonDocument,
+  type MockExamItemDocument,
+  type MockScenarioDocument,
+  type ReleaseManifestDocument,
+  type ResolvedMockExamDocument,
+  type SyllabusDocument,
+  type TopicTestDocument,
+  type TopicTestItemDocument,
+  type WidgetAssetDocument,
+} from './schemas';
+
+export function computeScenarioContentSha256(scenario: {
+  scenario_id: string;
+  archetype: string;
+  title: string;
+  body_markdown: string;
+  artifacts: unknown[];
+  source_refs: unknown[];
+  display_order: number;
+}): string {
+  return computeCanonicalSha256({
+    scenario_id: scenario.scenario_id,
+    archetype: scenario.archetype,
+    title: scenario.title,
+    body_markdown: scenario.body_markdown,
+    artifacts: scenario.artifacts,
+    source_refs: scenario.source_refs,
+    display_order: scenario.display_order,
+  });
+}
+
+export class ContentValidationError extends Error {
+  readonly issues: string[];
+
+  constructor(message: string, issues: string[] = []) {
+    super(issues.length > 0 ? `${message}:\n- ${issues.join('\n- ')}` : message);
+    this.name = 'ContentValidationError';
+    this.issues = issues;
+  }
+}
+
+export interface LoadedWidgetAsset {
+  asset: WidgetAssetDocument;
+  contentSha256: string;
+  sourcePath: string;
+}
+
+export interface LoadedLessonBundle {
+  lesson: LessonDocument;
+  assets: LoadedWidgetAsset[];
+  contentSha256: string;
+  sourcePath: string;
+}
+
+export interface LoadedContentRelease {
+  manifest: ReleaseManifestDocument;
+  manifestHash: string;
+  syllabus: SyllabusDocument;
+  lessons: LoadedLessonBundle[];
+  topicTests: TopicTestDocument[];
+  mockExams: ResolvedMockExamDocument[];
+  approvals: ContentApprovalDocument[];
+  blindSolveReviews: BlindSolveRecordDocument[];
+  itemHashes: Map<string, string>;
+  scenarioHashes: Map<string, string>;
+}
+
+export interface LoadContentReleaseOptions {
+  /** Primary content directory containing release-manifest.yaml and public Course YAML. */
+  dir: string;
+  /** Optional private graded-content directory containing topic-tests, mock-exams, approvals. */
+  privateDir?: string;
+  /** Enforce exact-revision approval hashes for every Lesson (+ assets) and graded item (default true). */
+  requireApprovals?: boolean;
+  /** Validate ONLY public Course YAML (syllabus, lessons, widget assets), skipping private graded banks & approvals. */
+  publicOnly?: boolean;
+}
+
+async function fileExists(targetPath: string): Promise<boolean> {
+  try {
+    const stat = await fs.stat(targetPath);
+    return stat.isFile();
+  } catch {
+    return false;
+  }
+}
+
+export function assertRelativePathHasNoEscape(rawPath: string, label: string): void {
+  if (rawPath.includes('\0')) {
+    throw new ContentValidationError(`Invalid NUL byte in ${label} path`);
+  }
+  if (!path.isAbsolute(rawPath)) {
+    const normalized = path.normalize(rawPath);
+    if (normalized === '..' || normalized.startsWith(`..${path.sep}`)) {
+      throw new ContentValidationError(
+        `Path traversal rejected for ${label}: relative path "${rawPath}" escapes working directory`
+      );
+    }
+  }
+}
+
+/**
+ * Enforces strict path containment using BOTH lexical resolution AND `fs.realpath`
+ * canonicalization so neither `..` traversal nor symlinks can escape `rootDir`.
+ */
+export async function assertPathStrictlyContained(
+  rootDir: string,
+  candidatePath: string,
+  label = 'content file'
+): Promise<string> {
+  if (candidatePath.includes('\0') || rootDir.includes('\0')) {
+    throw new ContentValidationError(`Invalid NUL byte in ${label} path`);
+  }
+  const resolvedRoot = path.resolve(rootDir);
+  const resolvedCandidate = path.resolve(resolvedRoot, candidatePath);
+  const lexicalRel = path.relative(resolvedRoot, resolvedCandidate);
+  if (
+    lexicalRel === '..' ||
+    lexicalRel.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(lexicalRel)
+  ) {
+    throw new ContentValidationError(
+      `Path traversal rejected for ${label}: "${candidatePath}" escapes base directory "${resolvedRoot}"`
+    );
+  }
+
+  let realRoot: string;
+  try {
+    realRoot = await fs.realpath(resolvedRoot);
+  } catch (err) {
+    throw new ContentValidationError(
+      `Failed resolving root directory "${resolvedRoot}" for ${label}: ${
+        err instanceof Error ? err.message : String(err)
+      }`
+    );
+  }
+
+  let realCandidate: string;
+  try {
+    realCandidate = await fs.realpath(resolvedCandidate);
+  } catch (err) {
+    throw new ContentValidationError(
+      `Content file not found or unresolvable (${label}): "${candidatePath}" (${
+        err instanceof Error ? err.message : String(err)
+      })`
+    );
+  }
+
+  const realRel = path.relative(realRoot, realCandidate);
+  if (realRel === '..' || realRel.startsWith(`..${path.sep}`) || path.isAbsolute(realRel)) {
+    throw new ContentValidationError(
+      `Path containment violation for ${label}: symlink or canonical path "${candidatePath}" escapes root directory "${realRoot}"`
+    );
+  }
+
+  return realCandidate;
+}
+
+function safeJoin(baseDir: string, relPath: string): string {
+  if (relPath.includes('\0')) {
+    throw new ContentValidationError(`Invalid NUL byte in path "${relPath}"`);
+  }
+  const resolvedBase = path.resolve(baseDir);
+  const candidate = path.resolve(resolvedBase, relPath);
+  const relative = path.relative(resolvedBase, candidate);
+  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    throw new ContentValidationError(
+      `Path traversal rejected: "${relPath}" escapes base directory "${resolvedBase}"`
+    );
+  }
+  return candidate;
+}
+
+async function resolveContentFilePath(
+  relPath: string,
+  publicDir: string,
+  privateDir: string | undefined,
+  allowPrivateFallback: boolean
+): Promise<string> {
+  if (relPath.startsWith('private:')) {
+    if (!privateDir) {
+      throw new ContentValidationError(
+        `Manifest references private path "${relPath}" but no --private-dir was provided`
+      );
+    }
+    const stripped = relPath.slice('private:'.length);
+    const privPath = safeJoin(privateDir, stripped);
+    if (!(await fileExists(privPath))) {
+      throw new ContentValidationError(`Private content file not found: ${relPath}`);
+    }
+    return assertPathStrictlyContained(privateDir, stripped, relPath);
+  }
+
+  if (allowPrivateFallback && privateDir) {
+    const privCandidate = safeJoin(privateDir, relPath);
+    if (await fileExists(privCandidate)) {
+      return assertPathStrictlyContained(privateDir, relPath, relPath);
+    }
+  }
+
+  const pubCandidate = safeJoin(publicDir, relPath);
+  if (await fileExists(pubCandidate)) {
+    return assertPathStrictlyContained(publicDir, relPath, relPath);
+  }
+
+  throw new ContentValidationError(
+    `Content file not found: "${relPath}" (checked ${publicDir}${
+      allowPrivateFallback && privateDir ? ` and ${privateDir}` : ''
+    })`
+  );
+}
+
+async function readAndParseYaml<TSchema extends z.ZodTypeAny>(
+  filePath: string,
+  schema: TSchema,
+  label: string
+): Promise<z.infer<TSchema>> {
+  let raw: string;
+  try {
+    raw = await fs.readFile(filePath, 'utf8');
+  } catch (err) {
+    throw new ContentValidationError(
+      `Failed reading ${label} (${filePath}): ${err instanceof Error ? err.message : String(err)}`
+    );
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(raw, { uniqueKeys: true });
+  } catch (err) {
+    throw new ContentValidationError(
+      `Invalid YAML syntax in ${label} (${filePath}): ${err instanceof Error ? err.message : String(err)}`
+    );
+  }
+
+  const result = schema.safeParse(parsed);
+  if (!result.success) {
+    const issues = result.error.issues.map((issue) => {
+      const loc = issue.path.length > 0 ? issue.path.join('.') : '<root>';
+      return `${loc}: ${issue.message}`;
+    });
+    throw new ContentValidationError(`Schema validation failed for ${label} (${filePath})`, issues);
+  }
+  return result.data;
+}
+
+export async function loadContentRelease(
+  options: LoadContentReleaseOptions
+): Promise<LoadedContentRelease> {
+  assertRelativePathHasNoEscape(options.dir, '--public-dir');
+  if (options.privateDir) {
+    assertRelativePathHasNoEscape(options.privateDir, '--private-dir');
+  }
+  const publicDir = path.resolve(options.dir);
+  const privateDir = options.privateDir ? path.resolve(options.privateDir) : undefined;
+  const publicOnly = options.publicOnly === true;
+  const requireApprovals = publicOnly ? false : (options.requireApprovals ?? true);
+
+  const manifestCandidate = safeJoin(publicDir, 'release-manifest.yaml');
+  if (!(await fileExists(manifestCandidate))) {
+    throw new ContentValidationError(`release-manifest.yaml not found in ${publicDir}`);
+  }
+  const manifestPath = await assertPathStrictlyContained(
+    publicDir,
+    'release-manifest.yaml',
+    'release-manifest.yaml'
+  );
+  const manifest = await readAndParseYaml(manifestPath, ReleaseManifestSchema, 'release-manifest');
+
+  // 1. Syllabus
+  const syllabusPath = await resolveContentFilePath(manifest.syllabus, publicDir, privateDir, false);
+  const syllabus = await readAndParseYaml(syllabusPath, SyllabusSchema, manifest.syllabus);
+
+  const topicById = new Map(syllabus.topics.map((t) => [t.topic_id, t]));
+  const taskStatementById = new Map(
+    syllabus.task_statements.map((ts) => [ts.task_statement_id, ts])
+  );
+  const outOfScopeRuleIds = new Set(syllabus.out_of_scope_rules.map((r) => r.rule_id));
+
+  // 2. Widget assets
+  const assetsById = new Map<string, LoadedWidgetAsset>();
+  const crossIssues: string[] = [];
+
+  for (const relAssetPath of manifest.widget_assets) {
+    const assetPath = await resolveContentFilePath(relAssetPath, publicDir, privateDir, false);
+    const asset = await readAndParseYaml(assetPath, WidgetAssetSchema, relAssetPath);
+    if (assetsById.has(asset.asset_id)) {
+      crossIssues.push(`Duplicate widget asset_id "${asset.asset_id}"`);
+      continue;
+    }
+    for (const tsId of asset.task_statement_ids) {
+      if (!taskStatementById.has(tsId)) {
+        crossIssues.push(
+          `Widget asset "${asset.asset_id}" references unknown task_statement_id "${tsId}"`
+        );
+      }
+    }
+    assetsById.set(asset.asset_id, {
+      asset,
+      contentSha256: computeWidgetAssetSha256(asset as Record<string, unknown>),
+      sourcePath: relAssetPath,
+    });
+  }
+
+  // 3. Lessons
+  const lessons: LoadedLessonBundle[] = [];
+  const lessonIds = new Set<string>();
+  const lessonSlugs = new Set<string>();
+  const referencedAssetIds = new Set<string>();
+
+  for (const relLessonPath of manifest.lessons) {
+    const lessonPath = await resolveContentFilePath(relLessonPath, publicDir, privateDir, false);
+    const lesson = await readAndParseYaml(lessonPath, LessonSchema, relLessonPath);
+
+    if (lessonIds.has(lesson.lesson_id)) {
+      crossIssues.push(`Duplicate lesson_id "${lesson.lesson_id}"`);
+    }
+    lessonIds.add(lesson.lesson_id);
+
+    if (lessonSlugs.has(lesson.slug)) {
+      crossIssues.push(`Duplicate lesson slug "${lesson.slug}"`);
+    }
+    lessonSlugs.add(lesson.slug);
+
+    const topic = topicById.get(lesson.topic_id);
+    if (!topic) {
+      crossIssues.push(`Lesson "${lesson.lesson_id}" references unknown topic_id "${lesson.topic_id}"`);
+    }
+    for (const tsId of lesson.task_statement_ids) {
+      if (!taskStatementById.has(tsId)) {
+        crossIssues.push(
+          `Lesson "${lesson.lesson_id}" references unknown task_statement_id "${tsId}"`
+        );
+      }
+    }
+    for (const guardrail of lesson.out_of_scope_guardrails) {
+      if (!outOfScopeRuleIds.has(guardrail.rule_id)) {
+        crossIssues.push(
+          `Lesson "${lesson.lesson_id}" guardrail references unknown §17 rule_id "${guardrail.rule_id}"`
+        );
+      }
+    }
+
+    const lessonAssets: LoadedWidgetAsset[] = [];
+    for (const assetId of lesson.widget_asset_ids) {
+      const loadedAsset = assetsById.get(assetId);
+      if (!loadedAsset) {
+        crossIssues.push(
+          `Lesson "${lesson.lesson_id}" references missing widget asset "${assetId}"`
+        );
+        continue;
+      }
+      if (loadedAsset.asset.lesson_id !== lesson.lesson_id) {
+        crossIssues.push(
+          `Widget asset "${assetId}" declares lesson_id "${loadedAsset.asset.lesson_id}" but is referenced by "${lesson.lesson_id}"`
+        );
+      }
+      referencedAssetIds.add(assetId);
+      lessonAssets.push(loadedAsset);
+    }
+
+    const contentSha256 = computeLessonBundleSha256(
+      lesson as Record<string, unknown>,
+      lessonAssets.map((entry) => entry.asset)
+    );
+    lessons.push({
+      lesson,
+      assets: lessonAssets,
+      contentSha256,
+      sourcePath: relLessonPath,
+    });
+  }
+
+  for (const [assetId, loadedAsset] of assetsById) {
+    if (!lessonIds.has(loadedAsset.asset.lesson_id)) {
+      crossIssues.push(
+        `Widget asset "${assetId}" references unknown lesson_id "${loadedAsset.asset.lesson_id}"`
+      );
+    } else if (!referencedAssetIds.has(assetId)) {
+      crossIssues.push(
+        `Widget asset "${assetId}" is declared in release-manifest.yaml but not listed in Lesson "${loadedAsset.asset.lesson_id}" widget_asset_ids`
+      );
+    }
+  }
+
+  // 4. Topic Tests & Mock Exams
+  const formIds = new Set<string>();
+  const stableFormIds = new Set<string>();
+  const formSlugs = new Set<string>();
+  const globalItemIds = new Set<string>();
+  const globalActiveSlotIds = new Set<string>();
+  const scenarioIds = new Set<string>();
+  const itemHashes = new Map<string, string>();
+  const scenarioHashes = new Map<string, string>();
+
+  const validateGradedItemCrossRefs = (
+    item: TopicTestItemDocument | MockExamItemDocument,
+    contextLabel: string,
+    allowedTopicTaskStatements?: Set<string>
+  ) => {
+    if (globalItemIds.has(item.item_id)) {
+      crossIssues.push(`Duplicate item_id "${item.item_id}" (${contextLabel})`);
+    }
+    globalItemIds.add(item.item_id);
+
+    if (!taskStatementById.has(item.primary_task_statement_id)) {
+      crossIssues.push(
+        `Item "${item.item_id}" references unknown primary_task_statement_id "${item.primary_task_statement_id}"`
+      );
+    } else if (
+      allowedTopicTaskStatements &&
+      !allowedTopicTaskStatements.has(item.primary_task_statement_id)
+    ) {
+      crossIssues.push(
+        `Topic Test item "${item.item_id}" primary_task_statement_id "${item.primary_task_statement_id}" is not mapped to ${contextLabel}'s Topic`
+      );
+    }
+    for (const secId of item.secondary_task_statement_ids) {
+      if (!taskStatementById.has(secId)) {
+        crossIssues.push(
+          `Item "${item.item_id}" references unknown secondary_task_statement_id "${secId}"`
+        );
+      }
+    }
+
+    itemHashes.set(item.item_id, computeItemContentSha256(item as Record<string, unknown>));
+  };
+
+  const topicTests: TopicTestDocument[] = [];
+  for (const relTestPath of publicOnly ? [] : manifest.topic_tests) {
+    const testPath = await resolveContentFilePath(relTestPath, publicDir, privateDir, true);
+    const tt = await readAndParseYaml(testPath, TopicTestSchema, relTestPath);
+
+    if (formIds.has(tt.form_id)) crossIssues.push(`Duplicate form_id "${tt.form_id}"`);
+    formIds.add(tt.form_id);
+    if (stableFormIds.has(tt.stable_form_id)) {
+      crossIssues.push(`Duplicate stable_form_id "${tt.stable_form_id}"`);
+    }
+    stableFormIds.add(tt.stable_form_id);
+    if (formSlugs.has(tt.slug)) crossIssues.push(`Duplicate assessment form slug "${tt.slug}"`);
+    formSlugs.add(tt.slug);
+
+    const topic = topicById.get(tt.topic_id);
+    if (!topic) {
+      crossIssues.push(`Topic Test "${tt.form_id}" references unknown topic_id "${tt.topic_id}"`);
+    }
+    const topicTsSet = topic ? new Set(topic.task_statement_ids) : undefined;
+
+    for (const item of tt.items) {
+      if (item.status === 'active') {
+        if (globalActiveSlotIds.has(item.slot_id)) {
+          crossIssues.push(`Duplicate active slot_id "${item.slot_id}" across Topic Tests`);
+        }
+        globalActiveSlotIds.add(item.slot_id);
+      }
+      validateGradedItemCrossRefs(item, `Topic Test ${tt.form_id}`, topicTsSet);
+    }
+    topicTests.push(tt);
+  }
+
+  const mockExams: ResolvedMockExamDocument[] = [];
+  for (const relMockPath of publicOnly ? [] : manifest.mock_exams) {
+    const mockPath = await resolveContentFilePath(relMockPath, publicDir, privateDir, true);
+    const mockManifest = await readAndParseYaml(mockPath, MockExamManifestSchema, relMockPath);
+
+    if (formIds.has(mockManifest.form_id)) {
+      crossIssues.push(`Duplicate form_id "${mockManifest.form_id}"`);
+    }
+    formIds.add(mockManifest.form_id);
+    if (stableFormIds.has(mockManifest.stable_form_id)) {
+      crossIssues.push(`Duplicate stable_form_id "${mockManifest.stable_form_id}"`);
+    }
+    stableFormIds.add(mockManifest.stable_form_id);
+    if (formSlugs.has(mockManifest.slug)) {
+      crossIssues.push(`Duplicate assessment form slug "${mockManifest.slug}"`);
+    }
+    formSlugs.add(mockManifest.slug);
+
+    const mockBaseDir = path.dirname(mockPath);
+    const resolvedScenarios: MockScenarioDocument[] = [];
+
+    for (const scenarioRef of mockManifest.scenarios) {
+      let scenario: MockScenarioDocument;
+      if (typeof scenarioRef === 'string') {
+        const scenarioCandidate = safeJoin(mockBaseDir, scenarioRef);
+        if (!(await fileExists(scenarioCandidate))) {
+          throw new ContentValidationError(
+            `Mock Exam "${mockManifest.form_id}" scenario file not found: ${scenarioRef}`
+          );
+        }
+        const scenarioPath = await assertPathStrictlyContained(
+          mockBaseDir,
+          scenarioRef,
+          `${relMockPath}:${scenarioRef}`
+        );
+        scenario = await readAndParseYaml(
+          scenarioPath,
+          MockScenarioSchema,
+          `${relMockPath}:${scenarioRef}`
+        );
+      } else {
+        scenario = scenarioRef;
+      }
+
+      if (scenarioIds.has(scenario.scenario_id)) {
+        crossIssues.push(`Duplicate scenario_id "${scenario.scenario_id}"`);
+      }
+      scenarioIds.add(scenario.scenario_id);
+      scenarioHashes.set(scenario.scenario_id, computeScenarioContentSha256(scenario));
+
+      for (const item of scenario.items) {
+        validateGradedItemCrossRefs(item, `Mock Exam ${mockManifest.form_id}/${scenario.scenario_id}`);
+      }
+      resolvedScenarios.push(scenario);
+    }
+
+    mockExams.push({
+      ...mockManifest,
+      scenarios: resolvedScenarios,
+    });
+  }
+
+  // 5. Approvals ledger & exact-revision SHA-256 verification
+  let approvalsLedger: {
+    approvals: ContentApprovalDocument[];
+    blind_solve_reviews?: BlindSolveRecordDocument[];
+  } = { approvals: [] };
+  if (!publicOnly) {
+    try {
+      const approvalsPath = await resolveContentFilePath(
+        manifest.approvals,
+        publicDir,
+        privateDir,
+        true
+      );
+      approvalsLedger = await readAndParseYaml(
+        approvalsPath,
+        ApprovalsLedgerSchema,
+        manifest.approvals
+      );
+    } catch (err) {
+      if (requireApprovals) {
+        throw err;
+      }
+      // Draft PR validation may run before approvals.yaml exists; only swallow missing-file errors.
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/not found|no --private-dir/i.test(msg)) {
+        throw err;
+      }
+    }
+  }
+
+  const approvalByKey = new Map(
+    approvalsLedger.approvals.map((a) => [`${a.target_type}:${a.target_id}`, a])
+  );
+
+  if (requireApprovals) {
+    for (const lessonBundle of lessons) {
+      const key = `lesson:${lessonBundle.lesson.lesson_id}`;
+      const approval = approvalByKey.get(key);
+      if (!approval) {
+        crossIssues.push(
+          `Missing exact-revision approval for ${key} (expected content_sha256=${lessonBundle.contentSha256})`
+        );
+      } else if (approval.content_sha256 !== lessonBundle.contentSha256) {
+        crossIssues.push(
+          `Approval content_sha256 hash mismatch for ${key}: ledger=${approval.content_sha256}, computed=${lessonBundle.contentSha256}`
+        );
+      }
+    }
+
+    for (const [itemId, computedHash] of itemHashes) {
+      const key = `item:${itemId}`;
+      const approval = approvalByKey.get(key);
+      if (!approval) {
+        crossIssues.push(
+          `Missing exact-revision approval for ${key} (expected content_sha256=${computedHash})`
+        );
+      } else if (approval.content_sha256 !== computedHash) {
+        crossIssues.push(
+          `Approval content_sha256 hash mismatch for ${key}: ledger=${approval.content_sha256}, computed=${computedHash}`
+        );
+      }
+    }
+  }
+
+  if (crossIssues.length > 0) {
+    throw new ContentValidationError('Content release cross-validation failed', crossIssues);
+  }
+
+  const manifestHash = computeReleaseManifestHash({
+    version_label: manifest.version_label,
+    syllabus,
+    lessons: lessons.map((l) => ({
+      lesson_id: l.lesson.lesson_id,
+      content_sha256: l.contentSha256,
+      lesson: l.lesson,
+      assets: l.assets.map((a) => ({
+        asset_id: a.asset.asset_id,
+        content_sha256: a.contentSha256,
+        asset: a.asset,
+      })),
+    })),
+    topic_tests: topicTests.map((tt) => ({ form_id: tt.form_id, data: tt })),
+    mock_exams: mockExams.map((me) => ({ form_id: me.form_id, data: me })),
+    approvals: approvalsLedger.approvals.map((a) => ({
+      target_type: a.target_type,
+      target_id: a.target_id,
+      data: a,
+    })),
+  });
+
+  return {
+    manifest,
+    manifestHash,
+    syllabus,
+    lessons,
+    topicTests,
+    mockExams,
+    approvals: approvalsLedger.approvals,
+    blindSolveReviews: approvalsLedger.blind_solve_reviews ?? [],
+    itemHashes,
+    scenarioHashes,
+  };
+}

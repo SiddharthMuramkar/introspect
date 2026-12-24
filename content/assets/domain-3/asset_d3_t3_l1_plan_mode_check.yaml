@@ -1,0 +1,65 @@
+asset_id: asset_d3_t3_l1_plan_mode_check
+lesson_id: topic-3-3-lesson-1
+widget_kind: concept_check
+title: "Concept Check: Selecting Plan Mode vs. Direct Execution"
+check_id: chk_d3_t3_l1_plan_mode
+check_kind: single_choice
+task_statement_ids:
+  - "3.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Confirms the learner identifies which engineering task warrants Plan Mode versus direct
+  execution based on scope, ambiguity, and blast radius.
+prompt_markdown: >
+  An engineer has four queued tasks in Claude Code: (A) fixing a confirmed missing `null` guard on
+  line 42 of `src/utils/formatCurrency.ts`, (B) migrating an unfamiliar authentication middleware
+  shared by six backend services from session cookies to signed bearer tokens, (C) updating a
+  static copyright year in `README.md`, and (D) adding a unit test for an existing pure helper
+  whose exact expected inputs and outputs are already documented. Which task most strongly warrants
+  starting in Plan Mode?
+options:
+  - option_id: opt_dmzd6f7x
+    label: "Task B: migrating the shared authentication middleware across six unfamiliar services"
+    detail: "High blast radius, multiple unknown callers, and architectural tradeoffs benefit from read-only exploration first."
+  - option_id: opt_sxdr7tsx
+    label: "Task A: adding the confirmed missing `null` guard on line 42 of `formatCurrency.ts`"
+    detail: "Localized single-line bug with an exact file and line target."
+  - option_id: opt_nrp9bc6c
+    label: "Task C: updating the static copyright year inside `README.md`"
+    detail: "Trivial documentation text change with zero cross-file dependencies."
+  - option_id: opt_d4c866hr
+    label: "Task D: writing a unit test for a pure helper with documented expected inputs and outputs"
+    detail: "Well-specified, narrow addition confined to one test file."
+server_only:
+  correct_option_ids:
+    - opt_dmzd6f7x
+  per_option_rationales:
+    opt_dmzd6f7x: >
+      Migrating unfamiliar shared middleware across six services carries architectural ambiguity
+      and cross-service blast radius; starting in read-only Plan Mode maps callers and validates the
+      design before mutating any files.
+    opt_sxdr7tsx: >
+      A confirmed one-line null guard in a single utility file is well-specified and localized,
+      making direct execution faster without sacrificing safety.
+    opt_nrp9bc6c: >
+      Updating a static year in README.md has no architectural uncertainty; entering Plan Mode
+      adds unnecessary turn overhead.
+    opt_d4c866hr: >
+      Adding a unit test for an already-documented pure function is narrow and unambiguous, so
+      direct execution is more efficient.
+  explanation_summary: >
+    Reserve Plan Mode for unfamiliar subsystems, cross-file architectural changes, and ambiguous
+    requirements; execute directly on narrow, localized, well-specified tasks.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/common-workflows"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard

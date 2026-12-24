@@ -1,0 +1,19 @@
+import { redirect } from 'next/navigation';
+import { MockExamsIndexView } from '@/components/mocks/MockExamsIndexView';
+import { getCurrentLearner } from '@/lib/auth/session';
+import { getDbPool } from '@/lib/db/pool';
+import { getMockExamsIndexForLearner } from '@/lib/mocks/service';
+
+export const dynamic = 'force-dynamic';
+
+export default async function MockExamsIndexPage() {
+  const learner = await getCurrentLearner();
+  if (!learner) {
+    redirect('/sign-in?returnTo=/mocks');
+  }
+
+  const pool = await getDbPool();
+  const data = await getMockExamsIndexForLearner(pool, learner.learnerId);
+
+  return <MockExamsIndexView data={data} learnerEmail={learner.email} />;
+}

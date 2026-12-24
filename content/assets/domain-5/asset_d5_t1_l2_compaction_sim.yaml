@@ -1,0 +1,36 @@
+asset_id: asset_d5_t1_l2_compaction_sim
+lesson_id: topic-5-1-lesson-2
+widget_kind: simulation_lab
+title: "Lab: Sliding-Window Compaction & Exact-Fact Preservation"
+archetype: context_compaction
+task_statement_ids:
+  - "5.4"
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: conceptual_only
+tutor_notes: >
+  Guide the learner through both the happy path (prompt-only compaction keeping the static
+  prefix identical and preserving exact IDs/amounts) and the two fault branches (mutating
+  the leading prefix and producing a vague prose summary that drops exact numeric values).
+scenario_summary: >
+  A long-running account investigation accumulates 28,000 tokens of raw tool outputs and
+  crosses its 32,768-token prompt budget. Step through compaction to keep durable history
+  intact, maintain conceptual prefix stability, and preserve exact order IDs and policy amounts.
+initial_state:
+  currentState: healthy_window
+  promptTokens: 6400
+  budgetTokens: 32768
+  prefixCacheHit: true
+  exactNumbersPreserved: true
+  neonHistoryIntact: true

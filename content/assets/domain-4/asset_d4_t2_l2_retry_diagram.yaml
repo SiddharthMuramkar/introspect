@@ -1,0 +1,73 @@
+asset_id: asset_d4_t2_l2_retry_diagram
+lesson_id: topic-4-2-lesson-2
+widget_kind: architecture_diagram
+title: "Bounded Validation-Retry & Semantic Feedback Pipeline"
+subtitle: "Separating syntactic JSON Schema checks from semantic invariants with a capped repair loop"
+layout: dag_lr
+task_statement_ids:
+  - "4.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+tutor_notes: >
+  Trace both green and red paths: valid candidates commit cleanly, syntactic or semantic
+  failures attach exact field-level diagnostics for at most 1–2 targeted retries, and
+  missing source facts or exhausted retries route to human quarantine without corrupting state.
+nodes:
+  - id: extractor_agent
+    label: "Structured Extractor"
+    role: agent
+    detail: "Generates JSON payload conforming to strict schema from source document."
+  - id: schema_validator
+    label: "Schema Validator"
+    role: policy
+    detail: "Verifies JSON syntax, required keys, types, enums, and nullable contracts."
+  - id: semantic_checker
+    label: "Semantic Invariant Gate"
+    role: hook
+    detail: "Deterministic code checks cross-field math, date order, and verbatim source quotes."
+  - id: repair_router
+    label: "Bounded Repair Router"
+    role: policy
+    detail: "Checks retry budget (<= 2) and whether failure is retryable vs. missing source data."
+  - id: committed_store
+    label: "Committed Record Store"
+    role: tool
+    detail: "Persists validated records only after both schema and semantic gates pass."
+  - id: review_quarantine
+    label: "Human Review Quarantine"
+    role: human
+    detail: "Receives exhausted or missing-source records with exact diagnostics; prior state untouched."
+edges:
+  - from: extractor_agent
+    to: schema_validator
+    label: "1. Candidate JSON"
+    kind: data
+  - from: schema_validator
+    to: semantic_checker
+    label: "2. Schema valid"
+    kind: allow
+  - from: schema_validator
+    to: repair_router
+    label: "2b. Schema error + JSON path"
+    kind: deny
+  - from: semantic_checker
+    to: committed_store
+    label: "3. All invariants pass"
+    kind: allow
+  - from: semantic_checker
+    to: repair_router
+    label: "3b. Math/quote mismatch"
+    kind: deny
+  - from: repair_router
+    to: extractor_agent
+    label: "4a. Retry <= cap w/ diagnostic feedback"
+    kind: normalize
+  - from: repair_router
+    to: review_quarantine
+    label: "4b. Budget exhausted or source absent"
+    kind: escalate

@@ -1,0 +1,63 @@
+asset_id: asset_d4_t2_l1_schema_check
+lesson_id: topic-4-2-lesson-1
+widget_kind: concept_check
+title: "Concept Check: Nullable Fields & Schema Fabrication Prevention"
+check_id: chk_d4_t2_l1_schema
+check_kind: single_choice
+task_statement_ids:
+  - "4.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Confirm the learner understands why non-nullable required JSON Schema fields cause
+  fabricated defaults when source documents omit those attributes.
+prompt_markdown: >
+  Your legal-intake extractor enforces a strict JSON Schema where `early_termination_fee_usd`
+  is `required` with `"type": "number"`. When agreements contain no termination-fee clause,
+  Claude repeatedly outputs `0` or invents a plausible dollar figure. What is the cleanest fix?
+options:
+  - option_id: opt_2xnkcdbj
+    label: "Change the field type to `[\"number\", \"null\"]` and document that `null` must be emitted whenever no fee clause appears"
+    detail: "Gives the schema a first-class representation for absent source values."
+  - option_id: opt_n25rgm58
+    label: "Switch the field to `\"type\": \"string\"` so Claude can write prose explanations like 'not mentioned'"
+    detail: "Breaks numeric typing for valid fees and pushes ad-hoc string parsing downstream."
+  - option_id: opt_nw4tckj5
+    label: "Drop JSON Schema enforcement entirely and instruct Claude in prose to reply with valid JSON"
+    detail: "Trades away syntactic guarantees instead of modeling optionality in the schema."
+  - option_id: opt_dk2hks9m
+    label: "Instruct Claude to output `-999` whenever a termination fee is absent"
+    detail: "Introduces a magic sentinel number that silently corrupts downstream sums and analytics."
+server_only:
+  correct_option_ids:
+    - opt_2xnkcdbj
+  per_option_rationales:
+    opt_2xnkcdbj: >
+      Making the field nullable (["number", "null"]) preserves strict numeric typing for
+      real fees while allowing Claude to accurately report missing clauses without fabricating
+      zeros or guessed figures.
+    opt_n25rgm58: >
+      Converting a numeric field to free-form string sacrifices type safety and forces fragile
+      regex/string parsing across every downstream consumer.
+    opt_nw4tckj5: >
+      Abandoning strict JSON Schema loses deterministic syntactic conformance when the real
+      defect is an overly rigid non-nullable property definition.
+    opt_dk2hks9m: >
+      Magic sentinel values like -999 behave like real numbers in aggregations unless every
+      consumer remembers to filter them out, whereas explicit null cleanly distinguishes
+      missing data from a numeric amount.
+  explanation_summary: >
+    Strict JSON Schemas must explicitly model absent source attributes with nullable types
+    so structural enforcement never pressures the model into fabricating defaults.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

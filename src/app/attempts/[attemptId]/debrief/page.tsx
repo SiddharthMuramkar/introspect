@@ -1,0 +1,99 @@
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import { TopNav } from '@/components/chrome/TopNav';
+import { DebriefWorkspace } from '@/components/debrief/DebriefWorkspace';
+import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
+import { getAttemptForLearner } from '@/lib/assessments/service';
+import { getCurrentLearner } from '@/lib/auth/session';
+import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
+import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
+
+export const dynamic = 'force-dynamic';
+
+const PRODUCTION_STILL_WORKING_DELAY_MS = 10_000;
+
+/**
+ * Opt-in 1-to-1 Resumable Assessment Debrief route (`/attempts/[attemptId]/debrief`).
+ * - Redirects signed-out visitors to `/sign-in?returnTo=...` (preserving `?focusItem=N`).
+ * - Redirects `in_progress` attempts back to the unassisted runner (`/attempts/[attemptId]`).
+ * - Withholds Debrief for `abandoned` attempts (zero keys/rationales).
+ * - Returns `404` for unknown or cross-learner attempts.
+ */
+export default async function AttemptDebriefPage(props: {
+  params: Promise<{ attemptId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ attemptId }, sp] = await Promise.all([props.params, props.searchParams]);
+
+  const rawFocus = Array.isArray(sp.focusItem) ? sp.focusItem[0] : sp.focusItem;
+  let focusItemPosition: number | null = null;
+  if (typeof rawFocus === 'string' && rawFocus.trim() !== '') {
+    const parsed = Number(rawFocus);
+    if (Number.isInteger(parsed) && parsed >= 0) {
+      focusItemPosition = parsed;
+    }
+  }
+
+  const learner = await getCurrentLearner();
+  if (!learner) {
+    const qs = focusItemPosition !== null ? `?focusItem=${focusItemPosition}` : '';
+    const returnTo = `/attempts/${encodeURIComponent(attemptId)}/debrief${qs}`;
+    redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+  }
+
+  await ensureOverdueAttemptsFinalized(learner.learnerId);
+  const outcome = await getAttemptResultsForLearner(learner.learnerId, attemptId);
+
+  if (!outcome.ok) {
+    if (outcome.error === 'attempt_in_progress') {
+      redirect(`/attempts/${encodeURIComponent(attemptId)}`);
+    }
+
+    if (outcome.error === 'attempt_abandoned') {
+      const abandoned = await getAttemptForLearner(learner.learnerId, attemptId);
+      const returnUrl = abandoned?.returnUrl ?? '/';
+      return (
+        <div className="min-h-dvh bg-canvas text-ink">
+          <TopNav learnerEmail={learner.email} />
+          <main className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
+            <p className="font-mono text-note text-ink-faint">Abandoned attempt</p>
+            <h1 className="mt-3 font-display text-display text-ink">No debrief available</h1>
+            <p className="mt-4 text-lead text-ink-muted">
+              Abandoned attempts do not produce Results, answer keys, or a Tutor Debrief.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-6">
+              <Link href={returnUrl} className="btn-primary">
+                {abandoned?.formKind === 'mock_exam'
+                  ? 'Back to Mock Exams'
+                  : 'Back to Topic Test'}
+              </Link>
+              <Link href="/" className="btn-quiet">
+                Course Home
+              </Link>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    notFound();
+  }
+
+  let stillWorkingDelayMs = PRODUCTION_STILL_WORKING_DELAY_MS;
+  if (isTestAdaptersEnabled()) {
+    const rawDelay = Array.isArray(sp.stillWorkingMs) ? sp.stillWorkingMs[0] : sp.stillWorkingMs;
+    const parsedDelay = rawDelay ? Number(rawDelay) : Number.NaN;
+    if (Number.isInteger(parsedDelay) && parsedDelay >= 50 && parsedDelay <= 60_000) {
+      stillWorkingDelayMs = parsedDelay;
+    }
+  }
+
+  return (
+    <DebriefWorkspace
+      attemptId={attemptId}
+      learnerEmail={learner.email}
+      initialFocusItemPosition={focusItemPosition}
+      stillWorkingDelayMs={stillWorkingDelayMs}
+    />
+  );
+}

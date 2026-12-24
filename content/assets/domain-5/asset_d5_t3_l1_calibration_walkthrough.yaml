@@ -1,0 +1,101 @@
+asset_id: asset_d5_t3_l1_calibration_walkthrough
+lesson_id: topic-5-3-lesson-1
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Calibrating Extraction Quality & Stratified Audit Queues"
+subtitle: "Move from deceptive headline averages and self-reported confidence to field-level empirical calibration."
+task_statement_ids:
+  - "5.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner through three quality-engineering decisions on a commercial lease
+  extraction pipeline: diagnosing misleading aggregate accuracy, designing a stratified
+  human review budget, and configuring ongoing threshold recalibration.
+stages:
+  - stage_id: stage_headline_accuracy
+    title: "Stage 1: Investigating a 95% Aggregate Score"
+    prompt_markdown: >
+      Your team extracts 12 structured fields from 8,000 commercial leases per quarter. Overall
+      accuracy across all fields is 95.4%, and the model self-reports `confidence >= 92` on
+      nearly every document. Yet legal reviewers keep finding wrong renewal-notice deadlines and
+      escalation-cap percentages. What should you inspect first?
+    context_note: "Standard fields like street address and tenant name make up most of the 12 extracted fields."
+    choices:
+      - choice_id: disaggregate_by_field_and_type
+        label: "Measure empirical accuracy separately per field and per lease template against human-labeled ground truth"
+        summary: "Expose low-performing complex fields hidden inside the aggregate average."
+        consequence_markdown: >
+          Per-field breakdown reveals 99.6% accuracy on addresses and party names, but only
+          68% accuracy on renewal-notice windows and 61% on multi-tier escalation caps—even
+          when self-reported confidence was 95%.
+        tradeoff_note: "Disaggregated ground-truth metrics reveal exact failure pockets immediately."
+        risk_level: low
+        next_stage_id: stage_stratified_queue
+      - choice_id: raise_confidence_cutoff
+        label: "Raise the model's self-reported confidence threshold from 92 to 98 and re-run"
+        summary: "Treat verbalized confidence as a calibrated probability cutoff."
+        consequence_markdown: >
+          Self-reported LLM scores remain poorly calibrated: errors still cluster at 97-99 while
+          routine valid clauses get flagged inconsistently, leaving legal misses unresolved.
+        tradeoff_note: "Tightening an uncalibrated verbalized score does not separate true errors from noise."
+        risk_level: high
+        next_stage_id: stage_stratified_queue
+
+  - stage_id: stage_stratified_queue
+    title: "Stage 2: Allocating a 400-Lease Quarterly Human Audit Budget"
+    prompt_markdown: >
+      Legal analysts can review at most 400 leases per quarter out of 8,000 processed.
+      How should you allocate those 400 human reviews to catch high-impact mistakes AND detect
+      silent drift across routine leases?
+    context_note: "10% of leases are high-value custom multi-addendum agreements; 90% follow standard forms."
+    choices:
+      - choice_id: stratified_risk_and_baseline
+        label: "Stratify across high-value custom leases, empirically low-accuracy clauses, and a baseline slice of routine standard forms"
+        summary: "Combine targeted high-risk queues with stratified baseline coverage."
+        consequence_markdown: >
+          Targeted strata catch nearly all high-dollar renewal and escalation-cap defects, while
+          the baseline stratum alerts the team immediately when a landlord rolls out a new
+          standard template that breaks date parsing.
+        tradeoff_note: "Stratified sampling protects both high-consequence exceptions and silent baseline drift."
+        risk_level: low
+        next_stage_id: stage_ongoing_recalibration
+      - choice_id: review_only_flagged_low_conf
+        label: "Spend all 400 reviews exclusively on leases where the model self-reported low confidence"
+        summary: "Audit only model-flagged uncertainty with zero baseline sampling."
+        consequence_markdown: >
+          Reviewers never inspect high-confidence extractions, creating a permanent blind spot
+          for systematic parsing errors on newly modified lease templates.
+        tradeoff_note: "Zero baseline auditing leaves silent high-confidence failures completely invisible."
+        risk_level: high
+        next_stage_id: stage_ongoing_recalibration
+
+  - stage_id: stage_ongoing_recalibration
+    title: "Stage 3: Sustaining Calibration Across Template Shifts"
+    prompt_markdown: >
+      After fixing extraction prompts for escalation caps, accuracy improves on last quarter's
+      leases. How should your team keep routing rules trustworthy over the next year?
+    context_note: "Incoming landlord formats and commercial addenda change continuously across quarters."
+    choices:
+      - choice_id: continuous_field_recalibration
+        label: "Track rolling per-field human audit metrics and recalibrate routing rules whenever templates, prompts, or accuracy strata shift"
+        summary: "Maintain continuous closed-loop calibration tied to observed human error rates."
+        consequence_markdown: >
+          Rolling per-field dashboards detect format shifts within weeks and tighten or relax
+          human review routing strictly based on measured empirical accuracy.
+        tradeoff_note: "Best practice: calibration is an ongoing empirical control loop, not a one-time launch gate."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: freeze_launch_thresholds
+        label: "Lock initial benchmark thresholds permanently and discontinue baseline human sampling once metrics pass"
+        summary: "Assume pre-launch benchmark performance holds indefinitely."
+        consequence_markdown: >
+          When two regional property managers introduce amended addendum layouts six months later,
+          clause extraction degrades silently without triggering review.
+        tradeoff_note: "Static thresholds decay silently under real-world document distribution drift."
+        risk_level: high
+        next_stage_id: null

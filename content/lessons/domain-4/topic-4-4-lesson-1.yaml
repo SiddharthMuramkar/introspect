@@ -1,0 +1,85 @@
+lesson_id: topic-4-4-lesson-1
+topic_id: topic-4-4
+title: "Topic 4.4 · Lesson 1: Multi-Instance Isolation & Multi-Pass Review Architectures"
+slug: topic-4-4-lesson-1-multi-instance-review
+display_order: 1
+is_lab: false
+learning_goal: >
+  Eliminate self-review confirmation bias by separating generation from verification
+  across independent fresh-context Claude instances, and decompose large code or document
+  reviews into focused per-file passes paired with cross-file integration passes.
+summary: >
+  Covers Task Statement 4.6 by designing multi-instance reviewer isolation, multi-pass
+  per-file plus cross-file review topologies, and evidence-based finding synthesis
+  aligned with repository REVIEW.md criteria.
+task_statement_ids:
+  - "4.6"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - asset_d4_t4_l1_multipass_walkthrough
+  - asset_d4_t4_l1_multipass_check
+
+teaching_beats:
+  - beat_id: beat_1_self_review_bias
+    title: "Why Same-Session Self-Review Suffers Confirmation Bias"
+    target_concept: >
+      When the same Claude session that wrote a patch or report is asked to review its own
+      output, retained reasoning traces anchor the model to its original assumptions,
+      causing it to overlook subtle logic flaws and edge cases.
+    exam_traps:
+      - "Appending 'Now carefully double-check your code above for bugs' to the same generation conversation"
+    check_goal: "Learner explains why fresh-context isolation beats same-session self-critique."
+    asset_ids:
+      - asset_d4_t4_l1_multipass_walkthrough
+      - asset_d4_t4_l1_multipass_check
+
+  - beat_id: beat_2_fresh_context_reviewer
+    title: "Independent Fresh-Context Reviewer Instances"
+    target_concept: >
+      Launching a separate Claude instance with clean context containing only the diff or
+      artifact, explicit REVIEW.md criteria, and relevant interface contracts yields an
+      unbiased audit without inheriting the author's rationalizations.
+    exam_traps:
+      - "Forwarding the authoring agent's full chain of explanations into the reviewer prompt"
+    check_goal: "Learner specifies exactly what inputs belong in an independent reviewer prompt."
+    asset_ids:
+      - asset_d4_t4_l1_multipass_walkthrough
+
+  - beat_id: beat_3_per_file_vs_cross_file_passes
+    title: "Layering Per-File Passes with Cross-File Integration Passes"
+    target_concept: >
+      On large multi-file pull requests, single-pass monolithic prompts suffer attention
+      dilution; parallel per-file passes catch local implementation bugs while a dedicated
+      cross-file integration pass verifies API contracts, shared types, and data flows.
+    exam_traps:
+      - "Running only isolated per-file passes and missing breaking signature or auth-boundary mismatches across files"
+    check_goal: "Learner designs a two-pass architecture covering both local and cross-file defects."
+    asset_ids:
+      - asset_d4_t4_l1_multipass_walkthrough
+      - asset_d4_t4_l1_multipass_check
+
+  - beat_id: beat_4_finding_verification_synthesis
+    title: "Evidence Verification & Deduplication Pass"
+    target_concept: >
+      Consolidating multi-pass findings through a deterministic or fresh verification stage
+      that drops unsupported speculation, removes duplicate comments, and enforces
+      REVIEW.md severity thresholds before publishing PR feedback.
+    exam_traps:
+      - "Posting raw unmerged output from ten parallel reviewer passes directly onto a pull request"
+    check_goal: "Learner adds a synthesis/verification pass to maintain high review signal."
+    asset_ids:
+      - asset_d4_t4_l1_multipass_walkthrough

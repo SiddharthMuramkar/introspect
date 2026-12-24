@@ -1,0 +1,95 @@
+lesson_id: topic-5-2-lesson-1
+topic_id: topic-5-2
+title: "Topic 5.2 · Lesson 1: Deterministic Escalation, Ambiguity Resolution & canUseTool"
+slug: topic-5-2-lesson-1-escalation-ambiguity-canusetool
+display_order: 1
+is_lab: false
+learning_goal: >
+  Design explicit escalation criteria for policy exceptions and irreconcilable ambiguity,
+  distinguish clarifying questions from human handoffs, and enforce interactive approval
+  gates through Claude Agent SDK canUseTool callbacks.
+summary: >
+  Covers Task Statement 5.2: deciding deterministically when an agent must ask the user to
+  clarify ambiguous intent, pause for human tool approval via canUseTool, or escalate with
+  a structured handoff rather than guessing.
+task_statement_ids:
+  - "5.2"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_oauth_billing_cloud
+    guidance: >
+      Redirect questions about enterprise identity federation or access-token protocols back
+      to in-agent deterministic escalation policies and Agent SDK canUseTool approval callbacks.
+
+widget_asset_ids:
+  - asset_d5_t2_l1_escalation_walkthrough
+  - asset_d5_t2_l1_escalation_concept_check
+
+teaching_beats:
+  - beat_id: beat_1_deterministic_escalation_triggers
+    title: "Explicit Policy Triggers vs. Sentiment-Based Escalation"
+    target_concept: >
+      Reliable escalation relies on objective, documented criteria: policy exceptions beyond
+      delegated authority, irreversible high-impact mutations, missing required evidence, or
+      explicit customer requests for a human. Customer tone or politeness alone is neither a
+      safe escalation filter nor a reason to grant policy exceptions.
+    exam_traps:
+      - "Escalating based primarily on negative sentiment while letting polite requests bypass policy limits"
+      - "Allowing an agent to resolve policy gaps autonomously to maximize ticket deflection metrics"
+    check_goal: "Learner separates deterministic authority boundaries from subjective sentiment cues."
+    asset_ids:
+      - asset_d5_t2_l1_escalation_walkthrough
+
+  - beat_id: beat_2_resolving_ambiguity
+    title: "Clarifying Ambiguous User Intent Without Guessing"
+    target_concept: >
+      When a user request maps to multiple distinct entities or actions—such as canceling a
+      subscription on an account holding three active plans—do not infer the most likely target.
+      Present the concrete matched options and ask one targeted clarifying question before any
+      state-changing tool runs.
+    exam_traps:
+      - "Guessing the most recently created record to save a conversational turn"
+      - "Escalating a simple target ambiguity directly to Tier-2 before asking the customer to clarify"
+    check_goal: "Learner decides when to ask the user directly versus when to escalate to human operations."
+    asset_ids:
+      - asset_d5_t2_l1_escalation_walkthrough
+
+  - beat_id: beat_3_can_use_tool_gates
+    title: "Interactive Approval Gates via Agent SDK canUseTool"
+    target_concept: >
+      The Claude Agent SDK canUseTool callback intercepts proposed tool invocations at runtime
+      so your application can pause high-risk operations, show exact arguments to a human
+      reviewer, approve with optional input adjustments, or deny with a clear reason fed back
+      to Claude.
+    exam_traps:
+      - "Relying only on system prompt warnings to stop irreversible mutations during unattended runs"
+      - "Denying a tool call in canUseTool without returning an informative explanation so Claude loops"
+    check_goal: "Learner identifies how canUseTool enforces runtime approval gates with structured feedback."
+    asset_ids:
+      - asset_d5_t2_l1_escalation_walkthrough
+      - asset_d5_t2_l1_escalation_concept_check
+
+  - beat_id: beat_4_structured_escalation_packets
+    title: "Structured Handoff Packets for Unresolvable Exceptions"
+    target_concept: >
+      When escalation is triggered, package verified entity identifiers, exact policy clauses
+      in conflict, checks already completed, and concrete decision options so the receiving
+      human operator can act immediately without repeating discovery.
+    exam_traps:
+      - "Forwarding an unedited chat dump with no summary of verified IDs or policy conflict"
+      - "Omitting attempted tool checks so the human reviewer re-runs redundant lookups"
+    check_goal: "Learner specifies the required structured fields of a high-signal escalation handoff."
+    asset_ids:
+      - asset_d5_t2_l1_escalation_walkthrough

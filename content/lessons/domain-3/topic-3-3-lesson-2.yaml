@@ -1,0 +1,86 @@
+lesson_id: topic-3-3-lesson-2
+topic_id: topic-3-3
+title: "Topic 3.3 · Lesson 2: Iterative Refinement, Concrete Examples & Test-Driven Loops"
+slug: topic-3-3-lesson-2-iterative-refinement
+display_order: 2
+is_lab: false
+learning_goal: >
+  Accelerate reliable code generation in Claude Code by supplying concrete input/output examples,
+  anchoring iterations to failing tests, checkpointing small diffs, and course-correcting early
+  through rewind or clean resets rather than layering fixes onto drifted assumptions.
+summary: >
+  Covers practical iterative collaboration patterns: replacing vague prose with concrete I/O
+  tables, running test-driven verification loops, scoping incremental commits, and recognizing
+  when to interrupt, rewind, or clear context after assumption drift.
+task_statement_ids:
+  - "3.5"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_vision_computer_use
+    guidance: >
+      Keep iterative collaboration techniques focused on text prompts, concrete I/O examples,
+      automated test feedback, and rewind/clear workflows rather than desktop GUI inspection.
+
+widget_asset_ids:
+  - asset_d3_t3_l2_refinement_walkthrough
+  - asset_d3_t3_l2_refinement_check
+
+teaching_beats:
+  - beat_id: beat_1_concrete_io_examples
+    title: "Concrete Input/Output Examples Over Abstract Prose"
+    target_concept: >
+      Supplying 2–4 concrete input-to-output pairs (including tricky edge cases such as quoted
+      delimiters, negative adjustments, or missing fields) removes ambiguity far faster than
+      paragraphs of abstract prose specifications.
+    exam_traps:
+      - "Writing vague instructions like 'handle edge cases properly' and then blaming Claude when rounding or escaping rules differ"
+    check_goal: "Learner chooses concrete edge-case I/O examples to disambiguate transformation requirements."
+    asset_ids:
+      - asset_d3_t3_l2_refinement_walkthrough
+
+  - beat_id: beat_2_test_driven_loops
+    title: "Test-First Verification Loops"
+    target_concept: >
+      Writing failing unit or integration tests first—and confirming they fail for the right
+      reason before implementing—gives Claude an objective, deterministic target to iterate
+      against without relying on subjective visual inspection.
+    exam_traps:
+      - "Letting Claude write implementation and mock-heavy tests simultaneously without first verifying tests fail against missing behavior"
+    check_goal: "Learner structures a red-green verification loop using real test commands."
+    asset_ids:
+      - asset_d3_t3_l2_refinement_walkthrough
+      - asset_d3_t3_l2_refinement_check
+
+  - beat_id: beat_3_incremental_checkpoints
+    title: "Small Reviewable Checkpoints"
+    target_concept: >
+      Breaking multi-part features into vertical, independently tested increments with clean git
+      checkpoints keeps diffs reviewable and makes isolating regressions straightforward.
+    exam_traps:
+      - "Bundling schema migration, parser rewrite, and CLI formatting into one giant unverified turn"
+    check_goal: "Learner sequences work into verifiable increments with clear completion checks."
+    asset_ids:
+      - asset_d3_t3_l2_refinement_walkthrough
+
+  - beat_id: beat_4_early_course_correction
+    title: "Early Interruption, Rewind & Clean Context Resets"
+    target_concept: >
+      When Claude drifts onto a wrong architecture or accumulates multiple failed fix attempts,
+      interrupt immediately, rewind the failed edits (or `/clear` after capturing the exact
+      constraint), and re-prompt with the clarified requirement instead of piling contradictory
+      patch instructions onto polluted conversation history.
+    exam_traps:
+      - "Letting Claude burn five consecutive repair turns on a fundamentally flawed regex parser while failed stack traces crowd context"
+    check_goal: "Learner selects immediate rewind plus clarified constraints over stacking follow-up patches."
+    asset_ids:
+      - asset_d3_t3_l2_refinement_walkthrough
+      - asset_d3_t3_l2_refinement_check

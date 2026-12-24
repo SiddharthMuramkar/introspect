@@ -1,0 +1,77 @@
+name: Weekly Official-Source Corpus Drift Monitor
+
+on:
+  schedule:
+    # Mondays at 06:00 UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      create_issue:
+        description: 'Open a GitHub errata issue when upstream drift is detected'
+        type: boolean
+        required: false
+        default: false
+      release_id:
+        description: 'Optional content_release_id override (defaults to active_release)'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  drift-check:
+    name: Check official Anthropic/MCP docs & Exam Guide PDF drift
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: drift-monitor
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm (pinned)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: '12.21.0'
+
+      - name: Setup Node.js (pinned)
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '26.15.0'
+          cache: 'pnpm'
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Run weekly upstream drift monitor
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DATABASE_URL: ${{ secrets.DRIFT_DATABASE_URL }}
+          SHOULD_CREATE_ISSUE: ${{ github.event_name == 'schedule' || inputs.create_issue == true }}
+          RELEASE_ID_OVERRIDE: ${{ inputs.release_id }}
+        run: |
+          set -euo pipefail
+          ARGS=(
+            --baselines src/lib/pinecone/drift-baselines.json
+            --public-safe-only
+            --out-md drift-report.md
+          )
+          if [ -n "${RELEASE_ID_OVERRIDE}" ]; then
+            ARGS+=(--release-id "${RELEASE_ID_OVERRIDE}")
+          fi
+          if [ "${SHOULD_CREATE_ISSUE}" = "true" ]; then
+            ARGS+=(--create-issue)
+          fi
+          pnpm exec tsx scripts/drift-monitor.ts "${ARGS[@]}"
+
+      - name: Upload drift report artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: weekly-drift-report
+          path: drift-report.md
+          retention-days: 30

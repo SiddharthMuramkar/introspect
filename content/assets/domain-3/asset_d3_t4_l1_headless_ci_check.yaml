@@ -1,0 +1,62 @@
+asset_id: asset_d3_t4_l1_headless_ci_check
+lesson_id: topic-3-4-lesson-1
+widget_kind: concept_check
+title: "Concept Check: Safe Headless CI Invocation"
+check_id: chk_d3_t4_l1_headless_ci
+check_kind: single_choice
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
+tutor_notes: >
+  Tests whether the learner combines `-p`, `--output-format json`, `--json-schema`, `--max-turns`,
+  and scoped `--allowedTools` for a read-only CI security check.
+prompt_markdown: >
+  The Cinder CI platform team wants a GitHub Actions check that inspects every pull request diff
+  for SQL injection risks, emits machine-parseable findings so a downstream `jq` step fails the
+  build when `blocking_count > 0`, never modifies files, and cannot loop forever. Which CLI
+  invocation pattern meets every requirement?
+options:
+  - option_id: opt_4m6mghkv
+    label: "Run `claude -p` with `--output-format json`, `--json-schema`, `--max-turns 5`, and `--allowedTools \"Read,Grep,Glob,Bash(git diff *)\"`"
+    detail: "Non-interactive print mode with typed JSON Schema output, bounded turns, and read-only least-privilege tools."
+  - option_id: opt_d4t29pzb
+    label: "Run interactive `claude` piped from `/dev/null`, parse Markdown headings with `grep CRITICAL`, and allow unrestricted `Bash`"
+    detail: "Relies on interactive mode, brittle regex scraping, and unbounded shell permissions."
+  - option_id: opt_8sqjpyd7
+    label: "Run `claude -p` with plain text output, omit `--max-turns`, and grant `Edit,Write,Bash(*)` so Claude can auto-fix findings in CI"
+    detail: "Unbounded execution with write permissions and unstructured text output."
+  - option_id: opt_txcszgkn
+    label: "Put the CI check prompt inside `CLAUDE.local.md` and expect GitHub Actions to run it automatically on checkout"
+    detail: "Confuses gitignored personal memory with an executable CI pipeline command."
+server_only:
+  correct_option_ids:
+    - opt_4m6mghkv
+  per_option_rationales:
+    opt_4m6mghkv: >
+      Using `-p` runs headlessly, `--output-format json` paired with `--json-schema` guarantees
+      machine-parseable fields for `jq`, `--max-turns 5` prevents runaway loops, and scoped
+      `--allowedTools` enforces read-only inspection.
+    opt_d4t29pzb: >
+      Interactive mode is unsuited for CI runners, grepping Markdown prose breaks on phrasing
+      variations, and unrestricted Bash violates least-privilege CI security.
+    opt_8sqjpyd7: >
+      Plain text output is brittle to parse, omitting `--max-turns` risks runaway jobs, and
+      granting `Edit,Write,Bash(*)` violates the read-only inspection requirement.
+    opt_txcszgkn: >
+      `CLAUDE.local.md` is a gitignored developer memory file, not a CI execution trigger.
+  explanation_summary: >
+    Reliable headless CI jobs invoke `claude -p` with `--output-format json` and `--json-schema`
+    for typed downstream gating, `--max-turns` to cap execution, and minimal `--allowedTools`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/headless"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/github-actions"
+      scope_constraint: standard

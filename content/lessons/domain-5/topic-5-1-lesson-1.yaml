@@ -1,0 +1,101 @@
+lesson_id: topic-5-1-lesson-1
+topic_id: topic-5-1
+title: "Topic 5.1 · Lesson 1: Context Budgets, Progressive Disclosure & Prefix Stability"
+slug: topic-5-1-lesson-1-context-budgets-progressive-disclosure
+display_order: 1
+is_lab: false
+learning_goal: >
+  Control input context budgets by minimizing verbose tool-definition overhead, loading
+  specialized guidance through progressive disclosure, pruning raw tool outputs before
+  reasoning degrades, and structuring stable prompt prefixes for conceptual prefix-caching
+  awareness.
+summary: >
+  Covers CCA-F v1.2 addition Task Statement 5.1: designing lean context windows that prevent
+  tool-schema bloat, attention dilution across noisy payloads, and avoidable prefix-cache
+  invalidations across multi-turn agent sessions.
+task_statement_ids:
+  - "5.1"
+v1_2_flags:
+  - "5.1"
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: conceptual_only
+
+out_of_scope_guardrails:
+  - rule_id: sec17_embeddings_vectordb
+    guidance: >
+      Redirect questions about external semantic indexing infrastructure back to on-demand
+      progressive disclosure, scoped tool catalogs, and structured tool-output trimming
+      within the active context window.
+
+widget_asset_ids:
+  - asset_d5_t1_l1_context_budget_arch
+  - asset_d5_t1_l1_budget_concept_check
+
+teaching_beats:
+  - beat_id: beat_1_tool_definition_overhead
+    title: "Context Window Accounting & Tool-Definition Overhead"
+    target_concept: >
+      Every registered tool schema, system instruction block, and preloaded reference file
+      consumes input budget on every turn before the user asks a question. Bloated catalogs
+      with dozens of overlapping schemas reduce reasoning headroom and increase tool selection
+      errors.
+    exam_traps:
+      - "Assuming tool definitions are free metadata excluded from the model's context budget"
+      - "Registering an entire organization's tool catalog on every agent instead of role-scoped subsets"
+    check_goal: "Learner identifies how redundant tool definitions erode context headroom and degrade accuracy."
+    asset_ids:
+      - asset_d5_t1_l1_context_budget_arch
+
+  - beat_id: beat_2_progressive_disclosure
+    title: "Progressive Disclosure & On-Demand Reference Loading"
+    target_concept: >
+      Instead of stuffing bulky manuals, schemas, or repository docs into the initial system
+      prompt, keep a compact index of lightweight pointers and load detailed specifications or
+      skill files only when the active task requires them.
+    exam_traps:
+      - "Preloading every team runbook up front so the model has complete knowledge on turn one"
+      - "Confusing progressive disclosure with dropping required policy rules from memory"
+    check_goal: "Learner contrasts upfront prompt stuffing against lightweight indexes paired with on-demand reads."
+    asset_ids:
+      - asset_d5_t1_l1_context_budget_arch
+
+  - beat_id: beat_3_trimming_raw_tool_outputs
+    title: "Trimming Verbose Tool Outputs & Attention Degradation"
+    target_concept: >
+      Raw API payloads and multi-kilobyte log dumps accumulate rapidly across turns, creating
+      lost-in-the-middle degradation where critical constraints buried between noisy tool
+      results are overlooked. Filter and project tool responses to task-relevant fields before
+      returning them to model context.
+    exam_traps:
+      - "Returning full 40-field database records or unfiltered stack traces on every tool call"
+      - "Assuming larger context windows eliminate attention dilution from irrelevant intermediate logs"
+    check_goal: "Learner explains why field projection at the tool boundary improves both token efficiency and accuracy."
+    asset_ids:
+      - asset_d5_t1_l1_context_budget_arch
+
+  - beat_id: beat_4_conceptual_prefix_stability
+    title: "Conceptual Prefix-Caching Awareness & Static-First Layout"
+    target_concept: >
+      Prefix caching reuses computation only across the longest identical leading portion of
+      a prompt. Keep static system rules, tool definitions, and stable background references
+      at the front, and place volatile per-turn values such as timestamps, live ticket counts,
+      or turn counters at the tail so the leading prefix stays unchanged across turns.
+    exam_traps:
+      - "Injecting dynamic wall-clock timestamps or session turn numbers at the very top of the system prompt"
+      - "Reordering tool schemas dynamically on each request, breaking prefix reuse across turns"
+    check_goal: "Learner places static instructions and schemas first and isolates volatile state at the end."
+    asset_ids:
+      - asset_d5_t1_l1_context_budget_arch
+      - asset_d5_t1_l1_budget_concept_check

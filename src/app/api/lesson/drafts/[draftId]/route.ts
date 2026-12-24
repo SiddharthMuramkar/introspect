@@ -1,0 +1,183 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { verifyCookieCsrf } from '@/lib/auth/security';
+import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
+import {
+  deleteLearnerDraftById,
+  getLearnerDraftById,
+  patchLearnerDraftById,
+} from '@/lib/db/learners';
+import {
+  buildNeonOutagePayload,
+  isNeonOutageError,
+} from '@/lib/limits/degradation';
+
+export const dynamic = 'force-dynamic';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const PatchDraftSchema = z.object({
+  payload: z.record(z.string(), z.unknown()),
+});
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ draftId: string }> }
+) {
+  try {
+    const learner = await resolveAuthenticatedLearner(request);
+    if (!learner) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { draftId } = await context.params;
+    if (!UUID_RE.test(draftId)) {
+      return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
+    }
+
+    const draft = await getLearnerDraftById(draftId, learner.learnerId);
+    if (!draft) {
+      return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({ draft });
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
+  }
+}
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ draftId: string }> }
+) {
+  const csrfCheck = verifyCookieCsrf(request);
+  if (!csrfCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: csrfCheck.reason },
+      { status: 403 }
+    );
+  }
+
+  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  try {
+    learner = await resolveAuthenticatedLearner(request);
+    if (!learner) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+    if (!lockCheck.ok) {
+      return NextResponse.json(lockCheck.payload, { status: 403 });
+    }
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
+  }
+
+  const { draftId } = await context.params;
+  if (!UUID_RE.test(draftId)) {
+    return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
+  }
+
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+
+  const parsed = PatchDraftSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'Invalid draft patch', details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const updated = await patchLearnerDraftById({
+      draftId,
+      learnerId: learner.learnerId,
+      payload: parsed.data.payload,
+    });
+    if (!updated) {
+      return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({ ok: true, draft: updated });
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'mutation' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ draftId: string }> }
+) {
+  const csrfCheck = verifyCookieCsrf(request);
+  if (!csrfCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: csrfCheck.reason },
+      { status: 403 }
+    );
+  }
+
+  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  try {
+    learner = await resolveAuthenticatedLearner(request);
+    if (!learner) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+    if (!lockCheck.ok) {
+      return NextResponse.json(lockCheck.payload, { status: 403 });
+    }
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
+  }
+
+  const { draftId } = await context.params;
+  if (!UUID_RE.test(draftId)) {
+    return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
+  }
+
+  try {
+    const deleted = await deleteLearnerDraftById(draftId, learner.learnerId);
+    if (!deleted) {
+      return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({ ok: true, deleted: true });
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'mutation' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
+  }
+}

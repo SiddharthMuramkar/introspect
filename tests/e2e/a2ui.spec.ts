@@ -1,0 +1,394 @@
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
+import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+
+const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
+const TEST_DB_URL =
+  process.env.TEST_DATABASE_URL ||
+  process.env.DATABASE_URL ||
+  'postgresql://introspect:introspect@127.0.0.1:5439/introspect_test';
+
+const E2E_RELEASE_ID = 'rel-e2e-a2ui-v1';
+const E2E_NAMESPACE = 'ns-e2e-a2ui-v1';
+
+const SECRET_RATIONALE_E2E = 'SECRET_E2E_CONCEPT_RATIONALE_DO_NOT_LEAK_4411';
+
+test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Isolation (Desktop + 390px Mobile)', () => {
+  test.beforeAll(async () => {
+    await publishRelease({
+      dir: MILESTONE_1_DIR,
+      releaseId: E2E_RELEASE_ID,
+      namespace: E2E_NAMESPACE,
+      actor: 'e2e-a2ui',
+      databaseUrl: TEST_DB_URL,
+    });
+    await activateRelease({
+      releaseId: E2E_RELEASE_ID,
+      namespace: E2E_NAMESPACE,
+      actor: 'e2e-a2ui',
+      databaseUrl: TEST_DB_URL,
+    });
+  });
+
+  test('keeps Stage hidden until populated, opens SimulationLab + ArchitectureDiagram + inline ConceptCheck, preserves drafts & scroll across tabs and mobile Tutor|Stage toggles, handles $0 RPCs, Ask Tutor, 409 conflict UI, ErrorBoundary isolation & sign-out draft purge', async ({
+    page,
+  }, testInfo) => {
+    const isMobileProject = testInfo.project.name.includes('mobile');
+    const learnerKey = `wos_e2e_a2ui_${testInfo.project.name}_${Date.now()}`;
+
+    await page.goto('/');
+
+    // 1. Authenticate test learner
+    const authRes = await page.evaluate(async (workosUserId) => {
+      const res = await fetch('/auth/test-session', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workosUserId,
+          email: `${workosUserId}@example.com`,
+        }),
+      });
+      return { status: res.status, body: await res.json() };
+    }, learnerKey);
+    expect(authRes.status).toBe(200);
+
+    // 2. Register deterministic Pinecone + multi-step LithosAI tool scripts
+    const adapterRes = await page.evaluate(
+      async ({ namespace, secretRationale }) => {
+        const res = await fetch('/api/tutor/test-adapter', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            reset: true,
+            namespace,
+            chunks: [
+              {
+                id: 'agent-sdk/hooks#outputs#000',
+                chunkText:
+                  'PreToolUse hooks return hookSpecificOutput with permissionDecision "deny" to deterministically block over-cap refunds.',
+                headingPath: 'Claude Agent SDK Hooks > Hook Outputs',
+                sectionKey: 'agent-sdk/hooks#outputs',
+                docSlug: 'agent-sdk/hooks',
+                docTitle: 'Claude Agent SDK — Hooks',
+                citationUrl: 'https://code.claude.com/docs/en/agent-sdk/hooks#outputs',
+                docVersion: '2026-12-23',
+              },
+            ],
+            replies: [
+              // Turn 1: Open SimulationLab (agentic_loop) + ArchitectureDiagram (dag_lr) + inline ConceptCheck
+              {
+                matchUserText: 'Open my interactive lab',
+                steps: [
+                  {
+                    toolCalls: [
+                      {
+                        id: 'call_sim_1',
+                        name: 'open_simulation_lab',
+                        args: {
+                          surfaceId: 'sim_loop_e2e',
+                          archetype: 'agentic_loop',
+                          title: 'Agentic Loop Lab',
+                          scenarioSummary:
+                            'Step through Messages API stop_reason transitions at $0 token cost.',
+                        },
+                      },
+                      {
+                        id: 'call_arch_1',
+                        name: 'open_architecture_diagram',
+                        args: {
+                          surfaceId: 'arch_hooks_e2e',
+                          title: 'Refund Hook Architecture',
+                          subtitle: 'Deterministic PreToolUse refund gate',
+                          layout: 'dag_lr',
+                          nodes: [
+                            {
+                              id: 'agent',
+                              label: 'Support Agent',
+                              role: 'agent',
+                              detail: 'Invokes tools inside the agentic loop.',
+                            },
+                            {
+                              id: 'pre_hook',
+                              label: 'PreToolUse Gate',
+                              role: 'hook',
+                              detail: 'Deterministically denies refunds above $500.',
+                            },
+                            {
+                              id: 'refund_tool',
+                              label: 'process_refund',
+                              role: 'tool',
+                              detail: 'Executes payout only when allowed.',
+                            },
+                          ],
+                          edges: [
+                            {
+                              id: 'e1',
+                              from: 'agent',
+                              to: 'pre_hook',
+                              label: 'process_refund($640)',
+                              kind: 'data',
+                            },
+                            {
+                              id: 'e2',
+                              from: 'pre_hook',
+                              to: 'refund_tool',
+                              label: 'deny (> $500)',
+                              kind: 'deny',
+                            },
+                          ],
+                          activeTraceNodeIds: ['pre_hook'],
+                          activeTraceEdgeIds: ['e2'],
+                        },
+                      },
+                      {
+                        id: 'call_cc_1',
+                        name: 'open_concept_check',
+                        args: {
+                          surfaceId: 'cc_e2e_1',
+                          checkId: 'chk_e2e_1',
+                          checkKind: 'single_choice',
+                          prompt: 'Which hook deterministically prevents process_refund over $500?',
+                          examDomain: 'D1',
+                          taskStatement: '1.5',
+                          options: [
+                            { id: 'A', label: 'PreToolUse hook returning permissionDecision: "deny"' },
+                            { id: 'B', label: 'PostToolUse hook logging the payout receipt' },
+                          ],
+                          answerKey: 'A',
+                          rationale: secretRationale,
+                          citationIndices: [1],
+                        },
+                      },
+                    ],
+                    finishReason: 'tool_calls',
+                  },
+                  {
+                    content:
+                      'Opened the Agentic Loop SimulationLab and Refund Hook Architecture on Stage, plus an inline Concept Check [1].',
+                    finishReason: 'stop',
+                  },
+                ],
+              },
+              // Turn 2: Triggered by ArchitectureDiagram element-scoped "Ask Tutor" button on PreToolUse Gate
+              {
+                matchUserText: 'PreToolUse Gate',
+                content:
+                  'PreToolUse Gate intercepts `process_refund` before execution and returns `permissionDecision: "deny"` [1].',
+                finishReason: 'stop',
+              },
+            ],
+          }),
+        });
+        return { status: res.status };
+      },
+      { namespace: E2E_NAMESPACE, secretRationale: SECRET_RATIONALE_E2E }
+    );
+    expect(adapterRes.status).toBe(200);
+
+    // 3. Open Lesson: verify Stage is COMPLETELY HIDDEN before any Stage widget opens!
+    await page.goto('/lessons/topic-1-3-lesson-3');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Multi-Tool Support Agent');
+    await expect(page.getByTestId('stage-panel')).toHaveCount(0);
+    await expect(page.getByTestId('mobile-pane-switcher')).toHaveCount(0);
+    await expect(page.locator('select')).toHaveCount(0);
+
+    // 4. Ask Tutor to open SimulationLab, ArchitectureDiagram & inline ConceptCheck
+    await page.locator('#lesson-tutor-composer').fill('Open my interactive lab widgets');
+    await page.getByTestId('tutor-send-button').click();
+
+    await expect(page.getByTestId('message-assistant').first()).toContainText(
+      'Opened the Agentic Loop SimulationLab',
+      { timeout: 10_000 }
+    );
+
+    // Verify ZERO secrets exist anywhere in the DOM BEFORE submitting the inline ConceptCheck!
+    const domBeforeSubmit = await page.evaluate(() => document.body.innerText);
+    expect(domBeforeSubmit).not.toContain(SECRET_RATIONALE_E2E);
+    expect(domBeforeSubmit).not.toContain('answerKey');
+    expect(domBeforeSubmit).not.toContain('correctOptionId');
+
+    // Verify inline ConceptCheck rendered with Ungraded / Excluded from Mastery label, then submit at $0!
+    const ccCard = page.getByTestId('concept-check-card').first();
+    await expect(ccCard).toBeVisible();
+    await expect(ccCard.getByTestId('concept-check-ungraded-badge')).toContainText(
+      'Excluded from Mastery'
+    );
+    await ccCard.getByTestId('concept-check-option-A').click();
+    await ccCard.getByTestId('concept-check-submit').click();
+    await expect(ccCard.getByTestId('concept-check-feedback')).toContainText('Correct.');
+    await expect(ccCard.getByTestId('concept-check-feedback')).toContainText(SECRET_RATIONALE_E2E);
+
+    // 5. Switch to Stage (on mobile, tap Stage tab first!)
+    if (isMobileProject) {
+      await expect(page.getByTestId('mobile-pane-switcher')).toBeVisible();
+      await page.getByTestId('mobile-tab-stage').click();
+    }
+    await expect(page.getByTestId('stage-panel')).toBeVisible();
+    await expect(page.getByTestId('stage-tab-stage_sim_loop_e2e')).toBeVisible();
+    await expect(page.getByTestId('stage-tab-stage_arch_hooks_e2e')).toBeVisible();
+
+    // 6. Switch to SimulationLab tab, step at $0 tokens, write learner notes, and scroll!
+    await page.getByTestId('stage-tab-stage_sim_loop_e2e').click();
+    const simPanel = page.getByTestId('stage-tabpanel-stage_sim_loop_e2e');
+    await expect(simPanel.getByTestId('deterministic-zero-cost-badge')).toContainText('$0 tokens');
+    await expect(simPanel.getByTestId('simulation-current-state')).toHaveAttribute(
+      'data-state-id',
+      'idle'
+    );
+
+    // Step 1: idle -> awaiting_model ($0 deterministic RPC)
+    await simPanel.getByTestId('sim-step-button').click();
+    await expect(simPanel.getByTestId('simulation-current-state')).toHaveAttribute(
+      'data-state-id',
+      'awaiting_model'
+    );
+    await expect(simPanel.getByTestId('simulation-trace-timeline')).toBeVisible();
+
+    // Type draft notes (autosaved locally & synced via PATCH)
+    const notesBox = simPanel.getByTestId('learner-notes');
+    await notesBox.fill('Keep stop_reason loop invariant intact across tab switches');
+
+    // Wait for debounced PATCH to finish saving revision, then scroll panel down
+    await page.waitForTimeout(700);
+    await simPanel.evaluate((el) => {
+      el.scrollTop = 260;
+    });
+    const savedScrollBeforeSwitch = await simPanel.evaluate((el) => el.scrollTop);
+
+    // 7. Switch to ArchitectureDiagram tab & toggle mobile Tutor|Stage -> verify draft & scroll preserved!
+    await page.getByTestId('stage-tab-stage_arch_hooks_e2e').click();
+    const archPanel = page.getByTestId('stage-tabpanel-stage_arch_hooks_e2e');
+    await expect(archPanel.getByTestId('architecture-layout')).toHaveAttribute(
+      'data-layout',
+      'dag_lr'
+    );
+    await expect(archPanel.getByTestId('arch-node-pre_hook')).toHaveAttribute(
+      'data-trace-active',
+      'true'
+    );
+
+    if (isMobileProject) {
+      await page.getByTestId('mobile-tab-tutor').click();
+      await page.getByTestId('mobile-tab-stage').click();
+    }
+
+    // Switch back to SimulationLab tab -> verify notes draft AND scrollTop are STILL preserved!
+    await page.getByTestId('stage-tab-stage_sim_loop_e2e').click();
+    await expect(simPanel.getByTestId('learner-notes')).toHaveValue(
+      'Keep stop_reason loop invariant intact across tab switches'
+    );
+    if (savedScrollBeforeSwitch > 0) {
+      const restoredScroll = await simPanel.evaluate((el) => el.scrollTop);
+      expect(restoredScroll).toBeGreaterThanOrEqual(Math.min(100, savedScrollBeforeSwitch - 10));
+    }
+
+    // 8. Simulate a 409 same-field conflict from another device & verify non-destructive choice UI!
+    const sessionData = await page.evaluate(async () => {
+      const res = await fetch('/api/lesson/session?lessonId=topic-1-3-lesson-3', {
+        credentials: 'same-origin',
+      });
+      return (await res.json()) as {
+        sessionId: string;
+        surfaces: Array<{ surfaceId: string; revision: number }>;
+      };
+    });
+    const simSurfaceMeta = sessionData.surfaces.find(
+      (s) => s.surfaceId === 'stage_sim_loop_e2e'
+    )!;
+
+    // Another device updates the SAME `notes` field on the server, bumping revision behind our back
+    const otherDevicePatch = await page.evaluate(
+      async ({ sessionId, revision }) => {
+        const res = await fetch('/api/a2ui/surfaces/stage_sim_loop_e2e/state', {
+          method: 'PATCH',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId,
+            expectedRevision: revision,
+            patch: { notes: 'Server edit from laptop device' },
+          }),
+        });
+        return res.status;
+      },
+      { sessionId: sessionData.sessionId, revision: simSurfaceMeta.revision }
+    );
+    expect(otherDevicePatch).toBe(200);
+
+    // Local learner now edits the same `notes` field -> debounced PATCH hits 409 -> Conflict banner appears!
+    await notesBox.fill('My local unsaved phone note');
+    const conflictBanner = simPanel.getByTestId('draft-conflict-banner');
+    await expect(conflictBanner).toBeVisible({ timeout: 5_000 });
+    await expect(conflictBanner).toContainText('My local unsaved phone note');
+    await expect(conflictBanner).toContainText('Server edit from laptop device');
+
+    // Learner clicks "Keep my edit" -> resolves cleanly at new revision without losing text!
+    await conflictBanner.getByTestId('conflict-keep-local').click();
+    await expect(conflictBanner).toHaveCount(0);
+    await expect(notesBox).toHaveValue('My local unsaved phone note');
+
+    // 9. Per-surface React ErrorBoundary isolation: fault SimulationLab -> ArchitectureDiagram & Lesson stay alive!
+    await page.evaluate(() => {
+      window.__introspectTriggerSurfaceRenderFault?.('stage_sim_loop_e2e');
+    });
+    await expect(simPanel.getByTestId('surface-error-fallback')).toBeVisible();
+    await expect(simPanel.getByTestId('surface-error-fallback')).toContainText(
+      'other Stage tabs remain intact'
+    );
+
+    // Switch to ArchitectureDiagram tab -> still 100% healthy and interactive!
+    await page.getByTestId('stage-tab-stage_arch_hooks_e2e').click();
+    await expect(archPanel.getByTestId('architecture-diagram-widget')).toBeVisible();
+
+    // 10. Element-scoped "Ask Tutor" button on PreToolUse Gate sends scoped prompt to Tutor!
+    await archPanel.getByTestId('ask-tutor-node-pre_hook').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'PreToolUse Gate intercepts',
+      { timeout: 10_000 }
+    );
+
+    // Clear simulated fault & verify zero horizontal overflow
+    await page.evaluate(() => {
+      window.__introspectClearSurfaceRenderFault?.('stage_sim_loop_e2e');
+    });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+
+    // 11. Type a fresh local draft (writes real learner/session/surface-scoped introspect:draft:* key),
+    // verify it exists under introspect:draft:, then sign out via TopNav -> verify complete purge!
+    if (isMobileProject) {
+      await page.getByTestId('mobile-tab-stage').click();
+    }
+    await page.getByTestId('stage-tab-stage_sim_loop_e2e').click();
+    await simPanel.getByTestId('learner-notes').fill('Unsaved note before sign out');
+    const draftKeysBeforeSignOut = await page.evaluate(() => {
+      const keys: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith('introspect:draft:')) keys.push(k);
+      }
+      return keys;
+    });
+    expect(draftKeysBeforeSignOut.some((k) => k.endsWith(':stage_sim_loop_e2e'))).toBe(true);
+
+    await page.getByRole('button', { name: 'More options' }).click();
+    await Promise.all([
+      page.waitForURL((url) => url.pathname === '/'),
+      page.getByRole('menuitem', { name: 'Sign out' }).click(),
+    ]);
+
+    const remainingDrafts = await page.evaluate(() => {
+      const keys: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k && (k.startsWith('introspect:') || k.startsWith('introspect_'))) keys.push(k);
+      }
+      return keys;
+    });
+    expect(remainingDrafts).toEqual([]);
+  });
+});

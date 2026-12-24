@@ -1,0 +1,96 @@
+lesson_id: topic-2-3-lesson-2
+topic_id: topic-2-3
+title: "Topic 2.3 · Lesson 2: MCP Resources vs Tools & URI-Based Read-Only Discovery"
+slug: topic-2-3-lesson-2-mcp-resources-vs-tools
+display_order: 2
+is_lab: false
+learning_goal: >
+  Distinguish application-controlled read-only MCP Resources from model-controlled executable
+  MCP Tools, and design URI catalogs and resource templates that eliminate unnecessary
+  exploratory tool loops.
+summary: >
+  Architectural walkthrough of MCP primitive separation: when to expose URI-addressable
+  Resources and parameterized templates via resources/list and resources/read versus
+  executable operations via tools/call.
+task_statement_ids:
+  - "2.4"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-resources"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/architecture-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/mcp"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_embeddings_vectordb
+    guidance: >
+      Keep context retrieval focused on deterministic MCP URI Resources and structured Tools
+      rather than external semantic indexing infrastructure.
+
+widget_asset_ids:
+  - asset_d2_t3_l2_mcp_primitives_diagram
+  - asset_d2_t3_l2_concept_check
+
+teaching_beats:
+  - beat_id: beat_1_resources_vs_tools
+    title: "Read-Only MCP Resources vs Executable MCP Tools"
+    target_concept: >
+      MCP Resources expose read-only, URI-addressable context (issue summaries, database
+      schemas, directory trees, documentation) controlled by the host application or user.
+      MCP Tools expose executable operations, filtered queries, computations, and state
+      mutations invoked autonomously by the model via `tools/call`.
+    exam_traps:
+      - "Wrapping every static schema or reference table as a separate zero-argument MCP Tool"
+      - "Attempting to perform state-changing mutations inside a `resources/read` handler"
+    check_goal: "Learner classifies read-only reference catalogs as Resources and parameterized side-effecting operations as Tools."
+    asset_ids:
+      - asset_d2_t3_l2_mcp_primitives_diagram
+      - asset_d2_t3_l2_concept_check
+
+  - beat_id: beat_2_discovery_and_read_flow
+    title: "Static Discovery (`resources/list`) and Direct Reads (`resources/read`)"
+    target_concept: >
+      Clients discover available catalog items through `resources/list` (receiving URI, name,
+      description, and MIME type) and fetch exact payloads on demand via `resources/read`.
+      Exposing lightweight catalog metadata lets the host surface relevant context directly
+      without burning multiple exploratory tool-call turns.
+    exam_traps:
+      - "Dumping every full document body inside `resources/list` instead of returning lightweight URI metadata for on-demand `resources/read`"
+    check_goal: "Learner traces the Host -> MCP Client -> resources/list -> resources/read data path on the ArchitectureDiagram."
+    asset_ids:
+      - asset_d2_t3_l2_mcp_primitives_diagram
+
+  - beat_id: beat_3_resource_templates
+    title: "Parameterized Access with `resources/templates/list`"
+    target_concept: >
+      When an inventory is too large to enumerate statically (such as thousands of issue IDs
+      or repository tables), expose RFC 6570 URI templates via `resources/templates/list`
+      (for example `warehouse://tables/{table_name}/schema`) so clients construct exact URIs
+      for `resources/read` on demand.
+    exam_traps:
+      - "Returning 5,000 individual static resource entries in `resources/list` instead of declaring a concise URI template"
+    check_goal: "Learner identifies when URI templates beat flat static resource lists."
+    asset_ids:
+      - asset_d2_t3_l2_mcp_primitives_diagram
+      - asset_d2_t3_l2_concept_check
+
+  - beat_id: beat_4_combining_resources_and_tools
+    title: "Pairing Resources and Tools in Production Agents"
+    target_concept: >
+      High-signal MCP servers expose reference catalogs and schemas as Resources so agents
+      know valid entity names and structures immediately, then pair them with narrowly scoped
+      Tools for dynamic searches, calculations, or validated writes.
+    exam_traps:
+      - "Forcing an agent to call three sequential discovery tools just to learn table names before running a single query tool"
+    check_goal: "Learner designs a hybrid Resource + Tool split for an internal enterprise MCP server."
+    asset_ids:
+      - asset_d2_t3_l2_mcp_primitives_diagram

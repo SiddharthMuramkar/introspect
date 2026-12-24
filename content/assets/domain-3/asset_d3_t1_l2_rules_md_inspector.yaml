@@ -1,0 +1,94 @@
+asset_id: asset_d3_t1_l2_rules_md_inspector
+lesson_id: topic-3-1-lesson-2
+widget_kind: config_inspector
+title: "Debug Path-Specific .claude/rules/ Files"
+subtitle: "Correct YAML frontmatter, `paths:` arrays, and malformed glob expressions across two rule files"
+config_format: markdown
+task_statement_ids:
+  - "3.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >
+  Have the learner validate both tabs, fix the non-array/globs frontmatter and malformed leading
+  slash / unbalanced brace patterns, and verify that both rules pass with 0 errors and 0 warnings.
+tabs:
+  - id: api_handlers_rule
+    label: ".claude/rules/api-handlers.md"
+    file_kind: rules_md
+    path: ".claude/rules/api-handlers.md"
+    language: markdown
+    summary: "Conditional validation and error-contract rules for HTTP route handlers"
+    content: |
+      ---
+      globs:
+        - "**/*"
+      paths: "services/api/src/routes/*.ts"
+      ---
+
+      # API Handler Rules
+      - Validate every request body with a strict Zod schema before touching storage.
+      - Return RFC 7807 problem details on 4xx and 5xx responses without leaking stack traces.
+    reference_content: |
+      ---
+      paths:
+        - "services/api/src/routes/**/*.ts"
+        - "services/api/src/middleware/**/*.ts"
+      ---
+
+      # API Handler Rules
+      - Validate every request body and query payload with a strict Zod schema before calling domain services.
+      - Return structured problem-detail JSON on 4xx and 5xx responses without exposing internal stack traces.
+      - Require an explicit integration test in `services/api/tests/routes/` for every new endpoint.
+  - id: sql_migrations_rule
+    label: ".claude/rules/sql-migrations.md"
+    file_kind: rules_md
+    path: ".claude/rules/sql-migrations.md"
+    language: markdown
+    summary: "Conditional safety rules for PostgreSQL migration scripts"
+    content: |
+      ---
+      paths:
+        - "/db/migrations/***.sql"
+        - "db/migrations/{2025,2026/*.sql"
+      ---
+
+      # SQL Migration Rules
+      - Write additive migrations using `CREATE INDEX CONCURRENTLY` on large tables.
+      - Never drop columns or tables in the same release that removes application reads.
+    reference_content: |
+      ---
+      paths:
+        - "db/migrations/**/*.sql"
+        - "services/*/migrations/**/*.sql"
+      ---
+
+      # SQL Migration Rules
+      - Write additive migrations using `CREATE INDEX CONCURRENTLY` for high-traffic tables.
+      - Keep schema drops in a follow-up release after all application queries stop reading the column.
+      - Include a rollback note in the migration header comment explaining safe forward recovery.
+validation_rules: []
+reference_solution:
+  api_handlers_rule: |
+    ---
+    paths:
+      - "services/api/src/routes/**/*.ts"
+      - "services/api/src/middleware/**/*.ts"
+    ---
+
+    # API Handler Rules
+    - Validate every request body and query payload with a strict Zod schema before calling domain services.
+    - Return structured problem-detail JSON on 4xx and 5xx responses without exposing internal stack traces.
+    - Require an explicit integration test in `services/api/tests/routes/` for every new endpoint.
+  sql_migrations_rule: |
+    ---
+    paths:
+      - "db/migrations/**/*.sql"
+      - "services/*/migrations/**/*.sql"
+    ---
+
+    # SQL Migration Rules
+    - Write additive migrations using `CREATE INDEX CONCURRENTLY` for high-traffic tables.
+    - Keep schema drops in a follow-up release after all application queries stop reading the column.
+    - Include a rollback note in the migration header comment explaining safe forward recovery.

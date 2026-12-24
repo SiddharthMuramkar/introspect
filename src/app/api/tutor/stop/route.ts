@@ -1,0 +1,114 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { verifyCookieCsrf } from '@/lib/auth/security';
+import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import { abortActiveTurnInProcess } from '@/lib/ai/tutor-turn-engine';
+import {
+  getTutorSessionForLearner,
+  stopRunningTutorTurn,
+} from '@/lib/db/tutor-sessions';
+import {
+  buildNeonOutagePayload,
+  isNeonOutageError,
+} from '@/lib/limits/degradation';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
+
+export const dynamic = 'force-dynamic';
+
+const StopTurnSchema = z
+  .object({
+    sessionId: z.string().min(1).max(120),
+    turnId: z.string().min(1).max(120).optional(),
+    logicalTurnId: z.string().min(1).max(120).optional(),
+  })
+  .strict();
+
+/**
+ * Atomically marks the active running turn `stopped` and bumps its generation
+ * counter under the learner row lock so any in-flight/stalled worker is fenced
+ * and cannot commit late messages or progress (ADR-0005).
+ */
+export async function POST(request: Request) {
+  const csrfCheck = verifyCookieCsrf(request);
+  if (!csrfCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: csrfCheck.reason },
+      { status: 403 }
+    );
+  }
+
+  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  try {
+    learner = await resolveAuthenticatedLearner(request);
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
+  }
+  if (!learner) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+
+  const parsed = StopTurnSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'Invalid stop request payload', details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  const { sessionId, turnId, logicalTurnId } = parsed.data;
+  try {
+    const session = await getTutorSessionForLearner(sessionId, learner.learnerId);
+    if (!session) {
+      return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+    }
+
+    const stopped = await stopRunningTutorTurn({
+      sessionId: session.id,
+      learnerId: learner.learnerId,
+      turnId,
+      logicalTurnId,
+    });
+
+    if (stopped) {
+      abortActiveTurnInProcess(stopped.id);
+      return NextResponse.json({
+        ok: true,
+        stopped: true,
+        turnId: stopped.id,
+        logicalTurnId: stopped.logicalTurnId,
+        generation: stopped.generation,
+        status: stopped.status,
+      });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      stopped: false,
+    });
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'mutation' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error('[api/tutor/stop] POST error:', normalizeRedactedErrorClass(err));
+    return NextResponse.json(
+      { error: 'Failed to stop turn' },
+      { status: 500 }
+    );
+  }
+}

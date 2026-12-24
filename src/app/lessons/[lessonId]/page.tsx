@@ -1,0 +1,39 @@
+import { redirect } from 'next/navigation';
+import { getCurrentLearner } from '@/lib/auth/session';
+import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
+import { ProductionLessonWorkspace } from '@/components/lesson/ProductionLessonWorkspace';
+
+export const dynamic = 'force-dynamic';
+
+const PRODUCTION_STILL_WORKING_DELAY_MS = 10_000;
+
+export default async function LessonPage(props: {
+  params: Promise<{ lessonId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { lessonId } = await props.params;
+  const learner = await getCurrentLearner();
+
+  if (!learner) {
+    const returnTo = `/lessons/${encodeURIComponent(lessonId)}`;
+    redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+  }
+
+  let stillWorkingDelayMs = PRODUCTION_STILL_WORKING_DELAY_MS;
+  if (isTestAdaptersEnabled()) {
+    const sp = await props.searchParams;
+    const rawDelay = Array.isArray(sp.stillWorkingMs) ? sp.stillWorkingMs[0] : sp.stillWorkingMs;
+    const parsedDelay = rawDelay ? Number(rawDelay) : Number.NaN;
+    if (Number.isInteger(parsedDelay) && parsedDelay >= 50 && parsedDelay <= 60_000) {
+      stillWorkingDelayMs = parsedDelay;
+    }
+  }
+
+  return (
+    <ProductionLessonWorkspace
+      lessonId={lessonId}
+      learnerEmail={learner.email}
+      stillWorkingDelayMs={stillWorkingDelayMs}
+    />
+  );
+}

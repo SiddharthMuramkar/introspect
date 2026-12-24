@@ -1,0 +1,238 @@
+import type { AttemptMasteryDeltaDTO } from '@/lib/mastery/types';
+import type { MockResultMetadataDTO } from '@/lib/mocks/types';
+
+export type AssessmentFormKind = 'topic_test' | 'mock_exam';
+
+export type AttemptStatus = 'in_progress' | 'submitted' | 'abandoned' | 'expired';
+
+export type DisplayLetter = 'A' | 'B' | 'C' | 'D';
+
+export type ResultsFilterTab = 'missed' | 'all' | 'flagged';
+
+export interface ActiveAssessmentAttemptSummary {
+  attemptId: string;
+  formId: string;
+  formKind: AssessmentFormKind;
+  topicId: string | null;
+  title: string;
+  resumeUrl: string;
+  startedAt: string;
+  expiresAt: string | null;
+  remainingSeconds: number | null;
+}
+
+export interface AssessmentLockErrorPayload {
+  error: 'assessment_lock_active';
+  message: string;
+  attemptId: string;
+  formId: string;
+  formKind: AssessmentFormKind;
+  topicId: string | null;
+  title: string;
+  resumeUrl: string;
+}
+
+export interface ActiveTutorTurnHint {
+  turnId: string;
+  sessionId: string;
+  lessonId: string | null;
+  startedAt: string;
+}
+
+export interface SubmittedAttemptHistoryItem {
+  attemptId: string;
+  status: 'submitted' | 'expired';
+  startedAt: string;
+  submittedAt: string | null;
+  answeredCount: number;
+  questionCount: number;
+  correctCount: number | null;
+  accuracyPct: number | null;
+  elapsedSeconds: number | null;
+  resultsUrl: string;
+}
+
+export interface AssessmentBriefingDTO {
+  formId: string;
+  stableFormId: string;
+  formKind: AssessmentFormKind;
+  formRole: 'mid_topic' | 'end_of_topic' | 'mock';
+  topicId: string | null;
+  topicTitle: string | null;
+  title: string;
+  description: string;
+  questionCount: number;
+  timeLimitMinutes: number | null;
+  timingPolicy: 'untimed' | 'timed';
+  unassistedPolicySummary: string;
+  pastAttempts: SubmittedAttemptHistoryItem[];
+  activeAttempt: ActiveAssessmentAttemptSummary | null;
+  activeTutorTurn: ActiveTutorTurnHint | null;
+}
+
+export interface AssessmentGateStatusDTO {
+  hasActiveTutorTurn: boolean;
+  activeTutorTurn: ActiveTutorTurnHint | null;
+  activeAttempt: ActiveAssessmentAttemptSummary | null;
+}
+
+export interface AttemptOptionDTO {
+  displayLetter: DisplayLetter;
+  optionId: string;
+  textMarkdown: string;
+  displayOrder: number;
+}
+
+export interface AttemptResponseStateDTO {
+  selectedOptionId: string | null;
+  flagged: boolean;
+  sequenceRev: number;
+  updatedAt: string | null;
+}
+
+export interface AttemptItemDTO {
+  itemPosition: number;
+  itemId: string;
+  itemRevisionId: string;
+  slotId: string | null;
+  scenarioId: string | null;
+  stemMarkdown: string;
+  options: AttemptOptionDTO[];
+  response: AttemptResponseStateDTO;
+}
+
+export interface AttemptScenarioDTO {
+  scenarioId: string;
+  archetype: string;
+  title: string;
+  bodyMarkdown: string;
+  artifacts: Array<Record<string, unknown>>;
+  displayOrder: number;
+}
+
+export interface ActiveAttemptDetailDTO {
+  attemptId: string;
+  learnerId: string;
+  formId: string;
+  formKind: AssessmentFormKind;
+  topicId: string | null;
+  title: string;
+  description: string;
+  pinnedContentReleaseId: string;
+  status: AttemptStatus;
+  startedAt: string;
+  expiresAt: string | null;
+  submittedAt: string | null;
+  abandonedAt: string | null;
+  serverNow?: string;
+  questionCount: number;
+  answeredCount: number;
+  flaggedCount: number;
+  returnUrl: string;
+  resultsUrl: string;
+  scenarios?: AttemptScenarioDTO[];
+  items: AttemptItemDTO[];
+}
+
+export interface SaveResponseResultDTO {
+  ok: true;
+  stale: boolean;
+  itemPosition: number;
+  selectedOptionId: string | null;
+  flagged: boolean;
+  sequenceRev: number;
+  savedAt: string;
+}
+
+export interface ResultsVerifiedSourceRefDTO {
+  refType: 'section_key' | 'doc_slug';
+  refValue: string;
+  label: string;
+  docTitle: string;
+  url: string;
+  scopeConstraint: 'standard' | 'conceptual_only';
+}
+
+export interface ResultsOptionDTO {
+  displayLetter: DisplayLetter;
+  optionId: string;
+  textMarkdown: string;
+  rationale: string;
+  isCorrect: boolean;
+  isSelected: boolean;
+}
+
+export interface ResultsItemDTO {
+  itemPosition: number;
+  itemId: string;
+  itemRevisionId: string;
+  slotId: string | null;
+  domainId: string;
+  topicId: string | null;
+  primaryTaskStatementId: string;
+  selectedOptionId: string | null;
+  selectedDisplayLetter: DisplayLetter | null;
+  correctOptionId: string;
+  correctDisplayLetter: DisplayLetter;
+  isCorrect: boolean;
+  isUnanswered: boolean;
+  flagged: boolean;
+  stemMarkdown: string;
+  options: ResultsOptionDTO[];
+  explanationSummary: string;
+  sourceRefs: ResultsVerifiedSourceRefDTO[];
+}
+
+export interface TopicBreakdownRowDTO {
+  topicId: string;
+  title: string;
+  domainId: string;
+  correct: number;
+  total: number;
+  accuracyPct: number;
+  belowThreshold: boolean;
+}
+
+export interface TaskStatementBreakdownRowDTO {
+  taskStatementId: string;
+  title: string;
+  topicId: string | null;
+  domainId: string;
+  correct: number;
+  total: number;
+  accuracyPct: number;
+  belowThreshold: boolean;
+}
+
+export interface AttemptResultsDTO {
+  attemptId: string;
+  learnerId: string;
+  formId: string;
+  formKind: AssessmentFormKind;
+  topicId: string | null;
+  topicTitle: string | null;
+  title: string;
+  pinnedContentReleaseId: string;
+  status: 'submitted' | 'expired';
+  startedAt: string;
+  submittedAt: string | null;
+  gradedAt: string;
+  totalItems: number;
+  answeredCount: number;
+  correctCount: number;
+  missedCount: number;
+  unansweredCount: number;
+  flaggedCount: number;
+  accuracyPct: number;
+  elapsedSeconds: number;
+  defaultFilter: 'missed' | 'all';
+  deterministicCostLabel: '$0 deterministic';
+  returnUrl: string;
+  topicUrl: string | null;
+  debriefUrl: string;
+  topicBreakdown: TopicBreakdownRowDTO[];
+  taskStatementBreakdown: TaskStatementBreakdownRowDTO[];
+  masteryDelta: AttemptMasteryDeltaDTO;
+  mockMeta?: MockResultMetadataDTO | null;
+  items: ResultsItemDTO[];
+}

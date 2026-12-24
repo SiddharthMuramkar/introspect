@@ -1,0 +1,95 @@
+lesson_id: topic-5-2-lesson-2
+topic_id: topic-5-2
+title: "Topic 5.2 · Lesson 2: Multi-Agent Error Propagation & Partial-Success Integrity"
+slug: topic-5-2-lesson-2-multi-agent-error-propagation
+display_order: 2
+is_lab: false
+learning_goal: >
+  Propagate structured subagent failures across multi-agent hierarchies, distinguish hard
+  execution errors from valid empty results, preserve partial successes across parallel
+  workers, and disclose incomplete coverage transparently during coordinator synthesis.
+summary: >
+  Covers Task Statement 5.3: preventing silent error swallowing and catastrophic all-or-nothing
+  aborts in coordinator-subagent architectures by enforcing typed status envelopes and honest
+  coverage-gap reporting.
+task_statement_ids:
+  - "5.3"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_streaming_sse
+    guidance: >
+      Redirect questions about low-level transport chunk framing back to structured subagent
+      return envelopes, retry classification, and coordinator-level failure propagation.
+
+widget_asset_ids:
+  - asset_d5_t2_l2_error_propagation_arch
+  - asset_d5_t2_l2_error_prop_concept_check
+
+teaching_beats:
+  - beat_id: beat_1_typed_failure_envelopes
+    title: "Structured Subagent Error Envelopes vs. Silent Masking"
+    target_concept: >
+      A subagent encountering a timeout, permission rejection, or upstream outage must return
+      a structured envelope carrying status, failure category, retryability flag, attempted
+      scope, and any partial findings collected—never a bare empty list or swallowed exception.
+    exam_traps:
+      - "Returning an empty findings array with ok status when an upstream API times out"
+      - "Returning unstructured prose error messages that the coordinator cannot parse reliably"
+    check_goal: "Learner identifies the mandatory metadata fields inside a typed subagent failure envelope."
+    asset_ids:
+      - asset_d5_t2_l2_error_propagation_arch
+
+  - beat_id: beat_2_empty_vs_error
+    title: "Distinguishing Legitimate Empty Results from Execution Errors"
+    target_concept: >
+      Zero verified records from a healthy query means no matching issues exist, whereas a
+      failed connector means that domain was never inspected. Conflating the two causes a
+      coordinator to certify clean compliance or security status on unverified systems.
+    exam_traps:
+      - "Treating a 503 outage in a compliance-check subagent as zero compliance violations"
+      - "Retrying permanent 403 authorization errors identically to transient 503 timeouts"
+    check_goal: "Learner contrasts verified empty coverage against unverified execution failure."
+    asset_ids:
+      - asset_d5_t2_l2_error_propagation_arch
+      - asset_d5_t2_l2_error_prop_concept_check
+
+  - beat_id: beat_3_preserving_partial_successes
+    title: "Isolating Worker Faults & Preserving Partial Successes"
+    target_concept: >
+      When parallel specialist subagents investigate distinct domains and one worker fails
+      after bounded transient retries, isolate that worker's fault instead of discarding the
+      completed results from healthy peers. Deliver verified findings alongside explicit status
+      for the failed slice.
+    exam_traps:
+      - "Aborting and throwing away all parallel worker results whenever any single subagent errors"
+      - "Allowing a single worker to retry indefinitely and stall the entire parent coordinator"
+    check_goal: "Learner designs bounded worker retries paired with partial-result preservation."
+    asset_ids:
+      - asset_d5_t2_l2_error_propagation_arch
+
+  - beat_id: beat_4_transparent_coverage_gaps
+    title: "Honest Coverage-Gap Reporting in Coordinator Synthesis"
+    target_concept: >
+      Before emitting a final synthesis or approval verdict, the coordinator inspects every
+      subagent's status envelope, blocks false all-clear certifications when mandatory checks
+      failed, and writes an explicit coverage-gap section detailing what succeeded and what
+      remains unverified.
+    exam_traps:
+      - "Omitting failed subagents from the final report so the deliverable looks polished"
+      - "Allowing a coordinator to approve a release gate when a required verification worker failed"
+    check_goal: "Learner verifies how coordinator completeness checks downgrade verdicts and disclose gaps."
+    asset_ids:
+      - asset_d5_t2_l2_error_propagation_arch
+      - asset_d5_t2_l2_error_prop_concept_check

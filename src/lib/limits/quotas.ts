@@ -1,0 +1,106 @@
+import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
+import {
+  LITHOSAI_BASE_MAX_PRICING,
+  MICROUSD_PER_USD,
+  computeWorstCaseAttemptReservation,
+} from './pricing';
+
+export type TutorQuotaMode = 'lesson' | 'debrief' | 'drill';
+
+export type QuotaRejectionReason =
+  | 'IN_FLIGHT_TURN_EXCEEDED'
+  | 'STARTS_PER_MINUTE_EXCEEDED'
+  | 'DAILY_LOGICAL_TURNS_EXCEEDED'
+  | 'DAILY_COMPLETION_TOKENS_EXCEEDED'
+  | 'AGGREGATE_DAILY_SPEND_CAP_REACHED'
+  | 'AGGREGATE_MONTHLY_SPEND_CAP_REACHED';
+
+export interface TutorQuotaConfig {
+  /** Max concurrent active Tutor turns per learner (spec: 1). */
+  maxInFlightPerLearner: number;
+  /** Active reservation / turn lease expiry window in ms (spec: 150s). */
+  inFlightLeaseMs: number;
+  /** Max new logical Tutor turn starts per rolling 60s per learner (spec: 5). */
+  maxStartsPerMinute: number;
+  /** Rolling starts rate-limit window in ms (spec: 60,000ms). */
+  startsWindowMs: number;
+  /** Max distinct logical Tutor turns per rolling 24h per learner (spec: 30). */
+  maxLogicalTurnsPer24h: number;
+  /** Max billed/reserved completion tokens per rolling 24h per learner (spec: 250,000). */
+  maxCompletionTokensPer24h: number;
+  /** Rolling 24h window in ms. */
+  rolling24hWindowMs: number;
+  /** Aggregate inference cap per UTC day across ALL learners in micro-USD (spec: $10/day). */
+  aggregateDailyCapMicrousd: number;
+  /** Aggregate inference cap per UTC calendar month across ALL learners in micro-USD (spec: $200/month). */
+  aggregateMonthlyCapMicrousd: number;
+  /** Spend warning alert threshold ratio (spec: 70%). */
+  spendAlert70Ratio: number;
+  /** Spend critical alert threshold ratio (spec: 90%). */
+  spendAlert90Ratio: number;
+  /** Per-attempt completion token reservation ceiling (spec: 32,768). */
+  reservedCompletionTokensPerAttempt: number;
+  /** Per-attempt worst-case cash reservation ceiling in micro-USD (Base max). */
+  reservedCostMicrousdPerAttempt: number;
+}
+
+const DEFAULT_WORST_CASE = computeWorstCaseAttemptReservation(LITHOSAI_BASE_MAX_PRICING);
+
+export const DEFAULT_TUTOR_QUOTA_CONFIG: Readonly<TutorQuotaConfig> = Object.freeze({
+  maxInFlightPerLearner: 1,
+  inFlightLeaseMs: 150_000,
+  maxStartsPerMinute: 5,
+  startsWindowMs: 60_000,
+  maxLogicalTurnsPer24h: 30,
+  maxCompletionTokensPer24h: 250_000,
+  rolling24hWindowMs: 24 * 60 * 60 * 1000,
+  aggregateDailyCapMicrousd: 10 * MICROUSD_PER_USD, // $10.00/day
+  aggregateMonthlyCapMicrousd: 200 * MICROUSD_PER_USD, // $200.00/month
+  spendAlert70Ratio: 0.7,
+  spendAlert90Ratio: 0.9,
+  reservedCompletionTokensPerAttempt: DEFAULT_WORST_CASE.reservedCompletionTokens,
+  reservedCostMicrousdPerAttempt: DEFAULT_WORST_CASE.reservedCostMicrousd,
+});
+
+declare global {
+  var __introspectTutorQuotaConfigOverride: Partial<TutorQuotaConfig> | null | undefined;
+}
+
+/**
+ * Test-only override seam for exercising tight quota/spend caps through HTTP routes.
+ * Strictly disabled in production builds/deployments.
+ */
+export function setTutorQuotaConfigOverrideForTests(
+  override: Partial<TutorQuotaConfig> | null
+): void {
+  if (override !== null && !isTestAdaptersEnabled()) {
+    throw new Error('Quota config overrides cannot be registered outside test mode.');
+  }
+  globalThis.__introspectTutorQuotaConfigOverride = override;
+}
+
+export function resolveTutorQuotaConfig(
+  override?: Partial<TutorQuotaConfig>
+): TutorQuotaConfig {
+  const testOverride = isTestAdaptersEnabled()
+    ? globalThis.__introspectTutorQuotaConfigOverride ?? undefined
+    : undefined;
+  return {
+    ...DEFAULT_TUTOR_QUOTA_CONFIG,
+    ...(testOverride ?? {}),
+    ...(override ?? {}),
+  };
+}
+
+export function isAggregateSpendCapReason(reason: QuotaRejectionReason): boolean {
+  return (
+    reason === 'AGGREGATE_DAILY_SPEND_CAP_REACHED' ||
+    reason === 'AGGREGATE_MONTHLY_SPEND_CAP_REACHED'
+  );
+}
+
+export function quotaRejectionToHttpStatus(reason: QuotaRejectionReason): 409 | 429 | 503 {
+  if (reason === 'IN_FLIGHT_TURN_EXCEEDED') return 409;
+  if (isAggregateSpendCapReason(reason)) return 503;
+  return 429;
+}

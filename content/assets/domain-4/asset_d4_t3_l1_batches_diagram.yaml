@@ -1,0 +1,69 @@
+asset_id: asset_d4_t3_l1_batches_diagram
+lesson_id: topic-4-3-lesson-1
+widget_kind: architecture_diagram
+title: "Message Batches API Pipeline: Pilot, custom_id & Selective Recovery"
+subtitle: "Asynchronous 24-hour bulk processing with safe result partitioning and partial resubmission"
+layout: dag_lr
+task_statement_ids:
+  - "4.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+tutor_notes: >
+  Walk through each stage: synchronous small-sample pilot validation first, deterministic
+  custom_id assignment for unordered JSONL reconciliation, 24h async batch execution, and
+  partitioning succeeded vs. errored/expired rows so only failed custom_ids are resubmitted.
+nodes:
+  - id: sync_pilot
+    label: "Sync Pilot Sample"
+    role: policy
+    detail: "Validates prompt rubric, schema, and token limits on ~50 rows before bulk dispatch."
+  - id: batch_builder
+    label: "Batch Request Builder"
+    role: tool
+    detail: "Assigns unique deterministic custom_id per source record (e.g., doc_004821)."
+  - id: batches_api
+    label: "Message Batches API"
+    role: agent
+    detail: "Processes independent requests asynchronously within a 24-hour SLA window."
+  - id: result_partitioner
+    label: "JSONL Result Partitioner"
+    role: hook
+    detail: "Correlates unordered outputs via custom_id and splits succeeded vs. errored/expired."
+  - id: persisted_store
+    label: "Persisted Results Store"
+    role: tool
+    detail: "Commits all succeeded rows idempotently keyed by custom_id."
+  - id: failed_resubmitter
+    label: "Selective Resubmission Queue"
+    role: policy
+    detail: "Fixes root causes (e.g., oversized prompt) and resubmits ONLY failed/expired custom_ids."
+edges:
+  - from: sync_pilot
+    to: batch_builder
+    label: "1. Rubric & schema verified"
+    kind: allow
+  - from: batch_builder
+    to: batches_api
+    label: "2. Submit requests w/ custom_id"
+    kind: data
+  - from: batches_api
+    to: result_partitioner
+    label: "3. Unordered JSONL results (<=24h)"
+    kind: data
+  - from: result_partitioner
+    to: persisted_store
+    label: "4a. result.type === succeeded"
+    kind: allow
+  - from: result_partitioner
+    to: failed_resubmitter
+    label: "4b. errored / expired rows"
+    kind: deny
+  - from: failed_resubmitter
+    to: batches_api
+    label: "5. Targeted follow-up batch"
+    kind: normalize

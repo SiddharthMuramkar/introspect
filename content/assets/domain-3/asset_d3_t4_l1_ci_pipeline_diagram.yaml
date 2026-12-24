@@ -1,0 +1,77 @@
+asset_id: asset_d3_t4_l1_ci_pipeline_diagram
+lesson_id: topic-3-4-lesson-1
+widget_kind: architecture_diagram
+title: "Hardened Headless Claude Code CI/CD Pipeline"
+subtitle: "Non-interactive `-p` execution with `--allowedTools`, `--max-turns`, and `--json-schema` gating"
+layout: dag_lr
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
+tutor_notes: >
+  Trace how a pull request diff enters a headless `claude -p` step bounded by `--max-turns` and
+  `--allowedTools`, produces schema-validated JSON output via `--output-format json` +
+  `--json-schema`, and drives a deterministic CI pass/block decision.
+nodes:
+  - id: ci_trigger
+    label: "CI Runner Trigger"
+    role: user
+    detail: "Fetches PR diff, changed file list, and repository REVIEW.md on pull_request events."
+  - id: headless_cli
+    label: "Headless Claude Code (`claude -p`)"
+    role: agent
+    detail: "Runs non-interactively with `--max-turns 6` so analysis always finishes within CI bounds."
+  - id: perm_boundary
+    label: "Least-Privilege Tool Policy"
+    role: policy
+    detail: "Restricts `--allowedTools` to Read, Grep, Glob, and read-only `Bash(git diff*)`; blocks edits and network writes."
+  - id: repo_tools
+    label: "Read-Only Workspace Inspection"
+    role: tool
+    detail: "Inspects surrounding callers, types, and tests referenced by the pull request diff."
+  - id: schema_gate
+    label: "JSON Schema Output Contract"
+    role: hook
+    detail: "Enforces `--output-format json` + `--json-schema` returning typed findings with severity and file:line anchors."
+  - id: merge_check
+    label: "Deterministic CI Gate"
+    role: human
+    detail: "Parses structured JSON cleanly: blocks merge only on verified blocking findings and posts high-signal PR comments."
+edges:
+  - from: ci_trigger
+    to: headless_cli
+    label: "Pipe PR diff + review prompt"
+    kind: data
+  - from: headless_cli
+    to: perm_boundary
+    label: "Evaluate tool invocation"
+    kind: data
+  - from: perm_boundary
+    to: repo_tools
+    label: "Allow Read / Grep / Glob / git diff"
+    kind: allow
+  - from: perm_boundary
+    to: headless_cli
+    label: "Deny Edit / Write / mutating Bash"
+    kind: deny
+  - from: repo_tools
+    to: headless_cli
+    label: "Targeted context slices"
+    kind: normalize
+  - from: headless_cli
+    to: schema_gate
+    label: "Emit schema-constrained JSON"
+    kind: normalize
+  - from: schema_gate
+    to: merge_check
+    label: "Typed severity & evidence payload"
+    kind: allow
+  - from: headless_cli
+    to: merge_check
+    label: "Escalate if --max-turns reached"
+    kind: escalate

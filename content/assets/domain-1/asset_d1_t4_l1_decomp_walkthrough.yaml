@@ -1,0 +1,94 @@
+asset_id: asset_d1_t4_l1_decomp_walkthrough
+lesson_id: topic-1-4-lesson-1
+widget_kind: scenario_walkthrough
+title: "Decomposition Tradeoffs at Cascadia Freight"
+subtitle: "Match prompt chaining versus dynamic decomposition to two contrasting engineering workloads"
+task_statement_ids:
+  - "1.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+tutor_notes: >
+  Help the learner see why Stage 1's fixed, verifiable tariff pipeline calls for deterministic
+  prompt chaining with programmatic gates, whereas Stage 2's unknown latency bug demands
+  dynamic adaptive decomposition.
+stages:
+  - stage_id: stage_1_fixed_pipeline
+    title: "Stage 1: Nightly Carrier Tariff Normalization"
+    prompt_markdown: >
+      Every night, Cascadia Freight processes 400 carrier rate sheets through the exact same
+      three steps: (1) extract lane rates into strict JSON, (2) verify currency and weight-tier
+      invariants against deterministic math rules, and (3) render SQL upsert statements.
+      Which decomposition strategy fits best?
+    context_note: "The step order never changes and mathematical validation must gate step 3."
+    choices:
+      - choice_id: choice_prompt_chain
+        label: "Deterministic prompt chaining with a programmatic validation gate between steps 1 and 3"
+        summary: "Fixed sequential stages with deterministic code verifying math invariants."
+        consequence_markdown: >
+          Prompt chaining matches the fixed pipeline cleanly: each call stays narrow and
+          high-accuracy, while deterministic code verifies all math invariants before SQL
+          generation runs—with zero unnecessary orchestration overhead.
+        tradeoff_note: "Predictable latency, easy auditability, and deterministic gating."
+        risk_level: low
+        next_stage_id: stage_2_open_ended
+      - choice_id: choice_five_subagent_swarm
+        label: "Coordinator plus five autonomous subagents negotiating which step to run next"
+        summary: "Use full multi-agent autonomy to orchestrate the 3-step pipeline."
+        consequence_markdown: >
+          Over-engineering a fixed 3-step ETL into a 5-subagent swarm multiplies latency,
+          token overhead, and variance without adding any capability over a gated chain.
+        tradeoff_note: "Classic over-engineering anti-pattern for predictable workflows."
+        risk_level: high
+        next_stage_id: stage_2_open_ended
+      - choice_id: choice_single_ungated_call
+        label: "Combine extraction, math verification, and SQL emission into a single unvalidated prompt"
+        summary: "One API call with no programmatic invariant gate."
+        consequence_markdown: >
+          Skipping programmatic math checks lets silent extraction or rounding mistakes flow
+          straight into production SQL statements.
+        tradeoff_note: "Fastest single call, but loses deterministic verification between stages."
+        risk_level: medium
+        next_stage_id: stage_2_open_ended
+
+  - stage_id: stage_2_open_ended
+    title: "Stage 2: Diagnosing an Unfamiliar Production Latency Spike"
+    prompt_markdown: >
+      On Tuesday morning, Cascadia's dispatch API p95 latency triples across 14 microservices.
+      Engineers do not yet know whether the culprit is a bad query plan, connection pool
+      exhaustion, a recent retry loop, or an upstream customs client timeout. Which
+      decomposition approach should the diagnostic agent use?
+    context_note: "Each investigative step depends on logs, traces, and code read in the prior step."
+    choices:
+      - choice_id: choice_dynamic_decomp
+        label: "Dynamic adaptive decomposition inside an agentic loop that plans next lookups from discovered evidence"
+        summary: "Let Claude inspect metrics, follow hypotheses across repos, and adapt dynamically."
+        consequence_markdown: >
+          Because the root cause is unknown up front, dynamic decomposition lets the agent
+          inspect error logs, follow stack traces into the implicated service, and adapt its
+          next tool call based on real findings until evidence converges.
+        tradeoff_note: "Matches open-ended exploration; pair with read-only tools and turn caps."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: choice_rigid_chain
+        label: "Hardcoded 3-step prompt chain that always reads the same three config files regardless of symptoms"
+        summary: "Reuse the fixed chaining pattern from Stage 1."
+        consequence_markdown: >
+          A static file list misses root causes outside those three files and cannot follow
+          unexpected stack traces or database lock telemetry discovered mid-investigation.
+        tradeoff_note: "Rigid chains break down when investigative paths depend on runtime discoveries."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_single_prompt_dump
+        label: "Concatenate all 14 microservice repositories into one giant single-turn prompt"
+        summary: "Avoid loops by sending every file at once."
+        consequence_markdown: >
+          Dumping 14 repositories saturates the context window with irrelevant code while
+          still lacking live telemetry queries needed to pinpoint the runtime bottleneck.
+        tradeoff_note: "Poor signal-to-noise ratio and impossible to scale."
+        risk_level: high
+        next_stage_id: null

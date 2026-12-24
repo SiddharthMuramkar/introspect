@@ -1,0 +1,967 @@
+import crypto from 'node:crypto';
+import { redactSecretsDeep } from '@/lib/a2ui/redaction';
+import { compileDebriefSummarySurface } from '@/lib/a2ui/server-compiler';
+import {
+  listProductionSurfaces,
+  upsertProductionSurface,
+} from '@/lib/a2ui/surface-store';
+import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
+import type {
+  ActiveAssessmentAttemptSummary,
+  AttemptResultsDTO,
+} from '@/lib/assessments/types';
+import {
+  getActiveReleasePair,
+  type ActiveReleasePairDTO,
+  type DbQueryable,
+} from '@/lib/content/projections';
+import type {
+  CitationRecord,
+  CompactionSummary,
+  PersistedSurfaceDTO,
+  TurnSummaryDTO,
+} from '@/lib/contracts';
+import { getDbPool, withTransaction } from '@/lib/db/pool';
+import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
+import {
+  getLatestIncompleteTurnForSession,
+  getRunningTurnForSession,
+  getTutorSessionForLearner,
+  listTutorSessionCitations,
+  listTutorSessionMessages,
+  type StoredMessageRow,
+  type TutorSessionRow,
+} from '@/lib/db/tutor-sessions';
+import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
+import { formatAccuracyPct } from '@/lib/mastery/types';
+import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
+import type { MockResultMetadataDTO } from '@/lib/mocks/types';
+import { getServerClock } from '@/lib/testing/adapters';
+import { MOCK_EXAM_DEBRIEF_STRATEGY } from './mock-tools';
+import {
+  buildDebriefMockSummary,
+  computeTopRecurringGapCluster,
+} from './mock-triage';
+import {
+  ensureDebriefSessionPreloaded,
+  registerDebriefStrategy,
+  selectDebriefItemsForAttempt,
+} from './preload';
+import {
+  DEBRIEF_SERVER_BUILT_NOTICE,
+  DEBRIEF_SUMMARY_SURFACE_ID,
+  DEBRIEF_UNGRADED_DRILLS_NOTE,
+  MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE,
+  type DebriefFocusedScenarioDTO,
+  type DebriefPreloadedItemDTO,
+  type DebriefRecommendedLessonDTO,
+  type DebriefSessionApiResponse,
+  type DebriefSessionMetaDTO,
+  type DebriefSummaryDTO,
+  type DebriefSummaryItemChipDTO,
+  type LoadedDebriefSessionContext,
+} from './types';
+
+// Register Ticket #36's Mock Exam triage + attempt-scoped lazy-loader strategy
+registerDebriefStrategy(MOCK_EXAM_DEBRIEF_STRATEGY);
+
+interface RawTutorSessionRow {
+  id: string;
+  learner_id: string;
+  session_kind: 'lesson' | 'debrief';
+  lesson_id: string | null;
+  attempt_id: string | null;
+  pinned_content_release_id: string;
+  pinned_corpus_namespace: string;
+  current_beat_index: number;
+  compaction_summary_json: string | null;
+  compaction_version: number;
+  preloaded_at: Date | string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
+}
+
+function toIso(val: Date | string | null | undefined): string | null {
+  if (!val) return null;
+  return val instanceof Date ? val.toISOString() : String(val);
+}
+
+function safeParseCompaction(raw: string | null | undefined): CompactionSummary | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as CompactionSummary;
+  } catch {
+    return null;
+  }
+}
+
+function mapRawTutorSessionRow(row: RawTutorSessionRow): TutorSessionRow {
+  return {
+    id: row.id,
+    learnerId: row.learner_id,
+    sessionKind: row.session_kind,
+    lessonId: row.lesson_id,
+    attemptId: row.attempt_id,
+    pinnedContentReleaseId: row.pinned_content_release_id,
+    pinnedCorpusNamespace: row.pinned_corpus_namespace,
+    currentBeatIndex: Number(row.current_beat_index),
+    compactionSummary: safeParseCompaction(row.compaction_summary_json),
+    compactionVersion: Number(row.compaction_version),
+    preloadedAt: toIso(row.preloaded_at),
+    createdAt: toIso(row.created_at) ?? new Date().toISOString(),
+    updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
+  };
+}
+
+function makeStemPreview(stemMarkdown: string, maxLen = 110): string {
+  const plain = stemMarkdown
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (plain.length <= maxLen) return plain;
+  return `${plain.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+/**
+ * Read-only lookup for an existing 1-to-1 Debrief session for (learnerId, attemptId).
+ * Never creates a session ($0). Used by Results & Topic Detail to display "Resume Debrief".
+ */
+export async function findDebriefSessionForLearnerAndAttempt(
+  learnerId: string,
+  attemptId: string
+): Promise<TutorSessionRow | null> {
+  const cleanAttemptId = attemptId.trim();
+  if (!cleanAttemptId) return null;
+  const pool = await getDbPool();
+  const res = await pool.query<RawTutorSessionRow>(
+    `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
+            pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+            compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+       FROM tutor_sessions
+      WHERE learner_id = $1
+        AND session_kind = 'debrief'
+        AND attempt_id = $2
+      LIMIT 1`,
+    [learnerId, cleanAttemptId]
+  );
+  return res.rows.length > 0 ? mapRawTutorSessionRow(res.rows[0]) : null;
+}
+
+/**
+ * Concurrency-safe 1-to-1 idempotent upsert into `tutor_sessions (session_kind = 'debrief')`
+ * protected by `idx_tutor_sessions_one_debrief_per_learner`.
+ */
+async function createOrGetPinnedDebriefSession(params: {
+  learnerId: string;
+  attemptId: string;
+  pinnedContentReleaseId: string;
+  pinnedCorpusNamespace: string;
+}): Promise<{ session: TutorSessionRow; isNew: boolean }> {
+  const now = getServerClock().now();
+  const newId = `dsess_${crypto.randomUUID().replace(/-/g, '')}`;
+
+  return withTransaction(async (client) => {
+    const insertRes = await client.query<RawTutorSessionRow>(
+      `INSERT INTO tutor_sessions (
+         id, learner_id, session_kind, lesson_id, attempt_id,
+         pinned_content_release_id, pinned_corpus_namespace,
+         current_beat_index, compaction_version, created_at, updated_at
+       )
+       VALUES ($1, $2, 'debrief', NULL, $3, $4, $5, 0, 0, $6, $6)
+       ON CONFLICT (learner_id, attempt_id) WHERE session_kind = 'debrief'
+       DO NOTHING
+       RETURNING id, learner_id, session_kind, lesson_id, attempt_id,
+                 pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+                 compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at`,
+      [
+        newId,
+        params.learnerId,
+        params.attemptId,
+        params.pinnedContentReleaseId,
+        params.pinnedCorpusNamespace,
+        now,
+      ]
+    );
+
+    if (insertRes.rows.length === 1) {
+      return {
+        session: mapRawTutorSessionRow(insertRes.rows[0]),
+        isNew: true,
+      };
+    }
+
+    const existingRes = await client.query<RawTutorSessionRow>(
+      `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
+              pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+              compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+         FROM tutor_sessions
+        WHERE learner_id = $1
+          AND session_kind = 'debrief'
+          AND attempt_id = $2
+        LIMIT 1`,
+      [params.learnerId, params.attemptId]
+    );
+
+    return {
+      session: mapRawTutorSessionRow(existingRes.rows[0]),
+      isNew: false,
+    };
+  });
+}
+
+interface RawReleaseLessonRow {
+  lesson_id: string;
+  topic_id: string;
+  title: string;
+  is_lab: boolean;
+  display_order: number;
+}
+
+async function loadReleaseLessonsForDebrief(
+  db: DbQueryable,
+  releaseId: string
+): Promise<RawReleaseLessonRow[]> {
+  const res = await db.query<RawReleaseLessonRow>(
+    `SELECT l.lesson_id, l.topic_id, l.title, l.is_lab, l.display_order
+       FROM lessons l
+       JOIN topics t
+         ON t.content_release_id = l.content_release_id
+        AND t.topic_id = l.topic_id
+      WHERE l.content_release_id = $1
+      ORDER BY t.display_order ASC, l.display_order ASC, l.lesson_id ASC`,
+    [releaseId]
+  );
+  return res.rows;
+}
+
+async function loadOutOfScopeRulesForRelease(
+  releaseId: string,
+  dbOverride?: DbQueryable
+): Promise<OutOfScopeRuleSummary[]> {
+  const db = dbOverride ?? (await getDbPool());
+  const res = await db.query<{
+    out_of_scope_rules_json: Array<Record<string, unknown>> | null;
+  }>(
+    `SELECT out_of_scope_rules_json
+       FROM courses
+      WHERE content_release_id = $1
+      ORDER BY course_id ASC
+      LIMIT 1`,
+    [releaseId]
+  );
+  const rawRules = res.rows[0]?.out_of_scope_rules_json;
+  if (!Array.isArray(rawRules)) return [];
+  return rawRules.map((raw) => ({
+    ruleId: String(raw.rule_id ?? ''),
+    title: String(raw.title ?? ''),
+    sectionRef: String(raw.section_ref ?? 'CCAR-F v1.2 §17'),
+    description: String(raw.description ?? ''),
+    redirectConcept: String(raw.redirect_concept ?? ''),
+    keywords: Array.isArray(raw.keywords) ? raw.keywords.map(String) : [],
+  }));
+}
+
+/**
+ * Deterministically recommends published Lessons from the attempt's pinned Content Release
+ * targeting weak Topics and below-80% Task Statements (prioritizing the top recurring gap
+ * cluster and raised review suggestions on Mock Exams, or enrichment Lessons at 100%).
+ */
+async function loadRecommendedLessonsForAttempt(
+  db: DbQueryable,
+  results: AttemptResultsDTO,
+  mockMeta: MockResultMetadataDTO | null = null,
+  prefetchedReleaseLessons?: RawReleaseLessonRow[]
+): Promise<DebriefRecommendedLessonDTO[]> {
+  const topCluster =
+    results.formKind === 'mock_exam'
+      ? computeTopRecurringGapCluster(results, mockMeta)
+      : null;
+
+  const prioritizedTopicIds: string[] = [];
+  const addTopic = (id: string | null | undefined) => {
+    if (id && !prioritizedTopicIds.includes(id)) {
+      prioritizedTopicIds.push(id);
+    }
+  };
+
+  // 1. Mock Exam top recurring gap cluster Topics first
+  for (const ts of topCluster?.taskStatements ?? []) {
+    addTopic(ts.topicId);
+  }
+  // 2. Raised Mock Exam review suggestion Topics next
+  for (const ev of mockMeta?.reviewSuggestionsRaised ?? []) {
+    addTopic(ev.topicId);
+  }
+  // 3. Below-80% Topics and Task Statements
+  const weakTopicIds = results.topicBreakdown
+    .filter((t) => t.belowThreshold)
+    .sort((a, b) => a.accuracyPct - b.accuracyPct)
+    .map((t) => t.topicId);
+  for (const id of weakTopicIds) addTopic(id);
+
+  const weakTsRows = results.taskStatementBreakdown
+    .filter((ts) => ts.belowThreshold)
+    .sort((a, b) => a.accuracyPct - b.accuracyPct);
+  for (const ts of weakTsRows) addTopic(ts.topicId);
+
+  addTopic(results.topicId);
+
+  if (prioritizedTopicIds.length === 0) {
+    for (const row of results.topicBreakdown) {
+      addTopic(row.topicId);
+    }
+  }
+
+  if (prioritizedTopicIds.length === 0) return [];
+
+  let matchingLessonRows: RawReleaseLessonRow[];
+  if (prefetchedReleaseLessons !== undefined) {
+    const prioritizedTopicSet = new Set(prioritizedTopicIds);
+    matchingLessonRows = prefetchedReleaseLessons.filter((row) =>
+      prioritizedTopicSet.has(row.topic_id)
+    );
+  } else {
+    const lessonsRes = await db.query<RawReleaseLessonRow>(
+      `SELECT l.lesson_id, l.topic_id, l.title, l.is_lab, l.display_order
+         FROM lessons l
+         JOIN topics t
+           ON t.content_release_id = l.content_release_id
+          AND t.topic_id = l.topic_id
+        WHERE l.content_release_id = $1
+          AND l.topic_id = ANY($2::text[])
+        ORDER BY t.display_order ASC, l.display_order ASC, l.lesson_id ASC`,
+      [results.pinnedContentReleaseId, prioritizedTopicIds]
+    );
+    matchingLessonRows = lessonsRes.rows;
+  }
+
+  const topicPriorityRank = new Map<string, number>();
+  prioritizedTopicIds.forEach((id, idx) => topicPriorityRank.set(id, idx));
+
+  const orderedRows = [...matchingLessonRows]
+    .sort((a, b) => {
+      const rankA = topicPriorityRank.get(a.topic_id) ?? 999;
+      const rankB = topicPriorityRank.get(b.topic_id) ?? 999;
+      if (rankA !== rankB) return rankA - rankB;
+      if (a.display_order !== b.display_order) return a.display_order - b.display_order;
+      return a.lesson_id.localeCompare(b.lesson_id);
+    })
+    .slice(0, 8);
+
+  const weakTsByTopic = new Map<string, typeof weakTsRows>();
+  for (const ts of weakTsRows) {
+    if (!ts.topicId) continue;
+    const list = weakTsByTopic.get(ts.topicId) ?? [];
+    list.push(ts);
+    weakTsByTopic.set(ts.topicId, list);
+  }
+
+  const clusterTopicIds = new Set(
+    (topCluster?.taskStatements ?? []).map((ts) => ts.topicId).filter(Boolean)
+  );
+  const topicRowById = new Map(results.topicBreakdown.map((t) => [t.topicId, t]));
+
+  return orderedRows.map((row) => {
+    const weakTs = weakTsByTopic.get(row.topic_id) ?? [];
+    const topicRow = topicRowById.get(row.topic_id);
+    let reason: string;
+    if (clusterTopicIds.has(row.topic_id) && weakTs.length > 0) {
+      const tsSummary = weakTs
+        .slice(0, 2)
+        .map((ts) => `Task Statement ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
+        .join(', ');
+      reason = `Top gap cluster remediation for ${tsSummary}`;
+    } else if (weakTs.length > 0) {
+      const tsSummary = weakTs
+        .slice(0, 2)
+        .map((ts) => `Task Statement ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
+        .join(', ');
+      reason = `Targeted review for ${tsSummary}`;
+    } else if (topicRow && topicRow.belowThreshold) {
+      reason = `Targeted review for ${topicRow.title} (${formatAccuracyPct(topicRow.accuracyPct)})`;
+    } else if (results.missedCount === 0) {
+      reason = 'Optional enrichment & reference Lesson';
+    } else {
+      reason = 'Related Topic Lesson (Debrief stays saved)';
+    }
+
+    return {
+      lessonId: row.lesson_id,
+      topicId: row.topic_id,
+      title: row.title,
+      href: `/lessons/${encodeURIComponent(row.lesson_id)}`,
+      isLab: Boolean(row.is_lab),
+      reason,
+    };
+  });
+}
+
+/**
+ * Deterministically assembles the server-built `DebriefSummaryDTO` purely from frozen
+ * Neon attempt outcomes and pinned Lessons (ZERO LLM involvement).
+ */
+export function buildDebriefSummaryDTO(
+  results: AttemptResultsDTO,
+  recommendedLessons: DebriefRecommendedLessonDTO[],
+  options?: {
+    mockMeta?: MockResultMetadataDTO | null;
+    preloadedItems?: DebriefPreloadedItemDTO[];
+  }
+): DebriefSummaryDTO {
+  const mockMeta = options?.mockMeta ?? results.mockMeta ?? null;
+  const scenarioNumberById = new Map<string, number>();
+  if (mockMeta) {
+    mockMeta.scenarios.forEach((sc, idx) => {
+      scenarioNumberById.set(sc.scenarioId, idx + 1);
+    });
+  }
+
+  const itemChips: DebriefSummaryItemChipDTO[] = results.items.map((item) => {
+    const scenarioId = mockMeta?.itemScenarioByPosition[item.itemPosition] ?? null;
+    const scenarioNumber = scenarioId ? scenarioNumberById.get(scenarioId) ?? null : null;
+    return {
+      itemPosition: item.itemPosition,
+      questionNumber: item.itemPosition + 1,
+      itemId: item.itemId,
+      primaryTaskStatementId: item.primaryTaskStatementId,
+      selectedDisplayLetter: item.selectedDisplayLetter,
+      correctDisplayLetter: item.correctDisplayLetter,
+      isCorrect: item.isCorrect,
+      isUnanswered: item.isUnanswered,
+      flagged: item.flagged,
+      stemPreview: makeStemPreview(item.stemMarkdown),
+      ...(scenarioId ? { scenarioId, scenarioNumber } : {}),
+    };
+  });
+
+  const isMockExam = results.formKind === 'mock_exam';
+  const mockSummary =
+    isMockExam && mockMeta
+      ? buildDebriefMockSummary({
+          results,
+          mockMeta,
+          preloadedItemPositions: (options?.preloadedItems ?? []).map((i) => i.itemPosition),
+        })
+      : null;
+
+  return {
+    attemptId: results.attemptId,
+    formId: results.formId,
+    formKind: results.formKind,
+    formTitle: results.title,
+    topicId: results.topicId,
+    topicTitle: results.topicTitle,
+    pinnedContentReleaseId: results.pinnedContentReleaseId,
+    status: results.status,
+    submittedAt: results.submittedAt,
+    gradedAt: results.gradedAt,
+    overallScore: {
+      accuracyPct: results.accuracyPct,
+      correctCount: results.correctCount,
+      totalItems: results.totalItems,
+      missedCount: results.missedCount,
+      unansweredCount: results.unansweredCount,
+      flaggedCount: results.flaggedCount,
+      elapsedSeconds: results.elapsedSeconds,
+      isPerfectScore: results.missedCount === 0,
+    },
+    masteryDelta: results.masteryDelta,
+    topicBreakdown: results.topicBreakdown,
+    taskStatementBreakdown: results.taskStatementBreakdown,
+    itemChips,
+    recommendedLessons,
+    resultsUrl: `/attempts/${encodeURIComponent(results.attemptId)}/results`,
+    topicUrl: results.topicUrl,
+    ungradedDrillsNote: isMockExam
+      ? MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE
+      : DEBRIEF_UNGRADED_DRILLS_NOTE,
+    serverBuiltNotice: DEBRIEF_SERVER_BUILT_NOTICE,
+    ...(mockSummary ? { mockSummary } : {}),
+  };
+}
+
+async function ensureAnchorDebriefSummarySurface(
+  sessionId: string,
+  debriefSummary: DebriefSummaryDTO,
+  existingSurfacesOverride?: PersistedSurfaceDTO[]
+): Promise<{ surfaces: PersistedSurfaceDTO[]; created: boolean }> {
+  const existingSurfaces =
+    existingSurfacesOverride ?? (await listProductionSurfaces(sessionId));
+  const alreadyPresent = existingSurfaces.some(
+    (s) => s.surfaceId === DEBRIEF_SUMMARY_SURFACE_ID
+  );
+  if (alreadyPresent) {
+    return { surfaces: existingSurfaces, created: false };
+  }
+
+  const hasOtherStageTabs = existingSurfaces.some((s) => s.placement === 'stage');
+  const compiled = compileDebriefSummarySurface(debriefSummary);
+  await upsertProductionSurface({
+    sessionId,
+    surfaceId: compiled.surfaceId,
+    placement: 'stage',
+    widgetKind: 'debrief_summary',
+    title: compiled.title,
+    createSurfaceMessage: compiled.createSurfaceMessage,
+    state: compiled.state,
+    activateStageTab: !hasOtherStageTabs,
+  });
+
+  const refreshedSurfaces = await listProductionSurfaces(sessionId);
+  return { surfaces: refreshedSurfaces, created: true };
+}
+
+export type StartOrResumeDebriefResult =
+  | { ok: true; context: LoadedDebriefSessionContext }
+  | {
+      ok: false;
+      status: 403 | 404 | 409;
+      error:
+        | 'attempt_not_found'
+        | 'attempt_in_progress'
+        | 'attempt_abandoned'
+        | 'outcome_not_found'
+        | 'session_not_found';
+      message: string;
+    };
+
+/**
+ * Starts or resumes the learner's single 1-to-1 Debrief session for an owned submitted
+ * (or expired) attempt:
+ * - Strictly rejects unowned, `in_progress` (409), and `abandoned` (403) attempts.
+ * - Pins the Debrief session to the attempt's `pinned_content_release_id` and
+ *   `pinned_corpus_namespace` so later Content Release switches NEVER mutate it.
+ * - Upserts the 100% server-built `DebriefSummary` anchor Stage surface (never LLM-generated).
+ * - Deterministically preloads missed items + pinned rationales + official Pinecone sources.
+ */
+export async function startOrResumeDebriefSession(params: {
+  learnerId: string;
+  attemptId: string;
+  focusItemPosition?: number | null;
+}): Promise<StartOrResumeDebriefResult> {
+  const pool = await getDbPool();
+
+  // 0. Ensure any overdue timed Mock Exam is atomically finalized before reading outcomes
+  await ensureOverdueAttemptsFinalized(params.learnerId, pool);
+
+  // 1. Validate learner ownership, attempt status, and load frozen outcomes
+  const resultsOutcome = await getAttemptResultsForLearner(
+    params.learnerId,
+    params.attemptId,
+    pool
+  );
+  if (!resultsOutcome.ok) {
+    return {
+      ok: false,
+      status: resultsOutcome.status,
+      error: resultsOutcome.error,
+      message: resultsOutcome.message,
+    };
+  }
+  const results = resultsOutcome.results;
+
+  // 2. Read the attempt's pinned_corpus_namespace
+  const attemptNsRes = await pool.query<{
+    pinned_content_release_id: string;
+    pinned_corpus_namespace: string;
+  }>(
+    `SELECT pinned_content_release_id, pinned_corpus_namespace
+       FROM attempts
+      WHERE id = $1 AND learner_id = $2
+      LIMIT 1`,
+    [results.attemptId, params.learnerId]
+  );
+  if (attemptNsRes.rows.length === 0) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'attempt_not_found',
+      message: 'Attempt not found.',
+    };
+  }
+  const { pinned_content_release_id: pinnedReleaseId, pinned_corpus_namespace: pinnedNamespace } =
+    attemptNsRes.rows[0];
+
+  // 3. Concurrency-safe 1-to-1 upsert into tutor_sessions (session_kind = 'debrief')
+  const { session, isNew } = await createOrGetPinnedDebriefSession({
+    learnerId: params.learnerId,
+    attemptId: results.attemptId,
+    pinnedContentReleaseId: pinnedReleaseId,
+    pinnedCorpusNamespace: pinnedNamespace,
+  });
+
+  return hydrateDebriefContext({
+    session,
+    isNew,
+    results,
+    focusItemPosition: params.focusItemPosition ?? null,
+  });
+}
+
+interface PrefetchedDebriefSessionData {
+  messages: StoredMessageRow[];
+  surfaces: PersistedSurfaceDTO[];
+  citations: CitationRecord[];
+  outOfScopeRules: OutOfScopeRuleSummary[];
+  activeReleasePair: ActiveReleasePairDTO | null;
+  runningTurn: TurnSummaryDTO | null;
+  latestIncompleteTurn: TurnSummaryDTO | null;
+  releaseLessons?: RawReleaseLessonRow[];
+}
+
+/**
+ * Loads an existing Debrief session strictly owned by `learnerId`.
+ * Used by `GET /api/debrief/[sessionId]` and `runProductionTutorTurn`.
+ */
+export async function loadDebriefSessionById(params: {
+  learnerId: string;
+  sessionId: string;
+  focusItemPosition?: number | null;
+  existingSession?: TutorSessionRow;
+  activeReleasePair?: ActiveReleasePairDTO | null;
+  forTutorTurn?: boolean;
+}): Promise<StartOrResumeDebriefResult> {
+  const session =
+    params.existingSession &&
+    params.existingSession.id === params.sessionId &&
+    params.existingSession.learnerId === params.learnerId
+      ? params.existingSession
+      : await getTutorSessionForLearner(params.sessionId, params.learnerId);
+  if (!session || session.sessionKind !== 'debrief' || !session.attemptId) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'session_not_found',
+      message: 'Debrief session not found.',
+    };
+  }
+
+  const pool = await getDbPool();
+  const forTutorTurn = Boolean(params.forTutorTurn);
+
+  // Warm path: session is already preloaded, so fan out attempt results + session state
+  // reads in ONE parallel round trip instead of chaining them sequentially.
+  if (session.preloadedAt) {
+    const [
+      resultsOutcome,
+      messages,
+      surfaces,
+      citations,
+      outOfScopeRules,
+      activeReleasePair,
+      runningTurn,
+      latestIncompleteTurn,
+      releaseLessons,
+    ] = await Promise.all([
+      getAttemptResultsForLearner(params.learnerId, session.attemptId, pool),
+      listTutorSessionMessages(session.id),
+      listProductionSurfaces(session.id),
+      listTutorSessionCitations(session.id),
+      loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+      params.activeReleasePair !== undefined
+        ? Promise.resolve(params.activeReleasePair)
+        : getActiveReleasePair(pool),
+      forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
+      forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
+      loadReleaseLessonsForDebrief(pool, session.pinnedContentReleaseId),
+    ]);
+
+    if (!resultsOutcome.ok) {
+      return {
+        ok: false,
+        status: resultsOutcome.status,
+        error: resultsOutcome.error,
+        message: resultsOutcome.message,
+      };
+    }
+
+    return hydrateDebriefContext({
+      session,
+      isNew: false,
+      results: resultsOutcome.results,
+      focusItemPosition: params.focusItemPosition ?? null,
+      forTutorTurn,
+      activeReleasePairOverride: params.activeReleasePair,
+      prefetched: {
+        messages,
+        surfaces,
+        citations,
+        outOfScopeRules,
+        activeReleasePair,
+        runningTurn,
+        latestIncompleteTurn,
+        releaseLessons,
+      },
+    });
+  }
+
+  const resultsOutcome = await getAttemptResultsForLearner(
+    params.learnerId,
+    session.attemptId,
+    pool
+  );
+  if (!resultsOutcome.ok) {
+    return {
+      ok: false,
+      status: resultsOutcome.status,
+      error: resultsOutcome.error,
+      message: resultsOutcome.message,
+    };
+  }
+
+  return hydrateDebriefContext({
+    session,
+    isNew: false,
+    results: resultsOutcome.results,
+    focusItemPosition: params.focusItemPosition ?? null,
+    forTutorTurn,
+    activeReleasePairOverride: params.activeReleasePair,
+  });
+}
+
+async function hydrateDebriefContext(params: {
+  session: TutorSessionRow;
+  isNew: boolean;
+  results: AttemptResultsDTO;
+  focusItemPosition: number | null;
+  forTutorTurn?: boolean;
+  activeReleasePairOverride?: ActiveReleasePairDTO | null;
+  prefetched?: PrefetchedDebriefSessionData;
+}): Promise<{ ok: true; context: LoadedDebriefSessionContext }> {
+  const { session, isNew, results, prefetched } = params;
+  const forTutorTurn = Boolean(params.forTutorTurn);
+  const pool = await getDbPool();
+
+  const normalizedFocus =
+    params.focusItemPosition !== null &&
+    Number.isInteger(params.focusItemPosition) &&
+    params.focusItemPosition >= 0 &&
+    params.focusItemPosition < results.totalItems
+      ? params.focusItemPosition
+      : null;
+
+  const needsActivePairFetch =
+    !prefetched && params.activeReleasePairOverride === undefined;
+
+  const [mockMeta, prefetchedActivePair] = await Promise.all([
+    results.formKind === 'mock_exam'
+      ? getMockResultMetadataForAttempt(
+          pool,
+          session.learnerId,
+          results.attemptId,
+          results.pinnedContentReleaseId,
+          results.formId
+        )
+      : Promise.resolve(null),
+    needsActivePairFetch
+      ? getActiveReleasePair(pool)
+      : Promise.resolve(
+          prefetched
+            ? prefetched.activeReleasePair
+            : (params.activeReleasePairOverride ?? null)
+        ),
+  ]);
+
+  const activeReleasePair = prefetchedActivePair;
+
+  const enrichedResults: AttemptResultsDTO = mockMeta
+    ? { ...results, mockMeta }
+    : results;
+
+  // Select missed / flagged / focused items via formKind strategy (bounded cluster on Mock Exams!)
+  const { items: preloadedItems, triageSummaryLines, focusedItem } =
+    selectDebriefItemsForAttempt({
+      results: enrichedResults,
+      focusItemPosition: normalizedFocus,
+      mockMeta,
+    });
+
+  let focusedScenario: DebriefFocusedScenarioDTO | null = null;
+  if (focusedItem && mockMeta) {
+    const scId =
+      focusedItem.scenarioId ??
+      mockMeta.itemScenarioByPosition[focusedItem.itemPosition] ??
+      null;
+    if (scId) {
+      const scIdx = mockMeta.scenarios.findIndex((s) => s.scenarioId === scId);
+      if (scIdx >= 0) {
+        focusedScenario = {
+          ...mockMeta.scenarios[scIdx],
+          scenarioNumber: scIdx + 1,
+        };
+      }
+    }
+  }
+
+  const canReuseReleaseLessons =
+    prefetched?.releaseLessons !== undefined &&
+    enrichedResults.pinnedContentReleaseId === session.pinnedContentReleaseId;
+
+  const recommendedLessons = await loadRecommendedLessonsForAttempt(
+    pool,
+    enrichedResults,
+    mockMeta,
+    canReuseReleaseLessons ? prefetched.releaseLessons : undefined
+  );
+
+  const debriefSummary = buildDebriefSummaryDTO(enrichedResults, recommendedLessons, {
+    mockMeta,
+    preloadedItems,
+  });
+
+  // Anchor server-built DebriefSummary surface in Stage (idempotent; never overwrites active Drill tab).
+  // On warm turns with prefetched surfaces, skip DB work completely when already present.
+  let surfaces: PersistedSurfaceDTO[];
+  if (prefetched) {
+    const hasAnchor = prefetched.surfaces.some(
+      (s) => s.surfaceId === DEBRIEF_SUMMARY_SURFACE_ID
+    );
+    if (hasAnchor) {
+      surfaces = prefetched.surfaces;
+    } else {
+      const ensured = await ensureAnchorDebriefSummarySurface(
+        session.id,
+        debriefSummary,
+        prefetched.surfaces
+      );
+      surfaces = ensured.surfaces;
+    }
+  } else {
+    const ensured = await ensureAnchorDebriefSummarySurface(session.id, debriefSummary);
+    surfaces = ensured.surfaces;
+  }
+
+  // Preload official Pinecone chunks & persist verified [n] citations on cold sessions,
+  // or when a warm session newly focuses an un-preloaded item with official source refs.
+  const needsFocusedItemCitationSync =
+    Boolean(session.preloadedAt) &&
+    Boolean(
+      focusedItem &&
+        !preloadedItems.some((p) => p.itemPosition === focusedItem.itemPosition) &&
+        focusedItem.sourceRefs.length > 0
+    );
+  const shouldRunPreload = !session.preloadedAt || needsFocusedItemCitationSync;
+
+  const preloadPineconeMs = shouldRunPreload
+    ? await ensureDebriefSessionPreloaded({
+        session,
+        preloadedItems,
+        focusedItem,
+        activeNamespace: activeReleasePair?.pineconeNamespace ?? null,
+        corpusVersionHint: activeReleasePair?.corpusVersion ?? session.pinnedCorpusNamespace,
+      })
+    : undefined;
+
+  let messages: StoredMessageRow[];
+  let citations: CitationRecord[];
+  let runningTurn: TurnSummaryDTO | null;
+  let latestIncompleteTurn: TurnSummaryDTO | null;
+  let outOfScopeRules: OutOfScopeRuleSummary[];
+
+  if (prefetched) {
+    messages = prefetched.messages;
+    citations = shouldRunPreload
+      ? await listTutorSessionCitations(session.id)
+      : prefetched.citations;
+    runningTurn = prefetched.runningTurn;
+    latestIncompleteTurn = prefetched.latestIncompleteTurn;
+    outOfScopeRules = prefetched.outOfScopeRules;
+  } else {
+    [messages, citations, runningTurn, latestIncompleteTurn, outOfScopeRules] =
+      await Promise.all([
+        listTutorSessionMessages(session.id),
+        listTutorSessionCitations(session.id),
+        forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
+        forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
+        loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+      ]);
+  }
+
+  return {
+    ok: true,
+    context: {
+      session,
+      isNew,
+      results: enrichedResults,
+      mockMeta,
+      debriefSummary,
+      preloadedItems,
+      triageSummaryLines,
+      focusItemPosition: focusedItem ? focusedItem.itemPosition : null,
+      focusedItem,
+      focusedScenario,
+      messages,
+      surfaces,
+      citations,
+      activeReleasePair,
+      outOfScopeRules,
+      runningTurn,
+      latestIncompleteTurn,
+      preloadPineconeMs,
+    },
+  };
+}
+
+export function buildDebriefSessionApiResponse(
+  context: LoadedDebriefSessionContext,
+  activeAssessmentLock: ActiveAssessmentAttemptSummary | null = null
+): DebriefSessionApiResponse {
+  const {
+    session,
+    isNew,
+    results,
+    debriefSummary,
+    surfaces,
+    messages,
+    citations,
+    focusItemPosition,
+    focusedItem,
+    focusedScenario,
+    activeReleasePair,
+    runningTurn,
+    latestIncompleteTurn,
+  } = context;
+
+  // Defense-in-depth redaction across messages and surfaces (never exposes unsubmitted ConceptCheck keys)
+  const safeMessages = messages.map((m) =>
+    redactSecretsDeep(m.message, { scrubStrings: true })
+  );
+  const safeSurfaces = surfaces.map((s) =>
+    redactSecretsDeep(s, {
+      allowGradedFeedbackSlice: s.widgetKind === 'concept_check',
+    })
+  );
+
+  const sessionMeta: DebriefSessionMetaDTO = {
+    id: session.id,
+    sessionId: session.id,
+    learnerId: session.learnerId,
+    sessionKind: 'debrief',
+    attemptId: results.attemptId,
+    formId: results.formId,
+    formKind: results.formKind,
+    pinnedContentReleaseId: session.pinnedContentReleaseId,
+    pinnedCorpusNamespace: session.pinnedCorpusNamespace,
+    activeContentReleaseId: activeReleasePair?.contentReleaseId ?? null,
+    activeCorpusNamespace: activeReleasePair?.pineconeNamespace ?? null,
+    compactionVersion: session.compactionVersion,
+    preloadedAt: session.preloadedAt,
+    isNew,
+    runningTurn,
+    latestIncompleteTurn,
+    createdAt: session.createdAt,
+    updatedAt: session.updatedAt,
+  };
+
+  return {
+    session: sessionMeta,
+    debriefSummary,
+    surfaces: safeSurfaces,
+    messages: safeMessages,
+    citations,
+    focusItemPosition,
+    focusedItem,
+    focusedScenario,
+    activeAssessmentLock,
+  };
+}

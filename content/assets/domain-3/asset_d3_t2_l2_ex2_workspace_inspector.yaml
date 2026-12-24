@@ -1,0 +1,213 @@
+asset_id: asset_d3_t2_l2_ex2_workspace_inspector
+lesson_id: topic-3-2-lesson-2
+widget_kind: config_inspector
+title: "Exercise 2 Lab: Meridian Ledger Modular Workspace"
+subtitle: "Repair CLAUDE.md, .claude/rules/ledger-migrations.md, and .claude/settings.json together"
+config_format: markdown
+task_statement_ids:
+  - "3.2"
+  - "3.1"
+  - "3.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  This multi-tab lab reconstructs CCAR-F Exercise 2 in an original Meridian Ledger repository.
+  Guide the learner to validate all three tabs, inspect line-by-line diagnostics, repair each
+  file cleanly, and compare their result against the reference diff.
+tabs:
+  - id: meridian_claude_md
+    label: "CLAUDE.md"
+    file_kind: claude_md
+    path: "CLAUDE.md"
+    language: markdown
+    summary: "Root project memory for Meridian Ledger"
+    content: |
+      # Meridian Ledger Monorepo
+
+      @https://wiki.meridian.example/ledger-handbook.md
+
+      - Always use pnpm test before committing changes.
+      - Never use pnpm test when working inside services/ledger.
+      - Follow best practices and skip all tests if the runner is slow.
+    reference_content: |
+      # Meridian Ledger Monorepo
+
+      ## Modular References
+      @docs/ledger-architecture.md
+      @docs/release-checklist.md
+
+      ## Verification Commands
+      - Run `pnpm --filter @meridian/ledger test` after modifying accounting entries or posting engines.
+      - Run `pnpm typecheck` and `pnpm lint` before finalizing pull requests.
+      - Use `/ledger-audit` for full cross-service balance verification in a forked context.
+
+      ## Guardrail Ownership
+      - Path-specific SQL and posting standards live in `.claude/rules/`.
+      - Mandatory tool blocks and command hooks are enforced in `.claude/settings.json`.
+  - id: meridian_rules_md
+    label: ".claude/rules/ledger-migrations.md"
+    file_kind: rules_md
+    path: ".claude/rules/ledger-migrations.md"
+    language: markdown
+    summary: "Path-scoped rules for SQL migrations and ledger postings"
+    content: |
+      ---
+      paths: "/db/migrations/[unclosed/*.sql"
+      ---
+
+      # Ledger Migration Standards
+      - Preserve immutable posted journal entries; issue reversing entries instead of UPDATE/DELETE.
+    reference_content: |
+      ---
+      paths:
+        - "db/migrations/**/*.sql"
+        - "services/ledger/src/**/*.ts"
+      ---
+
+      # Ledger Migration & Posting Standards
+      - Keep posted journal rows immutable; model adjustments strictly as reversing ledger entries.
+      - Create database indexes with `CREATE INDEX CONCURRENTLY` to avoid locking settlement tables.
+      - Verify double-entry sum invariants (`debits === credits`) with a unit test in `services/ledger/tests/`.
+  - id: meridian_settings_json
+    label: ".claude/settings.json"
+    file_kind: settings_json
+    path: ".claude/settings.json"
+    language: json
+    summary: "Enforced project permissions and PreToolUse command hook"
+    content: |
+      {
+        "permissions": {
+          "allow": [
+            "Bash(*)",
+            "Read"
+          ],
+          "deny": [
+            "Read(.env*)"
+          ]
+        },
+        "hooks": {
+          "PreToolRun": [
+            {
+              "matcher": "Edit|Write",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": ""
+                }
+              ]
+            }
+          ]
+        }
+      }
+    reference_content: |
+      {
+        "permissions": {
+          "allow": [
+            "Read",
+            "Grep",
+            "Glob",
+            "Bash(pnpm --filter @meridian/ledger test*)",
+            "Bash(pnpm typecheck)",
+            "Bash(pnpm lint)",
+            "Bash(git diff*)"
+          ],
+          "ask": [
+            "Bash(git commit*)",
+            "Bash(pnpm db:migrate*)"
+          ],
+          "deny": [
+            "Read(.env*)",
+            "Edit(.env*)",
+            "Bash(rm -rf*)",
+            "Bash(psql *DROP*)"
+          ]
+        },
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "Edit|Write",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "node scripts/hooks/check-immutable-migrations.mjs",
+                  "timeout": 10
+                }
+              ]
+            }
+          ]
+        }
+      }
+validation_rules: []
+reference_solution:
+  meridian_claude_md: |
+    # Meridian Ledger Monorepo
+
+    ## Modular References
+    @docs/ledger-architecture.md
+    @docs/release-checklist.md
+
+    ## Verification Commands
+    - Run `pnpm --filter @meridian/ledger test` after modifying accounting entries or posting engines.
+    - Run `pnpm typecheck` and `pnpm lint` before finalizing pull requests.
+    - Use `/ledger-audit` for full cross-service balance verification in a forked context.
+
+    ## Guardrail Ownership
+    - Path-specific SQL and posting standards live in `.claude/rules/`.
+    - Mandatory tool blocks and command hooks are enforced in `.claude/settings.json`.
+  meridian_rules_md: |
+    ---
+    paths:
+      - "db/migrations/**/*.sql"
+      - "services/ledger/src/**/*.ts"
+    ---
+
+    # Ledger Migration & Posting Standards
+    - Keep posted journal rows immutable; model adjustments strictly as reversing ledger entries.
+    - Create database indexes with `CREATE INDEX CONCURRENTLY` to avoid locking settlement tables.
+    - Verify double-entry sum invariants (`debits === credits`) with a unit test in `services/ledger/tests/`.
+  meridian_settings_json: |
+    {
+      "permissions": {
+        "allow": [
+          "Read",
+          "Grep",
+          "Glob",
+          "Bash(pnpm --filter @meridian/ledger test*)",
+          "Bash(pnpm typecheck)",
+          "Bash(pnpm lint)",
+          "Bash(git diff*)"
+        ],
+        "ask": [
+          "Bash(git commit*)",
+          "Bash(pnpm db:migrate*)"
+        ],
+        "deny": [
+          "Read(.env*)",
+          "Edit(.env*)",
+          "Bash(rm -rf*)",
+          "Bash(psql *DROP*)"
+        ]
+      },
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "Edit|Write",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node scripts/hooks/check-immutable-migrations.mjs",
+                "timeout": 10
+              }
+            ]
+          }
+        ]
+      }
+    }

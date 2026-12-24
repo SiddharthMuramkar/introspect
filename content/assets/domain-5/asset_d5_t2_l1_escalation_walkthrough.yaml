@@ -1,0 +1,113 @@
+asset_id: asset_d5_t2_l1_escalation_walkthrough
+lesson_id: topic-5-2-lesson-1
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Ambiguity Resolution, canUseTool & Policy Escalation"
+subtitle: "Decide when to clarify directly, pause via canUseTool, or escalate with a structured handoff."
+task_statement_ids:
+  - "5.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner through three progressive decision stages: disambiguating multiple matching
+  accounts, gating a high-impact billing write via canUseTool, and assembling a structured
+  escalation packet when a customer demands a policy exception beyond delegated authority.
+stages:
+  - stage_id: stage_ambiguous_target
+    title: "Stage 1: Ambiguous Cancellation Request"
+    prompt_markdown: >
+      An enterprise buyer messages: "Please cancel our plan right away." Tool lookup shows
+      three active subscriptions under their organization: `sub_prod_core` ($4,200/mo),
+      `sub_staging_addon` ($350/mo), and `sub_legacy_archive` ($120/mo). How should the
+      agent respond first?
+    context_note: "No specific subscription ID was named, and cancellation immediately halts access."
+    choices:
+      - choice_id: ask_targeted_clarification
+        label: "List the three active subscriptions and ask which specific plan to cancel"
+        summary: "Clarify directly before invoking any state-changing cancellation tool."
+        consequence_markdown: >
+          The buyer immediately confirms `sub_staging_addon` ($350/mo) and also asks for a
+          retroactive 90-day credit outside standard 30-day policy. Ambiguity is resolved cleanly
+          with zero accidental disruption to production.
+        tradeoff_note: "Costs one short user turn while completely preventing wrong-resource cancellation."
+        risk_level: low
+        next_stage_id: stage_can_use_tool_gate
+      - choice_id: cancel_most_recent
+        label: "Cancel the newest subscription (`sub_staging_addon`) automatically to save time"
+        summary: "Guess user intent without confirmation."
+        consequence_markdown: >
+          Guessing among multiple destructive targets risks terminating a live workload. Even
+          when a heuristic happens to match, unconfirmed destructive writes violate safe
+          ambiguity-resolution design.
+        tradeoff_note: "Optimizing away one clarifying turn introduces high operational blast radius."
+        risk_level: high
+        next_stage_id: stage_can_use_tool_gate
+      - choice_id: escalate_immediately_raw
+        label: "Escalate immediately to Tier-2 without asking the buyer which plan they meant"
+        summary: "Offload a routine disambiguation directly to human operations."
+        consequence_markdown: >
+          Tier-2 has to message the buyer anyway just to identify the subscription ID, adding
+          unnecessary queue delay for a question the agent could resolve directly in one turn.
+        tradeoff_note: "Over-escalating simple user-resolvable ambiguity floods human review queues."
+        risk_level: medium
+        next_stage_id: stage_can_use_tool_gate
+
+  - stage_id: stage_can_use_tool_gate
+    title: "Stage 2: High-Impact Tool Approval Gate"
+    prompt_markdown: >
+      The buyer confirmed `sub_staging_addon` cancellation and requested a $1,050 retroactive
+      credit covering 90 days (policy allows autonomous credits up to 30 days / $350). The
+      agent prepares to call `issue_account_credit`. How should the Agent SDK harness govern
+      this invocation?
+    context_note: "Standard automated authority stops at 30 days ($350); 90-day credits require manager sign-off."
+    choices:
+      - choice_id: intercept_can_use_tool
+        label: "Intercept via `canUseTool`, block autonomous credit above 30 days, and return a structured denial reason"
+        summary: "Enforce deterministic approval gating at the SDK tool boundary."
+        consequence_markdown: >
+          `canUseTool` halts the over-policy credit before execution and feeds back the exact
+          30-day authority ceiling, prompting the agent to separate the allowed cancellation from
+          the policy-exception credit escalation.
+        tradeoff_note: "Deterministic code enforcement guarantees policy exceptions never slip through."
+        risk_level: low
+        next_stage_id: stage_handoff_packet
+      - choice_id: prompt_only_warning
+        label: "Rely on a system prompt reminder telling Claude to refuse credits above 30 days"
+        summary: "Use instruction-only compliance with no runtime tool callback."
+        consequence_markdown: >
+          Under polite persistence from an enterprise buyer, prompt-only guidance occasionally
+          yields and executes the $1,050 credit without manager authorization.
+        tradeoff_note: "Probabilistic prompting cannot replace a deterministic approval boundary."
+        risk_level: high
+        next_stage_id: stage_handoff_packet
+
+  - stage_id: stage_handoff_packet
+    title: "Stage 3: Assembling the Escalation Handoff"
+    prompt_markdown: >
+      The agent must now escalate the 90-day retroactive credit exception to a billing manager.
+      Which handoff payload gives the manager everything needed to decide quickly?
+    context_note: "Good escalations eliminate redundant lookups and clearly separate completed actions from pending decisions."
+    choices:
+      - choice_id: emit_structured_packet
+        label: "Send verified org/subscription IDs, policy limit vs. $1,050 request, cancellation status, and manager decision options"
+        summary: "Deliver a concise, structured handoff packet with actionable options."
+        consequence_markdown: >
+          The billing manager sees verified IDs, exact amounts ($350 autonomous cap vs. $1,050
+          requested), confirmed cancellation state, and clear approve/partial-credit/deny options
+          in seconds without re-reading raw chat logs.
+        tradeoff_note: "Best practice: high-signal structured context minimizes human handle time."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: dump_transcript_only
+        label: "Forward the raw multi-turn transcript with a generic 'customer needs billing help' note"
+        summary: "Escalate without structured fields or verified policy gap details."
+        consequence_markdown: >
+          The manager must parse the entire thread and re-query subscription billing dates before
+          acting, slowing resolution and risking transcription errors.
+        tradeoff_note: "Unstructured transcripts push avoidable discovery work onto human operators."
+        risk_level: medium
+        next_stage_id: null

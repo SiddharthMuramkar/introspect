@@ -1,0 +1,133 @@
+asset_id: asset_d2_t3_l1_mcp_config_inspector
+lesson_id: topic-2-3-lesson-1
+widget_kind: config_inspector
+title: "MCP Server Scoping & Secret Hygiene Inspector"
+subtitle: "Repair team .mcp.json and personal ~/.claude.json server configs using safe environment variable expansion"
+config_format: json
+task_statement_ids:
+  - "2.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/architecture-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to inspect both tabs: project-scoped `.mcp.json` (version-controlled for
+  the whole team) and user-scoped `~/.claude.json` (personal cross-project tooling). Have
+  them remove hardcoded credentials in favor of `${ENV_VAR}` expansion, fix invalid `args`
+  types, and ensure every server entry defines exactly one valid transport (`command` for
+  stdio or `url` for HTTP).
+tabs:
+  - id: project_mcp_json
+    label: ".mcp.json (Project Scope)"
+    file_kind: mcp_json
+    path: ".mcp.json"
+    language: json
+    summary: "Shared repository MCP config with hardcoded token, malformed args, and missing transport"
+    content: |
+      {
+        "mcpServers": {
+          "issue-tracker": {
+            "command": "npx",
+            "args": "-y @meridian/mcp-issue-tracker",
+            "env": {
+              "TRACKER_API_TOKEN": "ghp_demoTokenForConfigLab987654"
+            }
+          },
+          "service-catalog": {
+            "headers": {
+              "Authorization": "Bearer ${CATALOG_API_TOKEN}"
+            }
+          }
+        }
+      }
+    reference_content: |
+      {
+        "mcpServers": {
+          "issue-tracker": {
+            "command": "npx",
+            "args": ["-y", "@meridian/mcp-issue-tracker"],
+            "env": {
+              "TRACKER_API_TOKEN": "${TRACKER_API_TOKEN}"
+            }
+          },
+          "service-catalog": {
+            "type": "http",
+            "url": "${CATALOG_MCP_URL:-https://catalog-mcp.internal.example/mcp}",
+            "headers": {
+              "Authorization": "Bearer ${CATALOG_API_TOKEN}"
+            }
+          }
+        }
+      }
+  - id: user_claude_mcp
+    label: "~/.claude.json (User Scope)"
+    file_kind: mcp_json
+    path: "~/.claude.json"
+    language: json
+    summary: "Personal user-scoped MCP servers with ambiguous dual transport and literal secret"
+    content: |
+      {
+        "mcpServers": {
+          "personal-scratchpad": {
+            "command": "npx",
+            "url": "https://notes-mcp.local.example/mcp",
+            "args": ["-y", "@meridian/mcp-local-notes"],
+            "env": {
+              "NOTES_API_KEY": "sk-demoPersonalKey1234567890"
+            }
+          }
+        }
+      }
+    reference_content: |
+      {
+        "mcpServers": {
+          "personal-scratchpad": {
+            "command": "npx",
+            "args": ["-y", "@meridian/mcp-local-notes"],
+            "env": {
+              "NOTES_API_KEY": "${NOTES_API_KEY}",
+              "NOTES_WORKSPACE_DIR": "${NOTES_WORKSPACE_DIR:-./notes}"
+            }
+          }
+        }
+      }
+validation_rules: []
+reference_solution:
+  project_mcp_json: |
+    {
+      "mcpServers": {
+        "issue-tracker": {
+          "command": "npx",
+          "args": ["-y", "@meridian/mcp-issue-tracker"],
+          "env": {
+            "TRACKER_API_TOKEN": "${TRACKER_API_TOKEN}"
+          }
+        },
+        "service-catalog": {
+          "type": "http",
+          "url": "${CATALOG_MCP_URL:-https://catalog-mcp.internal.example/mcp}",
+          "headers": {
+            "Authorization": "Bearer ${CATALOG_API_TOKEN}"
+          }
+        }
+      }
+    }
+  user_claude_mcp: |
+    {
+      "mcpServers": {
+        "personal-scratchpad": {
+          "command": "npx",
+          "args": ["-y", "@meridian/mcp-local-notes"],
+          "env": {
+            "NOTES_API_KEY": "${NOTES_API_KEY}",
+            "NOTES_WORKSPACE_DIR": "${NOTES_WORKSPACE_DIR:-./notes}"
+          }
+        }
+      }
+    }

@@ -1,0 +1,65 @@
+asset_id: asset_d1_t4_l2_session_arch
+lesson_id: topic-1-4-lesson-2
+widget_kind: architecture_diagram
+title: "Agent SDK Session Lifecycle: Resume, Fork & Fresh Reset"
+subtitle: "Choosing the right continuation strategy from a persisted session checkpoint"
+layout: dag_lr
+task_statement_ids:
+  - "1.7"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+tutor_notes: >
+  Compare all three branches departing from the Checkpoint node: linear resume when code is
+  unchanged, fork_session for isolated A/B exploration, and fresh session + structured summary
+  when external commits made prior tool outputs stale.
+nodes:
+  - id: init_sess
+    label: "Session Init (session_id)"
+    role: user
+    detail: "Capture session_id from init message and store with durable task checkpoint."
+  - id: checkpoint
+    label: "Shared Discovery Checkpoint"
+    role: agent
+    detail: "Codebase analyzed; architectural requirements verified."
+  - id: linear_resume
+    label: "resume: sessionId"
+    role: tool
+    detail: "Continues exact transcript when repo files remain current."
+  - id: fork_a
+    label: "fork_session: true (Branch A)"
+    role: hook
+    detail: "New session_id testing Design A without mutating primary transcript."
+  - id: fork_b
+    label: "fork_session: true (Branch B)"
+    role: hook
+    detail: "New session_id testing Design B cleanly from same checkpoint."
+  - id: fresh_reset
+    label: "Fresh Session + Handoff Summary"
+    role: policy
+    detail: "Used when upstream files drifted heavily, dropping stale tool snapshots."
+edges:
+  - from: init_sess
+    to: checkpoint
+    label: "Complete discovery turns"
+    kind: data
+  - from: checkpoint
+    to: linear_resume
+    label: "Files current -> resume in place"
+    kind: allow
+  - from: checkpoint
+    to: fork_a
+    label: "Compare approach A (isolated)"
+    kind: normalize
+  - from: checkpoint
+    to: fork_b
+    label: "Compare approach B (isolated)"
+    kind: normalize
+  - from: checkpoint
+    to: fresh_reset
+    label: "Repo drifted -> reset + summary"
+    kind: escalate

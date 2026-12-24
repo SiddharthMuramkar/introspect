@@ -1,0 +1,94 @@
+lesson_id: topic-4-2-lesson-3
+topic_id: topic-4-2
+title: "Topic 4.2 · Lesson 3: [Ex 3 A2UI Lab] Structured Extraction Schema & Validation-Retry Pipeline"
+slug: topic-4-2-lesson-3-ex3-extraction-lab
+display_order: 3
+is_lab: true
+learning_goal: >
+  Audit and repair a structured extraction tool schema with explicit nullable fields,
+  step through a bounded validation-retry state machine separating syntactic and semantic
+  failures, and diagnose flawed retry loop code before committing extracted records.
+summary: >
+  Hands-on Exercise 3 A2UI lab for Helios Freight Logistics: repair the broken
+  extract_shipment_manifest schema so absent broker identifiers accept null cleanly,
+  exercise bounded 1-retry self-repair and cross-field math checks in SimulationLab,
+  and spot an unbounded blind-retry bug.
+task_statement_ids:
+  - "4.3"
+  - "4.4"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_vision_computer_use
+    guidance: >
+      Keep Exercise 3 strictly focused on JSON Schema design, nullable fields, and
+      bounded validation-retry loops over parsed manifest text rather than raw image ingestion.
+
+widget_asset_ids:
+  - asset_d4_t2_l3_ex3_validation_sim
+  - asset_d4_t2_l3_ex3_schema_inspector
+  - asset_d4_t2_l3_ex3_check
+
+teaching_beats:
+  - beat_id: beat_1_audit_extraction_schema
+    title: "Auditing the Broken Shipment Manifest Schema"
+    target_concept: >
+      Inspecting extract_shipment_manifest.schema.json to identify structural errors
+      (wrong schema key, undeclared required field, missing array items schema) and
+      design flaws that force fabricated customs broker references when absent.
+    exam_traps:
+      - "Assuming a schema that parses as valid JSON automatically enforces Anthropic input_schema rules and nullable safety"
+    check_goal: "Learner runs validateConfig and lists every schema error and nullable gap."
+    asset_ids:
+      - asset_d4_t2_l3_ex3_schema_inspector
+
+  - beat_id: beat_2_schema_repair_verification
+    title: "Repairing Schema Contracts & Nullable Escape Hatches"
+    target_concept: >
+      Correcting input_schema structure, adding clear parameter descriptions and array
+      items definitions, and marking optional customs_broker_id as ["string", "null"] with
+      an explicit "other" incoterm option so missing data is never invented.
+    exam_traps:
+      - "Leaving customs_broker_id as a non-nullable required string and instructing Claude in prose to write 'N/A'"
+    check_goal: "Learner updates the schema to clear validateConfig with zero errors."
+    asset_ids:
+      - asset_d4_t2_l3_ex3_schema_inspector
+
+  - beat_id: beat_3_semantic_vs_syntactic_faults
+    title: "Stepping Through Schema Errors vs. Semantic Mismatches"
+    target_concept: >
+      Using the validation_retry SimulationLab to trace how a payload can pass JSON Schema
+      yet still fail a deterministic semantic check (line-item weights or charges not
+      summing to declared_total_usd).
+    exam_traps:
+      - "Treating a green JSON Schema check as proof that extracted numeric totals are internally consistent"
+    check_goal: "Learner injects both schema and semantic faults in the simulation and explains the difference."
+    asset_ids:
+      - asset_d4_t2_l3_ex3_validation_sim
+
+  - beat_id: beat_4_bounded_repair_and_fallback
+    title: "Bounded Self-Repair & Safe Fallback Verification"
+    target_concept: >
+      Observing single-attempt self-repair with targeted validator diagnostics, verifying
+      that exhausted retries emit a safe fallback preserving committed state, and spotting
+      an unbounded blind-retry loop in production TypeScript code.
+    exam_traps:
+      - "Retrying indefinitely without passing validator diagnostics or mutating committed records on failure"
+    check_goal: "Learner completes both recovery and fallback traces and solves the spot_the_bug concept check."
+    asset_ids:
+      - asset_d4_t2_l3_ex3_validation_sim
+      - asset_d4_t2_l3_ex3_check

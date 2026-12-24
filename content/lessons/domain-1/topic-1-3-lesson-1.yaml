@@ -1,0 +1,89 @@
+lesson_id: topic-1-3-lesson-1
+topic_id: topic-1-3
+title: "Topic 1.3 · Lesson 1: Programmatic Prerequisite Gates & Structured Handoffs"
+slug: topic-1-3-lesson-1-prerequisite-gates-handoffs
+display_order: 1
+is_lab: false
+learning_goal: >
+  Enforce mandatory multi-step workflow prerequisites deterministically using per-session
+  programmatic state and interactive approval callbacks, and construct complete structured
+  human escalation handoff packets.
+summary: >
+  Covers Task Statement 1.4: why prompt ordering alone fails compliance-critical workflows,
+  binding verification state strictly to individual sessions under concurrency, routing
+  interactive approvals via canUseTool, and building actionable escalation payloads.
+task_statement_ids:
+  - "1.4"
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_oauth_billing_cloud
+    guidance: >
+      Keep identity-gate instruction focused on programmatic session verification tools and
+      canUseTool approval boundaries rather than external enterprise identity protocols.
+
+widget_asset_ids:
+  - asset_d1_t3_l1_gate_arch
+  - asset_d1_t3_l1_handoff_walkthrough
+
+teaching_beats:
+  - beat_id: beat_1_deterministic_vs_probabilistic
+    title: "Why Prompt Instructions Cannot Guarantee Prerequisites"
+    target_concept: >
+      System prompt checklists improve average compliance but remain probabilistic; when a
+      prerequisite step (such as policyholder or serial-number verification) is mandatory,
+      application code or PreToolUse gates must enforce it deterministically.
+    exam_traps:
+      - "Assuming bold capitalized prompt rules eliminate skipped verification calls"
+    check_goal: "Learner traces how the session gate blocks downstream mutations prior to verification."
+    asset_ids:
+      - asset_d1_t3_l1_gate_arch
+
+  - beat_id: beat_2_session_scoped_state
+    title: "Per-Session Isolation Under Concurrency"
+    target_concept: >
+      Storing prerequisite flags inside per-session state keyed by session_id or ticket_id so
+      concurrent users sharing a Node.js or Python worker never leak verification across sessions.
+    exam_traps:
+      - "Storing isVerified in a module-level global variable or shared temp file"
+    check_goal: "Learner selects per-session state over process-wide globals in the walkthrough."
+    asset_ids:
+      - asset_d1_t3_l1_gate_arch
+      - asset_d1_t3_l1_handoff_walkthrough
+
+  - beat_id: beat_3_approval_boundaries
+    title: "Interactive Approvals with canUseTool"
+    target_concept: >
+      Using the Claude Agent SDK canUseTool callback for high-impact runtime approvals when
+      a human operator or end user must explicitly approve a sensitive tool call mid-session.
+    exam_traps:
+      - "Setting bypassPermissions globally to silence interactive approval prompts"
+    check_goal: "Learner identifies when canUseTool fits interactive mid-workflow sign-off."
+    asset_ids:
+      - asset_d1_t3_l1_gate_arch
+
+  - beat_id: beat_4_structured_handoff_packets
+    title: "Complete Structured Human Escalation Handoffs"
+    target_concept: >
+      Packaging verified identifiers, triggering policy root cause, disputed or requested
+      figures, and a concrete recommended next action into a structured handoff schema so
+      human specialists act without re-interviewing the customer.
+    exam_traps:
+      - "Forwarding only a raw chat transcript or a bare boolean escalated flag"
+    check_goal: "Learner selects the complete 4-field structured escalation payload."
+    asset_ids:
+      - asset_d1_t3_l1_handoff_walkthrough

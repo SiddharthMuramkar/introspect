@@ -1,0 +1,360 @@
+form_id: tt-1-3-end
+stable_form_id: tt-1-3-end
+form_kind: topic_test
+form_role: end_of_topic
+topic_id: topic-1-3
+title: "Topic 1.3 Test: Workflow Enforcement, SDK Hooks & Handoffs"
+slug: tt-1-3-end
+display_order: 1
+description: >
+  Unassisted end-of-topic assessment covering Task Statements 1.4 and 1.5 (programmatic
+  prerequisite gates, PreToolUse/PostToolUse hooks, payload normalization, and structured
+  human escalation handoffs).
+
+items:
+  - item_id: item_tt_d1_t3_01_v1
+    content_version: 1
+    slot_id: slot_tt_d1_t3_01
+    primary_task_statement_id: "1.5"
+    secondary_task_statement_ids:
+      - "1.4"
+    difficulty: applied
+    stem_markdown: >
+      A retail support agent exposes `process_refund(order_id, amount_usd)` through an MCP
+      server. Company policy strictly prohibits autonomous refunds above $500. During testing,
+      the agent occasionally approves $640 refunds despite an explicit system prompt rule.
+      What is the most reliable fix?
+    options:
+      - option_id: opt_k7m2p9x4
+        text_markdown: >
+          Attach a `PreToolUse` hook matched to `process_refund` that inspects `amount_usd` and
+          returns `permissionDecision: "deny"` with an escalation reason whenever `amount_usd > 500`.
+        distractor_flaw_type: null
+      - option_id: opt_r3v8n5q2
+        text_markdown: >
+          Repeat the $500 refund ceiling at both the start and end of the system prompt and add
+          three few-shot examples showing Claude refusing large refunds.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m9c4w6t8
+        text_markdown: >
+          Register a `PostToolUse` hook on `process_refund` that checks `amount_usd > 500` and
+          instructs Claude to apologize and request a chargeback.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_z2h6b8j5
+        text_markdown: >
+          Pass `policy_cap_usd: 500` inside `tool_choice` so the Claude API runtime blocks
+          high-value refund calls automatically.
+        distractor_flaw_type: invented_or_misnamed_mechanic
+    answer_key:
+      correct_option_id: opt_k7m2p9x4
+      per_option_rationales:
+        opt_k7m2p9x4: >
+          PreToolUse runs deterministically before tool execution; returning permissionDecision:
+          "deny" blocks any refund over $500 with zero reliance on model compliance.
+        opt_r3v8n5q2: >
+          Prompt repetition and few-shot examples reduce error rates but remain probabilistic and
+          cannot enforce a hard financial threshold.
+        opt_m9c4w6t8: >
+          PostToolUse runs only after process_refund has already executed and moved funds.
+        opt_z2h6b8j5: >
+          tool_choice does not support arbitrary business-rule properties such as policy_cap_usd.
+      explanation_summary: >
+        Deterministic compliance rules require PreToolUse interception returning
+        permissionDecision: "deny" prior to tool execution.
+      grading_source_refs:
+        - ref_type: section_key
+          ref_value: "agent-sdk/hooks#add-context-and-block-a-tool"
+          scope_constraint: standard
+        - ref_type: section_key
+          ref_value: "claude-code/hooks#pretooluse-decision-control"
+          scope_constraint: standard
+
+  - item_id: item_tt_d1_t3_02_v1
+    content_version: 1
+    slot_id: slot_tt_d1_t3_02
+    primary_task_statement_id: "1.4"
+    secondary_task_statement_ids:
+      - "1.5"
+    difficulty: applied
+    stem_markdown: >
+      A support workflow requires verifying customer identity via `get_customer` before calling
+      either `lookup_order` or `process_refund`. In production logs, Claude sometimes calls
+      `lookup_order` directly using an order number pasted by the customer. How should you
+      enforce the prerequisite sequence?
+    options:
+      - option_id: opt_b4x9f2d7
+        text_markdown: >
+          Track verified customer state in the runtime session when `get_customer` succeeds and
+          deny `lookup_order` and `process_refund` in a `PreToolUse` hook until verification is recorded.
+        distractor_flaw_type: null
+      - option_id: opt_n8q3l5v9
+        text_markdown: >
+          Spawn a separate orchestrator subagent per tool call and coordinate verification across
+          three independent agent sessions with a message queue.
+        distractor_flaw_type: over_engineering
+      - option_id: opt_w6j2c8p3
+        text_markdown: >
+          Number the tool descriptions `1. get_customer`, `2. lookup_order`, `3. process_refund`
+          so the model follows the numeric order in its reasoning.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_g5t7y4m1
+        text_markdown: >
+          Catch missing verification errors inside `lookup_order` and silently return an empty
+          order list so the agent stops trying.
+        distractor_flaw_type: broken_error_or_escalation_handling
+    answer_key:
+      correct_option_id: opt_b4x9f2d7
+      per_option_rationales:
+        opt_b4x9f2d7: >
+          Recording verification in programmatic runtime state and gating downstream tools via
+          PreToolUse guarantees lookup_order and process_refund cannot run before get_customer.
+        opt_n8q3l5v9: >
+          Splitting simple prerequisite checks across multiple subagents and queues adds unnecessary
+          latency and operational complexity without improving gate determinism.
+        opt_w6j2c8p3: >
+          Numbered descriptions are prompt hints and do not deterministically prevent skipping steps.
+        opt_g5t7y4m1: >
+          Returning a silent empty list hides the prerequisite failure and misleads the agent into
+          telling the customer no order exists.
+      explanation_summary: >
+        Mandatory multi-step prerequisites should be enforced programmatically via session state
+        and PreToolUse gating rather than prompt hints or silent failures.
+      grading_source_refs:
+        - ref_type: section_key
+          ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+          scope_constraint: standard
+        - ref_type: section_key
+          ref_value: "agent-sdk/hooks#how-hooks-work"
+          scope_constraint: standard
+
+  - item_id: item_tt_d1_t3_03_v1
+    content_version: 1
+    slot_id: slot_tt_d1_t3_03
+    primary_task_statement_id: "1.5"
+    secondary_task_statement_ids: []
+    difficulty: foundational
+    stem_markdown: >
+      A legacy order MCP server returns raw payloads containing Unix epoch integers
+      (`created_at: 1766448000`) and cryptic status integers (`status_code: 3`). Claude
+      frequently misinterprets the shipping date and eligibility window. Where should this
+      data transformation happen?
+    options:
+      - option_id: opt_c3p7w9k2
+        text_markdown: >
+          In a `PostToolUse` hook matched to `lookup_order` that converts Unix timestamps to
+          ISO-8601 strings and maps numeric status codes to explicit labels before Claude reads the result.
+        distractor_flaw_type: null
+      - option_id: opt_v5n2h8r6
+        text_markdown: >
+          In a `PreToolUse` hook that rewrites `created_at` and `status_code` inside the outgoing
+          tool input arguments before calling `lookup_order`.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_d9f4x2q7
+        text_markdown: >
+          In the system prompt by pasting a 40-row lookup table of status codes and asking Claude
+          to mentally compute UTC dates from Unix epochs on every turn.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_s8k6b3m5
+        text_markdown: >
+          In a dedicated compaction subagent that runs after the entire customer conversation ends
+          and rewrites historical tool logs in storage.
+        distractor_flaw_type: context_sla_or_isolation_mismatch
+    answer_key:
+      correct_option_id: opt_c3p7w9k2
+      per_option_rationales:
+        opt_c3p7w9k2: >
+          PostToolUse intercepts raw tool outputs immediately after execution, normalizing Unix
+          epochs and numeric codes deterministically before the model reasons over them.
+        opt_v5n2h8r6: >
+          PreToolUse only sees the tool request arguments; the legacy server has not returned
+          created_at or status_code yet.
+        opt_d9f4x2q7: >
+          Asking an LLM to perform Unix epoch arithmetic in natural language is error-prone and
+          wastes context tokens when deterministic code can normalize the payload once.
+        opt_s8k6b3m5: >
+          Normalizing after the conversation ends does not help the live turn make an accurate
+          refund eligibility decision within the active SLA.
+      explanation_summary: >
+        PostToolUse hooks deterministically normalize heterogeneous or cryptic tool outputs into
+        clean canonical fields before model reasoning.
+      grading_source_refs:
+        - ref_type: section_key
+          ref_value: "claude-code/hooks#posttooluse"
+          scope_constraint: standard
+        - ref_type: section_key
+          ref_value: "agent-sdk/hooks#outputs"
+          scope_constraint: standard
+
+  - item_id: item_tt_d1_t3_04_v1
+    content_version: 1
+    slot_id: slot_tt_d1_t3_04
+    primary_task_statement_id: "1.4"
+    secondary_task_statement_ids: []
+    difficulty: foundational
+    stem_markdown: >
+      When a `PreToolUse` hook blocks an over-limit refund and triggers human escalation,
+      Tier-2 specialists complain they have to re-ask customers for order details and dig
+      through raw chat logs to understand why the request was escalated. What should the
+      escalation handoff payload include?
+    options:
+      - option_id: opt_x2m8p4v6
+        text_markdown: >
+          A structured summary containing verified customer ID, order ID, root cause for the
+          policy block, requested refund amount, and a concrete recommended action.
+        distractor_flaw_type: null
+      - option_id: opt_j6r9t2w4
+        text_markdown: >
+          Only the unedited full conversation transcript so the Tier-2 specialist can read every
+          message from scratch without any agent interpretation.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_f7b3n5k8
+        text_markdown: >
+          A boolean `escalated: true` flag plus the customer's email address, leaving the specialist
+          to re-query all order and policy systems manually.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_q4w8d6c2
+        text_markdown: >
+          A multi-turn handoff debate between two critic subagents attached as an appendix to the
+          support ticket before routing it to Tier-2.
+        distractor_flaw_type: over_engineering
+    answer_key:
+      correct_option_id: opt_x2m8p4v6
+      per_option_rationales:
+        opt_x2m8p4v6: >
+          A structured handoff packet with verified identifiers, root cause, amount, and recommended
+          action lets the human specialist act immediately without duplicating discovery work.
+        opt_j6r9t2w4: >
+          Dumping raw transcripts forces specialists to manually reconstruct facts and violates
+          structured handoff design principles.
+        opt_f7b3n5k8: >
+          Sending only a boolean flag omits critical verified context (order, amount, root cause,
+          and recommended action) needed for rapid resolution.
+        opt_q4w8d6c2: >
+          Adding multi-agent debate appendices increases latency and noise without supplying the
+          concise structured fields the specialist needs.
+      explanation_summary: >
+        Effective human escalation handoffs deliver concise, structured context: verified IDs,
+        root cause, key amounts/facts, and a recommended next action.
+      grading_source_refs:
+        - ref_type: section_key
+          ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+          scope_constraint: standard
+        - ref_type: section_key
+          ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+          scope_constraint: standard
+
+  - item_id: item_tt_d1_t3_05_v1
+    content_version: 1
+    slot_id: slot_tt_d1_t3_05
+    primary_task_statement_id: "1.5"
+    secondary_task_statement_ids:
+      - "1.4"
+    difficulty: architectural
+    stem_markdown: >
+      A `PreToolUse` hook denies `process_refund` for a $640 request, returning only
+      `permissionDecision: "deny"` with an empty reason string. The agent then retries
+      `process_refund` three more times with slight formatting changes before failing.
+      How should the hook output be improved?
+    options:
+      - option_id: opt_y7k3m9n2
+        text_markdown: >
+          Include a clear `permissionDecisionReason` in `hookSpecificOutput` explaining the $500
+          autonomous cap and instructing the agent to call `escalate_to_human` with the verified details.
+        distractor_flaw_type: null
+      - option_id: opt_p5v2x8b6
+        text_markdown: >
+          Configure `permissionDecision: "retry_with_human"` in the hook response so the SDK
+          automatically spawns a human approval chat window.
+        distractor_flaw_type: invented_or_misnamed_mechanic
+      - option_id: opt_r8c6f4t2
+        text_markdown: >
+          Immediately terminate the entire agent process with a non-zero exit code on any refund
+          above $500 without sending a message to the customer.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_l2g9w5h7
+        text_markdown: >
+          Raise `max_tokens` on the model request so Claude has more room to guess why the tool
+          call was rejected.
+        distractor_flaw_type: context_sla_or_isolation_mismatch
+    answer_key:
+      correct_option_id: opt_y7k3m9n2
+      per_option_rationales:
+        opt_y7k3m9n2: >
+          Supplying an actionable permissionDecisionReason tells Claude exactly why the call was
+          blocked and what allowed fallback path (escalate_to_human) to execute next.
+        opt_p5v2x8b6: >
+          permissionDecision supports allow, deny, and ask—there is no retry_with_human value.
+        opt_r8c6f4t2: >
+          Hard-crashing the process drops the customer session and bypasses the structured human
+          escalation workflow.
+        opt_l2g9w5h7: >
+          Increasing token limits cannot supply policy facts that were omitted from the hook denial.
+      explanation_summary: >
+        Always pair PreToolUse permissionDecision: "deny" with a specific permissionDecisionReason
+        so the agent cleanly pivots to escalation instead of retrying blindly.
+      grading_source_refs:
+        - ref_type: section_key
+          ref_value: "claude-code/hooks#pretooluse-decision-control"
+          scope_constraint: standard
+        - ref_type: section_key
+          ref_value: "agent-sdk/hooks#outputs"
+          scope_constraint: standard
+
+  - item_id: item_tt_d1_t3_06_v1
+    content_version: 1
+    slot_id: slot_tt_d1_t3_06
+    primary_task_statement_id: "1.4"
+    secondary_task_statement_ids:
+      - "1.5"
+    difficulty: architectural
+    stem_markdown: >
+      An enterprise support team runs an Agent SDK service handling concurrent customer chats.
+      To enforce `get_customer` before `lookup_order`, a developer stores `isVerified = true`
+      in a single module-level global boolean. After deployment, an unverified customer receives
+      order data immediately after another customer verified. What is the root architectural defect?
+    options:
+      - option_id: opt_h9t4k2p7
+        text_markdown: >
+          Prerequisite gate state must be scoped per customer session rather than stored in
+          shared process-wide mutable state, so one learner/customer session cannot unlock tools for another.
+        distractor_flaw_type: null
+      - option_id: opt_m3b7q5x9
+        text_markdown: >
+          `PreToolUse` hooks cannot read in-memory variables and must write a marker file to
+          `/tmp/verified.lock` shared across requests.
+        distractor_flaw_type: context_sla_or_isolation_mismatch
+      - option_id: opt_w8d2v6n4
+        text_markdown: >
+          Permission rules in `settings.json` automatically isolate per-customer identity state, so
+          the hook should be removed in favor of static allow rules.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_c6f5j3r8
+        text_markdown: >
+          Move the verification check into `PostToolUse` on `lookup_order` so it only checks
+          whether the returned order belongs to the right customer after fetching.
+        distractor_flaw_type: broken_error_or_escalation_handling
+    answer_key:
+      correct_option_id: opt_h9t4k2p7
+      per_option_rationales:
+        opt_h9t4k2p7: >
+          Storing verification state in a process-global variable breaks session isolation across
+          concurrent customers; prerequisite state must be keyed strictly to the active session.
+        opt_m3b7q5x9: >
+          A shared /tmp/verified.lock file has the exact same cross-session contamination defect
+          as a process-level global boolean.
+        opt_w8d2v6n4: >
+          Static settings.json permission rules govern tool allow/deny policies, not dynamic
+          per-customer identity verification state.
+        opt_c6f5j3r8: >
+          Checking after lookup_order executes already exposed unverified customer data and fails
+          to prevent unauthorized tool invocation.
+      explanation_summary: >
+        Programmatic workflow gates must bind verification state strictly to the individual
+        session context to preserve tenant and customer isolation under concurrency.
+      grading_source_refs:
+        - ref_type: section_key
+          ref_value: "agent-sdk/permissions#how-permissions-are-evaluated"
+          scope_constraint: standard
+        - ref_type: section_key
+          ref_value: "agent-sdk/user-input#handle-tool-approval-requests"
+          scope_constraint: standard

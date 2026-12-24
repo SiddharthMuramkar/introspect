@@ -1,0 +1,89 @@
+lesson_id: topic-3-1-lesson-1
+topic_id: topic-3-1
+title: "Topic 3.1 · Lesson 1: CLAUDE.md Hierarchy, @import Modularity & Scope Precedence"
+slug: topic-3-1-lesson-1-claude-md-hierarchy
+display_order: 1
+is_lab: false
+learning_goal: >
+  Organize project, user, local, and nested subdirectory CLAUDE.md memory files cleanly,
+  modularize shared engineering standards via relative @import directives, and keep root
+  instructions concise and concrete without relying on advisory prose for hard security gates.
+summary: >
+  Covers the Claude Code memory hierarchy across ~/.claude/CLAUDE.md, repository CLAUDE.md,
+  gitignored CLAUDE.local.md, and lazy subdirectory CLAUDE.md files, plus safe @import
+  composition and how to avoid contradictory or bloated startup prompts.
+task_statement_ids:
+  - "3.1"
+v1_2_flags:
+  - "3.1"
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+
+out_of_scope_guardrails:
+  - rule_id: sec17_oauth_billing_cloud
+    guidance: >
+      Keep discussion focused on repository and developer CLAUDE.md hierarchy rather than
+      enterprise identity infrastructure or cloud provider deployment controls.
+
+widget_asset_ids:
+  - asset_d3_t1_l1_claude_md_inspector
+  - asset_d3_t1_l1_claude_md_check
+
+teaching_beats:
+  - beat_id: beat_1_memory_scopes
+    title: "User, Project, Local & Subdirectory Memory Scopes"
+    target_concept: >
+      Distinguish ~/.claude/CLAUDE.md (personal defaults across all repos), ./CLAUDE.md or
+      ./.claude/CLAUDE.md (team-shared project standards committed to git), CLAUDE.local.md
+      (personal per-repository overrides kept out of git), and nested subdirectory CLAUDE.md
+      files loaded on demand when Claude reads files in those subtrees.
+    exam_traps:
+      - "Storing shared team build commands in ~/.claude/CLAUDE.md where teammates never receive them"
+      - "Committing personal sandbox URLs or machine-specific notes into ./CLAUDE.md instead of CLAUDE.local.md"
+    check_goal: "Learner maps team conventions, personal preferences, and local repo overrides to the correct CLAUDE.md scope."
+    asset_ids:
+      - asset_d3_t1_l1_claude_md_inspector
+
+  - beat_id: beat_2_loading_and_specificity
+    title: "Startup Loading vs. Lazy Subdirectory Resolution"
+    target_concept: >
+      Claude Code loads ancestor CLAUDE.md files from the working directory upward at session
+      start, whereas child subdirectory CLAUDE.md files load only when Claude accesses files
+      inside those subdirectories, keeping unrelated context out of the initial prompt.
+    exam_traps:
+      - "Assuming child directory CLAUDE.md files are eagerly loaded at session startup before touching that directory"
+    check_goal: "Learner predicts which CLAUDE.md files are active at startup versus loaded lazily."
+    asset_ids:
+      - asset_d3_t1_l1_claude_md_check
+
+  - beat_id: beat_3_at_import_modularity
+    title: "Modularizing Memory with Relative @import Directives"
+    target_concept: >
+      Use local relative @path/to/file.md imports (for example @docs/testing-workflow.md) to
+      compose reusable team guides cleanly instead of copy-pasting hundreds of lines into root
+      CLAUDE.md; remote URLs and unsafe traversal paths are invalid in @import directives.
+    exam_traps:
+      - "Attempting to reference remote HTTP documentation with @https://... inside CLAUDE.md"
+      - "Leaving contradictory always/never directives across root CLAUDE.md and imported files"
+    check_goal: "Learner replaces invalid remote imports and contradictory rules with clean relative @import references."
+    asset_ids:
+      - asset_d3_t1_l1_claude_md_inspector
+
+  - beat_id: beat_4_actionable_vs_advisory
+    title: "Concrete Verifiable Instructions vs. Hard Security Gates"
+    target_concept: >
+      Write short, concrete commands, file locations, and coding invariants rather than vague
+      platitudes or multi-hundred-line manuals, and recognize that CLAUDE.md is advisory context
+      rather than a deterministic permission enforcement mechanism.
+    exam_traps:
+      - "Treating a bold warning in CLAUDE.md as a hard guarantee that Claude cannot execute destructive shell commands"
+    check_goal: "Learner identifies why vague rules degrade adherence and when hard policies must move to settings.json or hooks."
+    asset_ids:
+      - asset_d3_t1_l1_claude_md_inspector
+      - asset_d3_t1_l1_claude_md_check
