@@ -52,6 +52,7 @@ import {
   POST as sessionPost,
 } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
+import { POST as tutorStopPost } from '@/app/api/tutor/stop/route';
 import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { POST as assessmentStartPost } from '@/app/api/assessments/[formId]/start/route';
 import { GET as attemptGet } from '@/app/api/attempts/[attemptId]/route';
@@ -521,6 +522,159 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     expect(telem.rows[0].retry_count).toBe(1);
     expect(telem.rows[0].provider_status).toBe('ok');
     expect(telem.rows[0].completion_tokens).toBe(55);
+  });
+
+  it('retains the reservation ceiling when a stopped stream reports repeated provisional usage', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter(SAVED_CHUNKS, { namespace: NAMESPACE }));
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_t37_stopped_provisional_usage',
+      email: 'stopped-usage@example.com',
+    });
+    const headers = {
+      'Content-Type': 'application/json',
+      Origin: APP_ORIGIN,
+      Cookie: cookieHeader(token),
+    };
+    const session = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, { headers })
+    );
+    expect(session.status).toBe(200);
+    const { sessionId } = (await session.json()) as { sessionId: string };
+    setLithosAdapter({
+      apiKey: 'test-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        const repeatingUsage = Array.from({ length: 40 }, (_, index) => ({
+          id: 'chatcmpl_stopped',
+          object: 'chat.completion.chunk',
+          created: 1766448000,
+          model: LITHOSAI_MODEL_ID,
+          choices: [{
+            index: 0,
+            delta: index === 0 ? { role: 'assistant', content: 'Partial reply' } : {},
+            finish_reason: null,
+          }],
+          usage: { prompt_tokens: 100, completion_tokens: 28_000, total_tokens: 28_100 },
+        }));
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            const onAbort = () => controller.error(new DOMException('Stopped', 'AbortError'));
+            init?.signal?.addEventListener('abort', onAbort, { once: true });
+            controller.enqueue(new TextEncoder().encode(
+              repeatingUsage.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('')
+            ));
+          },
+        });
+        return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+      },
+    });
+
+    const res = await tutorPost(new Request(`${APP_ORIGIN}/api/tutor`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        sessionId,
+        logicalTurnId: 'lt_stopped_provisional_usage',
+        messages: [
+          { id: 'u_stopped_usage', role: 'user', parts: [{ type: 'text', text: 'Explain PreToolUse.' }] },
+        ],
+      }),
+    }));
+    expect(res.status).toBe(200);
+    const turnId = res.headers.get('x-introspect-turn-id');
+    expect(turnId).toBeTruthy();
+    const drain = res.text();
+    const stop = await tutorStopPost(new Request(`${APP_ORIGIN}/api/tutor/stop`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ sessionId, turnId }),
+    }));
+    expect(stop.status).toBe(200);
+    expect(await drain).toContain('Partial reply');
+
+    const reservation = await dbQuery(
+      `SELECT status, reserved_completion_tokens, actual_completion_tokens, actual_cost_microusd
+         FROM spend_reservations WHERE logical_turn_id = 'lt_stopped_provisional_usage'`
+    );
+    expect(reservation.rows).toEqual([{
+      status: 'ceiling_retained',
+      reserved_completion_tokens: 32_768,
+      actual_completion_tokens: null,
+      actual_cost_microusd: null,
+    }]);
+  });
+
+  it.each([
+    { label: 'valid', reportedCompletion: 55, expectedCompletion: 55, expectedStatus: 'settled' },
+    { label: 'outlier', reportedCompletion: 1_027_477, expectedCompletion: null, expectedStatus: 'ceiling_retained' },
+    { label: 'partial', reportedCompletion: null, expectedCompletion: null, expectedStatus: 'ceiling_retained' },
+  ])('uses only complete bounded terminal usage for a $label provider report', async ({
+    label, reportedCompletion, expectedCompletion, expectedStatus,
+  }) => {
+    setPineconeAdapter(createInMemoryPineconeAdapter(SAVED_CHUNKS, { namespace: NAMESPACE }));
+    const token = mintTestSessionToken({
+      workosUserId: `wos_t37_terminal_usage_${label}`,
+      email: `terminal-usage-${label}@example.com`,
+    });
+    const headers = {
+      'Content-Type': 'application/json',
+      Origin: APP_ORIGIN,
+      Cookie: cookieHeader(token),
+    };
+    const session = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, { headers })
+    );
+    expect(session.status).toBe(200);
+    const { sessionId } = (await session.json()) as { sessionId: string };
+
+    const event = (choices: Array<Record<string, unknown>>, completionTokens: number | null) =>
+      `data: ${JSON.stringify({
+        id: 'chatcmpl_terminal_usage',
+        object: 'chat.completion.chunk',
+        created: 1766448000,
+        model: LITHOSAI_MODEL_ID,
+        choices,
+        usage: { prompt_tokens: 200, completion_tokens: completionTokens },
+      })}\n\n`;
+    const partial = event([{
+      index: 0,
+      delta: { role: 'assistant', content: 'Verified reply [1].' },
+      finish_reason: null,
+    }], 40);
+    const terminal = event([{ index: 0, delta: {}, finish_reason: 'stop' }], reportedCompletion);
+    const duplicateTerminal = event([], reportedCompletion);
+    setLithosAdapter({
+      apiKey: 'test-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async () => new Response(partial + terminal + duplicateTerminal + 'data: [DONE]\n\n', {
+        headers: { 'content-type': 'text/event-stream' },
+      }),
+    });
+
+    const logicalTurnId = `lt_terminal_usage_${label}`;
+    const res = await tutorPost(new Request(`${APP_ORIGIN}/api/tutor`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        sessionId,
+        logicalTurnId,
+        messages: [
+          { id: logicalTurnId, role: 'user', parts: [{ type: 'text', text: 'Explain PreToolUse.' }] },
+        ],
+      }),
+    }));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('Verified reply [1].');
+    const reservation = await dbQuery(
+      `SELECT status, reserved_completion_tokens, actual_completion_tokens
+         FROM spend_reservations WHERE logical_turn_id = $1`,
+      [logicalTurnId]
+    );
+    expect(reservation.rows).toEqual([{
+      status: expectedStatus,
+      reserved_completion_tokens: 32_768,
+      actual_completion_tokens: expectedCompletion,
+    }]);
   });
 
   it('reports X-Introspect-Server-Overhead-Ms matching pre-dispatch prep while excluding upstream wait, reasoning delay, and retry backoff', async () => {

@@ -11,6 +11,7 @@ import {
   LITHOSAI_REASONING_EFFORT,
   LITHOSAI_TOOL_CHOICE,
   createTutorTurnRuntimeContext,
+  getVerifiedTutorAttemptUsage,
   runWithTutorTurnContext,
   type TutorTurnRuntimeContext,
 } from '@/lib/ai/lithosai';
@@ -575,37 +576,20 @@ export async function POST(request: Request) {
       if (settledAndLogged) return;
       settledAndLogged = true;
 
-      const inputTokens =
-        observedTurnStatus?.inputTokens ??
-        (turnCtx.usage.usageKnown ? turnCtx.usage.inputTokens : null);
-      const completionTokens =
-        observedTurnStatus?.completionTokens ??
-        (turnCtx.usage.usageKnown ? turnCtx.usage.completionTokens : null);
-      const cachedTokens =
-        observedTurnStatus?.cachedTokens ??
-        (turnCtx.usage.usageKnown ? turnCtx.usage.cachedTokens : null);
-
-      const usageKnown =
-        (observedTurnStatus !== null && observedTurnStatus.completionTokens !== null) ||
-        turnCtx.usage.usageKnown;
-
-      const costMicrousd =
-        usageKnown && inputTokens !== null && completionTokens !== null
-          ? computeLithosAttemptCostMicrousd({
-              inputTokens,
-              completionTokens,
-              cachedTokens: cachedTokens ?? 0,
-            })
-          : null;
+      const usage = getVerifiedTutorAttemptUsage(turnCtx);
+      const inputTokens = usage?.inputTokens ?? null;
+      const completionTokens = usage?.completionTokens ?? null;
+      const cachedTokens = usage?.cachedTokens ?? null;
+      const costMicrousd = usage ? computeLithosAttemptCostMicrousd(usage) : null;
 
       if (activeReservationId) {
         try {
-          if (usageKnown && completionTokens !== null && costMicrousd !== null) {
+          if (usage && costMicrousd !== null) {
             await settleSpendReservation({
               reservationId: activeReservationId,
               outcome: {
                 status: 'settled',
-                actualCompletionTokens: completionTokens,
+                actualCompletionTokens: usage.completionTokens,
                 actualCostMicrousd: costMicrousd,
               },
               pool,
@@ -613,7 +597,9 @@ export async function POST(request: Request) {
           } else if (
             finalState.abortedBeforeSend ||
             !turnCtx.providerAttempted ||
-            (turnCtx.lastHttpStatus !== null && turnCtx.lastHttpStatus >= 400)
+            (!turnCtx.usage.receivedSuccessfulResponse &&
+              turnCtx.lastHttpStatus !== null &&
+              turnCtx.lastHttpStatus >= 400)
           ) {
             await settleSpendReservation({
               reservationId: activeReservationId,
