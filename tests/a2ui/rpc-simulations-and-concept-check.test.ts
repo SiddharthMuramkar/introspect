@@ -372,6 +372,29 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
       })
     );
     expect(crossLearner.status).toBe(404);
+    expect(await crossLearner.json()).toEqual({ error: 'Session not found' });
+
+    const missingSurface = await rpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(tokenA),
+        },
+        body: JSON.stringify({
+          sessionId,
+          surfaceId: 'missing-concept-check',
+          submissionId: 'sub_missing_surface',
+          fn: 'checkConceptAnswer',
+          args: { selectedOptionId: 'A' },
+        }),
+      })
+    );
+    expect(missingSurface.status).toBe(404);
+    expect(await missingSurface.json()).toEqual({
+      error: 'Surface "missing-concept-check" not found',
+    });
 
     // 1. Submit single_choice -> correct, excludedFromMastery: true, revision 1 -> 2
     const singleRes = await rpcPost(

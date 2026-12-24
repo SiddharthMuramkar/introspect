@@ -31,7 +31,6 @@ import {
   recordSubmission,
   updateSurfaceForce,
 } from '@/lib/db/store';
-import { getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
 import {
   DEFAULT_SIMULATION_CONFIG,
   normalizeSimulationConfig,
@@ -102,68 +101,62 @@ export async function POST(request: Request) {
   const { sessionId, surfaceId, submissionId, fn, args } = parsed.data;
 
   // 1. Production `tutor_sessions` + atomic `surfaces` & `submissions` path
-  let prodSession: Awaited<ReturnType<typeof getTutorSessionForLearner>>;
   try {
-    prodSession = await getTutorSessionForLearner(sessionId, learner.learnerId);
-  } catch (err) {
-    if (isNeonOutageError(err)) {
+    const outcome = await executeAtomicSurfaceRpc({
+      sessionId,
+      learnerId: learner.learnerId,
+      surfaceId,
+      submissionId,
+      fn,
+      args,
+      startedAtMs: t0,
+      execute: (surfaceRow) =>
+        executeDeterministicRpcHandler({
+          fn,
+          surface: surfaceRow,
+          submissionId,
+          args,
+        }),
+    });
+
+    if (outcome.kind === 'ownership_unavailable') {
       return NextResponse.json(
         buildNeonOutagePayload({ operation: 'ownership_check' }),
         { status: 503, headers: { 'Retry-After': '15' } }
       );
     }
-    throw err;
-  }
-  if (prodSession) {
-    try {
-      const outcome = await executeAtomicSurfaceRpc({
-        sessionId: prodSession.id,
-        surfaceId,
-        submissionId,
-        fn,
-        args,
-        startedAtMs: t0,
-        execute: (surfaceRow) =>
-          executeDeterministicRpcHandler({
-            fn,
-            surface: surfaceRow,
-            submissionId,
-            args,
-          }),
-      });
-
-      if (outcome.kind === 'not_found') {
-        return NextResponse.json({ error: outcome.error }, { status: 404 });
-      }
-      if (outcome.kind === 'payload_mismatch') {
-        return NextResponse.json(
-          {
-            error: 'submission_payload_mismatch',
-            message: `submissionId "${submissionId}" was already committed with different RPC arguments.`,
-            submissionId,
-            surfaceId,
-          },
-          { status: 409 }
-        );
-      }
-
-      return NextResponse.json(outcome.response, { status: 200 });
-    } catch (err) {
-      if (err instanceof RpcValidationError) {
-        return NextResponse.json({ error: err.message }, { status: err.statusCode });
-      }
-      if (isNeonOutageError(err)) {
-        return NextResponse.json(
-          buildNeonOutagePayload({ operation: 'mutation' }),
-          { status: 503, headers: { 'Retry-After': '15' } }
-        );
-      }
-      console.error('[api/a2ui/rpc] production error:', normalizeRedactedErrorClass(err));
+    if (outcome.kind === 'not_found') {
+      return NextResponse.json({ error: outcome.error }, { status: 404 });
+    }
+    if (outcome.kind === 'payload_mismatch') {
       return NextResponse.json(
-        { error: 'RPC execution failed' },
-        { status: 500 }
+        {
+          error: 'submission_payload_mismatch',
+          message: `submissionId "${submissionId}" was already committed with different RPC arguments.`,
+          submissionId,
+          surfaceId,
+        },
+        { status: 409 }
       );
     }
+    if (outcome.kind !== 'session_not_found') {
+      return NextResponse.json(outcome.response, { status: 200 });
+    }
+  } catch (err) {
+    if (err instanceof RpcValidationError) {
+      return NextResponse.json({ error: err.message }, { status: err.statusCode });
+    }
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'mutation' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error('[api/a2ui/rpc] production error:', normalizeRedactedErrorClass(err));
+    return NextResponse.json(
+      { error: 'RPC execution failed' },
+      { status: 500 }
+    );
   }
 
   // 2. Legacy prototype `lesson_workspace_sessions` fallback (test/dev adapters only)

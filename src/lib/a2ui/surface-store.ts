@@ -9,6 +9,7 @@ import type {
   WidgetKind,
 } from '@/lib/contracts';
 import { dbQuery, withTransaction } from '@/lib/db/pool';
+import { isNeonOutageError } from '@/lib/limits/degradation';
 import { getServerClock } from '@/lib/testing/adapters';
 import { CCAF_CATALOG_ID } from './ccaf-catalog-shared';
 import {
@@ -509,6 +510,8 @@ export async function patchProductionSurfaceWithRevision(params: {
 // ============================================================================
 
 export type AtomicSurfaceRpcResult =
+  | { kind: 'session_not_found' }
+  | { kind: 'ownership_unavailable' }
   | { kind: 'not_found'; error: string }
   | { kind: 'payload_mismatch'; submissionId: string; surfaceId: string }
   | { kind: 'replay'; response: RpcResponse; logicalTurnId: string | null }
@@ -516,7 +519,7 @@ export type AtomicSurfaceRpcResult =
 
 /**
  * Executes a deterministic $0 checkpoint RPC atomically under a `FOR UPDATE` row lock
- * on the target surface:
+ * on the target surface after checking session ownership in the same query:
  * 1. Checks `submissions` for `(session_id, submission_id)`:
  *    - Identical `request_hash` -> replays saved `response_json` (`idempotentReplay: true`) with ZERO re-execution & ZERO revision bump.
  *    - Different `request_hash` -> rejects with `payload_mismatch` (HTTP 409).
@@ -525,6 +528,7 @@ export type AtomicSurfaceRpcResult =
  */
 export async function executeAtomicSurfaceRpc(params: {
   sessionId: string;
+  learnerId: string;
   surfaceId: string;
   submissionId: string;
   fn: RpcFn;
@@ -536,31 +540,40 @@ export async function executeAtomicSurfaceRpc(params: {
     nextState: Record<string, unknown>;
   };
 }): Promise<AtomicSurfaceRpcResult> {
-  const requestHash = computeRpcRequestHash({
-    surfaceId: params.surfaceId,
-    fn: params.fn,
-    args: params.args,
-  });
   const now = getServerClock().now();
+  let ownershipChecked = false;
 
-  return withTransaction(async (client) => {
-    // 1. Lock surface row (also guarantees ownership/existence in this session)
-    const surfaceRes = await client.query<RawSurfaceRow>(
-      `SELECT session_id, surface_id, placement, widget_kind, title,
-              public_snapshot_json, state_json, revision,
-              is_active_stage_tab, display_order, server_secrets_json,
-              created_at, updated_at
-         FROM surfaces
-        WHERE session_id = $1 AND surface_id = $2
-        FOR UPDATE`,
-      [params.sessionId, params.surfaceId]
+  return withTransaction<AtomicSurfaceRpcResult>(async (client) => {
+    // Owned sessions without the requested surface still need a distinct 404.
+    const surfaceRes = await client.query<RawSurfaceRow | { surface_id: null }>(
+      `SELECT locked_surface.*
+         FROM tutor_sessions AS owned_session
+         LEFT JOIN LATERAL (
+           SELECT session_id, surface_id, placement, widget_kind, title,
+                  public_snapshot_json, state_json, revision,
+                  is_active_stage_tab, display_order, server_secrets_json,
+                  created_at, updated_at
+             FROM surfaces
+            WHERE session_id = owned_session.id AND surface_id = $3
+            FOR UPDATE
+         ) AS locked_surface ON TRUE
+        WHERE owned_session.id = $1 AND owned_session.learner_id = $2`,
+      [params.sessionId, params.learnerId, params.surfaceId]
     );
+    ownershipChecked = true;
 
-    if (surfaceRes.rows.length === 0) {
+    const [surfaceRow] = surfaceRes.rows;
+    if (!surfaceRow) return { kind: 'session_not_found' };
+    const requestHash = computeRpcRequestHash({
+      surfaceId: params.surfaceId,
+      fn: params.fn,
+      args: params.args,
+    });
+    if (surfaceRow.surface_id === null) {
       return { kind: 'not_found', error: `Surface "${params.surfaceId}" not found` };
     }
 
-    // 2. Check existing submission receipt inside the same transaction
+    // Read separately after locking so a waiting RPC sees the prior holder's committed receipt.
     const existingSubRes = await client.query<RawSubmissionRow>(
       `SELECT session_id, submission_id, surface_id, fn, request_hash,
               response_json, resulting_revision, logical_turn_id, created_at
@@ -593,7 +606,7 @@ export async function executeAtomicSurfaceRpc(params: {
     }
 
     // 3. Execute deterministic $0 handler & validate snapshot
-    const surfaceInternal = mapInternalRow(surfaceRes.rows[0]);
+    const surfaceInternal = mapInternalRow(surfaceRow);
     const { result, nextCreateSurfaceMessage, nextState } = params.execute(surfaceInternal);
 
     const allowGradedFeedbackSlice = surfaceInternal.widgetKind === 'concept_check';
@@ -664,6 +677,11 @@ export async function executeAtomicSurfaceRpc(params: {
       kind: 'executed',
       response: responsePayload,
     };
+  }).catch((err: unknown) => {
+    if (!ownershipChecked && isNeonOutageError(err)) {
+      return { kind: 'ownership_unavailable' };
+    }
+    throw err;
   });
 }
 
