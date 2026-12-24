@@ -409,7 +409,99 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     }
   });
 
-  it('compacts model prompt above 32,768 tokens while preserving byte-identical immutable system prefix and leaving Neon messages untouched', async () => {
+  it('reserves cumulative input for grounded final prose after a tool call in a long Lesson', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS_V1, { namespace: 'ns-eng-v1' }));
+    const token = mintTestSessionToken({ workosUserId: 'wos_t28_eng_final_step' });
+    const session = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    const { sessionId } = await session.json();
+    const archive = 'Older CCA-F discussion about tool permission outcomes. '.repeat(82);
+    const oldestMarker = 'oldest_archived_context_379';
+    await dbQuery(
+      `INSERT INTO messages (session_id, seq, role, message_text)
+       SELECT $1, seq, role, jsonb_build_object(
+         'id', 'archive_' || seq, 'role', role,
+         'parts', jsonb_build_array(jsonb_build_object('type', 'text', 'text',
+           CASE WHEN seq = 1 THEN $3::text ELSE '' END || $2::text))
+       )::text
+       FROM (SELECT seq, CASE WHEN seq % 2 = 1 THEN 'user' ELSE 'assistant' END AS role
+             FROM generate_series(1, 24) AS seq) AS archive`,
+      [sessionId, archive, oldestMarker]
+    );
+
+    const payloads: Array<{ messages: Array<{ role: string; content: unknown }>; tools?: unknown[] }> = [];
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        const payload = JSON.parse(String(init?.body ?? '{}')) as typeof payloads[number];
+        payloads.push(payload);
+        if (payloads.length === 1) {
+          const oldContextStillSent = JSON.stringify(payload.messages).length > 80_000;
+          return makeToolCallSseResponse({
+            toolCallId: 'call_long_history',
+            toolName: 'search_docs',
+            args: { query: 'PreToolUse permissionDecision deny' },
+            // The long prompt reproduces the live first-step threshold even when the old
+            // local projection would allow it. A smaller first call leaves room for synthesis.
+            promptTokens: oldContextStillSent ? 34_500 : 22_000,
+            completionTokens: 300,
+          });
+        }
+        return makeTextSseResponse({
+          content: 'PreToolUse blocks the refund before it executes [1].',
+          promptTokens: 5_000,
+          completionTokens: 250,
+        });
+      },
+    });
+
+    const response = await tutorPost(new Request(`${APP_ORIGIN}/api/tutor`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: APP_ORIGIN,
+        Cookie: cookieHeader(token),
+      },
+      body: JSON.stringify({
+        sessionId,
+        logicalTurnId: 'lt_long_history',
+        messages: [{
+          id: 'msg_long_history',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Look up the exact PreToolUse permissionDecision deny behavior.' }],
+        }],
+      }),
+    }));
+    expect(response.status).toBe(200);
+    const stream = await response.text();
+    expect(stream).toContain('PreToolUse blocks the refund before it executes [1].');
+    expect(stream).toContain('"status":"completed"');
+
+    expect(payloads).toHaveLength(2);
+    expect(payloads[0].tools?.length).toBeGreaterThan(0);
+    expect(payloads[1].tools ?? []).toHaveLength(0);
+    expect(payloads[1].messages[0]).toEqual(payloads[0].messages[0]);
+    expect(payloads[1].messages.some((message) => message.role === 'tool' &&
+      JSON.stringify(message.content).includes('PreToolUse'))).toBe(true);
+
+    const turn = await dbQuery<{ status: string; input_tokens: number }>(
+      "SELECT status, input_tokens FROM turns WHERE session_id = $1 AND logical_turn_id = 'lt_long_history'",
+      [sessionId]
+    );
+    expect(turn.rows[0]).toEqual({ status: 'completed', input_tokens: 27_000 });
+    const stored = await dbQuery<{ seq: number; message_text: string }>(
+      'SELECT seq, message_text FROM messages WHERE session_id = $1 ORDER BY seq',
+      [sessionId]
+    );
+    expect(stored.rows).toHaveLength(26);
+    expect(stored.rows[0].message_text).toContain(oldestMarker);
+  });
+
+  it('compacts model prompt with headroom for final prose, preserves the immutable prefix, and leaves Neon messages untouched', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS_V1, { namespace: 'ns-eng-v1' }));
 
     const capturedSystems: string[] = [];

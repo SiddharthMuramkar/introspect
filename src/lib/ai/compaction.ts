@@ -28,6 +28,7 @@ const FORBIDDEN_REASONING_KEYS = new Set([
   'reasoningtext',
   'thinking',
 ]);
+const RECENT_DYNAMIC_CITATIONS = 24;
 
 export function stripSecretsAndReasoningDeep<T>(
   value: T,
@@ -142,6 +143,11 @@ export function estimateTokens(text: string): number {
 export function estimateMessageTokens(msg: UIMessage): number {
   const serialized = JSON.stringify(msg.parts ?? []);
   return Math.ceil(serialized.length / 4) + 12;
+}
+
+/** Budget the serialized provider payload, including punctuation and UTF-8 text. */
+export function estimateModelInputTokens(value: unknown): number {
+  return Math.ceil(Buffer.byteLength(JSON.stringify(value), 'utf8') / 3);
 }
 
 /**
@@ -273,7 +279,7 @@ function buildDynamicContextTail(params: {
 
   if (params.dynamicCitations.length > 0) {
     lines.push('dynamic_search_docs_citations:');
-    for (const c of params.dynamicCitations) {
+    for (const c of params.dynamicCitations.slice(-RECENT_DYNAMIC_CITATIONS)) {
       lines.push(
         `- [${c.index}] ${c.docTitle} — ${c.headingPath} (${c.docSlug}, version=${c.corpusVersion ?? 'active'})`
       );
@@ -800,7 +806,7 @@ function buildDebriefDynamicContextTail(params: {
 
   if (params.dynamicCitations.length > 0) {
     lines.push('dynamic_search_docs_citations:');
-    for (const c of params.dynamicCitations) {
+    for (const c of params.dynamicCitations.slice(-RECENT_DYNAMIC_CITATIONS)) {
       lines.push(
         `- [${c.index}] ${c.docTitle} — ${c.headingPath} (${c.docSlug}, version=${c.corpusVersion ?? 'active'})`
       );

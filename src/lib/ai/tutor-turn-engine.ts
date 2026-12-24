@@ -1,10 +1,13 @@
 import crypto from 'node:crypto';
 import {
+  asSchema,
   convertToModelMessages,
   createUIMessageStream,
   streamText,
   toUIMessageStream,
   tool,
+  type ModelMessage,
+  type StepResult,
   type Tool,
   type UIMessage,
   type UIMessageChunk,
@@ -95,6 +98,7 @@ import {
   buildDebriefCompactedPromptContext,
   buildDebriefImmutableSystemPrompt,
   buildLessonImmutableSystemPrompt,
+  estimateModelInputTokens,
   extractPlainTextFromMessage,
   sanitizeMessageForPersistence,
   type CompactedPromptResult,
@@ -110,6 +114,25 @@ import {
 } from './lithosai';
 
 const RESERVED_FINAL_RESPONSE_TOKENS = 2_048;
+const MIN_TOOL_STEP_COMPLETION_TOKENS = 256;
+const RESERVED_TOOL_RESULT_INPUT_TOKENS = 3_072;
+const MODEL_INPUT_FRAMING_TOKENS = 384;
+
+/** Keep the current request and complete tool exchanges when dropping older prompt history. */
+function recentTurnMessages(
+  initialMessages: readonly ModelMessage[],
+  responseMessages: readonly ModelMessage[]
+): ModelMessage[][] {
+  const latestUser = initialMessages.findLast((message) => message.role === 'user');
+  const currentRequest = latestUser ? [latestUser] : [];
+  const lastAssistantIndex = responseMessages.findLastIndex((message) => message.role === 'assistant');
+
+  return [
+    [...initialMessages, ...responseMessages],
+    [...currentRequest, ...responseMessages],
+    [...currentRequest, ...responseMessages.slice(Math.max(0, lastAssistantIndex))],
+  ];
+}
 
 const ALL_WIDGET_TOOL_NAMES = [
   'open_lesson_widget',
@@ -386,7 +409,9 @@ export async function runProductionTutorTurn(
           }),
         }));
 
-  // Build BYTE-IDENTICAL immutable initial system prompt & compact prompt ONLY if > 32,768 tokens
+  // Leave room to resend the pinned context with verified tool results for final prose.
+  // History uses a 4-char estimate; the serialized provider estimate below budgets 3 UTF-8 bytes.
+  const historyInputBudget = Math.floor(maxInputTokens * 3 / 8);
   const dynamicCitations = initialCitations.filter((c) => c.sourceStage === 'search_docs');
   let compacted: CompactedPromptResult;
 
@@ -409,7 +434,7 @@ export async function runProductionTutorTurn(
       focusedScenario: debriefContext.focusedScenario,
       dynamicCitations,
       surfaceProjections: effectiveProjections,
-      maxInputTokens,
+      maxInputTokens: historyInputBudget,
     });
   } else if (lessonLoadedContext) {
     const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
@@ -427,7 +452,7 @@ export async function runProductionTutorTurn(
       progress: lessonLoadedContext.progress,
       dynamicCitations,
       surfaceProjections: effectiveProjections,
-      maxInputTokens,
+      maxInputTokens: historyInputBudget,
     });
   } else {
     throw new Error('Failed to load session context');
@@ -451,8 +476,10 @@ export async function runProductionTutorTurn(
     }
   }
 
+  let finalResponseOnly = false;
   let currentStepIndex = 0;
   let spentCompletionTokens = 0;
+  const stepCompletionCaps: number[] = [];
   let currentCitations: CitationRecord[] = [...initialCitations];
   let accumulatedAssistantText = '';
   let finalized = false;
@@ -471,13 +498,9 @@ export async function runProductionTutorTurn(
   const { model, traceCapture } = createLithosChatModel({
     getStepMaxCompletionTokens: () => {
       const remaining = Math.max(1, TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens);
-      if (
-        currentStepIndex < TUTOR_MAX_STEPS - 1 &&
-        remaining > RESERVED_FINAL_RESPONSE_TOKENS + 256
-      ) {
-        return remaining - RESERVED_FINAL_RESPONSE_TOKENS;
-      }
-      return remaining;
+      const cap = finalResponseOnly ? remaining : Math.max(1, remaining - RESERVED_FINAL_RESPONSE_TOKENS);
+      stepCompletionCaps[currentStepIndex] = cap;
+      return cap;
     },
   });
 
@@ -1932,6 +1955,45 @@ export async function runProductionTutorTurn(
         ignoreIncompleteToolCalls: true,
       });
 
+      const toolInputTokens = new Map(await Promise.all(
+        Object.entries(tools).map(async ([name, definition]) => [
+          name,
+          estimateModelInputTokens({
+            type: 'function',
+            function: {
+              name,
+              description: definition.description,
+              parameters: await asSchema(definition.inputSchema).jsonSchema,
+            },
+          }),
+        ] as const)
+      ));
+      const systemInputTokens =
+        estimateModelInputTokens(compacted.immutableSystemPrompt) + MODEL_INPUT_FRAMING_TOKENS;
+      const stepInputEstimates: number[] = [];
+      let inputBudgetExhausted = false;
+
+      function estimatedInput(messages: ModelMessage[], activeTools: string[]): number {
+        return systemInputTokens + estimateModelInputTokens(messages) +
+          activeTools.reduce((sum, name) => sum + (toolInputTokens.get(name) ?? 0), 0);
+      }
+
+      function budgetAfter(steps: readonly StepResult<typeof tools>[]) {
+        let remaining = maxInputTokens;
+        let scale = 1;
+        let completionUsed = 0;
+        for (const [index, step] of steps.entries()) {
+          const estimate = stepInputEstimates[index];
+          const observed = step.usage.inputTokens;
+          remaining -= observed ?? estimate;
+          completionUsed += step.usage.outputTokens ?? stepCompletionCaps[index];
+          if (observed !== undefined && estimate > 0) {
+            scale = Math.max(scale, observed / estimate);
+          }
+        }
+        return { remaining, scale, completionUsed };
+      }
+
       const result = streamText({
         model,
         system: compacted.immutableSystemPrompt,
@@ -1939,33 +2001,43 @@ export async function runProductionTutorTurn(
         tools,
         toolChoice: LITHOSAI_TOOL_CHOICE,
         maxOutputTokens: TUTOR_MAX_COMPLETION_TOKENS,
-        prepareStep: ({ steps, stepNumber }) => {
+        prepareStep: ({ steps, stepNumber, responseMessages }) => {
           currentStepIndex = stepNumber;
-          spentCompletionTokens = steps.reduce(
-            (sum, s) => sum + (s.usage.outputTokens ?? 0),
-            0
-          );
-          const remaining = TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens;
-
-          // Final step (4th step, idx 3) or low completion budget -> disable tools for clean reply
-          if (stepNumber >= TUTOR_MAX_STEPS - 1 || remaining <= RESERVED_FINAL_RESPONSE_TOKENS) {
-            return { activeTools: [] as string[] };
+          const { remaining: inputRemaining, scale, completionUsed } = budgetAfter(steps);
+          spentCompletionTokens = completionUsed;
+          const candidates = recentTurnMessages(modelMessages, responseMessages);
+          const availableTools = isUnsolicitedWidgetBlocked()
+            ? lookupOnlyToolNames
+            : fullActiveToolNames;
+          const finalInputReserve =
+            (estimatedInput(candidates[candidates.length - 1], []) +
+              RESERVED_TOOL_RESULT_INPUT_TOKENS) * scale;
+          const canUseTools =
+            stepNumber < TUTOR_MAX_STEPS - 1 &&
+            TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens >=
+              RESERVED_FINAL_RESPONSE_TOKENS + MIN_TOOL_STEP_COMPLETION_TOKENS;
+          const toolMessages = canUseTools
+            ? candidates.slice(0, 2).find((messages) =>
+                estimatedInput(messages, availableTools) * scale + finalInputReserve <= inputRemaining)
+            : undefined;
+          const activeTools = toolMessages ? availableTools : [];
+          const messages = toolMessages ?? candidates.find((candidate) =>
+            estimatedInput(candidate, []) * scale <= inputRemaining);
+          if (!messages) {
+            throw new Error('Tutor prompt exceeds the available input budget');
           }
-          // Pure search_docs lookup guard: block widget tools before and after search_docs
-          if (isUnsolicitedWidgetBlocked()) {
-            return { activeTools: lookupOnlyToolNames };
-          }
-          return {
-            activeTools: fullActiveToolNames,
-          };
+          finalResponseOnly = activeTools.length === 0;
+          stepInputEstimates[stepNumber] = estimatedInput(messages, activeTools);
+          return { messages, activeTools };
         },
         stopWhen: ({ steps }) => {
           if (steps.length >= TUTOR_MAX_STEPS) return true;
-          const totalOut = steps.reduce((sum, s) => sum + (s.usage.outputTokens ?? 0), 0);
-          if (totalOut >= TUTOR_MAX_COMPLETION_TOKENS) return true;
-          const lastIn = steps[steps.length - 1]?.usage.inputTokens ?? 0;
-          if (lastIn >= TUTOR_MAX_INPUT_TOKENS) return true;
-          return false;
+          const { remaining, scale, completionUsed } = budgetAfter(steps);
+          if (completionUsed >= TUTOR_MAX_COMPLETION_TOKENS) return true;
+          const responses = steps.flatMap((step) => step.response.messages);
+          inputBudgetExhausted = !recentTurnMessages(modelMessages, responses).some((messages) =>
+            estimatedInput(messages, []) * scale <= remaining);
+          return inputBudgetExhausted;
         },
         abortSignal: turnAbort.signal,
         providerOptions: getLithosProviderOptions(),
@@ -2057,6 +2129,8 @@ export async function runProductionTutorTurn(
         let outcomeStatus: Exclude<TurnStatus, 'running'>;
         if (
           finishReason === 'length' ||
+          inputBudgetExhausted ||
+          budgetAfter(steps).remaining < 0 ||
           (completionTokens !== null && completionTokens >= TUTOR_MAX_COMPLETION_TOKENS)
         ) {
           outcomeStatus = 'incomplete_length';
