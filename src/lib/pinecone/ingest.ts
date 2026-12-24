@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { NodeHtmlMarkdown } from 'node-html-markdown';
 import {
   CURATED_CORPUS_MANIFEST,
   STAGING_CORPUS_MANIFEST,
@@ -94,6 +95,32 @@ export interface IngestCorpusOptions {
   logger?: Pick<Console, 'log' | 'warn'>;
 }
 
+const articleMarkdown = new NodeHtmlMarkdown(
+  { ignore: ['aside', 'footer', 'nav', 'svg'] },
+  {
+    'h1,h2,h3,h4': ({ node }) => {
+      const id = node.getAttribute('id');
+      return {
+        prefix: `${'#'.repeat(Number(node.tagName[1]))} `,
+        postfix: id && /^[a-z][a-z0-9_-]*$/i.test(id) ? ` {#${id}}` : '',
+        surroundingNewlines: 2,
+      };
+    },
+  }
+);
+
+function extractArticleMarkdown(html: string, sourceUrl: string): string {
+  const articles = [...html.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article\s*>/gi)];
+  if (articles.length !== 1) {
+    throw new Error(`Expected one official article body at ${sourceUrl}`);
+  }
+  const markdown = articleMarkdown.translate(articles[0][1]).trim();
+  if (!markdown) {
+    throw new Error(`Official article body is empty at ${sourceUrl}`);
+  }
+  return markdown;
+}
+
 /**
  * Default HTTP corpus fetcher for live ingestion against official Anthropic/MCP portals.
  */
@@ -106,7 +133,8 @@ export function createHttpCorpusFetcher(fetchImpl: typeof fetch = fetch): Corpus
       if (!res.ok) {
         throw new Error(`HTTP ${res.status} fetching ${entry.sourceUrl}`);
       }
-      return res.text();
+      const body = await res.text();
+      return entry.kind === 'html_article' ? extractArticleMarkdown(body, entry.sourceUrl) : body;
     },
     async fetchExamGuidePdfText(entry) {
       const res = await fetchImpl(entry.sourceUrl, {

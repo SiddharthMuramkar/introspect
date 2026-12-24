@@ -362,9 +362,9 @@
     },
     {
       "docSlug": "anthropic-articles/effective-context-engineering",
-      "sourceUrl": "https://claude.com/resources/articles/effective-context-engineering-for-ai-agents",
-      "canonicalUrl": "https://claude.com/resources/articles/effective-context-engineering-for-ai-agents",
-      "sourcePortal": "anthropic_articles",
+      "sourceUrl": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
+      "canonicalUrl": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
+      "sourcePortal": "anthropic_research",
       "sha256": "1111111111111111111111111111111111111111111111111111111111111143"
     }
   ],

@@ -25,7 +25,7 @@ export interface CuratedDocEntry {
   taskStatements: string[];
   productArea: ProductArea;
   scopeStatus: ScopeStatus;
-  kind: 'markdown' | 'exam_guide_pdf';
+  kind: 'markdown' | 'html_article' | 'exam_guide_pdf';
   /** If true, only ingest overview / non-implementation conceptual sections */
   overviewOnly?: boolean;
 }
@@ -172,8 +172,7 @@ export function detectOutOfScopeSubtree(
  * Full curated CCA-F v1.2 official corpus manifest covering:
  * - All 5 Exam Domains (d1–d5)
  * - All 30 Task Statements (1.1–5.6) in dedicated official docs
- * - All official portals: code.claude.com, platform.claude.com, modelcontextprotocol.io,
- *   www.anthropic.com/research, claude.com/resources/articles, and Exam Guide v1.2 PDF (#page=N)
+ * - Official Claude Code, Claude Platform, MCP, Anthropic Research, and Exam Guide v1.2 sources
  * - Explicit scope_status ('core', 'conceptual_only')
  * - Zero Exam Guide §9 sample questions and zero §17 out-of-scope doc subtrees.
  */
@@ -700,7 +699,7 @@ export const CURATED_CORPUS_MANIFEST: CuratedDocEntry[] = [
     taskStatements: ['1.1', '1.6', '4.6', '5.5'],
     productArea: 'agent-sdk',
     scopeStatus: 'core',
-    kind: 'markdown',
+    kind: 'html_article',
   },
   {
     docSlug: 'anthropic-research/multi-agent-research-system',
@@ -712,19 +711,19 @@ export const CURATED_CORPUS_MANIFEST: CuratedDocEntry[] = [
     taskStatements: ['1.2', '1.3', '5.3', '5.6'],
     productArea: 'agent-sdk',
     scopeStatus: 'core',
-    kind: 'markdown',
+    kind: 'html_article',
   },
   {
     docSlug: 'anthropic-articles/effective-context-engineering',
     docTitle: 'Anthropic — Effective Context Engineering for AI Agents',
-    sourceUrl: 'https://claude.com/resources/articles/effective-context-engineering-for-ai-agents',
-    canonicalUrl: 'https://claude.com/resources/articles/effective-context-engineering-for-ai-agents',
-    sourcePortal: 'anthropic_articles',
+    sourceUrl: 'https://www.anthropic.com/research/effective-context-engineering-for-ai-agents',
+    canonicalUrl: 'https://www.anthropic.com/research/effective-context-engineering-for-ai-agents',
+    sourcePortal: 'anthropic_research',
     examDomains: ['d5'],
     taskStatements: ['5.1', '5.4', '5.5'],
     productArea: 'agent-sdk',
     scopeStatus: 'core',
-    kind: 'markdown',
+    kind: 'html_article',
   },
 ];
 

@@ -9,6 +9,7 @@ import {
 import { CorpusRejectionError, type ChunkDocument } from '@/lib/pinecone/chunker';
 import { PINECONE_FILTERABLE_METADATA_FIELDS } from '@/lib/pinecone/index-schema';
 import {
+  createHttpCorpusFetcher,
   ingestCorpus,
   runCorpusIngestCli,
   type CorpusFetcher,
@@ -58,6 +59,47 @@ function createMockFetcher(overrides?: Record<string, string>): CorpusFetcher {
 }
 
 describe('Pinecone Corpus Ingestion Pipeline & CLI (deterministic transport seams)', () => {
+  it('indexes only the official research article body and preserves published heading anchors', async () => {
+    const entry = CURATED_CORPUS_MANIFEST.find(
+      (doc) => doc.docSlug === 'anthropic-articles/effective-context-engineering'
+    )!;
+    const fetcher = createHttpCorpusFetcher(async () => new Response(`
+      <nav>Global navigation marker</nav>
+      <main><article>
+        <p>${'Context budgets govern the memory available to an agent. '.repeat(8)}</p>
+        <h2 id="the-anatomy-of-effective-context">The anatomy of effective context</h2>
+        <p>${'Context quality shapes the effectiveness of an agent over multiple turns. '.repeat(8)}</p>
+        <script>Script payload marker</script>
+        <h2>Unanchored heading</h2>
+        <p>${'Agent behavior depends on the instructions and retrieved data in context. '.repeat(8)}</p>
+      </article></main>
+      <footer>Global footer marker</footer>
+    `, { headers: { 'Content-Type': 'text/html' } }));
+    const chunks: ChunkDocument[] = [];
+
+    await ingestCorpus({
+      namespace: 'research-article-test',
+      manifest: [entry],
+      fetcher,
+      transport: {
+        async upsertDocuments(documents) {
+          chunks.push(...documents);
+          return { upsertedCount: documents.length };
+        },
+      },
+    });
+
+    expect(chunks.map((chunk) => chunk.citation_url)).toEqual([
+      entry.canonicalUrl,
+      `${entry.canonicalUrl}#the-anatomy-of-effective-context`,
+      entry.canonicalUrl,
+    ]);
+    expect(chunks[1].section_key).toBe(`${entry.docSlug}#the-anatomy-of-effective-context`);
+    expect(chunks.map((chunk) => chunk.chunk_text).join('\n')).not.toMatch(
+      /Global navigation marker|Script payload marker|Global footer marker/
+    );
+  });
+
   it('ensures selective 10-field namespace metadata schema, resets when requested, batches upserts, and returns a complete report', async () => {
     const ensuredNamespaces: Array<{ name: string; schemaFields: string[] }> = [];
     let deleteAllCalled = 0;

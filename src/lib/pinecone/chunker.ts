@@ -256,6 +256,7 @@ interface ContentBlock {
 interface RawSection {
   headingPath: string;
   sectionAnchor: string;
+  explicitAnchor?: string;
   blocks: ContentBlock[];
   scopeStatusOverride?: ScopeStatus;
   pdfPage?: number;
@@ -312,6 +313,7 @@ function parseMarkdownSectionsAst(
   const sections: RawSection[] = [];
   let currentHeadingPath = docTitle;
   let currentAnchor = 'overview';
+  let currentExplicitAnchor: string | undefined;
   let currentBlocks: ContentBlock[] = [];
   const anchorCounts = new Map<string, number>();
 
@@ -320,6 +322,7 @@ function parseMarkdownSectionsAst(
       sections.push({
         headingPath: currentHeadingPath,
         sectionAnchor: currentAnchor,
+        explicitAnchor: currentExplicitAnchor,
         blocks: currentBlocks,
       });
     }
@@ -350,7 +353,8 @@ function parseMarkdownSectionsAst(
         }
         currentHeadingPath = pathParts.join(' > ');
 
-        const baseAnchor = explicitIdMatch ? explicitIdMatch[1] : slugifyAnchor(text);
+        currentExplicitAnchor = explicitIdMatch?.[1];
+        const baseAnchor = currentExplicitAnchor ?? slugifyAnchor(text);
         const count = anchorCounts.get(baseAnchor) ?? 0;
         anchorCounts.set(baseAnchor, count + 1);
         currentAnchor = count === 0 ? baseAnchor : `${baseAnchor}-${count}`;
@@ -850,10 +854,14 @@ function materializeSections(
       const contentHash = crypto.createHash('sha256').update(chunkText).digest('hex').slice(0, 16);
       const padded = String(idx).padStart(3, '0');
       const _id = `${sectionKey}#${padded}`;
-      const citationUrl =
-        entry.kind === 'exam_guide_pdf' && sec.pdfPage
-          ? `${entry.canonicalUrl}#page=${sec.pdfPage}`
-          : `${entry.canonicalUrl}#${sectionAnchor}`;
+      const citationAnchor = sec.pdfPage
+        ? `page=${sec.pdfPage}`
+        : entry.kind === 'html_article'
+          ? sec.explicitAnchor
+          : sectionAnchor;
+      const citationUrl = citationAnchor
+        ? `${entry.canonicalUrl}#${citationAnchor}`
+        : entry.canonicalUrl;
 
       if (!isApprovedCitationUrl(citationUrl)) {
         throw new CorpusRejectionError(
