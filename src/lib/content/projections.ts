@@ -44,7 +44,12 @@ export function clearImmutableReleaseCachesForTests(pool: Pool): void {
 }
 
 function isPoolInstance(db: DbQueryable): db is Pool {
-  return 'connect' in db && typeof (db as Pool).connect === 'function';
+  return (
+    'connect' in db &&
+    typeof (db as Pool).connect === 'function' &&
+    !('release' in db) &&
+    'totalCount' in db
+  );
 }
 
 function getPoolScopedMap<T>(

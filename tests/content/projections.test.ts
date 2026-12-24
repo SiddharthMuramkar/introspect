@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { runMigrations } from '@/lib/db/migrate';
 import {
   activateRelease,
@@ -286,5 +286,23 @@ describe('Explicit public read projections & secret-leakage defense-in-depth (re
     expect(() =>
       assertNoSecretFields({ widgetAssets: [{ asset: { server_only: { x: 1 } } }] }, 'leak3')
     ).toThrow(SecretLeakageError);
+  });
+
+  it('never reads or populates the Pool immutable release cache when given a transactional PoolClient', async () => {
+    const client = await pool.connect();
+    try {
+      const clientQuerySpy = vi.spyOn(client, 'query');
+      // First query on PoolClient hits Postgres directly
+      const first = await getPublicLesson(client, 'topic-1-3-lesson-3', 'rel-proj-v1');
+      expect(first?.lessonId).toBe('topic-1-3-lesson-3');
+      expect(clientQuerySpy).toHaveBeenCalledTimes(1);
+
+      // Second query on PoolClient MUST still query Postgres directly (never cached by PoolClient)
+      const second = await getPublicLesson(client, 'topic-1-3-lesson-3', 'rel-proj-v1');
+      expect(second?.lessonId).toBe('topic-1-3-lesson-3');
+      expect(clientQuerySpy).toHaveBeenCalledTimes(2);
+    } finally {
+      client.release();
+    }
   });
 });

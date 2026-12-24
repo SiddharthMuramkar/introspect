@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
+import { waitUntil } from '@vercel/functions';
 import { withAuth } from '@workos-inc/authkit-nextjs';
 import { upsertLearnerForSession } from '@/lib/db/learners';
 import {
@@ -37,15 +38,19 @@ interface JwksCacheEntry {
   clientId: string;
   fetchedAt: number;
   keysByKid: Map<string, JwkKey>;
-  publicKeysByKid: Map<string, crypto.KeyObject>;
 }
 
 const JWKS_SOFT_REFRESH_MS = 10 * 60 * 1000;
-const JWKS_TTL_MS = 60 * 60 * 1000;
+const JWKS_TTL_MS = 20 * 60 * 1000;
 const JWKS_MIN_REFRESH_INTERVAL_MS = 10 * 1000;
+const JWKS_FETCH_TIMEOUT_MS = 5 * 1000;
 
 let jwksCacheGeneration = 0;
 let jwksCache: JwksCacheEntry | null = null;
+let lastJwksRefreshAttempt: {
+  clientId: string;
+  attemptedAt: number;
+} | null = null;
 let inflightJwksRefresh: {
   clientId: string;
   promise: Promise<Map<string, JwkKey> | null>;
@@ -55,6 +60,7 @@ const parsedPublicKeyCache = new WeakMap<JwkKey, crypto.KeyObject>();
 export function clearJwksCacheForTests(): void {
   jwksCacheGeneration += 1;
   jwksCache = null;
+  lastJwksRefreshAttempt = null;
   inflightJwksRefresh = null;
 }
 
@@ -71,24 +77,33 @@ function decodeBase64UrlJson(segment: string): Record<string, unknown> | null {
   }
 }
 
-function getOrCreatePublicKey(jwk: JwkKey, cachedEntry?: JwksCacheEntry | null): crypto.KeyObject {
-  const kid = typeof jwk.kid === 'string' ? jwk.kid : null;
-  if (kid && cachedEntry) {
-    const existing = cachedEntry.publicKeysByKid.get(kid);
-    if (existing) return existing;
-  }
-  const fromWeak = parsedPublicKeyCache.get(jwk);
-  if (fromWeak) return fromWeak;
+function isValidRs256SigningJwk(jwk: JwkKey): boolean {
+  return (
+    jwk.kty === 'RSA' &&
+    (!jwk.use || jwk.use === 'sig') &&
+    (!jwk.alg || jwk.alg === 'RS256')
+  );
+}
 
-  const keyObj = crypto.createPublicKey({
-    key: jwk as crypto.JsonWebKey,
-    format: 'jwk',
-  });
-  parsedPublicKeyCache.set(jwk, keyObj);
-  if (kid && cachedEntry) {
-    cachedEntry.publicKeysByKid.set(kid, keyObj);
+function getOrCreatePublicKey(jwk: JwkKey): crypto.KeyObject | null {
+  if (!isValidRs256SigningJwk(jwk)) return null;
+
+  const fromWeak = parsedPublicKeyCache.get(jwk);
+  if (fromWeak) {
+    return fromWeak.asymmetricKeyType === 'rsa' ? fromWeak : null;
   }
-  return keyObj;
+
+  try {
+    const keyObj = crypto.createPublicKey({
+      key: jwk as crypto.JsonWebKey,
+      format: 'jwk',
+    });
+    if (keyObj.asymmetricKeyType !== 'rsa') return null;
+    parsedPublicKeyCache.set(jwk, keyObj);
+    return keyObj;
+  } catch {
+    return null;
+  }
 }
 
 function refreshWorkOsJwksFromNetwork(clientId: string): Promise<Map<string, JwkKey> | null> {
@@ -97,6 +112,11 @@ function refreshWorkOsJwksFromNetwork(clientId: string): Promise<Map<string, Jwk
   }
 
   const generation = jwksCacheGeneration;
+  lastJwksRefreshAttempt = {
+    clientId,
+    attemptedAt: getServerClock().nowMs(),
+  };
+
   const jwksUrl = `https://api.workos.com/sso/jwks/${encodeURIComponent(clientId)}`;
   const refreshPromise = (async (): Promise<Map<string, JwkKey> | null> => {
     try {
@@ -104,35 +124,39 @@ function refreshWorkOsJwksFromNetwork(clientId: string): Promise<Map<string, Jwk
         method: 'GET',
         cache: 'no-store',
         headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(JWKS_FETCH_TIMEOUT_MS),
       });
       if (!res.ok) {
         console.error(`[auth] failed to fetch WorkOS JWKS (${res.status})`);
         return jwksCache?.clientId === clientId ? jwksCache.keysByKid : null;
       }
-      const body = (await res.json()) as { keys?: JwkKey[] };
-      const map = new Map<string, JwkKey>();
-      const publicKeysByKid = new Map<string, crypto.KeyObject>();
-      for (const key of body.keys ?? []) {
-        if (key && typeof key.kid === 'string' && key.kid.length > 0) {
-          map.set(key.kid, key);
-          try {
-            const keyObj = crypto.createPublicKey({
-              key: key as crypto.JsonWebKey,
-              format: 'jwk',
-            });
-            parsedPublicKeyCache.set(key, keyObj);
-            publicKeysByKid.set(key.kid, keyObj);
-          } catch {
-            // Defer error handling to verification time if an individual JWK is malformed
-          }
-        }
+      const body = (await res.json()) as { keys?: unknown } | null;
+      if (!body || !Array.isArray(body.keys)) {
+        console.error('[auth] WorkOS JWKS response missing keys array; preserving cached keys');
+        return jwksCache?.clientId === clientId ? jwksCache.keysByKid : null;
       }
+
+      const map = new Map<string, JwkKey>();
+      for (const rawKey of body.keys) {
+        if (!rawKey || typeof rawKey !== 'object' || Array.isArray(rawKey)) continue;
+        const key = rawKey as JwkKey;
+        if (typeof key.kid !== 'string' || key.kid.length === 0) continue;
+        if (!getOrCreatePublicKey(key)) continue;
+        map.set(key.kid, key);
+      }
+
+      if (map.size === 0) {
+        console.error(
+          '[auth] WorkOS JWKS response contained 0 valid RSA signing keys; preserving cached keys'
+        );
+        return jwksCache?.clientId === clientId ? jwksCache.keysByKid : null;
+      }
+
       if (jwksCacheGeneration === generation) {
         jwksCache = {
           clientId,
           fetchedAt: getServerClock().nowMs(),
           keysByKid: map,
-          publicKeysByKid,
         };
       }
       return map;
@@ -166,6 +190,10 @@ async function fetchWorkOsJwks(
 
   const now = getServerClock().nowMs();
   const hasMatchingCache = jwksCache !== null && jwksCache.clientId === clientId;
+  const hasRecentRefreshAttempt =
+    lastJwksRefreshAttempt !== null &&
+    lastJwksRefreshAttempt.clientId === clientId &&
+    now - lastJwksRefreshAttempt.attemptedAt < JWKS_MIN_REFRESH_INTERVAL_MS;
 
   if (!forceRefresh && hasMatchingCache && jwksCache) {
     const ageMs = now - jwksCache.fetchedAt;
@@ -174,19 +202,27 @@ async function fetchWorkOsJwks(
     }
     if (ageMs < JWKS_TTL_MS) {
       // Stale-while-revalidate: serve warm cached keys immediately without blocking the turn,
-      // and refresh in the background so key updates are picked up cleanly.
-      void refreshWorkOsJwksFromNetwork(clientId);
+      // and refresh in the background (with cooldown backoff + Vercel waitUntil registration).
+      if (inflightJwksRefresh?.clientId !== clientId && !hasRecentRefreshAttempt) {
+        waitUntil(refreshWorkOsJwksFromNetwork(clientId));
+      }
       return jwksCache.keysByKid;
     }
   }
 
+  // Deduplicate concurrent callers onto an already in-flight refresh before checking cooldown.
+  if (inflightJwksRefresh && inflightJwksRefresh.clientId === clientId) {
+    return inflightJwksRefresh.promise;
+  }
+
   if (
-    forceRefresh &&
-    hasMatchingCache &&
-    jwksCache &&
-    now - jwksCache.fetchedAt < JWKS_MIN_REFRESH_INTERVAL_MS
+    hasRecentRefreshAttempt ||
+    (forceRefresh &&
+      hasMatchingCache &&
+      jwksCache &&
+      now - jwksCache.fetchedAt < JWKS_MIN_REFRESH_INTERVAL_MS)
   ) {
-    return jwksCache.keysByKid;
+    return hasMatchingCache && jwksCache ? jwksCache.keysByKid : null;
   }
 
   return refreshWorkOsJwksFromNetwork(clientId);
@@ -283,10 +319,8 @@ async function verifyBearerWorkOsJwt(token: string): Promise<VerifiedIdentity | 
   if (!jwk) return null;
 
   try {
-    const publicKey = getOrCreatePublicKey(
-      jwk,
-      jwksCache?.clientId === clientId ? jwksCache : null
-    );
+    const publicKey = getOrCreatePublicKey(jwk);
+    if (!publicKey) return null;
     const signingInput = Buffer.from(`${headerB64}.${payloadB64}`, 'utf8');
     const signature = Buffer.from(sigB64, 'base64url');
     const valid = crypto.verify('RSA-SHA256', signingInput, publicKey, signature);

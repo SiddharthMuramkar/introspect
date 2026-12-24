@@ -35,7 +35,7 @@ async function buildPool(
     pool = new Pool({
       connectionString,
       max: options.max,
-      idleTimeoutMillis: 60_000,
+      idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 10_000,
       ssl: useSsl ? { rejectUnauthorized: true } : undefined,
     });
@@ -65,7 +65,7 @@ async function buildPool(
       pool = new Pool({
         connectionString,
         max: options.max,
-        idleTimeoutMillis: 60_000,
+        idleTimeoutMillis: 10_000,
         connectionTimeoutMillis: 10_000,
         ssl: useSsl ? { rejectUnauthorized: true } : undefined,
       });
@@ -77,7 +77,7 @@ async function buildPool(
         user: decodeURIComponent(parsed.username),
         password: decodeURIComponent(parsed.password),
         max: options.max,
-        idleTimeoutMillis: 60_000,
+        idleTimeoutMillis: 10_000,
         connectionTimeoutMillis: 10_000,
         ssl: useSsl
           ? {

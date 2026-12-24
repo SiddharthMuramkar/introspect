@@ -26,6 +26,7 @@ import {
   mintTestSessionToken,
   resetAllTestAdapters,
   setServerClock,
+  setWorkOsTestAdapter,
 } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
@@ -150,7 +151,7 @@ describe('Root Cause A: WorkOS JWKS SWR cache, /api/tutor preflight precedence, 
     await db.drop();
   });
 
-  it('serves WorkOS JWKS via non-blocking SWR between 10m and 60m while preserving immediate rotation on unknown kid', async () => {
+  it('serves WorkOS JWKS via non-blocking SWR between 10m and 20m while preserving immediate rotation on unknown kid', async () => {
     clearJwksCacheForTests();
     const key1 = makeRsaKey('kid_swr_v1');
     const key2 = makeRsaKey('kid_swr_v2');
@@ -260,6 +261,158 @@ describe('Root Cause A: WorkOS JWKS SWR cache, /api/tutor preflight precedence, 
     const sixth = await resolveAuthenticatedLearner(makeAuthReq(jwt3));
     expect(sixth?.workosUserId).toBe('wos_swr_user');
     expect(fetchCount).toBe(3);
+  });
+
+  it('hardens JWKS cache against outages (cooldown backoff), empty/malformed responses, unknown-kid thundering herds, non-RSA keys, and testAdapter isolation', async () => {
+    clearJwksCacheForTests();
+    const key1 = makeRsaKey('kid_hardened_1');
+    const key2 = makeRsaKey('kid_hardened_2');
+    const adapterKey1 = makeRsaKey('kid_hardened_1'); // same kid as key1, distinct RSA keypair!
+    const ecPair = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const ecJwk = {
+      ...(ecPair.publicKey.export({ format: 'jwk' }) as Record<string, unknown>),
+      kid: 'kid_ec_bad',
+      use: 'sig',
+      alg: 'ES256',
+    };
+
+    const baseTimeMs = Date.parse('2026-12-24T14:00:00.000Z');
+    const clock = createFixedClock(baseTimeMs);
+    setServerClock(clock);
+
+    let fetchCount = 0;
+    let nextHandler: () => Promise<Response> = async () =>
+      new Response(JSON.stringify({ keys: [key1.jwk, ecJwk] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (!url.includes(`/sso/jwks/${TEST_CLIENT_ID}`)) {
+        throw new Error(`Unexpected fetch URL: ${url}`);
+      }
+      // Every JWKS fetch must carry an AbortSignal timeout
+      expect(init?.signal).toBeDefined();
+      fetchCount += 1;
+      return nextHandler();
+    }) as typeof fetch;
+
+    const makeAuthReq = (jwt: string) =>
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${jwt}` },
+      });
+
+    const jwt1 = signBearerJwt({
+      privateKey: key1.privateKey,
+      kid: key1.kid,
+      sub: 'wos_hardened_user',
+      email: 'hardened@example.com',
+      nowMs: clock.nowMs(),
+    });
+
+    // Warm cache with key1 (non-RSA ecJwk is silently filtered out)
+    const warm = await resolveAuthenticatedLearner(makeAuthReq(jwt1));
+    expect(warm?.workosUserId).toBe('wos_hardened_user');
+    expect(fetchCount).toBe(1);
+
+    // (a) 5xx outage during SWR window (+11m) preserves warm keys and enforces 10s cooldown backoff (no retry storm)
+    clock.advanceMs(11 * 60 * 1000);
+    nextHandler = async () => new Response('upstream error', { status: 503 });
+
+    const duringOutage1 = await resolveAuthenticatedLearner(makeAuthReq(jwt1));
+    expect(duringOutage1?.workosUserId).toBe('wos_hardened_user');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(fetchCount).toBe(2);
+
+    // Immediate follow-up requests within 10s cooldown must NOT trigger extra fetches
+    clock.advanceMs(2_000);
+    const duringOutage2 = await resolveAuthenticatedLearner(makeAuthReq(jwt1));
+    const duringOutage3 = await resolveAuthenticatedLearner(makeAuthReq(jwt1));
+    expect(duringOutage2?.workosUserId).toBe('wos_hardened_user');
+    expect(duringOutage3?.workosUserId).toBe('wos_hardened_user');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(fetchCount).toBe(2);
+
+    // (b) HTTP 200 with `{ keys: [] }` or `{}` MUST NOT wipe warm keys
+    clock.advanceMs(12_000);
+    nextHandler = async () =>
+      new Response(JSON.stringify({ keys: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    const afterEmptyKeys = await resolveAuthenticatedLearner(makeAuthReq(jwt1));
+    expect(afterEmptyKeys?.workosUserId).toBe('wos_hardened_user');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(fetchCount).toBe(3);
+
+    clock.advanceMs(12_000);
+    nextHandler = async () =>
+      new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    const afterMalformedObj = await resolveAuthenticatedLearner(makeAuthReq(jwt1));
+    expect(afterMalformedObj?.workosUserId).toBe('wos_hardened_user');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(fetchCount).toBe(4);
+
+    // Warm key1 is still intact after both bad 200 responses
+    const stillWarm = await resolveAuthenticatedLearner(makeAuthReq(jwt1));
+    expect(stillWarm?.workosUserId).toBe('wos_hardened_user');
+    expect(fetchCount).toBe(4);
+
+    // (c) Concurrent unknown-kid thundering herd deduplicates to 1 single refresh and ALL succeed
+    clock.advanceMs(12_000);
+    let resolveHerd!: (res: Response) => void;
+    nextHandler = () =>
+      new Promise<Response>((resolve) => {
+        resolveHerd = resolve;
+      });
+
+    const jwt2 = signBearerJwt({
+      privateKey: key2.privateKey,
+      kid: key2.kid,
+      sub: 'wos_hardened_user',
+      email: 'hardened@example.com',
+      nowMs: clock.nowMs(),
+    });
+
+    const herdPromises = Array.from({ length: 5 }, () =>
+      resolveAuthenticatedLearner(makeAuthReq(jwt2))
+    );
+    await new Promise((r) => setTimeout(r, 10));
+    expect(fetchCount).toBe(5); // Exactly 1 fetch across 5 concurrent unknown-kid callers!
+
+    resolveHerd(
+      new Response(JSON.stringify({ keys: [key1.jwk, key2.jwk] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    const herdResults = await Promise.all(herdPromises);
+    expect(herdResults.every((r) => r?.workosUserId === 'wos_hardened_user')).toBe(true);
+
+    // (d) testAdapter.jwksFetcher isolation: sharing exact same (clientId, kid) with warm jwksCache
+    //     MUST use the adapter's JWK (never poisoned by warm jwksCache entry!).
+    setWorkOsTestAdapter({
+      async jwksFetcher() {
+        return new Map([[adapterKey1.kid, adapterKey1.jwk]]);
+      },
+    });
+    const jwtFromAdapterKey = signBearerJwt({
+      privateKey: adapterKey1.privateKey,
+      kid: adapterKey1.kid,
+      sub: 'wos_adapter_isolated',
+      email: 'adapter@example.com',
+      nowMs: clock.nowMs(),
+    });
+    const adapterAuthed = await resolveAuthenticatedLearner(makeAuthReq(jwtFromAdapterKey));
+    expect(adapterAuthed?.workosUserId).toBe('wos_adapter_isolated');
+    // Old warm key1 MUST NOT verify when adapter injects a different key under the same kid
+    const oldKeyRejected = await resolveAuthenticatedLearner(makeAuthReq(jwt1));
+    expect(oldKeyRejected).toBeNull();
   });
 
   it('preserves exact HTTP status precedence (503 pause -> 403 assessment lock -> 400 invalid JSON -> 404 session not found) under parallel /api/tutor preflight', async () => {

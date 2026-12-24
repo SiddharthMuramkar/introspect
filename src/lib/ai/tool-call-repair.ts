@@ -395,12 +395,10 @@ function repairOpenConfigInspector(
 
   const droppedTabIds = new Set<string>();
   const keptRawTabs: Array<Record<string, unknown>> = [];
-  const scriptTabs: Array<Record<string, unknown>> = [];
 
   for (const item of input.tabs) {
     if (!isPlainObject(item)) continue;
     if (isNonConfigScriptTab(item)) {
-      scriptTabs.push(item);
       if (typeof item.id === 'string' && item.id.trim()) {
         droppedTabIds.add(item.id.trim());
       }
