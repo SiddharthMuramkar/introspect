@@ -109,7 +109,7 @@ function buildSse(chunks: Array<Record<string, unknown>>): Response {
   });
 }
 
-function makeTextSse(content: string | string[], reasoning?: string): Response {
+function makeTextSse(content: string | string[], reasoning?: string, promptTokens = 320): Response {
   const chunks: Array<Record<string, unknown>> = [];
   if (reasoning) {
     chunks.push({
@@ -137,13 +137,14 @@ function makeTextSse(content: string | string[], reasoning?: string): Response {
     created: 1766448000,
     model: LITHOSAI_MODEL_ID,
     choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
-    usage: { prompt_tokens: 320, completion_tokens: 70, total_tokens: 390 },
+    usage: { prompt_tokens: promptTokens, completion_tokens: 70, total_tokens: promptTokens + 70 },
   });
   return buildSse(chunks);
 }
 
 function makeToolCallsSse(
-  calls: Array<{ id: string; name: string; args: Record<string, unknown> }>
+  calls: Array<{ id: string; name: string; args: Record<string, unknown> }>,
+  promptTokens = 350
 ): Response {
   return buildSse([
     {
@@ -173,7 +174,7 @@ function makeToolCallsSse(
       created: 1766448000,
       model: LITHOSAI_MODEL_ID,
       choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }],
-      usage: { prompt_tokens: 350, completion_tokens: 140, total_tokens: 490 },
+      usage: { prompt_tokens: promptTokens, completion_tokens: 140, total_tokens: promptTokens + 140 },
     },
   ]);
 }
@@ -1246,6 +1247,139 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
       })
     );
     expect(unlockedOpen.status).toBe(200);
+  });
+
+  it('uses one verified lookup, the requested Drill, and grounded prose within the live cumulative input budget', async () => {
+    const token = mintTestSessionToken({ workosUserId: 'wos_t34_budgeted_drill' });
+    const attempt = await startAttempt(token);
+    await submitAttempt(token, attempt.attemptId);
+
+    const pinecone = createInMemoryPineconeAdapter(V1_OFFICIAL_CHUNKS, { namespace: NAMESPACE_V1 });
+    const requestedSymbols: Array<string[] | undefined> = [];
+    setPineconeAdapter({
+      ...pinecone,
+      searchDocs: async (params) => {
+        requestedSymbols.push(params.symbols);
+        const result = await pinecone.searchDocs(params);
+        return {
+          ...result,
+          chunks: V1_OFFICIAL_CHUNKS.flatMap((chunk) =>
+            Array.from({ length: 4 }, (_, chunkIndex) => ({
+              ...chunk,
+              id: chunk.id + '_' + chunkIndex,
+              chunkIndex,
+              chunkCount: 4,
+              chunkText: chunk.chunkText + ' Verified tool policy detail.'.repeat(15) + ' SEARCH_EXCERPT_END',
+            }))
+          ),
+        };
+      },
+    });
+
+    const debriefResponse = await debriefPost(new Request(`${APP_ORIGIN}/api/debrief`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieHeader(token),
+        Origin: APP_ORIGIN,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ attemptId: attempt.attemptId }),
+    }));
+    expect(debriefResponse.status).toBe(200);
+    const debrief = (await debriefResponse.json()) as DebriefSessionApiResponse;
+    const sessionId = debrief.session.id;
+    await dbQuery(
+      `INSERT INTO messages (session_id, seq, role, message_text)
+       SELECT $1, seq, role, jsonb_build_object(
+         'id', 'archive_' || seq, 'role', role,
+         'parts', jsonb_build_array(jsonb_build_object('type', 'text', 'text', $2::text))
+       )::text
+       FROM (SELECT seq, CASE WHEN seq % 2 = 1 THEN 'user' ELSE 'assistant' END AS role
+             FROM generate_series(1, 16) AS seq) AS archive`,
+      [sessionId, 'Archived discussion about enforcing tool guardrails and retry trade-offs. '.repeat(40)]
+    );
+
+    const payloads: Array<{
+      model: string;
+      reasoning_effort: string;
+      tool_choice: string;
+      messages: Array<{ role: string; content: unknown }>;
+      tools?: Array<{ function: { name: string } }>;
+    }> = [];
+    setLithosAdapter({
+      apiKey: 'test-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        const payload = JSON.parse(String(init?.body ?? '{}')) as typeof payloads[number];
+        payloads.push(payload);
+        if (payloads.length === 1) {
+          return makeToolCallsSse([
+            { id: 'budget_search', name: 'search_docs', args: { query: 'PreToolUse hooks', symbols: 'PreToolUse' } },
+            { id: 'redundant_search', name: 'search_docs', args: { query: 'PreToolUse hooks', symbols: ['PreToolUse'] } },
+          ], 12_450);
+        }
+        if (payloads.length === 2 && payload.tools?.some((tool) => tool.function.name === 'open_concept_check')) {
+          return makeToolCallsSse([{
+            id: 'budget_drill',
+            name: 'open_concept_check',
+            args: {
+              checkId: 'budget_drill_guardrail',
+              prompt: 'Which hook intercepts a tool before it runs?',
+              options: [{ id: 'a', label: 'PreToolUse' }, { id: 'b', label: 'PostToolUse' }],
+              answerKey: 'a',
+              rationale: 'BUDGET_DRILL_SERVER_ONLY_RATIONALE',
+              citationIndices: [1],
+            },
+          }], 8_610);
+        }
+        return makeTextSse('Try the ungraded check about hook ordering [1].', undefined, 8_420);
+      },
+    });
+
+    const response = await tutorPost(new Request(`${APP_ORIGIN}/api/tutor`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieHeader(token),
+        Origin: APP_ORIGIN,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        sessionId,
+        logicalTurnId: 'lt_budgeted_drill',
+        messages: [{
+          id: 'msg_budgeted_drill',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Start an ungraded remedial ConceptCheck on PreToolUse and PostToolUse.' }],
+        }],
+      }),
+    }));
+    expect(response.status).toBe(200);
+    const stream = await response.text();
+    expect(requestedSymbols).toEqual([['PreToolUse']]);
+    expect(payloads.map(({ tools }) => tools?.map((tool) => tool.function.name) ?? [])).toEqual([
+      ['search_docs', 'open_concept_check'],
+      ['open_concept_check'],
+      [],
+    ]);
+    for (const payload of payloads) {
+      expect(payload.model).toBe(LITHOSAI_MODEL_ID);
+      expect(payload.reasoning_effort).toBe('max');
+      expect(payload.tool_choice).toBe('auto');
+      expect(payload.messages[0]).toEqual(payloads[0].messages[0]);
+    }
+    const finalPrompt = JSON.stringify(payloads[2].messages.slice(1));
+    expect(finalPrompt).toContain('[1]');
+    expect(finalPrompt).toContain('hookSpecificOutput');
+    expect(finalPrompt).not.toContain('SEARCH_EXCERPT_END');
+    expect(stream).toContain('"widgetKind":"concept_check"');
+    expect(stream).toContain('Try the ungraded check about hook ordering [1].');
+    expect(stream).toContain('"status":"completed"');
+    expect(stream).not.toContain('BUDGET_DRILL_SERVER_ONLY_RATIONALE');
+    const turn = await dbQuery<{ status: string; input_tokens: number }>(
+      "SELECT status, input_tokens FROM turns WHERE session_id = $1 AND logical_turn_id = 'lt_budgeted_drill'",
+      [sessionId]
+    );
+    expect(turn.rows[0]).toEqual({ status: 'completed', input_tokens: 29_480 });
   });
 
   it('protects server-built DebriefSummary from non-allowlisted patch_widget mutations, blocks unsolicited widgets on pure search_docs lookup, supports non-duplicating incomplete-length retry, and pins first-time post-cutover Debriefs to v1', async () => {

@@ -115,8 +115,26 @@ import {
 
 const RESERVED_FINAL_RESPONSE_TOKENS = 2_048;
 const MIN_TOOL_STEP_COMPLETION_TOKENS = 256;
-const RESERVED_TOOL_RESULT_INPUT_TOKENS = 3_072;
+const RESERVED_DEBRIEF_LOADER_INPUT_TOKENS = 3_072;
+const RESERVED_SEARCH_RESULT_INPUT_TOKENS = 1_024;
+const RESERVED_WIDGET_RESULT_INPUT_TOKENS = 384;
+const MAX_MODEL_SEARCH_HITS = 4;
+const MAX_MODEL_SEARCH_SNIPPET = 420;
 const MODEL_INPUT_FRAMING_TOKENS = 384;
+
+function modelSearchEvidence(hits: Array<{
+  handle: string;
+  headingPath: string;
+  scopeStatus: string;
+  snippet: string;
+}>) {
+  return hits.slice(0, MAX_MODEL_SEARCH_HITS).map((hit) => ({
+    handle: hit.handle,
+    heading: hit.headingPath.slice(0, 140),
+    scopeStatus: hit.scopeStatus,
+    excerpt: hit.snippet.slice(0, MAX_MODEL_SEARCH_SNIPPET),
+  }));
+}
 
 /** Keep the current request and complete tool exchanges when dropping older prompt history. */
 function recentTurnMessages(
@@ -201,25 +219,48 @@ export function unregisterActiveTurnAbort(turnId: string): void {
   getActiveTurnRegistry().delete(turnId);
 }
 
+const NAMED_WIDGET_TARGETS = [
+  ['config_inspector', /\b(?:config ?inspectors?|inspectors?)\b/],
+  ['architecture_diagram', /\b(?:(?:architecture |sequence )?diagrams?)\b/],
+  ['simulation_lab', /\b(?:simulation(?: ?labs?)?|labs?|simulators?)\b/],
+  ['scenario_walkthrough', /\b(?:scenario ?walkthroughs?|walkthroughs?)\b/],
+  ['concept_check', /\bconcept ?checks?\b/],
+] as const;
+
 const WIDGET_REQUEST_TARGET = String.raw`(?:widgets?|simulation(?: ?labs?)?|labs?|config ?inspectors?|inspectors?|architecture ?diagrams?|sequence ?diagrams?|diagrams?|scenario ?walkthroughs?|walkthroughs?|concept ?checks?|(?:interactive )?exercises?|quiz(?:zes)?|drills?|practice (?:checks?|questions?)|stage)`;
 const WIDGET_REQUEST_MODIFIER = '(?:me|us|my|our|an?|the|one|another|this|that|inline|interactive|ungraded|remedial|final|short|brief|new|quick|simple|sample|practice|focused|small|stage)';
 const AFFIRMATIVE_WIDGET_REQUEST = new RegExp(
-  String.raw`\b(?:open|show|create|build|render|display|draw|start|give|launch|make|generate|add|use|want|need)(?:\s+${WIDGET_REQUEST_MODIFIER}){0,8}\s+${WIDGET_REQUEST_TARGET}\b|\b(?:quiz me|test me|spot the bug)\b|^\s*(?:please )?${WIDGET_REQUEST_TARGET}(?: please)?[.!]?\s*$`
+  String.raw`\b(?:open|show|create|build|render|display|draw|start|give|launch|make|generate|add|use|want|need)(?:\s+${WIDGET_REQUEST_MODIFIER}){0,8}\s+(${WIDGET_REQUEST_TARGET})\b|\b(?:quiz me|test me|spot the bug)\b|^\s*(?:please )?(${WIDGET_REQUEST_TARGET})(?: please)?[.!]?\s*$`
 );
 const NEGATED_WIDGET_REQUEST = new RegExp(
   String.raw`\b(?:without|do not|don['’]t|never|avoid|skip|no)\s+(?:(?:open(?:ing)?|show(?:ing)?|creat(?:e|ing)|us(?:e|ing)|add(?:ing)?|render(?:ing)?|display(?:ing)?)\s+)?(?:(?:an?|the|any|new|inline|interactive|stage)\s+){0,4}${WIDGET_REQUEST_TARGET}\b`,
   'g'
 );
 
-function widgetIntentForTurn(userText: string, hasWidgetEvent: boolean): 'requested' | 'blocked' | 'unspecified' {
+function widgetIntentForTurn(userText: string, hasWidgetEvent: boolean): {
+  intent: 'requested' | 'blocked' | 'unspecified';
+  namedKind?: WidgetKind;
+} {
   const normalized = userText
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_-]/g, ' ')
     .toLowerCase();
   const withoutNegations = normalized.replace(NEGATED_WIDGET_REQUEST, '');
-  if (AFFIRMATIVE_WIDGET_REQUEST.test(withoutNegations)) return 'requested';
-  if (withoutNegations !== normalized) return 'blocked';
-  return hasWidgetEvent ? 'requested' : 'unspecified';
+  const request = withoutNegations.match(AFFIRMATIVE_WIDGET_REQUEST);
+  if (request) {
+    // Leave multi-widget and general Drill requests to the ordinary tool planner.
+    const namedTargets = NAMED_WIDGET_TARGETS.filter(([, target]) => target.test(withoutNegations));
+    const [namedKind, target] = namedTargets[0] ?? [];
+    const directRequest = request[1] ?? request[2] ?? '';
+    return {
+      intent: 'requested',
+      namedKind: !hasWidgetEvent && namedTargets.length === 1 && target?.test(directRequest)
+        ? namedKind
+        : undefined,
+    };
+  }
+  if (withoutNegations !== normalized) return { intent: 'blocked' };
+  return { intent: hasWidgetEvent ? 'requested' : 'unspecified' };
 }
 
 /**
@@ -396,7 +437,7 @@ export async function runProductionTutorTurn(
   const hasInteractiveWidgetEvent = Boolean(
     requestBody.widgetEvent && requestBody.widgetEvent.name !== 'focus_debrief_item'
   );
-  const widgetIntent = widgetIntentForTurn(
+  const { intent: widgetIntent, namedKind: requestedWidgetKind } = widgetIntentForTurn(
     latestUserText,
     hasInteractiveWidgetEvent
   );
@@ -497,6 +538,9 @@ export async function runProductionTutorTurn(
   const redactionState = createSseRedactionState();
   const widgetFailuresByKind = new Map<WidgetKind, number>();
   let searchDocsCalledThisTurn = false;
+  let searchInProgress = false;
+  let searchAttempts = 0;
+  let verifiedSearchEvidence: ReturnType<typeof modelSearchEvidence> = [];
   let inlineConceptChecksThisTurn = 0;
   const emittedA2uiForMessage: DataA2uiPayload[] = [];
   const emittedFallbacksForMessage: DataWidgetFallbackPayload[] = [];
@@ -603,6 +647,7 @@ export async function runProductionTutorTurn(
   const stream = createUIMessageStream<TutorUIMessage>({
     originalMessages: originalUiMessages,
     execute: async ({ writer }) => {
+      const openedWidgetKinds = new Set<WidgetKind>();
       const emitValidatedA2ui = (payload: DataA2uiPayload) => {
         const redactedPayload = redactSecretsDeep(payload, {
           scrubStrings: true,
@@ -622,6 +667,7 @@ export async function runProductionTutorTurn(
           }).catch(() => {});
           throw leakErr;
         }
+        openedWidgetKinds.add(redactedPayload.widgetKind);
         if (!turnAbort.signal.aborted) {
           writer.write({
             type: 'data-a2ui',
@@ -742,14 +788,27 @@ export async function runProductionTutorTurn(
             productArea: z
               .enum(['agent-sdk', 'claude-code', 'anthropic-api', 'mcp', 'exam-guide'])
               .optional(),
-            symbols: z.array(z.string().min(1).max(80)).max(6).optional(),
+            symbols: z.union([
+              z.array(z.string().min(1).max(80)).max(6),
+              z.string().min(1).max(80),
+            ]).optional(),
             topK: z.number().int().min(1).max(8).default(5),
           }),
           execute: async (input) => {
             if (turnAbort.signal.aborted) {
               return { ok: false, aborted: true, results: [] };
             }
+            if (searchInProgress || verifiedSearchEvidence.length > 0 || searchAttempts >= 2) {
+              return {
+                ok: false,
+                skipped: true,
+                instruction: 'Use available verified evidence. If it does not support a claim, say so.',
+                results: [],
+              };
+            }
             searchDocsCalledThisTurn = true;
+            searchInProgress = true;
+            searchAttempts += 1;
             const searchStartMs = performance.now();
             const telemetryMode = isDebrief ? 'debrief' : 'lesson';
             try {
@@ -759,7 +818,7 @@ export async function runProductionTutorTurn(
                   examDomain: input.examDomain,
                   taskStatement: input.taskStatement,
                   productArea: input.productArea,
-                  symbols: input.symbols,
+                  symbols: typeof input.symbols === 'string' ? [input.symbols] : input.symbols,
                   mode: 'rrf2',
                   topK: input.topK ?? 5,
                   expandNeighbors: true,
@@ -848,6 +907,8 @@ export async function runProductionTutorTurn(
                 snippet: chunk.chunkText.slice(0, 750),
               }));
 
+              verifiedSearchEvidence = modelSearchEvidence(results);
+
               return {
                 ok: true,
                 resolvedNamespace: searchRes.resolvedNamespace,
@@ -885,8 +946,20 @@ export async function runProductionTutorTurn(
                 error: degradation.message,
                 results: [],
               };
+            } finally {
+              searchInProgress = false;
             }
           },
+          toModelOutput: ({ output }) => output.ok
+            ? {
+                type: 'json',
+                value: {
+                  ok: true,
+                  resultCount: output.resultCount,
+                  results: modelSearchEvidence(output.results),
+                },
+              }
+            : { type: 'json', value: output },
         }),
 
         advance_beat: tool({
@@ -1959,10 +2032,83 @@ export async function runProductionTutorTurn(
         ? ['search_docs', ...extraDebriefToolNames]
         : ['search_docs'];
 
+      const requestedWidgetTool = requestedWidgetKind ? `open_${requestedWidgetKind}` : undefined;
+      const namedWidgetAvailable = requestedWidgetTool !== undefined && requestedWidgetTool in tools;
+      const hasMatchingAuthoredWidget = Boolean(
+        requestedWidgetKind && lessonLoadedContext?.lesson.widgetAssets.some(
+          (asset) => asset.widgetKind === requestedWidgetKind
+        )
+      );
+
       const modelMessages = await convertToModelMessages(compacted.promptMessages, {
         tools,
         ignoreIncompleteToolCalls: true,
       });
+      const latestModelRequest = modelMessages.findLast((message) => message.role === 'user');
+      if (namedWidgetAvailable && latestModelRequest) {
+        const content = typeof latestModelRequest.content === 'string'
+          ? [{ type: 'text' as const, text: latestModelRequest.content }]
+          : latestModelRequest.content;
+        latestModelRequest.content = [...content, {
+          type: 'text',
+          text: `[CURRENT_WIDGET_REQUEST] Prioritize opening the learner's requested widget with ${requestedWidgetTool}. ` +
+            (hasMatchingAuthoredWidget
+              ? 'Prefer open_lesson_widget if an authored asset of the requested kind fits this exercise. '
+              : '') +
+            'Use supporting verified sources already available. Search only if needed for this request, ' +
+            'then open the requested widget and explain it briefly with relevant verified [n] handles.',
+        }];
+      }
+
+      function availableToolNames(): string[] {
+        const canSearch = verifiedSearchEvidence.length === 0 && searchAttempts < 2;
+        const searchTool = canSearch ? ['search_docs'] : [];
+        if (namedWidgetAvailable && requestedWidgetTool && requestedWidgetKind) {
+          if (openedWidgetKinds.has(requestedWidgetKind)) return [];
+          return [
+            ...searchTool,
+            requestedWidgetTool,
+            ...(hasMatchingAuthoredWidget ? ['open_lesson_widget'] : []),
+          ];
+        }
+        const candidates = isUnsolicitedWidgetBlocked() ? lookupOnlyToolNames : fullActiveToolNames;
+        return canSearch ? candidates : candidates.filter((name) => name !== 'search_docs');
+      }
+
+      function compactToolContext(steps: readonly StepResult<typeof tools>[]): ModelMessage[] | undefined {
+        if (!latestModelRequest || steps.length === 0) return undefined;
+        // Lazy assessment loaders and beat changes carry their own context. Keep their paired
+        // tool exchanges rather than replacing them with a search/widget summary.
+        if (steps.some((step) => step.toolCalls.some(({ toolName }) =>
+          toolName !== 'search_docs' && !ALL_WIDGET_TOOL_NAMES.some((name) => name === toolName)))) {
+          return undefined;
+        }
+        if (verifiedSearchEvidence.length === 0 && openedWidgetKinds.size === 0) return undefined;
+        const content = typeof latestModelRequest.content === 'string'
+          ? [{ type: 'text' as const, text: latestModelRequest.content }]
+          : latestModelRequest.content;
+        return [{
+          ...latestModelRequest,
+          content: [...content, {
+            type: 'text',
+            text: '[VERIFIED_CURRENT_TURN_TOOL_CONTEXT] ' + JSON.stringify({
+              officialEvidence: verifiedSearchEvidence,
+              openedWidgets: [...openedWidgetKinds],
+            }),
+          }],
+        }];
+      }
+
+      function promptCandidates(
+        steps: readonly StepResult<typeof tools>[],
+        responses: readonly ModelMessage[]
+      ): ModelMessage[][] {
+        const paired = recentTurnMessages(modelMessages, responses);
+        const compact = compactToolContext(steps);
+        // Prefer paired exchanges. If those do not fit, retain current verified evidence
+        // and widget outcomes together instead of keeping only the most recent tool.
+        return compact ? [...paired.slice(0, 2), compact] : paired;
+      }
 
       const toolInputTokens = new Map(await Promise.all(
         Object.entries(tools).map(async ([name, definition]) => [
@@ -2014,19 +2160,22 @@ export async function runProductionTutorTurn(
           currentStepIndex = stepNumber;
           const { remaining: inputRemaining, scale, completionUsed } = budgetAfter(steps);
           spentCompletionTokens = completionUsed;
-          const candidates = recentTurnMessages(modelMessages, responseMessages);
-          const availableTools = isUnsolicitedWidgetBlocked()
-            ? lookupOnlyToolNames
-            : fullActiveToolNames;
+          const candidates = promptCandidates(steps, responseMessages);
+          const availableTools = availableToolNames();
+          const mayLoadExtraDebrief = extraDebriefToolNames.some((name) => availableTools.includes(name));
+          const resultReserve = mayLoadExtraDebrief
+            ? RESERVED_DEBRIEF_LOADER_INPUT_TOKENS
+            : availableTools.includes('search_docs')
+              ? RESERVED_SEARCH_RESULT_INPUT_TOKENS
+              : RESERVED_WIDGET_RESULT_INPUT_TOKENS;
           const finalInputReserve =
-            (estimatedInput(candidates[candidates.length - 1], []) +
-              RESERVED_TOOL_RESULT_INPUT_TOKENS) * scale;
+            (estimatedInput(candidates[candidates.length - 1], []) + resultReserve) * scale;
           const canUseTools =
-            stepNumber < TUTOR_MAX_STEPS - 1 &&
+            availableTools.length > 0 && stepNumber < TUTOR_MAX_STEPS - 1 &&
             TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens >=
               RESERVED_FINAL_RESPONSE_TOKENS + MIN_TOOL_STEP_COMPLETION_TOKENS;
           const toolMessages = canUseTools
-            ? candidates.slice(0, 2).find((messages) =>
+            ? candidates.find((messages) =>
                 estimatedInput(messages, availableTools) * scale + finalInputReserve <= inputRemaining)
             : undefined;
           const activeTools = toolMessages ? availableTools : [];
@@ -2044,7 +2193,7 @@ export async function runProductionTutorTurn(
           const { remaining, scale, completionUsed } = budgetAfter(steps);
           if (completionUsed >= TUTOR_MAX_COMPLETION_TOKENS) return true;
           const responses = steps.flatMap((step) => step.response.messages);
-          inputBudgetExhausted = !recentTurnMessages(modelMessages, responses).some((messages) =>
+          inputBudgetExhausted = !promptCandidates(steps, responses).some((messages) =>
             estimatedInput(messages, []) * scale <= remaining);
           return inputBudgetExhausted;
         },
