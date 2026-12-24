@@ -325,6 +325,26 @@ describe('Weekly Upstream Drift Monitor against real Postgres (0003_content_rele
     expect(issue.body).not.toContain('opt_f4k9p2w7');
     expect(issue.body).not.toContain('correct_option_id');
     expect(issue.body).not.toContain('per_option_rationales');
+
+    // The scheduled public issue lists all impacted forms without pairing a
+    // graded item or scenario with the official reference that grades it.
+    const publicReport = await runDriftMonitor({
+      baselines,
+      db: pool,
+      fetcher,
+      createIssue: true,
+      publicSafeOnly: true,
+      issueCreator,
+    });
+    expect(publicReport.issuePayload).toEqual(createdIssues[1]);
+    const publicBody = createdIssues[1].body;
+    expect(publicBody).toContain('agent-sdk/hooks');
+    expect(publicBody).toContain('topic-1-3-lesson-3');
+    expect(publicBody).toContain('tt-1-3-end');
+    expect(publicBody).toContain('mock-1-fixture');
+    expect(publicBody).toContain(`Affected items ${impactedTt.impactedItems.length}`);
+    expect(publicBody).not.toContain('mock-1-fixture-s1');
+    expect(publicBody).not.toContain('item_tt_d1_t3_01_v1');
   });
 
   it('executes runDriftMonitorCli writing JSON and Markdown reports with dry-run default', async () => {

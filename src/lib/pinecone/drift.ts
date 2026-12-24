@@ -5,10 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { Pool } from 'pg';
 import { z } from 'zod';
-import {
-  getActiveReleasePair,
-  type DbQueryable,
-} from '@/lib/content/projections';
+import type { DbQueryable } from '@/lib/content/projections';
 
 const execFileAsync = promisify(execFile);
 
@@ -335,11 +332,11 @@ export async function lookupImpactedContentInPostgres(
       pineconeNamespace = pairRes.rows[0]?.pinecone_namespace ?? null;
     }
   } else {
-    const active = await getActiveReleasePair(db);
-    if (active) {
-      contentReleaseId = active.contentReleaseId;
-      pineconeNamespace = active.pineconeNamespace;
-    }
+    const res = await db.query<{ content_release_id: string; pinecone_namespace: string }>(
+      'SELECT content_release_id, pinecone_namespace FROM active_release WHERE singleton_id = 1'
+    );
+    contentReleaseId = res.rows[0]?.content_release_id ?? null;
+    pineconeNamespace = res.rows[0]?.pinecone_namespace ?? null;
   }
 
   const emptyImpact: DriftMonitorReport['impacted'] = {
@@ -727,7 +724,10 @@ export async function lookupImpactedContentInPostgres(
  * Formats a structured, secret-free GitHub errata issue listing all drifted official
  * sources and every impacted Lesson, Topic Test, and Mock Exam.
  */
-export function formatDriftErrataIssue(report: DriftMonitorReport): DriftIssuePayload {
+export function formatDriftErrataIssue(
+  report: DriftMonitorReport,
+  publicSafeOnly = false
+): DriftIssuePayload {
   const dateTag = report.checkedAt.slice(0, 10);
   const totalSources =
     report.llmsTxtDrifts.length +
@@ -825,6 +825,10 @@ export function formatDriftErrataIssue(report: DriftMonitorReport): DriftIssuePa
   } else {
     for (const tt of report.impacted.topicTests) {
       lines.push(`- **${tt.title}** (\`${tt.formId}\`, Topic \`${tt.topicId}\`)`);
+      if (publicSafeOnly) {
+        lines.push(`  - Affected items ${tt.impactedItems.length}`);
+        continue;
+      }
       for (const item of tt.impactedItems) {
         lines.push(
           `  - Item \`${item.itemId}\` (slot \`${item.slotId ?? 'n/a'}\`, TS \`${item.primaryTaskStatementId}\`): ${item.matchedRefs.map((r) => `\`${r}\``).join(', ')}`
@@ -840,6 +844,10 @@ export function formatDriftErrataIssue(report: DriftMonitorReport): DriftIssuePa
   } else {
     for (const mock of report.impacted.mockExams) {
       lines.push(`- **${mock.title}** (\`${mock.formId}\`)`);
+      if (publicSafeOnly) {
+        lines.push(`  - Affected scenarios ${mock.impactedScenarios.length}, affected items ${mock.impactedItems.length}`);
+        continue;
+      }
       for (const sc of mock.impactedScenarios) {
         lines.push(
           `  - Scenario \`${sc.scenarioId}\` (${sc.title}): ${sc.matchedRefs.map((r) => `\`${r}\``).join(', ')}`
@@ -879,6 +887,7 @@ export interface RunDriftMonitorOptions {
   releaseId?: string;
   fetcher?: DriftHttpFetcher;
   createIssue?: boolean;
+  publicSafeOnly?: boolean;
   issueCreator?: DriftIssueCreator;
 }
 
@@ -1068,6 +1077,9 @@ export async function runDriftMonitor(
         activeRelease: null,
         impacted: { lessons: [], topicTests: [], mockExams: [] },
       };
+  if (options.publicSafeOnly && !pgImpact.activeRelease) {
+    throw new Error('The public drift monitor requires an active release in its read-only database.');
+  }
 
   const report: DriftMonitorReport = {
     checkedAt: new Date().toISOString(),
@@ -1084,7 +1096,10 @@ export async function runDriftMonitor(
   };
 
   if (hasDrift) {
-    const issuePayload = formatDriftErrataIssue(report);
+    const issuePayload = formatDriftErrataIssue(
+      report,
+      options.publicSafeOnly || options.createIssue
+    );
     report.issuePayload = issuePayload;
 
     if (options.createIssue) {
@@ -1115,6 +1130,7 @@ export async function runDriftMonitorCli(
   let databaseUrl: string | undefined =
     process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? process.env.TEST_DATABASE_URL;
   let createIssue = false;
+  let publicSafeOnly = false;
   let failOnDrift = false;
   let outJsonPath: string | undefined;
   let outMdPath: string | undefined;
@@ -1129,6 +1145,8 @@ export async function runDriftMonitorCli(
       databaseUrl = argv[++i];
     } else if (arg === '--create-issue') {
       createIssue = true;
+    } else if (arg === '--public-safe-only') {
+      publicSafeOnly = true;
     } else if (arg === '--fail-on-drift') {
       failOnDrift = true;
     } else if (arg === '--out-json') {
@@ -1137,11 +1155,18 @@ export async function runDriftMonitorCli(
       outMdPath = argv[++i];
     } else if (arg === '--help' || arg === '-h') {
       throw new Error(
-        'Usage: tsx scripts/drift-monitor.ts [--baselines <path>] [--release-id <id>] [--database-url <url>] [--create-issue] [--fail-on-drift] [--out-json <path>] [--out-md <path>]'
+        'Usage: tsx scripts/drift-monitor.ts [--baselines <path>] [--release-id <id>] [--database-url <url>] [--create-issue] [--public-safe-only] [--fail-on-drift] [--out-json <path>] [--out-md <path>]'
       );
     } else {
       throw new Error(`Unknown flag "${arg}"`);
     }
+  }
+
+  if (publicSafeOnly && outJsonPath) {
+    throw new Error('The public drift monitor emits only a Markdown report.');
+  }
+  if (publicSafeOnly && !deps?.db && !databaseUrl) {
+    throw new Error('The public drift monitor requires a read-only database connection.');
   }
 
   let ownPool: Pool | null = null;
@@ -1158,6 +1183,7 @@ export async function runDriftMonitorCli(
       db,
       fetcher: deps?.fetcher,
       createIssue,
+      publicSafeOnly,
       issueCreator: deps?.issueCreator,
     });
 

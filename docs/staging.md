@@ -191,3 +191,9 @@ curl -sS -o /dev/null -w "Unauth HTTP %{http_code}\n" https://introspect-staging
 ### E. Verify WorkOS Staging test learner and dashboard-plane settings
 1. **Test learner existence (API key, in-memory only — never echo credentials):** Query `GET https://api.workos.com/user_management/users?email=<encoded>` with `Authorization: Bearer $WORKOS_API_KEY` and verify the user ID and `email_verified: true`.
 2. **Dashboard-plane settings (verified via WorkOS MCP readback on 2026-12-23):** Confirm `authkitSettings.userlandSettings.allowSignUp === false` and that `defaultAuthkitApplication` Callback, Logout, and Web Origin lists match Section 4 exactly with no wildcards or extra hosts (with staging HTTPS set as defaults).
+
+### F. Verify the weekly official-source drift monitor
+
+The weekly workflow runs from `main` using `DRIFT_DATABASE_URL` in the separate main-only `drift-monitor` environment. The credential can read the Staging content reference metadata needed for the report. Keep release publishing and deploy keys in their protected environments.
+
+Run the workflow manually on `main` with issue creation turned off to verify the active release and its captured baselines. The public artifact and scheduled errata issue list official source changes and affected Lessons, Topic Tests and Mock Exams. Run a local dry run with `scripts/drift-monitor.ts` and the same scoped database role to investigate assessment item-level impact privately.

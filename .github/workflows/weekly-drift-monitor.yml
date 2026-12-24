@@ -25,7 +25,8 @@ jobs:
   drift-check:
     name: Check official Anthropic/MCP docs & Exam Guide PDF drift
     runs-on: ubuntu-latest
-    environment: staging
+    if: github.ref == 'refs/heads/main'
+    environment: drift-monitor
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -49,14 +50,14 @@ jobs:
       - name: Run weekly upstream drift monitor
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.DRIFT_DATABASE_URL }}
           SHOULD_CREATE_ISSUE: ${{ github.event_name == 'schedule' || inputs.create_issue == true }}
           RELEASE_ID_OVERRIDE: ${{ inputs.release_id }}
         run: |
           set -euo pipefail
           ARGS=(
             --baselines src/lib/pinecone/drift-baselines.json
-            --out-json drift-report.json
+            --public-safe-only
             --out-md drift-report.md
           )
           if [ -n "${RELEASE_ID_OVERRIDE}" ]; then
@@ -72,7 +73,5 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: weekly-drift-report
-          path: |
-            drift-report.json
-            drift-report.md
+          path: drift-report.md
           retention-days: 30

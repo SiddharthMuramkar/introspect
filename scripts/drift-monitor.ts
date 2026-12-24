@@ -22,7 +22,7 @@ async function main() {
   loadDotEnv();
   const { exitCode, report, markdown } = await runDriftMonitorCli(process.argv.slice(2));
   console.log(markdown);
-  if (!process.argv.includes('--out-json')) {
+  if (!process.argv.includes('--out-json') && !process.argv.includes('--public-safe-only')) {
     console.log(JSON.stringify(report, null, 2));
   }
   if (exitCode !== 0) {
