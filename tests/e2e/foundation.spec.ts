@@ -56,7 +56,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
   }) => {
     await page.goto('/');
 
-    // Visual tokens: dark canvas #0c0f14, single filled primary CTA #fce0b1 -> #0c0f14, Instrument Serif h1
+    // Visual tokens: dark canvas #0c0f14, single filled primary CTA #fce0b1 -> #0c0f14, Hanken Grotesk h1
     const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(bodyBg).toBe('rgb(12, 15, 20)');
 
@@ -64,11 +64,15 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     await expect(h1).toHaveCount(1);
     await expect(h1).toBeVisible();
     const h1Font = await h1.evaluate((el) => getComputedStyle(el).fontFamily);
-    expect(h1Font.toLowerCase()).toContain('instrument serif');
+    expect(h1Font.toLowerCase()).toContain('hanken grotesk');
 
     const primaryButtons = page.locator('.btn-primary');
     await expect(primaryButtons).toHaveCount(1);
-    await expect(primaryButtons.first()).toHaveAttribute('href', '/sign-in');
+    await expect(primaryButtons.first()).toHaveAttribute('href', '/sign-up');
+    await expect(primaryButtons.first()).toHaveText('Get started');
+    await expect(
+      page.locator('header').getByRole('link', { name: 'Sign in' })
+    ).toHaveAttribute('href', '/sign-in');
 
     const ctaColors = await primaryButtons.first().evaluate((el) => ({
       bg: getComputedStyle(el).backgroundColor,
@@ -143,7 +147,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
       window.sessionStorage.setItem('introspect:session:tab_scroll', '420');
     });
 
-    await page.goto('/');
+    await page.goto('/course');
 
     // Verify slim h-14 (56px) TopNav chrome
     const header = page.locator('header').first();
@@ -151,13 +155,26 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     const headerBox = await header.boundingBox();
     expect(headerBox).not.toBeNull();
     expect(Math.round(headerBox!.height)).toBe(56);
+    expect(await header.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
+    await expect(header.getByRole('link', { name: 'Introspect home' })).toHaveAttribute('href', '/');
 
     const primaryNav = page.getByRole('navigation', { name: 'Primary' });
-    await expect(primaryNav.getByRole('link', { name: 'Course' })).toHaveAttribute(
+    await expect(primaryNav.getByRole('link', { name: 'Course', exact: true })).toHaveAttribute(
       'aria-current',
       'page'
     );
-    await expect(primaryNav.getByRole('link', { name: 'Mock Exams' })).toBeVisible();
+    await expect(primaryNav.getByRole('link', { name: 'Course', exact: true })).toHaveAttribute(
+      'href',
+      '/course'
+    );
+    await expect(primaryNav.getByRole('link', { name: 'Mock Exams' })).toHaveAttribute(
+      'href',
+      '/mocks'
+    );
+    const isPhone = (page.viewportSize()?.width ?? 0) < 640;
+    await expect(primaryNav.getByRole('link', { name: 'Course overview' })).toHaveCount(
+      isPhone ? 0 : 1
+    );
 
     // ZERO persistent desktop sidebars & ZERO mobile bottom tab bars
     await expect(page.locator('aside')).toHaveCount(0);
@@ -192,18 +209,26 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     });
     expect(beforeSignOutStatus).toBe(200);
 
-    // Keyboard Escape closes overflow menu cleanly, then open menu and click Sign out
-    const moreBtn = page.getByRole('button', { name: 'More options' });
-    await moreBtn.focus();
+    // Keyboard Escape closes the account popover and returns focus, then reopen and Sign out
+    const accountBtn = page.getByRole('button', { name: 'Account' });
+    const accountMenu = page.locator('#account-menu');
+    await accountBtn.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('menu', { name: 'More options' })).toBeVisible();
+    await expect(accountMenu).toBeVisible();
+    await expect(accountMenu).toContainText('e2e-learner@example.com');
+    const menuOverview = accountMenu.getByRole('link', { name: 'Course overview' });
+    if (isPhone) {
+      await expect(menuOverview).toHaveAttribute('href', '/course/overview');
+    } else {
+      await expect(menuOverview).toBeHidden();
+    }
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('menu', { name: 'More options' })).toHaveCount(0);
-    await expect(moreBtn).toBeFocused();
+    await expect(accountMenu).toBeHidden();
+    await expect(accountBtn).toBeFocused();
 
-    // Sign out via overflow menu
-    await moreBtn.click();
-    const signOutBtn = page.getByRole('menuitem', { name: 'Sign out' });
+    // Sign out via account menu
+    await accountBtn.click();
+    const signOutBtn = accountMenu.getByRole('button', { name: 'Sign out' });
     await expect(signOutBtn).toBeVisible();
     await Promise.all([
       page.waitForURL((url) => url.pathname === '/'),
@@ -212,7 +237,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
 
     // Signed-out landing page is shown again
     await expect(page.getByRole('link', { name: 'Get started' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'More options' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Account' })).toHaveCount(0);
 
     // Local browser drafts in both localStorage and sessionStorage MUST be purged
     const remainingDraftKeys = await page.evaluate(() => {

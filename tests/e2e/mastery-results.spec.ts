@@ -183,9 +183,9 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
     await expect(page.locator('[data-testid^="results-item-"][data-result]')).toHaveCount(6);
     await expect(page.getByTestId('results-item-0')).toHaveAttribute('data-result', 'correct');
 
-    // 5. Navigate to Course Home (/) -> verify live Mastery badges & Needs Review prioritization!
+    // 5. Navigate to Course Home (/course) -> verify live Mastery badges & Needs Review prioritization!
     await page.getByTestId('results-course-home-link').click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/course$/);
     await assertCleanLayoutAndNoOverflow(page);
 
     await expect(page.getByTestId('exam-domain-mastery-d1')).toHaveAttribute(

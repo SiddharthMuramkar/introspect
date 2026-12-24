@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ExternalLink, Flag, MessageSquare } from 'lucide-react';
+import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import type {
@@ -153,12 +154,12 @@ export function MockExamResultsView({
         data-auto-submitted={isExpiredAutoSubmit ? 'true' : 'false'}
         data-debrief-url={results.debriefUrl}
         data-default-filter={results.defaultFilter}
-        className="mx-auto w-full max-w-4xl px-5 py-10 sm:px-8 sm:py-14"
+        className="page py-10 sm:py-14"
       >
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
             <li>
-              <Link href="/" className="hover:text-ink hover:underline underline-offset-4">
+              <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
                 Course Home
               </Link>
             </li>
@@ -186,14 +187,14 @@ export function MockExamResultsView({
 
         {/* Hero & Summary Metrics */}
         <section aria-labelledby="mock-results-headline" className="mt-6">
-          <div className="flex flex-wrap items-center gap-2.5 font-mono text-note">
+          <div className="flex flex-wrap items-center gap-2.5 text-note">
             <span
               data-testid="mock-results-attempt-kind-badge"
               data-attempt-kind={mockMeta.attemptKind}
-              className={`rounded border px-2.5 py-0.5 font-medium ${
+              className={`tag ${
                 mockMeta.isFirstAttempt
-                  ? 'border-accent bg-raised text-accent'
-                  : 'border-line bg-raised text-ink-muted'
+                  ? 'border-accent text-accent'
+                  : ''
               }`}
             >
               {mockMeta.isFirstAttempt ? 'First attempt' : 'Practice'}
@@ -204,7 +205,7 @@ export function MockExamResultsView({
             </span>
             <span
               data-testid="results-deterministic-badge"
-              className="rounded border border-line bg-raised px-2 py-0.5 text-ink-muted"
+              className="tag"
             >
               {results.deterministicCostLabel}
             </span>
@@ -220,7 +221,7 @@ export function MockExamResultsView({
           <p className="mt-3 max-w-[64ch] text-lead text-ink-muted">
             {mockMeta.isFirstAttempt
               ? 'Your first-attempt Mock Exam score is preserved permanently and tracked separately from Topic Test Mastery. Unassisted Tutor lock is now released.'
-              : 'Practice retake graded deterministically at $0. Your preserved first-attempt score, Topic Test Mastery, and review suggestions remain unchanged.'}
+              : 'Practice retake. Your first-attempt score, Topic Test Mastery, and review suggestions remain unchanged.'}
           </p>
 
           {/* Auto-Submit Notice on 120-Minute Expiry */}
@@ -233,7 +234,7 @@ export function MockExamResultsView({
               <p className="text-ui font-medium text-warn">
                 Auto-submitted when the 120-minute timer expired
               </p>
-              <p className="mt-1 text-note text-ink-muted">
+              <p className="mt-1 text-ui text-ink-muted">
                 This attempt reached its server deadline and was finalized automatically from your
                 server-confirmed answers (blanks graded incorrect). Your Tutor lock was released
                 immediately.
@@ -249,7 +250,7 @@ export function MockExamResultsView({
               <dt className="text-note text-ink-faint">Overall score</dt>
               <dd
                 data-testid="results-accuracy-pct"
-                className={`mt-1 font-mono text-lead font-semibold tabular-nums ${getAccuracyTextClass(
+                className={`mt-1 text-lead font-semibold tabular-nums ${getAccuracyTextClass(
                   results.accuracyPct
                 )}`}
               >
@@ -257,7 +258,7 @@ export function MockExamResultsView({
               </dd>
               <p
                 data-testid="results-correct-summary"
-                className="mt-0.5 font-mono text-note text-ink-muted tabular-nums"
+                className="mt-0.5 text-note text-ink-muted tabular-nums"
               >
                 {results.correctCount} / {results.totalItems} correct
               </p>
@@ -267,7 +268,7 @@ export function MockExamResultsView({
               <dt className="text-note text-ink-faint">Elapsed time</dt>
               <dd
                 data-testid="results-elapsed-time"
-                className="mt-1 font-mono text-lead font-medium text-ink tabular-nums"
+                className="mt-1 text-lead font-medium text-ink tabular-nums"
               >
                 {formatElapsedTime(results.elapsedSeconds)}
               </dd>
@@ -278,7 +279,7 @@ export function MockExamResultsView({
               <dt className="text-note text-ink-faint">Answered</dt>
               <dd
                 data-testid="results-answered-summary"
-                className="mt-1 font-mono text-lead font-medium text-ink tabular-nums"
+                className="mt-1 text-lead font-medium text-ink tabular-nums"
               >
                 {results.answeredCount} / {results.totalItems}
               </dd>
@@ -296,15 +297,15 @@ export function MockExamResultsView({
 
             <div>
               <dt className="text-note text-ink-faint">Mastery impact</dt>
-              <dd className="mt-1 font-mono text-lead font-medium text-ink">Separate</dd>
+              <dd className="mt-1 text-lead font-medium text-ink">Separate</dd>
               <p className="mt-0.5 text-note text-ink-faint">Topic Mastery unchanged</p>
             </div>
           </dl>
 
           {/* Actions Bar — strictly ONE .btn-primary */}
-          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="action-row mt-7">
             <Link
-              href="/"
+              href="/course"
               data-testid="results-course-home-link"
               className="btn-primary btn-lg"
             >
@@ -340,18 +341,18 @@ export function MockExamResultsView({
           <section
             aria-labelledby="mock-domain-breakdown-heading"
             data-testid="mock-results-domain-breakdown"
-            className="mt-12 border-t border-line pt-10"
+            className="mt-14 border-t border-line pt-10"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <h2 id="mock-domain-breakdown-heading" className="text-body font-medium text-ink">
+                <h2 id="mock-domain-breakdown-heading" className="text-title text-ink">
                   Exam Domain breakdown
                 </h2>
                 <p className="mt-1 text-note text-ink-faint">
                   Percent correct across all five weighted CCAR-F v1.2 Exam Domains.
                 </p>
               </div>
-              <span className="font-mono text-note text-ink-faint">Target: ≥ 80%</span>
+              <span className="text-note text-ink-faint">Target: ≥ 80%</span>
             </div>
 
             <ul className="mt-5 space-y-2.5">
@@ -366,13 +367,13 @@ export function MockExamResultsView({
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="font-mono text-note font-medium text-accent">
+                      <span className="text-note font-medium text-accent">
                         {row.code} · {row.weightPercent}%
                       </span>
                       <span className="text-ui font-medium text-ink break-words">{row.title}</span>
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-3 font-mono text-note tabular-nums">
+                  <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
                     <span className="text-ink">
                       {row.correct} / {row.total}
                     </span>
@@ -390,9 +391,9 @@ export function MockExamResultsView({
         <section
           aria-labelledby="mock-review-suggestions-heading"
           data-testid="mock-results-review-suggestions"
-          className="mt-12 border-t border-line pt-10"
+          className="mt-14 border-t border-line pt-10"
         >
-          <h2 id="mock-review-suggestions-heading" className="text-body font-medium text-ink">
+          <h2 id="mock-review-suggestions-heading" className="text-title text-ink">
             Task Statement review suggestions
           </h2>
 
@@ -426,20 +427,20 @@ export function MockExamResultsView({
                       >
                         <div className="min-w-0">
                           <p className="text-ui font-medium text-ink break-words">
-                            <span className="font-mono text-accent">
+                            <span className="text-accent">
                               Task Statement {ev.taskStatementId}
                             </span>{' '}
                             · {ev.title}
                           </p>
                           <p className="text-note text-ink-muted">{ev.topicTitle}</p>
                         </div>
-                        <div className="flex shrink-0 items-center gap-4 font-mono text-note tabular-nums">
+                        <div className="flex shrink-0 items-center gap-4 text-note tabular-nums">
                           <span className="font-semibold text-warn">
                             {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
                           </span>
                           <Link
                             href={`/topics/${encodeURIComponent(ev.topicId)}`}
-                            className="btn-quiet font-sans"
+                            className="btn-quiet"
                           >
                             Study Topic
                           </Link>
@@ -468,12 +469,12 @@ export function MockExamResultsView({
                         className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <p className="text-ui text-ink">
-                          <span className="font-mono text-accent">
+                          <span className="text-accent">
                             Task Statement {ev.taskStatementId}
                           </span>{' '}
                           · {ev.title}
                         </p>
-                        <span className="font-mono text-note font-semibold text-ok tabular-nums">
+                        <span className="text-note font-semibold text-ok tabular-nums">
                           {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
                         </span>
                       </li>
@@ -500,9 +501,9 @@ export function MockExamResultsView({
           <section
             aria-labelledby="mock-ts-breakdown-heading"
             data-testid="results-breakdown"
-            className="mt-12 border-t border-line pt-10"
+            className="mt-14 border-t border-line pt-10"
           >
-            <h2 id="mock-ts-breakdown-heading" className="text-body font-medium text-ink">
+            <h2 id="mock-ts-breakdown-heading" className="text-title text-ink">
               Task Statement breakdown
             </h2>
             <ul className="mt-4 space-y-2">
@@ -516,12 +517,12 @@ export function MockExamResultsView({
                   }`}
                 >
                   <div className="min-w-0">
-                    <span className="font-mono text-note font-medium text-accent">
+                    <span className="text-note font-medium text-accent">
                       Task Statement {row.taskStatementId}
                     </span>{' '}
                     <span className="text-ui text-ink break-words">{row.title}</span>
                   </div>
-                  <div className="flex shrink-0 items-center gap-3 font-mono text-note tabular-nums">
+                  <div className="flex shrink-0 items-center gap-3 text-note tabular-nums">
                     <span className="text-ink">
                       {row.correct} / {row.total}
                     </span>
@@ -539,10 +540,10 @@ export function MockExamResultsView({
         <section
           aria-labelledby="question-inspector-heading"
           data-testid="results-question-inspector"
-          className="mt-12 border-t border-line pt-10"
+          className="mt-14 border-t border-line pt-10"
         >
           <div>
-            <h2 id="question-inspector-heading" className="text-body font-medium text-ink">
+            <h2 id="question-inspector-heading" className="text-title text-ink">
               Question inspection
             </h2>
             <p className="mt-1 text-note text-ink-faint">
@@ -564,7 +565,7 @@ export function MockExamResultsView({
                 aria-pressed={selectedScenarioId === 'all'}
                 data-testid="results-scenario-all"
                 onClick={() => setSelectedScenarioId('all')}
-                className={`rounded-full border px-3.5 py-1.5 font-mono text-note font-medium transition-colors ${
+                className={`rounded-full border px-3.5 py-1.5 text-note font-medium transition-colors ${
                   selectedScenarioId === 'all'
                     ? 'border-accent bg-raised text-accent'
                     : 'border-line bg-surface text-ink-muted hover:text-ink'
@@ -583,7 +584,7 @@ export function MockExamResultsView({
                     aria-pressed={isSelected}
                     data-testid={`results-scenario-${sc.scenarioId}`}
                     onClick={() => setSelectedScenarioId(sc.scenarioId)}
-                    className={`rounded-full border px-3.5 py-1.5 font-mono text-note font-medium tabular-nums transition-colors ${
+                    className={`rounded-full border px-3.5 py-1.5 text-note font-medium tabular-nums transition-colors ${
                       isSelected
                         ? 'border-accent bg-raised text-accent'
                         : 'border-line bg-surface text-ink-muted hover:text-ink'
@@ -679,7 +680,7 @@ export function MockExamResultsView({
                     className="panel p-5 sm:p-6"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-                      <div className="flex flex-wrap items-center gap-2 font-mono text-note">
+                      <div className="flex flex-wrap items-center gap-2 text-note">
                         <span className="font-semibold text-ink tabular-nums">
                           Question {item.itemPosition + 1}
                         </span>
@@ -696,14 +697,14 @@ export function MockExamResultsView({
                           Task Statement {item.primaryTaskStatementId}
                         </span>
                         {item.flagged && (
-                          <span className="inline-flex items-center gap-1 rounded border border-warn bg-raised px-2 py-0.5 text-warn">
+                          <span className="tag gap-1 border-warn text-warn">
                             <Flag aria-hidden="true" className="size-3" />
                             Flagged
                           </span>
                         )}
                       </div>
 
-                      <span className={`font-mono text-note font-semibold ${statusClass}`}>
+                      <span className={`text-note font-semibold ${statusClass}`}>
                         {statusLabel}
                       </span>
                     </div>
@@ -714,7 +715,7 @@ export function MockExamResultsView({
 
                     <p
                       data-testid={`results-item-pick-summary-${item.itemPosition}`}
-                      className="mt-4 font-mono text-note text-ink-muted"
+                      className="mt-4 text-ui text-ink-muted"
                     >
                       Your answer:{' '}
                       <span
@@ -746,7 +747,7 @@ export function MockExamResultsView({
                           >
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                               <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-                                <span className="font-mono text-ui font-semibold text-accent">
+                                <span className="text-ui font-semibold text-accent">
                                   {opt.displayLetter}.
                                 </span>
                                 <div className="min-w-0 flex-1 text-ui text-ink">
@@ -754,10 +755,10 @@ export function MockExamResultsView({
                                 </div>
                               </div>
 
-                              <div className="flex shrink-0 flex-wrap items-center gap-1.5 font-mono text-note">
+                              <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-note">
                                 {opt.isSelected && (
                                   <span
-                                    className={`rounded border px-2 py-0.5 ${
+                                    className={`tag ${
                                       opt.isCorrect
                                         ? 'border-ok bg-surface text-ok'
                                         : 'border-bad bg-surface text-bad'
@@ -767,7 +768,7 @@ export function MockExamResultsView({
                                   </span>
                                 )}
                                 {opt.isCorrect && (
-                                  <span className="rounded border border-ok bg-surface px-2 py-0.5 text-ok">
+                                  <span className="tag border-ok bg-surface text-ok">
                                     Correct answer
                                   </span>
                                 )}
@@ -777,9 +778,9 @@ export function MockExamResultsView({
                             {opt.rationale && (
                               <p
                                 data-testid={`option-rationale-${item.itemPosition}-${opt.displayLetter}`}
-                                className="mt-2.5 border-t border-line pt-2 text-note text-ink-muted break-words"
+                                className="mt-2.5 border-t border-line pt-2 text-ui text-ink-muted break-words"
                               >
-                                <span className="font-mono text-ink-faint">Rationale: </span>
+                                <span className="text-ink-faint">Rationale: </span>
                                 {opt.rationale}
                               </p>
                             )}
@@ -790,7 +791,7 @@ export function MockExamResultsView({
 
                     {item.explanationSummary && (
                       <div className="mt-4 rounded-lg border border-line bg-raised p-4">
-                        <p className="font-mono text-note text-ink-muted">Summary</p>
+                        <p className="text-note text-ink-muted">Summary</p>
                         <p className="mt-1 text-ui text-ink break-words">
                           {item.explanationSummary}
                         </p>
@@ -802,7 +803,7 @@ export function MockExamResultsView({
                         data-testid={`results-item-sources-${item.itemPosition}`}
                         className="mt-4 border-t border-line pt-3.5"
                       >
-                        <p className="font-mono text-note text-ink-faint">
+                        <p className="text-note text-ink-faint">
                           Verified official documentation
                         </p>
                         <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
@@ -831,7 +832,7 @@ export function MockExamResultsView({
                         <Link
                           href={`${results.debriefUrl}?focusItem=${item.itemPosition}`}
                           data-testid={`ask-tutor-debrief-${item.itemPosition}`}
-                          className="btn-secondary inline-flex items-center gap-2 text-note"
+                          className="btn-secondary gap-2"
                         >
                           <MessageSquare aria-hidden="true" className="size-4 shrink-0" />
                           <span>Ask Tutor in Debrief</span>
@@ -845,6 +846,7 @@ export function MockExamResultsView({
           )}
         </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

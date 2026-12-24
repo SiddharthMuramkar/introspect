@@ -1583,7 +1583,7 @@ export async function getTopicDetailForLearner(
     primaryAction = {
       kind: 'review_lesson',
       ctaLabel: firstLesson ? `Review ${firstLesson.title}` : 'Back to Course Home',
-      ctaHref: firstLesson ? firstLesson.href : '/',
+      ctaHref: firstLesson ? firstLesson.href : '/course',
       description: 'Revisit this Topic anytime with zero prerequisite locks.',
     };
   }

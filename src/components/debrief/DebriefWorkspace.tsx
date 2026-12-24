@@ -1601,11 +1601,11 @@ export function DebriefWorkspace({
             hasStage ? 'max-w-2xl' : 'max-w-4xl'
           }`}
         >
-          <header className="space-y-2">
+          <header className="space-y-2" data-release-id={pinnedReleaseId || undefined}>
             <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
               <ol className="flex flex-wrap items-center gap-2">
                 <li>
-                  <Link href="/" className="hover:text-ink hover:underline underline-offset-4">
+                  <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
                     Course Home
                   </Link>
                 </li>
@@ -1653,9 +1653,8 @@ export function DebriefWorkspace({
               </ol>
             </nav>
 
-            <p className="font-mono text-note text-ink-faint">
-              Resumable 1-to-1 Debrief
-              {pinnedReleaseId ? ` · Pinned ${pinnedReleaseId}` : ''}
+            <p className="text-note text-ink-faint">
+              Debrief
               {' · '}
               <span
                 data-testid="debrief-workspace-ungraded-note"
@@ -1670,8 +1669,8 @@ export function DebriefWorkspace({
             </h1>
             <p className="max-w-[62ch] text-ui text-ink-muted">
               {isMockExamDebrief
-                ? "Grounded strictly in this attempt's pinned item revisions, Scenarios, per-option rationales, and verified official sources. Remedial Drills never alter Mastery or clear review suggestions."
-                : "Grounded strictly in this attempt's pinned item revisions, per-option rationales, and verified official sources. Remedial Drills never alter Mastery."}
+                ? "Based on the questions, Scenarios and rationales from this attempt, plus official sources. Remedial Drills never alter Mastery or clear review suggestions."
+                : "Based on the questions and rationales from this attempt, plus official sources. Remedial Drills never alter Mastery."}
             </p>
           </header>
 
@@ -1873,7 +1872,7 @@ export function DebriefWorkspace({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 space-y-1">
-                  <p className="font-mono text-accent">
+                  <p className="text-accent tabular-nums">
                     Focused · Question {focusedItem.questionNumber}
                     {focusedItem.scenarioNumber ? ` · Scenario ${focusedItem.scenarioNumber}` : ''} ·
                     Task Statement {focusedItem.primaryTaskStatementId}
@@ -1881,7 +1880,7 @@ export function DebriefWorkspace({
                   <p className="text-ink break-words line-clamp-2">
                     {focusedItem.stemMarkdown}
                   </p>
-                  <p className="font-mono text-ink-muted">
+                  <p className="text-ink-muted">
                     Your pick:{' '}
                     <span className={focusedItem.isCorrect ? 'text-ok' : 'text-bad'}>
                       {focusedItem.selectedDisplayLetter ?? 'Blank'}
@@ -1894,7 +1893,7 @@ export function DebriefWorkspace({
                       data-testid="debrief-focused-item-rationale"
                       className="text-ink-muted break-words line-clamp-2"
                     >
-                      <span className="font-mono text-ink-faint">Pinned rationale: </span>
+                      <span className="text-ink-faint">Pinned rationale: </span>
                       {focusedItem.explanationSummary}
                     </p>
                   )}
@@ -1904,7 +1903,7 @@ export function DebriefWorkspace({
                       data-testid="debrief-focused-scenario-context"
                       className="rounded-lg border border-line bg-raised px-2.5 py-1.5"
                     >
-                      <summary className="font-mono text-note text-accent">
+                      <summary className="text-note text-accent">
                         Scenario {focusedScenario.scenarioNumber} ({focusedScenario.archetype}):{' '}
                         {focusedScenario.title}
                       </summary>
@@ -1924,7 +1923,7 @@ export function DebriefWorkspace({
                         data-testid="debrief-focused-item-sources"
                         className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5"
                       >
-                        <span className="font-mono text-ink-faint">Official sources:</span>
+                        <span className="text-ink-faint">Official sources:</span>
                         {verifiedFocusedRefs.map((ref) => (
                           <a
                             key={ref.url}
@@ -1981,7 +1980,7 @@ export function DebriefWorkspace({
                   handleSendMessage();
                 }
               }}
-              placeholder="Ask about a missed question, pinned rationale, or request an ungraded Drill"
+              placeholder="Ask about a question"
               className="max-h-36 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3.5 py-2 text-body leading-normal text-ink outline-none placeholder:text-ink-faint"
             />
             {isStreaming ? (
@@ -2163,7 +2162,7 @@ export function DebriefWorkspace({
             <div className="mx-auto w-full max-w-4xl px-5 py-8 sm:px-8">
               <div role="alert" className="panel p-6">
                 <p className="text-ui text-bad">{sessionError}</p>
-                <div className="mt-4 flex flex-wrap gap-3">
+                <div className="action-row mt-4">
                   <button
                     type="button"
                     onClick={() => void openOrResumeDebrief(false)}
@@ -2187,13 +2186,13 @@ export function DebriefWorkspace({
                 Finish or abandon your active unassisted assessment to open a Tutor Debrief for this
                 submitted attempt.
               </p>
-              <div className="mt-8 flex flex-wrap items-center gap-4">
+              <div className="action-row mt-8">
                 <Link href={assessmentLock.resumeUrl} className="btn-primary">
                   Resume active attempt
                 </Link>
                 <Link
                   href={`/attempts/${encodeURIComponent(attemptId)}/results`}
-                  className="btn-secondary"
+                  className="btn-quiet"
                 >
                   Back to Results
                 </Link>

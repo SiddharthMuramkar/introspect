@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import { Ellipsis } from 'lucide-react';
@@ -31,6 +30,7 @@ import {
   WidgetCallbacksContext,
   type WidgetCallbacksValue,
 } from '@/components/a2ui/ccaf-catalog-react';
+import { Logo } from '@/components/chrome/Logo';
 import { CitationText } from './CitationText';
 import { SOURCE_CARD_ID, SourceCard } from './SourceCard';
 import { TelemetryDrawer } from './TelemetryDrawer';
@@ -895,9 +895,7 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
     <WidgetCallbacksContext.Provider value={widgetCallbacks}>
       <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
         <header className="relative flex h-14 shrink-0 items-center gap-5 border-b border-line px-5">
-          <Link href="/" className="text-ui font-semibold text-accent">
-            Introspect
-          </Link>
+          <Logo />
           {!isNewConversation && (
             <p className="min-w-0 truncate text-ui text-ink-faint">{displayTitle}</p>
           )}
@@ -1017,7 +1015,7 @@ export function LessonWorkspace({ userEmail }: LessonWorkspaceProps) {
                       Maya Chen wants a $640 refund. Decide what your agent may do on its own, and
                       when it has to hand off to a person.
                     </p>
-                    <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3">
+                    <div className="action-row mt-9">
                       {STARTERS.map(({ label, prompt }, i) => (
                         <button
                           key={label}

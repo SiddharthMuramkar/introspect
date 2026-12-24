@@ -464,13 +464,13 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
         <div className="flex flex-wrap items-center gap-2">
           <span
             data-testid="simulation-archetype-badge"
-            className="rounded-full border border-line bg-raised px-2.5 py-0.5 text-note font-medium text-accent"
+            className="tag text-accent"
           >
             {ARCHETYPE_LABELS[archetype]}
           </span>
           <span
             data-testid="deterministic-zero-cost-badge"
-            className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-note text-ok"
+            className="tag bg-surface text-ok"
           >
             $0 tokens · Deterministic v{tableVersion}
           </span>
@@ -627,7 +627,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="font-mono text-note text-ink-faint">
+                      <span className="text-note text-ink-faint tabular-nums">
                         #{entry.stepIndex + 1}
                       </span>
                       <span className="font-medium text-ink">

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { saveSession } from '@workos-inc/authkit-nextjs';
-import { GET as signIn } from '@/app/sign-in/route';
+import { GET as signIn } from '@/app/(auth)/sign-in/google/route';
 import { POST as signOut } from '@/app/sign-out/route';
 import { GET as callback } from '@/app/callback/route';
 import proxy from '@/proxy';
@@ -126,7 +126,7 @@ async function beforeRenewal(
 }
 
 async function beforeCallback(): Promise<NextRequest> {
-  const signInResponse = await signIn(new NextRequest(`${ORIGIN}/sign-in`));
+  const signInResponse = await signIn(new NextRequest(`${ORIGIN}/sign-in/google`));
   const authorizationUrl = new URL(signInResponse.headers.get('location')!);
   const state = authorizationUrl.searchParams.get('state')!;
   const verifier = serverCookies.getAll().find((cookie) => cookie.value === state)!;

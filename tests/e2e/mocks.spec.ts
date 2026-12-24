@@ -286,7 +286,7 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
 
     // 10. Navigate to Course Home -> verify compact Mock summary, raised review flags, Priority 3, & untouched Mastery!
     await page.getByTestId('results-course-home-link').click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/course$/);
     await assertCleanNoOverflowAndSinglePrimary(page, { expectTopNav: true });
 
     await expect(page.getByTestId('course-home-primary-action')).toHaveAttribute(

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getCurrentLearner } from '@/lib/auth/session';
@@ -6,6 +7,7 @@ import { TopicTestRunner } from '@/components/assessments/TopicTestRunner';
 import { MockExamRunner } from '@/components/mocks/MockExamRunner';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Assessment' };
 
 export default async function AttemptRunnerPage(props: {
   params: Promise<{ attemptId: string }>;
@@ -32,17 +34,17 @@ export default async function AttemptRunnerPage(props: {
     return (
       <div className="min-h-dvh bg-canvas text-ink">
         <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-16 sm:px-8">
-          <p className="font-mono text-note text-ink-faint">Attempt abandoned</p>
+          <p className="text-note text-ink-faint">Attempt abandoned</p>
           <h1 className="font-display text-display text-ink">{attempt.title}</h1>
           <p className="text-lead text-ink-muted">
             This attempt was abandoned. The unassisted lock has been released and no answer keys,
             rationales, history entries, Mastery changes, or review suggestions were recorded.
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-6">
+          <div className="action-row mt-2">
             <Link href={attempt.returnUrl} className="btn-primary">
               {isMock ? 'Return to Mock Exam' : 'Return to Topic Test'}
             </Link>
-            <Link href="/" className="btn-quiet">
+            <Link href="/course" className="btn-quiet">
               Course Home
             </Link>
           </div>

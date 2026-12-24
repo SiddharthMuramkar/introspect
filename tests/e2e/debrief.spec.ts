@@ -197,7 +197,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     expect(adapterRes.status).toBe(200);
 
     // 2. Course Home -> Topic 1.3 -> Lesson 1.3.3 + Interactive Stage Widget
-    await page.goto('/');
+    await page.goto('/course');
     await assertCleanChromeAndNoOverflow(page);
     await page.goto('/topics/topic-1-3');
     await assertCleanChromeAndNoOverflow(page);
@@ -374,8 +374,8 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     );
     await expect(page.getByTestId('concept-check-feedback')).toContainText('Correct.');
 
-    // 9. Navigate to Course Home (/) -> Mastery reflects ONLY the Topic Test (33.3% Needs Review) and NOT the passed Drill!
-    await page.goto('/');
+    // 9. Navigate to Course Home (/course) -> Mastery reflects ONLY the Topic Test (33.3% Needs Review) and NOT the passed Drill!
+    await page.goto('/course');
     await assertCleanChromeAndNoOverflow(page);
     await expect(page.getByTestId('topic-mastery-topic-1-3')).toHaveAttribute(
       'data-mastery-band',

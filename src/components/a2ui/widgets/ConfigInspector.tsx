@@ -652,7 +652,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         </div>
         <span
           data-testid="config-inspector-zero-cost-badge"
-          className="shrink-0 rounded-full border border-line bg-raised px-2.5 py-0.5 text-note text-ink-muted"
+          className="tag shrink-0"
         >
           $0 deterministic validator
         </span>
@@ -691,7 +691,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                   className="tab inline-flex items-center gap-2 whitespace-nowrap -outline-offset-2"
                 >
                   <span className="font-mono text-[0.875rem]">{tab.label}</span>
-                  <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-[0.72rem] font-normal text-ink-faint">
+                  <span className="tag font-normal text-ink-faint">
                     {formatLabel}
                   </span>
                   {tabErrors > 0 ? (

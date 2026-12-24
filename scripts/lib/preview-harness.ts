@@ -1663,8 +1663,8 @@ export async function verifyZeroModelAdjusters(
   const details: string[] = [];
   const failures: string[] = [];
 
-  // 1. Check rendered HTML pages (/ and /lessons/[lessonId])
-  for (const pagePath of ['/', `/lessons/${encodeURIComponent(options.lessonId)}`]) {
+  // 1. Check rendered HTML pages (/course and /lessons/[lessonId])
+  for (const pagePath of ['/course', `/lessons/${encodeURIComponent(options.lessonId)}`]) {
     const res = await client.textRequest(pagePath, {
       method: 'GET',
       authenticated: true,

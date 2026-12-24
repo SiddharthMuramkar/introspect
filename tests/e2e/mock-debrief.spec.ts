@@ -338,7 +338,7 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
     await expect(page.getByTestId('concept-check-feedback')).toContainText('Correct.');
 
     // 9. Visit Course Home (/) -> verify Mastery is UNCHANGED (not_started) AND review flags remain OPEN!
-    await page.goto('/');
+    await page.goto('/course');
     await assertCleanChromeAndNoOverflow(page, { expectSinglePrimary: true });
     await expect(page.getByTestId('exam-domain-mastery-d1')).toHaveAttribute(
       'data-mastery-band',

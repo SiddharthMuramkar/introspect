@@ -38,12 +38,12 @@ async function auditPageChromeLayoutAndContrast(page: Page): Promise<void> {
   expect(headerBox).not.toBeNull();
   expect(Math.round(headerBox!.height)).toBe(56);
 
-  // 3. Exactly ONE display <h1> in Instrument Serif & ONE filled .btn-primary
+  // 3. Exactly ONE display <h1> in Hanken Grotesk & ONE filled .btn-primary
   const h1 = page.locator('h1');
   await expect(h1).toHaveCount(1);
   await expect(h1).toBeVisible();
   const h1Font = await h1.evaluate((el) => getComputedStyle(el).fontFamily);
-  expect(h1Font.toLowerCase()).toContain('instrument serif');
+  expect(h1Font.toLowerCase()).toContain('hanken grotesk');
 
   const primaryButtons = page.locator('.btn-primary');
   await expect(primaryButtons).toHaveCount(1);
@@ -206,6 +206,12 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     });
   });
 
+  test('redirects signed-out visitors from /course to /sign-in with returnTo', async ({ request }) => {
+    const courseRes = await request.get('/course', { maxRedirects: 0 });
+    expect([302, 303, 307]).toContain(courseRes.status());
+    expect(courseRes.headers()['location'] ?? '').toContain('/sign-in?returnTo=%2Fcourse');
+  });
+
   test('redirects signed-out visitors from /course/overview and /topics/[topicId] to /sign-in with returnTo', async ({
     request,
   }) => {
@@ -245,8 +251,8 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     expect(authRes.status).toBe(200);
     const learnerId = authRes.body.learnerId;
 
-    // 1. Course Home (/) — brand-new learner state
-    await page.goto('/');
+    // 1. Course Home (/course) — brand-new learner state
+    await page.goto('/course');
     await auditPageChromeLayoutAndContrast(page);
     await assertKeyboardFocusVisible(page);
 
@@ -332,7 +338,7 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
       updatedAtIso: '2026-12-23T10:50:00.000Z',
     });
 
-    await page.goto('/');
+    await page.goto('/course');
     await auditPageChromeLayoutAndContrast(page);
 
     // Most recently updated in_progress Lesson is topic-3-1-lesson-2
@@ -340,8 +346,10 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
       'href',
       '/lessons/topic-3-1-lesson-2'
     );
-    await expect(page.getByTestId('primary-action-cta')).toContainText(
-      'Continue Lesson 3.1.2: Path-Scoped Rules & Settings Inspection'
+    await expect(page.getByTestId('primary-action-cta')).toContainText('Lesson 3.1.2');
+    // The CTA is shortened; the full Lesson title is shown above it.
+    await expect(page.getByTestId('course-home-primary-action')).toContainText(
+      'Path-Scoped Rules & Settings Inspection'
     );
     await expect(page.getByTestId('topic-lesson-count-topic-1-1')).toHaveText('1 / 1 lesson');
     await expect(page.getByTestId('topic-lesson-count-topic-1-2')).toHaveText('1 / 2 lessons');

@@ -1,5 +1,7 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { MockExamResultsView } from '@/components/results/MockExamResultsView';
 import { TopicTestResultsView } from '@/components/results/TopicTestResultsView';
@@ -11,6 +13,7 @@ import { getDbPool } from '@/lib/db/pool';
 import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Results' };
 
 /**
  * Deterministic $0 Assessment Results route.
@@ -70,27 +73,28 @@ export default async function AttemptResultsPage(props: {
 
   if (outcome.error === 'attempt_abandoned') {
     const abandoned = await getAttemptForLearner(learner.learnerId, attemptId);
-    const returnUrl = abandoned?.returnUrl ?? '/';
+    const returnUrl = abandoned?.returnUrl ?? '/course';
     const isMock = abandoned?.formKind === 'mock_exam';
     return (
       <div className="min-h-dvh bg-canvas text-ink">
         <TopNav learnerEmail={learner.email} />
-        <main className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
-          <p className="font-mono text-note text-ink-faint">Abandoned attempt</p>
+        <main className="page py-12 *:max-w-2xl sm:py-16">
+          <p className="text-note text-ink-faint">Abandoned attempt</p>
           <h1 className="mt-3 font-display text-display text-ink">No results recorded</h1>
           <p className="mt-4 text-lead text-ink-muted">
             Abandoned attempts do not produce Results, answer keys, Mastery changes, or review
             suggestions.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-6">
+          <div className="action-row mt-8">
             <Link href={returnUrl} className="btn-primary">
               {isMock ? 'Back to Mock Exam' : 'Back to Topic Test'}
             </Link>
-            <Link href="/" className="btn-quiet">
+            <Link href="/course" className="btn-quiet">
               Course Home
             </Link>
           </div>
         </main>
+      <SiteFooter />
       </div>
     );
   }

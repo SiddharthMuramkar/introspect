@@ -200,11 +200,11 @@ export function TopicTestBriefingView({
   const isReadyManualStart = !isActiveAttemptGate && !isTutorTurnGate && readyAfterWait;
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-5 py-10 sm:px-8 sm:py-14">
+    <main className="page py-10 sm:py-14">
       <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
         <ol className="flex flex-wrap items-center gap-2">
           <li>
-            <Link href="/" className="hover:text-ink hover:underline underline-offset-4">
+            <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
               Course Home
             </Link>
           </li>
@@ -229,7 +229,7 @@ export function TopicTestBriefingView({
         data-testid="assessment-briefing-hero"
         className="mt-6 max-w-3xl"
       >
-        <p className="font-mono text-note text-accent">
+        <p className="text-note text-accent tabular-nums">
           Unassisted Topic Test · {initialBriefing.questionCount}{' '}
           {initialBriefing.questionCount === 1 ? 'question' : 'questions'} · Untimed
         </p>
@@ -254,19 +254,19 @@ export function TopicTestBriefingView({
         >
           <div>
             <dt className="text-note text-ink-faint">Questions</dt>
-            <dd className="mt-1 font-mono text-body font-medium text-ink tabular-nums">
+            <dd className="mt-1 text-body font-medium text-ink tabular-nums">
               {initialBriefing.questionCount} A–D items
             </dd>
           </div>
           <div>
             <dt className="text-note text-ink-faint">Timing</dt>
-            <dd className="mt-1 font-mono text-body font-medium text-ink">
+            <dd className="mt-1 text-body font-medium text-ink">
               Untimed
             </dd>
           </div>
           <div>
             <dt className="text-note text-ink-faint">Assistance boundary</dt>
-            <dd className="mt-1 font-mono text-body font-medium text-warn">
+            <dd className="mt-1 text-body font-medium text-warn">
               Unassisted
             </dd>
           </div>
@@ -300,7 +300,7 @@ export function TopicTestBriefingView({
               abandon it before starting a new attempt.
             </p>
 
-            <div className="mt-5 flex flex-wrap items-center gap-4">
+            <div className="action-row mt-5">
               <Link
                 href={activeAttempt.resumeUrl}
                 data-testid="gate-resume-attempt"
@@ -376,7 +376,7 @@ export function TopicTestBriefingView({
                   Waiting for your Tutor reply to finish… When it completes, a manual Start now
                   button will appear (this test will never start automatically).
                 </p>
-                <div className="flex flex-wrap items-center gap-4">
+                <div className="action-row">
                   <button
                     type="button"
                     disabled={startBusy}
@@ -397,7 +397,7 @@ export function TopicTestBriefingView({
                 </div>
               </div>
             ) : (
-              <div className="mt-5 flex flex-wrap items-center gap-4">
+              <div className="action-row mt-5">
                 <button
                   type="button"
                   disabled={startBusy}
@@ -436,7 +436,7 @@ export function TopicTestBriefingView({
               No Tutor reply is running. Click Start now whenever you are ready to begin the
               unassisted Topic Test.
             </p>
-            <div className="mt-5 flex flex-wrap items-center gap-4">
+            <div className="action-row mt-5">
               <button
                 type="button"
                 disabled={startBusy}
@@ -455,7 +455,7 @@ export function TopicTestBriefingView({
 
         {/* Default Ready CTA */}
         {!isActiveAttemptGate && !isTutorTurnGate && !isReadyManualStart && (
-          <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3">
+          <div className="action-row mt-8">
             <button
               type="button"
               disabled={startBusy}
@@ -478,7 +478,7 @@ export function TopicTestBriefingView({
         data-testid="briefing-history-section"
         className="mt-14 border-t border-line pt-10"
       >
-        <h2 id="past-attempts-heading" className="text-body font-medium text-ink">
+        <h2 id="past-attempts-heading" className="text-title text-ink">
           Submitted attempt history
         </h2>
         <p className="mt-1 text-note text-ink-faint">
@@ -501,7 +501,7 @@ export function TopicTestBriefingView({
                   <p className="text-ui font-medium text-ink">
                     Submitted {formatTimestamp(item.submittedAt || item.startedAt)}
                   </p>
-                  <p className="mt-0.5 font-mono text-note text-ink-faint tabular-nums">
+                  <p className="mt-0.5 text-note text-ink-faint tabular-nums">
                     {item.answeredCount} / {item.questionCount} answered
                   </p>
                 </div>

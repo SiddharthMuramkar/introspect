@@ -2,11 +2,33 @@
 
 Production serves `https://introspect-psi.vercel.app` from `main` in the existing Vercel `introspect` project. It uses Node.js Fluid Compute in `iad1` with a 150-second function ceiling. Leave the project's other domains and [Staging](staging.md) settings alone. [Issue #50](https://github.com/SiddharthMuramkar/introspect/issues/50) defines the launch gates. [Issue #49](https://github.com/SiddharthMuramkar/introspect/issues/49) must be closed with passing Staging evidence before completing them.
 
-WorkOS Production readback confirmed public signup off, email/password sign-in and email verification on, and social sign-in off. The callback is `https://introspect-psi.vercel.app/callback`, logout is `https://introspect-psi.vercel.app/`, and the allowed web origin is `https://introspect-psi.vercel.app`. Each list contains exactly that one value. Verify these settings again before deploying. The rest of this runbook describes steps and required evidence.
+Public sign-up and Google sign-in are both **on** in Production, with email/password sign-in and email verification. The callback is `https://introspect-psi.vercel.app/callback`, logout is `https://introspect-psi.vercel.app/`, and the allowed web origin is `https://introspect-psi.vercel.app`. Each list contains exactly that one value. Verify these settings again before deploying. The rest of this runbook describes steps and required evidence.
+
+## Sign-in
+
+WorkOS stays the account system. The app serves its own pages and calls the WorkOS API from the server: `/sign-in`, `/sign-up` (`/sign-in?mode=sign-up` redirects there), `/verify-email`, `/forgot-password` and `/reset-password`.
+
+- Forms post to server actions, which refuse a foreign or missing `Origin`. The learner row is saved before the session.
+- A sign-in that needs email verification keeps WorkOS's pending token in a 10-minute httpOnly cookie, then asks for the code on `/verify-email`.
+- "Continue with Google" goes through `/sign-in/google` and returns to the existing `/callback`. A request on another host moves to `APP_ORIGIN` first. Browser callback failures return to `/sign-in` with a message; other requests get JSON and a status code.
+- The reset request gives the same answer whether or not the account exists.
+
+### Sign-up switch
+
+`AUTH_SIGN_UP_ENABLED` controls whether the app creates accounts, by password or by first-time Google sign-in. Only the exact value `true` opens sign-up. Unset means closed. WorkOS's **Allow sign-up** setting does not replace it, because the app creates users with the API key.
+
+- While closed, a Google identity created in WorkOS within the last 10 minutes and without a learner row is refused and marked `introspect_sign_up_refused` in its WorkOS user metadata. The mark keeps refusing it until sign-up opens. Wait 10 minutes before the first Google sign-in of an account you create by hand.
+- Vercel **Production** must have `AUTH_SIGN_UP_ENABLED=true` before this flow is deployed, or sign-up closes.
+- [Staging](staging.md) leaves it unset, so sign-up stays closed there.
+- A change applies from the next deployment.
+
+### Password reset URL (required, not set yet)
+
+Before relying on password reset, set the password reset URL in WorkOS Production to `https://introspect-psi.vercel.app/reset-password` and read it back. Until then, reset emails open the WorkOS-hosted page.
 
 ## Prepare Production with signup closed
 
-1. Read back the `introspect` project’s **Production** AuthKit settings and set **Allow sign-up** off if needed. Check password sign-in, email verification, the social providers, and the three URI lists. Create the two agreed plus-address accounts directly in WorkOS Production. Store generated test passwords in the protected operator secret store. Send no invitations.
+1. Read back the `introspect` project’s **Production** AuthKit settings and set **Allow sign-up** off if needed, and leave `AUTH_SIGN_UP_ENABLED` unset. Check password sign-in, email verification, the social providers, and the three URI lists. Create the two agreed plus-address accounts directly in WorkOS Production. Store generated test passwords in the protected operator secret store. Send no invitations.
 2. Use the existing plans. Create Neon `introspect-production` in `aws-us-east-1` and Pinecone `introspect-production` with its own Document Index in AWS `us-east-1`. Use the schema in [ADR-0002](adr/0002-official-only-pinecone-document-index.md). Create fresh LithosAI and WorkOS Production API keys and an independent cookie secret. If a provider requires a paid upgrade, record the price on #50 and stop that step.
    - **Owner launch waiver ([#50#issuecomment-8025810771](https://github.com/SiddharthMuramkar/introspect/issues/50#issuecomment-8025810771)):** For v1 launch, the project owner explicitly approved sharing the Staging LithosAI API key and the Staging Pinecone project/index (`introspect-cca-f`, release `cca-f-knowledge-v1-2-rc-57a5896`) with Production while keeping WorkOS, Neon, `WORKOS_COOKIE_PASSWORD`, and `CRON_SECRET` strictly isolated between Staging and Production.
    - **Shared Pinecone RU monitoring caveat:** Because `pinecone_ru_usage` is tracked per Neon database, combined Staging + Production RU consumption against the shared `introspect-cca-f` Pinecone index is not auto-summed across environments; operators must monitor combined usage against published Pinecone plan limits (and verify both databases' RU counters) until a dedicated Production Pinecone project is provisioned.
@@ -20,7 +42,7 @@ WorkOS Production readback confirmed public signup off, email/password sign-in a
 | Placement | Names |
 | --- | --- |
 | Vercel Production runtime | `APP_ORIGIN`, `DATABASE_URL`, `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_COOKIE_PASSWORD`, `PINECONE_INDEX_HOST`, `PINECONE_API_KEY`, `LITHOSAI_API_KEY`, `CRON_SECRET` |
-| Vercel Production runtime, when configured | `PINECONE_MONTHLY_RU_BUDGET`, `TELEMETRY_PSEUDONYM_SALT` |
+| Vercel Production runtime, when configured | `PINECONE_MONTHLY_RU_BUDGET`, `TELEMETRY_PSEUDONYM_SALT`, `AUTH_SIGN_UP_ENABLED` (`true` to keep sign-up open) |
 | Protected GitHub `production` publisher | `DATABASE_URL_UNPOOLED`, `PINECONE_INDEX_HOST`, `PINECONE_API_KEY`, `CONTENT_DEPLOY_KEY` |
 | Protected live verification runner | `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `PREVIEW_PRIMARY_EMAIL`, `PREVIEW_PRIMARY_PASSWORD`, `PREVIEW_SECONDARY_EMAIL`, `PREVIEW_SECONDARY_PASSWORD`, `VERCEL_PROTECTION_BYPASS` if needed |
 
@@ -61,13 +83,13 @@ pnpm exec tsx scripts/verify-preview-acceptance.ts --base-url "$APP_ORIGIN" \
   --out-md "$RELEASE_EVIDENCE_DIR/production-acceptance.md"
 ```
 
-The controlled-account browser rehearsal must cover the full signed-in Course Home → Lesson and Interactive Widget → cross-device resume → unassisted Topic Test → deterministic Results → Debrief and Drill → Mastery path. Verify Mock Exam timing and expiry, quota and Stop behavior, redacted telemetry and alerts, atomic release switch and rollback with pinned sessions, and second-account isolation. Verify WorkOS refuses uninvited signup. Use the deliberate rollback rehearsal to confirm the known-good registered pair and compatible deployment can be restored. Return to the candidate pair and rerun launch gates against the original candidate deploy and release.
+The controlled-account browser rehearsal must cover the full signed-in Course Home → Lesson and Interactive Widget → cross-device resume → unassisted Topic Test → deterministic Results → Debrief and Drill → Mastery path. Verify Mock Exam timing and expiry, quota and Stop behavior, redacted telemetry and alerts, atomic release switch and rollback with pinned sessions, and second-account isolation. Verify that WorkOS and the app's `/sign-up` both refuse uninvited signup. Use the deliberate rollback rehearsal to confirm the known-good registered pair and compatible deployment can be restored. Return to the candidate pair and rerun launch gates against the original candidate deploy and release.
 
 Record on #50 the result and redacted evidence link for each gate, with the exact app commit, deployment ID, release ID and namespace. Keep signup closed for missing or failed evidence.
 
 ## Open signup and monitor for one hour
 
-Open **Allow sign-up** in WorkOS Production only once the closed-signup gates pass and #49 is closed. Read it back, record the UTC opening timestamp, and verify a new account can register, verify its email and open a Lesson. Repeatedly check the Production deployment and the read-only aggregate query below for the next full hour. Capture a baseline immediately before opening, checks at least every five minutes after opening, and a final result after 60 minutes. Use a read-only Production Postgres connection and set `signup_opened_at` in `psql` with `-v signup_opened_at=...` to the opening timestamp including its timezone.
+Once the closed-signup gates pass and #49 is closed, open **Allow sign-up** in WorkOS Production, set `AUTH_SIGN_UP_ENABLED=true` in Vercel Production and redeploy the same candidate. Read both back, record the UTC opening timestamp, and verify a new account can register, verify its email and open a Lesson. Repeatedly check the Production deployment and the read-only aggregate query below for the next full hour. Capture a baseline immediately before opening, checks at least every five minutes after opening, and a final result after 60 minutes. Use a read-only Production Postgres connection and set `signup_opened_at` in `psql` with `-v signup_opened_at=...` to the opening timestamp including its timezone.
 
 ```sql
 BEGIN READ ONLY;
@@ -112,7 +134,7 @@ Require the expected deployment and release, no alerts or answer disclosure, Tut
 
 ## Close signup and roll back
 
-If any launch or watch check fails, immediately set WorkOS Production **Allow sign-up** off. Read it back and confirm an uninvited address is refused. Save redacted evidence and use the compatible, rehearsed rollback target. If first-launch rollback has no safe prior content pair, keep signup closed and serve the recorded safe deployment while restoring a verified pair.
+If any launch or watch check fails, immediately set WorkOS Production **Allow sign-up** off, remove `AUTH_SIGN_UP_ENABLED` from Vercel Production and redeploy. Read both back and confirm an uninvited address is refused. Save redacted evidence and use the compatible, rehearsed rollback target. If first-launch rollback has no safe prior content pair, keep signup closed and serve the recorded safe deployment while restoring a verified pair.
 
 ```bash
 pnpm content:cli rollback --to-release-id "$ROLLBACK_RELEASE_ID" \

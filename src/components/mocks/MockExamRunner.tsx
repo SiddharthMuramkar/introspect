@@ -799,10 +799,10 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     <div data-testid="mock-exam-runner" className="min-h-dvh bg-canvas text-ink">
       {/* Distraction-free Mock Runner Bar — strictly ZERO TopNav or Course links */}
       <header className="sticky top-0 z-30 h-14 border-b border-line bg-canvas">
-        <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+        <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
           <div className="min-w-0">
             <p className="truncate text-ui font-medium text-ink">{title}</p>
-            <p className="truncate font-mono text-note text-ink-faint">
+            <p className="truncate text-note text-ink-faint tabular-nums">
               Scenario {currentScenarioGroup?.scenarioNumber ?? 1} of {scenarioGroups.length} ·
               Unassisted
             </p>
@@ -814,7 +814,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               {effectiveTimerHidden ? (
                 <span
                   data-testid="mock-timer-hidden-indicator"
-                  className="rounded border border-line bg-surface px-2 py-1 font-mono text-note text-ink-muted"
+                  className="tag bg-surface py-1"
                 >
                   Timer hidden
                 </span>
@@ -824,7 +824,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   aria-live={timerState === 'urgent' ? 'assertive' : 'off'}
                   data-testid="mock-timer-display"
                   data-timer-state={timerState}
-                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-note font-semibold tabular-nums ${timerClass}`}
+                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-note font-semibold tabular-nums ${timerClass}`}
                 >
                   <Clock aria-hidden="true" className="size-3.5 shrink-0" />
                   <span>{formatHms(remainingSeconds)}</span>
@@ -870,7 +870,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 disabled={expiredLock}
                 onClick={() => void flushAllUnconfirmed()}
                 data-testid="save-status"
-                className="font-mono text-note text-warn underline underline-offset-4"
+                className="text-note text-warn underline underline-offset-4"
               >
                 Offline — saved locally · Retry
               </button>
@@ -879,7 +879,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 role="status"
                 aria-live="polite"
                 data-testid="save-status"
-                className={`hidden font-mono text-note sm:inline ${
+                className={`hidden text-note sm:inline ${
                   saveStatusState === 'saving' ? 'text-ink-muted' : 'text-ok'
                 }`}
               >
@@ -978,7 +978,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             aria-pressed={mobileTab === 'question'}
             data-testid="mock-mobile-tab-question"
             onClick={() => handleSelectMobileTab('question')}
-            className="tab flex-1 text-center"
+            className="tab flex-1 text-center tabular-nums"
           >
             Question {(currentItem?.itemPosition ?? 0) + 1}/{totalQuestions}
           </button>
@@ -1002,11 +1002,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-              <span className="font-mono text-note font-semibold text-accent">
+              <span className="text-note font-semibold text-accent">
                 Scenario {currentScenarioGroup?.scenarioNumber ?? 1} of {scenarioGroups.length}
               </span>
               {currentScenarioGroup?.archetype && (
-                <span className="rounded border border-line bg-raised px-2 py-0.5 font-mono text-note text-ink-muted">
+                <span className="tag">
                   Archetype {currentScenarioGroup.archetype}
                 </span>
               )}
@@ -1027,13 +1027,13 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
             {currentScenarioGroup && currentScenarioGroup.artifacts.length > 0 && (
               <div className="mt-6 space-y-4 border-t border-line pt-5">
-                <p className="font-mono text-note text-ink-faint">Scenario artifacts</p>
+                <p className="text-note text-ink-faint">Scenario artifacts</p>
                 {currentScenarioGroup.artifacts.map((art, idx) => {
                   const rendered = renderScenarioArtifact(art, idx);
                   if (!rendered) return null;
                   return (
                     <div key={idx} className="space-y-1.5">
-                      <p className="font-mono text-note font-medium text-accent">
+                      <p className="text-note font-medium text-accent">
                         {rendered.title}
                       </p>
                       <pre className="code-block">
@@ -1066,14 +1066,14 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-mono text-note text-accent tabular-nums">
+                  <p className="text-note text-accent tabular-nums">
                     Scenario {currentScenarioGroup?.scenarioNumber ?? 1} · Item{' '}
                     {withinScenarioIndex + 1} of {currentScenarioGroup?.items.length ?? 15}
                   </p>
                   <h1
                     id="question-heading"
                     data-testid="question-counter"
-                    className="mt-1 font-display text-display text-ink"
+                    className="mt-1 font-display text-display text-ink tabular-nums"
                   >
                     Question {currentItem.itemPosition + 1} of {totalQuestions}
                   </h1>
@@ -1134,7 +1134,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                             )
                           }
                         />
-                        <span className="font-mono text-ui font-semibold text-accent">
+                        <span className="text-ui font-semibold text-accent">
                           {opt.displayLetter}.
                         </span>
                         <span className="min-w-0 flex-1 text-ui text-ink">
@@ -1230,7 +1230,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   </button>
                 </div>
 
-                <span className="font-mono text-note text-ink-faint tabular-nums">
+                <span className="text-note text-ink-faint tabular-nums">
                   {answeredCount}/{totalQuestions} answered
                 </span>
               </div>
@@ -1249,10 +1249,10 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                         data-testid={`nav-scenario-group-${group.scenarioId}`}
                       >
                         <div className="flex items-baseline justify-between gap-2">
-                          <p className="font-mono text-note font-medium text-ink-muted">
+                          <p className="text-note font-medium text-ink-muted tabular-nums">
                             Scenario {group.scenarioNumber}: {group.title}
                           </p>
-                          <span className="shrink-0 font-mono text-note text-ink-faint tabular-nums">
+                          <span className="shrink-0 text-note text-ink-faint tabular-nums">
                             {group.answeredInGroup}/{group.items.length}
                           </span>
                         </div>
@@ -1275,7 +1275,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                                   setCurrentPosition(item.itemPosition);
                                   setMode('question');
                                 }}
-                                className={`inline-flex min-h-9 min-w-9 items-center justify-center gap-0.5 rounded-lg border px-2 font-mono text-note font-medium tabular-nums transition-colors ${
+                                className={`inline-flex min-h-9 min-w-9 items-center justify-center gap-0.5 rounded-lg border px-2 text-note font-medium tabular-nums transition-colors ${
                                   isCurrent
                                     ? 'border-accent bg-raised text-accent'
                                     : isAnswered
@@ -1303,10 +1303,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
       {/* Review Before Submitting Screen */}
       {mode === 'review' && (
-        <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
+        <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
           <section
             aria-labelledby="review-heading"
             data-testid="review-before-submit"
+            className="max-w-3xl"
           >
             <h1 id="review-heading" className="font-display text-display text-ink">
               Review before submitting
@@ -1321,7 +1322,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 <dt className="text-note text-ink-faint">Answered</dt>
                 <dd
                   data-testid="review-answered-count"
-                  className="mt-1 font-mono text-lead font-medium text-ok tabular-nums"
+                  className="mt-1 text-lead font-medium text-ok tabular-nums"
                 >
                   {answeredCount}
                 </dd>
@@ -1330,7 +1331,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 <dt className="text-note text-ink-faint">Unanswered</dt>
                 <dd
                   data-testid="review-unanswered-count"
-                  className={`mt-1 font-mono text-lead font-medium tabular-nums ${
+                  className={`mt-1 text-lead font-medium tabular-nums ${
                     unansweredCount > 0 ? 'text-warn' : 'text-ink'
                   }`}
                 >
@@ -1341,7 +1342,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 <dt className="text-note text-ink-faint">Flagged</dt>
                 <dd
                   data-testid="review-flagged-count"
-                  className={`mt-1 font-mono text-lead font-medium tabular-nums ${
+                  className={`mt-1 text-lead font-medium tabular-nums ${
                     flaggedCount > 0 ? 'text-warn' : 'text-ink'
                   }`}
                 >
@@ -1365,7 +1366,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   changes buffered in this browser that have not reached the server yet. Retry
                   saving, or explicitly submit with only server-confirmed answers.
                 </p>
-                <div className="mt-4 flex flex-wrap items-center gap-4">
+                <div className="action-row mt-4">
                   <button
                     type="button"
                     disabled={flushBusy || submitBusy || expiredLock}
@@ -1401,7 +1402,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             <div className="mt-6 space-y-4">
               {scenarioGroups.map((group) => (
                 <div key={group.scenarioId} className="panel p-4">
-                  <p className="font-mono text-note font-medium text-ink-muted">
+                  <p className="text-note font-medium text-ink-muted tabular-nums">
                     Scenario {group.scenarioNumber}: {group.title}
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -1419,7 +1420,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                             setCurrentPosition(item.itemPosition);
                             setMode('question');
                           }}
-                          className={`inline-flex min-h-9 min-w-9 items-center justify-center gap-0.5 rounded-lg border px-2 font-mono text-note font-medium tabular-nums ${
+                          className={`inline-flex min-h-9 min-w-9 items-center justify-center gap-0.5 rounded-lg border px-2 text-note font-medium tabular-nums ${
                             isAnswered
                               ? 'border-line bg-raised text-ink hover:border-ink-faint'
                               : 'border-warn bg-canvas text-warn hover:bg-raised'
@@ -1437,7 +1438,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               ))}
             </div>
 
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div className="action-row mt-8">
               <button
                 type="button"
                 disabled={submitBusy || flushBusy || expiredLock}

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { getSignInUrl, getSignUpUrl } from '@workos-inc/authkit-nextjs';
-import { getTrustedAppOrigin, sanitizeReturnTo } from '@/lib/auth/security';
+import { getSignInUrl } from '@workos-inc/authkit-nextjs';
+import { authReturnTo, isWorkOsConfigured } from '@/lib/auth/request-context';
+import { getTrustedAppOrigin } from '@/lib/auth/security';
 import { respondToWorkOsOutage } from '@/lib/auth/workos-outage-response';
 import { evaluateWorkOsWithDegradation } from '@/lib/limits/degradation';
 import { getWorkOsTestAdapter } from '@/lib/testing/adapters';
@@ -11,8 +12,7 @@ export async function GET(request: Request) {
   const startedAt = performance.now();
 
   const url = new URL(request.url);
-  const safeReturnTo = sanitizeReturnTo(url.searchParams.get('returnTo'), '/');
-  const mode = url.searchParams.get('mode') === 'sign-up' ? 'sign-up' : 'sign-in';
+  const returnTo = authReturnTo(url.searchParams.get('returnTo'));
   const origin = getTrustedAppOrigin(request);
   const redirectUri = `${origin}/callback`;
 
@@ -20,28 +20,27 @@ export async function GET(request: Request) {
   // Starting on another attached domain or deployment URL would lose it, so move there first.
   const host = request.headers.get('host');
   if (host && host !== new URL(origin).host) {
-    const canonical = new URL('/sign-in', origin);
-    canonical.searchParams.set('mode', mode);
-    canonical.searchParams.set('returnTo', safeReturnTo);
+    const canonical = new URL('/sign-in/google', origin);
+    canonical.searchParams.set('returnTo', returnTo);
     return NextResponse.redirect(canonical);
+  }
+
+  const testAdapter = getWorkOsTestAdapter();
+  if (!testAdapter?.getSignInUrl && !isWorkOsConfigured()) {
+    return NextResponse.redirect(`${origin}/sign-in?error=service_unavailable`);
   }
 
   const resolved = await evaluateWorkOsWithDegradation<string>({
     flow: 'sign_in',
     callWorkOsProvider: async () => {
-      const testAdapter = getWorkOsTestAdapter();
       if (testAdapter?.getSignInUrl) {
-        return await testAdapter.getSignInUrl({
-          redirectUri,
-          returnTo: safeReturnTo,
-          mode,
-        });
+        return await testAdapter.getSignInUrl({ redirectUri, returnTo, mode: 'sign-in' });
       }
-      const getUrl = mode === 'sign-up' ? getSignUpUrl : getSignInUrl;
-      return await getUrl({
-        redirectUri,
-        returnTo: safeReturnTo,
-      });
+      // AuthKit sets the PKCE cookie; only the provider changes so WorkOS goes straight to Google.
+      const authorize = new URL(await getSignInUrl({ redirectUri, returnTo }));
+      authorize.searchParams.set('provider', 'GoogleOAuth');
+      authorize.searchParams.delete('screen_hint');
+      return authorize.toString();
     },
   });
 

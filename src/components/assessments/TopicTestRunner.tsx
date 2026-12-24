@@ -355,7 +355,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       }
 
       clearAttemptOfflineBuffer(learnerId, attemptId);
-      router.push(body.returnUrl || initialAttempt.returnUrl || '/');
+      router.push(body.returnUrl || initialAttempt.returnUrl || '/course');
     } catch (err) {
       setAbandonError(err instanceof Error ? err.message : 'Unable to abandon attempt');
     } finally {
@@ -412,10 +412,10 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     >
       {/* Distraction-free Runner Bar — strictly NO TopNav or Course links */}
       <header className="sticky top-0 z-30 h-14 border-b border-line bg-canvas">
-        <div className="mx-auto flex h-full w-full max-w-3xl items-center justify-between gap-3 px-4 sm:px-8">
+        <div className="mx-auto flex h-full w-full max-w-3xl items-center justify-between gap-3 px-5 sm:px-8">
           <div className="min-w-0">
             <p className="truncate text-ui font-medium text-ink">{title}</p>
-            <p className="font-mono text-note text-ink-faint">Untimed · Unassisted</p>
+            <p className="text-note text-ink-faint">Untimed · Unassisted</p>
           </div>
 
           <div className="flex shrink-0 items-center gap-3">
@@ -424,7 +424,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 type="button"
                 onClick={() => void flushAllUnconfirmed()}
                 data-testid="save-status"
-                className="font-mono text-note text-warn underline underline-offset-4"
+                className="text-note text-warn underline underline-offset-4"
               >
                 Saved locally — retry
               </button>
@@ -433,7 +433,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 role="status"
                 aria-live="polite"
                 data-testid="save-status"
-                className={`font-mono text-note ${
+                className={`text-note ${
                   saveStatusState === 'saving' ? 'text-ink-muted' : 'text-ok'
                 }`}
               >
@@ -491,7 +491,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-8 sm:py-10">
+      <main className="mx-auto w-full max-w-3xl px-5 py-6 sm:px-8 sm:py-10">
         {/* Question Navigator */}
         <section
           aria-label="Question navigator"
@@ -535,7 +535,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
               </button>
             </div>
 
-            <span className="font-mono text-note text-ink-faint tabular-nums">
+            <span className="text-note text-ink-faint tabular-nums">
               {answeredCount}/{totalQuestions} answered
             </span>
           </div>
@@ -563,7 +563,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                       setCurrentPosition(item.itemPosition);
                       setMode('question');
                     }}
-                    className={`inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg border px-2.5 font-mono text-note font-medium tabular-nums transition-colors ${
+                    className={`inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg border px-2.5 text-note font-medium tabular-nums transition-colors ${
                       isCurrent
                         ? 'border-accent bg-raised text-accent'
                         : isAnswered
@@ -596,7 +596,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
               <h1
                 id="question-heading"
                 data-testid="question-counter"
-                className="font-display text-display text-ink"
+                className="font-display text-display text-ink tabular-nums"
               >
                 Question {currentItem.itemPosition + 1} of {totalQuestions}
               </h1>
@@ -657,7 +657,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                           )
                         }
                       />
-                      <span className="font-mono text-ui font-semibold text-accent">
+                      <span className="text-ui font-semibold text-accent">
                         {opt.displayLetter}.
                       </span>
                       <span className="min-w-0 flex-1 text-ui text-ink">
@@ -726,7 +726,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 <dt className="text-note text-ink-faint">Answered</dt>
                 <dd
                   data-testid="review-answered-count"
-                  className="mt-1 font-mono text-lead font-medium text-ok tabular-nums"
+                  className="mt-1 text-lead font-medium text-ok tabular-nums"
                 >
                   {answeredCount}
                 </dd>
@@ -735,7 +735,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 <dt className="text-note text-ink-faint">Unanswered</dt>
                 <dd
                   data-testid="review-unanswered-count"
-                  className={`mt-1 font-mono text-lead font-medium tabular-nums ${
+                  className={`mt-1 text-lead font-medium tabular-nums ${
                     unansweredCount > 0 ? 'text-warn' : 'text-ink'
                   }`}
                 >
@@ -746,7 +746,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 <dt className="text-note text-ink-faint">Flagged</dt>
                 <dd
                   data-testid="review-flagged-count"
-                  className={`mt-1 font-mono text-lead font-medium tabular-nums ${
+                  className={`mt-1 text-lead font-medium tabular-nums ${
                     flaggedCount > 0 ? 'text-warn' : 'text-ink'
                   }`}
                 >
@@ -771,7 +771,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   changes saved in this browser that have not reached the server yet. Retry saving
                   once you are online, or explicitly submit using only server-saved answers.
                 </p>
-                <div className="mt-4 flex flex-wrap items-center gap-4">
+                <div className="action-row mt-4">
                   <button
                     type="button"
                     disabled={flushBusy || submitBusy}
@@ -821,11 +821,11 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                       }}
                       className="flex w-full flex-wrap items-center justify-between gap-3 py-3.5 text-left transition-colors hover:bg-raised px-3 -mx-3 rounded-lg"
                     >
-                      <span className="font-mono text-ui font-medium text-ink tabular-nums">
+                      <span className="text-ui font-medium text-ink tabular-nums">
                         Question {item.itemPosition + 1}
                       </span>
 
-                      <div className="flex flex-wrap items-center gap-3 text-note font-mono">
+                      <div className="flex flex-wrap items-center gap-3 text-note tabular-nums">
                         {chosenOption ? (
                           <span className="text-ok">Selected {chosenOption.displayLetter}</span>
                         ) : (

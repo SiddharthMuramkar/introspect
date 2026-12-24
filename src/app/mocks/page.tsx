@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { MockExamsIndexView } from '@/components/mocks/MockExamsIndexView';
 import { getCurrentLearner } from '@/lib/auth/session';
@@ -5,6 +6,7 @@ import { getDbPool } from '@/lib/db/pool';
 import { getMockExamsIndexForLearner } from '@/lib/mocks/service';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Mock Exams' };
 
 export default async function MockExamsIndexPage() {
   const learner = await getCurrentLearner();

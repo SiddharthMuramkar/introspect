@@ -1,0 +1,33 @@
+import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { authMessageFor } from '@/lib/auth/form-state';
+import { authReturnTo } from '@/lib/auth/request-context';
+import { SignInForm } from '../_components/AuthForms';
+import { first, redirectIfSignedIn, requireCanonicalHost, type SearchParams } from '../_components/guard';
+import { FooterLink, GoogleButton, Heading } from '../_components/parts';
+
+export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Sign in' };
+
+export default async function SignInPage({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  const returnTo = authReturnTo(first(params.returnTo));
+  const query = `?returnTo=${encodeURIComponent(returnTo)}`;
+  if (first(params.mode) === 'sign-up') redirect(`/sign-up${query}`);
+
+  const error = first(params.error);
+  const notice = authMessageFor(error);
+  await requireCanonicalHost(`/sign-in${query}${notice ? `&error=${error}` : ''}`);
+  await redirectIfSignedIn(returnTo);
+
+  return (
+    <>
+      <Heading title="Sign in" />
+      <SignInForm returnTo={returnTo} notice={notice} />
+      <GoogleButton returnTo={returnTo} />
+      <FooterLink prompt="New here?" href={`/sign-up${query}`}>
+        Create an account
+      </FooterLink>
+    </>
+  );
+}

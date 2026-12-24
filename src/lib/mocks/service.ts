@@ -203,7 +203,7 @@ export function buildMockReadinessGaps(params: {
       id: canonical.domainId,
       label: `${canonical.code}: ${liveDomain?.title ?? canonical.title}`,
       detail: `${domainMastery.bandLabel}${accuracyText} · below 80% Mastered`,
-      href: targetTopic ? `/topics/${encodeURIComponent(targetTopic.topicId)}` : '/',
+      href: targetTopic ? `/topics/${encodeURIComponent(targetTopic.topicId)}` : '/course',
       domainId: canonical.domainId,
       topicId: targetTopic?.topicId ?? null,
       taskStatementId: null,

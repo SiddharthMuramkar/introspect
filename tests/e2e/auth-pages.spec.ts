@@ -1,0 +1,123 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/** Loads an auth page while recording any request sent to a WorkOS host. */
+async function openWithoutWorkOs(page: Page, path: string): Promise<void> {
+  const workOsRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).hostname.includes('workos')) workOsRequests.push(request.url());
+  });
+  await page.goto(path);
+  await page.waitForLoadState('networkidle');
+  expect(workOsRequests).toEqual([]);
+}
+
+async function expectOneHeadingAndNoOverflow(page: Page): Promise<void> {
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.locator('h1')).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+}
+
+async function expectEmailField(page: Page): Promise<void> {
+  const email = page.locator('input[type="email"]');
+  await expect(email).toHaveCount(1);
+  await expect(email).toHaveAccessibleName(/email/i);
+  await expect(email).toHaveAttribute('autocomplete', /\b(email|username)\b/);
+}
+
+async function expectPasswordToggle(
+  page: Page,
+  autocomplete: 'current-password' | 'new-password'
+): Promise<void> {
+  // Located by autocomplete so the locator survives the type switching to text.
+  const password = page.locator(`input[autocomplete="${autocomplete}"]`).first();
+  await expect(password).toHaveAccessibleName(/password/i);
+  await expect(password).toHaveAttribute('type', 'password');
+  await password.fill('correct horse battery staple');
+  await page.getByRole('button', { name: /show/i }).first().click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: /hide/i }).first().click();
+  await expect(password).toHaveAttribute('type', 'password');
+}
+
+test.describe('Our own auth pages, home page routing & site metadata files', () => {
+  test('sign-in has labelled email/password fields, a working password toggle and no WorkOS request', async ({
+    page,
+  }) => {
+    await openWithoutWorkOs(page, '/sign-in');
+    await expect(page).toHaveURL(/\/sign-in$/);
+    await expectOneHeadingAndNoOverflow(page);
+    await expectEmailField(page);
+    await expectPasswordToggle(page, 'current-password');
+  });
+
+  test('forgot-password has a labelled email field and no WorkOS request', async ({ page }) => {
+    await openWithoutWorkOs(page, '/forgot-password');
+    await expectOneHeadingAndNoOverflow(page);
+    await expectEmailField(page);
+  });
+
+  test('reset-password has labelled new-password fields, a working toggle and no WorkOS request', async ({
+    page,
+  }) => {
+    await openWithoutWorkOs(page, '/reset-password?token=x');
+    await expectOneHeadingAndNoOverflow(page);
+    await expectPasswordToggle(page, 'new-password');
+  });
+
+  test('closed sign-up shows no form, ?mode=sign-up lands there and unknown errors are not echoed', async ({
+    page,
+  }) => {
+    await page.goto('/sign-in?mode=sign-up');
+    await expect(page).toHaveURL(/\/sign-up(\?|$)/);
+    await expectOneHeadingAndNoOverflow(page);
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+
+    const probe = 'zz-unknown-error-probe';
+    await page.goto(`/sign-in?error=${probe}`);
+    await expectOneHeadingAndNoOverflow(page);
+    await expect(page.locator('body')).not.toContainText(probe, { useInnerText: true });
+  });
+
+  test('signed-in logo click from /course lands on the home page with a Go to Course link', async ({
+    page,
+  }, testInfo) => {
+    await page.goto('/');
+    const status = await page.evaluate(async (workosUserId) => {
+      const res = await fetch('/auth/test-session', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workosUserId, email: `${workosUserId}@example.com` }),
+      });
+      return res.status;
+    }, `wos_e2e_logo_${testInfo.project.name}_${Date.now()}`);
+    expect(status).toBe(200);
+
+    await page.goto('/course');
+    await page.getByRole('link', { name: 'Introspect home' }).first().click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expectOneHeadingAndNoOverflow(page);
+    await expect(page.getByText(/CCAR-F v1\.2/i).first()).toBeVisible();
+
+    const primary = page.locator('.btn-primary');
+    await expect(primary).toHaveCount(1);
+    await expect(primary).toHaveText('Go to Course');
+    await expect(primary).toHaveAttribute('href', '/course');
+  });
+
+  test('serves icons, social image, robots.txt and sitemap.xml', async ({ request }) => {
+    for (const path of [
+      '/favicon.ico',
+      '/icon.svg',
+      '/apple-icon.png',
+      '/opengraph-image.png',
+      '/robots.txt',
+      '/sitemap.xml',
+    ]) {
+      expect((await request.get(path)).status(), path).toBe(200);
+    }
+  });
+});
