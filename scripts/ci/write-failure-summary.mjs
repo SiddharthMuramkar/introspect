@@ -18,10 +18,10 @@ function count(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
-function record(file, line, status) {
+function record(file, line, status, baseDir = process.cwd()) {
   if (failures.length >= maxFailures) return;
   const relativeFile = typeof file === 'string'
-    ? path.relative(process.cwd(), path.resolve(file))
+    ? path.relative(process.cwd(), path.resolve(baseDir, file)).split(path.sep).join('/')
     : '';
   const publicFile = publicTests.has(relativeFile) && /^tests\/[A-Za-z0-9._/-]+$/.test(relativeFile);
   failures.push({
@@ -46,6 +46,9 @@ function vitest(report) {
 }
 
 function playwright(report) {
+  const testRoot = typeof report.config?.rootDir === 'string' && report.config.rootDir
+    ? path.resolve(report.config.rootDir)
+    : process.cwd();
   function visit(suite) {
     for (const spec of suite.specs) {
       for (const test of spec.tests) {
@@ -53,7 +56,7 @@ function playwright(report) {
             test.results.length !== 1 || test.results[0].status !== 'passed') {
           const status = test.status === 'flaky' ? 'flaky' :
             test.results.find((result) => result.status !== 'passed')?.status ?? test.status;
-          record(spec.file, spec.line, status);
+          record(spec.file, spec.line, status, testRoot);
         }
       }
     }
