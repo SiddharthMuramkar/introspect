@@ -202,8 +202,9 @@ export function unregisterActiveTurnAbort(turnId: string): void {
 }
 
 const WIDGET_REQUEST_TARGET = String.raw`(?:widgets?|simulation(?: ?labs?)?|labs?|config ?inspectors?|inspectors?|architecture ?diagrams?|sequence ?diagrams?|diagrams?|scenario ?walkthroughs?|walkthroughs?|concept ?checks?|(?:interactive )?exercises?|quiz(?:zes)?|drills?|practice (?:checks?|questions?)|stage)`;
+const WIDGET_REQUEST_MODIFIER = '(?:me|us|my|our|an?|the|one|another|this|that|inline|interactive|ungraded|remedial|final|short|brief|new|quick|simple|sample|practice|focused|small|stage)';
 const AFFIRMATIVE_WIDGET_REQUEST = new RegExp(
-  String.raw`\b(?:open|show|create|build|render|display|draw|start|give|launch|make|generate|add|use|want|need)(?:\s+[\w'’]+){0,8}\s+${WIDGET_REQUEST_TARGET}\b|\b(?:quiz me|test me|spot the bug)\b|^\s*(?:please )?${WIDGET_REQUEST_TARGET}(?: please)?[.!]?\s*$`
+  String.raw`\b(?:open|show|create|build|render|display|draw|start|give|launch|make|generate|add|use|want|need)(?:\s+${WIDGET_REQUEST_MODIFIER}){0,8}\s+${WIDGET_REQUEST_TARGET}\b|\b(?:quiz me|test me|spot the bug)\b|^\s*(?:please )?${WIDGET_REQUEST_TARGET}(?: please)?[.!]?\s*$`
 );
 const NEGATED_WIDGET_REQUEST = new RegExp(
   String.raw`\b(?:without|do not|don['’]t|never|avoid|skip|no)\s+(?:(?:open(?:ing)?|show(?:ing)?|creat(?:e|ing)|us(?:e|ing)|add(?:ing)?|render(?:ing)?|display(?:ing)?)\s+)?(?:(?:an?|the|any|new|inline|interactive|stage)\s+){0,4}${WIDGET_REQUEST_TARGET}\b`,

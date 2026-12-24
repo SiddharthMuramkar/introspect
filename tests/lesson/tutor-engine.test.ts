@@ -425,7 +425,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     {
       name: 'treats a widget mentioned in a documentation question as a topic',
       id: 'mentioned',
-      userText: 'Look up the official docs describing what a ConceptCheck widget does.',
+      userText: 'Show me the official docs for configuring a ConfigInspector.',
       requested: false,
     },
   ])('$name', async ({ id, userText, requested }) => {
