@@ -12,6 +12,7 @@ import {
   publishRelease,
   rollbackRelease,
   runContentCli,
+  type ReleaseStatusResult,
 } from '@/lib/content/release-cli';
 import { computeItemContentSha256, computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
@@ -409,6 +410,15 @@ describe('Additive 0003_content_releases schema & idempotent Release CLI (real P
       const parsedPub2 = JSON.parse(pubOut2.stdout.trim());
       expect(parsedPub2.idempotentReplay).toBe(true);
 
+      const historyPool = new Pool({ connectionString: cliDb.connectionString });
+      try {
+        await historyPool.query(
+          "SELECT setval(pg_get_serial_sequence('release_activation_history', 'id'), 8)"
+        );
+      } finally {
+        await historyPool.end();
+      }
+
       const actOut = await execFileAsync(
         'pnpm',
         [
@@ -426,16 +436,28 @@ describe('Additive 0003_content_releases schema & idempotent Release CLI (real P
         { cwd: process.cwd(), env }
       );
       expect(JSON.parse(actOut.stdout.trim()).active.contentReleaseId).toBe('rel-cli-1');
+      await runContentCli([
+        'activate',
+        '--database-url',
+        cliDb.connectionString,
+        '--release-id',
+        'rel-cli-1',
+        '--namespace',
+        'ns-cli-1',
+        '--reason',
+        'Re-activate after crossing to a two-digit history ID',
+      ]);
 
       // In-process CLI handler for status
       const statusResult = (await runContentCli([
         'status',
         '--database-url',
         cliDb.connectionString,
-      ])) as { ok: boolean; active: { contentReleaseId: string; pineconeNamespace: string } };
+      ])) as ReleaseStatusResult;
       expect(statusResult.ok).toBe(true);
-      expect(statusResult.active.contentReleaseId).toBe('rel-cli-1');
-      expect(statusResult.active.pineconeNamespace).toBe('ns-cli-1');
+      expect(statusResult.active?.contentReleaseId).toBe('rel-cli-1');
+      expect(statusResult.active?.pineconeNamespace).toBe('ns-cli-1');
+      expect(statusResult.history.map(({ id }) => id)).toEqual([10, 9]);
     } finally {
       await cliDb.drop();
     }

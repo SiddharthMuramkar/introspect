@@ -1279,7 +1279,7 @@ export async function getReleaseStatus(options?: {
     }>(
       `SELECT id::text, action, content_release_id, pinecone_namespace, actor, reason, created_at
          FROM release_activation_history
-        ORDER BY id DESC
+        ORDER BY release_activation_history.id DESC
         LIMIT 50`
     );
 
