@@ -1,15 +1,17 @@
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { closeDbPools, dbQuery } from '@/lib/db/pool';
+import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import {
   TEST_SESSION_COOKIE_NAME,
+  createFixedClock,
   createInMemoryPineconeAdapter,
   mintTestSessionToken,
   resetAllTestAdapters,
   setLithosAdapter,
   setPineconeAdapter,
+  setServerClock,
 } from '@/lib/testing/adapters';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
 import { ALL_SIMULATION_ARCHETYPES } from '@/lib/a2ui/simulations';
@@ -22,6 +24,7 @@ import type { ConceptCheckGradingResult, SimulationMachineState } from '@/lib/co
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
+import { POST as assessmentStartPost } from '@/app/api/assessments/[formId]/start/route';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
 const APP_ORIGIN = 'http://127.0.0.1:3199';
@@ -608,5 +611,528 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
       [sessionId, ccSingle.surfaceId]
     );
     expect(surfRow.rows[0].revision).toBe(2); // NEVER re-executed!
+  });
+
+  it('executes warm unlocked RPC in <= 4 DB round trips (<= 3 on replay/409) without BEGIN/COMMIT while preserving exact JSON payload', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace: 'ns-t30-rpc-v1' }));
+
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_t30_rtt_probe',
+      email: 'rtt@example.com',
+      sessionId: 'sess_rtt_probe_1',
+    });
+    const sessRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    expect(sessRes.status).toBe(200);
+    const { sessionId } = (await sessRes.json()) as { sessionId: string };
+
+    const compiled = compileSimulationLabSurface({
+      surfaceId: 'sim_rtt_budget',
+      useStagePrefix: true,
+      archetype: 'hook_lifecycle',
+    });
+    await upsertProductionSurface({
+      sessionId,
+      surfaceId: compiled.surfaceId,
+      placement: 'stage',
+      widgetKind: 'simulation_lab',
+      title: compiled.title,
+      createSurfaceMessage: compiled.createSurfaceMessage,
+      state: compiled.state,
+    });
+
+    const pool = await getDbPool();
+    const recordQueries = async <T,>(
+      fn: () => Promise<T>
+    ): Promise<{ value: T; queries: string[]; transactionConnects: number }> => {
+      const queries: string[] = [];
+      let transactionConnects = 0;
+      const origQuery = pool.query.bind(pool);
+      const origConnect = pool.connect.bind(pool);
+
+      const recordSql = (arg: unknown) => {
+        const sql =
+          typeof arg === 'string'
+            ? arg
+            : arg && typeof arg === 'object' && 'text' in arg
+              ? String((arg as { text: unknown }).text)
+              : '';
+        queries.push(sql.replace(/\s+/g, ' ').trim());
+      };
+
+      (pool as unknown as { query: (...args: unknown[]) => unknown }).query = (
+        ...args: unknown[]
+      ) => {
+        recordSql(args[0]);
+        return (origQuery as (...a: unknown[]) => unknown)(...args);
+      };
+      (pool as unknown as { connect: (...args: unknown[]) => unknown }).connect = (
+        ...args: unknown[]
+      ) => {
+        if (typeof args[0] === 'function') {
+          return (origConnect as (...a: unknown[]) => unknown)(...args);
+        }
+        transactionConnects += 1;
+        return (
+          origConnect as (...a: unknown[]) => Promise<{
+            query: (...qArgs: unknown[]) => unknown;
+          }>
+        )(...args).then((client) => {
+          const origClientQuery = client.query.bind(client);
+          client.query = (...qArgs: unknown[]) => {
+            recordSql(qArgs[0]);
+            return origClientQuery(...qArgs);
+          };
+          return client;
+        });
+      };
+
+      try {
+        const value = await fn();
+        return { value, queries, transactionConnects };
+      } finally {
+        pool.query = origQuery;
+        pool.connect = origConnect;
+      }
+    };
+
+    // 1. Warm fresh RPC: auth (revoked_sessions + learners) + 1 probe SELECT + 1 merged UPDATE+INSERT CTE = 4 RTTs total, 0 BEGIN/COMMIT
+    const fresh = await recordQueries(() =>
+      rpcPost(
+        new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(token),
+          },
+          body: JSON.stringify({
+            sessionId,
+            surfaceId: compiled.surfaceId,
+            submissionId: 'sub_rtt_fresh_1',
+            fn: 'stepSimulation',
+            args: { action: 'step', event: 'verify_customer_identity' },
+          }),
+        })
+      )
+    );
+    expect(fresh.value.status).toBe(200);
+    const freshBody = (await fresh.value.json()) as {
+      ok: boolean;
+      idempotentReplay: boolean;
+      revision: number;
+      submissionId: string;
+      surfaceId: string;
+      fn: string;
+      logicalTurnId: string | null;
+      result: SimulationMachineState;
+      surface: { revision: number; surfaceId: string };
+    };
+    expect(freshBody.ok).toBe(true);
+    expect(freshBody.idempotentReplay).toBe(false);
+    expect(freshBody.revision).toBe(2);
+    expect(freshBody.submissionId).toBe('sub_rtt_fresh_1');
+    expect(freshBody.surfaceId).toBe(compiled.surfaceId);
+    expect(freshBody.fn).toBe('stepSimulation');
+    expect(freshBody.logicalTurnId).toBeNull();
+    expect(freshBody.surface.revision).toBe(2);
+    expect(freshBody.result.stepCount).toBe(1);
+
+    // 2 auth queries + 2 RPC queries (probe + merged UPDATE+INSERT CTE), zero transactions/BEGIN/COMMIT
+    expect(fresh.queries.length).toBeLessThanOrEqual(4);
+    expect(fresh.transactionConnects).toBe(0);
+    expect(fresh.queries.some((q) => /^BEGIN\b/i.test(q))).toBe(false);
+    expect(fresh.queries.some((q) => /^COMMIT\b/i.test(q))).toBe(false);
+
+    // 2. Idempotent replay: auth (2) + 1 probe SELECT = 3 RTTs total, zero revision bump, zero duplicate submission
+    const replay = await recordQueries(() =>
+      rpcPost(
+        new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(token),
+          },
+          body: JSON.stringify({
+            sessionId,
+            surfaceId: compiled.surfaceId,
+            submissionId: 'sub_rtt_fresh_1',
+            fn: 'stepSimulation',
+            args: { action: 'step', event: 'verify_customer_identity' },
+          }),
+        })
+      )
+    );
+    expect(replay.value.status).toBe(200);
+    const replayBody = (await replay.value.json()) as typeof freshBody;
+    expect(replayBody.idempotentReplay).toBe(true);
+    expect(replayBody.revision).toBe(2);
+    expect(replayBody.result).toEqual(freshBody.result);
+    expect(replayBody.surface).toEqual(freshBody.surface);
+    expect(replay.queries.length).toBeLessThanOrEqual(3);
+
+    // 3. Mismatched payload reuse: auth (2) + 1 probe SELECT = 3 RTTs total, exact 409 response
+    const mismatch = await recordQueries(() =>
+      rpcPost(
+        new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(token),
+          },
+          body: JSON.stringify({
+            sessionId,
+            surfaceId: compiled.surfaceId,
+            submissionId: 'sub_rtt_fresh_1',
+            fn: 'stepSimulation',
+            args: { action: 'reset' },
+          }),
+        })
+      )
+    );
+    expect(mismatch.value.status).toBe(409);
+    expect(await mismatch.value.json()).toMatchObject({
+      error: 'submission_payload_mismatch',
+      submissionId: 'sub_rtt_fresh_1',
+      surfaceId: compiled.surfaceId,
+    });
+    expect(mismatch.queries.length).toBeLessThanOrEqual(3);
+
+    // Confirm exactly 1 submission row & revision stays 2
+    const counts = await dbQuery<{ sub_count: string; rev: number }>(
+      `SELECT
+         (SELECT count(*)::text FROM submissions WHERE session_id = $1 AND submission_id = 'sub_rtt_fresh_1') AS sub_count,
+         (SELECT revision FROM surfaces WHERE session_id = $1 AND surface_id = $2) AS rev`,
+      [sessionId, compiled.surfaceId]
+    );
+    expect(Number(counts.rows[0].sub_count)).toBe(1);
+    expect(counts.rows[0].rev).toBe(2);
+  });
+
+  it('enforces 403 assessment_lock_active before 404 (missing surface or session) and lazily expires overdue Mock Exams so RPC succeeds', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace: 'ns-t30-rpc-v1' }));
+    const clock = createFixedClock('2026-12-23T14:00:00.000Z');
+    setServerClock(clock);
+
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_t30_lock_expiry',
+      email: 'lock-expiry@example.com',
+      sessionId: 'sess_lock_expiry_1',
+      ttlMs: 4 * 60 * 60 * 1000,
+    });
+
+    const sessRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    expect(sessRes.status).toBe(200);
+    const { sessionId } = (await sessRes.json()) as { sessionId: string };
+
+    const compiled = compileSimulationLabSurface({
+      surfaceId: 'sim_lock_expiry',
+      useStagePrefix: true,
+      archetype: 'hook_lifecycle',
+    });
+    await upsertProductionSurface({
+      sessionId,
+      surfaceId: compiled.surfaceId,
+      placement: 'stage',
+      widgetKind: 'simulation_lab',
+      title: compiled.title,
+      createSurfaceMessage: compiled.createSurfaceMessage,
+      state: compiled.state,
+    });
+
+    // Start timed Mock Exam (120m window -> expires at 16:00:00.000Z)
+    const startRes = await assessmentStartPost(
+      new Request(`${APP_ORIGIN}/api/assessments/mock-1-fixture/start`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({ action: 'start' }),
+      }),
+      { params: Promise.resolve({ formId: 'mock-1-fixture' }) }
+    );
+    expect([200, 201]).toContain(startRes.status);
+    const { attemptId } = (await startRes.json()) as { attemptId: string };
+
+    // Before expiry: 403 MUST take precedence over BOTH missing surface and missing session!
+    clock.advanceMs(30 * 60 * 1000);
+
+    const lockedExisting = await rpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          surfaceId: compiled.surfaceId,
+          submissionId: 'sub_locked_existing',
+          fn: 'stepSimulation',
+          args: { action: 'step', event: 'verify_customer_identity' },
+        }),
+      })
+    );
+    expect(lockedExisting.status).toBe(403);
+    expect(await lockedExisting.json()).toMatchObject({
+      error: 'assessment_lock_active',
+      attemptId,
+      formId: 'mock-1-fixture',
+      formKind: 'mock_exam',
+      resumeUrl: `/attempts/${attemptId}`,
+    });
+
+    const lockedMissingSurface = await rpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          surfaceId: 'nonexistent-surface-while-locked',
+          submissionId: 'sub_locked_missing_surface',
+          fn: 'stepSimulation',
+          args: { action: 'step' },
+        }),
+      })
+    );
+    expect(lockedMissingSurface.status).toBe(403);
+    expect(await lockedMissingSurface.json()).toMatchObject({
+      error: 'assessment_lock_active',
+      attemptId,
+      formId: 'mock-1-fixture',
+      resumeUrl: `/attempts/${attemptId}`,
+    });
+
+    const lockedMissingSession = await rpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId: 'nonexistent-session-while-locked',
+          surfaceId: compiled.surfaceId,
+          submissionId: 'sub_locked_missing_session',
+          fn: 'stepSimulation',
+          args: { action: 'step' },
+        }),
+      })
+    );
+    expect(lockedMissingSession.status).toBe(403);
+    expect(await lockedMissingSession.json()).toMatchObject({
+      error: 'assessment_lock_active',
+      attemptId,
+      formId: 'mock-1-fixture',
+      resumeUrl: `/attempts/${attemptId}`,
+    });
+
+    // Advance past 120m expiry -> RPC lazily expires overdue mock and succeeds with HTTP 200!
+    clock.set('2026-12-23T16:00:05.000Z');
+    const afterExpiry = await rpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          surfaceId: compiled.surfaceId,
+          submissionId: 'sub_after_mock_expiry',
+          fn: 'stepSimulation',
+          args: { action: 'step', event: 'verify_customer_identity' },
+        }),
+      })
+    );
+    expect(afterExpiry.status).toBe(200);
+    const afterExpiryBody = (await afterExpiry.json()) as {
+      ok: boolean;
+      idempotentReplay: boolean;
+      revision: number;
+      result: SimulationMachineState;
+    };
+    expect(afterExpiryBody.ok).toBe(true);
+    expect(afterExpiryBody.idempotentReplay).toBe(false);
+    expect(afterExpiryBody.revision).toBe(2);
+    expect(afterExpiryBody.result.stepCount).toBe(1);
+
+    const attemptRow = await dbQuery<{ status: string }>(
+      `SELECT status FROM attempts WHERE id = $1`,
+      [attemptId]
+    );
+    expect(attemptRow.rows[0].status).toBe('expired');
+  });
+
+  it('handles concurrent identical, conflicting, distinct, and cross-surface duplicate-submissionId RPC races atomically via FOR UPDATE fallback', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace: 'ns-t30-rpc-v1' }));
+
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_t30_concurrency',
+      email: 'concurrency@example.com',
+    });
+    const sessRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    const { sessionId } = (await sessRes.json()) as { sessionId: string };
+
+    const simA = compileSimulationLabSurface({
+      surfaceId: 'sim_race_a',
+      useStagePrefix: true,
+      archetype: 'hook_lifecycle',
+    });
+    const simB = compileSimulationLabSurface({
+      surfaceId: 'sim_race_b',
+      useStagePrefix: true,
+      archetype: 'agentic_loop',
+    });
+    for (const sim of [simA, simB]) {
+      await upsertProductionSurface({
+        sessionId,
+        surfaceId: sim.surfaceId,
+        placement: 'stage',
+        widgetKind: 'simulation_lab',
+        title: sim.title,
+        createSurfaceMessage: sim.createSurfaceMessage,
+        state: sim.state,
+      });
+    }
+
+    const sendRpc = (body: Record<string, unknown>) =>
+      rpcPost(
+        new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(token),
+          },
+          body: JSON.stringify(body),
+        })
+      );
+
+    // 1. Concurrent IDENTICAL RPCs -> exactly 1 executed, 1 replayed, revision 1 -> 2
+    const [ident1, ident2] = await Promise.all([
+      sendRpc({
+        sessionId,
+        surfaceId: simA.surfaceId,
+        submissionId: 'sub_race_ident',
+        fn: 'stepSimulation',
+        args: { action: 'step', event: 'verify_customer_identity' },
+      }),
+      sendRpc({
+        sessionId,
+        surfaceId: simA.surfaceId,
+        submissionId: 'sub_race_ident',
+        fn: 'stepSimulation',
+        args: { action: 'step', event: 'verify_customer_identity' },
+      }),
+    ]);
+    expect(ident1.status).toBe(200);
+    expect(ident2.status).toBe(200);
+    const [identBody1, identBody2] = (await Promise.all([ident1.json(), ident2.json()])) as Array<{
+      idempotentReplay: boolean;
+      revision: number;
+    }>;
+    expect([identBody1.idempotentReplay, identBody2.idempotentReplay].sort()).toEqual([false, true]);
+    expect(identBody1.revision).toBe(2);
+    expect(identBody2.revision).toBe(2);
+
+    // 2. Concurrent CONFLICTING RPCs (same submissionId, different args) -> 1 HTTP 200 + 1 HTTP 409, revision 2 -> 3
+    const [conf1, conf2] = await Promise.all([
+      sendRpc({
+        sessionId,
+        surfaceId: simA.surfaceId,
+        submissionId: 'sub_race_conflict',
+        fn: 'stepSimulation',
+        args: { action: 'step', event: 'normalize_order_post_tool_use' },
+      }),
+      sendRpc({
+        sessionId,
+        surfaceId: simA.surfaceId,
+        submissionId: 'sub_race_conflict',
+        fn: 'stepSimulation',
+        args: { action: 'reset' },
+      }),
+    ]);
+    expect([conf1.status, conf2.status].sort()).toEqual([200, 409]);
+    const surfRevAfterConf = await dbQuery<{ revision: number }>(
+      `SELECT revision FROM surfaces WHERE session_id = $1 AND surface_id = $2`,
+      [sessionId, simA.surfaceId]
+    );
+    expect(surfRevAfterConf.rows[0].revision).toBe(3);
+
+    // 3. Concurrent DISTINCT RPCs on same surface -> both HTTP 200, revision 3 -> 5 (zero lost updates)
+    const [dist1, dist2] = await Promise.all([
+      sendRpc({
+        sessionId,
+        surfaceId: simA.surfaceId,
+        submissionId: 'sub_race_distinct_1',
+        fn: 'stepSimulation',
+        args: { action: 'reset' },
+      }),
+      sendRpc({
+        sessionId,
+        surfaceId: simA.surfaceId,
+        submissionId: 'sub_race_distinct_2',
+        fn: 'stepSimulation',
+        args: { action: 'reset' },
+      }),
+    ]);
+    expect(dist1.status).toBe(200);
+    expect(dist2.status).toBe(200);
+    const [distBody1, distBody2] = (await Promise.all([dist1.json(), dist2.json()])) as Array<{
+      revision: number;
+    }>;
+    expect([distBody1.revision, distBody2.revision].sort((a, b) => a - b)).toEqual([4, 5]);
+
+    // 4. Concurrent CROSS-SURFACE duplicate submissionId -> 1 HTTP 200 + 1 HTTP 409, loser surface rolled back cleanly
+    const [cross1, cross2] = await Promise.all([
+      sendRpc({
+        sessionId,
+        surfaceId: simA.surfaceId,
+        submissionId: 'sub_race_cross_surface',
+        fn: 'stepSimulation',
+        args: { action: 'step', event: 'verify_customer_identity' },
+      }),
+      sendRpc({
+        sessionId,
+        surfaceId: simB.surfaceId,
+        submissionId: 'sub_race_cross_surface',
+        fn: 'stepSimulation',
+        args: { action: 'step', event: 'send_user_request' },
+      }),
+    ]);
+    expect([cross1.status, cross2.status].sort()).toEqual([200, 409]);
+
+    const bothRevs = await dbQuery<{ surface_id: string; revision: number }>(
+      `SELECT surface_id, revision FROM surfaces WHERE session_id = $1 AND surface_id IN ($2, $3) ORDER BY surface_id`,
+      [sessionId, simA.surfaceId, simB.surfaceId]
+    );
+    const revBySurface = new Map(bothRevs.rows.map((r) => [r.surface_id, r.revision]));
+    // Exactly one of simA (5->6) or simB (1->2) advanced; the loser rolled back!
+    const simAAdvanced = revBySurface.get(simA.surfaceId) === 6 && revBySurface.get(simB.surfaceId) === 1;
+    const simBAdvanced = revBySurface.get(simA.surfaceId) === 5 && revBySurface.get(simB.surfaceId) === 2;
+    expect(simAAdvanced !== simBAdvanced).toBe(true);
   });
 });

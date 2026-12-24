@@ -510,6 +510,7 @@ export async function patchProductionSurfaceWithRevision(params: {
 // ============================================================================
 
 export type AtomicSurfaceRpcResult =
+  | { kind: 'active_assessment_lock_check_required' }
   | { kind: 'session_not_found' }
   | { kind: 'ownership_unavailable' }
   | { kind: 'not_found'; error: string }
@@ -517,14 +518,351 @@ export type AtomicSurfaceRpcResult =
   | { kind: 'replay'; response: RpcResponse; logicalTurnId: string | null }
   | { kind: 'executed'; response: RpcResponse };
 
+interface RawOptimisticSurfaceRpcRow {
+  has_active_attempt: boolean;
+  owned_session_id: string | null;
+  session_id: string | null;
+  surface_id: string | null;
+  placement: SurfacePlacement | null;
+  widget_kind: WidgetKind | null;
+  title: string | null;
+  public_snapshot_json: string | null;
+  state_json: string | null;
+  revision: number | null;
+  is_active_stage_tab: boolean | null;
+  display_order: number | null;
+  server_secrets_json: string | null;
+  created_at: Date | string | null;
+  updated_at: Date | string | null;
+  sub_request_hash: string | null;
+  sub_response_json: string | null;
+  sub_logical_turn_id: string | null;
+}
+
+interface RawLockedSurfaceRpcRow {
+  has_active_attempt: boolean;
+  owned_session_id: string | null;
+  session_id: string | null;
+  surface_id: string | null;
+  placement: SurfacePlacement | null;
+  widget_kind: WidgetKind | null;
+  title: string | null;
+  public_snapshot_json: string | null;
+  state_json: string | null;
+  revision: number | null;
+  is_active_stage_tab: boolean | null;
+  display_order: number | null;
+  server_secrets_json: string | null;
+  created_at: Date | string | null;
+  updated_at: Date | string | null;
+}
+
+function isPgUniqueViolation(err: unknown): boolean {
+  return Boolean(
+    err &&
+      typeof err === 'object' &&
+      'code' in err &&
+      (err as { code?: unknown }).code === '23505'
+  );
+}
+
+function resolveSubmissionHit(params: {
+  existingRequestHash: string;
+  existingResponseJson: string;
+  existingLogicalTurnId: string | null;
+  requestHash: string;
+  submissionId: string;
+  surfaceId: string;
+  startedAtMs: number;
+}): AtomicSurfaceRpcResult {
+  if (params.existingRequestHash !== params.requestHash) {
+    return {
+      kind: 'payload_mismatch',
+      submissionId: params.submissionId,
+      surfaceId: params.surfaceId,
+    };
+  }
+  const saved = JSON.parse(params.existingResponseJson) as RpcResponse;
+  return {
+    kind: 'replay',
+    logicalTurnId: params.existingLogicalTurnId,
+    response: {
+      ...saved,
+      idempotentReplay: true,
+      logicalTurnId: params.existingLogicalTurnId,
+      rpcMs: Math.max(0, Math.round(performance.now() - params.startedAtMs)),
+    },
+  };
+}
+
+function buildValidatedSurfaceRpcCommit(params: {
+  surfaceInternal: ProductionSurfaceRowInternal;
+  submissionId: string;
+  surfaceId: string;
+  fn: RpcFn;
+  startedAtMs: number;
+  now: Date;
+  execute: (surface: ProductionSurfaceRowInternal) => {
+    result: RpcResponse['result'];
+    nextCreateSurfaceMessage: Record<string, unknown>;
+    nextState: Record<string, unknown>;
+  };
+}): {
+  serializedSnapshot: string;
+  serializedState: string;
+  responsePayload: RpcResponse;
+  serializedResponsePayload: string;
+} {
+  const { result, nextCreateSurfaceMessage, nextState } = params.execute(
+    params.surfaceInternal
+  );
+
+  const allowGradedFeedbackSlice = params.surfaceInternal.widgetKind === 'concept_check';
+  assertZeroSecretsSerialized(nextCreateSurfaceMessage, 'executeAtomicSurfaceRpc.snapshot', {
+    allowGradedFeedbackSlice,
+  });
+  assertZeroSecretsSerialized(nextState, 'executeAtomicSurfaceRpc.state', {
+    allowGradedFeedbackSlice,
+  });
+  validateA2uiMessages([nextCreateSurfaceMessage]);
+
+  const serializedSnapshot = JSON.stringify(nextCreateSurfaceMessage);
+  const serializedState = JSON.stringify(nextState);
+  const nextRevision = params.surfaceInternal.revision + 1;
+
+  const updatedDto = toPublicProductionSurfaceDto({
+    ...params.surfaceInternal,
+    publicSnapshot: safeParseObject(serializedSnapshot),
+    state: safeParseObject(serializedState),
+    revision: nextRevision,
+    updatedAt: params.now.toISOString(),
+  });
+  const rpcMs = Math.max(0, Math.round(performance.now() - params.startedAtMs));
+
+  const responsePayload: RpcResponse = {
+    ok: true,
+    idempotentReplay: false,
+    rpcMs,
+    submissionId: params.submissionId,
+    surfaceId: params.surfaceId,
+    fn: params.fn,
+    revision: updatedDto.revision,
+    logicalTurnId: null,
+    result,
+    surface: updatedDto,
+  };
+
+  return {
+    serializedSnapshot,
+    serializedState,
+    responsePayload,
+    serializedResponsePayload: JSON.stringify(responsePayload),
+  };
+}
+
+async function executeSerializedSurfaceRpcFallback(params: {
+  sessionId: string;
+  learnerId: string;
+  surfaceId: string;
+  submissionId: string;
+  fn: RpcFn;
+  args: Record<string, unknown>;
+  requestHash: string;
+  startedAtMs: number;
+  now: Date;
+  execute: (surface: ProductionSurfaceRowInternal) => {
+    result: RpcResponse['result'];
+    nextCreateSurfaceMessage: Record<string, unknown>;
+    nextState: Record<string, unknown>;
+  };
+}): Promise<AtomicSurfaceRpcResult> {
+  try {
+    return await withTransaction<AtomicSurfaceRpcResult>(async (client) => {
+      const surfaceRes = await client.query<RawLockedSurfaceRpcRow>(
+        `WITH active_lock AS (
+           SELECT EXISTS (
+             SELECT 1
+               FROM attempts
+              WHERE learner_id = $2
+                AND status = 'in_progress'
+           ) AS has_active_attempt
+         )
+         SELECT
+           active_lock.has_active_attempt,
+           owned_session.id AS owned_session_id,
+           locked_surface.session_id,
+           locked_surface.surface_id,
+           locked_surface.placement,
+           locked_surface.widget_kind,
+           locked_surface.title,
+           locked_surface.public_snapshot_json,
+           locked_surface.state_json,
+           locked_surface.revision,
+           locked_surface.is_active_stage_tab,
+           locked_surface.display_order,
+           locked_surface.server_secrets_json,
+           locked_surface.created_at,
+           locked_surface.updated_at
+         FROM active_lock
+         LEFT JOIN tutor_sessions AS owned_session
+           ON NOT active_lock.has_active_attempt
+          AND owned_session.id = $1
+          AND owned_session.learner_id = $2
+         LEFT JOIN LATERAL (
+           SELECT session_id, surface_id, placement, widget_kind, title,
+                  public_snapshot_json, state_json, revision,
+                  is_active_stage_tab, display_order, server_secrets_json,
+                  created_at, updated_at
+             FROM surfaces
+            WHERE session_id = owned_session.id
+              AND surface_id = $3
+            FOR UPDATE
+         ) AS locked_surface ON TRUE`,
+        [params.sessionId, params.learnerId, params.surfaceId]
+      );
+
+      const [surfaceRow] = surfaceRes.rows;
+      if (!surfaceRow || surfaceRow.has_active_attempt) {
+        return { kind: 'active_assessment_lock_check_required' };
+      }
+      if (surfaceRow.owned_session_id === null) {
+        return { kind: 'session_not_found' };
+      }
+      if (surfaceRow.surface_id === null) {
+        return { kind: 'not_found', error: `Surface "${params.surfaceId}" not found` };
+      }
+
+      // Read separately after locking so a waiting RPC sees the prior holder's committed receipt.
+      const existingSubRes = await client.query<RawSubmissionRow>(
+        `SELECT session_id, submission_id, surface_id, fn, request_hash,
+                response_json, resulting_revision, logical_turn_id, created_at
+           FROM submissions
+          WHERE session_id = $1 AND submission_id = $2
+          LIMIT 1`,
+        [params.sessionId, params.submissionId]
+      );
+
+      if (existingSubRes.rows.length > 0) {
+        const existing = existingSubRes.rows[0];
+        return resolveSubmissionHit({
+          existingRequestHash: existing.request_hash,
+          existingResponseJson: existing.response_json,
+          existingLogicalTurnId: existing.logical_turn_id,
+          requestHash: params.requestHash,
+          submissionId: params.submissionId,
+          surfaceId: params.surfaceId,
+          startedAtMs: params.startedAtMs,
+        });
+      }
+
+      const surfaceInternal = mapInternalRow(surfaceRow as unknown as RawSurfaceRow);
+      const prepared = buildValidatedSurfaceRpcCommit({
+        surfaceInternal,
+        submissionId: params.submissionId,
+        surfaceId: params.surfaceId,
+        fn: params.fn,
+        startedAtMs: params.startedAtMs,
+        now: params.now,
+        execute: params.execute,
+      });
+
+      const writeRes = await client.query<{ resulting_revision: number }>(
+        `WITH updated_surface AS (
+           UPDATE surfaces
+              SET public_snapshot_json = $3,
+                  state_json = $4,
+                  revision = revision + 1,
+                  updated_at = $5
+            WHERE session_id = $1
+              AND surface_id = $2
+              AND NOT EXISTS (
+                SELECT 1
+                  FROM attempts
+                 WHERE learner_id = $10
+                   AND status = 'in_progress'
+              )
+           RETURNING session_id, surface_id, revision
+         ),
+         inserted_submission AS (
+           INSERT INTO submissions (
+             session_id, submission_id, surface_id, fn, request_hash,
+             response_json, resulting_revision, logical_turn_id, created_at
+           )
+           SELECT
+             updated_surface.session_id,
+             $6,
+             updated_surface.surface_id,
+             $7,
+             $8,
+             $9,
+             updated_surface.revision,
+             NULL,
+             $5
+           FROM updated_surface
+           RETURNING resulting_revision
+         )
+         SELECT resulting_revision FROM inserted_submission`,
+        [
+          params.sessionId,
+          params.surfaceId,
+          prepared.serializedSnapshot,
+          prepared.serializedState,
+          params.now,
+          params.submissionId,
+          params.fn,
+          params.requestHash,
+          prepared.serializedResponsePayload,
+          params.learnerId,
+        ]
+      );
+
+      if (writeRes.rows.length === 0) {
+        return { kind: 'active_assessment_lock_check_required' };
+      }
+
+      return {
+        kind: 'executed',
+        response: {
+          ...prepared.responsePayload,
+          rpcMs: Math.max(0, Math.round(performance.now() - params.startedAtMs)),
+        },
+      };
+    });
+  } catch (err) {
+    if (!isPgUniqueViolation(err)) {
+      throw err;
+    }
+    const existing = await getProductionSubmission(params.sessionId, params.submissionId);
+    if (!existing) {
+      throw err;
+    }
+    return resolveSubmissionHit({
+      existingRequestHash: existing.requestHash,
+      existingResponseJson: existing.responseJson,
+      existingLogicalTurnId: existing.logicalTurnId,
+      requestHash: params.requestHash,
+      submissionId: params.submissionId,
+      surfaceId: params.surfaceId,
+      startedAtMs: params.startedAtMs,
+    });
+  }
+}
+
 /**
- * Executes a deterministic $0 checkpoint RPC atomically under a `FOR UPDATE` row lock
- * on the target surface after checking session ownership in the same query:
- * 1. Checks `submissions` for `(session_id, submission_id)`:
- *    - Identical `request_hash` -> replays saved `response_json` (`idempotentReplay: true`) with ZERO re-execution & ZERO revision bump.
+ * Executes a deterministic $0 checkpoint RPC atomically in 2 DB round trips on the
+ * uncontended path (1 RTT for replays/409/404/active-lock detection):
+ * 1. Single read query checks active assessment lock (preserving 403-before-404),
+ *    session ownership, target surface, and any existing `submissions` receipt:
+ *    - Active `in_progress` attempt -> returns `active_assessment_lock_check_required`
+ *      so caller runs `assertNoActiveAssessmentLock` (including overdue mock lazy-expiry).
+ *    - Identical `request_hash` -> replays saved `response_json` (`idempotentReplay: true`)
+ *      with ZERO re-execution & ZERO revision bump.
  *    - Different `request_hash` -> rejects with `payload_mismatch` (HTTP 409).
- * 2. Executes the deterministic handler, validates `nextCreateSurfaceMessage` via `RendererState.commit`,
- *    updates `surfaces` (revision + 1), and inserts the receipt into `submissions` in ONE atomic transaction!
+ * 2. Executes the deterministic handler, validates `nextCreateSurfaceMessage`, and commits
+ *    `UPDATE surfaces (WHERE revision = expected AND no active attempt AND no duplicate submission)`
+ *    + `INSERT INTO submissions` in ONE atomic PostgreSQL CTE statement.
+ * 3. On concurrent contention (0 rows committed or cross-surface duplicate submission race),
+ *    falls back cleanly to a serialized `SELECT ... FOR UPDATE` transaction.
  */
 export async function executeAtomicSurfaceRpc(params: {
   sessionId: string;
@@ -543,146 +881,182 @@ export async function executeAtomicSurfaceRpc(params: {
   const now = getServerClock().now();
   let ownershipChecked = false;
 
-  return withTransaction<AtomicSurfaceRpcResult>(async (client) => {
-    // Owned sessions without the requested surface still need a distinct 404.
-    const surfaceRes = await client.query<RawSurfaceRow | { surface_id: null }>(
-      `SELECT locked_surface.*
-         FROM tutor_sessions AS owned_session
-         LEFT JOIN LATERAL (
-           SELECT session_id, surface_id, placement, widget_kind, title,
-                  public_snapshot_json, state_json, revision,
-                  is_active_stage_tab, display_order, server_secrets_json,
-                  created_at, updated_at
-             FROM surfaces
-            WHERE session_id = owned_session.id AND surface_id = $3
-            FOR UPDATE
-         ) AS locked_surface ON TRUE
-        WHERE owned_session.id = $1 AND owned_session.learner_id = $2`,
-      [params.sessionId, params.learnerId, params.surfaceId]
+  try {
+    // 1. Optimistic 1-RTT probe: active-assessment lock, session ownership, surface, and
+    //    existing submission receipt. `active_lock` always yields 1 row so 403 assessment
+    //    lock precedence is preserved even when the session or surface does not exist.
+    const probeRes = await dbQuery<RawOptimisticSurfaceRpcRow>(
+      `WITH active_lock AS (
+         SELECT EXISTS (
+           SELECT 1
+             FROM attempts
+            WHERE learner_id = $2
+              AND status = 'in_progress'
+         ) AS has_active_attempt
+       )
+       SELECT
+         active_lock.has_active_attempt,
+         owned_session.id AS owned_session_id,
+         s.session_id,
+         s.surface_id,
+         s.placement,
+         s.widget_kind,
+         s.title,
+         s.public_snapshot_json,
+         s.state_json,
+         s.revision,
+         s.is_active_stage_tab,
+         s.display_order,
+         s.server_secrets_json,
+         s.created_at,
+         s.updated_at,
+         sub.request_hash AS sub_request_hash,
+         sub.response_json AS sub_response_json,
+         sub.logical_turn_id AS sub_logical_turn_id
+       FROM active_lock
+       LEFT JOIN tutor_sessions AS owned_session
+         ON NOT active_lock.has_active_attempt
+        AND owned_session.id = $1
+        AND owned_session.learner_id = $2
+       LEFT JOIN surfaces AS s
+         ON s.session_id = owned_session.id
+        AND s.surface_id = $3
+       LEFT JOIN submissions AS sub
+         ON sub.session_id = owned_session.id
+        AND sub.submission_id = $4`,
+      [params.sessionId, params.learnerId, params.surfaceId, params.submissionId]
     );
     ownershipChecked = true;
 
-    const [surfaceRow] = surfaceRes.rows;
-    if (!surfaceRow) return { kind: 'session_not_found' };
+    const [probeRow] = probeRes.rows;
+    if (!probeRow || probeRow.has_active_attempt) {
+      return { kind: 'active_assessment_lock_check_required' };
+    }
+    if (probeRow.owned_session_id === null) {
+      return { kind: 'session_not_found' };
+    }
+    if (probeRow.surface_id === null) {
+      return { kind: 'not_found', error: `Surface "${params.surfaceId}" not found` };
+    }
+
     const requestHash = computeRpcRequestHash({
       surfaceId: params.surfaceId,
       fn: params.fn,
       args: params.args,
     });
-    if (surfaceRow.surface_id === null) {
-      return { kind: 'not_found', error: `Surface "${params.surfaceId}" not found` };
+
+    if (probeRow.sub_request_hash !== null && probeRow.sub_response_json !== null) {
+      return resolveSubmissionHit({
+        existingRequestHash: probeRow.sub_request_hash,
+        existingResponseJson: probeRow.sub_response_json,
+        existingLogicalTurnId: probeRow.sub_logical_turn_id,
+        requestHash,
+        submissionId: params.submissionId,
+        surfaceId: params.surfaceId,
+        startedAtMs: params.startedAtMs,
+      });
     }
 
-    // Read separately after locking so a waiting RPC sees the prior holder's committed receipt.
-    const existingSubRes = await client.query<RawSubmissionRow>(
-      `SELECT session_id, submission_id, surface_id, fn, request_hash,
-              response_json, resulting_revision, logical_turn_id, created_at
-         FROM submissions
-        WHERE session_id = $1 AND submission_id = $2
-        LIMIT 1`,
-      [params.sessionId, params.submissionId]
-    );
-
-    if (existingSubRes.rows.length > 0) {
-      const existing = existingSubRes.rows[0];
-      if (existing.request_hash !== requestHash) {
-        return {
-          kind: 'payload_mismatch',
-          submissionId: params.submissionId,
-          surfaceId: params.surfaceId,
-        };
-      }
-      const saved = JSON.parse(existing.response_json) as RpcResponse;
-      return {
-        kind: 'replay',
-        logicalTurnId: existing.logical_turn_id,
-        response: {
-          ...saved,
-          idempotentReplay: true,
-          logicalTurnId: existing.logical_turn_id,
-          rpcMs: Math.max(0, Math.round(performance.now() - params.startedAtMs)),
-        },
-      };
-    }
-
-    // 3. Execute deterministic $0 handler & validate snapshot
-    const surfaceInternal = mapInternalRow(surfaceRow);
-    const { result, nextCreateSurfaceMessage, nextState } = params.execute(surfaceInternal);
-
-    const allowGradedFeedbackSlice = surfaceInternal.widgetKind === 'concept_check';
-    assertZeroSecretsSerialized(nextCreateSurfaceMessage, 'executeAtomicSurfaceRpc.snapshot', {
-      allowGradedFeedbackSlice,
-    });
-    assertZeroSecretsSerialized(nextState, 'executeAtomicSurfaceRpc.state', {
-      allowGradedFeedbackSlice,
-    });
-    validateA2uiMessages([nextCreateSurfaceMessage]);
-
-    // 4. Commit updated surface (revision + 1)
-    const updatedRes = await client.query<RawSurfaceRow>(
-      `UPDATE surfaces
-          SET public_snapshot_json = $3,
-              state_json = $4,
-              revision = revision + 1,
-              updated_at = $5
-        WHERE session_id = $1 AND surface_id = $2
-        RETURNING session_id, surface_id, placement, widget_kind, title,
-                  public_snapshot_json, state_json, revision,
-                  is_active_stage_tab, display_order, created_at, updated_at`,
-      [
-        params.sessionId,
-        params.surfaceId,
-        JSON.stringify(nextCreateSurfaceMessage),
-        JSON.stringify(nextState),
-        now,
-      ]
-    );
-
-    const updatedDto = toPublicProductionSurfaceDto(updatedRes.rows[0]);
-    const rpcMs = Math.max(0, Math.round(performance.now() - params.startedAtMs));
-
-    const responsePayload: RpcResponse = {
-      ok: true,
-      idempotentReplay: false,
-      rpcMs,
+    const surfaceInternal = mapInternalRow(probeRow as unknown as RawSurfaceRow);
+    const prepared = buildValidatedSurfaceRpcCommit({
+      surfaceInternal,
       submissionId: params.submissionId,
       surfaceId: params.surfaceId,
       fn: params.fn,
-      revision: updatedDto.revision,
-      logicalTurnId: null,
-      result,
-      surface: updatedDto,
-    };
+      startedAtMs: params.startedAtMs,
+      now,
+      execute: params.execute,
+    });
 
-    // 5. Insert checkpoint receipt atomically in the same transaction
-    await client.query(
-      `INSERT INTO submissions (
-         session_id, submission_id, surface_id, fn, request_hash,
-         response_json, resulting_revision, logical_turn_id, created_at
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8)`,
-      [
-        params.sessionId,
-        params.submissionId,
-        params.surfaceId,
-        params.fn,
-        requestHash,
-        JSON.stringify(responsePayload),
-        updatedDto.revision,
-        now,
-      ]
-    );
+    // 2. Single-statement atomic CAS UPDATE + INSERT CTE (1 RTT, no BEGIN/COMMIT).
+    try {
+      const writeRes = await dbQuery<{ resulting_revision: number }>(
+        `WITH updated_surface AS (
+           UPDATE surfaces
+              SET public_snapshot_json = $4,
+                  state_json = $5,
+                  revision = revision + 1,
+                  updated_at = $6
+            WHERE session_id = $1
+              AND surface_id = $2
+              AND revision = $3
+              AND NOT EXISTS (
+                SELECT 1
+                  FROM attempts
+                 WHERE learner_id = $7
+                   AND status = 'in_progress'
+              )
+              AND NOT EXISTS (
+                SELECT 1
+                  FROM submissions
+                 WHERE session_id = $1
+                   AND submission_id = $8
+              )
+           RETURNING session_id, surface_id, revision
+         ),
+         inserted_submission AS (
+           INSERT INTO submissions (
+             session_id, submission_id, surface_id, fn, request_hash,
+             response_json, resulting_revision, logical_turn_id, created_at
+           )
+           SELECT
+             updated_surface.session_id,
+             $8,
+             updated_surface.surface_id,
+             $9,
+             $10,
+             $11,
+             updated_surface.revision,
+             NULL,
+             $6
+           FROM updated_surface
+           RETURNING resulting_revision
+         )
+         SELECT resulting_revision FROM inserted_submission`,
+        [
+          params.sessionId,
+          params.surfaceId,
+          surfaceInternal.revision,
+          prepared.serializedSnapshot,
+          prepared.serializedState,
+          now,
+          params.learnerId,
+          params.submissionId,
+          params.fn,
+          requestHash,
+          prepared.serializedResponsePayload,
+        ]
+      );
 
-    return {
-      kind: 'executed',
-      response: responsePayload,
-    };
-  }).catch((err: unknown) => {
+      if (writeRes.rows.length === 1) {
+        return {
+          kind: 'executed',
+          response: {
+            ...prepared.responsePayload,
+            rpcMs: Math.max(0, Math.round(performance.now() - params.startedAtMs)),
+          },
+        };
+      }
+    } catch (err) {
+      if (!isPgUniqueViolation(err)) {
+        throw err;
+      }
+      // Cross-surface duplicate submissionId rolled back this single statement;
+      // fall through to serialized resolution below.
+    }
+
+    // 3. Contended fallback: serialize on the target surface row (`FOR UPDATE`).
+    return await executeSerializedSurfaceRpcFallback({
+      ...params,
+      requestHash,
+      now,
+    });
+  } catch (err) {
     if (!ownershipChecked && isNeonOutageError(err)) {
       return { kind: 'ownership_unavailable' };
     }
     throw err;
-  });
+  }
 }
 
 export async function getProductionSubmission(

@@ -21,7 +21,10 @@ import {
   applyRpcResultToSurface,
   extractSurfaceState,
 } from '@/lib/a2ui/server-compiler';
-import { executeAtomicSurfaceRpc } from '@/lib/a2ui/surface-store';
+import {
+  type AtomicSurfaceRpcResult,
+  executeAtomicSurfaceRpc,
+} from '@/lib/a2ui/surface-store';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import {
   findSubmission,
@@ -69,10 +72,6 @@ export async function POST(request: Request) {
     if (!learner) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
-    if (!lockCheck.ok) {
-      return NextResponse.json(lockCheck.payload, { status: 403 });
-    }
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
@@ -101,23 +100,61 @@ export async function POST(request: Request) {
   const { sessionId, surfaceId, submissionId, fn, args } = parsed.data;
 
   // 1. Production `tutor_sessions` + atomic `surfaces` & `submissions` path
+  //    Active-assessment lock presence is checked inside the initial probe query so
+  //    unlocked RPCs skip the standalone lock round trip while preserving exact
+  //    403-before-404 precedence and overdue mock lazy-expiry when an attempt is active.
   try {
-    const outcome = await executeAtomicSurfaceRpc({
-      sessionId,
-      learnerId: learner.learnerId,
-      surfaceId,
-      submissionId,
-      fn,
-      args,
-      startedAtMs: t0,
-      execute: (surfaceRow) =>
-        executeDeterministicRpcHandler({
-          fn,
-          surface: surfaceRow,
-          submissionId,
-          args,
-        }),
-    });
+    const runAtomicRpc = () =>
+      executeAtomicSurfaceRpc({
+        sessionId,
+        learnerId: learner.learnerId,
+        surfaceId,
+        submissionId,
+        fn,
+        args,
+        startedAtMs: t0,
+        execute: (surfaceRow) =>
+          executeDeterministicRpcHandler({
+            fn,
+            surface: surfaceRow,
+            submissionId,
+            args,
+          }),
+      });
+
+    let outcome: AtomicSurfaceRpcResult | null = null;
+    for (let lockAttempt = 0; lockAttempt < 3; lockAttempt += 1) {
+      outcome = await runAtomicRpc();
+      if (outcome.kind !== 'active_assessment_lock_check_required') {
+        break;
+      }
+
+      let lockCheck: Awaited<ReturnType<typeof assertNoActiveAssessmentLock>>;
+      try {
+        lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+      } catch (err) {
+        if (isNeonOutageError(err)) {
+          return NextResponse.json(
+            buildNeonOutagePayload({ operation: 'ownership_check' }),
+            { status: 503, headers: { 'Retry-After': '15' } }
+          );
+        }
+        throw err;
+      }
+      if (!lockCheck.ok) {
+        return NextResponse.json(lockCheck.payload, { status: 403 });
+      }
+    }
+
+    if (!outcome || outcome.kind === 'active_assessment_lock_check_required') {
+      return NextResponse.json(
+        {
+          error: 'assessment_lock_active',
+          message: 'An unassisted assessment attempt is currently in progress.',
+        },
+        { status: 403 }
+      );
+    }
 
     if (outcome.kind === 'ownership_unavailable') {
       return NextResponse.json(
