@@ -13,6 +13,7 @@ import {
   type PineconeSearchTransport,
   type RetrievedChunk,
 } from '@/lib/pinecone/client';
+import { chunkMarkdownDocument } from '@/lib/pinecone/chunker';
 import { GOLDEN_RETRIEVAL_QUERIES } from '@/lib/pinecone/golden-queries';
 import {
   RETRIEVAL_GATE_MAX_WARM_P95_RERANK_MS,
@@ -596,6 +597,77 @@ describe('25-30 Labeled Golden Retrieval Evaluation & Release Gates', () => {
     expect(md).toContain('# Pinecone Golden Retrieval Evaluation Report');
     expect(md).toContain('PASS');
     expect(md).toContain('rrf2');
+  });
+
+  it('validates the exact canonical URL of a chunked HTML article with no heading ID', async () => {
+    const article = CURATED_CORPUS_MANIFEST.find(
+      (entry) => entry.docSlug === 'anthropic-research/multi-agent-research-system'
+    );
+    if (!article) throw new Error('Expected a curated HTML article.');
+    const [chunk] = chunkMarkdownDocument(
+      article,
+      '# Multi-agent research systems\n\n## Coordinate independent researchers\n\n' +
+        'Independent researchers can gather evidence in parallel before a lead agent synthesizes it.'
+    );
+    expect(chunk.citation_url).toBe(article.canonicalUrl);
+
+    const [fixture] = buildCorpusFixtureChunks();
+    const retrieved: RetrievedChunk = {
+      ...fixture,
+      id: chunk._id,
+      chunkText: chunk.chunk_text,
+      sectionKey: chunk.section_key,
+      docSlug: article.docSlug,
+      sourcePortal: article.sourcePortal,
+      citationUrl: chunk.citation_url,
+    };
+    const query = {
+      ...GOLDEN_RETRIEVAL_QUERIES[0],
+      expectedDocSlugs: [article.docSlug],
+      expectedSectionKeys: [retrieved.sectionKey],
+    };
+    const namespace = 'cca-f-html-citation';
+    const evaluate = (chunks: RetrievedChunk[]) => runRetrievalEval({
+      namespace,
+      modes: ['rrf2'],
+      queries: [query],
+      requiredAnchors: [{ type: 'section', sectionKey: retrieved.sectionKey }],
+      warmupCount: 0,
+      searchFn: async () => ({
+        chunks,
+        mode: 'rrf2',
+        resolvedNamespace: namespace,
+        pineconeMs: 1,
+        rerankMs: null,
+        rerankFallbackReason: null,
+        neighborExpansionCount: 0,
+        unscopedRetryUsed: false,
+      }),
+      fetchRefsFn: async () => ({ chunks, resolvedNamespace: namespace, pineconeMs: 1 }),
+    });
+
+    const approved = await evaluate([retrieved]);
+    expect(approved.modes[0].anchorRegressions).toEqual([]);
+    expect(approved.gatePassed).toBe(true);
+
+    const wrongArticle = {
+      ...retrieved,
+      citationUrl: 'https://www.anthropic.com/research/building-effective-agents',
+    };
+    const anchorlessMarkdown = { ...fixture, citationUrl: fixture.citationUrl.split('#')[0] };
+    const pdfFixture = buildCorpusFixtureChunks().find(
+      (candidate) => candidate.docSlug === 'exam-guide/ccar-f-v1.2'
+    );
+    if (!pdfFixture) throw new Error('Expected an official Exam Guide fixture.');
+    const anchorlessPdf = { ...pdfFixture, citationUrl: EXAM_GUIDE_V1_2_PDF_URL };
+    const rejected = await evaluate([wrongArticle, anchorlessMarkdown, anchorlessPdf]);
+    expect(rejected.modes[0].anchorRegressions.map(({ kind }) => kind)).toEqual([
+      'missing_required_anchor',
+      'invalid_citation_url',
+      'invalid_citation_url',
+      'invalid_citation_url',
+    ]);
+    expect(rejected.gatePassed).toBe(false);
   });
 
   it('fails release gates with non-zero CLI exit code on recall/MRR regression, anchor regression, or p95 latency budget breach', async () => {

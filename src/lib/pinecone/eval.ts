@@ -9,7 +9,7 @@ import {
   type SearchDocsResult,
   type SourceRef,
 } from './client';
-import { isApprovedCitationUrl } from './corpus-manifest';
+import { CURATED_CORPUS_MANIFEST, isApprovedCitationUrl } from './corpus-manifest';
 import {
   GOLDEN_RETRIEVAL_QUERIES,
   type GoldenRetrievalQuery,
@@ -117,13 +117,19 @@ export function percentile(values: ReadonlyArray<number>, p: number): number {
   return sorted[idx];
 }
 
-function hasValidAnchorCitationUrl(chunk: RetrievedChunk): boolean {
+function hasValidSectionCitationUrl(chunk: RetrievedChunk): boolean {
   if (!chunk.citationUrl || !isApprovedCitationUrl(chunk.citationUrl)) {
     return false;
   }
   try {
     const parsed = new URL(chunk.citationUrl);
-    return parsed.hash.length > 1;
+    if (parsed.hash.length > 1) return true;
+    // The HTML chunker uses the article URL when a heading has no HTML ID.
+    return CURATED_CORPUS_MANIFEST.some((entry) =>
+      entry.kind === 'html_article' &&
+      entry.docSlug === chunk.docSlug &&
+      entry.canonicalUrl === chunk.citationUrl
+    );
   } catch {
     return false;
   }
@@ -144,7 +150,7 @@ async function checkRequiredAnchors(
   });
 
   const presentSectionKeys = new Set(
-    fetched.chunks.filter((c) => hasValidAnchorCitationUrl(c)).map((c) => c.sectionKey)
+    fetched.chunks.filter((c) => hasValidSectionCitationUrl(c)).map((c) => c.sectionKey)
   );
   const presentDocSlugs = new Set(
     fetched.chunks.filter((c) => isApprovedCitationUrl(c.citationUrl)).map((c) => c.docSlug)
@@ -231,7 +237,7 @@ export async function runRetrievalEval(
 
       const top5 = res.chunks.slice(0, 5);
       for (const chunk of top5) {
-        if (!hasValidAnchorCitationUrl(chunk)) {
+        if (!hasValidSectionCitationUrl(chunk)) {
           anchorRegressions.push({
             kind: 'invalid_citation_url',
             ref: chunk.sectionKey || chunk.id,
