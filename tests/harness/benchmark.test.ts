@@ -102,6 +102,10 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     expect(outcome.report.tokens.totalCompletionTokens).toBeGreaterThan(0);
     expect(outcome.report.tokens.totalCachedTokens).toBeGreaterThan(0);
     expect(outcome.report.finishReasons.stop).toBe(48);
+    const lookup = outcome.report.trials.find((trial) => trial.isPureSearchDocsLookup);
+    expect(lookup?.toolOutcomes).toEqual([
+      { toolName: 'search_docs', calls: 1, returned: 1, rejected: 0 },
+    ]);
     expect(outcome.report.idleWakeTrial.passed).toBe(true);
     expect(outcome.report.idleWakeTrial.neonPoolErrors).toHaveLength(0);
 

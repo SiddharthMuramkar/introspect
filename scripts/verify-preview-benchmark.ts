@@ -29,6 +29,7 @@ import {
   writeScrubbedReportFiles,
   type GateCheckResult,
   type LatencyStats,
+  type ParsedTutorTurnResult,
   type TutorQuotaRejection,
 } from './lib/preview-harness';
 
@@ -446,6 +447,46 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
   },
 ];
 
+const REPORTED_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'search_docs',
+  'advance_beat',
+  'open_lesson_widget',
+  'open_config_inspector',
+  'open_architecture_diagram',
+  'open_simulation_lab',
+  'open_scenario_walkthrough',
+  'open_concept_check',
+  'patch_widget',
+  'load_attempt_item',
+  'load_scenario_misses',
+]);
+
+interface BenchmarkToolOutcome {
+  toolName: string;
+  calls: number;
+  returned: number;
+  rejected: number;
+}
+
+function summarizeToolOutcomes(turn: ParsedTutorTurnResult): BenchmarkToolOutcome[] {
+  const outputs = new Map(turn.toolOutputs.map(({ toolCallId, output }) => [toolCallId, output]));
+  const outcomes = new Map<string, BenchmarkToolOutcome>();
+  for (const { toolCallId, toolName } of turn.toolCalls) {
+    if (!REPORTED_TOOL_NAMES.has(toolName)) continue;
+    const outcome = outcomes.get(toolName) ?? { toolName, calls: 0, returned: 0, rejected: 0 };
+    outcome.calls++;
+    if (outputs.has(toolCallId)) {
+      outcome.returned++;
+      const output = outputs.get(toolCallId);
+      if (output && typeof output === 'object' && 'ok' in output && output.ok === false) {
+        outcome.rejected++;
+      }
+    }
+    outcomes.set(toolName, outcome);
+  }
+  return [...outcomes.values()];
+}
+
 export interface BenchmarkTurnTrialResult {
   id: string;
   turnNumber: number;
@@ -457,6 +498,7 @@ export interface BenchmarkTurnTrialResult {
   lockedPolicyObserved: boolean;
   finishReason: string | null;
   stepCount: number;
+  toolOutcomes: BenchmarkToolOutcome[];
   ttftMs: number | null;
   ttfcMs: number | null;
   ttfpMs: number | null;
@@ -1134,6 +1176,7 @@ export async function runPreviewBenchmark(
       lockedPolicyObserved,
       finishReason: parsed.finishReason,
       stepCount: parsed.stepCount,
+      toolOutcomes: summarizeToolOutcomes(parsed),
       ttftMs: parsed.ttftMs,
       ttfcMs: parsed.ttfcMs,
       ttfpMs: parsed.ttfpMs,
