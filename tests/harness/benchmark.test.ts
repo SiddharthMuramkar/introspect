@@ -179,7 +179,7 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     await secondary.waitForStart();
     expect(waits).toEqual([]);
     await primary.waitForStart();
-    expect(waits).toEqual([56_000]);
+    expect(waits).toEqual([58_000]);
   });
 
   it('supports signed WorkOS cookie auth headers and scrubs cookie values and stream error secrets from reports', async () => {

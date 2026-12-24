@@ -182,7 +182,8 @@ export class TutorStartPacer {
 
   async waitForStart(): Promise<void> {
     const { maxStartsPerMinute, startsWindowMs } = DEFAULT_TUTOR_QUOTA_CONFIG;
-    const windowMs = startsWindowMs + 1_000;
+    // WorkOS and network delay can shift server admission relative to the local send.
+    const windowMs = startsWindowMs + 3_000;
     while (true) {
       const now = this.now();
       while (this.starts.length > 0 && now - this.starts[0] >= windowMs) {
