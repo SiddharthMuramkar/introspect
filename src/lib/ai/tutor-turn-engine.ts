@@ -201,22 +201,31 @@ export function unregisterActiveTurnAbort(turnId: string): void {
   getActiveTurnRegistry().delete(turnId);
 }
 
-function hasExplicitWidgetRequest(userText: string, hasWidgetEvent: boolean): boolean {
-  if (hasWidgetEvent) return true;
-  const lower = userText.toLowerCase();
-  return /\b(widget|simulation|simulation_lab|lab|inspector|config inspector|diagram|architecture|sequence diagram|scenario walkthrough|walkthrough|concept check|quiz me|spot the bug|interactive exercise|open stage|open the stage|drill|remedial|practice check|practice question|test me)\b/.test(
-    lower
-  );
+const WIDGET_REQUEST_TARGET = String.raw`(?:widgets?|simulation(?: ?labs?)?|labs?|config ?inspectors?|inspectors?|architecture ?diagrams?|sequence ?diagrams?|diagrams?|scenario ?walkthroughs?|walkthroughs?|concept ?checks?|(?:interactive )?exercises?|quiz(?:zes)?|drills?|practice (?:checks?|questions?)|stage)`;
+const AFFIRMATIVE_WIDGET_REQUEST = new RegExp(
+  String.raw`\b(?:open|show|create|build|render|display|draw|start|give|launch|make|generate|add|use|want|need)(?:\s+[\w'’]+){0,8}\s+${WIDGET_REQUEST_TARGET}\b|\b(?:quiz me|test me|spot the bug)\b|^\s*(?:please )?${WIDGET_REQUEST_TARGET}(?: please)?[.!]?\s*$`
+);
+const NEGATED_WIDGET_REQUEST = new RegExp(
+  String.raw`\b(?:without|do not|don['’]t|never|avoid|skip|no)\s+(?:(?:open(?:ing)?|show(?:ing)?|creat(?:e|ing)|us(?:e|ing)|add(?:ing)?|render(?:ing)?|display(?:ing)?)\s+)?(?:(?:an?|the|any|new|inline|interactive|stage)\s+){0,4}${WIDGET_REQUEST_TARGET}\b`,
+  'g'
+);
+
+function widgetIntentForTurn(userText: string, hasWidgetEvent: boolean): 'requested' | 'blocked' | 'unspecified' {
+  const normalized = userText
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]/g, ' ')
+    .toLowerCase();
+  const withoutNegations = normalized.replace(NEGATED_WIDGET_REQUEST, '');
+  if (AFFIRMATIVE_WIDGET_REQUEST.test(withoutNegations)) return 'requested';
+  if (withoutNegations !== normalized) return 'blocked';
+  return hasWidgetEvent ? 'requested' : 'unspecified';
 }
 
 /**
  * Heuristic check for pure documentation lookup or §17 scope questions where
  * no unsolicited Interactive Widget or beat-advancement side effects should occur.
  */
-function isPureLookupOrScopeIntent(userText: string, hasWidgetEvent: boolean): boolean {
-  if (hasExplicitWidgetRequest(userText, hasWidgetEvent)) {
-    return false;
-  }
+function isPureLookupOrScopeIntent(userText: string): boolean {
   const lower = userText.toLowerCase();
   return /\b(flag|cli|sdk|symbol|config key|docs|documentation|look up|lookup|search_docs|§17|section 17|out of scope|oauth|fine-?tun|embedding|vector db|computer use|vision|billing|rate limit|sse|streaming)\b/.test(
     lower
@@ -386,14 +395,13 @@ export async function runProductionTutorTurn(
   const hasInteractiveWidgetEvent = Boolean(
     requestBody.widgetEvent && requestBody.widgetEvent.name !== 'focus_debrief_item'
   );
-  const explicitWidgetRequest = hasExplicitWidgetRequest(
+  const widgetIntent = widgetIntentForTurn(
     latestUserText,
     hasInteractiveWidgetEvent
   );
-  const pureLookupIntent = isPureLookupOrScopeIntent(
-    latestUserText,
-    hasInteractiveWidgetEvent
-  );
+  const pureLookupIntent =
+    widgetIntent === 'blocked' ||
+    (widgetIntent === 'unspecified' && isPureLookupOrScopeIntent(latestUserText));
 
   // Build surface projections for dynamic tail (from request or persisted surfaces)
   const effectiveProjections: SurfaceProjection[] =
@@ -493,7 +501,7 @@ export async function runProductionTutorTurn(
   const emittedFallbacksForMessage: DataWidgetFallbackPayload[] = [];
 
   const isUnsolicitedWidgetBlocked = () =>
-    pureLookupIntent || (searchDocsCalledThisTurn && !explicitWidgetRequest);
+    pureLookupIntent || (searchDocsCalledThisTurn && widgetIntent !== 'requested');
 
   const { model, traceCapture } = createLithosChatModel({
     getStepMaxCompletionTokens: () => {

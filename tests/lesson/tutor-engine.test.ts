@@ -409,6 +409,96 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     }
   });
 
+  it.each([
+    {
+      name: 'keeps a requested ConceptCheck available after documentation search',
+      id: 'requested',
+      userText: 'Look up the official hooks docs, then open an inline ConceptCheck quiz for me.',
+      requested: true,
+    },
+    {
+      name: 'blocks a widget explicitly declined in a documentation lookup',
+      id: 'declined',
+      userText: 'Use search_docs to verify hooks in the official docs without opening a widget.',
+      requested: false,
+    },
+    {
+      name: 'treats a widget mentioned in a documentation question as a topic',
+      id: 'mentioned',
+      userText: 'Look up the official docs describing what a ConceptCheck widget does.',
+      requested: false,
+    },
+  ])('$name', async ({ id, userText, requested }) => {
+    setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS_V1, { namespace: 'ns-eng-v1' }));
+    const offeredTools: string[][] = [];
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          tools?: Array<{ function: { name: string } }>;
+        };
+        offeredTools.push((body.tools ?? []).map((tool) => tool.function.name));
+        if (offeredTools.length === 1) {
+          return makeToolCallSseResponse({
+            toolCallId: 'call_intent_search',
+            toolName: 'search_docs',
+            args: { query: 'PreToolUse permissionDecision deny' },
+          });
+        }
+        if (offeredTools.length === 2) {
+          return makeToolCallSseResponse({
+            toolCallId: 'call_intent_widget',
+            toolName: 'open_concept_check',
+            args: {
+              checkId: 'intent_concept_check',
+              prompt: 'Which hook blocks a disallowed call before execution?',
+              options: [
+                { id: 'a', label: 'PreToolUse' },
+                { id: 'b', label: 'PostToolUse' },
+              ],
+              answerKey: 'a',
+              rationale: 'PreToolUse returns deny before execution.',
+              citationIndices: [1],
+            },
+          });
+        }
+        return makeTextSseResponse({ content: 'PreToolUse checks tool permissions before execution [1].' });
+      },
+    });
+
+    const token = mintTestSessionToken({ workosUserId: 'wos_t28_widget_intent_' + id });
+    const session = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    const { sessionId } = await session.json();
+    const response = await tutorPost(new Request(`${APP_ORIGIN}/api/tutor`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: APP_ORIGIN,
+        Cookie: cookieHeader(token),
+      },
+      body: JSON.stringify({
+        sessionId,
+        logicalTurnId: 'lt_widget_intent',
+        messages: [{
+          id: 'msg_widget_intent',
+          role: 'user',
+          parts: [{ type: 'text', text: userText }],
+        }],
+      }),
+    }));
+    expect(response.status).toBe(200);
+    const stream = await response.text();
+    expect(offeredTools[0]).toContain('search_docs');
+    expect(offeredTools[0].includes('open_concept_check')).toBe(requested);
+    expect(offeredTools[1].includes('open_concept_check')).toBe(requested);
+    expect(stream.includes('"type":"data-a2ui"')).toBe(requested);
+  });
+
   it('reserves cumulative input for grounded final prose after a tool call in a long Lesson', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS_V1, { namespace: 'ns-eng-v1' }));
     const token = mintTestSessionToken({ workosUserId: 'wos_t28_eng_final_step' });
