@@ -767,7 +767,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
     expect(capturedSearchNamespaces).toEqual([NAMESPACE_V2]);
   });
 
-  it('runs Debrief Tutor with Base max/auto + Drill-only tools (no open_debrief_summary/advance_beat), opens ConceptCheck/ConfigInspector/ArchitectureDiagram Drills with zero secret leaks, executes $0 RPCs, and leaves Mastery 100% unchanged', async () => {
+  it('opens Debrief Drills despite an oversized ConfigInspector annotation and leaves Mastery unchanged', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter(V1_OFFICIAL_CHUNKS, { namespace: NAMESPACE_V1 }));
 
     const learner = await upsertLearnerByWorkOsUserId('wos_t34_drills', 't34-drills@example.com');
@@ -809,6 +809,8 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
 
     const SECRET_RATIONALE = 'TOP_SECRET_DRILL_RATIONALE_NEVER_LEAK_BEFORE_SUBMIT_4242';
     const SECRET_REASONING = 'SECRET_DEBRIEF_COT_NEVER_LEAK_8888';
+    const annotationPrefix = 'Check that the PreToolUse matcher names the exact refund tool [1].';
+    const annotationDetail = ' Compare the draft matcher with the hook reference before running the validation.';
     const capturedBodies: Array<Record<string, unknown>> = [];
 
     let callNum = 0;
@@ -853,6 +855,8 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
                 surfaceId: 'stage_drill_hooks_cfg',
                 title: 'Hook Precedence Drill',
                 configFormat: 'hooks_json',
+                tutorAnnotation: annotationPrefix + annotationDetail.repeat(8),
+                citations: [1],
                 tabs: [
                   {
                     id: 'hooks',
@@ -946,6 +950,8 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
     expect(sseText).not.toContain(SECRET_REASONING);
     expect(sseText).not.toContain('answerKey');
     expect(sseText).not.toContain('wrong_scope_or_precedence');
+    expect(sseText).not.toContain('tool-input-error');
+    expect(sseText).toContain('"widgetKind":"config_inspector"');
 
     // 3. Reload Debrief via GET /api/debrief/[sessionId] -> verify all 4 surfaces & zero secret leaks!
     const reloadRes = await debriefSessionGet(
@@ -964,6 +970,11 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
     ]);
     const ccSurface = reloaded.surfaces.find((s) => s.widgetKind === 'concept_check')!;
     const cfgSurface = reloaded.surfaces.find((s) => s.widgetKind === 'config_inspector')!;
+    const annotation = cfgSurface.state?.tutorAnnotation as string;
+    expect(annotation).toContain(annotationPrefix);
+    expect(annotation).toMatch(/…$/);
+    expect(annotation.length).toBeLessThanOrEqual(600);
+    expect(cfgSurface.state?.citations).toEqual([1]);
     expect(JSON.stringify(ccSurface)).not.toContain(SECRET_RATIONALE);
     expect(findForbiddenSecretKeyPath(ccSurface)).toBeNull();
 
