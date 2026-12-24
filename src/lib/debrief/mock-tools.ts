@@ -707,7 +707,7 @@ export function buildMockDebriefExtraTools(
       execute: async (input) => {
         if (hooks?.abortSignal?.aborted) {
           return {
-            ok: false,
+            ok: false as const,
             denied: true,
             status: 499,
             error: 'turn_aborted',
@@ -725,7 +725,7 @@ export function buildMockDebriefExtraTools(
 
         if (!result.ok) {
           return {
-            ok: false,
+            ok: false as const,
             denied: true,
             status: result.status,
             error: result.error,
@@ -741,7 +741,7 @@ export function buildMockDebriefExtraTools(
         );
 
         return {
-          ok: true,
+          ok: true as const,
           attemptId: result.attemptId,
           pinnedContentReleaseId: result.pinnedContentReleaseId,
           scenario: {
@@ -756,6 +756,35 @@ export function buildMockDebriefExtraTools(
           missedItems: result.missedItems,
           flaggedCorrectItems: result.flaggedCorrectItems,
           verifiedCitations,
+        };
+      },
+      toModelOutput: ({ output }) => {
+        if (!output.ok) return { type: 'json', value: output };
+
+        // The scenario overview covers every missed/flagged question. Retain the full
+        // pinned revision and its rationales via the separate scoped item loader.
+        const summarizeItem = (item: DebriefPreloadedItemDTO) => ({
+          questionNumber: item.questionNumber,
+          itemPosition: item.itemPosition,
+          itemId: item.itemId,
+          itemRevisionId: item.itemRevisionId,
+          primaryTaskStatementId: item.primaryTaskStatementId,
+          selectedDisplayLetter: item.selectedDisplayLetter,
+          correctDisplayLetter: item.correctDisplayLetter,
+          isUnanswered: item.isUnanswered,
+          flagged: item.flagged,
+          explanationExcerpt: item.explanationSummary.slice(0, 240),
+        });
+        const { artifacts: _artifacts, ...scenario } = output.scenario;
+        return {
+          type: 'json',
+          value: {
+            ...output,
+            scenario,
+            missedItems: output.missedItems.map(summarizeItem),
+            flaggedCorrectItems: output.flaggedCorrectItems.map(summarizeItem),
+            itemDetails: 'Use load_attempt_item for the exact pinned stem, options, rationales, and sources of any question.',
+          },
         };
       },
     }),

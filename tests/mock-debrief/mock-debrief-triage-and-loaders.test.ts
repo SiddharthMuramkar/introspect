@@ -132,7 +132,7 @@ function buildSse(chunks: Array<Record<string, unknown>>): Response {
   });
 }
 
-function makeTextSse(content: string): Response {
+function makeTextSse(content: string, promptTokens = 410): Response {
   return buildSse([
     {
       id: 'chatcmpl_t36_txt',
@@ -147,13 +147,14 @@ function makeTextSse(content: string): Response {
       created: 1766448000,
       model: LITHOSAI_MODEL_ID,
       choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
-      usage: { prompt_tokens: 410, completion_tokens: 80, total_tokens: 490 },
+      usage: { prompt_tokens: promptTokens, completion_tokens: 80, total_tokens: promptTokens + 80 },
     },
   ]);
 }
 
 function makeToolCallsSse(
-  calls: Array<{ id: string; name: string; args: Record<string, unknown> }>
+  calls: Array<{ id: string; name: string; args: Record<string, unknown> }>,
+  promptTokens = 420
 ): Response {
   return buildSse([
     {
@@ -183,7 +184,7 @@ function makeToolCallsSse(
       created: 1766448000,
       model: LITHOSAI_MODEL_ID,
       choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }],
-      usage: { prompt_tokens: 420, completion_tokens: 120, total_tokens: 540 },
+      usage: { prompt_tokens: promptTokens, completion_tokens: 120, total_tokens: promptTokens + 120 },
     },
   ]);
 }
@@ -573,10 +574,11 @@ describe('Ticket #36 — Mock Exam Debrief Triage, Bounded Preload, Attempt-Scop
               name: 'load_scenario_misses',
               args: { scenarioNumber: 4 },
             },
-          ]);
+          ], 13_000);
         }
         return makeTextSse(
-          'Loaded Question 58 and all 15 misses in Scenario 4 from your pinned V1 attempt [1].'
+          'Loaded Question 58 and all 15 misses in Scenario 4 from your pinned V1 attempt [1].',
+          13_000
         );
       },
     });
@@ -610,6 +612,8 @@ describe('Ticket #36 — Mock Exam Debrief Triage, Bounded Preload, Attempt-Scop
     expect(turnRes.status).toBe(200);
     const sseText = await turnRes.text();
     expect(sseText).toContain('Loaded Question 58 and all 15 misses in Scenario 4');
+    expect(sseText).toContain('"status":"completed"');
+    expect(sseText).toContain('"inputTokens":26000');
 
     // 1. Prompt budget & prefix-caching invariants
     expect(capturedSystemPrompts.length).toBeGreaterThanOrEqual(2);
@@ -682,7 +686,9 @@ describe('Ticket #36 — Mock Exam Debrief Triage, Bounded Preload, Attempt-Scop
           pinnedContentReleaseId: string;
           scenario: { scenarioId: string; scenarioNumber: number; title: string };
           score: { correctCount: number; totalCount: number; missedCount: number };
-          missedItems: Array<{ itemPosition: number }>;
+          missedItems: Array<{ itemPosition: number; questionNumber: number; explanationExcerpt: string }>;
+          verifiedCitations: Array<{ handle: string }>;
+          itemDetails: string;
         }
       | undefined;
     expect(scenarioOut).toBeDefined();
@@ -692,6 +698,14 @@ describe('Ticket #36 — Mock Exam Debrief Triage, Bounded Preload, Attempt-Scop
     expect(scenarioOut!.scenario.title).not.toContain('V2_MUTATED_SCENARIO_TITLE');
     expect(scenarioOut!.score).toMatchObject({ correctCount: 0, totalCount: 15, missedCount: 15 });
     expect(scenarioOut!.missedItems).toHaveLength(15);
+    expect(scenarioOut!.missedItems.map((item) => item.questionNumber)).toEqual(
+      Array.from({ length: 15 }, (_, index) => 46 + index)
+    );
+    expect(scenarioOut!.missedItems.every((item) => item.explanationExcerpt.length > 0)).toBe(true);
+    expect(scenarioOut!.missedItems[0]).not.toHaveProperty('options');
+    expect(scenarioOut!.verifiedCitations.length).toBeGreaterThan(0);
+    expect(scenarioOut!.verifiedCitations.every((citation) => /^\[\d+\]$/.test(citation.handle))).toBe(true);
+    expect(scenarioOut!.itemDetails).toContain('load_attempt_item');
   });
 
   it('strictly enforces ownership and submitted/expired status on load_attempt_item & load_scenario_misses (rejecting cross-learner, cross-attempt override, in_progress, and abandoned attempts with zero data leaked)', async () => {
