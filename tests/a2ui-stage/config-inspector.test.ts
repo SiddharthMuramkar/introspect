@@ -11,6 +11,7 @@ import {
   setLithosAdapter,
   setPineconeAdapter,
 } from '@/lib/testing/adapters';
+import type { CitationRecord } from '@/lib/contracts';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
 import { isValidUax31Identifier } from '@/lib/a2ui/ccaf-catalog-shared';
@@ -104,21 +105,20 @@ function makeTextSse(content: string): Response {
 
 const CHUNKS: RetrievedChunk[] = [
   {
-    id: 'claude-code/memory#hierarchy#000',
+    id: 'claude-code/hooks#pretooluse-decision-control#000',
     score: null,
-    chunkText:
-      'CLAUDE.md supports @path/to/file imports relative to the project, while .claude/rules/*.md files scope rules via YAML frontmatter paths globs.',
-    headingPath: 'Claude Code Memory > Hierarchy & Rules',
-    sectionKey: 'claude-code/memory#hierarchy',
-    docSlug: 'claude-code/memory',
+    chunkText: 'Configure a PreToolUse matcher to run a guard for matching tools before execution.',
+    headingPath: 'Claude Code Hooks > PreToolUse Decision Control',
+    sectionKey: 'claude-code/hooks#pretooluse-decision-control',
+    docSlug: 'claude-code/hooks',
     sourcePortal: 'code_docs',
-    examDomains: ['d3'],
-    taskStatements: ['3.1', '3.2'],
+    examDomains: ['d1'],
+    taskStatements: ['1.5'],
     productArea: 'claude-code',
     scopeStatus: 'in_scope',
-    symbols: ['CLAUDE.md', '.claude/rules', '.mcp.json'],
-    citationUrl: 'https://code.claude.com/docs/en/memory#hierarchy',
-    docTitle: 'Claude Code — Memory & Configuration',
+    symbols: ['PreToolUse', 'matcher'],
+    citationUrl: 'https://code.claude.com/docs/en/hooks#pretooluse-decision-control',
+    docTitle: 'Claude Code — Hooks Reference',
     docVersion: '2026-12-23',
     chunkIndex: 0,
     chunkCount: 1,
@@ -568,7 +568,10 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
       })
     );
     expect(sessRes.status).toBe(200);
-    const { sessionId } = (await sessRes.json()) as { sessionId: string };
+    const { sessionId, citations } = (await sessRes.json()) as { sessionId: string; citations: CitationRecord[] };
+    expect(citations).toMatchObject([{
+      index: 1, sourceStage: 'preload', citationUrl: CHUNKS[0].citationUrl,
+    }]);
 
     // Verify compiler directly produces UAX #31 stage_ ID & passes RendererState.commit
     const directCompiled = compileConfigInspectorSurface({
@@ -596,9 +599,13 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
     setLithosAdapter({
       apiKey: 'test-key',
       baseUrl: 'https://lithosai.test/v1',
-      fetch: async () =>
-        stepOpen++ === 0
-          ? makeToolCallSse([
+      fetch: async (_input, init) => {
+        if (stepOpen++ > 0) return makeTextSse('Opened your multi-file ConfigInspector on Stage [1].');
+        const { tools } = JSON.parse(String(init?.body ?? '{}')) as {
+          tools: Array<{ function: { name: string } }>;
+        };
+        expect(tools.map((tool) => tool.function.name)).toEqual(['open_config_inspector']);
+        return makeToolCallSse([
               {
                 id: 'c_open_cfg_multi',
                 name: 'open_config_inspector',
@@ -653,8 +660,8 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
                   activeFileId: 'mcp',
                 },
               },
-            ])
-          : makeTextSse('Opened your multi-file ConfigInspector on Stage [1].'),
+            ]);
+      },
     });
 
     const openRes = await tutorPost(
@@ -679,7 +686,9 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
       })
     );
     expect(openRes.status).toBe(200);
-    await openRes.text();
+    const openStream = await openRes.text();
+    expect(openStream).toContain('"widgetKind":"config_inspector"');
+    expect(openStream).toContain('Opened your multi-file ConfigInspector on Stage [1].');
 
     // 2. Run deterministic $0 `validateConfig` RPC against broken .mcp.json -> returns error + referenceDiff!
     const val1Res = await rpcPost(

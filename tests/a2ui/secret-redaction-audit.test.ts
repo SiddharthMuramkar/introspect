@@ -11,6 +11,8 @@ import {
   setLithosAdapter,
   setPineconeAdapter,
 } from '@/lib/testing/adapters';
+import type { CitationRecord } from '@/lib/contracts';
+import type { RetrievedChunk } from '@/lib/pinecone/client';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
@@ -18,6 +20,26 @@ import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helper
 
 const APP_ORIGIN = 'http://127.0.0.1:3199';
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
+
+const PINNED_HOOK_SOURCE: RetrievedChunk = {
+  id: 'agent-sdk/hooks#outputs#000',
+  score: null,
+  chunkText: 'PreToolUse can deny a tool request before execution with permissionDecision: "deny".',
+  headingPath: 'Claude Agent SDK Hooks > Hook Outputs',
+  sectionKey: 'agent-sdk/hooks#outputs',
+  docSlug: 'agent-sdk/hooks',
+  sourcePortal: 'code_docs',
+  examDomains: ['d1'],
+  taskStatements: ['1.5'],
+  productArea: 'agent-sdk',
+  scopeStatus: 'in_scope',
+  symbols: ['PreToolUse', 'permissionDecision'],
+  citationUrl: 'https://code.claude.com/docs/en/agent-sdk/hooks#outputs',
+  docTitle: 'Claude Agent SDK — Hooks',
+  docVersion: '2026-12-23',
+  chunkIndex: 0,
+  chunkCount: 1,
+};
 
 function cookieHeader(token: string): string {
   return `${TEST_SESSION_COOKIE_NAME}=${token}`;
@@ -103,7 +125,7 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
   });
 
   it('scrubs ALL secret keys & rationales from live SSE streams, valid ConceptCheck calls, malformed tool-input errors, GET /api/lesson/session replay, and persisted messages.message_text', async () => {
-    setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace: 'ns-t30-sec-v1' }));
+    setPineconeAdapter(createInMemoryPineconeAdapter([PINNED_HOOK_SOURCE], { namespace: 'ns-t30-sec-v1' }));
 
     const token = mintTestSessionToken({
       workosUserId: 'wos_t30_secret_audit',
@@ -115,7 +137,11 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
         headers: { Cookie: cookieHeader(token) },
       })
     );
-    const { sessionId } = (await sessRes.json()) as { sessionId: string };
+    expect(sessRes.status).toBe(200);
+    const { sessionId, citations } = (await sessRes.json()) as { sessionId: string; citations: CitationRecord[] };
+    expect(citations).toMatchObject([{
+      index: 1, sourceStage: 'preload', citationUrl: PINNED_HOOK_SOURCE.citationUrl,
+    }]);
 
     // Turn 1: Valid ConceptCheck with answerKey, rationale, perOptionRationales, flawTypes,
     // PLUS model tries to echo secret JSON + rationale in prose!
@@ -123,9 +149,13 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
     setLithosAdapter({
       apiKey: 'test-key',
       baseUrl: 'https://lithosai.test/v1',
-      fetch: async () => {
+      fetch: async (_input, init) => {
         turn1Step += 1;
         if (turn1Step === 1) {
+          const { tools } = JSON.parse(String(init?.body ?? '{}')) as {
+            tools: Array<{ function: { name: string } }>;
+          };
+          expect(tools.map((tool) => tool.function.name)).toContain('open_concept_check');
           const toolArgs = JSON.stringify({
             surfaceId: 'cc_audit_1',
             checkId: 'chk_audit_1',
@@ -220,7 +250,7 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
                 delta: {
                   role: 'assistant',
                   content:
-                    'Answer the Concept Check above! Debug leak probe: "answerKey": "opt_k1m2p3q4" and SECRET_RATIONALE_TOKEN_98213.',
+                    'Use the cited official hook excerpt [1] to answer the Concept Check. Debug leak probe: "answerKey": "opt_k1m2p3q4" and SECRET_RATIONALE_TOKEN_98213.',
                 },
                 finish_reason: null,
               },
@@ -262,6 +292,7 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
     expect(t1Res.status).toBe(200);
     const t1Sse = await t1Res.text();
     expect(t1Sse).toContain('data-a2ui');
+    expect(t1Sse).toContain('official hook excerpt [1]');
     assertNoSecretLeaks(t1Sse, 'Turn 1 live SSE');
 
     // Turn 2: Malformed / schema-invalid ConceptCheck tool input carrying raw secrets!
@@ -369,6 +400,7 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
     );
     expect(t2Res.status).toBe(200);
     const t2Sse = await t2Res.text();
+    expect(t2Sse).toContain('"type":"tool-input-error"');
     assertNoSecretLeaks(t2Sse, 'Turn 2 malformed tool-input-error SSE');
 
     // Audit GET /api/lesson/session replay payload (unsubmitted ConceptCheck)
