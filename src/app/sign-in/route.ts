@@ -16,6 +16,16 @@ export async function GET(request: Request) {
   const origin = getTrustedAppOrigin(request);
   const redirectUri = `${origin}/callback`;
 
+  // The callback always lands on APP_ORIGIN, and the verifier cookie is host-only.
+  // Starting on another attached domain or deployment URL would lose it, so move there first.
+  const host = request.headers.get('host');
+  if (host && host !== new URL(origin).host) {
+    const canonical = new URL('/sign-in', origin);
+    canonical.searchParams.set('mode', mode);
+    canonical.searchParams.set('returnTo', safeReturnTo);
+    return NextResponse.redirect(canonical);
+  }
+
   const resolved = await evaluateWorkOsWithDegradation<string>({
     flow: 'sign_in',
     callWorkOsProvider: async () => {
