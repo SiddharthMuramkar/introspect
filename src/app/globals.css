@@ -3,19 +3,21 @@
 /*
  * Introspect visual system
  *
- * Near-black canvas, one cream accent, one serif headline. Palette and type
- * match the Pi Field Guide.
+ * Near-black canvas, one cream accent, one sans family. Hierarchy comes from
+ * size and weight. The monospace face is for real code only.
  *
  * Build new UI with these tokens only:
  *   colour  canvas, surface, raised, line, ink, ink-muted, ink-faint, accent
  *   status  ok, warn, bad (never decoration)
- *   type    text-display (one per screen, font-display), text-lead, text-body, text-ui, text-note
+ *   type    text-display (one per screen, font-display), text-title, text-lead, text-body, text-ui, text-note
+ *   numbers tabular-nums, never font-mono
+ *   layout  .page (same width as the nav), .action-row (one button and its quiet links)
  *   actions .btn-primary (one per view), .btn-secondary, .btn-quiet
- *   parts   .panel (never one inside another), .choice, .field, .tab, .code-block
+ *   parts   .panel (never one inside another), .tag, .choice, .field, .tab, .code-block
  */
 @theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-instrument-serif), Georgia, serif;
+  --font-sans: var(--font-hanken-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-hanken-grotesk), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-canvas: #0c0f14;
@@ -32,9 +34,14 @@
   --color-bad: #fb7185;
 
   /* Anything a learner has to read is at least text-ui. text-note is for status and captions. */
-  --text-display: clamp(2.25rem, 9cqi, 4.25rem);
-  --text-display--line-height: 1.05;
-  --text-display--letter-spacing: -0.02em;
+  --text-display: clamp(2rem, 1.5rem + 2.2vw, 3rem);
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.028em;
+  --text-display--font-weight: 600;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.3;
+  --text-title--letter-spacing: -0.014em;
+  --text-title--font-weight: 600;
   --text-lead: 1.1875rem;
   --text-lead--line-height: 1.6;
   --text-body: 1.0625rem;
@@ -88,6 +95,42 @@
 }
 
 @layer components {
+  /* Lines up with the header, so every page shares one left edge. */
+  .page {
+    width: 100%;
+    max-width: 64rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+
+    @media (width >= 40rem) {
+      padding-inline: 2rem;
+    }
+  }
+
+  /* One main button and the quiet links beside it. */
+  .action-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 1.5rem;
+    row-gap: 0.75rem;
+  }
+
+  /* A short status. The colour comes from a text utility on the element. */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.375rem;
+    background-color: var(--color-raised);
+    color: var(--color-ink-muted);
+    font-size: var(--text-note);
+    font-weight: 500;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+
   .btn-primary,
   .btn-secondary {
     display: inline-flex;
@@ -98,7 +141,7 @@
     padding: 0.5rem 1.25rem;
     border-radius: 999px;
     font-size: var(--text-ui);
-    font-weight: 500;
+    font-weight: 600;
     line-height: 1.25;
   }
 
@@ -156,6 +199,20 @@
   .lesson-menu {
     inset: 3.75rem 0.75rem auto auto;
     width: 16rem;
+    margin: 0;
+    padding: 0.375rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.75rem;
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui--line-height);
+  }
+
+  /* Under the site header, lined up with the right edge of .page. */
+  .account-menu {
+    inset: 3.75rem max(1.25rem, calc(50% - 30rem)) auto auto;
+    width: 15rem;
     margin: 0;
     padding: 0.375rem;
     border: 1px solid var(--color-line);
@@ -437,6 +494,16 @@
 
   .field:hover {
     border-color: var(--color-ink-faint);
+  }
+
+  /* Browsers paint their own background on saved logins. The inset shadow covers it, and the
+     ring marks the field as filled in without relying on colour alone. */
+  .field:is(:autofill, :-webkit-autofill) {
+    box-shadow:
+      inset 0 0 0 2px var(--color-ink-faint),
+      inset 0 0 0 100px var(--color-raised);
+    -webkit-text-fill-color: var(--color-ink);
+    caret-color: var(--color-ink);
   }
 
   /* Diagnostics */

@@ -1,10 +1,13 @@
+import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { getAssessmentBriefing } from '@/lib/assessments/service';
+import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { TopicTestBriefingView } from '@/components/assessments/TopicTestBriefingView';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Topic Test' };
 
 export default async function TopicTestBriefingPage(props: {
   params: Promise<{ topicId: string; formId: string }>;
@@ -26,6 +29,7 @@ export default async function TopicTestBriefingPage(props: {
     <div className="min-h-dvh bg-canvas text-ink">
       <TopNav learnerEmail={learner.email} />
       <TopicTestBriefingView initialBriefing={briefing} topicId={topicId} />
+      <SiteFooter />
     </div>
   );
 }

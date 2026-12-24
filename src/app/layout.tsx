@@ -1,18 +1,27 @@
 import type { Metadata, Viewport } from 'next';
-import { Instrument_Serif, Inter, JetBrains_Mono } from 'next/font/google';
+import { Hanken_Grotesk, JetBrains_Mono } from 'next/font/google';
+import { getSiteUrl } from '@/lib/site-url';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const instrumentSerif = Instrument_Serif({
+const hankenGrotesk = Hanken_Grotesk({ subsets: ['latin'], variable: '--font-hanken-grotesk' });
+// Only code uses this face, and code is never the first thing on a page.
+const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
-  weight: '400',
-  variable: '--font-instrument-serif',
+  variable: '--font-jetbrains-mono',
+  preload: false,
 });
-const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono' });
+
+const TITLE = 'Introspect · Claude Certified Architect exam prep';
+const DESCRIPTION =
+  'Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.';
 
 export const metadata: Metadata = {
-  title: 'Introspect',
-  description: 'Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.',
+  metadataBase: getSiteUrl(),
+  title: { default: TITLE, template: '%s · Introspect' },
+  description: DESCRIPTION,
+  applicationName: 'Introspect',
+  openGraph: { type: 'website', siteName: 'Introspect', title: TITLE, description: DESCRIPTION },
+  twitter: { card: 'summary_large_image' },
 };
 
 export const viewport: Viewport = {
@@ -28,7 +37,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} dark a2ui-dark`}
+      className={`${hankenGrotesk.variable} ${jetbrainsMono.variable} dark a2ui-dark`}
     >
       <body className="min-h-dvh antialiased">{children}</body>
     </html>

@@ -247,7 +247,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                   }
                 />
                 <span className="min-w-0 flex-1 text-ui break-words">
-                  <span className="mr-2 font-mono text-note text-ink-faint">{letterBadge}</span>
+                  <span className="mr-2 text-note text-ink-faint">{letterBadge}</span>
                   <InlineText text={opt.label} />
                   {opt.detail && (
                     <span className="mt-0.5 block text-ink-muted">

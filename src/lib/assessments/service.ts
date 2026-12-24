@@ -51,7 +51,7 @@ function buildReturnUrl(topicId: string | null, formId: string, formKind: Assess
   if (formKind === 'mock_exam') {
     return `/mocks/${encodeURIComponent(formId)}`;
   }
-  return '/';
+  return '/course';
 }
 
 async function queryActiveTutorTurn(

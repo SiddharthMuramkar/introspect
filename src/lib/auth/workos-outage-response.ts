@@ -4,11 +4,8 @@ import type { WorkOsOutagePayload } from '@/lib/limits/degradation';
 import { evaluateDependencyOutageAlert } from '@/lib/telemetry/alerts';
 import { recordOperationalTelemetry } from '@/lib/telemetry/logger';
 
-export async function respondToWorkOsOutage(
-  request: Request,
-  startedAt: number,
-  payload: WorkOsOutagePayload
-): Promise<NextResponse<WorkOsOutagePayload>> {
+/** Records telemetry and alerting for a WorkOS outage, and returns its request ID. */
+export async function recordWorkOsOutage(request: Request, startedAt: number): Promise<string> {
   const requestId = `req_${crypto.randomUUID().replace(/-/g, '').slice(0, 18)}`;
   const traceId =
     request.headers.get('x-trace-id')?.trim() ||
@@ -28,7 +25,15 @@ export async function respondToWorkOsOutage(
     retryCount: 0,
   }).catch(() => {});
   await evaluateDependencyOutageAlert({ provider: 'workos' }).catch(() => {});
+  return requestId;
+}
 
+export async function respondToWorkOsOutage(
+  request: Request,
+  startedAt: number,
+  payload: WorkOsOutagePayload
+): Promise<NextResponse<WorkOsOutagePayload>> {
+  const requestId = await recordWorkOsOutage(request, startedAt);
   return NextResponse.json(payload, {
     status: 503,
     headers: {

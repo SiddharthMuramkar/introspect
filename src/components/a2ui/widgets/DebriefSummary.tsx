@@ -89,7 +89,7 @@ function DeltaRow({
         <p className="text-note text-ink-faint">{label}</p>
         <p className="text-ui font-medium text-ink break-words">{entry.title}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 font-mono text-note tabular-nums">
+      <div className="flex flex-wrap items-center gap-1.5 text-note tabular-nums">
         <span className={getBandClass(entry.before.band)}>
           {formatMasterySnap(entry.before)}
         </span>
@@ -122,10 +122,6 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
     typeof summaryState?.formTitle === 'string' && summaryState.formTitle
       ? summaryState.formTitle
       : titleProp;
-  const pinnedReleaseId =
-    typeof summaryState?.pinnedContentReleaseId === 'string'
-      ? summaryState.pinnedContentReleaseId
-      : '';
   const resultsUrl =
     typeof summaryState?.resultsUrl === 'string' ? summaryState.resultsUrl : null;
   const ungradedDrillsNote =
@@ -212,17 +208,16 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
     >
       {/* Header & Server-Built Provenance */}
       <header className="space-y-2 border-b border-line pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-note">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-note">
           <span
             data-testid="debrief-summary-server-built"
             className="text-accent"
           >
             Server-built Debrief Summary
-            {pinnedReleaseId ? ` · ${pinnedReleaseId}` : ''}
           </span>
           <span
             data-testid="debrief-ungraded-drills-note"
-            className="rounded border border-line bg-raised px-2 py-0.5 text-ink-muted"
+            className="tag"
           >
             {ungradedDrillsNote}
           </span>
@@ -237,8 +232,8 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
 
         <p className="text-note text-ink-faint">
           {mockSummary
-            ? 'Assembled deterministically from your submitted Neon Mock Exam. Remedial Drills inside this Debrief are ungraded practice and never alter Mastery or clear review suggestions.'
-            : 'Assembled deterministically from your submitted Neon attempt. Remedial Drills inside this Debrief are ungraded practice and never alter Mastery.'}
+            ? 'Built from your submitted Mock Exam. Remedial Drills inside this Debrief are ungraded practice and never alter Mastery or clear review suggestions.'
+            : 'Built from your submitted attempt. Remedial Drills inside this Debrief are ungraded practice and never alter Mastery.'}
         </p>
       </header>
 
@@ -252,7 +247,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
             <dt className="text-note text-ink-faint">Score</dt>
             <dd
               data-testid="debrief-summary-accuracy"
-              className={`mt-1 font-mono text-lead font-semibold tabular-nums ${getAccuracyClass(
+              className={`mt-1 text-lead font-semibold tabular-nums ${getAccuracyClass(
                 overallScore.accuracyPct
               )}`}
             >
@@ -260,7 +255,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
             </dd>
             <p
               data-testid="debrief-summary-correct-count"
-              className="mt-0.5 font-mono text-note text-ink-muted tabular-nums"
+              className="mt-0.5 text-note text-ink-muted tabular-nums"
             >
               {overallScore.correctCount} / {overallScore.totalItems} correct
             </p>
@@ -270,7 +265,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
             <dt className="text-note text-ink-faint">Elapsed time</dt>
             <dd
               data-testid="debrief-summary-elapsed"
-              className="mt-1 font-mono text-lead font-medium text-ink tabular-nums"
+              className="mt-1 text-lead font-medium text-ink tabular-nums"
             >
               {formatElapsedShort(overallScore.elapsedSeconds)}
             </dd>
@@ -279,12 +274,12 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
 
           <div className="col-span-2 rounded-lg border border-line bg-raised p-3.5 sm:col-span-1">
             <dt className="text-note text-ink-faint">Review focus</dt>
-            <dd className="mt-1 font-mono text-ui font-medium text-ink tabular-nums">
+            <dd className="mt-1 text-ui font-medium text-ink tabular-nums">
               {overallScore.isPerfectScore
                 ? '100% · Perfect'
                 : `${overallScore.missedCount} missed`}
             </dd>
-            <p className="mt-0.5 font-mono text-note text-ink-faint tabular-nums">
+            <p className="mt-0.5 text-note text-ink-faint tabular-nums">
               {overallScore.flaggedCount} flagged
               {overallScore.unansweredCount > 0
                 ? ` · ${overallScore.unansweredCount} blank`
@@ -342,7 +337,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
             <h3 className="text-note font-medium text-ink-muted">
               Topic &amp; Task Statement breakdown
             </h3>
-            <span className="font-mono text-note text-ink-faint">Below 80% highlighted</span>
+            <span className="text-note text-ink-faint tabular-nums">Below 80% highlighted</span>
           </div>
 
           {topicBreakdown.length > 0 && (
@@ -357,7 +352,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                   }`}
                 >
                   <span className="text-ui font-medium text-ink break-words">{row.title}</span>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2.5 font-mono text-note tabular-nums">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
                     <span className="text-ink">
                       {row.correct}/{row.total}
                     </span>
@@ -365,7 +360,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                       {formatAccuracyPct(row.accuracyPct)}
                     </span>
                     {row.belowThreshold && (
-                      <span className="rounded border border-warn bg-surface px-1.5 py-0.5 text-warn">
+                      <span className="tag border-warn bg-surface text-warn">
                         Below 80%
                       </span>
                     )}
@@ -387,12 +382,12 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                   }`}
                 >
                   <div className="min-w-0">
-                    <span className="font-mono text-note font-medium text-accent">
+                    <span className="text-note font-medium text-accent tabular-nums">
                       TS {row.taskStatementId}
                     </span>{' '}
                     <span className="text-note text-ink break-words">{row.title}</span>
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2.5 font-mono text-note tabular-nums">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
                     <span className="text-ink">
                       {row.correct}/{row.total}
                     </span>
@@ -400,7 +395,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                       {formatAccuracyPct(row.accuracyPct)}
                     </span>
                     {row.belowThreshold && (
-                      <span className="rounded border border-warn bg-surface px-1.5 py-0.5 text-warn">
+                      <span className="tag border-warn bg-surface text-warn">
                         Below 80%
                       </span>
                     )}
@@ -442,7 +437,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                 type="button"
                 aria-pressed={selectedScenarioFilter === 'all'}
                 onClick={() => setSelectedScenarioFilter('all')}
-                className={`rounded-full border px-2.5 py-1 font-mono text-note transition-colors ${
+                className={`rounded-full border px-2.5 py-1 text-note tabular-nums transition-colors ${
                   selectedScenarioFilter === 'all'
                     ? 'border-accent bg-raised text-accent'
                     : 'border-line bg-canvas text-ink-muted hover:text-ink'
@@ -459,7 +454,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSelectedScenarioFilter(sc.scenarioId)}
-                    className={`rounded-full border px-2.5 py-1 font-mono text-note tabular-nums transition-colors ${
+                    className={`rounded-full border px-2.5 py-1 text-note tabular-nums transition-colors ${
                       active
                         ? 'border-accent bg-raised text-accent'
                         : 'border-line bg-canvas text-ink-muted hover:text-ink'
@@ -494,16 +489,16 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                     className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-note transition-colors ${statusTone}`}
                   >
                     <MessageSquare aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
-                    <span className="font-mono font-semibold tabular-nums">
+                    <span className="font-semibold tabular-nums">
                       Q{chip.questionNumber}
                     </span>
                     {chip.scenarioNumber ? (
-                      <span className="font-mono text-ink-faint">S{chip.scenarioNumber}</span>
+                      <span className="tabular-nums text-ink-faint">S{chip.scenarioNumber}</span>
                     ) : null}
-                    <span className="font-mono text-ink-faint">
+                    <span className="tabular-nums text-ink-faint">
                       TS {chip.primaryTaskStatementId}
                     </span>
-                    <span className="font-mono text-ink-muted">
+                    <span className="tabular-nums text-ink-muted">
                       {chip.isCorrect
                         ? chip.correctDisplayLetter
                         : `${chip.selectedDisplayLetter ?? 'Blank'} → ${chip.correctDisplayLetter}`}
@@ -549,7 +544,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                       <BookOpen aria-hidden="true" className="size-4 shrink-0 text-accent" />
                       <span className="font-medium text-ink break-words">{lesson.title}</span>
                       {lesson.isLab && (
-                        <span className="rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-note text-ink-muted">
+                        <span className="tag bg-surface">
                           Lab
                         </span>
                       )}

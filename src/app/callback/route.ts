@@ -1,7 +1,15 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { CallbackError, handleAuth } from '@workos-inc/authkit-nextjs';
-import { getTrustedAppOrigin, sanitizeReturnTo } from '@/lib/auth/security';
-import { respondToWorkOsOutage } from '@/lib/auth/workos-outage-response';
+import { isRefusedNewLearner } from '@/lib/auth/admission';
+import type { AuthErrorCode } from '@/lib/auth/form-state';
+import { pendingVerificationCookie } from '@/lib/auth/pending-verification';
+import { DEFAULT_RETURN_TO } from '@/lib/auth/request-context';
+import {
+  buildClearedCookieHeader,
+  getTrustedAppOrigin,
+  sanitizeReturnTo,
+} from '@/lib/auth/security';
+import { recordWorkOsOutage, respondToWorkOsOutage } from '@/lib/auth/workos-outage-response';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import {
   buildNeonOutagePayload,
@@ -15,23 +23,33 @@ import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 export const dynamic = 'force-dynamic';
 
 class SaveLearnerUnavailable extends Error {}
+class SignUpClosed extends Error {}
 
 export async function GET(request: NextRequest) {
   const startedAt = performance.now();
 
   const origin = getTrustedAppOrigin(request);
-  const safeReturnTo = sanitizeReturnTo(request.nextUrl.searchParams.get('returnTo'), '/');
+  const safeReturnTo = sanitizeReturnTo(
+    request.nextUrl.searchParams.get('returnTo'),
+    DEFAULT_RETURN_TO
+  );
 
   // Test-only deterministic callback seam (never active in production)
   if (isTestAdaptersEnabled() && request.nextUrl.searchParams.has('test_code')) {
     return NextResponse.redirect(`${origin}${safeReturnTo}`, { status: 302 });
   }
 
+  const toSignIn = (code: AuthErrorCode) =>
+    NextResponse.redirect(`${origin}/sign-in?error=${code}`, { status: 302 });
+
+  let refused = false;
   const handler = handleAuth({
     returnPathname: safeReturnTo,
     baseURL: origin,
     onSuccess: async ({ user }) => {
+      // AuthKit has already set the session here; throwing makes it expire that cookie.
       try {
+        if (await isRefusedNewLearner(user, { checkAge: true })) throw new SignUpClosed();
         await upsertLearnerByWorkOsUserId(user.id, user.email ?? null);
       } catch (error) {
         if (isNeonOutageError(error)) throw new SaveLearnerUnavailable();
@@ -40,22 +58,62 @@ export async function GET(request: NextRequest) {
     },
     // AuthKit handles callback failures internally and still clears the one-use PKCE cookie.
     onError: async ({ error, request: callbackRequest }) => {
+      // Browsers go back to the sign-in page; other clients get JSON and a status.
+      const wantsHtml = callbackRequest.headers.get('accept')?.includes('text/html') ?? false;
+
+      if (error instanceof SignUpClosed) {
+        refused = true;
+        return toSignIn('sign_up_closed');
+      }
       if (error instanceof SaveLearnerUnavailable) {
+        if (wantsHtml) return toSignIn('service_unavailable');
         return NextResponse.json(
           buildNeonOutagePayload({ operation: 'mutation' }),
           { status: 503, headers: { 'Retry-After': '15' } }
         );
       }
+
+      const { code, pendingAuthenticationToken: token, rawData } = (error ?? {}) as {
+        code?: unknown;
+        pendingAuthenticationToken?: unknown;
+        rawData?: { email?: unknown };
+      };
+      if (code === 'email_verification_required' && typeof token === 'string') {
+        const response = NextResponse.redirect(`${origin}/verify-email`, { status: 302 });
+        const cookie = pendingVerificationCookie(
+          {
+            token,
+            email: typeof rawData?.email === 'string' ? rawData.email : '',
+            returnTo: DEFAULT_RETURN_TO,
+            google: true,
+          },
+          origin
+        );
+        response.cookies.set(cookie.name, cookie.value, cookie.options);
+        return response;
+      }
+
+      const status = getWorkOsErrorStatus(error);
+      if (wantsHtml && status === 429) return toSignIn('rate_limited');
       if (
         isWorkOsOutageError(error) ||
         (error instanceof CallbackError && error.code === 'missing_tokens')
       ) {
+        if (wantsHtml) {
+          await recordWorkOsOutage(callbackRequest, startedAt);
+          return toSignIn('service_unavailable');
+        }
         return respondToWorkOsOutage(callbackRequest, startedAt, buildWorkOsOutagePayload('sign_in'));
       }
 
-      const status = getWorkOsErrorStatus(error);
       const invalidRequest =
         error instanceof CallbackError || (status !== undefined && status < 500);
+      if (wantsHtml) {
+        if (typeof code === 'string' && /^(mfa_|sso_required|organization_selection)/.test(code)) {
+          return toSignIn('unsupported_sign_in');
+        }
+        return toSignIn(invalidRequest ? 'sign_in_expired' : 'sign_in_failed');
+      }
       return NextResponse.json(
         {
           error: invalidRequest
@@ -67,6 +125,16 @@ export async function GET(request: NextRequest) {
     },
   });
   const response = await handler(request);
+
+  // A refused sign-up must not leave a session behind, whatever AuthKit queued.
+  if (refused) {
+    response.headers.append(
+      'Set-Cookie',
+      buildClearedCookieHeader(process.env.WORKOS_COOKIE_NAME || 'wos-session', {
+        secure: origin.startsWith('https://'),
+      })
+    );
+  }
 
   // Defense-in-depth: ensure any Location redirect stays on the trusted app origin
   const location = response.headers.get('location');

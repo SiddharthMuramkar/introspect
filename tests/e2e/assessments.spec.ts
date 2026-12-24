@@ -207,9 +207,9 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     );
     await expect(page.getByTestId('tutor-send-button')).toBeDisabled();
 
-    // 6. Course Home Priority 0 verification (open a third page or navigate check on /)
+    // 6. Course Home Priority 0 verification (open a third page or navigate check on /course)
     const homePage = await context.newPage();
-    await homePage.goto('/');
+    await homePage.goto('/course');
     await expect(homePage.getByTestId('primary-action-cta')).toHaveText('Resume Topic Test');
     await expect(homePage.getByTestId('primary-action-cta')).toHaveAttribute(
       'href',
@@ -221,6 +221,7 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     // 7. Plain Topic Test Runner checks: ZERO TopNav / Course nav, ZERO horizontal overflow, shuffle persistence!
     await expect(testPage.getByTestId('topic-test-runner')).toBeVisible();
     await expect(testPage.locator('a[href="/"]')).toHaveCount(0);
+    await expect(testPage.locator('a[href="/course"]')).toHaveCount(0);
     await expect(testPage.locator('a[href="/mocks"]')).toHaveCount(0);
 
     const runnerOverflow = await testPage.evaluate(
@@ -389,7 +390,7 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     // 3. Start attempt #2 -> verify Course Home Priority 0 + quiet Abandon attempt control!
     await page.getByTestId('start-assessment-button').click();
     await expect(page).toHaveURL(/\/attempts\/att_/);
-    await page.goto('/');
+    await page.goto('/course');
     await expect(page.getByTestId('primary-action-cta')).toHaveText('Resume Topic Test');
     await page.getByTestId('course-home-abandon-trigger').click();
     await expect(page.getByTestId('course-home-abandon-confirm-panel')).toBeVisible();

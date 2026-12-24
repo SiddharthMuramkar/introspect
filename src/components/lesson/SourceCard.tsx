@@ -43,7 +43,7 @@ export function SourceCard({ citation }: { citation: CitationRecord | undefined 
           </p>
           {verifiedUrl && (
             <p
-              className="mt-2 truncate font-mono text-note text-ink-faint"
+              className="mt-2 truncate text-note text-ink-faint"
               data-testid="source-card-url"
             >
               {verifiedUrl}

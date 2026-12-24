@@ -5,7 +5,17 @@ import { respondToWorkOsOutage } from '@/lib/auth/workos-outage-response';
 import { buildWorkOsOutagePayload } from '@/lib/limits/degradation';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 
-const AUTH_ROUTES = new Set(['/sign-in', '/sign-out', '/callback', '/auth/callback']);
+const AUTH_ROUTES = new Set([
+  '/sign-in',
+  '/sign-in/google',
+  '/sign-up',
+  '/verify-email',
+  '/forgot-password',
+  '/reset-password',
+  '/sign-out',
+  '/callback',
+  '/auth/callback',
+]);
 
 export default async function proxy(request: NextRequest) {
   // In non-production test adapter mode when WorkOS credentials are unset,
@@ -54,6 +64,8 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // The exact cron path has its own Vercel bearer authorization.
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|api/cron/prune-telemetry(?:/)?$).*)'],
+  // Public metadata files need no session. The exact cron path has its own Vercel bearer authorization.
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|icon\\.svg$|apple-icon\\.png$|opengraph-image\\.png$|robots\\.txt$|sitemap\\.xml$|api/cron/prune-telemetry(?:/)?$).*)',
+  ],
 };

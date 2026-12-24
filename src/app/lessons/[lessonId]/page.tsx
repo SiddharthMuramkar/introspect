@@ -1,8 +1,10 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 import { ProductionLessonWorkspace } from '@/components/lesson/ProductionLessonWorkspace';
 
+export const metadata: Metadata = { title: 'Lesson' };
 export const dynamic = 'force-dynamic';
 
 const PRODUCTION_STILL_WORKING_DELAY_MS = 10_000;

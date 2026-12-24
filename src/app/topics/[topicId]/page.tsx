@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { getTopicDetailForLearner } from '@/lib/course/home-service';
@@ -5,6 +6,7 @@ import { getDbPool } from '@/lib/db/pool';
 import { TopicDetailView } from '@/components/course/TopicDetailView';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Topic' };
 
 export default async function TopicDetailPage(props: {
   params: Promise<{ topicId: string }>;

@@ -44,14 +44,12 @@ export function MockTriagePanel({
   return (
     <div data-testid="debrief-mock-triage-panel" className="space-y-6">
       {/* Attempt Kind + Expiry Status Strip */}
-      <div className="flex flex-wrap items-center gap-2 font-mono text-note">
+      <div className="flex flex-wrap items-center gap-2 text-note">
         <span
           data-testid="debrief-mock-attempt-kind"
           data-attempt-kind={mockSummary.attemptKind}
-          className={`rounded border px-2.5 py-0.5 font-medium ${
-            mockSummary.isFirstAttempt
-              ? 'border-accent bg-raised text-accent'
-              : 'border-line bg-raised text-ink-muted'
+          className={`tag ${
+            mockSummary.isFirstAttempt ? 'border-accent text-accent' : 'text-ink-muted'
           }`}
         >
           {mockSummary.isFirstAttempt ? 'First attempt' : 'Practice'}
@@ -60,7 +58,7 @@ export function MockTriagePanel({
         {mockSummary.autoSubmittedOnExpiry && (
           <span
             data-testid="debrief-mock-expiry-badge"
-            className="rounded border border-warn bg-raised px-2 py-0.5 text-warn"
+            className="tag border-warn text-warn"
           >
             Auto-submitted on 120m expiry
           </span>
@@ -68,7 +66,7 @@ export function MockTriagePanel({
 
         <span
           data-testid="debrief-mock-context-budget-badge"
-          className="rounded border border-line bg-canvas px-2 py-0.5 text-ink-faint tabular-nums"
+          className="tag bg-canvas text-ink-faint"
         >
           {mockSummary.preloadedItemPositions.length} preloaded ·{' '}
           {mockSummary.lazyLoadAvailableCount} on demand
@@ -84,7 +82,7 @@ export function MockTriagePanel({
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="inline-flex items-center gap-1.5 font-mono text-note text-warn">
+              <p className="inline-flex items-center gap-1.5 text-note text-warn">
                 <Target aria-hidden="true" className="size-3.5 shrink-0" />
                 <span>Top recurring gap cluster</span>
               </p>
@@ -93,7 +91,7 @@ export function MockTriagePanel({
               </h3>
               <p className="mt-1 text-note text-ink-muted break-words">{cluster.summary}</p>
             </div>
-            <span className="shrink-0 rounded border border-warn bg-surface px-2 py-0.5 font-mono text-note font-semibold text-warn tabular-nums">
+            <span className="tag shrink-0 border-warn bg-surface font-semibold text-warn">
               {cluster.missedInCluster}/{cluster.totalInCluster} missed
             </span>
           </div>
@@ -106,19 +104,19 @@ export function MockTriagePanel({
                 className="flex flex-col gap-1 rounded-md border border-line bg-canvas px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
-                  <span className="font-mono text-note font-medium text-accent">
+                  <span className="text-note font-medium text-accent tabular-nums">
                     TS {ts.taskStatementId}
                   </span>{' '}
                   <span className="text-note text-ink break-words">{ts.title}</span>
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-3 font-mono text-note tabular-nums">
+                <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
                   <span className={getAccuracyClass(ts.accuracyPct)}>
                     {ts.correct}/{ts.total} ({formatAccuracyPct(ts.accuracyPct)})
                   </span>
                   {ts.topicHref && (
                     <Link
                       href={ts.topicHref}
-                      className="font-sans text-accent underline underline-offset-4 hover:text-accent-hover"
+                      className="text-accent underline underline-offset-4 hover:text-accent-hover"
                     >
                       Study Topic
                     </Link>
@@ -140,7 +138,7 @@ export function MockTriagePanel({
                     type="button"
                     data-testid={`debrief-cluster-item-${pos}`}
                     onClick={() => onJumpToItem(chip)}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-bad bg-canvas px-2.5 py-1 font-mono text-note text-ink transition-colors hover:border-accent"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-bad bg-canvas px-2.5 py-1 text-note text-ink transition-colors hover:border-accent"
                   >
                     <MessageSquare aria-hidden="true" className="size-3 shrink-0 text-accent" />
                     <span className="font-semibold tabular-nums">Q{chip.questionNumber}</span>
@@ -166,7 +164,7 @@ export function MockTriagePanel({
             <h3 className="text-note font-medium text-ink-muted">
               5-Exam Domain breakdown
             </h3>
-            <span className="font-mono text-note text-ink-faint">Target: ≥ 80%</span>
+            <span className="text-note text-ink-faint tabular-nums">Target: ≥ 80%</span>
           </div>
 
           <ul className="space-y-2">
@@ -180,12 +178,12 @@ export function MockTriagePanel({
                 }`}
               >
                 <div className="min-w-0">
-                  <span className="font-mono text-note font-medium text-accent">
+                  <span className="text-note font-medium text-accent tabular-nums">
                     {row.code} · {row.weightPercent}%
                   </span>{' '}
                   <span className="text-note text-ink break-words">{row.title}</span>
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-2.5 font-mono text-note tabular-nums">
+                <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
                   <span className="text-ink">
                     {row.correct}/{row.total}
                   </span>
@@ -193,7 +191,7 @@ export function MockTriagePanel({
                     {formatAccuracyPct(row.accuracyPct)}
                   </span>
                   {row.belowThreshold && (
-                    <span className="rounded border border-warn bg-surface px-1.5 py-0.5 text-warn">
+                    <span className="tag border-warn bg-surface text-warn">
                       Below 80%
                     </span>
                   )}
@@ -216,7 +214,7 @@ export function MockTriagePanel({
               <Layers aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
               <span>Scenario triage (loads lazily on demand)</span>
             </h3>
-            <span className="font-mono text-note text-ink-faint">
+            <span className="text-note text-ink-faint tabular-nums">
               {mockSummary.scenarioBreakdown.length} Scenarios
             </span>
           </div>
@@ -229,13 +227,13 @@ export function MockTriagePanel({
                 className="flex flex-col gap-2 rounded-lg border border-line bg-canvas px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
-                  <p className="font-mono text-note text-accent">
+                  <p className="text-note text-accent tabular-nums">
                     Scenario {sc.scenarioNumber} · {sc.archetype}
                   </p>
                   <p className="text-note font-medium text-ink break-words">{sc.title}</p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-                  <span className="font-mono text-note text-ink-muted tabular-nums">
+                  <span className="text-note text-ink-muted tabular-nums">
                     {sc.correct}/{sc.total}{' '}
                     <span className={getAccuracyClass(sc.accuracyPct)}>
                       ({formatAccuracyPct(sc.accuracyPct)})
@@ -294,19 +292,19 @@ export function MockTriagePanel({
                     >
                       <div className="min-w-0">
                         <p className="text-note font-medium text-ink break-words">
-                          <span className="font-mono text-accent">TS {ev.taskStatementId}</span> ·{' '}
+                          <span className="text-accent tabular-nums">TS {ev.taskStatementId}</span> ·{' '}
                           {ev.title}
                         </p>
                         <p className="text-note text-ink-faint">{ev.topicTitle}</p>
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-3 font-mono text-note tabular-nums">
+                      <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
                         <span className="font-semibold text-warn">
                           {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
                         </span>
                         <Link
                           href={ev.topicHref}
                           data-testid={`debrief-raised-flag-link-${ev.taskStatementId}`}
-                          className="inline-flex items-center gap-1 font-sans text-accent underline underline-offset-4 hover:text-accent-hover"
+                          className="inline-flex items-center gap-1 text-accent underline underline-offset-4 hover:text-accent-hover"
                         >
                           <span>Study Topic</span>
                           <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
@@ -333,10 +331,10 @@ export function MockTriagePanel({
                       className="flex flex-wrap items-center justify-between gap-2 text-note"
                     >
                       <span className="text-ink break-words">
-                        <span className="font-mono text-accent">TS {ev.taskStatementId}</span> ·{' '}
+                        <span className="text-accent tabular-nums">TS {ev.taskStatementId}</span> ·{' '}
                         {ev.title}
                       </span>
-                      <span className="font-mono font-semibold text-ok tabular-nums">
+                      <span className="font-semibold text-ok tabular-nums">
                         {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
                       </span>
                     </li>

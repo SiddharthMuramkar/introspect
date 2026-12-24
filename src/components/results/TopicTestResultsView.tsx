@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ExternalLink, Flag, MessageSquare } from 'lucide-react';
+import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import type {
@@ -100,7 +101,7 @@ function MasteryDeltaRow({
         <p className="text-note text-ink-faint">{label}</p>
         <p className="mt-0.5 text-ui font-medium text-ink break-words">{entry.title}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-2 font-mono text-note tabular-nums">
+      <div className="flex flex-wrap items-center gap-2 text-note tabular-nums">
         <span className={getBandTextClass(entry.before.band)}>
           {formatMasterySnapshotInline(entry.before)}
         </span>
@@ -173,12 +174,12 @@ export function TopicTestResultsView({
         data-testid="attempt-results-view"
         data-debrief-url={results.debriefUrl}
         data-default-filter={results.defaultFilter}
-        className="mx-auto w-full max-w-4xl px-5 py-10 sm:px-8 sm:py-14"
+        className="page py-10 sm:py-14"
       >
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
             <li>
-              <Link href="/" className="hover:text-ink hover:underline underline-offset-4">
+              <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
                 Course Home
               </Link>
             </li>
@@ -204,13 +205,13 @@ export function TopicTestResultsView({
 
         {/* Hero & Summary Metrics */}
         <section aria-labelledby="results-headline" className="mt-6">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-note">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-note">
             <span className="text-ok">
               Submitted · {formatTimestamp(results.submittedAt ?? results.gradedAt)}
             </span>
             <span
               data-testid="results-deterministic-badge"
-              className="rounded border border-line bg-raised px-2 py-0.5 text-ink-muted"
+              className="tag"
             >
               {results.deterministicCostLabel}
             </span>
@@ -224,8 +225,8 @@ export function TopicTestResultsView({
           </h1>
 
           <p className="mt-3 max-w-[62ch] text-lead text-ink-muted">
-            Graded deterministically from pinned item revisions and server-only answer keys.
-            Unassisted lock released — Tutor-led Lessons and Stage widgets are unlocked again.
+            Your score, what it changed, and a rationale for every option. Lessons and the Tutor are
+            available again.
           </p>
 
           <dl
@@ -236,7 +237,7 @@ export function TopicTestResultsView({
               <dt className="text-note text-ink-faint">Overall score</dt>
               <dd
                 data-testid="results-accuracy-pct"
-                className={`mt-1 font-mono text-lead font-semibold tabular-nums ${getAccuracyTextClass(
+                className={`mt-1 text-lead font-semibold tabular-nums ${getAccuracyTextClass(
                   results.accuracyPct
                 )}`}
               >
@@ -244,7 +245,7 @@ export function TopicTestResultsView({
               </dd>
               <p
                 data-testid="results-correct-summary"
-                className="mt-0.5 font-mono text-note text-ink-muted tabular-nums"
+                className="mt-0.5 text-note text-ink-muted tabular-nums"
               >
                 {results.correctCount} / {results.totalItems} correct
               </p>
@@ -254,7 +255,7 @@ export function TopicTestResultsView({
               <dt className="text-note text-ink-faint">Elapsed time</dt>
               <dd
                 data-testid="results-elapsed-time"
-                className="mt-1 font-mono text-lead font-medium text-ink tabular-nums"
+                className="mt-1 text-lead font-medium text-ink tabular-nums"
               >
                 {formatElapsedTime(results.elapsedSeconds)}
               </dd>
@@ -265,7 +266,7 @@ export function TopicTestResultsView({
               <dt className="text-note text-ink-faint">Answered</dt>
               <dd
                 data-testid="results-answered-summary"
-                className="mt-1 font-mono text-lead font-medium text-ink tabular-nums"
+                className="mt-1 text-lead font-medium text-ink tabular-nums"
               >
                 {results.answeredCount} / {results.totalItems}
               </dd>
@@ -283,13 +284,13 @@ export function TopicTestResultsView({
 
             <div>
               <dt className="text-note text-ink-faint">Tutor access</dt>
-              <dd className="mt-1 font-mono text-lead font-medium text-ok">Unlocked</dd>
+              <dd className="mt-1 text-lead font-medium text-ok">Unlocked</dd>
               <p className="mt-0.5 text-note text-ink-faint">Lessons &amp; Stage ready</p>
             </div>
           </dl>
 
           {/* Actions Bar — strictly ONE filled .btn-primary */}
-          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="action-row mt-7">
             <Link
               href={primaryCtaHref}
               data-testid="results-primary-cta"
@@ -316,7 +317,7 @@ export function TopicTestResultsView({
               Retake Topic Test
             </Link>
 
-            <Link href="/" data-testid="results-course-home-link" className="btn-quiet">
+            <Link href="/course" data-testid="results-course-home-link" className="btn-quiet">
               Course Home
             </Link>
           </div>
@@ -334,7 +335,7 @@ export function TopicTestResultsView({
                 <h2 id="mastery-delta-heading" className="text-body font-medium text-ink">
                   Mastery impact
                 </h2>
-                <span className="font-mono text-note text-ink-faint">
+                <span className="text-note text-ink-faint">
                   Topic Test evidence · 80% Mastered bar
                 </span>
               </div>
@@ -363,18 +364,18 @@ export function TopicTestResultsView({
           <section
             aria-labelledby="breakdown-heading"
             data-testid="results-breakdown"
-            className="mt-12 border-t border-line pt-10"
+            className="mt-14 border-t border-line pt-10"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <h2 id="breakdown-heading" className="text-body font-medium text-ink">
+                <h2 id="breakdown-heading" className="text-title text-ink">
                   Topic &amp; Task Statement breakdown
                 </h2>
                 <p className="mt-1 text-note text-ink-faint">
                   Any Topic or Task Statement below 80% is highlighted for targeted follow-up.
                 </p>
               </div>
-              <span className="font-mono text-note text-ink-faint">Threshold: 80%</span>
+              <span className="text-note text-ink-faint">Threshold: 80%</span>
             </div>
 
             {results.topicBreakdown.length > 0 && (
@@ -393,7 +394,7 @@ export function TopicTestResultsView({
                       <div className="min-w-0">
                         <p className="text-ui font-medium text-ink break-words">{row.title}</p>
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-3 font-mono text-note tabular-nums">
+                      <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
                         <span className="text-ink">
                           {row.correct} / {row.total}
                         </span>
@@ -401,11 +402,11 @@ export function TopicTestResultsView({
                           {formatAccuracyPct(row.accuracyPct)}
                         </span>
                         {row.belowThreshold ? (
-                          <span className="rounded border border-warn bg-raised px-2 py-0.5 text-warn">
+                          <span className="tag border-warn text-warn">
                             Below 80%
                           </span>
                         ) : (
-                          <span className="rounded border border-line bg-raised px-2 py-0.5 text-ok">
+                          <span className="tag text-ok">
                             On target
                           </span>
                         )}
@@ -431,13 +432,13 @@ export function TopicTestResultsView({
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                          <span className="font-mono text-note font-medium text-accent">
+                          <span className="text-note font-medium text-accent">
                             Task Statement {row.taskStatementId}
                           </span>
                           <span className="text-ui text-ink break-words">{row.title}</span>
                         </div>
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-3 font-mono text-note tabular-nums">
+                      <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
                         <span className="text-ink">
                           {row.correct} / {row.total}
                         </span>
@@ -445,11 +446,11 @@ export function TopicTestResultsView({
                           {formatAccuracyPct(row.accuracyPct)}
                         </span>
                         {row.belowThreshold ? (
-                          <span className="rounded border border-warn bg-raised px-2 py-0.5 text-warn">
+                          <span className="tag border-warn text-warn">
                             Below 80%
                           </span>
                         ) : (
-                          <span className="rounded border border-line bg-raised px-2 py-0.5 text-ok">
+                          <span className="tag text-ok">
                             On target
                           </span>
                         )}
@@ -466,16 +467,16 @@ export function TopicTestResultsView({
         <section
           aria-labelledby="question-inspector-heading"
           data-testid="results-question-inspector"
-          className="mt-12 border-t border-line pt-10"
+          className="mt-14 border-t border-line pt-10"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 id="question-inspector-heading" className="text-body font-medium text-ink">
+              <h2 id="question-inspector-heading" className="text-title text-ink">
                 Question inspection
               </h2>
               <p className="mt-1 text-note text-ink-faint">
-                Pinned stems, all option rationales, and verified official documentation links from
-                your attempt revision.
+                Questions, rationales for every option, and official documentation links from
+                your attempt.
               </p>
             </div>
 
@@ -558,7 +559,7 @@ export function TopicTestResultsView({
                     className="panel p-5 sm:p-6"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-                      <div className="flex flex-wrap items-center gap-2.5 font-mono text-note">
+                      <div className="flex flex-wrap items-center gap-2.5 text-note">
                         <span className="font-semibold text-ink tabular-nums">
                           Question {item.itemPosition + 1}
                         </span>
@@ -567,14 +568,14 @@ export function TopicTestResultsView({
                           Task Statement {item.primaryTaskStatementId}
                         </span>
                         {item.flagged && (
-                          <span className="inline-flex items-center gap-1 rounded border border-warn bg-raised px-2 py-0.5 text-warn">
+                          <span className="tag gap-1 border-warn text-warn">
                             <Flag aria-hidden="true" className="size-3" />
                             Flagged
                           </span>
                         )}
                       </div>
 
-                      <span className={`font-mono text-note font-semibold ${statusClass}`}>
+                      <span className={`text-note font-semibold ${statusClass}`}>
                         {statusLabel}
                       </span>
                     </div>
@@ -585,7 +586,7 @@ export function TopicTestResultsView({
 
                     <p
                       data-testid={`results-item-pick-summary-${item.itemPosition}`}
-                      className="mt-4 font-mono text-note text-ink-muted"
+                      className="mt-4 text-ui text-ink-muted"
                     >
                       Your answer:{' '}
                       <span className={item.isCorrect ? 'text-ok font-semibold' : 'text-bad font-semibold'}>
@@ -614,7 +615,7 @@ export function TopicTestResultsView({
                           >
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                               <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-                                <span className="font-mono text-ui font-semibold text-accent">
+                                <span className="text-ui font-semibold text-accent">
                                   {opt.displayLetter}.
                                 </span>
                                 <div className="min-w-0 flex-1 text-ui text-ink">
@@ -622,10 +623,10 @@ export function TopicTestResultsView({
                                 </div>
                               </div>
 
-                              <div className="flex shrink-0 flex-wrap items-center gap-1.5 font-mono text-note">
+                              <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-note">
                                 {opt.isSelected && (
                                   <span
-                                    className={`rounded border px-2 py-0.5 ${
+                                    className={`tag ${
                                       opt.isCorrect
                                         ? 'border-ok bg-surface text-ok'
                                         : 'border-bad bg-surface text-bad'
@@ -635,7 +636,7 @@ export function TopicTestResultsView({
                                   </span>
                                 )}
                                 {opt.isCorrect && (
-                                  <span className="rounded border border-ok bg-surface px-2 py-0.5 text-ok">
+                                  <span className="tag border-ok bg-surface text-ok">
                                     Correct answer
                                   </span>
                                 )}
@@ -645,9 +646,9 @@ export function TopicTestResultsView({
                             {opt.rationale && (
                               <p
                                 data-testid={`option-rationale-${item.itemPosition}-${opt.displayLetter}`}
-                                className="mt-2.5 border-t border-line pt-2 text-note text-ink-muted break-words"
+                                className="mt-2.5 border-t border-line pt-2 text-ui text-ink-muted break-words"
                               >
-                                <span className="font-mono text-ink-faint">Rationale: </span>
+                                <span className="text-ink-faint">Rationale: </span>
                                 {opt.rationale}
                               </p>
                             )}
@@ -659,7 +660,7 @@ export function TopicTestResultsView({
                     {/* Explanation Summary */}
                     {item.explanationSummary && (
                       <div className="mt-4 rounded-lg border border-line bg-raised p-4">
-                        <p className="font-mono text-note text-ink-faint">Summary</p>
+                        <p className="text-note text-ink-faint">Summary</p>
                         <p className="mt-1 text-ui text-ink break-words">
                           {item.explanationSummary}
                         </p>
@@ -672,7 +673,7 @@ export function TopicTestResultsView({
                         data-testid={`results-item-sources-${item.itemPosition}`}
                         className="mt-4 border-t border-line pt-3.5"
                       >
-                        <p className="font-mono text-note text-ink-faint">
+                        <p className="text-note text-ink-faint">
                           Verified official documentation
                         </p>
                         <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
@@ -701,7 +702,7 @@ export function TopicTestResultsView({
                         <Link
                           href={`${results.debriefUrl}?focusItem=${item.itemPosition}`}
                           data-testid={`ask-tutor-debrief-${item.itemPosition}`}
-                          className="btn-secondary inline-flex items-center gap-2 text-note"
+                          className="btn-secondary gap-2"
                         >
                           <MessageSquare aria-hidden="true" className="size-4 shrink-0" />
                           <span>Ask Tutor in Debrief</span>
@@ -715,6 +716,7 @@ export function TopicTestResultsView({
           )}
         </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

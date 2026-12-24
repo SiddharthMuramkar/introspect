@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import {
   CANONICAL_EXAM_DOMAINS,
@@ -22,11 +23,11 @@ export function CourseOverviewView({
     <div className="min-h-dvh bg-canvas text-ink">
       <TopNav learnerEmail={learnerEmail} />
 
-      <main className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
+      <main className="page py-10 sm:py-14">
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
             <li>
-              <Link href="/" className="hover:text-ink hover:underline underline-offset-4">
+              <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
                 Course Home
               </Link>
             </li>
@@ -58,8 +59,8 @@ export function CourseOverviewView({
             out-of-scope boundaries. This page is strictly non-graded.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3">
-            <Link href="/" data-testid="overview-primary-cta" className="btn-primary btn-lg">
+          <div className="action-row mt-8">
+            <Link href="/course" data-testid="overview-primary-cta" className="btn-primary btn-lg">
               Back to Course Home
             </Link>
             <Link href={starterLessonHref} className="btn-quiet">
@@ -76,7 +77,7 @@ export function CourseOverviewView({
           data-testid="overview-exam-format"
           className="mt-14 border-t border-line pt-10"
         >
-          <h2 id="exam-format-heading" className="text-body font-medium text-ink">
+          <h2 id="exam-format-heading" className="text-title text-ink">
             CCAR-F v1.2 Exam Format &amp; Blueprint
           </h2>
           <p className="mt-2 max-w-[65ch] text-ui text-ink-muted">
@@ -91,7 +92,7 @@ export function CourseOverviewView({
           <dl className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="panel p-5">
               <dt className="text-note text-ink-faint">Scored questions</dt>
-              <dd className="mt-1.5 font-mono text-lead font-medium text-ink tabular-nums">
+              <dd className="mt-1.5 text-lead font-medium text-ink tabular-nums">
                 {CCAR_F_EXAM_FORMAT.scoredQuestions} A–D items
               </dd>
               <p className="mt-1 text-note text-ink-muted">
@@ -102,7 +103,7 @@ export function CourseOverviewView({
 
             <div className="panel p-5">
               <dt className="text-note text-ink-faint">Time limit</dt>
-              <dd className="mt-1.5 font-mono text-lead font-medium text-ink tabular-nums">
+              <dd className="mt-1.5 text-lead font-medium text-ink tabular-nums">
                 {CCAR_F_EXAM_FORMAT.timeLimitMinutes} minutes
               </dd>
               <p className="mt-1 text-note text-ink-muted">Strictly unassisted exam delivery</p>
@@ -110,7 +111,7 @@ export function CourseOverviewView({
 
             <div className="panel p-5">
               <dt className="text-note text-ink-faint">Course structure</dt>
-              <dd className="mt-1.5 font-mono text-lead font-medium text-ink tabular-nums">
+              <dd className="mt-1.5 text-lead font-medium text-ink tabular-nums">
                 {CCAR_F_EXAM_FORMAT.totalTopics} Topics · {CCAR_F_EXAM_FORMAT.totalLessons} Lessons
               </dd>
               <p className="mt-1 text-note text-ink-muted">
@@ -120,7 +121,7 @@ export function CourseOverviewView({
 
             <div className="panel p-5">
               <dt className="text-note text-ink-faint">Unassisted assessments</dt>
-              <dd className="mt-1.5 font-mono text-lead font-medium text-ink tabular-nums">
+              <dd className="mt-1.5 text-lead font-medium text-ink tabular-nums">
                 {CCAR_F_EXAM_FORMAT.totalTopicTests} Topic Tests · {CCAR_F_EXAM_FORMAT.totalMockExams}{' '}
                 Mocks
               </dd>
@@ -143,7 +144,7 @@ export function CourseOverviewView({
                   className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1.5 px-5 py-3.5 sm:px-6"
                 >
                   <div className="min-w-0">
-                    <span className="font-mono text-note text-ink-faint">{domain.code}</span>{' '}
+                    <span className="text-note text-ink-faint">{domain.code}</span>{' '}
                     <span className="text-ui font-medium text-ink">{domain.title}</span>
                     <span className="ml-2 text-note text-ink-faint">
                       (Task Statements {domain.taskStatementRange}
@@ -153,7 +154,7 @@ export function CourseOverviewView({
                       )
                     </span>
                   </div>
-                  <div className="flex items-center gap-5 font-mono text-note tabular-nums">
+                  <div className="flex items-center gap-5 text-note tabular-nums">
                     <span className="text-ink-muted">{domain.mockItemTarget} Mock items</span>
                     <span className="font-medium text-accent">{domain.weightPercent}%</span>
                   </div>
@@ -168,7 +169,7 @@ export function CourseOverviewView({
           data-testid="overview-scoring-vs-mastery"
           className="mt-14 border-t border-line pt-10"
         >
-          <h2 id="scoring-mastery-heading" className="text-body font-medium text-ink">
+          <h2 id="scoring-mastery-heading" className="text-title text-ink">
             Anthropic’s 720/1000 Scaled Passing Score vs. Introspect’s 80% Mastery Bar
           </h2>
           <p className="mt-2 max-w-[68ch] text-ui text-ink-muted">
@@ -179,7 +180,7 @@ export function CourseOverviewView({
 
           <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
             <div className="panel p-6">
-              <p className="font-mono text-note text-accent">Official Exam Passing Score</p>
+              <p className="text-note text-accent">Official Exam Passing Score</p>
               <h3 className="mt-2 text-body font-medium text-ink">
                 720/1000 confidential scaled score
               </h3>
@@ -191,7 +192,7 @@ export function CourseOverviewView({
             </div>
 
             <div className="panel p-6">
-              <p className="font-mono text-note text-ok">Introspect Practice Metric</p>
+              <p className="text-note text-ok">Introspect Practice Metric</p>
               <h3 className="mt-2 text-body font-medium text-ink">
                 80% unscaled Mastery (Topic Tests only)
               </h3>
@@ -211,7 +212,7 @@ export function CourseOverviewView({
           data-testid="overview-cpn-pearson"
           className="mt-14 border-t border-line pt-10"
         >
-          <h2 id="logistics-heading" className="text-body font-medium text-ink">
+          <h2 id="logistics-heading" className="text-title text-ink">
             CPN Eligibility &amp; Pearson VUE Testing Logistics
           </h2>
           <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -249,7 +250,7 @@ export function CourseOverviewView({
           data-testid="overview-section-17-exclusions"
           className="mt-14 border-t border-line pt-10"
         >
-          <h2 id="exclusions-heading" className="text-body font-medium text-ink">
+          <h2 id="exclusions-heading" className="text-title text-ink">
             CCAR-F v1.2 §17 Out-of-Scope Exclusions
           </h2>
           <p className="mt-2 max-w-[68ch] text-ui text-ink-muted">
@@ -264,7 +265,7 @@ export function CourseOverviewView({
               <li key={item.id} className="py-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                   <h3 className="text-ui font-medium text-ink">{item.title}</h3>
-                  <span className="font-mono text-note text-ink-faint">{item.reference}</span>
+                  <span className="text-note text-ink-faint">{item.reference}</span>
                 </div>
                 <p className="mt-1.5 max-w-[72ch] text-ui text-ink-muted">{item.summary}</p>
               </li>
@@ -272,6 +273,7 @@ export function CourseOverviewView({
           </ul>
         </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

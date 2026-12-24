@@ -13,7 +13,7 @@ import {
   setPineconeAdapter,
   setWorkOsTestAdapter,
 } from '@/lib/testing/adapters';
-import { GET as signInGet } from '@/app/sign-in/route';
+import { GET as signInGet } from '@/app/(auth)/sign-in/google/route';
 import { GET as callbackGet } from '@/app/callback/route';
 import { GET as authCallbackGet } from '@/app/auth/callback/route';
 import { GET as signOutGet, POST as signOutPost } from '@/app/sign-out/route';
@@ -93,7 +93,7 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
     await db.drop();
   });
 
-  it('validates internal redirects strictly on sanitizeReturnTo, /sign-in, /callback, and /auth/callback', async () => {
+  it('validates internal redirects strictly on sanitizeReturnTo, /sign-in/google, /callback, and /auth/callback', async () => {
     expect(sanitizeReturnTo('/topics/1-3?tab=lessons#hooks')).toBe(
       '/topics/1-3?tab=lessons#hooks'
     );
@@ -116,13 +116,13 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
     });
 
     const badSignIn = await signInGet(
-      new Request(`${APP_ORIGIN}/sign-in?returnTo=//evil.example/phish`)
+      new Request(`${APP_ORIGIN}/sign-in/google?returnTo=//evil.example/phish`)
     );
     expect(badSignIn.status).toBe(307);
-    expect(capturedReturnTo).toBe('/');
+    expect(capturedReturnTo).toBe('/course');
 
     const goodSignIn = await signInGet(
-      new Request(`${APP_ORIGIN}/sign-in?returnTo=${encodeURIComponent('/topics/1-3?view=labs')}`)
+      new Request(`${APP_ORIGIN}/sign-in/google?returnTo=${encodeURIComponent('/topics/1-3?view=labs')}`)
     );
     expect(goodSignIn.status).toBe(307);
     expect(capturedReturnTo).toBe('/topics/1-3?view=labs');
@@ -132,13 +132,13 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
       new NextRequest(`${APP_ORIGIN}/callback?test_code=ok&returnTo=https://evil.example/pwn`)
     );
     expect([302, 303, 307]).toContain(cbRes.status);
-    expect(cbRes.headers.get('location')).toBe(`${APP_ORIGIN}/`);
+    expect(cbRes.headers.get('location')).toBe(`${APP_ORIGIN}/course`);
 
     const authCbRes = await authCallbackGet(
       new NextRequest(`${APP_ORIGIN}/auth/callback?test_code=ok&returnTo=//evil.example/pwn`)
     );
     expect([302, 303, 307]).toContain(authCbRes.status);
-    expect(authCbRes.headers.get('location')).toBe(`${APP_ORIGIN}/`);
+    expect(authCbRes.headers.get('location')).toBe(`${APP_ORIGIN}/course`);
   });
 
   it('verifies RS256 JWKS Bearer JWTs and NEVER falls back to cookies when an invalid Bearer token is presented', async () => {

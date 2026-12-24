@@ -375,10 +375,10 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     });
     expect(draftKeysBeforeSignOut.some((k) => k.endsWith(':stage_sim_loop_e2e'))).toBe(true);
 
-    await page.getByRole('button', { name: 'More options' }).click();
+    await page.getByRole('button', { name: 'Account' }).click();
     await Promise.all([
       page.waitForURL((url) => url.pathname === '/'),
-      page.getByRole('menuitem', { name: 'Sign out' }).click(),
+      page.locator('#account-menu').getByRole('button', { name: 'Sign out' }).click(),
     ]);
 
     const remainingDrafts = await page.evaluate(() => {

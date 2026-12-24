@@ -358,13 +358,13 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <span
             data-testid="scenario-stage-progress"
-            className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-note text-ink-muted tabular-nums"
+            className="tag bg-surface"
           >
             {completed
               ? `Completed · ${history.length} ${history.length === 1 ? 'decision' : 'decisions'}`
               : `Stage ${activeStageNumber} of ${Math.max(1, stages.length)}`}
           </span>
-          <span className="rounded-full border border-line bg-raised px-2.5 py-0.5 text-note text-ink-muted">
+          <span className="tag">
             $0 deterministic
           </span>
         </div>
@@ -511,7 +511,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                       <span
                         data-testid={`scenario-risk-badge-${idx}`}
                         data-risk-level={entry.riskLevel}
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-note ${riskMeta.badgeClass}`}
+                        className={`tag shrink-0 gap-1 ${riskMeta.badgeClass}`}
                       >
                         <RiskIcon className="size-3.5" aria-hidden="true" />
                         {riskMeta.label}

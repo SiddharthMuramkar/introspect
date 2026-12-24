@@ -851,7 +851,7 @@ export async function startLocalPreviewServer(
       }
 
       // 2. HTML pages (for zero model/effort adjuster check)
-      if (method === 'GET' && (pathname === '/' || pathname.startsWith('/lessons/'))) {
+      if (method === 'GET' && (pathname === '/' || pathname === '/course' || pathname.startsWith('/lessons/'))) {
         const html = faults.exposeModelAdjusterInHtml
           ? '<!doctype html><html><body><select data-testid="reasoning-effort-selector" name="reasoningEffort"><option value="low">low</option></select></body></html>'
           : '<!doctype html><html><head><title>Introspect — CCA-F</title></head><body><main><h1>Course Home</h1><p>Interactive CCA-F Tutor</p></main></body></html>';

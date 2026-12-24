@@ -1554,11 +1554,7 @@ export function ProductionLessonWorkspace({
             hasStage ? 'max-w-2xl' : 'max-w-4xl'
           }`}
         >
-          <header className="space-y-2">
-            <p className="text-note text-ink-faint">
-              Lesson · {lessonId}
-              {pinnedReleaseId ? ` · Pinned release ${pinnedReleaseId}` : ''}
-            </p>
+          <header className="space-y-2" data-release-id={pinnedReleaseId || undefined}>
             <h1 className="font-display text-display text-balance text-ink">{lessonTitle}</h1>
             {lessonSummary && (
               <p className="max-w-[65ch] text-lead text-ink-muted">{lessonSummary}</p>
@@ -1569,7 +1565,7 @@ export function ProductionLessonWorkspace({
           <section aria-label="Lesson beat progress" className="panel p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-note text-ink-faint" data-testid="beat-indicator">
+                <p className="text-note text-ink-faint tabular-nums" data-testid="beat-indicator">
                   Beat {currentBeatIndex + 1} of {totalBeats}
                   {' · '}
                   <span className={isCompleted ? 'text-ok' : 'text-accent'}>
@@ -1722,7 +1718,7 @@ export function ProductionLessonWorkspace({
                       type="button"
                       disabled={Boolean(assessmentLock) || isStreaming}
                       onClick={() => handleSendMessage(prompt)}
-                      className="btn-secondary text-left"
+                      className="btn-secondary max-w-full shrink whitespace-normal text-left"
                     >
                       {prompt}
                     </button>
@@ -1902,7 +1898,7 @@ export function ProductionLessonWorkspace({
                 handleSendMessage();
               }
             }}
-            placeholder="Ask the Tutor about this beat or look up official CCA-F docs"
+            placeholder="Ask the Tutor"
             className="max-h-36 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3.5 py-2 text-body leading-normal text-ink outline-none placeholder:text-ink-faint"
           />
           {isStreaming ? (

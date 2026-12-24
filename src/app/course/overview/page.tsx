@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { getCourseHomeForLearner } from '@/lib/course/home-service';
@@ -5,6 +6,7 @@ import { getDbPool } from '@/lib/db/pool';
 import { CourseOverviewView } from '@/components/course/CourseOverviewView';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Overview' };
 
 export default async function CourseOverviewPage() {
   const learner = await getCurrentLearner();

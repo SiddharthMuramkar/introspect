@@ -54,15 +54,15 @@ export function ActiveMockCountdown({ expiresAt, serverNow }: ActiveMockCountdow
 
   const urgencyClass =
     remainingSeconds <= 300
-      ? 'border-bad bg-raised text-bad'
+      ? 'border-bad text-bad'
       : remainingSeconds <= 900
-        ? 'border-warn bg-raised text-warn'
-        : 'border-line bg-raised text-accent';
+        ? 'border-warn text-warn'
+        : 'text-accent';
 
   return (
     <span
       data-testid="course-home-active-mock-timer"
-      className={`inline-flex items-center rounded border px-2.5 py-0.5 font-mono text-note font-medium tabular-nums ${urgencyClass}`}
+      className={`tag ${urgencyClass}`}
     >
       {formatHms(remainingSeconds)} remaining
     </span>

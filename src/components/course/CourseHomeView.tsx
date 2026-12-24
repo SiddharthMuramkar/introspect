@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { CourseHomeAbandonControl } from '@/components/assessments/CourseHomeAbandonControl';
 import { ActiveMockCountdown } from '@/components/course/ActiveMockCountdown';
@@ -13,14 +14,14 @@ export interface CourseHomeViewProps {
 function getMasteryBadgeClass(band: MasteryBand): string {
   switch (band) {
     case 'mastered':
-      return 'border-ok bg-raised text-ok';
+      return 'border-ok text-ok';
     case 'developing':
-      return 'border-line bg-raised text-accent';
+      return 'text-accent';
     case 'needs_review':
-      return 'border-bad bg-raised text-bad';
+      return 'border-bad text-bad';
     case 'not_started':
     default:
-      return 'border-line bg-canvas text-ink-muted';
+      return 'border-transparent bg-transparent px-0 text-ink-faint';
   }
 }
 
@@ -46,14 +47,22 @@ function formatTopicTestSummary(topic: CourseHomeTopicSummaryDTO): string {
     : `${topic.topicTestCount} Topic Tests`;
 }
 
+/** "Start Topic 1.1 · Lesson 1: Agentic Loops" keeps the button to the part before the colon. */
+function splitCtaLabel(label: string): { button: string; title: string | null } {
+  const colon = label.indexOf(': ');
+  if (colon === -1) return { button: label, title: null };
+  return { button: label.slice(0, colon), title: label.slice(colon + 2) };
+}
+
 export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
   const { primaryAction, examDomains, mockExams, totals, activeAttempt } = data;
+  const cta = splitCtaLabel(primaryAction.ctaLabel);
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <TopNav learnerEmail={learnerEmail} />
 
-      <main className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
+      <main className="page py-10 sm:py-14">
         <section
           aria-labelledby="course-home-headline"
           data-testid="course-home-primary-action"
@@ -83,15 +92,20 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
             {primaryAction.description}
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3">
+          <div className="mt-8">
+            {cta.title && !primaryAction.description.includes(cta.title) && (
+              <p className="mb-3 text-ui font-medium text-ink">{cta.title}</p>
+            )}
             <Link
               href={primaryAction.ctaHref}
               data-testid="primary-action-cta"
               className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
             >
-              {primaryAction.ctaLabel}
+              {cta.button}
             </Link>
+          </div>
 
+          <div className="action-row mt-5 empty:hidden">
             {primaryAction.kind === 'resume_attempt' && primaryAction.attemptId && (
               <CourseHomeAbandonControl
                 attemptId={primaryAction.attemptId}
@@ -119,7 +133,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
         >
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
             <div>
-              <h2 id="exam-domains-heading" className="text-body font-medium text-ink">
+              <h2 id="exam-domains-heading" className="text-title text-ink">
                 Exam Domains
               </h2>
               <p className="mt-1 text-note text-ink-faint">
@@ -130,7 +144,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
             {totals.publishedLessons > 0 && (
               <p
                 data-testid="course-lesson-totals"
-                className="font-mono text-note text-ink-muted tabular-nums"
+                className="text-note text-ink-muted tabular-nums"
               >
                 {totals.completedLessons} / {totals.publishedLessons}{' '}
                 {totals.publishedLessons === 1 ? 'lesson' : 'lessons'} completed
@@ -149,7 +163,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 px-5 py-4 sm:px-6">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                      <span className="font-mono text-note text-ink-faint">{domain.code}</span>
+                      <span className="text-note text-ink-faint">{domain.code}</span>
                       <h3
                         id={`domain-heading-${domain.domainId}`}
                         className="text-body font-medium text-ink"
@@ -171,7 +185,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                     {domain.openReviewFlagCount > 0 && (
                       <span
                         data-testid={`exam-domain-review-flag-${domain.domainId}`}
-                        className="rounded border border-warn bg-raised px-2.5 py-0.5 font-mono text-note font-medium text-warn tabular-nums"
+                        className="tag border-warn text-warn"
                       >
                         {domain.openReviewFlagCount}{' '}
                         {domain.openReviewFlagCount === 1
@@ -182,7 +196,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                     <span
                       data-testid={`exam-domain-mastery-${domain.domainId}`}
                       data-mastery-band={domain.mastery.band}
-                      className={`rounded border px-2.5 py-0.5 font-mono text-note font-medium tabular-nums ${getMasteryBadgeClass(
+                      className={`tag ${getMasteryBadgeClass(
                         domain.mastery.band
                       )}`}
                     >
@@ -190,7 +204,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                     </span>
                     <span
                       data-testid={`exam-domain-weight-${domain.domainId}`}
-                      className="font-mono text-ui font-medium text-accent tabular-nums"
+                      className="text-ui font-medium text-accent tabular-nums"
                     >
                       {domain.weightPercent}%
                     </span>
@@ -219,7 +233,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                             {topic.openReviewFlags.length > 0 && (
                               <span
                                 data-testid={`topic-review-flag-${topic.topicId}`}
-                                className="rounded border border-warn bg-raised px-2 py-0.5 font-mono font-medium text-warn"
+                                className="tag border-warn text-warn"
                               >
                                 Review TS {topic.openReviewFlags[0].taskStatementId} (
                                 {topic.openReviewFlags[0].lastCorrect}/
@@ -232,7 +246,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                             <span
                               data-testid={`topic-mastery-${topic.topicId}`}
                               data-mastery-band={topic.mastery.band}
-                              className={`rounded border px-2 py-0.5 font-mono font-medium ${getMasteryBadgeClass(
+                              className={`tag ${getMasteryBadgeClass(
                                 topic.mastery.band
                               )}`}
                             >
@@ -240,7 +254,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                             </span>
                             <span
                               data-testid={`topic-lesson-count-${topic.topicId}`}
-                              className="font-mono text-ink-muted"
+                              className="text-ink-muted"
                             >
                               {formatLessonCount(topic)}
                             </span>
@@ -281,7 +295,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
         >
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
             <div>
-              <h2 id="mock-exams-heading" className="text-body font-medium text-ink">
+              <h2 id="mock-exams-heading" className="text-title text-ink">
                 Mock Exams
               </h2>
               <p className="mt-1 text-note text-ink-faint">
@@ -317,26 +331,26 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                       {mock.isActiveAttempt ? (
                         <span
                           data-testid={`mock-summary-active-${mock.formId}`}
-                          className="rounded border border-warn bg-raised px-2 py-0.5 font-mono text-note font-medium text-warn"
+                          className="tag border-warn text-warn"
                         >
                           In progress
                         </span>
                       ) : firstScore ? (
                         <span
                           data-testid={`mock-summary-first-score-${mock.formId}`}
-                          className={`font-mono text-note font-semibold tabular-nums ${scoreColor}`}
+                          className={`text-note font-semibold tabular-nums ${scoreColor}`}
                         >
                           First attempt: {formatAccuracyPct(firstScore.overallAccuracyPct)} (
                           {firstScore.overallCorrect}/{firstScore.overallTotal})
                         </span>
                       ) : (
-                        <span className="font-mono text-note text-ink-faint tabular-nums">
+                        <span className="text-note text-ink-faint tabular-nums">
                           {minutes} min · Unassisted
                         </span>
                       )}
                     </div>
                     <p className="mt-2 text-note text-ink-muted">{mock.description}</p>
-                    <p className="mt-2.5 font-mono text-note text-ink-faint tabular-nums">
+                    <p className="mt-2.5 text-note text-ink-faint tabular-nums">
                       {mock.scenarioCount} {mock.scenarioCount === 1 ? 'Scenario' : 'Scenarios'} ·{' '}
                       {mock.itemCount > 0 ? `${mock.itemCount} questions` : '60 questions target'}
                       {mock.practiceCount > 0
@@ -352,6 +366,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
           </ul>
         </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

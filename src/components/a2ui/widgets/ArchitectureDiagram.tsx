@@ -283,11 +283,11 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
           <span
             data-testid="architecture-layout"
             data-layout={layout}
-            className="rounded-full border border-line bg-raised px-2.5 py-0.5 text-note font-medium text-accent"
+            className="tag text-accent"
           >
             {LAYOUT_LABELS[layout]}
           </span>
-          <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-note text-ink-faint">
+          <span className="tag bg-surface text-ink-faint">
             Read-only · Local inspect ($0)
           </span>
         </div>
@@ -365,7 +365,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                     isTraceActive ? 'border-l-2 border-accent pl-3' : ''
                   }`}
                 >
-                  <span className="font-mono text-note text-ink-faint">{idx + 1}.</span>
+                  <span className="text-note text-ink-faint tabular-nums">{idx + 1}.</span>
                   <button
                     type="button"
                     onClick={() => setSelectedElementId(msg.id)}
