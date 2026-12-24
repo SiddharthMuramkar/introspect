@@ -3,7 +3,6 @@ import {
   asSchema,
   convertToModelMessages,
   createUIMessageStream,
-  InvalidToolInputError,
   streamText,
   toUIMessageStream,
   tool,
@@ -39,7 +38,10 @@ import {
   updateProductionSurfaceTutorPatch,
   upsertProductionSurface,
 } from '@/lib/a2ui/surface-store';
-import { getActiveReleasePair } from '@/lib/content/projections';
+import {
+  getActiveReleasePair,
+  type ActiveReleasePairDTO,
+} from '@/lib/content/projections';
 import { WidgetAssetSchema } from '@/lib/content/schemas';
 import type {
   CitationRecord,
@@ -114,6 +116,7 @@ import {
   createLithosChatModel,
   getLithosProviderOptions,
 } from './lithosai';
+import { repairTutorToolCall } from './tool-call-repair';
 
 const RESERVED_FINAL_RESPONSE_TOKENS = 2_048;
 const MIN_TOOL_STEP_COMPLETION_TOKENS = 256;
@@ -126,6 +129,17 @@ const MAX_MODEL_SEARCH_HITS = 4;
 const MAX_MERGED_SEARCH_HITS = 6;
 const MAX_MODEL_SEARCH_SNIPPET = 420;
 const MODEL_INPUT_FRAMING_TOKENS = 384;
+const STATIC_TOOL_TOKEN_ESTIMATE_CACHE = new Map<string, number>();
+const STATIC_TOOL_NAMES = new Set([
+  'search_docs',
+  'advance_beat',
+  'open_lesson_widget',
+  'open_config_inspector',
+  'open_architecture_diagram',
+  'open_simulation_lab',
+  'open_scenario_walkthrough',
+  'patch_widget',
+]);
 const FINAL_RESPONSE_CLOSING_INSTRUCTION =
   '[FINAL_RESPONSE_ONLY] Tool calls are closed for this final step. Write your complete, concise learner-facing reply now in plain markdown citing verified [n] handles inline, directly correcting any misconception and ending with a brief check question when teaching. Do not call any tools or output XML/DSML tool tags.';
 const DSML_ARTIFACT_RE = /<[｜|]\s*DSML\s*[｜|][^]*$/i;
@@ -355,6 +369,10 @@ export interface RunProductionTutorTurnParams {
   requestStartMs: number;
   maxInputTokens?: number;
   deadlineMs?: number;
+  /** Pre-verified session row from route handler to avoid duplicate DB lookups. */
+  existingSession?: TutorSessionRow;
+  /** Pre-fetched active release pair from route handler to avoid duplicate DB lookups. */
+  activeReleasePair?: ActiveReleasePairDTO | null;
 }
 
 /**
@@ -383,31 +401,15 @@ export async function runProductionTutorTurn(
     deadlineMs = TUTOR_APPLICATION_DEADLINE_MS,
   } = params;
 
-  const pool = await getDbPool();
-  const [sessionRow, activePair, alreadyHasUserMessage] = await Promise.all([
-    getTutorSessionForLearner(sessionId, learnerId),
-    getActiveReleasePair(pool),
-    hasCommittedUserMessageForLogicalTurn(sessionId, turn.logicalTurnId),
-  ]);
-  if (!sessionRow) {
-    await finalizeTutorTurnFenced({
-      turnId: turn.id,
-      sessionId,
-      learnerId,
-      logicalTurnId: turn.logicalTurnId,
-      expectedGeneration: turn.generation,
-      status: 'failed',
-      finishReason: 'session_load_failed',
-      inputTokens: null,
-      completionTokens: null,
-      cachedTokens: null,
-      userMessageText: null,
-      assistantMessageText: null,
-    });
-    throw new Error('Session not found');
-  }
+  const hasVerifiedSession =
+    params.existingSession !== undefined &&
+    params.existingSession.id === sessionId &&
+    params.existingSession.learnerId === learnerId;
 
-  const isDebrief = sessionRow.sessionKind === 'debrief';
+  let sessionRow: TutorSessionRow | null;
+  let activePair: ActiveReleasePairDTO | null;
+  let alreadyHasUserMessage: boolean;
+
   let loadedSession: TutorSessionRow;
   let committedMessages: StoredMessageRow[];
   let initialSurfaces: Awaited<ReturnType<typeof listProductionSurfaces>>;
@@ -418,47 +420,99 @@ export async function runProductionTutorTurn(
     { ok: true }
   >['context'] | null = null;
 
-  if (isDebrief) {
-    const focusPos = extractFocusItemPositionFromRequest(requestBody);
-    const loadedDebrief = await loadDebriefSessionById({
-      learnerId,
-      sessionId,
-      focusItemPosition: focusPos,
-      existingSession: sessionRow,
-      activeReleasePair: activePair,
-      forTutorTurn: true,
-    });
-    if (!loadedDebrief.ok) {
-      await finalizeTutorTurnFenced({
-        turnId: turn.id,
-        sessionId,
-        learnerId,
-        logicalTurnId: turn.logicalTurnId,
-        expectedGeneration: turn.generation,
-        status: 'failed',
-        finishReason: 'session_load_failed',
-        inputTokens: null,
-        completionTokens: null,
-        cachedTokens: null,
-        userMessageText: null,
-        assistantMessageText: null,
-      });
-      throw new Error(loadedDebrief.message);
+  if (hasVerifiedSession && params.existingSession) {
+    sessionRow = params.existingSession;
+    const isDebrief = sessionRow.sessionKind === 'debrief';
+    const resolvedActivePairPromise =
+      params.activeReleasePair !== undefined
+        ? Promise.resolve(params.activeReleasePair)
+        : getDbPool().then((pool) => getActiveReleasePair(pool));
+
+    if (isDebrief) {
+      const focusPos = extractFocusItemPositionFromRequest(requestBody);
+      const [loadedDebrief, resolvedPair, hasUserMsg] = await Promise.all([
+        loadDebriefSessionById({
+          learnerId,
+          sessionId,
+          focusItemPosition: focusPos,
+          existingSession: sessionRow,
+          activeReleasePair: params.activeReleasePair,
+          forTutorTurn: true,
+        }),
+        resolvedActivePairPromise,
+        hasCommittedUserMessageForLogicalTurn(sessionId, turn.logicalTurnId),
+      ]);
+      activePair = resolvedPair;
+      alreadyHasUserMessage = hasUserMsg;
+      if (!loadedDebrief.ok) {
+        await finalizeTutorTurnFenced({
+          turnId: turn.id,
+          sessionId,
+          learnerId,
+          logicalTurnId: turn.logicalTurnId,
+          expectedGeneration: turn.generation,
+          status: 'failed',
+          finishReason: 'session_load_failed',
+          inputTokens: null,
+          completionTokens: null,
+          cachedTokens: null,
+          userMessageText: null,
+          assistantMessageText: null,
+        });
+        throw new Error(loadedDebrief.message);
+      }
+      debriefContext = loadedDebrief.context;
+      loadedSession = debriefContext.session;
+      committedMessages = debriefContext.messages;
+      initialSurfaces = debriefContext.surfaces;
+      initialCitations = debriefContext.citations;
+    } else {
+      const [loadedLesson, resolvedPair, hasUserMsg] = await Promise.all([
+        startOrResumeLessonSession({
+          learnerId,
+          sessionId,
+          existingSession: sessionRow,
+          activeReleasePair: params.activeReleasePair,
+          forTutorTurn: true,
+        }),
+        resolvedActivePairPromise,
+        hasCommittedUserMessageForLogicalTurn(sessionId, turn.logicalTurnId),
+      ]);
+      activePair = resolvedPair;
+      alreadyHasUserMessage = hasUserMsg;
+      if (!loadedLesson.ok) {
+        await finalizeTutorTurnFenced({
+          turnId: turn.id,
+          sessionId,
+          learnerId,
+          logicalTurnId: turn.logicalTurnId,
+          expectedGeneration: turn.generation,
+          status: 'failed',
+          finishReason: 'session_load_failed',
+          inputTokens: null,
+          completionTokens: null,
+          cachedTokens: null,
+          userMessageText: null,
+          assistantMessageText: null,
+        });
+        throw new Error(loadedLesson.error);
+      }
+      lessonLoadedContext = loadedLesson.context;
+      loadedSession = lessonLoadedContext.session;
+      committedMessages = lessonLoadedContext.messages;
+      initialSurfaces = lessonLoadedContext.surfaces;
+      initialCitations = lessonLoadedContext.citations;
     }
-    debriefContext = loadedDebrief.context;
-    loadedSession = debriefContext.session;
-    committedMessages = debriefContext.messages;
-    initialSurfaces = debriefContext.surfaces;
-    initialCitations = debriefContext.citations;
   } else {
-    const loadedLesson = await startOrResumeLessonSession({
-      learnerId,
-      sessionId,
-      existingSession: sessionRow,
-      activeReleasePair: activePair,
-      forTutorTurn: true,
-    });
-    if (!loadedLesson.ok) {
+    const pool = await getDbPool();
+    [sessionRow, activePair, alreadyHasUserMessage] = await Promise.all([
+      getTutorSessionForLearner(sessionId, learnerId),
+      params.activeReleasePair !== undefined
+        ? Promise.resolve(params.activeReleasePair)
+        : getActiveReleasePair(pool),
+      hasCommittedUserMessageForLogicalTurn(sessionId, turn.logicalTurnId),
+    ]);
+    if (!sessionRow) {
       await finalizeTutorTurnFenced({
         turnId: turn.id,
         sessionId,
@@ -473,14 +527,75 @@ export async function runProductionTutorTurn(
         userMessageText: null,
         assistantMessageText: null,
       });
-      throw new Error(loadedLesson.error);
+      throw new Error('Session not found');
     }
-    lessonLoadedContext = loadedLesson.context;
-    loadedSession = lessonLoadedContext.session;
-    committedMessages = lessonLoadedContext.messages;
-    initialSurfaces = lessonLoadedContext.surfaces;
-    initialCitations = lessonLoadedContext.citations;
+
+    if (sessionRow.sessionKind === 'debrief') {
+      const focusPos = extractFocusItemPositionFromRequest(requestBody);
+      const loadedDebrief = await loadDebriefSessionById({
+        learnerId,
+        sessionId,
+        focusItemPosition: focusPos,
+        existingSession: sessionRow,
+        activeReleasePair: activePair,
+        forTutorTurn: true,
+      });
+      if (!loadedDebrief.ok) {
+        await finalizeTutorTurnFenced({
+          turnId: turn.id,
+          sessionId,
+          learnerId,
+          logicalTurnId: turn.logicalTurnId,
+          expectedGeneration: turn.generation,
+          status: 'failed',
+          finishReason: 'session_load_failed',
+          inputTokens: null,
+          completionTokens: null,
+          cachedTokens: null,
+          userMessageText: null,
+          assistantMessageText: null,
+        });
+        throw new Error(loadedDebrief.message);
+      }
+      debriefContext = loadedDebrief.context;
+      loadedSession = debriefContext.session;
+      committedMessages = debriefContext.messages;
+      initialSurfaces = debriefContext.surfaces;
+      initialCitations = debriefContext.citations;
+    } else {
+      const loadedLesson = await startOrResumeLessonSession({
+        learnerId,
+        sessionId,
+        existingSession: sessionRow,
+        activeReleasePair: activePair,
+        forTutorTurn: true,
+      });
+      if (!loadedLesson.ok) {
+        await finalizeTutorTurnFenced({
+          turnId: turn.id,
+          sessionId,
+          learnerId,
+          logicalTurnId: turn.logicalTurnId,
+          expectedGeneration: turn.generation,
+          status: 'failed',
+          finishReason: 'session_load_failed',
+          inputTokens: null,
+          completionTokens: null,
+          cachedTokens: null,
+          userMessageText: null,
+          assistantMessageText: null,
+        });
+        throw new Error(loadedLesson.error);
+      }
+      lessonLoadedContext = loadedLesson.context;
+      loadedSession = lessonLoadedContext.session;
+      committedMessages = lessonLoadedContext.messages;
+      initialSurfaces = lessonLoadedContext.surfaces;
+      initialCitations = lessonLoadedContext.citations;
+    }
   }
+
+  const isDebrief = sessionRow.sessionKind === 'debrief';
 
   // Resolve Neon's active (content_release_id, pinecone_namespace) ONCE for this turn
   const resolvedNamespace =
@@ -1467,7 +1582,7 @@ export async function runProductionTutorTurn(
         // 1. open_config_inspector (Stage)
         open_config_inspector: tool({
           description:
-            'Open a persistent Stage ConfigInspector widget displaying editable multi-file tabs across all 7 CCA-F configuration formats (claude_md, rules_md, mcp_json, claude_json/settings_json, hooks_json, review_md, tool_schema_json) with optional reference files for deterministic $0 validation and diffing. Include the loaded official source indices that support the configuration exercise.',
+            'Open a persistent Stage ConfigInspector widget displaying editable multi-file config tabs across the 8 config formats (mcp_json, claude_md, rules_md, claude_json, hooks_json, settings_json, review_md, tool_schema_json) with optional reference files for deterministic $0 validation and diffing. EVERY tab fileKind and format MUST be one of those 8 config formats — NEVER add .py/.sh/.ts script tabs or invent values like "tools" or "json". Keep tutorAnnotation <= 550 chars and hint <= 450 chars. Include loaded official source indices supporting the exercise.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             title: z.string().min(2).max(120),
@@ -1599,7 +1714,7 @@ export async function runProductionTutorTurn(
         // 2. open_architecture_diagram (Stage)
         open_architecture_diagram: tool({
           description:
-            'Open a read-only Stage ArchitectureDiagram supporting dag_lr, dag_tb, or sequence layouts with trace highlights and element-scoped Ask Tutor.',
+            'Open a read-only Stage ArchitectureDiagram supporting dag_lr, dag_tb, or sequence layouts with trace highlights and element-scoped Ask Tutor. Use only roles (user, agent, hook, tool, human, policy) and edge/message kinds (allow, deny, normalize, escalate, data); keep tutorAnnotation <= 550 chars.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             title: z.string().min(2).max(120),
@@ -1714,7 +1829,7 @@ export async function runProductionTutorTurn(
         // 3. open_simulation_lab (Stage — all 5 CCA-F archetypes)
         open_simulation_lab: tool({
           description:
-            'Open a persistent Stage SimulationLab backed by a deterministic $0 declarative state machine across all 5 CCA-F archetypes (agentic_loop, hook_lifecycle, tool_choice_router, context_compaction, validation_retry). Preserves existing learner config and notes.',
+            'Open a persistent Stage SimulationLab backed by a deterministic $0 declarative state machine across all 5 CCA-F archetypes (agentic_loop, hook_lifecycle, tool_choice_router, context_compaction, validation_retry). Keep scenarioSummary concise (<= 550 chars) and tutorAnnotation <= 550 chars. Preserves existing learner config and notes.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             archetype: z
@@ -1807,7 +1922,7 @@ export async function runProductionTutorTurn(
         // 4. open_scenario_walkthrough (Stage)
         open_scenario_walkthrough: tool({
           description:
-            'Open a persistent Stage ScenarioWalkthrough widget with multi-stage authored branching enterprise decisions, deterministic consequences, trade-off notes, and risk levels.',
+            'Open a persistent Stage ScenarioWalkthrough widget with multi-stage authored branching enterprise decisions, deterministic consequences, trade-off notes, and risk levels. EVERY stage MUST include a non-empty choices array (2-4 choices, each with consequenceMarkdown); keep to 2-3 concise stages so every stage has complete choices, and keep tutorAnnotation/explanationNote <= 550 chars.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             scenarioId: z.string().min(1).max(60).optional(),
@@ -1915,7 +2030,7 @@ export async function runProductionTutorTurn(
         // 5. open_concept_check (Inline — ungraded, excludedFromMastery: true, server-only secrets)
         open_concept_check: tool({
           description:
-            'Emit an ungraded inline ConceptCheck (single_choice A-D, multi_select, or spot_the_bug; max 1 per turn; excluded from Mastery). Server strips answerKey, correctOptionIds, rationales, and flawTypes into server-only storage before compiling or streaming.',
+            'Emit an ungraded inline ConceptCheck (single_choice A-D, multi_select, or spot_the_bug; max 1 per turn; excluded from Mastery). Keep prompt <= 550 chars, option labels <= 240 chars, and rationale <= 950 chars. Server strips answerKey, correctOptionIds, rationales, and flawTypes into server-only storage before compiling or streaming.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             checkId: z.string().min(2).max(60).optional(),
@@ -2320,17 +2435,26 @@ export async function runProductionTutorTurn(
       }
 
       const toolInputTokens = new Map(await Promise.all(
-        Object.entries(tools).map(async ([name, definition]) => [
-          name,
-          estimateModelInputTokens({
+        Object.entries(tools).map(async ([name, definition]) => {
+          if (STATIC_TOOL_NAMES.has(name)) {
+            const cached = STATIC_TOOL_TOKEN_ESTIMATE_CACHE.get(name);
+            if (cached !== undefined) {
+              return [name, cached] as const;
+            }
+          }
+          const tokens = estimateModelInputTokens({
             type: 'function',
             function: {
               name,
               description: definition.description,
               parameters: await asSchema(definition.inputSchema).jsonSchema,
             },
-          }),
-        ] as const)
+          });
+          if (STATIC_TOOL_NAMES.has(name)) {
+            STATIC_TOOL_TOKEN_ESTIMATE_CACHE.set(name, tokens);
+          }
+          return [name, tokens] as const;
+        })
       ));
       const systemInputTokens =
         estimateModelInputTokens(compacted.immutableSystemPrompt) + MODEL_INPUT_FRAMING_TOKENS;
@@ -2376,60 +2500,13 @@ export async function runProductionTutorTurn(
         tools,
         toolChoice: LITHOSAI_TOOL_CHOICE,
         maxOutputTokens: TUTOR_MAX_COMPLETION_TOKENS,
-        repairToolCall: async ({ toolCall, error }) => {
-          const { toolName } = toolCall;
-          if (
-            !InvalidToolInputError.isInstance(error) ||
-            (toolName !== 'search_docs' && toolName !== 'open_config_inspector')
-          ) {
-            return null;
-          }
-
-          let input: Record<string, unknown> | null;
-          try {
-            input = JSON.parse(toolCall.input);
-          } catch {
-            return null;
-          }
-          if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
-
-          if (toolName === 'search_docs') {
-            const { symbols } = input;
-            // Keep the query and any usable exact-match filters. A partial symbol cannot match.
-            if (typeof symbols === 'string' && symbols.length > MAX_SEARCH_SYMBOL_LENGTH) {
-              delete input.symbols;
-            } else if (Array.isArray(symbols)) {
-              const boundedSymbols = symbols.filter(
-                (symbol: unknown) => typeof symbol !== 'string' || symbol.length <= MAX_SEARCH_SYMBOL_LENGTH
-              );
-              if (boundedSymbols.length === symbols.length) return null;
-              input.symbols = boundedSymbols;
-            } else {
-              return null;
-            }
-          } else {
-            if (
-              typeof input.tutorAnnotation !== 'string' ||
-              input.tutorAnnotation.length <= MAX_CONFIG_ANNOTATION_LENGTH
-            ) {
-              return null;
-            }
-            let annotation = scrubSecretText(
-              input.tutorAnnotation,
-              redactionState.knownSecretLiterals
-            );
-            if (annotation.length > MAX_CONFIG_ANNOTATION_LENGTH) {
-              const prefix = annotation
-                .slice(0, MAX_CONFIG_ANNOTATION_LENGTH - 1)
-                .replace(/[\uD800-\uDBFF]$/, '')
-                .replace(/\[\d*$/, '')
-                .trimEnd();
-              annotation = `${prefix}…`;
-            }
-            input.tutorAnnotation = annotation;
-          }
-          return { ...toolCall, input: JSON.stringify(input) };
-        },
+        repairToolCall: async ({ toolCall, error }) =>
+          repairTutorToolCall({
+            toolCall,
+            error,
+            tools,
+            redactionState,
+          }),
         prepareStep: ({ steps, stepNumber, responseMessages }) => {
           currentStepIndex = stepNumber;
           const { remaining: inputRemaining, scale, completionUsed } = budgetAfter(steps);

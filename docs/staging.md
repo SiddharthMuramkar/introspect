@@ -32,7 +32,7 @@ Graded **Topic Tests**, **Mock Exams**, answer keys, per-option rationales, exac
 | Seeded Top-Level Layout | `README.md`, `topic-tests/`, `mock-exams/`, `approvals/`, `fingerprints/` |
 | Local Checkout Path (App Repo) | `content-private/` (listed in `.gitignore`; never committed to `SiddharthMuramkar/introspect`) |
 | Staging QA & Publish Deploy Key | `staging-publish-ro` on `SiddharthMuramkar/introspect-content` (key ID `174217228`, `read_only: true`, public fingerprint `SHA256:voaCwESUvAUNLXwfwVgr5KWE7m5IR7e4nB1sa4YI6W0`) |
-| Staging Actions Secret | Protected environment `staging` (`id: 31867870379`, required reviewer `SiddharthMuramkar`, custom branch policy restricted to `main` & `staging`) secret `CONTENT_DEPLOY_KEY` on `SiddharthMuramkar/introspect` |
+| Staging Actions Secret | Protected environment `staging` (`id: 31867870379`, `branch_policy`-only protection restricted to `main` & `staging`) secret `CONTENT_DEPLOY_KEY` on `SiddharthMuramkar/introspect` |
 | Repository-Level Content Secret | **None** — repo-wide `CONTENT_DEPLOY_KEY` deleted and legacy `ci-qa-ro` deploy key (`174217226`) revoked so public PR workflows remain 100% secret-free |
 | Vercel Content Credentials | **None** — the running app never reads `introspect-content`; no content deploy key exists in Vercel. |
 
@@ -45,7 +45,7 @@ Both local temporary private key files were shredded and deleted immediately aft
 ### GitHub Actions (`SiddharthMuramkar/introspect`)
 
 - **Repository secrets:** **None** (repo-wide `CONTENT_DEPLOY_KEY` deleted so PR CI stays strictly secret-free)
-- **Protected `staging` environment (`main` & `staging` branches only, required reviewer `SiddharthMuramkar`) secret:** `CONTENT_DEPLOY_KEY` (maps to `staging-publish-ro`)
+- **Protected `staging` environment (`branch_policy`-only protection restricted to `main` & `staging` branches) secret:** `CONTENT_DEPLOY_KEY` (maps to `staging-publish-ro`)
 
 ### Vercel Preview (`target: preview`)
 
@@ -81,7 +81,7 @@ Both local temporary private key files were shredded and deleted immediately aft
 
 ### Vercel Production (`target: production`)
 
-- **0 variables configured.** Production contains zero Staging/Preview credentials and remains isolated until #50.
+- At the Ticket #25 Staging baseline, Production had `0` variables configured. Production is now provisioned separately and documented in [`docs/production.md`](production.md) (tracked in #50).
 
 ---
 
@@ -106,9 +106,9 @@ WorkOS project `introspect` (**Staging environment only**) was configured and ve
 
 ### Hardened `#25` Private Credential Scope & Staging Push Verifier (Verified 2026-12-24)
 - Repo-wide `CONTENT_DEPLOY_KEY` secret deleted from `SiddharthMuramkar/introspect` (`gh secret list` returns zero repo secrets) and legacy `ci-qa-ro` deploy key (`174217226`) revoked on `SiddharthMuramkar/introspect-content`.
-- `staging` GitHub environment (`id: 31867870379`) hardened with required reviewer `SiddharthMuramkar` (`rule 77987912`), custom deployment branch policy (`rule 77987913`) restricting deployment access strictly to `main` (`72387014`) and `staging` (`72387017`), and environment variable `STAGING_CONTENT_RC_SHA` pinning the immutable private RC commit SHA.
+- `staging` GitHub environment (`id: 31867870379`) enforces `branch_policy`-only protection (`rule 77987913`) restricting deployment access strictly to `main` (`72387014`) and `staging` (`72387017`), with environment variable `STAGING_CONTENT_RC_SHA` pinning the immutable private RC commit SHA. (The earlier required-reviewer rule `77987912` is no longer enforced; branch policy alone governs `staging` environment access.)
 - Only `staging-publish-ro` (`174217228`, `read_only: true`) remains attached to `SiddharthMuramkar/introspect-content` and scoped exclusively to the protected `staging` environment.
-- **Why default-branch dispatch was blocking before merge:** GitHub Actions only registers a `workflow_dispatch` workflow in the Actions API/UI once the workflow file exists on the repository's default branch (`main`). Pushing audited `push: branches: [staging]` triggers in `.github/workflows/verify-content-deploy-keys.yml` and `.github/workflows/content-qa.yml` (both gated behind `environment: staging` with required reviewer approval and strict ref guards) exercises both the read-only deploy-key proof and full private Content QA on the allowlisted `staging` branch without prematurely merging to `main` or triggering an unprepared Production deployment. Once merged to `main`, `workflow_dispatch` also operates from `main` and `staging`.
+- **Why default-branch dispatch was blocking before merge:** GitHub Actions only registers a `workflow_dispatch` workflow in the Actions API/UI once the workflow file exists on the repository's default branch (`main`). Pushing audited `push: branches: [staging]` triggers in `.github/workflows/verify-content-deploy-keys.yml` and `.github/workflows/content-qa.yml` (both gated behind `environment: staging` with `branch_policy` protection and strict ref guards) exercises both the read-only deploy-key proof and full private Content QA on the allowlisted `staging` branch without prematurely merging to `main` or triggering an unprepared Production deployment. Once merged to `main`, `workflow_dispatch` also operates from `main` and `staging`.
 - Staging Preview `PINECONE_INDEX_HOST` (env `ZXdwnc3LnWBSAVLy`) verified with explicit `https://` scheme (`https://introspect-cca-f-klxtwvv.svc.aped-4627-b74a.pinecone.io`).
 
 ---
@@ -128,7 +128,7 @@ WorkOS project `introspect` (**Staging environment only**) was configured and ve
 5. **150-second function ceiling probe** (tested without route-level `maxDuration` override to verify the Vercel project default):
    - `140s` request (`/api/probe-sleep?seconds=140`): HTTP `200` (`elapsedMs: 140001`, total `140.84 s`, `region: "iad1"`).
    - `170s` request (`/api/probe-sleep?seconds=170`): HTTP `504` (`FUNCTION_INVOCATION_TIMEOUT`, total `150.73 s`).
-6. **Production isolation:** `vercel api /v9/projects/prj_EGxNQfAyxwtb6BvCGIYYKreAnOgV/env` confirmed `0` variables targeting `production`.
+6. **Production isolation (historical #25 baseline):** `vercel api /v9/projects/prj_EGxNQfAyxwtb6BvCGIYYKreAnOgV/env` confirmed `0` variables targeting `production` during Staging bring-up. Production is now provisioned under #50 — see [`docs/production.md`](production.md).
 7. **Cleanup:** Throwaway Preview probe deployment (`introspect-q6gvqhubz-acme-ef4b.vercel.app`) removed via `vercel remove --yes`, temp probe directory deleted, and verified absent from recent deployments.
 
 ---
@@ -149,7 +149,7 @@ gh workflow run verify-content-deploy-keys.yml --repo SiddharthMuramkar/introspe
 gh run list --workflow verify-content-deploy-keys.yml --repo SiddharthMuramkar/introspect --limit 3
 gh api repos/SiddharthMuramkar/introspect-content/keys --jq '.[] | {id, title, read_only, verified}'
 ```
-Both `verify-repo-secret-absent` and `verify-staging-env-key` jobs must pass (zero repo-wide secret; staging checkout succeeds and dry-run push is rejected as read-only).
+Both `verify-repo-secret-absent` and `verify-staging-env-key` jobs must pass (zero repo-wide secret; staging checkout succeeds and dry-run push is rejected as read-only). When dispatched manually on `main`, `verify-production-env-key` also runs in parallel against the `production` environment deploy key.
 
 ### C. Verify Vercel Staging domain, settings, `APP_ORIGIN`, and Production isolation
 ```bash
@@ -166,7 +166,7 @@ vercel api /v9/projects/prj_EGxNQfAyxwtb6BvCGIYYKreAnOgV/env --raw | jq '.envs |
   key, target, type, value: (if .key == "APP_ORIGIN" then .value else "<redacted>" end)
 })'
 
-# Production env count (must be 0 until #50)
+# Production env count (0 at #25 baseline; now provisioned under #50 — see docs/production.md)
 vercel api /v9/projects/prj_EGxNQfAyxwtb6BvCGIYYKreAnOgV/env --raw | jq '[.envs[] | select(.target | index("production"))] | length'
 
 # Deployment Protection active on staging domain (expect 302/401 without bypass)

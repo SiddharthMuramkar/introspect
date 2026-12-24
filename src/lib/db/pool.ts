@@ -115,7 +115,7 @@ export async function getDbPool(): Promise<Pool> {
       throw new Error('DATABASE_URL is not set');
     }
     globalThis.__introspectRuntimePoolPromise = buildPool(connectionString, {
-      max: 5,
+      max: 8,
       attachFluidCompute: true,
       label: 'runtime-pool',
     })

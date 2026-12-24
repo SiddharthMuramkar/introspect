@@ -18,4 +18,6 @@ A check in one browser tab can race a **Tutor** request from another device. Ser
 
 Apply ADR-0002's single Document Index design once per environment. Separate Pinecone projects isolate Preview and Production because Builder keys grant access across a project. Document updates within an environment still use the atomic Neon release pointer. [Pinecone key permissions](https://docs.pinecone.io/admin/projects/manage-api-keys)
 
+**Launch waiver ([#50#issuecomment-8025810771](https://github.com/SiddharthMuramkar/introspect/issues/50#issuecomment-8025810771)):** For v1 launch, the project owner approved sharing the Staging Pinecone project/index (`introspect-cca-f`, release `cca-f-knowledge-v1-2-rc-57a5896`) and Staging LithosAI key with Production while keeping WorkOS, Neon, cookie secret, and cron secret strictly isolated. Because `pinecone_ru_usage` is tracked per Neon database, combined Staging + Production RU consumption is monitored operationally against published Pinecone limits (see [Production runbook](../production.md)).
+
 [Design Neon data model, session resume, WorkOS auth, and Vercel deployment topology](https://github.com/SiddharthMuramkar/introspect/issues/14) defines the schema, identity flow and deployment contract.

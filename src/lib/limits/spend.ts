@@ -148,11 +148,17 @@ async function acquireDeadlockFreeSpendLocks(
     return false;
   }
 
-  // 2. Lock global single-row spend mutex second for zero-overshoot aggregate caps
-  await client.query(
-    `INSERT INTO spend_ledger_locks (id) VALUES (1) ON CONFLICT (id) DO NOTHING`
+  // 2. Lock global single-row spend mutex second for zero-overshoot aggregate caps.
+  // Fast path: select FOR UPDATE directly; only seed row id=1 if missing (cold DB).
+  const lockRes = await client.query<{ id: number }>(
+    `SELECT id FROM spend_ledger_locks WHERE id = 1 FOR UPDATE`
   );
-  await client.query(`SELECT id FROM spend_ledger_locks WHERE id = 1 FOR UPDATE`);
+  if (lockRes.rows.length === 0) {
+    await client.query(
+      `INSERT INTO spend_ledger_locks (id) VALUES (1) ON CONFLICT (id) DO NOTHING`
+    );
+    await client.query(`SELECT id FROM spend_ledger_locks WHERE id = 1 FOR UPDATE`);
+  }
   return true;
 }
 
@@ -265,124 +271,123 @@ export async function reserveTutorAttemptBudget(
       }
     }
 
-    // 1. Check in-flight turn cap (1 per learner): competing active `turns` + active `reserved` reservations
-    const activeTurnsRes = await client.query<{
-      cnt: number;
-      earliest_expiry: Date | string | null;
-    }>(
-      `SELECT COUNT(*)::int AS cnt, MIN(lease_expires_at) AS earliest_expiry
-         FROM turns
-        WHERE learner_id = $1
-          AND status = 'running'
-          AND lease_expires_at > $2
-          AND ($3::text IS NULL OR id <> $3)
-          AND ($4::text IS NULL OR logical_turn_id <> $4)`,
-      [params.learnerId, now, params.turnId ?? null, logicalTurnId]
-    );
-
-    // A stopped, generation-fenced worker can still settle its spend later. Its
-    // ceiling continues to count toward cash and token quotas during that interval.
-    const activeResvRes = await client.query<{
-      cnt: number;
-      earliest_created: Date | string | null;
-    }>(
-      `SELECT COUNT(*)::int AS cnt, MIN(s.created_at) AS earliest_created
-         FROM spend_reservations s
-        WHERE s.learner_id = $1
-          AND s.status = 'reserved'
-          AND s.created_at > $2
-          AND s.created_at <= $3
-          AND NOT EXISTS (
-            SELECT 1
-              FROM turns t
-             WHERE t.id = s.turn_id
-               AND t.learner_id = s.learner_id
-               AND t.session_id = s.session_id
-               AND t.logical_turn_id = s.logical_turn_id
-               AND t.status = 'stopped'
-               AND t.generation > 1
-          )`,
-      [params.learnerId, leaseCutoff, now]
-    );
-
-    const competingInFlight =
-      Number(activeTurnsRes.rows[0]?.cnt ?? 0) + Number(activeResvRes.rows[0]?.cnt ?? 0);
-
-    // 2. Check rolling 60s starts per learner (excluding same logicalTurnId so pre-output retries don't double-count)
-    const startsMinRes = await client.query<{
-      cnt: number;
-      oldest_created: Date | string | null;
-    }>(
-      `SELECT COUNT(DISTINCT COALESCE(logical_turn_id, id))::int AS cnt,
-              MIN(created_at) AS oldest_created
-         FROM spend_reservations
-        WHERE learner_id = $1
-          AND status IN ('reserved', 'settled', 'ceiling_retained')
-          AND created_at > $2
-          AND created_at <= $3
-          AND COALESCE(logical_turn_id, id) <> $4`,
-      [params.learnerId, minuteCutoff, now, logicalTurnId]
-    );
-    const learnerStartsInMinute = Number(startsMinRes.rows[0]?.cnt ?? 0);
-
-    // 3. Check rolling 24h distinct logical turns per learner (retries on same logicalTurnId don't double-count)
-    const turns24hRes = await client.query<{
-      cnt: number;
-      oldest_created: Date | string | null;
-    }>(
-      `SELECT COUNT(DISTINCT COALESCE(logical_turn_id, id))::int AS cnt,
-              MIN(created_at) AS oldest_created
-         FROM spend_reservations
-        WHERE learner_id = $1
-          AND status IN ('reserved', 'settled', 'ceiling_retained')
-          AND created_at > $2
-          AND created_at <= $3
-          AND COALESCE(logical_turn_id, id) <> $4`,
-      [params.learnerId, day24hCutoff, now, logicalTurnId]
-    );
-    const learnerLogicalTurnsIn24h = Number(turns24hRes.rows[0]?.cnt ?? 0);
-
-    // 4. Check rolling 24h completion tokens per learner (billed actual OR reserved ceiling)
-    const tokens24hRes = await client.query<{
-      used_tokens: string;
-      oldest_created: Date | string | null;
-    }>(
-      `SELECT COALESCE(SUM(COALESCE(actual_completion_tokens, reserved_completion_tokens)), 0)::text AS used_tokens,
-              MIN(created_at) AS oldest_created
-         FROM spend_reservations
-        WHERE learner_id = $1
-          AND status IN ('reserved', 'settled', 'ceiling_retained')
-          AND created_at > $2
-          AND created_at <= $3`,
-      [params.learnerId, day24hCutoff, now]
-    );
-    const learnerCompletionTokensIn24h = Number(tokens24hRes.rows[0]?.used_tokens ?? 0);
-
-    // 5. Check aggregate UTC-day ($10/day) and UTC-month ($200/month) cash caps across ALL learners
-    const aggSpendRes = await client.query<{
+    // Collapse all 6 rolling quota & aggregate cash-cap reads into ONE round trip
+    // inside the serialized lock (fresh post-lock READ COMMITTED snapshot).
+    const quotaRes = await client.query<{
+      active_turns_cnt: number;
+      active_turns_earliest_expiry: Date | string | null;
+      active_resv_cnt: number;
+      active_resv_earliest_created: Date | string | null;
+      starts_min_cnt: number;
+      starts_min_oldest: Date | string | null;
+      turns_24h_cnt: number;
+      turns_24h_oldest: Date | string | null;
+      tokens_24h_used: string;
+      tokens_24h_oldest: Date | string | null;
       daily_microusd: string;
       monthly_microusd: string;
     }>(
-      `SELECT
-         COALESCE(
-           SUM(
-             CASE
-               WHEN created_at >= $1 THEN COALESCE(actual_cost_microusd, reserved_cost_microusd)
-               ELSE 0
-             END
-           ),
-           0
-         )::text AS daily_microusd,
-         COALESCE(SUM(COALESCE(actual_cost_microusd, reserved_cost_microusd)), 0)::text AS monthly_microusd
-       FROM spend_reservations
-       WHERE status IN ('reserved', 'settled', 'ceiling_retained')
-         AND created_at >= $2
-         AND created_at <= $3`,
-      [utcDayStart, utcMonthStart, now]
+      `WITH active_turns AS (
+         SELECT COUNT(*)::int AS cnt, MIN(lease_expires_at) AS earliest_expiry
+           FROM turns
+          WHERE learner_id = $1
+            AND status = 'running'
+            AND lease_expires_at > $2
+            AND ($3::text IS NULL OR id <> $3)
+            AND ($4::text IS NULL OR logical_turn_id <> $4)
+       ),
+       active_resv AS (
+         SELECT COUNT(*)::int AS cnt, MIN(s.created_at) AS earliest_created
+           FROM spend_reservations s
+          WHERE s.learner_id = $1
+            AND s.status = 'reserved'
+            AND s.created_at > $5
+            AND s.created_at <= $2
+            AND NOT EXISTS (
+              SELECT 1
+                FROM turns t
+               WHERE t.id = s.turn_id
+                 AND t.learner_id = s.learner_id
+                 AND t.session_id = s.session_id
+                 AND t.logical_turn_id = s.logical_turn_id
+                 AND t.status = 'stopped'
+                 AND t.generation > 1
+            )
+       ),
+       learner_window AS (
+         SELECT
+           COUNT(DISTINCT COALESCE(logical_turn_id, id))
+             FILTER (WHERE created_at > $6 AND COALESCE(logical_turn_id, id) <> $4)::int AS starts_min_cnt,
+           MIN(created_at)
+             FILTER (WHERE created_at > $6 AND COALESCE(logical_turn_id, id) <> $4) AS starts_min_oldest,
+           COUNT(DISTINCT COALESCE(logical_turn_id, id))
+             FILTER (WHERE created_at > $7 AND COALESCE(logical_turn_id, id) <> $4)::int AS turns_24h_cnt,
+           MIN(created_at)
+             FILTER (WHERE created_at > $7 AND COALESCE(logical_turn_id, id) <> $4) AS turns_24h_oldest,
+           COALESCE(
+             SUM(COALESCE(actual_completion_tokens, reserved_completion_tokens))
+               FILTER (WHERE created_at > $7),
+             0
+           )::text AS tokens_24h_used,
+           MIN(created_at) FILTER (WHERE created_at > $7) AS tokens_24h_oldest
+           FROM spend_reservations
+          WHERE learner_id = $1
+            AND status IN ('reserved', 'settled', 'ceiling_retained')
+            AND created_at > LEAST($6::timestamptz, $7::timestamptz)
+            AND created_at <= $2
+       ),
+       agg_spend AS (
+         SELECT
+           COALESCE(
+             SUM(
+               CASE
+                 WHEN created_at >= $8 THEN COALESCE(actual_cost_microusd, reserved_cost_microusd)
+                 ELSE 0
+               END
+             ),
+             0
+           )::text AS daily_microusd,
+           COALESCE(SUM(COALESCE(actual_cost_microusd, reserved_cost_microusd)), 0)::text AS monthly_microusd
+           FROM spend_reservations
+          WHERE status IN ('reserved', 'settled', 'ceiling_retained')
+            AND created_at >= $9
+            AND created_at <= $2
+       )
+       SELECT
+         at.cnt AS active_turns_cnt,
+         at.earliest_expiry AS active_turns_earliest_expiry,
+         ar.cnt AS active_resv_cnt,
+         ar.earliest_created AS active_resv_earliest_created,
+         lw.starts_min_cnt,
+         lw.starts_min_oldest,
+         lw.turns_24h_cnt,
+         lw.turns_24h_oldest,
+         lw.tokens_24h_used,
+         lw.tokens_24h_oldest,
+         ag.daily_microusd,
+         ag.monthly_microusd
+         FROM active_turns at, active_resv ar, learner_window lw, agg_spend ag`,
+      [
+        params.learnerId,
+        now,
+        params.turnId ?? null,
+        logicalTurnId,
+        leaseCutoff,
+        minuteCutoff,
+        day24hCutoff,
+        utcDayStart,
+        utcMonthStart,
+      ]
     );
 
-    const aggregateDailyMicrousd = Number(aggSpendRes.rows[0]?.daily_microusd ?? 0);
-    const aggregateMonthlyMicrousd = Number(aggSpendRes.rows[0]?.monthly_microusd ?? 0);
+    const quotaRow = quotaRes.rows[0];
+    const competingInFlight =
+      Number(quotaRow?.active_turns_cnt ?? 0) + Number(quotaRow?.active_resv_cnt ?? 0);
+    const learnerStartsInMinute = Number(quotaRow?.starts_min_cnt ?? 0);
+    const learnerLogicalTurnsIn24h = Number(quotaRow?.turns_24h_cnt ?? 0);
+    const learnerCompletionTokensIn24h = Number(quotaRow?.tokens_24h_used ?? 0);
+    const aggregateDailyMicrousd = Number(quotaRow?.daily_microusd ?? 0);
+    const aggregateMonthlyMicrousd = Number(quotaRow?.monthly_microusd ?? 0);
 
     const baseSnapshot: QuotaUsageSnapshot = {
       learnerInFlightCount: competingInFlight,
@@ -410,11 +415,11 @@ export async function reserveTutorAttemptBudget(
 
     // Enforce caps in deterministic order
     if (competingInFlight >= cfg.maxInFlightPerLearner) {
-      const turnExpiryMs = activeTurnsRes.rows[0]?.earliest_expiry
-        ? new Date(activeTurnsRes.rows[0].earliest_expiry).getTime() - nowMs
+      const turnExpiryMs = quotaRow?.active_turns_earliest_expiry
+        ? new Date(quotaRow.active_turns_earliest_expiry).getTime() - nowMs
         : null;
       const resvRetrySec = computeWindowRetryAfterSeconds(
-        activeResvRes.rows[0]?.earliest_created,
+        quotaRow?.active_resv_earliest_created,
         cfg.inFlightLeaseMs,
         nowMs,
         10
@@ -433,7 +438,7 @@ export async function reserveTutorAttemptBudget(
 
     if (learnerStartsInMinute >= cfg.maxStartsPerMinute) {
       const retrySec = computeWindowRetryAfterSeconds(
-        startsMinRes.rows[0]?.oldest_created,
+        quotaRow?.starts_min_oldest,
         cfg.startsWindowMs,
         nowMs,
         60
@@ -448,7 +453,7 @@ export async function reserveTutorAttemptBudget(
 
     if (learnerLogicalTurnsIn24h >= cfg.maxLogicalTurnsPer24h) {
       const retrySec = computeWindowRetryAfterSeconds(
-        turns24hRes.rows[0]?.oldest_created,
+        quotaRow?.turns_24h_oldest,
         cfg.rolling24hWindowMs,
         nowMs,
         3600
@@ -463,7 +468,7 @@ export async function reserveTutorAttemptBudget(
 
     if (learnerCompletionTokensIn24h + reservedCompletionTokens > cfg.maxCompletionTokensPer24h) {
       const retrySec = computeWindowRetryAfterSeconds(
-        tokens24hRes.rows[0]?.oldest_created,
+        quotaRow?.tokens_24h_oldest,
         cfg.rolling24hWindowMs,
         nowMs,
         3600
@@ -502,9 +507,12 @@ export async function reserveTutorAttemptBudget(
       return txResult;
     }
 
-    // All quotas & aggregate spend caps satisfied — insert atomic reservation row!
+    // All quotas & aggregate spend caps satisfied — insert atomic reservation row & touch lock in ONE round trip!
     const insertedRes = await client.query<RawSpendReservationRow>(
-      `INSERT INTO spend_reservations (
+      `WITH touch_lock AS (
+         UPDATE spend_ledger_locks SET updated_at = $10 WHERE id = 1
+       )
+       INSERT INTO spend_reservations (
          id,
          learner_id,
          session_id,
@@ -538,7 +546,6 @@ export async function reserveTutorAttemptBudget(
       ]
     );
 
-    await client.query(`UPDATE spend_ledger_locks SET updated_at = $1 WHERE id = 1`, [now]);
     await client.query('COMMIT');
 
     const reservation = mapReservationRow(insertedRes.rows[0]);

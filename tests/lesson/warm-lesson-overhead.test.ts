@@ -1,6 +1,10 @@
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { getActiveReleasePair } from '@/lib/content/projections';
+import {
+  clearImmutableReleaseCachesForTests,
+  getActiveReleasePair,
+  getPublicLesson,
+} from '@/lib/content/projections';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import { runMigrations } from '@/lib/db/migrate';
@@ -182,13 +186,14 @@ describe('Warm Lesson session overhead guarantees (real Postgres)', () => {
       latestIncompleteTurn: null,
     });
 
-    // Strictly fewer queries & zero skipped-table reads
-    // Warm Lesson fast path runs 10 queries in ONE Promise.all (5 inside getPublicLesson + messages +
-    // surfaces + citations + progress + courses), vs 14 on standard warm sessionId load
-    // (which includes active_release in parallel in the same Promise.all wave,
-    // down from 21 queries across 9 sequential RTTs before this optimization).
-    expect(baselineSqls).toHaveLength(14);
-    expect(fastSqls).toHaveLength(10);
+    // Strictly fewer queries & zero skipped-table reads.
+    // Immutable per-release lesson content & out-of-scope rules are cached by (pool, releaseId),
+    // so warm Lesson fast path runs ONLY 4 dynamic queries in ONE Promise.all (messages, surfaces,
+    // citations, lesson_progress), vs 8 on standard warm sessionId load (+ tutor_sessions,
+    // active_release, 2x turns; down from 14/10 before single-query + release memoization, and
+    // 21 across 9 sequential RTTs originally).
+    expect(baselineSqls).toHaveLength(8);
+    expect(fastSqls).toHaveLength(4);
     expect(fastSqls.length).toBeLessThan(baselineSqls.length);
     expect(baselineSqls.filter((s) => /FROM\s+tutor_sessions\b/i.test(s))).toHaveLength(1);
     expect(baselineSqls.filter((s) => /FROM\s+turns\b/i.test(s))).toHaveLength(2);
@@ -196,7 +201,38 @@ describe('Warm Lesson session overhead guarantees (real Postgres)', () => {
     expect(fastSqls.filter((s) => /FROM\s+tutor_sessions\b/i.test(s))).toHaveLength(0);
     expect(fastSqls.filter((s) => /FROM\s+turns\b/i.test(s))).toHaveLength(0);
     expect(fastSqls.filter((s) => /FROM\s+exam_domains\b/i.test(s))).toHaveLength(0);
+    expect(fastSqls.filter((s) => /FROM\s+lessons\b/i.test(s))).toHaveLength(0);
+    expect(fastSqls.filter((s) => /FROM\s+courses\b/i.test(s))).toHaveLength(0);
     expect(fetchCoreSpy).not.toHaveBeenCalled();
+
+    // Cold getPublicLesson collapses all lesson/asset/source_ref fetches into 1 SQL query,
+    // and warm hits return defensive clones with 0 SQL queries and strict release isolation.
+    clearImmutableReleaseCachesForTests(pool);
+    querySpy.mockClear();
+    const coldLesson = await getPublicLesson(pool, 'topic-1-3-lesson-3', RELEASE_V1);
+    expect(coldLesson?.lessonId).toBe('topic-1-3-lesson-3');
+    expect(coldLesson?.widgetAssets.length).toBeGreaterThan(0);
+    expect(querySpy.mock.calls).toHaveLength(1);
+
+    // Mutate returned copy and verify warm hit executes 0 queries and is unaffected
+    if (coldLesson) {
+      coldLesson.title = 'MUTATED_TITLE';
+    }
+    querySpy.mockClear();
+    const warmLesson = await getPublicLesson(pool, 'topic-1-3-lesson-3', RELEASE_V1);
+    expect(querySpy.mock.calls).toHaveLength(0);
+    expect(warmLesson?.title).not.toBe('MUTATED_TITLE');
+    expect(warmLesson?.contentReleaseId).toBe(RELEASE_V1);
+
+    // Missing release never hits v1 cache and never caches null
+    querySpy.mockClear();
+    const missingReleaseLesson = await getPublicLesson(
+      pool,
+      'topic-1-3-lesson-3',
+      'rel-nonexistent-v99'
+    );
+    expect(missingReleaseLesson).toBeNull();
+    expect(querySpy.mock.calls).toHaveLength(1);
 
     // Ownership enforcement: mismatched existingSession cannot read another learner's session
     const crossLearner = await startOrResumeLessonSession({

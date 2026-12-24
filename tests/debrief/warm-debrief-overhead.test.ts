@@ -359,12 +359,13 @@ describe('Warm Debrief overhead & getAttemptResultsForLearner parallel query gua
       latestIncompleteTurn: null,
     });
 
-    // Strictly fewer DB queries & zero redundant/duplicate calls
-    // Warm Debrief fast path runs 8 queries in ONE Promise.all (3 attempt/results + messages +
-    // surfaces + citations + courses + release lessons), vs 12 on standard warm loadDebriefSessionById
-    // (and 20 across 9 sequential RTTs before this optimization).
-    expect(baselineSqls).toHaveLength(12);
-    expect(fastSqls).toHaveLength(8);
+    // Strictly fewer DB queries & zero redundant/duplicate calls.
+    // Immutable per-release out-of-scope rules and release lesson summaries are cached by
+    // (pool, releaseId), so warm Debrief fast path runs ONLY 6 dynamic queries in ONE Promise.all
+    // (3 attempt/results + messages + surfaces + citations), vs 10 on standard warm loadDebriefSessionById
+    // (down from 12/8 before release memoization and 20 across 9 sequential RTTs originally).
+    expect(baselineSqls).toHaveLength(10);
+    expect(fastSqls).toHaveLength(6);
     expect(fastSqls.length).toBeLessThan(baselineSqls.length);
     expect(baselineSqls.filter((s) => /FROM\s+tutor_sessions\b/i.test(s))).toHaveLength(1);
     expect(baselineSqls.filter((s) => /FROM\s+active_release\b/i.test(s))).toHaveLength(1);
@@ -374,6 +375,8 @@ describe('Warm Debrief overhead & getAttemptResultsForLearner parallel query gua
     expect(fastSqls.filter((s) => /FROM\s+turns\b/i.test(s))).toHaveLength(0);
     expect(fastSqls.filter((s) => /FROM\s+surfaces\b/i.test(s))).toHaveLength(1);
     expect(fastSqls.filter((s) => /FROM\s+exam_domains\b/i.test(s))).toHaveLength(0);
+    expect(fastSqls.filter((s) => /FROM\s+courses\b/i.test(s))).toHaveLength(0);
+    expect(fastSqls.filter((s) => /FROM\s+lessons\b/i.test(s))).toHaveLength(0);
     expect(fetchCoreSpy).not.toHaveBeenCalled();
 
     // Ownership enforcement: mismatched existingSession must NEVER bypass learner check

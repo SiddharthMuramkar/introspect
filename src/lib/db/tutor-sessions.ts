@@ -20,8 +20,9 @@ import {
 import type { ActiveAssessmentAttemptSummary } from '@/lib/assessments/types';
 import { getServerClock } from '@/lib/testing/adapters';
 import {
-  expireStaleTutorTurnsInTx,
   getActiveAssessmentAttemptInTx,
+  hasCustomLazyAttemptExpiryHandler,
+  isLazyAttemptExpiryEnabled,
   runLazyAttemptExpiryHookInTx,
   withLearnerSerializationLock,
 } from './learner-lock';
@@ -129,7 +130,9 @@ interface RawLessonProgressRow {
 
 function toIso(val: Date | string | null | undefined): string | null {
   if (!val) return null;
-  return val instanceof Date ? val.toISOString() : String(val);
+  if (val instanceof Date) return val.toISOString();
+  const parsed = new Date(val);
+  return Number.isNaN(parsed.getTime()) ? String(val) : parsed.toISOString();
 }
 
 function safeParseJson<T>(raw: string | null | undefined, fallback: T): T {
@@ -739,12 +742,130 @@ export async function admitTutorTurn(params: {
   const leaseExpiresAt = new Date(now.getTime() + (params.leaseDurationMs ?? DEFAULT_TURN_LEASE_MS));
 
   return withLearnerSerializationLock(params.learnerId, async (client) => {
-    // Expire any stale running turns whose lease has passed according to server clock
-    await expireStaleTutorTurnsInTx(client, params.learnerId, now);
+    // If a custom test hook was registered, run it explicitly before inspecting attempts.
+    if (hasCustomLazyAttemptExpiryHandler()) {
+      await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
+    }
 
-    // Run lazy expiry hook (#35) and enforce global unassisted assessment lock atomically
-    await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
-    const activeAttempt = await getActiveAssessmentAttemptInTx(client, params.learnerId, now);
+    // Collapse stale-turn expiry, active/overdue assessment check, running-turn check,
+    // completed logical-turn check, and next-generation computation into ONE round trip
+    // inside the learner row lock (post-lock READ COMMITTED snapshot).
+    const preflightRes = await client.query<{
+      active_attempt_json: {
+        id: string;
+        form_id: string;
+        form_kind: 'topic_test' | 'mock_exam';
+        topic_id: string | null;
+        title: string | null;
+        started_at: string;
+        expires_at: string | null;
+      } | null;
+      has_overdue_attempt: boolean;
+      running_turn_json: RawTurnRow | null;
+      completed_turn_json: RawTurnRow | null;
+      max_gen: string | number | null;
+    }>(
+      `WITH expired AS (
+         UPDATE turns
+            SET status = 'failed',
+                finish_reason = 'lease_expired',
+                generation = generation + 1,
+                updated_at = $3
+          WHERE learner_id = $1
+            AND status = 'running'
+            AND lease_expires_at <= $3
+          RETURNING id
+       ),
+       active_attempt AS (
+         SELECT a.id, a.form_id, a.form_kind, a.topic_id, af.title, a.started_at, a.expires_at
+           FROM attempts a
+           LEFT JOIN assessment_forms af
+             ON af.content_release_id = a.pinned_content_release_id
+            AND af.form_id = a.form_id
+          WHERE a.learner_id = $1
+            AND a.status = 'in_progress'
+          LIMIT 1
+       ),
+       running_turn AS (
+         SELECT id, session_id, learner_id, logical_turn_id, generation, status,
+                lease_expires_at, finish_reason, input_tokens, completion_tokens,
+                cached_tokens, resolved_namespace, submission_id, created_at, updated_at
+           FROM turns
+          WHERE learner_id = $1
+            AND status = 'running'
+            AND lease_expires_at > $3
+          LIMIT 1
+       ),
+       completed_turn AS (
+         SELECT id, session_id, learner_id, logical_turn_id, generation, status,
+                lease_expires_at, finish_reason, input_tokens, completion_tokens,
+                cached_tokens, resolved_namespace, submission_id, created_at, updated_at
+           FROM turns
+          WHERE session_id = $2
+            AND logical_turn_id = $4
+            AND status = 'completed'
+          ORDER BY generation DESC
+          LIMIT 1
+       ),
+       gen_calc AS (
+         SELECT MAX(
+           CASE
+             WHEN learner_id = $1 AND status = 'running' AND lease_expires_at <= $3
+               THEN generation + 1
+             ELSE generation
+           END
+         ) AS max_gen
+           FROM turns
+          WHERE session_id = $2
+            AND logical_turn_id = $4
+       )
+       SELECT
+         (SELECT row_to_json(active_attempt) FROM active_attempt) AS active_attempt_json,
+         EXISTS (
+           SELECT 1
+             FROM attempts
+            WHERE learner_id = $1
+              AND status = 'in_progress'
+              AND expires_at IS NOT NULL
+              AND expires_at <= $3
+         ) AS has_overdue_attempt,
+         (SELECT row_to_json(running_turn) FROM running_turn) AS running_turn_json,
+         (SELECT row_to_json(completed_turn) FROM completed_turn) AS completed_turn_json,
+         (SELECT max_gen FROM gen_calc) AS max_gen`,
+      [params.learnerId, params.sessionId, now, params.logicalTurnId]
+    );
+
+    const preflight = preflightRes.rows[0];
+    let activeAttempt: ActiveAssessmentAttemptSummary | null = null;
+
+    if (
+      preflight?.has_overdue_attempt &&
+      isLazyAttemptExpiryEnabled() &&
+      !hasCustomLazyAttemptExpiryHandler()
+    ) {
+      await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
+      activeAttempt = await getActiveAssessmentAttemptInTx(client, params.learnerId, now);
+    } else if (preflight?.active_attempt_json) {
+      const rawAttempt = preflight.active_attempt_json;
+      const nowMs = now.getTime();
+      const startedAt = toIso(rawAttempt.started_at) ?? now.toISOString();
+      const expiresAt = toIso(rawAttempt.expires_at);
+      activeAttempt = {
+        attemptId: rawAttempt.id,
+        formId: rawAttempt.form_id,
+        formKind: rawAttempt.form_kind,
+        topicId: rawAttempt.topic_id,
+        title: rawAttempt.title ?? rawAttempt.form_id,
+        resumeUrl: `/attempts/${encodeURIComponent(rawAttempt.id)}`,
+        startedAt,
+        expiresAt,
+        remainingSeconds:
+          expiresAt !== null
+            ? Math.max(0, Math.floor((new Date(expiresAt).getTime() - nowMs) / 1000))
+            : null,
+      };
+    }
+
     if (activeAttempt) {
       return {
         admitted: false,
@@ -753,54 +874,23 @@ export async function admitTutorTurn(params: {
       };
     }
 
-    // Check if another active turn is still running for this learner
-    const runningRes = await client.query<RawTurnRow>(
-      `SELECT id, session_id, learner_id, logical_turn_id, generation, status,
-              lease_expires_at, finish_reason, input_tokens, completion_tokens,
-              cached_tokens, resolved_namespace, submission_id, created_at, updated_at
-         FROM turns
-        WHERE learner_id = $1
-          AND status = 'running'
-        LIMIT 1`,
-      [params.learnerId]
-    );
-    if (runningRes.rows.length > 0) {
+    if (preflight?.running_turn_json) {
       return {
         admitted: false,
         reason: 'TURN_LOCK_CONFLICT',
-        existingTurn: mapTurnRow(runningRes.rows[0]),
+        existingTurn: mapTurnRow(preflight.running_turn_json),
       };
     }
 
-    // Prevent duplicating an already-completed logical turn
-    const completedRes = await client.query<RawTurnRow>(
-      `SELECT id, session_id, learner_id, logical_turn_id, generation, status,
-              lease_expires_at, finish_reason, input_tokens, completion_tokens,
-              cached_tokens, resolved_namespace, submission_id, created_at, updated_at
-         FROM turns
-        WHERE session_id = $1
-          AND logical_turn_id = $2
-          AND status = 'completed'
-        ORDER BY generation DESC
-        LIMIT 1`,
-      [params.sessionId, params.logicalTurnId]
-    );
-    if (completedRes.rows.length > 0) {
+    if (preflight?.completed_turn_json) {
       return {
         admitted: false,
         reason: 'LOGICAL_TURN_ALREADY_COMPLETED',
-        existingTurn: mapTurnRow(completedRes.rows[0]),
+        existingTurn: mapTurnRow(preflight.completed_turn_json),
       };
     }
 
-    const genRes = await client.query<{ max_gen: string | number | null }>(
-      `SELECT MAX(generation) AS max_gen
-         FROM turns
-        WHERE session_id = $1
-          AND logical_turn_id = $2`,
-      [params.sessionId, params.logicalTurnId]
-    );
-    const nextGeneration = Number(genRes.rows[0]?.max_gen ?? 0) + 1;
+    const nextGeneration = Number(preflight?.max_gen ?? 0) + 1;
     const turnId = `turn_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
     const insertRes = await client.query<RawTurnRow>(

@@ -12,8 +12,11 @@ import type {
 } from '@/lib/assessments/types';
 import {
   getActiveReleasePair,
+  getReleaseLessonsSummary,
+  getReleaseOutOfScopeRules,
   type ActiveReleasePairDTO,
   type DbQueryable,
+  type ReleaseLessonSummaryRow,
 } from '@/lib/content/projections';
 import type {
   CitationRecord,
@@ -209,29 +212,13 @@ async function createOrGetPinnedDebriefSession(params: {
   });
 }
 
-interface RawReleaseLessonRow {
-  lesson_id: string;
-  topic_id: string;
-  title: string;
-  is_lab: boolean;
-  display_order: number;
-}
+type RawReleaseLessonRow = ReleaseLessonSummaryRow;
 
 async function loadReleaseLessonsForDebrief(
   db: DbQueryable,
   releaseId: string
 ): Promise<RawReleaseLessonRow[]> {
-  const res = await db.query<RawReleaseLessonRow>(
-    `SELECT l.lesson_id, l.topic_id, l.title, l.is_lab, l.display_order
-       FROM lessons l
-       JOIN topics t
-         ON t.content_release_id = l.content_release_id
-        AND t.topic_id = l.topic_id
-      WHERE l.content_release_id = $1
-      ORDER BY t.display_order ASC, l.display_order ASC, l.lesson_id ASC`,
-    [releaseId]
-  );
-  return res.rows;
+  return getReleaseLessonsSummary(db, releaseId);
 }
 
 async function loadOutOfScopeRulesForRelease(
@@ -239,26 +226,7 @@ async function loadOutOfScopeRulesForRelease(
   dbOverride?: DbQueryable
 ): Promise<OutOfScopeRuleSummary[]> {
   const db = dbOverride ?? (await getDbPool());
-  const res = await db.query<{
-    out_of_scope_rules_json: Array<Record<string, unknown>> | null;
-  }>(
-    `SELECT out_of_scope_rules_json
-       FROM courses
-      WHERE content_release_id = $1
-      ORDER BY course_id ASC
-      LIMIT 1`,
-    [releaseId]
-  );
-  const rawRules = res.rows[0]?.out_of_scope_rules_json;
-  if (!Array.isArray(rawRules)) return [];
-  return rawRules.map((raw) => ({
-    ruleId: String(raw.rule_id ?? ''),
-    title: String(raw.title ?? ''),
-    sectionRef: String(raw.section_ref ?? 'CCAR-F v1.2 §17'),
-    description: String(raw.description ?? ''),
-    redirectConcept: String(raw.redirect_concept ?? ''),
-    keywords: Array.isArray(raw.keywords) ? raw.keywords.map(String) : [],
-  }));
+  return getReleaseOutOfScopeRules(db, releaseId);
 }
 
 /**
@@ -314,26 +282,14 @@ async function loadRecommendedLessonsForAttempt(
 
   if (prioritizedTopicIds.length === 0) return [];
 
-  let matchingLessonRows: RawReleaseLessonRow[];
-  if (prefetchedReleaseLessons !== undefined) {
-    const prioritizedTopicSet = new Set(prioritizedTopicIds);
-    matchingLessonRows = prefetchedReleaseLessons.filter((row) =>
-      prioritizedTopicSet.has(row.topic_id)
-    );
-  } else {
-    const lessonsRes = await db.query<RawReleaseLessonRow>(
-      `SELECT l.lesson_id, l.topic_id, l.title, l.is_lab, l.display_order
-         FROM lessons l
-         JOIN topics t
-           ON t.content_release_id = l.content_release_id
-          AND t.topic_id = l.topic_id
-        WHERE l.content_release_id = $1
-          AND l.topic_id = ANY($2::text[])
-        ORDER BY t.display_order ASC, l.display_order ASC, l.lesson_id ASC`,
-      [results.pinnedContentReleaseId, prioritizedTopicIds]
-    );
-    matchingLessonRows = lessonsRes.rows;
-  }
+  const allReleaseLessons =
+    prefetchedReleaseLessons !== undefined
+      ? prefetchedReleaseLessons
+      : await getReleaseLessonsSummary(db, results.pinnedContentReleaseId);
+  const prioritizedTopicSet = new Set(prioritizedTopicIds);
+  const matchingLessonRows = allReleaseLessons.filter((row) =>
+    prioritizedTopicSet.has(row.topic_id)
+  );
 
   const topicPriorityRank = new Map<string, number>();
   prioritizedTopicIds.forEach((id, idx) => topicPriorityRank.set(id, idx));

@@ -4,6 +4,7 @@ import { listProductionSurfaces } from '@/lib/a2ui/surface-store';
 import {
   getActiveReleasePair,
   getPublicLesson,
+  getReleaseOutOfScopeRules,
   type ActiveReleasePairDTO,
   type DbQueryable,
   type PublicLessonDTO,
@@ -123,26 +124,7 @@ async function loadOutOfScopeRulesForRelease(
   dbOverride?: DbQueryable
 ): Promise<OutOfScopeRuleSummary[]> {
   const db = dbOverride ?? (await getDbPool());
-  const res = await db.query<{
-    out_of_scope_rules_json: Array<Record<string, unknown>> | null;
-  }>(
-    `SELECT out_of_scope_rules_json
-       FROM courses
-      WHERE content_release_id = $1
-      ORDER BY course_id ASC
-      LIMIT 1`,
-    [releaseId]
-  );
-  const rawRules = res.rows[0]?.out_of_scope_rules_json;
-  if (!Array.isArray(rawRules)) return [];
-  return rawRules.map((raw) => ({
-    ruleId: String(raw.rule_id ?? ''),
-    title: String(raw.title ?? ''),
-    sectionRef: String(raw.section_ref ?? 'CCAR-F v1.2 §17'),
-    description: String(raw.description ?? ''),
-    redirectConcept: String(raw.redirect_concept ?? ''),
-    keywords: Array.isArray(raw.keywords) ? raw.keywords.map(String) : [],
-  }));
+  return getReleaseOutOfScopeRules(db, releaseId);
 }
 
 export async function ensureTutorSessionPreloaded(
