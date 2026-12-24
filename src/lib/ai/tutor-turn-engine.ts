@@ -3,6 +3,7 @@ import {
   asSchema,
   convertToModelMessages,
   createUIMessageStream,
+  InvalidToolInputError,
   streamText,
   toUIMessageStream,
   tool,
@@ -119,6 +120,8 @@ const MIN_TOOL_STEP_COMPLETION_TOKENS = 256;
 const RESERVED_DEBRIEF_LOADER_INPUT_TOKENS = 3_072;
 const RESERVED_SEARCH_RESULT_INPUT_TOKENS = 1_024;
 const RESERVED_WIDGET_RESULT_INPUT_TOKENS = 384;
+const MAX_SEARCH_SYMBOL_LENGTH = 80;
+const MAX_CONFIG_ANNOTATION_LENGTH = 600;
 const MAX_MODEL_SEARCH_HITS = 4;
 const MAX_MERGED_SEARCH_HITS = 6;
 const MAX_MODEL_SEARCH_SNIPPET = 420;
@@ -856,6 +859,8 @@ export async function runProductionTutorTurn(
         }
       };
 
+      const searchSymbolSchema = z.string().min(1).max(MAX_SEARCH_SYMBOL_LENGTH);
+
       const allTools = {
         search_docs: tool({
           description:
@@ -867,10 +872,9 @@ export async function runProductionTutorTurn(
             productArea: z
               .enum(['agent-sdk', 'claude-code', 'anthropic-api', 'mcp', 'exam-guide'])
               .optional(),
-            symbols: z.union([
-              z.array(z.string().min(1).max(80)).max(6),
-              z.string().min(1).max(80),
-            ]).optional(),
+            symbols: z
+              .union([z.array(searchSymbolSchema).max(6), searchSymbolSchema])
+              .optional(),
             topK: z.number().int().min(1).max(8).default(5),
           }),
           execute: async (input) => {
@@ -1526,7 +1530,7 @@ export async function runProductionTutorTurn(
             referenceFiles: z.record(z.string(), z.string().max(12000)).optional(),
             activeTab: z.string().max(48).optional(),
             activeFileId: z.string().max(48).optional(),
-            tutorAnnotation: z.string().max(600).optional(),
+            tutorAnnotation: z.string().max(MAX_CONFIG_ANNOTATION_LENGTH).optional(),
             hint: z.string().max(500).optional(),
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
@@ -2372,6 +2376,60 @@ export async function runProductionTutorTurn(
         tools,
         toolChoice: LITHOSAI_TOOL_CHOICE,
         maxOutputTokens: TUTOR_MAX_COMPLETION_TOKENS,
+        repairToolCall: async ({ toolCall, error }) => {
+          const { toolName } = toolCall;
+          if (
+            !InvalidToolInputError.isInstance(error) ||
+            (toolName !== 'search_docs' && toolName !== 'open_config_inspector')
+          ) {
+            return null;
+          }
+
+          let input: Record<string, unknown> | null;
+          try {
+            input = JSON.parse(toolCall.input);
+          } catch {
+            return null;
+          }
+          if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+
+          if (toolName === 'search_docs') {
+            const { symbols } = input;
+            // Keep the query and any usable exact-match filters. A partial symbol cannot match.
+            if (typeof symbols === 'string' && symbols.length > MAX_SEARCH_SYMBOL_LENGTH) {
+              delete input.symbols;
+            } else if (Array.isArray(symbols)) {
+              const boundedSymbols = symbols.filter(
+                (symbol: unknown) => typeof symbol !== 'string' || symbol.length <= MAX_SEARCH_SYMBOL_LENGTH
+              );
+              if (boundedSymbols.length === symbols.length) return null;
+              input.symbols = boundedSymbols;
+            } else {
+              return null;
+            }
+          } else {
+            if (
+              typeof input.tutorAnnotation !== 'string' ||
+              input.tutorAnnotation.length <= MAX_CONFIG_ANNOTATION_LENGTH
+            ) {
+              return null;
+            }
+            let annotation = scrubSecretText(
+              input.tutorAnnotation,
+              redactionState.knownSecretLiterals
+            );
+            if (annotation.length > MAX_CONFIG_ANNOTATION_LENGTH) {
+              const prefix = annotation
+                .slice(0, MAX_CONFIG_ANNOTATION_LENGTH - 1)
+                .replace(/[\uD800-\uDBFF]$/, '')
+                .replace(/\[\d*$/, '')
+                .trimEnd();
+              annotation = `${prefix}…`;
+            }
+            input.tutorAnnotation = annotation;
+          }
+          return { ...toolCall, input: JSON.stringify(input) };
+        },
         prepareStep: ({ steps, stepNumber, responseMessages }) => {
           currentStepIndex = stepNumber;
           const { remaining: inputRemaining, scale, completionUsed } = budgetAfter(steps);

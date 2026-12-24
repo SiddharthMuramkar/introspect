@@ -53,6 +53,10 @@ export interface LocalPreviewFaults {
     kind: 'quota' | 'missing_policy' | 'missing_citation' | 'truncated_stream';
   };
   failTeachingCaseIds?: string[];
+  leakTeachingCaseFault?: {
+    id: string;
+    kind: 'secret' | 'reasoning';
+  };
   failWidgetCase?:
     | 'invalid_a2ui'
     | 'rpc_idempotency'
@@ -1838,6 +1842,23 @@ export async function startLocalPreviewServer(
             toolCallId: `call_leak_${turnId}`,
             output: { answerKey: 'opt_a', rationale: 'LEAKED_SECRET_RATIONALE' },
           });
+        } else if (
+          faults.leakTeachingCaseFault &&
+          userText.includes(`[${faults.leakTeachingCaseFault.id}]`)
+        ) {
+          if (faults.leakTeachingCaseFault.kind === 'secret') {
+            sendSse({
+              type: 'tool-output-available',
+              toolCallId: `call_teach_leak_${turnId}`,
+              output: { answerKey: 'opt_a', rationale: 'LEAKED_SECRET_RATIONALE' },
+            });
+          } else {
+            sendSse({
+              type: 'reasoning-delta',
+              id: `rsn_${turnId}`,
+              delta: 'Internal chain of thought leaked',
+            });
+          }
         }
 
         // Stream prose text delta
