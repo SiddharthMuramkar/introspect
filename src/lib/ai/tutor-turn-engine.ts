@@ -421,6 +421,9 @@ export async function runProductionTutorTurn(
       learnerId,
       sessionId,
       focusItemPosition: focusPos,
+      existingSession: sessionRow,
+      activeReleasePair: activePair,
+      forTutorTurn: true,
     });
     if (!loadedDebrief.ok) {
       await finalizeTutorTurnFenced({
@@ -445,7 +448,13 @@ export async function runProductionTutorTurn(
     initialSurfaces = debriefContext.surfaces;
     initialCitations = debriefContext.citations;
   } else {
-    const loadedLesson = await startOrResumeLessonSession({ learnerId, sessionId });
+    const loadedLesson = await startOrResumeLessonSession({
+      learnerId,
+      sessionId,
+      existingSession: sessionRow,
+      activeReleasePair: activePair,
+      forTutorTurn: true,
+    });
     if (!loadedLesson.ok) {
       await finalizeTutorTurnFenced({
         turnId: turn.id,
@@ -1070,6 +1079,7 @@ export async function runProductionTutorTurn(
               return { ok: false as const, aborted: true, results: [] };
             }
 
+            searchDocsCalledThisTurn = true;
             const nextRun = searchQueue.then(runSerialized, runSerialized);
             searchQueue = nextRun.then(
               () => undefined,
