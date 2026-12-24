@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { NextRequest } from 'next/server';
 import { saveSession } from '@workos-inc/authkit-nextjs';
 import { GET as signIn } from '@/app/sign-in/route';
+import { POST as signOut } from '@/app/sign-out/route';
 import { GET as callback } from '@/app/callback/route';
 import proxy from '@/proxy';
 import { closeDbPools, dbQuery } from '@/lib/db/pool';
@@ -14,11 +15,13 @@ const serverCookies = vi.hoisted(() => {
   vi.stubEnv('WORKOS_CLIENT_ID', 'client_workos_outage_fixture');
   vi.stubEnv('WORKOS_API_KEY', 'sk_test_outage_fixture');
   vi.stubEnv('WORKOS_API_HOSTNAME', 'api.workos.com');
-  vi.stubEnv('WORKOS_COOKIE_NAME', 'wos-session');
+  const sessionCookieName = 'workos-outage-fixture-session';
+  vi.stubEnv('WORKOS_COOKIE_NAME', sessionCookieName);
   vi.stubEnv('WORKOS_COOKIE_PASSWORD', 'workos-outage-fixture-cookie-password');
   vi.stubEnv('WORKOS_ISSUER', 'https://api.workos.com');
   const entries = new Map<string, { name: string; value: string }>();
   return {
+    sessionCookieName,
     get: (name: string) => entries.get(name),
     getAll: () => [...entries.values()],
     set: (name: string, value: string) => entries.set(name, { name, value }),
@@ -79,7 +82,10 @@ function sessionAccessToken(expiresInSeconds: number): string {
   return `${input}.${crypto.sign('RSA-SHA256', Buffer.from(input), keys.privateKey).toString('base64url')}`;
 }
 
-async function beforeRenewal(expiresInSeconds: number) {
+async function beforeRenewal(
+  expiresInSeconds: number,
+  request: { path?: string; method?: string; headers?: HeadersInit } = {}
+) {
   const now = new Date();
   const accessToken = sessionAccessToken(expiresInSeconds);
   if (expiresInSeconds < 0) {
@@ -110,9 +116,12 @@ async function beforeRenewal(expiresInSeconds: number) {
   } finally {
     vi.useRealTimers();
   }
-  const sessionCookie = serverCookies.get('wos-session')!;
-  return new NextRequest(`${ORIGIN}/api/course/home`, {
-    headers: { cookie: `${sessionCookie.name}=${sessionCookie.value}` },
+  const sessionCookie = serverCookies.get(serverCookies.sessionCookieName)!;
+  const headers = new Headers(request.headers);
+  headers.set('cookie', `${sessionCookie.name}=${sessionCookie.value}`);
+  return new NextRequest(`${ORIGIN}${request.path ?? '/api/course/home'}`, {
+    headers,
+    method: request.method,
   });
 }
 
@@ -164,8 +173,9 @@ describe('WorkOS outage handling through AuthKit callback and proxy', () => {
     expect(response.headers.getSetCookie()).toEqual(
       expect.arrayContaining([expect.stringMatching(/^wos-auth-verifier.*Max-Age=0/i)])
     );
-    expect(response.headers.getSetCookie().some((cookie) => cookie.startsWith('wos-session=')))
-      .toBe(false);
+    expect(response.headers.getSetCookie()).not.toContainEqual(
+      expect.stringMatching(new RegExp(`^${serverCookies.sessionCookieName}=`))
+    );
     expect(await response.json()).toMatchObject({ code: 'AUTH_PROVIDER_UNAVAILABLE' });
 
     const { rows } = await dbQuery(
@@ -202,17 +212,39 @@ describe('WorkOS outage handling through AuthKit callback and proxy', () => {
     expect(response.headers.has('x-workos-session')).toBe(false);
   });
 
-  it('returns a retryable response for a transient expired-session renewal without clearing the cookie', async () => {
+  it('returns a retryable document response without clearing the session or setting a verifier cookie', async () => {
     const exchange = configureWorkOsTransport('transport');
-    const response = await proxy(await beforeRenewal(-5));
+    const response = await proxy(await beforeRenewal(-5, {
+      path: '/',
+      headers: { accept: 'text/html' },
+    }));
 
     expect(exchange).toHaveBeenCalledWith('refresh_token');
     expect(response.status).toBe(503);
     expect(response.headers.get('retry-after')).toBe('30');
-    expect(response.headers.getSetCookie().some((cookie) => cookie.startsWith('wos-session=')))
-      .toBe(false);
+    expect(response.headers.getSetCookie()).toEqual([]);
     expect(response.headers.has('x-workos-session')).toBe(false);
     expect(await response.json()).toMatchObject({ code: 'AUTH_PROVIDER_UNAVAILABLE' });
+  });
+
+  it('allows explicit sign-out during a transient expired-session renewal failure', async () => {
+    const exchange = configureWorkOsTransport('transport');
+    const request = await beforeRenewal(-5, {
+      path: '/sign-out',
+      method: 'POST',
+      headers: { accept: 'text/html', origin: ORIGIN },
+    });
+
+    const continuation = await proxy(request);
+    expect(exchange).toHaveBeenCalledWith('refresh_token');
+    expect(continuation.headers.get('x-middleware-next')).toBe('1');
+    expect(continuation.headers.get('retry-after')).toBeNull();
+
+    const response = await signOut(request);
+    expect(response.status).toBe(303);
+    expect(response.headers.getSetCookie()).toContainEqual(
+      expect.stringMatching(new RegExp(`^${serverCookies.sessionCookieName}=;.*Max-Age=0.*Secure`, 'i'))
+    );
   });
 
   it('keeps AuthKit terminal renewal behavior for an invalid grant', async () => {
@@ -222,7 +254,8 @@ describe('WorkOS outage handling through AuthKit callback and proxy', () => {
     expect(exchange).toHaveBeenCalledWith('refresh_token');
     expect(response.status).toBe(200);
     expect(response.headers.get('retry-after')).toBeNull();
-    expect(response.headers.getSetCookie().some((cookie) => cookie.startsWith('wos-session=;')))
-      .toBe(true);
+    expect(response.headers.getSetCookie()).toContainEqual(
+      expect.stringContaining(`${serverCookies.sessionCookieName}=;`)
+    );
   });
 });

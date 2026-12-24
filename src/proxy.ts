@@ -5,6 +5,8 @@ import { respondToWorkOsOutage } from '@/lib/auth/workos-outage-response';
 import { buildWorkOsOutagePayload } from '@/lib/limits/degradation';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 
+const AUTH_ROUTES = new Set(['/sign-in', '/sign-out', '/callback', '/auth/callback']);
+
 export default async function proxy(request: NextRequest) {
   // In non-production test adapter mode when WorkOS credentials are unset,
   // allow test session cookies/Bearer tokens to authenticate without AuthKit middleware.
@@ -27,15 +29,23 @@ export default async function proxy(request: NextRequest) {
     },
   });
 
-  if (transientRenewalFailure && !session.user && !hasBearerAuth(request)) {
+  if (
+    transientRenewalFailure &&
+    !session.user &&
+    !hasBearerAuth(request) &&
+    !AUTH_ROUTES.has(request.nextUrl.pathname)
+  ) {
     const response = await respondToWorkOsOutage(
       request,
       startedAt,
       buildWorkOsOutagePayload('session_renewal')
     );
-    // Keep any session rotation supplied by AuthKit without exposing internal headers.
+    // Keep session rotation without issuing OAuth verifier cookies for a redirect we do not send.
+    const sessionCookieName = process.env.WORKOS_COOKIE_NAME || 'wos-session';
     for (const cookie of headers.getSetCookie()) {
-      response.headers.append('Set-Cookie', cookie);
+      if (cookie.startsWith(`${sessionCookieName}=`)) {
+        response.headers.append('Set-Cookie', cookie);
+      }
     }
     return response;
   }
