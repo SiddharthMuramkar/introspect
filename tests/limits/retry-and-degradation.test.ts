@@ -26,6 +26,7 @@ import {
   executeWithNeonFailClosed,
 } from '@/lib/limits/degradation';
 import { setTutorQuotaConfigOverrideForTests } from '@/lib/limits/quotas';
+import { computeWorstCaseAttemptReservation } from '@/lib/limits/pricing';
 import {
   listAssessmentIncidentsForLearner,
   recordApprovedMakeGood,
@@ -863,6 +864,67 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
   // 3. Fault Injection — Dependency 1: LithosAI Outage & Quota/Spend Caps
   //    (Deterministic Widget RPCs, Topic Tests & $0 Results stay 100% available!)
   // ==========================================================================
+
+  it.each([
+    { window: 'daily', cap: 10_000_000, code: 'AGGREGATE_DAILY_SPEND_CAP_REACHED' },
+    { window: 'monthly', cap: 200_000_000, code: 'AGGREGATE_MONTHLY_SPEND_CAP_REACHED' },
+  ])('rejects requests above the default $window spend cap before provider dispatch', async ({ window, cap, code }) => {
+    const clock = createFixedClock('2026-12-24T12:00:00.000Z');
+    setServerClock(clock);
+    setPineconeAdapter(createInMemoryPineconeAdapter(SAVED_CHUNKS, { namespace: NAMESPACE }));
+
+    const token = mintTestSessionToken({
+      workosUserId: `wos_launch_cap_${window}`,
+      email: `launch-cap-${window}@example.com`,
+    });
+    const sessionResponse = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    expect(sessionResponse.status).toBe(200);
+    const { sessionId } = (await sessionResponse.json()) as { sessionId: string };
+
+    const seedLearner = await upsertLearnerByWorkOsUserId(`wos_launch_seed_${window}`, `launch-seed-${window}@example.com`);
+    const { reservedCostMicrousd } = computeWorstCaseAttemptReservation();
+    const spent = cap - reservedCostMicrousd + 1;
+    const previousDays = window === 'monthly' ? 21 : 0;
+    const spendPerPreviousDay = 9_500_000;
+    await dbQuery(
+      `INSERT INTO spend_reservations
+        (id, learner_id, mode, reserved_completion_tokens, reserved_cost_microusd, status, created_at)
+       SELECT 'launch_spend_' || day_offset, $1, 'lesson', 0,
+              CASE WHEN day_offset = $4 THEN $2::bigint ELSE $3::bigint END,
+              'ceiling_retained', (date '2026-12-24' - day_offset)::timestamp AT TIME ZONE 'UTC'
+       FROM generate_series(CASE WHEN $4::integer = 0 THEN 0 ELSE 1 END, $4::integer) AS day_offset`,
+      [seedLearner.id, spent - Math.max(0, previousDays - 1) * spendPerPreviousDay, spendPerPreviousDay, previousDays]
+    );
+
+    const providerFetch = vi.fn(async () => makeTextSse('The available evidence gives the answer [1].'));
+    setLithosAdapter({ apiKey: 'test-key', baseUrl: 'https://lithosai.test/v1', fetch: providerFetch });
+    const sendTurn = (logicalTurnId: string) => tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, Cookie: cookieHeader(token) },
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId,
+          messages: [{ id: logicalTurnId, role: 'user', parts: [{ type: 'text', text: 'Help me.' }] }],
+        }),
+      })
+    );
+
+    const blocked = await sendTurn(`lt_${window}_over_cap`);
+    expect(blocked.status).toBe(503);
+    expect(await blocked.json()).toMatchObject({ code, degradationMode: 'spend_cap_reached' });
+    expect(providerFetch).not.toHaveBeenCalled();
+
+    await dbQuery('UPDATE spend_reservations SET reserved_cost_microusd = reserved_cost_microusd - 1 WHERE id = $1', [`launch_spend_${previousDays}`]);
+    const allowed = await sendTurn(`lt_${window}_at_cap`);
+    expect(allowed.status).toBe(200);
+    expect(await allowed.text()).toContain('The available evidence gives the answer [1].');
+    expect(providerFetch).toHaveBeenCalledTimes(1);
+  });
 
   it('degrades gracefully on LithosAI outage and quota/spend caps while deterministic widget RPCs and unassisted Topic Tests succeed', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter(SAVED_CHUNKS, { namespace: NAMESPACE }));
