@@ -68,7 +68,7 @@ import {
 } from '@/lib/debrief';
 import {
   auditTutorProseCitations,
-  stripRawUrlsFromProse,
+  createTutorProseUrlFilter,
 } from '@/lib/lesson/citations';
 import {
   DEFAULT_SIMULATION_CONFIG,
@@ -1980,6 +1980,12 @@ export async function runProductionTutorTurn(
         });
 
         const reader = uiStream.getReader();
+        const proseFilters = new Map<string, ReturnType<typeof createTutorProseUrlFilter>>();
+        const writeProse = (chunk: Extract<UIMessageChunk, { type: 'text-delta' }>) => {
+          if (!chunk.delta) return;
+          accumulatedAssistantText += chunk.delta;
+          writer.write(chunk);
+        };
         try {
           while (true) {
             const { done, value: chunk } = await reader.read();
@@ -1991,8 +1997,18 @@ export async function runProductionTutorTurn(
             const safeChunk = sanitizeSseChunkForClient(chunk, redactionState);
             if (!safeChunk) continue;
 
-            if (safeChunk.type === 'text-delta') {
-              accumulatedAssistantText += safeChunk.delta;
+            if (safeChunk.type === 'text-start') {
+              proseFilters.set(safeChunk.id, createTutorProseUrlFilter());
+            } else if (safeChunk.type === 'text-delta') {
+              const filter = proseFilters.get(safeChunk.id);
+              if (filter) writeProse({ ...safeChunk, delta: filter.write(safeChunk.delta) });
+              continue;
+            } else if (safeChunk.type === 'text-end') {
+              const filter = proseFilters.get(safeChunk.id);
+              if (filter) {
+                writeProse({ type: 'text-delta', id: safeChunk.id, delta: filter.finish() });
+                proseFilters.delete(safeChunk.id);
+              }
             }
 
             writer.write(safeChunk as Parameters<typeof writer.write>[0]);
@@ -2034,7 +2050,7 @@ export async function runProductionTutorTurn(
 
         // Classify outcome: incomplete_length vs incomplete_empty vs completed
         const cleanedAssistantText = scrubSecretText(
-          stripRawUrlsFromProse(accumulatedAssistantText),
+          accumulatedAssistantText,
           redactionState.knownSecretLiterals
         ).trim();
 

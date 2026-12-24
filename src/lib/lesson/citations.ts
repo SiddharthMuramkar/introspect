@@ -57,20 +57,56 @@ export function auditTutorProseCitations(
   };
 }
 
+const URL_SCHEMES = ['http://', 'https://'];
+
 /**
- * Strips raw external URLs (and markdown link URLs) from untrusted model prose
- * outside fenced code blocks so learners only ever follow server-verified [n] handles.
+ * Remove model-authored URLs before any bytes reach the learner. Citation
+ * handles are rendered from the separate, server-verified citation records.
  */
-export function stripRawUrlsFromProse(text: string): string {
-  const segments = text.split(/(```[\s\S]*?```)/g);
-  return segments
-    .map((segment) => {
-      if (segment.startsWith('```')) return segment;
-      // Convert markdown links [label](https://...) to plain untrusted label text
-      let cleaned = segment.replace(/\[([^\]]+)\]\(\s*(?:https?:\/\/|javascript:)[^)]+\)/gi, '$1');
-      // Strip bare raw http(s):// URLs
-      cleaned = cleaned.replace(/https?:\/\/[^\s)>\]]+/gi, '[unverified link removed]');
-      return cleaned;
-    })
-    .join('');
+export function createTutorProseUrlFilter() {
+  let schemePrefix = '';
+  let skippingUrl = false;
+
+  return {
+    write(delta: string): string {
+      let remaining = schemePrefix + delta;
+      let output = '';
+      schemePrefix = '';
+
+      while (remaining.length > 0) {
+        if (skippingUrl) {
+          const end = remaining.search(/[\s)>\]`"']/);
+          if (end < 0) return output;
+          remaining = remaining.slice(end);
+          skippingUrl = false;
+        }
+
+        const scheme = /https?:\/\//i.exec(remaining);
+        if (scheme) {
+          output += remaining.slice(0, scheme.index) + '[unverified link removed]';
+          remaining = remaining.slice(scheme.index + scheme[0].length);
+          skippingUrl = true;
+          continue;
+        }
+
+        // An SSE delta can end in the middle of a scheme. Keep only the
+        // possible prefix and forward the rest immediately.
+        const lower = remaining.toLowerCase();
+        for (let length = Math.min(lower.length, 7); length > 0; length--) {
+          if (URL_SCHEMES.some((candidate) => candidate.startsWith(lower.slice(-length)))) {
+            schemePrefix = remaining.slice(-length);
+            return output + remaining.slice(0, -length);
+          }
+        }
+        return output + remaining;
+      }
+      return output;
+    },
+    finish(): string {
+      const suffix = schemePrefix;
+      schemePrefix = '';
+      skippingUrl = false;
+      return suffix;
+    },
+  };
 }

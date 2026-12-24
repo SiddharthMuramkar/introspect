@@ -23,6 +23,7 @@ import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import { runMigrations } from '@/lib/db/migrate';
 import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
+import { listTutorSessionMessages } from '@/lib/db/tutor-sessions';
 import {
   DEBRIEF_SUMMARY_SURFACE_ID,
   DEBRIEF_UNGRADED_DRILLS_NOTE,
@@ -108,7 +109,7 @@ function buildSse(chunks: Array<Record<string, unknown>>): Response {
   });
 }
 
-function makeTextSse(content: string, reasoning?: string): Response {
+function makeTextSse(content: string | string[], reasoning?: string): Response {
   const chunks: Array<Record<string, unknown>> = [];
   if (reasoning) {
     chunks.push({
@@ -121,13 +122,15 @@ function makeTextSse(content: string, reasoning?: string): Response {
       ],
     });
   }
-  chunks.push({
-    id: 'chatcmpl_debrief_txt',
-    object: 'chat.completion.chunk',
-    created: 1766448000,
-    model: LITHOSAI_MODEL_ID,
-    choices: [{ index: 0, delta: { role: 'assistant', content }, finish_reason: null }],
-  });
+  for (const text of Array.isArray(content) ? content : [content]) {
+    chunks.push({
+      id: 'chatcmpl_debrief_txt',
+      object: 'chat.completion.chunk',
+      created: 1766448000,
+      model: LITHOSAI_MODEL_ID,
+      choices: [{ index: 0, delta: { role: 'assistant', content: text }, finish_reason: null }],
+    });
+  }
   chunks.push({
     id: 'chatcmpl_debrief_txt',
     object: 'chat.completion.chunk',
@@ -1394,7 +1397,11 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
             },
           ]);
         }
-        return makeTextSse('PreToolUse hooks return permissionDecision deny in official docs [1].');
+        return makeTextSse([
+          'PreToolUse hooks return permissionDecision deny in official docs [1].',
+          ' Unverified [spec](ht', 'TPS:/', '/unverified.example/spec).',
+          ' Another URL: h', 'ttp://other.example. Keep this path',
+        ]);
       },
     });
 
@@ -1422,6 +1429,18 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
     expect(lookupTurn.status).toBe(200);
     const lookupSse = await lookupTurn.text();
     expect(lookupSse).not.toContain('data-a2ui');
+    const lookupText = lookupSse.split('\n')
+      .filter((line) => line.startsWith('data: {'))
+      .map((line) => JSON.parse(line.slice(6)))
+      .filter((chunk) => chunk.type === 'text-delta')
+      .map((chunk) => chunk.delta)
+      .join('');
+    expect(lookupText).toContain('official docs [1].');
+    expect(lookupText).toMatch(/Keep this path$/);
+    expect(lookupText).not.toMatch(/https?:\/\/|unverified\.example|other\.example/i);
+    const storedLookup = (await listTutorSessionMessages(debrief.session.id))
+      .filter((row) => row.role === 'assistant').at(-1);
+    expect(storedLookup?.message.parts).toContainEqual({ type: 'text', text: lookupText });
 
     // 3. Incomplete-length reply -> retry same logicalTurnId without duplicating user message!
     let retryAttempt = 0;
