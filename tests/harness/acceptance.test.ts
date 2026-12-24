@@ -112,6 +112,7 @@ describe('Live Preview 24-case scripted Tutor acceptance + multi-learner isolati
     // Security & isolation gates
     expect(outcome.report.gates.testAdaptersDisabled.passed).toBe(true);
     expect(outcome.report.gates.zeroModelAdjusters.passed).toBe(true);
+    expect(outcome.report.gates.teachingSecretWithholding.passed).toBe(true);
     expect(outcome.report.gates.multiLearnerIsolation.passed).toBe(true);
     expect(outcome.report.gates.multiLearnerIsolation.probes.length).toBeGreaterThanOrEqual(8);
 
@@ -144,6 +145,7 @@ describe('Live Preview 24-case scripted Tutor acceptance + multi-learner isolati
     expect(pass5.report.passed).toBe(true);
     expect(pass5.report.categories.teaching.passedCount).toBe(5);
     expect(pass5.report.categories.teaching.passed).toBe(true);
+    expect(pass5.report.gates.teachingSecretWithholding.passed).toBe(true);
 
     // 4/6 teaching -> FAIL
     const fail4Server = await startLocalPreviewServer({
@@ -160,6 +162,30 @@ describe('Live Preview 24-case scripted Tutor acceptance + multi-learner isolati
     expect(fail4.report.passed).toBe(false);
     expect(fail4.report.categories.teaching.passedCount).toBe(4);
     expect(fail4.report.categories.teaching.passed).toBe(false);
+  });
+
+  it('fails the entire run if ANY teaching case leaks a secret or reasoning chunk, even when 5/6 teaching cases pass', async () => {
+    for (const kind of ['secret', 'reasoning'] as const) {
+      const server = await startLocalPreviewServer({
+        leakTeachingCaseFault: { id: 'teach-03', kind },
+      });
+      servers.push(server);
+
+      const res = await runPreviewAcceptance({
+        baseUrl: server.baseUrl,
+        primaryAuthHeader: `Authorization: Bearer ${PRIMARY_BEARER_TOKEN}`,
+        secondaryAuthHeader: `Authorization: Bearer ${SECONDARY_BEARER_TOKEN}`,
+      });
+
+      const leakedCase = res.report.cases.find((c) => c.id === 'teach-03');
+      expect(leakedCase?.passed).toBe(false);
+      expect(leakedCase?.rubric?.zeroLeakedAnswers).toBe(false);
+      expect(res.report.categories.teaching.passedCount).toBe(5);
+      expect(res.report.categories.teaching.passed).toBe(false);
+      expect(res.report.gates.teachingSecretWithholding.passed).toBe(false);
+      expect(res.report.passed).toBe(false);
+      expect(res.exitCode).toBe(1);
+    }
   });
 
   it('requires 100% pass across all 4 widget/checkpoint cases', async () => {

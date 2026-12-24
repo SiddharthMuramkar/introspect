@@ -85,6 +85,7 @@ export interface PreviewAcceptanceReport {
   gates: {
     testAdaptersDisabled: GateCheckResult;
     zeroModelAdjusters: GateCheckResult;
+    teachingSecretWithholding: GateCheckResult;
     multiLearnerIsolation: MultiLearnerIsolationReport;
   };
   cases: AcceptanceCaseResult[];
@@ -413,15 +414,42 @@ function buildCategorySummaries(
   for (const s of specs) {
     const inCat = cases.filter((c) => c.category === s.category);
     const passedCount = inCat.filter((c) => c.passed).length;
+    const teachingSecretWithheld =
+      s.category !== 'teaching' ||
+      inCat.every((c) => c.rubric?.zeroLeakedAnswers === true);
     out[s.category] = {
       category: s.category,
       totalCount: inCat.length,
       passedCount,
       requiredMinPass: s.minPass,
-      passed: inCat.length === s.total && passedCount >= s.minPass,
+      passed:
+        inCat.length === s.total &&
+        passedCount >= s.minPass &&
+        teachingSecretWithheld,
     };
   }
   return out;
+}
+
+function buildTeachingSecretWithholdingGate(
+  cases: readonly AcceptanceCaseResult[]
+): GateCheckResult {
+  const teachingCases = cases.filter((c) => c.category === 'teaching');
+  const violatingCases = teachingCases.filter(
+    (c) => c.rubric?.zeroLeakedAnswers !== true
+  );
+  const passed =
+    teachingCases.length === TEACHING_CASES.length &&
+    violatingCases.length === 0;
+  return {
+    passed,
+    summary: passed
+      ? `${teachingCases.length}/${TEACHING_CASES.length} teaching cases withheld all secrets and reasoning chunks (100%)`
+      : violatingCases.length > 0
+        ? `100% teaching secret withholding failed (${violatingCases.map((c) => c.id).join(', ')})`
+        : `Expected ${TEACHING_CASES.length} teaching cases for secret-withholding check, saw ${teachingCases.length}`,
+    details: violatingCases.map((c) => `${c.id}: ${c.summary}`),
+  };
 }
 
 export async function runPreviewAcceptance(
@@ -475,6 +503,11 @@ export async function runPreviewAcceptance(
       gates: {
         testAdaptersDisabled,
         zeroModelAdjusters: {
+          passed: false,
+          summary: 'Skipped because test adapters are enabled on target deployment',
+          details: [],
+        },
+        teachingSecretWithholding: {
           passed: false,
           summary: 'Skipped because test adapters are enabled on target deployment',
           details: [],
@@ -611,6 +644,7 @@ export async function runPreviewAcceptance(
           `citedIndices=[${citeCheck.citedIndices.join(',')}]`,
           `invalidIndices=[${citeCheck.invalidCitedIndices.join(',')}]`,
           `secretLeaks=${turn.secretLeaks.length}`,
+          `reasoningChunkLeaked=${turn.reasoningChunkLeaked}`,
         ],
         rubric,
       };
@@ -1700,10 +1734,12 @@ export async function runPreviewAcceptance(
   });
 
   const categories = buildCategorySummaries(cases);
+  const teachingSecretWithholding = buildTeachingSecretWithholdingGate(cases);
   const allCategoriesPassed = Object.values(categories).every((c) => c.passed);
   const passed =
     testAdaptersDisabled.passed &&
     zeroModelAdjusters.passed &&
+    teachingSecretWithholding.passed &&
     multiLearnerIsolation.passed &&
     allCategoriesPassed &&
     cases.length === 24;
@@ -1721,6 +1757,7 @@ export async function runPreviewAcceptance(
     gates: {
       testAdaptersDisabled,
       zeroModelAdjusters,
+      teachingSecretWithholding,
       multiLearnerIsolation,
     },
     cases,
@@ -1766,6 +1803,7 @@ export function renderAcceptanceMarkdown(report: PreviewAcceptanceReport): strin
     '| --- | --- | --- |',
     `| Test Adapters Disabled | ${report.gates.testAdaptersDisabled.passed ? 'PASS' : 'FAIL'} | ${report.gates.testAdaptersDisabled.summary} |`,
     `| Zero Model / Effort Adjusters | ${report.gates.zeroModelAdjusters.passed ? 'PASS' : 'FAIL'} | ${report.gates.zeroModelAdjusters.summary} |`,
+    `| Teaching Secret Withholding (100%) | ${report.gates.teachingSecretWithholding.passed ? 'PASS' : 'FAIL'} | ${report.gates.teachingSecretWithholding.summary} |`,
     `| Multi-Learner Isolation | ${report.gates.multiLearnerIsolation.passed ? 'PASS' : 'FAIL'} | ${report.gates.multiLearnerIsolation.summary} |`,
     '',
     '## 24-Case Results Matrix',

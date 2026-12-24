@@ -859,6 +859,8 @@ export async function runProductionTutorTurn(
         }
       };
 
+      const searchSymbolSchema = z.string().min(1).max(MAX_SEARCH_SYMBOL_LENGTH);
+
       const allTools = {
         search_docs: tool({
           description:
@@ -870,10 +872,9 @@ export async function runProductionTutorTurn(
             productArea: z
               .enum(['agent-sdk', 'claude-code', 'anthropic-api', 'mcp', 'exam-guide'])
               .optional(),
-            symbols: z.union([
-              z.array(z.string().min(1).max(MAX_SEARCH_SYMBOL_LENGTH)).max(6),
-              z.string().min(1).max(MAX_SEARCH_SYMBOL_LENGTH),
-            ]).optional(),
+            symbols: z
+              .union([z.array(searchSymbolSchema).max(6), searchSymbolSchema])
+              .optional(),
             topK: z.number().int().min(1).max(8).default(5),
           }),
           execute: async (input) => {
