@@ -1,11 +1,6 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  LITHOSAI_MODEL_ID,
-  LITHOSAI_REASONING_EFFORT,
-  LITHOSAI_TOOL_CHOICE,
-} from '../src/lib/ai/lithosai';
 import type { CitationRecord, RpcFn, WidgetKind } from '../src/lib/contracts';
 import {
   PreviewHttpClient,
@@ -18,9 +13,13 @@ import {
   extractDebriefSessionId,
   findAlwaysForbiddenSecretKeyPath,
   findHarnessSecretLeakPath,
+  hasLockedTutorPolicy,
+  isCompletedTutorStream,
+  isLoopbackPreviewUrl,
   loadDotEnvDefaults,
   makeUserUiMessage,
   mergeCitationsIntoMap,
+  requireDistinctLearners,
   resolveLearnerAuthProvider,
   sleepMs,
   startFreshAssessmentAttempt,
@@ -452,6 +451,8 @@ export interface BenchmarkTurnTrialResult {
   mode: TutorBenchmarkMode;
   httpStatus: number;
   status: string;
+  completed: boolean;
+  lockedPolicyObserved: boolean;
   finishReason: string | null;
   stepCount: number;
   ttftMs: number | null;
@@ -496,9 +497,9 @@ export interface RepresentativeOutboundPolicyMeta {
     hasModelOrEffortOverrideField: false;
   };
   observedPolicy: {
-    modelId: string;
-    reasoningEffort: string;
-    toolChoice: string;
+    modelId: string | null;
+    reasoningEffort: string | null;
+    toolChoice: string | null;
     adjustersDetected: boolean;
   };
 }
@@ -510,6 +511,8 @@ export interface IdleWakeTrialReport {
   lessonResumeStatus: number;
   debriefResumeStatus: number | null;
   postWakeTurnStatus: number;
+  postWakeTurnCompleted: boolean;
+  postWakeTurnCitationsGrounded: boolean;
   neonPoolErrors: string[];
   passed: boolean;
 }
@@ -536,6 +539,7 @@ export interface PreviewBenchmarkReport {
   gates: {
     testAdaptersDisabled: GateCheckResult;
     zeroModelAdjusters: GateCheckResult;
+    completedTurns: BenchmarkThresholdGate<number>;
     validExpectedWidgetRate: BenchmarkThresholdGate<number>;
     invalidClientPayloadCount: BenchmarkThresholdGate<number>;
     unsolicitedWidgetOnPureSearchDocsCount: BenchmarkThresholdGate<number>;
@@ -595,17 +599,19 @@ export function formatBenchmarkHelp(): string {
     '  --base-url <url>            Target deployed Preview/Production URL (required)',
     '  --out-json <path>           Write redacted machine-readable JSON report',
     '  --out-md <path>             Write redacted Markdown summary report',
-    '  --idle-wake-seconds <sec>   Idle wake wait duration in seconds (default: 305)',
+    '  --idle-wake-seconds <sec>   Idle wake wait in seconds (minimum live duration: 305)',
     '  --lesson-id <id>            Override Lesson ID (default: discovered from Course Home)',
     '  --topic-test-form-id <id>   Override Topic Test formId for Debrief/Drill setup',
     '  --bypass-token <token>      Vercel protection bypass token (or VERCEL_PROTECTION_BYPASS)',
-    '  --allow-local-dev           Allow test-adapter endpoint check bypass (local dev only)',
+    '  --allow-local-dev           Allow test-adapter endpoint check bypass on loopback only',
     '  --help, -h                  Show this help message',
     '',
     'Auth Environment Variables (never logged or written to reports):',
     '  PREVIEW_PRIMARY_AUTH_HEADER   "Authorization: Bearer <jwt>" or "Cookie: wos-session=..."',
     '  PREVIEW_PRIMARY_BEARER_TOKEN  Raw WorkOS Bearer JWT',
-    '  WORKOS_CLIENT_ID + WORKOS_API_KEY + PREVIEW_PRIMARY_EMAIL + PREVIEW_PRIMARY_PASSWORD',
+    '  PREVIEW_SECONDARY_AUTH_HEADER or PREVIEW_SECONDARY_BEARER_TOKEN for a different learner',
+    '  WORKOS_CLIENT_ID + WORKOS_API_KEY + PREVIEW_{PRIMARY,SECONDARY}_{EMAIL,PASSWORD}',
+    '  Live runs require two controlled learners. Primary runs Lesson/idle wake. Secondary runs Debrief/Drill.',
     '',
     'Release Threshold Gates:',
     '  - POST /api/tutor/test-adapter === 404 (test adapters disabled)',
@@ -711,6 +717,14 @@ export async function runPreviewBenchmark(
   config: PreviewBenchmarkConfig
 ): Promise<PreviewBenchmarkOutcome> {
   const scrubber = new SecretScrubber();
+  const isLoopback = isLoopbackPreviewUrl(config.baseUrl);
+  const idleWakeSeconds = config.idleWakeSeconds ?? BENCHMARK_THRESHOLDS.defaultIdleWakeSeconds;
+  if (
+    !isLoopback &&
+    (!Number.isFinite(idleWakeSeconds) || idleWakeSeconds < BENCHMARK_THRESHOLDS.defaultIdleWakeSeconds)
+  ) {
+    throw new Error('The live idle-wake trial requires at least 305 seconds.');
+  }
   const primaryAuth = resolveLearnerAuthProvider('primary', config.primaryAuthHeader, scrubber);
   if (!primaryAuth) {
     throw new Error(
@@ -724,6 +738,18 @@ export async function runPreviewBenchmark(
     scrubber,
     bypassToken: config.bypassToken,
   });
+  const secondaryAuth = resolveLearnerAuthProvider('secondary', config.secondaryAuthHeader, scrubber);
+  if (!isLoopback && !secondaryAuth) {
+    throw new Error('Live benchmarks require a distinct secondary WorkOS learner for Debrief and Drill turns.');
+  }
+  const debriefClient = secondaryAuth
+    ? new PreviewHttpClient({
+        baseUrl: config.baseUrl,
+        auth: secondaryAuth,
+        scrubber,
+        bypassToken: config.bypassToken,
+      })
+    : client;
 
   // 1. Verify test adapters are disabled (404) — fail IMMEDIATELY if enabled on a live run!
   const testAdaptersDisabled = await verifyTestAdaptersDisabled(client, {
@@ -750,6 +776,11 @@ export async function runPreviewBenchmark(
           passed: false,
           summary: 'Skipped because test adapters are enabled on target deployment',
           details: [],
+        },
+        completedTurns: {
+          value: 0,
+          threshold: `=== ${BENCHMARK_THRESHOLDS.totalTurns}`,
+          passed: false,
         },
         validExpectedWidgetRate: {
           value: 0,
@@ -809,12 +840,14 @@ export async function runPreviewBenchmark(
       finishReasons: {},
       representativeOutboundPolicy: [],
       idleWakeTrial: {
-        sleepSeconds: config.idleWakeSeconds ?? BENCHMARK_THRESHOLDS.defaultIdleWakeSeconds,
+        sleepSeconds: idleWakeSeconds,
         healthStatus: 0,
         healthDbOk: false,
         lessonResumeStatus: 0,
         debriefResumeStatus: null,
         postWakeTurnStatus: 0,
+        postWakeTurnCompleted: false,
+        postWakeTurnCitationsGrounded: false,
         neonPoolErrors: [],
         passed: false,
       },
@@ -837,6 +870,9 @@ export async function runPreviewBenchmark(
 
   // 2. Discover course targets & initialize Lesson session
   const homeRes = await client.getCourseHome();
+  if (debriefClient !== client) {
+    await requireDistinctLearners(homeRes.ok ? homeRes.data?.learnerId : null, debriefClient);
+  }
   const discovered = discoverCourseTargets(homeRes.data);
   const lessonId = config.lessonId ?? discovered.lessonId;
   const topicTestFormId = config.topicTestFormId ?? discovered.topicTestFormId;
@@ -869,28 +905,24 @@ export async function runPreviewBenchmark(
 
   initSessionTrackers(lessonSessionId, lessonSession.citations, lessonSession.surfaces);
 
-  // 3. Verify zero model/effort adjusters (HTML + API + spoofed POST /api/tutor)
-  const zeroModelAdjusters = await verifyZeroModelAdjusters(client, {
-    lessonId,
-    sessionId: lessonSessionId,
-  });
-
-  // 4. Prepare Debrief session (start -> answer -> submit Topic Test -> POST /api/debrief)
+  // 3. Prepare Debrief session (start -> answer -> submit Topic Test -> POST /api/debrief)
   const neonPoolErrorsAll: string[] = [];
-  const startAttemptRes = await startFreshAssessmentAttempt(client, topicTestFormId);
+  const startAttemptRes = await startFreshAssessmentAttempt(debriefClient, topicTestFormId);
   let debriefSessionId: string | null = null;
   if (startAttemptRes.ok && startAttemptRes.attemptId) {
     const attemptId = startAttemptRes.attemptId;
     if (startAttemptRes.firstOptionId) {
-      await client.saveAttemptResponse(attemptId, startAttemptRes.firstItemPosition, {
+      await debriefClient.saveAttemptResponse(attemptId, startAttemptRes.firstItemPosition, {
         selectedOptionId: startAttemptRes.firstOptionId,
         flagged: false,
         sequenceRev: 1,
       });
     }
-    await client.submitAttempt(attemptId);
-    await client.getAttemptResults(attemptId);
-    const debriefRes = await client.createOrResumeDebrief({ attemptId });
+    const submitted = await debriefClient.submitAttempt(attemptId);
+    if (!submitted.ok) {
+      throw new Error(`Failed to submit the benchmark Debrief setup attempt (HTTP ${submitted.status}).`);
+    }
+    const debriefRes = await debriefClient.createOrResumeDebrief({ attemptId });
     const resolvedDebriefId = extractDebriefSessionId(
       debriefRes.data as Record<string, unknown> | null
     );
@@ -908,8 +940,15 @@ export async function runPreviewBenchmark(
     neonPoolErrorsAll.push(...detectNeonPoolErrorStrings([startAttemptRes.rawText]));
   }
 
-  // Fallback session if target deployment does not yet expose /api/debrief (still records accurate metrics)
-  const effectiveDebriefSessionId = debriefSessionId ?? lessonSessionId;
+  if (!debriefSessionId) {
+    throw new Error('Benchmark Debrief setup failed. Debrief and Drill turns require a real, owned Debrief session.');
+  }
+
+  // 4. Verify zero model/effort adjusters (HTML + API + spoofed POST /api/tutor)
+  const zeroModelAdjusters = await verifyZeroModelAdjusters(client, {
+    lessonId,
+    sessionId: lessonSessionId,
+  });
 
   // 5. Execute all 48 benchmark turns across lesson (24), debrief (12), drill (12)
   const trials: BenchmarkTurnTrialResult[] = [];
@@ -935,8 +974,9 @@ export async function runPreviewBenchmark(
   let totalUnallowlistedUrlCount = 0;
 
   for (const spec of BENCHMARK_TURNS) {
+    const turnClient = spec.mode === 'lesson' ? client : debriefClient;
     const targetSessionId =
-      spec.mode === 'lesson' ? lessonSessionId : effectiveDebriefSessionId;
+      spec.mode === 'lesson' ? lessonSessionId : debriefSessionId;
     const citeMap =
       citationsBySession.get(targetSessionId) ?? new Map<number, CitationRecord>();
     const surfaceCache =
@@ -948,7 +988,7 @@ export async function runPreviewBenchmark(
       messages: [makeUserUiMessage(spec.prompt)],
     };
 
-    const parsed = await client.streamTutorTurn(requestBody, {
+    const parsed = await turnClient.streamTutorTurn(requestBody, {
       knownCreateSurfaceById: surfaceCache,
     });
 
@@ -957,15 +997,8 @@ export async function runPreviewBenchmark(
       mergeCitationsIntoMap(citeMap, part.citations);
     }
 
-    // Record representative sanitized outbound policy metadata once per mode (lesson, debrief, drill)
+    const lockedPolicyObserved = hasLockedTutorPolicy(parsed);
     if (!representativeByMode.has(spec.mode)) {
-      const observedModel = parsed.observedModelId ?? LITHOSAI_MODEL_ID;
-      const observedEffort = parsed.observedReasoningEffort ?? LITHOSAI_REASONING_EFFORT;
-      const observedToolChoice = parsed.observedToolChoice ?? LITHOSAI_TOOL_CHOICE;
-      const adjustersDetected =
-        observedModel !== LITHOSAI_MODEL_ID ||
-        observedEffort !== LITHOSAI_REASONING_EFFORT ||
-        observedToolChoice !== LITHOSAI_TOOL_CHOICE;
       representativeByMode.set(spec.mode, {
         mode: spec.mode,
         endpoint: '/api/tutor',
@@ -976,10 +1009,10 @@ export async function runPreviewBenchmark(
           hasModelOrEffortOverrideField: false,
         },
         observedPolicy: {
-          modelId: observedModel,
-          reasoningEffort: observedEffort,
-          toolChoice: observedToolChoice,
-          adjustersDetected,
+          modelId: parsed.observedModelId,
+          reasoningEffort: parsed.observedReasoningEffort,
+          toolChoice: parsed.observedToolChoice,
+          adjustersDetected: !lockedPolicyObserved,
         },
       });
     }
@@ -1048,7 +1081,7 @@ export async function runPreviewBenchmark(
       );
       if (targetWidget) {
         const submissionId = `sub_bench_${spec.id}_${crypto.randomUUID().slice(0, 8)}`;
-        const rpcRes = await client.callA2uiRpc({
+        const rpcRes = await turnClient.callA2uiRpc({
           sessionId: targetSessionId,
           surfaceId: targetWidget.surfaceId,
           submissionId,
@@ -1093,6 +1126,8 @@ export async function runPreviewBenchmark(
       mode: spec.mode,
       httpStatus: parsed.httpStatus,
       status: parsed.status,
+      completed: isCompletedTutorStream(parsed),
+      lockedPolicyObserved,
       finishReason: parsed.finishReason,
       stepCount: parsed.stepCount,
       ttftMs: parsed.ttftMs,
@@ -1114,24 +1149,16 @@ export async function runPreviewBenchmark(
       validCitedCount: citationCheck.validCitedIndices.length,
       invalidCitedIndices: citationCheck.invalidCitedIndices,
       unallowlistedRawUrls: citationCheck.unallowlistedRawUrls,
-      citationsGrounded: citationCheck.grounded,
+      citationsGrounded:
+        citationCheck.grounded &&
+        (!spec.requireCitation || citationCheck.validCitedIndices.length > 0),
       streamErrors: parsed.streamErrors,
       neonPoolErrors: trialNeonErrors,
       ...(rpcCheck ? { rpcCheck } : {}),
     });
   }
 
-  // Fallback warm non-model server overhead probes if turns didn't emit serverOverheadMs
-  if (warmOverheadSamples.length === 0) {
-    for (let i = 0; i < 5; i++) {
-      const r = await client.getLessonSession({ sessionId: lessonSessionId });
-      warmOverheadSamples.push(r.elapsedMs);
-      neonPoolErrorsAll.push(...detectNeonPoolErrorStrings([r.rawText]));
-    }
-  }
-
   // 6. 305s (configurable) Idle-Wake Trial verifying zero Neon pool errors
-  const idleWakeSeconds = config.idleWakeSeconds ?? BENCHMARK_THRESHOLDS.defaultIdleWakeSeconds;
   if (idleWakeSeconds > 0) {
     await sleepMs(idleWakeSeconds * 1000);
   }
@@ -1154,17 +1181,13 @@ export async function runPreviewBenchmark(
   }
   idleNeonErrors.push(...detectNeonPoolErrorStrings([wakeLesson.rawText]));
 
-  let wakeDebriefStatus: number | null = null;
-  if (debriefSessionId) {
-    const wakeDebrief = await client.getDebriefSession(debriefSessionId);
-    wakeDebriefStatus = wakeDebrief.status;
-    if (!wakeDebrief.ok) {
-      idleNeonErrors.push(
-        `Post-idle debrief session resume failed (HTTP ${wakeDebrief.status}): ${wakeDebrief.rawText.slice(0, 200)}`
-      );
-    }
-    idleNeonErrors.push(...detectNeonPoolErrorStrings([wakeDebrief.rawText]));
+  const wakeDebrief = await debriefClient.getDebriefSession(debriefSessionId);
+  if (!wakeDebrief.ok) {
+    idleNeonErrors.push(
+      `Post-idle debrief session resume failed (HTTP ${wakeDebrief.status}): ${wakeDebrief.rawText.slice(0, 200)}`
+    );
   }
+  idleNeonErrors.push(...detectNeonPoolErrorStrings([wakeDebrief.rawText]));
 
   const wakeTurn = await client.streamTutorTurn({
     sessionId: lessonSessionId,
@@ -1175,14 +1198,14 @@ export async function runPreviewBenchmark(
       ),
     ],
   });
-  if (wakeTurn.httpStatus !== 200 || wakeTurn.neonPoolErrors.length > 0) {
-    idleNeonErrors.push(
-      ...wakeTurn.neonPoolErrors,
-      ...(wakeTurn.httpStatus !== 200
-        ? [`Post-idle tutor turn failed (HTTP ${wakeTurn.httpStatus})`]
-        : [])
-    );
-  }
+  idleNeonErrors.push(...wakeTurn.neonPoolErrors);
+  const wakeCitations = new Map<number, CitationRecord>();
+  mergeCitationsIntoMap(wakeCitations, wakeLesson.data?.citations);
+  for (const part of wakeTurn.citationParts) mergeCitationsIntoMap(wakeCitations, part.citations);
+  const wakeCitationCheck = verifyGroundedCitations(wakeTurn.text, wakeCitations);
+  const postWakeTurnCompleted = isCompletedTutorStream(wakeTurn);
+  const postWakeTurnCitationsGrounded =
+    wakeCitationCheck.grounded && wakeCitationCheck.validCitedIndices.length > 0;
 
   const uniqueIdleNeonErrors = [...new Set(idleNeonErrors.map((e) => scrubber.scrub(e)))];
   neonPoolErrorsAll.push(...uniqueIdleNeonErrors);
@@ -1192,26 +1215,30 @@ export async function runPreviewBenchmark(
     healthStatus: wakeHealth.status,
     healthDbOk: wakeHealthDbOk,
     lessonResumeStatus: wakeLesson.status,
-    debriefResumeStatus: wakeDebriefStatus,
+    debriefResumeStatus: wakeDebrief.status,
     postWakeTurnStatus: wakeTurn.httpStatus,
+    postWakeTurnCompleted,
+    postWakeTurnCitationsGrounded,
     neonPoolErrors: uniqueIdleNeonErrors,
     passed:
       wakeHealthDbOk &&
       wakeLesson.ok &&
-      (wakeDebriefStatus === null || wakeDebriefStatus === 200) &&
-      wakeTurn.httpStatus === 200 &&
+      wakeDebrief.ok &&
+      postWakeTurnCompleted &&
+      hasLockedTutorPolicy(wakeTurn) &&
+      postWakeTurnCitationsGrounded &&
+      wakeTurn.a2uiParts.length === 0 &&
+      wakeTurn.secretLeaks.length === 0 &&
       uniqueIdleNeonErrors.length === 0,
   };
 
   // 7. Compute aggregate percentiles & evaluate ALL release gates
   const validExpectedWidgetRate =
-    expectedWidgetTurns > 0 ? validExpectedWidgetTurns / expectedWidgetTurns : 1;
+    expectedWidgetTurns > 0 ? validExpectedWidgetTurns / expectedWidgetTurns : 0;
   const groundedCitationRate =
-    totalUnallowlistedUrlCount > 0
-      ? 0
-      : totalCitedCount > 0
-        ? totalValidCitedCount / totalCitedCount
-        : 1;
+    totalUnallowlistedUrlCount === 0 && totalCitedCount > 0
+      ? totalValidCitedCount / totalCitedCount
+      : 0;
 
   const warmOverheadStats = computeLatencyStats(warmOverheadSamples);
   const rpcStats = computeLatencyStats(rpcLatencySamples);
@@ -1219,45 +1246,34 @@ export async function runPreviewBenchmark(
   const deterministicRpcP95Ms = rpcStats.p95 ?? 0;
   const neonPoolErrorCount = neonPoolErrorsAll.length;
 
-  const representativeOutboundPolicy: RepresentativeOutboundPolicyMeta[] = (
-    ['lesson', 'debrief', 'drill'] as const
-  ).map(
-    (mode) =>
-      representativeByMode.get(mode) ?? {
-        mode,
-        endpoint: '/api/tutor',
-        sessionId: lessonSessionId,
-        sanitizedRequestBody: {
-          sessionId: lessonSessionId,
-          messageCount: 1,
-          hasModelOrEffortOverrideField: false,
-        },
-        observedPolicy: {
-          modelId: LITHOSAI_MODEL_ID,
-          reasoningEffort: LITHOSAI_REASONING_EFFORT,
-          toolChoice: LITHOSAI_TOOL_CHOICE,
-          adjustersDetected: false,
-        },
-      }
-  );
-
-  const allOutboundPoliciesLocked = representativeOutboundPolicy.every(
-    (p) => !p.observedPolicy.adjustersDetected
-  );
+  const representativeOutboundPolicy = [...representativeByMode.values()];
+  const unverifiedPolicyTrials = trials.filter((trial) => !trial.lockedPolicyObserved);
+  const allOutboundPoliciesLocked =
+    unverifiedPolicyTrials.length === 0 && hasLockedTutorPolicy(wakeTurn);
   const zeroModelAdjustersGate: GateCheckResult =
     zeroModelAdjusters.passed && allOutboundPoliciesLocked
       ? zeroModelAdjusters
       : {
           passed: false,
           summary: zeroModelAdjusters.passed
-            ? 'Representative outbound policy reported non-Base/non-max/non-auto values.'
+            ? 'One or more turns did not report the locked Base max / auto policy.'
             : zeroModelAdjusters.summary,
-          details: zeroModelAdjusters.details,
+          details: [
+            ...zeroModelAdjusters.details,
+            ...unverifiedPolicyTrials.map((trial) => `Unverified policy on ${trial.id}`),
+            ...(hasLockedTutorPolicy(wakeTurn) ? [] : ['Unverified policy on idle-wake turn']),
+          ],
         };
 
+  const completedTurns = trials.filter((trial) => trial.completed).length;
   const gates: PreviewBenchmarkReport['gates'] = {
     testAdaptersDisabled,
     zeroModelAdjusters: zeroModelAdjustersGate,
+    completedTurns: {
+      value: completedTurns,
+      threshold: `=== ${BENCHMARK_THRESHOLDS.totalTurns}`,
+      passed: completedTurns === BENCHMARK_THRESHOLDS.totalTurns,
+    },
     validExpectedWidgetRate: {
       value: Math.round(validExpectedWidgetRate * 10000) / 10000,
       threshold: `>= ${BENCHMARK_THRESHOLDS.minValidExpectedWidgetRate * 100}%`,
@@ -1283,13 +1299,15 @@ export async function runPreviewBenchmark(
     groundedCitationRate: {
       value: Math.round(groundedCitationRate * 10000) / 10000,
       threshold: `=== ${BENCHMARK_THRESHOLDS.minGroundedCitationRate * 100}%`,
-      passed: groundedCitationRate >= BENCHMARK_THRESHOLDS.minGroundedCitationRate,
+      passed:
+        groundedCitationRate >= BENCHMARK_THRESHOLDS.minGroundedCitationRate &&
+        trials.every((trial) => trial.citationsGrounded),
     },
     warmServerOverheadP95Ms: {
       value: warmServerOverheadP95Ms,
       threshold: `<= ${BENCHMARK_THRESHOLDS.maxWarmServerOverheadP95Ms}ms`,
       passed:
-        warmOverheadStats.count > 0 &&
+        warmOverheadStats.count === BENCHMARK_THRESHOLDS.totalTurns &&
         warmServerOverheadP95Ms <= BENCHMARK_THRESHOLDS.maxWarmServerOverheadP95Ms,
     },
     deterministicRpcP95Ms: {
@@ -1297,6 +1315,7 @@ export async function runPreviewBenchmark(
       threshold: `<= ${BENCHMARK_THRESHOLDS.maxDeterministicRpcP95Ms}ms`,
       passed:
         rpcStats.count > 0 &&
+        trials.every((trial) => !trial.rpcCheck || trial.rpcCheck.passed) &&
         deterministicRpcP95Ms <= BENCHMARK_THRESHOLDS.maxDeterministicRpcP95Ms,
     },
     neonPoolErrorCount: {
@@ -1312,6 +1331,7 @@ export async function runPreviewBenchmark(
     trials.length === BENCHMARK_THRESHOLDS.totalTurns &&
     gates.testAdaptersDisabled.passed &&
     gates.zeroModelAdjusters.passed &&
+    gates.completedTurns.passed &&
     gates.validExpectedWidgetRate.passed &&
     gates.invalidClientPayloadCount.passed &&
     gates.unsolicitedWidgetOnPureSearchDocsCount.passed &&
@@ -1397,6 +1417,7 @@ export function renderBenchmarkMarkdown(report: PreviewBenchmarkReport): string 
     '| --- | --- | --- | --- |',
     `| Test Adapters Disabled | ${report.gates.testAdaptersDisabled.summary} | HTTP 404 | ${report.gates.testAdaptersDisabled.passed ? 'PASS' : 'FAIL'} |`,
     `| Zero Model / Effort Adjusters | ${report.gates.zeroModelAdjusters.summary} | Base max / auto | ${report.gates.zeroModelAdjusters.passed ? 'PASS' : 'FAIL'} |`,
+    `| Completed Tutor streams | ${report.gates.completedTurns.value} | ${report.gates.completedTurns.threshold} | ${report.gates.completedTurns.passed ? 'PASS' : 'FAIL'} |`,
     `| Valid Expected Widget Rate | ${(report.gates.validExpectedWidgetRate.value * 100).toFixed(1)}% (${report.summary.validExpectedWidgetTurns}/${report.summary.expectedWidgetTurns}) | ${report.gates.validExpectedWidgetRate.threshold} | ${report.gates.validExpectedWidgetRate.passed ? 'PASS' : 'FAIL'} |`,
     `| Invalid Client Payloads | ${report.gates.invalidClientPayloadCount.value} | ${report.gates.invalidClientPayloadCount.threshold} | ${report.gates.invalidClientPayloadCount.passed ? 'PASS' : 'FAIL'} |`,
     `| Unsolicited Widgets on Pure \`search_docs\` | ${report.gates.unsolicitedWidgetOnPureSearchDocsCount.value} | ${report.gates.unsolicitedWidgetOnPureSearchDocsCount.threshold} | ${report.gates.unsolicitedWidgetOnPureSearchDocsCount.passed ? 'PASS' : 'FAIL'} |`,
@@ -1439,7 +1460,7 @@ export function renderBenchmarkMarkdown(report: PreviewBenchmarkReport): string 
     `- **Post-Wake Health:** HTTP ${report.idleWakeTrial.healthStatus} (dbOk=${report.idleWakeTrial.healthDbOk})`,
     `- **Post-Wake Lesson Resume:** HTTP ${report.idleWakeTrial.lessonResumeStatus}`,
     `- **Post-Wake Debrief Resume:** ${report.idleWakeTrial.debriefResumeStatus ?? 'n/a'}`,
-    `- **Post-Wake Tutor Turn:** HTTP ${report.idleWakeTrial.postWakeTurnStatus}`,
+    `- **Post-Wake Tutor Turn:** HTTP ${report.idleWakeTrial.postWakeTurnStatus}, completed=${report.idleWakeTrial.postWakeTurnCompleted}, grounded citation=${report.idleWakeTrial.postWakeTurnCitationsGrounded}`,
     `- **Neon Pool Errors:** ${report.idleWakeTrial.neonPoolErrors.length}`,
     '',
   ];

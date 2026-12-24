@@ -13,9 +13,11 @@ import {
   extractDebriefSessionId,
   findAlwaysForbiddenSecretKeyPath,
   findHarnessSecretLeakPath,
+  isLoopbackPreviewUrl,
   loadDotEnvDefaults,
   makeUserUiMessage,
   mergeCitationsIntoMap,
+  requireDistinctLearners,
   resolveLearnerAuthProvider,
   runMultiLearnerIsolationSuite,
   startFreshAssessmentAttempt,
@@ -213,7 +215,7 @@ export function formatAcceptanceHelp(): string {
     '  --topic-test-form-id <id>   Override Topic Test formId',
     '  --mock-form-id <id>         Override Mock Exam formId',
     '  --bypass-token <token>      Vercel protection bypass token (or VERCEL_PROTECTION_BYPASS)',
-    '  --allow-local-dev           Allow test-adapter endpoint check bypass (local dev only)',
+    '  --allow-local-dev           Allow test-adapter endpoint check bypass on loopback only',
     '  --help, -h                  Show this help message',
     '',
     'Auth Environment Variables (never logged or written to reports):',
@@ -426,6 +428,7 @@ export async function runPreviewAcceptance(
   config: PreviewAcceptanceConfig
 ): Promise<PreviewAcceptanceOutcome> {
   const scrubber = new SecretScrubber();
+  const isLoopback = isLoopbackPreviewUrl(config.baseUrl);
   const primaryAuth = resolveLearnerAuthProvider('primary', config.primaryAuthHeader, scrubber);
   if (!primaryAuth) {
     throw new Error(
@@ -452,6 +455,9 @@ export async function runPreviewAcceptance(
         bypassToken: config.bypassToken,
       })
     : null;
+  if (!isLoopback && !secondaryClient) {
+    throw new Error('Live acceptance requires a distinct secondary WorkOS learner for isolation checks.');
+  }
 
   // 1. Test adapters MUST be disabled (404) — fail IMMEDIATELY if enabled!
   const testAdaptersDisabled = await verifyTestAdaptersDisabled(primaryClient, {
@@ -500,6 +506,9 @@ export async function runPreviewAcceptance(
 
   // 2. Discover course targets & initialize Lesson session
   const homeRes = await primaryClient.getCourseHome();
+  if (!isLoopback && secondaryClient) {
+    await requireDistinctLearners(homeRes.ok ? homeRes.data?.learnerId : null, secondaryClient);
+  }
   const discovered = discoverCourseTargets(homeRes.data);
   const lessonId = config.lessonId ?? discovered.lessonId;
   const topicTestFormId = config.topicTestFormId ?? discovered.topicTestFormId;

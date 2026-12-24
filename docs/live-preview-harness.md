@@ -1,0 +1,36 @@
+# Live Preview benchmark and acceptance
+
+Run these checks against the configured Staging HTTPS origin after the candidate Course release becomes active. Record the deployed commit and content release ID with both reports. Keep the candidate deployment and active release fixed until both runs finish.
+
+Provision three distinct controlled and verified WorkOS Staging learners. A fourth gives the isolation checks a dedicated identity. Each workload learner needs a fresh rolling 24-hour quota window and exclusive use for the run.
+
+| Learner | Usage |
+| --- | --- |
+| A | Benchmark primary for 24 Lesson turns, the model-policy probe, and the post-idle turn |
+| B | Benchmark secondary for 12 Debrief turns and 12 ungraded Drill turns in its own Debrief session |
+| C | Acceptance primary for the 24 scripted cases and their shared session state |
+| D | Acceptance secondary for isolation probes. B can serve this role after the benchmark finishes. |
+
+Load `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `PREVIEW_PRIMARY_EMAIL`, `PREVIEW_PRIMARY_PASSWORD`, `PREVIEW_SECONDARY_EMAIL`, and `PREVIEW_SECONDARY_PASSWORD` from the authorized Staging secret store. The password pairs let the scripts refresh WorkOS access during the run. Clear inherited `PREVIEW_*_AUTH_HEADER` and `PREVIEW_*_BEARER_TOKEN` values when using password pairs because static auth takes precedence. Load `VERCEL_PROTECTION_BYPASS` where deployment protection requires it.
+
+With A and B loaded as primary and secondary, run the benchmark.
+
+```sh
+pnpm exec tsx scripts/verify-preview-benchmark.ts \
+  --base-url "${APP_ORIGIN:?Set the configured Staging origin}" \
+  --lesson-id topic-1-3-lesson-3 --topic-test-form-id tt-1-3-end \
+  --out-json /tmp/introspect-preview-benchmark.json \
+  --out-md /tmp/introspect-preview-benchmark.md
+```
+
+After the benchmark finishes, load C and D (or B) as primary and secondary in a separate invocation and run acceptance. Keep other requests off the target during the benchmark's idle period.
+
+```sh
+pnpm exec tsx scripts/verify-preview-acceptance.ts \
+  --base-url "${APP_ORIGIN:?Set the configured Staging origin}" \
+  --lesson-id topic-1-3-lesson-3 --topic-test-form-id tt-1-3-end --mock-form-id mock-exam-1 \
+  --out-json /tmp/introspect-preview-acceptance.json \
+  --out-md /tmp/introspect-preview-acceptance.md
+```
+
+Each script issues Tutor requests sequentially and paces live request starts per identity. The server applies its 30-turn and 250,000-completion-token rolling caps and shared daily and monthly spend caps. A quota rejection or incomplete stream in the benchmark fails the gate. Live idle wake uses at least 305 seconds. Keep test adapters disabled on the deployment and retain the redacted reports with the release evidence.

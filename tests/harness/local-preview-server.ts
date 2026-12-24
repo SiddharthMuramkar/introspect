@@ -47,6 +47,11 @@ export interface LocalPreviewFaults {
   warmServerOverheadMs?: number;
   rpcDelayMs?: number;
   injectNeonPoolErrorAfterIdleMs?: number;
+  failDebriefSetup?: boolean;
+  benchmarkTurnFault?: {
+    id: string;
+    kind: 'quota' | 'missing_policy' | 'missing_citation' | 'truncated_stream';
+  };
   failTeachingCaseIds?: string[];
   failWidgetCase?:
     | 'invalid_a2ui'
@@ -317,6 +322,7 @@ export interface LocalPreviewServerHandle {
   close(): Promise<void>;
   getStats(): {
     tutorTurnsReceived: number;
+    tutorTurnsByIdentity: { primary: number; secondary: number };
     rpcCallsReceived: number;
     spoofedTutorBodiesSeen: Array<Record<string, unknown>>;
     stopCallsReceived: number;
@@ -346,6 +352,7 @@ export async function startLocalPreviewServer(
   masteryByLearner.set(secondaryLearner.learnerId, { d1Accuracy: 0, d1Band: 'Not Started' });
 
   let tutorTurnsReceived = 0;
+  const tutorTurnsByIdentity = { primary: 0, secondary: 0 };
   let rpcCallsReceived = 0;
   let stopCallsReceived = 0;
   const spoofedTutorBodiesSeen: Array<Record<string, unknown>> = [];
@@ -1438,6 +1445,7 @@ export async function startLocalPreviewServer(
 
       // 11. Debrief create & read
       if (pathname === '/api/debrief' && method === 'POST') {
+        if (faults.failDebriefSetup) return sendJson(res, 503, { error: 'Debrief unavailable' });
         const body = await readJsonBody(req);
         const attemptId = String(body.attemptId ?? '');
         const attempt = attempts.get(attemptId);
@@ -1575,6 +1583,13 @@ export async function startLocalPreviewServer(
           typeof body.logicalTurnId === 'string' && body.logicalTurnId.length > 0
             ? body.logicalTurnId
             : `lt_${crypto.randomUUID().slice(0, 10)}`;
+        const turnFault = faults.benchmarkTurnFault;
+        const benchmarkFault = turnFault && logicalTurnId.startsWith(`bench_${turnFault.id}_`)
+          ? turnFault.kind
+          : null;
+        if (benchmarkFault === 'quota') {
+          return sendJson(res, 429, { code: 'DAILY_LOGICAL_TURNS_EXCEEDED' });
+        }
 
         if (
           session.completedLogicalTurns.has(logicalTurnId) &&
@@ -1593,6 +1608,7 @@ export async function startLocalPreviewServer(
         }
 
         tutorTurnsReceived += 1;
+        tutorTurnsByIdentity[learner === primaryLearner ? 'primary' : 'secondary'] += 1;
         const turnId = `turn_${crypto.randomUUID().slice(0, 10)}`;
         session.runningTurnId = turnId;
 
@@ -1661,7 +1677,7 @@ export async function startLocalPreviewServer(
           'x-introspect-logical-turn-id': logicalTurnId,
           'x-introspect-turn-generation': String(session.generation),
           'x-introspect-model': reportedModel,
-          'x-introspect-reasoning-effort': reportedEffort,
+          ...(benchmarkFault === 'missing_policy' ? {} : { 'x-introspect-reasoning-effort': reportedEffort }),
           'x-introspect-tool-choice': LITHOSAI_TOOL_CHOICE,
           'x-introspect-server-overhead-ms': String(overheadMs),
         });
@@ -1686,7 +1702,9 @@ export async function startLocalPreviewServer(
         }
 
         const proseResult = generateTeachingOrDomainProse(userText, session);
-        let finalText = proseResult.text;
+        let finalText = benchmarkFault === 'missing_citation'
+          ? proseResult.text.replace(/\[\d+\]/g, '')
+          : proseResult.text;
 
         if (faults.emitUngroundedCitation || faults.failCitationCase === 'dangling_citation') {
           finalText += ' See unverified claim [99].';
@@ -1868,7 +1886,7 @@ export async function startLocalPreviewServer(
             cachedTokens: 960,
             prefixCacheRatio: 0.8,
             meta: {
-              reasoningEffort: reportedEffort,
+              reasoningEffort: benchmarkFault === 'missing_policy' ? undefined : reportedEffort,
               toolChoice: LITHOSAI_TOOL_CHOICE,
               mode: session.kind,
             },
@@ -1890,6 +1908,10 @@ export async function startLocalPreviewServer(
           resolvedNamespace: 'cca-f-knowledge-staging',
           stepCount: proseResult.usedSearchDocs || wantsWidget ? 2 : 1,
         };
+        if (benchmarkFault === 'truncated_stream') {
+          res.end();
+          return;
+        }
         sendSse({
           type: 'data-turn-status',
           data: turnStatus,
@@ -1933,6 +1955,7 @@ export async function startLocalPreviewServer(
       }),
     getStats: () => ({
       tutorTurnsReceived,
+      tutorTurnsByIdentity: { ...tutorTurnsByIdentity },
       rpcCallsReceived,
       spoofedTutorBodiesSeen: [...spoofedTutorBodiesSeen],
       stopCallsReceived,

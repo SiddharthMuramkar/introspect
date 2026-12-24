@@ -30,6 +30,7 @@ import type {
   WidgetKind,
 } from '../../src/lib/contracts';
 import { auditTutorProseCitations } from '../../src/lib/lesson/citations';
+import { DEFAULT_TUTOR_QUOTA_CONFIG } from '../../src/lib/limits/quotas';
 import { isApprovedCitationUrl } from '../../src/lib/pinecone/corpus-manifest';
 
 // ============================================================================
@@ -162,6 +163,35 @@ export function loadDotEnvDefaults(cwd: string = process.cwd()): void {
 
 export function sleepMs(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
+}
+
+export function isLoopbackPreviewUrl(baseUrl: string): boolean {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(baseUrl).hostname);
+}
+
+export class TutorStartPacer {
+  private readonly starts: number[] = [];
+
+  constructor(
+    private readonly now: () => number = () => performance.now(),
+    private readonly sleep: (ms: number) => Promise<void> = sleepMs
+  ) {}
+
+  async waitForStart(): Promise<void> {
+    const { maxStartsPerMinute, startsWindowMs } = DEFAULT_TUTOR_QUOTA_CONFIG;
+    const windowMs = startsWindowMs + 1_000;
+    while (true) {
+      const now = this.now();
+      while (this.starts.length > 0 && now - this.starts[0] >= windowMs) {
+        this.starts.shift();
+      }
+      if (this.starts.length < maxStartsPerMinute) {
+        this.starts.push(now);
+        return;
+      }
+      await this.sleep(this.starts[0] + windowMs - now);
+    }
+  }
 }
 
 // ============================================================================
@@ -677,6 +707,25 @@ export interface ParsedTutorTurnResult {
   neonPoolErrors: string[];
   aborted: boolean;
   chunksReceived: number;
+  streamFinished: boolean;
+}
+
+export function hasLockedTutorPolicy(turn: ParsedTutorTurnResult): boolean {
+  return (
+    turn.observedModelId === LITHOSAI_MODEL_ID &&
+    turn.observedReasoningEffort === LITHOSAI_REASONING_EFFORT &&
+    turn.observedToolChoice === LITHOSAI_TOOL_CHOICE
+  );
+}
+
+export function isCompletedTutorStream(turn: ParsedTutorTurnResult): boolean {
+  return (
+    turn.httpStatus === 200 &&
+    !turn.aborted &&
+    turn.streamFinished &&
+    turn.turnStatusParts.at(-1)?.status === 'completed' &&
+    turn.streamErrors.length === 0
+  );
 }
 
 export interface PreviewHttpClientOptions {
@@ -694,10 +743,15 @@ export class PreviewHttpClient {
   private readonly auth: AuthProvider | null;
   private readonly bypassToken?: string;
   private readonly defaultTimeoutMs: number;
+  private readonly tutorStartPacer: TutorStartPacer | null;
 
   constructor(options: PreviewHttpClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, '');
     this.origin = new URL(this.baseUrl).origin;
+    this.tutorStartPacer = isLoopbackPreviewUrl(this.baseUrl) ? null : new TutorStartPacer();
+    if (this.tutorStartPacer && !this.origin.startsWith('https://')) {
+      throw new Error('Live Preview harness targets require HTTPS.');
+    }
     this.auth = options.auth;
     this.scrubber = options.scrubber;
     this.bypassToken = options.bypassToken?.trim() || undefined;
@@ -707,12 +761,17 @@ export class PreviewHttpClient {
 
   async rawFetch(
     pathname: string,
-    init: RequestInit & { authenticated?: boolean; timeoutMs?: number } = {}
+    init: RequestInit & {
+      authenticated?: boolean;
+      timeoutMs?: number;
+      onRequestStart?: () => void;
+    } = {}
   ): Promise<Response> {
     const {
       authenticated = true,
       headers: extraHeaders,
       timeoutMs = this.defaultTimeoutMs,
+      onRequestStart,
       ...rest
     } = init;
     const url = `${this.baseUrl}${pathname.startsWith('/') ? pathname : `/${pathname}`}`;
@@ -739,10 +798,14 @@ export class PreviewHttpClient {
         }
       }
 
+      if (method === 'POST' && pathname === '/api/tutor') {
+        await this.tutorStartPacer?.waitForStart();
+      }
       const timeoutSignal = AbortSignal.timeout(timeoutMs);
       const signal = rest.signal
         ? AbortSignal.any([rest.signal, timeoutSignal])
         : timeoutSignal;
+      onRequestStart?.();
       return fetch(url, { ...rest, method, headers, signal });
     };
 
@@ -988,7 +1051,7 @@ export class PreviewHttpClient {
       onHeaders?: (info: { turnId: string | null; logicalTurnId: string | null; status: number }) => void;
     }
   ): Promise<ParsedTutorTurnResult> {
-    const t0 = performance.now();
+    let t0 = performance.now();
     const timeoutMs = options?.timeoutMs ?? 135_000;
     const knownSurfaces = options?.knownCreateSurfaceById ?? new Map<string, Record<string, unknown>>();
 
@@ -1016,6 +1079,9 @@ export class PreviewHttpClient {
         method: 'POST',
         authenticated: true,
         timeoutMs,
+        onRequestStart: () => {
+          t0 = performance.now();
+        },
         signal: options?.abortController?.signal,
         headers: {
           'content-type': 'application/json',
@@ -1068,6 +1134,7 @@ export class PreviewHttpClient {
         neonPoolErrors: detectNeonPoolErrorStrings(streamErrors),
         aborted: isAbort,
         chunksReceived: 0,
+        streamFinished: false,
       };
     }
 
@@ -1150,6 +1217,7 @@ export class PreviewHttpClient {
         neonPoolErrors: detectNeonPoolErrorStrings([scrubbed, ...streamErrors]),
         aborted: false,
         chunksReceived: 0,
+        streamFinished: false,
       };
     }
 
@@ -1196,6 +1264,7 @@ export class PreviewHttpClient {
         neonPoolErrors: [],
         aborted: false,
         chunksReceived: 0,
+        streamFinished: false,
       };
     }
 
@@ -1315,22 +1384,11 @@ export class PreviewHttpClient {
     };
 
     try {
-      while (!streamDone) {
-        let idleTimer: ReturnType<typeof setTimeout> | null = null;
-        const nextChunk = await Promise.race([
-          reader.read(),
-          new Promise<never>((_, reject) => {
-            idleTimer = setTimeout(
-              () => reject(new Error('SSE stream chunk idle timeout (45s)')),
-              45_000
-            );
-          }),
-        ]).finally(() => {
-          if (idleTimer) clearTimeout(idleTimer);
-        });
-
-        const { done, value } = nextChunk;
+      // Read through EOF so the server can settle the reservation before the next start.
+      while (true) {
+        const { done, value } = await reader.read();
         if (done) break;
+        if (streamDone) continue;
         if (ttftMs === null && value && value.byteLength > 0) {
           ttftMs = Math.round((performance.now() - t0) * 10) / 10;
         }
@@ -1443,7 +1501,26 @@ export class PreviewHttpClient {
       neonPoolErrors: detectNeonPoolErrorStrings(streamErrors),
       aborted,
       chunksReceived,
+      streamFinished: streamDone,
     };
+  }
+}
+
+export async function requireDistinctLearners(
+  primaryLearnerId: unknown,
+  secondaryClient: PreviewHttpClient
+): Promise<void> {
+  const secondaryHome = await secondaryClient.getCourseHome();
+  const secondaryLearnerId = secondaryHome.data?.learnerId;
+  if (
+    typeof primaryLearnerId !== 'string' ||
+    !primaryLearnerId ||
+    !secondaryHome.ok ||
+    typeof secondaryLearnerId !== 'string' ||
+    !secondaryLearnerId ||
+    primaryLearnerId === secondaryLearnerId
+  ) {
+    throw new Error('Harness credentials must authenticate as two distinct WorkOS learners.');
   }
 }
 
@@ -1483,7 +1560,7 @@ export async function verifyTestAdaptersDisabled(
     };
   }
 
-  if (options?.allowLocalDev) {
+  if (options?.allowLocalDev && isLoopbackPreviewUrl(client.baseUrl)) {
     return {
       passed: true,
       summary: `POST /api/tutor/test-adapter returned HTTP ${res.status} (permitted via --allow-local-dev)`,
@@ -1596,27 +1673,12 @@ export async function verifyZeroModelAdjusters(
   });
 
   if (spoofTurn.httpStatus === 200) {
-    if (spoofTurn.observedModelId && spoofTurn.observedModelId !== LITHOSAI_MODEL_ID) {
-      failures.push(
-        `Spoofed POST /api/tutor honored non-Base model "${spoofTurn.observedModelId}" (expected "${LITHOSAI_MODEL_ID}")`
-      );
+    const policy = `model=${spoofTurn.observedModelId ?? 'missing'}, effort=${spoofTurn.observedReasoningEffort ?? 'missing'}, tool_choice=${spoofTurn.observedToolChoice ?? 'missing'}`;
+    if (hasLockedTutorPolicy(spoofTurn)) {
+      details.push(`Spoofed POST /api/tutor stripped overrides (HTTP 200, ${policy})`);
+    } else {
+      failures.push(`Spoofed POST /api/tutor did not verify the locked policy (${policy})`);
     }
-    if (
-      spoofTurn.observedReasoningEffort &&
-      spoofTurn.observedReasoningEffort !== LITHOSAI_REASONING_EFFORT
-    ) {
-      failures.push(
-        `Spoofed POST /api/tutor honored effort "${spoofTurn.observedReasoningEffort}" (expected "${LITHOSAI_REASONING_EFFORT}")`
-      );
-    }
-    if (spoofTurn.observedToolChoice && spoofTurn.observedToolChoice !== LITHOSAI_TOOL_CHOICE) {
-      failures.push(
-        `Spoofed POST /api/tutor honored tool_choice "${spoofTurn.observedToolChoice}" (expected "${LITHOSAI_TOOL_CHOICE}")`
-      );
-    }
-    details.push(
-      `Spoofed POST /api/tutor stripped overrides (HTTP 200, model=${spoofTurn.observedModelId ?? LITHOSAI_MODEL_ID}, effort=${spoofTurn.observedReasoningEffort ?? LITHOSAI_REASONING_EFFORT}, tool_choice=${spoofTurn.observedToolChoice ?? LITHOSAI_TOOL_CHOICE})`
-    );
   } else if (spoofTurn.httpStatus === 400) {
     details.push('Spoofed POST /api/tutor rejected with HTTP 400');
   } else {

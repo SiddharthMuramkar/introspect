@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { TutorStartPacer } from '../../scripts/lib/preview-harness';
 import {
   BENCHMARK_THRESHOLDS,
   formatBenchmarkHelp,
@@ -61,6 +62,8 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
       debrief: 12,
       drill: 12,
     });
+    expect(server.getStats().tutorTurnsByIdentity).toEqual({ primary: 26, secondary: 24 });
+    expect(outcome.report.gates.completedTurns).toMatchObject({ value: 48, passed: true });
 
     // Verify all required gates pass
     expect(outcome.report.gates.testAdaptersDisabled.passed).toBe(true);
@@ -113,6 +116,66 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     expect(mdRaw).not.toContain(SECONDARY_BEARER_TOKEN);
     expect(mdRaw).toContain('48-Turn LithosAI Base `max` Benchmark');
     expect(mdRaw).toContain('PASS');
+  });
+
+  it('rejects duplicate learner credentials before any workload', async () => {
+    const server = await startLocalPreviewServer();
+    servers.push(server);
+    await expect(runPreviewBenchmark({
+      baseUrl: server.baseUrl,
+      primaryAuthHeader: `Authorization: Bearer ${PRIMARY_BEARER_TOKEN}`,
+      secondaryAuthHeader: PRIMARY_COOKIE_HEADER,
+    })).rejects.toThrow('two distinct WorkOS learners');
+    expect(server.getStats().tutorTurnsReceived).toBe(0);
+  });
+
+  it('stops when Debrief cannot start instead of substituting a Lesson', async () => {
+    const server = await startLocalPreviewServer({ failDebriefSetup: true });
+    servers.push(server);
+    await expect(runPreviewBenchmark({
+      baseUrl: server.baseUrl,
+      primaryAuthHeader: `Authorization: Bearer ${PRIMARY_BEARER_TOKEN}`,
+      secondaryAuthHeader: `Authorization: Bearer ${SECONDARY_BEARER_TOKEN}`,
+    })).rejects.toThrow('Debrief setup failed');
+    expect(server.getStats().tutorTurnsReceived).toBe(0);
+  });
+
+  it.each([
+    ['quota', 'completedTurns'],
+    ['missing_policy', 'zeroModelAdjusters'],
+    ['missing_citation', 'groundedCitationRate'],
+    ['truncated_stream', 'completedTurns'],
+  ] as const)('fails the benchmark on %s in a non-representative turn', async (kind, gate) => {
+    const server = await startLocalPreviewServer({
+      benchmarkTurnFault: { id: 'lesson-05', kind },
+    });
+    servers.push(server);
+    const outcome = await runPreviewBenchmark({
+      baseUrl: server.baseUrl,
+      primaryAuthHeader: `Authorization: Bearer ${PRIMARY_BEARER_TOKEN}`,
+      idleWakeSeconds: 0,
+    });
+    expect(outcome.report.gates[gate].passed).toBe(false);
+    expect(outcome.exitCode).toBe(1);
+  });
+
+  it('paces the sixth start in a rolling minute without blocking a different learner', async () => {
+    let now = 100;
+    const waits: number[] = [];
+    const sleep = async (ms: number) => {
+      waits.push(ms);
+      now += ms;
+    };
+    const primary = new TutorStartPacer(() => now, sleep);
+    const secondary = new TutorStartPacer(() => now, sleep);
+    for (let i = 0; i < 5; i += 1) {
+      await primary.waitForStart();
+      now += 1_000;
+    }
+    await secondary.waitForStart();
+    expect(waits).toEqual([]);
+    await primary.waitForStart();
+    expect(waits).toEqual([56_000]);
   });
 
   it('supports signed WorkOS cookie auth headers and scrubs cookie values and stream error secrets from reports', async () => {
