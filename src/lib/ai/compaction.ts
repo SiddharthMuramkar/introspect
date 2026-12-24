@@ -30,6 +30,10 @@ const FORBIDDEN_REASONING_KEYS = new Set([
 ]);
 const RECENT_DYNAMIC_CITATIONS = 24;
 
+const FINAL_REPLY_CITATION_GUIDANCE = `- In the final learner-visible reply, place verified [n] handles beside the claims they support whenever relevant official evidence is available.
+- Include handles in the reply even when a tool result or widget already contains citations.
+- If no relevant verified evidence is available, explain that limitation.`;
+
 export function stripSecretsAndReasoningDeep<T>(
   value: T,
   knownSecretLiterals: readonly string[] = []
@@ -227,6 +231,7 @@ ${widgetAssetsOutline}
 
 ## Strict Grounding, Citation & Honesty Rules
 - Cite ONLY server-verified official source handles in bracket form like [1], [2]. Every technical claim about Claude Agent SDK hooks, Claude Code, MCP, Anthropic APIs, or CCA-F exam scope MUST cite a loaded [n] handle.
+${FINAL_REPLY_CITATION_GUIDANCE}
 - NEVER write raw external URLs (no http:// or https:// links) in your prose. The UI renders [n] handles as verified clickable citations.
 - Call search_docs whenever the learner asks about an exact CLI flag, SDK symbol, config key, or rule absent from the loaded sources below.
 - If a claim, flag, or API cannot be verified in loaded sources or search_docs results, state honestly that it cannot be verified in official CCA-F documentation—NEVER guess or fabricate flags, symbols, or URLs.
@@ -732,6 +737,7 @@ ${mockLazyLoaderSection}
 ## Strict Grounding, Citation & Pinned Revision Rules
 - ALWAYS unpack the learner's mistakes using the EXACT pinned stems, options, and per-option rationales from this attempt below—even if a newer Course release exists.
 - Cite ONLY server-verified official source handles in bracket form like [1], [2]. Every technical claim about Claude Agent SDK hooks, Claude Code, MCP, Anthropic APIs, or CCA-F scope MUST cite a loaded [n] handle.
+${FINAL_REPLY_CITATION_GUIDANCE}
 - NEVER write raw external URLs (no http:// or https:// links) in your prose. The UI renders [n] handles as verified clickable citations.
 - Call search_docs whenever the learner asks about an exact CLI flag, SDK symbol, config key, or rule absent from the loaded sources below.
 - If a claim, flag, or API cannot be verified in loaded sources or search_docs results, state honestly that it cannot be verified—NEVER guess or fabricate flags, symbols, or URLs.
