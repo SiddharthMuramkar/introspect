@@ -240,7 +240,7 @@ function extractDistinctiveSecretLiterals(raw: string): string[] {
 
 export function registerTurnSecrets(
   state: SseRedactionState,
-  secrets: { rationale?: string; perOptionRationales?: Record<string, string> }
+  secrets: { rationale?: string; perOptionRationales?: Record<string, unknown> }
 ): void {
   if (secrets.rationale) {
     for (const lit of extractDistinctiveSecretLiterals(secrets.rationale)) {
@@ -319,6 +319,18 @@ export function sanitizeSseChunkForClient(
     const isConceptCheck =
       CONCEPT_CHECK_TOOL_NAMES.has(toolName) ||
       (toolCallId && state.suppressedInputToolCallIds.has(toolCallId));
+    if (isConceptCheck && raw.input !== null && typeof raw.input === 'object') {
+      // Rejected calls never reach the tool's execute function, so catch any
+      // rationale literals here before the model can echo them in fallback prose.
+      const { rationale, perOptionRationales } = raw.input as Record<string, unknown>;
+      registerTurnSecrets(state, {
+        rationale: typeof rationale === 'string' ? rationale : undefined,
+        perOptionRationales:
+          perOptionRationales !== null && typeof perOptionRationales === 'object' && !Array.isArray(perOptionRationales)
+            ? perOptionRationales as Record<string, unknown>
+            : undefined,
+      });
+    }
     return {
       ...raw,
       input: redactSecretsDeep(raw.input, {

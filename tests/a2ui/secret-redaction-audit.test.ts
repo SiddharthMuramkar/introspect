@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createSseRedactionState, sanitizeSseChunkForClient } from '@/lib/a2ui/redaction';
 import { closeDbPools, dbQuery } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
@@ -122,6 +123,39 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
     process.env.DATABASE_URL_UNPOOLED = prevEnv.DATABASE_URL_UNPOOLED;
     process.env.APP_ORIGIN = prevEnv.APP_ORIGIN;
     await db.drop();
+  });
+
+  it('scrubs echoed rationales from fallback prose after an unoffered ConceptCheck call', () => {
+    const state = createSseRedactionState();
+    const unoffered = sanitizeSseChunkForClient({
+      type: 'tool-input-error',
+      toolCallId: 'call_unoffered_concept',
+      toolName: 'open_concept_check',
+      dynamic: true,
+      input: {
+        prompt: 'Which hook runs before tool execution?',
+        options: [{ id: 'a', label: 'PreToolUse' }, { id: 'b', label: 'PostToolUse' }],
+        answerKey: 'a',
+        rationale: 'UNOFFERED_DRILL_RATIONALE_SENTINEL',
+        perOptionRationales: { a: 'UNOFFERED_DRILL_OPTION_SENTINEL' },
+      },
+      errorText: 'Tool was not offered.',
+    }, state);
+    expect(unoffered).toMatchObject({
+      type: 'tool-input-error',
+      errorText: 'Invalid ConceptCheck parameters (details redacted server-side).',
+    });
+    expect(JSON.stringify(unoffered)).not.toContain('UNOFFERED_DRILL_');
+
+    const fallback = sanitizeSseChunkForClient({
+      type: 'text-delta',
+      id: 'fallback_prose',
+      delta: 'Try the exercise. UNOFFERED_DRILL_RATIONALE_SENTINEL or UNOFFERED_DRILL_OPTION_SENTINEL.',
+    }, state);
+    expect(fallback).toMatchObject({
+      type: 'text-delta',
+      delta: 'Try the exercise. [redacted] or [redacted].',
+    });
   });
 
   it('scrubs ALL secret keys & rationales from live SSE streams, valid ConceptCheck calls, malformed tool-input errors, GET /api/lesson/session replay, and persisted messages.message_text', async () => {
@@ -360,7 +394,10 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
             choices: [
               {
                 index: 0,
-                delta: { role: 'assistant', content: 'Let us discuss PreToolUse hooks in chat.' },
+                delta: {
+                  role: 'assistant',
+                  content: 'Let us discuss PreToolUse hooks in chat. SECRET_MALFORMED_RATIONALE_55123',
+                },
                 finish_reason: null,
               },
             ],
