@@ -76,7 +76,7 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     expect(outcome.report.gates.secretLeakCount.value).toBe(0);
     expect(outcome.report.gates.groundedCitationRate.value).toBe(1);
     expect(outcome.report.gates.warmServerOverheadP95Ms.value).toBeLessThanOrEqual(250);
-    expect(outcome.report.gates.deterministicRpcP95Ms.value).toBeLessThanOrEqual(200);
+    expect(outcome.report.gates.deterministicRpcP95Ms).toMatchObject({ value: 5, passed: true });
     expect(outcome.report.gates.neonPoolErrorCount.value).toBe(0);
 
     // Representative sanitized outbound policy metadata across all 3 modes
@@ -286,7 +286,7 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
 
   it('fails gate cleanly when deterministic RPC p95 exceeds 200ms', async () => {
     const server = await startLocalPreviewServer({
-      rpcDelayMs: 225,
+      reportedRpcMs: 225,
     });
     servers.push(server);
 
@@ -299,7 +299,7 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     expect(outcome.exitCode).toBe(1);
     expect(outcome.report.passed).toBe(false);
     expect(outcome.report.gates.deterministicRpcP95Ms.passed).toBe(false);
-    expect(outcome.report.gates.deterministicRpcP95Ms.value).toBeGreaterThan(200);
+    expect(outcome.report.gates.deterministicRpcP95Ms.value).toBe(225);
   });
 
   it('fails gate immediately when POST /api/tutor/test-adapter unexpectedly returns 200 (unless allowLocalDev is set)', async () => {

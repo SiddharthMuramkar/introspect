@@ -45,7 +45,7 @@ export interface LocalPreviewFaults {
   emitInvalidA2uiPayload?: boolean;
   emitSecretContainingStreamError?: boolean;
   warmServerOverheadMs?: number;
-  rpcDelayMs?: number;
+  reportedRpcMs?: number;
   injectNeonPoolErrorAfterIdleMs?: number;
   failDebriefSetup?: boolean;
   benchmarkTurnFault?: {
@@ -1081,10 +1081,7 @@ export async function startLocalPreviewServer(
             attemptId: activeAttempt.attemptId,
           });
         }
-        const rpcStart = performance.now();
-        if (faults.rpcDelayMs && faults.rpcDelayMs > 0) {
-          await sleep(faults.rpcDelayMs);
-        }
+        const rpcMs = faults.reportedRpcMs ?? 5;
 
         const body = (await readJsonBody(req)) as unknown as RpcRequest;
         const session = sessions.get(body.sessionId);
@@ -1125,7 +1122,7 @@ export async function startLocalPreviewServer(
           return sendJson(res, 200, {
             ...existingSub.response,
             idempotentReplay: true,
-            rpcMs: Math.round(performance.now() - rpcStart),
+            rpcMs,
           });
         }
 
@@ -1227,7 +1224,6 @@ export async function startLocalPreviewServer(
           createSurfaceMessage: nextMsg,
         };
 
-        const rpcMs = Math.round(performance.now() - rpcStart);
         const rpcResponse: RpcResponse = {
           ok: true,
           idempotentReplay: false,
