@@ -27,6 +27,7 @@ const WORKFLOW_PATH = path.resolve(process.cwd(), '.github/workflows/content-qa.
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
 
 interface WorkflowStep {
+  id?: string;
   name?: string;
   uses?: string;
   if?: string;
@@ -49,6 +50,7 @@ interface WorkflowDoc {
   name: string;
   on: {
     pull_request?: Record<string, unknown>;
+    push?: { branches?: string[] };
     workflow_dispatch?: {
       inputs?: Record<string, Record<string, unknown>>;
     };
@@ -59,19 +61,23 @@ interface WorkflowDoc {
 
 describe('Content QA security boundary, safe-aggregate-only output & private prerequisite fail-closed gates', () => {
   describe('.github/workflows/content-qa.yml security & pinning invariants', () => {
-    it('enforces a 100% secret-free pull_request job and gates private graded-content QA behind workflow_dispatch + protected staging environment', async () => {
+    it('keeps PR QA secret-free and pins protected private QA to immutable commits', async () => {
       const rawYaml = await fs.readFile(WORKFLOW_PATH, 'utf8');
       const doc = parseYaml(rawYaml) as WorkflowDoc;
 
       expect(doc.permissions).toEqual({ contents: 'read' });
+      expect(doc.on.push?.branches).toEqual(['staging']);
 
-      // Explicit workflow_dispatch inputs for public_ref & private_ref
-      expect(doc.on.workflow_dispatch?.inputs?.public_ref).toBeDefined();
-      expect(doc.on.workflow_dispatch?.inputs?.private_ref).toBeDefined();
+      for (const name of ['public_ref', 'private_ref']) {
+        const input = doc.on.workflow_dispatch?.inputs?.[name];
+        expect(input?.required).toBe(true);
+        expect(input?.default).toBeUndefined();
+      }
 
       // 1. Public pull_request job MUST be 100% secret-free and NEVER touch introspect-content
       const publicJob = doc.jobs['content-qa-public'];
       expect(publicJob, 'Expected job "content-qa-public" in content-qa.yml').toBeDefined();
+      expect(publicJob.if).toBe("github.event_name == 'pull_request'");
 
       const publicJobSerialized = JSON.stringify(publicJob);
       expect(publicJobSerialized).not.toMatch(/secrets\./i);
@@ -112,10 +118,17 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
         }
       }
 
-      // 2. Private graded-content QA job MUST run ONLY on workflow_dispatch behind environment: staging
+      // 2. Private QA authenticates only inside the protected staging environment.
       const privateJob = doc.jobs['content-qa-private'];
       expect(privateJob, 'Expected job "content-qa-private" in content-qa.yml').toBeDefined();
-      expect(privateJob.if).toMatch(/github\.event_name\s*==\s*'workflow_dispatch'/);
+      expect(privateJob.if).toContain(
+        "github.event_name == 'push' && github.ref == 'refs/heads/staging'"
+      );
+      expect(privateJob.if).toContain("github.event_name == 'workflow_dispatch'");
+      expect(privateJob.if).toContain(
+        "github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'"
+      );
+      expect(privateJob.if).not.toContain('pull_request');
       const envName =
         typeof privateJob.environment === 'string'
           ? privateJob.environment
@@ -128,24 +141,57 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
       const privNodeStep = privateJob.steps.find((s) => s.uses?.startsWith('actions/setup-node@'));
       expect(String(privNodeStep?.with?.['node-version'])).toBe('26.15.0');
 
-      // Trusted validator checked out separately from public_ref data checkout
+      // The refs guard runs before there is any checkout or access to the deploy key.
+      const dataRefs = privateJob.steps[0];
+      expect(dataRefs.id).toBe('data-refs');
+      expect(dataRefs.env?.PUBLIC_SHA).toBe(
+        "${{ github.event_name == 'push' && github.sha || inputs.public_ref }}"
+      );
+      expect(dataRefs.env?.PRIVATE_SHA).toBe(
+        "${{ github.event_name == 'push' && vars.STAGING_CONTENT_RC_SHA || inputs.private_ref }}"
+      );
+      expect(dataRefs.run).toBeTruthy();
+      const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-ci-data-refs-'));
+      try {
+        const outputPath = path.join(tmpDir, 'outputs');
+        const publicSha = 'a'.repeat(40);
+        const privateSha = 'b'.repeat(40);
+        const guardEnv = { ...process.env, GITHUB_OUTPUT: outputPath };
+        for (const [publicRef, privateRef] of [
+          ['main', privateSha],
+          [publicSha, ''],
+          [publicSha, 'abc123'],
+        ]) {
+          await expect(
+            execFileAsync('bash', ['-c', dataRefs.run!], {
+              env: { ...guardEnv, PUBLIC_SHA: publicRef, PRIVATE_SHA: privateRef },
+            })
+          ).rejects.toMatchObject({ code: 1 });
+        }
+        await execFileAsync('bash', ['-c', dataRefs.run!], {
+          env: { ...guardEnv, PUBLIC_SHA: publicSha, PRIVATE_SHA: privateSha },
+        });
+        expect(await fs.readFile(outputPath, 'utf8')).toBe(
+          `public_sha=${publicSha}\nprivate_sha=${privateSha}\n`
+        );
+      } finally {
+        await fs.rm(tmpDir, { recursive: true, force: true });
+      }
+
+      // Trusted validator code is pinned to the workflow commit. Other checkouts are data.
       const checkoutSteps = privateJob.steps.filter((s) => s.uses?.startsWith('actions/checkout@'));
       expect(checkoutSteps.length).toBeGreaterThanOrEqual(3);
-      // Validator checkout uses trusted ref (no inputs.public_ref)
       const validatorCheckout = checkoutSteps[0];
-      expect(String(validatorCheckout.with?.ref ?? '')).not.toContain('inputs.public_ref');
-      // Public content data checkout uses inputs.public_ref into a separate data path with sparse-checkout
-      const publicDataCheckout = checkoutSteps.find(
-        (s) => String(s.with?.ref ?? '').includes('inputs.public_ref')
-      );
-      expect(publicDataCheckout).toBeDefined();
-      expect(String(publicDataCheckout?.with?.path ?? '')).toBeTruthy();
-      // Private content checkout uses introspect-content + inputs.private_ref + CONTENT_DEPLOY_KEY
+      expect(validatorCheckout.with?.ref).toBe('${{ github.sha }}');
+      const publicDataCheckout = checkoutSteps.find((s) => s.with?.path === 'content-public-data');
+      expect(publicDataCheckout?.with?.ref).toBe('${{ steps.data-refs.outputs.public_sha }}');
+      expect(String(publicDataCheckout?.with?.['sparse-checkout']).trim()).toBe('content');
       const privateContentCheckout = checkoutSteps.find(
         (s) => String(s.with?.repository ?? '') === 'SiddharthMuramkar/introspect-content'
       );
       expect(privateContentCheckout).toBeDefined();
-      expect(String(privateContentCheckout?.with?.ref ?? '')).toContain('inputs.private_ref');
+      expect(privateContentCheckout?.with?.ref).toBe('${{ steps.data-refs.outputs.private_sha }}');
+      expect(privateContentCheckout?.with?.['persist-credentials']).toBe(false);
       expect(String(privateContentCheckout?.with?.['ssh-key'] ?? '')).toContain(
         'secrets.CONTENT_DEPLOY_KEY'
       );
@@ -157,11 +203,10 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
         }
       }
 
-      // Fail-closed deploy key presence check + read-only git push --dry-run check
+      // Require the protected deploy key. The dedicated verifier owns the read-only push proof.
       const privateScripts = privateJob.steps.map((s) => s.run ?? '').join('\n');
       expect(privateScripts).toMatch(/CONTENT_DEPLOY_KEY/);
-      expect(privateScripts).toMatch(/git push --dry-run/);
-      expect(privateScripts).toMatch(/read only/i);
+      expect(privateScripts).not.toMatch(/git push/);
 
       // Fail-closed private prerequisite directory & sample fingerprints verification
       expect(privateScripts).toContain('topic-tests');

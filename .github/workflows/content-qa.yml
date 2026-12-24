@@ -9,18 +9,18 @@ on:
       - 'scripts/content-cli.ts'
       - 'tests/content-qa/**'
       - '.github/workflows/content-qa.yml'
+  push:
+    branches: [staging]
   workflow_dispatch:
     inputs:
       public_ref:
-        description: 'Trusted public repository ref containing content/ data to validate'
+        description: 'Full commit SHA of the approved public content'
         type: string
         required: true
-        default: 'main'
       private_ref:
-        description: 'Private introspect-content ref containing graded banks, approvals, and sample fingerprints'
+        description: 'Full commit SHA of the approved private graded content'
         type: string
         required: true
-        default: 'main'
 
 permissions:
   contents: read
@@ -31,6 +31,7 @@ jobs:
   # ============================================================================
   content-qa-public:
     name: Public Draft PR Content QA (Secret-Free)
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -117,10 +118,10 @@ jobs:
           retention-days: 14
 
   # ============================================================================
-  # 2. Private Graded-Content QA Lane (workflow_dispatch ONLY + staging env)
-  #    - Runs trusted validator code from workflow ref (never PR/content code!)
-  #    - Treats public_ref and private_ref strictly as immutable data inputs
-  #    - Verifies read-only deploy key & fails closed on missing prerequisites
+  # 2. Private Graded-Content QA Lane (trusted staging pushes and manual runs)
+  #    - Runs validator code from the exact reviewed workflow commit
+  #    - Treats each approved public and private commit strictly as data
+  #    - Fails closed on missing refs or deploy key; key proof runs separately
   #    - Emits ONLY --safe-aggregate-only metadata (zero stems/keys/rationales)
   #    - SECURITY PREREQUISITE: Before running this lane with live private
   #      credentials, remove any repository-level CONTENT_DEPLOY_KEY secret
@@ -130,17 +131,37 @@ jobs:
   # ============================================================================
   content-qa-private:
     name: Private Graded-Content QA (Protected Staging Environment)
-    if: github.event_name == 'workflow_dispatch'
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/staging') ||
+      (github.event_name == 'workflow_dispatch' &&
+        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'))
     runs-on: ubuntu-latest
     environment: staging
     permissions:
       contents: read
 
     steps:
-      - name: Checkout trusted validator codebase (workflow ref only)
+      - name: Resolve and validate immutable data commits
+        id: data-refs
+        env:
+          PUBLIC_SHA: ${{ github.event_name == 'push' && github.sha || inputs.public_ref }}
+          PRIVATE_SHA: ${{ github.event_name == 'push' && vars.STAGING_CONTENT_RC_SHA || inputs.private_ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${PUBLIC_SHA}" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::Public content must be an immutable 40-character commit SHA."
+            exit 1
+          fi
+          if [[ ! "${PRIVATE_SHA}" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::Private content must be an immutable 40-character commit SHA. Set the staging STAGING_CONTENT_RC_SHA variable for staging pushes."
+            exit 1
+          fi
+          printf 'public_sha=%s\nprivate_sha=%s\n' "${PUBLIC_SHA}" "${PRIVATE_SHA}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout trusted validator at workflow commit
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Setup pnpm (pinned)
@@ -157,10 +178,10 @@ jobs:
       - name: Install trusted validator dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
-      - name: Checkout approved public content data ref (data-only sparse checkout)
+      - name: Checkout approved public content commit (data-only sparse checkout)
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          ref: ${{ inputs.public_ref }}
+          ref: ${{ steps.data-refs.outputs.public_sha }}
           path: content-public-data
           sparse-checkout: |
             content
@@ -177,32 +198,14 @@ jobs:
           fi
           echo "Verified CONTENT_DEPLOY_KEY secret is configured."
 
-      - name: Checkout private graded-content repository (read-only data ref)
+      - name: Checkout private graded-content repository (data-only commit)
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: SiddharthMuramkar/introspect-content
-          ref: ${{ inputs.private_ref }}
+          ref: ${{ steps.data-refs.outputs.private_sha }}
           ssh-key: ${{ secrets.CONTENT_DEPLOY_KEY }}
           path: content-private
-          persist-credentials: true
-
-      - name: Verify CONTENT_DEPLOY_KEY is strictly read-only and purge credentials
-        working-directory: content-private
-        run: |
-          set +e
-          OUT="$(git push --dry-run origin HEAD:refs/heads/verify-readonly-content-qa 2>&1)"
-          RC=$?
-          set -e
-          rm -rf .git
-          if [ "${RC}" -eq 0 ]; then
-            echo "::error::CONTENT_DEPLOY_KEY unexpectedly permitted a dry-run push!"
-            exit 1
-          fi
-          if ! printf '%s' "${OUT}" | grep -qi "read only"; then
-            echo "::error::Expected GitHub read-only rejection message during deploy-key verification."
-            exit 1
-          fi
-          echo "Confirmed CONTENT_DEPLOY_KEY is strictly read-only and stripped .git credentials."
+          persist-credentials: false
 
       - name: Fail closed on missing private graded-content & fingerprint prerequisites
         id: verify-prereqs
