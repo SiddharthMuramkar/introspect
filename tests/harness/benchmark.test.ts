@@ -408,6 +408,39 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     expect(outcome.report.gates.neonPoolErrorCount.value).toBeGreaterThan(0);
   });
 
+  it('reports an idle-wake quota rejection despite healthy Neon and resumes', async () => {
+    const server = await startLocalPreviewServer({
+      benchmarkTurnFault: { id: 'idle-wake', kind: 'quota' },
+    });
+    servers.push(server);
+
+    const outcome = await runPreviewBenchmark({
+      baseUrl: server.baseUrl,
+      primaryAuthHeader: `Authorization: Bearer ${PRIMARY_BEARER_TOKEN}`,
+      secondaryAuthHeader: `Authorization: Bearer ${SECONDARY_BEARER_TOKEN}`,
+      idleWakeSeconds: 0.01,
+    });
+
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.report.gates.completedTurns).toMatchObject({ value: 48, passed: true });
+    expect(outcome.report.idleWakeTrial).toMatchObject({
+      healthStatus: 200,
+      healthDbOk: true,
+      lessonResumeStatus: 200,
+      debriefResumeStatus: 200,
+      postWakeTurnStatus: 429,
+      postWakeTurnQuotaRejection: {
+        reason: 'DAILY_LOGICAL_TURNS_EXCEEDED',
+        retryAfterSeconds: 3600,
+      },
+      neonPoolErrors: [],
+      passed: false,
+    });
+    expect(outcome.markdown).toContain('DAILY_LOGICAL_TURNS_EXCEEDED');
+    expect(outcome.markdown).not.toContain('fixture response detail');
+    expect(JSON.stringify(outcome.report)).not.toContain('fixture response detail');
+  });
+
   it('parses CLI flags and formats --help cleanly', () => {
     expect(parseBenchmarkCliArgs(['--help'])).toEqual({ help: true });
     expect(formatBenchmarkHelp()).toContain('--idle-wake-seconds');

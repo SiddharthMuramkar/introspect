@@ -1580,11 +1580,18 @@ export async function startLocalPreviewServer(
             ? body.logicalTurnId
             : `lt_${crypto.randomUUID().slice(0, 10)}`;
         const turnFault = faults.benchmarkTurnFault;
-        const benchmarkFault = turnFault && logicalTurnId.startsWith(`bench_${turnFault.id}_`)
+        const faultPrefix = turnFault?.id === 'idle-wake'
+          ? 'idle_wake_probe_'
+          : `bench_${turnFault?.id}_`;
+        const benchmarkFault = turnFault && logicalTurnId.startsWith(faultPrefix)
           ? turnFault.kind
           : null;
         if (benchmarkFault === 'quota') {
-          return sendJson(res, 429, { code: 'DAILY_LOGICAL_TURNS_EXCEEDED' });
+          return sendJson(res, 429, {
+            code: 'DAILY_LOGICAL_TURNS_EXCEEDED',
+            retryAfterSeconds: 3600,
+            error: 'fixture response detail',
+          });
         }
 
         if (

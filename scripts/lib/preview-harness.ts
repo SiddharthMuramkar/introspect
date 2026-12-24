@@ -30,7 +30,10 @@ import type {
   WidgetKind,
 } from '../../src/lib/contracts';
 import { auditTutorProseCitations } from '../../src/lib/lesson/citations';
-import { DEFAULT_TUTOR_QUOTA_CONFIG } from '../../src/lib/limits/quotas';
+import {
+  DEFAULT_TUTOR_QUOTA_CONFIG,
+  type QuotaRejectionReason,
+} from '../../src/lib/limits/quotas';
 import { isApprovedCitationUrl } from '../../src/lib/pinecone/corpus-manifest';
 
 // ============================================================================
@@ -667,8 +670,20 @@ export function computeLatencyStats(samples: readonly number[]): LatencyStats {
 // 4. Live HTTP Client + SSE UIMessageStream Parser
 // ============================================================================
 
+const TUTOR_RATE_LIMIT_REASONS = [
+  'STARTS_PER_MINUTE_EXCEEDED',
+  'DAILY_LOGICAL_TURNS_EXCEEDED',
+  'DAILY_COMPLETION_TOKENS_EXCEEDED',
+] as const satisfies readonly QuotaRejectionReason[];
+
+export interface TutorQuotaRejection {
+  reason: (typeof TUTOR_RATE_LIMIT_REASONS)[number];
+  retryAfterSeconds: number | null;
+}
+
 export interface ParsedTutorTurnResult {
   httpStatus: number;
+  quotaRejection?: TutorQuotaRejection;
   idempotentReplay: boolean;
   turnId: string | null;
   logicalTurnId: string | null;
@@ -1168,6 +1183,21 @@ export class PreviewHttpClient {
         parsedJson = null;
       }
 
+      const quotaReason = res.status === 429
+        ? TUTOR_RATE_LIMIT_REASONS.find((reason) => reason === parsedJson?.code)
+        : undefined;
+      const retryAfterSeconds = parsedJson?.retryAfterSeconds;
+      const quotaRejection = quotaReason
+        ? {
+          reason: quotaReason,
+          retryAfterSeconds:
+            typeof retryAfterSeconds === 'number' &&
+            Number.isSafeInteger(retryAfterSeconds) &&
+            retryAfterSeconds > 0
+              ? retryAfterSeconds
+              : null,
+        }
+        : undefined;
       const idempotentReplay = Boolean(res.ok && parsedJson?.idempotentReplay === true);
       if (!res.ok) {
         streamErrors.push(`HTTP ${res.status}: ${scrubbed.slice(0, 400)}`);
@@ -1179,6 +1209,7 @@ export class PreviewHttpClient {
 
       return {
         httpStatus: res.status,
+        ...(quotaRejection ? { quotaRejection } : {}),
         idempotentReplay,
         turnId,
         logicalTurnId,

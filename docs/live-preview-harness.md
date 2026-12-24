@@ -6,8 +6,8 @@ Provision three distinct controlled and verified WorkOS Staging learners. A four
 
 | Learner | Usage |
 | --- | --- |
-| A | Benchmark primary for 24 Lesson turns, the model-policy probe, and the post-idle turn |
-| B | Benchmark secondary for 12 Debrief turns and 12 ungraded Drill turns in its own Debrief session |
+| A | Benchmark primary needs capacity for up to 26 starts, covering 24 Lesson turns, the model-policy probe, and the post-idle turn |
+| B | Benchmark secondary needs capacity for 24 starts in its own Debrief session, covering 12 Debrief turns and 12 ungraded Drill turns |
 | C | Acceptance primary for the 24 scripted cases and their shared session state |
 | D | Acceptance secondary for isolation probes. B can serve this role after the benchmark finishes. |
 
@@ -33,4 +33,4 @@ pnpm exec tsx scripts/verify-preview-acceptance.ts \
   --out-md /tmp/introspect-preview-acceptance.md
 ```
 
-Each script issues Tutor requests sequentially and paces live request starts per identity. The server applies its 30-turn and 250,000-completion-token rolling caps and shared daily and monthly spend caps. A quota rejection or incomplete stream in the benchmark fails the gate. Live idle wake uses at least 305 seconds. Keep test adapters disabled on the deployment and retain the redacted reports with the release evidence.
+Each script issues Tutor requests sequentially and paces live request starts per identity. The server applies its 30-turn and 250,000-completion-token rolling caps and shared daily and monthly spend caps. A quota rejection or incomplete stream in the benchmark fails the gate. An interrupted run can consume part of the rolling quota. For a rerun, use a fresh benchmark pair or verify enough capacity has returned for both learners. The idle report records known quota rejection codes and retry delays alongside the health and session-resume results. Live idle wake uses at least 305 seconds. Keep test adapters disabled on the deployment and retain the redacted reports with the release evidence.

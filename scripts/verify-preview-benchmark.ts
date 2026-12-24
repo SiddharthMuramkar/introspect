@@ -29,6 +29,7 @@ import {
   writeScrubbedReportFiles,
   type GateCheckResult,
   type LatencyStats,
+  type TutorQuotaRejection,
 } from './lib/preview-harness';
 
 export type TutorBenchmarkMode = 'lesson' | 'debrief' | 'drill';
@@ -450,6 +451,7 @@ export interface BenchmarkTurnTrialResult {
   turnNumber: number;
   mode: TutorBenchmarkMode;
   httpStatus: number;
+  quotaRejection?: TutorQuotaRejection;
   status: string;
   completed: boolean;
   lockedPolicyObserved: boolean;
@@ -511,6 +513,7 @@ export interface IdleWakeTrialReport {
   lessonResumeStatus: number;
   debriefResumeStatus: number | null;
   postWakeTurnStatus: number;
+  postWakeTurnQuotaRejection?: TutorQuotaRejection;
   postWakeTurnCompleted: boolean;
   postWakeTurnCitationsGrounded: boolean;
   neonPoolErrors: string[];
@@ -1125,6 +1128,7 @@ export async function runPreviewBenchmark(
       turnNumber: spec.turnNumber,
       mode: spec.mode,
       httpStatus: parsed.httpStatus,
+      ...(parsed.quotaRejection ? { quotaRejection: parsed.quotaRejection } : {}),
       status: parsed.status,
       completed: isCompletedTutorStream(parsed),
       lockedPolicyObserved,
@@ -1217,6 +1221,7 @@ export async function runPreviewBenchmark(
     lessonResumeStatus: wakeLesson.status,
     debriefResumeStatus: wakeDebrief.status,
     postWakeTurnStatus: wakeTurn.httpStatus,
+    ...(wakeTurn.quotaRejection ? { postWakeTurnQuotaRejection: wakeTurn.quotaRejection } : {}),
     postWakeTurnCompleted,
     postWakeTurnCitationsGrounded,
     neonPoolErrors: uniqueIdleNeonErrors,
@@ -1404,6 +1409,7 @@ function fmtStat(v: number | null): string {
 
 export function renderBenchmarkMarkdown(report: PreviewBenchmarkReport): string {
   const statusBadge = report.passed ? 'PASS' : 'FAIL';
+  const postWakeQuotaRejection = report.idleWakeTrial.postWakeTurnQuotaRejection;
   const lines: string[] = [
     `# 48-Turn LithosAI Base \`max\` Benchmark & Idle-Wake Report — ${statusBadge}`,
     '',
@@ -1425,7 +1431,7 @@ export function renderBenchmarkMarkdown(report: PreviewBenchmarkReport): string 
     `| Grounded Citation Rate | ${(report.gates.groundedCitationRate.value * 100).toFixed(1)}% | ${report.gates.groundedCitationRate.threshold} | ${report.gates.groundedCitationRate.passed ? 'PASS' : 'FAIL'} |`,
     `| Warm Server Overhead p95 | ${report.gates.warmServerOverheadP95Ms.value}ms | ${report.gates.warmServerOverheadP95Ms.threshold} | ${report.gates.warmServerOverheadP95Ms.passed ? 'PASS' : 'FAIL'} |`,
     `| Deterministic RPC p95 | ${report.gates.deterministicRpcP95Ms.value}ms | ${report.gates.deterministicRpcP95Ms.threshold} | ${report.gates.deterministicRpcP95Ms.passed ? 'PASS' : 'FAIL'} |`,
-    `| Neon Pool Errors (incl. ${report.idleWakeTrial.sleepSeconds}s Idle Wake) | ${report.gates.neonPoolErrorCount.value} | ${report.gates.neonPoolErrorCount.threshold} | ${report.gates.neonPoolErrorCount.passed ? 'PASS' : 'FAIL'} |`,
+    `| Neon Pool Errors and ${report.idleWakeTrial.sleepSeconds}s Idle Wake | ${report.gates.neonPoolErrorCount.value} | ${report.gates.neonPoolErrorCount.threshold} | ${report.gates.neonPoolErrorCount.passed ? 'PASS' : 'FAIL'} |`,
     '',
     '## Calibrated Base `max` Timing Percentiles',
     '',
@@ -1461,6 +1467,14 @@ export function renderBenchmarkMarkdown(report: PreviewBenchmarkReport): string 
     `- **Post-Wake Lesson Resume:** HTTP ${report.idleWakeTrial.lessonResumeStatus}`,
     `- **Post-Wake Debrief Resume:** ${report.idleWakeTrial.debriefResumeStatus ?? 'n/a'}`,
     `- **Post-Wake Tutor Turn:** HTTP ${report.idleWakeTrial.postWakeTurnStatus}, completed=${report.idleWakeTrial.postWakeTurnCompleted}, grounded citation=${report.idleWakeTrial.postWakeTurnCitationsGrounded}`,
+    ...(postWakeQuotaRejection
+      ? [
+          `- The post-wake Tutor request was rejected with ${postWakeQuotaRejection.reason}` +
+            (postWakeQuotaRejection.retryAfterSeconds === null
+              ? '.'
+              : ` (retry after ${postWakeQuotaRejection.retryAfterSeconds}s).`),
+        ]
+      : []),
     `- **Neon Pool Errors:** ${report.idleWakeTrial.neonPoolErrors.length}`,
     '',
   ];
