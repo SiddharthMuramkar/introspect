@@ -253,11 +253,17 @@ function widgetIntentForTurn(userText: string, hasWidgetEvent: boolean): {
     const namedTargets = NAMED_WIDGET_TARGETS.filter(([, target]) => target.test(withoutNegations));
     const [namedKind, target] = namedTargets[0] ?? [];
     const directRequest = request[1] ?? request[2] ?? '';
+    const afterRequest =
+      request.index !== undefined ? withoutNegations.slice(request.index + request[0].length) : '';
+    const isPluralRequest =
+      /s$/.test(directRequest) ||
+      /^\s+(?:(?:inline|stage|practice|interactive)\s+)*widgets\b/.test(afterRequest);
     return {
       intent: 'requested',
-      namedKind: !hasWidgetEvent && namedTargets.length === 1 && target?.test(directRequest)
-        ? namedKind
-        : undefined,
+      namedKind:
+        !hasWidgetEvent && !isPluralRequest && namedTargets.length === 1 && target?.test(directRequest)
+          ? namedKind
+          : undefined,
     };
   }
   if (withoutNegations !== normalized) return { intent: 'blocked' };
@@ -573,6 +579,7 @@ export async function runProductionTutorTurn(
   let searchDocsCalledThisTurn = false;
   let searchInProgress = false;
   let searchAttempts = 0;
+  let searchDegraded = false;
   let verifiedSearchEvidence: ReturnType<typeof modelSearchEvidence> = [];
   let inlineConceptChecksThisTurn = 0;
   const emittedA2uiForMessage: DataA2uiPayload[] = [];
@@ -832,7 +839,7 @@ export async function runProductionTutorTurn(
             if (turnAbort.signal.aborted) {
               return { ok: false, aborted: true, results: [] };
             }
-            if (searchInProgress || verifiedSearchEvidence.length > 0 || searchAttempts >= 2) {
+            if (searchInProgress || verifiedSearchEvidence.length > 0 || searchDegraded || searchAttempts >= 2) {
               return {
                 ok: false,
                 skipped: true,
@@ -864,6 +871,7 @@ export async function runProductionTutorTurn(
               );
 
               if (searchRes.degraded) {
+                searchDegraded = true;
                 const reason =
                   searchRes.degradationReason === 'pinecone_ru_capped'
                     ? 'pinecone_ru_capped'
@@ -952,6 +960,7 @@ export async function runProductionTutorTurn(
                 results,
               };
             } catch (err) {
+              searchDegraded = true;
               const redactedClass = normalizeRedactedErrorClass(err);
               console.warn('[tutor-turn-engine] search_docs unavailable:', redactedClass);
               await recordOperationalTelemetry({
@@ -2079,6 +2088,9 @@ export async function runProductionTutorTurn(
         )
       );
 
+      const hasAnySavedEvidence = initialCitations.some(
+        (citation) => citation.excerpt.trim().length > 0
+      );
       const relatedPinnedEvidence = namedWidgetAvailable &&
         pinnedEvidenceMatchesWidgetTopic(latestUserText, initialCitations);
       const sourceLookupRequested = namedWidgetAvailable && explicitlyRequestsSourceLookup(latestUserText);
@@ -2107,12 +2119,15 @@ export async function runProductionTutorTurn(
       }
 
       function availableToolNames(): string[] {
-        const canSearch = verifiedSearchEvidence.length === 0 && searchAttempts < 2;
+        const canSearch = verifiedSearchEvidence.length === 0 && !searchDegraded && searchAttempts < 2;
         const searchTool = canSearch ? ['search_docs'] : [];
         if (namedWidgetAvailable && requestedWidgetTool && requestedWidgetKind) {
           if (openedWidgetKinds.has(requestedWidgetKind)) return [];
           const needsFirstLookup = sourceLookupRequested && searchAttempts === 0;
-          const hasEvidence = relatedPinnedEvidence || verifiedSearchEvidence.length > 0;
+          const hasEvidence =
+            relatedPinnedEvidence ||
+            verifiedSearchEvidence.length > 0 ||
+            (!canSearch && hasAnySavedEvidence);
           if (needsFirstLookup || !hasEvidence) return searchTool;
           return [requestedWidgetTool, ...(hasMatchingAuthoredWidget ? ['open_lesson_widget'] : [])];
         }

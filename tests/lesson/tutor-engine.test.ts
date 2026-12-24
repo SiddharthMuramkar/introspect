@@ -1753,4 +1753,334 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(resRow.rows[0].actual_cost_microusd).toBeNull();
     expect(resRow.rows[0].actual_completion_tokens).toBeNull();
   });
+
+  it('leaves plural widget requests like "Open my interactive lab widgets" to the multi-widget planner', async () => {
+    await activateRelease({
+      releaseId: 'rel-eng-v1',
+      namespace: 'ns-eng-v1',
+      actor: 'test',
+      databaseUrl: db.connectionString,
+    });
+    setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS_V1, { namespace: 'ns-eng-v1' }));
+
+    const offeredTools: string[][] = [];
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          tools?: Array<{ function: { name: string } }>;
+        };
+        offeredTools.push((body.tools ?? []).map((tool) => tool.function.name));
+        if (offeredTools.length === 1) {
+          return makeToolCallSseResponse({
+            toolCallId: 'call_multi_cc',
+            toolName: 'open_concept_check',
+            args: {
+              checkId: 'multi_lab_concept_check',
+              prompt: 'Which hook intercepts a refund before execution?',
+              options: [
+                { id: 'a', label: 'PreToolUse' },
+                { id: 'b', label: 'PostToolUse' },
+              ],
+              answerKey: 'a',
+              rationale: 'PreToolUse runs before execution.',
+              citationIndices: [1],
+            },
+          });
+        }
+        return makeTextSseResponse({
+          content: 'Opened your interactive lab widgets [1].',
+        });
+      },
+    });
+
+    const token = mintTestSessionToken({ workosUserId: 'wos_t28_plural_widgets' });
+    const startRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    expect(startRes.status).toBe(200);
+    const { sessionId } = (await startRes.json()) as { sessionId: string };
+
+    const res = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_plural_lab_widgets',
+          messages: [
+            {
+              id: 'msg_plural_1',
+              role: 'user',
+              parts: [{ type: 'text', text: 'Open my interactive lab widgets' }],
+            },
+          ],
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    const sse = await res.text();
+    expect(offeredTools[0]).toEqual(
+      expect.arrayContaining([
+        'open_simulation_lab',
+        'open_architecture_diagram',
+        'open_concept_check',
+        'open_lesson_widget',
+      ])
+    );
+    expect(sse).toContain('"widgetKind":"concept_check"');
+  });
+
+  it('unlocks a requested named widget using pinned evidence after search_docs degrades or exhausts empty lookups, without unlocking when zero verified citations exist', async () => {
+    await activateRelease({
+      releaseId: 'rel-eng-v1',
+      namespace: 'ns-eng-v1',
+      actor: 'test',
+      databaseUrl: db.connectionString,
+    });
+
+    // Case 1: Preload citations exist, topic does not overlap pinned terms, and Pinecone degrades on search_docs
+    setPineconeAdapter({
+      async fetchCoreLessonSources() {
+        return { chunks: PRELOAD_CHUNKS_V1, pineconeMs: 1, resolvedNamespace: 'ns-eng-v1' };
+      },
+      async searchDocs() {
+        throw new Error('Pinecone 503 service unavailable');
+      },
+    });
+
+    const degradedTools: string[][] = [];
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          tools?: Array<{ function: { name: string } }>;
+        };
+        degradedTools.push((body.tools ?? []).map((tool) => tool.function.name));
+        if (degradedTools.length === 1) {
+          return makeToolCallSseResponse({
+            toolCallId: 'call_degraded_search',
+            toolName: 'search_docs',
+            args: { query: 'subagent compaction handoff' },
+          });
+        }
+        if (degradedTools.length === 2) {
+          return makeToolCallSseResponse({
+            toolCallId: 'call_degraded_cc',
+            toolName: 'open_concept_check',
+            args: {
+              checkId: 'degraded_fallback_cc',
+              prompt: 'Which hook runs before tool execution?',
+              options: [
+                { id: 'a', label: 'PreToolUse' },
+                { id: 'b', label: 'PostToolUse' },
+              ],
+              answerKey: 'a',
+              rationale: 'PreToolUse enforces rules before execution.',
+              citationIndices: [1],
+            },
+          });
+        }
+        return makeTextSseResponse({
+          content: 'Fresh lookup was unavailable; using pinned excerpts [1].',
+        });
+      },
+    });
+
+    const token1 = mintTestSessionToken({ workosUserId: 'wos_t28_search_degraded_widget' });
+    const sess1 = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token1) },
+      })
+    );
+    const { sessionId: sessionId1 } = (await sess1.json()) as { sessionId: string };
+
+    const res1 = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token1),
+        },
+        body: JSON.stringify({
+          sessionId: sessionId1,
+          logicalTurnId: 'lt_degraded_widget_fallback',
+          messages: [
+            {
+              id: 'msg_deg_1',
+              role: 'user',
+              parts: [{ type: 'text', text: 'Open a ConceptCheck about quantum telemetry.' }],
+            },
+          ],
+        }),
+      })
+    );
+    expect(res1.status).toBe(200);
+    const sse1 = await res1.text();
+    expect(degradedTools[0]).toEqual(['search_docs']);
+    expect(degradedTools[1]).toEqual(expect.arrayContaining(['open_concept_check']));
+    expect(degradedTools[1]).not.toContain('search_docs');
+    expect(sse1).toContain('"widgetKind":"concept_check"');
+
+    // Case 2: Preload citations exist, search_docs returns 0 results twice -> unlocks requested widget on step 2
+    setPineconeAdapter({
+      async fetchCoreLessonSources() {
+        return { chunks: PRELOAD_CHUNKS_V1, pineconeMs: 1, resolvedNamespace: 'ns-eng-v1' };
+      },
+      async searchDocs() {
+        return {
+          chunks: [],
+          pineconeMs: 1,
+          rerankMs: 0,
+          rerankFallbackReason: null,
+          unscopedRetryUsed: false,
+          neighborExpansionCount: 0,
+          mode: 'rrf2' as const,
+          resolvedNamespace: 'ns-eng-v1',
+        };
+      },
+    });
+
+    const emptySearchTools: string[][] = [];
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          tools?: Array<{ function: { name: string } }>;
+        };
+        emptySearchTools.push((body.tools ?? []).map((tool) => tool.function.name));
+        if (emptySearchTools.length <= 2) {
+          return makeToolCallSseResponse({
+            toolCallId: `call_empty_search_${emptySearchTools.length}`,
+            toolName: 'search_docs',
+            args: { query: `quantum telemetry attempt ${emptySearchTools.length}` },
+          });
+        }
+        if (emptySearchTools.length === 3) {
+          return makeToolCallSseResponse({
+            toolCallId: 'call_empty_cc',
+            toolName: 'open_concept_check',
+            args: {
+              checkId: 'empty_fallback_cc',
+              prompt: 'Which hook runs before tool execution?',
+              options: [
+                { id: 'a', label: 'PreToolUse' },
+                { id: 'b', label: 'PostToolUse' },
+              ],
+              answerKey: 'a',
+              rationale: 'PreToolUse enforces rules before execution.',
+              citationIndices: [1],
+            },
+          });
+        }
+        return makeTextSseResponse({
+          content: 'Lookup returned no matches; using pinned excerpts [1].',
+        });
+      },
+    });
+
+    const res2 = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token1),
+        },
+        body: JSON.stringify({
+          sessionId: sessionId1,
+          logicalTurnId: 'lt_empty_search_widget_fallback',
+          messages: [
+            {
+              id: 'msg_empty_1',
+              role: 'user',
+              parts: [{ type: 'text', text: 'Open a ConceptCheck about quantum telemetry.' }],
+            },
+          ],
+        }),
+      })
+    );
+    expect(res2.status).toBe(200);
+    const sse2 = await res2.text();
+    expect(emptySearchTools[0]).toEqual(['search_docs']);
+    expect(emptySearchTools[1]).toEqual(['search_docs']);
+    expect(emptySearchTools[2]).toEqual(expect.arrayContaining(['open_concept_check']));
+    expect(sse2).toContain('"widgetKind":"concept_check"');
+
+    // Case 3: Zero pinned/saved citations AND search_docs degrades -> must NOT unlock widget tools
+    setPineconeAdapter({
+      async fetchCoreLessonSources() {
+        return { chunks: [], pineconeMs: 1, resolvedNamespace: 'ns-eng-v1' };
+      },
+      async searchDocs() {
+        throw new Error('Pinecone 503 service unavailable');
+      },
+    });
+
+    const noEvidenceTools: string[][] = [];
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          tools?: Array<{ function: { name: string } }>;
+        };
+        noEvidenceTools.push((body.tools ?? []).map((tool) => tool.function.name));
+        if (noEvidenceTools.length === 1) {
+          return makeToolCallSseResponse({
+            toolCallId: 'call_no_evidence_search',
+            toolName: 'search_docs',
+            args: { query: 'quantum telemetry' },
+          });
+        }
+        return makeTextSseResponse({
+          content: 'No verified evidence is currently available to build this ConceptCheck.',
+        });
+      },
+    });
+
+    const token3 = mintTestSessionToken({ workosUserId: 'wos_t28_no_evidence_widget' });
+    const sess3 = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token3) },
+      })
+    );
+    const { sessionId: sessionId3 } = (await sess3.json()) as { sessionId: string };
+
+    const res3 = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token3),
+        },
+        body: JSON.stringify({
+          sessionId: sessionId3,
+          logicalTurnId: 'lt_no_evidence_widget',
+          messages: [
+            {
+              id: 'msg_no_ev_1',
+              role: 'user',
+              parts: [{ type: 'text', text: 'Open a ConceptCheck about quantum telemetry.' }],
+            },
+          ],
+        }),
+      })
+    );
+    expect(res3.status).toBe(200);
+    const sse3 = await res3.text();
+    expect(noEvidenceTools).toEqual([['search_docs'], []]);
+    expect(sse3).not.toContain('"type":"data-a2ui"');
+  });
 });
