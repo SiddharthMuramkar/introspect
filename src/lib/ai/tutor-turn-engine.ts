@@ -263,6 +263,38 @@ function widgetIntentForTurn(userText: string, hasWidgetEvent: boolean): {
   return { intent: hasWidgetEvent ? 'requested' : 'unspecified' };
 }
 
+function explicitlyRequestsSourceLookup(userText: string): boolean {
+  const requested = userText.replace(
+    /\b(?:do not|don['’]t|never|without)\s+(?:look(?:ing)? up|search(?:_docs|ing)?|check(?:ing)?|consult(?:ing)?|verify(?:ing)?)\b/gi,
+    ''
+  );
+  return /\b(?:search_docs|look up|lookup|search (?:for |the )?(?:official |current |latest )?(?:docs|documentation|references?|sources?))\b/i.test(requested) ||
+    /\b(?:check|consult|verify|cross-check)\b[^.!?]{0,100}\b(?:the |official )(?:official )?(?:docs|documentation|references?|sources?)\b/i.test(requested);
+}
+
+const WIDGET_TOPIC_FILLER = new Set([
+  'about', 'after', 'also', 'before', 'check', 'checking', 'could', 'drill',
+  'example', 'exercise', 'from', 'give', 'help', 'open', 'please', 'practice',
+  'review', 'show', 'start', 'test', 'that', 'then', 'this', 'using', 'validate',
+  'walkthrough', 'want', 'widget', 'with', 'would',
+]);
+
+function pinnedEvidenceMatchesWidgetTopic(userText: string, citations: readonly CitationRecord[]): boolean {
+  const topicText = userText
+    .replace(/[_-]/g, ' ')
+    .toLowerCase()
+    .replace(AFFIRMATIVE_WIDGET_REQUEST, '');
+  const terms = (text: string) =>
+    (text.match(/[a-z][a-z0-9]{3,}/g) ?? []).map((word) => word.replace(/(.{4})s$/, '$1'));
+  const topicTerms = terms(topicText).filter((word) => !WIDGET_TOPIC_FILLER.has(word));
+  return citations.some((citation) => {
+    if (citation.sourceStage !== 'preload' || !citation.excerpt.trim()) return false;
+    if (topicTerms.length === 0) return true;
+    const sourceTerms = new Set(terms(`${citation.docTitle} ${citation.headingPath} ${citation.excerpt}`.toLowerCase()));
+    return topicTerms.some((word) => sourceTerms.has(word));
+  });
+}
+
 /**
  * Heuristic check for pure documentation lookup or §17 scope questions where
  * no unsolicited Interactive Widget or beat-advancement side effects should occur.
@@ -2040,6 +2072,10 @@ export async function runProductionTutorTurn(
         )
       );
 
+      const relatedPinnedEvidence = namedWidgetAvailable &&
+        pinnedEvidenceMatchesWidgetTopic(latestUserText, initialCitations);
+      const sourceLookupRequested = namedWidgetAvailable && explicitlyRequestsSourceLookup(latestUserText);
+
       const modelMessages = await convertToModelMessages(compacted.promptMessages, {
         tools,
         ignoreIncompleteToolCalls: true,
@@ -2055,8 +2091,11 @@ export async function runProductionTutorTurn(
             (hasMatchingAuthoredWidget
               ? 'Prefer open_lesson_widget if an authored asset of the requested kind fits this exercise. '
               : '') +
-            'Use supporting verified sources already available. Search only if needed for this request, ' +
-            'then open the requested widget and explain it briefly with relevant verified [n] handles.',
+            (sourceLookupRequested || !relatedPinnedEvidence
+              ? 'Use search_docs for supporting evidence before opening it. If the lookup found no evidence, disclose that before relying on pinned excerpts. '
+              : 'Use the relevant verified sources already supplied to open it directly. ') +
+            'Use only evidence that supports the exercise. If evidence is insufficient, say what cannot be verified. ' +
+            'After opening it, explain it briefly with relevant verified [n] handles.',
         }];
       }
 
@@ -2065,11 +2104,10 @@ export async function runProductionTutorTurn(
         const searchTool = canSearch ? ['search_docs'] : [];
         if (namedWidgetAvailable && requestedWidgetTool && requestedWidgetKind) {
           if (openedWidgetKinds.has(requestedWidgetKind)) return [];
-          return [
-            ...searchTool,
-            requestedWidgetTool,
-            ...(hasMatchingAuthoredWidget ? ['open_lesson_widget'] : []),
-          ];
+          const needsFirstLookup = sourceLookupRequested && searchAttempts === 0;
+          const hasEvidence = relatedPinnedEvidence || verifiedSearchEvidence.length > 0;
+          if (needsFirstLookup || !hasEvidence) return searchTool;
+          return [requestedWidgetTool, ...(hasMatchingAuthoredWidget ? ['open_lesson_widget'] : [])];
         }
         const candidates = isUnsolicitedWidgetBlocked() ? lookupOnlyToolNames : fullActiveToolNames;
         return canSearch ? candidates : candidates.filter((name) => name !== 'search_docs');

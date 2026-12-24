@@ -1249,8 +1249,21 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
     expect(unlockedOpen.status).toBe(200);
   });
 
-  it('uses one verified lookup, the requested Drill, and grounded prose within the live cumulative input budget', async () => {
-    const token = mintTestSessionToken({ workosUserId: 'wos_t34_budgeted_drill' });
+  it.each([
+    {
+      name: 'opens a directly requested ConfigInspector from pinned official evidence',
+      id: 'direct',
+      text: 'Open a ConfigInspector to practice deterministic PreToolUse hooks.',
+      searchFirst: false,
+    },
+    {
+      name: 'preserves an explicit lookup before the requested Drill within the live cumulative input budget',
+      id: 'lookup',
+      text: 'Look up the official hooks docs, then start an ungraded ConceptCheck on PreToolUse and PostToolUse.',
+      searchFirst: true,
+    },
+  ])('$name', async ({ id, text, searchFirst }) => {
+    const token = mintTestSessionToken({ workosUserId: 'wos_t34_budgeted_drill_' + id });
     const attempt = await startAttempt(token);
     await submitAttempt(token, attempt.attemptId);
 
@@ -1312,13 +1325,33 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
       fetch: async (_input, init) => {
         const payload = JSON.parse(String(init?.body ?? '{}')) as typeof payloads[number];
         payloads.push(payload);
-        if (payloads.length === 1) {
+        const tools = payload.tools?.map((entry) => entry.function.name) ?? [];
+        if (!searchFirst && payloads.length === 1 && tools.length === 1 && tools.includes('open_config_inspector')) {
+          return makeToolCallsSse([{
+            id: 'budget_config',
+            name: 'open_config_inspector',
+            args: {
+              surfaceId: 'stage_direct_hook_policy',
+              title: 'Deterministic Hook Policy',
+              configFormat: 'hooks_json',
+              tabs: [{
+                id: 'hooks',
+                label: 'hooks.json',
+                path: '.claude/hooks.json',
+                format: 'hooks_json',
+                content: '{"hooks":{"PreToolUse":[{"matcher":"process_refund","hooks":[{"type":"command","command":"node guard.js"}]}]}}',
+              }],
+              citations: [1],
+            },
+          }], 12_450);
+        }
+        if (searchFirst && payloads.length === 1 && tools.includes('search_docs')) {
           return makeToolCallsSse([
             { id: 'budget_search', name: 'search_docs', args: { query: 'PreToolUse hooks', symbols: 'PreToolUse' } },
             { id: 'redundant_search', name: 'search_docs', args: { query: 'PreToolUse hooks', symbols: ['PreToolUse'] } },
           ], 12_450);
         }
-        if (payloads.length === 2 && payload.tools?.some((tool) => tool.function.name === 'open_concept_check')) {
+        if (searchFirst && payloads.length === 2 && tools.includes('open_concept_check')) {
           return makeToolCallsSse([{
             id: 'budget_drill',
             name: 'open_concept_check',
@@ -1332,7 +1365,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
             },
           }], 8_610);
         }
-        return makeTextSse('Try the ungraded check about hook ordering [1].', undefined, 8_420);
+        return makeTextSse('The PreToolUse hook gates the tool before execution [1].', undefined, 8_420);
       },
     });
 
@@ -1349,37 +1382,42 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
         messages: [{
           id: 'msg_budgeted_drill',
           role: 'user',
-          parts: [{ type: 'text', text: 'Start an ungraded remedial ConceptCheck on PreToolUse and PostToolUse.' }],
+          parts: [{ type: 'text', text }],
         }],
       }),
     }));
     expect(response.status).toBe(200);
     const stream = await response.text();
-    expect(requestedSymbols).toEqual([['PreToolUse']]);
-    expect(payloads.map(({ tools }) => tools?.map((tool) => tool.function.name) ?? [])).toEqual([
-      ['search_docs', 'open_concept_check'],
-      ['open_concept_check'],
-      [],
-    ]);
+    expect(requestedSymbols).toEqual(searchFirst ? [['PreToolUse']] : []);
+    expect(payloads.map(({ tools }) => tools?.map((tool) => tool.function.name) ?? [])).toEqual(
+      searchFirst ? [['search_docs'], ['open_concept_check'], []] : [['open_config_inspector'], []]
+    );
     for (const payload of payloads) {
       expect(payload.model).toBe(LITHOSAI_MODEL_ID);
       expect(payload.reasoning_effort).toBe('max');
       expect(payload.tool_choice).toBe('auto');
       expect(payload.messages[0]).toEqual(payloads[0].messages[0]);
     }
-    const finalPrompt = JSON.stringify(payloads[2].messages.slice(1));
+    const finalPrompt = JSON.stringify(payloads.at(-1)?.messages);
     expect(finalPrompt).toContain('[1]');
-    expect(finalPrompt).toContain('hookSpecificOutput');
-    expect(finalPrompt).not.toContain('SEARCH_EXCERPT_END');
-    expect(stream).toContain('"widgetKind":"concept_check"');
-    expect(stream).toContain('Try the ungraded check about hook ordering [1].');
+    if (searchFirst) {
+      expect(JSON.stringify(payloads.at(-1)?.messages.slice(1))).toContain('hookSpecificOutput');
+      expect(finalPrompt).not.toContain('SEARCH_EXCERPT_END');
+    }
+    expect(stream).toContain(searchFirst ? '"widgetKind":"concept_check"' : '"widgetKind":"config_inspector"');
+    expect(stream).toContain('The PreToolUse hook gates the tool before execution [1].');
+    const persistedCitations = await dbQuery<{ index: number }>(
+      'SELECT citation_index AS index FROM citations WHERE session_id = $1 AND citation_index = 1',
+      [sessionId]
+    );
+    expect(persistedCitations.rows).toEqual([{ index: 1 }]);
     expect(stream).toContain('"status":"completed"');
     expect(stream).not.toContain('BUDGET_DRILL_SERVER_ONLY_RATIONALE');
     const turn = await dbQuery<{ status: string; input_tokens: number }>(
       "SELECT status, input_tokens FROM turns WHERE session_id = $1 AND logical_turn_id = 'lt_budgeted_drill'",
       [sessionId]
     );
-    expect(turn.rows[0]).toEqual({ status: 'completed', input_tokens: 29_480 });
+    expect(turn.rows[0]).toEqual({ status: 'completed', input_tokens: searchFirst ? 29_480 : 20_870 });
   });
 
   it('protects server-built DebriefSummary from non-allowlisted patch_widget mutations, blocks unsolicited widgets on pure search_docs lookup, supports non-duplicating incomplete-length retry, and pins first-time post-cutover Debriefs to v1', async () => {

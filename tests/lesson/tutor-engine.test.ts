@@ -497,7 +497,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(response.status).toBe(200);
     const stream = await response.text();
     expect(offeredTools[0]).toContain('search_docs');
-    expect(offeredTools[0].includes('open_concept_check')).toBe(requested);
+    expect(offeredTools[0]).not.toContain('open_concept_check');
     expect(offeredTools[1].includes('open_concept_check')).toBe(requested);
     expect(stream.includes('"type":"data-a2ui"')).toBe(requested);
   });
