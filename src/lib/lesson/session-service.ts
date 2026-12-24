@@ -3,9 +3,9 @@ import { redactSecretsDeep } from '@/lib/a2ui/redaction';
 import { listProductionSurfaces } from '@/lib/a2ui/surface-store';
 import {
   getActiveReleasePair,
-  getCourseOutline,
   getPublicLesson,
   type ActiveReleasePairDTO,
+  type DbQueryable,
   type PublicLessonDTO,
 } from '@/lib/content/projections';
 import type {
@@ -118,11 +118,24 @@ function derivePhaseFromProgress(progress: LessonProgressDTO): LessonPhase {
   return 'simulation';
 }
 
-async function loadOutOfScopeRulesForRelease(releaseId: string): Promise<OutOfScopeRuleSummary[]> {
-  const pool = await getDbPool();
-  const outline = await getCourseOutline(pool, releaseId);
-  if (!outline) return [];
-  return outline.course.outOfScopeRules.map((raw) => ({
+async function loadOutOfScopeRulesForRelease(
+  releaseId: string,
+  dbOverride?: DbQueryable
+): Promise<OutOfScopeRuleSummary[]> {
+  const db = dbOverride ?? (await getDbPool());
+  const res = await db.query<{
+    out_of_scope_rules_json: Array<Record<string, unknown>> | null;
+  }>(
+    `SELECT out_of_scope_rules_json
+       FROM courses
+      WHERE content_release_id = $1
+      ORDER BY course_id ASC
+      LIMIT 1`,
+    [releaseId]
+  );
+  const rawRules = res.rows[0]?.out_of_scope_rules_json;
+  if (!Array.isArray(rawRules)) return [];
+  return rawRules.map((raw) => ({
     ruleId: String(raw.rule_id ?? ''),
     title: String(raw.title ?? ''),
     sectionRef: String(raw.section_ref ?? 'CCAR-F v1.2 §17'),
@@ -175,6 +188,29 @@ export type StartOrResumeResult =
       error: string;
     };
 
+function buildLessonProgress(params: {
+  learnerId: string;
+  lessonId: string;
+  session: TutorSessionRow;
+  totalBeats: number;
+  existingProgress: LessonProgressDTO | null;
+}): LessonProgressDTO {
+  return (
+    params.existingProgress ?? {
+      learnerId: params.learnerId,
+      lessonId: params.lessonId,
+      status: 'in_progress',
+      currentBeatIndex: params.session.currentBeatIndex,
+      totalBeats: params.totalBeats,
+      completedBeats: [],
+      skippedBeats: [],
+      followups: [],
+      completedAt: null,
+      updatedAt: params.session.updatedAt,
+    }
+  );
+}
+
 /**
  * Starts or resumes the learner's single current Lesson session pinned to its
  * starting (content_release_id, pinecone_namespace).
@@ -183,19 +219,88 @@ export async function startOrResumeLessonSession(params: {
   learnerId: string;
   lessonId?: string;
   sessionId?: string;
+  existingSession?: TutorSessionRow;
+  activeReleasePair?: ActiveReleasePairDTO | null;
+  forTutorTurn?: boolean;
 }): Promise<StartOrResumeResult> {
   const pool = await getDbPool();
-  const activePair = await getActiveReleasePair(pool);
+  const forTutorTurn = Boolean(params.forTutorTurn);
+  let activePair: ActiveReleasePairDTO | null = params.activeReleasePair ?? null;
 
   let session: TutorSessionRow | null = null;
   let lesson: PublicLessonDTO | null = null;
   let preloadPineconeMs: number | undefined;
 
   if (params.sessionId) {
-    session = await getTutorSessionForLearner(params.sessionId, params.learnerId);
+    session =
+      params.existingSession &&
+      params.existingSession.id === params.sessionId &&
+      params.existingSession.learnerId === params.learnerId
+        ? params.existingSession
+        : await getTutorSessionForLearner(params.sessionId, params.learnerId);
     if (!session || session.sessionKind !== 'lesson' || !session.lessonId) {
       return { ok: false, code: 'SESSION_NOT_FOUND', error: 'Session not found' };
     }
+
+    // Warm path: session is already preloaded, so fetch lesson + all session reads in ONE Promise.all
+    // without calling ensureTutorSessionPreloaded or getActiveReleasePair.
+    if (session.preloadedAt) {
+      const [
+        fetchedLesson,
+        messages,
+        surfaces,
+        citations,
+        existingProgress,
+        runningTurn,
+        latestIncompleteTurn,
+        outOfScopeRules,
+      ] = await Promise.all([
+        getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId),
+        listTutorSessionMessages(session.id),
+        listProductionSurfaces(session.id),
+        listTutorSessionCitations(session.id),
+        getLessonProgress(params.learnerId, session.lessonId),
+        forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
+        forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
+        loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+      ]);
+
+      if (!fetchedLesson) {
+        return {
+          ok: false,
+          code: 'LESSON_NOT_FOUND',
+          error: 'Pinned lesson blueprint not found',
+        };
+      }
+
+      const beats = parseTeachingBeats(fetchedLesson.blueprint);
+      const progress = buildLessonProgress({
+        learnerId: params.learnerId,
+        lessonId: fetchedLesson.lessonId,
+        session,
+        totalBeats: beats.length,
+        existingProgress,
+      });
+
+      return {
+        ok: true,
+        context: {
+          session,
+          lesson: fetchedLesson,
+          beats,
+          progress,
+          messages,
+          surfaces,
+          citations,
+          activeReleasePair: activePair,
+          outOfScopeRules,
+          runningTurn,
+          latestIncompleteTurn,
+          preloadPineconeMs: undefined,
+        },
+      };
+    }
+
     lesson = await getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId);
     if (!lesson) {
       return { ok: false, code: 'LESSON_NOT_FOUND', error: 'Pinned lesson blueprint not found' };
@@ -210,6 +315,63 @@ export async function startOrResumeLessonSession(params: {
     // 1. Resume existing pinned session FIRST (even across Course release switches!)
     session = await findLessonSessionByLearnerAndLesson(params.learnerId, targetLessonId);
     if (session) {
+      if (session.preloadedAt) {
+        const [
+          fetchedLesson,
+          messages,
+          surfaces,
+          citations,
+          existingProgress,
+          runningTurn,
+          latestIncompleteTurn,
+          outOfScopeRules,
+        ] = await Promise.all([
+          getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId),
+          listTutorSessionMessages(session.id),
+          listProductionSurfaces(session.id),
+          listTutorSessionCitations(session.id),
+          getLessonProgress(params.learnerId, targetLessonId),
+          forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
+          forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
+          loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+        ]);
+
+        if (!fetchedLesson) {
+          return {
+            ok: false,
+            code: 'LESSON_NOT_FOUND',
+            error: `Pinned lesson "${targetLessonId}" not found in release "${session.pinnedContentReleaseId}"`,
+          };
+        }
+
+        const beats = parseTeachingBeats(fetchedLesson.blueprint);
+        const progress = buildLessonProgress({
+          learnerId: params.learnerId,
+          lessonId: fetchedLesson.lessonId,
+          session,
+          totalBeats: beats.length,
+          existingProgress,
+        });
+
+        return {
+          ok: true,
+          context: {
+            session,
+            lesson: fetchedLesson,
+            beats,
+            progress,
+            messages,
+            surfaces,
+            citations,
+            activeReleasePair: activePair,
+            outOfScopeRules,
+            runningTurn,
+            latestIncompleteTurn,
+            preloadPineconeMs: undefined,
+          },
+        };
+      }
+
       lesson = await getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId);
       if (!lesson) {
         return {
@@ -221,6 +383,10 @@ export async function startOrResumeLessonSession(params: {
       preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson);
     } else {
       // 2. Create a new session pinned to Neon's active (content_release_id, pinecone_namespace)
+      activePair =
+        params.activeReleasePair !== undefined
+          ? params.activeReleasePair
+          : await getActiveReleasePair(pool);
       if (!activePair) {
         return {
           ok: false,
@@ -275,23 +441,18 @@ export async function startOrResumeLessonSession(params: {
     listProductionSurfaces(session.id),
     listTutorSessionCitations(session.id),
     getLessonProgress(params.learnerId, lesson.lessonId),
-    getRunningTurnForSession(session.id),
-    getLatestIncompleteTurnForSession(session.id),
-    loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId),
+    forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
+    forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
+    loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
   ]);
 
-  const progress: LessonProgressDTO = existingProgress ?? {
+  const progress = buildLessonProgress({
     learnerId: params.learnerId,
     lessonId: lesson.lessonId,
-    status: 'in_progress',
-    currentBeatIndex: session.currentBeatIndex,
+    session,
     totalBeats: beats.length,
-    completedBeats: [],
-    skippedBeats: [],
-    followups: [],
-    completedAt: null,
-    updatedAt: session.updatedAt,
-  };
+    existingProgress,
+  });
 
   return {
     ok: true,

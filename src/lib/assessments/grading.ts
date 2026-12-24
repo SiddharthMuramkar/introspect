@@ -1035,73 +1035,8 @@ export async function getAttemptResultsForLearner(
 
   const db = dbOverride ?? (await getDbPool());
 
-  const attemptRes = await db.query<{
-    id: string;
-    learner_id: string;
-    form_id: string;
-    form_kind: AssessmentFormKind;
-    topic_id: string | null;
-    pinned_content_release_id: string;
-    status: AttemptStatus;
-    started_at: Date | string;
-    submitted_at: Date | string | null;
-    form_title: string | null;
-    topic_title: string | null;
-  }>(
-    `SELECT
-       a.id,
-       a.learner_id,
-       a.form_id,
-       a.form_kind,
-       a.topic_id,
-       a.pinned_content_release_id,
-       a.status,
-       a.started_at,
-       a.submitted_at,
-       af.title AS form_title,
-       t.title AS topic_title
-     FROM attempts a
-     LEFT JOIN assessment_forms af
-       ON af.content_release_id = a.pinned_content_release_id
-      AND af.form_id = a.form_id
-     LEFT JOIN topics t
-       ON t.content_release_id = a.pinned_content_release_id
-      AND t.topic_id = a.topic_id
-    WHERE a.id = $1
-    LIMIT 1`,
-    [cleanAttemptId]
-  );
-
-  const attempt = attemptRes.rows[0];
-  if (!attempt || attempt.learner_id !== learnerId) {
-    return {
-      ok: false,
-      status: 404,
-      error: 'attempt_not_found',
-      message: 'Attempt not found.',
-    };
-  }
-
-  if (attempt.status === 'in_progress') {
-    return {
-      ok: false,
-      status: 409,
-      error: 'attempt_in_progress',
-      message: 'Results are not available while an attempt is still in progress.',
-    };
-  }
-
-  if (attempt.status === 'abandoned') {
-    return {
-      ok: false,
-      status: 403,
-      error: 'attempt_abandoned',
-      message: 'Abandoned attempts do not produce Results or reveal answer keys.',
-    };
-  }
-
-  const loadOutcomeAndItems = async () => {
-    const outcomeRes = await db.query<{
+  const queryOutcome = (targetAttemptId: string) =>
+    db.query<{
       total_items: number;
       correct_count: number;
       unanswered_count: number;
@@ -1126,10 +1061,11 @@ export async function getAttemptResultsForLearner(
       WHERE attempt_id = $1
         AND learner_id = $2
       LIMIT 1`,
-      [attempt.id, learnerId]
+      [targetAttemptId, learnerId]
     );
 
-    const itemsRes = await db.query<{
+  const queryOutcomeItems = (targetAttemptId: string) =>
+    db.query<{
       item_position: number;
       item_id: string;
       item_revision_id: string;
@@ -1170,13 +1106,83 @@ export async function getAttemptResultsForLearner(
       WHERE attempt_id = $1
         AND learner_id = $2
       ORDER BY item_position ASC`,
-      [attempt.id, learnerId]
+      [targetAttemptId, learnerId]
     );
 
-    return { outcomeRes, itemsRes };
-  };
+  // Run attempt metadata, outcome, and outcome items in a single parallel round trip.
+  // Both outcome queries strictly filter by (attempt_id, learner_id), and results are
+  // never exposed until attempt ownership & finalized status checks pass below.
+  const [attemptRes, initialOutcomeRes, initialItemsRes] = await Promise.all([
+    db.query<{
+      id: string;
+      learner_id: string;
+      form_id: string;
+      form_kind: AssessmentFormKind;
+      topic_id: string | null;
+      pinned_content_release_id: string;
+      status: AttemptStatus;
+      started_at: Date | string;
+      submitted_at: Date | string | null;
+      form_title: string | null;
+      topic_title: string | null;
+    }>(
+      `SELECT
+         a.id,
+         a.learner_id,
+         a.form_id,
+         a.form_kind,
+         a.topic_id,
+         a.pinned_content_release_id,
+         a.status,
+         a.started_at,
+         a.submitted_at,
+         af.title AS form_title,
+         t.title AS topic_title
+       FROM attempts a
+       LEFT JOIN assessment_forms af
+         ON af.content_release_id = a.pinned_content_release_id
+        AND af.form_id = a.form_id
+       LEFT JOIN topics t
+         ON t.content_release_id = a.pinned_content_release_id
+        AND t.topic_id = a.topic_id
+      WHERE a.id = $1
+      LIMIT 1`,
+      [cleanAttemptId]
+    ),
+    queryOutcome(cleanAttemptId),
+    queryOutcomeItems(cleanAttemptId),
+  ]);
 
-  let { outcomeRes, itemsRes } = await loadOutcomeAndItems();
+  const attempt = attemptRes.rows[0];
+  if (!attempt || attempt.learner_id !== learnerId) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'attempt_not_found',
+      message: 'Attempt not found.',
+    };
+  }
+
+  if (attempt.status === 'in_progress') {
+    return {
+      ok: false,
+      status: 409,
+      error: 'attempt_in_progress',
+      message: 'Results are not available while an attempt is still in progress.',
+    };
+  }
+
+  if (attempt.status === 'abandoned') {
+    return {
+      ok: false,
+      status: 403,
+      error: 'attempt_abandoned',
+      message: 'Abandoned attempts do not produce Results or reveal answer keys.',
+    };
+  }
+
+  let outcomeRes = initialOutcomeRes;
+  let itemsRes = initialItemsRes;
 
   // Upgrade compatibility: if an owned pre-0007 submitted/expired attempt has no
   // `attempt_outcomes` row yet, backfill it deterministically once under lock from
@@ -1205,7 +1211,10 @@ export async function getAttemptResultsForLearner(
     });
 
     if (ensured) {
-      ({ outcomeRes, itemsRes } = await loadOutcomeAndItems());
+      [outcomeRes, itemsRes] = await Promise.all([
+        queryOutcome(attempt.id),
+        queryOutcomeItems(attempt.id),
+      ]);
     }
   }
 

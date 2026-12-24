@@ -12,10 +12,15 @@ import type {
 } from '@/lib/assessments/types';
 import {
   getActiveReleasePair,
-  getCourseOutline,
+  type ActiveReleasePairDTO,
   type DbQueryable,
 } from '@/lib/content/projections';
-import type { CompactionSummary } from '@/lib/contracts';
+import type {
+  CitationRecord,
+  CompactionSummary,
+  PersistedSurfaceDTO,
+  TurnSummaryDTO,
+} from '@/lib/contracts';
 import { getDbPool, withTransaction } from '@/lib/db/pool';
 import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import {
@@ -24,6 +29,7 @@ import {
   getTutorSessionForLearner,
   listTutorSessionCitations,
   listTutorSessionMessages,
+  type StoredMessageRow,
   type TutorSessionRow,
 } from '@/lib/db/tutor-sessions';
 import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
@@ -203,11 +209,49 @@ async function createOrGetPinnedDebriefSession(params: {
   });
 }
 
-async function loadOutOfScopeRulesForRelease(releaseId: string): Promise<OutOfScopeRuleSummary[]> {
-  const pool = await getDbPool();
-  const outline = await getCourseOutline(pool, releaseId);
-  if (!outline) return [];
-  return outline.course.outOfScopeRules.map((raw) => ({
+interface RawReleaseLessonRow {
+  lesson_id: string;
+  topic_id: string;
+  title: string;
+  is_lab: boolean;
+  display_order: number;
+}
+
+async function loadReleaseLessonsForDebrief(
+  db: DbQueryable,
+  releaseId: string
+): Promise<RawReleaseLessonRow[]> {
+  const res = await db.query<RawReleaseLessonRow>(
+    `SELECT l.lesson_id, l.topic_id, l.title, l.is_lab, l.display_order
+       FROM lessons l
+       JOIN topics t
+         ON t.content_release_id = l.content_release_id
+        AND t.topic_id = l.topic_id
+      WHERE l.content_release_id = $1
+      ORDER BY t.display_order ASC, l.display_order ASC, l.lesson_id ASC`,
+    [releaseId]
+  );
+  return res.rows;
+}
+
+async function loadOutOfScopeRulesForRelease(
+  releaseId: string,
+  dbOverride?: DbQueryable
+): Promise<OutOfScopeRuleSummary[]> {
+  const db = dbOverride ?? (await getDbPool());
+  const res = await db.query<{
+    out_of_scope_rules_json: Array<Record<string, unknown>> | null;
+  }>(
+    `SELECT out_of_scope_rules_json
+       FROM courses
+      WHERE content_release_id = $1
+      ORDER BY course_id ASC
+      LIMIT 1`,
+    [releaseId]
+  );
+  const rawRules = res.rows[0]?.out_of_scope_rules_json;
+  if (!Array.isArray(rawRules)) return [];
+  return rawRules.map((raw) => ({
     ruleId: String(raw.rule_id ?? ''),
     title: String(raw.title ?? ''),
     sectionRef: String(raw.section_ref ?? 'CCAR-F v1.2 §17'),
@@ -225,7 +269,8 @@ async function loadOutOfScopeRulesForRelease(releaseId: string): Promise<OutOfSc
 async function loadRecommendedLessonsForAttempt(
   db: DbQueryable,
   results: AttemptResultsDTO,
-  mockMeta: MockResultMetadataDTO | null = null
+  mockMeta: MockResultMetadataDTO | null = null,
+  prefetchedReleaseLessons?: RawReleaseLessonRow[]
 ): Promise<DebriefRecommendedLessonDTO[]> {
   const topCluster =
     results.formKind === 'mock_exam'
@@ -269,28 +314,31 @@ async function loadRecommendedLessonsForAttempt(
 
   if (prioritizedTopicIds.length === 0) return [];
 
-  const lessonsRes = await db.query<{
-    lesson_id: string;
-    topic_id: string;
-    title: string;
-    is_lab: boolean;
-    display_order: number;
-  }>(
-    `SELECT l.lesson_id, l.topic_id, l.title, l.is_lab, l.display_order
-       FROM lessons l
-       JOIN topics t
-         ON t.content_release_id = l.content_release_id
-        AND t.topic_id = l.topic_id
-      WHERE l.content_release_id = $1
-        AND l.topic_id = ANY($2::text[])
-      ORDER BY t.display_order ASC, l.display_order ASC, l.lesson_id ASC`,
-    [results.pinnedContentReleaseId, prioritizedTopicIds]
-  );
+  let matchingLessonRows: RawReleaseLessonRow[];
+  if (prefetchedReleaseLessons !== undefined) {
+    const prioritizedTopicSet = new Set(prioritizedTopicIds);
+    matchingLessonRows = prefetchedReleaseLessons.filter((row) =>
+      prioritizedTopicSet.has(row.topic_id)
+    );
+  } else {
+    const lessonsRes = await db.query<RawReleaseLessonRow>(
+      `SELECT l.lesson_id, l.topic_id, l.title, l.is_lab, l.display_order
+         FROM lessons l
+         JOIN topics t
+           ON t.content_release_id = l.content_release_id
+          AND t.topic_id = l.topic_id
+        WHERE l.content_release_id = $1
+          AND l.topic_id = ANY($2::text[])
+        ORDER BY t.display_order ASC, l.display_order ASC, l.lesson_id ASC`,
+      [results.pinnedContentReleaseId, prioritizedTopicIds]
+    );
+    matchingLessonRows = lessonsRes.rows;
+  }
 
   const topicPriorityRank = new Map<string, number>();
   prioritizedTopicIds.forEach((id, idx) => topicPriorityRank.set(id, idx));
 
-  const orderedRows = [...lessonsRes.rows]
+  const orderedRows = [...matchingLessonRows]
     .sort((a, b) => {
       const rankA = topicPriorityRank.get(a.topic_id) ?? 999;
       const rankB = topicPriorityRank.get(b.topic_id) ?? 999;
@@ -434,13 +482,17 @@ export function buildDebriefSummaryDTO(
 
 async function ensureAnchorDebriefSummarySurface(
   sessionId: string,
-  debriefSummary: DebriefSummaryDTO
-): Promise<void> {
-  const existingSurfaces = await listProductionSurfaces(sessionId);
+  debriefSummary: DebriefSummaryDTO,
+  existingSurfacesOverride?: PersistedSurfaceDTO[]
+): Promise<{ surfaces: PersistedSurfaceDTO[]; created: boolean }> {
+  const existingSurfaces =
+    existingSurfacesOverride ?? (await listProductionSurfaces(sessionId));
   const alreadyPresent = existingSurfaces.some(
     (s) => s.surfaceId === DEBRIEF_SUMMARY_SURFACE_ID
   );
-  if (alreadyPresent) return;
+  if (alreadyPresent) {
+    return { surfaces: existingSurfaces, created: false };
+  }
 
   const hasOtherStageTabs = existingSurfaces.some((s) => s.placement === 'stage');
   const compiled = compileDebriefSummarySurface(debriefSummary);
@@ -454,6 +506,9 @@ async function ensureAnchorDebriefSummarySurface(
     state: compiled.state,
     activateStageTab: !hasOtherStageTabs,
   });
+
+  const refreshedSurfaces = await listProductionSurfaces(sessionId);
+  return { surfaces: refreshedSurfaces, created: true };
 }
 
 export type StartOrResumeDebriefResult =
@@ -543,6 +598,17 @@ export async function startOrResumeDebriefSession(params: {
   });
 }
 
+interface PrefetchedDebriefSessionData {
+  messages: StoredMessageRow[];
+  surfaces: PersistedSurfaceDTO[];
+  citations: CitationRecord[];
+  outOfScopeRules: OutOfScopeRuleSummary[];
+  activeReleasePair: ActiveReleasePairDTO | null;
+  runningTurn: TurnSummaryDTO | null;
+  latestIncompleteTurn: TurnSummaryDTO | null;
+  releaseLessons?: RawReleaseLessonRow[];
+}
+
 /**
  * Loads an existing Debrief session strictly owned by `learnerId`.
  * Used by `GET /api/debrief/[sessionId]` and `runProductionTutorTurn`.
@@ -551,8 +617,16 @@ export async function loadDebriefSessionById(params: {
   learnerId: string;
   sessionId: string;
   focusItemPosition?: number | null;
+  existingSession?: TutorSessionRow;
+  activeReleasePair?: ActiveReleasePairDTO | null;
+  forTutorTurn?: boolean;
 }): Promise<StartOrResumeDebriefResult> {
-  const session = await getTutorSessionForLearner(params.sessionId, params.learnerId);
+  const session =
+    params.existingSession &&
+    params.existingSession.id === params.sessionId &&
+    params.existingSession.learnerId === params.learnerId
+      ? params.existingSession
+      : await getTutorSessionForLearner(params.sessionId, params.learnerId);
   if (!session || session.sessionKind !== 'debrief' || !session.attemptId) {
     return {
       ok: false,
@@ -563,6 +637,64 @@ export async function loadDebriefSessionById(params: {
   }
 
   const pool = await getDbPool();
+  const forTutorTurn = Boolean(params.forTutorTurn);
+
+  // Warm path: session is already preloaded, so fan out attempt results + session state
+  // reads in ONE parallel round trip instead of chaining them sequentially.
+  if (session.preloadedAt) {
+    const [
+      resultsOutcome,
+      messages,
+      surfaces,
+      citations,
+      outOfScopeRules,
+      activeReleasePair,
+      runningTurn,
+      latestIncompleteTurn,
+      releaseLessons,
+    ] = await Promise.all([
+      getAttemptResultsForLearner(params.learnerId, session.attemptId, pool),
+      listTutorSessionMessages(session.id),
+      listProductionSurfaces(session.id),
+      listTutorSessionCitations(session.id),
+      loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+      params.activeReleasePair !== undefined
+        ? Promise.resolve(params.activeReleasePair)
+        : getActiveReleasePair(pool),
+      forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
+      forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
+      loadReleaseLessonsForDebrief(pool, session.pinnedContentReleaseId),
+    ]);
+
+    if (!resultsOutcome.ok) {
+      return {
+        ok: false,
+        status: resultsOutcome.status,
+        error: resultsOutcome.error,
+        message: resultsOutcome.message,
+      };
+    }
+
+    return hydrateDebriefContext({
+      session,
+      isNew: false,
+      results: resultsOutcome.results,
+      focusItemPosition: params.focusItemPosition ?? null,
+      forTutorTurn,
+      activeReleasePairOverride: params.activeReleasePair,
+      prefetched: {
+        messages,
+        surfaces,
+        citations,
+        outOfScopeRules,
+        activeReleasePair,
+        runningTurn,
+        latestIncompleteTurn,
+        releaseLessons,
+      },
+    });
+  }
+
   const resultsOutcome = await getAttemptResultsForLearner(
     params.learnerId,
     session.attemptId,
@@ -582,6 +714,8 @@ export async function loadDebriefSessionById(params: {
     isNew: false,
     results: resultsOutcome.results,
     focusItemPosition: params.focusItemPosition ?? null,
+    forTutorTurn,
+    activeReleasePairOverride: params.activeReleasePair,
   });
 }
 
@@ -590,8 +724,12 @@ async function hydrateDebriefContext(params: {
   isNew: boolean;
   results: AttemptResultsDTO;
   focusItemPosition: number | null;
+  forTutorTurn?: boolean;
+  activeReleasePairOverride?: ActiveReleasePairDTO | null;
+  prefetched?: PrefetchedDebriefSessionData;
 }): Promise<{ ok: true; context: LoadedDebriefSessionContext }> {
-  const { session, isNew, results } = params;
+  const { session, isNew, results, prefetched } = params;
+  const forTutorTurn = Boolean(params.forTutorTurn);
   const pool = await getDbPool();
 
   const normalizedFocus =
@@ -602,16 +740,29 @@ async function hydrateDebriefContext(params: {
       ? params.focusItemPosition
       : null;
 
-  const mockMeta =
+  const needsActivePairFetch =
+    !prefetched && params.activeReleasePairOverride === undefined;
+
+  const [mockMeta, prefetchedActivePair] = await Promise.all([
     results.formKind === 'mock_exam'
-      ? await getMockResultMetadataForAttempt(
+      ? getMockResultMetadataForAttempt(
           pool,
           session.learnerId,
           results.attemptId,
           results.pinnedContentReleaseId,
           results.formId
         )
-      : null;
+      : Promise.resolve(null),
+    needsActivePairFetch
+      ? getActiveReleasePair(pool)
+      : Promise.resolve(
+          prefetched
+            ? prefetched.activeReleasePair
+            : (params.activeReleasePairOverride ?? null)
+        ),
+  ]);
+
+  const activeReleasePair = prefetchedActivePair;
 
   const enrichedResults: AttemptResultsDTO = mockMeta
     ? { ...results, mockMeta }
@@ -642,43 +793,89 @@ async function hydrateDebriefContext(params: {
     }
   }
 
-  const [recommendedLessons, activeReleasePair] = await Promise.all([
-    loadRecommendedLessonsForAttempt(pool, enrichedResults, mockMeta),
-    getActiveReleasePair(pool),
-  ]);
+  const canReuseReleaseLessons =
+    prefetched?.releaseLessons !== undefined &&
+    enrichedResults.pinnedContentReleaseId === session.pinnedContentReleaseId;
+
+  const recommendedLessons = await loadRecommendedLessonsForAttempt(
+    pool,
+    enrichedResults,
+    mockMeta,
+    canReuseReleaseLessons ? prefetched.releaseLessons : undefined
+  );
 
   const debriefSummary = buildDebriefSummaryDTO(enrichedResults, recommendedLessons, {
     mockMeta,
     preloadedItems,
   });
 
-  // Anchor server-built DebriefSummary surface in Stage (idempotent; never overwrites active Drill tab)
-  await ensureAnchorDebriefSummarySurface(session.id, debriefSummary);
+  // Anchor server-built DebriefSummary surface in Stage (idempotent; never overwrites active Drill tab).
+  // On warm turns with prefetched surfaces, skip DB work completely when already present.
+  let surfaces: PersistedSurfaceDTO[];
+  if (prefetched) {
+    const hasAnchor = prefetched.surfaces.some(
+      (s) => s.surfaceId === DEBRIEF_SUMMARY_SURFACE_ID
+    );
+    if (hasAnchor) {
+      surfaces = prefetched.surfaces;
+    } else {
+      const ensured = await ensureAnchorDebriefSummarySurface(
+        session.id,
+        debriefSummary,
+        prefetched.surfaces
+      );
+      surfaces = ensured.surfaces;
+    }
+  } else {
+    const ensured = await ensureAnchorDebriefSummarySurface(session.id, debriefSummary);
+    surfaces = ensured.surfaces;
+  }
 
-  // Preload official Pinecone chunks & persist verified [n] citations
-  const preloadPineconeMs = await ensureDebriefSessionPreloaded({
-    session,
-    preloadedItems,
-    focusedItem,
-    activeNamespace: activeReleasePair?.pineconeNamespace ?? null,
-    corpusVersionHint: activeReleasePair?.corpusVersion ?? session.pinnedCorpusNamespace,
-  });
+  // Preload official Pinecone chunks & persist verified [n] citations on cold sessions,
+  // or when a warm session newly focuses an un-preloaded item with official source refs.
+  const needsFocusedItemCitationSync =
+    Boolean(session.preloadedAt) &&
+    Boolean(
+      focusedItem &&
+        !preloadedItems.some((p) => p.itemPosition === focusedItem.itemPosition) &&
+        focusedItem.sourceRefs.length > 0
+    );
+  const shouldRunPreload = !session.preloadedAt || needsFocusedItemCitationSync;
 
-  const [
-    messages,
-    surfaces,
-    citations,
-    runningTurn,
-    latestIncompleteTurn,
-    outOfScopeRules,
-  ] = await Promise.all([
-    listTutorSessionMessages(session.id),
-    listProductionSurfaces(session.id),
-    listTutorSessionCitations(session.id),
-    getRunningTurnForSession(session.id),
-    getLatestIncompleteTurnForSession(session.id),
-    loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId),
-  ]);
+  const preloadPineconeMs = shouldRunPreload
+    ? await ensureDebriefSessionPreloaded({
+        session,
+        preloadedItems,
+        focusedItem,
+        activeNamespace: activeReleasePair?.pineconeNamespace ?? null,
+        corpusVersionHint: activeReleasePair?.corpusVersion ?? session.pinnedCorpusNamespace,
+      })
+    : undefined;
+
+  let messages: StoredMessageRow[];
+  let citations: CitationRecord[];
+  let runningTurn: TurnSummaryDTO | null;
+  let latestIncompleteTurn: TurnSummaryDTO | null;
+  let outOfScopeRules: OutOfScopeRuleSummary[];
+
+  if (prefetched) {
+    messages = prefetched.messages;
+    citations = shouldRunPreload
+      ? await listTutorSessionCitations(session.id)
+      : prefetched.citations;
+    runningTurn = prefetched.runningTurn;
+    latestIncompleteTurn = prefetched.latestIncompleteTurn;
+    outOfScopeRules = prefetched.outOfScopeRules;
+  } else {
+    [messages, citations, runningTurn, latestIncompleteTurn, outOfScopeRules] =
+      await Promise.all([
+        listTutorSessionMessages(session.id),
+        listTutorSessionCitations(session.id),
+        forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
+        forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
+        loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+      ]);
+  }
 
   return {
     ok: true,
