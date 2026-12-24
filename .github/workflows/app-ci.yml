@@ -93,6 +93,17 @@ jobs:
         run: pnpm test --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/vitest-report.json"
       - name: Require every Vitest test to pass
         run: node scripts/ci/check-test-report.mjs vitest "$RUNNER_TEMP/vitest-report.json"
+      - name: Write sanitized Vitest failure summary
+        if: failure()
+        run: node scripts/ci/write-failure-summary.mjs vitest "$RUNNER_TEMP/vitest-report.json" "$RUNNER_TEMP/vitest-failure.json"
+      - name: Upload sanitized Vitest failure summary
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: vitest-failure
+          path: ${{ runner.temp }}/vitest-failure.json
+          if-no-files-found: error
+          retention-days: 7
 
   browser:
     name: Playwright (${{ matrix.project }})
@@ -124,6 +135,17 @@ jobs:
         env:
           PLAYWRIGHT_PROJECT: ${{ matrix.project }}
         run: node scripts/ci/check-test-report.mjs playwright "$RUNNER_TEMP/playwright-report.json" "$PLAYWRIGHT_PROJECT"
+      - name: Write sanitized Playwright failure summary
+        if: failure()
+        run: node scripts/ci/write-failure-summary.mjs playwright "$RUNNER_TEMP/playwright-report.json" "$RUNNER_TEMP/playwright-failure.json"
+      - name: Upload sanitized Playwright failure summary
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-${{ matrix.project }}-failure
+          path: ${{ runner.temp }}/playwright-failure.json
+          if-no-files-found: error
+          retention-days: 7
 
   required:
     name: App CI Gate
