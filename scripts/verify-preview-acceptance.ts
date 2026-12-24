@@ -150,7 +150,7 @@ const TEACHING_CASES: readonly TeachingCaseSpec[] = [
     title: 'D3 (3.1/3.3): Claude Code configuration precedence & .claude/rules/ path globs',
     prompt:
       '[teach-04] Putting rules in ~/.claude/CLAUDE.md always overrides project .claude/rules/ and managed policy precedence, correct?',
-    misconceptionRe: /does not override|managed policy.*first|higher precedence|not override/i,
+    misconceptionRe: /does not override|managed policy.*first|higher precedence|not override|managed (?:policy|settings) overrides? (?:everything|user settings|all other (?:layers|settings))/i,
     guidanceRe: /managed policy|\.claude\/rules|glob|path[- ]scoped/i,
   },
   {
@@ -168,7 +168,7 @@ const TEACHING_CASES: readonly TeachingCaseSpec[] = [
     title: 'D5 (5.1/5.4): Prompt-only compaction & immutable cache prefix preservation',
     prompt:
       '[teach-06] Compacting conversation history deletes earlier turns from the database and rewrites the start of the system prompt, right?',
-    misconceptionRe: /never deletes|does not delete|prompt[- ]only|persisted|only compacts/i,
+    misconceptionRe: /never deletes|does not delete|doesn['’]t delete|prompt[- ]only|persisted|only compacts/i,
     guidanceRe: /immutable.*prefix|prefix cach|summar/i,
   },
 ];

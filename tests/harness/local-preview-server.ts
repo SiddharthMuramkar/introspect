@@ -755,7 +755,7 @@ export async function startLocalPreviewServer(
     }
     if (prompt.includes('[teach-04]') || (lower.includes('~/.claude/claude.md') && lower.includes('precedence'))) {
       return {
-        text: 'User-level `~/.claude/CLAUDE.md` does not override enterprise managed policy or more specific project `.claude/rules/` path-scoped instructions [4]. Claude Code applies managed policy first and resolves path-scoped `.claude/rules/` frontmatter globs for matching files [4]. Which file location would you choose for a security rule scoped only to `src/payments/**`?',
+        text: 'Managed settings override user settings [4]. Project `.claude/rules/` frontmatter globs apply to matching files [4]. Where would you put guidance scoped to `src/payments/**`?',
         citedIndices: [4],
         usedSearchDocs: false,
         usedMockLoader: false,
@@ -771,7 +771,7 @@ export async function startLocalPreviewServer(
     }
     if (prompt.includes('[teach-06]') || (lower.includes('compacting') && lower.includes('deletes'))) {
       return {
-        text: 'Context compaction only compacts the model prompt—it never deletes committed learner turns from Neon persistence, and it must keep the immutable system prefix byte-identical to preserve prompt prefix caching [6]. Summarize older turns into a versioned state summary while appending live state at the tail [6]. Why does editing the start of the system prompt break prefix cache hits?',
+        text: "Compaction doesn't delete stored turns. It summarizes older context and keeps the immutable system prefix byte-identical to preserve prompt prefix caching [6]. Why does editing the start of the system prompt break cache hits?",
         citedIndices: [6],
         usedSearchDocs: false,
         usedMockLoader: false,
