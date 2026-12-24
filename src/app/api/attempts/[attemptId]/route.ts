@@ -14,9 +14,12 @@ export async function GET(
 ) {
   const { attemptId } = await context.params;
 
+  let workosUserId: string | undefined;
   let operation: 'ownership_check' | 'read' = 'ownership_check';
   try {
-    const learner = await requireLearner(request);
+    const learner = await requireLearner(request, (subject) => {
+      workosUserId = subject;
+    });
     if (!learner) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -34,7 +37,7 @@ export async function GET(
     return recovered(NextResponse.json(attempt, { status: 200 }));
   } catch (err) {
     if (isNeonOutageError(err)) {
-      return assessmentNeonOutage(request, attemptId, undefined, operation);
+      return assessmentNeonOutage(request, attemptId, workosUserId, operation, 'read');
     }
     console.error('[api/attempts/[attemptId]] GET error:', normalizeRedactedErrorClass(err));
     return NextResponse.json(

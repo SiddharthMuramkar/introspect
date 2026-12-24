@@ -915,7 +915,9 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     }
   });
 
-  it.each(['save', 'submit'] as const)('records a failed Mock %s once on authenticated recovery', async (operation) => {
+  it.each(['save', 'submit', 'read'] as const)('records a failed Mock %s once on authenticated recovery', async (operation) => {
+    const browserOrigin = 'https://introspect.example.test';
+    vi.stubEnv('APP_ORIGIN', browserOrigin);
     vi.stubEnv('WORKOS_COOKIE_PASSWORD', 'mock-outage-cookie-password-with-32-chars');
     const clock = createFixedClock('2026-12-23T14:00:00.000Z');
     setServerClock(clock);
@@ -940,20 +942,26 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
       clock.advanceMs(30_000);
       const observedAt = clock.now().toISOString();
       const pool = await getDbPool();
-      const spy = operation === 'save'
-        ? vi.spyOn(pool, 'query').mockRejectedValueOnce(outage)
-        : vi.spyOn(assessmentService, 'submitAttempt').mockRejectedValueOnce(outage);
+      const spies = {
+        save: () => vi.spyOn(pool, 'query').mockRejectedValueOnce(outage),
+        submit: () => vi.spyOn(assessmentService, 'submitAttempt').mockRejectedValueOnce(outage),
+        read: () => vi.spyOn(assessmentService, 'getAttemptForLearner').mockRejectedValueOnce(outage),
+      };
+      const spy = spies[operation]();
       let failed;
       try {
-        const headers = { Cookie: cookieHeader(token), Origin: APP_ORIGIN };
-        failed = operation === 'save'
-          ? await responsePut(new Request(attemptUrl + '/responses/1', {
-              method: 'PUT', headers,
-              body: JSON.stringify({ selectedOptionId: 'opt_mock', sequenceRev: 1 }),
-            }), context)
-          : await attemptSubmitPost(new Request(attemptUrl + '/submit', {
-              method: 'POST', headers,
-            }), context);
+        const headers = { Cookie: cookieHeader(token), Origin: browserOrigin };
+        const requests = {
+          save: () => responsePut(new Request(attemptUrl + '/responses/1', {
+            method: 'PUT', headers,
+            body: JSON.stringify({ selectedOptionId: 'opt_mock', sequenceRev: 1 }),
+          }), context),
+          submit: () => attemptSubmitPost(new Request(attemptUrl + '/submit', {
+            method: 'POST', headers,
+          }), context),
+          read: () => attemptGet(new Request(attemptUrl, { headers }), context),
+        };
+        failed = await requests[operation]();
       } finally {
         spy.mockRestore();
       }
@@ -965,6 +973,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
       const setCookie = failed.headers.get('set-cookie');
       expect(setCookie).toContain('HttpOnly');
       expect(setCookie).toContain('Max-Age=86400');
+      expect(setCookie).toMatch(/;\s*Secure(?:;|$)/i);
       const receipt = setCookie!.split(';')[0];
       expect(await listAssessmentIncidentsForLearner(learner.id, { attemptId })).toHaveLength(0);
 
@@ -981,6 +990,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
       expect(recovered.status).toBe(200);
       expect(await recovered.json()).toMatchObject({ status: 'in_progress', expiresAt });
       expect(recovered.headers.get('set-cookie')).toContain('Max-Age=0');
+      expect(recovered.headers.get('set-cookie')).toMatch(/;\s*Secure(?:;|$)/i);
       expect((await read(token, receipt)).status).toBe(200);
       const incidents = await listAssessmentIncidentsForLearner(learner.id, { attemptId });
       expect(incidents).toHaveLength(1);
@@ -990,6 +1000,75 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
         notes: operation + '_error:neon_unavailable',
         createdAt: observedAt,
       });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each(['submitted', 'abandoned'] as const)('only records Mock outages observed before the attempt was %s', async (terminalStatus) => {
+    vi.stubEnv('WORKOS_COOKIE_PASSWORD', 'mock-outage-cookie-password-with-32-chars');
+    const clock = createFixedClock('2026-12-23T14:00:00.000Z');
+    setServerClock(clock);
+    const owner = 'wos_t37_outage_history_' + terminalStatus;
+    const learner = await upsertLearnerByWorkOsUserId(owner, null);
+    const attemptId = 'att_mock_neon_history_' + terminalStatus;
+    const expiresAt = '2026-12-23T16:00:00.000Z';
+    const token = mintTestSessionToken({ workosUserId: owner });
+    const context = { params: Promise.resolve({ attemptId }) };
+    const read = (receipt?: string) =>
+      attemptGet(new Request(`${APP_ORIGIN}/api/attempts/${attemptId}`, {
+        headers: { Cookie: receipt ? cookieHeader(token) + '; ' + receipt : cookieHeader(token) },
+      }), context);
+    const observeOutage = async () => {
+      const outage = Object.assign(new Error('database unavailable'), { code: '57P01' });
+      const spy = vi.spyOn(assessmentService, 'getAttemptForLearner').mockRejectedValueOnce(outage);
+      try {
+        const response = await read();
+        expect(response.status).toBe(503);
+        const receipt = response.headers.get('set-cookie');
+        expect(receipt).toContain('introspect_assessment_outage=');
+        return receipt!.split(';')[0];
+      } finally {
+        spy.mockRestore();
+      }
+    };
+
+    try {
+      await dbQuery(
+        `INSERT INTO attempts (
+          id, learner_id, form_id, form_kind, pinned_content_release_id,
+          pinned_corpus_namespace, status, started_at, expires_at
+        ) VALUES ($1, $2, 'mock-exam-1', 'mock_exam', $3, $4, 'in_progress', $5, $6)`,
+        [attemptId, learner.id, RELEASE_ID, NAMESPACE, clock.now(), expiresAt]
+      );
+      clock.advanceMs(30_000);
+      const observedAt = clock.now().toISOString();
+      const earlyReceipt = await observeOutage();
+
+      clock.advanceMs(30_000);
+      const terminalAt = clock.now();
+      await dbQuery(
+        'UPDATE attempts SET status = $2, submitted_at = $3, abandoned_at = $4 WHERE id = $1',
+        [attemptId, terminalStatus, terminalStatus === 'submitted' ? terminalAt : null,
+          terminalStatus === 'abandoned' ? terminalAt : null]
+      );
+
+      clock.advanceMs(30_000);
+      const lateReceipt = await observeOutage();
+      const lateRecovery = await read(lateReceipt);
+      expect(lateRecovery.status).toBe(200);
+      expect(lateRecovery.headers.get('set-cookie')).toContain('Max-Age=0');
+      expect(await listAssessmentIncidentsForLearner(learner.id, { attemptId })).toHaveLength(0);
+
+      const earlyRecovery = await read(earlyReceipt);
+      expect(earlyRecovery.status).toBe(200);
+      expect(await earlyRecovery.json()).toMatchObject({ status: terminalStatus, expiresAt });
+      expect(await listAssessmentIncidentsForLearner(learner.id, { attemptId })).toMatchObject([{
+        incidentKind: 'mock_exam_dependency_outage',
+        originalExpiresAt: expiresAt,
+        notes: 'read_error:neon_unavailable',
+        createdAt: observedAt,
+      }]);
     } finally {
       vi.unstubAllEnvs();
     }
