@@ -1216,6 +1216,11 @@ export async function getAttemptResultsForLearner(
         queryOutcomeItems(attempt.id),
       ]);
     }
+  } else if (itemsRes.rows.length < Number(outcomeRes.rows[0].total_items)) {
+    // Snapshot-skew guard: when initialOutcomeRes and initialItemsRes execute concurrently
+    // on separate pool connections while a legacy backfill transaction commits, outcomeRes
+    // can observe the newly committed row while itemsRes saw the pre-commit empty snapshot.
+    itemsRes = await queryOutcomeItems(attempt.id);
   }
 
   const outcome = outcomeRes.rows[0];

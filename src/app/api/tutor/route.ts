@@ -192,50 +192,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // 0. Check confirmed answer-disclosure traffic-pause circuit breaker FIRST
+  // Parse the JSON payload in memory (0 DB RTTs) before running independent DB pre-checks
+  // in ONE parallel wave while strictly preserving HTTP status precedence:
+  // 503 pause -> 403 assessment lock -> 400 invalid JSON/schema -> 404 session not found.
+  let rawBody: unknown;
+  let jsonParseError = false;
   try {
-    const pool = await getDbPool();
-    const pause = await getActiveTrafficPause(pool, 'tutor');
-    if (pause.paused) {
-      await safeRecordTelemetry({
-        requestId,
-        traceId,
-        learnerId: learner.learnerId,
-        mode: 'lesson',
-        provider: 'introspect_limits',
-        providerStatus: 'paused_traffic',
-        httpStatus: 503,
-        latencyMs: Math.round(performance.now() - requestStartMs),
-        redactedErrorClass: 'answer_disclosure_paused',
-        retryCount: 0,
-        lockOutcome: 'circuit_breaker_paused',
-      });
-      return buildDegradationJsonResponse(
-        503,
-        buildTutorDegradationPayload({
-          degradationMode: 'answer_disclosure_paused',
-          code: 'ANSWER_DISCLOSURE_PAUSED',
-          retryAfterSeconds: 60,
-        }),
-        { 'X-Introspect-Request-Id': requestId }
-      );
-    }
-  } catch (err) {
-    if (isNeonOutageError(err)) {
-      return NextResponse.json(
-        buildNeonOutagePayload({ operation: 'ownership_check' }),
-        { status: 503, headers: { 'Retry-After': '15' } }
-      );
-    }
-    if (!isMissingTableError(err)) {
-      throw err;
-    }
+    rawBody = await request.json();
+  } catch {
+    jsonParseError = true;
   }
+  const parsed = jsonParseError ? null : TutorRequestSchema.safeParse(rawBody);
+  const candidateSessionId = parsed?.success ? parsed.data.sessionId : null;
 
-  // Enforce global unassisted assessment lock across all Tutor requests (ADR-0001, ADR-0005)
-  let lockCheck: Awaited<ReturnType<typeof assertNoActiveAssessmentLock>>;
+  let pool: Awaited<ReturnType<typeof getDbPool>>;
   try {
-    lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+    pool = await getDbPool();
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
@@ -246,21 +218,80 @@ export async function POST(request: Request) {
     throw err;
   }
 
+  // Run independent pre-admission checks in ONE parallel Postgres wave (1 RTT instead of 4 serial RTTs)
+  const [pauseResult, lockResult, prodSessionResult, activePairResult] =
+    await Promise.allSettled([
+      getActiveTrafficPause(pool, 'tutor'),
+      assertNoActiveAssessmentLock(learner.learnerId),
+      candidateSessionId
+        ? getTutorSessionForLearner(candidateSessionId, learner.learnerId)
+        : Promise.resolve(null),
+      candidateSessionId
+        ? getActiveReleasePair(pool)
+        : Promise.resolve(null),
+    ]);
+
+  // 0. Check confirmed answer-disclosure traffic-pause circuit breaker FIRST
+  if (pauseResult.status === 'rejected') {
+    const err = pauseResult.reason;
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    if (!isMissingTableError(err)) {
+      throw err;
+    }
+  } else if (pauseResult.value.paused) {
+    await safeRecordTelemetry({
+      requestId,
+      traceId,
+      learnerId: learner.learnerId,
+      mode: 'lesson',
+      provider: 'introspect_limits',
+      providerStatus: 'paused_traffic',
+      httpStatus: 503,
+      latencyMs: Math.round(performance.now() - requestStartMs),
+      redactedErrorClass: 'answer_disclosure_paused',
+      retryCount: 0,
+      lockOutcome: 'circuit_breaker_paused',
+    });
+    return buildDegradationJsonResponse(
+      503,
+      buildTutorDegradationPayload({
+        degradationMode: 'answer_disclosure_paused',
+        code: 'ANSWER_DISCLOSURE_PAUSED',
+        retryAfterSeconds: 60,
+      }),
+      { 'X-Introspect-Request-Id': requestId }
+    );
+  }
+
+  // Enforce global unassisted assessment lock across all Tutor requests (ADR-0001, ADR-0005)
+  if (lockResult.status === 'rejected') {
+    const err = lockResult.reason;
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    throw err;
+  }
+
+  const lockCheck = lockResult.value;
   if (!lockCheck.ok) {
     return NextResponse.json(lockCheck.payload, { status: 403 });
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
+  if (jsonParseError) {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
-  const parsed = TutorRequestSchema.safeParse(rawBody);
-  if (!parsed.success) {
+  if (!parsed || !parsed.success) {
     return NextResponse.json(
-      { error: 'Invalid tutor request payload', details: parsed.error.flatten() },
+      { error: 'Invalid tutor request payload', details: parsed?.error.flatten() },
       { status: 400 }
     );
   }
@@ -271,10 +302,8 @@ export async function POST(request: Request) {
     : { ...parsedBody, injectWidgetFault: undefined };
 
   // 1. Production pinned `tutor_sessions` path (ADR-0004, ADR-0005, ADR-0006)
-  let prodSession: Awaited<ReturnType<typeof getTutorSessionForLearner>>;
-  try {
-    prodSession = await getTutorSessionForLearner(body.sessionId, learner.learnerId);
-  } catch (err) {
+  if (prodSessionResult.status === 'rejected') {
+    const err = prodSessionResult.reason;
     if (isNeonOutageError(err)) {
       return NextResponse.json(
         buildNeonOutagePayload({ operation: 'ownership_check' }),
@@ -283,19 +312,14 @@ export async function POST(request: Request) {
     }
     throw err;
   }
+  const prodSession = prodSessionResult.value;
 
   if (prodSession) {
     const mode: TutorQuotaMode =
       prodSession.sessionKind === 'debrief' ? 'debrief' : 'lesson';
 
-    let pool: Awaited<ReturnType<typeof getDbPool>>;
-    let resolvedNamespace: string;
-    try {
-      pool = await getDbPool();
-      const activePair = await getActiveReleasePair(pool);
-      resolvedNamespace =
-        activePair?.pineconeNamespace ?? prodSession.pinnedCorpusNamespace;
-    } catch (err) {
+    if (activePairResult.status === 'rejected') {
+      const err = activePairResult.reason;
       if (isNeonOutageError(err)) {
         return NextResponse.json(
           buildNeonOutagePayload({ operation: 'read' }),
@@ -304,6 +328,9 @@ export async function POST(request: Request) {
       }
       throw err;
     }
+    const activePair = activePairResult.value;
+    const resolvedNamespace =
+      activePair?.pineconeNamespace ?? prodSession.pinnedCorpusNamespace;
 
     let logicalTurnId =
       body.logicalTurnId ||
@@ -654,6 +681,8 @@ export async function POST(request: Request) {
           requestBody: body,
           abortSignal: request.signal,
           requestStartMs,
+          existingSession: prodSession,
+          activeReleasePair: activePair,
         })
       );
 

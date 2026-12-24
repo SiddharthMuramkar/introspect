@@ -35,7 +35,7 @@ async function buildPool(
     pool = new Pool({
       connectionString,
       max: options.max,
-      idleTimeoutMillis: 10_000,
+      idleTimeoutMillis: 60_000,
       connectionTimeoutMillis: 10_000,
       ssl: useSsl ? { rejectUnauthorized: true } : undefined,
     });
@@ -65,7 +65,7 @@ async function buildPool(
       pool = new Pool({
         connectionString,
         max: options.max,
-        idleTimeoutMillis: 10_000,
+        idleTimeoutMillis: 60_000,
         connectionTimeoutMillis: 10_000,
         ssl: useSsl ? { rejectUnauthorized: true } : undefined,
       });
@@ -77,7 +77,7 @@ async function buildPool(
         user: decodeURIComponent(parsed.username),
         password: decodeURIComponent(parsed.password),
         max: options.max,
-        idleTimeoutMillis: 10_000,
+        idleTimeoutMillis: 60_000,
         connectionTimeoutMillis: 10_000,
         ssl: useSsl
           ? {
@@ -115,7 +115,7 @@ export async function getDbPool(): Promise<Pool> {
       throw new Error('DATABASE_URL is not set');
     }
     globalThis.__introspectRuntimePoolPromise = buildPool(connectionString, {
-      max: 5,
+      max: 8,
       attachFluidCompute: true,
       label: 'runtime-pool',
     })

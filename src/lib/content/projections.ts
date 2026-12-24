@@ -1,4 +1,4 @@
-import type { QueryResult, QueryResultRow } from 'pg';
+import type { Pool, QueryResult, QueryResultRow } from 'pg';
 import type {
   ContentWidgetKind,
   ItemDifficulty,
@@ -10,6 +10,63 @@ export interface DbQueryable {
     sql: string,
     params?: unknown[]
   ): Promise<QueryResult<T>>;
+}
+
+export interface ReleaseLessonSummaryRow {
+  lesson_id: string;
+  topic_id: string;
+  title: string;
+  is_lab: boolean;
+  display_order: number;
+}
+
+export interface ReleaseOutOfScopeRuleDTO {
+  ruleId: string;
+  title: string;
+  sectionRef: string;
+  description: string;
+  redirectConcept: string;
+  keywords: string[];
+}
+
+// Per-Pool bounded caches for strictly immutable published Content Release rows (ADR-0004).
+// Keyed by Pool instance via WeakMap so isolated test databases / fresh pools NEVER collide,
+// and never populated for transactional PoolClients mid-publish.
+const MAX_IMMUTABLE_CACHE_ENTRIES = 128;
+const publicLessonPoolCache = new WeakMap<Pool, Map<string, PublicLessonDTO>>();
+const outOfScopeRulesPoolCache = new WeakMap<Pool, Map<string, ReleaseOutOfScopeRuleDTO[]>>();
+const releaseLessonsPoolCache = new WeakMap<Pool, Map<string, ReleaseLessonSummaryRow[]>>();
+
+export function clearImmutableReleaseCachesForTests(pool: Pool): void {
+  publicLessonPoolCache.delete(pool);
+  outOfScopeRulesPoolCache.delete(pool);
+  releaseLessonsPoolCache.delete(pool);
+}
+
+function isPoolInstance(db: DbQueryable): db is Pool {
+  return 'connect' in db && typeof (db as Pool).connect === 'function';
+}
+
+function getPoolScopedMap<T>(
+  weakMap: WeakMap<Pool, Map<string, T>>,
+  pool: Pool
+): Map<string, T> {
+  let map = weakMap.get(pool);
+  if (!map) {
+    map = new Map<string, T>();
+    weakMap.set(pool, map);
+  }
+  return map;
+}
+
+function setBoundedCacheEntry<T>(map: Map<string, T>, key: string, value: T): void {
+  if (map.size >= MAX_IMMUTABLE_CACHE_ENTRIES && !map.has(key)) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) {
+      map.delete(oldestKey);
+    }
+  }
+  map.set(key, value);
 }
 
 export class SecretLeakageError extends Error {
@@ -554,8 +611,42 @@ export async function getPublicLesson(
   lessonId: string,
   releaseId?: string
 ): Promise<PublicLessonDTO | null> {
-  const targetReleaseId = await resolveTargetReleaseId(db, releaseId);
+  const poolHandle = isPoolInstance(db) ? db : null;
+  if (releaseId && poolHandle) {
+    const cached = publicLessonPoolCache.get(poolHandle)?.get(`${releaseId}\0${lessonId}`);
+    if (cached) {
+      return structuredClone(cached);
+    }
+  }
+
+  // When an explicit releaseId is provided, skip the extra content_releases lookup:
+  // lessons.content_release_id references content_releases(id), so an unknown releaseId
+  // naturally returns 0 rows.
+  const targetReleaseId = releaseId ?? (await resolveTargetReleaseId(db, undefined));
   if (!targetReleaseId) return null;
+
+  if (!releaseId && poolHandle) {
+    const cached = publicLessonPoolCache.get(poolHandle)?.get(`${targetReleaseId}\0${lessonId}`);
+    if (cached) {
+      return structuredClone(cached);
+    }
+  }
+
+  type RawSourceRefJson = {
+    ref_type: 'section_key' | 'doc_slug';
+    ref_value: string;
+    scope_constraint: 'standard' | 'conceptual_only';
+    display_order: number;
+  };
+  type RawAssetJson = {
+    asset_id: string;
+    widget_kind: ContentWidgetKind;
+    title: string;
+    asset_json: Record<string, unknown>;
+    content_sha256: string;
+    display_order: number;
+    source_refs: RawSourceRefJson[];
+  };
 
   const lessonRes = await db.query<{
     lesson_id: string;
@@ -566,74 +657,85 @@ export async function getPublicLesson(
     is_lab: boolean;
     blueprint_json: Record<string, unknown>;
     content_sha256: string;
+    lesson_refs_json: RawSourceRefJson[];
+    assets_json: RawAssetJson[];
   }>(
-    `SELECT lesson_id, topic_id, title, slug, display_order, is_lab, blueprint_json, content_sha256
-       FROM lessons
-      WHERE content_release_id = $1 AND lesson_id = $2`,
+    `SELECT
+       l.lesson_id,
+       l.topic_id,
+       l.title,
+       l.slug,
+       l.display_order,
+       l.is_lab,
+       l.blueprint_json,
+       l.content_sha256,
+       COALESCE(
+         (
+           SELECT json_agg(
+             json_build_object(
+               'ref_type', sr.ref_type,
+               'ref_value', sr.ref_value,
+               'scope_constraint', sr.scope_constraint,
+               'display_order', sr.display_order
+             )
+             ORDER BY sr.display_order ASC, sr.ref_value ASC
+           )
+           FROM source_refs sr
+           WHERE sr.content_release_id = l.content_release_id
+             AND sr.owner_type = 'lesson'
+             AND sr.owner_id = l.lesson_id
+         ),
+         '[]'::json
+       ) AS lesson_refs_json,
+       COALESCE(
+         (
+           SELECT json_agg(
+             json_build_object(
+               'asset_id', la.asset_id,
+               'widget_kind', la.widget_kind,
+               'title', la.title,
+               'asset_json', la.asset_json,
+               'content_sha256', la.content_sha256,
+               'display_order', la.display_order,
+               'source_refs', COALESCE(
+                 (
+                   SELECT json_agg(
+                     json_build_object(
+                       'ref_type', asr.ref_type,
+                       'ref_value', asr.ref_value,
+                       'scope_constraint', asr.scope_constraint,
+                       'display_order', asr.display_order
+                     )
+                     ORDER BY asr.display_order ASC, asr.ref_value ASC
+                   )
+                   FROM source_refs asr
+                   WHERE asr.content_release_id = la.content_release_id
+                     AND asr.owner_type = 'lesson_asset'
+                     AND asr.owner_id = la.asset_id
+                 ),
+                 '[]'::json
+               )
+             )
+             ORDER BY la.display_order ASC, la.asset_id ASC
+           )
+           FROM lesson_assets la
+           WHERE la.content_release_id = l.content_release_id
+             AND la.lesson_id = l.lesson_id
+         ),
+         '[]'::json
+       ) AS assets_json
+     FROM lessons l
+    WHERE l.content_release_id = $1 AND l.lesson_id = $2`,
     [targetReleaseId, lessonId]
   );
 
   const lessonRow = lessonRes.rows[0];
   if (!lessonRow) return null;
 
-  const [lessonRefsRes, assetsRes] = await Promise.all([
-    db.query<{
-      ref_type: 'section_key' | 'doc_slug';
-      ref_value: string;
-      scope_constraint: 'standard' | 'conceptual_only';
-      display_order: number;
-    }>(
-      `SELECT ref_type, ref_value, scope_constraint, display_order
-         FROM source_refs
-        WHERE content_release_id = $1 AND owner_type = 'lesson' AND owner_id = $2
-        ORDER BY display_order ASC, ref_value ASC`,
-      [targetReleaseId, lessonId]
-    ),
-    db.query<{
-      asset_id: string;
-      widget_kind: ContentWidgetKind;
-      title: string;
-      asset_json: Record<string, unknown>;
-      content_sha256: string;
-      display_order: number;
-    }>(
-      `SELECT asset_id, widget_kind, title, asset_json, content_sha256, display_order
-         FROM lesson_assets
-        WHERE content_release_id = $1 AND lesson_id = $2
-        ORDER BY display_order ASC, asset_id ASC`,
-      [targetReleaseId, lessonId]
-    ),
-  ]);
-
-  const assetIds = assetsRes.rows.map((a) => a.asset_id);
-  const assetRefsByAssetId = new Map<string, PublicSourceRefDTO[]>();
-  if (assetIds.length > 0) {
-    const assetRefsRes = await db.query<{
-      owner_id: string;
-      ref_type: 'section_key' | 'doc_slug';
-      ref_value: string;
-      scope_constraint: 'standard' | 'conceptual_only';
-      display_order: number;
-    }>(
-      `SELECT owner_id, ref_type, ref_value, scope_constraint, display_order
-         FROM source_refs
-        WHERE content_release_id = $1
-          AND owner_type = 'lesson_asset'
-          AND owner_id = ANY($2::text[])
-        ORDER BY owner_id ASC, display_order ASC, ref_value ASC`,
-      [targetReleaseId, assetIds]
-    );
-    for (const row of assetRefsRes.rows) {
-      const list = assetRefsByAssetId.get(row.owner_id) ?? [];
-      list.push({
-        refType: row.ref_type,
-        refValue: row.ref_value,
-        scopeConstraint: row.scope_constraint,
-        displayOrder: row.display_order,
-      });
-      assetRefsByAssetId.set(row.owner_id, list);
-    }
-  }
+  const lessonRefs = Array.isArray(lessonRow.lesson_refs_json)
+    ? lessonRow.lesson_refs_json
+    : [];
+  const rawAssets = Array.isArray(lessonRow.assets_json) ? lessonRow.assets_json : [];
 
   const dto: PublicLessonDTO = {
     contentReleaseId: targetReleaseId,
@@ -645,25 +747,122 @@ export async function getPublicLesson(
     isLab: lessonRow.is_lab,
     contentSha256: lessonRow.content_sha256,
     blueprint: stripConceptCheckSecrets(lessonRow.blueprint_json),
-    sourceRefs: lessonRefsRes.rows.map((r) => ({
+    sourceRefs: lessonRefs.map((r) => ({
       refType: r.ref_type,
       refValue: r.ref_value,
       scopeConstraint: r.scope_constraint,
       displayOrder: r.display_order,
     })),
-    widgetAssets: assetsRes.rows.map((a) => ({
+    widgetAssets: rawAssets.map((a) => ({
       assetId: a.asset_id,
       widgetKind: a.widget_kind,
       title: a.title,
       contentSha256: a.content_sha256,
       displayOrder: a.display_order,
       asset: stripConceptCheckSecrets(a.asset_json),
-      sourceRefs: assetRefsByAssetId.get(a.asset_id) ?? [],
+      sourceRefs: (Array.isArray(a.source_refs) ? a.source_refs : []).map((r) => ({
+        refType: r.ref_type,
+        refValue: r.ref_value,
+        scopeConstraint: r.scope_constraint,
+        displayOrder: r.display_order,
+      })),
     })),
   };
 
   assertNoSecretFields(dto, 'getPublicLesson');
+  if (poolHandle) {
+    setBoundedCacheEntry(
+      getPoolScopedMap(publicLessonPoolCache, poolHandle),
+      `${targetReleaseId}\0${lessonId}`,
+      structuredClone(dto)
+    );
+  }
   return dto;
+}
+
+/**
+ * Returns immutable §17 out-of-scope rules for a published `content_release_id`.
+ * Memoized per Pool instance since published Content Releases are immutable (ADR-0004).
+ */
+export async function getReleaseOutOfScopeRules(
+  db: DbQueryable,
+  releaseId: string
+): Promise<ReleaseOutOfScopeRuleDTO[]> {
+  const poolHandle = isPoolInstance(db) ? db : null;
+  if (poolHandle) {
+    const cached = outOfScopeRulesPoolCache.get(poolHandle)?.get(releaseId);
+    if (cached) {
+      return structuredClone(cached);
+    }
+  }
+
+  const res = await db.query<{
+    out_of_scope_rules_json: Array<Record<string, unknown>> | null;
+  }>(
+    `SELECT out_of_scope_rules_json
+       FROM courses
+      WHERE content_release_id = $1
+      ORDER BY course_id ASC
+      LIMIT 1`,
+    [releaseId]
+  );
+  if (res.rows.length === 0) return [];
+  const rawRules = res.rows[0]?.out_of_scope_rules_json;
+  const rules: ReleaseOutOfScopeRuleDTO[] = Array.isArray(rawRules)
+    ? rawRules.map((raw) => ({
+        ruleId: String(raw.rule_id ?? ''),
+        title: String(raw.title ?? ''),
+        sectionRef: String(raw.section_ref ?? 'CCAR-F v1.2 §17'),
+        description: String(raw.description ?? ''),
+        redirectConcept: String(raw.redirect_concept ?? ''),
+        keywords: Array.isArray(raw.keywords) ? raw.keywords.map(String) : [],
+      }))
+    : [];
+
+  if (poolHandle) {
+    setBoundedCacheEntry(
+      getPoolScopedMap(outOfScopeRulesPoolCache, poolHandle),
+      releaseId,
+      structuredClone(rules)
+    );
+  }
+  return rules;
+}
+
+/**
+ * Returns immutable ordered Lesson metadata for a published `content_release_id`
+ * (used by Debrief recommended lesson triage). Memoized per Pool instance (ADR-0004).
+ */
+export async function getReleaseLessonsSummary(
+  db: DbQueryable,
+  releaseId: string
+): Promise<ReleaseLessonSummaryRow[]> {
+  const poolHandle = isPoolInstance(db) ? db : null;
+  if (poolHandle) {
+    const cached = releaseLessonsPoolCache.get(poolHandle)?.get(releaseId);
+    if (cached) {
+      return structuredClone(cached);
+    }
+  }
+
+  const res = await db.query<ReleaseLessonSummaryRow>(
+    `SELECT l.lesson_id, l.topic_id, l.title, l.is_lab, l.display_order
+       FROM lessons l
+       JOIN topics t
+         ON t.content_release_id = l.content_release_id
+        AND t.topic_id = l.topic_id
+      WHERE l.content_release_id = $1
+      ORDER BY t.display_order ASC, l.display_order ASC, l.lesson_id ASC`,
+    [releaseId]
+  );
+  if (res.rows.length > 0 && poolHandle) {
+    setBoundedCacheEntry(
+      getPoolScopedMap(releaseLessonsPoolCache, poolHandle),
+      releaseId,
+      structuredClone(res.rows)
+    );
+  }
+  return res.rows;
 }
 
 /**

@@ -124,6 +124,14 @@ export function resetDefaultLazyAttemptExpiryHandler(): void {
   lazyExpiryHandler = finalizeExpiredMockAttemptsInTx;
 }
 
+export function isLazyAttemptExpiryEnabled(): boolean {
+  return lazyExpiryHandler !== null;
+}
+
+export function hasCustomLazyAttemptExpiryHandler(): boolean {
+  return lazyExpiryHandler !== null && lazyExpiryHandler !== finalizeExpiredMockAttemptsInTx;
+}
+
 export async function runLazyAttemptExpiryHookInTx(
   client: PoolClient,
   learnerId: string,
