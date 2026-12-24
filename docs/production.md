@@ -17,10 +17,12 @@ WorkOS Production readback confirmed public signup off, email/password sign-in a
 
 | Placement | Names |
 | --- | --- |
-| Vercel Production runtime | `APP_ORIGIN`, `DATABASE_URL`, `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_COOKIE_PASSWORD`, `PINECONE_INDEX_HOST`, `PINECONE_API_KEY`, `LITHOSAI_API_KEY` |
+| Vercel Production runtime | `APP_ORIGIN`, `DATABASE_URL`, `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_COOKIE_PASSWORD`, `PINECONE_INDEX_HOST`, `PINECONE_API_KEY`, `LITHOSAI_API_KEY`, `CRON_SECRET` |
 | Vercel Production runtime, when configured | `PINECONE_MONTHLY_RU_BUDGET`, `TELEMETRY_PSEUDONYM_SALT` |
 | Protected GitHub `production` publisher | `DATABASE_URL_UNPOOLED`, `PINECONE_INDEX_HOST`, `PINECONE_API_KEY`, `CONTENT_DEPLOY_KEY` |
 | Protected live verification runner | `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `PREVIEW_PRIMARY_EMAIL`, `PREVIEW_PRIMARY_PASSWORD`, `PREVIEW_SECONDARY_EMAIL`, `PREVIEW_SECONDARY_PASSWORD`, `VERCEL_PROTECTION_BYPASS` if needed |
+
+Generate 32 random bytes, encode them as base64url, and set that unique `CRON_SECRET` in Vercel Production only. The pooled runtime role needs `DELETE` and expiry-column read access on `operational_telemetry`. After the first Production deploy, verify the job is registered for the daily 04:00 UTC window and its first scheduled request returns 200. The response contains only the aggregate `deletedCount`. A 401 means credential configuration needs attention. [Vercel Cron Jobs](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs)
 
 Set `APP_ORIGIN` to the exact Production origin without a trailing slash. The live-verification script uses the `PREVIEW_*` variable names for either target. Supply **Production** controlled identities and credentials to those variables for a Production run. Supply secrets through the runner environment with shell tracing disabled. Keep local defaults for other environments out of the Production runner.
 

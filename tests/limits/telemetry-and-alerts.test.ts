@@ -1,5 +1,8 @@
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { GET as pruneTelemetryGet } from '@/app/api/cron/prune-telemetry/route';
+import * as dbPool from '@/lib/db/pool';
 import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
@@ -242,6 +245,56 @@ describe('Ticket #37 — 30-Day Redacted Operational Telemetry, Automated Alerti
     const remaining = await listOperationalTelemetry({ pool });
     expect(remaining).toHaveLength(1);
     expect(remaining[0].requestId).toBe('req_day29');
+  });
+
+  it('authorizes the scheduled telemetry prune and preserves fresh data', async () => {
+    const cronPath = '/api/cron/prune-telemetry';
+    const url = APP_ORIGIN + cronPath;
+    const clock = createFixedClock('2026-12-23T04:00:00.000Z');
+    setServerClock(clock);
+    const telemetry = {
+      traceId: 'trace_cron_prune',
+      mode: 'lesson' as const,
+      provider: 'lithosai' as const,
+      providerStatus: 'ok',
+      latencyMs: 10,
+    };
+    await recordOperationalTelemetry({ ...telemetry, requestId: 'req_cron_expired' });
+    clock.advanceMs((TELEMETRY_RETENTION_DAYS + 1) * 24 * 60 * 60 * 1_000);
+    await recordOperationalTelemetry({ ...telemetry, requestId: 'req_cron_fresh' });
+
+    const secret = randomBytes(32).toString('base64url');
+    const invoke = (authorization?: string) => pruneTelemetryGet(new Request(url, {
+      headers: authorization ? { Authorization: authorization } : undefined,
+    }));
+    const getPool = vi.spyOn(dbPool, 'getDbPool');
+    try {
+      vi.stubEnv('CRON_SECRET', undefined);
+      const missingSecret = await invoke(`Bearer ${secret}`);
+      vi.stubEnv('CRON_SECRET', secret);
+      const denied = [missingSecret, await invoke(), await invoke('Bearer wrong')];
+      for (const response of denied) {
+        expect(response.status).toBe(401);
+        expect(response.headers.get('cache-control')).toBe('no-store');
+        expect(await response.json()).toEqual({ error: 'Unauthorized' });
+      }
+      expect(getPool).not.toHaveBeenCalled();
+      const before = await dbQuery<{ request_id: string }>(
+        'SELECT request_id FROM operational_telemetry ORDER BY request_id'
+      );
+      expect(before.rows.map((row) => row.request_id)).toEqual(['req_cron_expired', 'req_cron_fresh']);
+
+      const permitted = await invoke(`Bearer ${secret}`);
+      expect(permitted.status).toBe(200);
+      expect(permitted.headers.get('cache-control')).toBe('no-store');
+      expect(await permitted.json()).toEqual({ deletedCount: 1 });
+      expect(getPool).toHaveBeenCalled();
+      const after = await dbQuery<{ request_id: string }>('SELECT request_id FROM operational_telemetry');
+      expect(after.rows.map((row) => row.request_id)).toEqual(['req_cron_fresh']);
+    } finally {
+      getPool.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 
   it('triggers spend 70%/90% alerts, >5% Tutor failure rate over 15m (>=20 attempts boundary), and repeated dependency outage alerts', async () => {

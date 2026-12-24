@@ -2,5 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "regions": ["iad1"],
-  "fluid": true
+  "fluid": true,
+  "crons": [{ "path": "/api/cron/prune-telemetry", "schedule": "0 4 * * *" }]
 }
