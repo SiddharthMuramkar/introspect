@@ -833,6 +833,16 @@ export async function POST(request: Request) {
         },
       });
 
+      // Measure real non-model server preparation up to the first outbound provider
+      // dispatch so pre-output stream peeking (for clean 503 outage responses) does
+      // not count upstream LithosAI network/reasoning wait or retry backoff (#39/#49).
+      const serverOverheadEndMs =
+        turnCtx.firstProviderDispatchPerfMs ?? performance.now();
+      const serverOverheadMs = Math.max(
+        0,
+        Math.round(serverOverheadEndMs - requestStartMs)
+      );
+
       return createUIMessageStreamResponse({
         stream: wrappedStream,
         headers: {
@@ -843,9 +853,7 @@ export async function POST(request: Request) {
           'X-Introspect-Model': LITHOSAI_MODEL_ID,
           'X-Introspect-Reasoning-Effort': LITHOSAI_REASONING_EFFORT,
           'X-Introspect-Tool-Choice': LITHOSAI_TOOL_CHOICE,
-          'X-Introspect-Server-Overhead-Ms': String(
-            Math.max(0, Math.round(performance.now() - requestStartMs))
-          ),
+          'X-Introspect-Server-Overhead-Ms': String(serverOverheadMs),
           'X-Introspect-Region': process.env.VERCEL_REGION || 'local',
         },
       });

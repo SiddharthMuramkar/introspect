@@ -55,6 +55,13 @@ export interface TutorTurnRuntimeContext {
   hasPublicOutput: boolean;
   hasCommittedToolMutation: boolean;
   providerAttempted: boolean;
+  /**
+   * Monotonic `performance.now()` timestamp recorded once immediately before the
+   * first outbound provider HTTP dispatch so server overhead reflects actual
+   * pre-dispatch app preparation and excludes upstream provider/reasoning wait
+   * and pre-output retry backoff.
+   */
+  firstProviderDispatchPerfMs: number | null;
   retriesAttempted: number;
   lastRetryBackoffMs: number | null;
   lastHttpStatus: number | null;
@@ -132,6 +139,7 @@ export function createTutorTurnRuntimeContext(params: {
     hasPublicOutput: false,
     hasCommittedToolMutation: false,
     providerAttempted: false,
+    firstProviderDispatchPerfMs: null,
     retriesAttempted: 0,
     lastRetryBackoffMs: null,
     lastHttpStatus: null,
@@ -379,6 +387,9 @@ export function createLithosChatModel(options?: {
 
     const executeRawFetch = async (): Promise<Response> => {
       const t0 = performance.now();
+      if (ctx && ctx.firstProviderDispatchPerfMs === null) {
+        ctx.firstProviderDispatchPerfMs = t0;
+      }
       traceCapture.requestCount += 1;
       const response = await transportFetch(input, init);
       const headerMs = Math.round(performance.now() - t0);

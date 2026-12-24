@@ -8,6 +8,8 @@ import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import {
   LITHOSAI_MODEL_ID,
+  LITHOSAI_REASONING_EFFORT,
+  LITHOSAI_TOOL_CHOICE,
   setTutorRetryTestOverrides,
 } from '@/lib/ai/lithosai';
 import {
@@ -519,6 +521,188 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     expect(telem.rows[0].retry_count).toBe(1);
     expect(telem.rows[0].provider_status).toBe('ok');
     expect(telem.rows[0].completion_tokens).toBe(55);
+  });
+
+  it('reports X-Introspect-Server-Overhead-Ms matching pre-dispatch prep while excluding upstream wait, reasoning delay, and retry backoff', async () => {
+    const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+    const routePrepDelayMs = 100;
+    const enginePrepDelayMs = 100;
+    const upstreamSleepMs = 150;
+    const retryBackoffMs = 150;
+    const reasoningDelayMs = 150;
+
+    setPineconeAdapter(createInMemoryPineconeAdapter(SAVED_CHUNKS, { namespace: NAMESPACE }));
+    setTutorRetryTestOverrides({
+      sleep: async () => delay(retryBackoffMs),
+      random: () => 0.5,
+    });
+
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_t37_overhead_timing',
+      email: 'overhead-timing@example.com',
+    });
+
+    const sessRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    expect(sessRes.status).toBe(200);
+    const { sessionId } = (await sessRes.json()) as { sessionId: string };
+
+    const pool = await getDbPool();
+    const originalQuery = pool.query.bind(pool);
+    let injectedEngineDbDelay = false;
+    (pool as { query: typeof pool.query }).query = (async (...args: Parameters<typeof pool.query>) => {
+      const sql =
+        typeof args[0] === 'string' ? args[0] : (args[0] as { text?: string })?.text ?? '';
+      if (
+        !injectedEngineDbDelay &&
+        sql.includes('FROM messages m') &&
+        sql.includes('t.logical_turn_id')
+      ) {
+        injectedEngineDbDelay = true;
+        await delay(enginePrepDelayMs);
+      }
+      return (originalQuery as (...a: unknown[]) => unknown)(...args);
+    }) as typeof pool.query;
+
+    let attempt = 0;
+    let firstDispatchPerfMs: number | null = null;
+    setLithosAdapter({
+      apiKey: 'test-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async () => {
+        attempt += 1;
+        if (firstDispatchPerfMs === null) {
+          firstDispatchPerfMs = performance.now();
+        }
+        await delay(upstreamSleepMs);
+        if (attempt === 1) {
+          return new Response(JSON.stringify({ error: { message: 'Temporary overload' } }), {
+            status: 503,
+            headers: { 'content-type': 'application/json', 'retry-after': '1' },
+          });
+        }
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream<Uint8Array>({
+          async start(controller) {
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({
+                  id: 'chatcmpl_timing',
+                  object: 'chat.completion.chunk',
+                  created: 1766448000,
+                  model: LITHOSAI_MODEL_ID,
+                  choices: [
+                    {
+                      index: 0,
+                      delta: { role: 'assistant', reasoning_content: 'Thinking...' },
+                      finish_reason: null,
+                    },
+                  ],
+                })}\n\n`
+              )
+            );
+            await delay(reasoningDelayMs);
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({
+                  id: 'chatcmpl_timing',
+                  object: 'chat.completion.chunk',
+                  created: 1766448000,
+                  model: LITHOSAI_MODEL_ID,
+                  choices: [
+                    {
+                      index: 0,
+                      delta: { content: 'Pre-dispatch overhead measured accurately [1].' },
+                      finish_reason: null,
+                    },
+                  ],
+                })}\n\n`
+              )
+            );
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({
+                  id: 'chatcmpl_timing',
+                  object: 'chat.completion.chunk',
+                  created: 1766448000,
+                  model: LITHOSAI_MODEL_ID,
+                  choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+                  usage: { prompt_tokens: 200, completion_tokens: 40, total_tokens: 240 },
+                })}\n\n`
+              )
+            );
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      },
+    });
+
+    try {
+      const req = new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_overhead_timing_1',
+          messages: [
+            { id: 'u_ov1', role: 'user', parts: [{ type: 'text', text: 'Explain PreToolUse.' }] },
+          ],
+        }),
+      });
+      const origJson = req.json.bind(req);
+      req.json = async () => {
+        await delay(routePrepDelayMs);
+        return origJson();
+      };
+
+      const routeStartPerfMs = performance.now();
+      const res = await tutorPost(req);
+      const elapsedToHeadersMs = performance.now() - routeStartPerfMs;
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get('X-Introspect-Model')).toBe(LITHOSAI_MODEL_ID);
+      expect(res.headers.get('X-Introspect-Reasoning-Effort')).toBe(LITHOSAI_REASONING_EFFORT);
+      expect(res.headers.get('X-Introspect-Tool-Choice')).toBe(LITHOSAI_TOOL_CHOICE);
+
+      const overheadRaw = res.headers.get('X-Introspect-Server-Overhead-Ms');
+      expect(overheadRaw).toMatch(/^\d+$/);
+      const overheadMs = Number(overheadRaw);
+
+      const sse = await res.text();
+      expect(sse).toContain('Pre-dispatch overhead measured accurately [1].');
+      expect(attempt).toBe(2);
+      expect(injectedEngineDbDelay).toBe(true);
+      expect(firstDispatchPerfMs).not.toBeNull();
+
+      const actualPreDispatchMs = firstDispatchPerfMs! - routeStartPerfMs;
+      // 1) Includes genuine pre-dispatch route + turn-engine preparation
+      expect(overheadMs).toBeGreaterThanOrEqual(routePrepDelayMs + enginePrepDelayMs - 20);
+      // 2) Matches observed pre-dispatch elapsed time tightly (no absolute latency gate)
+      expect(overheadMs).toBeGreaterThanOrEqual(Math.floor(actualPreDispatchMs) - 25);
+      expect(overheadMs).toBeLessThanOrEqual(Math.ceil(actualPreDispatchMs) + 15);
+      // 3) Excludes ~600ms of upstream sleeps, retry backoff, and pre-output reasoning delay
+      const observedUpstreamAndBackoffMs = elapsedToHeadersMs - actualPreDispatchMs;
+      expect(observedUpstreamAndBackoffMs).toBeGreaterThanOrEqual(
+        upstreamSleepMs * 2 + retryBackoffMs + reasoningDelayMs - 60
+      );
+      expect(elapsedToHeadersMs - overheadMs).toBeGreaterThanOrEqual(
+        observedUpstreamAndBackoffMs - 25
+      );
+    } finally {
+      (pool as { query: typeof pool.query }).query = originalQuery;
+    }
   });
 
   // ==========================================================================
