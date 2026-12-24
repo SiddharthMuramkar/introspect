@@ -2084,22 +2084,22 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(sse3).not.toContain('"type":"data-a2ui"');
   });
 
-  it('appends [FINAL_RESPONSE_ONLY] on post-tool final prose steps, supports two parallel search_docs calls cleanly, and preserves Claude Agent SDK teaching tools and direct widget+search coexistence', async () => {
+  it('completes two parallel search_docs calls despite oversized symbols and preserves final prose and direct widget scheduling', async () => {
     await activateRelease({
       releaseId: 'rel-eng-v1',
       namespace: 'ns-eng-v1',
       actor: 'test',
       databaseUrl: db.connectionString,
     });
-    let searchCalls = 0;
+    const searches = new Map<string, string[] | undefined>();
     setPineconeAdapter({
       async fetchCoreLessonSources() {
         return { chunks: PRELOAD_CHUNKS_V1, pineconeMs: 1, resolvedNamespace: 'ns-eng-v1' };
       },
       async searchDocs(params) {
-        searchCalls += 1;
+        searches.set(params.query, params.symbols);
         return {
-          chunks: searchCalls === 1 ? [PRELOAD_CHUNKS_V1[0]] : [PRELOAD_CHUNKS_V1[1]],
+          chunks: searches.size === 1 ? [PRELOAD_CHUNKS_V1[0]] : [PRELOAD_CHUNKS_V1[1]],
           pineconeMs: 2,
           rerankMs: 0,
           rerankFallbackReason: null,
@@ -2143,7 +2143,10 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
                         type: 'function',
                         function: {
                           name: 'search_docs',
-                          arguments: JSON.stringify({ query: 'PreToolUse deny contract' }),
+                          arguments: JSON.stringify({
+                            query: 'PreToolUse deny contract',
+                            symbols: 'PreToolUse, hookSpecificOutput, permissionDecision, permissionDecisionReason, updatedInput',
+                          }),
                         },
                       },
                       {
@@ -2152,7 +2155,13 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
                         type: 'function',
                         function: {
                           name: 'search_docs',
-                          arguments: JSON.stringify({ query: 'PostToolUse normalize contract' }),
+                          arguments: JSON.stringify({
+                            query: 'PostToolUse normalize contract',
+                            symbols: [
+                              'PostToolUse',
+                              'The exact PostToolUse result normalization and modification contract after tool execution',
+                            ],
+                          }),
                         },
                       },
                     ],
@@ -2215,7 +2224,11 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(sdkRes.status).toBe(200);
     const sdkSse = await sdkRes.text();
     expect(sdkSse).toContain('PreToolUse blocks disallowed calls [1]');
-    expect(searchCalls).toBe(2);
+    expect(sdkSse).not.toContain('tool-input-error');
+    expect(searches).toEqual(new Map([
+      ['PreToolUse deny contract', undefined],
+      ['PostToolUse normalize contract', ['PostToolUse']],
+    ]));
 
     // Step 0 offered full Lesson tools (including open_lesson_widget!) despite "Claude Agent SDK"
     const step0ToolNames = (capturedPayloads[0].tools ?? []).map((t) => t.function.name);
