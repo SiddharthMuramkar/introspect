@@ -298,7 +298,15 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           cache: 'no-store',
           credentials: 'same-origin',
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (triggeredByExpiry && res.status === 503) {
+            if (expiryRetryTimeoutRef.current) clearTimeout(expiryRetryTimeoutRef.current);
+            expiryRetryTimeoutRef.current = setTimeout(() => {
+              void syncAttemptWithServer(true);
+            }, 15_000);
+          }
+          return;
+        }
         const fresh = (await res.json()) as ActiveAttemptDetailDTO;
 
         if (fresh.status === 'expired' || fresh.status === 'submitted') {
@@ -669,9 +677,6 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
   const handleSubmitServerSavedOnly = async () => {
     if (submitBusy || expiredLock) return;
-    clearAttemptOfflineBuffer(learnerId, attemptId);
-    setUnconfirmedPositions([]);
-    setFlushGuardHighlighted(false);
     await executeServerSubmit();
   };
 

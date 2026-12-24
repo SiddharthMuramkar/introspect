@@ -99,12 +99,12 @@ async function buildLegacySessionStateResponse(
 }
 
 export async function GET(request: Request) {
-  const learner = await resolveAuthenticatedLearner(request);
-  if (!learner) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
   try {
+    const learner = await resolveAuthenticatedLearner(request);
+    if (!learner) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const url = new URL(request.url);
     const requestedSessionId = url.searchParams.get('sessionId')?.trim() || null;
     const requestedLessonId = url.searchParams.get('lessonId')?.trim() || null;
@@ -211,32 +211,32 @@ export async function POST(request: Request) {
     );
   }
 
-  const learner = await resolveAuthenticatedLearner(request);
-  if (!learner) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
-  if (!lockCheck.ok) {
-    return NextResponse.json(lockCheck.payload, { status: 403 });
-  }
-
-  let rawBody: unknown;
   try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-  }
+    const learner = await resolveAuthenticatedLearner(request);
+    if (!learner) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
-  const parsed = PostSessionSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: 'Invalid request body', details: parsed.error.flatten() },
-      { status: 400 }
-    );
-  }
+    const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+    if (!lockCheck.ok) {
+      return NextResponse.json(lockCheck.payload, { status: 403 });
+    }
 
-  try {
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+
+    const parsed = PostSessionSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid request body', details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
     const fresh = await createFreshSession(learner.learnerId, LESSON_ID);
     const preloadPineconeMs = await ensureLegacySessionPreloaded(fresh);
     const payload = await buildLegacySessionStateResponse(fresh.id, learner, preloadPineconeMs);
@@ -272,17 +272,17 @@ export async function DELETE(request: Request) {
     );
   }
 
-  const learner = await resolveAuthenticatedLearner(request);
-  if (!learner) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
-  if (!lockCheck.ok) {
-    return NextResponse.json(lockCheck.payload, { status: 403 });
-  }
-
   try {
+    const learner = await resolveAuthenticatedLearner(request);
+    if (!learner) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+    if (!lockCheck.ok) {
+      return NextResponse.json(lockCheck.payload, { status: 403 });
+    }
+
     const fresh = await createFreshSession(learner.learnerId, LESSON_ID);
     const preloadPineconeMs = await ensureLegacySessionPreloaded(fresh);
     const payload = await buildLegacySessionStateResponse(fresh.id, learner, preloadPineconeMs);

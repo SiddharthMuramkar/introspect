@@ -418,6 +418,21 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
 
     await page.getByTestId('review-submit-button').click();
     await expect(page.getByTestId('pre-submit-flush-guard')).toBeVisible();
+    await page.route('**/api/attempts/*/submit', (route) => route.fulfill({
+      status: 503,
+      json: { error: 'Storage temporarily unavailable.', saveConfirmed: false, retainLocalDraft: true },
+    }));
+    await page.getByTestId('flush-submit-server-saved').click();
+    await expect(page.getByTestId('submit-error')).toContainText('Storage temporarily unavailable.');
+    await expect(page.getByTestId('save-status')).toContainText('Saved locally — retry');
+    expect(await page.evaluate((attemptId) => {
+      const key = Object.keys(localStorage).find(
+        (entry) => entry.startsWith('introspect:attempt:') && entry.endsWith(':' + attemptId)
+      );
+      return key ? JSON.parse(localStorage.getItem(key) ?? '{}')['1']?.confirmed : null;
+    }, attempt3Id)).toBe(false);
+
+    await page.unroute('**/api/attempts/*/submit');
     await page.getByTestId('flush-submit-server-saved').click();
 
     await expect(page).toHaveURL(new RegExp(`/attempts/${attempt3Id}/results$`), {

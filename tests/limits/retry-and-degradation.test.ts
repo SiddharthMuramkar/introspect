@@ -30,6 +30,7 @@ import {
   recordInterruptedMockIncident,
 } from '@/lib/telemetry/incidents';
 import { clearAlertSinks } from '@/lib/telemetry/alerts';
+import * as assessmentService from '@/lib/assessments/service';
 import { compileSimulationLabSurface } from '@/lib/a2ui/server-compiler';
 import { upsertProductionSurface } from '@/lib/a2ui/surface-store';
 import {
@@ -43,7 +44,11 @@ import {
   setServerClock,
 } from '@/lib/testing/adapters';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
-import { GET as sessionGet } from '@/app/api/lesson/session/route';
+import {
+  DELETE as sessionDelete,
+  GET as sessionGet,
+  POST as sessionPost,
+} from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { POST as assessmentStartPost } from '@/app/api/assessments/[formId]/start/route';
@@ -878,6 +883,115 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
       expect(body.retainLocalDraft).toBe(true);
     } finally {
       querySpy.mockRestore();
+    }
+  });
+
+  it.each([
+    ['GET', sessionGet],
+    ['POST', sessionPost],
+    ['DELETE', sessionDelete],
+  ] as const)('returns a fail-closed Lesson session response when Neon identity lookup fails (%s)', async (method, handler) => {
+    const pool = await getDbPool();
+    const token = mintTestSessionToken({ workosUserId: 'wos_t37_lesson_neon' });
+    const error = method === 'GET'
+      ? new Error('timeout exceeded when trying to connect')
+      : Object.assign(new Error('private Neon connection detail'), { code: '57P01' });
+    const spy = vi.spyOn(pool, 'query').mockRejectedValueOnce(error);
+    try {
+      const response = await handler(new Request(`${APP_ORIGIN}/api/lesson/session`, {
+        method,
+        headers: { Cookie: cookieHeader(token), Origin: APP_ORIGIN },
+        ...(method === 'POST' ? { body: JSON.stringify({ action: 'reset' }) } : {}),
+      }));
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({
+        code: 'NEON_UNAVAILABLE',
+        failedClosed: true,
+        saveConfirmed: false,
+        retainLocalDraft: true,
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it.each(['save', 'submit'] as const)('records a failed Mock %s once on authenticated recovery', async (operation) => {
+    vi.stubEnv('WORKOS_COOKIE_PASSWORD', 'mock-outage-cookie-password-with-32-chars');
+    const clock = createFixedClock('2026-12-23T14:00:00.000Z');
+    setServerClock(clock);
+    const owner = 'wos_t37_outage_owner_' + operation;
+    const learner = await upsertLearnerByWorkOsUserId(owner, null);
+    const attemptId = 'att_mock_neon_outage_' + operation;
+    const expiresAt = '2026-12-23T16:00:00.000Z';
+    const context = { params: Promise.resolve({ attemptId, itemPosition: '1' }) };
+    const token = mintTestSessionToken({ workosUserId: owner, ttlMs: 4 * 60 * 60 * 1000 });
+    const otherToken = mintTestSessionToken({ workosUserId: owner + '_other' });
+    const attemptUrl = `${APP_ORIGIN}/api/attempts/${attemptId}`;
+    const outage = Object.assign(new Error('private Neon connection detail'), { code: '57P01' });
+
+    try {
+      await dbQuery(
+        `INSERT INTO attempts (
+          id, learner_id, form_id, form_kind, pinned_content_release_id,
+          pinned_corpus_namespace, status, started_at, expires_at
+        ) VALUES ($1, $2, 'mock-exam-1', 'mock_exam', $3, $4, 'in_progress', $5, $6)`,
+        [attemptId, learner.id, RELEASE_ID, NAMESPACE, clock.now(), expiresAt]
+      );
+      clock.advanceMs(30_000);
+      const observedAt = clock.now().toISOString();
+      const pool = await getDbPool();
+      const spy = operation === 'save'
+        ? vi.spyOn(pool, 'query').mockRejectedValueOnce(outage)
+        : vi.spyOn(assessmentService, 'submitAttempt').mockRejectedValueOnce(outage);
+      let failed;
+      try {
+        const headers = { Cookie: cookieHeader(token), Origin: APP_ORIGIN };
+        failed = operation === 'save'
+          ? await responsePut(new Request(attemptUrl + '/responses/1', {
+              method: 'PUT', headers,
+              body: JSON.stringify({ selectedOptionId: 'opt_mock', sequenceRev: 1 }),
+            }), context)
+          : await attemptSubmitPost(new Request(attemptUrl + '/submit', {
+              method: 'POST', headers,
+            }), context);
+      } finally {
+        spy.mockRestore();
+      }
+
+      expect(failed.status).toBe(503);
+      expect(await failed.json()).toMatchObject({
+        code: 'NEON_UNAVAILABLE', saveConfirmed: false, retainLocalDraft: true,
+      });
+      const setCookie = failed.headers.get('set-cookie');
+      expect(setCookie).toContain('HttpOnly');
+      expect(setCookie).toContain('Max-Age=86400');
+      const receipt = setCookie!.split(';')[0];
+      expect(await listAssessmentIncidentsForLearner(learner.id, { attemptId })).toHaveLength(0);
+
+      const read = (sessionToken: string, outageCookie: string) =>
+        attemptGet(new Request(attemptUrl, {
+          headers: { Cookie: cookieHeader(sessionToken) + '; ' + outageCookie },
+        }), context);
+      expect((await read(otherToken, receipt)).status).toBe(404);
+      const tamperedReceipt = receipt.replace(/=./, '=!');
+      expect((await read(token, tamperedReceipt)).status).toBe(200);
+      expect(await listAssessmentIncidentsForLearner(learner.id, { attemptId })).toHaveLength(0);
+
+      const recovered = await read(token, receipt);
+      expect(recovered.status).toBe(200);
+      expect(await recovered.json()).toMatchObject({ status: 'in_progress', expiresAt });
+      expect(recovered.headers.get('set-cookie')).toContain('Max-Age=0');
+      expect((await read(token, receipt)).status).toBe(200);
+      const incidents = await listAssessmentIncidentsForLearner(learner.id, { attemptId });
+      expect(incidents).toHaveLength(1);
+      expect(incidents[0]).toMatchObject({
+        incidentKind: 'mock_exam_dependency_outage',
+        originalExpiresAt: expiresAt,
+        notes: operation + '_error:neon_unavailable',
+        createdAt: observedAt,
+      });
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

@@ -328,9 +328,6 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
   const handleSubmitServerSavedOnly = async () => {
     if (submitBusy) return;
-    clearAttemptOfflineBuffer(learnerId, attemptId);
-    setUnconfirmedPositions([]);
-    setFlushGuardHighlighted(false);
     await executeServerSubmit();
   };
 

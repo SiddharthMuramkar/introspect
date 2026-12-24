@@ -3,10 +3,8 @@ import { z } from 'zod';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { requireLearner } from '@/lib/auth/session';
 import { saveAttemptResponse } from '@/lib/assessments/service';
-import {
-  buildNeonOutagePayload,
-  isNeonOutageError,
-} from '@/lib/limits/degradation';
+import { assessmentNeonOutage, recoverAssessmentOutage } from '@/lib/assessments/outage-receipt';
+import { isNeonOutageError } from '@/lib/limits/degradation';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
@@ -31,15 +29,16 @@ export async function PUT(
     );
   }
 
+  const { attemptId, itemPosition: rawPos } = await context.params;
+  let workosUserId: string | undefined;
   let learner: Awaited<ReturnType<typeof requireLearner>>;
   try {
-    learner = await requireLearner(request);
+    learner = await requireLearner(request, (subject) => {
+      workosUserId = subject;
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
-      return NextResponse.json(
-        buildNeonOutagePayload({ operation: 'ownership_check' }),
-        { status: 503, headers: { 'Retry-After': '15' } }
-      );
+      return assessmentNeonOutage(request, attemptId, workosUserId, 'ownership_check', 'save');
     }
     throw err;
   }
@@ -47,7 +46,6 @@ export async function PUT(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { attemptId, itemPosition: rawPos } = await context.params;
   if (!attemptId || attemptId.length > 120) {
     return NextResponse.json({ error: 'Invalid attemptId' }, { status: 400 });
   }
@@ -72,6 +70,7 @@ export async function PUT(
   }
 
   try {
+    const recovered = await recoverAssessmentOutage(request, attemptId, learner);
     const result = await saveAttemptResponse({
       learnerId: learner.learnerId,
       attemptId,
@@ -82,19 +81,16 @@ export async function PUT(
     });
 
     if (!result.ok) {
-      return NextResponse.json(
+      return recovered(NextResponse.json(
         { error: result.error, message: result.message },
         { status: result.status }
-      );
+      ));
     }
 
-    return NextResponse.json(result, { status: 200 });
+    return recovered(NextResponse.json(result, { status: 200 }));
   } catch (err) {
     if (isNeonOutageError(err)) {
-      return NextResponse.json(
-        buildNeonOutagePayload({ operation: 'mutation' }),
-        { status: 503, headers: { 'Retry-After': '15' } }
-      );
+      return assessmentNeonOutage(request, attemptId, learner.workosUserId, 'mutation', 'save');
     }
     console.error(
       '[api/attempts/[attemptId]/responses/[itemPosition]] PUT error:',

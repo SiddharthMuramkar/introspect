@@ -170,7 +170,7 @@ export function isNeonOutageError(err: unknown): boolean {
     }
   }
   const msg = err instanceof Error ? err.message : String(err);
-  return /connection terminated|connect econnrefused|timeout expired|too many clients|cannot connect|database.*unavailable|neon.*unavailable|the database system is starting up|terminating connection/i.test(
+  return /connection terminated|connect econnrefused|timeout expired|timeout exceeded when trying to connect|too many clients|cannot connect|database.*unavailable|neon.*unavailable|the database system is starting up|terminating connection/i.test(
     msg
   );
 }

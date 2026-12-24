@@ -3,10 +3,8 @@ import { verifyCookieCsrf } from '@/lib/auth/security';
 import { requireLearner } from '@/lib/auth/session';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import { submitAttempt } from '@/lib/assessments/service';
-import {
-  buildNeonOutagePayload,
-  isNeonOutageError,
-} from '@/lib/limits/degradation';
+import { assessmentNeonOutage, recoverAssessmentOutage } from '@/lib/assessments/outage-receipt';
+import { isNeonOutageError } from '@/lib/limits/degradation';
 import { recordInterruptedMockIncident } from '@/lib/telemetry/incidents';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
@@ -24,15 +22,16 @@ export async function POST(
     );
   }
 
+  const { attemptId } = await context.params;
+  let workosUserId: string | undefined;
   let learner: Awaited<ReturnType<typeof requireLearner>>;
   try {
-    learner = await requireLearner(request);
+    learner = await requireLearner(request, (subject) => {
+      workosUserId = subject;
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
-      return NextResponse.json(
-        buildNeonOutagePayload({ operation: 'ownership_check' }),
-        { status: 503, headers: { 'Retry-After': '15' } }
-      );
+      return assessmentNeonOutage(request, attemptId, workosUserId, 'ownership_check', 'submit');
     }
     throw err;
   }
@@ -40,46 +39,41 @@ export async function POST(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { attemptId } = await context.params;
   if (!attemptId || attemptId.length > 120) {
     return NextResponse.json({ error: 'Invalid attemptId' }, { status: 400 });
   }
 
   try {
+    const recovered = await recoverAssessmentOutage(request, attemptId, learner);
     const result = await submitAttempt({
       learnerId: learner.learnerId,
       attemptId,
     });
 
     if (!result.ok) {
-      return NextResponse.json(
+      return recovered(NextResponse.json(
         { error: result.error, message: result.message },
         { status: result.status }
-      );
+      ));
     }
 
     assertNoSecretFields(result, 'POST /api/attempts/[attemptId]/submit');
-    return NextResponse.json(result, { status: 200 });
+    return recovered(NextResponse.json(result, { status: 200 }));
   } catch (err) {
     const errorTag = normalizeRedactedErrorClass(err);
     console.error(`[api/attempts/[attemptId]/submit] POST error (${errorTag})`);
 
-    // Best-effort audit trail for interrupted Mock Exam submissions (never pauses or extends expires_at)
+    if (isNeonOutageError(err)) {
+      return assessmentNeonOutage(request, attemptId, learner.workosUserId, 'mutation', 'submit');
+    }
+
+    // Best-effort audit for platform interruptions while the database is reachable.
     await recordInterruptedMockIncident({
       attemptId,
       learnerId: learner.learnerId,
-      incidentKind: isNeonOutageError(err)
-        ? 'mock_exam_dependency_outage'
-        : 'mock_exam_platform_interruption',
+      incidentKind: 'mock_exam_platform_interruption',
       notes: `submit_error:${errorTag}`,
     }).catch(() => {});
-
-    if (isNeonOutageError(err)) {
-      return NextResponse.json(
-        buildNeonOutagePayload({ operation: 'mutation' }),
-        { status: 503, headers: { 'Retry-After': '15' } }
-      );
-    }
 
     return NextResponse.json(
       { error: 'Unable to complete assessment submission.' },

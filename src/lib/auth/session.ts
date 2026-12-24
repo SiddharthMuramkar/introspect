@@ -291,9 +291,13 @@ async function resolveWorkOsCookieIdentity(): Promise<VerifiedIdentity | null> {
 }
 
 async function finalizeAuthenticatedLearner(
-  identity: VerifiedIdentity | null
+  identity: VerifiedIdentity | null,
+  onVerifiedSubject?: (workosUserId: string) => void
 ): Promise<AuthenticatedLearner | null> {
   if (!identity) return null;
+  // A verified provider subject alone is not an authorized learner. Routes may
+  // bind a failure receipt before the database checks have completed.
+  onVerifiedSubject?.(identity.workosUserId);
 
   if (identity.sessionId) {
     const revoked = await isServerSessionRevoked(identity.sessionId);
@@ -328,7 +332,8 @@ async function finalizeAuthenticatedLearner(
  *   token has not yet expired.
  */
 export async function resolveAuthenticatedLearner(
-  request?: Request
+  request?: Request,
+  onVerifiedSubject?: (workosUserId: string) => void
 ): Promise<AuthenticatedLearner | null> {
   if (request) {
     const authHeader = request.headers.get('authorization');
@@ -336,17 +341,17 @@ export async function resolveAuthenticatedLearner(
       const token = authHeader.trim().replace(/^Bearer\s+/i, '').trim();
       if (!token) return null;
       const bearerIdentity = await verifyBearerWorkOsJwt(token);
-      return finalizeAuthenticatedLearner(bearerIdentity);
+      return finalizeAuthenticatedLearner(bearerIdentity, onVerifiedSubject);
     }
   }
 
   const testIdentity = await resolveTestCookieIdentity(request);
   if (testIdentity) {
-    return finalizeAuthenticatedLearner(testIdentity);
+    return finalizeAuthenticatedLearner(testIdentity, onVerifiedSubject);
   }
 
   const cookieIdentity = await resolveWorkOsCookieIdentity();
-  return finalizeAuthenticatedLearner(cookieIdentity);
+  return finalizeAuthenticatedLearner(cookieIdentity, onVerifiedSubject);
 }
 
 /**
