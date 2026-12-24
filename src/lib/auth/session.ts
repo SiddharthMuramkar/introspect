@@ -1,10 +1,7 @@
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { withAuth } from '@workos-inc/authkit-nextjs';
-import {
-  isServerSessionRevoked,
-  upsertLearnerByWorkOsUserId,
-} from '@/lib/db/learners';
+import { upsertLearnerForSession } from '@/lib/db/learners';
 import {
   TEST_SESSION_COOKIE_NAME,
   getServerClock,
@@ -299,17 +296,12 @@ async function finalizeAuthenticatedLearner(
   // bind a failure receipt before the database checks have completed.
   onVerifiedSubject?.(identity.workosUserId);
 
-  if (identity.sessionId) {
-    const revoked = await isServerSessionRevoked(identity.sessionId);
-    if (revoked) {
-      return null;
-    }
-  }
-
-  const learnerRow = await upsertLearnerByWorkOsUserId(
+  const learnerRow = await upsertLearnerForSession(
     identity.workosUserId,
-    identity.email
+    identity.email,
+    identity.sessionId
   );
+  if (!learnerRow) return null;
 
   return {
     learnerId: learnerRow.id,
