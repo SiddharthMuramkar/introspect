@@ -4,7 +4,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
-import { TutorStartPacer } from '../../scripts/lib/preview-harness';
+import {
+  PreviewHttpClient,
+  SecretScrubber,
+  TutorStartPacer,
+  mergeCitationsIntoMap,
+  resolveLearnerAuthProvider,
+  verifyGroundedCitations,
+  verifyZeroModelAdjusters,
+} from '../../scripts/lib/preview-harness';
+import type { CitationRecord } from '../../src/lib/contracts';
 import {
   BENCHMARK_THRESHOLDS,
   formatBenchmarkHelp,
@@ -120,6 +129,42 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     expect(mdRaw).not.toContain(SECONDARY_BEARER_TOKEN);
     expect(mdRaw).toContain('48-Turn LithosAI Base `max` Benchmark');
     expect(mdRaw).toContain('PASS');
+  });
+
+  it('registers citations streamed by the policy probe in its Lesson only', async () => {
+    const server = await startLocalPreviewServer();
+    servers.push(server);
+    const scrubber = new SecretScrubber();
+    const client = new PreviewHttpClient({
+      baseUrl: server.baseUrl,
+      scrubber,
+      auth: resolveLearnerAuthProvider(
+        'primary', `Authorization: Bearer ${PRIMARY_BEARER_TOKEN}`, scrubber
+      ),
+    });
+    const lessonId = 'topic-1-3-lesson-3';
+    const initial = await client.getLessonSession({ lessonId });
+    if (!initial.ok || !initial.data) throw new Error('Could not start the synthetic Lesson.');
+    const citations = new Map<number, CitationRecord>();
+    const otherSessionCitations = new Map<number, CitationRecord>();
+    mergeCitationsIntoMap(citations, initial.data.citations);
+    expect(verifyGroundedCitations('MCP tool definitions use JSON Schema [8].', citations).grounded)
+      .toBe(false);
+
+    const gate = await verifyZeroModelAdjusters(client, {
+      lessonId,
+      sessionId: initial.data.sessionId,
+      sessionCitations: citations,
+    });
+
+    expect(gate.passed).toBe(true);
+    expect(Object.keys(gate).sort()).toEqual(['details', 'passed', 'summary']);
+    expect(verifyGroundedCitations('MCP tool definitions use JSON Schema [8].', citations).grounded)
+      .toBe(true);
+    expect(verifyGroundedCitations('Unregistered source [99].', citations).invalidCitedIndices)
+      .toEqual([99]);
+    expect(verifyGroundedCitations('MCP tool definitions use JSON Schema [8].', otherSessionCitations).grounded)
+      .toBe(false);
   });
 
   it('rejects duplicate learner credentials before any workload', async () => {

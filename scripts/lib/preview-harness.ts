@@ -1654,7 +1654,11 @@ function findApiAdjusterKeyPath(value: unknown, currentPath = '$'): string | nul
 
 export async function verifyZeroModelAdjusters(
   client: PreviewHttpClient,
-  options: { lessonId: string; sessionId: string }
+  options: {
+    lessonId: string;
+    sessionId: string;
+    sessionCitations: Map<number, CitationRecord>;
+  }
 ): Promise<GateCheckResult> {
   const details: string[] = [];
   const failures: string[] = [];
@@ -1705,6 +1709,10 @@ export async function verifyZeroModelAdjusters(
   });
 
   if (spoofTurn.httpStatus === 200) {
+    // The probe runs a real Tutor turn in this Lesson and can register new sources.
+    for (const part of spoofTurn.citationParts) {
+      mergeCitationsIntoMap(options.sessionCitations, part.citations);
+    }
     const policy = `model=${spoofTurn.observedModelId ?? 'missing'}, effort=${spoofTurn.observedReasoningEffort ?? 'missing'}, tool_choice=${spoofTurn.observedToolChoice ?? 'missing'}`;
     if (hasLockedTutorPolicy(spoofTurn)) {
       details.push(`Spoofed POST /api/tutor stripped overrides (HTTP 200, ${policy})`);

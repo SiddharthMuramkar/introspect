@@ -946,9 +946,10 @@ export async function runPreviewBenchmark(
     const surfMap = surfaceCacheBySession.get(sessionId) ?? new Map<string, Record<string, unknown>>();
     cacheSurfaceSnapshots(surfMap, surfaces as never);
     surfaceCacheBySession.set(sessionId, surfMap);
+    return citeMap;
   };
 
-  initSessionTrackers(lessonSessionId, lessonSession.citations, lessonSession.surfaces);
+  const lessonCitations = initSessionTrackers(lessonSessionId, lessonSession.citations, lessonSession.surfaces);
 
   // 3. Prepare Debrief session (start -> answer -> submit Topic Test -> POST /api/debrief)
   const neonPoolErrorsAll: string[] = [];
@@ -993,6 +994,7 @@ export async function runPreviewBenchmark(
   const zeroModelAdjusters = await verifyZeroModelAdjusters(client, {
     lessonId,
     sessionId: lessonSessionId,
+    sessionCitations: lessonCitations,
   });
 
   // 5. Execute all 48 benchmark turns across lesson (24), debrief (12), drill (12)

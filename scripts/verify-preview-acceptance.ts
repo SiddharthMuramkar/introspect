@@ -533,6 +533,7 @@ export async function runPreviewAcceptance(
   const zeroModelAdjusters = await verifyZeroModelAdjusters(primaryClient, {
     lessonId,
     sessionId: lessonSessionId,
+    sessionCitations: lessonCitations,
   });
 
   const cases: AcceptanceCaseResult[] = [];
