@@ -31,10 +31,9 @@ Graded **Topic Tests**, **Mock Exams**, answer keys, per-option rationales, exac
 | Private Content Repository | `SiddharthMuramkar/introspect-content` (`visibility: PRIVATE`, default branch `main`) |
 | Seeded Top-Level Layout | `README.md`, `topic-tests/`, `mock-exams/`, `approvals/`, `fingerprints/` |
 | Local Checkout Path (App Repo) | `content-private/` (listed in `.gitignore`; never committed to `SiddharthMuramkar/introspect`) |
-| CI QA Deploy Key | `ci-qa-ro` on `SiddharthMuramkar/introspect-content` (key ID `174217226`, `read_only: true`, public fingerprint `SHA256:I8LpCaaENH3mry9PLfkih830+5iezdJ0sZu/KxQb3fY`) |
-| CI QA Actions Secret | Repository secret `CONTENT_DEPLOY_KEY` on `SiddharthMuramkar/introspect` |
-| Staging Publish Deploy Key | `staging-publish-ro` on `SiddharthMuramkar/introspect-content` (key ID `174217228`, `read_only: true`, public fingerprint `SHA256:voaCwESUvAUNLXwfwVgr5KWE7m5IR7e4nB1sa4YI6W0`) |
-| Staging Publish Actions Secret | Environment `staging` (`id: 31867870379`) secret `CONTENT_DEPLOY_KEY` on `SiddharthMuramkar/introspect` |
+| Staging QA & Publish Deploy Key | `staging-publish-ro` on `SiddharthMuramkar/introspect-content` (key ID `174217228`, `read_only: true`, public fingerprint `SHA256:voaCwESUvAUNLXwfwVgr5KWE7m5IR7e4nB1sa4YI6W0`) |
+| Staging Actions Secret | Protected environment `staging` (`id: 31867870379`, required reviewer `SiddharthMuramkar`, custom branch policy restricted to `main` & `staging`) secret `CONTENT_DEPLOY_KEY` on `SiddharthMuramkar/introspect` |
+| Repository-Level Content Secret | **None** — repo-wide `CONTENT_DEPLOY_KEY` deleted and legacy `ci-qa-ro` deploy key (`174217226`) revoked so public PR workflows remain 100% secret-free |
 | Vercel Content Credentials | **None** — the running app never reads `introspect-content`; no content deploy key exists in Vercel. |
 
 Both local temporary private key files were shredded and deleted immediately after storing the GitHub Actions secrets and verifying read/write-rejection behavior.
@@ -45,8 +44,8 @@ Both local temporary private key files were shredded and deleted immediately aft
 
 ### GitHub Actions (`SiddharthMuramkar/introspect`)
 
-- **Repository secret:** `CONTENT_DEPLOY_KEY` (maps to `ci-qa-ro`)
-- **`staging` environment secret:** `CONTENT_DEPLOY_KEY` (maps to `staging-publish-ro`)
+- **Repository secrets:** **None** (repo-wide `CONTENT_DEPLOY_KEY` deleted so PR CI stays strictly secret-free)
+- **Protected `staging` environment (`main` & `staging` branches only, required reviewer `SiddharthMuramkar`) secret:** `CONTENT_DEPLOY_KEY` (maps to `staging-publish-ro`)
 
 ### Vercel Preview (`target: preview`)
 
@@ -105,9 +104,12 @@ WorkOS project `introspect` (**Staging environment only**) was configured and ve
    - `https://introspect-staging.vercel.app`
    - `http://localhost:3000`
 
-### Remaining `#25` Release Prerequisites (Separate from WorkOS)
-- Run `.github/workflows/verify-content-deploy-keys.yml` on `main` (preserving the separate read-only deploy-key workflow proof requirement).
-- Scope private content credentials strictly to a protected trusted lane (remove repo-wide `CONTENT_DEPLOY_KEY` and configure `staging` environment protection rules + branch policy before running full private QA with private credentials).
+### Hardened `#25` Private Credential Scope & Staging Push Verifier (Verified 2026-12-24)
+- Repo-wide `CONTENT_DEPLOY_KEY` secret deleted from `SiddharthMuramkar/introspect` (`gh secret list` returns zero repo secrets) and legacy `ci-qa-ro` deploy key (`174217226`) revoked on `SiddharthMuramkar/introspect-content`.
+- `staging` GitHub environment (`id: 31867870379`) hardened with required reviewer `SiddharthMuramkar` (`rule 77987912`), custom deployment branch policy (`rule 77987913`) restricting deployment access strictly to `main` (`72387014`) and `staging` (`72387017`), and environment variable `STAGING_CONTENT_RC_SHA` pinning the immutable private RC commit SHA.
+- Only `staging-publish-ro` (`174217228`, `read_only: true`) remains attached to `SiddharthMuramkar/introspect-content` and scoped exclusively to the protected `staging` environment.
+- **Why default-branch dispatch was blocking before merge:** GitHub Actions only registers a `workflow_dispatch` workflow in the Actions API/UI once the workflow file exists on the repository's default branch (`main`). Pushing audited `push: branches: [staging]` triggers in `.github/workflows/verify-content-deploy-keys.yml` and `.github/workflows/content-qa.yml` (both gated behind `environment: staging` with required reviewer approval and strict ref guards) exercises both the read-only deploy-key proof and full private Content QA on the allowlisted `staging` branch without prematurely merging to `main` or triggering an unprepared Production deployment. Once merged to `main`, `workflow_dispatch` also operates from `main` and `staging`.
+- Staging Preview `PINECONE_INDEX_HOST` (env `ZXdwnc3LnWBSAVLy`) verified with explicit `https://` scheme (`https://introspect-cca-f-klxtwvv.svc.aped-4627-b74a.pinecone.io`).
 
 ---
 
@@ -147,7 +149,7 @@ gh workflow run verify-content-deploy-keys.yml --repo SiddharthMuramkar/introspe
 gh run list --workflow verify-content-deploy-keys.yml --repo SiddharthMuramkar/introspect --limit 3
 gh api repos/SiddharthMuramkar/introspect-content/keys --jq '.[] | {id, title, read_only, verified}'
 ```
-Both `verify-repo-key` and `verify-staging-env-key` jobs must pass (checkout succeeds, dry-run push rejected as read-only).
+Both `verify-repo-secret-absent` and `verify-staging-env-key` jobs must pass (zero repo-wide secret; staging checkout succeeds and dry-run push is rejected as read-only).
 
 ### C. Verify Vercel Staging domain, settings, `APP_ORIGIN`, and Production isolation
 ```bash

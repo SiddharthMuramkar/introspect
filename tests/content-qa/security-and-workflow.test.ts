@@ -224,6 +224,56 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
       expect(uploadPath).toContain('aggregate');
       expect(uploadPath).not.toContain('content-qa-report.json');
     });
+
+    it('keeps verify-content-deploy-keys.yml scoped to staging/main with reviewer-gated read-only proof and no PR trigger', async () => {
+      const verifierPath = path.resolve(
+        process.cwd(),
+        '.github/workflows/verify-content-deploy-keys.yml'
+      );
+      const rawYaml = await fs.readFile(verifierPath, 'utf8');
+      const doc = parseYaml(rawYaml) as WorkflowDoc;
+
+      expect(doc.permissions).toEqual({ contents: 'read' });
+      expect(doc.on.pull_request).toBeUndefined();
+      expect(doc.on.push?.branches).toEqual(['staging']);
+      expect(doc.on.workflow_dispatch).toBeDefined();
+
+      const repoAbsenceJob = doc.jobs['verify-repo-secret-absent'];
+      expect(repoAbsenceJob).toBeDefined();
+      expect(repoAbsenceJob.environment).toBeUndefined();
+      expect(repoAbsenceJob.if).toContain(
+        "github.event_name == 'push' && github.ref == 'refs/heads/staging'"
+      );
+      expect(repoAbsenceJob.if).not.toContain('pull_request');
+
+      const stagingKeyJob = doc.jobs['verify-staging-env-key'];
+      expect(stagingKeyJob).toBeDefined();
+      const envName =
+        typeof stagingKeyJob.environment === 'string'
+          ? stagingKeyJob.environment
+          : stagingKeyJob.environment?.name;
+      expect(envName).toBe('staging');
+      expect(stagingKeyJob.if).toContain(
+        "github.event_name == 'push' && github.ref == 'refs/heads/staging'"
+      );
+      expect(stagingKeyJob.if).toContain(
+        "github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'"
+      );
+      expect(stagingKeyJob.if).not.toContain('pull_request');
+
+      const checkoutStep = stagingKeyJob.steps.find((s) => s.uses?.startsWith('actions/checkout@'));
+      expect(checkoutStep).toBeDefined();
+      expect(checkoutStep?.uses).toMatch(/^actions\/checkout@[a-f0-9]{40}$/);
+      expect(checkoutStep?.with?.repository).toBe('SiddharthMuramkar/introspect-content');
+      expect(String(checkoutStep?.with?.['ssh-key'] ?? '')).toContain(
+        'secrets.CONTENT_DEPLOY_KEY'
+      );
+
+      const scripts = stagingKeyJob.steps.map((s) => s.run ?? '').join('\n');
+      expect(scripts).toMatch(/git push --dry-run/);
+      expect(scripts).toMatch(/read only/i);
+      expect(scripts).toMatch(/rm -rf \.git/);
+    });
   });
 
   describe('--safe-aggregate-only output sanitizer & zero private matched text on stdout', () => {
