@@ -1,0 +1,51 @@
+asset_id: asset_d2_t2_l1_quiz_3
+lesson_id: topic-2-2-lesson-1
+widget_kind: concept_check
+title: "Quiz 3: Actionable Input Validation Errors"
+check_id: chk_d2_t2_l1_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_actionable_recovery_and_escalation
+task_statement_ids:
+  - "2.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that validation errors should set isError: true with structured error content
+  (errorCategory: "validation", isRetryable: false for identical inputs, and the exact field
+  and required format) so Claude self-corrects on its next turn.
+prompt_markdown: >-
+  Claude calls a shipping MCP tool with `postal_code: "941"`, but the tool requires a 5-digit
+  US ZIP code. Which response lets Claude fix the call on the very next turn?
+options:
+  - option_id: opt_q6n95dpq
+    label: "`isError: true` with the generic message `\"Error 500: Operation failed\"`"
+  - option_id: opt_9p9jc756
+    label: "`isError: false` after silently substituting a default ZIP code of `\"00000\"`"
+  - option_id: opt_vvgff2sp
+    label: "`isError: true` with `isRetryable: true` and `\"Please try again in 2 seconds\"`"
+  - option_id: opt_ndpx46cz
+    label: "`isError: true` with structured error content (`errorCategory: \"validation\"`, `isRetryable: false`) naming `postal_code` and the required 5-digit format"
+server_only:
+  correct_option_ids:
+    - opt_ndpx46cz
+  per_option_rationales:
+    opt_q6n95dpq: "A generic 'Operation failed' string hides which field was wrong, forcing Claude to guess."
+    opt_9p9jc756: "Silently inventing a fake ZIP code corrupts the shipping quote and hides the error."
+    opt_vvgff2sp: "Retrying the exact same 3-digit `postal_code` after 2 seconds will fail again every time."
+    opt_ndpx46cz: "Setting `isError: true` with structured validation content (`isRetryable: false` for identical inputs) and stating the exact 5-digit requirement for `postal_code` lets Claude correct the argument on its next call."
+  explanation_summary: >
+    For invalid inputs, return `isError: true` with structured error content (`errorCategory: "validation"`,
+    `isRetryable: false` for identical inputs, and the exact field and format rule) so Claude
+    can correct its next call.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

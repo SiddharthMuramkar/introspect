@@ -735,8 +735,8 @@ export async function refreshTutorSessionPreloadCitationsInTx(
   }
 
   const [msgRes, surfRes] = await Promise.all([
-    client.query<{ message_text: string }>(
-      `SELECT message_text FROM messages WHERE session_id = $1`,
+    client.query<{ turn_id: string | null; message_text: string }>(
+      `SELECT turn_id, message_text FROM messages WHERE session_id = $1`,
       [params.sessionId]
     ),
     client.query<{ public_snapshot_json: string; state_json: string }>(
@@ -752,8 +752,20 @@ export async function refreshTutorSessionPreloadCitationsInTx(
   ]);
   const referencedIndices = extractReferencedCitationIndices(messageTexts, surfaceJsonTexts);
   const hasSearchDocs = existingCitations.some((c) => c.sourceStage === 'search_docs');
+  const hasConversationMessages = msgRes.rows.some((r) => {
+    if (r.turn_id !== null) return true;
+    try {
+      const parsed = JSON.parse(r.message_text) as { id?: unknown };
+      if (typeof parsed?.id === 'string' && parsed.id.startsWith('step_opener_')) {
+        return false;
+      }
+    } catch {
+      // Non-JSON legacy message row counts as conversation history
+    }
+    return true;
+  });
   const hasHistoricalState =
-    messageTexts.length > 0 || hasSearchDocs || referencedIndices.size > 0;
+    hasConversationMessages || hasSearchDocs || referencedIndices.size > 0;
 
   const identityOfCitation = (c: CitationRecord) =>
     `${c.chunkId}\0${c.contentSha256 ?? ''}\0${c.citationUrl}`;

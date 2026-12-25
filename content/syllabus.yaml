@@ -420,6 +420,7 @@ topics:
   - topic_id: topic-2-1
     domain_id: d2
     title: "Tool Interfaces, Descriptions & Scoped Distribution"
+    learner_title: "Designing tools"
     summary: >
       Author unambiguous tool schemas and descriptions, assign minimal role-scoped tool
       sets per agent, and configure tool_choice (auto, any, tool) cleanly.
@@ -431,6 +432,7 @@ topics:
   - topic_id: topic-2-2
     domain_id: d2
     title: "Structured MCP Error Responses"
+    learner_title: "Tool errors"
     summary: >
       Return typed MCP isError payloads with retryability guidance and clear separation
       between valid empty result sets and transient execution errors.
@@ -441,6 +443,7 @@ topics:
   - topic_id: topic-2-3
     domain_id: d2
     title: "MCP Server Integration, Scoping & Resources"
+    learner_title: "Connecting MCP servers"
     summary: >
       Configure project .mcp.json and user ~/.claude.json MCP servers safely and choose
       properly between read-only MCP Resources and executable MCP Tools.
@@ -451,6 +454,7 @@ topics:
   - topic_id: topic-2-4
     domain_id: d2
     title: "Built-In Tools & Incremental Codebase Navigation"
+    learner_title: "Claude Code's built-in tools"
     summary: >
       Combine Glob, Grep, Read, Edit, Write, and Bash to navigate large repositories
       incrementally and execute targeted changes without saturating context.

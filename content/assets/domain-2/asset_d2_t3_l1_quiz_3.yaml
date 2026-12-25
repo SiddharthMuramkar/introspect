@@ -1,0 +1,56 @@
+asset_id: asset_d2_t3_l1_quiz_3
+lesson_id: topic-2-3-lesson-1
+widget_kind: concept_check
+title: "Quiz 3: Multi-Server Tool Discovery and Naming"
+check_id: chk_d2_t3_l1_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_existing_vs_custom_servers
+task_statement_ids:
+  - "2.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/architecture-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Verify the learner knows project and user MCP servers load simultaneously into one session
+  using the mcp__<server>__<tool> naming convention.
+prompt_markdown: >-
+  Your project `.mcp.json` configures a server named `billing` with a tool called
+  `check_invoice`, and your `~/.claude.json` configures a personal server named `notes` with
+  `search_notes`. How does Claude Code expose these tools in a session?
+options:
+  - option_id: opt_rfxzhfck
+    label: "Both servers load together into one session list as `mcp__billing__check_invoice` and `mcp__notes__search_notes`"
+  - option_id: opt_cg9dm36p
+    label: "Only `billing` loads because `.mcp.json` automatically disables all servers in `~/.claude.json`"
+  - option_id: opt_9sqkgnnn
+    label: "Both tools drop their server prefixes and appear simply as `check_invoice` and `search_notes`"
+  - option_id: opt_mq7trxvb
+    label: "Claude Code refuses to start unless both servers are moved into the same JSON file"
+server_only:
+  correct_option_ids:
+    - opt_rfxzhfck
+  per_option_rationales:
+    opt_rfxzhfck: "Claude Code connects to all enabled project and user MCP servers at once and exposes their tools under `mcp__<server>__<tool>`."
+    opt_cg9dm36p: "Project and user scopes complement each other; defining a project server does not turn off unrelated personal servers in `~/.claude.json`."
+    opt_9sqkgnnn: "MCP tool names are prefixed with `mcp__<server>__` so tools from different servers stay clearly namespaced."
+    opt_mq7trxvb: "Keeping team servers in `.mcp.json` and personal servers in `~/.claude.json` is the intended multi-scope workflow."
+  explanation_summary: >
+    Claude Code discovers tools from all enabled project and user MCP servers simultaneously
+    and names them `mcp__<server>__<tool>` inside the shared session tool list.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/mcp"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/mcp"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/architecture-overview"
+      scope_constraint: standard

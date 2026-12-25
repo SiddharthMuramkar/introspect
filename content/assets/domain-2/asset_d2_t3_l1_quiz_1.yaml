@@ -1,0 +1,51 @@
+asset_id: asset_d2_t3_l1_quiz_1
+lesson_id: topic-2-3-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Safe Environment Variable Expansion in .mcp.json"
+check_id: chk_d2_t3_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_env_var_expansion
+task_statement_ids:
+  - "2.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/mcp"
+    scope_constraint: standard
+tutor_notes: >
+  Confirm the learner uses ${VAR} (with no hardcoded fallback) for secrets in .mcp.json headers
+  and ${VAR:-default} only for non-secret overridable values such as a default endpoint URL.
+prompt_markdown: >-
+  Your team is adding a shared remote HTTP MCP server to project `.mcp.json`. It needs each
+  developer's personal API key in an `Authorization` header, plus a default staging URL
+  (`https://catalog.internal.example/mcp`) that teammates can override with an environment
+  variable. How should you write those two values?
+options:
+  - option_id: opt_gf7vjdpf
+    label: "Paste a shared literal key in `headers` and the URL in `url`, because `.mcp.json` is automatically ignored by git"
+  - option_id: opt_n3kfvdth
+    label: 'Use `"Bearer ${CATALOG_API_TOKEN}"` in `headers` for the secret and `"${CATALOG_MCP_URL:-https://catalog.internal.example/mcp}"` in `url` for the overridable default'
+  - option_id: opt_v87kvfzd
+    label: "Move the literal API key from `headers` into `args` so git does not expose it"
+  - option_id: opt_fqf6x87s
+    label: 'Use `"Bearer ${CATALOG_API_TOKEN:-sk-team-shared}"` so teammates do not have to set a local environment variable'
+server_only:
+  correct_option_ids:
+    - opt_n3kfvdth
+  per_option_rationales:
+    opt_gf7vjdpf: "`.mcp.json` is meant to be checked into version control, not gitignored, so pasting a literal key exposes it to everyone with repository access."
+    opt_n3kfvdth: "`${CATALOG_API_TOKEN}` pulls each developer's secret from their local environment at runtime, while `${CATALOG_MCP_URL:-...}` provides a safe non-secret fallback URL."
+    opt_v87kvfzd: "A literal key inside `args` is still stored in plain text inside `.mcp.json` in git."
+    opt_fqf6x87s: "Putting a literal fallback key inside `:-default` still commits a real secret into `.mcp.json`; reserve `:-default` for safe non-secret values."
+  explanation_summary: >
+    In committed `.mcp.json` files, use `${VAR}` for required secrets (never literal values or
+    secret defaults) and `${VAR:-default}` only for safe non-secret fallbacks such as URLs.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/mcp"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/mcp"
+      scope_constraint: standard

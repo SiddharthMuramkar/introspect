@@ -1,6 +1,7 @@
 lesson_id: topic-2-1-lesson-1
 topic_id: topic-2-1
 title: "Topic 2.1 · Lesson 1: [Lab] Designing Unambiguous Tool Interfaces & JSON Schemas"
+learner_title: "Write tools Claude can't mix up"
 slug: topic-2-1-lesson-1-tool-interfaces-descriptions
 display_order: 1
 is_lab: true
@@ -36,6 +37,11 @@ widget_asset_ids:
   - asset_d2_t1_l1_tool_schema_inspector
   - asset_d2_t1_l1_concept_check
 
+quiz_asset_ids:
+  - asset_d2_t1_l1_quiz_1
+  - asset_d2_t1_l1_quiz_2
+  - asset_d2_t1_l1_quiz_3
+
 teaching_beats:
   - beat_id: beat_1_boundary_descriptions
     title: "Tool Descriptions as Primary Selection Signals"
@@ -49,7 +55,20 @@ teaching_beats:
     check_goal: "Learner explains what information belongs in a high-precision tool description and spots overlapping tool boundaries."
     asset_ids:
       - asset_d2_t1_l1_tool_schema_inspector
-      - asset_d2_t1_l1_concept_check
+    learner:
+      title: "Descriptions tell Claude which tool to pick"
+      explain: |
+        Claude never sees your tool's code. It only reads the tool's name, its plain-text **description**, and its input rules to decide when to call it.
+
+        A good description spells out four things: what the tool does, what inputs it needs, what it returns, and when to use a different tool instead. For example, a billing credit tool for delivered shipments should say: "Do not use this to cancel a pending pickup; use `cancel_pickup` instead."
+
+        The common mistake is leaving a three-word description like "Gets account details" on two similar tools and hoping instructions in the system prompt fix it. Claude mixes them up because the tool definitions themselves overlap.
+      try_it: "Click Check my work on issue_freight_credit.schema.json, spot the short-description warning, and rewrite the description to explain what it does and when not to use it."
+      opener: "Click Check my work on the left. Look at the description for issue_freight_credit—what could Claude accidentally use it for?"
+      starters:
+        - "What makes a description clear?"
+        - "Why won't the system prompt fix this?"
+        - "How long should a description be?"
 
   - beat_id: beat_2_strict_input_schema
     title: "Anthropic input_schema & Strict Parameter Contracts"
@@ -64,6 +83,18 @@ teaching_beats:
     check_goal: "Learner repairs the broken tool_schema_json tabs in ConfigInspector until validateConfig reports zero errors."
     asset_ids:
       - asset_d2_t1_l1_tool_schema_inspector
+    learner:
+      title: "Use input_schema so Claude sends valid data"
+      explain: |
+        Every tool in Claude's Messages API defines its argument shape in `input_schema`—a **JSON Schema** object with `"type": "object"`, a `properties` object defining each allowed field, and a `required` list naming the mandatory ones (every name in `required` must exist in `properties`). Array fields like `status_filters` also need an `items` schema describing each entry, and tool names allow only letters, numbers, underscores, and hyphens—no spaces.
+
+        The common mistake is copying `parameters` from another API or camelCase `inputSchema` from an MCP (Model Context Protocol) tool server. The Messages API rejects both, and spaces in names or missing `properties` entries fail schema checks immediately.
+      try_it: "Fix the structural issues in both tabs—change parameters to input_schema, add shipment_id to properties, remove spaces from the second tool's name, and add items to status_filters—then click Check my work."
+      opener: "Switch between both tabs on the left after clicking Check my work. Which field name is wrong in the first tab?"
+      starters:
+        - "Why does MCP use inputSchema?"
+        - "What happens if required misses properties?"
+        - "What characters work in tool names?"
 
   - beat_id: beat_3_format_and_units
     title: "Encoding Units, Formats, and Constraints in Schemas"
@@ -76,6 +107,20 @@ teaching_beats:
     check_goal: "Learner verifies that every parameter carries an explicit type, unit/format description, and bounded enum where applicable."
     asset_ids:
       - asset_d2_t1_l1_tool_schema_inspector
+    learner:
+      title: "Put units and allowed choices in the schema"
+      explain: |
+        Even a valid schema leaves Claude guessing if a field only says `"type": "string"` or `"type": "integer"`. When only fixed choices are valid, list them in an `enum`—an exact set of allowed values. For numbers, dates, or IDs, state the format, units, and optional defaults in each property's `description`.
+
+        For example, a freight credit tool should explain that `amount_cents` uses integer US cents (`12500` for `$125.00`) and limit `reason_code` with an `enum`.
+
+        The common mistake is accepting open strings for statuses or omitting units. Claude may send `"125.00"` or `"late"` when your backend expects `12500` and `"carrier_delay"`.
+      try_it: "Add descriptions with units or formats to every property, add an enum for reason_code, click Check my work, and open Reference diff to compare your solution."
+      opener: "Look at amount_cents and reason_code in the first tab. Without units or an enum, what bad values might Claude pass?"
+      starters:
+        - "When should I use an enum?"
+        - "Where do optional defaults belong?"
+        - "Can I also pass input examples?"
 
   - beat_id: beat_4_granularity_and_consolidation
     title: "Right-Sizing Tool Granularity"
@@ -88,3 +133,17 @@ teaching_beats:
     check_goal: "Learner identifies when to consolidate redundant tools versus splitting an overloaded generic tool."
     asset_ids:
       - asset_d2_t1_l1_concept_check
+    learner:
+      title: "Merge duplicates, don't build one mega-tool"
+      explain: |
+        Good tool sets avoid two opposite traps. First, keeping near-duplicate tools—like `get_account_info` and `lookup_billing_account` that both search by the same customer ID—forces Claude to guess which one to call. Combine redundant or closely related tools with clear typed parameters, or draw sharp boundaries between them.
+
+        Second, don't stuff unrelated jobs into one catch-all tool like `run_operation(action, payload)` with an untyped JSON object. A catch-all tool strips away clear per-action schemas and mixes safe reads with risky writes, so Claude passes wrong fields far more often.
+
+        Keep related actions tidy and typed, and separate unrelated reads from risky writes.
+      try_it: "Read the two freight-agent tool definitions in the quick check below and pick the fix that stops Claude from mixing them up."
+      opener: "Look at the two JSON tools on the left. Why does Claude keep calling the wrong one for invoice balances?"
+      starters:
+        - "When should I merge two tools?"
+        - "Why is a catch-all tool risky?"
+        - "How should I name sibling tools?"

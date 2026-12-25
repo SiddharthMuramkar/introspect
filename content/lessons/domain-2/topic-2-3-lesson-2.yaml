@@ -1,6 +1,7 @@
 lesson_id: topic-2-3-lesson-2
 topic_id: topic-2-3
 title: "Topic 2.3 · Lesson 2: MCP Resources vs Tools & URI-Based Read-Only Discovery"
+learner_title: "MCP resource or MCP tool?"
 slug: topic-2-3-lesson-2-mcp-resources-vs-tools
 display_order: 2
 is_lab: false
@@ -33,12 +34,17 @@ core_source_refs:
 out_of_scope_guardrails:
   - rule_id: sec17_embeddings_vectordb
     guidance: >
-      Keep context retrieval focused on deterministic MCP URI Resources and structured Tools
+      Keep context retrieval focused on direct MCP URI Resources and structured Tools
       rather than external semantic indexing infrastructure.
 
 widget_asset_ids:
   - asset_d2_t3_l2_mcp_primitives_diagram
   - asset_d2_t3_l2_concept_check
+
+quiz_asset_ids:
+  - asset_d2_t3_l2_quiz_1
+  - asset_d2_t3_l2_quiz_2
+  - asset_d2_t3_l2_quiz_3
 
 teaching_beats:
   - beat_id: beat_1_resources_vs_tools
@@ -54,7 +60,21 @@ teaching_beats:
     check_goal: "Learner classifies read-only reference catalogs as Resources and parameterized side-effecting operations as Tools."
     asset_ids:
       - asset_d2_t3_l2_mcp_primitives_diagram
-      - asset_d2_t3_l2_concept_check
+    learner:
+      title: "Resources share read-only context; tools take actions"
+      explain: |
+        Alongside reusable Prompts, two core MCP building blocks handle very different jobs:
+
+        - **MCP Resources** expose read-only context at a unique URI address (like `docs://policies/refunds`). They are **application-driven**: the host app or user selects what to attach (for example with `@` mentions in Claude Code).
+        - **MCP Tools** expose executable actions—parameterized queries, calculations, or state changes like creating a refund ticket. They are **model-controlled**: Claude decides when to invoke them via `tools/call`.
+
+        The common mistake is wrapping every static reference doc as a zero-argument tool, or letting a resource read modify or delete data. Keep read-only context in Resources and actions in Tools.
+      try_it: "Compare the two branches below MCP Client Session in the diagram—click MCP Resource Catalog (Read-Only) and MCP Tool Registry (Executable) to inspect how each one works."
+      opener: "Click the two boxes right below MCP Client Session on the left. Who decides when a Resource is read versus when a Tool runs?"
+      starters:
+        - "Can a Resource change database rows?"
+        - "How do I attach a Resource in Claude Code?"
+        - "Why not make every doc a Tool?"
 
   - beat_id: beat_2_discovery_and_read_flow
     title: "Static Discovery (`resources/list`) and Direct Reads (`resources/read`)"
@@ -68,6 +88,21 @@ teaching_beats:
     check_goal: "Learner traces the Host -> MCP Client -> resources/list -> resources/read data path on the ArchitectureDiagram."
     asset_ids:
       - asset_d2_t3_l2_mcp_primitives_diagram
+    learner:
+      title: "List lightweight URIs first, read content on demand"
+      explain: |
+        Reading a resource happens in two clean steps so you never overload context with files nobody asked for:
+
+        1. **Discovery (`resources/list`)**: the client asks what is available, and the server replies with lightweight metadata—such as each item's `uri`, `name`, `description`, and `mimeType` (its content type, like `text/markdown`).
+        2. **Direct read (`resources/read`)**: when one document is needed—like a service runbook during an outage—the client sends that exact `uri` and receives its text or binary data.
+
+        The common mistake is stuffing full document bodies into `resources/list`. That wastes context on unrelated files upfront instead of fetching only the item needed on demand.
+      try_it: "Click the arrow labelled resources/list & resources/templates/list, then click the resources/read Handler box to trace how metadata turns into context."
+      opener: "Follow the Resource branch on the left. What information comes back from resources/list before resources/read ever runs?"
+      starters:
+        - "What fields are in resources/list?"
+        - "What if a requested URI doesn't exist?"
+        - "Can resources/read return multiple files?"
 
   - beat_id: beat_3_resource_templates
     title: "Parameterized Access with `resources/templates/list`"
@@ -81,7 +116,20 @@ teaching_beats:
     check_goal: "Learner identifies when URI templates beat flat static resource lists."
     asset_ids:
       - asset_d2_t3_l2_mcp_primitives_diagram
-      - asset_d2_t3_l2_concept_check
+    learner:
+      title: "Use URI templates when a catalog is huge"
+      explain: |
+        Listing every single item in `resources/list` works great for 15 policy docs, not for 2,000 database tables or 50,000 customer tickets.
+
+        For large collections, expose a **resource template** through `resources/templates/list`. A template is a parameterized URI pattern with placeholders—such as `warehouse://tables/{table_name}/schema`—so the client can plug in the exact table name (like `orders`) and fetch just that schema via `resources/read`.
+
+        The common mistake is dumping thousands of static URIs into `resources/list`, flooding discovery results and burying what matters. Pair a small index resource with a URI template so clients browse the index and read individual records on demand.
+      try_it: "Click the connector labelled resources/read (catalog://tables/{name}/schema) in the diagram and click Ask about this if you want another template example."
+      opener: "Imagine a database with 1,800 tables. Why is one URI template like warehouse://tables/{table_name}/schema better than listing 1,800 separate resources?"
+      starters:
+        - "How does a client learn valid names?"
+        - "Can templates work alongside static resources?"
+        - "How do clients discover templates?"
 
   - beat_id: beat_4_combining_resources_and_tools
     title: "Pairing Resources and Tools in Production Agents"
@@ -93,4 +141,18 @@ teaching_beats:
       - "Forcing an agent to call three sequential discovery tools just to learn table names before running a single query tool"
     check_goal: "Learner designs a hybrid Resource + Tool split for an internal enterprise MCP server."
     asset_ids:
-      - asset_d2_t3_l2_mcp_primitives_diagram
+      - asset_d2_t3_l2_concept_check
+    learner:
+      title: "Pair Resources for lookup with Tools for execution"
+      explain: |
+        The best MCP servers combine both building blocks instead of forcing one to do everything. Expose reference catalogs and schemas as **Resources** (plus URI templates when the catalog is large) so the host can surface valid table names and column types upfront. Then pair them with focused **Tools** for filtered queries, calculations, or validated writes.
+
+        For example, an analytics server exposes warehouse table schemas as Resources and provides one `run_report` Tool for parameterized queries.
+
+        The common mistake is forcing Claude to spend three or four exploratory tool turns listing databases, schemas, and columns before it can run a single query. Resources eliminate those wasted discovery loops.
+      try_it: "Read the 320-table analytics warehouse question below and choose the split between MCP Resources and MCP Tools."
+      opener: "In the quick check on the left, agents waste four turns just discovering table columns. How do Resources and Tools split the job cleanly?"
+      starters:
+        - "Why keep SQL queries as a Tool?"
+        - "Can a Tool return a link to a Resource?"
+        - "Give me another hybrid example"

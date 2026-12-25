@@ -1,6 +1,7 @@
 lesson_id: topic-2-3-lesson-1
 topic_id: topic-2-3
 title: "Topic 2.3 · Lesson 1: [Lab] MCP Server Scoping (.mcp.json vs ~/.claude.json) & Environment Variables"
+learner_title: "Connect an MCP server without leaking a key"
 slug: topic-2-3-lesson-1-mcp-scoping-and-env-vars
 display_order: 1
 is_lab: true
@@ -34,8 +35,14 @@ out_of_scope_guardrails:
       or production infrastructure deployment.
 
 widget_asset_ids:
-  - asset_d2_t3_l1_mcp_config_inspector
   - asset_d2_t3_l1_concept_check
+  - asset_d2_t3_l1_mcp_config_inspector
+  - asset_d2_t3_l1_server_choice_check
+
+quiz_asset_ids:
+  - asset_d2_t3_l1_quiz_1
+  - asset_d2_t3_l1_quiz_2
+  - asset_d2_t3_l1_quiz_3
 
 teaching_beats:
   - beat_id: beat_1_project_vs_user_scoping
@@ -50,8 +57,21 @@ teaching_beats:
       - "Checking personal sandbox credentials or machine-specific home paths into shared `.mcp.json`"
     check_goal: "Learner routes team-shared servers to `.mcp.json` and personal cross-project servers to `~/.claude.json`."
     asset_ids:
-      - asset_d2_t3_l1_mcp_config_inspector
       - asset_d2_t3_l1_concept_check
+    learner:
+      title: "Share team servers in .mcp.json, not ~/.claude.json"
+      explain: |
+        MCP (Model Context Protocol) connects Claude Code to external tools and data sources, and **scopes** decide which projects load each server and whether teammates share it.
+
+        Put team-shared repo servers—like a shared Jira tracker or service catalog—in `.mcp.json` at the project root (**project scope**). Checking `.mcp.json` into git gives every contributor the same server definitions (Claude Code prompts for approval before loading project servers in interactive sessions). Put personal servers you use across all your projects—like a private notes server—in `~/.claude.json` (**user scope**).
+
+        The common mistake is asking engineers to copy team servers into `~/.claude.json` by hand, causing drift, or committing personal tools into `.mcp.json`.
+      try_it: "Read the monorepo Jira and personal note-taking scenario below and pick where each MCP server belongs."
+      opener: "In the quick check on the left, one server is for the whole team and one is just for one engineer. Which file does each belong in?"
+      starters:
+        - "Can I keep a project server private to me?"
+        - "Which scope wins if names collide?"
+        - "Why does Claude Code ask before loading .mcp.json?"
 
   - beat_id: beat_2_env_var_expansion
     title: "Safe Credential Expansion with `${ENV_VAR}` and `${ENV_VAR:-default}`"
@@ -65,6 +85,21 @@ teaching_beats:
     check_goal: "Learner replaces every hardcoded secret in ConfigInspector with `${ENV_VAR}` expansion and clears validateConfig."
     asset_ids:
       - asset_d2_t3_l1_mcp_config_inspector
+    learner:
+      title: "Keep secrets out of .mcp.json with ${VAR}"
+      explain: |
+        Because `.mcp.json` is checked into git, it must never hold literal API keys or passwords. Use **environment variable expansion** so each developer's shell supplies secrets at runtime:
+
+        - `${VAR}` reads environment variable `VAR`—use this for required secrets, such as `"TRACKER_API_TOKEN": "${TRACKER_API_TOKEN}"` or `"Authorization": "Bearer ${CATALOG_API_TOKEN}"` in HTTP headers.
+        - `${VAR:-default}` uses `VAR` when set, or falls back to `default` for non-secret values like an overridable staging URL.
+
+        The common mistake is assuming `.mcp.json` is ignored by git and pasting literal keys into `env`, `args`, `headers`, or `:-default` fallbacks, exposing secrets in version control.
+      try_it: "Click Check my work in the config inspector below, find the hardcoded credentials in both tabs, replace them with ${ENV_VAR} placeholders, and click Check my work again."
+      opener: "Run Check my work on the left and check both file tabs. Which two lines leak hardcoded credentials?"
+      starters:
+        - "When should I use :-default?"
+        - "What if a ${VAR} isn't set?"
+        - "Which fields support ${VAR} expansion?"
 
   - beat_id: beat_3_transport_declarations
     title: "Configuring Local `stdio` vs Remote `http` Transports"
@@ -78,6 +113,23 @@ teaching_beats:
     check_goal: "Learner repairs malformed transport and `args` entries in `.mcp.json` until zero errors remain."
     asset_ids:
       - asset_d2_t3_l1_mcp_config_inspector
+    learner:
+      title: "Pick one clean transport per MCP server"
+      explain: |
+        Every entry under `mcpServers` declares one **transport**—how Claude Code talks to the server:
+
+        - **Local `stdio`** (a local process speaking over standard input/output): uses `"command"` (like `"npx"`) and `"args"` as an **array of strings**, plus optional `"env"`.
+        - **Remote `http`**: connects to a hosted URL using `"type": "http"` and `"url"`, plus optional `"headers"`.
+
+        For example, a local issue-tracker uses `command` and `args`, while a hosted service catalog uses `"type": "http"` and `"url"`.
+
+        The common mistake is mixing `command` and `url` in one entry, writing `args` as one flat string, or leaving out `"type": "http"`—Claude Code treats a missing `type` as `stdio` and skips a `url`-only entry as an error.
+      try_it: "Fix the transport errors and warnings in both tabs—split issue-tracker's args into an array, add type and url to service-catalog, remove the extra url from personal-scratchpad—then click Check my work and open Reference diff."
+      opener: "In the second tab (~/.claude.json), personal-scratchpad has both command and url. Which transport should stay?"
+      starters:
+        - "When should I use stdio vs http?"
+        - "Why must args be an array?"
+        - "What happens if I omit type: http?"
 
   - beat_id: beat_4_existing_vs_custom_servers
     title: "Multi-Server Discovery & Community vs Custom MCP Servers"
@@ -91,4 +143,18 @@ teaching_beats:
       - "Building a bespoke MCP server from scratch for a standard service that already has a maintained official server"
     check_goal: "Learner evaluates when to adopt a maintained existing server versus authoring a custom MCP server."
     asset_ids:
-      - asset_d2_t3_l1_concept_check
+      - asset_d2_t3_l1_server_choice_check
+    learner:
+      title: "Use trusted servers first; build custom for your rules"
+      explain: |
+        Claude Code discovers tools from all enabled project and user MCP servers together, naming each tool `mcp__<server>__<tool>` (like `mcp__github__list_issues`). Because all servers share one tool list, clear descriptions matter across servers.
+
+        For standard platforms like GitHub, Notion, or Postgres, connect a trusted existing server instead of building from scratch—always checking that you trust the server first. Build a **custom MCP server** for proprietary internal workflows, like an insurance underwriting service that must enforce strict company rules.
+
+        The common mistake is spending weeks rebuilding a custom GitHub server, or giving raw write access to an internal database instead of wrapping your business rules in a custom server.
+      try_it: "Read the team integration scenario below and decide which service should use an existing MCP server and which needs a custom server."
+      opener: "Your team needs both GitHub PR reviews and an internal refund-eligibility workflow. Which one deserves a custom MCP server?"
+      starters:
+        - "How are MCP tools named in sessions?"
+        - "How do I auto-approve one server's tools?"
+        - "What if a server tool has a vague description?"
