@@ -1,10 +1,10 @@
 asset_id: asset_d5_t3_l2_quiz_3
 lesson_id: topic-5-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Presenting Conflicting Current Sources"
+title: "Quiz 3: Preserving Provenance Across Subagents & Compaction"
 check_id: chk_d5_t3_l2_quiz_3
 check_kind: single_choice
-covers_beat_id: beat_3_surfacing_conflicts
+covers_beat_id: beat_4_provenance_across_subagents
 task_statement_ids:
   - "5.6"
 source_refs:
@@ -12,38 +12,46 @@ source_refs:
     ref_value: "platform/citations"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Confirm that genuine conflicts between current reliable sources must be presented side by side
-  with each source's attribution, date, and scope rather than averaged or silently dropped.
+  Assess end-to-end provenance across subagent handoffs and compaction: require structured
+  claim-evidence records that survive compaction, and keep built-in API citations separate
+  from strict JSON structured outputs to avoid the HTTP 400 incompatibility.
 prompt_markdown: >-
-  Two current industry reports give different average delivery times: Report X (urban routes only)
-  states 1.4 days, while Report Y (including rural routes) states 2.6 days. How should the agent
-  report this?
+  A research coordinator collects findings from three subagents, compacts older turns mid-run,
+  and must deliver a final memo with verified source citations. Which pipeline design preserves
+  claim-level provenance without causing API errors?
 options:
-  - option_id: opt_h93uh552
-    label: "Present both 1.4 days (Report X, urban routes) and 2.6 days (Report Y, including rural routes) with dates and scope"
   - option_id: opt_tzf2xng2
-    label: "Report the midpoint of 2.0 days citing both reports together as one blended figure"
+    label: "Have subagents return uncited prose summaries so the coordinator can reconstruct source URLs from memory later"
+  - option_id: opt_h93uh552
+    label: "Pass structured claim-evidence records through compaction and run built-in API citations separately from strict JSON"
   - option_id: opt_efx3wqae
-    label: "Report only 2.6 days because it appeared later in the prompt and covers more routes"
+    label: "Enable built-in API citations and strict JSON schema output together in one request after compacting notes to prose"
   - option_id: opt_cgkgk5dn
-    label: "Omit exact delivery times altogether and place both report links in a footer list"
+    label: "Drop publication dates and excerpts during compaction and append a general link list at the end of the memo"
 server_only:
   correct_option_ids:
     - opt_h93uh552
   per_option_rationales:
-    opt_h93uh552: "Showing both figures side by side with dates and scope preserves accuracy and explains why the two reports differ."
-    opt_tzf2xng2: "Averaging 1.4 and 2.6 invents a 2.0-day figure that appears in neither report and hides the urban-versus-rural scope gap."
-    opt_efx3wqae: "Silently dropping Report X hides a legitimate scope difference and misleads anyone benchmarking urban deliveries."
-    opt_cgkgk5dn: "Dropping the numbers and using a footer bibliography removes both decision value and claim-level provenance."
+    opt_tzf2xng2: "Once subagents return uncited prose, the coordinator cannot reliably recover which exact document and clause backed each claim."
+    opt_h93uh552: "Structured claim-evidence records survive subagent handoffs and compaction, and separating built-in API citations from strict JSON structured outputs avoids an HTTP 400 API error."
+    opt_efx3wqae: "Compacting notes into prose strips claim-source links, and combining built-in API citations with strict JSON output schemas in one request returns an HTTP 400 error."
+    opt_cgkgk5dn: "Dropping dates and excerpts breaks temporal and quote verification, and a general footer link list cannot tie individual claims to their sources."
   explanation_summary: >
-    When two current reliable sources disagree, present both positions side by side with each
-    source's name, date, and scope instead of averaging them or quietly discarding one.
+    Keep claim-level provenance intact end to end by passing structured claim-evidence records
+    across subagents and compaction, and run built-in Claude API citations in a separate pass
+    from strict JSON structured outputs.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/citations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/compaction"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "anthropic-research/multi-agent-research-system"

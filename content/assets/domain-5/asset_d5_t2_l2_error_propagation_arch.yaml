@@ -24,16 +24,16 @@ nodes:
     detail: "Dispatches independent verification subagents and requires typed status envelopes from every slice."
   - id: worker_patents
     label: "Patents Subagent (Succeeded)"
-    role: tool
+    role: agent
     detail: "Completes query cleanly and returns status='ok' with 6 cited patent filings."
   - id: worker_litigation
     label: "Litigation Subagent (Verified Empty)"
-    role: tool
+    role: agent
     detail: "Healthy archive check returns status='ok' with findings=[] confirming zero open lawsuits."
   - id: worker_registry
     label: "Supplier Registry Subagent (Failed 503)"
-    role: hook
-    detail: "Exhausts bounded retries on upstream 503 and returns status='error', retryable=true, attempted_scope='supplier_registry'."
+    role: agent
+    detail: "Exhausts bounded retries on upstream 503 and returns status='error', failure_category='transient_outage', retryable=true, attempted_scope='supplier_registry', partial_findings=[]."
   - id: synthesis_gate
     label: "Completeness & Coverage-Gap Gate"
     role: policy
@@ -58,15 +58,15 @@ edges:
   - from: worker_patents
     to: synthesis_gate
     label: "status=ok (6 findings)"
-    kind: allow
+    kind: data
   - from: worker_litigation
     to: synthesis_gate
     label: "status=ok (verified 0 findings)"
-    kind: allow
+    kind: data
   - from: worker_registry
     to: synthesis_gate
     label: "status=error (503 after retries)"
-    kind: deny
+    kind: data
   - from: synthesis_gate
     to: human_brief
     label: "Publish partial results + explicit gap"

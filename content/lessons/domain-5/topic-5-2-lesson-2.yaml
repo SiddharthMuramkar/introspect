@@ -90,7 +90,7 @@ teaching_beats:
 
         The common mistakes are treating an outage as "zero issues found," which falsely clears an unchecked vendor, or retrying a permanent 403 permission error repeatedly as if it were a temporary 503 hiccup.
       try_it: "Compare **Litigation Subagent (Verified Empty)** and **Supplier Registry Subagent (Failed 503)** in the diagram. Notice how their outgoing arrow labels differ."
-      opener: "Compare the Litigation and Supplier Registry boxes on the left. Both found zero items — why must the coordinator treat them completely differently?"
+      opener: "Compare the Litigation and Supplier Registry boxes on the left. Neither returned any findings — why must the coordinator treat them completely differently?"
       starters:
         - "How is HTTP 403 different from 503?"
         - "Why is an empty list risky on error?"

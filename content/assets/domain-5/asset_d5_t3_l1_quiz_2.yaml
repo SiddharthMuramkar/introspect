@@ -8,8 +8,11 @@ covers_beat_id: beat_2_per_field_and_category_metrics
 task_statement_ids:
   - "5.5"
 source_refs:
-  - ref_type: doc_slug
-    ref_value: "anthropic-research/building-effective-agents"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "platform/reduce-hallucinations"
@@ -41,8 +44,11 @@ server_only:
     A strong combined accuracy headline can hide broken performance on high-stakes fields or rare
     document layouts. Always measure accuracy separately by field and document type before automating.
   grading_source_refs:
-    - ref_type: doc_slug
-      ref_value: "anthropic-research/building-effective-agents"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "platform/reduce-hallucinations"

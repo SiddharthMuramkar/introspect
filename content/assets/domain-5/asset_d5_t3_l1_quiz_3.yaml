@@ -8,11 +8,14 @@ covers_beat_id: beat_3_stratified_human_sampling
 task_statement_ids:
   - "5.5"
 source_refs:
-  - ref_type: doc_slug
-    ref_value: "anthropic-research/building-effective-agents"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "anthropic-articles/effective-context-engineering"
+    ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
   Verify why spending the entire human audit budget solely on model-flagged low-confidence items
@@ -41,9 +44,12 @@ server_only:
     Stratified sampling weights human reviews toward high-risk cases and weak fields while keeping
     a steady baseline slice of routine outputs so silent high-confidence mistakes are caught early.
   grading_source_refs:
-    - ref_type: doc_slug
-      ref_value: "anthropic-research/building-effective-agents"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "anthropic-articles/effective-context-engineering"
+      ref_value: "anthropic-research/building-effective-agents"
       scope_constraint: standard

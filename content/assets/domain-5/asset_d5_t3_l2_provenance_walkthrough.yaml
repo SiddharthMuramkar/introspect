@@ -1,8 +1,8 @@
 asset_id: asset_d5_t3_l2_provenance_walkthrough
 lesson_id: topic-5-3-lesson-2
 widget_kind: scenario_walkthrough
-title: "Walkthrough: Claim-Level Provenance & Conflicting Authoritative Sources"
-subtitle: "Preserve citations across subagent synthesis, track temporal supersession, and surface contradictions cleanly."
+title: "Walkthrough: Claim-Level Provenance Across Multi-Agent Synthesis"
+subtitle: "Preserve claim-level citations across subagent handoffs, track temporal supersession, and protect provenance through compaction."
 task_statement_ids:
   - "5.6"
 source_refs:
@@ -10,15 +10,19 @@ source_refs:
     ref_value: "platform/citations"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Walk learners through three provenance scenarios on a regulatory research synthesis system:
+  Walk learners through three provenance decisions on a regulatory research synthesis system:
   preserving claim-level links through subagent handoffs, handling a superseded policy date,
-  and presenting two genuinely conflicting authoritative metrics without flattening them.
+  and keeping structured claim-evidence provenance intact across compaction and separate API
+  citation passes.
 stages:
   - stage_id: stage_subagent_handoff
-    title: "Stage 1: Preserving Citations Across Subagent Synthesis"
+    title: "Decision 1: Preserving Citations Across Subagent Synthesis"
     prompt_markdown: >
       Three specialist research subagents analyze pharmaceutical labeling bulletins and send
       findings to a synthesis coordinator. Currently workers return narrative paragraphs and
@@ -29,7 +33,7 @@ stages:
     choices:
       - choice_id: structured_claim_evidence
         label: "Require subagents to return structured claim-evidence objects linking each claim to source ID, date, section, and excerpt"
-        summary: "Enforce claim-level provenance from worker output through coordinator synthesis."
+        summary: "Return structured claim-evidence records from every specialist subagent."
         consequence_markdown: >
           Every assertion in the coordinator's final memo carries its exact inline bulletin ID,
           section anchor, and publication date, letting compliance reviewers verify any warning
@@ -39,7 +43,7 @@ stages:
         next_stage_id: stage_temporal_supersession
       - choice_id: keep_footer_bibliography
         label: "Keep narrative summaries and ask the coordinator to group the 15 footer URLs by topic"
-        summary: "Organize the unlinked bibliography without attaching per-claim citations."
+        summary: "Return narrative summaries and organize the 15 footer URLs by topic."
         consequence_markdown: >
           Reviewers still have to manually search multiple bulletins to find which document
           supports a specific dosage warning, failing audit traceability requirements.
@@ -48,7 +52,7 @@ stages:
         next_stage_id: stage_temporal_supersession
 
   - stage_id: stage_temporal_supersession
-    title: "Stage 2: Handling Superseded Regulatory Guidance"
+    title: "Decision 2: Handling Superseded Regulatory Guidance"
     prompt_markdown: >
       Two retrieved official advisories discuss storage temperature: Advisory A (published
       2022-04-10) permits storage up to 25°C, while Advisory B (published 2025-11-01, marked
@@ -58,48 +62,50 @@ stages:
     choices:
       - choice_id: preserve_dates_and_supersession
         label: "State the active 20°C limit citing Advisory B (2025-11-01) and explicitly note that it supersedes Advisory A (2022-04-10, 25°C)"
-        summary: "Preserve temporal metadata and document the policy transition transparently."
+        summary: "Cite the active 2025 advisory while documenting the superseded 2022 rule."
         consequence_markdown: >
           Readers immediately see the current binding standard (20°C) along with dated evidence
           explaining why older warehouse binders still show 25°C.
         tradeoff_note: "Temporal provenance resolves version conflicts without hiding historical context."
         risk_level: low
-        next_stage_id: stage_irreconcilable_conflict
+        next_stage_id: stage_compaction_and_citation_pipeline
       - choice_id: blend_temperature_range
         label: "Synthesize a smooth compromise recommending storage around 22.5°C based on both advisories"
-        summary: "Average conflicting dated numbers into a single figure."
+        summary: "Synthesize a midpoint temperature figure drawing from both advisories."
         consequence_markdown: >
           Averaging an obsolete figure with a binding limit invents a non-existent standard
           that violates the 2025 advisory.
         tradeoff_note: "Never average or blend contradictory figures from separate sources."
         risk_level: high
-        next_stage_id: stage_irreconcilable_conflict
+        next_stage_id: stage_compaction_and_citation_pipeline
 
-  - stage_id: stage_irreconcilable_conflict
-    title: "Stage 3: Surfacing Contemporary Authoritative Conflicts"
+  - stage_id: stage_compaction_and_citation_pipeline
+    title: "Decision 3: Keeping Provenance Intact Across Compaction & Citations"
     prompt_markdown: >
-      Two current 2026 authoritative agencies publish different regional reporting deadlines
-      (Agency X requires 48-hour notice for domestic distributors; Agency Y requires 24-hour
-      notice for cross-border shipments, and both claim applicability to hybrid hubs). Neither
-      supersedes the other. How should the final brief present this?
-    context_note: "Legal counsel will determine which rule controls hybrid hubs."
+      After ten research turns, the coordinator's thread grows long enough to require context
+      compaction before drafting the final compliance memo. Your team also wants strict JSON
+      handoffs between subagents alongside verified citations from the Claude API. Which
+      pipeline design keeps claim-level provenance intact without triggering API errors?
+    context_note: "Long synthesis threads compact older turns before the final brief, and subagents pass structured payloads into the coordinator."
     choices:
-      - choice_id: surface_conflict_side_by_side
-        label: "Present both deadlines side-by-side with each agency's citation, date, scope, and flag the hybrid-hub conflict for legal review"
-        summary: "Surface the contradiction explicitly without silently picking a winner."
+      - choice_id: preserve_records_separate_citation_pass
+        label: "Preserve structured claim-evidence records across compaction and run built-in API citations in a separate pass from strict JSON outputs"
+        summary: "Carry structured claim-source records through compaction and separate citation calls from strict JSON."
         consequence_markdown: >
-          Legal counsel receives exact dated citations for both the 48-hour and 24-hour rules,
-          immediately recognizes the hybrid-hub jurisdictional overlap, and adopts the stricter
-          operational SLA with full audit justification.
-        tradeoff_note: "Best practice: preserve authoritative contradictions transparently with scope and dates."
+          Custom compaction instructions preserve every claim's source ID, publication date,
+          section anchor, and excerpt, while keeping strict JSON handoffs separate from built-in
+          API citations avoids the HTTP 400 incompatibility between `citations.enabled` and
+          `output_config.format`.
+        tradeoff_note: "Keeping structured claim records through compaction and separating API citation passes preserves provenance end to end."
         risk_level: low
         next_stage_id: null
-      - choice_id: pick_one_silently
-        label: "Report only the 48-hour deadline from Agency X to give operations a single clean number"
-        summary: "Flatten an unresolved conflict into one uncontested figure."
+      - choice_id: compact_prose_and_combine_json_citations
+        label: "Compact older subagent turns into plain prose summaries, then enable built-in API citations alongside strict JSON `output_config.format` in one call"
+        summary: "Condense earlier turns into prose and request strict JSON plus built-in citations together."
         consequence_markdown: >
-          Operations misses the 24-hour Agency Y filing deadline on hybrid-hub shipments because
-          the contradictory requirement was silently omitted from the synthesis.
-        tradeoff_note: "Silently dropping an authoritative conflict creates severe compliance exposure."
+          Plain-prose compaction strips claim-to-source links before synthesis, and combining
+          `citations.enabled` with strict JSON `output_config.format` in a single request returns
+          an HTTP 400 error because interleaved citation blocks conflict with strict JSON schema constraints.
+        tradeoff_note: "Prose-only compaction drops attribution, and API citations cannot share a call with strict JSON structured outputs."
         risk_level: high
         next_stage_id: null
