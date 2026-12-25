@@ -11,6 +11,28 @@ import type {
   OpenReviewFlagDTO,
 } from './types';
 
+const RAW_SLUG_ID_RE = /^[a-z0-9]+(?:[-_][a-z0-9]+)+$/;
+
+function sanitizeReviewFlagTitle(
+  rawTitle: string | null | undefined,
+  learnerTitle: string | null | undefined,
+  forbiddenIds: ReadonlyArray<string | null | undefined>,
+  fallback: string
+): string {
+  const formatted = formatLearnerTitle(rawTitle ?? '', learnerTitle).trim();
+  if (!formatted) return fallback;
+  const lower = formatted.toLowerCase();
+  for (const id of forbiddenIds) {
+    if (id && id.trim().toLowerCase() === lower) {
+      return fallback;
+    }
+  }
+  if (RAW_SLUG_ID_RE.test(formatted)) {
+    return fallback;
+  }
+  return formatted;
+}
+
 function toIso(value: Date | string | null | undefined): string {
   if (!value) return new Date(0).toISOString();
   return value instanceof Date ? value.toISOString() : String(value);
@@ -279,7 +301,12 @@ export async function recordMockResultAndReviewFlagsInTx(
       domainAgg.set(row.domain_id, {
         domainId: row.domain_id,
         code: canonicalDomain?.code ?? row.domain_id.toUpperCase(),
-        title: row.domain_title ?? canonicalDomain?.title ?? row.domain_id,
+        title: sanitizeReviewFlagTitle(
+          row.domain_title ?? canonicalDomain?.title,
+          null,
+          [row.domain_id],
+          'Exam area'
+        ),
         weightPercent:
           row.domain_weight !== null
             ? Number(row.domain_weight)
@@ -298,7 +325,7 @@ export async function recordMockResultAndReviewFlagsInTx(
       } else {
         scenarioAgg.set(row.scenario_id, {
           scenarioId: row.scenario_id,
-          title: row.scenario_title ?? row.scenario_id,
+          title: sanitizeReviewFlagTitle(row.scenario_title, null, [row.scenario_id], 'Scenario'),
           archetype: row.scenario_archetype ?? 'A1',
           displayOrder:
             row.scenario_display_order !== null ? Number(row.scenario_display_order) : 0,
@@ -310,8 +337,12 @@ export async function recordMockResultAndReviewFlagsInTx(
 
     const fallbackTopic = fallbackTopicByTs.get(row.primary_task_statement_id);
     const resolvedTopicId = row.topic_id ?? fallbackTopic?.topicId ?? row.domain_id;
-    const resolvedTopicTitle =
-      row.topic_title ?? fallbackTopic?.topicTitle ?? resolvedTopicId;
+    const resolvedTopicTitle = sanitizeReviewFlagTitle(
+      row.topic_title ?? fallbackTopic?.topicTitle,
+      null,
+      [resolvedTopicId, row.domain_id],
+      'Topic'
+    );
 
     const existingTs = tsAgg.get(row.primary_task_statement_id);
     if (existingTs) {
@@ -321,7 +352,7 @@ export async function recordMockResultAndReviewFlagsInTx(
       tsAgg.set(row.primary_task_statement_id, {
         taskStatementId: row.primary_task_statement_id,
         title:
-          row.task_statement_title ?? `Task Statement ${row.primary_task_statement_id}`,
+          row.task_statement_title ?? `Exam objective ${row.primary_task_statement_id}`,
         topicId: resolvedTopicId,
         topicTitle: resolvedTopicTitle,
         domainId: row.domain_id,
@@ -819,12 +850,20 @@ export async function getOpenReviewFlagsForLearner(
       taskStatementTitle:
         row.task_statement_title ?? `Exam objective ${row.task_statement_id}`,
       topicId: row.topic_id,
-      topicTitle: row.topic_title
-        ? formatLearnerTitle(row.topic_title, row.topic_learner_title)
-        : row.topic_id,
+      topicTitle: sanitizeReviewFlagTitle(
+        row.topic_title,
+        row.topic_learner_title,
+        [row.topic_id, row.domain_id],
+        'Topic'
+      ),
       domainId: row.domain_id,
       domainCode: canonicalDomain?.code ?? row.domain_id.toUpperCase(),
-      domainTitle: row.domain_title ?? canonicalDomain?.title ?? row.domain_id,
+      domainTitle: sanitizeReviewFlagTitle(
+        row.domain_title ?? canonicalDomain?.title,
+        null,
+        [row.domain_id],
+        'Exam area'
+      ),
       lastCorrect: Number(row.last_correct),
       lastTotal: Number(row.last_total),
       lastAccuracyPct: Number(row.last_accuracy_pct),

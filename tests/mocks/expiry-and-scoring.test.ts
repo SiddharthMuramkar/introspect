@@ -942,17 +942,17 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
 
     // Level 6: All 4 Mock Exams completed + all 5 Domains Mastered + 0 open flags ->
     // D2 scored 38/44 (86.4%) across first Mock attempts (5/11 on Mock 1, 11/11 on Mocks 2..4)
-    // vs D5 at 33/36 (91.7%) -> weakest Exam Domain is D2 (`topic-2-1`) + Practice retake link!
+    // vs D5 at 33/36 (91.7%) -> weakest Exam Domain is D2 (`topic-2-1`)!
     const homePolish = await fetchHome();
     expect(homePolish.primaryAction.kind).toBe('post_mocks_polish');
+    expect(homePolish.primaryAction.label).toBe('Worth another look');
     expect(homePolish.primaryAction.topicId).toBe('topic-2-1');
+    expect(homePolish.primaryAction.headline).toBe('Tool Design & MCP Server Interfaces');
+    expect(homePolish.primaryAction.description).toBe('Your lowest score so far');
     expect(homePolish.primaryAction.ctaHref).toBe('/topics/topic-2-1');
-    expect(homePolish.primaryAction.ctaLabel).toBe('Review Tool Design & MCP Server Interfaces');
-    expect(homePolish.primaryAction.description).toContain('Tool Design & MCP Integration');
-    expect(homePolish.primaryAction.ctaLabel).not.toMatch(/\bD[1-5]\b/);
-    expect(
-      homePolish.primaryAction.secondaryActions.some((a) => a.kind === 'practice_retake')
-    ).toBe(true);
+    expect(homePolish.primaryAction.ctaLabel).toBe('Review topic');
+    expect(homePolish.primaryAction.headline).not.toMatch(/\bD[1-5]\b/);
+    expect(homePolish.primaryAction.secondaryActions).toEqual([]);
   });
 
   it('re-evaluates authoritative server time AFTER acquiring learners FOR UPDATE so queued save/abandon/submit across expires_at finalize as expired (mastery-grading-F1)', async () => {

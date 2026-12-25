@@ -261,17 +261,15 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
 
     const primaryCta = page.getByTestId('primary-action-cta');
     await expect(primaryCta).toHaveAttribute('href', '/lessons/topic-1-1-lesson-1');
-    await expect(primaryCta).toContainText('Agentic Loop Architecture');
+    await expect(primaryCta).toHaveText('Start lesson');
+    await expect(page.getByTestId('course-home-primary-label')).toHaveText('Start here');
+    await expect(page.locator('#course-home-headline')).toHaveText('Agentic Loop Architecture');
+    await expect(page.getByTestId('course-home-primary-description')).toHaveText(
+      'Lesson 1 of 9 · Agentic Loops & Stop Reasons'
+    );
 
-    // Quiet baseline Mock Exam 1 & About the exam links present for brand-new learner
-    await expect(page.getByTestId('secondary-action-baseline_mock')).toHaveAttribute(
-      'href',
-      '/mocks/mock-exam-1'
-    );
-    await expect(page.getByTestId('secondary-action-course_overview')).toHaveAttribute(
-      'href',
-      '/course/overview'
-    );
+    // Zero quiet secondary action links under the hero button (Issue #81)
+    await expect(page.locator('[data-testid^="secondary-action-"]')).toHaveCount(0);
 
     // Course Home shows plain list of Topics and direct Lessons, with Exam Domain plain lines
     // above official names and zero banned v1 strings or "Course Home" / "Mock Exam N" / "(Mid · End)"
@@ -293,9 +291,6 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
       'Agentic Architecture & Orchestration'
     );
     await expect(page.getByTestId('mock-exam-link-mock-exam-1')).toContainText('Mock exam 1');
-    await expect(page.getByTestId('secondary-action-baseline_mock')).toContainText(
-      'Take Mock exam 1'
-    );
 
     await expect(page.getByTestId('course-lesson-link-topic-1-1-lesson-1')).toHaveText(
       'Agentic Loop Architecture'
@@ -303,7 +298,7 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     await expect(page.getByTestId('topic-lesson-count-topic-1-2')).toHaveText('0 / 2 lessons');
 
     // 2. Navigate to non-graded "About the exam" (/course/overview)
-    await page.getByTestId('secondary-action-course_overview').click();
+    await page.goto('/course/overview');
     await expect(page).toHaveURL(/\/course\/overview$/);
     await auditPageChromeLayoutAndContrast(page);
     await assertKeyboardFocusVisible(page);
@@ -372,14 +367,19 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     await page.goto('/course');
     await auditPageChromeLayoutAndContrast(page);
 
-    // Most recently updated in_progress Lesson is topic-3-1-lesson-2 (prefix stripped!)
+    // Most recently updated in_progress Lesson is topic-3-1-lesson-2 (short verb CTA + Lesson X of N)
+    await expect(page.getByTestId('course-home-primary-label')).toHaveText('Continue');
+    await expect(page.locator('#course-home-headline')).toHaveText(
+      'Path-Scoped Rules & Settings Inspection'
+    );
+    await expect(page.getByTestId('course-home-primary-description')).toHaveText(
+      'Lesson 6 of 9 · CLAUDE.md Hierarchy, Settings & Path Rules'
+    );
     await expect(page.getByTestId('primary-action-cta')).toHaveAttribute(
       'href',
       '/lessons/topic-3-1-lesson-2'
     );
-    await expect(page.getByTestId('primary-action-cta')).toContainText(
-      'Continue Path-Scoped Rules & Settings Inspection'
-    );
+    await expect(page.getByTestId('primary-action-cta')).toHaveText('Continue lesson');
     await expect(page.getByTestId('topic-lesson-count-topic-1-1')).toHaveText('1 / 1 lesson');
     await expect(page.getByTestId('topic-lesson-count-topic-1-2')).toHaveText('1 / 2 lessons');
     await expect(page.getByTestId('topic-in-progress-topic-1-2')).toContainText('1 in progress');

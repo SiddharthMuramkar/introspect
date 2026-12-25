@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 export interface ActiveMockCountdownProps {
   expiresAt: string;
   serverNow: string;
+  onExpired?: () => void;
 }
 
 const MAX_EXPIRY_REFRESH_ATTEMPTS = 5;
@@ -61,21 +62,28 @@ export function nextExpiryRefreshAction(params: {
   };
 }
 
-function formatHms(totalSeconds: number): string {
+export function formatCountdownLeft(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(safe / 3600);
   const minutes = Math.floor((safe % 3600) / 60);
   const seconds = safe % 60;
-  return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')} left`;
+  }
+  return `${minutes}:${String(seconds).padStart(2, '0')} left`;
 }
 
 /**
- * Live remaining-time badge rendered on Course Home when a timed Mock Exam is `in_progress`.
- * Re-syncs against `serverNow` whenever the prop updates and refreshes Course Home with
- * bounded retries once `0:00:00` is reached so server lazy expiry reliably transitions
- * Course Home out of the active-attempt state.
+ * Live remaining-time line rendered under the Course hero headline when a timed Mock Exam
+ * is `in_progress`. Re-syncs against `serverNow` whenever the prop updates and refreshes
+ * Course Home with bounded retries once `0:00 left` is reached so server lazy expiry
+ * reliably transitions Course Home out of the active-attempt state.
  */
-export function ActiveMockCountdown({ expiresAt, serverNow }: ActiveMockCountdownProps) {
+export function ActiveMockCountdown({
+  expiresAt,
+  serverNow,
+  onExpired,
+}: ActiveMockCountdownProps) {
   const router = useRouter();
   const expiresMs = Date.parse(expiresAt);
   const initialOffsetRef = useRef<number>(
@@ -83,6 +91,8 @@ export function ActiveMockCountdown({ expiresAt, serverNow }: ActiveMockCountdow
   );
   const expiryRefreshCountRef = useRef<number>(0);
   const lastExpiryRefreshAtRef = useRef<number | null>(null);
+  const onExpiredRef = useRef<(() => void) | undefined>(onExpired);
+  onExpiredRef.current = onExpired;
 
   const computeRemaining = useCallback((): number => {
     return computeCountdownRemainingSeconds(expiresMs, initialOffsetRef.current, Date.now());
@@ -120,6 +130,7 @@ export function ActiveMockCountdown({ expiresAt, serverNow }: ActiveMockCountdow
       lastExpiryRefreshAtRef.current = action.nextLastRefreshAtMs;
 
       if (action.shouldRefresh) {
+        onExpiredRef.current?.();
         router.refresh();
       }
     };
@@ -130,17 +141,19 @@ export function ActiveMockCountdown({ expiresAt, serverNow }: ActiveMockCountdow
 
   const urgencyClass =
     remainingSeconds <= 300
-      ? 'border-bad text-bad'
+      ? 'text-bad'
       : remainingSeconds <= 900
-        ? 'border-warn text-warn'
-        : 'text-accent';
+        ? 'text-warn'
+        : 'text-ink-muted';
 
   return (
     <span
       data-testid="course-home-active-mock-timer"
-      className={`tag ${urgencyClass}`}
+      role="timer"
+      aria-live="off"
+      className={`tabular-nums ${urgencyClass}`}
     >
-      {formatHms(remainingSeconds)} remaining
+      {formatCountdownLeft(remainingSeconds)}
     </span>
   );
 }

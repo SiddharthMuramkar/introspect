@@ -5,6 +5,7 @@ import { CourseHomeAbandonControl } from '@/components/assessments/CourseHomeAba
 import { ActiveMockCountdown } from '@/components/course/ActiveMockCountdown';
 import type {
   CourseHomeDTO,
+  CourseHomePrimaryActionDTO,
   CourseHomeTopicSummaryDTO,
   LessonCompletionStatus,
 } from '@/lib/course/home-service';
@@ -63,8 +64,36 @@ function getLessonStatusLabel(status: LessonCompletionStatus): {
   }
 }
 
+function getDefaultPrimaryActionLabel(action: CourseHomePrimaryActionDTO): string {
+  switch (action.kind) {
+    case 'start_lesson':
+      return 'Start here';
+    case 'continue_lesson':
+      return 'Continue';
+    case 'next_lesson':
+      return 'Next lesson';
+    case 'resume_attempt':
+      return 'In progress';
+    case 'review_topic':
+    case 'review_suggestion':
+    case 'post_mocks_polish':
+      return 'Worth another look';
+    case 'all_lessons_completed':
+      return 'Next';
+    case 'take_mock_exam':
+      return "You're ready";
+    default:
+      return 'Next';
+  }
+}
+
 export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
   const { primaryAction, examDomains, mockExams, totals, activeAttempt } = data;
+  const heroLabel = primaryAction.label?.trim() || getDefaultPrimaryActionLabel(primaryAction);
+  const showActiveMockCountdown =
+    primaryAction.kind === 'resume_attempt' &&
+    activeAttempt?.formKind === 'mock_exam' &&
+    Boolean(activeAttempt.expiresAt);
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
@@ -77,28 +106,33 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
           data-priority-kind={primaryAction.kind}
           className="max-w-3xl"
         >
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-note text-ink-faint">Course</p>
-            {primaryAction.kind === 'resume_attempt' &&
-              activeAttempt?.formKind === 'mock_exam' &&
-              activeAttempt.expiresAt && (
-                <ActiveMockCountdown
-                  expiresAt={activeAttempt.expiresAt}
-                  serverNow={data.serverNow}
-                />
-              )}
-          </div>
+          <p
+            data-testid="course-home-primary-label"
+            className="text-note font-medium text-ink-faint"
+          >
+            {heroLabel}
+          </p>
           <h1
             id="course-home-headline"
-            className="mt-3 font-display text-display text-balance text-ink"
+            className="mt-2 font-display text-display text-balance break-words text-ink"
           >
             {primaryAction.headline}
           </h1>
-          <p className="mt-4 max-w-[58ch] text-lead text-ink-muted">
-            {primaryAction.description}
+          <p
+            data-testid="course-home-primary-description"
+            className="mt-3 max-w-[58ch] text-lead text-ink-muted"
+          >
+            {showActiveMockCountdown && activeAttempt?.expiresAt ? (
+              <ActiveMockCountdown
+                expiresAt={activeAttempt.expiresAt}
+                serverNow={data.serverNow}
+              />
+            ) : (
+              primaryAction.description
+            )}
           </p>
 
-          <div className="mt-8">
+          <div className="mt-7">
             <Link
               href={primaryAction.ctaHref}
               data-testid="primary-action-cta"
@@ -108,25 +142,14 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
             </Link>
           </div>
 
-          <div className="action-row mt-5 empty:hidden">
-            {primaryAction.kind === 'resume_attempt' && primaryAction.attemptId && (
+          {primaryAction.kind === 'resume_attempt' && primaryAction.attemptId && (
+            <div className="mt-4">
               <CourseHomeAbandonControl
                 attemptId={primaryAction.attemptId}
                 learnerId={data.learnerId}
               />
-            )}
-
-            {primaryAction.secondaryActions.map((action) => (
-              <Link
-                key={`${action.kind}:${action.href}`}
-                href={action.href}
-                data-testid={`secondary-action-${action.kind}`}
-                className="btn-quiet"
-              >
-                {action.label}
-              </Link>
-            ))}
-          </div>
+            </div>
+          )}
         </section>
 
         <section
