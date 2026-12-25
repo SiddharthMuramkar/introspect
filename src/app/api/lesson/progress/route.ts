@@ -50,6 +50,26 @@ const ProgressActionSchema = z.discriminatedUnion('action', [
       action: z.literal('complete_lesson'),
     })
     .strict(),
+  z
+    .object({
+      sessionId: z.string().min(1).max(120),
+      action: z.literal('start_quiz'),
+      questionIndex: z.number().int().min(0).max(2).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      sessionId: z.string().min(1).max(120),
+      action: z.literal('go_to_quiz_question'),
+      questionIndex: z.number().int().min(0).max(2),
+    })
+    .strict(),
+  z
+    .object({
+      sessionId: z.string().min(1).max(120),
+      action: z.literal('retake_quiz'),
+    })
+    .strict(),
 ]);
 
 export async function GET(request: Request) {
@@ -162,7 +182,13 @@ export async function POST(request: Request) {
           ? { action: 'go_to_beat' as const, beatIndex: data.beatIndex }
           : data.action === 'add_followup'
             ? { action: 'add_followup' as const, beatIndex: data.beatIndex, note: data.note }
-            : { action: 'complete_lesson' as const };
+            : data.action === 'start_quiz'
+              ? { action: 'start_quiz' as const, questionIndex: data.questionIndex }
+              : data.action === 'go_to_quiz_question'
+                ? { action: 'go_to_quiz_question' as const, questionIndex: data.questionIndex }
+                : data.action === 'retake_quiz'
+                  ? { action: 'retake_quiz' as const }
+                  : { action: 'complete_lesson' as const };
 
   try {
     const result = await applyLessonProgressActionForLearner({
@@ -184,6 +210,10 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true,
       progress: result.progress,
+      lessonView: result.lessonView,
+      quizQuestionIndex: result.quizQuestionIndex,
+      ...(result.quizQuestions !== undefined ? { quizQuestions: result.quizQuestions } : {}),
+      ...(result.nextStep !== undefined ? { nextStep: result.nextStep } : {}),
       ...(result.surfaces !== undefined ? { surfaces: result.surfaces } : {}),
       ...(result.messages !== undefined ? { messages: result.messages } : {}),
       ...(result.widgetErrors && result.widgetErrors.length > 0

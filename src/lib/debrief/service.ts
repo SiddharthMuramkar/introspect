@@ -110,6 +110,8 @@ function mapRawTutorSessionRow(row: RawTutorSessionRow): TutorSessionRow {
     pinnedContentReleaseId: row.pinned_content_release_id,
     pinnedCorpusNamespace: row.pinned_corpus_namespace,
     currentBeatIndex: Number(row.current_beat_index),
+    lessonView: 'step',
+    quizQuestionIndex: 0,
     compactionSummary: safeParseCompaction(row.compaction_summary_json),
     compactionVersion: Number(row.compaction_version),
     preloadedAt: toIso(row.preloaded_at),
