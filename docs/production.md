@@ -1,6 +1,6 @@
 # Introspect Production runbook
 
-Production serves `https://introspect-psi.vercel.app` from `main` in the existing Vercel `introspect` project. It uses Node.js Fluid Compute in `iad1` with a 150-second function ceiling. Leave the project's other domains and [Staging](staging.md) settings alone. [Issue #50](https://github.com/SiddharthMuramkar/introspect/issues/50) defines the launch gates. [Issue #49](https://github.com/SiddharthMuramkar/introspect/issues/49) must be closed with passing Staging evidence before completing them.
+Production serves `https://introclaude.online` (`https://introspect-psi.vercel.app` is an alias of the same deployment) from `main` in the existing Vercel `introspect` project. It uses Node.js Fluid Compute in `iad1` with a 150-second function ceiling. Leave the project's other domains and [Staging](staging.md) settings alone. [Issue #50](https://github.com/SiddharthMuramkar/introspect/issues/50) defines the launch gates. [Issue #49](https://github.com/SiddharthMuramkar/introspect/issues/49) must be closed with passing Staging evidence before completing them.
 
 Public sign-up and Google sign-in are both **on** in Production, with email/password sign-in and email verification. The callback is `https://introspect-psi.vercel.app/callback`, logout is `https://introspect-psi.vercel.app/`, and the allowed web origin is `https://introspect-psi.vercel.app`. Each list contains exactly that one value. Verify these settings again before deploying. The rest of this runbook describes steps and required evidence.
 
