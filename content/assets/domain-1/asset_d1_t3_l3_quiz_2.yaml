@@ -11,8 +11,8 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "agent-sdk/hooks"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "exam-guide/ccar-f-v1.2"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
     scope_constraint: standard
 tutor_notes: >
   Verify the learner recognizes that setting Allow with warning lets an over-cap refund execute,
@@ -43,6 +43,6 @@ server_only:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"
       scope_constraint: standard
-    - ref_type: doc_slug
-      ref_value: "exam-guide/ccar-f-v1.2"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
       scope_constraint: standard

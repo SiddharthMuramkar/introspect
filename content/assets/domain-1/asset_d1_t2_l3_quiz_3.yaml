@@ -9,8 +9,8 @@ task_statement_ids:
   - "1.2"
   - "1.3"
 source_refs:
-  - ref_type: doc_slug
-    ref_value: "exam-guide/ccar-f-v1.2"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "anthropic-research/multi-agent-research-system"
@@ -41,8 +41,8 @@ server_only:
     Never average away or silently drop conflicting authoritative figures; report both values with
     their sources and effective dates, and clarify which is newer or contested.
   grading_source_refs:
-    - ref_type: doc_slug
-      ref_value: "exam-guide/ccar-f-v1.2"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "anthropic-research/multi-agent-research-system"

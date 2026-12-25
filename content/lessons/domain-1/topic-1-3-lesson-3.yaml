@@ -22,8 +22,8 @@ core_source_refs:
   - ref_type: section_key
     ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "exam-guide/ccar-f-v1.2"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "agent-sdk/hooks"

@@ -11,8 +11,8 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "agent-sdk/subagents"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "exam-guide/ccar-f-v1.2"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
     scope_constraint: standard
 tutor_notes: >
   Reinforce that non-fork subagents start with a fresh isolated context and do not inherit the
@@ -43,6 +43,6 @@ server_only:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"
       scope_constraint: standard
-    - ref_type: doc_slug
-      ref_value: "exam-guide/ccar-f-v1.2"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
       scope_constraint: standard
