@@ -1,0 +1,49 @@
+asset_id: asset_d1_t1_l1_quiz_1
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Handling max_tokens"
+check_id: chk_d1_t1_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_stop_reason_branching
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that max_tokens means output was cut off before Claude finished, never a normal
+  end_turn or a complete tool_use request.
+prompt_markdown: >-
+  Claude's reply has `stop_reason: "max_tokens"`. What should your program do?
+options:
+  - option_id: opt_q7m4n2x8
+    label: "Run the tool that Claude asked for"
+  - option_id: opt_v3p9k6w4
+    label: "Treat the reply as cut off, then raise the limit or ask Claude to continue"
+  - option_id: opt_b5r2t8j6
+    label: "Show the reply, because Claude has finished"
+  - option_id: opt_f8c4h9d2
+    label: "Start again with an empty history"
+server_only:
+  correct_option_ids:
+    - opt_v3p9k6w4
+  per_option_rationales:
+    opt_q7m4n2x8: "You only run tools when `stop_reason` is `tool_use`. With `max_tokens`, any tool request may be incomplete."
+    opt_v3p9k6w4: "`max_tokens` means Claude hit the output limit mid-reply, so your program should treat it as cut off and raise the limit or ask Claude to continue."
+    opt_b5r2t8j6: "Normal completion uses `end_turn`, not `max_tokens`. Showing a cut-off reply hides the missing ending from the user."
+    opt_f8c4h9d2: "Clearing the history throws away the work already done instead of letting Claude finish where it left off."
+  explanation_summary: >
+    When `stop_reason` is `max_tokens`, Claude ran out of output space before finishing. Treat the
+    reply as incomplete and either raise `max_tokens` or ask Claude to continue rather than showing
+    it as final.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

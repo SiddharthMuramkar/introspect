@@ -46,6 +46,9 @@ widget_assets:
 - assets/domain-1/asset_d1_t1_l1_loop_arch.yaml
 - assets/domain-1/asset_d1_t1_l1_stop_reason_check.yaml
 - assets/domain-1/asset_d1_t1_l1_limit_check.yaml
+- assets/domain-1/asset_d1_t1_l1_quiz_1.yaml
+- assets/domain-1/asset_d1_t1_l1_quiz_2.yaml
+- assets/domain-1/asset_d1_t1_l1_quiz_3.yaml
 - assets/domain-1/asset_d1_t1_l2_loop_sim.yaml
 - assets/domain-1/asset_d1_t1_l2_recovery_check.yaml
 - assets/domain-1/asset_d1_t2_l1_delegation_walkthrough.yaml

@@ -1,0 +1,48 @@
+asset_id: asset_d1_t1_l1_quiz_3
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: "Quiz 3: Why Text Matching Fails"
+check_id: chk_d1_t1_l1_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_2_stop_reason_branching
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Highlight that prose markers can appear in planning or quotes before the task is actually done;
+  always check stop_reason instead of searching assistant text.
+prompt_markdown: >-
+  Your loop ends when the reply contains the word FINISHED. Why is that risky?
+options:
+  - option_id: opt_w9f3k7m2
+    label: "Claude can write that word while describing its plan, so the loop can end early"
+  - option_id: opt_r5t8b4n6
+    label: "Claude isn't able to write that word"
+  - option_id: opt_c3j6p2v9
+    label: "The API removes words written in capitals"
+  - option_id: opt_x7d2q5h4
+    label: "The word uses too many tokens"
+server_only:
+  correct_option_ids:
+    - opt_w9f3k7m2
+  per_option_rationales:
+    opt_w9f3k7m2: "Claude may mention FINISHED while explaining what it plans to do or quoting instructions, causing a text check to stop the loop before the job is done."
+    opt_r5t8b4n6: "Claude can write ordinary words freely; the problem is that it can write them even when it is not done."
+    opt_c3j6p2v9: "The API returns Claude's text as written without stripping capital letters."
+    opt_x7d2q5h4: "A single word takes almost no space; the real risk is stopping the loop on wording instead of `stop_reason`."
+  explanation_summary: >
+    Checking reply text for a magic word like FINISHED can stop the loop prematurely whenever
+    Claude writes that word in a plan or quote. Always branch on `stop_reason` instead.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

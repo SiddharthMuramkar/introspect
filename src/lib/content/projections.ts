@@ -1,4 +1,6 @@
 import type { Pool, QueryResult, QueryResultRow } from 'pg';
+import type { LessonNextStepDTO } from '@/lib/contracts';
+import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import type {
   ContentWidgetKind,
   ItemDifficulty,
@@ -259,6 +261,7 @@ export interface PublicLessonDTO {
     asset: Record<string, unknown>;
     sourceRefs: PublicSourceRefDTO[];
   }>;
+  nextStep?: LessonNextStepDTO | null;
 }
 
 export interface PublicAssessmentOptionDTO {
@@ -678,6 +681,16 @@ export async function getPublicLesson(
     source_refs: RawSourceRefJson[];
   };
 
+  type RawNextLessonJson = {
+    lesson_id: string;
+    title: string;
+    learner_title: string | null;
+  } | null;
+  type RawTopicTestJson = {
+    form_id: string;
+    title: string;
+  } | null;
+
   const lessonRes = await db.query<{
     lesson_id: string;
     topic_id: string;
@@ -689,6 +702,8 @@ export async function getPublicLesson(
     content_sha256: string;
     lesson_refs_json: RawSourceRefJson[];
     assets_json: RawAssetJson[];
+    next_lesson_json: RawNextLessonJson;
+    topic_test_json: RawTopicTestJson;
   }>(
     `SELECT
        l.lesson_id,
@@ -753,7 +768,37 @@ export async function getPublicLesson(
              AND la.lesson_id = l.lesson_id
          ),
          '[]'::json
-       ) AS assets_json
+       ) AS assets_json,
+       (
+         SELECT json_build_object(
+           'lesson_id', nl.lesson_id,
+           'title', nl.title,
+           'learner_title', NULLIF(BTRIM(nl.blueprint_json->>'learner_title'), '')
+         )
+         FROM lessons nl
+         WHERE nl.content_release_id = l.content_release_id
+           AND nl.topic_id = l.topic_id
+           AND (
+             nl.display_order > l.display_order
+             OR (nl.display_order = l.display_order AND nl.lesson_id > l.lesson_id)
+           )
+         ORDER BY nl.display_order ASC, nl.lesson_id ASC
+         LIMIT 1
+       ) AS next_lesson_json,
+       (
+         SELECT json_build_object(
+           'form_id', af.form_id,
+           'title', af.title
+         )
+         FROM assessment_forms af
+         WHERE af.content_release_id = l.content_release_id
+           AND af.form_kind = 'topic_test'
+           AND af.topic_id = l.topic_id
+         ORDER BY CASE WHEN af.form_role = 'end_of_topic' THEN 0 ELSE 1 END,
+                  af.display_order ASC,
+                  af.form_id ASC
+         LIMIT 1
+       ) AS topic_test_json
      FROM lessons l
     WHERE l.content_release_id = $1 AND l.lesson_id = $2`,
     [targetReleaseId, lessonId]
@@ -772,6 +817,37 @@ export async function getPublicLesson(
     typeof rawLessonLearnerTitle === 'string' && rawLessonLearnerTitle.trim()
       ? rawLessonLearnerTitle.trim()
       : null;
+
+  let nextStep: LessonNextStepDTO;
+  if (lessonRow.next_lesson_json && lessonRow.next_lesson_json.lesson_id) {
+    const cleanTitle = formatLearnerTitle(
+      lessonRow.next_lesson_json.title,
+      lessonRow.next_lesson_json.learner_title
+    );
+    nextStep = {
+      kind: 'next_lesson',
+      href: `/lessons/${encodeURIComponent(lessonRow.next_lesson_json.lesson_id)}`,
+      label: `Next lesson: ${cleanTitle}`,
+      title: cleanTitle,
+      lessonId: lessonRow.next_lesson_json.lesson_id,
+    };
+  } else if (lessonRow.topic_test_json && lessonRow.topic_test_json.form_id) {
+    const cleanTitle = formatLearnerTitle(lessonRow.topic_test_json.title);
+    nextStep = {
+      kind: 'topic_test',
+      href: `/topics/${encodeURIComponent(lessonRow.topic_id)}/tests/${encodeURIComponent(lessonRow.topic_test_json.form_id)}`,
+      label: 'Take the topic test',
+      title: cleanTitle,
+      formId: lessonRow.topic_test_json.form_id,
+    };
+  } else {
+    nextStep = {
+      kind: 'course_home',
+      href: '/course',
+      label: 'Back to Course Home',
+      title: 'Course Home',
+    };
+  }
 
   const dto: PublicLessonDTO = {
     contentReleaseId: targetReleaseId,
@@ -804,6 +880,7 @@ export async function getPublicLesson(
         displayOrder: r.display_order,
       })),
     })),
+    nextStep,
   };
 
   assertNoSecretFields(dto, 'getPublicLesson');
