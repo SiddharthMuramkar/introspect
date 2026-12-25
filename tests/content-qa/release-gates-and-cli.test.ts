@@ -7,7 +7,7 @@ import { Pool } from 'pg';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '@/lib/db/migrate';
-import { computeItemContentSha256 } from '@/lib/content/hash';
+import { computeItemContentSha256, computeLessonBundleSha256 } from '@/lib/content/hash';
 import {
   ReleaseGateError,
   activateRelease,
@@ -20,7 +20,15 @@ import {
   createInMemoryPineconeAdapter,
   type PineconeTestAdapter,
 } from '@/lib/testing/adapters';
-import type { RetrievedChunk } from '@/lib/pinecone/client';
+import {
+  CURATED_CORPUS_MANIFEST,
+  EXAM_GUIDE_V1_2_PDF_URL,
+} from '@/lib/pinecone/corpus-manifest';
+import {
+  getListedDocumentSlugs,
+  type RetrievedChunk,
+  type SourceRef,
+} from '@/lib/pinecone/client';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 import {
   buildPassingGoldenPineconeChunks,
@@ -789,6 +797,225 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         pineconeAdapter: brokenCitationAdapter,
       })
     ).rejects.toThrow(/anchor regression|GATE3_/i);
+  });
+
+  it('Gate 3: verifies preload coverage for all 38 Lessons and hard-blocks when a Lesson cannot cover every listed document within 16 slots', async () => {
+    const validLoaded = await loadContentRelease({ dir: full.dir });
+    const passReport = await evaluateReleaseGates({
+      loaded: validLoaded,
+      namespace: full.namespace,
+      releaseProfile: 'full_course',
+      publicDir: full.dir,
+      sampleFingerprints: full.sampleFingerprints,
+      pineconeAdapter: full.pineconeAdapter,
+    });
+    expect(passReport.ok).toBe(true);
+    expect(passReport.gates.pineconeAnchorsAndEval).toMatchObject({
+      passed: true,
+      checkedLessonsPreload: 38,
+      lessonPreloadGaps: 0,
+    });
+
+    // Give topic-2-1-lesson-1 17 distinct official documents (every single ref resolves >= 1 chunk,
+    // so unresolvedRefs === 0, yet the 16-passage preload ceiling MUST drop the 17th document!).
+    const seventeenDocs = CURATED_CORPUS_MANIFEST.filter(
+      (entry) => entry.scopeStatus === 'core'
+    ).slice(0, 17);
+    expect(seventeenDocs).toHaveLength(17);
+
+    const extraChunks: RetrievedChunk[] = seventeenDocs.map((entry) => ({
+      id: `${entry.docSlug}#overview#000`,
+      score: null,
+      chunkText: `Official documentation for ${entry.docTitle}.`,
+      headingPath: `${entry.docTitle} > Overview`,
+      sectionKey: `${entry.docSlug}#overview`,
+      docSlug: entry.docSlug,
+      sourcePortal: entry.sourcePortal,
+      examDomains: entry.examDomains,
+      taskStatements: entry.taskStatements,
+      productArea: entry.productArea,
+      scopeStatus: 'core',
+      symbols: [],
+      citationUrl:
+        entry.kind === 'exam_guide_pdf'
+          ? `${EXAM_GUIDE_V1_2_PDF_URL}#page=7`
+          : `${entry.canonicalUrl}#overview`,
+      docTitle: entry.docTitle,
+      docVersion: '2026-12-23',
+      chunkIndex: 0,
+      chunkCount: 1,
+      ...(entry.kind === 'exam_guide_pdf' ? { pdfPage: 7 } : {}),
+    }));
+
+    const seventeenClone = await cloneFullFixture(full);
+    try {
+      const lessonPath = path.join(seventeenClone.dir, 'lessons/topic-2-1-lesson-1.yaml');
+      const lessonDoc = parseYaml(await fs.readFile(lessonPath, 'utf8')) as Record<string, unknown>;
+      lessonDoc.core_source_refs = seventeenDocs.map((entry) => ({
+        ref_type: 'doc_slug',
+        ref_value: entry.docSlug,
+        scope_constraint: 'standard',
+      }));
+      await fs.writeFile(lessonPath, stringifyYaml(lessonDoc), 'utf8');
+
+      // Update approval hash for topic-2-1-lesson-1 so ONLY Gate 3 preload coverage fails
+      const loadedPre = await loadContentRelease({
+        dir: seventeenClone.dir,
+        requireApprovals: false,
+      });
+      const updatedBundle = loadedPre.lessons.find(
+        (b) => b.lesson.lesson_id === 'topic-2-1-lesson-1'
+      )!;
+      const newHash = computeLessonBundleSha256(
+        updatedBundle.lesson as Record<string, unknown>,
+        updatedBundle.assets.map((a) => a.asset)
+      );
+      const appPath = path.join(seventeenClone.dir, 'approvals.yaml');
+      const ledger = parseYaml(await fs.readFile(appPath, 'utf8')) as {
+        schema_version: 1;
+        approvals: Array<Record<string, unknown>>;
+      };
+      const appEntry = ledger.approvals.find(
+        (a) => a.target_type === 'lesson' && a.target_id === 'topic-2-1-lesson-1'
+      )!;
+      appEntry.content_sha256 = newHash;
+      await fs.writeFile(appPath, stringifyYaml(ledger), 'utf8');
+
+      const loadedBlocked = await loadContentRelease({
+        dir: seventeenClone.dir,
+        requireApprovals: false,
+      });
+      const adapterWith17Docs = createInMemoryPineconeAdapter(
+        [...full.pineconeChunks, ...extraChunks],
+        { namespace: full.namespace }
+      );
+      const report = await evaluateReleaseGates({
+        loaded: loadedBlocked,
+        namespace: full.namespace,
+        releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
+        pineconeAdapter: {
+          fetchCoreLessonSources: adapterWith17Docs.fetchCoreLessonSources,
+          searchDocs: full.pineconeAdapter.searchDocs,
+        },
+      });
+
+      expect(report.ok).toBe(false);
+      expect(report.gates.pineconeAnchorsAndEval.unresolvedRefs).toBe(0);
+      expect(report.gates.pineconeAnchorsAndEval.checkedLessonsPreload).toBe(38);
+      expect(report.gates.pineconeAnchorsAndEval.lessonPreloadGaps).toBe(1);
+      expect(
+        report.blockers.some(
+          (b) =>
+            b.code === 'GATE3_LESSON_PRELOAD_MISSING_DOCUMENT' &&
+            b.targetType === 'lesson' &&
+            b.targetId === 'topic-2-1-lesson-1' &&
+            b.message.includes(seventeenDocs[16].docSlug)
+        )
+      ).toBe(true);
+    } finally {
+      await seventeenClone.cleanup();
+    }
+  });
+
+  it('preloads at least one passage per listed document for all 38 real Lessons in content/ (including topic-2-1-lesson-1)', async () => {
+    const publicDir = path.resolve(process.cwd(), 'content');
+    const loadedPublic = await loadContentRelease({
+      dir: publicDir,
+      publicOnly: true,
+      requireApprovals: false,
+    });
+    expect(loadedPublic.lessons).toHaveLength(38);
+
+    // Build a dense 20-chunk-per-document corpus covering every curated official document
+    // so alphabetically-early documents (e.g. mcp/spec-server-tools) would starve later ones
+    // under the old sort-and-cut logic.
+    const denseCorpusChunks: RetrievedChunk[] = [];
+    for (const entry of CURATED_CORPUS_MANIFEST) {
+      for (let i = 0; i < 20; i++) {
+        const anchor = entry.kind === 'exam_guide_pdf' ? `page-${i + 5}-sec` : `sec-${String(i).padStart(2, '0')}`;
+        const sectionKey = `${entry.docSlug}#${anchor}`;
+        denseCorpusChunks.push({
+          id: `${sectionKey}#000`,
+          score: null,
+          chunkText: `${entry.docTitle} section ${i} official documentation content.`,
+          headingPath: `${entry.docTitle} > Section ${i}`,
+          sectionKey,
+          docSlug: entry.docSlug,
+          sourcePortal: entry.sourcePortal,
+          examDomains: entry.examDomains,
+          taskStatements: entry.taskStatements,
+          productArea: entry.productArea,
+          scopeStatus: entry.scopeStatus,
+          symbols: [],
+          citationUrl:
+            entry.kind === 'exam_guide_pdf'
+              ? `${EXAM_GUIDE_V1_2_PDF_URL}#page=${i + 5}`
+              : `${entry.canonicalUrl}#${anchor}`,
+          docTitle: entry.docTitle,
+          docVersion: '2026-12-23',
+          chunkIndex: 0,
+          chunkCount: 1,
+          ...(entry.kind === 'exam_guide_pdf' ? { pdfPage: i + 5 } : {}),
+        });
+      }
+    }
+    // Include the explicit Exercise 1 Exam Guide section_key listed by topic-1-3-lesson-3
+    denseCorpusChunks.push({
+      id: 'exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with#000',
+      score: null,
+      chunkText: 'Exercise 1: Build a multi-tool agent with hooks and escalation.',
+      headingPath: 'Exam Guide > Exercise 1',
+      sectionKey: 'exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with',
+      docSlug: 'exam-guide/ccar-f-v1.2',
+      sourcePortal: 'exam_guide',
+      examDomains: ['d1'],
+      taskStatements: ['1.4', '1.5'],
+      productArea: 'exam-guide',
+      scopeStatus: 'core',
+      symbols: [],
+      citationUrl: `${EXAM_GUIDE_V1_2_PDF_URL}#page=25`,
+      docTitle: 'Claude Certified Architect – Foundations Exam Guide (v1.2)',
+      docVersion: '2026-12-23',
+      chunkIndex: 0,
+      chunkCount: 1,
+      pdfPage: 25,
+    });
+
+    const adapter = createInMemoryPineconeAdapter(denseCorpusChunks, {
+      namespace: 'cca-f-dense-38-lessons',
+    });
+
+    for (const bundle of loadedPublic.lessons) {
+      const refs: SourceRef[] = bundle.lesson.core_source_refs.map((r) =>
+        r.ref_type === 'section_key'
+          ? { type: 'section', sectionKey: r.ref_value }
+          : { type: 'page', docSlug: r.ref_value }
+      );
+      const listedDocs = getListedDocumentSlugs(refs);
+      const preloaded = await adapter.fetchCoreLessonSources(refs, {
+        namespace: 'cca-f-dense-38-lessons',
+        maxChunks: 16,
+        taskStatementIds: bundle.lesson.task_statement_ids,
+      });
+
+      const coveredDocs = new Set(preloaded.chunks.map((c) => c.docSlug));
+      for (const docSlug of listedDocs) {
+        expect(
+          coveredDocs.has(docSlug),
+          `Lesson ${bundle.lesson.lesson_id} missing preloaded passage for ${docSlug}`
+        ).toBe(true);
+      }
+
+      if (bundle.lesson.lesson_id === 'topic-2-1-lesson-1') {
+        expect(preloaded.chunks).toHaveLength(16);
+        expect(preloaded.chunks.slice(0, 3).map((c) => c.docSlug)).toEqual([
+          'platform/define-tools',
+          'platform/how-tool-use-works',
+          'mcp/spec-server-tools',
+        ]);
+      }
+    }
   });
 
   it('CLI (scripts/content-cli.ts & runContentCli): supports --help, validate (JSON/Markdown, exit 0/1), full-course publish/activate, and --allow-partial-fixture guard', async () => {
