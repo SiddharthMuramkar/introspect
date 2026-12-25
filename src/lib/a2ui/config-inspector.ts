@@ -19,18 +19,41 @@ export const ALL_CONFIG_FILE_FORMATS: readonly ConfigFileFormat[] = [
 ] as const;
 
 export const VALID_HOOK_LIFECYCLE_EVENTS = new Set([
+  'SessionStart',
+  'Setup',
+  'UserPromptSubmit',
+  'UserPromptExpansion',
+  'PreSkillShellCommand',
   'PreToolUse',
+  'PermissionRequest',
+  'PermissionDenied',
   'PostToolUse',
   'PostToolUseFailure',
-  'SessionStart',
-  'SessionEnd',
-  'UserPromptSubmit',
-  'Stop',
+  'PostToolBatch',
+  'Notification',
+  'MessageDisplay',
   'SubagentStart',
   'SubagentStop',
-  'Notification',
+  'TaskCreated',
+  'TaskCompleted',
+  'Stop',
+  'StopFailure',
+  'Interrupt',
+  'TeammateIdle',
+  'InstructionsLoaded',
+  'ConfigChange',
+  'CwdChanged',
+  'DirectoryAdded',
+  'FileChanged',
+  'WorktreeCreate',
+  'WorktreeRemove',
   'PreCompact',
-  'PermissionRequest',
+  'PostCompact',
+  'PreModelSwitch',
+  'PostModelSwitch',
+  'Elicitation',
+  'ElicitationResult',
+  'SessionEnd',
 ]);
 
 export interface ConfigFileInput {
@@ -169,7 +192,10 @@ function locateJsonSyntaxError(content: string): { line: number; column: number 
     fail();
   };
 
-  const parseValue = () => {
+  const MAX_DEPTH = 256;
+
+  const parseValue = (depth = 0) => {
+    if (depth > MAX_DEPTH) fail();
     skipWs();
     if (pos >= len) fail();
     const ch = content[pos];
@@ -187,7 +213,7 @@ function locateJsonSyntaxError(content: string): { line: number; column: number 
         skipWs();
         if (content[pos] !== ':') fail();
         pos += 1;
-        parseValue();
+        parseValue(depth + 1);
         skipWs();
         if (content[pos] === ',') {
           pos += 1;
@@ -207,7 +233,7 @@ function locateJsonSyntaxError(content: string): { line: number; column: number 
         return;
       }
       while (true) {
-        parseValue();
+        parseValue(depth + 1);
         skipWs();
         if (content[pos] === ',') {
           pos += 1;
@@ -305,7 +331,20 @@ const SECRET_KEY_RE =
   /(?:api[_-]?key|secret|token|password|passwd|auth(?:orization)?|bearer|credential|private[_-]?key)/i;
 const HARDCODED_SECRET_VALUE_RE =
   /(?:^sk-[a-zA-Z0-9_-]{10,}|^sk-ant-[a-zA-Z0-9_-]{8,}|^gh[pousr]_[A-Za-z0-9]{12,}|^xox[baprs]-[A-Za-z0-9-]{10,}|^pcsk_[A-Za-z0-9_-]{10,}|^AIza[0-9A-Za-z_-]{20,}|^Bearer\s+[A-Za-z0-9._-]{12,})/i;
+const EMBEDDED_SECRET_VALUE_RE =
+  /(?:sk-[a-zA-Z0-9_-]{10,}|sk-ant-[a-zA-Z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{12,}|xox[baprs]-[A-Za-z0-9-]{10,}|pcsk_[A-Za-z0-9_-]{10,}|AIza[0-9A-Za-z_-]{20,})/i;
 const ENV_EXPANSION_RE = /^\$\{[A-Z0-9_]+(?::-[^}]*)?\}$/;
+
+function extractEnvFallbackPayloads(val: string): string[] {
+  const payloads: string[] = [];
+  const re = /\$\{[A-Z0-9_]+:-([^}]*)\}/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(val)) !== null) {
+    const fb = match[1].trim();
+    if (fb) payloads.push(fb);
+  }
+  return payloads;
+}
 
 function isEnvExpansion(val: string): boolean {
   const trimmed = val.trim();
@@ -320,12 +359,42 @@ function isEnvExpansion(val: string): boolean {
 
 function looksLikeHardcodedSecret(key: string, value: string): boolean {
   const trimmed = value.trim();
-  if (!trimmed || isEnvExpansion(trimmed)) return false;
+  if (!trimmed) return false;
+  // Inspect any `${VAR:-fallback}` default payloads first so literal credentials inside defaults are caught
+  for (const fb of extractEnvFallbackPayloads(trimmed)) {
+    if (HARDCODED_SECRET_VALUE_RE.test(fb) || EMBEDDED_SECRET_VALUE_RE.test(fb)) {
+      return true;
+    }
+    if (
+      SECRET_KEY_RE.test(key) &&
+      fb.length >= 6 &&
+      !/^(?:true|false|none|null|placeholder|changeme)$/i.test(fb)
+    ) {
+      return true;
+    }
+  }
+  if (isEnvExpansion(trimmed)) return false;
   if (HARDCODED_SECRET_VALUE_RE.test(trimmed)) return true;
-  if (SECRET_KEY_RE.test(key) && trimmed.length >= 6 && !/^(?:true|false|none|null|placeholder|changeme)$/i.test(trimmed)) {
+  if (
+    SECRET_KEY_RE.test(key) &&
+    trimmed.length >= 6 &&
+    !/^(?:true|false|none|null|placeholder|changeme)$/i.test(trimmed)
+  ) {
     return true;
   }
   return false;
+}
+
+function looksLikeHardcodedArgSecret(arg: string): boolean {
+  const trimmed = arg.trim();
+  if (!trimmed) return false;
+  for (const fb of extractEnvFallbackPayloads(trimmed)) {
+    if (HARDCODED_SECRET_VALUE_RE.test(fb) || EMBEDDED_SECRET_VALUE_RE.test(fb)) {
+      return true;
+    }
+  }
+  if (isEnvExpansion(trimmed)) return false;
+  return HARDCODED_SECRET_VALUE_RE.test(trimmed) || EMBEDDED_SECRET_VALUE_RE.test(trimmed);
 }
 
 // ============================================================================
@@ -372,6 +441,7 @@ function validateClaudeMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
 
   let hasHeading = false;
   let hasConcreteRule = false;
+  let inCodeFence = false;
   const positiveRules = new Map<string, number>();
   const negativeRules = new Map<string, number>();
 
@@ -381,6 +451,12 @@ function validateClaudeMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
     const trimmed = raw.trim();
     if (!trimmed) continue;
 
+    if (/^```/.test(trimmed)) {
+      inCodeFence = !inCodeFence;
+      continue;
+    }
+    if (inCodeFence) continue;
+
     if (/^#{1,6}\s+\S/.test(trimmed)) {
       hasHeading = true;
     }
@@ -389,8 +465,13 @@ function validateClaudeMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
       hasConcreteRule = true;
     }
 
-    // Check @import path directives (line starting with @<target>)
-    if (/^@/.test(trimmed) && !/^@\w+\s*:/.test(trimmed) && !trimmed.includes(' ')) {
+    // Check @import path directives (line starting with @<target>; allow escaped spaces `\ `,
+    // skip prose tags like `@note: ...` where `:` is not followed by `//`, `/`, or `\`)
+    if (
+      /^@/.test(trimmed) &&
+      !/^@\w+\s*:(?!\/\/|[\\/])/.test(trimmed) &&
+      !/(?<!\\)\s/.test(trimmed)
+    ) {
       const target = trimmed.slice(1);
       if (!target) {
         diagnostics.push({
@@ -414,7 +495,7 @@ function validateClaudeMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
           message: `Remote URL @import "${trimmed}" is not supported in CLAUDE.md.`,
           suggestion: 'Reference a local relative Markdown file inside the repository.',
         });
-      } else if (/^(?:\/|[A-Za-z]:\\|\.\.\/\.\.\/)/.test(target)) {
+      } else if (/(?:^[A-Za-z]:\\|\\(?!\s))/.test(target)) {
         diagnostics.push({
           fileId: file.fileId,
           path: file.path,
@@ -422,8 +503,19 @@ function validateClaudeMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
           line: lineNum,
           severity: 'error',
           code: 'CLAUDE_MD_INVALID_IMPORT_PATH',
-          message: `Unsafe or non-portable @import path "${trimmed}" (absolute path or deep parent traversal).`,
-          suggestion: 'Use a repository-relative path like @docs/conventions.md.',
+          message: `Windows backslash separator in @import path "${trimmed}" fails to load.`,
+          suggestion: 'Use forward slashes in a repository-relative path like @docs/conventions.md.',
+        });
+      } else if (/^(?:\/|[A-Za-z]:\/|\.\.\/\.\.\/)/.test(target)) {
+        diagnostics.push({
+          fileId: file.fileId,
+          path: file.path,
+          format,
+          line: lineNum,
+          severity: 'warning',
+          code: 'CLAUDE_MD_EXTERNAL_IMPORT_PATH',
+          message: `External or absolute @import path "${trimmed}" requires an interactive approval prompt and reduces team portability.`,
+          suggestion: 'Prefer a repository-relative path like @docs/conventions.md when sharing instructions with a team.',
         });
       }
     }
@@ -529,7 +621,7 @@ function validateClaudeMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
   }
 
   const approxTokens = Math.ceil(file.content.length / 4);
-  if (file.content.length > 8_000 || lines.length > 250) {
+  if (file.content.length > 8_000 || lines.length > 200) {
     diagnostics.push({
       fileId: file.fileId,
       path: file.path,
@@ -538,7 +630,8 @@ function validateClaudeMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
       severity: 'warning',
       code: 'CLAUDE_MD_TOKEN_BLOAT',
       message: `CLAUDE.md is large (~${approxTokens} tokens, ${lines.length} lines) and loads on every session start.`,
-      suggestion: 'Move path-specific rules into .claude/rules/*.md with `paths:` frontmatter or extract reference docs via @import.',
+      suggestion:
+        'Move path-specific rules into .claude/rules/*.md with `paths:` frontmatter or on-demand workflows into skills (note: @import organizes files but does not reduce startup context).',
     });
   }
 
@@ -565,6 +658,29 @@ function hasUnbalancedBrackets(glob: string): boolean {
     }
   }
   return square !== 0 || curly !== 0;
+}
+
+function splitCommaSeparatedGlobs(raw: string): string[] {
+  const parts: string[] = [];
+  let current = '';
+  let curlyDepth = 0;
+  let squareDepth = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '{') curlyDepth += 1;
+    else if (ch === '}' && curlyDepth > 0) curlyDepth -= 1;
+    else if (ch === '[') squareDepth += 1;
+    else if (ch === ']' && squareDepth > 0) squareDepth -= 1;
+
+    if (ch === ',' && curlyDepth === 0 && squareDepth === 0) {
+      parts.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  parts.push(current.trim());
+  return parts;
 }
 
 function validateRulesMd(file: ConfigFileInput, format: ConfigFileFormat): ConfigDiagnostic[] {
@@ -646,7 +762,7 @@ function validateRulesMd(file: ConfigFileInput, format: ConfigFileFormat): Confi
           message: 'YAML frontmatter must be a mapping (e.g., `paths: ["src/**/*.ts"]`).',
         });
       } else {
-        if ('globs' in parsedFrontmatter && !('paths' in parsedFrontmatter)) {
+        if ('globs' in parsedFrontmatter) {
           const globKeyLine = findLiteralLine(lines.slice(0, closingIndex + 1), 'globs:', 2);
           diagnostics.push({
             fileId: file.fileId,
@@ -656,14 +772,21 @@ function validateRulesMd(file: ConfigFileInput, format: ConfigFileFormat): Confi
             severity: 'warning',
             code: 'RULES_MD_USE_PATHS_KEY',
             message: 'Claude Code `.claude/rules/*.md` uses `paths:` rather than `globs:` for path-scoped rules.',
-            suggestion: 'Rename `globs:` to `paths:` in YAML frontmatter.',
+            suggestion: 'Remove `globs:` and declare all globs under `paths:` in YAML frontmatter.',
           });
         }
 
         if ('paths' in parsedFrontmatter) {
           const pathsLine = findLiteralLine(lines.slice(0, closingIndex + 1), 'paths:', 2);
           const rawPaths = parsedFrontmatter.paths;
-          if (!Array.isArray(rawPaths) || rawPaths.length === 0) {
+          let pathEntries: unknown[] | null = null;
+          if (Array.isArray(rawPaths)) {
+            pathEntries = rawPaths;
+          } else if (typeof rawPaths === 'string' && rawPaths.trim().length > 0) {
+            pathEntries = splitCommaSeparatedGlobs(rawPaths);
+          }
+
+          if (!pathEntries || pathEntries.length === 0) {
             diagnostics.push({
               fileId: file.fileId,
               path: file.path,
@@ -671,11 +794,11 @@ function validateRulesMd(file: ConfigFileInput, format: ConfigFileFormat): Confi
               line: pathsLine,
               severity: 'error',
               code: 'RULES_MD_INVALID_PATHS_TYPE',
-              message: '`paths:` must be a non-empty YAML array of glob patterns.',
-              suggestion: 'Provide one or more relative globs, e.g., `paths:\n  - "src/api/**/*.ts"`.',
+              message: '`paths:` must be a non-empty YAML list or comma-separated string of glob patterns.',
+              suggestion: 'Provide one or more globs, e.g., `paths:\n  - "src/api/**/*.ts"` or `paths: "src/api/**/*.ts"`.',
             });
           } else {
-            for (const item of rawPaths) {
+            for (const item of pathEntries) {
               if (typeof item !== 'string' || item.trim().length === 0) {
                 diagnostics.push({
                   fileId: file.fileId,
@@ -694,7 +817,6 @@ function validateRulesMd(file: ConfigFileInput, format: ConfigFileFormat): Confi
               if (
                 hasUnbalancedBrackets(glob) ||
                 glob.includes('\\') ||
-                glob.startsWith('/') ||
                 glob.includes('***')
               ) {
                 diagnostics.push({
@@ -704,8 +826,8 @@ function validateRulesMd(file: ConfigFileInput, format: ConfigFileFormat): Confi
                   line: globLine,
                   severity: 'error',
                   code: 'RULES_MD_MALFORMED_GLOB',
-                  message: `Malformed path glob "${glob}" (unbalanced brackets, leading slash, backslashes, or invalid wildcard).`,
-                  suggestion: 'Use forward-slash relative globs with balanced syntax like "src/lib/**/*.ts".',
+                  message: `Malformed path glob "${glob}" (unbalanced brackets, backslashes, or invalid wildcard).`,
+                  suggestion: 'Use forward-slash globs with balanced syntax like "src/lib/**/*.ts" (a leading "/" like "/*.md" anchors to the base folder).',
                 });
               } else if (
                 glob === '*' ||
@@ -827,7 +949,7 @@ function validateMcpServersMap(params: {
         line: serverLine,
         severity: 'error',
         code: 'MCP_JSON_MISSING_TRANSPORT',
-        message: `MCP server "${serverName}" must specify either "command" (stdio) or "url" (http/sse).`,
+        message: `MCP server "${serverName}" must specify either "command" (stdio) or "url" (http/streamable-http/sse/ws).`,
         suggestion: 'Add `"command": "npx", "args": [...]` for stdio or `"type": "http", "url": "https://..."`.',
       });
     } else if (hasCommand && hasUrl) {
@@ -836,25 +958,63 @@ function validateMcpServersMap(params: {
         path: file.path,
         format,
         line: serverLine,
-        severity: 'warning',
+        severity: 'error',
         code: 'MCP_JSON_AMBIGUOUS_TRANSPORT',
-        message: `MCP server "${serverName}" specifies both "command" and "url".`,
-        suggestion: 'Keep only one transport definition per server entry.',
+        message: `MCP server "${serverName}" specifies both "command" and "url" (dual transport is invalid).`,
+        suggestion: 'Keep only one transport definition per server entry: either `"command"` (stdio) or `"type"` + `"url"` (remote).',
       });
     }
 
-    if ('type' in rawServer) {
+    const VALID_MCP_REMOTE_TYPES = new Set(['http', 'streamable-http', 'sse', 'ws']);
+    const hasExplicitType = 'type' in rawServer && rawServer.type !== undefined;
+    if (hasUrl && !hasCommand && !hasExplicitType) {
+      diagnostics.push({
+        fileId: file.fileId,
+        path: file.path,
+        format,
+        line: findJsonKeyLine(lines, 'url', serverLine),
+        severity: 'error',
+        code: 'MCP_JSON_MISSING_TYPE_FOR_URL',
+        message: `MCP server "${serverName}" has a "url" but no "type"; add "type": "http" (or "sse" / "ws") to this entry.`,
+        suggestion: 'Specify `"type": "http"` (or `"streamable-http"`, `"sse"`, `"ws"`) alongside `"url"`.',
+      });
+    }
+
+    if (hasExplicitType) {
       const t = rawServer.type;
-      if (t !== 'stdio' && t !== 'http' && t !== 'sse') {
+      const typeLine = findJsonKeyLine(lines, 'type', serverLine);
+      if (t !== 'stdio' && (typeof t !== 'string' || !VALID_MCP_REMOTE_TYPES.has(t))) {
         diagnostics.push({
           fileId: file.fileId,
           path: file.path,
           format,
-          line: findJsonKeyLine(lines, 'type', serverLine),
+          line: typeLine,
           severity: 'warning',
           code: 'MCP_JSON_UNKNOWN_TYPE',
           message: `MCP server "${serverName}" has unrecognized transport type "${String(t)}".`,
-          suggestion: 'Use "stdio", "http", or "sse".',
+          suggestion: 'Use "stdio", "http", "streamable-http", "sse", or "ws".',
+        });
+      } else if (t === 'stdio' && hasUrl && !hasCommand) {
+        diagnostics.push({
+          fileId: file.fileId,
+          path: file.path,
+          format,
+          line: typeLine,
+          severity: 'error',
+          code: 'MCP_JSON_TRANSPORT_TYPE_MISMATCH',
+          message: `MCP server "${serverName}" declares "type": "stdio" but provides "url" instead of "command".`,
+          suggestion: 'Use `"command"` for stdio servers or change `"type"` to `"http"`, `"sse"`, or `"ws"` for remote URLs.',
+        });
+      } else if (typeof t === 'string' && VALID_MCP_REMOTE_TYPES.has(t) && hasCommand && !hasUrl) {
+        diagnostics.push({
+          fileId: file.fileId,
+          path: file.path,
+          format,
+          line: typeLine,
+          severity: 'error',
+          code: 'MCP_JSON_TRANSPORT_TYPE_MISMATCH',
+          message: `MCP server "${serverName}" declares "type": "${t}" but provides "command" instead of "url".`,
+          suggestion: `Provide a remote "url" for "${t}" or change "type" to "stdio" for local "command" servers.`,
         });
       }
     }
@@ -875,7 +1035,7 @@ function validateMcpServersMap(params: {
         });
       } else {
         for (const arg of rawServer.args) {
-          if (HARDCODED_SECRET_VALUE_RE.test(arg.trim()) && !isEnvExpansion(arg)) {
+          if (looksLikeHardcodedArgSecret(arg)) {
             diagnostics.push({
               fileId: file.fileId,
               path: file.path,
@@ -884,7 +1044,7 @@ function validateMcpServersMap(params: {
               severity: 'error',
               code: 'MCP_JSON_HARDCODED_SECRET',
               message: `MCP server "${serverName}" passes a hardcoded secret token inside "args".`,
-              suggestion: 'Use `${ENV_VAR}` expansion instead of embedding credentials in .mcp.json.',
+              suggestion: 'Use `${ENV_VAR}` expansion (without literal secret defaults) instead of embedding credentials in .mcp.json.',
             });
           }
         }
@@ -894,7 +1054,11 @@ function validateMcpServersMap(params: {
     if (hasUrl) {
       const urlVal = (rawServer.url as string).trim();
       const urlLine = findJsonKeyLine(lines, 'url', serverLine);
-      if (!/^(?:https?:\/\/|\$\{[A-Z0-9_]+(?::-[^}]*)?\})/i.test(urlVal)) {
+      const isWs = rawServer.type === 'ws';
+      const urlRe = isWs
+        ? /^(?:wss?:\/\/|\$\{[A-Z0-9_]+(?::-[^}]*)?\})/i
+        : /^(?:https?:\/\/|\$\{[A-Z0-9_]+(?::-[^}]*)?\})/i;
+      if (!urlRe.test(urlVal)) {
         diagnostics.push({
           fileId: file.fileId,
           path: file.path,
@@ -903,7 +1067,9 @@ function validateMcpServersMap(params: {
           severity: 'error',
           code: 'MCP_JSON_INVALID_URL',
           message: `MCP server "${serverName}" has invalid URL "${urlVal}".`,
-          suggestion: 'Use an https:// URL or `${MCP_SERVER_URL}` environment expansion.',
+          suggestion: isWs
+            ? 'Use a wss:// URL or `${MCP_SERVER_URL}` environment expansion.'
+            : 'Use an https:// URL or `${MCP_SERVER_URL}` environment expansion.',
         });
       }
     }
@@ -1046,6 +1212,9 @@ function validateHooksMap(params: {
 
   for (const [eventName, rawEventRules] of entries) {
     const eventLine = findJsonKeyLine(lines, eventName, parentLine);
+    const isPreToolLikeEvent =
+      eventName === 'PreToolUse' ||
+      (!VALID_HOOK_LIFECYCLE_EVENTS.has(eventName) && /(?:pre|before).*tool/i.test(eventName));
     if (!VALID_HOOK_LIFECYCLE_EVENTS.has(eventName)) {
       diagnostics.push({
         fileId: file.fileId,
@@ -1055,7 +1224,8 @@ function validateHooksMap(params: {
         severity: 'error',
         code: 'HOOKS_INVALID_EVENT_NAME',
         message: `Unknown hook lifecycle event "${eventName}".`,
-        suggestion: `Use a valid CCA-F hook event: ${[...VALID_HOOK_LIFECYCLE_EVENTS].join(', ')}.`,
+        suggestion:
+          'Use a valid Claude Code lifecycle event such as PreToolUse, PostToolUse, PostToolUseFailure, SessionStart, Stop, PreCompact, or PostCompact (all 35 official lifecycle events are supported).',
       });
     }
 
@@ -1120,7 +1290,7 @@ function validateHooksMap(params: {
 
           if (
             (rule.matcher.trim() === '.*' || rule.matcher.trim() === '*') &&
-            eventName === 'PreToolUse'
+            isPreToolLikeEvent
           ) {
             diagnostics.push({
               fileId: file.fileId,
@@ -1129,7 +1299,7 @@ function validateHooksMap(params: {
               line: findLiteralLine(lines, rule.matcher, matcherLine),
               severity: 'warning',
               code: 'HOOKS_OVERLY_BROAD_MATCHER',
-              message: `Overly broad PreToolUse matcher "${rule.matcher}" runs on every tool invocation.`,
+              message: `Overly broad ${eventName} matcher "${rule.matcher}" runs on every tool invocation.`,
               suggestion: 'Narrow matcher to specific high-risk tools (e.g., "^process_refund$" or "Bash").',
             });
           }
@@ -1181,12 +1351,18 @@ function validateHooksMap(params: {
             line: ruleAnchorLine,
             severity: 'error',
             code: 'HOOKS_MISSING_COMMAND_OR_TYPE',
-            message: `Hook handler under "${eventName}" is missing required "type" ("command" | "prompt" | "agent").`,
+            message: `Hook handler under "${eventName}" is missing required "type" ("command" | "http" | "mcp_tool" | "prompt" | "agent").`,
           });
           continue;
         }
 
-        if (handlerType !== 'command' && handlerType !== 'prompt' && handlerType !== 'agent') {
+        if (
+          handlerType !== 'command' &&
+          handlerType !== 'http' &&
+          handlerType !== 'mcp_tool' &&
+          handlerType !== 'prompt' &&
+          handlerType !== 'agent'
+        ) {
           diagnostics.push({
             fileId: file.fileId,
             path: file.path,
@@ -1195,7 +1371,7 @@ function validateHooksMap(params: {
             severity: 'error',
             code: 'HOOKS_INVALID_HANDLER_TYPE',
             message: `Unsupported hook handler type "${handlerType}".`,
-            suggestion: 'Use "command" for shell scripts, or "prompt"/"agent" where appropriate.',
+            suggestion: 'Use "command", "http", "mcp_tool", "prompt", or "agent".',
           });
         }
 
@@ -1212,7 +1388,7 @@ function validateHooksMap(params: {
               message: `Command hook under "${eventName}" is missing a non-empty "command" string.`,
               suggestion: 'Specify an executable command that returns exit code 2 or JSON `hookSpecificOutput`.',
             });
-          } else if (eventName === 'PreToolUse') {
+          } else if (isPreToolLikeEvent) {
             const trimmedCmd = cmd.trim();
             const cmdLine = findLiteralLine(lines, trimmedCmd, typeLine);
             const looksLikeLoggingOnly =
@@ -1226,13 +1402,58 @@ function validateHooksMap(params: {
                 line: cmdLine,
                 severity: 'warning',
                 code: 'HOOKS_NON_DETERMINISTIC_PRETOOL',
-                message: 'PreToolUse echo command only logs text and does not block or allow the tool call.',
+                message: `${eventName} echo command only logs text and does not block or allow the tool call.`,
                 suggestion:
                   'Return exit code 2 or emit JSON `hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny" }` from a script.',
               });
             }
           }
-        } else if (handlerType === 'prompt') {
+        } else if (handlerType === 'http') {
+          const url = rawHandler.url;
+          if (typeof url !== 'string' || url.trim().length === 0) {
+            diagnostics.push({
+              fileId: file.fileId,
+              path: file.path,
+              format,
+              line: typeLine,
+              severity: 'error',
+              code: 'HOOKS_MISSING_COMMAND_OR_TYPE',
+              message: `HTTP hook under "${eventName}" is missing a non-empty "url" string.`,
+              suggestion: 'Specify an `https://` endpoint URL or `${ENV_VAR}` placeholder.',
+            });
+          } else if (!/^(?:https?:\/\/|\$\{[A-Z0-9_]+(?::-[^}]*)?\})/i.test(url.trim())) {
+            diagnostics.push({
+              fileId: file.fileId,
+              path: file.path,
+              format,
+              line: findJsonKeyLine(lines, 'url', typeLine),
+              severity: 'error',
+              code: 'HOOKS_INVALID_URL',
+              message: `HTTP hook under "${eventName}" has invalid URL "${url.trim()}".`,
+              suggestion: 'Use an `http://` or `https://` URL (or `${ENV_VAR}` expansion).',
+            });
+          }
+        } else if (handlerType === 'mcp_tool') {
+          const server = rawHandler.server;
+          const tool = rawHandler.tool;
+          if (
+            typeof server !== 'string' ||
+            server.trim().length === 0 ||
+            typeof tool !== 'string' ||
+            tool.trim().length === 0
+          ) {
+            diagnostics.push({
+              fileId: file.fileId,
+              path: file.path,
+              format,
+              line: typeLine,
+              severity: 'error',
+              code: 'HOOKS_MISSING_COMMAND_OR_TYPE',
+              message: `MCP tool hook under "${eventName}" requires both non-empty "server" and "tool" strings.`,
+              suggestion: 'Specify `"server": "<mcp-server-name>"` and `"tool": "<tool-name>"`.',
+            });
+          }
+        } else if (handlerType === 'prompt' || handlerType === 'agent') {
           if (typeof rawHandler.prompt !== 'string' || rawHandler.prompt.trim().length === 0) {
             diagnostics.push({
               fileId: file.fileId,
@@ -1241,7 +1462,7 @@ function validateHooksMap(params: {
               line: typeLine,
               severity: 'error',
               code: 'HOOKS_MISSING_COMMAND_OR_TYPE',
-              message: `Prompt hook under "${eventName}" is missing a non-empty "prompt" string.`,
+              message: `${handlerType === 'agent' ? 'Agent' : 'Prompt'} hook under "${eventName}" is missing a non-empty "prompt" string.`,
             });
           }
         }
@@ -1476,7 +1697,7 @@ function validateSettingsOrClaudeJson(
                 severity: 'error',
                 code: 'SETTINGS_DANGEROUS_WILDCARD_ALLOW',
                 message: `Dangerous wildcard shell permission "${trimmedRule}" in \`permissions.allow\`.`,
-                suggestion: 'Scope shell allows to safe command prefixes (e.g., "Bash(pnpm test*)") and pair with explicit `deny` rules.',
+                suggestion: 'Scope shell allows to safe command prefixes (e.g., "Bash(pnpm test *)") and pair with explicit `deny` rules.',
               });
             }
           } else if (bucket === 'deny') {
@@ -1610,9 +1831,9 @@ function validateReviewMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
   const lower = file.content.toLowerCase();
 
   const hasSeverityCriteria =
-    /\b(?:blocking|non-blocking|must[- ]fix|severity|critical|high[- ]severity|p0|p1|advisory|blocker)\b/.test(
+    /\b(?:blocking|non-blocking|must[- ]fix|severity|critical|high[- ]severity|p0|p1|advisory|blocker|what important means)\b/.test(
       lower
-    );
+    ) || (/\bimportant\b/.test(lower) && /\bnits?\b/.test(lower));
   if (!hasSeverityCriteria) {
     diagnostics.push({
       fileId: file.fileId,
@@ -1622,7 +1843,7 @@ function validateReviewMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
       severity: 'error',
       code: 'REVIEW_MD_MISSING_SEVERITY_CRITERIA',
       message: 'REVIEW.md lacks structured severity or blocking vs advisory review criteria.',
-      suggestion: 'Explicitly define what blocks merge (e.g., security, correctness, data loss) versus advisory suggestions.',
+      suggestion: 'Explicitly define what blocks merge (e.g., Important/blocking security, correctness, data loss) versus advisory Nit suggestions.',
     });
   }
 
@@ -1644,7 +1865,7 @@ function validateReviewMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
   }
 
   const hasFalsePositiveGuardrails =
-    /\b(?:false[- ]positive|high[- ]confidence|only report|do not flag|don't flag|do not comment on style|avoid nit|linter|formatter|backed by evidence|verify before)\b/.test(
+    /\b(?:false[- ]positive|do not flag|don't flag|do not report|don't report|do not comment on style|avoid nit|cap (?:the )?nits|at most \w+ nits|file:line|citation|linter|formatter|eslint|prettier|ci already enforces|backed by evidence|concrete (?:code )?evidence|evidence|verify before)\b/.test(
       lower
     );
   if (!hasFalsePositiveGuardrails) {
@@ -1656,17 +1877,18 @@ function validateReviewMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
       severity: 'warning',
       code: 'REVIEW_MD_MISSING_FALSE_POSITIVE_GUARDRAILS',
       message: 'REVIEW.md lacks false-positive guardrails to keep automated reviews high-signal.',
-      suggestion: 'Instruct reviewers to cite concrete evidence and skip style/formatting nits handled by linters.',
+      suggestion: 'Instruct reviewers to cite concrete file:line evidence and skip style/formatting nits handled by linters.',
     });
   }
 
+  const noisyRuleRe =
+    /\b(?:flag every possible|comment on formatting|whitespace style nits|block (?:pr|merge) on style)\b/i;
+  const negatedNoisyRuleRe =
+    /\b(?:do not|don't|never|avoid|skip|exclude|stop)\b[^.!;\n]{0,50}\b(?:flag every possible|comment on formatting|whitespace style nits|block (?:pr|merge) on style)\b/i;
+
   for (let i = 0; i < lines.length; i++) {
     const trimmed = lines[i].trim();
-    if (
-      /\b(?:flag every possible|comment on formatting|whitespace style nits|block (?:pr|merge) on style)\b/i.test(
-        trimmed
-      )
-    ) {
+    if (noisyRuleRe.test(trimmed) && !negatedNoisyRuleRe.test(trimmed)) {
       diagnostics.push({
         fileId: file.fileId,
         path: file.path,
@@ -1733,7 +1955,7 @@ function validateToolSchemaJson(file: ConfigFileInput, format: ConfigFileFormat)
   const root = parsed.value;
 
   // Validate `name`
-  if (typeof root.name !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(root.name)) {
+  if (typeof root.name !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(root.name)) {
     diagnostics.push({
       fileId: file.fileId,
       path: file.path,
@@ -1742,7 +1964,7 @@ function validateToolSchemaJson(file: ConfigFileInput, format: ConfigFileFormat)
       severity: 'error',
       code: 'TOOL_SCHEMA_INVALID_NAME',
       message:
-        'Tool `name` must be a 1–64 character identifier matching `^[a-zA-Z0-9_-]+$` (no spaces or punctuation).',
+        'Tool `name` must be a 1–128 character identifier matching `^[a-zA-Z0-9_-]{1,128}$` (no spaces or punctuation).',
       suggestion: 'Use a clear snake_case tool name such as `"process_refund"`.',
     });
   }
@@ -1759,7 +1981,7 @@ function validateToolSchemaJson(file: ConfigFileInput, format: ConfigFileFormat)
       message: 'Tool definition is missing a non-empty `description`.',
       suggestion: 'Document purpose, required preconditions, and boundaries so Claude selects the right tool.',
     });
-  } else if (root.description.trim().length < 20) {
+  } else if (root.description.trim().length < 40) {
     diagnostics.push({
       fileId: file.fileId,
       path: file.path,
@@ -1767,7 +1989,7 @@ function validateToolSchemaJson(file: ConfigFileInput, format: ConfigFileFormat)
       line: findJsonKeyLine(lines, 'description', 1),
       severity: 'warning',
       code: 'TOOL_SCHEMA_SPARSE_DESCRIPTION',
-      message: 'Tool `description` is very brief (< 20 chars); sparse descriptions increase misrouted tool calls.',
+      message: 'Tool `description` is very brief (< 40 chars); sparse descriptions increase misrouted tool calls.',
       suggestion: 'State what the tool does, when to call it, and key constraints.',
     });
   }
@@ -1862,42 +2084,99 @@ function validateToolSchemaJson(file: ConfigFileInput, format: ConfigFileFormat)
           message: `Parameter "${propName}" is missing an explicit JSON Schema \`type\` or \`enum\`.`,
         });
       } else if ('type' in rawProp) {
+        const typeLine = findJsonKeyLine(lines, 'type', propLine);
         if (typeof rawProp.type === 'string') {
           if (!VALID_JSON_SCHEMA_TYPES.has(rawProp.type)) {
             diagnostics.push({
               fileId: file.fileId,
               path: file.path,
               format,
-              line: findJsonKeyLine(lines, 'type', propLine),
+              line: typeLine,
               severity: 'warning',
               code: 'TOOL_SCHEMA_AMBIGUOUS_PROP_TYPE',
               message: `Parameter "${propName}" uses non-standard type "${rawProp.type}".`,
               suggestion: 'Use a standard JSON Schema type: string, number, integer, boolean, object, or array.',
             });
           }
-          if (rawProp.type === 'array' && !('items' in rawProp)) {
-            diagnostics.push({
-              fileId: file.fileId,
-              path: file.path,
-              format,
-              line: propLine,
-              severity: 'warning',
-              code: 'TOOL_SCHEMA_ARRAY_MISSING_ITEMS',
-              message: `Array parameter "${propName}" should specify an \`items\` schema.`,
-            });
-          }
         } else if (Array.isArray(rawProp.type)) {
-          if (rawProp.type.length > 2) {
+          if (rawProp.type.length === 0) {
             diagnostics.push({
               fileId: file.fileId,
               path: file.path,
               format,
-              line: findJsonKeyLine(lines, 'type', propLine),
-              severity: 'warning',
-              code: 'TOOL_SCHEMA_AMBIGUOUS_PROP_TYPE',
-              message: `Parameter "${propName}" allows ${rawProp.type.length} union types, which can cause ambiguous tool arguments.`,
+              line: typeLine,
+              severity: 'error',
+              code: 'TOOL_SCHEMA_INVALID_PROP_TYPE',
+              message: `Parameter "${propName}" has an empty \`type\` union array.`,
+              suggestion: 'Provide a valid JSON Schema type string or a non-empty union such as `["string", "null"]`.',
             });
+          } else {
+            const invalidItems = rawProp.type.filter(
+              (entry) => typeof entry !== 'string' || !VALID_JSON_SCHEMA_TYPES.has(entry)
+            );
+            const hasDuplicates = new Set(rawProp.type).size !== rawProp.type.length;
+            if (invalidItems.length > 0) {
+              diagnostics.push({
+                fileId: file.fileId,
+                path: file.path,
+                format,
+                line: typeLine,
+                severity: 'error',
+                code: 'TOOL_SCHEMA_INVALID_PROP_TYPE',
+                message: `Parameter "${propName}" \`type\` union contains invalid JSON Schema type(s): ${invalidItems.map((x) => JSON.stringify(x)).join(', ')}.`,
+                suggestion: 'Use standard JSON Schema types: string, number, integer, boolean, object, array, or null.',
+              });
+            } else if (hasDuplicates) {
+              diagnostics.push({
+                fileId: file.fileId,
+                path: file.path,
+                format,
+                line: typeLine,
+                severity: 'error',
+                code: 'TOOL_SCHEMA_INVALID_PROP_TYPE',
+                message: `Parameter "${propName}" \`type\` union contains duplicate entries.`,
+                suggestion: 'Remove duplicate types from the JSON Schema `type` array.',
+              });
+            }
+            if (rawProp.type.length > 2) {
+              diagnostics.push({
+                fileId: file.fileId,
+                path: file.path,
+                format,
+                line: typeLine,
+                severity: 'warning',
+                code: 'TOOL_SCHEMA_AMBIGUOUS_PROP_TYPE',
+                message: `Parameter "${propName}" allows ${rawProp.type.length} union types, which can cause ambiguous tool arguments.`,
+              });
+            }
           }
+        } else {
+          diagnostics.push({
+            fileId: file.fileId,
+            path: file.path,
+            format,
+            line: typeLine,
+            severity: 'error',
+            code: 'TOOL_SCHEMA_INVALID_PROP_TYPE',
+            message: `Parameter "${propName}" \`type\` must be a JSON Schema type string or array of type strings.`,
+            suggestion: 'Use a standard JSON Schema type string or union array such as `["string", "null"]`.',
+          });
+        }
+
+        const isArrayProp =
+          rawProp.type === 'array' ||
+          (Array.isArray(rawProp.type) && rawProp.type.includes('array'));
+        if (isArrayProp && !('items' in rawProp)) {
+          diagnostics.push({
+            fileId: file.fileId,
+            path: file.path,
+            format,
+            line: propLine,
+            severity: 'error',
+            code: 'TOOL_SCHEMA_ARRAY_MISSING_ITEMS',
+            message: `Array parameter "${propName}" must specify an \`items\` schema.`,
+            suggestion: 'Define `"items": { "type": "..." }` for every array parameter.',
+          });
         }
       }
 

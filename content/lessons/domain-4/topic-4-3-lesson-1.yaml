@@ -1,6 +1,6 @@
 lesson_id: topic-4-3-lesson-1
 topic_id: topic-4-3
-title: "Topic 4.3 · Lesson 1: Message Batches API, 24h SLA Tradeoffs & Selective Recovery"
+title: "Topic 4.3 · Lesson 1: Message Batches API, 24h Processing Window, SLA Tradeoffs & Selective Recovery"
 learner_title: "When a 24-hour batch is the right choice"
 slug: topic-4-3-lesson-1-message-batches-sla
 display_order: 1
@@ -43,10 +43,13 @@ quiz_asset_ids:
 
 teaching_beats:
   - beat_id: beat_1_sla_workload_matching
-    title: "24-Hour Async SLA vs. Blocking Real-Time Workflows"
+    title: "24-Hour Processing Window vs. Blocking Real-Time Workflows"
     target_concept: >
-      Matching Message Batches to latency-tolerant bulk jobs (overnight catalog tagging,
-      historical contract extraction, nightly audit sweeps) while keeping blocking PR
+      Matching Message Batches (50% savings, up to 24-hour processing window, no guaranteed
+      latency SLA) to latency-tolerant bulk jobs (overnight catalog tagging, historical
+      contract extraction, nightly audit sweeps), budgeting batch submission frequency
+      against downstream SLAs (e.g., 4-hour submission windows for a 30-hour SLA, giving
+      28-hour worst-case turnaround plus 2 hours of headroom), and keeping blocking PR
       checks, live chat, and synchronous multi-turn tool loops on the standard Messages API.
     exam_traps:
       - "Routing a pre-merge blocking CI gate or interactive support chat through Message Batches solely for lower cost"
@@ -56,13 +59,13 @@ teaching_beats:
     learner:
       title: "Match the API to your deadline"
       explain: |
-        When you need to process thousands of independent prompts overnight—such as tagging 20,000 product listings or summarizing last week's support tickets—nobody is sitting around waiting for a two-second reply.
+        The **Message Batches API** runs up to 100,000 independent prompts (or 256 MB) in one job at half price, fitting overnight tagging or weekly audits. Most batches finish within an hour, yet processing can take up to 24 hours with no guaranteed finish time—and a request cannot pause mid-run to call local tools.
 
-        The **Message Batches API** accepts up to 100,000 requests (or 256 MB) in one job at half the standard price. Most batches finish within an hour, though processing can take up to 24 hours with no guaranteed finish time—and a batch request cannot pause mid-run to call your local tools.
+        For a downstream deadline like a 30-hour SLA, budget collection time plus 24 hours of processing: submitting batches every 4 hours keeps worst-case turnaround at 28 hours, leaving 2 hours for ingestion or retries.
 
-        The common mistake is routing a blocking pre-merge pull-request check or live chat through Message Batches just to save money. Whenever someone is waiting, use the standard synchronous Messages API.
+        The common mistake is routing a blocking pre-merge check or live chat through Message Batches to save money. Whenever someone is waiting, use the synchronous Messages API.
       try_it: "Read the quick check below and pick which workload belongs on the Message Batches API."
-      opener: "Half the price makes Message Batches tempting for everything. Try the quick check on the left — which job can safely wait up to 24 hours?"
+      opener: "Half the price makes Message Batches tempting for everything. Try the quick check in this step — which job can safely wait up to 24 hours?"
       starters:
         - "How fast do batches usually finish?"
         - "Why can't blocking PR checks use batches?"
@@ -88,7 +91,7 @@ teaching_beats:
 
         The common mistake is matching output line 1 to input row 1 by position. Because batch lines are unordered, positional matching silently scrambles your records.
       try_it: "Click Batch Request Builder and JSONL Result Partitioner in the diagram below to see how custom_id matches unordered lines back to each record."
-      opener: "Click JSONL Result Partitioner on the left. What goes wrong if your script matches output line 1 with input row 1 by row number?"
+      opener: "Click JSONL Result Partitioner in the diagram. What goes wrong if your script matches output line 1 with input row 1 by row number?"
       starters:
         - "What characters are allowed in custom_id?"
         - "How long are batch results available?"
@@ -102,7 +105,7 @@ teaching_beats:
       targeted follow-up batch containing only the failed custom_id subset.
     exam_traps:
       - "Re-running an entire 20,000-document batch when 1.5% of rows errored or expired"
-    check_goal: "Learner traces selective failed-row recovery in the batch pipeline diagram."
+    check_goal: "Learner selects the selective failed-row recovery plan in the overnight compliance sweep quick check."
     asset_ids:
       - asset_d4_t3_l1_batches_check
     learner:
@@ -112,9 +115,9 @@ teaching_beats:
 
         Save every `succeeded` row right away using its `custom_id`—and check `stop_reason` when using structured outputs. Then inspect the failures: fix invalid requests (such as splitting an oversized contract), retry server errors or expired items, and submit a small follow-up batch containing only those failed `custom_id`s.
 
-        The common mistake is discarding 11,840 good results and re-running all 12,000 documents. That wastes hours and pays twice for work that already succeeded.
+        The common mistake is discarding 19,700 good results and re-running all 20,000 documents when 300 rows errored or expired. That wastes hours and pays twice for work that already succeeded.
       try_it: "Read the overnight compliance sweep check below and pick the recovery plan for the 160 failed rows."
-      opener: "In the quick check on the left, 11,840 documents already succeeded. Why should you partition by result type instead of restarting all 12,000 rows?"
+      opener: "In the quick check in this step, 160 of 12,000 documents failed or expired. Which recovery plan handles those 160 rows cleanly without losing or redoing completed work?"
       starters:
         - "Am I charged for errored or expired rows?"
         - "What causes a batch request to expire?"
@@ -140,7 +143,7 @@ teaching_beats:
 
         The common mistake is launching all 40,000 rows untested to save setup time. One schema typo or vague rule leaves you waiting hours and paying for 40,000 unusable answers.
       try_it: "Click Sync Pilot Sample at the start of the diagram below and trace what gets verified before Batch Request Builder runs."
-      opener: "Look at the very first box in the diagram on the left: Sync Pilot Sample. What bugs can fifty synchronous test calls catch before you submit a huge batch?"
+      opener: "Look at the very first box in the diagram: Sync Pilot Sample. What bugs can fifty synchronous test calls catch before you submit a huge batch?"
       starters:
         - "How big should a pilot sample be?"
         - "What should I verify in the pilot output?"

@@ -14,9 +14,11 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner to run validateConfig on the starter CLAUDE.md first, inspect each line-level
-  diagnostic (remote @import, contradictory pnpm test directives, unsafe bypass wording, and vague
-  prose), and refactor it into a concise modular project memory file.
+  In Step 3, guide the learner to run validateConfig on the starter CLAUDE.md first and inspect the
+  line-level diagnostics (remote @import and contradictory pnpm test directives) without editing yet.
+  In Step 4, guide them through the full repair—replacing the remote @import, resolving the
+  contradictory pnpm test rules, replacing vague prose with concrete commands, and removing unsafe
+  bypass wording—until all errors and warnings clear.
 tabs:
   - id: root_claude_md
     label: "CLAUDE.md"

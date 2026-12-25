@@ -23,6 +23,7 @@ import {
   getActiveAssessmentAttemptInTx,
   hasCustomLazyAttemptExpiryHandler,
   isLazyAttemptExpiryEnabled,
+  resolveAuthoritativeTxNow,
   runLazyAttemptExpiryHookInTx,
   withLearnerSerializationLock,
 } from './learner-lock';
@@ -30,6 +31,69 @@ import { dbQuery, withTransaction } from './pool';
 
 export const DEFAULT_TURN_LEASE_MS = 150_000;
 export const CURRENT_LESSON_PRELOAD_VERSION = 2 as const;
+
+export interface TurnFenceSpec {
+  turnId: string;
+  expectedGeneration: number;
+  learnerId?: string;
+}
+
+export class TurnFencedError extends Error {
+  readonly code = 'TURN_FENCED' as const;
+
+  constructor(message = 'Tutor turn was stopped, superseded, or blocked by an active assessment.') {
+    super(message);
+    this.name = 'TurnFencedError';
+  }
+}
+
+/**
+ * Verifies inside an active transaction that already holds `tutor_sessions FOR NO KEY UPDATE`
+ * that the fenced Tutor turn is still running at `expectedGeneration`, unexpired, owned by
+ * the expected learner (when provided), and that no unassisted assessment is `in_progress`.
+ * Lock hierarchy: `tutor_sessions (FOR NO KEY UPDATE) -> turns (FOR SHARE)`.
+ */
+export async function assertTurnFenceInTx(
+  client: PoolClient,
+  params: {
+    sessionId: string;
+    sessionLearnerId: string;
+    fence: TurnFenceSpec;
+    now?: Date;
+  }
+): Promise<void> {
+  const { sessionId, sessionLearnerId, fence } = params;
+  if (fence.learnerId && sessionLearnerId !== fence.learnerId) {
+    throw new TurnFencedError();
+  }
+  const now = params.now ?? (await resolveAuthoritativeTxNow(client));
+  const turnRes = await client.query<{ ok: number }>(
+    `SELECT 1 AS ok
+       FROM turns
+      WHERE id = $1
+        AND session_id = $2
+        AND status = 'running'
+        AND generation = $3
+        AND lease_expires_at > $4
+        AND ($5::uuid IS NULL OR learner_id = $5)
+      FOR SHARE`,
+    [fence.turnId, sessionId, fence.expectedGeneration, now, fence.learnerId ?? null]
+  );
+  if (turnRes.rows.length === 0) {
+    throw new TurnFencedError();
+  }
+  const lockRes = await client.query<{ ok: number }>(
+    `SELECT 1 AS ok
+       FROM attempts
+      WHERE learner_id = $1
+        AND status = 'in_progress'
+      LIMIT 1`,
+    [sessionLearnerId]
+  );
+  if (lockRes.rows.length > 0) {
+    throw new TurnFencedError();
+  }
+}
 
 export interface TutorSessionRow {
   id: string;
@@ -94,6 +158,7 @@ interface RawTurnRow {
   cached_tokens: number | null;
   resolved_namespace: string | null;
   submission_id: string | null;
+  show_another_way?: boolean;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -129,8 +194,6 @@ interface RawLessonProgressRow {
   current_beat_index: number;
   total_beats: number;
   completed_beats_json: string;
-  skipped_beats_json: string;
-  followups_json: string;
   completed_at: Date | string | null;
   updated_at: Date | string;
 }
@@ -193,6 +256,7 @@ function mapTurnRow(row: RawTurnRow): TurnSummaryDTO {
     cachedTokens: row.cached_tokens,
     resolvedNamespace: row.resolved_namespace,
     submissionId: row.submission_id,
+    ...(row.show_another_way ? { showAnotherWay: true } : {}),
     leaseExpiresAt: toIso(row.lease_expires_at) ?? new Date().toISOString(),
     createdAt: toIso(row.created_at) ?? new Date().toISOString(),
     updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
@@ -371,9 +435,9 @@ export async function createOrGetPinnedLessonSession(params: {
     const progRes = await client.query<RawLessonProgressRow>(
       `INSERT INTO lesson_progress (
          learner_id, lesson_id, status, current_beat_index, total_beats,
-         completed_beats_json, skipped_beats_json, followups_json, updated_at
+         completed_beats_json, updated_at
        )
-       VALUES ($1, $2, 'in_progress', 0, $3, '[]', '[]', '[]', $4)
+       VALUES ($1, $2, 'in_progress', 0, $3, '[]', $4)
        ON CONFLICT (learner_id, lesson_id) DO UPDATE
           SET status = CASE
                 WHEN lesson_progress.status = 'not_started' THEN 'in_progress'
@@ -385,8 +449,7 @@ export async function createOrGetPinnedLessonSession(params: {
                 ELSE lesson_progress.updated_at
               END
        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                 completed_beats_json, skipped_beats_json, followups_json,
-                 completed_at, updated_at`,
+                 completed_beats_json, completed_at, updated_at`,
       [params.learnerId, params.lessonId, safeTotalBeats, now]
     );
 
@@ -468,12 +531,31 @@ export async function upsertTutorSessionCitations(
   sessionId: string,
   chunks: RetrievedChunk[],
   sourceStage: 'preload' | 'search_docs',
-  defaultCorpusVersion: string
+  defaultCorpusVersion: string,
+  options?: {
+    fencedTurn?: TurnFenceSpec;
+  }
 ): Promise<UpsertTutorCitationsResult> {
-  const now = getServerClock().now();
+  const activeFence = options?.fencedTurn;
 
   return withTransaction(async (client) => {
-    await client.query(`SELECT id FROM tutor_sessions WHERE id = $1 FOR UPDATE`, [sessionId]);
+    const sessRes = await client.query<{ id: string; learner_id: string }>(
+      `SELECT id, learner_id FROM tutor_sessions WHERE id = $1 FOR NO KEY UPDATE`,
+      [sessionId]
+    );
+    const now = await resolveAuthoritativeTxNow(client);
+    if (activeFence) {
+      const sessRow = sessRes.rows[0];
+      if (!sessRow) {
+        throw new TurnFencedError('Tutor session no longer exists.');
+      }
+      await assertTurnFenceInTx(client, {
+        sessionId,
+        sessionLearnerId: sessRow.learner_id,
+        fence: activeFence,
+        now,
+      });
+    }
 
     const existingRes = await client.query<RawCitationRow>(
       `SELECT citation_index, chunk_id, content_sha256, doc_slug, section_key,
@@ -665,7 +747,7 @@ export async function refreshTutorSessionPreloadCitationsInTx(
   }>(
     `SELECT id, preloaded_at, preload_version
        FROM tutor_sessions
-      WHERE id = $1${params.skipLock ? '' : '\n      FOR UPDATE'}`,
+      WHERE id = $1${params.skipLock ? '' : '\n      FOR NO KEY UPDATE'}`,
     [params.sessionId]
   );
   if (sessRes.rows.length === 0) {
@@ -732,16 +814,19 @@ export async function refreshTutorSessionPreloadCitationsInTx(
     return { refreshed: true, allCitations: existingCitations, rejectedCount };
   }
 
-  const [msgRes, surfRes] = await Promise.all([
-    client.query<{ turn_id: string | null; message_text: string }>(
-      `SELECT turn_id, message_text FROM messages WHERE session_id = $1`,
-      [params.sessionId]
-    ),
-    client.query<{ public_snapshot_json: string; state_json: string }>(
-      `SELECT public_snapshot_json, state_json FROM surfaces WHERE session_id = $1`,
-      [params.sessionId]
-    ),
-  ]);
+  // Run sequentially on transactional PoolClient (never Promise.all on a PoolClient).
+  const msgRes = await client.query<{ turn_id: string | null; message_text: string }>(
+    `SELECT turn_id, message_text FROM messages WHERE session_id = $1`,
+    [params.sessionId]
+  );
+  const surfRes = await client.query<{ public_snapshot_json: string; state_json: string }>(
+    `SELECT public_snapshot_json, state_json FROM surfaces WHERE session_id = $1`,
+    [params.sessionId]
+  );
+  const turnsExistRes = await client.query<{ has_turns: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM turns WHERE session_id = $1) AS has_turns`,
+    [params.sessionId]
+  );
 
   const messageTexts = msgRes.rows.map((r) => r.message_text);
   const surfaceJsonTexts = surfRes.rows.flatMap((r) => [
@@ -750,6 +835,7 @@ export async function refreshTutorSessionPreloadCitationsInTx(
   ]);
   const referencedIndices = extractReferencedCitationIndices(messageTexts, surfaceJsonTexts);
   const hasSearchDocs = existingCitations.some((c) => c.sourceStage === 'search_docs');
+  const hasTurns = Boolean(turnsExistRes.rows[0]?.has_turns);
   const hasConversationMessages = msgRes.rows.some((r) => {
     if (r.turn_id !== null) return true;
     try {
@@ -763,7 +849,7 @@ export async function refreshTutorSessionPreloadCitationsInTx(
     return true;
   });
   const hasHistoricalState =
-    hasConversationMessages || hasSearchDocs || referencedIndices.size > 0;
+    hasConversationMessages || hasSearchDocs || hasTurns || referencedIndices.size > 0;
 
   const identityOfCitation = (c: CitationRecord) =>
     `${c.chunkId}\0${c.contentSha256 ?? ''}\0${c.citationUrl}`;
@@ -935,8 +1021,7 @@ export async function getLessonProgress(
 ): Promise<LessonProgressDTO | null> {
   const res = await dbQuery<RawLessonProgressRow>(
     `SELECT learner_id, lesson_id, status, current_beat_index, total_beats,
-            completed_beats_json, skipped_beats_json, followups_json,
-            completed_at, updated_at
+            completed_beats_json, completed_at, updated_at
        FROM lesson_progress
       WHERE learner_id = $1 AND lesson_id = $2
       LIMIT 1`,
@@ -955,16 +1040,18 @@ export type MigrateUnfinishedLessonSessionResult =
       previousBeatIndex: number;
     }
   | {
-      outcome: 'already_current' | 'skipped_completed' | 'not_found';
+      outcome: 'already_current' | 'skipped_completed' | 'deferred_running_turn' | 'not_found';
       session: TutorSessionRow | null;
       progress: LessonProgressDTO | null;
     };
 
 /**
  * Atomically moves an unfinished Lesson session (`status !== 'completed'`) to the target
- * active `(content_release_id, pinecone_namespace)` under `tutor_sessions FOR UPDATE`
- * followed by `lesson_progress FOR UPDATE` (consistent lock ordering; zero deadlocks).
+ * active `(content_release_id, pinecone_namespace)` under global lock order:
+ * `learners FOR UPDATE` -> `tutor_sessions FOR NO KEY UPDATE` -> `lesson_progress FOR UPDATE`.
  *
+ * Defers migration (`deferred_running_turn`) if a Tutor turn is actively running on this
+ * session so in-flight turns complete consistently against their pinned release/citations.
  * Returns `already_current` if a concurrent tab already migrated the session, and
  * `skipped_completed` if the Lesson was completed before or during the lock wait.
  */
@@ -975,6 +1062,7 @@ export async function migrateUnfinishedLessonSession(params: {
   targetCorpusNamespace: string;
   newTotalBeats: number;
   resolveBeatIndex: (currentBeatIndex: number) => number;
+  resolveCompletedBeats?: (completedBeats: number[]) => number[];
   markPreloadPending?: boolean;
   onMigratedInTx?: (
     client: PoolClient,
@@ -989,10 +1077,11 @@ export async function migrateUnfinishedLessonSession(params: {
     }
   ) => Promise<void>;
 }): Promise<MigrateUnfinishedLessonSessionResult> {
-  const now = getServerClock().now();
   const safeTotalBeats = Math.max(1, params.newTotalBeats);
 
-  return withTransaction(async (client) => {
+  return withLearnerSerializationLock(params.learnerId, async (client) => {
+    const now = await resolveAuthoritativeTxNow(client);
+
     const sessRes = await client.query<RawTutorSessionRow>(
       `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
               pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
@@ -1003,7 +1092,7 @@ export async function migrateUnfinishedLessonSession(params: {
         WHERE id = $1
           AND learner_id = $2
           AND session_kind = 'lesson'
-        FOR UPDATE`,
+        FOR NO KEY UPDATE`,
       [params.sessionId, params.learnerId]
     );
     if (sessRes.rows.length === 0 || !sessRes.rows[0].lesson_id) {
@@ -1014,8 +1103,7 @@ export async function migrateUnfinishedLessonSession(params: {
 
     const progRes = await client.query<RawLessonProgressRow>(
       `SELECT learner_id, lesson_id, status, current_beat_index, total_beats,
-              completed_beats_json, skipped_beats_json, followups_json,
-              completed_at, updated_at
+              completed_beats_json, completed_at, updated_at
          FROM lesson_progress
         WHERE learner_id = $1 AND lesson_id = $2
         FOR UPDATE`,
@@ -1043,13 +1131,39 @@ export async function migrateUnfinishedLessonSession(params: {
       };
     }
 
+    // Defer release migration while an active Tutor turn is running on this session
+    // so the in-flight turn finishes consistently against its pinned release & citations.
+    const runningTurnCheck = await client.query<{ ok: number }>(
+      `SELECT 1 AS ok
+         FROM turns
+        WHERE session_id = $1
+          AND status = 'running'
+          AND lease_expires_at > $2
+        LIMIT 1`,
+      [lockedSession.id, now]
+    );
+    if (runningTurnCheck.rows.length > 0) {
+      return {
+        outcome: 'deferred_running_turn',
+        session: lockedSession,
+        progress: lockedProgress,
+      };
+    }
+
     const previousBeatIndex = lockedProgress?.currentBeatIndex ?? lockedSession.currentBeatIndex;
     const rawTargetBeatIndex = params.resolveBeatIndex(previousBeatIndex);
     const migratedBeatIndex = Math.max(0, Math.min(rawTargetBeatIndex, safeTotalBeats - 1));
 
-    const filteredCompletedBeats = (lockedProgress?.completedBeats ?? [])
-      .filter((idx) => idx >= 0 && idx < safeTotalBeats)
-      .sort((a, b) => a - b);
+    const rawRemappedCompleted = params.resolveCompletedBeats
+      ? params.resolveCompletedBeats(lockedProgress?.completedBeats ?? [])
+      : (lockedProgress?.completedBeats ?? []);
+    const filteredCompletedBeats = [
+      ...new Set(
+        rawRemappedCompleted.filter(
+          (idx) => Number.isInteger(idx) && idx >= 0 && idx < safeTotalBeats
+        )
+      ),
+    ].sort((a, b) => a - b);
     const nextStatus: LessonProgressStatus =
       lockedProgress && lockedProgress.status !== 'not_started'
         ? lockedProgress.status
@@ -1082,9 +1196,9 @@ export async function migrateUnfinishedLessonSession(params: {
     const updatedProgRes = await client.query<RawLessonProgressRow>(
       `INSERT INTO lesson_progress (
          learner_id, lesson_id, status, current_beat_index, total_beats,
-         completed_beats_json, skipped_beats_json, followups_json, updated_at
+         completed_beats_json, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, '[]', '[]', $7)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (learner_id, lesson_id) DO UPDATE
           SET status = EXCLUDED.status,
               current_beat_index = EXCLUDED.current_beat_index,
@@ -1092,8 +1206,7 @@ export async function migrateUnfinishedLessonSession(params: {
               completed_beats_json = EXCLUDED.completed_beats_json,
               updated_at = EXCLUDED.updated_at
        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                 completed_beats_json, skipped_beats_json, followups_json,
-                 completed_at, updated_at`,
+                 completed_beats_json, completed_at, updated_at`,
       [
         params.learnerId,
         lessonId,
@@ -1157,6 +1270,8 @@ export type UpdateLessonProgressResult =
       progress: LessonProgressDTO;
       lessonView: LessonViewMode;
       quizQuestionIndex: number;
+      previousBeatIndex: number;
+      pinnedContentReleaseId: string;
     }
   | {
       ok: false;
@@ -1167,7 +1282,29 @@ export type UpdateLessonProgressResult =
         | 'QUIZ_INCOMPLETE'
         | 'INVALID_QUIZ_QUESTION';
       error: string;
+    }
+  | {
+      ok: false;
+      code: 'RELEASE_CHANGED';
+      error: string;
+      currentContentReleaseId: string;
     };
+
+function isRawQuizSurfaceRowGraded(row: {
+  widget_kind: string;
+  state_json: string;
+}): boolean {
+  if (row.widget_kind !== 'concept_check') return false;
+  const parsed = safeParseJson<Record<string, unknown>>(row.state_json, {});
+  const raw = parsed.grading ?? parsed.result ?? parsed.lastResult;
+  return Boolean(
+    raw &&
+      typeof raw === 'object' &&
+      !Array.isArray(raw) &&
+      typeof (raw as Record<string, unknown>).submissionId === 'string' &&
+      typeof (raw as Record<string, unknown>).isCorrect === 'boolean'
+  );
+}
 
 export async function applyLessonProgressMutation(params: {
   sessionId: string;
@@ -1175,12 +1312,26 @@ export async function applyLessonProgressMutation(params: {
   beats: TeachingBeatDTO[];
   mutation: LessonProgressAction;
   quizCount?: number;
+  quizSurfaceIds?: ReadonlyArray<string>;
   allQuizQuestionsGraded?: boolean;
+  expectedPinnedContentReleaseId?: string;
   fencedTurn?: { turnId: string; expectedGeneration: number };
+  onLockedBeforeCommit?: (
+    client: PoolClient,
+    txState: {
+      session: TutorSessionRow;
+      progress: LessonProgressDTO;
+      previousBeatIndex: number;
+      nextBeatIndex: number;
+      nextLessonView: LessonViewMode;
+      nextQuizQuestionIndex: number;
+      now: Date;
+    }
+  ) => Promise<void>;
 }): Promise<UpdateLessonProgressResult | { ok: false; code: 'FENCED'; error: string }> {
-  const now = getServerClock().now();
   const totalBeats = Math.max(1, params.beats.length);
-  const quizCount = Math.max(0, params.quizCount ?? 0);
+  const quizSurfaceIds = params.quizSurfaceIds ?? [];
+  const quizCount = Math.max(0, params.quizCount ?? quizSurfaceIds.length);
   const hasQuiz = quizCount > 0;
 
   return withTransaction(async (client) => {
@@ -1192,7 +1343,7 @@ export async function applyLessonProgressMutation(params: {
               created_at, updated_at
          FROM tutor_sessions
         WHERE id = $1 AND learner_id = $2 AND session_kind = 'lesson'
-        FOR UPDATE`,
+        FOR NO KEY UPDATE`,
       [params.sessionId, params.learnerId]
     );
     if (sessRes.rows.length === 0 || !sessRes.rows[0].lesson_id) {
@@ -1200,6 +1351,19 @@ export async function applyLessonProgressMutation(params: {
     }
     const lockedSession = mapTutorSessionRow(sessRes.rows[0]);
     const lessonId = lockedSession.lessonId!;
+    const now = await resolveAuthoritativeTxNow(client);
+
+    if (
+      params.expectedPinnedContentReleaseId &&
+      lockedSession.pinnedContentReleaseId !== params.expectedPinnedContentReleaseId
+    ) {
+      return {
+        ok: false,
+        code: 'RELEASE_CHANGED',
+        error: 'Lesson content release changed concurrently',
+        currentContentReleaseId: lockedSession.pinnedContentReleaseId,
+      };
+    }
 
     // Optional generation fencing when called from an in-flight Tutor tool
     if (params.fencedTurn) {
@@ -1221,18 +1385,18 @@ export async function applyLessonProgressMutation(params: {
     const progRes = await client.query<RawLessonProgressRow>(
       `INSERT INTO lesson_progress (
          learner_id, lesson_id, status, current_beat_index, total_beats,
-         completed_beats_json, skipped_beats_json, followups_json, updated_at
+         completed_beats_json, updated_at
        )
-       VALUES ($1, $2, 'in_progress', 0, $3, '[]', '[]', '[]', $4)
+       VALUES ($1, $2, 'in_progress', 0, $3, '[]', $4)
        ON CONFLICT (learner_id, lesson_id) DO UPDATE
           SET total_beats = EXCLUDED.total_beats
        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                 completed_beats_json, skipped_beats_json, followups_json,
-                 completed_at, updated_at`,
+                 completed_beats_json, completed_at, updated_at`,
       [params.learnerId, lessonId, totalBeats, now]
     );
 
     const current = mapLessonProgressRow(progRes.rows[0]);
+    const previousBeatIndex = current.currentBeatIndex;
     const completedSet = new Set<number>(current.completedBeats);
     let nextBeatIndex = current.currentBeatIndex;
     let nextStatus: LessonProgressStatus =
@@ -1253,7 +1417,11 @@ export async function applyLessonProgressMutation(params: {
       if (targetIdx === current.currentBeatIndex && current.currentBeatIndex < closingBeatIndex) {
         nextBeatIndex = current.currentBeatIndex + 1;
       }
-      nextLessonView = 'step';
+      // Only keep lessonView = 'step' when already on a step; never pull 'quiz' or 'complete'
+      // backwards on a stale concurrent advance_beat (explicit navigation uses go_to_beat).
+      if (lockedSession.lessonView === 'step') {
+        nextLessonView = 'step';
+      }
     } else if (mutation.action === 'go_to_beat') {
       const targetIdx = mutation.beatIndex;
       if (targetIdx < 0 || targetIdx >= totalBeats) {
@@ -1273,9 +1441,32 @@ export async function applyLessonProgressMutation(params: {
         completedSet.add(closingBeatIndex);
       }
       nextLessonView = 'quiz';
+      let targetQuestionIndex = mutation.questionIndex;
+      if (targetQuestionIndex === undefined && quizSurfaceIds.length > 0) {
+        const surfRes = await client.query<{
+          surface_id: string;
+          widget_kind: string;
+          state_json: string;
+        }>(
+          `SELECT surface_id, widget_kind, state_json
+             FROM surfaces
+            WHERE session_id = $1
+              AND surface_id = ANY($2::text[])`,
+          [params.sessionId, [...quizSurfaceIds]]
+        );
+        const byId = new Map(surfRes.rows.map((r) => [r.surface_id, r]));
+        targetQuestionIndex = 0;
+        for (let i = 0; i < quizSurfaceIds.length; i += 1) {
+          const row = byId.get(quizSurfaceIds[i]);
+          if (!row || !isRawQuizSurfaceRowGraded(row)) {
+            targetQuestionIndex = i;
+            break;
+          }
+        }
+      }
       nextQuizQuestionIndex = Math.max(
         0,
-        Math.min(mutation.questionIndex ?? 0, quizCount - 1)
+        Math.min(targetQuestionIndex ?? 0, quizCount - 1)
       );
     } else if (mutation.action === 'go_to_quiz_question') {
       if (!hasQuiz) {
@@ -1312,7 +1503,29 @@ export async function applyLessonProgressMutation(params: {
           error: 'This lesson is missing its required quiz questions.',
         };
       }
-      if (!params.allQuizQuestionsGraded) {
+      let allGraded: boolean;
+      if (quizSurfaceIds.length > 0) {
+        // Authoritatively inspect surfaces inside the tutor_sessions lock (parsing TEXT state_json in JS)
+        const surfRes = await client.query<{
+          surface_id: string;
+          widget_kind: string;
+          state_json: string;
+        }>(
+          `SELECT surface_id, widget_kind, state_json
+             FROM surfaces
+            WHERE session_id = $1
+              AND surface_id = ANY($2::text[])`,
+          [params.sessionId, [...quizSurfaceIds]]
+        );
+        const byId = new Map(surfRes.rows.map((r) => [r.surface_id, r]));
+        allGraded = quizSurfaceIds.every((sid) => {
+          const row = byId.get(sid);
+          return Boolean(row && isRawQuizSurfaceRowGraded(row));
+        });
+      } else {
+        allGraded = Boolean(params.allQuizQuestionsGraded);
+      }
+      if (!allGraded) {
         return {
           ok: false,
           code: 'QUIZ_INCOMPLETE',
@@ -1337,8 +1550,7 @@ export async function applyLessonProgressMutation(params: {
               updated_at = $8
         WHERE learner_id = $1 AND lesson_id = $2
         RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                  completed_beats_json, skipped_beats_json, followups_json,
-                  completed_at, updated_at`,
+                  completed_beats_json, completed_at, updated_at`,
       [
         params.learnerId,
         lessonId,
@@ -1361,11 +1573,27 @@ export async function applyLessonProgressMutation(params: {
       [params.sessionId, nextBeatIndex, nextLessonView, nextQuizQuestionIndex, now]
     );
 
+    const updatedProgress = mapLessonProgressRow(updatedProgRes.rows[0]);
+
+    if (params.onLockedBeforeCommit) {
+      await params.onLockedBeforeCommit(client, {
+        session: lockedSession,
+        progress: updatedProgress,
+        previousBeatIndex,
+        nextBeatIndex,
+        nextLessonView,
+        nextQuizQuestionIndex,
+        now,
+      });
+    }
+
     return {
       ok: true,
-      progress: mapLessonProgressRow(updatedProgRes.rows[0]),
+      progress: updatedProgress,
       lessonView: nextLessonView,
       quizQuestionIndex: nextQuizQuestionIndex,
+      previousBeatIndex,
+      pinnedContentReleaseId: lockedSession.pinnedContentReleaseId,
     };
   });
 }
@@ -1396,22 +1624,26 @@ export async function admitTutorTurn(params: {
   logicalTurnId: string;
   resolvedNamespace: string;
   submissionId?: string | null;
+  showAnotherWay?: boolean;
   leaseDurationMs?: number;
   allowIncompleteRetry?: boolean;
 }): Promise<AdmitTurnResult> {
-  const now = getServerClock().now();
-  const leaseExpiresAt = new Date(now.getTime() + (params.leaseDurationMs ?? DEFAULT_TURN_LEASE_MS));
   const allowIncompleteRetry = params.allowIncompleteRetry === true;
+  const leaseDurationMs = params.leaseDurationMs ?? DEFAULT_TURN_LEASE_MS;
 
   return withLearnerSerializationLock(params.learnerId, async (client) => {
+    // Resolve authoritative server timestamp AFTER acquiring learners FOR UPDATE
+    const now = await resolveAuthoritativeTxNow(client);
+    const leaseExpiresAt = new Date(now.getTime() + leaseDurationMs);
+
     // If a custom test hook was registered, run it explicitly before inspecting attempts.
     if (hasCustomLazyAttemptExpiryHandler()) {
       await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
     }
 
     // Collapse stale-turn expiry, active/overdue assessment check, running-turn check,
-    // completed logical-turn check, and next-generation computation into ONE round trip
-    // inside the learner row lock (post-lock READ COMMITTED snapshot).
+    // completed logical-turn check, prior incomplete show_another_way inheritance, and
+    // next-generation computation into ONE round trip inside the learner row lock.
     const preflightRes = await client.query<{
       active_attempt_json: {
         id: string;
@@ -1426,6 +1658,7 @@ export async function admitTutorTurn(params: {
       running_turn_json: RawTurnRow | null;
       completed_turn_json: RawTurnRow | null;
       reused_turn_json: RawTurnRow | null;
+      prior_incomplete_show_another_way: boolean;
       max_gen: string | number | null;
     }>(
       `WITH expired AS (
@@ -1452,7 +1685,8 @@ export async function admitTutorTurn(params: {
        running_turn AS (
          SELECT id, session_id, learner_id, logical_turn_id, generation, status,
                 lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                cached_tokens, resolved_namespace, submission_id, created_at, updated_at
+                cached_tokens, resolved_namespace, submission_id, show_another_way,
+                created_at, updated_at
            FROM turns
           WHERE learner_id = $1
             AND status = 'running'
@@ -1462,7 +1696,8 @@ export async function admitTutorTurn(params: {
        completed_turn AS (
          SELECT id, session_id, learner_id, logical_turn_id, generation, status,
                 lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                cached_tokens, resolved_namespace, submission_id, created_at, updated_at
+                cached_tokens, resolved_namespace, submission_id, show_another_way,
+                created_at, updated_at
            FROM turns
           WHERE session_id = $2
             AND logical_turn_id = $4
@@ -1473,7 +1708,8 @@ export async function admitTutorTurn(params: {
        reused_turn AS (
          SELECT id, session_id, learner_id, logical_turn_id, generation, status,
                 lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                cached_tokens, resolved_namespace, submission_id, created_at, updated_at
+                cached_tokens, resolved_namespace, submission_id, show_another_way,
+                created_at, updated_at
            FROM turns
           WHERE learner_id = $1
             AND logical_turn_id = $4
@@ -1503,6 +1739,15 @@ export async function admitTutorTurn(params: {
           ORDER BY generation DESC, created_at DESC
           LIMIT 1
        ),
+       prior_incomplete AS (
+         SELECT show_another_way
+           FROM turns
+          WHERE session_id = $2
+            AND logical_turn_id = $4
+            AND status IN ('incomplete_length', 'incomplete_empty')
+          ORDER BY generation DESC, created_at DESC
+          LIMIT 1
+       ),
        gen_calc AS (
          SELECT MAX(
            CASE
@@ -1528,6 +1773,7 @@ export async function admitTutorTurn(params: {
          (SELECT row_to_json(running_turn) FROM running_turn) AS running_turn_json,
          (SELECT row_to_json(completed_turn) FROM completed_turn) AS completed_turn_json,
          (SELECT row_to_json(reused_turn) FROM reused_turn) AS reused_turn_json,
+         COALESCE((SELECT show_another_way FROM prior_incomplete), FALSE) AS prior_incomplete_show_another_way,
          (SELECT max_gen FROM gen_calc) AS max_gen`,
       [params.learnerId, params.sessionId, now, params.logicalTurnId, allowIncompleteRetry]
     );
@@ -1596,17 +1842,22 @@ export async function admitTutorTurn(params: {
     }
 
     const nextGeneration = Number(preflight?.max_gen ?? 0) + 1;
+    const effectiveShowAnotherWay =
+      Boolean(params.showAnotherWay) ||
+      (allowIncompleteRetry && Boolean(preflight?.prior_incomplete_show_another_way));
     const turnId = `turn_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
     const insertRes = await client.query<RawTurnRow>(
       `INSERT INTO turns (
          id, session_id, learner_id, logical_turn_id, generation, status,
-         lease_expires_at, resolved_namespace, submission_id, created_at, updated_at
+         lease_expires_at, resolved_namespace, submission_id, show_another_way,
+         created_at, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, 'running', $6, $7, $8, $9, $9)
+       VALUES ($1, $2, $3, $4, $5, 'running', $6, $7, $8, $9, $10, $10)
        RETURNING id, session_id, learner_id, logical_turn_id, generation, status,
                  lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                 cached_tokens, resolved_namespace, submission_id, created_at, updated_at`,
+                 cached_tokens, resolved_namespace, submission_id, show_another_way,
+                 created_at, updated_at`,
       [
         turnId,
         params.sessionId,
@@ -1616,6 +1867,7 @@ export async function admitTutorTurn(params: {
         leaseExpiresAt,
         params.resolvedNamespace,
         params.submissionId ?? null,
+        effectiveShowAnotherWay,
         now,
       ]
     );
@@ -1634,10 +1886,9 @@ export async function stopRunningTutorTurn(params: {
   turnId?: string;
   logicalTurnId?: string;
 }): Promise<TurnSummaryDTO | null> {
-  const now = getServerClock().now();
-
   return withTransaction(async (client) => {
-    await client.query(`SELECT id FROM learners WHERE id = $1 FOR UPDATE`, [params.learnerId]);
+    await client.query(`SELECT id FROM learners WHERE id = $1 FOR NO KEY UPDATE`, [params.learnerId]);
+    const now = await resolveAuthoritativeTxNow(client);
 
     const res = params.turnId
       ? await client.query<RawTurnRow>(
@@ -1652,7 +1903,8 @@ export async function stopRunningTutorTurn(params: {
               AND status = 'running'
             RETURNING id, session_id, learner_id, logical_turn_id, generation, status,
                       lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                      cached_tokens, resolved_namespace, submission_id, created_at, updated_at`,
+                      cached_tokens, resolved_namespace, submission_id, show_another_way,
+                      created_at, updated_at`,
           [params.turnId, params.sessionId, params.learnerId, now]
         )
       : await client.query<RawTurnRow>(
@@ -1667,7 +1919,8 @@ export async function stopRunningTutorTurn(params: {
               AND ($4::text IS NULL OR logical_turn_id = $4)
             RETURNING id, session_id, learner_id, logical_turn_id, generation, status,
                       lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                      cached_tokens, resolved_namespace, submission_id, created_at, updated_at`,
+                      cached_tokens, resolved_namespace, submission_id, show_another_way,
+                      created_at, updated_at`,
           [params.sessionId, params.learnerId, now, params.logicalTurnId ?? null]
         );
 
@@ -1684,6 +1937,7 @@ export async function hasCommittedUserMessageForLogicalTurn(
        FROM messages m
        JOIN turns t ON t.id = m.turn_id
       WHERE m.session_id = $1
+        AND t.session_id = $1
         AND t.logical_turn_id = $2
         AND m.role = 'user'
       LIMIT 1`,
@@ -1707,13 +1961,12 @@ export async function finalizeTutorTurnFenced(params: {
   assistantMessageText: string | null;
   compactionSummary?: CompactionSummary | null;
 }): Promise<{ committed: boolean; fenced: boolean; turn: TurnSummaryDTO | null }> {
-  const now = getServerClock().now();
-
   return withTransaction(async (client) => {
     await client.query(
-      `SELECT id FROM tutor_sessions WHERE id = $1 AND learner_id = $2 FOR UPDATE`,
+      `SELECT id FROM tutor_sessions WHERE id = $1 AND learner_id = $2 FOR NO KEY UPDATE`,
       [params.sessionId, params.learnerId]
     );
+    const now = await resolveAuthoritativeTxNow(client);
 
     const turnRes = await client.query<RawTurnRow>(
       `UPDATE turns
@@ -1729,7 +1982,8 @@ export async function finalizeTutorTurnFenced(params: {
           AND generation = $3
         RETURNING id, session_id, learner_id, logical_turn_id, generation, status,
                   lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                  cached_tokens, resolved_namespace, submission_id, created_at, updated_at`,
+                  cached_tokens, resolved_namespace, submission_id, show_another_way,
+                  created_at, updated_at`,
       [
         params.turnId,
         params.sessionId,
@@ -1765,6 +2019,7 @@ export async function finalizeTutorTurnFenced(params: {
            FROM messages m
            JOIN turns t ON t.id = m.turn_id
           WHERE m.session_id = $1
+            AND t.session_id = $1
             AND t.logical_turn_id = $2
             AND m.role = 'user'
           LIMIT 1`,
@@ -1818,7 +2073,8 @@ export async function getRunningTurnForSession(sessionId: string): Promise<TurnS
   const res = await dbQuery<RawTurnRow>(
     `SELECT id, session_id, learner_id, logical_turn_id, generation, status,
             lease_expires_at, finish_reason, input_tokens, completion_tokens,
-            cached_tokens, resolved_namespace, submission_id, created_at, updated_at
+            cached_tokens, resolved_namespace, submission_id, show_another_way,
+            created_at, updated_at
        FROM turns
       WHERE session_id = $1
         AND status = 'running'
@@ -1840,7 +2096,8 @@ export async function getLatestIncompleteTurnForSession(
   const res = await dbQuery<RawTurnRow>(
     `SELECT t.id, t.session_id, t.learner_id, t.logical_turn_id, t.generation, t.status,
             t.lease_expires_at, t.finish_reason, t.input_tokens, t.completion_tokens,
-            t.cached_tokens, t.resolved_namespace, t.submission_id, t.created_at, t.updated_at
+            t.cached_tokens, t.resolved_namespace, t.submission_id, t.show_another_way,
+            t.created_at, t.updated_at
        FROM turns t
       WHERE t.session_id = $1
         AND t.status IN ('incomplete_length', 'incomplete_empty')

@@ -8,6 +8,7 @@ import {
   makeStageSurfaceId,
   makeUax31Id,
 } from './ccaf-catalog-shared';
+import { sanitizeForA2uiDataModel } from './client-surface-utils';
 import {
   assertZeroSecretsSerialized,
   findForbiddenSecretKeyPath,
@@ -17,21 +18,21 @@ import {
   inferConfigFileFormat,
 } from './config-inspector';
 import {
+  computeRemainingStageRange,
   normalizeScenarioStages,
+  projectPublicScenarioStage,
+  type NormalizedScenarioStage,
   type ScenarioChoiceInput,
   type ScenarioStageInput,
 } from './scenario-walkthrough';
 import {
   DEFAULT_SIMULATION_CONFIG,
   LESSON_SCENARIO_SUMMARY,
-  SCENARIO_CUSTOMER_NAME,
-  SCENARIO_ORDER_ID,
-  SCENARIO_POLICY_LIMIT_USD,
-  SCENARIO_REFUND_AMOUNT_USD,
   SIMULATION_ARCHETYPE_TABLES,
   SIMULATION_TABLE_VERSION,
   createInitialSimulationMachineState,
   normalizeSimulationConfig,
+  resolveHookLifecycleScenario,
 } from './simulations';
 import type {
   ArchitectureLayout,
@@ -52,6 +53,13 @@ import {
   DEBRIEF_SUMMARY_SURFACE_ID,
   type DebriefSummaryDTO,
 } from '@/lib/debrief/types';
+
+export class DraftValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DraftValidationError';
+  }
+}
 
 export interface ConceptCheckServerSecrets {
   checkKind: ConceptCheckKind;
@@ -75,10 +83,24 @@ export interface ConfigInspectorTab {
   summary?: string;
 }
 
+export type ArchitectureNodeRole =
+  | 'user'
+  | 'agent'
+  | 'subagent'
+  | 'hook'
+  | 'tool'
+  | 'human'
+  | 'policy'
+  | 'output'
+  | 'artifact'
+  | 'service'
+  | 'pipeline'
+  | 'session';
+
 export interface ArchitectureDiagramNode {
   id: string;
   label: string;
-  role: 'user' | 'agent' | 'hook' | 'tool' | 'human' | 'policy';
+  role: ArchitectureNodeRole;
   detail?: string;
 }
 
@@ -93,7 +115,7 @@ export interface ArchitectureDiagramEdge {
 export interface SequenceParticipant {
   id: string;
   label: string;
-  role: 'user' | 'agent' | 'hook' | 'tool' | 'human' | 'policy';
+  role: ArchitectureNodeRole;
   detail?: string;
 }
 
@@ -190,13 +212,16 @@ export const LEARNER_OWNED_FIELDS = new Set([
   'history',
   'committedHistory',
   'currentStageId',
+  'currentStage',
+  'stageCount',
+  'activeStageNumber',
+  'remainingStageRange',
   'completed',
   'stages',
 ]);
 
 const LEARNER_DRAFT_ALLOWLIST = new Set([
   'config',
-  'files',
   'draftFiles',
   'notes',
   'learnerNotes',
@@ -254,33 +279,7 @@ function deepClone<T>(value: T): T {
   return structuredClone(value);
 }
 
-/**
- * `@a2ui/web_core` v1.0 integrity-checker interprets any nested object key literally named
- * `path` (or `@path`) as an RFC 6901 JSON Pointer and rejects file paths containing `~`
- * (such as `~/.claude.json`). When embedding arbitrary ConfigInspector metadata (tabs,
- * diagnostics, referenceDiff) into an A2UI `dataModel`, rename `path` -> `filePath` while
- * preserving the full `path` property on RPC `result` objects returned to callers.
- */
-function sanitizeDataModelKeysForA2ui<T>(value: T): T {
-  if (value === null || value === undefined || typeof value !== 'object') {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => sanitizeDataModelKeysForA2ui(item)) as unknown as T;
-  }
-  const obj = value as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(obj)) {
-    if (k === 'path' && typeof v === 'string') {
-      if (!('filePath' in obj)) {
-        out.filePath = v;
-      }
-      continue;
-    }
-    out[k] = sanitizeDataModelKeysForA2ui(v);
-  }
-  return out as T;
-}
+const sanitizeDataModelKeysForA2ui = sanitizeForA2uiDataModel;
 
 export function getRootStateKey(createSurfaceMessage: Record<string, unknown>): {
   surfaceId: string;
@@ -352,6 +351,7 @@ export function compileSimulationLabSurface(params: {
   archetype?: SimulationArchetype;
   title?: string;
   scenarioSummary?: string;
+  initialVariables?: Record<string, unknown>;
   config?: SimulationConfigDraft;
   machine?: SimulationMachineState;
   lastRun?: SimulationRunResult | null;
@@ -381,11 +381,21 @@ export function compileSimulationLabSurface(params: {
     surfaceId = 'sim_ex1_hook_lifecycle';
   }
 
+  const sanitizedInitialVariables: Record<string, unknown> | undefined =
+    params.initialVariables && Object.keys(params.initialVariables).length > 0
+      ? deepClone(params.initialVariables)
+      : undefined;
+
   const title = params.title?.trim() || spec.defaultTitle;
   const scenarioSummary =
     params.scenarioSummary?.trim() ||
     (archetype === 'hook_lifecycle' ? LESSON_SCENARIO_SUMMARY : spec.defaultSummary);
-  const machine = params.machine ?? createInitialSimulationMachineState(archetype);
+  const machine =
+    params.machine ??
+    createInitialSimulationMachineState(
+      archetype,
+      sanitizedInitialVariables ? { variables: sanitizedInitialVariables } : undefined
+    );
   const config =
     archetype === 'hook_lifecycle'
       ? normalizeSimulationConfig(params.config ?? DEFAULT_SIMULATION_CONFIG)
@@ -397,7 +407,8 @@ export function compileSimulationLabSurface(params: {
     archetype,
     tableVersion: SIMULATION_TABLE_VERSION,
     machine,
-    ...(config ? { config } : {}),
+    ...(sanitizedInitialVariables ? { initialVariables: sanitizedInitialVariables } : {}),
+    ...(config ? { config, initialConfig: deepClone(config) } : {}),
     lastRun: params.lastRun ?? null,
     notes: params.notes ?? config?.learnerNotes ?? '',
     tutorAnnotation: params.tutorAnnotation ?? '',
@@ -407,6 +418,11 @@ export function compileSimulationLabSurface(params: {
     citations: params.citations ?? [],
   };
 
+  const hookScenario =
+    archetype === 'hook_lifecycle'
+      ? resolveHookLifecycleScenario(sanitizedInitialVariables)
+      : null;
+
   const rootComponent: Record<string, unknown> = {
     id: 'root',
     component: 'SimulationLab',
@@ -415,12 +431,12 @@ export function compileSimulationLabSurface(params: {
     scenarioSummary,
     tableVersion: SIMULATION_TABLE_VERSION,
     statePath: '/simulation',
-    ...(archetype === 'hook_lifecycle'
+    ...(hookScenario
       ? {
-          customerName: SCENARIO_CUSTOMER_NAME,
-          orderId: SCENARIO_ORDER_ID,
-          refundAmountUsd: SCENARIO_REFUND_AMOUNT_USD,
-          policyLimitUsd: SCENARIO_POLICY_LIMIT_USD,
+          customerName: hookScenario.customerName,
+          orderId: hookScenario.orderId,
+          refundAmountUsd: hookScenario.refundAmountUsd,
+          policyLimitUsd: hookScenario.policyLimitUsd,
         }
       : {}),
   };
@@ -503,8 +519,11 @@ export function compileConceptCheckSurface(params: {
   if (normalizedCorrectIds.length === 0) {
     throw new Error('ConceptCheck requires at least one correct option id.');
   }
-  if (checkKind === 'single_choice' && normalizedCorrectIds.length !== 1) {
-    throw new Error('single_choice ConceptCheck requires exactly one correct option id.');
+  if (
+    (checkKind === 'single_choice' || checkKind === 'spot_the_bug') &&
+    normalizedCorrectIds.length !== 1
+  ) {
+    throw new Error(`${checkKind} ConceptCheck requires exactly one correct option id.`);
   }
   for (const cid of normalizedCorrectIds) {
     if (!optionIds.has(cid)) {
@@ -537,7 +556,6 @@ export function compileConceptCheckSurface(params: {
   const sanitizedOptions = params.options.map((opt) => ({
     id: opt.id,
     label: opt.label,
-    ...(opt.detail ? { detail: opt.detail } : {}),
   }));
 
   const state: Record<string, unknown> = {
@@ -603,6 +621,10 @@ export function compileConceptCheckSurface(params: {
 // 3. ConfigInspector Compiler (clean seam for #31's full 7-format editor)
 // ============================================================================
 
+export interface ConfigInspectorServerSecrets {
+  referenceFiles: Record<string, string>;
+}
+
 export function compileConfigInspectorSurface(params: {
   surfaceId?: string;
   useStagePrefix?: boolean;
@@ -630,6 +652,7 @@ export function compileConfigInspectorSurface(params: {
   title: string;
   state: Record<string, unknown>;
   createSurfaceMessage: Record<string, unknown>;
+  serverSecrets: ConfigInspectorServerSecrets | null;
 } {
   if (!params.tabs || params.tabs.length === 0) {
     throw new Error('ConfigInspector requires at least one tab');
@@ -654,6 +677,7 @@ export function compileConfigInspectorSurface(params: {
       : 'cfg_ex1_hooks_reference';
 
   const title = params.title.trim();
+  const referenceFiles: Record<string, string> = { ...(params.referenceFiles ?? {}) };
   const normalizedTabs = params.tabs.map((tab) => {
     const filePath = tab.path?.trim() || tab.label.trim() || tab.id;
     const format = inferConfigFileFormat({
@@ -668,6 +692,9 @@ export function compileConfigInspectorSurface(params: {
       (format === 'claude_md' || format === 'rules_md' || format === 'review_md'
         ? 'markdown'
         : 'json');
+    if (typeof tab.referenceContent === 'string') {
+      referenceFiles[tab.id] = tab.referenceContent;
+    }
     return {
       id: tab.id,
       label: tab.label,
@@ -676,7 +703,6 @@ export function compileConfigInspectorSurface(params: {
       format,
       language,
       content: tab.content,
-      ...(typeof tab.referenceContent === 'string' ? { referenceContent: tab.referenceContent } : {}),
       ...(tab.summary ? { summary: tab.summary } : {}),
     };
   });
@@ -687,13 +713,12 @@ export function compileConfigInspectorSurface(params: {
     requestedActive && seenTabIds.has(requestedActive) ? requestedActive : normalizedTabs[0].id;
 
   const files: Record<string, string> = {};
-  const referenceFiles: Record<string, string> = { ...(params.referenceFiles ?? {}) };
   for (const tab of normalizedTabs) {
     files[tab.id] = tab.content;
-    if (typeof tab.referenceContent === 'string') {
-      referenceFiles[tab.id] = tab.referenceContent;
-    }
   }
+
+  const serverSecrets: ConfigInspectorServerSecrets | null =
+    Object.keys(referenceFiles).length > 0 ? { referenceFiles } : null;
 
   const state: Record<string, unknown> = {
     title,
@@ -704,7 +729,6 @@ export function compileConfigInspectorSurface(params: {
     tabs: normalizedTabs,
     files,
     draftFiles: { ...files },
-    referenceFiles,
     notes: '',
     tutorAnnotation: params.tutorAnnotation ?? '',
     explanationNote: params.explanationNote ?? '',
@@ -739,7 +763,7 @@ export function compileConfigInspectorSurface(params: {
 
   assertZeroSecretsSerialized(createSurfaceMessage, 'compileConfigInspectorSurface');
   validateA2uiMessages([createSurfaceMessage]);
-  return { surfaceId, title, state, createSurfaceMessage };
+  return { surfaceId, title, state, createSurfaceMessage, serverSecrets };
 }
 
 // ============================================================================
@@ -787,6 +811,9 @@ export function compileArchitectureDiagramSurface(params: {
       throw new Error('Sequence ArchitectureDiagram requires at least 2 participants');
     }
     const participantIds = new Set(effectiveParticipants.map((p) => p.id));
+    if (participantIds.size !== effectiveParticipants.length) {
+      throw new Error('Sequence ArchitectureDiagram participant ids must be unique');
+    }
     const effectiveMessages: SequenceMessage[] =
       messages.length > 0
         ? messages
@@ -797,6 +824,10 @@ export function compileArchitectureDiagramSurface(params: {
             label: e.label,
             kind: e.kind,
           }));
+    const messageIds = new Set(effectiveMessages.map((m) => m.id));
+    if (messageIds.size !== effectiveMessages.length) {
+      throw new Error('Sequence ArchitectureDiagram message ids must be unique');
+    }
     for (const m of effectiveMessages) {
       if (!participantIds.has(m.from) || !participantIds.has(m.to)) {
         throw new Error(
@@ -883,6 +914,10 @@ export function compileArchitectureDiagramSurface(params: {
       kind: edge.kind,
     };
   });
+  const edgeIds = new Set(normalizedEdges.map((e) => e.id));
+  if (edgeIds.size !== normalizedEdges.length) {
+    throw new Error('ArchitectureDiagram edge ids must be unique');
+  }
 
   const surfaceId = params.useStagePrefix
     ? makeStageSurfaceId(params.surfaceId || 'arch_diagram')
@@ -936,6 +971,10 @@ export function compileArchitectureDiagramSurface(params: {
 // 5. ScenarioWalkthrough Compiler (authoritative branching stage model)
 // ============================================================================
 
+export interface ScenarioWalkthroughServerSecrets {
+  stages: NormalizedScenarioStage[];
+}
+
 export function compileScenarioWalkthroughSurface(params: {
   surfaceId?: string;
   sessionId?: string;
@@ -952,6 +991,7 @@ export function compileScenarioWalkthroughSurface(params: {
   title: string;
   state: Record<string, unknown>;
   createSurfaceMessage: Record<string, unknown>;
+  serverSecrets: ScenarioWalkthroughServerSecrets;
 } {
   const normalizedStages = normalizeScenarioStages(params.stages);
 
@@ -959,12 +999,16 @@ export function compileScenarioWalkthroughSurface(params: {
   const surfaceId = makeStageSurfaceId(params.surfaceId || `scenario_${scenarioId}`);
   const title = params.title.trim();
 
+  const firstStage = normalizedStages[0];
   const state: Record<string, unknown> = {
     scenarioId,
     title,
     ...(params.sessionId ? { sessionId: params.sessionId } : {}),
-    stages: normalizedStages,
-    currentStageId: normalizedStages[0].stageId,
+    stageCount: normalizedStages.length,
+    activeStageNumber: 1,
+    remainingStageRange: computeRemainingStageRange(normalizedStages, firstStage.stageId),
+    currentStage: projectPublicScenarioStage(firstStage),
+    currentStageId: firstStage.stageId,
     selectedChoiceId: null,
     history: [],
     committedHistory: [],
@@ -999,7 +1043,13 @@ export function compileScenarioWalkthroughSurface(params: {
 
   assertZeroSecretsSerialized(createSurfaceMessage, 'compileScenarioWalkthroughSurface');
   validateA2uiMessages([createSurfaceMessage]);
-  return { surfaceId, title, state, createSurfaceMessage };
+  return {
+    surfaceId,
+    title,
+    state,
+    createSurfaceMessage,
+    serverSecrets: { stages: normalizedStages },
+  };
 }
 
 // ============================================================================
@@ -1230,10 +1280,10 @@ export function applyLearnerDraftMerge(
 ): Record<string, unknown> {
   const secretPath = findForbiddenSecretKeyPath(draftPatch);
   if (secretPath) {
-    throw new Error(`Forbidden secret field mutation rejected at ${secretPath}`);
+    throw new DraftValidationError(`Forbidden secret field mutation rejected at ${secretPath}`);
   }
 
-  const { rootKey } = getRootStateKey(existingCreateSurfaceMessage);
+  const { rootKey, componentName } = getRootStateKey(existingCreateSurfaceMessage);
   const entries = Object.entries(draftPatch).filter(([, value]) => value !== undefined);
   if (entries.length === 0) {
     return deepClone(existingCreateSurfaceMessage);
@@ -1241,7 +1291,7 @@ export function applyLearnerDraftMerge(
 
   for (const [key] of entries) {
     if (!LEARNER_DRAFT_ALLOWLIST.has(key) && !FLAT_SIM_CONFIG_KEYS.has(key)) {
-      throw new Error(
+      throw new DraftValidationError(
         `Forbidden draft field "${key}". Allowed learner draft fields: ${[...LEARNER_DRAFT_ALLOWLIST, ...FLAT_SIM_CONFIG_KEYS].join(', ')}`
       );
     }
@@ -1257,6 +1307,18 @@ export function applyLearnerDraftMerge(
   dataModel[rootKey] = stateObj;
   cs.dataModel = dataModel;
 
+  // A draft saved before a content update can name options that no longer exist. Those ids are
+  // ignored instead of rejected, so the rest of the Learner's draft still saves.
+  const knownOptionIds = new Set(
+    (componentName === 'ConceptCheck' && Array.isArray(stateObj.options) ? stateObj.options : [])
+      .map((o) => (o && typeof o === 'object' ? (o as { id?: unknown }).id : undefined))
+      .filter((id): id is string => typeof id === 'string')
+  );
+  const isUnknownOptionId = (id: string) => knownOptionIds.size > 0 && !knownOptionIds.has(id);
+
+  const hasSelectedOptionIds =
+    'selectedOptionIds' in draftPatch && draftPatch.selectedOptionIds !== undefined;
+
   const flatSimPatch: Record<string, unknown> = {};
   for (const [key, value] of entries) {
     if (FLAT_SIM_CONFIG_KEYS.has(key)) {
@@ -1269,6 +1331,9 @@ export function applyLearnerDraftMerge(
         stateObj.notes = nextConfig.learnerNotes;
       }
     } else if (key === 'learnerNotes' || key === 'notes') {
+      if (value !== null && typeof value !== 'string') {
+        throw new DraftValidationError(`Draft field "${key}" must be a string`);
+      }
       const notes = typeof value === 'string' ? value.slice(0, 2000) : '';
       stateObj.notes = notes;
       if (stateObj.config && typeof stateObj.config === 'object') {
@@ -1278,33 +1343,99 @@ export function applyLearnerDraftMerge(
         stateObj.learnerNotes = notes;
       }
     } else if (key === 'selectedOptionId') {
-      stateObj.selectedOptionId = typeof value === 'string' ? value : null;
-      if (typeof value === 'string' && value) {
-        stateObj.selectedOptionIds = [value];
+      if (value !== null && typeof value !== 'string') {
+        throw new DraftValidationError('Draft field "selectedOptionId" must be a string or null');
+      }
+      if (!hasSelectedOptionIds) {
+        const cleanId = typeof value === 'string' && value.trim() ? value.slice(0, 200) : null;
+        if (cleanId && isUnknownOptionId(cleanId)) continue;
+        stateObj.selectedOptionId = cleanId;
+        stateObj.selectedOptionIds = cleanId ? [cleanId] : [];
       }
     } else if (key === 'selectedOptionIds') {
-      const arr = Array.isArray(value)
-        ? [...new Set(value.filter((v): v is string => typeof v === 'string' && v.length > 0))]
-        : [];
+      if (!Array.isArray(value)) {
+        throw new DraftValidationError('Draft field "selectedOptionIds" must be an array of strings');
+      }
+      if (value.length > 32) {
+        throw new DraftValidationError('Draft field "selectedOptionIds" exceeds maximum length (32)');
+      }
+      const requestedIds = [
+        ...new Set(
+          value
+            .filter((v): v is string => typeof v === 'string' && v.length > 0)
+            .map((v) => v.slice(0, 200))
+        ),
+      ];
+      const arr = requestedIds.filter((id) => !isUnknownOptionId(id));
+      if (requestedIds.length > 0 && arr.length === 0) continue;
       stateObj.selectedOptionIds = arr;
       stateObj.selectedOptionId = arr[0] ?? null;
     } else if (key === 'selectedChoiceId') {
-      stateObj.selectedChoiceId = typeof value === 'string' ? value : null;
+      if (value !== null && typeof value !== 'string') {
+        throw new DraftValidationError('Draft field "selectedChoiceId" must be a string or null');
+      }
+      stateObj.selectedChoiceId = typeof value === 'string' ? value.slice(0, 200) : null;
     } else if (key === 'activeTab' || key === 'activeFile' || key === 'activeFileId') {
-      const tab = typeof value === 'string' ? value : '';
+      if (value !== null && typeof value !== 'string') {
+        throw new DraftValidationError(`Draft field "${key}" must be a string`);
+      }
+      const tab = typeof value === 'string' ? value.slice(0, 200) : '';
       stateObj.activeTab = tab;
       stateObj.activeFile = tab;
       stateObj.activeFileId = tab;
-    } else if (key === 'files' || key === 'draftFiles') {
-      if (value && typeof value === 'object' && !Array.isArray(value)) {
-        const prevMap =
-          stateObj[key] && typeof stateObj[key] === 'object' && !Array.isArray(stateObj[key])
-            ? (stateObj[key] as Record<string, unknown>)
-            : {};
-        stateObj[key] = { ...prevMap, ...(value as Record<string, unknown>) };
+    } else if (key === 'draftFiles') {
+      if (componentName !== 'ConfigInspector') {
+        throw new DraftValidationError(
+          'Draft field "draftFiles" is only permitted on ConfigInspector surfaces'
+        );
       }
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new DraftValidationError('Draft field "draftFiles" must be a plain object of strings');
+      }
+      const patchEntries = Object.entries(value as Record<string, unknown>);
+      if (patchEntries.length > 10) {
+        throw new DraftValidationError('Draft field "draftFiles" exceeds maximum of 10 files');
+      }
+      const declaredTabIds = new Set(
+        (Array.isArray(stateObj.tabs) ? stateObj.tabs : [])
+          .filter((t): t is Record<string, unknown> => Boolean(t && typeof t === 'object'))
+          .map((t) => (typeof t.id === 'string' ? t.id : ''))
+          .filter(Boolean)
+      );
+      const prevMap =
+        stateObj.draftFiles &&
+        typeof stateObj.draftFiles === 'object' &&
+        !Array.isArray(stateObj.draftFiles)
+          ? { ...(stateObj.draftFiles as Record<string, string>) }
+          : {};
+      for (const [fileId, content] of patchEntries) {
+        if (declaredTabIds.size > 0 && !declaredTabIds.has(fileId)) {
+          throw new DraftValidationError(
+            `Unknown ConfigInspector tab "${fileId}" in draftFiles`
+          );
+        }
+        if (typeof content !== 'string') {
+          throw new DraftValidationError(
+            `Draft file "${fileId}" content must be a string`
+          );
+        }
+        if (content.length > 20_000) {
+          throw new DraftValidationError(
+            `Draft file "${fileId}" exceeds maximum size of 20,000 characters`
+          );
+        }
+        prevMap[fileId] = content;
+      }
+      if (Object.keys(prevMap).length > 20) {
+        throw new DraftValidationError('ConfigInspector draftFiles map exceeds maximum of 20 files');
+      }
+      stateObj.draftFiles = prevMap;
     } else if (key === 'userInput' || key === 'selectedEventId') {
-      stateObj[key] = typeof value === 'string' ? value.slice(0, 2000) : value;
+      if (value !== null && typeof value !== 'string') {
+        throw new DraftValidationError(`Draft field "${key}" must be a string or null`);
+      }
+      const maxLen = key === 'selectedEventId' ? 200 : 2000;
+      stateObj[key] = typeof value === 'string' ? value.slice(0, maxLen) : null;
     }
   }
 
@@ -1386,6 +1517,18 @@ export function applyRpcResultToSurface(
       stateObj.currentStageId = r.currentStageId;
     } else if (typeof r.nextStageId === 'string') {
       stateObj.currentStageId = r.nextStageId;
+    }
+    if ('currentStage' in r) {
+      stateObj.currentStage = r.currentStage ?? null;
+    }
+    if (typeof r.stageCount === 'number' && Number.isFinite(r.stageCount)) {
+      stateObj.stageCount = r.stageCount;
+    }
+    if (typeof r.activeStageNumber === 'number' && Number.isFinite(r.activeStageNumber)) {
+      stateObj.activeStageNumber = r.activeStageNumber;
+    }
+    if ('remainingStageRange' in r && r.remainingStageRange && typeof r.remainingStageRange === 'object') {
+      stateObj.remainingStageRange = r.remainingStageRange;
     }
     if (typeof r.completed === 'boolean') {
       stateObj.completed = r.completed;

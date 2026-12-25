@@ -2,7 +2,7 @@ asset_id: asset_d4_t2_l3_ex3_schema_inspector
 lesson_id: topic-4-2-lesson-3
 widget_kind: config_inspector
 title: "Shipment Manifest Tool Schema Inspector"
-subtitle: "Repair extract_shipment_manifest.schema.json with strict Anthropic input_schema and nullable broker fields"
+subtitle: "Repair extract_shipment_manifest.schema.json with Anthropic input_schema and nullable broker fields"
 config_format: json
 task_statement_ids:
   - "4.3"
@@ -18,11 +18,14 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  The starter schema for Helios Freight Logistics has four intentional bugs: camelCase
-  `inputSchema` instead of `input_schema`, missing `items` on `line_items`, an undeclared
-  `port_of_entry` in `required`, and non-nullable `customs_broker_id` forcing fabricated
-  IDs when domestic freight manifests omit a customs broker. Have the learner repair all
-  issues and verify with validateConfig.
+  The starter schema for Helios Freight Logistics has structural bugs (camelCase
+  `inputSchema` instead of `input_schema`, missing `items` on `line_items`, sparse
+  descriptions, and an undeclared `port_of_entry` in `required`) plus domain-design gaps
+  (non-nullable `customs_broker_id`, missing `"other"` + nullable `incoterm_other_detail`,
+  and missing `additionalProperties: false`). Have the learner clear all errors and
+  warnings with validateConfig (Check my work), then verify the domain-design repairs
+  using Reference diff or the Tutor, since validateConfig checks general JSON Schema rules
+  rather than Helios-specific fields.
 tabs:
   - id: shipment_manifest_schema
     label: "extract_shipment_manifest.schema.json"

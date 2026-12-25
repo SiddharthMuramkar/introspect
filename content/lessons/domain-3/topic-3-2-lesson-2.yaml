@@ -71,7 +71,7 @@ teaching_beats:
 
         Right now it has four classic flaws: a remote `@https://...` link (only local files work), conflicting "always use `pnpm test`" and "never use `pnpm test`" lines, vague advice to "follow best practices", and an unsafe line telling Claude to skip tests when the runner is slow. Replace them with clear test commands and local `@docs/` imports so startup guidance stays trustworthy.
       try_it: "Click Check my work first, then edit CLAUDE.md to replace the @https:// link with a local @docs/ import, resolve the conflicting pnpm test lines, and remove the vague and skip-tests bullets."
-      opener: "Click Check my work on the left to inspect Meridian Ledger's setup. How many errors show up in `CLAUDE.md` alone?"
+      opener: "Click Check my work in this step to inspect Meridian Ledger's setup. How many errors and warnings show up in `CLAUDE.md` alone?"
       starters:
         - "Why does @https:// fail here?"
         - "What belongs in CLAUDE.md vs docs?"
@@ -80,9 +80,10 @@ teaching_beats:
   - beat_id: beat_2_extract_path_rules
     title: "Scope Database & Ledger Rules via .claude/rules/"
     target_concept: >
-      Move SQL migration and double-entry ledger invariants into .claude/rules/ledger-migrations.md
-      with a valid YAML `paths:` array targeting only `db/migrations/**/*.sql` and
-      `services/ledger/src/**/*.ts`, removing broken `globs:` keys and malformed globs.
+      Fix the broken `paths:` glob (`"/db/migrations/[unclosed/*.sql"`) in
+      `.claude/rules/ledger-migrations.md` by replacing it with a valid quoted YAML `paths:` list
+      targeting both `db/migrations/**/*.sql` and `services/ledger/src/**/*.ts`, avoiding ignored
+      `globs:` keys or overly broad `**/*` patterns.
     exam_traps:
       - "Using `globs:` or `paths: [\"**/*\"]`, causing migration rules to fire even during docs or UI edits"
     check_goal: "Learner fixes frontmatter syntax and glob precision in Tab 2 with zero errors or warnings."
@@ -97,7 +98,7 @@ teaching_beats:
 
         A common mistake is writing `paths: ["**/*"]`, which loads migration rules on every unrelated edit.
       try_it: "Switch to the .claude/rules/ledger-migrations.md tab, replace paths: with a YAML list matching db/migrations/**/*.sql and services/ledger/src/**/*.ts, and click Check my work."
-      opener: "Open the `.claude/rules/ledger-migrations.md` tab on the left. Why does `[unclosed/` break matching, and which two patterns should the YAML `paths:` list include?"
+      opener: "Open the `.claude/rules/ledger-migrations.md` tab in this step. Why does `[unclosed/` break matching, and which two patterns should the YAML `paths:` list include?"
       starters:
         - "Why use a YAML list under paths:?"
         - "What does an unclosed [ bracket do?"
@@ -106,9 +107,10 @@ teaching_beats:
   - beat_id: beat_3_enforce_settings_and_hooks
     title: "Lock Down Tool Boundaries in .claude/settings.json"
     target_concept: >
-      Replace dangerous `Bash(*)` and `bypassPermissions` settings with least-privilege `allow`,
-      explicit `ask` and `deny` rules (ensuring zero allow/deny overlap and no hardcoded secrets),
-      and attach a deterministic `PreToolUse` command hook on `Edit|Write` for immutable ledger schemas.
+      Replace dangerous `Bash(*)` in `.claude/settings.json` with least-privilege `allow` rules
+      (using trailing ` *` spacing such as `Bash(git diff *)`), explicit `ask` and `deny` rules,
+      and repair the unknown `PreToolRun` hook event and empty `command` into a valid `PreToolUse`
+      command hook on `Edit|Write` for immutable ledger schemas.
     exam_traps:
       - "Leaving `Bash(*)` enabled alongside a CLAUDE.md warning not to run destructive shell scripts"
     check_goal: "Learner passes deterministic validateConfig checks across all three workspace tabs simultaneously."
@@ -123,7 +125,7 @@ teaching_beats:
 
         A common mistake is leaving `Bash(*)` enabled while relying on `CLAUDE.md` warnings.
       try_it: "Switch to the .claude/settings.json tab, replace Bash(*) with narrow commands plus ask and deny rules, rename PreToolRun to PreToolUse with a real script command, and click Check my work until all three tabs pass."
-      opener: "Switch to `.claude/settings.json` on the left. Why won't the hook under `PreToolRun` ever protect your migration files?"
+      opener: "Switch to `.claude/settings.json` in this step. Why won't the hook under `PreToolRun` ever protect your migration files?"
       starters:
         - "Which hook event runs before Edit and Write?"
         - "What should go in allow vs ask vs deny?"
@@ -133,8 +135,9 @@ teaching_beats:
     title: "Complete the Workspace with a Forked SKILL.md Audit"
     target_concept: >
       Pair lean memory, conditional path rules, and enforced settings with a project
-      `.claude/skills/ledger-audit/SKILL.md` using `context: fork` and read-only `allowed-tools`
-      so heavy cross-repo compliance audits never pollute the active implementation thread.
+      `.claude/skills/ledger-audit/SKILL.md` using `context: fork` with read-only `allowed-tools`
+      pre-approval (`Read, Grep, Glob`) paired with `disallowed-tools` (or `agent: Explore`) to
+      block write/edit tools so heavy cross-repo compliance audits never pollute the active thread.
     exam_traps:
       - "Putting an interactive on-demand compliance audit playbook into `.claude/rules/` instead of a forked SKILL.md"
     check_goal: "Learner selects the right responsibility split across CLAUDE.md, .claude/rules/, settings.json, and SKILL.md."
@@ -152,8 +155,8 @@ teaching_beats:
 
         A common mistake is putting an on-demand 50-file audit into `.claude/rules/` or relying on `CLAUDE.md` to block `.env.production` reads.
       try_it: "Read the four Meridian Ledger artifacts below and pick the mapping that assigns each one to its right file, then click Check answer."
-      opener: "Now that all four pieces fit together, look at the four Meridian Ledger needs on the left. Which one needs `context: fork` instead of `.claude/rules/`?"
+      opener: "Now that all four pieces fit together, look at the four Meridian Ledger needs in this step. When does Claude need each one?"
       starters:
-        - "Why not put the audit in .claude/rules/?"
+        - "When does a path-scoped rule load?"
         - "How do all four files work together?"
         - "Which file enforces hard security bans?"

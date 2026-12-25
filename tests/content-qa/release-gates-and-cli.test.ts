@@ -3,16 +3,19 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { Pool } from 'pg';
+import { Pool, Client } from 'pg';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { closeDbPools } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { computeItemContentSha256, computeLessonBundleSha256 } from '@/lib/content/hash';
 import {
+  ReleaseConflictError,
   ReleaseGateError,
   activateRelease,
   publishRelease,
   runContentCli,
+  runContentCliDetailed,
 } from '@/lib/content/release-cli';
 import { evaluateReleaseGates } from '@/lib/content/qa/release-gates';
 import { loadContentRelease } from '@/lib/content/loader';
@@ -26,6 +29,7 @@ import {
 } from '@/lib/pinecone/corpus-manifest';
 import {
   getListedDocumentSlugs,
+  type PineconeSearchTransport,
   type RetrievedChunk,
   type SourceRef,
 } from '@/lib/pinecone/client';
@@ -460,7 +464,8 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
           | 'section_17_scope'
           | 'blind_solve_disagreement'
           | 'equivalent_refresh',
-        rationale: string
+        rationale: string,
+        extra?: Record<string, unknown>
       ) => {
         const entry = ledger.approvals.find(
           (a) => a.target_type === 'item' && a.target_id === targetId
@@ -471,11 +476,19 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
           adjudicated_at: ts,
           resolution: 'confirmed',
           rationale,
+          ...(extra ?? {}),
         });
       };
 
-      addAdj('item_mk1_s1_02_v1', 'near_duplicate', 'Confirmed distinct engineering nuance.');
-      addAdj('item_mk1_s1_03_v1', 'section_17_scope', 'Confirmed explicit §17 boundary contrast.');
+      addAdj('item_mk1_s1_02_v1', 'near_duplicate', 'Confirmed distinct engineering nuance.', {
+        related_target_id: 'item_mk1_s1_01_v1',
+      });
+      addAdj('item_mk1_s1_03_v1', 'section_17_scope', 'Confirmed explicit §17 boundary contrast.', {
+        rule_id: 'sec17_third_party_cloud_providers',
+      });
+      addAdj('item_mk1_s1_03_v1', 'section_17_scope', 'Confirmed syllabus §17 boundary contrast.', {
+        rule_id: 'sec17_third_party_clouds',
+      });
       addAdj('item_mk1_s1_04_v1', 'blind_solve_disagreement', 'Reviewed stem ambiguity and confirmed key.');
       addAdj('item_tt_1_1_end_01_v1', 'equivalent_refresh', 'Confirmed skill-equivalent wording refresh.');
       await fs.writeFile(appPath, stringifyYaml(ledger), 'utf8');
@@ -1225,6 +1238,892 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       expect(cliAct.active.contentReleaseId).toBe('rel-full-cli');
     } finally {
       await cliDb.drop();
+    }
+  });
+
+  it('content-publish-perf-F1, F3, F4: batches publishRelease <= 30 queries, collapses activateRelease <= 12 queries + 1 pool, and deduplicates Gate 3 fetchCoreLessonSources calls', async () => {
+    const perfDb = await createIsolatedTestDatabase('perf_f1_f3_f4');
+    const perfClone = await cloneFullFixture(full);
+    try {
+      await runMigrations({ connectionString: perfDb.connectionString });
+
+      // Inject ragged secondary_task_statement_ids ([], ['1.2'], ['1.2', '1.3']),
+      // duplicate source_refs (verifying 1-based display_order gaps), supersedes.notes,
+      // explicit slot_id: null vs omitted slot_id, and omitted distractor_flaw_type!
+      const ttPath = path.join(perfClone.dir, 'topic-tests/tt-1-1-end.yaml');
+      const ttDoc = parseYaml(await fs.readFile(ttPath, 'utf8')) as {
+        items: Array<Record<string, unknown>>;
+      };
+      ttDoc.items[0].secondary_task_statement_ids = [];
+      ttDoc.items[1].secondary_task_statement_ids = ['1.2'];
+      ttDoc.items[2].secondary_task_statement_ids = ['1.2', '1.3'];
+      ttDoc.items[0].supersedes = {
+        item_id: 'item_tt_1_1_end_01_v0',
+        reason: 'objective_changed',
+        notes: 'Preserved supersedes notes across DB round-trip.',
+      };
+      // Remove distractor_flaw_type on correct option of item 0 (omitted vs explicit null)
+      const opts0 = ttDoc.items[0].options as Array<Record<string, unknown>>;
+      const key0 = (ttDoc.items[0].answer_key as { correct_option_id: string }).correct_option_id;
+      for (const opt of opts0) {
+        if (opt.option_id === key0) delete opt.distractor_flaw_type;
+      }
+      await fs.writeFile(ttPath, stringifyYaml(ttDoc), 'utf8');
+
+      // Add duplicate source_refs on lesson 1: [A, A, B] -> must keep A at display_order=1 and B at display_order=3!
+      const l1Path = path.join(perfClone.dir, 'lessons/topic-1-1-lesson-1.yaml');
+      const l1Doc = parseYaml(await fs.readFile(l1Path, 'utf8')) as {
+        core_source_refs: Array<{ ref_type: string; ref_value: string; scope_constraint: string }>;
+      };
+      const firstRef = l1Doc.core_source_refs[0];
+      const secondRef =
+        firstRef.ref_value === 'claude-code/mcp#project-scope'
+          ? { ref_type: 'section_key', ref_value: 'agent-sdk/hooks#outputs', scope_constraint: 'standard' }
+          : { ref_type: 'section_key', ref_value: 'claude-code/mcp#project-scope', scope_constraint: 'standard' };
+      l1Doc.core_source_refs = [firstRef, { ...firstRef }, secondRef];
+      await fs.writeFile(l1Path, stringifyYaml(l1Doc), 'utf8');
+
+      // Recompute approval hashes for mutated lesson & topic test items
+      const loadedPre = await loadContentRelease({ dir: perfClone.dir, requireApprovals: false });
+      const appPath = path.join(perfClone.dir, 'approvals.yaml');
+      const ledger = parseYaml(await fs.readFile(appPath, 'utf8')) as {
+        schema_version: 1;
+        approvals: Array<Record<string, unknown>>;
+      };
+      for (const app of ledger.approvals) {
+        if (app.target_type === 'item') {
+          const fresh = loadedPre.itemHashes.get(String(app.target_id));
+          if (fresh) app.content_sha256 = fresh;
+        } else if (app.target_type === 'lesson' && app.target_id === 'topic-1-1-lesson-1') {
+          const lb = loadedPre.lessons.find((l) => l.lesson.lesson_id === 'topic-1-1-lesson-1')!;
+          app.content_sha256 = lb.contentSha256;
+        }
+      }
+      await fs.writeFile(appPath, stringifyYaml(ledger), 'utf8');
+
+      // Count fetchCoreLessonSources calls in Gate 3 (F3: strictly Math.ceil(uniqueRefs / 40), zero duplicate during runRetrievalEval)
+      const fetchCallSizes: number[] = [];
+      const spiedAdapter: PineconeTestAdapter = {
+        searchDocs: full.pineconeAdapter.searchDocs,
+        async fetchCoreLessonSources(refs, opts) {
+          fetchCallSizes.push(refs.length);
+          return full.pineconeAdapter.fetchCoreLessonSources(refs, opts);
+        },
+      };
+
+      // Spy on pg Client.prototype.query to count exact DB round-trips during publishRelease
+      const querySpy = vi.spyOn(Client.prototype, 'query');
+      let publishQueryCount = 0;
+      try {
+        querySpy.mockClear();
+        const pub = await publishRelease({
+          dir: perfClone.dir,
+          releaseId: 'rel-perf-v1',
+          namespace: full.namespace,
+          databaseUrl: perfDb.connectionString,
+          releaseProfile: 'full_course',
+          pineconeAdapter: spiedAdapter,
+        });
+        publishQueryCount = querySpy.mock.calls.length;
+        expect(pub.ok).toBe(true);
+        expect(pub.counts.items).toBe(402);
+      } finally {
+        querySpy.mockRestore();
+      }
+
+      // F1: <= 30 queries for full 402-item / 152-asset course (vs 3,799 previously!)
+      expect(publishQueryCount).toBeLessThanOrEqual(30);
+      // F3: Gate 3 fetched refs ONLY once (no duplicate fetch during runRetrievalEval!)
+      expect(fetchCallSizes.length).toBe(1);
+
+      // Verify ragged secondary_task_statement_ids, supersedes_notes, and source_refs display_order gaps in DB
+      const checkPool = new Pool({ connectionString: perfDb.connectionString });
+      try {
+        const itemsCheck = await checkPool.query<{
+          item_id: string;
+          secondary_task_statement_ids: string[];
+          supersedes_notes: string | null;
+        }>(
+          `SELECT item_id, secondary_task_statement_ids, supersedes_notes
+             FROM items
+            WHERE content_release_id = 'rel-perf-v1'
+              AND item_id IN ('item_tt_1_1_end_01_v1', 'item_tt_1_1_end_02_v1', 'item_tt_1_1_end_03_v1')
+            ORDER BY item_id ASC`
+        );
+        expect(itemsCheck.rows).toEqual([
+          {
+            item_id: 'item_tt_1_1_end_01_v1',
+            secondary_task_statement_ids: [],
+            supersedes_notes: 'Preserved supersedes notes across DB round-trip.',
+          },
+          {
+            item_id: 'item_tt_1_1_end_02_v1',
+            secondary_task_statement_ids: ['1.2'],
+            supersedes_notes: null,
+          },
+          {
+            item_id: 'item_tt_1_1_end_03_v1',
+            secondary_task_statement_ids: ['1.2', '1.3'],
+            supersedes_notes: null,
+          },
+        ]);
+
+        const refOrderCheck = await checkPool.query<{
+          ref_value: string;
+          display_order: number;
+        }>(
+          `SELECT ref_value, display_order
+             FROM source_refs
+            WHERE content_release_id = 'rel-perf-v1'
+              AND owner_type = 'lesson'
+              AND owner_id = 'topic-1-1-lesson-1'
+            ORDER BY display_order ASC`
+        );
+        expect(refOrderCheck.rows.map((r) => r.display_order)).toEqual([1, 3]);
+      } finally {
+        await checkPool.end();
+      }
+
+      // F4: activateRelease executes <= 12 total DB queries and reuses a single unpooled Pool
+      fetchCallSizes.length = 0;
+      const actQuerySpy = vi.spyOn(Client.prototype, 'query');
+      const poolEndSpy = vi.spyOn(Pool.prototype, 'end');
+      let activateQueryCount = 0;
+      let poolsClosed = 0;
+      try {
+        actQuerySpy.mockClear();
+        poolEndSpy.mockClear();
+        const act = await activateRelease({
+          releaseId: 'rel-perf-v1',
+          namespace: full.namespace,
+          databaseUrl: perfDb.connectionString,
+          releaseProfile: 'full_course',
+          pineconeAdapter: spiedAdapter,
+        });
+        activateQueryCount = actQuerySpy.mock.calls.length;
+        poolsClosed = poolEndSpy.mock.calls.length;
+        expect(act.ok).toBe(true);
+      } finally {
+        actQuerySpy.mockRestore();
+        poolEndSpy.mockRestore();
+      }
+
+      expect(activateQueryCount).toBeLessThanOrEqual(12);
+      expect(poolsClosed).toBe(1);
+      expect(fetchCallSizes.length).toBe(1);
+    } finally {
+      await perfClone.cleanup();
+      await perfDb.drop();
+    }
+  });
+
+  it('content-cli-qa-gates-F1: detects DB tampering on items, item_options, item_keys, supersedes_notes, manifest_hash, and missing item_keys in BOTH full_course and fixture_slice', async () => {
+    const f1Db = await createIsolatedTestDatabase('f1_item_tamper');
+    const f1Pool = new Pool({ connectionString: f1Db.connectionString });
+    try {
+      await runMigrations({ connectionString: f1Db.connectionString });
+      await publishRelease({
+        dir: MILESTONE_1_DIR,
+        releaseId: 'rel-f1-slice',
+        namespace: 'ns-f1-slice',
+        databaseUrl: f1Db.connectionString,
+        releaseProfile: 'fixture_slice',
+      });
+
+      // Baseline clean activation succeeds
+      const cleanAct = await activateRelease({
+        releaseId: 'rel-f1-slice',
+        namespace: 'ns-f1-slice',
+        databaseUrl: f1Db.connectionString,
+        releaseProfile: 'fixture_slice',
+      });
+      expect(cleanAct.ok).toBe(true);
+
+      // 1. Tamper items.stem_markdown without updating items.content_sha256 or content_approvals -> MUST fail Gate 2!
+      const origStem = (
+        await f1Pool.query<{ stem_markdown: string }>(
+          `SELECT stem_markdown FROM items WHERE content_release_id = 'rel-f1-slice' AND item_id = 'item_tt_d1_t3_01_v1'`
+        )
+      ).rows[0].stem_markdown;
+      await f1Pool.query(
+        `UPDATE items SET stem_markdown = $1 WHERE content_release_id = 'rel-f1-slice' AND item_id = 'item_tt_d1_t3_01_v1'`,
+        [`${origStem} (TAMPERED)`]
+      );
+      await expect(
+        activateRelease({
+          releaseId: 'rel-f1-slice',
+          namespace: 'ns-f1-slice',
+          databaseUrl: f1Db.connectionString,
+          releaseProfile: 'fixture_slice',
+        })
+      ).rejects.toThrow(/GATE2_APPROVAL_HASH_MISMATCH|GATE2_RELEASE_MANIFEST_HASH_MISMATCH/);
+
+      // Restore stem_markdown
+      await f1Pool.query(
+        `UPDATE items SET stem_markdown = $1 WHERE content_release_id = 'rel-f1-slice' AND item_id = 'item_tt_d1_t3_01_v1'`,
+        [origStem]
+      );
+
+      // 2. Tamper item_keys.explanation_summary directly in Postgres -> MUST fail Gate 2!
+      const origExp = (
+        await f1Pool.query<{ explanation_summary: string }>(
+          `SELECT explanation_summary FROM item_keys WHERE content_release_id = 'rel-f1-slice' AND item_id = 'item_tt_d1_t3_01_v1'`
+        )
+      ).rows[0].explanation_summary;
+      await f1Pool.query(
+        `UPDATE item_keys SET explanation_summary = 'Tampered key explanation' WHERE content_release_id = 'rel-f1-slice' AND item_id = 'item_tt_d1_t3_01_v1'`
+      );
+      await expect(
+        activateRelease({
+          releaseId: 'rel-f1-slice',
+          namespace: 'ns-f1-slice',
+          databaseUrl: f1Db.connectionString,
+          releaseProfile: 'fixture_slice',
+        })
+      ).rejects.toThrow(/GATE2_APPROVAL_HASH_MISMATCH/);
+      await f1Pool.query(
+        `UPDATE item_keys SET explanation_summary = $1 WHERE content_release_id = 'rel-f1-slice' AND item_id = 'item_tt_d1_t3_01_v1'`,
+        [origExp]
+      );
+
+      // 3. Tamper content_releases.manifest_hash directly in Postgres -> MUST fail Gate 2!
+      const origManifestHash = (
+        await f1Pool.query<{ manifest_hash: string }>(
+          `SELECT manifest_hash FROM content_releases WHERE id = 'rel-f1-slice'`
+        )
+      ).rows[0].manifest_hash;
+      await f1Pool.query(
+        `UPDATE content_releases SET manifest_hash = $1 WHERE id = 'rel-f1-slice'`,
+        ['f'.repeat(64)]
+      );
+      await expect(
+        activateRelease({
+          releaseId: 'rel-f1-slice',
+          namespace: 'ns-f1-slice',
+          databaseUrl: f1Db.connectionString,
+          releaseProfile: 'fixture_slice',
+        })
+      ).rejects.toThrow(/GATE2_RELEASE_MANIFEST_HASH_MISMATCH/);
+      await f1Pool.query(
+        `UPDATE content_releases SET manifest_hash = $1 WHERE id = 'rel-f1-slice'`,
+        [origManifestHash]
+      );
+
+      // 4. Delete item_keys row in fixture_slice mode -> MUST fail Gate 2 (never fabricate passing dummy key!)
+      await f1Pool.query(
+        `DELETE FROM item_keys WHERE content_release_id = 'rel-f1-slice' AND item_id = 'item_tt_d1_t3_01_v1'`
+      );
+      await expect(
+        activateRelease({
+          releaseId: 'rel-f1-slice',
+          namespace: 'ns-f1-slice',
+          databaseUrl: f1Db.connectionString,
+          releaseProfile: 'fixture_slice',
+        })
+      ).rejects.toThrow(/GATE2_MISSING_ITEM_KEY|item_keys/i);
+    } finally {
+      await f1Pool.end();
+      await f1Db.drop();
+    }
+  });
+
+  it('content-cli-qa-gates-F2, F3, F10, F14: enforces blind-solve SHA binding, adjudication scoping, replay qa_metadata upgrade, and Gate 1 per-topic invariants', async () => {
+    // 1. F2: stale blind_solve_reviews[].content_sha256 fails Gate 2, and editing blind_solve_reviews causes ReleaseConflictError on replay
+    const f2Dir = await cloneFullFixture(full);
+    const f2Db = await createIsolatedTestDatabase('f2_f10_gates');
+    try {
+      await runMigrations({ connectionString: f2Db.connectionString });
+
+      const appPath = path.join(f2Dir.dir, 'approvals.yaml');
+      const ledger = parseYaml(await fs.readFile(appPath, 'utf8')) as {
+        schema_version: 1;
+        approvals: Array<Record<string, unknown>>;
+        blind_solve_reviews?: Array<Record<string, unknown>>;
+      };
+      const targetItem = 'item_mk1_s1_01_v1';
+      const targetApproval = ledger.approvals.find(
+        (a) => a.target_type === 'item' && a.target_id === targetItem
+      )!;
+      const correctOpt = String(targetApproval.blind_solve_selected_option_id);
+      delete targetApproval.blind_solve_status;
+      delete targetApproval.blind_solve_selected_option_id;
+      ledger.blind_solve_reviews = [
+        {
+          item_id: targetItem,
+          content_sha256: '0'.repeat(64), // stale SHA!
+          reviewer: 'blind-solver@introspect.test',
+          solved_at: '2026-12-23T12:00:00Z',
+          selected_option_id: correctOpt,
+          blind_solve_status: 'agreed',
+        },
+      ];
+      await fs.writeFile(appPath, stringifyYaml(ledger), 'utf8');
+
+      const loadedStale = await loadContentRelease({ dir: f2Dir.dir, requireApprovals: false });
+      const staleGate = await evaluateReleaseGates({
+        loaded: loadedStale,
+        namespace: full.namespace,
+        releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
+        pineconeAdapter: full.pineconeAdapter,
+      });
+      expect(staleGate.ok).toBe(false);
+      expect(
+        staleGate.blockers.some(
+          (b) => b.code === 'GATE2_STALE_BLIND_SOLVE_REVIEW' && b.targetId === targetItem
+        )
+      ).toBe(true);
+
+      // Fix content_sha256 to match -> passes!
+      ledger.blind_solve_reviews[0].content_sha256 = loadedStale.itemHashes.get(targetItem)!;
+      await fs.writeFile(appPath, stringifyYaml(ledger), 'utf8');
+      await publishRelease({
+        dir: f2Dir.dir,
+        releaseId: 'rel-f2-blind',
+        namespace: full.namespace,
+        databaseUrl: f2Db.connectionString,
+        releaseProfile: 'full_course',
+        pineconeAdapter: full.pineconeAdapter,
+      });
+
+      // Editing blind_solve_reviews under same releaseId MUST throw ReleaseConflictError (not silent replay)!
+      ledger.blind_solve_reviews[0].notes = 'Edited blind-solve audit note';
+      await fs.writeFile(appPath, stringifyYaml(ledger), 'utf8');
+      await expect(
+        publishRelease({
+          dir: f2Dir.dir,
+          releaseId: 'rel-f2-blind',
+          namespace: full.namespace,
+          databaseUrl: f2Db.connectionString,
+          releaseProfile: 'full_course',
+          pineconeAdapter: full.pineconeAdapter,
+        })
+      ).rejects.toThrow(ReleaseConflictError);
+
+      // 2. F10: fixture_slice publish (0 fingerprints) -> full_course replay with 12 fingerprints upgrades qa_metadata binding so activateRelease PASSES!
+      await publishRelease({
+        dir: full.dir,
+        releaseId: 'rel-f10-upgrade',
+        namespace: full.namespace,
+        databaseUrl: f2Db.connectionString,
+        releaseProfile: 'fixture_slice',
+        sampleFingerprints: [],
+        pineconeAdapter: full.pineconeAdapter,
+      });
+      const upgraded = await publishRelease({
+        dir: full.dir,
+        releaseId: 'rel-f10-upgrade',
+        namespace: full.namespace,
+        databaseUrl: f2Db.connectionString,
+        releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
+        pineconeAdapter: full.pineconeAdapter,
+      });
+      expect(upgraded.idempotentReplay).toBe(true);
+
+      const actUpgraded = await activateRelease({
+        releaseId: 'rel-f10-upgrade',
+        namespace: full.namespace,
+        databaseUrl: f2Db.connectionString,
+        releaseProfile: 'full_course',
+        pineconeAdapter: full.pineconeAdapter,
+      });
+      expect(actUpgraded.ok).toBe(true);
+
+      // Re-publishing same releaseId with a DIFFERENT 12-fingerprint binding throws ReleaseConflictError!
+      const altFps = full.sampleFingerprints.map((fp, idx) => ({
+        ...fp,
+        sample_id: `alt_eg_v1_2_${idx + 1}`,
+      }));
+      await expect(
+        publishRelease({
+          dir: full.dir,
+          releaseId: 'rel-f10-upgrade',
+          namespace: full.namespace,
+          databaseUrl: f2Db.connectionString,
+          releaseProfile: 'full_course',
+          sampleFingerprints: altFps,
+          pineconeAdapter: full.pineconeAdapter,
+        })
+      ).rejects.toThrow(ReleaseConflictError);
+    } finally {
+      await f2Dir.cleanup();
+      await f2Db.drop();
+    }
+
+    // 3. F3: near_duplicate adjudication for (A, B) MUST NOT waive (A, C); section_17_scope requires matching rule_id
+    const f3Dir = await cloneFullFixture(full);
+    try {
+      const s1Path = path.join(f3Dir.dir, 'mock-exams/mock-exam-1/scenarios/s1.yaml');
+      const s1 = parseYaml(await fs.readFile(s1Path, 'utf8')) as {
+        items: Array<Record<string, unknown>>;
+      };
+      // Make item 1, item 2, and item 3 near-duplicates of each other
+      const baseStem = String(s1.items[0].stem_markdown);
+      s1.items[1].stem_markdown = `${baseStem} variant one`;
+      s1.items[2].stem_markdown = `${baseStem} variant two`;
+      await fs.writeFile(s1Path, stringifyYaml(s1), 'utf8');
+
+      const loadedPre = await loadContentRelease({ dir: f3Dir.dir, requireApprovals: false });
+      const appPath = path.join(f3Dir.dir, 'approvals.yaml');
+      const ledger = parseYaml(await fs.readFile(appPath, 'utf8')) as {
+        schema_version: 1;
+        approvals: Array<Record<string, unknown>>;
+      };
+      for (const app of ledger.approvals) {
+        if (app.target_type === 'item') {
+          const fresh = loadedPre.itemHashes.get(String(app.target_id));
+          if (fresh) app.content_sha256 = fresh;
+        }
+      }
+      // Adjudicate ONLY (item 1, item 2) via related_target_id — MUST NOT waive (item 1, item 3) or (item 2, item 3)!
+      const appItem1 = ledger.approvals.find(
+        (a) => a.target_type === 'item' && a.target_id === 'item_mk1_s1_01_v1'
+      )!;
+      (appItem1.adjudications as Array<Record<string, unknown>>).push({
+        category: 'near_duplicate',
+        reviewer: 'lead@introspect.test',
+        adjudicated_at: '2026-12-23T12:15:00Z',
+        resolution: 'kept_distinct',
+        rationale: 'Distinct nuance from item 2.',
+        related_target_id: 'item_mk1_s1_02_v1',
+      });
+      await fs.writeFile(appPath, stringifyYaml(ledger), 'utf8');
+
+      const loadedF3 = await loadContentRelease({ dir: f3Dir.dir, requireApprovals: false });
+      const f3Report = await evaluateReleaseGates({
+        loaded: loadedF3,
+        namespace: full.namespace,
+        releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
+        pineconeAdapter: full.pineconeAdapter,
+      });
+      expect(f3Report.ok).toBe(false);
+      expect(
+        f3Report.blockers.some((b) => b.code === 'GATE2_MISSING_NEAR_DUPLICATE_ADJUDICATION')
+      ).toBe(true);
+    } finally {
+      await f3Dir.cleanup();
+    }
+
+    // 4. F14: Gate 1 catches Topic with 0 Lessons, 0 end_of_topic Topic Tests, and unexpected mid_topic Topic Test
+    const loadedBase = await loadContentRelease({ dir: full.dir, requireApprovals: false });
+    const mutatedF14 = structuredClone(loadedBase);
+    // Move both lessons of topic-5-3 onto topic-5-2 (total lessons still 38, but topic-5-3 has 0 lessons!)
+    for (const lb of mutatedF14.lessons) {
+      if (lb.lesson.topic_id === 'topic-5-3') {
+        lb.lesson.topic_id = 'topic-5-2';
+      }
+    }
+    // Change tt-5-3-end to mid_topic on topic-5-2 (total topicTests still 22, but topic-5-3 lacks end_of_topic AND topic-5-2 has unexpected mid_topic!)
+    const tt53 = mutatedF14.topicTests.find((t) => t.topic_id === 'topic-5-3')!;
+    tt53.topic_id = 'topic-5-2';
+    tt53.form_role = 'mid_topic';
+
+    const f14Report = await evaluateReleaseGates({
+      loaded: mutatedF14,
+      namespace: full.namespace,
+      releaseProfile: 'full_course',
+      sampleFingerprints: full.sampleFingerprints,
+      pineconeAdapter: full.pineconeAdapter,
+    });
+    const f14Codes = new Set(f14Report.blockers.map((b) => b.code));
+    expect(f14Codes.has('GATE1_TOPIC_MISSING_LESSON')).toBe(true);
+    expect(f14Codes.has('GATE1_TOPIC_MISSING_END_TEST')).toBe(true);
+    expect(f14Codes.has('GATE1_UNEXPECTED_MID_TOPIC_TEST')).toBe(true);
+  });
+
+  it('content-cli-qa-gates-F8: supports --safe-aggregate-only=true, auto-enables safe-aggregate with --private-dir on publish/activate, writes --out-json/--out-md on ReleaseGateError, and honors --markdown', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-f8-cli-'));
+    const outJson = path.join(tmpDir, 'gate-fail.json');
+    const outMd = path.join(tmpDir, 'gate-fail.md');
+    try {
+      // 1. Subprocess with --safe-aggregate-only=true on failing publish -> prints safe-aggregate JSON (NOT raw stderr!)
+      const subEnv: NodeJS.ProcessEnv = {
+        ...process.env,
+        PINECONE_API_KEY: '',
+        PINECONE_INDEX_HOST: '',
+        DATABASE_URL: '',
+        DATABASE_URL_UNPOOLED: '',
+      };
+      delete subEnv.VITEST;
+      delete subEnv.VITEST_POOL_ID;
+      delete subEnv.VITEST_WORKER_ID;
+      let exitCode: number | undefined;
+      let stdout = '';
+      let stderr = '';
+      try {
+        await execFileAsync(
+          'pnpm',
+          [
+            'exec',
+            'tsx',
+            'scripts/content-cli.ts',
+            'publish',
+            '--public-dir',
+            MILESTONE_1_DIR,
+            '--release-id',
+            'rel-f8-eq',
+            '--namespace',
+            'ns-f8-eq',
+            '--safe-aggregate-only=true',
+            '--out-json',
+            outJson,
+            '--out-md',
+            outMd,
+          ],
+          { cwd: process.cwd(), env: subEnv }
+        );
+      } catch (err) {
+        const e = err as { code?: number; stdout?: string; stderr?: string };
+        exitCode = e.code;
+        stdout = e.stdout ?? '';
+        stderr = e.stderr ?? '';
+      }
+      expect(exitCode).toBe(1);
+      expect(stderr).not.toContain('Release gates failed');
+      const parsedOut = JSON.parse(stdout.trim());
+      expect(parsedOut.mode).toBe('safe_aggregate_only');
+      expect(parsedOut.ok).toBe(false);
+      expect(parsedOut.gates).toBeDefined();
+      expect(JSON.parse(await fs.readFile(outJson, 'utf8')).mode).toBe('safe_aggregate_only');
+      expect(await fs.readFile(outMd, 'utf8')).toContain('Safe Aggregate');
+
+      // 2. runContentCliDetailed on publish with --markdown & --private-dir catches ReleaseGateError and returns safe-aggregate Markdown
+      const resMd = await runContentCliDetailed(
+        [
+          'publish',
+          '--public-dir',
+          MILESTONE_1_DIR,
+          '--private-dir',
+          MILESTONE_1_DIR,
+          '--release-id',
+          'rel-f8-md',
+          '--namespace',
+          'ns-f8-md',
+          '--release-profile',
+          'full_course',
+          '--markdown',
+        ],
+        { pineconeAdapter: full.pineconeAdapter }
+      );
+      expect(resMd.exitCode).toBe(1);
+      expect(resMd.format).toBe('markdown');
+      expect(resMd.output).toContain('# ');
+      expect(resMd.output).toContain('FAIL');
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('content-publish-perf-F2: Gate 3 non-adapter path disables RU tracking (0 pooled DB queries, 0 pinecone_ru_usage rows, passes even at >= 95% RU cap)', async () => {
+    const ruDb = await createIsolatedTestDatabase('f2_gate3_no_ru');
+    const ruPool = new Pool({ connectionString: ruDb.connectionString });
+    const prevDatabaseUrl = process.env.DATABASE_URL;
+    const prevPineconeKey = process.env.PINECONE_API_KEY;
+    const prevPineconeHost = process.env.PINECONE_INDEX_HOST;
+    try {
+      delete process.env.PINECONE_API_KEY;
+      delete process.env.PINECONE_INDEX_HOST;
+      await runMigrations({ connectionString: ruDb.connectionString });
+      await ruPool.query(
+        `INSERT INTO pinecone_ru_usage (operation, discretionary, ru_units, learner_id)
+         VALUES ('search_docs', true, 19500000, NULL)`
+      );
+      await closeDbPools();
+      process.env.DATABASE_URL = ruDb.connectionString;
+
+      const transport: PineconeSearchTransport = {
+        async search(req) {
+          const semantic = req.scoreBy.find((s) => s.alias === 'semantic');
+          const query = String(semantic?.query ?? '');
+          const res = await full.pineconeAdapter.searchDocs({
+            query,
+            namespace: full.namespace,
+            topK: req.topK,
+          });
+          return {
+            namespace: full.namespace,
+            matches: res.chunks.map((c) => ({
+              _id: c.id,
+              _score: c.score ?? 0.9,
+              chunk_text: c.chunkText,
+              heading_path: c.headingPath,
+              section_key: c.sectionKey,
+              doc_slug: c.docSlug,
+              source_portal: c.sourcePortal,
+              exam_domains: c.examDomains,
+              task_statements: c.taskStatements,
+              product_area: c.productArea,
+              scope_status: c.scopeStatus,
+              symbols: c.symbols,
+              citation_url: c.citationUrl,
+              doc_title: c.docTitle,
+              doc_version: c.docVersion,
+              chunk_index: c.chunkIndex,
+              chunk_count: c.chunkCount,
+              ...(c.pdfPage !== undefined ? { pdf_page: c.pdfPage } : {}),
+            })),
+          };
+        },
+        async fetch(req) {
+          const filter = (req.filter ?? {}) as {
+            section_key?: { $in?: string[] };
+            doc_slug?: { $in?: string[] };
+          };
+          const refs: SourceRef[] = [
+            ...(filter.section_key?.$in ?? []).map((sectionKey) => ({
+              type: 'section' as const,
+              sectionKey,
+            })),
+            ...(filter.doc_slug?.$in ?? []).map((docSlug) => ({
+              type: 'page' as const,
+              docSlug,
+            })),
+          ];
+          const res = await full.pineconeAdapter.fetchCoreLessonSources(refs, {
+            namespace: full.namespace,
+            maxChunks: Number.POSITIVE_INFINITY,
+          });
+          const documents: Record<string, Record<string, unknown>> = {};
+          for (const c of res.chunks) {
+            documents[c.id] = {
+              chunk_text: c.chunkText,
+              heading_path: c.headingPath,
+              section_key: c.sectionKey,
+              doc_slug: c.docSlug,
+              source_portal: c.sourcePortal,
+              exam_domains: c.examDomains,
+              task_statements: c.taskStatements,
+              product_area: c.productArea,
+              scope_status: c.scopeStatus,
+              symbols: c.symbols,
+              citation_url: c.citationUrl,
+              doc_title: c.docTitle,
+              doc_version: c.docVersion,
+              chunk_index: c.chunkIndex,
+              chunk_count: c.chunkCount,
+              ...(c.pdfPage !== undefined ? { pdf_page: c.pdfPage } : {}),
+            };
+          }
+          return { namespace: full.namespace, documents };
+        },
+      };
+
+      const loaded = await loadContentRelease({ dir: full.dir });
+      const report = await evaluateReleaseGates({
+        loaded,
+        namespace: full.namespace,
+        releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
+        pineconeSearchTransport: transport,
+      });
+      expect(report.ok, JSON.stringify(report.blockers)).toBe(true);
+      expect(globalThis.__introspectRuntimePool).toBeUndefined();
+      const countRes = await ruPool.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM pinecone_ru_usage`
+      );
+      expect(Number(countRes.rows[0].count)).toBe(1);
+    } finally {
+      await closeDbPools();
+      if (prevDatabaseUrl !== undefined) process.env.DATABASE_URL = prevDatabaseUrl;
+      else delete process.env.DATABASE_URL;
+      if (prevPineconeKey !== undefined) process.env.PINECONE_API_KEY = prevPineconeKey;
+      else delete process.env.PINECONE_API_KEY;
+      if (prevPineconeHost !== undefined) process.env.PINECONE_INDEX_HOST = prevPineconeHost;
+      else delete process.env.PINECONE_INDEX_HOST;
+      await ruPool.end();
+      await ruDb.drop();
+    }
+  });
+
+  it('pre-0016 release compatibility: activates legacy releases (hash_fidelity_json=NULL, slot_id: null, omitted distractor_flaw_type, Z confirmed_at) while catching real stem/option/key tampering and safely upgrading non-object qa_metadata', async () => {
+    const legacyDb = await createIsolatedTestDatabase('pre_0016_compat');
+    const legacyPool = new Pool({ connectionString: legacyDb.connectionString });
+    const legacyDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-pre0016-'));
+    try {
+      await runMigrations({ connectionString: legacyDb.connectionString });
+      await fs.cp(MILESTONE_1_DIR, legacyDir, { recursive: true });
+
+      // Customize fixture so it exercises ALL narrow pre-0016 representation cases:
+      // - Mock Exam items with explicit `slot_id: null` (already in s1.yaml!)
+      // - Correct option omitting `distractor_flaw_type` (instead of explicit `null`)
+      // - Superseded item with `confirmed_at` ending in `Z` (not `.000Z`)
+      const ttPath = path.join(legacyDir, 'topic-tests/tt-1-3-end.yaml');
+      const ttDoc = parseYaml(await fs.readFile(ttPath, 'utf8')) as {
+        items: Array<{
+          item_id: string;
+          supersedes?: Record<string, unknown>;
+          options: Array<{ option_id: string; distractor_flaw_type?: string | null }>;
+          answer_key: { correct_option_id: string };
+        }>;
+      };
+      const firstTtItem = ttDoc.items[0];
+      const correctOpt = firstTtItem.options.find(
+        (o) => o.option_id === firstTtItem.answer_key.correct_option_id
+      )!;
+      delete correctOpt.distractor_flaw_type;
+      firstTtItem.supersedes = {
+        item_id: 'item_tt_d1_t3_01_v0',
+        reason: 'equivalent_refresh',
+        confirmed_by: 'reviewer@introspect.test',
+        confirmed_at: '2026-12-23T12:00:00Z',
+      };
+      await fs.writeFile(ttPath, stringifyYaml(ttDoc), 'utf8');
+
+      // Recompute approval hash + add equivalent_refresh adjudication for the modified item
+      const loadedPre = await loadContentRelease({ dir: legacyDir, requireApprovals: false });
+      const appPath = path.join(legacyDir, 'approvals.yaml');
+      const ledger = parseYaml(await fs.readFile(appPath, 'utf8')) as {
+        schema_version: 1;
+        approvals: Array<Record<string, unknown>>;
+      };
+      const ttApp = ledger.approvals.find(
+        (a) => a.target_type === 'item' && a.target_id === firstTtItem.item_id
+      )!;
+      ttApp.content_sha256 = loadedPre.itemHashes.get(firstTtItem.item_id)!;
+      ttApp.adjudications = [
+        ...((ttApp.adjudications as Array<Record<string, unknown>>) ?? []),
+        {
+          category: 'equivalent_refresh',
+          reviewer: 'reviewer@introspect.test',
+          adjudicated_at: '2026-12-23T12:00:00Z',
+          resolution: 'confirmed',
+          rationale: 'Equivalent wording refresh preserving task statement psychometric target.',
+        },
+      ];
+      await fs.writeFile(appPath, stringifyYaml(ledger), 'utf8');
+
+      await publishRelease({
+        dir: legacyDir,
+        releaseId: 'rel-pre-0016',
+        namespace: 'ns-pre-0016',
+        databaseUrl: legacyDb.connectionString,
+        releaseProfile: 'fixture_slice',
+      });
+
+      // Simulate a pre-0016 persisted DB release after applying additive migration 0016:
+      // - hash_fidelity_json = NULL, supersedes_notes = NULL
+      // - legacy qa_metadata without canonical_manifest_check_v1 or approval_approved_at_raw
+      await legacyPool.query(
+        `UPDATE items
+            SET hash_fidelity_json = NULL,
+                supersedes_notes = NULL
+          WHERE content_release_id = 'rel-pre-0016'`
+      );
+      await legacyPool.query(
+        `UPDATE content_releases
+            SET manifest_json = jsonb_set(
+                  manifest_json,
+                  '{qa_metadata}',
+                  (manifest_json->'qa_metadata') - 'canonical_manifest_check_v1' - 'approval_approved_at_raw',
+                  true
+                )
+          WHERE id = 'rel-pre-0016'`
+      );
+
+      // 1. Clean pre-0016 persisted release MUST activate and pass Gate 2!
+      const actOk = await activateRelease({
+        releaseId: 'rel-pre-0016',
+        namespace: 'ns-pre-0016',
+        databaseUrl: legacyDb.connectionString,
+        releaseProfile: 'fixture_slice',
+      });
+      expect(actOk.ok).toBe(true);
+
+      // 2. Real stem tampering on a pre-0016 Mock Exam item (slot_id: null) MUST fail Gate 2!
+      const mockItemId = 'item_mk1_s1_01_v1';
+      const origStem = (
+        await legacyPool.query<{ stem_markdown: string }>(
+          `SELECT stem_markdown FROM items WHERE content_release_id = 'rel-pre-0016' AND item_id = $1`,
+          [mockItemId]
+        )
+      ).rows[0].stem_markdown;
+      await legacyPool.query(
+        `UPDATE items SET stem_markdown = $1 WHERE content_release_id = 'rel-pre-0016' AND item_id = $2`,
+        [`${origStem} (PRE-0016 TAMPERED STEM)`, mockItemId]
+      );
+      await expect(
+        activateRelease({
+          releaseId: 'rel-pre-0016',
+          namespace: 'ns-pre-0016',
+          databaseUrl: legacyDb.connectionString,
+          releaseProfile: 'fixture_slice',
+        })
+      ).rejects.toThrow(/GATE2_APPROVAL_HASH_MISMATCH/);
+      await legacyPool.query(
+        `UPDATE items SET stem_markdown = $1 WHERE content_release_id = 'rel-pre-0016' AND item_id = $2`,
+        [origStem, mockItemId]
+      );
+
+      // 3. Real option tampering on a pre-0016 item MUST fail Gate 2!
+      const origOpt = (
+        await legacyPool.query<{ option_id: string; text_markdown: string }>(
+          `SELECT option_id, text_markdown
+             FROM item_options
+            WHERE content_release_id = 'rel-pre-0016' AND item_id = $1
+            ORDER BY display_order ASC
+            LIMIT 1`,
+          [firstTtItem.item_id]
+        )
+      ).rows[0];
+      await legacyPool.query(
+        `UPDATE item_options
+            SET text_markdown = $1
+          WHERE content_release_id = 'rel-pre-0016' AND item_id = $2 AND option_id = $3`,
+        [`${origOpt.text_markdown} (TAMPERED OPTION)`, firstTtItem.item_id, origOpt.option_id]
+      );
+      await expect(
+        activateRelease({
+          releaseId: 'rel-pre-0016',
+          namespace: 'ns-pre-0016',
+          databaseUrl: legacyDb.connectionString,
+          releaseProfile: 'fixture_slice',
+        })
+      ).rejects.toThrow(/GATE2_APPROVAL_HASH_MISMATCH/);
+      await legacyPool.query(
+        `UPDATE item_options
+            SET text_markdown = $1
+          WHERE content_release_id = 'rel-pre-0016' AND item_id = $2 AND option_id = $3`,
+        [origOpt.text_markdown, firstTtItem.item_id, origOpt.option_id]
+      );
+
+      // 4. Guard against JSON null manifest_json->'qa_metadata' during idempotent full_course replay!
+      await publishRelease({
+        dir: full.dir,
+        releaseId: 'rel-null-qameta',
+        namespace: full.namespace,
+        databaseUrl: legacyDb.connectionString,
+        releaseProfile: 'fixture_slice',
+        sampleFingerprints: [],
+        pineconeAdapter: full.pineconeAdapter,
+      });
+      await legacyPool.query(
+        `UPDATE content_releases
+            SET manifest_json = jsonb_set(manifest_json, '{qa_metadata}', 'null'::jsonb, true)
+          WHERE id = 'rel-null-qameta'`
+      );
+      const replayRes = await publishRelease({
+        dir: full.dir,
+        releaseId: 'rel-null-qameta',
+        namespace: full.namespace,
+        databaseUrl: legacyDb.connectionString,
+        releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
+        pineconeAdapter: full.pineconeAdapter,
+      });
+      expect(replayRes.idempotentReplay).toBe(true);
+      const qaMetaTypeRes = await legacyPool.query<{ t: string; has_binding: boolean }>(
+        `SELECT jsonb_typeof(manifest_json->'qa_metadata') AS t,
+                (manifest_json->'qa_metadata'->>'sample_fingerprints_binding_sha256') IS NOT NULL AS has_binding
+           FROM content_releases
+          WHERE id = 'rel-null-qameta'`
+      );
+      expect(qaMetaTypeRes.rows[0]).toEqual({ t: 'object', has_binding: true });
+    } finally {
+      await fs.rm(legacyDir, { recursive: true, force: true });
+      await legacyPool.end();
+      await legacyDb.drop();
     }
   });
 });

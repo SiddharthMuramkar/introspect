@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l1_quiz_2
 lesson_id: topic-4-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Stopping Speculative Warnings"
+title: "Quiz 2: Stopping Speculative Compliance Alerts"
 check_id: chk_d4_t1_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_exclusions_false_positives
@@ -11,40 +11,41 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/prompt-engineering-be-clear"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "claude-code/code-review-customize"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce pairing explicit do-not-report exclusions with required verbatim quotes or
-  file:line citations instead of self-rated confidence score thresholds.
+  Reinforce pairing explicit do-not-report exclusions with required verbatim quotes and
+  permission to return zero findings instead of vague conservatism or self-rated risk scores.
 prompt_markdown: >-
-  Your pull-request reviewer keeps posting guesses such as "this helper might get an empty
-  value from another caller" even when nothing in the diff shows that bug. What change cuts
-  those guesses most reliably?
+  An automated policy reviewer audits vendor contracts for data-sharing violations. It
+  repeatedly flags clean contracts with warnings like "an unlisted subcontractor could later
+  access customer records" even when the text never mentions subcontractors. Which prompt
+  change cuts these false alerts most reliably?
 options:
   - option_id: opt_p6v2m9r4
-    label: "Ask Claude for a 0–100 self-rated confidence score and hide any warning scored below 90."
+    label: "Tell Claude to stay conservative and report only high-confidence compliance risks."
   - option_id: opt_w3c8h5k2
-    label: "Instruct Claude to summarize each pull request in two sentences instead of listing line issues."
+    label: "Require Claude to rate each risk from 1 to 10 and drop any warning scored below 9."
   - option_id: opt_n9b4t7q6
-    label: "Add a do-not-report rule for unproven guesses, require a concrete `file:line` citation or exact quote, and allow reporting nothing."
+    label: "Exclude unproven guesses, require a verbatim policy quote for each finding, and allow zero alerts."
   - option_id: opt_f2j7x5z8
-    label: "Disable all correctness alerts in `REVIEW.md` and report only formatting comments."
+    label: "Stop checking data-sharing clauses and flag only missing signature dates in each contract."
 server_only:
   correct_option_ids:
     - opt_n9b4t7q6
   per_option_rationales:
-    opt_p6v2m9r4: "Self-rated confidence scores are uncalibrated on plausible-sounding guesses, so speculative alerts still get through."
-    opt_w3c8h5k2: "Changing the summary length does not stop Claude from speculating about unseen callers."
-    opt_n9b4t7q6: "Excluding unproven speculation, requiring exact `file:line` or quoted proof, and permitting zero findings directly ground every alert in real diff evidence."
-    opt_f2j7x5z8: "Turning off correctness checks throws away real bug detection while keeping the low-value formatting noise."
+    opt_p6v2m9r4: "Vague instructions like 'stay conservative' or 'high-confidence' never define what counts as grounded evidence versus speculation."
+    opt_w3c8h5k2: "Self-rated numeric scores are uncalibrated on plausible-sounding warnings, so unsupported guesses still pass a 9 cutoff."
+    opt_n9b4t7q6: "Excluding unproven speculation, requiring an exact quote from the contract text, and permitting zero alerts directly ground every finding in real evidence."
+    opt_f2j7x5z8: "Abandoning data-sharing checks removes real compliance protection instead of tightening what counts as a valid alert."
   explanation_summary: >
-    Combine explicit do-not-report exclusions with an evidence rule requiring exact quotes or
-    file:line citations and permission to report nothing when no rule triggers.
+    Combine explicit do-not-report exclusions with an evidence rule requiring verbatim quotes from
+    the source text and explicit permission to report zero findings when no rule triggers.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/prompt-engineering-be-clear"
       scope_constraint: standard
-    - ref_type: doc_slug
-      ref_value: "claude-code/code-review-customize"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
       scope_constraint: standard

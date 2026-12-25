@@ -91,8 +91,8 @@ teaching_beats:
         Clear lanes also let the coordinator skip specialists that a simple request does not need.
 
         The common mistake is creating vague overlapping roles—like a "research helper" and an "analysis helper"—or stuffing 28 mixed tools into one giant agent. Overlapping workers repeat the same searches, leave blind spots, and waste effort.
-      try_it: "Read Decision 1 (Coordination Topology) below, choose the best layout for Bramble Cloud's three audit streams, and click Choose."
-      opener: "In the first decision on the left, what breaks down if Bramble Cloud puts all 28 audit tools into one single agent instead of three specialists?"
+      try_it: "Read Decision 1 (Coordination Topology) below, choose the best layout for Bramble Cloud's three audit streams, and click Choose—then move to Step 3 for Decision 2."
+      opener: "Look at Decision 1 of the walkthrough. Bramble Cloud has three audit streams and 28 tools. What should decide how the work is divided?"
       starters:
         - "How do I decide where to draw role lines?"
         - "What happens when two subagents overlap?"
@@ -117,8 +117,8 @@ teaching_beats:
         Keeping each worker's tool list short does two jobs at once: it makes accidental destructive actions impossible, and it helps Claude pick the right tool more accurately.
 
         The common mistake is sharing the entire 25-tool catalog with every subagent "just in case." Extra unrelated tool descriptions confuse tool choice and let a read-only checker trigger dangerous write actions.
-      try_it: "Complete Decision 2 (Tool Scoping & Return Payloads) below, pick the safest tool and return contract, and click Choose."
-      opener: "In the second decision on the left, why shouldn't a read-only audit worker receive `rollback_deploy` or `mutate_db_schema` just in case?"
+      try_it: "Finish Decision 1 first if you skipped it. In Decision 2 (Tool Scoping & Return Payloads) below, pick the safest tool and return contract and click Choose—or, if you already completed it, review your Decision 2 entry in the timeline below."
+      opener: "Look at Decision 2 of the walkthrough. What does an audit worker need to do its job, and what should it send back?"
       starters:
         - "How do too many tools hurt tool choice?"
         - "What tools fit a read-only code reviewer?"

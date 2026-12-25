@@ -23,6 +23,9 @@ core_source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
     scope_constraint: standard
   - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+    scope_constraint: standard
+  - ref_type: section_key
     ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -118,23 +121,23 @@ teaching_beats:
     exam_traps:
       - "Using prompt_only or warn-and-allow enforcement on financial ceilings"
       - "Omitting permissionDecisionReason so the agent loops on malformed refund retries"
-    check_goal: "Learner configures <= $500 deny_and_escalate and solves the concept check."
+    check_goal: "Learner solves the PreToolUse denial concept check explaining why an actionable permissionDecisionReason prevents retries."
     asset_ids:
       - asset_d1_t3_l3_ex1_check
     learner:
       title: "Block over-cap refunds and tell Claude why"
       explain: |
-        Any refund above the $500 cap must be stopped inside a `PreToolUse` hook before `process_refund` executes. Choosing `Deny and escalate` returns `permissionDecision: "deny"` inside `hookSpecificOutput`.
+        Any refund above the $500 cap must be stopped inside a `PreToolUse` hook before `process_refund` executes. In the lab, choosing `Deny and escalate` returns `permissionDecision: "deny"` inside `hookSpecificOutput`.
 
         Always pair `"deny"` with a specific `permissionDecisionReason` naming the $500 cap and telling Claude to call `escalate_to_human`.
 
         The common mistakes are picking `Allow with warning` (which lets the `$680` refund execute and only writes a warning log) or `Prompt only`—both break the `$500` cap—or returning `"deny"` with no reason, which leaves Claude retrying `process_refund` in circles.
       try_it: "Read why the agent kept retrying process_refund below, pick the hook fix that guides clean escalation, and click Check answer."
-      opener: "In the quick check below, `PreToolUse` already returned `permissionDecision: \"deny\"`, yet the agent retried twice. What missing detail stops those retries?"
+      opener: "In the quick check below, `PreToolUse` already returned `permissionDecision: \"deny\"`, yet the agent retried twice. What did Claude learn from that denial?"
       starters:
         - "Why does Allow with warning break the $500 cap?"
         - "What should permissionDecisionReason say?"
-        - "Why can't PostToolUse stop an over-cap refund?"
+        - "What does Claude see after a deny?"
 
   - beat_id: beat_4_kestrel_tier2_handoff
     title: "Completing the Four-Field Tier-2 Escalation Packet"
@@ -143,7 +146,7 @@ teaching_beats:
       recommendedAction so Kestrel's Tier-2 specialist resolves Devon Alvarez's claim on first touch.
     exam_traps:
       - "Leaving out rootCause or recommendedAction when handing off to a human queue"
-    check_goal: "Learner completes all four handoff fields and earns a 4/4 passing lab verdict."
+    check_goal: "Learner configures <= $500 deny_and_escalate, enables all four handoff fields, and earns a 4/4 passing lab verdict."
     asset_ids:
       - asset_d1_t3_l3_ex1_hook_lab
     learner:
@@ -154,8 +157,8 @@ teaching_beats:
         Second, make sure `escalate_to_human` sends all four structured fields: `Customer ID`, `Root cause`, `Refund amount`, and `Recommended action`.
 
         The common mistake is leaving `Root cause` and `Recommended action` unchecked. Without them, Tier-2 specialists see a customer ID and dollar figure but are left guessing which rule blocked the refund and what to do next.
-      try_it: "Set When a refund is over $ to 500, pick Deny and escalate, check Root cause and Recommended action under Send with the handoff, and click Check rules so all four checks pass."
-      opener: "Set the $500 limit, choose Deny and escalate, and check the two missing handoff fields, then click Check rules. Do all four rows show green checks?"
+      try_it: "Keep the first two rules checked, set When a refund is over $ to 500, pick Deny and escalate, check Root cause and Recommended action under Send with the handoff, and click Check rules so all four checks pass."
+      opener: "Set the $500 limit, choose Deny and escalate, and check the two missing handoff fields, then click Check rules. Do all four rows below Refund request show green checks?"
       starters:
         - "Why are Root cause and Recommended action required?"
         - "What happens if the limit stays at $1,000?"

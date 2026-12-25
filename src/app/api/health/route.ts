@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { dbQuery } from '@/lib/db/pool';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,35 +16,33 @@ const REQUIRED_ENV_KEYS = [
 
 export async function GET() {
   const region = process.env.VERCEL_REGION || 'local';
-  const envChecks: Record<string, boolean> = {};
-  for (const key of REQUIRED_ENV_KEYS) {
-    envChecks[key] = Boolean(process.env[key] && process.env[key]!.trim().length > 0);
-  }
-  const envOk = Object.values(envChecks).every(Boolean);
+  const envOk = REQUIRED_ENV_KEYS.every((key) => {
+    const value = process.env[key];
+    return Boolean(value && value.trim().length > 0);
+  });
 
   let dbOk = false;
-  let dbLatencyMs: number | null = null;
-  const dbStart = performance.now();
   try {
     const res = await dbQuery<{ ok: number }>('SELECT 1 AS ok');
     dbOk = res.rows[0]?.ok === 1;
-    dbLatencyMs = Math.round(performance.now() - dbStart);
   } catch (err) {
-    console.error('[health] DB check failed:', err instanceof Error ? err.message : String(err));
+    console.error('[health] DB check failed:', normalizeRedactedErrorClass(err) ?? 'unknown_error');
     dbOk = false;
-    dbLatencyMs = Math.round(performance.now() - dbStart);
   }
 
+  const ok = dbOk && envOk;
   return NextResponse.json(
     {
-      ok: dbOk && envOk,
-      region,
+      ok,
       dbOk,
-      envOk,
-      envChecks,
-      dbLatencyMs,
+      region,
       timestamp: new Date().toISOString(),
     },
-    { status: dbOk ? 200 : 503 }
+    {
+      status: ok ? 200 : 503,
+      headers: {
+        'Cache-Control': 'no-store',
+      },
+    }
   );
 }

@@ -32,7 +32,7 @@ server_only:
   per_option_rationales:
     opt_k9w4m2x7: "`~/.claude/CLAUDE.md` holds personal defaults only on your computer. Moving shared commands into `./CLAUDE.md` (or `./.claude/CLAUDE.md`) committed to git shares them with every teammate."
     opt_p3v8n6r4: "Renaming a folder doesn't copy files from your home directory to a teammate's machine."
-    opt_c6j2t9q5: "`./CLAUDE.local.md` is kept out of git for personal overrides in one repo, so teammates still wouldn't receive it."
+    opt_c6j2t9q5: "`./CLAUDE.local.md` is kept out of git for personal preferences in one repo, so teammates still wouldn't receive it."
     opt_h8d5f3b2: "`@` imports only resolve local files, never remote web URLs, and home-directory files aren't shared through the repo."
   explanation_summary: >
     Put team-shared commands and standards in `./CLAUDE.md` (or `./.claude/CLAUDE.md`) committed to

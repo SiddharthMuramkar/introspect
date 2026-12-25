@@ -65,7 +65,7 @@ teaching_beats:
 
         The common mistake is assuming Claude runs tools itself and waiting for live numbers without executing the request. That leaves the tool unanswered and stalls the loop.
       try_it: "Pick Send user request and click Next, then step through Model returns stop_reason: \"tool_use\" and Execute tool & append tool_result."
-      opener: "Run the first three steps in the simulator on the left. Who actually calls the inventory tool—Claude or your program?"
+      opener: "Run the first three steps in the simulator. Who actually calls the inventory tool—Claude or your program?"
       starters:
         - "What sits inside a tool_use block?"
         - "Why does the loop return to awaiting_model?"
@@ -78,7 +78,7 @@ teaching_beats:
       Claude can repair arguments or fall back instead of crashing the loop harness.
     exam_traps:
       - "Throwing an uncaught exception from a single tool failure and discarding session state"
-    check_goal: "Learner triggers inject_tool_error and traces model_recovers_after_error."
+    check_goal: "Learner selects returning a matching tool_result with is_error: true and actionable validation context on the Concept Check."
     asset_ids:
       - asset_d1_t1_l2_recovery_check
     learner:
@@ -90,7 +90,7 @@ teaching_beats:
 
         The common mistake is crashing on one bad call, deleting the failed turn, or sending `{}` with `is_error: false`. Sending an empty non-error object tricks Claude into thinking stock is zero instead of spotting the failure.
       try_it: "Read the warehouse error below, pick what your loop should send back to Claude, and click Check answer."
-      opener: "Suppose a stock lookup fails with an invalid warehouse code. Why is sending back `{}` with `is_error: false` worse than sending `is_error: true`?"
+      opener: "Suppose a stock lookup fails with an invalid warehouse code. What does Claude need to hear back to recover?"
       starters:
         - "What makes a good tool error message?"
         - "How do I avoid endless retry loops?"
@@ -103,7 +103,7 @@ teaching_beats:
       returns stop_reason: 'end_turn'.
     exam_traps:
       - "Continuing to call the API in a fixed loop even after stop_reason === 'end_turn'"
-    check_goal: "Learner reaches the completed terminal state via model_returns_end_turn."
+    check_goal: "Learner reaches the completed terminal state via model_returns_end_turn and traces the inject_tool_error recovery path (model_retries_with_fixed_args -> execute_tool_success -> model_returns_end_turn or model_reports_error_end_turn)."
     asset_ids:
       - asset_d1_t1_l2_loop_sim
     learner:
@@ -114,7 +114,7 @@ teaching_beats:
         Your loop should stop right away and return that answer to the user. For example, if an order lookup finishes on round two, you hand the customer their delivery date immediately.
 
         The common mistake is wrapping Claude in a fixed five-round loop that ignores `end_turn`. Keeping the loop going after Claude has already finished wastes time and money on pointless extra rounds.
-      try_it: "In the simulator, pick Model returns stop_reason: \"end_turn\" and click Next. Then click Reset and also step through the Inject tool error (is_error: true) recovery path."
+      try_it: "Step to Awaiting model response (click Reset first if finished), pick Model returns stop_reason: \"end_turn\", and click Next. Then click Reset, step to Tool invocation requested, choose Inject tool error (is_error: true), and step through the retry to Completed."
       opener: "Reach Completed in the simulator, then reset and try the tool-error recovery path too. What signal tells your loop to exit cleanly?"
       starters:
         - "What happens if a loop ignores end_turn?"

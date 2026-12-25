@@ -77,13 +77,89 @@ const CREDENTIAL_AND_PII_PATTERNS: ReadonlyArray<RegExp> = [
   /postgres(?:ql)?:\/\/[^:\s]+:[^@\s]+@[^\s"'`]+/gi,
   /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
   /\buser_[0-9A-Za-z]{10,}\b/g,
-  /(?:api[_-]?key|password|secret|authorization|cookie|token)\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s,;}\]]+)/gi,
+  /(?:wos-session|introspect-guest-session|introspect_test_session|introspect_assessment_outage)=[^\s;,"']+/gi,
+  /(?:\\?["']|\b)(?:api[_-]?key|password|secret|authorization|cookie|token)(?:\\?["'])?\s*[:=]\s*(?:\\?"(?:[^"\\]|\\.)*\\?"|'(?:[^'\\]|\\.)*'|[^\s,;}\]]+)/gi,
 ];
 
 const PSEUDONYM_PREFIX = 'pl_';
 const PSEUDONYM_PATTERN = /^pl_[a-f0-9]{32}$/;
 
-const SAFE_ERROR_CLASS_RE = /^[a-z0-9][a-z0-9_.:-]{0,63}$/i;
+const SAFE_ERROR_CLASS_RE = /^[a-z][a-z0-9_.-]{1,47}$/i;
+const SAFE_ERROR_CODE_RE = /^[a-z0-9][a-z0-9_.-]{1,31}$/i;
+const DISALLOWED_TOKEN_PREFIX_RE = /^(?:user|sk|pk|pcsk|lithos|wk|wos|pl|req|trace|sess|turn|sres)_/i;
+const W3C_TRACEPARENT_RE = /^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/i;
+const SAFE_TRACE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+
+function isTelemetryTestFallbackAllowed(): boolean {
+  if (
+    process.env.NODE_ENV === 'production' ||
+    process.env.VERCEL_ENV === 'production' ||
+    process.env.VERCEL_ENV === 'preview'
+  ) {
+    return false;
+  }
+  return process.env.NODE_ENV === 'test' || process.env.INTROSPECT_TEST_ADAPTERS === '1';
+}
+
+function matchesCredentialOrPiiPattern(value: string): boolean {
+  for (const pattern of CREDENTIAL_AND_PII_PATTERNS) {
+    pattern.lastIndex = 0;
+    if (pattern.test(value)) return true;
+  }
+  return false;
+}
+
+function isOpaqueHighEntropyToken(value: string): boolean {
+  if (DISALLOWED_TOKEN_PREFIX_RE.test(value)) return true;
+  const segments = value.split(/[_.-]+/).filter(Boolean);
+  for (const seg of segments) {
+    const hasLower = /[a-z]/.test(seg);
+    const hasUpper = /[A-Z]/.test(seg);
+    const hasDigit = /\d/.test(seg);
+    if (seg.length >= 16 && hasLower && hasUpper && hasDigit) return true;
+    if (seg.length >= 24 && (hasDigit || (hasLower && hasUpper))) return true;
+  }
+  if (segments.length === 1 && value.length >= 20) return true;
+  return false;
+}
+
+function isSafeLowCardinalityErrorClass(value: string): boolean {
+  if (!SAFE_ERROR_CLASS_RE.test(value)) return false;
+  if (value.includes('@')) return false;
+  if (matchesCredentialOrPiiPattern(value)) return false;
+  if (isOpaqueHighEntropyToken(value)) return false;
+  return true;
+}
+
+/**
+ * Validates and sanitizes an incoming trace identifier (`x-trace-id` / `traceparent`),
+ * accepting ONLY strict W3C `traceparent` or safe ASCII tokens `[A-Za-z0-9_-]{8,64}`
+ * without credential/PII prefixes; falls back to a server-generated `trace_<uuid>`.
+ */
+export function sanitizeTraceId(raw: string | null | undefined): string {
+  const candidate = typeof raw === 'string' ? raw.trim() : '';
+  if (candidate) {
+    if (W3C_TRACEPARENT_RE.test(candidate)) {
+      return candidate.toLowerCase();
+    }
+    if (
+      SAFE_TRACE_ID_RE.test(candidate) &&
+      !matchesCredentialOrPiiPattern(candidate) &&
+      !/^(?:user|sk|pk|pcsk|lithos|wk|wos)_/i.test(candidate)
+    ) {
+      return candidate;
+    }
+  }
+  return `trace_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
+}
+
+export function sanitizeIncomingTraceId(request: Request): string {
+  const raw =
+    request.headers.get('x-trace-id')?.trim() ||
+    request.headers.get('traceparent')?.trim() ||
+    '';
+  return sanitizeTraceId(raw);
+}
 
 export function isForbiddenTelemetryKey(key: string): boolean {
   const normalized = normalizeFieldKey(key);
@@ -105,11 +181,22 @@ export function pseudonymizeLearnerId(rawIdentifier: string, salt?: string): str
   if (PSEUDONYM_PATTERN.test(trimmed)) {
     return trimmed;
   }
-  const secret =
-    salt ??
-    process.env.TELEMETRY_PSEUDONYM_SALT ??
-    process.env.WORKOS_COOKIE_PASSWORD ??
-    'introspect-telemetry-pseudonym-salt-v1';
+  const configuredSalt = [
+    salt,
+    process.env.TELEMETRY_PSEUDONYM_SALT,
+    process.env.WORKOS_COOKIE_PASSWORD,
+  ].find((candidate): candidate is string => typeof candidate === 'string' && candidate.trim().length > 0);
+
+  let secret: string;
+  if (configuredSalt) {
+    secret = configuredSalt.trim();
+  } else if (isTelemetryTestFallbackAllowed()) {
+    secret = 'introspect-telemetry-pseudonym-salt-v1';
+  } else {
+    throw new Error(
+      'TELEMETRY_PSEUDONYM_SALT or WORKOS_COOKIE_PASSWORD must be configured to pseudonymize telemetry identifiers'
+    );
+  }
   const digest = crypto
     .createHmac('sha256', secret)
     .update(trimmed, 'utf8')
@@ -141,7 +228,7 @@ export function normalizeRedactedErrorClass(err: unknown): string | null {
   if (typeof err === 'string') {
     const trimmed = err.trim();
     if (!trimmed) return null;
-    if (SAFE_ERROR_CLASS_RE.test(trimmed) && !trimmed.includes('@')) {
+    if (isSafeLowCardinalityErrorClass(trimmed)) {
       return trimmed.toLowerCase();
     }
     return classifyRawMessageToErrorClass(trimmed);
@@ -157,8 +244,8 @@ export function normalizeRedactedErrorClass(err: unknown): string | null {
       message?: unknown;
       cause?: unknown;
     };
-    if (typeof rec.errorClass === 'string' && SAFE_ERROR_CLASS_RE.test(rec.errorClass)) {
-      return rec.errorClass.toLowerCase();
+    if (typeof rec.errorClass === 'string' && isSafeLowCardinalityErrorClass(rec.errorClass.trim())) {
+      return rec.errorClass.trim().toLowerCase();
     }
     const status =
       typeof rec.status === 'number'
@@ -172,11 +259,16 @@ export function normalizeRedactedErrorClass(err: unknown): string | null {
 
     const code =
       typeof rec.code === 'string'
-        ? rec.code
+        ? rec.code.trim()
         : rec.cause && typeof rec.cause === 'object' && typeof (rec.cause as { code?: unknown }).code === 'string'
-          ? String((rec.cause as { code: string }).code)
+          ? String((rec.cause as { code: string }).code).trim()
           : null;
-    if (code && SAFE_ERROR_CLASS_RE.test(code)) {
+    if (
+      code &&
+      SAFE_ERROR_CODE_RE.test(code) &&
+      !matchesCredentialOrPiiPattern(code) &&
+      !isOpaqueHighEntropyToken(code)
+    ) {
       return `err_${code.toLowerCase()}`;
     }
 

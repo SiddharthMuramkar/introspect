@@ -16,8 +16,12 @@ import {
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
 import { ALL_SIMULATION_ARCHETYPES } from '@/lib/a2ui/simulations';
 import {
+  applyLearnerDraftMerge,
+  compileArchitectureDiagramSurface,
   compileConceptCheckSurface,
+  compileConfigInspectorSurface,
   compileSimulationLabSurface,
+  extractSurfaceState,
 } from '@/lib/a2ui/server-compiler';
 import { upsertProductionSurface } from '@/lib/a2ui/surface-store';
 import type { ConceptCheckGradingResult, SimulationMachineState } from '@/lib/contracts';
@@ -1111,5 +1115,577 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
     const simAAdvanced = revBySurface.get(simA.surfaceId) === 6 && revBySurface.get(simB.surfaceId) === 1;
     const simBAdvanced = revBySurface.get(simA.surfaceId) === 5 && revBySurface.get(simB.surfaceId) === 2;
     expect(simAAdvanced !== simBAdvanced).toBe(true);
+  });
+
+  it('enforces single-submit ConceptCheck 409 guard (while allowing same-submissionId replay), spot_the_bug single-answer validation, multi-select draft merge precedence, opt.detail omission, draftFiles bounds, and unique ArchitectureDiagram IDs', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace: 'ns-t30-rpc-v1' }));
+
+    // 1. widgets-runtime-F1: selectedOptionIds wins over selectedOptionId regardless of key order
+    const multiCompiled = compileConceptCheckSurface({
+      surfaceId: 'cc_multi_draft',
+      useInlinePrefix: true,
+      checkId: 'chk_multi_draft',
+      checkKind: 'multi_select',
+      prompt: 'Pick all valid safeguards.',
+      examDomain: 'D1',
+      taskStatement: '1.2',
+      options: [
+        { id: 'opt_1', label: 'Scoped tool allowlist', detail: 'SPOILER_DETAIL_1' },
+        { id: 'opt_2', label: 'Isolated context', detail: 'SPOILER_DETAIL_2' },
+        { id: 'opt_3', label: 'Unrestricted shell', detail: 'SPOILER_DETAIL_3' },
+      ],
+      correctOptionIds: ['opt_1', 'opt_2'],
+      rationale: 'Both scoped tools and isolated context are required.',
+      citationIndices: [1],
+    });
+
+    // topic-3-3-lesson-2-F1: opt.detail must NEVER appear in public compiled ConceptCheck state/message
+    expect(JSON.stringify(multiCompiled.createSurfaceMessage)).not.toContain('SPOILER_DETAIL_1');
+    expect(JSON.stringify(multiCompiled.state)).not.toContain('SPOILER_DETAIL_2');
+
+    const mergedMulti = applyLearnerDraftMerge(multiCompiled.createSurfaceMessage, {
+      selectedOptionIds: ['opt_1', 'opt_2'],
+      selectedOptionId: 'opt_1',
+    });
+    const mergedState = extractSurfaceState(mergedMulti);
+    expect(mergedState.selectedOptionIds).toEqual(['opt_1', 'opt_2']);
+    expect(mergedState.selectedOptionId).toBe('opt_1');
+
+    // 2. widgets-runtime-F9: spot_the_bug must enforce exactly 1 correctOptionId at compile time
+    expect(() =>
+      compileConceptCheckSurface({
+        surfaceId: 'cc_bug_two_keys',
+        useInlinePrefix: true,
+        checkId: 'chk_bug_two',
+        checkKind: 'spot_the_bug',
+        prompt: 'Spot the bug',
+        codeSnippet: 'const x = 1;',
+        examDomain: 'D1',
+        taskStatement: '1.1',
+        options: [
+          { id: 'A', label: 'Line 1' },
+          { id: 'B', label: 'Line 2' },
+        ],
+        correctOptionIds: ['A', 'B'],
+        rationale: 'Exactly one bug exists in single-select spot_the_bug.',
+        citationIndices: [],
+      })
+    ).toThrow(/spot_the_bug|single/i);
+
+    // 3. prompt-injection-F7 & widgets-runtime-F13: draftFiles restricted to ConfigInspector declared tabs & bounded strings; baseline files rejected; non-string userInput rejected
+    const simCompiled = compileSimulationLabSurface({
+      surfaceId: 'sim_draft_bounds',
+      useStagePrefix: true,
+      archetype: 'agentic_loop',
+    });
+    expect(() =>
+      applyLearnerDraftMerge(simCompiled.createSurfaceMessage, {
+        draftFiles: { injected: 'x'.repeat(500) },
+      })
+    ).toThrow();
+
+    const cfgCompiled = compileConfigInspectorSurface({
+      surfaceId: 'cfg_draft_bounds',
+      useStagePrefix: true,
+      title: 'Draft Bounds',
+      tabs: [{ id: 'mcp', label: '.mcp.json', content: '{"mcpServers":{}}' }],
+    });
+    expect(() =>
+      applyLearnerDraftMerge(cfgCompiled.createSurfaceMessage, {
+        files: { mcp: '{"hijack":true}' },
+      })
+    ).toThrow();
+    expect(() =>
+      applyLearnerDraftMerge(cfgCompiled.createSurfaceMessage, {
+        draftFiles: { undeclared_tab: '{}' },
+      })
+    ).toThrow();
+    expect(() =>
+      applyLearnerDraftMerge(cfgCompiled.createSurfaceMessage, {
+        draftFiles: { mcp: { nested: 1 } },
+      })
+    ).toThrow();
+    expect(() =>
+      applyLearnerDraftMerge(cfgCompiled.createSurfaceMessage, {
+        draftFiles: { mcp: 'x'.repeat(20_001) },
+      })
+    ).toThrow();
+    expect(() =>
+      applyLearnerDraftMerge(simCompiled.createSurfaceMessage, {
+        userInput: { nested: 'bad' },
+      })
+    ).toThrow();
+
+    // 4. widgets-runtime-F13 sub-claim 1: ArchitectureDiagram rejects duplicate participant/message/edge IDs
+    expect(() =>
+      compileArchitectureDiagramSurface({
+        surfaceId: 'arch_dup_part',
+        title: 'Dup Participant',
+        layout: 'sequence',
+        participants: [
+          { id: 'a', label: 'A', role: 'agent' },
+          { id: 'a', label: 'A2', role: 'tool' },
+        ],
+        messages: [{ id: 'm1', from: 'a', to: 'a', label: 'self', kind: 'data' }],
+      })
+    ).toThrow(/unique|duplicate/i);
+    expect(() =>
+      compileArchitectureDiagramSurface({
+        surfaceId: 'arch_dup_msg',
+        title: 'Dup Message',
+        layout: 'sequence',
+        participants: [
+          { id: 'a', label: 'A', role: 'agent' },
+          { id: 'b', label: 'B', role: 'tool' },
+        ],
+        messages: [
+          { id: 'm1', from: 'a', to: 'b', label: 'first', kind: 'data' },
+          { id: 'm1', from: 'b', to: 'a', label: 'second', kind: 'data' },
+        ],
+      })
+    ).toThrow(/unique|duplicate/i);
+    expect(() =>
+      compileArchitectureDiagramSurface({
+        surfaceId: 'arch_dup_edge',
+        title: 'Dup Edge',
+        layout: 'dag_lr',
+        nodes: [
+          { id: 'a', label: 'A', role: 'agent' },
+          { id: 'b', label: 'B', role: 'tool' },
+        ],
+        edges: [
+          { id: 'e1', from: 'a', to: 'b', label: 'first', kind: 'data' },
+          { id: 'e1', from: 'b', to: 'a', label: 'second', kind: 'data' },
+        ],
+      })
+    ).toThrow(/unique|duplicate/i);
+
+    // 5. mastery-grading-F2 & multi-tab-races-F5: single-submit ConceptCheck 409 guard + idempotent replay + spot_the_bug multi-selection 400
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_cc_single_submit',
+      email: 'cc-single-submit@example.com',
+    });
+    const sessRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    const { sessionId } = (await sessRes.json()) as { sessionId: string };
+
+    const ccBug = compileConceptCheckSurface({
+      surfaceId: 'cc_single_guard_bug',
+      useInlinePrefix: true,
+      checkId: 'chk_single_guard_bug',
+      checkKind: 'spot_the_bug',
+      prompt: 'Spot the bug',
+      codeSnippet: 'if (x > 500) allow();',
+      examDomain: 'D1',
+      taskStatement: '1.5',
+      options: [
+        { id: 'opt_1', label: 'Allows over-limit refund' },
+        { id: 'opt_2', label: 'Uses > instead of >=' },
+      ],
+      answerKey: 'opt_1',
+      rationale: 'Over-limit refunds must be denied, not allowed.',
+      citationIndices: [1],
+    });
+    await upsertProductionSurface({
+      sessionId,
+      surfaceId: ccBug.surfaceId,
+      placement: 'inline',
+      widgetKind: 'concept_check',
+      title: ccBug.title,
+      createSurfaceMessage: ccBug.createSurfaceMessage,
+      state: ccBug.state,
+      serverSecrets: ccBug.serverSecrets as unknown as Record<string, unknown>,
+    });
+
+    // Submitting 2 options to spot_the_bug -> 400
+    const twoSelRes = await rpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          surfaceId: ccBug.surfaceId,
+          submissionId: 'sub_bug_two_sel',
+          fn: 'checkConceptAnswer',
+          args: { selectedOptionIds: ['opt_1', 'opt_2'] },
+        }),
+      })
+    );
+    expect(twoSelRes.status).toBe(400);
+
+    // First valid submission (wrong answer) -> 200, rev 2
+    const firstRes = await rpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          surfaceId: ccBug.surfaceId,
+          submissionId: 'sub_guard_first',
+          fn: 'checkConceptAnswer',
+          args: { selectedOptionId: 'opt_2' },
+        }),
+      })
+    );
+    expect(firstRes.status).toBe(200);
+    const firstBody = (await firstRes.json()) as {
+      revision: number;
+      result: ConceptCheckGradingResult;
+    };
+    expect(firstBody.revision).toBe(2);
+    expect(firstBody.result.isCorrect).toBe(false);
+
+    // Same submissionId replay -> 200 idempotentReplay: true, rev stays 2
+    const sameReplay = await rpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          surfaceId: ccBug.surfaceId,
+          submissionId: 'sub_guard_first',
+          fn: 'checkConceptAnswer',
+          args: { selectedOptionId: 'opt_2' },
+        }),
+      })
+    );
+    expect(sameReplay.status).toBe(200);
+    expect(((await sameReplay.json()) as { idempotentReplay: boolean }).idempotentReplay).toBe(true);
+
+    // Distinct submissionId on already-graded ConceptCheck -> 409, grading & rev unchanged!
+    const resubmitRes = await rpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          surfaceId: ccBug.surfaceId,
+          submissionId: 'sub_guard_second',
+          fn: 'checkConceptAnswer',
+          args: { selectedOptionId: 'opt_1' },
+        }),
+      })
+    );
+    expect(resubmitRes.status).toBe(409);
+
+    const afterRow = await dbQuery<{ revision: number; state_json: string }>(
+      `SELECT revision, state_json FROM surfaces WHERE session_id = $1 AND surface_id = $2`,
+      [sessionId, ccBug.surfaceId]
+    );
+    expect(afterRow.rows[0].revision).toBe(2);
+    const afterState = JSON.parse(afterRow.rows[0].state_json) as {
+      grading: ConceptCheckGradingResult;
+    };
+    expect(afterState.grading.isCorrect).toBe(false);
+    expect(afterState.grading.submissionId).toBe('sub_guard_first');
+  });
+
+  it('fixes all lesson-surfaced simulation state machines (agentic_loop retry/counters/maxIterations, hook_lifecycle authored scenario/ISO timestamp/config reset, tool_choice_router thinkingEnabled & copy, validation_retry quarantine copy)', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace: 'ns-t30-rpc-v1' }));
+
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_sim_fixes',
+      email: 'sim-fixes@example.com',
+    });
+    const sessRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    const { sessionId } = (await sessRes.json()) as { sessionId: string };
+
+    const callSimRpc = async (
+      surfaceId: string,
+      submissionId: string,
+      args: Record<string, unknown>
+    ) => {
+      const res = await rpcPost(
+        new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(token),
+          },
+          body: JSON.stringify({
+            sessionId,
+            surfaceId,
+            submissionId,
+            fn: 'stepSimulation',
+            args,
+          }),
+        })
+      );
+      expect(res.status).toBe(200);
+      return (await res.json()) as {
+        result: SimulationMachineState & {
+          lastRun?: {
+            passed: boolean;
+            policyVerdict: string;
+            steps: Array<{ phase: string; payloadSummary: string; detail: string }>;
+          };
+        };
+        surface: { state?: Record<string, unknown> };
+      };
+    };
+
+    // 1. agentic_loop: multi-turn counter increments, is_error retry loop, maxIterations cap, initialVariables preserved across reset, "returned to the user"
+    const loopSim = compileSimulationLabSurface({
+      surfaceId: 'sim_loop_fix',
+      useStagePrefix: true,
+      archetype: 'agentic_loop',
+      initialVariables: { scenarioDomain: 'inventory_ops', maxIterations: 4 },
+    });
+    expect(loopSim.state.machine).toMatchObject({
+      variables: expect.objectContaining({ scenarioDomain: 'inventory_ops', maxIterations: 4 }),
+    });
+    await upsertProductionSurface({
+      sessionId,
+      surfaceId: loopSim.surfaceId,
+      placement: 'stage',
+      widgetKind: 'simulation_lab',
+      title: loopSim.title,
+      createSurfaceMessage: loopSim.createSurfaceMessage,
+      state: loopSim.state,
+    });
+
+    const s1 = await callSimRpc(loopSim.surfaceId, 'sub_loop_1', {
+      action: 'step',
+      event: 'send_user_request',
+    });
+    expect(s1.result.variables.iterations).toBe(1);
+
+    await callSimRpc(loopSim.surfaceId, 'sub_loop_2', {
+      action: 'step',
+      event: 'model_returns_tool_use',
+    });
+    const s3 = await callSimRpc(loopSim.surfaceId, 'sub_loop_3', {
+      action: 'inject',
+      event: 'inject_tool_error',
+    });
+    expect(s3.result.variables.toolResultsAppended).toBe(1);
+    expect(s3.result.availableEvents.map((e) => e.id)).toEqual([
+      'model_retries_with_fixed_args',
+      'model_reports_error_end_turn',
+    ]);
+
+    const s4 = await callSimRpc(loopSim.surfaceId, 'sub_loop_4', {
+      action: 'step',
+      event: 'model_retries_with_fixed_args',
+    });
+    expect(s4.result.currentState).toBe('tool_use_requested');
+    expect(s4.result.variables.iterations).toBe(2);
+
+    const s5 = await callSimRpc(loopSim.surfaceId, 'sub_loop_5', {
+      action: 'step',
+      event: 'execute_tool_success',
+    });
+    expect(s5.result.variables.toolResultsAppended).toBe(2);
+    expect(s5.result.variables.iterations).toBe(3);
+
+    // Finish cleanly and check "returned to the user" (not "learner")
+    const s6 = await callSimRpc(loopSim.surfaceId, 'sub_loop_6', {
+      action: 'step',
+      event: 'model_returns_end_turn',
+    });
+    expect(s6.result.currentState).toBe('completed');
+    expect(s6.result.trace.at(-1)?.detail).toContain('returned to the user');
+    expect(s6.result.trace.at(-1)?.detail).not.toContain('returned to the learner');
+
+    // Reset preserves authored initialVariables (scenarioDomain + maxIterations: 4)
+    const sReset = await callSimRpc(loopSim.surfaceId, 'sub_loop_reset', { action: 'reset' });
+    expect(sReset.result.variables.scenarioDomain).toBe('inventory_ops');
+    expect(sReset.result.variables.maxIterations).toBe(4);
+    expect(sReset.result.variables.iterations).toBe(0);
+
+    // Loop until hitting maxIterations (4)
+    await callSimRpc(loopSim.surfaceId, 'sub_cap_1', { action: 'step', event: 'send_user_request' }); // iter 1
+    await callSimRpc(loopSim.surfaceId, 'sub_cap_2', { action: 'step', event: 'model_returns_tool_use' });
+    await callSimRpc(loopSim.surfaceId, 'sub_cap_3', { action: 'step', event: 'execute_tool_success' }); // iter 2
+    await callSimRpc(loopSim.surfaceId, 'sub_cap_4', { action: 'step', event: 'model_returns_tool_use' });
+    await callSimRpc(loopSim.surfaceId, 'sub_cap_5', { action: 'step', event: 'execute_tool_success' }); // iter 3
+    await callSimRpc(loopSim.surfaceId, 'sub_cap_6', { action: 'step', event: 'model_returns_tool_use' });
+    const sCap = await callSimRpc(loopSim.surfaceId, 'sub_cap_7', { action: 'step', event: 'execute_tool_success' }); // iter 4 >= maxIterations
+    expect(sCap.result.currentState).toBe('max_iterations_reached');
+    expect(sCap.result.isTerminal).toBe(true);
+    expect(sCap.result.passed).toBe(false);
+
+    // 2. hook_lifecycle: Devon Alvarez ($680, ord_4481, cust_7319), accurate 2025-12-23T00:00:00Z timestamp, reset restores initial baseline config
+    const devonSim = compileSimulationLabSurface({
+      surfaceId: 'sim_devon_fix',
+      useStagePrefix: true,
+      archetype: 'hook_lifecycle',
+      initialVariables: {
+        customerName: 'Devon Alvarez (cust_7319)',
+        customerId: 'cust_7319',
+        orderId: 'ord_4481',
+        refundAmountUsd: 680,
+        policyLimitUsd: 500,
+      },
+      config: {
+        requireIdentityGate: false,
+        refundThresholdUsd: 1000,
+        preToolUseAction: 'prompt_only',
+        postToolUseNormalize: false,
+        handoffFields: {
+          customerId: true,
+          rootCause: false,
+          refundAmount: true,
+          recommendedAction: false,
+        },
+        learnerNotes: '',
+      },
+    });
+    const devonMachine0 = devonSim.state.machine as SimulationMachineState;
+    expect(devonMachine0.currentStateLabel).toContain('$680');
+    expect(devonMachine0.currentStateLabel).not.toContain('$640');
+    expect(devonMachine0.variables.customerId).toBe('cust_7319');
+    expect(devonMachine0.variables.orderId).toBe('ord_4481');
+    expect(devonMachine0.variables.refundAmountUsd).toBe(680);
+
+    await upsertProductionSurface({
+      sessionId,
+      surfaceId: devonSim.surfaceId,
+      placement: 'stage',
+      widgetKind: 'simulation_lab',
+      title: devonSim.title,
+      createSurfaceMessage: devonSim.createSurfaceMessage,
+      state: devonSim.state,
+    });
+
+    const devonFail = await callSimRpc(devonSim.surfaceId, 'sub_devon_fail', {
+      action: 'run_config',
+      config: { requireIdentityGate: false },
+    });
+    expect(devonFail.result.lastRun?.passed).toBe(false);
+    expect(devonFail.result.lastRun?.policyVerdict).toContain('Devon Alvarez');
+    expect(devonFail.result.lastRun?.policyVerdict).toContain('$680');
+    expect(devonFail.result.lastRun?.policyVerdict).not.toContain('Maya Chen');
+
+    const devonPass = await callSimRpc(devonSim.surfaceId, 'sub_devon_pass', {
+      action: 'run_config',
+      config: {
+        requireIdentityGate: true,
+        refundThresholdUsd: 500,
+        preToolUseAction: 'deny_and_escalate',
+        postToolUseNormalize: true,
+        handoffFields: {
+          customerId: true,
+          rootCause: true,
+          refundAmount: true,
+          recommendedAction: true,
+        },
+        learnerNotes: 'checked',
+      },
+    });
+    expect(devonPass.result.lastRun?.passed).toBe(true);
+    const postStep = devonPass.result.lastRun?.steps.find((st) => st.phase === 'post_tool_use');
+    expect(postStep?.payloadSummary).toContain('2025-12-23T00:00:00Z');
+    expect(postStep?.detail).toContain('2025-12-23T00:00:00Z');
+    expect(postStep?.detail).not.toContain('2025-12-22T20:00:00Z');
+
+    const devonReset = await callSimRpc(devonSim.surfaceId, 'sub_devon_reset', { action: 'reset' });
+    expect(devonReset.result.variables.customerId).toBe('cust_7319');
+    expect(devonReset.result.variables.refundAmountUsd).toBe(680);
+    expect(devonReset.surface.state?.lastRun).toBeNull();
+    expect((devonReset.surface.state?.config as { requireIdentityGate: boolean }).requireIdentityGate).toBe(false);
+
+    // 3. tool_choice_router: thinkingEnabled semantics & copy fixes
+    const routerSim = compileSimulationLabSurface({
+      surfaceId: 'sim_router_fix',
+      useStagePrefix: true,
+      archetype: 'tool_choice_router',
+    });
+    expect((routerSim.state.machine as SimulationMachineState).variables.thinkingEnabled).toBe(false);
+    await upsertProductionSurface({
+      sessionId,
+      surfaceId: routerSim.surfaceId,
+      placement: 'stage',
+      widgetKind: 'simulation_lab',
+      title: routerSim.title,
+      createSurfaceMessage: routerSim.createSurfaceMessage,
+      state: routerSim.state,
+    });
+
+    const autoStep = await callSimRpc(routerSim.surfaceId, 'sub_rt_auto', {
+      action: 'step',
+      event: 'select_auto',
+    });
+    expect(autoStep.result.variables.thinkingEnabled).toBe(true);
+
+    await callSimRpc(routerSim.surfaceId, 'sub_rt_reset1', { action: 'reset' });
+    const forcedStep = await callSimRpc(routerSim.surfaceId, 'sub_rt_forced', {
+      action: 'step',
+      event: 'select_forced_tool',
+    });
+    expect(forcedStep.result.variables.thinkingEnabled).toBe(false);
+    expect(forcedStep.result.trace.at(-1)?.detail).toContain('strict: true');
+
+    const forcedDone = await callSimRpc(routerSim.surfaceId, 'sub_rt_forced_ok', {
+      action: 'step',
+      event: 'confirm_forced_schema',
+    });
+    expect(forcedDone.result.variables.thinkingEnabled).toBe(false);
+    expect(forcedDone.result.passed).toBe(true);
+
+    await callSimRpc(routerSim.surfaceId, 'sub_rt_reset2', { action: 'reset' });
+    await callSimRpc(routerSim.surfaceId, 'sub_rt_forced2', {
+      action: 'step',
+      event: 'select_forced_tool',
+    });
+    const conflictStep = await callSimRpc(routerSim.surfaceId, 'sub_rt_conflict', {
+      action: 'inject',
+      event: 'inject_thinking_conflict',
+    });
+    expect(conflictStep.result.currentState).toBe('router_violation');
+    expect(conflictStep.result.variables.thinkingEnabled).toBe(true);
+    expect(conflictStep.result.variables.toolInvoked).toBe(false);
+    expect(conflictStep.result.trace.at(-1)?.detail).toContain('adaptive thinking');
+
+    // 4. validation_retry: retry_fails_fallback removes leaked A2UI Tutor fallback text
+    const valSim = compileSimulationLabSurface({
+      surfaceId: 'sim_val_fix',
+      useStagePrefix: true,
+      archetype: 'validation_retry',
+      initialVariables: { companyName: 'Helios Freight', manifestId: 'mf_902' },
+    });
+    await upsertProductionSurface({
+      sessionId,
+      surfaceId: valSim.surfaceId,
+      placement: 'stage',
+      widgetKind: 'simulation_lab',
+      title: valSim.title,
+      createSurfaceMessage: valSim.createSurfaceMessage,
+      state: valSim.state,
+    });
+    await callSimRpc(valSim.surfaceId, 'sub_val_1', { action: 'step', event: 'generate_candidate' });
+    await callSimRpc(valSim.surfaceId, 'sub_val_2', { action: 'inject', event: 'inject_schema_error' });
+    const valFallback = await callSimRpc(valSim.surfaceId, 'sub_val_3', {
+      action: 'inject',
+      event: 'retry_fails_fallback',
+    });
+    expect(valFallback.result.trace.at(-1)?.summary).toContain('quarantine');
+    expect(valFallback.result.trace.at(-1)?.detail).toContain('quarantine');
+    expect(valFallback.result.trace.at(-1)?.detail).not.toContain('grounded prose');
+    expect(valFallback.result.trace.at(-1)?.detail).not.toContain('surfaces/drafts');
   });
 });

@@ -1,10 +1,10 @@
 asset_id: asset_d4_t4_l1_quiz_1
 lesson_id: topic-4-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Keeping a Fresh Reviewer Unbiased"
+title: "Quiz 1: Breaking Same-Session Self-Review Bias"
 check_id: chk_d4_t4_l1_quiz_1
 check_kind: single_choice
-covers_beat_id: beat_2_fresh_context_reviewer
+covers_beat_id: beat_1_self_review_bias
 task_statement_ids:
   - "4.6"
 source_refs:
@@ -15,34 +15,35 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce launching an independent fresh-context reviewer with only the raw diff,
-  base-branch REVIEW.md criteria, and shared contracts—omitting the authoring session's
-  reasoning history.
+  Reinforce why same-session self-review prompts and same-session extended thinking still
+  suffer confirmation bias from retained generation reasoning, making an independent
+  fresh-context reviewer instance the reliable fix.
 prompt_markdown: >-
-  A coding agent spends 25 turns updating a payment webhook. You launch a fresh Claude
-  instance to review the pull request. Which set of inputs should you pass to the independent
-  reviewer?
+  A coding agent finishes implementing a multi-file billing fix and still misses subtle
+  edge-case bugs when asked to double-check its work at the end of the same session. Why
+  does switching to an independent fresh-context reviewer catch bugs that same-session
+  self-review prompts or extended thinking miss?
 options:
   - option_id: opt_t7k3m5r9
-    label: "The coding agent's 25-turn conversation explaining why it chose each change, plus a reminder to be strict."
+    label: "Same-session extended thinking disables `REVIEW.md` rule loading, so only a second session can read repository review criteria."
   - option_id: opt_v4n8p2w6
-    label: "Only the raw git diff, the repository's `REVIEW.md` rules from the default or base branch, and the shared webhook interface contract."
+    label: "A fresh instance starts without the author's prior reasoning turns, avoiding confirmation bias that persists even with role-play or extended thinking."
   - option_id: opt_q9c6x3h2
-    label: "The coding agent's closing summary of the pull request without the raw git diff."
+    label: "The authoring session cannot view the final git diff after writing code, whereas a second instance automatically reads the whole repository."
   - option_id: opt_b2z5j8f4
-    label: "The original coding session itself with a final prompt asking Claude to pretend it is a stranger."
+    label: "Extended thinking runs only on single-file edits, so multi-file billing refactors require a second session to inspect more than one file."
 server_only:
   correct_option_ids:
     - opt_v4n8p2w6
   per_option_rationales:
-    opt_t7k3m5r9: "Forwarding the author's reasoning transcript brings back confirmation bias by anchoring the reviewer to the author's excuses."
-    opt_v4n8p2w6: "Handing a fresh instance only the diff, trusted default- or base-branch `REVIEW.md` criteria, and shared contracts produces an unbiased audit."
-    opt_q9c6x3h2: "Reviewing an author's summary without the actual diff hides implementation bugs."
-    opt_b2z5j8f4: "Role-play inside the same session cannot erase the 25 earlier turns still sitting in the conversation."
+    opt_t7k3m5r9: "Extended thinking does not block `REVIEW.md` loading; the real failure is anchoring to earlier generation reasoning in the same session."
+    opt_v4n8p2w6: "Retained generation turns anchor Claude to its own earlier design choices even under strict role-play or extended thinking, so a clean-context reviewer catches subtle bugs more reliably."
+    opt_q9c6x3h2: "The authoring session can inspect the diff, but its own earlier explanations bias it to defend the implementation rather than challenge edge cases."
+    opt_b2z5j8f4: "Extended thinking is not limited to single-file edits; it still inherits confirmation bias when run inside the same authoring context."
   explanation_summary: >
-    Start an independent reviewer with a clean context containing only the raw diff, default- or
-    base-branch `REVIEW.md` rules, and relevant shared contracts—never the authoring agent's
-    reasoning chat.
+    An independent fresh-context reviewer lacks the authoring session's retained reasoning
+    history, making it far more effective at catching subtle bugs than same-session
+    self-review prompts or same-session extended thinking.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/code-review-customize"

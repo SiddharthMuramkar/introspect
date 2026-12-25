@@ -19,13 +19,13 @@ prompt_markdown: >-
   two during a debugging session. What is the cleanest way to expose them in MCP?
 options:
   - option_id: opt_czqq5ff9
-    label: "Return all 3,000 static manifest entries inside every `resources/list` response"
+    label: "Return all 3,000 individual static service manifest URIs inside every `resources/list` discovery response"
   - option_id: opt_z4sftn7d
-    label: "Register 3,000 zero-argument MCP Tools, one per service manifest"
+    label: "Register 3,000 separate MCP Tools in `tools/list`, creating one dedicated read tool per service manifest"
   - option_id: opt_v3hd5ws3
-    label: "Expose a compact index Resource plus a URI template (like `catalog://services/{service_name}`) via `resources/templates/list` for on-demand `resources/read`"
+    label: "Pair a compact index Resource with a URI template via `resources/templates/list` for on-demand `resources/read`"
   - option_id: opt_r2nk4mtn
-    label: "Concatenate all 3,000 manifests into a single giant text Resource loaded on every session start"
+    label: "Concatenate all 3,000 service manifests into a single large text Resource loaded automatically at every session start"
 server_only:
   correct_option_ids:
     - opt_v3hd5ws3

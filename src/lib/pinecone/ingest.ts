@@ -3,6 +3,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
+import { assertRelativePathHasNoEscape } from '@/lib/content/loader';
+import { loadSampleFingerprintsFile } from '@/lib/content/qa/fingerprints';
 import {
   CURATED_CORPUS_MANIFEST,
   STAGING_CORPUS_MANIFEST,
@@ -14,6 +16,7 @@ import {
   chunkExamGuidePdfText,
   chunkMarkdownDocument,
   type ChunkDocument,
+  type SampleQuestionFingerprintInput,
 } from './chunker';
 import {
   DEFAULT_STAGING_WRITE_NAMESPACE,
@@ -89,10 +92,84 @@ export interface IngestCorpusOptions {
   reset?: boolean;
   dryRun?: boolean;
   batchSize?: number;
-  extraSampleQuestionFingerprints?: ReadonlyArray<string>;
+  extraSampleQuestionFingerprints?: ReadonlyArray<SampleQuestionFingerprintInput>;
+  upsertRetry?: { maxAttempts?: number; baseDelayMs?: number };
   fetcher?: CorpusFetcher;
   transport?: PineconeIngestTransport;
   logger?: Pick<Console, 'log' | 'warn'>;
+}
+
+const TRANSIENT_UPSERT_ERROR_RE =
+  /\b(?:429|500|502|503|504)\b|too many requests|rate[- ]?limit|temporarily unavailable|service unavailable|timed out|timeout|econnreset|etimedout|socket hang up/i;
+
+function isTransientUpsertError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return TRANSIENT_UPSERT_ERROR_RE.test(msg);
+}
+
+const MIN_UPSERT_RETRY_ATTEMPTS = 1;
+const MAX_UPSERT_RETRY_ATTEMPTS = 10;
+const DEFAULT_UPSERT_RETRY_ATTEMPTS = 4;
+const MIN_UPSERT_RETRY_BASE_DELAY_MS = 0;
+const MAX_UPSERT_RETRY_BASE_DELAY_MS = 30_000;
+const DEFAULT_UPSERT_RETRY_BASE_DELAY_MS = 250;
+
+function normalizeUpsertRetryOptions(
+  retryOptions: { maxAttempts?: number; baseDelayMs?: number } | undefined
+): { maxAttempts: number; baseDelayMs: number } {
+  const rawMaxAttempts = retryOptions?.maxAttempts ?? DEFAULT_UPSERT_RETRY_ATTEMPTS;
+  if (typeof rawMaxAttempts !== 'number' || !Number.isFinite(rawMaxAttempts)) {
+    throw new Error(
+      `Invalid upsertRetry.maxAttempts (${String(rawMaxAttempts)}): expected a finite number`
+    );
+  }
+  const rawBaseDelayMs = retryOptions?.baseDelayMs ?? DEFAULT_UPSERT_RETRY_BASE_DELAY_MS;
+  if (typeof rawBaseDelayMs !== 'number' || !Number.isFinite(rawBaseDelayMs)) {
+    throw new Error(
+      `Invalid upsertRetry.baseDelayMs (${String(rawBaseDelayMs)}): expected a finite number`
+    );
+  }
+  return {
+    maxAttempts: Math.min(
+      MAX_UPSERT_RETRY_ATTEMPTS,
+      Math.max(MIN_UPSERT_RETRY_ATTEMPTS, Math.floor(rawMaxAttempts))
+    ),
+    baseDelayMs: Math.min(
+      MAX_UPSERT_RETRY_BASE_DELAY_MS,
+      Math.max(MIN_UPSERT_RETRY_BASE_DELAY_MS, rawBaseDelayMs)
+    ),
+  };
+}
+
+async function upsertBatchWithRetry(
+  transport: PineconeIngestTransport,
+  batch: ChunkDocument[],
+  retryOptions: { maxAttempts?: number; baseDelayMs?: number } | undefined,
+  logger: Pick<Console, 'log' | 'warn'>
+): Promise<{ upsertedCount?: number; embedTotalTokens?: number }> {
+  const { maxAttempts, baseDelayMs } = normalizeUpsertRetryOptions(retryOptions);
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await transport.upsertDocuments(batch);
+    } catch (err) {
+      lastError = err;
+      if (attempt >= maxAttempts || !isTransientUpsertError(err)) {
+        throw err;
+      }
+      const delayMs = baseDelayMs * 2 ** (attempt - 1);
+      logger.warn(
+        `[pinecone-ingest] transient upsert error on attempt ${attempt}/${maxAttempts}; retrying in ${delayMs}ms: ${
+          err instanceof Error ? err.message : String(err)
+        }`
+      );
+      if (delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+  }
+  throw lastError;
 }
 
 const articleMarkdown = new NodeHtmlMarkdown(
@@ -121,6 +198,23 @@ function extractArticleMarkdown(html: string, sourceUrl: string): string {
   return markdown;
 }
 
+export function extractExamGuideTextFromPdf(pdfPath: string): string {
+  try {
+    return execFileSync('pdftotext', ['-layout', pdfPath, '-'], {
+      encoding: 'utf8',
+      maxBuffer: 25 * 1024 * 1024,
+    });
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | null)?.code;
+    if (code === 'ENOENT') {
+      throw new Error(
+        'Missing required external binary "pdftotext" (install `poppler-utils`, e.g. `apt-get install poppler-utils` or `brew install poppler`, to extract Exam Guide PDF text)'
+      );
+    }
+    throw err;
+  }
+}
+
 /**
  * Default HTTP corpus fetcher for live ingestion against official Anthropic/MCP portals.
  */
@@ -147,10 +241,7 @@ export function createHttpCorpusFetcher(fetchImpl: typeof fetch = fetch): Corpus
       const tmpPdf = path.join(os.tmpdir(), `ccar-f-exam-guide-${Date.now()}.pdf`);
       await fs.writeFile(tmpPdf, buf);
       try {
-        return execFileSync('pdftotext', ['-layout', tmpPdf, '-'], {
-          encoding: 'utf8',
-          maxBuffer: 25 * 1024 * 1024,
-        });
+        return extractExamGuideTextFromPdf(tmpPdf);
       } finally {
         await fs.rm(tmpPdf, { force: true });
       }
@@ -247,6 +338,7 @@ export async function ingestCorpus(options: IngestCorpusOptions): Promise<Corpus
       `Invalid batchSize ${batchSize}: Pinecone integrated-embedding upserts require 1..${PINECONE_MAX_UPSERT_BATCH_SIZE} documents per batch`
     );
   }
+  const normalizedRetry = normalizeUpsertRetryOptions(options.upsertRetry);
 
   const manifest = options.manifest ?? CURATED_CORPUS_MANIFEST;
   const manifestValidation = validateCorpusManifest(manifest);
@@ -305,18 +397,22 @@ export async function ingestCorpus(options: IngestCorpusOptions): Promise<Corpus
 
   // Phase 2: Ensure namespace metadata schema + optional reset + batched upserts
   if (!dryRun) {
+    const logger = options.logger ?? console;
     const transport = options.transport ?? createPineconeIngestTransport(namespace);
     if (transport.ensureNamespace) {
       await transport.ensureNamespace(buildNamespaceCreateOptions(namespace));
     }
     if (options.reset && transport.deleteAll) {
+      logger.warn(
+        `[pinecone-ingest] --reset enabled: invoking deleteAll on namespace "${namespace}" before upserting ${allChunks.length} chunk(s). Prefer versioned namespaces for zero-downtime swaps.`
+      );
       await transport.deleteAll();
       resetApplied = true;
     }
 
     for (let i = 0; i < allChunks.length; i += batchSize) {
       const batch = allChunks.slice(i, i + batchSize);
-      const res = await transport.upsertDocuments(batch);
+      const res = await upsertBatchWithRetry(transport, batch, normalizedRetry, logger);
       totalUpserted += res.upsertedCount ?? batch.length;
       totalEmbedTokens += res.embedTotalTokens ?? 0;
       batchCount += 1;
@@ -367,6 +463,7 @@ export async function runCorpusIngestCli(
   let batchSize = PINECONE_DEFAULT_UPSERT_BATCH_SIZE as number;
   let outPath: string | undefined;
   let ensureIndexName: string | undefined;
+  let fingerprintsFile: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -388,13 +485,26 @@ export async function runCorpusIngestCli(
       outPath = argv[++i];
     } else if (arg === '--ensure-index') {
       ensureIndexName = argv[++i];
+    } else if (arg === '--fingerprints-file') {
+      fingerprintsFile = argv[++i];
+      if (!fingerprintsFile) {
+        throw new Error('Missing path for --fingerprints-file');
+      }
     } else if (arg === '--help' || arg === '-h') {
       throw new Error(
-        'Usage: tsx scripts/corpus-ingest.ts [--namespace <ns>] [--manifest full|staging] [--reset] [--dry-run] [--batch-size <1..96>] [--ensure-index <name>] [--out <path>]'
+        'Usage: tsx scripts/corpus-ingest.ts [--namespace <ns>] [--manifest full|staging] [--reset] [--dry-run] [--batch-size <1..96>] [--ensure-index <name>] [--fingerprints-file <path>] [--out <path>]'
       );
     } else {
       throw new Error(`Unknown flag "${arg}"`);
     }
+  }
+
+  let extraSampleQuestionFingerprints: SampleQuestionFingerprintInput[] | undefined;
+  if (fingerprintsFile) {
+    assertRelativePathHasNoEscape(fingerprintsFile, '--fingerprints-file');
+    extraSampleQuestionFingerprints = await loadSampleFingerprintsFile(
+      path.resolve(process.cwd(), fingerprintsFile)
+    );
   }
 
   if (ensureIndexName && !dryRun) {
@@ -414,6 +524,7 @@ export async function runCorpusIngestCli(
     reset,
     dryRun,
     batchSize,
+    extraSampleQuestionFingerprints,
     fetcher: deps?.fetcher,
     transport,
   });

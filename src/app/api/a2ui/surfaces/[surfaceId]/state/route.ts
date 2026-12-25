@@ -7,6 +7,7 @@ import {
   buildNeonOutagePayload,
   isNeonOutageError,
 } from '@/lib/limits/degradation';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 import type { SurfaceStatePatchResponse } from '@/lib/contracts';
 import { findForbiddenSecretKeyPath } from '@/lib/a2ui/redaction';
 import {
@@ -19,10 +20,18 @@ import { getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
 
 export const dynamic = 'force-dynamic';
 
+class DraftPatchValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DraftPatchValidationError';
+  }
+}
+
 const PatchStateSchema = z
   .object({
     sessionId: z.string().min(1).max(120),
     expectedRevision: z.number().int().min(1),
+    expectedAuthoredContentSha256: z.string().min(1).max(128).nullable().optional(),
     patch: z.record(z.string(), z.unknown()).optional(),
     draftPatch: z.record(z.string(), z.unknown()).optional(),
     baseState: z.record(z.string(), z.unknown()).optional(),
@@ -90,7 +99,7 @@ export async function PATCH(
     );
   }
 
-  const { sessionId, expectedRevision, activeStageTab } = parsed.data;
+  const { sessionId, expectedRevision, expectedAuthoredContentSha256, activeStageTab } = parsed.data;
   const effectivePatch = parsed.data.patch ?? parsed.data.draftPatch ?? {};
 
   // Reject any attempt to mutate secret fields (answerKey, correctOptionId, rationale, serverSecrets, etc.)
@@ -130,14 +139,23 @@ export async function PATCH(
       sessionId: prodSession.id,
       surfaceId,
       expectedRevision,
+      ...(expectedAuthoredContentSha256 !== undefined
+        ? { expectedAuthoredContentSha256 }
+        : {}),
       activateStageTab: activeStageTab,
       computeNext: (current) => {
-        const nextCreateSurfaceMessage =
-          Object.keys(effectivePatch).length > 0
-            ? applyLearnerDraftMerge(current.publicSnapshot, effectivePatch)
-            : current.publicSnapshot;
-        const nextState = extractSurfaceState(nextCreateSurfaceMessage);
-        return { nextCreateSurfaceMessage, nextState };
+        try {
+          const nextCreateSurfaceMessage =
+            Object.keys(effectivePatch).length > 0
+              ? applyLearnerDraftMerge(current.publicSnapshot, effectivePatch)
+              : current.publicSnapshot;
+          const nextState = extractSurfaceState(nextCreateSurfaceMessage);
+          return { nextCreateSurfaceMessage, nextState };
+        } catch (mergeErr) {
+          throw new DraftPatchValidationError(
+            mergeErr instanceof Error ? mergeErr.message : 'Invalid learner draft patch'
+          );
+        }
       },
     });
 
@@ -174,9 +192,16 @@ export async function PATCH(
         { status: 503, headers: { 'Retry-After': '15' } }
       );
     }
+    if (err instanceof DraftPatchValidationError) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
+    console.error(
+      '[api/a2ui/surfaces/state] PATCH error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Invalid learner draft patch' },
-      { status: 400 }
+      { error: 'Failed to update surface state' },
+      { status: 500 }
     );
   }
 }

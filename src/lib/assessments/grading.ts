@@ -5,10 +5,11 @@ import {
   normalizeAttemptMasteryDelta,
 } from '@/lib/course/learner-copy';
 import { lockLearnerRow } from '@/lib/db/learner-lock';
-import { getDbPool } from '@/lib/db/pool';
+import { TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL, getDbPool } from '@/lib/db/pool';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import {
-  computeLearnerMastery,
+  computeLearnerMasteryWithContext,
+  loadReleaseMasteryContext,
   roundAccuracyPct,
   type AttemptMasteryDeltaDTO,
   type MasteryDeltaEntryDTO,
@@ -301,10 +302,10 @@ export async function gradeAttemptInTx(
     };
   }
 
-  // 2. Pin ONE active content_release_id for both pre-submit and post-submit Mastery
-  //    inside this grading transaction so a concurrent Content Release cutover can NEVER
-  //    mix two different active releases in `mastery_delta_json`.
-  //    Pass skipLegacyBackfill: true to prevent recursion during legacy upgrade backfill.
+  // 2. Pin ONE active content_release_id and load its static Mastery/lineage context ONCE
+  //    for both pre-submit and post-submit Mastery inside this grading transaction so a
+  //    concurrent Content Release cutover can NEVER mix two releases and we never repeat
+  //    static release/lineage queries under `learners FOR UPDATE`.
   let pinnedActiveMasteryReleaseId: string | null = null;
   if (ctx.formKind === 'topic_test') {
     const activeRelRes = await client.query<{ content_release_id: string }>(
@@ -313,13 +314,14 @@ export async function gradeAttemptInTx(
     pinnedActiveMasteryReleaseId = activeRelRes.rows[0]?.content_release_id ?? null;
   }
 
-  const preMastery =
+  const releaseMasteryContext =
     ctx.formKind === 'topic_test' && pinnedActiveMasteryReleaseId
-      ? await computeLearnerMastery(client, ctx.learnerId, {
-          contentReleaseId: pinnedActiveMasteryReleaseId,
-          skipLegacyBackfill: true,
-        })
+      ? await loadReleaseMasteryContext(client, pinnedActiveMasteryReleaseId)
       : null;
+
+  const preMastery = releaseMasteryContext
+    ? await computeLearnerMasteryWithContext(client, ctx.learnerId, releaseMasteryContext)
+    : null;
 
   // 3. Load pinned items, server-only item_keys, responses, shuffled options, and topic mappings
   //    sequentially on the transactional PoolClient (no overlapping client.query calls).
@@ -716,7 +718,7 @@ export async function gradeAttemptInTx(
     };
   }
 
-  for (const row of gradedRows) {
+  if (gradedRows.length > 0) {
     await client.query(
       `INSERT INTO attempt_outcome_items (
          attempt_id,
@@ -741,50 +743,105 @@ export async function gradeAttemptInTx(
          pinned_grading_source_refs_json,
          graded_at
        )
-       VALUES (
-         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-         $11, $12, $13, $14, $15, $16,
-         $17, $18::jsonb, $19, $20::jsonb, $21
+       SELECT
+         $1,
+         $2,
+         v.item_position,
+         v.item_id,
+         v.item_revision_id,
+         v.slot_id,
+         $3,
+         v.domain_id,
+         v.topic_id,
+         v.primary_task_statement_id,
+         v.selected_option_id,
+         v.selected_display_letter,
+         v.correct_option_id,
+         v.correct_display_letter,
+         v.is_correct,
+         v.flagged,
+         v.pinned_stem_markdown,
+         v.pinned_options_json,
+         v.pinned_explanation_summary,
+         v.pinned_grading_source_refs_json,
+         $4
+       FROM unnest(
+         $5::int[],
+         $6::text[],
+         $7::text[],
+         $8::text[],
+         $9::text[],
+         $10::text[],
+         $11::text[],
+         $12::text[],
+         $13::text[],
+         $14::text[],
+         $15::text[],
+         $16::boolean[],
+         $17::boolean[],
+         $18::text[],
+         $19::jsonb[],
+         $20::text[],
+         $21::jsonb[]
+       ) AS v(
+         item_position,
+         item_id,
+         item_revision_id,
+         slot_id,
+         domain_id,
+         topic_id,
+         primary_task_statement_id,
+         selected_option_id,
+         selected_display_letter,
+         correct_option_id,
+         correct_display_letter,
+         is_correct,
+         flagged,
+         pinned_stem_markdown,
+         pinned_options_json,
+         pinned_explanation_summary,
+         pinned_grading_source_refs_json
        )`,
       [
         ctx.attemptId,
         ctx.learnerId,
-        row.itemPosition,
-        row.itemId,
-        row.itemRevisionId,
-        row.slotId,
         ctx.formKind,
-        row.domainId,
-        row.topicId,
-        row.primaryTaskStatementId,
-        row.selectedOptionId,
-        row.selectedDisplayLetter,
-        row.correctOptionId,
-        row.correctDisplayLetter,
-        row.isCorrect,
-        row.flagged,
-        row.pinnedStemMarkdown,
-        JSON.stringify(row.pinnedOptions),
-        row.pinnedExplanationSummary,
-        JSON.stringify(row.pinnedGradingSourceRefs),
         ctx.finalizedAt,
+        gradedRows.map((r) => r.itemPosition),
+        gradedRows.map((r) => r.itemId),
+        gradedRows.map((r) => r.itemRevisionId),
+        gradedRows.map((r) => r.slotId),
+        gradedRows.map((r) => r.domainId),
+        gradedRows.map((r) => r.topicId),
+        gradedRows.map((r) => r.primaryTaskStatementId),
+        gradedRows.map((r) => r.selectedOptionId),
+        gradedRows.map((r) => r.selectedDisplayLetter),
+        gradedRows.map((r) => r.correctOptionId),
+        gradedRows.map((r) => r.correctDisplayLetter),
+        gradedRows.map((r) => r.isCorrect),
+        gradedRows.map((r) => r.flagged),
+        gradedRows.map((r) => r.pinnedStemMarkdown),
+        gradedRows.map((r) => JSON.stringify(r.pinnedOptions)),
+        gradedRows.map((r) => r.pinnedExplanationSummary),
+        gradedRows.map((r) => JSON.stringify(r.pinnedGradingSourceRefs)),
       ]
     );
   }
 
-  // 7. Recompute post-submission Mastery snapshot against the EXACT SAME pinned
-  //    `pinnedActiveMasteryReleaseId` & persist mastery_delta_json inside same tx.
+  // 7. Recompute post-submission Mastery snapshot reusing the EXACT SAME
+  //    `releaseMasteryContext` & persist mastery_delta_json inside same tx.
   let masteryDelta: AttemptMasteryDeltaDTO = initialMasteryDelta;
   if (
     ctx.formKind === 'topic_test' &&
     preMastery &&
-    pinnedActiveMasteryReleaseId &&
+    releaseMasteryContext &&
     ctx.topicId
   ) {
-    const postMastery = await computeLearnerMastery(client, ctx.learnerId, {
-      contentReleaseId: pinnedActiveMasteryReleaseId,
-      skipLegacyBackfill: true,
-    });
+    const postMastery = await computeLearnerMasteryWithContext(
+      client,
+      ctx.learnerId,
+      releaseMasteryContext
+    );
     const beforeTopic = preMastery.topicsById[ctx.topicId] ?? null;
     const afterTopic = postMastery.topicsById[ctx.topicId] ?? null;
 
@@ -855,7 +912,7 @@ async function runInLearnerSerializedTx<T>(
   const pool = isPoolWithConnect(db) ? db : await getDbPool();
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query(TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL);
     await lockLearnerRow(client, learnerId);
     const result = await fn(client);
     await client.query('COMMIT');

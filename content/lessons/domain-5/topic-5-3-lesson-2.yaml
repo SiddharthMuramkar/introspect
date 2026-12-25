@@ -22,6 +22,9 @@ core_source_refs:
     ref_value: "platform/citations"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -64,8 +67,8 @@ teaching_beats:
         Instead, tie each individual claim directly to its source document, exact section or location, and supporting quote. In the Claude API, enabling citations on your documents lets Claude attach exact quoted locations right next to each claim — or you can require direct quote checks for every statement.
 
         Suppose a safety brief lists a dosage warning: a reviewer should jump straight to the exact clause, not search fifteen unlinked URLs. The common mistake is settling for a report-level link list.
-      try_it: "Start **Stage 1: Preserving Citations Across Subagent Synthesis** below and compare per-claim source objects against grouping 15 URLs in a footer."
-      opener: "Try Stage 1 on the left. Why isn't a neatly grouped list of fifteen URLs at the bottom of a report enough for a compliance reviewer?"
+      try_it: "Start **Decision 1: Preserving Citations Across Subagent Synthesis** below and compare per-claim source objects against grouping 15 URLs in a footer."
+      opener: "Try Decision 1 in this step. What does a compliance reviewer need in order to check a single claim in a report?"
       starters:
         - "What does a good citation include?"
         - "How do API citations work?"
@@ -92,8 +95,8 @@ teaching_beats:
         Suppose a 2022 warehouse notice allowed storage up to 25°C, while a 2025 advisory explicitly lowered the cap to 20°C. With dates intact, the summary states 20°C as active and notes it replaced the 2022 rule.
 
         The common mistakes are stripping dates when splitting text into chunks or averaging old and new figures together.
-      try_it: "Work through **Stage 2: Handling Superseded Regulatory Guidance** below and compare preserving both dates against averaging 25°C and 20°C."
-      opener: "Try Stage 2 on the left. Why is stating 20°C and noting the replaced 2022 rule better than blending them into 22.5°C?"
+      try_it: "Work through **Decision 2: Handling Superseded Regulatory Guidance** below and compare preserving both dates against averaging 25°C and 20°C."
+      opener: "Try Decision 2 in this step. Two official sources give different temperatures. What would you check before writing one down?"
       starters:
         - "What counts as temporal metadata?"
         - "How should a superseded rule appear?"
@@ -117,11 +120,11 @@ teaching_beats:
       explain: |
         Sometimes two current, reliable sources genuinely disagree because they measure different scopes or follow different rules. Never average conflicting figures into a fake midpoint, and never silently pick one to make a brief look clean.
 
-        Present both positions side by side with each source's name, date, and scope so a person can decide. For example, if one 2026 energy report puts solar adoption at 18.4% (utility grid only) and another puts it at 23.2% (including off-grid rooftops), report both and explain the scope difference.
+        Present both positions side by side with each source's name, date, and scope so a person can decide. For example, if one 2026 hospital report puts readmissions at 11.2% (7-day window) and another puts them at 17.6% (30-day window), report both and explain the scope difference.
 
-        The common mistake is reporting 20.8% — a made-up average found in neither source — or quietly dropping one report.
+        The common mistake is reporting 14.4% — a made-up midpoint found in neither report — or quietly dropping one source.
       try_it: "Read the two 2026 solar reports below and choose how the executive summary should report 18.4% and 23.2%."
-      opener: "Look at the solar reports check on the left. Why is reporting the midpoint 20.8% worse than listing both figures?"
+      opener: "Look at the solar reports check in this step. What details does an executive summary need so decision-makers understand why two authoritative figures disagree?"
       starters:
         - "Why never average conflicting numbers?"
         - "What context explains a discrepancy?"
@@ -148,8 +151,8 @@ teaching_beats:
         Note that in the Claude API, built-in citations cannot be combined with strict JSON structured outputs in the same request, so pass structured fields between subagents or run citations in a separate step.
 
         The common mistake is letting subagents send uncited prose.
-      try_it: "Finish **Stage 3: Surfacing Contemporary Authoritative Conflicts** in the walkthrough below, and check your **Stage 1** contract for the fields subagents must pass forward."
-      opener: "Look at the walkthrough on the left. If a research subagent sends back a tidy paragraph with no source links, why can't the coordinator reliably guess the citations afterward?"
+      try_it: "Complete **Decision 3: Keeping Provenance Intact Across Compaction & Citations** below and compare keeping structured claim-evidence records in a separate citation pass against compacting to prose and combining strict JSON with built-in citations."
+      opener: "Work through Decision 3 in this step. Why does compacting subagent notes into plain prose break provenance, and why can't you enable built-in API citations on a strict JSON response?"
       starters:
         - "What fields go in a claim-evidence record?"
         - "Can API citations run with strict JSON?"

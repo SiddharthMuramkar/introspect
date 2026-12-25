@@ -24,16 +24,12 @@ prompt_markdown: >
 options:
   - option_id: opt_4m6mghkv
     label: "Run `claude -p` with `--output-format json`, `--json-schema`, `--max-turns 5`, and `--allowedTools \"Read,Grep,Glob,Bash(git diff *)\"`"
-    detail: "Non-interactive print mode with typed JSON Schema output, bounded turns, and read-only least-privilege tools."
   - option_id: opt_d4t29pzb
     label: "Run interactive `claude` piped from `/dev/null`, parse Markdown headings with `grep CRITICAL`, and allow unrestricted `Bash`"
-    detail: "Relies on interactive mode, fragile regex scraping, and unbounded shell permissions."
   - option_id: opt_8sqjpyd7
     label: "Run `claude -p` with plain text output, omit `--max-turns`, and grant `Edit,Write,Bash(*)` so Claude can auto-fix findings in CI"
-    detail: "Unbounded execution with write permissions and unstructured text output."
   - option_id: opt_txcszgkn
     label: "Put the CI check prompt inside `CLAUDE.local.md` and expect GitHub Actions to run it automatically on checkout"
-    detail: "Confuses gitignored personal memory with an executable CI pipeline command."
 server_only:
   correct_option_ids:
     - opt_4m6mghkv
@@ -41,7 +37,8 @@ server_only:
     opt_4m6mghkv: >
       Using `-p` runs headlessly, `--output-format json` paired with `--json-schema` guarantees
       machine-parseable fields for `jq`, `--max-turns 5` prevents runaway loops, and scoped
-      `--allowedTools` enforces read-only inspection.
+      `--allowedTools` pre-approves only read-only tools while leaving edit/write tools unapproved
+      and denied in unattended `-p` mode.
     opt_d4t29pzb: >
       Interactive mode is unsuited for CI runners, grepping Markdown prose breaks on phrasing
       variations, and unrestricted Bash violates least-privilege CI security.

@@ -64,6 +64,122 @@ export interface NormalizedScenarioStage {
   choices: NormalizedScenarioChoice[];
 }
 
+export interface PublicScenarioChoice {
+  choiceId: string;
+  label: string;
+  summary?: string;
+}
+
+export interface PublicScenarioStage {
+  stageId: string;
+  title: string;
+  prompt: string;
+  contextNote?: string;
+  choices: PublicScenarioChoice[];
+}
+
+export interface RemainingStageRange {
+  min: number;
+  max: number;
+}
+
+export function projectPublicScenarioStage(stage: NormalizedScenarioStage): PublicScenarioStage {
+  return {
+    stageId: stage.stageId,
+    title: stage.title,
+    prompt: stage.prompt,
+    ...(stage.contextNote ? { contextNote: stage.contextNote } : {}),
+    choices: stage.choices.map((c) => ({
+      choiceId: c.choiceId,
+      label: c.label,
+      ...(c.summary ? { summary: c.summary } : {}),
+    })),
+  };
+}
+
+/**
+ * Computes cycle-guarded `(min, max)` remaining stages reachable from `fromStageId`
+ * (inclusive of `fromStageId` itself = 1). Safe to expose publicly without leaking future stage data.
+ */
+export function computeRemainingStageRange(
+  stages: readonly { stageId: string; choices: readonly { nextStageId?: string | null }[] }[],
+  fromStageId: string
+): RemainingStageRange {
+  const byId = new Map(stages.map((s) => [s.stageId, s]));
+  const start = byId.get(fromStageId);
+  if (!start) return { min: 1, max: 1 };
+
+  const dfs = (stageId: string, visited: Set<string>): RemainingStageRange => {
+    const node = byId.get(stageId);
+    if (!node) return { min: 1, max: 1 };
+
+    let minChild = Infinity;
+    let maxChild = 0;
+    let sawChoice = false;
+
+    for (const c of node.choices) {
+      sawChoice = true;
+      const nextId = c.nextStageId;
+      if (!nextId || !byId.has(nextId) || visited.has(nextId)) {
+        minChild = Math.min(minChild, 0);
+        maxChild = Math.max(maxChild, 0);
+      } else {
+        const nextVisited = new Set(visited);
+        nextVisited.add(nextId);
+        const childRange = dfs(nextId, nextVisited);
+        minChild = Math.min(minChild, childRange.min);
+        maxChild = Math.max(maxChild, childRange.max);
+      }
+    }
+
+    if (!sawChoice || !Number.isFinite(minChild)) {
+      return { min: 1, max: 1 };
+    }
+    return { min: 1 + minChild, max: 1 + maxChild };
+  };
+
+  return dfs(fromStageId, new Set([fromStageId]));
+}
+
+export interface ScenarioResetResult {
+  submissionId: string;
+  action: 'reset';
+  stageId: string;
+  currentStageId: string;
+  currentStage: PublicScenarioStage;
+  stageCount: number;
+  activeStageNumber: number;
+  remainingStageRange: RemainingStageRange;
+  completed: false;
+  history: ScenarioHistoryEntry[];
+  committedHistory: ScenarioHistoryEntry[];
+  resetAt: string;
+}
+
+export function resetScenarioWalkthrough(params: {
+  stages: readonly ScenarioStageInput[];
+  submissionId: string;
+  nowIso?: string;
+}): ScenarioResetResult {
+  const normalized = normalizeScenarioStages(params.stages);
+  const firstStage = normalized[0];
+  const nowIso = params.nowIso ?? new Date().toISOString();
+  return {
+    submissionId: params.submissionId,
+    action: 'reset',
+    stageId: firstStage.stageId,
+    currentStageId: firstStage.stageId,
+    currentStage: projectPublicScenarioStage(firstStage),
+    stageCount: normalized.length,
+    activeStageNumber: 1,
+    remainingStageRange: computeRemainingStageRange(normalized, firstStage.stageId),
+    completed: false,
+    history: [],
+    committedHistory: [],
+    resetAt: nowIso,
+  };
+}
+
 export interface ScenarioWalkthroughRuntimeState {
   stages: ScenarioStageInput[];
   currentStageId?: string;
@@ -297,9 +413,10 @@ export function commitScenarioStageDecision(
       ? state.committedHistory
       : [];
 
-  const entry: ScenarioHistoryEntry = {
+  const entry: ScenarioHistoryEntry & { contextNote?: string } = {
     stageId: stage.stageId,
     stageTitle: stage.title,
+    ...(stage.contextNote ? { contextNote: stage.contextNote } : {}),
     choiceId: choice.choiceId,
     choiceLabel: choice.label,
     consequence: choice.consequence,

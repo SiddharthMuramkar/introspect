@@ -46,6 +46,9 @@ async function assertCleanNoOverflowAndSinglePrimary(
     await expect(page.locator('nav[aria-label="Primary"]')).toHaveCount(0);
   } else if (options?.expectTopNav === true) {
     await expect(page.locator('nav[aria-label="Primary"]')).toHaveCount(1);
+    await expect(
+      page.locator('footer a[href="mailto:support@introclaude.online"]')
+    ).toBeVisible();
   }
 }
 

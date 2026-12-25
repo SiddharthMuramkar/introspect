@@ -25,7 +25,7 @@ options:
   - option_id: opt_b7r3k9m4
     label: "Retries will eventually recover the purchase order number from context; raise the retry cap to ten."
   - option_id: opt_z2w6p8n5
-    label: "Retries cannot invent missing source facts; make `po_number` nullable and route missing-PO bookings to manual follow-up."
+    label: "Retries cannot recover a missing PO and risk pushing Claude to fabricate one; make `po_number` nullable for manual follow-up."
   - option_id: opt_h9t4c2v6
     label: "Retries succeed if you resend only the JSON Schema and omit the original booking email."
   - option_id: opt_k5x8j3q7

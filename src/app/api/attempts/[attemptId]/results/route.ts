@@ -3,7 +3,12 @@ import { requireLearner } from '@/lib/auth/session';
 import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
 import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
+import {
+  buildNeonOutagePayload,
+  isNeonOutageError,
+} from '@/lib/limits/degradation';
 import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +16,25 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ attemptId: string }> }
 ) {
-  const learner = await requireLearner(request);
+  let learner: Awaited<ReturnType<typeof requireLearner>>;
+  try {
+    learner = await requireLearner(request);
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error(
+      '[api/attempts/[attemptId]/results] auth error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
+    return NextResponse.json(
+      { error: 'Unable to load assessment results.' },
+      { status: 500 }
+    );
+  }
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -53,8 +76,16 @@ export async function GET(
 
     return NextResponse.json(outcome.results, { status: 200 });
   } catch (err) {
-    const errorTag = err instanceof Error ? err.name : 'UnknownError';
-    console.error(`[api/attempts/[attemptId]/results] GET error (${errorTag})`);
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'read' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error(
+      '[api/attempts/[attemptId]/results] GET error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
     return NextResponse.json(
       { error: 'Unable to load assessment results.' },
       { status: 500 }

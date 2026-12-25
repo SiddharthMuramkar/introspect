@@ -679,6 +679,32 @@ describe('repairTutorToolCall & boundProseText unit suite', () => {
     expect(refused).toBeNull();
   });
 
+  it('open_architecture_diagram maps harness role alias to agent', () => {
+    const redactionState = createSseRedactionState();
+    const payload = {
+      title: 'Agent Harness Loop',
+      layout: 'dag_lr',
+      nodes: [
+        { id: 'u', label: 'Learner', role: 'user' },
+        { id: 'h', label: 'Agent Harness', role: 'harness' },
+        { id: 't', label: 'Tool', role: 'tool' },
+      ],
+      edges: [
+        { from: 'u', to: 'h', label: 'request', kind: 'data' },
+        { from: 'h', to: 't', label: 'invoke', kind: 'allow' },
+      ],
+    };
+    const repaired = repairTutorToolCall({
+      toolCall: { toolName: 'open_architecture_diagram', input: JSON.stringify(payload) },
+      error: makeInvalidInputError('open_architecture_diagram', payload),
+      tools,
+      redactionState,
+    });
+    expect(repaired).not.toBeNull();
+    const parsed = JSON.parse(repaired!.input) as { nodes: Array<{ id: string; role: string }> };
+    expect(parsed.nodes.find((n) => n.id === 'h')?.role).toBe('agent');
+  });
+
   it('open_scenario_walkthrough refuses when NO stage has valid choices and preserves valid inter-stage links', () => {
     const redactionState = createSseRedactionState();
 

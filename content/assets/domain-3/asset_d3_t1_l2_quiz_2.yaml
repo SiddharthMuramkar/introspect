@@ -35,8 +35,8 @@ server_only:
     opt_j8v4x3b6: "Double-star `**/*` matches across all nested folders, not just the root."
     opt_q2h7f4d9: "A leading slash anchors a pattern to the base folder—`\"/**/*\"` would still match every file across subfolders instead of narrowing to SQL migrations."
   explanation_summary: >
-    Avoid catch-all patterns like `\"**/*\"` in `.claude/rules/`. Narrow `paths:` to the exact
-    folders and extensions that need the rule, such as `\"db/migrations/**/*.sql\"`.
+    Avoid catch-all patterns like `"**/*"` in `.claude/rules/`. Narrow `paths:` to the exact
+    folders and extensions that need the rule, such as `"db/migrations/**/*.sql"`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

@@ -15,46 +15,46 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Ungraded comprehension check confirming the learner places shared repository MCP servers
-  in version-controlled `.mcp.json` with `${ENV_VAR}` expansion while keeping personal
-  cross-project tooling in `~/.claude.json`.
+  in version-controlled `.mcp.json` while keeping personal cross-project tooling in
+  user-level `~/.claude.json`.
 prompt_markdown: >
   An engineering team wants every contributor in a monorepo to share an internal Jira MCP
-  server (requiring each developer's personal API token) while one senior engineer also uses
-  a personal note-taking MCP server across all of her repositories. Where should each server
-  be configured?
+  server while one senior engineer also uses a personal note-taking MCP server across all of
+  her repositories. Where should each server be configured?
 options:
   - option_id: opt_463h3dhp
-    label: "Configure both servers in project `.mcp.json` and commit a shared team Jira token in `env`"
-    detail: "Centralizes every server and credential inside the repository root."
+    label: "Configure both the shared Jira server and the personal note-taking server in project `.mcp.json`"
+    detail: "Places both servers in project scope at the repository root."
   - option_id: opt_kwp2f59n
-    label: "Configure both servers in each developer's `~/.claude.json` and document manual copy-paste setup in a wiki"
-    detail: "Keeps all MCP server definitions strictly outside version control."
+    label: "Configure both the shared Jira server and the personal note-taking server in each developer's `~/.claude.json`"
+    detail: "Places both servers in user scope inside each developer's home directory."
   - option_id: opt_vn57zv7h
-    label: "Place the Jira server in `~/.claude.json` with `${JIRA_API_TOKEN}` and commit the personal note-taking server into `.mcp.json`"
-    detail: "Separates credentialed servers from uncredentialed local tools."
+    label: "Configure the shared Jira server in `~/.claude.json` and commit the personal note-taking server into project `.mcp.json`"
+    detail: "Places the team tracker in user scope and the personal notes tool in project scope."
   - option_id: opt_sb8vnz54
-    label: "Declare the shared Jira server in project `.mcp.json` using `${JIRA_API_TOKEN}` expansion, and keep the engineer's personal note-taking server in `~/.claude.json`"
-    detail: "Shares team tooling cleanly via git without leaking secrets or personal tools."
+    label: "Configure the shared Jira server in project `.mcp.json` and keep the personal note-taking server in `~/.claude.json`"
+    detail: "Places the team tracker in project scope and the personal notes tool in user scope."
 server_only:
   correct_option_ids:
     - opt_sb8vnz54
   per_option_rationales:
     opt_463h3dhp: >
-      Committing literal API tokens into version-controlled `.mcp.json` leaks credentials, and
-      personal tools do not belong in the team's shared project configuration.
+      Putting a personal note-taking server into version-controlled `.mcp.json` pollutes the
+      team's shared project configuration with one engineer's individual tooling.
     opt_kwp2f59n: >
-      Forcing every contributor to hand-configure shared project MCP servers in `~/.claude.json`
+      Forcing every contributor to hand-configure a shared project MCP server in `~/.claude.json`
       causes configuration drift across the team.
     opt_vn57zv7h: >
       This inverts the scopes: team-wide repository integrations belong in `.mcp.json`, whereas
       personal cross-project servers belong in `~/.claude.json`.
     opt_sb8vnz54: >
-      Project-root `.mcp.json` distributes shared team MCP servers through git while
-      `${JIRA_API_TOKEN}` pulls each developer's credential safely from their environment, and
-      `~/.claude.json` isolates personal cross-project servers.
+      Project-root `.mcp.json` distributes shared team MCP servers to every contributor via git,
+      while user-level `~/.claude.json` keeps personal cross-project servers isolated to one
+      engineer.
   explanation_summary: >
-    Check shared team MCP servers into `.mcp.json` using `${ENV_VAR}` expansion for credentials,
-    and configure personal cross-project MCP servers in user-level `~/.claude.json`.
+    Check shared team MCP servers into project-root `.mcp.json` so every contributor receives
+    the same definitions via git, and configure personal cross-project servers in user-level
+    `~/.claude.json`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/mcp"

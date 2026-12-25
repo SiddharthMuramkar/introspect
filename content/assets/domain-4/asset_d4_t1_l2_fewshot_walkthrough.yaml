@@ -17,7 +17,7 @@ tutor_notes: >
   demonstrations at Verve Insurance while avoiding label skew and synthetic data leakage.
 stages:
   - stage_id: stage_1_example_selection
-    title: "Stage 1 · Selecting Which Examples to Include"
+    title: "Decision 1: Selecting Which Examples to Include"
     prompt_markdown: >
       Verve Insurance's claims-triage prompt already has clear written definitions for
       `covered`, `excluded`, and `manual_review`. However, Claude inconsistently classifies
@@ -27,7 +27,7 @@ stages:
     choices:
       - choice_id: ch_targeted_edge_cases
         label: "Add 3–4 realistic borderline examples showing sudden-burst vs. gradual-seepage and mixed-cause claims"
-        summary: "Target the exact ambiguous decision boundaries causing production drift."
+        summary: "Focus examples on mixed-cause water claims where written definitions allow multiple readings."
         consequence_markdown: >
           Consistency on mixed-cause endorsements jumps from 71% to 94%. Because each example
           illustrates how the rule applies at a tricky boundary, Claude maps ambiguous clauses
@@ -37,7 +37,7 @@ stages:
         next_stage_id: stage_2_abstention_balance
       - choice_id: ch_bulk_happy_path
         label: "Add 20 straightforward single-cause claims that clearly match the written definitions"
-        summary: "Increase example count using obvious unambiguous cases."
+        summary: "Increase example count using straightforward single-cause claims."
         consequence_markdown: >
           Prompt size triples, yet mixed-cause water-damage accuracy remains stuck at
           73% because none of the demonstrations clarify how to weigh overlapping clauses.
@@ -46,16 +46,16 @@ stages:
         next_stage_id: stage_2_abstention_balance
 
   - stage_id: stage_2_abstention_balance
-    title: "Stage 2 · Preventing Forced Labeling on Incomplete Claims"
+    title: "Decision 2: Preventing Forced Labeling on Incomplete Claims"
     prompt_markdown: >
       Audit logs reveal that whenever a submitted notice omits the cause-of-loss paragraph,
-      Claude still guesses `covered` or `excluded` because all four current examples end in a
-      definitive coverage verdict. How should the `<examples>` block be adjusted?
+      Claude still guesses `covered` or `excluded` because none of the current
+      examples shows a claim with missing information. How should the `<examples>` block be adjusted?
     context_note: "Policy requires returning `insufficient_evidence` when cause-of-loss is missing."
     choices:
       - choice_id: ch_add_abstention_example
         label: "Add an explicit abstention example where missing cause-of-loss outputs `insufficient_evidence` with an empty clause list"
-        summary: "Show the exact non-decision output shape when source text lacks required facts."
+        summary: "Include a missing-cause example whose output is `insufficient_evidence` with an empty clause list."
         consequence_markdown: >
           Fabricated coverage determinations on incomplete notices drop to near zero. Claude
           now mirrors the abstention demonstration whenever the cause-of-loss field is absent.
@@ -63,17 +63,17 @@ stages:
         risk_level: low
         next_stage_id: stage_3_xml_isolation
       - choice_id: ch_only_repeat_rule
-        label: "Keep all examples as definitive `covered`/`excluded` verdicts and bold the abstention rule in prose"
-        summary: "Leave the label distribution skewed while emphasizing text instructions."
+        label: "Keep the current examples unchanged and bold the abstention rule in prose"
+        summary: "Keep the existing verdict examples unchanged and emphasize the abstention rule in prose."
         consequence_markdown: >
-          Because every few-shot demonstration still models a decisive coverage verdict, Claude
+          Because every few-shot demonstration still shows a complete claim with a label, Claude
           continues to imitate that pattern on roughly one-third of incomplete submissions.
         tradeoff_note: "Skewed few-shot label distributions silently pull outputs away from prose abstention rules."
         risk_level: high
         next_stage_id: stage_3_xml_isolation
 
   - stage_id: stage_3_xml_isolation
-    title: "Stage 3 · Preventing Example Data Leakage"
+    title: "Decision 3: Preventing Example Data Leakage"
     prompt_markdown: >
       A QA reviewer notices that an example policy number (`POL-88410`) occasionally leaks
       into live triage summaries when a real claim omits its policy header. How should the
@@ -82,7 +82,7 @@ stages:
     choices:
       - choice_id: ch_xml_synthetic
         label: "Wrap demonstrations in `<examples><example>` XML tags, use obvious synthetic placeholders, and isolate the live claim in `<claim_input>`"
-        summary: "Combine clear XML separation with unmistakable synthetic IDs like `EXAMPLE-POL-001`."
+        summary: "Wrap examples in nested XML tags and replace real-looking IDs with fake placeholders like `EXAMPLE-POL-001`."
         consequence_markdown: >
           Zero cross-contamination occurs across 5,000 live claims. Explicit XML boundaries and
           clearly synthetic placeholders keep demonstrations strictly instructional.
@@ -91,10 +91,10 @@ stages:
         next_stage_id: null
       - choice_id: ch_remove_all_examples
         label: "Delete all few-shot examples entirely and rely solely on zero-shot prose"
-        summary: "Eliminate leakage by discarding edge-case guidance."
+        summary: "Rely strictly on written triage criteria so no example records appear in the prompt."
         consequence_markdown: >
-          Leakage stops, but mixed-cause endorsement accuracy regresses back to 71%, reopening
-          the exact classification drift the team just fixed.
+          Leakage stops, but mixed-cause endorsement accuracy returns to its original 71%,
+          because written rules alone leave those borderline claims ambiguous.
         tradeoff_note: "Fix example isolation rather than abandoning high-leverage edge-case demonstrations."
         risk_level: high
         next_stage_id: null

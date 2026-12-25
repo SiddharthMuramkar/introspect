@@ -12,6 +12,7 @@ import {
   publishRelease,
   rollbackRelease,
   runContentCli,
+  runContentCliDetailed,
   type ReleaseStatusResult,
 } from '@/lib/content/release-cli';
 import { computeItemContentSha256, computeLessonBundleSha256 } from '@/lib/content/hash';
@@ -461,5 +462,153 @@ describe('Additive 0003_content_releases schema & idempotent Release CLI (real P
     } finally {
       await cliDb.drop();
     }
+  });
+
+  it('content-cli-qa-gates-F4 & release-migration-F4: prevents implicit rollback oscillation across multi-release and same-release namespace rollbacks, and validates explicit rollback targets', async () => {
+    const rbDb = await createIsolatedTestDatabase('f4_rollback');
+    const v2 = await createModifiedFixtureCopy('milestone-1-rb-v2', '(rb-v2)');
+    const v3 = await createModifiedFixtureCopy('milestone-1-rb-v3', '(rb-v3)');
+    const vNever = await createModifiedFixtureCopy('milestone-1-rb-never', '(never)');
+    try {
+      await runMigrations({ connectionString: rbDb.connectionString });
+
+      await publishRelease({
+        dir: MILESTONE_1_DIR,
+        releaseId: 'rel-rb-v1',
+        namespace: 'ns-rb-v1',
+        databaseUrl: rbDb.connectionString,
+      });
+      await publishRelease({
+        dir: MILESTONE_1_DIR,
+        releaseId: 'rel-rb-v1',
+        namespace: 'ns-rb-v1-b',
+        databaseUrl: rbDb.connectionString,
+      });
+      await publishRelease({
+        dir: v2.dir,
+        releaseId: 'rel-rb-v2',
+        namespace: 'ns-rb-v2',
+        databaseUrl: rbDb.connectionString,
+      });
+      await publishRelease({
+        dir: v3.dir,
+        releaseId: 'rel-rb-v3',
+        namespace: 'ns-rb-v3',
+        databaseUrl: rbDb.connectionString,
+      });
+      await publishRelease({
+        dir: vNever.dir,
+        releaseId: 'rel-rb-never',
+        namespace: 'ns-rb-never',
+        databaseUrl: rbDb.connectionString,
+      });
+
+      // 1. Same-release namespace rollback oscillation check: (v1, ns-v1) -> (v1, ns-v1-b) -> rollback -> rollback must throw!
+      await activateRelease({
+        releaseId: 'rel-rb-v1',
+        namespace: 'ns-rb-v1',
+        databaseUrl: rbDb.connectionString,
+      });
+      await activateRelease({
+        releaseId: 'rel-rb-v1',
+        namespace: 'ns-rb-v1-b',
+        databaseUrl: rbDb.connectionString,
+      });
+      const nsRb1 = await rollbackRelease({ databaseUrl: rbDb.connectionString });
+      expect(nsRb1.active).toEqual({
+        contentReleaseId: 'rel-rb-v1',
+        pineconeNamespace: 'ns-rb-v1',
+      });
+      await expect(rollbackRelease({ databaseUrl: rbDb.connectionString })).rejects.toThrow(
+        /no prior non-rolled-back release pair/i
+      );
+
+      // 2. Explicit rollback rejects already-active pair and never-activated pair
+      await expect(
+        rollbackRelease({
+          toReleaseId: 'rel-rb-v1',
+          namespace: 'ns-rb-v1',
+          databaseUrl: rbDb.connectionString,
+        })
+      ).rejects.toThrow(/already.*active/i);
+
+      await expect(
+        rollbackRelease({
+          toReleaseId: 'rel-rb-never',
+          namespace: 'ns-rb-never',
+          databaseUrl: rbDb.connectionString,
+        })
+      ).rejects.toThrow(/never been.*activated|activation history/i);
+
+      // 3. Multi-release step-back: v1 -> v2 -> v3 -> rollback -> v2 -> rollback -> v1 -> rollback throws (ZERO oscillation to v3/v2!)
+      await activateRelease({
+        releaseId: 'rel-rb-v2',
+        namespace: 'ns-rb-v2',
+        databaseUrl: rbDb.connectionString,
+      });
+      await activateRelease({
+        releaseId: 'rel-rb-v3',
+        namespace: 'ns-rb-v3',
+        databaseUrl: rbDb.connectionString,
+      });
+
+      const step1 = await rollbackRelease({ databaseUrl: rbDb.connectionString });
+      expect(step1.active).toEqual({
+        contentReleaseId: 'rel-rb-v2',
+        pineconeNamespace: 'ns-rb-v2',
+      });
+
+      const step2 = await rollbackRelease({ databaseUrl: rbDb.connectionString });
+      expect(step2.active).toEqual({
+        contentReleaseId: 'rel-rb-v1',
+        pineconeNamespace: 'ns-rb-v1',
+      });
+
+      await expect(rollbackRelease({ databaseUrl: rbDb.connectionString })).rejects.toThrow(
+        /no prior non-rolled-back release pair/i
+      );
+
+      // 4. Stack-based rollback history: activate(v1) -> activate(v2) -> activate(v3) -> rollback(--to v1) -> rollback()
+      //    MUST refuse rather than rolling forward onto skipped v2!
+      await activateRelease({
+        releaseId: 'rel-rb-v2',
+        namespace: 'ns-rb-v2',
+        databaseUrl: rbDb.connectionString,
+      });
+      await activateRelease({
+        releaseId: 'rel-rb-v3',
+        namespace: 'ns-rb-v3',
+        databaseUrl: rbDb.connectionString,
+      });
+      const skipToV1 = await rollbackRelease({
+        toReleaseId: 'rel-rb-v1',
+        namespace: 'ns-rb-v1',
+        databaseUrl: rbDb.connectionString,
+      });
+      expect(skipToV1.active).toEqual({
+        contentReleaseId: 'rel-rb-v1',
+        pineconeNamespace: 'ns-rb-v1',
+      });
+      await expect(rollbackRelease({ databaseUrl: rbDb.connectionString })).rejects.toThrow(
+        /no prior non-rolled-back release pair/i
+      );
+    } finally {
+      await v2.cleanup();
+      await v3.cleanup();
+      await vNever.cleanup();
+      await rbDb.drop();
+    }
+  });
+
+  it('content-cli-qa-gates-F14: parseFlags fails closed on unknown CLI flags', async () => {
+    await expect(
+      runContentCliDetailed([
+        'validate',
+        '--public-dir',
+        MILESTONE_1_DIR,
+        '--fingerprints',
+        'nonexistent.yaml',
+      ])
+    ).rejects.toThrow(/Unknown flag "--fingerprints"/i);
   });
 });

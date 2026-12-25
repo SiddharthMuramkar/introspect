@@ -23,24 +23,20 @@ prompt_markdown: >
   reviewers get flooded with minor indentation nits on generated files. What fixes both problems?
 options:
   - option_id: opt_7cmqz3zn
-    label: "Run PR review in a fresh, independent headless Claude instance guided by a repo `REVIEW.md` defining blocking severity, skipped generated paths, and linter delegation"
-    detail: "Eliminates self-review confirmation bias while filtering out generated-file and formatting noise."
+    label: "Run PR review in a fresh, independent headless Claude instance guided by a repo `REVIEW.md` defining severity levels, skipped generated paths, and linter delegation"
   - option_id: opt_wt2m28pb
     label: "Keep reviewing inside the original authoring session, but add a closing prompt asking Claude to pretend it has never seen the code before"
-    detail: "Leaves all prior authoring rationalizations inside the active conversation context."
   - option_id: opt_vrt98gp8
     label: "Delete ESLint and Prettier from CI so Claude Code review is the single place that reports formatting and logic issues together"
-    detail: "Replaces rule-based linters with open-ended model review and worsens comment noise."
   - option_id: opt_zqw5y67j
     label: "Move all review criteria into each developer's `~/.claude/CLAUDE.md` and ask authors to self-approve before pushing"
-    detail: "Removes shared repo review standards and retains self-review bias."
 server_only:
   correct_option_ids:
     - opt_7cmqz3zn
   per_option_rationales:
     opt_7cmqz3zn: >
       A fresh independent reviewer instance inspects the diff without inheriting the author
-      session's assumptions, while a shared `REVIEW.md` establishes blocking criteria, skips
+      session's assumptions, while a shared `REVIEW.md` establishes severity criteria, skips
       generated artifacts, and keeps formatting nits in rule-based linters.
     opt_wt2m28pb: >
       Prompting the authoring session to pretend it is a fresh reviewer cannot erase the prior
@@ -53,7 +49,7 @@ server_only:
       self-approval fails to provide independent verification.
   explanation_summary: >
     Effective automated code review combines an independent fresh-context Claude Code instance
-    with a repository `REVIEW.md` specifying blocking vs advisory severity, skipped generated
+    with a repository `REVIEW.md` specifying Important vs Nit severity, skipped generated
     paths, and false-positive guardrails that leave formatting to rule-based linters.
   grading_source_refs:
     - ref_type: doc_slug

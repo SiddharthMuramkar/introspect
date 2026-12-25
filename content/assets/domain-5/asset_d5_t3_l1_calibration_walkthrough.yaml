@@ -2,100 +2,107 @@ asset_id: asset_d5_t3_l1_calibration_walkthrough
 lesson_id: topic-5-3-lesson-1
 widget_kind: scenario_walkthrough
 title: "Walkthrough: Calibrating Extraction Quality & Stratified Audit Queues"
-subtitle: "Move from deceptive headline averages and self-reported confidence to field-level empirical calibration."
+subtitle: "Calibrate field-level confidence on labeled validation sets, disaggregate headline scores, and allocate stratified audits."
 task_statement_ids:
   - "5.5"
 source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+    scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "anthropic-research/building-effective-agents"
-    scope_constraint: standard
 tutor_notes: >
   Guide the learner through three quality-engineering decisions on a commercial lease
-  extraction pipeline: diagnosing misleading aggregate accuracy, designing a stratified
-  human review budget, and configuring ongoing threshold recalibration.
+  extraction pipeline: calibrating field-level confidence thresholds on a labeled validation
+  set, disaggregating a deceptive 93.8% aggregate score by field and template, and designing
+  a stratified 400-lease quarterly human review budget.
 stages:
-  - stage_id: stage_headline_accuracy
-    title: "Stage 1: Investigating a 95% Aggregate Score"
+  - stage_id: stage_confidence_calibration
+    title: "Decision 1: Calibrating Field-Level Confidence"
     prompt_markdown: >
-      Your team extracts 12 structured fields from 8,000 commercial leases per quarter. Overall
-      accuracy across all fields is 95.4%, and the model self-reports `confidence >= 92` on
-      nearly every document. Yet legal reviewers keep finding wrong renewal-notice deadlines and
-      escalation-cap percentages. What should you inspect first?
-    context_note: "Standard fields like street address and tenant name make up most of the 12 extracted fields."
+      Your team extracts 12 structured fields from 8,000 commercial leases per quarter. The model
+      prints self-reported `confidence >= 92` on almost every lease, yet wrong renewal-notice
+      deadlines and escalation-cap percentages keep slipping past auto-approval into downstream
+      legal records. How should you calibrate review thresholds?
+    context_note: "Raw self-reported confidence scores have not yet been tested against human-verified lease labels."
+    choices:
+      - choice_id: calibrate_field_confidence
+        label: "Have the model output field-level confidence scores and calibrate review thresholds on a human-labeled validation set"
+        summary: "Map per-field confidence scores to observed error rates using labeled leases."
+        consequence_markdown: >
+          Testing field-level confidence scores on a human-labeled validation set shows that a
+          raw score of 92 still carries frequent errors on complex clauses, letting your team
+          set empirically calibrated per-field review thresholds.
+        tradeoff_note: "Field-level confidence becomes reliable for routing only after calibration on labeled validation data."
+        risk_level: low
+        next_stage_id: stage_headline_accuracy
+      - choice_id: raise_confidence_cutoff
+        label: "Raise the raw self-reported confidence threshold from 92 to 98 and re-run auto-approval"
+        summary: "Tighten the existing uncalibrated cutoff without testing against labeled leases."
+        consequence_markdown: >
+          Uncalibrated self-reported scores remain clustered near the top: wrong clauses still
+          score 97–99 while valid clauses get flagged inconsistently, leaving costly legal misses
+          unresolved.
+        tradeoff_note: "Tightening an uncalibrated score does not separate true errors from noise."
+        risk_level: high
+        next_stage_id: stage_headline_accuracy
+
+  - stage_id: stage_headline_accuracy
+    title: "Decision 2: Disaggregating a 93.8% Aggregate Score"
+    prompt_markdown: >
+      On your human-labeled validation set across all 12 lease fields, overall accuracy reads
+      93.8%. Leadership asks whether that headline score is strong enough to automate every
+      extracted field right away. What should you inspect before reducing human review?
+    context_note: "Ten of the 12 fields are simple boilerplate like tenant name and street address; two are complex legal clauses."
     choices:
       - choice_id: disaggregate_by_field_and_type
-        label: "Measure empirical accuracy separately per field and per lease template against human-labeled ground truth"
-        summary: "Expose low-performing complex fields hidden inside the aggregate average."
+        label: "Measure accuracy separately for each field and lease template before automating any segment"
+        summary: "Inspect per-field and per-template validation accuracy across all 12 fields."
         consequence_markdown: >
-          Per-field breakdown reveals 99.6% accuracy on addresses and party names, but only
-          68% accuracy on renewal-notice windows and 61% on multi-tier escalation caps—even
-          when self-reported confidence was 95%.
-        tradeoff_note: "Disaggregated ground-truth metrics reveal exact failure pockets immediately."
+          Per-field breakdown reveals 99.6% accuracy on the 10 standard fields, but only 68%
+          on renewal-notice windows and 61% on multi-tier escalation caps—averaging 93.8%
+          overall while hiding severe clause errors.
+        tradeoff_note: "Disaggregated ground-truth metrics expose low-performing fields masked by a strong average."
         risk_level: low
         next_stage_id: stage_stratified_queue
-      - choice_id: raise_confidence_cutoff
-        label: "Raise the model's self-reported confidence threshold from 92 to 98 and re-run"
-        summary: "Treat verbalized confidence as a calibrated probability cutoff."
+      - choice_id: certify_from_aggregate_score
+        label: "Approve all 12 fields for full automation because the 93.8% combined score is close to target"
+        summary: "Use the single blended accuracy figure to clear the whole pipeline for automation."
         consequence_markdown: >
-          Self-reported LLM scores remain poorly calibrated: errors still cluster at 97-99 while
-          routine valid clauses get flagged inconsistently, leaving legal misses unresolved.
-        tradeoff_note: "Tightening an uncalibrated verbalized score does not separate true errors from noise."
+          Automated intake ships 68% renewal-window accuracy and 61% escalation-cap accuracy
+          straight into legal records, masked by 99.6% accuracy on simple address fields.
+        tradeoff_note: "A single headline average hides severe defects whenever easy fields dominate the count."
         risk_level: high
         next_stage_id: stage_stratified_queue
 
   - stage_id: stage_stratified_queue
-    title: "Stage 2: Allocating a 400-Lease Quarterly Human Audit Budget"
+    title: "Decision 3: Allocating a 400-Lease Quarterly Audit Budget"
     prompt_markdown: >
       Legal analysts can review at most 400 leases per quarter out of 8,000 processed.
-      How should you allocate those 400 human reviews to catch high-impact mistakes AND detect
-      silent drift across routine leases?
+      How should you allocate those 400 human reviews to catch high-impact mistakes AND measure
+      ongoing error rates in high-confidence extractions?
     context_note: "10% of leases are high-value custom multi-addendum agreements; 90% follow standard forms."
     choices:
       - choice_id: stratified_risk_and_baseline
-        label: "Stratify across high-value custom leases, empirically low-accuracy clauses, and a baseline slice of routine standard forms"
-        summary: "Combine targeted high-risk queues with stratified baseline coverage."
+        label: "Route low calibrated confidence and custom addenda to review while keeping a stratified random slice of high-confidence standard forms"
+        summary: "Combine targeted risk queues with stratified random sampling across high-confidence leases."
         consequence_markdown: >
-          Targeted strata catch nearly all high-dollar renewal and escalation-cap defects, while
-          the baseline stratum alerts the team immediately when a landlord rolls out a new
-          standard template that breaks date parsing.
-        tradeoff_note: "Stratified sampling protects both high-consequence exceptions and silent baseline drift."
-        risk_level: low
-        next_stage_id: stage_ongoing_recalibration
-      - choice_id: review_only_flagged_low_conf
-        label: "Spend all 400 reviews exclusively on leases where the model self-reported low confidence"
-        summary: "Audit only model-flagged uncertainty with zero baseline sampling."
-        consequence_markdown: >
-          Reviewers never inspect high-confidence extractions, creating a permanent blind spot
-          for systematic parsing errors on newly modified lease templates.
-        tradeoff_note: "Zero baseline auditing leaves silent high-confidence failures completely invisible."
-        risk_level: high
-        next_stage_id: stage_ongoing_recalibration
-
-  - stage_id: stage_ongoing_recalibration
-    title: "Stage 3: Sustaining Calibration Across Template Shifts"
-    prompt_markdown: >
-      After fixing extraction prompts for escalation caps, accuracy improves on last quarter's
-      leases. How should your team keep routing rules trustworthy over the next year?
-    context_note: "Incoming landlord formats and commercial addenda change continuously across quarters."
-    choices:
-      - choice_id: continuous_field_recalibration
-        label: "Track rolling per-field human audit metrics and recalibrate routing rules whenever templates, prompts, or accuracy strata shift"
-        summary: "Maintain continuous closed-loop calibration tied to observed human error rates."
-        consequence_markdown: >
-          Rolling per-field dashboards detect format shifts within weeks and tighten or relax
-          human review routing strictly based on measured empirical accuracy.
-        tradeoff_note: "Best practice: calibration is an ongoing empirical control loop, not a one-time launch gate."
+          Targeted queues catch high-dollar renewal and escalation-cap defects, while stratified
+          random sampling of high-confidence standard forms alerts the team as soon as a landlord
+          rolls out a new template that breaks date parsing.
+        tradeoff_note: "Stratified sampling protects both high-consequence exceptions and ongoing error-rate checks on routine forms."
         risk_level: low
         next_stage_id: null
-      - choice_id: freeze_launch_thresholds
-        label: "Lock initial benchmark thresholds permanently and discontinue baseline human sampling once metrics pass"
-        summary: "Assume pre-launch benchmark performance holds indefinitely."
+      - choice_id: review_only_flagged_low_conf
+        label: "Spend all 400 reviews exclusively on leases flagged with low confidence"
+        summary: "Dedicate the entire review budget to flagged low-confidence leases with no baseline slice."
         consequence_markdown: >
-          When two regional property managers introduce amended addendum layouts six months later,
-          clause extraction degrades silently without triggering review.
-        tradeoff_note: "Static thresholds decay silently under real-world document distribution drift."
+          Reviewers never inspect high-confidence extractions, creating a permanent blind spot
+          for novel parsing errors on newly modified standard lease templates.
+        tradeoff_note: "Without stratified random sampling of high-confidence outputs, silent template drift goes unseen."
         risk_level: high
         next_stage_id: null

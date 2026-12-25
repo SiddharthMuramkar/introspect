@@ -3,7 +3,7 @@ lesson_id: topic-5-1-lesson-1
 widget_kind: architecture_diagram
 title: "Static-First Context Budget & Progressive Disclosure Flow"
 subtitle: "Keep stable instructions and scoped schemas at the prefix; load detail on demand and trim verbose tool outputs."
-layout: dag_lr
+layout: sequence
 task_statement_ids:
   - "5.1"
 source_refs:
@@ -17,9 +17,10 @@ source_refs:
     ref_value: "platform/prompt-caching-overview"
     scope_constraint: conceptual_only
 tutor_notes: >
-  Walk learners left-to-right across the prompt budget: static prefix first, lightweight
-  progressive-disclosure index second, field-projected tool results in the middle, and
-  volatile per-turn state isolated strictly at the tail.
+  Walk learners top-to-bottom through the numbered prompt-budget sequence: static prefix
+  first, lightweight progressive-disclosure index second, field-projected tool results
+  returning to the reasoning loop in the middle, and volatile per-turn state appended
+  strictly at the tail.
 nodes:
   - id: static_prefix
     label: "Immutable Prefix (System Rules + Scoped Tools)"
@@ -35,7 +36,7 @@ nodes:
     detail: "Assembles focused working context without upfront manual stuffing or redundant organization-wide schemas."
   - id: tool_trimmer
     label: "Tool Output Field Projection"
-    role: hook
+    role: tool
     detail: "Filters multi-kilobyte raw JSON and verbose logs down to task-relevant fields before entering conversation history."
   - id: volatile_tail
     label: "Per-Turn Volatile Tail State"
@@ -45,7 +46,7 @@ edges:
   - from: static_prefix
     to: agent_loop
     label: "Stable leading prefix"
-    kind: allow
+    kind: data
   - from: disclosure_index
     to: agent_loop
     label: "Load specialized doc on demand"
@@ -57,8 +58,8 @@ edges:
   - from: tool_trimmer
     to: agent_loop
     label: "Return trimmed structured slice"
-    kind: normalize
-  - from: volatile_tail
-    to: agent_loop
-    label: "Append dynamic turn state at tail"
+    kind: data
+  - from: agent_loop
+    to: volatile_tail
+    label: "Append dynamic turn state at prompt tail"
     kind: data

@@ -1,8 +1,8 @@
 asset_id: asset_d3_t1_l3_settings_hooks_inspector
 lesson_id: topic-3-1-lesson-3
 widget_kind: config_inspector
-title: "Harden settings.json Permissions & PreToolUse Hooks"
-subtitle: "Eliminate wildcard shell bypasses and repair a broken PreToolUse command hook"
+title: "Harden .claude/settings.json Permissions"
+subtitle: "Eliminate wildcard shell bypasses, overlapping rules, and hardcoded secrets in .claude/settings.json"
 config_format: json
 task_statement_ids:
   - "3.1"
@@ -13,14 +13,12 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "claude-code/permissions"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "claude-code/hooks"
-    scope_constraint: standard
 tutor_notes: >
-  Have the learner inspect both tabs. In settings.json, remove defaultMode bypassPermissions,
-  replace Bash(*) with scoped test/lint prefixes, remove allow/deny overlap, and remove the
-  hardcoded credential from env. In hooks.json, fix the invalid lifecycle event name and add a
-  real PreToolUse command hook that exits 2 on forbidden paths.
+  In Step 1, guide the learner to run validateConfig on .claude/settings.json and review every
+  flagged permission and env issue. In Step 3, have them remove defaultMode bypassPermissions,
+  replace Bash(*) with scoped test/lint prefixes (keeping a space before trailing *), remove the
+  allow/deny overlap, and remove the hardcoded credential from env until 0 errors and 0 warnings
+  remain.
 tabs:
   - id: project_settings
     label: ".claude/settings.json"
@@ -38,7 +36,7 @@ tabs:
             "Bash(git push --force*)"
           ],
           "ask": [
-            "Bash(git commit*)"
+            "Bash(git commit *)"
           ],
           "deny": [
             "Read(.env*)",
@@ -56,74 +54,25 @@ tabs:
             "Read",
             "Grep",
             "Glob",
-            "Bash(pnpm test*)",
-            "Bash(pnpm lint*)",
+            "Bash(pnpm test *)",
+            "Bash(pnpm lint *)",
             "Bash(git status)",
-            "Bash(git diff*)"
+            "Bash(git diff *)"
           ],
           "ask": [
-            "Bash(git commit*)",
-            "Bash(pnpm db:migrate*)"
+            "Bash(git commit *)",
+            "Bash(pnpm db:migrate *)"
           ],
           "deny": [
             "Read(.env*)",
             "Edit(.env*)",
-            "Bash(rm -rf*)",
+            "Bash(rm -rf *)",
             "Bash(git push --force*)",
-            "Bash(curl *|*)"
+            "Bash(curl *)"
           ]
         },
         "env": {
           "QUARRY_LOG_FORMAT": "json"
-        }
-      }
-  - id: hooks_policy
-    label: ".claude/hooks.json"
-    file_kind: hooks_json
-    path: ".claude/hooks.json"
-    language: json
-    summary: "Code-enforced PreToolUse guard script for protected release artifacts"
-    content: |
-      {
-        "hooks": {
-          "BeforeToolRun": [
-            {
-              "matcher": "Edit|Write",
-              "hooks": [
-                {
-                  "type": "command",
-                  "command": ""
-                }
-              ]
-            }
-          ]
-        }
-      }
-    reference_content: |
-      {
-        "hooks": {
-          "PreToolUse": [
-            {
-              "matcher": "Edit|Write",
-              "hooks": [
-                {
-                  "type": "command",
-                  "command": "node scripts/guard-protected-paths.mjs",
-                  "timeout": 10
-                }
-              ]
-            },
-            {
-              "matcher": "Bash",
-              "hooks": [
-                {
-                  "type": "command",
-                  "command": "node scripts/block-destructive-sql.mjs",
-                  "timeout": 10
-                }
-              ]
-            }
-          ]
         }
       }
 validation_rules: []
@@ -135,51 +84,24 @@ reference_solution:
           "Read",
           "Grep",
           "Glob",
-          "Bash(pnpm test*)",
-          "Bash(pnpm lint*)",
+          "Bash(pnpm test *)",
+          "Bash(pnpm lint *)",
           "Bash(git status)",
-          "Bash(git diff*)"
+          "Bash(git diff *)"
         ],
         "ask": [
-          "Bash(git commit*)",
-          "Bash(pnpm db:migrate*)"
+          "Bash(git commit *)",
+          "Bash(pnpm db:migrate *)"
         ],
         "deny": [
           "Read(.env*)",
           "Edit(.env*)",
-          "Bash(rm -rf*)",
+          "Bash(rm -rf *)",
           "Bash(git push --force*)",
-          "Bash(curl *|*)"
+          "Bash(curl *)"
         ]
       },
       "env": {
         "QUARRY_LOG_FORMAT": "json"
-      }
-    }
-  hooks_policy: |
-    {
-      "hooks": {
-        "PreToolUse": [
-          {
-            "matcher": "Edit|Write",
-            "hooks": [
-              {
-                "type": "command",
-                "command": "node scripts/guard-protected-paths.mjs",
-                "timeout": 10
-              }
-            ]
-          },
-          {
-            "matcher": "Bash",
-            "hooks": [
-              {
-                "type": "command",
-                "command": "node scripts/block-destructive-sql.mjs",
-                "timeout": 10
-              }
-            ]
-          }
-        ]
       }
     }

@@ -5,17 +5,19 @@ import path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { signInAction, signUpAction } from '@/app/(auth)/actions';
+import { signInAction, signUpAction, verifyEmailAction } from '@/app/(auth)/actions';
 import { GET as googleSignIn } from '@/app/(auth)/sign-in/google/route';
 import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { POST as progressPost } from '@/app/api/lesson/progress/route';
-import { GET as sessionGet } from '@/app/api/lesson/session/route';
+import { GET as sessionGet, POST as sessionPost } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import { POST as testSessionPost } from '@/app/auth/test-session/route';
 import { GET as callbackGet } from '@/app/callback/route';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
+import { registerActiveTurnAbort } from '@/lib/ai/tutor-turn-engine';
 import type { AuthFormState } from '@/lib/auth/form-state';
 import { GUEST_LESSON_ID, GUEST_SESSION_COOKIE_NAME } from '@/lib/auth/guest';
+import { stopTransferredGuestTurns } from '@/lib/auth/stop-transferred-turns';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
@@ -379,9 +381,10 @@ describe('Ticket #67 — Guest -> Account progress transfer on sign-up, sign-in,
 
   it('transfers completed Lesson 1.1.1 progress, chat, widgets & quiz on signUpAction, clears guest cookie, and redirects to next lesson', async () => {
     // 1. Guest opens Lesson 1.1.1, sends a Tutor message, completes quiz & lesson
-    const openRes = await sessionGet(
+    const openRes = await sessionPost(
       new Request(`${ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
-        headers: { 'x-forwarded-for': '203.0.113.55' },
+        method: 'POST',
+        headers: { Origin: ORIGIN, 'x-forwarded-for': '203.0.113.55' },
       })
     );
     const guestCookieVal = extractGuestCookieValue(openRes);
@@ -519,9 +522,10 @@ describe('Ticket #67 — Guest -> Account progress transfer on sign-up, sign-in,
     );
 
     // 2. Separate guest opens Lesson 1.1.1 on Step 1
-    const guestOpen = await sessionGet(
+    const guestOpen = await sessionPost(
       new Request(`${ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
-        headers: { 'x-forwarded-for': '203.0.113.56' },
+        method: 'POST',
+        headers: { Origin: ORIGIN, 'x-forwarded-for': '203.0.113.56' },
       })
     );
     const guestCookieVal = extractGuestCookieValue(guestOpen);
@@ -555,9 +559,10 @@ describe('Ticket #67 — Guest -> Account progress transfer on sign-up, sign-in,
   });
 
   it('transfers guest Lesson 1.1.1 progress during Google OAuth GET /callback and clears the guest cookie', async () => {
-    const guestOpen = await sessionGet(
+    const guestOpen = await sessionPost(
       new Request(`${ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
-        headers: { 'x-forwarded-for': '203.0.113.57' },
+        method: 'POST',
+        headers: { Origin: ORIGIN, 'x-forwarded-for': '203.0.113.57' },
       })
     );
     const guestCookieVal = extractGuestCookieValue(guestOpen);
@@ -616,9 +621,10 @@ describe('Ticket #67 — Guest -> Account progress transfer on sign-up, sign-in,
   });
 
   it('transfers guest Lesson 1.1.1 progress during POST /auth/test-session and clears the guest cookie', async () => {
-    const guestOpen = await sessionGet(
+    const guestOpen = await sessionPost(
       new Request(`${ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
-        headers: { 'x-forwarded-for': '203.0.113.58' },
+        method: 'POST',
+        headers: { Origin: ORIGIN, 'x-forwarded-for': '203.0.113.58' },
       })
     );
     const guestCookieVal = extractGuestCookieValue(guestOpen);
@@ -637,6 +643,18 @@ describe('Ticket #67 — Guest -> Account progress transfer on sign-up, sign-in,
       })
     );
 
+    // A guest Tutor turn is still streaming in this process when the guest signs in.
+    await dbQuery(
+      `INSERT INTO turns (id, session_id, learner_id, logical_turn_id, generation, status,
+                          lease_expires_at, resolved_namespace)
+       SELECT 'turn_guest_live', id, learner_id, 'lt_guest_live', 1, 'running',
+              now() + interval '2 minutes', pinned_corpus_namespace
+         FROM tutor_sessions WHERE id = $1`,
+      [guestSession.sessionId]
+    );
+    const guestTurn = new AbortController();
+    registerActiveTurnAbort('turn_guest_live', guestTurn);
+
     const testAuthRes = await testSessionPost(
       new Request(`${ORIGIN}/auth/test-session`, {
         method: 'POST',
@@ -652,6 +670,7 @@ describe('Ticket #67 — Guest -> Account progress transfer on sign-up, sign-in,
       })
     );
     expect(testAuthRes.status).toBe(200);
+    expect(guestTurn.signal.aborted).toBe(true);
     expect(
       testAuthRes.headers
         .getSetCookie()
@@ -671,5 +690,94 @@ describe('Ticket #67 — Guest -> Account progress transfer on sign-up, sign-in,
     const afterSession = (await afterRes.json()) as SessionStateResponse;
     expect(afterSession.sessionId).toBe(guestSession.sessionId);
     expect(afterSession.progress?.currentBeatIndex).toBe(2);
+  });
+
+  it('never fails sign-in when stopping the guest turns goes wrong', async () => {
+    const broken = new AbortController();
+    vi.spyOn(broken, 'abort').mockImplementation(() => {
+      throw new Error('abort failed');
+    });
+    registerActiveTurnAbort('turn_guest_broken', broken);
+    await expect(stopTransferredGuestTurns(['turn_guest_broken', 'turn_gone'])).resolves.toBeUndefined();
+
+    vi.doMock('@/lib/ai/tutor-turn-engine', () => {
+      throw new Error('engine failed to load');
+    });
+    try {
+      await expect(stopTransferredGuestTurns(['turn_any'])).resolves.toBeUndefined();
+    } finally {
+      vi.doUnmock('@/lib/ai/tutor-turn-engine');
+    }
+  });
+
+  it('transfers guest Lesson 1.1.1 progress during verifyEmailAction and clears the guest cookie (flaky-missing-tests-F5)', async () => {
+    const guestOpen = await sessionPost(
+      new Request(`${ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
+        method: 'POST',
+        headers: { Origin: ORIGIN, 'x-forwarded-for': '203.0.113.59' },
+      })
+    );
+    const guestCookieVal = extractGuestCookieValue(guestOpen);
+    const guestCookieHeader = `${GUEST_SESSION_COOKIE_NAME}=${encodeURIComponent(guestCookieVal)}`;
+    const guestSession = (await guestOpen.json()) as SessionStateResponse;
+
+    await progressPost(
+      new Request(`${ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: { Origin: ORIGIN, Cookie: guestCookieHeader, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: guestSession.sessionId,
+          action: 'go_to_beat',
+          beatIndex: 1,
+        }),
+      })
+    );
+
+    server.cookies.set(GUEST_SESSION_COOKIE_NAME, guestCookieVal);
+    stubWorkOs((url) => {
+      if (url.endsWith('/user_management/users')) {
+        return new Response(
+          JSON.stringify(workOsUser('user_verify_email_tr', 'verify-tr@example.test')),
+          { status: 201, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          code: 'email_verification_required',
+          message: 'Email verification required',
+          pending_authentication_token: 'pending_tok_verify_1',
+          email: 'verify-tr@example.test',
+        }),
+        { status: 403, headers: { 'content-type': 'application/json' } }
+      );
+    });
+    const signUpPending = await runAction(signUpAction, {
+      email: 'verify-tr@example.test',
+      password: PASSWORD,
+      returnTo: '/lessons/topic-1-1-lesson-2',
+    });
+    expect(signUpPending.redirect?.pathname).toBe('/verify-email');
+
+    // Now verify email with code -> transfers guest progress & clears guest cookie!
+    stubWorkOs(() => authenticatedResponse(workOsUser('user_verify_email_tr', 'verify-tr@example.test')));
+    const verifyRes = await runAction(verifyEmailAction, {
+      code: '123456',
+    });
+    expect(verifyRes.redirect?.pathname).toBe('/lessons/topic-1-1-lesson-2');
+    expect(server.cookies.get(GUEST_SESSION_COOKIE_NAME)).toBeUndefined();
+
+    const signedInCookie = `${TEST_SESSION_COOKIE_NAME}=${mintTestSessionToken({
+      workosUserId: 'user_verify_email_tr',
+      email: 'verify-tr@example.test',
+    })}`;
+    const afterRes = await sessionGet(
+      new Request(`${ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
+        headers: { Cookie: signedInCookie },
+      })
+    );
+    expect(afterRes.status).toBe(200);
+    const afterSession = (await afterRes.json()) as SessionStateResponse;
+    expect(afterSession.sessionId).toBe(guestSession.sessionId);
+    expect(afterSession.progress?.currentBeatIndex).toBe(1);
   });
 });

@@ -14,11 +14,11 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Walk through both stages carefully: Stage 1 highlights explicit context passing across
-  isolated subagent windows, and Stage 2 shows single-turn parallel Task fan-out.
+  Walk through both decisions carefully: Decision 1 highlights explicit context passing across
+  isolated subagent windows, and Decision 2 shows single-turn parallel Task fan-out.
 stages:
   - stage_id: stage_1_context_loss
-    title: "Stage 1: Missing Scope Exclusion in Subagent Output"
+    title: "Decision 1: Missing Scope Exclusion in Subagent Output"
     prompt_markdown: >
       In turn 1, a Solara Energy analyst tells the coordinator: "Compare solar interconnection
       tariffs in Oregon and Nevada, and exclude residential rooftop programs under 50 kW."
@@ -28,22 +28,22 @@ stages:
     context_note: "Subagents start with an isolated context window."
     choices:
       - choice_id: choice_explicit_payload
-        label: "Pass the full curated brief—including the >50 kW exclusion and required fields—explicitly in the Task prompt"
-        summary: "Treat every Task invocation as self-contained with explicit scope and exclusions."
+        label: "Pass the full curated brief—including the under-50 kW residential exclusion and required fields—explicitly in the subagent brief"
+        summary: "Treat every subagent call as self-contained with explicit scope and exclusions."
         consequence_markdown: >
           Because subagents do not inherit the coordinator's prior chat turns automatically,
           passing an explicit structured brief guarantees `tariff_researcher` honors the
-          commercial-only (>50 kW) filter on its first pass.
-        tradeoff_note: "Low token overhead and eliminates implicit-history assumptions."
+          under-50 kW residential exclusion on its first pass.
+        tradeoff_note: "Keeps context lean and eliminates implicit-history assumptions."
         risk_level: low
         next_stage_id: stage_2_parallelism
       - choice_id: choice_enable_inherit_flag
-        label: "Set `inheritParentConversation: true` inside AgentDefinition so subagents read parent turns"
+        label: "Set `inheritParentConversation: true` inside the subagent definition so workers read parent turns"
         summary: "Rely on an automatic parent-history inheritance toggle."
         consequence_markdown: >
-          `AgentDefinition` does not expose an automatic `inheritParentConversation` flag;
+          Subagent definitions do not expose an automatic `inheritParentConversation` flag;
           subagent isolation is intentional so workers stay focused on curated task inputs.
-        tradeoff_note: "Relies on a non-existent SDK option and leaves the defect unresolved."
+        tradeoff_note: "Relies on a non-existent configuration option and leaves the defect unresolved."
         risk_level: high
         next_stage_id: stage_2_parallelism
       - choice_id: choice_paste_entire_transcript
@@ -57,7 +57,7 @@ stages:
         next_stage_id: stage_2_parallelism
 
   - stage_id: stage_2_parallelism
-    title: "Stage 2: Cutting Latency Across Independent Regional Queries"
+    title: "Decision 2: Cutting Latency Across Independent Regional Queries"
     prompt_markdown: >
       The coordinator must gather independent tariff filings from Oregon, Nevada, and Arizona
       before synthesizing a comparison table. Currently it spawns one `tariff_researcher`

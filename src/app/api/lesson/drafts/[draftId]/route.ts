@@ -4,6 +4,8 @@ import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import {
+  LearnerDraftLimitError,
+  MAX_LEARNER_DRAFT_BYTES,
   deleteLearnerDraftById,
   getLearnerDraftById,
   patchLearnerDraftById,
@@ -12,6 +14,7 @@ import {
   buildNeonOutagePayload,
   isNeonOutageError,
 } from '@/lib/limits/degradation';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
 
@@ -105,6 +108,13 @@ export async function PATCH(
     );
   }
 
+  if (Buffer.byteLength(JSON.stringify(parsed.data.payload), 'utf8') > MAX_LEARNER_DRAFT_BYTES) {
+    return NextResponse.json(
+      { error: 'Draft payload too large', code: 'DRAFT_PAYLOAD_TOO_LARGE' },
+      { status: 413 }
+    );
+  }
+
   try {
     const updated = await patchLearnerDraftById({
       draftId,
@@ -117,13 +127,17 @@ export async function PATCH(
 
     return NextResponse.json({ ok: true, draft: updated });
   } catch (err) {
+    if (err instanceof LearnerDraftLimitError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
+    }
     if (isNeonOutageError(err)) {
       return NextResponse.json(
         buildNeonOutagePayload({ operation: 'mutation' }),
         { status: 503, headers: { 'Retry-After': '15' } }
       );
     }
-    throw err;
+    console.error('[api/lesson/drafts/[draftId]] PATCH error:', normalizeRedactedErrorClass(err));
+    return NextResponse.json({ error: 'Failed to update draft' }, { status: 500 });
   }
 }
 

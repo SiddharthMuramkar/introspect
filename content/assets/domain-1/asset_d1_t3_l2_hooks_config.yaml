@@ -21,7 +21,7 @@ tutor_notes: >
 tabs:
   - id: hooks_config
     label: ".claude/settings.json"
-    file_kind: hooks_json
+    file_kind: settings_json
     path: ".claude/settings.json"
     language: json
     summary: "Starter hook configuration containing an invalid event name, wildcard matcher, and missing PostToolUse command."
@@ -41,7 +41,7 @@ tabs:
           ],
           "PostToolUse": [
             {
-              "matcher": "^fetch_ledger_entry$",
+              "matcher": "^mcp__billing__fetch_ledger_entry$",
               "hooks": [
                 {
                   "type": "command",
@@ -57,7 +57,7 @@ tabs:
         "hooks": {
           "PreToolUse": [
             {
-              "matcher": "^issue_account_credit$",
+              "matcher": "^mcp__billing__issue_account_credit$",
               "hooks": [
                 {
                   "type": "command",
@@ -69,7 +69,7 @@ tabs:
           ],
           "PostToolUse": [
             {
-              "matcher": "^fetch_ledger_entry$",
+              "matcher": "^mcp__billing__fetch_ledger_entry$",
               "hooks": [
                 {
                   "type": "command",
@@ -88,7 +88,7 @@ reference_solution:
       "hooks": {
         "PreToolUse": [
           {
-            "matcher": "^issue_account_credit$",
+            "matcher": "^mcp__billing__issue_account_credit$",
             "hooks": [
               {
                 "type": "command",
@@ -100,7 +100,7 @@ reference_solution:
         ],
         "PostToolUse": [
           {
-            "matcher": "^fetch_ledger_entry$",
+            "matcher": "^mcp__billing__fetch_ledger_entry$",
             "hooks": [
               {
                 "type": "command",

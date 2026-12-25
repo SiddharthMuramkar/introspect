@@ -1,6 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  LEARNER_FACING_LIB_FILES,
+  REPO_ROOT,
   checkLearnerStringForBannedTerms,
+  extractLearnerLibStringsFromSource,
+  extractLearnerStringsFromSyllabusYaml,
   scanAllLearnerVisibleStrings,
 } from '../helpers/learner-copy-scanner';
 
@@ -9,9 +15,11 @@ import {
  *
  * Exact scan scope (implemented in `tests/helpers/learner-copy-scanner.ts`):
  *   - 100% of UI source files in `src/components/**` and `src/app/**`
- *     (excluding server route handlers and server auth actions; zero prototype exclusions).
- *   - All learner-facing DTO / copy modules in `src/lib/**` that produce text
- *     rendered directly inside Interactive Widgets or learner pages.
+ *     (excluding server route handlers; zero prototype exclusions).
+ *   - All learner-facing DTO / copy modules in `src/lib/**` and `src/app/(auth)/actions.ts`
+ *     that produce text rendered directly inside Interactive Widgets or learner pages.
+ *   - Authored learner-facing fields in `content/lessons/**`, `content/assets/**`,
+ *     and `content/syllabus.yaml` (`exam_domains[].title` and `topics[].learner_title`).
  */
 describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
   it('flags every required banned pattern (including dynamic TS and version interpolations) while allowing exam curriculum terms', () => {
@@ -108,7 +116,144 @@ describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
     ).toEqual([]);
   });
 
-  it('finds zero banned strings across 100% of UI components, pages, and learner-facing DTO copy with zero prototype exclusions', () => {
+  it('extracts and flags banned terms injected into format* helpers, CPN_AND_PEARSON_VUE_LOGISTICS, coversStepTitle, AUTH_MESSAGES, and auth actions', () => {
+    const scanSnippet = (file: string, sourceText: string) => {
+      expect(LEARNER_FACING_LIB_FILES).toContain(file);
+      return extractLearnerLibStringsFromSource(file, sourceText).flatMap((entry) =>
+        checkLearnerStringForBannedTerms(entry).map((rule) => ({ rule, text: entry.text }))
+      );
+    };
+
+    // 1. formatExamDomainWeight & formatExamObjectiveLabel in src/lib/course/learner-copy.ts
+    const learnerCopySrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'src/lib/course/learner-copy.ts'),
+      'utf8'
+    );
+    const learnerCopyStrings = extractLearnerLibStringsFromSource(
+      'src/lib/course/learner-copy.ts',
+      learnerCopySrc
+    ).map((e) => e.text);
+    expect(learnerCopyStrings).toContain('% of the exam');
+    expect(learnerCopyStrings).toContain('Exam objective ');
+
+    const mutatedObjectiveSrc = learnerCopySrc.replace(
+      'return `Exam objective ${taskStatementId}`;',
+      'return `TS ${taskStatementId}`;'
+    );
+    expect(mutatedObjectiveSrc).not.toBe(learnerCopySrc);
+    expect(
+      scanSnippet('src/lib/course/learner-copy.ts', mutatedObjectiveSrc).map((v) => v.rule)
+    ).toContain('TS 1.');
+
+    const mutatedWeightSrc = learnerCopySrc.replace(
+      'return `${weightPercent}% of the exam`;',
+      'return `${weightPercent}% deterministic exam weight`;'
+    );
+    expect(mutatedWeightSrc).not.toBe(learnerCopySrc);
+    expect(
+      scanSnippet('src/lib/course/learner-copy.ts', mutatedWeightSrc).map((v) => v.rule)
+    ).toContain('deterministic');
+
+    // 2. CPN_AND_PEARSON_VUE_LOGISTICS (heading & details) in src/lib/course/blueprint.ts
+    const blueprintSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'src/lib/course/blueprint.ts'),
+      'utf8'
+    );
+    const blueprintStrings = extractLearnerLibStringsFromSource(
+      'src/lib/course/blueprint.ts',
+      blueprintSrc
+    ).map((e) => e.text);
+    expect(blueprintStrings).toContain('Claude Partner Network (CPN) eligibility');
+    expect(blueprintStrings.some((s) => s.includes('Pearson VUE via either online proctoring'))).toBe(
+      true
+    );
+
+    const mutatedBlueprintHeading = blueprintSrc.replace(
+      "heading: 'Claude Partner Network (CPN) eligibility',",
+      "heading: 'Deterministic CPN eligibility',"
+    );
+    expect(mutatedBlueprintHeading).not.toBe(blueprintSrc);
+    expect(
+      scanSnippet('src/lib/course/blueprint.ts', mutatedBlueprintHeading).map((v) => v.rule)
+    ).toContain('deterministic');
+
+    const mutatedBlueprintDetails = blueprintSrc.replace(
+      'Exam registration fees are non-refundable',
+      'Topic Tests and Mock Exams fees are non-refundable'
+    );
+    expect(mutatedBlueprintDetails).not.toBe(blueprintSrc);
+    expect(
+      scanSnippet('src/lib/course/blueprint.ts', mutatedBlueprintDetails).map((v) => v.rule)
+    ).toContain('title-cased-assessment-plural');
+
+    // 3. coversStepTitle in src/lib/lesson/quiz.ts
+    const quizSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/lib/lesson/quiz.ts'), 'utf8');
+    const quizStrings = extractLearnerLibStringsFromSource('src/lib/lesson/quiz.ts', quizSrc).map(
+      (e) => e.text
+    );
+    expect(quizStrings).toContain('Step ');
+
+    const mutatedQuizSrc = quizSrc.replace(
+      '`Step ${resolvedIdx + 1}`',
+      '`Concept Check ${resolvedIdx + 1}`'
+    );
+    expect(mutatedQuizSrc).not.toBe(quizSrc);
+    expect(scanSnippet('src/lib/lesson/quiz.ts', mutatedQuizSrc).map((v) => v.rule)).toContain(
+      'Concept Check'
+    );
+
+    // 4. AUTH_MESSAGES in src/lib/auth/form-state.ts
+    const authFormStateSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'src/lib/auth/form-state.ts'),
+      'utf8'
+    );
+    const mutatedAuthMessages = authFormStateSrc.replace(
+      "invalid_credentials: 'Wrong email or password.',",
+      "invalid_credentials: 'Deterministic auth failure.',"
+    );
+    expect(mutatedAuthMessages).not.toBe(authFormStateSrc);
+    expect(
+      scanSnippet('src/lib/auth/form-state.ts', mutatedAuthMessages).map((v) => v.rule)
+    ).toContain('deterministic');
+
+    // 5. src/app/(auth)/actions.ts learner-facing status messages
+    const authActionsSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'src/app/(auth)/actions.ts'),
+      'utf8'
+    );
+    const mutatedAuthActions = authActionsSrc.replace(
+      'Password updated. Sign in with your new password.',
+      'Password updated via A2UI flow.'
+    );
+    expect(mutatedAuthActions).not.toBe(authActionsSrc);
+    expect(
+      scanSnippet('src/app/(auth)/actions.ts', mutatedAuthActions).map((v) => v.rule)
+    ).toContain('A2UI');
+
+    // 6. Learner-visible syllabus.yaml fields only (skips internal task_statements/topic descriptions)
+    const extracted = extractLearnerStringsFromSyllabusYaml(
+      'content/syllabus.yaml',
+      `
+exam_domains:
+  - domain_id: d1
+    title: "Agentic Architecture & Orchestration"
+task_statements:
+  - task_statement_id: "1.1"
+    description: "Internal exam guide summary with deterministic and brittle terms."
+topics:
+  - topic_id: topic-1-1
+    title: "Internal Topic Title"
+    learner_title: "How agents loop"
+    summary: "Internal topic summary mentioning deterministic loop guards."
+`
+    );
+    expect(extracted.map((e) => e.text)).toEqual([
+      'Agentic Architecture & Orchestration',
+      'How agents loop',
+    ]);
+  });
+
+  it('finds zero banned strings across 100% of UI components, pages, learner-facing DTO copy, and syllabus/lesson/asset YAML with zero prototype exclusions', () => {
     const result = scanAllLearnerVisibleStrings();
     expect(result.filesScanned).toBeGreaterThan(30);
     expect(result.stringsScanned).toBeGreaterThan(200);

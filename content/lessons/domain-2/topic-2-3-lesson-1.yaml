@@ -67,7 +67,7 @@ teaching_beats:
 
         The common mistake is asking engineers to copy team servers into `~/.claude.json` by hand, causing drift, or committing personal tools into `.mcp.json`.
       try_it: "Read the monorepo Jira and personal note-taking scenario below and pick where each MCP server belongs."
-      opener: "In the quick check on the left, one server is for the whole team and one is just for one engineer. Which file does each belong in?"
+      opener: "In the quick check, one server is for the whole team and one is just for one engineer. Which file does each belong in?"
       starters:
         - "Can I keep a project server private to me?"
         - "Which scope wins if names collide?"
@@ -82,7 +82,7 @@ teaching_beats:
     exam_traps:
       - "Embedding literal API keys inside `.mcp.json` `env`, `args`, or `headers`"
       - "Assuming `.mcp.json` is ignored by git automatically"
-    check_goal: "Learner replaces every hardcoded secret in ConfigInspector with `${ENV_VAR}` expansion and clears validateConfig."
+    check_goal: "Learner replaces every hardcoded secret in both `.mcp.json` and `~/.claude.json` with `${ENV_VAR}` expansion so both hardcoded-credential errors clear in validateConfig (remaining transport errors are fixed in Step 3)."
     asset_ids:
       - asset_d2_t3_l1_mcp_config_inspector
     learner:
@@ -94,8 +94,8 @@ teaching_beats:
         - `${VAR:-default}` uses `VAR` when set, or falls back to `default` for non-secret values like an overridable staging URL.
 
         The common mistake is assuming `.mcp.json` is ignored by git and pasting literal keys into `env`, `args`, `headers`, or `:-default` fallbacks, exposing secrets in version control.
-      try_it: "Click Check my work in the config inspector below, find the hardcoded credentials in both tabs, replace them with ${ENV_VAR} placeholders, and click Check my work again."
-      opener: "Run Check my work on the left and check both file tabs. Which two lines leak hardcoded credentials?"
+      try_it: "Click Check my work in the config inspector below, find the hardcoded credentials in both tabs, replace them with ${ENV_VAR} placeholders, and click Check my work again so the hardcoded-credential errors clear (you will fix the remaining transport errors in Step 3)."
+      opener: "Run Check my work in the config inspector and check both file tabs. Which two lines leak hardcoded credentials?"
       starters:
         - "When should I use :-default?"
         - "What if a ${VAR} isn't set?"
@@ -107,10 +107,10 @@ teaching_beats:
       Each MCP server entry in `mcpServers` defines exactly one transport: either a local
       `stdio` process with `command` and string-array `args` (plus optional `env`), or a
       remote Streamable HTTP endpoint with `"type": "http"`, `url`, and optional `headers`.
-      Mixing both `command` and `url` or omitting transport fields fails validation.
+      Mixing both `command` and `url` or omitting transport fields fails the lab's Check my work.
     exam_traps:
       - "Declaring both `command` and `url` on the same server object or passing a single string instead of a string array to `args`"
-    check_goal: "Learner repairs malformed transport and `args` entries in `.mcp.json` until zero errors remain."
+    check_goal: "Learner repairs malformed transport and `args` entries in both `.mcp.json` and `~/.claude.json` (including removing the extra `url` from `personal-scratchpad`) until zero errors remain."
     asset_ids:
       - asset_d2_t3_l1_mcp_config_inspector
     learner:
@@ -124,7 +124,7 @@ teaching_beats:
         For example, a local issue-tracker uses `command` and `args`, while a hosted service catalog uses `"type": "http"` and `"url"`.
 
         The common mistake is mixing `command` and `url` in one entry, writing `args` as one flat string, or leaving out `"type": "http"`—Claude Code treats a missing `type` as `stdio` and skips a `url`-only entry as an error.
-      try_it: "Fix the transport errors and warnings in both tabs—split issue-tracker's args into an array, add type and url to service-catalog, remove the extra url from personal-scratchpad—then click Check my work and open Reference diff."
+      try_it: "Fix the transport errors in both tabs—split issue-tracker's args into an array, add type and url to service-catalog, remove the extra url from personal-scratchpad—then click Check my work and open Reference diff."
       opener: "In the second tab (~/.claude.json), personal-scratchpad has both command and url. Which transport should stay?"
       starters:
         - "When should I use stdio vs http?"
@@ -152,8 +152,8 @@ teaching_beats:
         For standard platforms like GitHub, Notion, or Postgres, connect a trusted existing server instead of building from scratch—always checking that you trust the server first. Build a **custom MCP server** for proprietary internal workflows, like an insurance underwriting service that must enforce strict company rules.
 
         The common mistake is spending weeks rebuilding a custom GitHub server, or giving raw write access to an internal database instead of wrapping your business rules in a custom server.
-      try_it: "Read the team integration scenario below and decide which service should use an existing MCP server and which needs a custom server."
-      opener: "Your team needs both GitHub PR reviews and an internal refund-eligibility workflow. Which one deserves a custom MCP server?"
+      try_it: "Read the team integration scenario below, pick the MCP server plan that fits both jobs, and click Check answer."
+      opener: "Your team needs both GitHub PR reviews and an internal refund-eligibility workflow. What would you check before building an MCP server for either one?"
       starters:
         - "How are MCP tools named in sessions?"
         - "How do I auto-approve one server's tools?"

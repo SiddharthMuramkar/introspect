@@ -1,11 +1,16 @@
 import crypto from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import { getDbPool } from '@/lib/db/pool';
+import type { ActiveAssessmentAttemptSummary } from '@/lib/assessments/types';
+import {
+  getActiveAssessmentAttemptInTx,
+  runLazyAttemptExpiryHookInTx,
+} from '@/lib/db/learner-lock';
+import { TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL, getDbPool } from '@/lib/db/pool';
 import {
   evaluateSpendThresholdAlerts,
   type OperationalAlertRecord,
 } from '@/lib/telemetry/alerts';
-import { getServerClock } from '@/lib/testing/adapters';
+import { getServerClock, isTestAdaptersEnabled } from '@/lib/testing/adapters';
 import { TUTOR_FALLBACK_AVAILABILITY_GUIDANCE } from './degradation';
 import {
   resolveTutorQuotaConfig,
@@ -13,6 +18,29 @@ import {
   type TutorQuotaConfig,
   type TutorQuotaMode,
 } from './quotas';
+
+/**
+ * Shared canonical `turn_key` SQL expression used by `reserveTutorAttemptBudget`
+ * and guest usage counters (`getGuestTutorUsage`) so UI counts and quota enforcement
+ * count billable turns identically (tutor-quota-F11 / observability-spend-telemetry-F11).
+ */
+export const SPEND_RESERVATION_TURN_KEY_SQL = `CASE
+  WHEN turn_id IS NOT NULL THEN 'turn:' || turn_id
+  WHEN attempt_number = 1
+    AND logical_turn_id IS NOT NULL
+    AND ROW_NUMBER() OVER (
+          PARTITION BY logical_turn_id, attempt_number
+          ORDER BY created_at ASC, id ASC
+        ) > 1
+    THEN 'dup:' || id
+  ELSE 'lt:' || COALESCE(logical_turn_id, id)
+END` as const;
+
+function hasCustomTestClock(): boolean {
+  if (!isTestAdaptersEnabled()) return false;
+  const g = globalThis as { __introspectTestAdapters?: { clock?: unknown } };
+  return Boolean(g.__introspectTestAdapters?.clock);
+}
 
 export type SpendReservationStatus =
   | 'reserved'
@@ -62,6 +90,7 @@ export type ReserveTutorAttemptBudgetResult =
       retryAfterSeconds: number;
       snapshot: QuotaUsageSnapshot;
       message: string;
+      activeAttempt?: ActiveAssessmentAttemptSummary;
     };
 
 interface RawSpendReservationRow {
@@ -173,6 +202,8 @@ export interface ReserveTutorAttemptBudgetParams {
   mode: TutorQuotaMode;
   sessionId?: string | null;
   turnId?: string | null;
+  /** When provided alongside `turnId`, asserts the turn is still running at this exact generation inside the lock. */
+  expectedTurnGeneration?: number;
   logicalTurnId?: string | null;
   attemptNumber?: number;
   /**
@@ -202,8 +233,10 @@ export async function reserveTutorAttemptBudget(
   params: ReserveTutorAttemptBudgetParams
 ): Promise<ReserveTutorAttemptBudgetResult> {
   const cfg = resolveTutorQuotaConfig(params.config);
-  const now = params.now ?? getServerClock().now();
-  const nowMs = now.getTime();
+  const useDbClock = params.now === undefined && !hasCustomTestClock();
+  const applyUpperBoundCutoff = !useDbClock;
+  let now = params.now ?? getServerClock().now();
+  let nowMs = now.getTime();
   const pool = params.pool ?? (await getDbPool());
 
   const reservationId = `sres_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
@@ -225,12 +258,6 @@ export async function reserveTutorAttemptBudget(
   }
   const reservedCostMicrousd = Math.floor(rawCost);
 
-  const leaseCutoff = new Date(nowMs - cfg.inFlightLeaseMs);
-  const minuteCutoff = new Date(nowMs - cfg.startsWindowMs);
-  const day24hCutoff = new Date(nowMs - cfg.rolling24hWindowMs);
-  const utcDayStart = getUtcDayStart(now);
-  const utcMonthStart = getUtcMonthStart(now);
-
   const client = await pool.connect();
   let txResult:
     | {
@@ -244,16 +271,34 @@ export async function reserveTutorAttemptBudget(
         retryAfterSeconds: number;
         snapshot: QuotaUsageSnapshot;
         message: string;
+        activeAttempt?: ActiveAssessmentAttemptSummary;
       };
 
   try {
-    await client.query('BEGIN');
+    await client.query(TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL);
 
     const learnerLock = await acquireDeadlockFreeSpendLocks(client, params.learnerId);
     if (!learnerLock.exists) {
       throw new Error(`Learner ${params.learnerId} not found`);
     }
     const isGuestLearner = learnerLock.isGuest;
+
+    // Sample Postgres wall-clock AFTER acquiring `spend_ledger_locks FOR UPDATE` so
+    // reservation timestamps are strictly monotonic in lock-acquisition order across containers
+    // (never `SELECT now()`, which freezes at BEGIN before lock wait).
+    if (useDbClock) {
+      const clockRes = await client.query<{ now: Date | string }>(
+        `SELECT clock_timestamp() AS now`
+      );
+      now = new Date(clockRes.rows[0].now);
+      nowMs = now.getTime();
+    }
+
+    const leaseCutoff = new Date(nowMs - cfg.inFlightLeaseMs);
+    const minuteCutoff = new Date(nowMs - cfg.startsWindowMs);
+    const day24hCutoff = new Date(nowMs - cfg.rolling24hWindowMs);
+    const utcDayStart = getUtcDayStart(now);
+    const utcMonthStart = getUtcMonthStart(now);
 
     // If reserving a pre-output retry and caller passed the previous attempt's reservation,
     // settle/release it atomically inside this same transaction before checking in-flight & caps.
@@ -285,9 +330,14 @@ export async function reserveTutorAttemptBudget(
       }
     }
 
-    // Collapse all rolling quota, guest lifetime limit, & aggregate cash-cap reads into ONE round trip
-    // inside the serialized lock (fresh post-lock READ COMMITTED snapshot).
+    // Collapse turn fencing, active assessment lock check, rolling quota, guest lifetime limit,
+    // & aggregate cash-cap reads into ONE round trip inside the serialized lock.
     const quotaRes = await client.query<{
+      target_turn_status: string | null;
+      target_turn_generation: string | number | null;
+      target_turn_lease_expires_at: Date | string | null;
+      active_attempt_id: string | null;
+      active_attempt_expires_at: Date | string | null;
       active_turns_cnt: number;
       active_turns_earliest_expiry: Date | string | null;
       active_resv_cnt: number;
@@ -303,7 +353,22 @@ export async function reserveTutorAttemptBudget(
       daily_microusd: string;
       monthly_microusd: string;
     }>(
-      `WITH active_turns AS (
+      `WITH target_turn AS (
+         SELECT status, generation, lease_expires_at
+           FROM turns
+          WHERE $3::text IS NOT NULL
+            AND id = $3
+            AND learner_id = $1
+          LIMIT 1
+       ),
+       active_attempt AS (
+         SELECT id, expires_at
+           FROM attempts
+          WHERE learner_id = $1
+            AND status = 'in_progress'
+          LIMIT 1
+       ),
+       active_turns AS (
          SELECT COUNT(*)::int AS cnt, MIN(lease_expires_at) AS earliest_expiry
            FROM turns
           WHERE learner_id = $1
@@ -318,16 +383,12 @@ export async function reserveTutorAttemptBudget(
           WHERE s.learner_id = $1
             AND s.status = 'reserved'
             AND s.created_at > $5
-            AND s.created_at <= $2
+            AND ($12::boolean = FALSE OR s.created_at <= $2)
             AND NOT EXISTS (
               SELECT 1
                 FROM turns t
                WHERE t.id = s.turn_id
-                 AND t.learner_id = s.learner_id
-                 AND t.session_id = s.session_id
-                 AND t.logical_turn_id = s.logical_turn_id
-                 AND t.status = 'stopped'
-                 AND t.generation > 1
+                 AND t.status <> 'running'
             )
        ),
        learner_resv AS (
@@ -337,21 +398,11 @@ export async function reserveTutorAttemptBudget(
            logical_turn_id,
            created_at,
            COALESCE(actual_completion_tokens, reserved_completion_tokens) AS eff_tokens,
-           CASE
-             WHEN turn_id IS NOT NULL THEN 'turn:' || turn_id
-             WHEN attempt_number = 1
-               AND logical_turn_id IS NOT NULL
-               AND ROW_NUMBER() OVER (
-                     PARTITION BY logical_turn_id, attempt_number
-                     ORDER BY created_at ASC, id ASC
-                   ) > 1
-               THEN 'dup:' || id
-             ELSE 'lt:' || COALESCE(logical_turn_id, id)
-           END AS turn_key
+           ${SPEND_RESERVATION_TURN_KEY_SQL} AS turn_key
            FROM spend_reservations
           WHERE learner_id = $1
             AND status IN ('reserved', 'settled', 'ceiling_retained')
-            AND created_at <= $2
+            AND ($12::boolean = FALSE OR created_at <= $2)
             AND (
               $10::boolean = TRUE
               OR created_at > LEAST($6::timestamptz, $7::timestamptz)
@@ -450,9 +501,14 @@ export async function reserveTutorAttemptBudget(
            FROM spend_reservations
           WHERE status IN ('reserved', 'settled', 'ceiling_retained')
             AND created_at >= $9
-            AND created_at <= $2
+            AND ($12::boolean = FALSE OR created_at <= $2)
        )
        SELECT
+         tt.status AS target_turn_status,
+         tt.generation AS target_turn_generation,
+         tt.lease_expires_at AS target_turn_lease_expires_at,
+         aa.id AS active_attempt_id,
+         aa.expires_at AS active_attempt_expires_at,
          at.cnt AS active_turns_cnt,
          at.earliest_expiry AS active_turns_earliest_expiry,
          ar.cnt AS active_resv_cnt,
@@ -467,7 +523,13 @@ export async function reserveTutorAttemptBudget(
          ag.guest_daily_microusd,
          ag.daily_microusd,
          ag.monthly_microusd
-         FROM active_turns at, active_resv ar, learner_window lw, guest_lifetime gl, agg_spend ag`,
+         FROM active_turns at
+         CROSS JOIN active_resv ar
+         CROSS JOIN learner_window lw
+         CROSS JOIN guest_lifetime gl
+         CROSS JOIN agg_spend ag
+         LEFT JOIN target_turn tt ON TRUE
+         LEFT JOIN active_attempt aa ON TRUE`,
       [
         params.learnerId,
         now,
@@ -480,6 +542,7 @@ export async function reserveTutorAttemptBudget(
         utcMonthStart,
         isGuestLearner,
         isRetryAttempt,
+        applyUpperBoundCutoff,
       ]
     );
 
@@ -508,7 +571,8 @@ export async function reserveTutorAttemptBudget(
     const reject = async (
       reason: QuotaRejectionReason,
       retryAfterSeconds: number,
-      message: string
+      message: string,
+      activeAttempt?: ActiveAssessmentAttemptSummary
     ) => {
       await client.query('ROLLBACK');
       return {
@@ -517,8 +581,54 @@ export async function reserveTutorAttemptBudget(
         retryAfterSeconds: Math.max(1, Math.ceil(retryAfterSeconds)),
         snapshot: baseSnapshot,
         message,
+        ...(activeAttempt ? { activeAttempt } : {}),
       };
     };
+
+    // 1. Enforce unassisted assessment lock inside the learners FOR UPDATE transaction
+    if (quotaRow?.active_attempt_id) {
+      const expVal = quotaRow.active_attempt_expires_at;
+      if (expVal && new Date(expVal).getTime() <= nowMs) {
+        await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
+      }
+      const activeAttempt = await getActiveAssessmentAttemptInTx(client, params.learnerId, now);
+      if (activeAttempt) {
+        txResult = await reject(
+          'ASSESSMENT_LOCK_ACTIVE',
+          1,
+          `An unassisted ${
+            activeAttempt.formKind === 'mock_exam' ? 'Mock Exam' : 'Topic Test'
+          } (${activeAttempt.title}) is currently in progress.`,
+          activeAttempt
+        );
+        return txResult;
+      }
+    }
+
+    // 2. Enforce turn fencing (must still be running at expected generation with valid lease)
+    if (params.turnId) {
+      const turnStatus = quotaRow?.target_turn_status ?? null;
+      const turnGen =
+        quotaRow?.target_turn_generation !== null && quotaRow?.target_turn_generation !== undefined
+          ? Number(quotaRow.target_turn_generation)
+          : null;
+      const turnLeaseExpMs = quotaRow?.target_turn_lease_expires_at
+        ? new Date(quotaRow.target_turn_lease_expires_at).getTime()
+        : null;
+      const turnStillActive =
+        turnStatus === 'running' &&
+        (params.expectedTurnGeneration === undefined || turnGen === params.expectedTurnGeneration) &&
+        turnLeaseExpMs !== null &&
+        turnLeaseExpMs > nowMs;
+      if (!turnStillActive) {
+        txResult = await reject(
+          'TURN_FENCED',
+          1,
+          'This Tutor turn was stopped, expired, or superseded before execution.'
+        );
+        return txResult;
+      }
+    }
 
     // Enforce caps in deterministic order
     if (competingInFlight >= cfg.maxInFlightPerLearner) {
@@ -639,10 +749,27 @@ export async function reserveTutorAttemptBudget(
       return txResult;
     }
 
-    // All quotas & aggregate spend caps satisfied — insert atomic reservation row & touch lock in ONE round trip!
+    // All quotas & aggregate spend caps satisfied — touch lock, reconcile expired/orphaned
+    // reservations on terminal turns, and insert the new atomic reservation row in ONE round trip!
     const insertedRes = await client.query<RawSpendReservationRow>(
       `WITH touch_lock AS (
          UPDATE spend_ledger_locks SET updated_at = $10 WHERE id = 1
+       ),
+       reconcile_orphans AS (
+         UPDATE spend_reservations s
+            SET status = 'ceiling_retained',
+                actual_completion_tokens = NULL,
+                actual_cost_microusd = NULL,
+                settled_at = $10
+           FROM turns t
+          WHERE s.learner_id = $2
+            AND s.status = 'reserved'
+            AND s.turn_id = t.id
+            AND t.status <> 'running'
+            AND (
+              s.created_at <= $12
+              OR (t.status = 'failed' AND t.finish_reason = 'lease_expired')
+            )
        )
        INSERT INTO spend_reservations (
          id,
@@ -677,6 +804,7 @@ export async function reserveTutorAttemptBudget(
         reservedCostMicrousd,
         now,
         isGuestLearner,
+        leaseCutoff,
       ]
     );
 
@@ -770,6 +898,7 @@ export async function settleSpendReservation(
   params: SettleSpendReservationParams
 ): Promise<SettleSpendReservationResult> {
   const cfg = resolveTutorQuotaConfig(params.config);
+  const applyUpperBoundCutoff = params.now !== undefined || hasCustomTestClock();
   const now = params.now ?? getServerClock().now();
   const pool = params.pool ?? (await getDbPool());
 
@@ -789,7 +918,7 @@ export async function settleSpendReservation(
               settled_at = $4
         WHERE id = $1
           AND status = ANY($5::text[])
-        RETURNING id, learner_id, session_id, turn_id, logical_turn_id, mode, attempt_number,
+        RETURNING id, learner_id, session_id, turn_id, logical_turn_id, mode, is_guest, attempt_number,
                   reserved_completion_tokens, actual_completion_tokens, reserved_cost_microusd,
                   actual_cost_microusd, status, created_at, settled_at`,
       [params.reservationId, actualTokens, actualCost, now, allowedPriorStatuses]
@@ -803,7 +932,7 @@ export async function settleSpendReservation(
               settled_at = $2
         WHERE id = $1
           AND status = ANY($3::text[])
-        RETURNING id, learner_id, session_id, turn_id, logical_turn_id, mode, attempt_number,
+        RETURNING id, learner_id, session_id, turn_id, logical_turn_id, mode, is_guest, attempt_number,
                   reserved_completion_tokens, actual_completion_tokens, reserved_cost_microusd,
                   actual_cost_microusd, status, created_at, settled_at`,
       [params.reservationId, now, allowedPriorStatuses]
@@ -817,7 +946,7 @@ export async function settleSpendReservation(
               settled_at = $2
         WHERE id = $1
           AND status = ANY($3::text[])
-        RETURNING id, learner_id, session_id, turn_id, logical_turn_id, mode, attempt_number,
+        RETURNING id, learner_id, session_id, turn_id, logical_turn_id, mode, is_guest, attempt_number,
                   reserved_completion_tokens, actual_completion_tokens, reserved_cost_microusd,
                   actual_cost_microusd, status, created_at, settled_at`,
       [params.reservationId, now, allowedPriorStatuses]
@@ -831,7 +960,14 @@ export async function settleSpendReservation(
   const reservation = mapReservationRow(res.rows[0]);
   let triggeredAlerts: OperationalAlertRecord[] = [];
 
-  if (params.outcome.status !== 'released') {
+  // Reservation time already evaluated 70%/90% spend alerts with full `reservedCostMicrousd`.
+  // Skip the redundant monthly aggregate scan unless actual settled cost strictly exceeds reserved.
+  const spendIncreasedOnSettle =
+    params.outcome.status === 'settled' &&
+    reservation.actualCostMicrousd !== null &&
+    reservation.actualCostMicrousd > reservation.reservedCostMicrousd;
+
+  if (spendIncreasedOnSettle) {
     try {
       const utcDayStart = getUtcDayStart(now);
       const utcMonthStart = getUtcMonthStart(now);
@@ -850,8 +986,8 @@ export async function settleSpendReservation(
          FROM spend_reservations
          WHERE status IN ('reserved', 'settled', 'ceiling_retained')
            AND created_at >= $2
-           AND created_at <= $3`,
-        [utcDayStart, utcMonthStart, now]
+           AND ($4::boolean = FALSE OR created_at <= $3)`,
+        [utcDayStart, utcMonthStart, now, applyUpperBoundCutoff]
       );
       triggeredAlerts = await evaluateSpendThresholdAlerts({
         dailyMicrousd: Number(aggRes.rows[0]?.daily_microusd ?? 0),
@@ -914,6 +1050,7 @@ export async function getAggregateSpendSummary(options?: {
   monthlyUtilizationRatio: number;
 }> {
   const pool = options?.pool ?? (await getDbPool());
+  const applyUpperBoundCutoff = options?.now !== undefined || hasCustomTestClock();
   const now = options?.now ?? getServerClock().now();
   const cfg = resolveTutorQuotaConfig(options?.config);
   const utcDayStart = getUtcDayStart(now);
@@ -948,8 +1085,8 @@ export async function getAggregateSpendSummary(options?: {
      FROM spend_reservations
      WHERE status IN ('reserved', 'settled', 'ceiling_retained')
        AND created_at >= $2
-       AND created_at <= $3`,
-    [utcDayStart, utcMonthStart, now]
+       AND ($4::boolean = FALSE OR created_at <= $3)`,
+    [utcDayStart, utcMonthStart, now, applyUpperBoundCutoff]
   );
 
   const guestDailyMicrousd = Number(res.rows[0]?.guest_daily_microusd ?? 0);

@@ -9,9 +9,11 @@ import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
 
+const MAX_ITEM_POSITION = 10_000;
+
 const SaveResponseSchema = z
   .object({
-    selectedOptionId: z.string().min(1).max(120).nullable(),
+    selectedOptionId: z.string().min(1).max(120).nullable().optional(),
     flagged: z.boolean().default(false),
     sequenceRev: z.number().int().min(1).max(1_000_000),
   })
@@ -49,10 +51,13 @@ export async function PUT(
   if (!attemptId || attemptId.length > 120) {
     return NextResponse.json({ error: 'Invalid attemptId' }, { status: 400 });
   }
-  if (!/^\d+$/.test(rawPos)) {
+  if (!/^\d{1,5}$/.test(rawPos)) {
     return NextResponse.json({ error: 'Invalid itemPosition' }, { status: 400 });
   }
   const itemPosition = Number.parseInt(rawPos, 10);
+  if (!Number.isSafeInteger(itemPosition) || itemPosition < 0 || itemPosition > MAX_ITEM_POSITION) {
+    return NextResponse.json({ error: 'Invalid itemPosition' }, { status: 400 });
+  }
 
   let rawBody: unknown;
   try {

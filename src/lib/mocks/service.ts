@@ -7,6 +7,7 @@ import {
   getActiveReleasePair,
   getCourseOutline,
   getPublicAssessmentForm,
+  isPoolInstance,
   type CourseOutlineDTO,
   type DbQueryable,
 } from '@/lib/content/projections';
@@ -15,6 +16,7 @@ import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import {
   ensureOverdueAttemptsFinalized,
   getActiveAssessmentAttempt,
+  resolveAuthoritativeTxNow,
 } from '@/lib/db/learner-lock';
 import {
   computeLearnerMastery,
@@ -22,7 +24,6 @@ import {
   formatAccuracyPct,
   type LearnerMasterySnapshot,
 } from '@/lib/mastery';
-import { getServerClock } from '@/lib/testing/adapters';
 import { getOpenReviewFlagsForLearner } from './review-flags';
 import type {
   MockAttemptKind,
@@ -74,32 +75,66 @@ export interface LearnerMockResultsSummaryByForm {
   hasAnyMockResult: boolean;
 }
 
+interface RawMockResultSummaryWindowRow {
+  attempt_id: string;
+  stable_form_id: string;
+  attempt_kind: MockAttemptKind;
+  auto_submitted_on_expiry: boolean;
+  overall_correct: number;
+  overall_total: number;
+  overall_accuracy_pct: string;
+  domain_breakdown_json: MockDomainBreakdownRowDTO[] | null;
+  recorded_at: Date | string;
+  kind_count: number;
+}
+
 /**
- * Loads all `mock_results` rows for a learner grouped by `stable_form_id`,
- * preserving first-attempt scores strictly separately from `Practice` counts.
+ * Loads bounded per-form `mock_results` summaries for a learner grouped by `stable_form_id`,
+ * returning at most 1 `first_attempt` + 1 latest `practice` row (with total practice count)
+ * per form and projecting ONLY needed JSONB columns.
  */
 export async function getLearnerMockResultsByForm(
   db: DbQueryable,
   learnerId: string
 ): Promise<LearnerMockResultsSummaryByForm> {
-  const res = await db.query<RawMockResultRow>(
-    `SELECT
+  const res = await db.query<RawMockResultSummaryWindowRow>(
+    `WITH ranked AS (
+       SELECT
+         attempt_id,
+         stable_form_id,
+         attempt_kind,
+         auto_submitted_on_expiry,
+         overall_correct,
+         overall_total,
+         overall_accuracy_pct::text AS overall_accuracy_pct,
+         CASE
+           WHEN attempt_kind = 'first_attempt' THEN domain_breakdown_json
+           ELSE NULL
+         END AS domain_breakdown_json,
+         recorded_at,
+         ROW_NUMBER() OVER (
+           PARTITION BY stable_form_id, attempt_kind
+           ORDER BY recorded_at DESC, attempt_id DESC
+         ) AS rn,
+         COUNT(*) OVER (
+           PARTITION BY stable_form_id, attempt_kind
+         )::int AS kind_count
+       FROM mock_results
+      WHERE learner_id = $1
+     )
+     SELECT
        attempt_id,
        stable_form_id,
-       form_id,
        attempt_kind,
        auto_submitted_on_expiry,
        overall_correct,
        overall_total,
-       overall_accuracy_pct::text AS overall_accuracy_pct,
+       overall_accuracy_pct,
        domain_breakdown_json,
-       scenario_breakdown_json,
-       raised_task_statements_json,
-       cleared_task_statements_json,
-       recorded_at
-     FROM mock_results
-    WHERE learner_id = $1
-    ORDER BY recorded_at DESC, attempt_id DESC`,
+       recorded_at,
+       kind_count
+     FROM ranked
+    WHERE rn = 1`,
     [learnerId]
   );
 
@@ -112,36 +147,29 @@ export async function getLearnerMockResultsByForm(
     const recordedAt = toIso(row.recorded_at);
 
     if (row.attempt_kind === 'first_attempt') {
-      if (!firstAttemptByStableFormId.has(row.stable_form_id)) {
-        firstAttemptByStableFormId.set(row.stable_form_id, {
-          attemptId: row.attempt_id,
-          overallCorrect: Number(row.overall_correct),
-          overallTotal: Number(row.overall_total),
-          overallAccuracyPct: Number(row.overall_accuracy_pct),
-          autoSubmittedOnExpiry: Boolean(row.auto_submitted_on_expiry),
-          domainBreakdown: Array.isArray(row.domain_breakdown_json)
-            ? row.domain_breakdown_json
-            : [],
-          recordedAt,
-          resultsUrl,
-        });
-      }
+      firstAttemptByStableFormId.set(row.stable_form_id, {
+        attemptId: row.attempt_id,
+        overallCorrect: Number(row.overall_correct),
+        overallTotal: Number(row.overall_total),
+        overallAccuracyPct: Number(row.overall_accuracy_pct),
+        autoSubmittedOnExpiry: Boolean(row.auto_submitted_on_expiry),
+        domainBreakdown: Array.isArray(row.domain_breakdown_json)
+          ? row.domain_breakdown_json
+          : [],
+        recordedAt,
+        resultsUrl,
+      });
     } else {
-      practiceCountByStableFormId.set(
-        row.stable_form_id,
-        (practiceCountByStableFormId.get(row.stable_form_id) ?? 0) + 1
-      );
-      if (!latestPracticeByStableFormId.has(row.stable_form_id)) {
-        latestPracticeByStableFormId.set(row.stable_form_id, {
-          attemptId: row.attempt_id,
-          overallCorrect: Number(row.overall_correct),
-          overallTotal: Number(row.overall_total),
-          overallAccuracyPct: Number(row.overall_accuracy_pct),
-          autoSubmittedOnExpiry: Boolean(row.auto_submitted_on_expiry),
-          recordedAt,
-          resultsUrl,
-        });
-      }
+      practiceCountByStableFormId.set(row.stable_form_id, Number(row.kind_count));
+      latestPracticeByStableFormId.set(row.stable_form_id, {
+        attemptId: row.attempt_id,
+        overallCorrect: Number(row.overall_correct),
+        overallTotal: Number(row.overall_total),
+        overallAccuracyPct: Number(row.overall_accuracy_pct),
+        autoSubmittedOnExpiry: Boolean(row.auto_submitted_on_expiry),
+        recordedAt,
+        resultsUrl,
+      });
     }
   }
 
@@ -287,15 +315,34 @@ export async function getMockExamsIndexForLearner(
   // Always finalize overdue timed attempts FIRST so index reflects completed scores & flags
   await ensureOverdueAttemptsFinalized(learnerId, db);
 
-  const [activePair, outline, activeAttempt, masterySnapshot, openReviewFlags, mockResultsSummary] =
-    await Promise.all([
-      getActiveReleasePair(db),
-      getCourseOutline(db),
-      getActiveAssessmentAttempt(learnerId, db),
-      computeLearnerMastery(db, learnerId),
-      getOpenReviewFlagsForLearner(db, learnerId),
-      getLearnerMockResultsByForm(db, learnerId),
-    ]);
+  // Pin ONE active content_release_id before fanning out so reads are release-consistent.
+  const activePair = await getActiveReleasePair(db);
+  const releaseId = activePair?.contentReleaseId;
+
+  const [outline, activeAttempt, masterySnapshot, openReviewFlags, mockResultsSummary] =
+    isPoolInstance(db)
+      ? await Promise.all([
+          getCourseOutline(db, releaseId),
+          getActiveAssessmentAttempt(learnerId, db),
+          computeLearnerMastery(
+            db,
+            learnerId,
+            releaseId ? { contentReleaseId: releaseId } : undefined
+          ),
+          getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+          getLearnerMockResultsByForm(db, learnerId),
+        ])
+      : [
+          await getCourseOutline(db, releaseId),
+          await getActiveAssessmentAttempt(learnerId, db),
+          await computeLearnerMastery(
+            db,
+            learnerId,
+            releaseId ? { contentReleaseId: releaseId } : undefined
+          ),
+          await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+          await getLearnerMockResultsByForm(db, learnerId),
+        ];
 
   const { allDomainsMastered, readinessGaps } = buildMockReadinessGaps({
     outline,
@@ -384,17 +431,41 @@ export async function getMockExamBriefingForLearner(
   if (!cleanFormId) return null;
 
   await ensureOverdueAttemptsFinalized(learnerId, db);
-  const now = getServerClock().now();
+  const canParallelize = isPoolInstance(db);
+  const [activePair, now] = canParallelize
+    ? await Promise.all([
+        getActiveReleasePair(db),
+        resolveAuthoritativeTxNow(db),
+      ])
+    : [await getActiveReleasePair(db), await resolveAuthoritativeTxNow(db)];
+  const releaseId = activePair?.contentReleaseId;
 
   const [outline, directLiveForm, activeAttempt, activeTutorTurn, masterySnapshot, openReviewFlags] =
-    await Promise.all([
-      getCourseOutline(db),
-      getPublicAssessmentForm(db, cleanFormId),
-      getActiveAssessmentAttempt(learnerId, db),
-      queryActiveTutorTurn(db, learnerId, now),
-      computeLearnerMastery(db, learnerId),
-      getOpenReviewFlagsForLearner(db, learnerId),
-    ]);
+    canParallelize
+      ? await Promise.all([
+          getCourseOutline(db, releaseId),
+          getPublicAssessmentForm(db, cleanFormId, releaseId),
+          getActiveAssessmentAttempt(learnerId, db),
+          queryActiveTutorTurn(db, learnerId, now),
+          computeLearnerMastery(
+            db,
+            learnerId,
+            releaseId ? { contentReleaseId: releaseId } : undefined
+          ),
+          getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+        ])
+      : [
+          await getCourseOutline(db, releaseId),
+          await getPublicAssessmentForm(db, cleanFormId, releaseId),
+          await getActiveAssessmentAttempt(learnerId, db),
+          await queryActiveTutorTurn(db, learnerId, now),
+          await computeLearnerMastery(
+            db,
+            learnerId,
+            releaseId ? { contentReleaseId: releaseId } : undefined
+          ),
+          await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+        ];
 
   const canonical = CANONICAL_MOCK_EXAMS.find(
     (m) => m.formId === cleanFormId || m.stableFormId === cleanFormId
@@ -409,7 +480,7 @@ export async function getMockExamBriefingForLearner(
         m.displayOrder === canonical.displayOrder
     );
     if (matchedOutlineMock) {
-      liveForm = await getPublicAssessmentForm(db, matchedOutlineMock.formId);
+      liveForm = await getPublicAssessmentForm(db, matchedOutlineMock.formId, releaseId);
     }
   }
 
@@ -426,8 +497,7 @@ export async function getMockExamBriefingForLearner(
   const scenarioCount = liveForm ? liveForm.scenarios.length : canonical!.scenarioCount;
   const isPublished = Boolean(liveForm && liveForm.items.length > 0);
 
-  const [mockResultsSummary, historyRes] = await Promise.all([
-    getLearnerMockResultsByForm(db, learnerId),
+  const queryHistory = () =>
     db.query<{
       id: string;
       status: 'submitted' | 'expired';
@@ -463,8 +533,11 @@ export async function getMockExamBriefingForLearner(
       ORDER BY COALESCE(a.submitted_at, a.started_at) DESC, a.id DESC
       LIMIT 30`,
       [learnerId, resolvedFormId, resolvedStableFormId]
-    ),
-  ]);
+    );
+
+  const [mockResultsSummary, historyRes] = canParallelize
+    ? await Promise.all([getLearnerMockResultsByForm(db, learnerId), queryHistory()])
+    : [await getLearnerMockResultsByForm(db, learnerId), await queryHistory()];
 
   const firstAttemptScore =
     mockResultsSummary.firstAttemptByStableFormId.get(resolvedStableFormId) ?? null;
@@ -546,7 +619,7 @@ export async function getMockResultMetadataForAttempt(
   pinnedContentReleaseId: string,
   formId: string
 ): Promise<MockResultMetadataDTO | null> {
-  const [mrRes, scenariosRes, attemptItemsRes] = await Promise.all([
+  const queryMockResult = () =>
     db.query<RawMockResultRow>(
       `SELECT
          attempt_id,
@@ -567,7 +640,8 @@ export async function getMockResultMetadataForAttempt(
         AND learner_id = $2
       LIMIT 1`,
       [attemptId, learnerId]
-    ),
+    );
+  const queryScenarios = () =>
     db.query<{
       scenario_id: string;
       archetype: string;
@@ -582,15 +656,19 @@ export async function getMockResultMetadataForAttempt(
           AND form_id = $2
         ORDER BY display_order ASC, scenario_id ASC`,
       [pinnedContentReleaseId, formId]
-    ),
+    );
+  const queryAttemptItems = () =>
     db.query<{ item_position: number; scenario_id: string | null }>(
       `SELECT item_position, scenario_id
          FROM attempt_items
         WHERE attempt_id = $1
         ORDER BY item_position ASC`,
       [attemptId]
-    ),
-  ]);
+    );
+
+  const [mrRes, scenariosRes, attemptItemsRes] = isPoolInstance(db)
+    ? await Promise.all([queryMockResult(), queryScenarios(), queryAttemptItems()])
+    : [await queryMockResult(), await queryScenarios(), await queryAttemptItems()];
 
   const row = mrRes.rows[0];
   if (!row) return null;

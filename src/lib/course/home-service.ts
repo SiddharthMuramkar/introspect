@@ -3,12 +3,14 @@ import {
   assertNoSecretFields,
   getActiveReleasePair,
   getCourseOutline,
+  isPoolInstance,
   type CourseOutlineDTO,
   type DbQueryable,
 } from '@/lib/content/projections';
 import {
   ensureOverdueAttemptsFinalized,
   getActiveAssessmentAttempt,
+  resolveAuthoritativeTxNow,
 } from '@/lib/db/learner-lock';
 import {
   computeLearnerMastery,
@@ -27,7 +29,6 @@ import type {
   MockFirstAttemptSummaryDTO,
   OpenReviewFlagDTO,
 } from '@/lib/mocks/types';
-import { getServerClock } from '@/lib/testing/adapters';
 import {
   CANONICAL_EXAM_DOMAINS,
   CANONICAL_MOCK_EXAMS,
@@ -892,11 +893,14 @@ export function resolveCourseHomePrimaryAction(
       }))
     )
   );
+  const isTopicTestCompleted = (test: { formId: string; stableFormId: string }) =>
+    completedTopicTestFormIds.has(test.formId) ||
+    completedTopicTestFormIds.has(test.stableFormId);
   const nextPriorityTopicTest =
     allTopicTests.find(
-      (entry) => !completedTopicTestFormIds.has(entry.test.formId) && !entry.topicMastered
+      (entry) => !isTopicTestCompleted(entry.test) && !entry.topicMastered
     ) ??
-    allTopicTests.find((entry) => !completedTopicTestFormIds.has(entry.test.formId)) ??
+    allTopicTests.find((entry) => !isTopicTestCompleted(entry.test)) ??
     allTopicTests.find((entry) => !entry.topicMastered) ??
     null;
 
@@ -1207,10 +1211,48 @@ export async function getCourseHomeForLearner(
 ): Promise<CourseHomeDTO> {
   // Always finalize overdue Mock Exams BEFORE reading attempts, mock_results, and review_flags!
   await ensureOverdueAttemptsFinalized(learnerId, db);
-  const now = getServerClock().now();
+
+  // Pin ONE active content_release_id before fanning out so reads are release-consistent
+  // and avoid redundant `active_release` queries.
+  const canParallelize = isPoolInstance(db);
+  const [activePair, now] = canParallelize
+    ? await Promise.all([
+        getActiveReleasePair(db),
+        resolveAuthoritativeTxNow(db),
+      ])
+    : [await getActiveReleasePair(db), await resolveAuthoritativeTxNow(db)];
+  const releaseId = activePair?.contentReleaseId;
+
+  const queryProgress = () =>
+    db.query<RawLearnerLessonProgressRow>(
+      `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at
+         FROM lesson_progress
+        WHERE learner_id = $1
+        ORDER BY updated_at DESC, lesson_id ASC`,
+      [learnerId]
+    );
+  const queryActiveAttempt = () =>
+    options?.activeAttempt !== undefined
+      ? Promise.resolve(options.activeAttempt)
+      : getActiveAssessmentAttempt(learnerId, db);
+  const querySubmittedForms = () =>
+    options?.completedTopicTestFormIds !== undefined
+      ? Promise.resolve(null)
+      : db.query<{ form_id: string; stable_form_id: string | null }>(
+          `SELECT DISTINCT a.form_id, af.stable_form_id
+             FROM attempts a
+             LEFT JOIN assessment_forms af
+               ON af.content_release_id = a.pinned_content_release_id
+              AND af.form_id = a.form_id
+            WHERE a.learner_id = $1
+              AND a.form_kind = 'topic_test'
+              AND a.status IN ('submitted', 'expired')`,
+          [learnerId]
+        );
+  const queryMastery = () =>
+    computeLearnerMastery(db, learnerId, releaseId ? { contentReleaseId: releaseId } : undefined);
 
   const [
-    activePair,
     outline,
     progressRes,
     liveActiveAttempt,
@@ -1218,37 +1260,39 @@ export async function getCourseHomeForLearner(
     masterySnapshot,
     openReviewFlags,
     mockResultsSummary,
-  ] = await Promise.all([
-    getActiveReleasePair(db),
-    getCourseOutline(db),
-    db.query<RawLearnerLessonProgressRow>(
-      `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at
-         FROM lesson_progress
-        WHERE learner_id = $1
-        ORDER BY updated_at DESC, lesson_id ASC`,
-      [learnerId]
-    ),
-    options?.activeAttempt !== undefined
-      ? Promise.resolve(options.activeAttempt)
-      : getActiveAssessmentAttempt(learnerId, db),
-    options?.completedTopicTestFormIds !== undefined
-      ? Promise.resolve(null)
-      : db.query<{ form_id: string }>(
-          `SELECT DISTINCT form_id
-             FROM attempts
-            WHERE learner_id = $1
-              AND form_kind = 'topic_test'
-              AND status IN ('submitted', 'expired')`,
-          [learnerId]
-        ),
-    computeLearnerMastery(db, learnerId),
-    getOpenReviewFlagsForLearner(db, learnerId),
-    getLearnerMockResultsByForm(db, learnerId),
-  ]);
+  ] = canParallelize
+    ? await Promise.all([
+        getCourseOutline(db, releaseId),
+        queryProgress(),
+        queryActiveAttempt(),
+        querySubmittedForms(),
+        queryMastery(),
+        getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+        getLearnerMockResultsByForm(db, learnerId),
+      ])
+    : [
+        await getCourseOutline(db, releaseId),
+        await queryProgress(),
+        await queryActiveAttempt(),
+        await querySubmittedForms(),
+        await queryMastery(),
+        await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+        await getLearnerMockResultsByForm(db, learnerId),
+      ];
 
-  const completedTopicTestFormIds =
-    options?.completedTopicTestFormIds ??
-    new Set((submittedFormsRes?.rows ?? []).map((r) => r.form_id));
+  let completedTopicTestFormIds: ReadonlySet<string>;
+  if (options?.completedTopicTestFormIds) {
+    completedTopicTestFormIds = options.completedTopicTestFormIds;
+  } else {
+    const idSet = new Set<string>();
+    for (const r of submittedFormsRes?.rows ?? []) {
+      idSet.add(r.form_id);
+      if (r.stable_form_id) {
+        idSet.add(r.stable_form_id);
+      }
+    }
+    completedTopicTestFormIds = idSet;
+  }
 
   const progressByLessonId = new Map<string, RawLearnerLessonProgressRow>();
   for (const row of progressRes.rows) {
@@ -1280,13 +1324,13 @@ export async function getCourseHomeForLearner(
   }
 
   const inProgressLessonsByRecency: InProgressLessonRecencyEntry[] = progressRes.rows
-    .filter((row) => row.status === 'in_progress')
+    .filter((row) => row.status === 'in_progress' && lessonMetaById.has(row.lesson_id))
     .map((row) => {
-      const meta = lessonMetaById.get(row.lesson_id);
+      const meta = lessonMetaById.get(row.lesson_id)!;
       return {
         lessonId: row.lesson_id,
-        topicId: meta?.topicId ?? null,
-        title: meta?.title ?? row.lesson_id,
+        topicId: meta.topicId,
+        title: meta.title,
         updatedAt: toIsoString(row.updated_at) ?? new Date(0).toISOString(),
       };
     });
@@ -1393,51 +1437,62 @@ export async function getTopicDetailForLearner(
 
   const lessonIds = matchedTopic.lessons.map((l) => l.lessonId);
 
-  const [progressRes, topicTestFormsRes, masterySnapshot, allOpenFlags] =
-    await Promise.all([
-      lessonIds.length > 0
-        ? db.query<RawLearnerLessonProgressRow>(
-            `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at
-               FROM lesson_progress
-              WHERE learner_id = $1
-                AND lesson_id = ANY($2::text[])`,
-            [learnerId, lessonIds]
-          )
-        : Promise.resolve({ rows: [] as RawLearnerLessonProgressRow[] }),
-      // Explicitly select ONLY public form metadata and item count — NEVER item_keys or item_options
-      db.query<{
-        form_id: string;
-        stable_form_id: string;
-        title: string;
-        slug: string;
-        form_role: 'mid_topic' | 'end_of_topic';
-        display_order: number;
-        description: string;
-        item_count: string;
-      }>(
-        `SELECT
-           af.form_id,
-           af.stable_form_id,
-           af.title,
-           af.slug,
-           af.form_role,
-           af.display_order,
-           af.description,
-           (SELECT count(*)::text FROM form_items fi
-             WHERE fi.content_release_id = af.content_release_id
-               AND fi.form_id = af.form_id) AS item_count
-         FROM assessment_forms af
-        WHERE af.content_release_id = $1
-          AND af.form_kind = 'topic_test'
-          AND af.topic_id = $2
-        ORDER BY af.display_order ASC,
-                 CASE WHEN af.form_role = 'mid_topic' THEN 0 ELSE 1 END ASC,
-                 af.form_id ASC`,
-        [outline.contentReleaseId, matchedTopic.topicId]
-      ),
-      computeLearnerMastery(db, learnerId, { contentReleaseId: outline.contentReleaseId }),
-      getOpenReviewFlagsForLearner(db, learnerId, outline.contentReleaseId),
-    ]);
+  const queryTopicProgress = () =>
+    lessonIds.length > 0
+      ? db.query<RawLearnerLessonProgressRow>(
+          `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at
+             FROM lesson_progress
+            WHERE learner_id = $1
+              AND lesson_id = ANY($2::text[])`,
+          [learnerId, lessonIds]
+        )
+      : Promise.resolve({ rows: [] as RawLearnerLessonProgressRow[] });
+  const queryTopicTestForms = () =>
+    // Explicitly select ONLY public form metadata and item count — NEVER item_keys or item_options
+    db.query<{
+      form_id: string;
+      stable_form_id: string;
+      title: string;
+      slug: string;
+      form_role: 'mid_topic' | 'end_of_topic';
+      display_order: number;
+      description: string;
+      item_count: string;
+    }>(
+      `SELECT
+         af.form_id,
+         af.stable_form_id,
+         af.title,
+         af.slug,
+         af.form_role,
+         af.display_order,
+         af.description,
+         (SELECT count(*)::text FROM form_items fi
+           WHERE fi.content_release_id = af.content_release_id
+             AND fi.form_id = af.form_id) AS item_count
+       FROM assessment_forms af
+      WHERE af.content_release_id = $1
+        AND af.form_kind = 'topic_test'
+        AND af.topic_id = $2
+      ORDER BY af.display_order ASC,
+               CASE WHEN af.form_role = 'mid_topic' THEN 0 ELSE 1 END ASC,
+               af.form_id ASC`,
+      [outline.contentReleaseId, matchedTopic.topicId]
+    );
+
+  const [progressRes, topicTestFormsRes, masterySnapshot, allOpenFlags] = isPoolInstance(db)
+    ? await Promise.all([
+        queryTopicProgress(),
+        queryTopicTestForms(),
+        computeLearnerMastery(db, learnerId, { contentReleaseId: outline.contentReleaseId }),
+        getOpenReviewFlagsForLearner(db, learnerId, outline.contentReleaseId),
+      ])
+    : [
+        await queryTopicProgress(),
+        await queryTopicTestForms(),
+        await computeLearnerMastery(db, learnerId, { contentReleaseId: outline.contentReleaseId }),
+        await getOpenReviewFlagsForLearner(db, learnerId, outline.contentReleaseId),
+      ];
 
   const openReviewFlags = allOpenFlags.filter((f) => f.topicId === matchedTopic.topicId);
 

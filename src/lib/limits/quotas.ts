@@ -8,6 +8,8 @@ import {
 export type TutorQuotaMode = 'lesson' | 'debrief' | 'drill';
 
 export type QuotaRejectionReason =
+  | 'TURN_FENCED'
+  | 'ASSESSMENT_LOCK_ACTIVE'
   | 'IN_FLIGHT_TURN_EXCEEDED'
   | 'GUEST_MESSAGE_LIMIT_REACHED'
   | 'STARTS_PER_MINUTE_EXCEEDED'
@@ -108,8 +110,9 @@ export function isAggregateSpendCapReason(reason: QuotaRejectionReason): boolean
   );
 }
 
-export function quotaRejectionToHttpStatus(reason: QuotaRejectionReason): 409 | 429 | 503 {
-  if (reason === 'IN_FLIGHT_TURN_EXCEEDED') return 409;
+export function quotaRejectionToHttpStatus(reason: QuotaRejectionReason): 403 | 409 | 429 | 503 {
+  if (reason === 'ASSESSMENT_LOCK_ACTIVE') return 403;
+  if (reason === 'IN_FLIGHT_TURN_EXCEEDED' || reason === 'TURN_FENCED') return 409;
   if (isAggregateSpendCapReason(reason)) return 503;
   return 429;
 }

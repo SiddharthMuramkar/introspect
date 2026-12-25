@@ -25,7 +25,7 @@ options:
   - option_id: opt_p7m2r9w3
     label: "Choosing between two database caching designs when requirements are still fuzzy"
   - option_id: opt_c6b5t8j4
-    label: "Adding a confirmed missing `null` guard on line 42 of one invoice formatting helper"
+    label: "Adding a confirmed date-range guard inside `parseShippingDate` from a single-file test failure"
   - option_id: opt_h9d3q7f2
     label: "Restructuring order-event schemas read by partner webhooks and worker queues"
 server_only:
@@ -34,7 +34,7 @@ server_only:
   per_option_rationales:
     opt_n4x8v2k6: "Touch-points across five unfamiliar services have high blast radius and unknown callers—Plan Mode fits best here."
     opt_p7m2r9w3: "Comparing competing designs under unclear requirements is a classic trigger for Plan Mode."
-    opt_c6b5t8j4: "A confirmed one-line `null` guard in a single helper is narrow and unambiguous, so direct execution finishes faster with no extra planning round."
+    opt_c6b5t8j4: "A confirmed single-file guard in `parseShippingDate` from a known test failure is narrow and unambiguous, so direct execution finishes faster with no extra planning round."
     opt_h9d3q7f2: "Changing shared event contracts with external webhook consumers warrants Plan Mode to map every consumer first."
   explanation_summary: >
     Use direct execution for small, clearly defined, single-file changes; reserve Plan Mode for

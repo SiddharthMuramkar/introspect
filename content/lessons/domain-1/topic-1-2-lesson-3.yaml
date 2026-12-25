@@ -58,9 +58,10 @@ teaching_beats:
   - beat_id: beat_1_coordinator_contract
     title: "Meridian Coordinator & Specialist Contracts"
     target_concept: >
-      Structuring Meridian Grid Analytics' coordinator with the Task tool only while scoping
-      web_analyst, filing_extractor, and coverage_verifier subagents to read-only domain tools
-      and mutually distinct AgentDefinition descriptions.
+      Structuring Meridian Grid Analytics' coordinator to dispatch via Task (with scraping
+      and docket tools attached only to the specialists via inline mcpServers) while scoping benchmark_analyst,
+      filing_extractor, and coverage_verifier subagents to read-only domain tools and
+      mutually distinct AgentDefinition descriptions.
     exam_traps:
       - "Giving the coordinator raw scraping tools and bypassing subagent context isolation"
     check_goal: "Learner inspects the hub-and-spoke research topology and tool boundaries."
@@ -71,13 +72,13 @@ teaching_beats:
       explain: |
         In this lab, a policy analyst wants a battery-incentive brief covering three power-grid regions: ERCOT, CAISO, and PJM.
 
-        `Research Coordinator` only receives `Task`, so it focuses on planning, dispatching, and combining reports. Each specialist gets narrow read-only tools for one distinct lane: `filing_extractor` reads tariff dockets, `benchmark_analyst` checks storage cost bulletins, and `coverage_verifier` audits citations and gaps. None of the workers hold `Task`.
+        `Research Coordinator` enables `Task` and holds no raw scraping or docket tools, keeping its focus on planning, dispatching, and combining reports. Those tools are attached only to the specialists that use them, through inline `mcpServers` in each subagent's definition. Each specialist gets narrow read-only tools for one distinct lane: `filing_extractor` reads tariff dockets, `benchmark_analyst` checks storage cost bulletins, and `coverage_verifier` audits citations and gaps. None of the workers hold `Task`.
 
-        The common mistake is giving the coordinator raw web-scraping tools too. It then fetches pages directly into its own window, losing context isolation and cluttering synthesis.
+        The common mistake is leaving web-scraping tools available to the coordinator. It then fetches pages directly into its own window, losing context isolation and cluttering synthesis.
       try_it: "Select Research Coordinator, filing_extractor, and benchmark_analyst in the diagram below to compare their tool lists."
       opener: "Inspect Research Coordinator and filing_extractor in the diagram. Why keep docket-fetching tools off the coordinator and Task off the specialists?"
       starters:
-        - "Why does the coordinator only hold Task?"
+        - "Why withhold docket tools from the coordinator?"
         - "What does coverage_verifier do?"
         - "How are specialist descriptions kept distinct?"
 
@@ -89,23 +90,23 @@ teaching_beats:
       without discarding sibling results.
     exam_traps:
       - "Aborting the entire research brief when one subagent hits a retryable lookup timeout"
-    check_goal: "Learner steps through the coordinator loop simulation including tool error recovery."
+    check_goal: "Learner walks through Meridian Grid's 3-decision coordinator loop: single-turn parallel fan-out, PJM is_error: true recovery preserving ERCOT/CAISO, and gap-annotated end_turn synthesis."
     asset_ids:
       - asset_d1_t2_l3_ex4_loop_sim
     learner:
       title: "Keep sibling findings when one worker fails"
       explain: |
-        Inside the coordinator's loop, `stop_reason: "tool_use"` launches ERCOT, CAISO, and PJM lookups in parallel. Real research APIs sometimes time out—for instance, PJM's docket server might fail while ERCOT and CAISO succeed.
+        Inside the coordinator's loop, `stop_reason: "tool_use"` launches ERCOT, CAISO, and PJM lookups in parallel. Real research APIs sometimes time out—for instance, PJM's docket server might fail while ERCOT, CAISO, and cost-benchmark lookups succeed.
 
-        Return a structured error with `is_error: true` naming what failed and what already worked. The coordinator keeps the finished ERCOT and CAISO findings, runs a focused retry for PJM, and marks any remaining gap clearly in the brief.
+        The failed docket call reaches its worker as a `tool_result` with `is_error: true`. Have that worker report a structured error naming its failed endpoint and whether it can be retried. The coordinator observes the sibling results, keeps completed ERCOT, CAISO, and benchmark findings, runs a focused retry for PJM's docket, and flags any remaining gap clearly in the brief.
 
         The common mistake is crashing the whole job on one timeout, discarding healthy findings—or guessing missing regional numbers.
-      try_it: "Step through Send user request -> Model returns stop_reason: \"tool_use\" -> Inject tool error (is_error: true) -> Model adjusts arguments & finishes."
-      opener: "Run the tool-error recovery path in the simulator on the left. When one region times out, what should happen to the other two regions' results?"
+      try_it: "Work through all three coordinator loop decisions below—regional dispatch, PJM's timeout, and the final brief—clicking Choose on each decision."
+      opener: "Walk through Meridian Grid's three coordinator loop decisions. When PJM times out with `is_error: true`, what should happen to ERCOT and CAISO's finished results?"
       starters:
         - "What details belong in a subagent error?"
         - "When should the coordinator note a coverage gap?"
-        - "Why shouldn't one timeout restart all three regions?"
+        - "How does the coordinator know which results are complete?"
 
   - beat_id: beat_3_explicit_payload_and_gaps
     title: "Explicit Context Passing & Coverage-Gap Re-Dispatch"
@@ -115,7 +116,7 @@ teaching_beats:
       tariff filing was missing.
     exam_traps:
       - "Assuming the synthesis worker can see raw search URLs gathered by earlier subagents"
-    check_goal: "Learner resolves the missing exclusion & attribution bug in the concept check."
+    check_goal: "Learner resolves the missing provenance and citation-passing bug in the concept check."
     asset_ids:
       - asset_d1_t2_l3_ex4_check
     learner:
@@ -127,11 +128,11 @@ teaching_beats:
 
         The common mistake is forwarding plain prose without links or dates, leaving the verifier unable to confirm any claim.
       try_it: "Read why coverage_verifier flagged every claim as unverified below, choose the cleanest fix, and click Check answer."
-      opener: "In the quick check below, `filing_extractor` found valid docket links, yet `coverage_verifier` sees zero citations. How did those links get lost?"
+      opener: "In this step's quick check, `filing_extractor` found valid docket links, yet `coverage_verifier` sees zero citations. How did those links get lost?"
       starters:
         - "Which metadata fields keep provenance intact?"
-        - "Why not let coverage_verifier re-scrape everything?"
-        - "Why shouldn't filing_extractor call coverage_verifier directly?"
+        - "What can a subagent see when it starts?"
+        - "How do findings move from one subagent to another?"
 
   - beat_id: beat_4_synthesis_verification
     title: "Provenance-Preserving Synthesis Over Conflicting Sources"
@@ -151,7 +152,7 @@ teaching_beats:
         In the final executive brief, keep **both** attributed figures with their sources and dates, explain which filing is newer, and distinguish settled facts from contested ones. Also list any open coverage gaps openly.
 
         The common mistake is silently averaging $80 and $110 into $95/kWh—or quietly dropping the older figure. Averaging invents a number no source actually supports and hides real disagreements from decision-makers.
-      try_it: "Select coverage_verifier and Attributed Executive Brief in the diagram below, then click Ask about this on Attributed Executive Brief to inspect conflict handling."
+      try_it: "Select coverage_verifier, then Policy Analyst (Attributed Brief), in the diagram below. With Policy Analyst (Attributed Brief) still selected, click Ask about this under the diagram to inspect conflict handling."
       opener: "If a March bulletin says $80/kWh and an October filing says $110/kWh, why is reporting $95/kWh as a compromise a serious mistake?"
       starters:
         - "How should newer vs older sources be presented?"

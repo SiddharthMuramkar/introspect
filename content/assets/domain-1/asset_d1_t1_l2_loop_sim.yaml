@@ -7,6 +7,9 @@ task_statement_ids:
   - "1.1"
 source_refs:
   - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
   - ref_type: doc_slug

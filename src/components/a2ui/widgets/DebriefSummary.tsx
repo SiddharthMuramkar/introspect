@@ -154,6 +154,10 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
   const mockSummary = isRecord(summaryState?.mockSummary)
     ? (summaryState.mockSummary as unknown as DebriefMockSummaryDTO)
     : null;
+  const highlightedTopicId =
+    typeof summaryState?.highlightedTopicId === 'string' && summaryState.highlightedTopicId.trim()
+      ? summaryState.highlightedTopicId.trim()
+      : null;
 
   const [selectedScenarioFilter, setSelectedScenarioFilter] = useState<string>('all');
 
@@ -342,31 +346,49 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
 
           {topicBreakdown.length > 0 && (
             <ul className="space-y-2">
-              {topicBreakdown.map((row) => (
-                <li
-                  key={row.topicId}
-                  data-testid={`debrief-topic-breakdown-${row.topicId}`}
-                  data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                  className={`flex flex-col gap-1.5 rounded-lg border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between ${
-                    row.belowThreshold ? 'border-warn bg-raised' : 'border-line bg-canvas'
-                  }`}
-                >
-                  <span className="text-ui font-medium text-ink break-words">{row.title}</span>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
-                    <span className="text-ink">
-                      {row.correct}/{row.total}
-                    </span>
-                    <span className={`font-semibold ${getAccuracyClass(row.accuracyPct)}`}>
-                      {formatAccuracyPct(row.accuracyPct)}
-                    </span>
-                    {row.belowThreshold && (
-                      <span className="tag border-warn bg-surface text-warn">
-                        Below 80%
+              {topicBreakdown.map((row) => {
+                const isHighlighted = highlightedTopicId === row.topicId;
+                return (
+                  <li
+                    key={row.topicId}
+                    data-testid={`debrief-topic-breakdown-${row.topicId}`}
+                    data-below-threshold={row.belowThreshold ? 'true' : 'false'}
+                    data-highlighted={isHighlighted ? 'true' : 'false'}
+                    className={`flex flex-col gap-1.5 rounded-lg border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between ${
+                      isHighlighted
+                        ? 'border-accent bg-raised'
+                        : row.belowThreshold
+                          ? 'border-warn bg-raised'
+                          : 'border-line bg-canvas'
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="text-ui font-medium text-ink break-words">{row.title}</span>
+                      {isHighlighted && (
+                        <span
+                          data-testid={`debrief-topic-highlighted-badge-${row.topicId}`}
+                          className="tag border-accent bg-surface text-accent"
+                        >
+                          Tutor focus
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
+                      <span className="text-ink">
+                        {row.correct}/{row.total}
                       </span>
-                    )}
-                  </div>
-                </li>
-              ))}
+                      <span className={`font-semibold ${getAccuracyClass(row.accuracyPct)}`}>
+                        {formatAccuracyPct(row.accuracyPct)}
+                      </span>
+                      {row.belowThreshold && (
+                        <span className="tag border-warn bg-surface text-warn">
+                          Below 80%
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
 

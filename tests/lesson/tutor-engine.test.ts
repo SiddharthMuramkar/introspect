@@ -2499,7 +2499,15 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     const requestId = tutorRes.headers.get('X-Introspect-Request-Id');
     expect(requestId).toBeTruthy();
     const sse = await tutorRes.text();
-    expect(sse).toContain('PreToolUse');
+    // Redaction may split a word across deltas, so join them the way the workspace does.
+    const streamedText = sse
+      .split('\n')
+      .filter((line) => line.startsWith('data: ') && line !== 'data: [DONE]')
+      .map((line) => JSON.parse(line.slice(6)) as { type?: string; delta?: string })
+      .filter((part) => part.type === 'text-delta')
+      .map((part) => part.delta ?? '')
+      .join('');
+    expect(streamedText).toContain('PreToolUse');
 
     const telem = await dbQuery<{ ttft_ms: number | null; latency_ms: number; provider_status: string }>(
       `SELECT ttft_ms, latency_ms, provider_status

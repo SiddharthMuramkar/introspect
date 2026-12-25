@@ -5,6 +5,11 @@ import {
   buildDebriefSessionApiResponse,
   loadDebriefSessionById,
 } from '@/lib/debrief';
+import {
+  buildNeonOutagePayload,
+  isNeonOutageError,
+} from '@/lib/limits/degradation';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +23,25 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ sessionId: string }> }
 ) {
-  const learner = await resolveAuthenticatedLearner(request);
+  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  try {
+    learner = await resolveAuthenticatedLearner(request);
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error(
+      '[api/debrief/[sessionId]] auth error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
+    return NextResponse.json(
+      { error: 'Unable to load debrief session.' },
+      { status: 500 }
+    );
+  }
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -61,7 +84,16 @@ export async function GET(
       { status: 200 }
     );
   } catch (err) {
-    console.error('[api/debrief/[sessionId]] GET error:', err);
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'read' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error(
+      '[api/debrief/[sessionId]] GET error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
     return NextResponse.json(
       { error: 'Unable to load debrief session.' },
       { status: 500 }

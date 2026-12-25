@@ -4,6 +4,7 @@ import {
   DEFAULT_READ_NAMESPACE,
   fetchCoreLessonSources,
   searchDocs,
+  type PineconeSearchTransport,
   type RetrievedChunk,
   type SearchDocsParams,
   type SearchDocsResult,
@@ -108,6 +109,7 @@ export interface RunRetrievalEvalOptions {
     refs: SourceRef[],
     options?: { namespace?: string; maxChunks?: number }
   ) => Promise<{ chunks: RetrievedChunk[]; pineconeMs: number; resolvedNamespace: string }>;
+  searchTransport?: PineconeSearchTransport;
 }
 
 export function percentile(values: ReadonlyArray<number>, p: number): number {
@@ -143,17 +145,28 @@ async function checkRequiredAnchors(
   if (requiredAnchors.length === 0) return [];
   const regressions: AnchorRegression[] = [];
 
-  const fetched = await fetchRefsFn([...requiredAnchors], {
-    namespace,
-    // A single reference can have enough chunks to fill any shared result cap.
-    maxChunks: Number.POSITIVE_INFINITY,
-  });
+  const BATCH_SIZE = 40;
+  const fetchedChunksById = new Map<string, RetrievedChunk>();
+  for (let i = 0; i < requiredAnchors.length; i += BATCH_SIZE) {
+    const batch = requiredAnchors.slice(i, i + BATCH_SIZE);
+    const fetched = await fetchRefsFn([...batch], {
+      namespace,
+      // A single reference can have enough chunks to fill any shared result cap.
+      maxChunks: Number.POSITIVE_INFINITY,
+    });
+    for (const chunk of fetched.chunks) {
+      if (!fetchedChunksById.has(chunk.id)) {
+        fetchedChunksById.set(chunk.id, chunk);
+      }
+    }
+  }
 
+  const allChunks = Array.from(fetchedChunksById.values());
   const presentSectionKeys = new Set(
-    fetched.chunks.filter((c) => hasValidSectionCitationUrl(c)).map((c) => c.sectionKey)
+    allChunks.filter((c) => hasValidSectionCitationUrl(c)).map((c) => c.sectionKey)
   );
   const presentDocSlugs = new Set(
-    fetched.chunks.filter((c) => isApprovedCitationUrl(c.citationUrl)).map((c) => c.docSlug)
+    allChunks.filter((c) => isApprovedCitationUrl(c.citationUrl)).map((c) => c.docSlug)
   );
 
   for (const ref of requiredAnchors) {
@@ -193,8 +206,21 @@ export async function runRetrievalEval(
   const queries = options.queries ?? GOLDEN_RETRIEVAL_QUERIES;
   const enforceLatencyGate = options.enforceLatencyGate !== false;
   const warmupCount = options.warmupCount ?? 1;
-  const searchFn = options.searchFn ?? ((params) => searchDocs(params));
-  const fetchRefsFn = options.fetchRefsFn ?? ((refs, opts) => fetchCoreLessonSources(refs, opts));
+  const searchFn =
+    options.searchFn ??
+    ((params) =>
+      searchDocs(params, {
+        ...(options.searchTransport ? { transport: options.searchTransport } : {}),
+        ruTracking: { enabled: false },
+      }));
+  const fetchRefsFn =
+    options.fetchRefsFn ??
+    ((refs, opts) =>
+      fetchCoreLessonSources(refs, {
+        ...opts,
+        ...(options.searchTransport ? { transport: options.searchTransport } : {}),
+        ruTracking: { enabled: false },
+      }));
 
   const requiredAnchorRegressions = await checkRequiredAnchors(
     options.requiredAnchors ?? [],

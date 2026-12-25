@@ -195,8 +195,21 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     await expect(testPage).toHaveURL(/\/attempts\/att_/);
     const activeAttemptId = testPage.url().split('/attempts/')[1].split(/[/?#]/)[0];
 
-    // Verify fenced Tutor output never committed on Tab 1
+    // Verify fenced Tutor turn stopped cleanly and never committed on Tab 1 or in Postgres
+    await expect(page.getByTestId('tutor-reasoning-status')).toHaveCount(0, {
+      timeout: 10_000,
+    });
     await expect(page.getByText('MUST_BE_STOPPED_AND_FENCED_BY_ASSESSMENT')).toHaveCount(0);
+    const sessionCheck = await page.evaluate(async () => {
+      const r = await fetch('/api/lesson/session?lessonId=topic-1-3-lesson-3', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      return { status: r.status, text: await r.text() };
+    });
+    expect(sessionCheck.status).toBe(200);
+    expect(sessionCheck.text).toContain('Finished slow Tutor reply cleanly');
+    expect(sessionCheck.text).not.toContain('MUST_BE_STOPPED_AND_FENCED_BY_ASSESSMENT');
 
     // 5. Cross-tab lock verification on Tab 1: Lesson stays readable, local draft survives, banner appears!
     await page.locator('#lesson-tutor-composer').fill('Unsaved local draft during active exam');

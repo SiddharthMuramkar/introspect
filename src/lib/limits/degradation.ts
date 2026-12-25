@@ -255,6 +255,25 @@ export function getWorkOsErrorStatus(error: unknown): number | undefined {
   );
 }
 
+function hasStructuredWorkOsRejectionCode(error: object): boolean {
+  const rec = error as {
+    code?: unknown;
+    error?: unknown;
+    errors?: unknown;
+    rawData?: { code?: unknown; error?: unknown; errors?: unknown } | null;
+  };
+  if (typeof rec.code === 'string' && rec.code.trim().length > 0) return true;
+  if (typeof rec.error === 'string' && rec.error.trim().length > 0) return true;
+  if (Array.isArray(rec.errors) && rec.errors.length > 0) return true;
+  const rawData = rec.rawData;
+  if (rawData && typeof rawData === 'object') {
+    if (typeof rawData.code === 'string' && rawData.code.trim().length > 0) return true;
+    if (typeof rawData.error === 'string' && rawData.error.trim().length > 0) return true;
+    if (Array.isArray(rawData.errors) && rawData.errors.length > 0) return true;
+  }
+  return false;
+}
+
 export function isWorkOsOutageError(error: unknown): boolean {
   const visited = new Set<object>();
   while (error && typeof error === 'object' && !visited.has(error)) {
@@ -262,7 +281,15 @@ export function isWorkOsOutageError(error: unknown): boolean {
 
     const status = getWorkOsErrorStatus(error);
     if (status !== undefined) {
-      return status === 408 || status === 429 || status >= 500;
+      if (status === 408 || status === 429 || status >= 500) {
+        return true;
+      }
+      // Code-less 403 responses (e.g. edge/WAF JSON blocks with no WorkOS code/errors)
+      // are upstream availability outages, not learner credential rejections.
+      if (status === 403 && !hasStructuredWorkOsRejectionCode(error)) {
+        return true;
+      }
+      return false;
     }
 
     const { code, cause, name, message } = error as {
@@ -273,8 +300,15 @@ export function isWorkOsOutageError(error: unknown): boolean {
     };
     if (
       name === 'TimeoutError' ||
+      name === 'ParseError' ||
       (typeof code === 'string' &&
         /^(ECONNRESET|ETIMEDOUT|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|UND_ERR_[A-Z_]+)$/i.test(code))
+    ) {
+      return true;
+    }
+    if (
+      typeof message === 'string' &&
+      /^(?:Unexpected error:\s*)?ParseError:/i.test(message)
     ) {
       return true;
     }

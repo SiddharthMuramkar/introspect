@@ -23,20 +23,20 @@ prompt_markdown: >-
   reject this design?
 options:
   - option_id: opt_v69xs3gc
-    label: "MCP Resources cannot include placeholders like `{invoice_id}` in their URIs"
+    label: "MCP Resources cannot include dynamic placeholders like `{invoice_id}` in their URIs, so parameterized paths require a Tool"
   - option_id: opt_p9drk3t7
-    label: "`resources/read` can only return binary files and never JSON data"
+    label: "`resources/read` handlers can only return raw binary files and cannot return JSON confirmation data for archive operations"
   - option_id: opt_gtn3hj3b
-    label: "MCP Tools can only delete rows after a Resource has deleted them first"
+    label: "Deleting rows inside `resources/read` is invalid unless the URI is registered in `resources/templates/list` and returns `isError: false`"
   - option_id: opt_jhr75wxh
-    label: "MCP Resources are read-only context primitives and must not mutate state; destructive actions belong in an MCP Tool called via `tools/call`"
+    label: "MCP Resources are strictly read-only context; state-changing actions belong in an MCP Tool called via `tools/call`"
 server_only:
   correct_option_ids:
     - opt_jhr75wxh
   per_option_rationales:
     opt_v69xs3gc: "MCP Resource templates specifically support parameterized URIs with placeholders like `{invoice_id}`."
     opt_p9drk3t7: "MCP Resources can return text, JSON, structured data, or binary blobs."
-    opt_gtn3hj3b: "MCP Tools perform validated actions directly without relying on `resources/read` to mutate data."
+    opt_gtn3hj3b: "MCP Resources must remain read-only regardless of whether a URI template is declared in `resources/templates/list`, and `isError` belongs to `tools/call` results rather than authorizing Resource mutations."
     opt_jhr75wxh: "Resources are for read-only context; any action that modifies or deletes records belongs in an executable MCP Tool invoked via `tools/call`."
   explanation_summary: >
     Keep MCP Resources strictly read-only. Actions that change or delete data belong in

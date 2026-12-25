@@ -6,6 +6,7 @@ import { GET as signIn } from '@/app/(auth)/sign-in/google/route';
 import { POST as signOut } from '@/app/sign-out/route';
 import { GET as callback } from '@/app/callback/route';
 import proxy from '@/proxy';
+import { upsertLearnerForSession } from '@/lib/db/learners';
 import { closeDbPools, dbQuery } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
@@ -245,6 +246,21 @@ describe('WorkOS outage handling through AuthKit callback and proxy', () => {
     expect(response.headers.getSetCookie()).toContainEqual(
       expect.stringMatching(new RegExp(`^${serverCookies.sessionCookieName}=;.*Max-Age=0.*Secure`, 'i'))
     );
+
+    // auth-csrf-F4: session_outage_fixture MUST be revoked in Postgres even when WorkOS outage prevented withAuth()
+    const { rows: revokedRows } = await dbQuery<{ session_id: string }>(
+      `SELECT session_id FROM revoked_sessions WHERE session_id = $1`,
+      ['session_outage_fixture']
+    );
+    expect(revokedRows).toEqual([{ session_id: 'session_outage_fixture' }]);
+
+    // Replaying the revoked session after WorkOS recovers MUST be rejected
+    const replayed = await upsertLearnerForSession(
+      USER_ID,
+      'learner@example.test',
+      'session_outage_fixture'
+    );
+    expect(replayed).toBeNull();
   });
 
   it('keeps AuthKit terminal renewal behavior for an invalid grant', async () => {
@@ -257,5 +273,81 @@ describe('WorkOS outage handling through AuthKit callback and proxy', () => {
     expect(response.headers.getSetCookie()).toContainEqual(
       expect.stringContaining(`${serverCookies.sessionCookieName}=;`)
     );
+  });
+
+  it('auth-csrf-F3: returns 503 AUTH_PROVIDER_UNAVAILABLE on cold-instance JWKS outage with valid cookie, and clears tampered cookies as unauthenticated', async () => {
+    const validReq = await beforeRenewal(300, { path: '/api/course/home' });
+
+    // Simulate cold Fluid instance (fresh AuthKit module import so JWKS cache is empty)
+    vi.resetModules();
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.hostname === 'api.workos.com' && url.pathname.startsWith('/sso/jwks/')) {
+        return new Response('Service Unavailable', { status: 503 });
+      }
+      throw new Error(`Unexpected fixture request: ${url.origin}${url.pathname}`);
+    });
+    const { default: freshProxy } = await import('@/proxy');
+
+    const outageRes = await freshProxy(validReq);
+    expect(outageRes.status).toBe(503);
+    expect(outageRes.headers.get('retry-after')).toBe('30');
+    expect(outageRes.headers.getSetCookie()).toEqual([]);
+    expect(await outageRes.json()).toMatchObject({ code: 'AUTH_PROVIDER_UNAVAILABLE' });
+
+    // Tampered/garbage wos-session cookie MUST clear cookie (Max-Age=0) and pass through, NOT 503
+    const tamperedReq = new NextRequest(`${ORIGIN}/api/course/home`, {
+      headers: { cookie: `${serverCookies.sessionCookieName}=not-a-valid-sealed-session` },
+    });
+    const tamperedRes = await freshProxy(tamperedReq);
+    expect(tamperedRes.status).toBe(200);
+    expect(tamperedRes.headers.getSetCookie()).toContainEqual(
+      expect.stringMatching(new RegExp(`^${serverCookies.sessionCookieName}=;.*Max-Age=0`, 'i'))
+    );
+  });
+
+  it('flaky-missing-tests-F1: classifies WorkOS JSON WAF 403 and HTML 403 ParseError on /callback as 503 outage (and /sign-in?error=service_unavailable for HTML)', async () => {
+    for (const [label, makeReply] of [
+      [
+        'JSON WAF 403',
+        () =>
+          Response.json(
+            { error: { code: 1020, title: 'WAF blocked' } },
+            { status: 403 }
+          ),
+      ],
+      [
+        'HTML 403 ParseError',
+        () =>
+          new Response('<html><body>Blocked by WAF</body></html>', {
+            status: 403,
+            headers: { 'content-type': 'text/html' },
+          }),
+      ],
+    ] as const) {
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        if (url.hostname === 'api.workos.com' && url.pathname.startsWith('/sso/jwks/')) {
+          return Response.json({ keys: [jwk] });
+        }
+        return makeReply();
+      });
+
+      const apiRes = await callback(await beforeCallback());
+      expect(apiRes.status, label).toBe(503);
+      expect(apiRes.headers.get('retry-after'), label).toBe('30');
+      expect(await apiRes.json(), label).toMatchObject({ code: 'AUTH_PROVIDER_UNAVAILABLE' });
+
+      const cbReq = await beforeCallback();
+      const htmlHeaders = new Headers(cbReq.headers);
+      htmlHeaders.set('accept', 'text/html');
+      const htmlRes = await callback(new NextRequest(cbReq.url, { headers: htmlHeaders }));
+      expect(htmlRes.status, label).toBe(302);
+      expect(htmlRes.headers.get('cache-control'), label).toContain('no-store');
+      expect(htmlRes.headers.get('vary'), label).toContain('Cookie');
+      const loc = new URL(htmlRes.headers.get('location')!);
+      expect(loc.pathname, label).toBe('/sign-in');
+      expect(loc.searchParams.get('error'), label).toBe('service_unavailable');
+    }
   });
 });

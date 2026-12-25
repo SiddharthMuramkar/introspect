@@ -33,7 +33,7 @@ export default async function AttemptRunnerPage(props: {
     const isMock = attempt.formKind === 'mock_exam';
     return (
       <div className="min-h-dvh bg-canvas text-ink">
-        <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-16 sm:px-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-16 sm:px-8 focus:outline-none">
           <p className="text-note text-ink-faint">Attempt abandoned</p>
           <h1 className="font-display text-display text-ink">{attempt.title}</h1>
           <p className="text-lead text-ink-muted">

@@ -2,13 +2,9 @@ import { z } from 'zod';
 import {
   Catalog,
   DynamicStringSchema,
-  DynamicValueSchema,
   isValidUax31Identifier,
   type ComponentApi,
 } from '@a2ui/web_core/v1_0';
-
-export const BASIC_CATALOG_ID =
-  'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json' as const;
 
 export const CCAF_CATALOG_ID =
   'https://introspect.app/catalogs/ccaf/v1/catalog.json' as const;
@@ -185,4 +181,4 @@ export function createCcafServerCatalog() {
   return new Catalog(CCAF_CATALOG_ID, '1.0', [...CCAF_COMPONENT_APIS], []);
 }
 
-export { DynamicValueSchema, isValidUax31Identifier };
+export { isValidUax31Identifier };

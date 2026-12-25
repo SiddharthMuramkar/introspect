@@ -1190,7 +1190,7 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
     ]);
   });
 
-  it('compiles all 78 published authored widget assets across all 38 Lessons deterministically with zero Concept Check secret leakage', async () => {
+  it('compiles all 78 published authored widget assets across all 38 Lessons deterministically with zero secret leakage', async () => {
     const publicContentDir = path.resolve(process.cwd(), 'content');
     const loaded = await loadContentRelease({
       dir: publicContentDir,
@@ -1202,6 +1202,10 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
     expect(allAssets.length).toBeGreaterThanOrEqual(78);
 
     let conceptCheckCount = 0;
+    let configInspectorWithRefCount = 0;
+    let scenarioWalkthroughCount = 0;
+    let checkedHookLabOverrides = false;
+
     for (const asset of allAssets) {
       const compiled = compileAuthoredWidgetAsset({
         asset,
@@ -1214,6 +1218,12 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
         conceptCheckCount += 1;
         expect(compiled.placement).toBe('inline');
         expect(compiled.serverSecrets).toBeTruthy();
+        const options = Array.isArray(compiled.state.options)
+          ? (compiled.state.options as Array<Record<string, unknown>>)
+          : [];
+        for (const opt of options) {
+          expect(opt.detail).toBeUndefined();
+        }
         const secretLiterals = [
           asset.server_only.explanation_summary,
           ...Object.values(asset.server_only.per_option_rationales),
@@ -1228,11 +1238,61 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
             knownSecretLiterals: secretLiterals,
           })
         ).not.toThrow();
+      } else if (asset.widget_kind === 'config_inspector') {
+        expect(compiled.placement).toBe('stage');
+        expect(compiled.state.referenceFiles).toBeUndefined();
+        const tabs = Array.isArray(compiled.state.tabs)
+          ? (compiled.state.tabs as Array<Record<string, unknown>>)
+          : [];
+        for (const tab of tabs) {
+          expect(tab.referenceContent).toBeUndefined();
+        }
+        const hasRef =
+          asset.tabs.some(
+            (t) => typeof t.reference_content === 'string' && t.reference_content.trim().length > 0
+          ) ||
+          Boolean(asset.reference_solution && Object.keys(asset.reference_solution).length > 0);
+        if (hasRef) {
+          configInspectorWithRefCount += 1;
+          expect(compiled.serverSecrets).toBeTruthy();
+          expect(
+            Object.keys((compiled.serverSecrets?.referenceFiles ?? {}) as Record<string, string>).length
+          ).toBeGreaterThan(0);
+        } else {
+          expect(compiled.serverSecrets).toBeNull();
+        }
+      } else if (asset.widget_kind === 'scenario_walkthrough') {
+        scenarioWalkthroughCount += 1;
+        expect(compiled.placement).toBe('stage');
+        expect(compiled.state.stages).toBeUndefined();
+        expect(compiled.state.currentStage).toBeTruthy();
+        const publicChoices = (
+          (compiled.state.currentStage as Record<string, unknown>).choices as Array<Record<string, unknown>>
+        );
+        for (const choice of publicChoices) {
+          expect(choice.consequence).toBeUndefined();
+          expect(choice.tradeoffNote).toBeUndefined();
+          expect(choice.riskLevel).toBeUndefined();
+          expect(choice.nextStageId).toBeUndefined();
+        }
+        expect(compiled.serverSecrets).toBeTruthy();
+        expect(Array.isArray(compiled.serverSecrets?.stages)).toBe(true);
+        expect((compiled.serverSecrets?.stages as unknown[]).length).toBe(asset.stages.length);
       } else {
         expect(compiled.placement).toBe('stage');
         expect(compiled.serverSecrets).toBeNull();
+        if (asset.asset_id === 'asset_d1_t3_l3_ex1_hook_lab') {
+          checkedHookLabOverrides = true;
+          const vars = (compiled.state.machine as { variables?: Record<string, unknown> })?.variables;
+          expect(vars?.customerName).toBe('Devon Alvarez (cust_7319)');
+          expect(vars?.orderId).toBe('ord_4481');
+          expect(vars?.refundAmountUsd).toBe(680);
+        }
       }
     }
     expect(conceptCheckCount).toBeGreaterThanOrEqual(36);
+    expect(configInspectorWithRefCount).toBeGreaterThan(0);
+    expect(scenarioWalkthroughCount).toBeGreaterThan(0);
+    expect(checkedHookLabOverrides).toBe(true);
   });
 });

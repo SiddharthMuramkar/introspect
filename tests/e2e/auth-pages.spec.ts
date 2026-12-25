@@ -7,7 +7,8 @@ async function openWithoutWorkOs(page: Page, path: string): Promise<void> {
     if (new URL(request.url()).hostname.includes('workos')) workOsRequests.push(request.url());
   });
   await page.goto(path);
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('domcontentloaded');
+  await expect(page.locator('h1')).toBeVisible();
   expect(workOsRequests).toEqual([]);
 }
 
@@ -97,10 +98,16 @@ test.describe('Our own auth pages, home page routing & site metadata files', () 
     expect(status).toBe(200);
 
     await page.goto('/course');
+    await expect(
+      page.locator('footer a[href="mailto:support@introclaude.online"]')
+    ).toBeVisible();
     await page.getByRole('link', { name: 'Introspect home' }).first().click();
     await expect(page).toHaveURL((url) => url.pathname === '/');
     await expectOneHeadingAndNoOverflow(page);
     await expect(page.getByText(/CCAR-F v1\.2/i).first()).toBeVisible();
+    await expect(
+      page.locator('footer a[href="mailto:support@introclaude.online"]')
+    ).toBeVisible();
 
     const primary = page.locator('.btn-primary');
     await expect(primary).toHaveCount(1);

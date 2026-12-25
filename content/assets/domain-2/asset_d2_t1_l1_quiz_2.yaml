@@ -34,7 +34,7 @@ server_only:
     opt_f6jwbkf6: "Open strings without an `enum` or unit guidance leave Claude guessing formats like `'late'` or `'24.50'`."
     opt_j3fq6hg9: "Tool names identify the action; allowed parameter values belong in `input_schema` under each property."
     opt_kx6xsfb3: "Using `enum` restricts `reason_code` to exact valid values, and stating integer US cents on `amount_cents` eliminates dollar-vs-cent guesswork."
-    opt_935hphqg: "Omitting `amount_cents` from `properties` removes its integer type and unit description, and fails strict schema checks where every `required` field must be defined in `properties`."
+    opt_935hphqg: "Omitting `amount_cents` from `properties` removes its integer type and unit description, so Claude has to guess the format."
   explanation_summary: >
     Constrain fixed choices with JSON Schema `enum`, and document exact formats, units, and
     defaults directly inside each parameter's `description`.

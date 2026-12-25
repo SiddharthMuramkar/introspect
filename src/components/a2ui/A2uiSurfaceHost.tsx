@@ -230,13 +230,19 @@ export function A2uiSurfaceHost({
     }
   }, [surface.surfaceId, surface.revision, surface.createSurfaceMessage, reloadEpoch]);
 
+  const handleReload = () => {
+    setSurfaceModel(undefined);
+    setSurfaceError(null);
+    setReloadEpoch((n) => n + 1);
+  };
+
   if (surfaceError) {
     return (
       <SurfaceErrorFallback
         surfaceId={surface.surfaceId}
         surfaceTitle={surface.title}
         detail={surfaceError}
-        onReload={() => setReloadEpoch((n) => n + 1)}
+        onReload={handleReload}
         onContinueInChat={onContinueInChat}
       />
     );
@@ -251,12 +257,12 @@ export function A2uiSurfaceHost({
       surfaceId={surface.surfaceId}
       surfaceTitle={surface.title}
       resetKey={`${surface.surfaceId}:${reloadEpoch}:${simulateRenderError ? 'fault' : 'ok'}`}
-      onReload={() => setReloadEpoch((n) => n + 1)}
+      onReload={handleReload}
       onContinueInChat={onContinueInChat}
     >
       <RenderFaultTrigger shouldThrow={simulateRenderError} surfaceId={surface.surfaceId} />
       <div className="a2ui-surface a2ui-dark" data-surface-id={surface.surfaceId}>
-        <A2uiSurface surface={surfaceModel} />
+        <A2uiSurface key={`${surface.surfaceId}:${reloadEpoch}`} surface={surfaceModel} />
       </div>
     </SurfaceErrorBoundary>
   );

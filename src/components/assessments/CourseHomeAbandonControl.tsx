@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { clearAttemptOfflineBuffer } from '@/lib/assessments/offline-buffer';
+import { extractClientErrorMessage } from '@/lib/http/client-error';
 
 export interface CourseHomeAbandonControlProps {
   attemptId: string;
@@ -16,12 +17,14 @@ export function CourseHomeAbandonControl({
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [abandoned, setAbandoned] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleConfirmAbandon = async () => {
-    if (busy) return;
+    if (busy || abandoned) return;
     setBusy(true);
     setError(null);
+    let didRefresh = false;
     try {
       const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}/abandon`, {
         method: 'POST',
@@ -31,22 +34,26 @@ export function CourseHomeAbandonControl({
       });
       const body = (await res.json().catch(() => null)) as {
         ok?: boolean;
-        error?: string;
-        message?: string;
+        error?: unknown;
+        message?: unknown;
       } | null;
 
       if (!res.ok || !body?.ok) {
-        setError(body?.message || body?.error || 'Could not abandon attempt');
+        setError(extractClientErrorMessage(body, 'Could not abandon attempt', res.status));
         return;
       }
 
       clearAttemptOfflineBuffer(learnerId, attemptId);
+      didRefresh = true;
+      setAbandoned(true);
       setConfirmOpen(false);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to abandon attempt');
     } finally {
-      setBusy(false);
+      if (!didRefresh) {
+        setBusy(false);
+      }
     }
   };
 
@@ -55,11 +62,12 @@ export function CourseHomeAbandonControl({
       {!confirmOpen ? (
         <button
           type="button"
+          disabled={abandoned || busy}
           onClick={() => setConfirmOpen(true)}
           data-testid="course-home-abandon-trigger"
           className="btn-quiet"
         >
-          Abandon attempt
+          {abandoned ? 'Abandoning…' : 'Abandon attempt'}
         </button>
       ) : (
         <div

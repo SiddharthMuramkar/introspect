@@ -600,6 +600,14 @@ export async function loadContentRelease(
       scenarioHashes.set(scenario.scenario_id, computeScenarioContentSha256(scenario));
 
       for (const item of scenario.items) {
+        if (item.status === 'active' && item.slot_id) {
+          if (globalActiveSlotIds.has(item.slot_id)) {
+            crossIssues.push(
+              `Duplicate active slot_id "${item.slot_id}" across assessment items (Mock Exam ${mockManifest.form_id}/${scenario.scenario_id})`
+            );
+          }
+          globalActiveSlotIds.add(item.slot_id);
+        }
         validateGradedItemCrossRefs(item, `Mock Exam ${mockManifest.form_id}/${scenario.scenario_id}`);
       }
       resolvedScenarios.push(scenario);
@@ -699,6 +707,7 @@ export async function loadContentRelease(
       target_id: a.target_id,
       data: a,
     })),
+    blind_solve_reviews: approvalsLedger.blind_solve_reviews ?? [],
   });
 
   return {

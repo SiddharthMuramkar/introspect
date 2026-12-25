@@ -97,7 +97,7 @@ function getOrCreatePublicKey(jwk: JwkKey): crypto.KeyObject | null {
 
   try {
     const keyObj = crypto.createPublicKey({
-      key: jwk as crypto.JsonWebKey,
+      key: jwk,
       format: 'jwk',
     });
     if (keyObj.asymmetricKeyType !== 'rsa') return null;
@@ -305,6 +305,23 @@ async function verifyBearerWorkOsJwt(token: string): Promise<VerifiedIdentity | 
       : null;
   if (!sub) return null;
 
+  // Match @workos-inc/authkit-nextjs isUserAccessTokenPayload: reject non-user tokens
+  // (agent/widget tokens or tokens missing session/auth_time claims).
+  const sid =
+    typeof payload.sid === 'string' && payload.sid.trim().length > 0
+      ? payload.sid.trim()
+      : null;
+  if (!sid) return null;
+  if (typeof payload.auth_time !== 'number' || !Number.isFinite(payload.auth_time)) {
+    return null;
+  }
+  if (payload.sub_profile !== undefined && payload.sub_profile !== 'user') {
+    return null;
+  }
+  if (payload.sub_type !== undefined) {
+    return null;
+  }
+
   const nowSec = Math.floor(getServerClock().nowMs() / 1000);
   if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) return null;
   if (payload.exp <= nowSec - 5) return null;
@@ -333,13 +350,115 @@ async function verifyBearerWorkOsJwt(token: string): Promise<VerifiedIdentity | 
 
   const email =
     typeof payload.email === 'string' && payload.email.length > 0 ? payload.email : null;
-  const sid = typeof payload.sid === 'string' && payload.sid.length > 0 ? payload.sid : null;
   return {
     workosUserId: sub,
     email,
     authMethod: 'bearer_jwt',
     sessionId: sid,
   };
+}
+
+const IRON_MAC_PREFIX = 'Fe26.2';
+const IRON_TIMESTAMP_SKEW_MS = 60 * 1000;
+const IRON_MIN_PASSWORD_LENGTH = 32;
+
+function unsealIronSessionPayload(sealed: string, password: string): Record<string, unknown> | null {
+  if (!sealed || password.length < IRON_MIN_PASSWORD_LENGTH) return null;
+
+  const tildeParts = sealed.split('~');
+  if (tildeParts.length > 2) return null;
+  const [sealWithoutVersion, versionStr] = tildeParts;
+  if (versionStr !== undefined && !/^\d+$/.test(versionStr)) return null;
+  const tokenVersion = versionStr === undefined ? null : Number.parseInt(versionStr, 10);
+  const parts = sealWithoutVersion.split('*');
+  if (parts.length !== 8) return null;
+
+  const [prefix, passwordId, encSalt, encIvB64, encB64, expiration, hmacSalt, hmacB64] = parts;
+  if (prefix !== IRON_MAC_PREFIX) return null;
+  if (passwordId !== '' && passwordId !== '1' && passwordId !== 'default') return null;
+  if (!encSalt || !hmacSalt) return null;
+
+  if (expiration) {
+    if (!/^\d+$/.test(expiration)) return null;
+    const expMs = Number.parseInt(expiration, 10);
+    if (!Number.isFinite(expMs) || expMs <= Date.now() - IRON_TIMESTAMP_SKEW_MS) {
+      return null;
+    }
+  }
+
+  try {
+    const macBaseString = `${prefix}*${passwordId}*${encSalt}*${encIvB64}*${encB64}*${expiration}`;
+    const hmacKey = crypto.pbkdf2Sync(password, hmacSalt, 1, 32, 'sha1');
+    const expectedHmac = crypto
+      .createHmac('sha256', hmacKey)
+      .update(macBaseString, 'utf8')
+      .digest('base64url');
+    const expectedBuf = Buffer.from(expectedHmac, 'utf8');
+    const actualBuf = Buffer.from(hmacB64, 'utf8');
+    if (actualBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(actualBuf, expectedBuf)) {
+      return null;
+    }
+
+    const encKey = crypto.pbkdf2Sync(password, encSalt, 1, 32, 'sha1');
+    const iv = Buffer.from(encIvB64, 'base64url');
+    if (iv.length !== 16) return null;
+    const ciphertext = Buffer.from(encB64, 'base64url');
+    const decipher = crypto.createDecipheriv('aes-256-cbc', encKey, iv);
+    const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+    const parsed = JSON.parse(decrypted) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const record = parsed as Record<string, unknown>;
+    if (tokenVersion === 2) {
+      return record;
+    }
+    const persistent = record.persistent;
+    return persistent && typeof persistent === 'object' && !Array.isArray(persistent)
+      ? (persistent as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Unseals the AuthKit `wos-session` cookie directly to recover `sessionId` and `workosUserId`
+ * during WorkOS outages when middleware could not attach `x-workos-session` for `withAuth()`.
+ * Enforces SEC-1219 binding between sealed `user.id` and the access token `sub`.
+ */
+export function unsealWorkOsSessionCookie(
+  request: Request
+): { sessionId: string; workosUserId: string | null } | null {
+  const password = process.env.WORKOS_COOKIE_PASSWORD;
+  if (!password || password.length < IRON_MIN_PASSWORD_LENGTH) return null;
+
+  const cookieName = process.env.WORKOS_COOKIE_NAME || 'wos-session';
+  const sealed = parseCookieHeader(request.headers.get('cookie'), cookieName);
+  if (!sealed) return null;
+
+  const session = unsealIronSessionPayload(sealed, password);
+  if (!session || typeof session.accessToken !== 'string') return null;
+
+  const jwtParts = session.accessToken.split('.');
+  if (jwtParts.length !== 3 || !jwtParts[1]) return null;
+  const jwtPayload = decodeBase64UrlJson(jwtParts[1]);
+  if (!jwtPayload) return null;
+
+  const sub =
+    typeof jwtPayload.sub === 'string' && jwtPayload.sub.trim().length > 0
+      ? jwtPayload.sub.trim()
+      : null;
+  const sid =
+    typeof jwtPayload.sid === 'string' && jwtPayload.sid.trim().length > 0
+      ? jwtPayload.sid.trim()
+      : null;
+  if (!sid) return null;
+
+  const sealedUser = session.user as { id?: unknown } | undefined;
+  if (sealedUser && typeof sealedUser.id === 'string' && sub && sealedUser.id !== sub) {
+    return null;
+  }
+
+  return { sessionId: sid, workosUserId: sub };
 }
 
 async function resolveTestCookieIdentity(request?: Request): Promise<VerifiedIdentity | null> {

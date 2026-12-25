@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
+import { isIP } from 'node:net';
 import { cookies } from 'next/headers';
 import type { Pool } from 'pg';
-import { getDbPool } from '@/lib/db/pool';
+import { TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL, getDbPool } from '@/lib/db/pool';
 import { getServerClock, isTestAdaptersEnabled } from '@/lib/testing/adapters';
 import { clientDetails } from './request-context';
 import {
@@ -41,9 +42,9 @@ function resolveGuestCookieSecret(): string | null {
 
 function resolveGuestIpHashSalt(overrideSalt?: string): string {
   const secret =
-    overrideSalt ??
-    process.env.GUEST_IP_HASH_SALT?.trim() ??
-    process.env.TELEMETRY_PSEUDONYM_SALT?.trim() ??
+    overrideSalt?.trim() ||
+    process.env.GUEST_IP_HASH_SALT?.trim() ||
+    process.env.TELEMETRY_PSEUDONYM_SALT?.trim() ||
     process.env.WORKOS_COOKIE_PASSWORD?.trim();
   if (secret && secret.length > 0) return secret;
   if (isTestAdaptersEnabled()) {
@@ -179,12 +180,89 @@ export async function readGuestCookiePayload(
   return verifyGuestCookieToken(rawToken);
 }
 
+function expandIpv6ToGroups(raw: string): number[] | null {
+  const withoutZone = raw.split('%')[0].toLowerCase();
+  const halves = withoutZone.split('::');
+  if (halves.length > 2) return null;
+
+  const parseSide = (side: string): number[] | null => {
+    if (!side) return [];
+    const tokens = side.split(':');
+    const out: number[] = [];
+    for (let i = 0; i < tokens.length; i += 1) {
+      const tok = tokens[i];
+      if (tok.includes('.')) {
+        if (i !== tokens.length - 1) return null;
+        const octets = tok.split('.');
+        if (octets.length !== 4) return null;
+        const nums = octets.map((o) => Number.parseInt(o, 10));
+        if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+        out.push((nums[0] << 8) | nums[1], (nums[2] << 8) | nums[3]);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(tok)) return null;
+        out.push(Number.parseInt(tok, 16));
+      }
+    }
+    return out;
+  };
+
+  const left = parseSide(halves[0]);
+  if (!left) return null;
+  if (halves.length === 1) {
+    return left.length === 8 ? left : null;
+  }
+  const right = parseSide(halves[1]);
+  if (!right) return null;
+  const missing = 8 - (left.length + right.length);
+  if (missing < 1) return null;
+  return [...left, ...new Array<number>(missing).fill(0), ...right];
+}
+
+/**
+ * Canonicalizes an IP address for guest rate-limit bucketing:
+ * - IPv4 -> canonical dotted-decimal `a.b.c.d`
+ * - IPv4-mapped IPv6 (`::ffff:a.b.c.d` or `::ffff:xxxx:yyyy`) -> canonical IPv4 `a.b.c.d`
+ * - IPv6 -> `/64` prefix `g0:g1:g2:g3::/64` so rotating interface IDs share one bucket
+ * - Non-IP sentinels (e.g. `'missing-ip'`) -> trimmed lowercase string
+ */
+export function canonicalizeGuestIpKey(ipAddress: string): string {
+  const trimmed = ipAddress.trim();
+  const version = isIP(trimmed);
+  if (version === 4) {
+    return trimmed
+      .split('.')
+      .map((octet) => String(Number.parseInt(octet, 10)))
+      .join('.');
+  }
+  if (version === 6) {
+    const groups = expandIpv6ToGroups(trimmed);
+    if (groups) {
+      const isIpv4Mapped =
+        groups[0] === 0 &&
+        groups[1] === 0 &&
+        groups[2] === 0 &&
+        groups[3] === 0 &&
+        groups[4] === 0 &&
+        groups[5] === 0xffff;
+      if (isIpv4Mapped) {
+        const a = (groups[6] >> 8) & 0xff;
+        const b = groups[6] & 0xff;
+        const c = (groups[7] >> 8) & 0xff;
+        const d = groups[7] & 0xff;
+        return `${a}.${b}.${c}.${d}`;
+      }
+      return `${groups[0].toString(16)}:${groups[1].toString(16)}:${groups[2].toString(16)}:${groups[3].toString(16)}::/64`;
+    }
+  }
+  return trimmed.toLowerCase();
+}
+
 /**
  * Produces an irreversible salted HMAC-SHA-256 hex digest of a visitor's IP address.
  * Raw IP addresses are NEVER stored in Postgres or telemetry.
  */
 export function hashGuestIpAddress(ipAddress: string, saltOverride?: string): string {
-  const normalized = ipAddress.trim().toLowerCase();
+  const normalized = canonicalizeGuestIpKey(ipAddress);
   const salt = resolveGuestIpHashSalt(saltOverride);
   return crypto
     .createHmac('sha256', salt)
@@ -303,7 +381,7 @@ export async function createGuestLearnerWithIpLimit(params: {
 
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query(TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL);
 
     if (ipHash !== null) {
       const bucketRes = await client.query<{ created_count: number }>(
@@ -376,8 +454,9 @@ export async function createGuestLearnerWithIpLimit(params: {
 }
 
 /**
- * Counts how many distinct logical Tutor messages a guest has used across their lifetime
- * (excluding `'released'` attempts that failed before output).
+ * Counts how many distinct billable Tutor turns a guest has used across their lifetime
+ * (excluding `'released'` attempts that failed before output), matching `spend.ts` `turn_key`
+ * semantics identically so UI counts never drift from server quota enforcement.
  */
 export async function getGuestTutorUsage(
   guestLearnerId: string,
@@ -386,10 +465,25 @@ export async function getGuestTutorUsage(
   const pool = options?.pool ?? (await getDbPool());
   const limit = options?.limit ?? GUEST_MAX_TUTOR_MESSAGES;
   const res = await pool.query<{ cnt: number }>(
-    `SELECT COUNT(DISTINCT COALESCE(logical_turn_id, id))::int AS cnt
+    `WITH learner_resv AS (
+       SELECT
+         CASE
+           WHEN turn_id IS NOT NULL THEN 'turn:' || turn_id
+           WHEN attempt_number = 1
+             AND logical_turn_id IS NOT NULL
+             AND ROW_NUMBER() OVER (
+                   PARTITION BY logical_turn_id, attempt_number
+                   ORDER BY created_at ASC, id ASC
+                 ) > 1
+             THEN 'dup:' || id
+           ELSE 'lt:' || COALESCE(logical_turn_id, id)
+         END AS turn_key
        FROM spend_reservations
       WHERE learner_id = $1
-        AND status IN ('reserved', 'settled', 'ceiling_retained')`,
+        AND status IN ('reserved', 'settled', 'ceiling_retained')
+     )
+     SELECT COUNT(DISTINCT turn_key)::int AS cnt
+       FROM learner_resv`,
     [guestLearnerId]
   );
   return {
@@ -399,15 +493,19 @@ export async function getGuestTutorUsage(
 }
 
 export type TransferGuestProgressResult =
-  | { outcome: 'noop' }
-  | { outcome: 'transferred'; transferredSessionId: string | null }
-  | { outcome: 'kept_existing_account_progress' };
+  | { outcome: 'noop'; stoppedTurnIds: string[] }
+  | { outcome: 'transferred'; transferredSessionId: string | null; stoppedTurnIds: string[] }
+  | { outcome: 'kept_existing_account_progress'; stoppedTurnIds: string[] };
 
 /**
  * Atomically moves a guest learner's Lesson 1.1.1 progress, tutor session, chat messages,
  * citations, surfaces (widgets + edits), and submissions to a signed-in account.
  *
- * - Locks both learner rows in deterministic UUID order (`id ASC`) to avoid deadlocks.
+ * - Enforces global acyclic lock ordering: `learners (ORDER BY id ASC)` ->
+ *   `tutor_sessions (ORDER BY id ASC)` -> `turns` -> `lesson_progress` across both
+ *   transfer and keep-existing-account branches so concurrent turn finalization cannot deadlock.
+ * - Returns `stoppedTurnIds` so callers can best-effort abort in-process streams post-COMMIT
+ *   without importing `tutor-turn-engine.ts` into `guest.ts`.
  * - If the target account ALREADY has a session or progress in Lesson 1.1.1, keeps the
  *   account's existing data untouched and deletes the guest record cleanly.
  * - `spend_reservations` stays in Postgres with `learner_id = NULL` & `is_guest = TRUE`
@@ -422,10 +520,10 @@ export async function transferGuestProgressToLearner(params: {
 }): Promise<TransferGuestProgressResult> {
   const { guestLearnerId, targetLearnerId } = params;
   if (!guestLearnerId || !targetLearnerId || guestLearnerId === targetLearnerId) {
-    return { outcome: 'noop' };
+    return { outcome: 'noop', stoppedTurnIds: [] };
   }
   if (!UUID_RE.test(guestLearnerId) || !UUID_RE.test(targetLearnerId)) {
-    return { outcome: 'noop' };
+    return { outcome: 'noop', stoppedTurnIds: [] };
   }
 
   const pool = params.pool ?? (await getDbPool());
@@ -433,7 +531,7 @@ export async function transferGuestProgressToLearner(params: {
   const client = await pool.connect();
 
   try {
-    await client.query('BEGIN');
+    await client.query(TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL);
 
     // Deterministic ascending lock order prevents deadlocks across concurrent sign-ins.
     const lockedRes = await client.query<{ id: string; is_guest: boolean }>(
@@ -450,8 +548,20 @@ export async function transferGuestProgressToLearner(params: {
 
     if (!guestRow || !guestRow.is_guest || !targetRow || targetRow.is_guest) {
       await client.query('ROLLBACK');
-      return { outcome: 'noop' };
+      return { outcome: 'noop', stoppedTurnIds: [] };
     }
+
+    // Lock all guest tutor_sessions rows deterministically BEFORE both branches
+    // (accountAlreadyHasProgress DELETE and transfer UPDATE turns) to preserve global
+    // `learners -> tutor_sessions -> turns` lock hierarchy with zero AB-BA deadlocks.
+    await client.query<{ id: string }>(
+      `SELECT id
+         FROM tutor_sessions
+        WHERE learner_id = $1
+        ORDER BY id ASC
+        FOR UPDATE`,
+      [guestLearnerId]
+    );
 
     const stateRes = await client.query<{
       target_has_session: boolean;
@@ -488,28 +598,29 @@ export async function transferGuestProgressToLearner(params: {
       stateRow?.target_has_session || stateRow?.target_has_progress
     );
 
-    if (accountAlreadyHasProgress) {
-      await client.query(`DELETE FROM learners WHERE id = $1 AND is_guest = TRUE`, [
-        guestLearnerId,
-      ]);
-      await client.query('COMMIT');
-      return { outcome: 'kept_existing_account_progress' };
-    }
-
-    const guestSessionId = stateRow?.guest_session_id ?? null;
-
-    // Fence any running guest turns before reparenting so we never collide with
-    // `idx_turns_one_running_per_learner` on the target account.
-    await client.query(
+    // Fence and collect any running guest turns in BOTH branches before mutating/deleting.
+    const stoppedRes = await client.query<{ id: string }>(
       `UPDATE turns
           SET status = 'stopped',
               generation = generation + 1,
               finish_reason = 'guest_transfer',
               updated_at = $2
         WHERE learner_id = $1
-          AND status = 'running'`,
+          AND status = 'running'
+       RETURNING id`,
       [guestLearnerId, now]
     );
+    const stoppedTurnIds = stoppedRes.rows.map((r) => r.id);
+
+    if (accountAlreadyHasProgress) {
+      await client.query(`DELETE FROM learners WHERE id = $1 AND is_guest = TRUE`, [
+        guestLearnerId,
+      ]);
+      await client.query('COMMIT');
+      return { outcome: 'kept_existing_account_progress', stoppedTurnIds };
+    }
+
+    const guestSessionId = stateRow?.guest_session_id ?? null;
 
     if (guestSessionId) {
       await client.query(
@@ -550,6 +661,7 @@ export async function transferGuestProgressToLearner(params: {
     return {
       outcome: 'transferred',
       transferredSessionId: guestSessionId,
+      stoppedTurnIds,
     };
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -559,10 +671,13 @@ export async function transferGuestProgressToLearner(params: {
   }
 }
 
+const PRUNE_GUEST_BATCH_SIZE = 200;
+const PRUNE_GUEST_MAX_BATCHES = 10_000;
+
 /**
- * Deletes expired guest learner rows (`is_guest = TRUE AND guest_expires_at <= now`),
- * cascading their sessions/chat/widgets/progress while NEVER touching signed-in accounts
- * and preserving `spend_reservations` via `ON DELETE SET NULL`.
+ * Deletes expired guest learner rows (`is_guest = TRUE AND guest_expires_at <= now`)
+ * in bounded batches of 200, cascading their sessions/chat/widgets/progress while NEVER
+ * touching signed-in accounts and preserving `spend_reservations` via `ON DELETE SET NULL`.
  * Also cleans up salted IP buckets older than 7 days.
  */
 export async function pruneExpiredGuestLearners(
@@ -570,13 +685,27 @@ export async function pruneExpiredGuestLearners(
   now: Date = getServerClock().now()
 ): Promise<{ deletedGuestCount: number; deletedIpBucketCount: number }> {
   const pool = poolOverride ?? (await getDbPool());
-  const guestRes = await pool.query(
-    `DELETE FROM learners
-      WHERE is_guest = TRUE
-        AND guest_expires_at IS NOT NULL
-        AND guest_expires_at <= $1`,
-    [now]
-  );
+  let deletedGuestCount = 0;
+
+  for (let batch = 0; batch < PRUNE_GUEST_MAX_BATCHES; batch += 1) {
+    const guestRes = await pool.query(
+      `DELETE FROM learners
+        WHERE id IN (
+          SELECT id
+            FROM learners
+           WHERE is_guest = TRUE
+             AND guest_expires_at IS NOT NULL
+             AND guest_expires_at <= $1
+           LIMIT $2
+        )`,
+      [now, PRUNE_GUEST_BATCH_SIZE]
+    );
+    const removed = guestRes.rowCount ?? 0;
+    deletedGuestCount += removed;
+    if (removed < PRUNE_GUEST_BATCH_SIZE) {
+      break;
+    }
+  }
 
   const ipCutoff = new Date(now.getTime() - GUEST_RETENTION_MS);
   const ipCutoffDay = getUtcDateString(ipCutoff);
@@ -587,7 +716,7 @@ export async function pruneExpiredGuestLearners(
   );
 
   return {
-    deletedGuestCount: guestRes.rowCount ?? 0,
+    deletedGuestCount,
     deletedIpBucketCount: ipRes.rowCount ?? 0,
   };
 }

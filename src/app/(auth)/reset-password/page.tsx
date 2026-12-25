@@ -6,7 +6,11 @@ import { FooterLink, Heading } from '../_components/parts';
 
 export const dynamic = 'force-dynamic';
 // The token is in the URL, so it must not travel in a Referer header.
-export const metadata: Metadata = { title: 'New password', referrer: 'no-referrer' };
+export const metadata: Metadata = {
+  title: 'New password',
+  referrer: 'no-referrer',
+  robots: { index: false, follow: false },
+};
 
 export default async function ResetPasswordPage({ searchParams }: { searchParams: SearchParams }) {
   const token = first((await searchParams).token);

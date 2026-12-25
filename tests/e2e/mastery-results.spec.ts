@@ -31,6 +31,9 @@ async function assertCleanLayoutAndNoOverflow(page: Page): Promise<void> {
   expect(scrollWidth).toBeLessThanOrEqual(viewportWidth + 1);
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('.btn-primary')).toHaveCount(1);
+  await expect(
+    page.locator('footer a[href="mailto:support@introclaude.online"]')
+  ).toBeVisible();
 }
 
 test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery & Course Home Prioritization (Desktop & 390px Mobile)', () => {

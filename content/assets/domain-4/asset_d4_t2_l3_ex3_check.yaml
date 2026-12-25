@@ -32,16 +32,12 @@ code_snippet: |
 options:
   - option_id: opt_dchqg3cn
     label: "It uses an unbounded `while (true)` loop and retries blindly without feeding specific validator diagnostics back or routing exhausted failures to quarantine"
-    detail: "Missing retry cap, missing error feedback, and missing fallback path."
   - option_id: opt_cg3n82vy
     label: "It runs `validateSchemaAndTotals` synchronously instead of putting the retry loop inside the Message Batches API"
-    detail: "Claims interactive validation retries must use asynchronous 24-hour batches."
   - option_id: opt_m6ty39rn
     label: "It calls `validateSchemaAndTotals` after `callClaudeExtract` instead of running semantic subtotal math inside JSON Schema"
-    detail: "Assumes JSON Schema natively enforces cross-field arithmetic invariants."
   - option_id: opt_vzgxtymx
     label: "It passes `rawText` into `callClaudeExtract` rather than stripping numeric values before extraction"
-    detail: "Claims source numbers should be removed prior to structured extraction."
 server_only:
   correct_option_ids:
     - opt_dchqg3cn

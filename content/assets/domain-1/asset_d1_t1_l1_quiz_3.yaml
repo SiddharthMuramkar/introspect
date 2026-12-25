@@ -1,48 +1,50 @@
 asset_id: asset_d1_t1_l1_quiz_3
 lesson_id: topic-1-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Why Text Matching Fails"
+title: "Quiz 3: Model-Driven Loop vs. Fixed Sequence"
 check_id: chk_d1_t1_l1_quiz_3
 check_kind: single_choice
-covers_beat_id: beat_2_stop_reason_branching
+covers_beat_id: beat_1_loop_structure
 task_statement_ids:
   - "1.1"
 source_refs:
   - ref_type: doc_slug
-    ref_value: "platform/handling-stop-reasons"
-    scope_constraint: standard
-  - ref_type: doc_slug
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
 tutor_notes: >
-  Highlight that prose markers can appear in planning or quotes before the task is actually done;
-  always check stop_reason instead of searching assistant text.
+  Reinforce the difference between a model-driven agentic loop and a pre-scripted or
+  pre-fetched sequence: the program runs requested tools and feeds results back so Claude
+  picks the next step dynamically.
 prompt_markdown: >-
-  Your loop ends when the reply contains the word FINISHED. Why is that risky?
+  A support agent handles refund requests where some orders are already refunded and others need a policy check first. How should the loop decide which tools to run?
 options:
-  - option_id: opt_w9f3k7m2
-    label: "Claude can write that word while describing its plan, so the loop can end early"
   - option_id: opt_r5t8b4n6
-    label: "Claude isn't able to write that word"
+    label: "Call the order, customer, and policy APIs upfront, then pass every result to Claude once"
   - option_id: opt_c3j6p2v9
-    label: "The API removes words written in capitals"
+    label: "Run a fixed code sequence of order lookup, policy check, and refund for every request"
+  - option_id: opt_w9f3k7m2
+    label: "Send each tool result back to Claude so it chooses the next tool or finishes the reply"
   - option_id: opt_x7d2q5h4
-    label: "The word uses too many tokens"
+    label: "Let Claude call your billing endpoints directly and return only the final summary text"
 server_only:
   correct_option_ids:
     - opt_w9f3k7m2
   per_option_rationales:
-    opt_w9f3k7m2: "Claude may mention FINISHED while explaining what it plans to do or quoting instructions, causing a text check to stop the loop before the job is done."
-    opt_r5t8b4n6: "Claude can write ordinary words freely; the problem is that it can write them even when it is not done."
-    opt_c3j6p2v9: "The API returns Claude's text as written without stripping capital letters."
-    opt_x7d2q5h4: "A single word takes almost no space; the real risk is stopping the loop on wording instead of `stop_reason`."
+    opt_r5t8b4n6: "Pre-fetching every API upfront pulls data Claude may not need and stops Claude from choosing a follow-up tool after seeing the first result."
+    opt_c3j6p2v9: "A fixed sequence runs the same steps for every case, so it cannot skip a refund or check policy only when the order status calls for it."
+    opt_w9f3k7m2: "In an agentic loop, your program runs the tool Claude requests and returns the result so Claude can choose the next step or give the final answer."
+    opt_x7d2q5h4: "Claude cannot run your code or call your billing endpoints directly; it returns tool requests for your program to run."
   explanation_summary: >
-    Checking reply text for a magic word like FINISHED can stop the loop prematurely whenever
-    Claude writes that word in a plan or quote. Always branch on `stop_reason` instead.
+    An agentic loop is model-driven: your program runs the tools Claude asks for and sends each
+    result back, letting Claude adapt the next step to what it just learned instead of following
+    a rigid pre-scripted sequence.
   grading_source_refs:
     - ref_type: doc_slug
-      ref_value: "platform/handling-stop-reasons"
+      ref_value: "agent-sdk/agent-loop"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "agent-sdk/agent-loop"
+      ref_value: "anthropic-research/building-effective-agents"
       scope_constraint: standard

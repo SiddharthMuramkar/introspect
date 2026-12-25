@@ -1,8 +1,9 @@
 import type { Pool } from 'pg';
-import { getDbPool } from '@/lib/db/pool';
+import { TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL, getDbPool } from '@/lib/db/pool';
 import { getServerClock } from '@/lib/testing/adapters';
 import {
   assertTelemetryStrictlyRedacted,
+  normalizeRedactedErrorClass,
   sanitizeAlertMetadata,
   scrubTelemetryString,
 } from './redaction';
@@ -94,6 +95,24 @@ function mapAlertRow(row: RawAlertRow): OperationalAlertRecord {
   };
 }
 
+function logOperationalAlert(alert: OperationalAlertRecord): void {
+  const payload = JSON.stringify({
+    event: 'operational_alert',
+    id: alert.id,
+    alertKind: alert.alertKind,
+    severity: alert.severity,
+    scope: alert.scope,
+    pausedTraffic: alert.pausedTraffic,
+    createdAt: alert.createdAt,
+    metadata: alert.metadata,
+  });
+  if (alert.severity === 'critical') {
+    console.error(payload);
+  } else {
+    console.warn(payload);
+  }
+}
+
 async function notifySinks(alert: OperationalAlertRecord): Promise<void> {
   const sinks = [...getAlertSinks()];
   for (const sink of sinks) {
@@ -102,7 +121,37 @@ async function notifySinks(alert: OperationalAlertRecord): Promise<void> {
     } catch (err) {
       console.error(
         '[telemetry/alerts] alert sink error:',
-        err instanceof Error ? scrubTelemetryString(err.message) : 'sink_error'
+        normalizeRedactedErrorClass(err) ?? 'sink_error'
+      );
+    }
+  }
+
+  const webhookUrl = process.env.OPERATIONAL_ALERT_WEBHOOK_URL?.trim();
+  if (webhookUrl) {
+    try {
+      const res = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'operational_alert',
+          alert,
+        }),
+        signal: AbortSignal.timeout(3_000),
+      });
+      try {
+        if (!res.ok) {
+          console.error(
+            '[telemetry/alerts] alert webhook returned non-OK status:',
+            res.status
+          );
+        }
+      } finally {
+        await res.body?.cancel().catch(() => {});
+      }
+    } catch (err) {
+      console.error(
+        '[telemetry/alerts] alert webhook delivery failed:',
+        normalizeRedactedErrorClass(err) ?? 'webhook_error'
       );
     }
   }
@@ -132,45 +181,94 @@ export async function emitOperationalAlert(
   const safeMetadata = sanitizeAlertMetadata(params.metadata);
   assertTelemetryStrictlyRedacted(safeMetadata, `alert:${params.alertKind}`);
 
+  let emitted = true;
+  let alertRow: RawAlertRow;
+
   if (!params.allowDuplicate) {
-    const existing = await pool.query<RawAlertRow>(
-      `SELECT id, alert_kind, severity, scope, paused_traffic, resolved_at, metadata_json, created_at
-         FROM operational_alerts
-        WHERE alert_kind = $1
-          AND scope = $2
-          AND resolved_at IS NULL
-        ORDER BY created_at DESC, id DESC
-        LIMIT 1`,
-      [params.alertKind, safeScope]
-    );
-    if (existing.rows.length > 0) {
-      return { emitted: false, alert: mapAlertRow(existing.rows[0]) };
+    // Atomically serialize dedup check + insert per (alertKind, scope) via transaction-scoped advisory lock
+    const client = await pool.connect();
+    try {
+      await client.query(TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL);
+      await client.query(
+        `SELECT pg_advisory_xact_lock(hashtext('operational_alert'), hashtext($1 || ':' || $2))`,
+        [params.alertKind, safeScope]
+      );
+      const existing = await client.query<RawAlertRow>(
+        `SELECT id, alert_kind, severity, scope, paused_traffic, resolved_at, metadata_json, created_at
+           FROM operational_alerts
+          WHERE alert_kind = $1
+            AND scope = $2
+            AND resolved_at IS NULL
+          ORDER BY created_at DESC, id DESC
+          LIMIT 1`,
+        [params.alertKind, safeScope]
+      );
+      if (existing.rows.length > 0) {
+        await client.query('COMMIT');
+        emitted = false;
+        alertRow = existing.rows[0];
+      } else {
+        const inserted = await client.query<RawAlertRow>(
+          `INSERT INTO operational_alerts (
+             alert_kind,
+             severity,
+             scope,
+             paused_traffic,
+             resolved_at,
+             metadata_json,
+             created_at
+           )
+           VALUES ($1, $2, $3, $4, NULL, $5::jsonb, $6)
+           RETURNING id, alert_kind, severity, scope, paused_traffic, resolved_at, metadata_json, created_at`,
+          [
+            params.alertKind,
+            params.severity,
+            safeScope,
+            Boolean(params.pausedTraffic),
+            JSON.stringify(safeMetadata),
+            now,
+          ]
+        );
+        await client.query('COMMIT');
+        alertRow = inserted.rows[0];
+      }
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
     }
+  } else {
+    const inserted = await pool.query<RawAlertRow>(
+      `INSERT INTO operational_alerts (
+         alert_kind,
+         severity,
+         scope,
+         paused_traffic,
+         resolved_at,
+         metadata_json,
+         created_at
+       )
+       VALUES ($1, $2, $3, $4, NULL, $5::jsonb, $6)
+       RETURNING id, alert_kind, severity, scope, paused_traffic, resolved_at, metadata_json, created_at`,
+      [
+        params.alertKind,
+        params.severity,
+        safeScope,
+        Boolean(params.pausedTraffic),
+        JSON.stringify(safeMetadata),
+        now,
+      ]
+    );
+    alertRow = inserted.rows[0];
   }
 
-  const inserted = await pool.query<RawAlertRow>(
-    `INSERT INTO operational_alerts (
-       alert_kind,
-       severity,
-       scope,
-       paused_traffic,
-       resolved_at,
-       metadata_json,
-       created_at
-     )
-     VALUES ($1, $2, $3, $4, NULL, $5::jsonb, $6)
-     RETURNING id, alert_kind, severity, scope, paused_traffic, resolved_at, metadata_json, created_at`,
-    [
-      params.alertKind,
-      params.severity,
-      safeScope,
-      Boolean(params.pausedTraffic),
-      JSON.stringify(safeMetadata),
-      now,
-    ]
-  );
+  const alert = mapAlertRow(alertRow);
+  if (!emitted) {
+    return { emitted: false, alert };
+  }
 
-  const alert = mapAlertRow(inserted.rows[0]);
+  logOperationalAlert(alert);
   await notifySinks(alert);
   return { emitted: true, alert };
 }

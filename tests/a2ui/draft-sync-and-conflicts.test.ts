@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { closeDbPools } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
@@ -12,7 +12,9 @@ import {
 } from '@/lib/testing/adapters';
 import {
   ACTIVE_LEARNER_STORAGE_KEY,
+  decideStoredDraft,
   ensureBrowserDraftScopeForLearner,
+  flushSurfaceDraftKeepalive,
   makeBrowserDraftKey,
   readLocalSurfaceDraft,
   threeWayMergeDraftState,
@@ -355,5 +357,126 @@ describe('Optimistic draft sync, 409 revision_conflict, 3-way merge & learner/se
     });
     expect(storage.getItem(key)).toBeNull();
     expect(storage.getItem(ACTIVE_LEARNER_STORAGE_KEY)).toBe('learner_2');
+  });
+});
+
+describe('Local drafts pinned to the content they were written against (release-migration-F1)', () => {
+  const HASH_V1 = 'a'.repeat(64);
+  const HASH_V2 = 'b'.repeat(64);
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('round-trips authoredContentSha256 and still reads drafts saved without one', () => {
+    const storage = createMemoryStorage();
+    const draft = {
+      learnerId: 'learner_1',
+      sessionId: 'sess_1',
+      surfaceId: 'inline_check_1',
+      baseRevision: 2,
+      baseState: { selectedOptionIds: [] },
+      patch: { selectedOptionIds: ['opt_a'] },
+      dirty: true,
+      updatedAt: '2026-07-01T10:00:00.000Z',
+    };
+    const read = () => readLocalSurfaceDraft('learner_1', 'sess_1', 'inline_check_1', storage);
+
+    writeLocalSurfaceDraft({ ...draft, authoredContentSha256: HASH_V1 }, storage);
+    expect(read()).toEqual({ ...draft, authoredContentSha256: HASH_V1 });
+
+    // Exactly what Production stores today: no hash field at all.
+    storage.setItem(
+      makeBrowserDraftKey('learner_1', 'sess_1', 'inline_check_1'),
+      JSON.stringify(draft)
+    );
+    expect(read()).toStrictEqual(draft);
+
+    // A surface with no authored content has a null hash; it reads back as "unknown".
+    writeLocalSurfaceDraft({ ...draft, authoredContentSha256: null }, storage);
+    expect(read()).toStrictEqual(draft);
+  });
+
+  it('restores unsaved edits unless both hashes are known and differ', () => {
+    const draft = { dirty: true, patch: { notes: 'mine' } };
+    const state = { notes: '', hint: null };
+
+    expect(
+      decideStoredDraft(
+        { ...draft, authoredContentSha256: HASH_V1 },
+        { state, authoredContentSha256: HASH_V1 }
+      )
+    ).toBe('restore');
+    // Saved by today's Production code: must never be thrown away.
+    expect(decideStoredDraft(draft, { state, authoredContentSha256: HASH_V2 })).toBe('restore');
+    // Server that does not send the hash (Tutor-made surface, or a rolled-back deployment).
+    expect(decideStoredDraft({ ...draft, authoredContentSha256: HASH_V1 }, { state })).toBe(
+      'restore'
+    );
+    expect(
+      decideStoredDraft(
+        { ...draft, authoredContentSha256: HASH_V1 },
+        { state, authoredContentSha256: null }
+      )
+    ).toBe('restore');
+  });
+
+  it('purges a draft whose surface is gone or whose content was replaced', () => {
+    const draft = { dirty: true, patch: { notes: 'mine' }, authoredContentSha256: HASH_V1 };
+    expect(decideStoredDraft(draft, null)).toBe('purge');
+    expect(
+      decideStoredDraft(draft, { state: { notes: '' }, authoredContentSha256: HASH_V2 })
+    ).toBe('purge');
+    // Even when the edit happens to match the new content.
+    expect(
+      decideStoredDraft(draft, { state: { notes: 'mine' }, authoredContentSha256: HASH_V2 })
+    ).toBe('purge');
+  });
+
+  it('adopts the server state when nothing is unsaved, including an edit the server already has', () => {
+    const state = { draftFiles: { a: 'edited', b: '2' }, notes: 'server' };
+    expect(decideStoredDraft(null, { state })).toBe('adopt-server');
+    expect(decideStoredDraft({ dirty: false, patch: { notes: 'x' } }, { state })).toBe(
+      'adopt-server'
+    );
+    expect(decideStoredDraft({ dirty: true, patch: {} }, { state })).toBe('adopt-server');
+    // The page closed after a keepalive save landed but before the draft was cleared.
+    expect(
+      decideStoredDraft({ dirty: true, patch: { draftFiles: { a: 'edited' } } }, { state })
+    ).toBe('adopt-server');
+    expect(
+      decideStoredDraft({ dirty: true, patch: { draftFiles: { a: 'edited again' } } }, { state })
+    ).toBe('restore');
+  });
+
+  it('sends expectedAuthoredContentSha256 with a keepalive flush only when the caller knows it', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
+    vi.stubGlobal('fetch', fetchMock);
+    const base = {
+      sessionId: 'sess_1',
+      surfaceId: 'inline_check_1',
+      expectedRevision: 3,
+      patch: { notes: 'mine' },
+    };
+    await flushSurfaceDraftKeepalive({ ...base, expectedAuthoredContentSha256: HASH_V1 });
+    await flushSurfaceDraftKeepalive({ ...base, expectedAuthoredContentSha256: null });
+    await flushSurfaceDraftKeepalive({ ...base, expectedAuthoredContentSha256: undefined });
+
+    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init.body)));
+    expect(bodies).toEqual([
+      {
+        sessionId: 'sess_1',
+        expectedRevision: 3,
+        patch: { notes: 'mine' },
+        expectedAuthoredContentSha256: HASH_V1,
+      },
+      {
+        sessionId: 'sess_1',
+        expectedRevision: 3,
+        patch: { notes: 'mine' },
+        expectedAuthoredContentSha256: null,
+      },
+      { sessionId: 'sess_1', expectedRevision: 3, patch: { notes: 'mine' } },
+    ]);
   });
 });

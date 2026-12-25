@@ -9,7 +9,7 @@ import { GET as gateStatusGet } from '@/app/api/assessments/gate-status/route';
 import { GET as courseHomeGet } from '@/app/api/course/home/route';
 import { GET as draftsGet } from '@/app/api/lesson/drafts/route';
 import { GET as progressGet, POST as progressPost } from '@/app/api/lesson/progress/route';
-import { GET as sessionGet } from '@/app/api/lesson/session/route';
+import { GET as sessionGet, POST as sessionPost } from '@/app/api/lesson/session/route';
 import { GET as mocksGet } from '@/app/api/mocks/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import { POST as tutorStopPost } from '@/app/api/tutor/stop/route';
@@ -296,10 +296,30 @@ describe('Ticket #67 — Guest Lesson 1.1.1 HTTP Routes, Scoping, Tenant Isolati
       },
     });
 
-    // 1. Visitor opens Lesson 1.1.1 without an account
-    const openRes = await sessionGet(
+    // 0. Unauthenticated GET is strictly read-only (401, never mints a guest cookie)
+    //    and POST without Origin/Referer is rejected with 403!
+    const unauthGetRes = await sessionGet(
       new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
         headers: { 'x-forwarded-for': '198.51.100.50' },
+      })
+    );
+    expect(unauthGetRes.status).toBe(401);
+    expect(unauthGetRes.headers.getSetCookie()).toEqual([]);
+
+    const missingOriginPostRes = await sessionPost(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '198.51.100.50' },
+      })
+    );
+    expect(missingOriginPostRes.status).toBe(403);
+    expect(missingOriginPostRes.headers.getSetCookie()).toEqual([]);
+
+    // 1. Visitor opens Lesson 1.1.1 without an account via same-origin POST
+    const openRes = await sessionPost(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
+        method: 'POST',
+        headers: { Origin: APP_ORIGIN, 'x-forwarded-for': '198.51.100.50' },
       })
     );
     expect(openRes.status).toBe(200);
@@ -366,11 +386,19 @@ describe('Ticket #67 — Guest Lesson 1.1.1 HTTP Routes, Scoping, Tenant Isolati
           headers: { Cookie: guestCookie },
         })
       ),
-      // Invalid Bearer header NEVER falls back to guest cookie
+      // Invalid Bearer header (including bare "Bearer") NEVER falls back to guest cookie
       sessionGet(
         new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
           headers: {
             Authorization: 'Bearer invalid.jwt.token',
+            Cookie: guestCookie,
+          },
+        })
+      ),
+      sessionGet(
+        new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
+          headers: {
+            Authorization: 'Bearer',
             Cookie: guestCookie,
           },
         })
@@ -392,9 +420,10 @@ describe('Ticket #67 — Guest Lesson 1.1.1 HTTP Routes, Scoping, Tenant Isolati
     });
 
     // Guest A opens Lesson 1.1.1
-    const resA = await sessionGet(
+    const resA = await sessionPost(
       new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
-        headers: { 'x-forwarded-for': '198.51.100.61' },
+        method: 'POST',
+        headers: { Origin: APP_ORIGIN, 'x-forwarded-for': '198.51.100.61' },
       })
     );
     const cookieA = extractGuestCookiePair(resA);
@@ -402,9 +431,10 @@ describe('Ticket #67 — Guest Lesson 1.1.1 HTTP Routes, Scoping, Tenant Isolati
     const surfaceA = sessionA.surfaces[0];
 
     // Guest B opens Lesson 1.1.1
-    const resB = await sessionGet(
+    const resB = await sessionPost(
       new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
-        headers: { 'x-forwarded-for': '198.51.100.62' },
+        method: 'POST',
+        headers: { Origin: APP_ORIGIN, 'x-forwarded-for': '198.51.100.62' },
       })
     );
     const cookieB = extractGuestCookiePair(resB);
@@ -556,9 +586,10 @@ describe('Ticket #67 — Guest Lesson 1.1.1 HTTP Routes, Scoping, Tenant Isolati
       fetch: async () => makeTutorSse('Check response.stop_reason to decide what to do next.'),
     });
 
-    const openRes = await sessionGet(
+    const openRes = await sessionPost(
       new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
-        headers: { 'x-forwarded-for': '198.51.100.70' },
+        method: 'POST',
+        headers: { Origin: APP_ORIGIN, 'x-forwarded-for': '198.51.100.70' },
       })
     );
     const guestCookie = extractGuestCookiePair(openRes);
@@ -712,17 +743,19 @@ describe('Ticket #67 — Guest Lesson 1.1.1 HTTP Routes, Scoping, Tenant Isolati
 
     const ip = '198.51.100.88';
     for (let i = 1; i <= 10; i++) {
-      const res = await sessionGet(
+      const res = await sessionPost(
         new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
-          headers: { 'x-forwarded-for': ip },
+          method: 'POST',
+          headers: { Origin: APP_ORIGIN, 'x-forwarded-for': ip },
         })
       );
       expect(res.status, `guest #${i}`).toBe(200);
     }
 
-    const eleventh = await sessionGet(
+    const eleventh = await sessionPost(
       new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
-        headers: { 'x-forwarded-for': ip },
+        method: 'POST',
+        headers: { Origin: APP_ORIGIN, 'x-forwarded-for': ip },
       })
     );
     expect(eleventh.status).toBe(429);
@@ -735,9 +768,10 @@ describe('Ticket #67 — Guest Lesson 1.1.1 HTTP Routes, Scoping, Tenant Isolati
     setServerClock(clock);
     setPineconeAdapter(createInMemoryPineconeAdapter(makePineconeChunks()));
 
-    const openRes = await sessionGet(
+    const openRes = await sessionPost(
       new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
-        headers: { 'x-forwarded-for': '198.51.100.91' },
+        method: 'POST',
+        headers: { Origin: APP_ORIGIN, 'x-forwarded-for': '198.51.100.91' },
       })
     );
     expect(openRes.status).toBe(200);

@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import {
+  computeItemContentSha256,
   computeLessonBundleSha256,
   computeReleaseManifestHash,
   computeWidgetAssetSha256,
@@ -11,6 +12,7 @@ import {
 } from '@/lib/content/loader';
 import {
   CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS,
+  hasValidAdjudication,
   type AdjudicationRecordDocument,
   type BlindSolveRecordDocument,
   type ContentApprovalDocument,
@@ -32,6 +34,7 @@ import {
   getSourceRefDocSlug,
   searchDocs,
   selectPreloadChunks,
+  type PineconeSearchTransport,
   type RetrievedChunk,
   type SourceRef,
 } from '@/lib/pinecone/client';
@@ -96,6 +99,12 @@ export class ReleaseGateError extends Error {
   }
 }
 
+export interface ItemHashFidelity {
+  slot_id_explicit_null?: boolean;
+  supersedes_confirmed_at_raw?: string;
+  omitted_flaw_option_ids?: string[];
+}
+
 export interface PersistedSampleFingerprintsBinding {
   checkedCount: number;
   digestSha256: string | null;
@@ -114,7 +123,18 @@ export interface EvaluateReleaseGatesOptions {
   persistedSampleFingerprints?: PersistedSampleFingerprintsBinding;
   /** Any persisted items missing server-only `item_keys` rows (detected from Postgres on `activate`). */
   missingItemKeys?: ReadonlyArray<string>;
+  /** Detected mismatch between stored `content_releases.manifest_hash` and DB-recomputed manifest hash. */
+  manifestHashMismatch?: { stored: string; recomputed: string } | null;
+  /**
+   * Narrow canonical hash candidates for legacy pre-0016 persisted items whose
+   * `items.hash_fidelity_json` is NULL. Post-0016 rows and YAML releases NEVER
+   * appear in this map and always use strict single-hash verification.
+   */
+  legacyPre0016ItemHashCandidates?: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Legacy pre-0016 superseded items with `supersedes_notes IS NULL` (diagnostic hint only). */
+  legacyPre0016SupersededWithoutNotesItemIds?: ReadonlySet<string>;
   pineconeAdapter?: PineconeTestAdapter;
+  pineconeSearchTransport?: PineconeSearchTransport;
   goldenQueries?: ReadonlyArray<GoldenRetrievalQuery>;
   enforceLatencyGate?: boolean;
 }
@@ -245,21 +265,6 @@ function evaluateGate0PrivatePrerequisites(
   return { blockers, sampleFingerprintsChecked: checkedCount };
 }
 
-function hasValidAdjudication(
-  approval: ContentApprovalDocument | undefined,
-  category: AdjudicationRecordDocument['category']
-): boolean {
-  if (!approval) return false;
-  return approval.adjudications.some((adj) => {
-    if (adj.category !== category) return false;
-    const hasReviewer = Boolean(adj.reviewer?.trim());
-    const hasTimestamp = Boolean((adj.adjudicated_at ?? adj.reviewed_at)?.trim());
-    const hasResolution = Boolean((adj.resolution ?? adj.status)?.trim());
-    const hasRationale = Boolean((adj.rationale ?? adj.notes)?.trim());
-    return hasReviewer && hasTimestamp && hasResolution && hasRationale;
-  });
-}
-
 function evaluateGate1InventoryAndSplits(loaded: LoadedContentRelease): QaFinding[] {
   const blockers: QaFinding[] = [];
   const C = FULL_COURSE_INVENTORY_CONTRACT;
@@ -365,6 +370,53 @@ function evaluateGate1InventoryAndSplits(loaded: LoadedContentRelease): QaFindin
         targetType: 'topic_test',
         targetId: splitTopicId,
         message: `Topic "${splitTopicId}" requires both mid_topic and end_of_topic Topic Tests (hasMid=${hasMid}, hasEnd=${hasEnd})`,
+      });
+    }
+  }
+
+  // Every Topic must have >= 1 Lesson and >= 1 end_of_topic Topic Test, and only allowed split Topics may hold mid_topic tests
+  const lessonCountByTopic = new Map<string, number>();
+  for (const bundle of loaded.lessons) {
+    lessonCountByTopic.set(
+      bundle.lesson.topic_id,
+      (lessonCountByTopic.get(bundle.lesson.topic_id) ?? 0) + 1
+    );
+  }
+  const endTestCountByTopic = new Map<string, number>();
+  const allowedSplitTopics = new Set<string>(C.requiredMidEndSplitTopicIds);
+  for (const tt of loaded.topicTests) {
+    if (tt.form_role === 'end_of_topic') {
+      endTestCountByTopic.set(tt.topic_id, (endTestCountByTopic.get(tt.topic_id) ?? 0) + 1);
+    } else if (tt.form_role === 'mid_topic' && !allowedSplitTopics.has(tt.topic_id)) {
+      blockers.push({
+        code: 'GATE1_UNEXPECTED_MID_TOPIC_TEST',
+        severity: 'blocker',
+        category: 'release_inventory',
+        targetType: 'topic_test',
+        targetId: tt.form_id,
+        message: `Topic Test "${tt.form_id}" declares form_role="mid_topic" on Topic "${tt.topic_id}", which is not in requiredMidEndSplitTopicIds`,
+      });
+    }
+  }
+  for (const topic of loaded.syllabus.topics) {
+    if ((lessonCountByTopic.get(topic.topic_id) ?? 0) < 1) {
+      blockers.push({
+        code: 'GATE1_TOPIC_MISSING_LESSON',
+        severity: 'blocker',
+        category: 'release_inventory',
+        targetType: 'course',
+        targetId: topic.topic_id,
+        message: `Topic "${topic.topic_id}" has 0 Lessons (every Topic requires >= 1 Lesson)`,
+      });
+    }
+    if ((endTestCountByTopic.get(topic.topic_id) ?? 0) < 1) {
+      blockers.push({
+        code: 'GATE1_TOPIC_MISSING_END_TEST',
+        severity: 'blocker',
+        category: 'release_inventory',
+        targetType: 'topic_test',
+        targetId: topic.topic_id,
+        message: `Topic "${topic.topic_id}" has 0 end_of_topic Topic Tests (every Topic requires >= 1 end_of_topic Topic Test)`,
       });
     }
   }
@@ -517,12 +569,42 @@ function evaluateGate2ApprovalsAndAdjudications(
       matchedText: string;
     }>;
   },
-  requireScenarioApprovals: boolean
+  requireScenarioApprovals: boolean,
+  gate2Opts?: {
+    missingItemKeys?: ReadonlyArray<string>;
+    manifestHashMismatch?: { stored: string; recomputed: string } | null;
+    legacyPre0016ItemHashCandidates?: ReadonlyMap<string, ReadonlySet<string>>;
+    legacyPre0016SupersededWithoutNotesItemIds?: ReadonlySet<string>;
+  }
 ): QaFinding[] {
   const blockers: QaFinding[] = [];
   const approvalByKey = new Map(
     loaded.approvals.map((a) => [`${a.target_type}:${a.target_id}`, a])
   );
+
+  // 0. Persisted release manifest_hash integrity & missing server-only item_keys (BOTH profiles!)
+  if (gate2Opts?.manifestHashMismatch) {
+    blockers.push({
+      code: 'GATE2_RELEASE_MANIFEST_HASH_MISMATCH',
+      severity: 'blocker',
+      category: 'approvals',
+      targetType: 'course',
+      targetId: loaded.syllabus.course_id,
+      message: `Persisted release manifest_hash (${gate2Opts.manifestHashMismatch.stored}) does not match DB-recomputed manifest_hash (${gate2Opts.manifestHashMismatch.recomputed})`,
+    });
+  }
+
+  const missingItemKeysSet = new Set(gate2Opts?.missingItemKeys ?? []);
+  for (const missingItemId of missingItemKeysSet) {
+    blockers.push({
+      code: 'GATE2_MISSING_ITEM_KEY',
+      severity: 'blocker',
+      category: 'private_prerequisites',
+      targetType: 'item',
+      targetId: missingItemId,
+      message: `Persisted graded item "${missingItemId}" is missing server-only item_keys row`,
+    });
+  }
 
   // 1. Exact-revision content_sha256 approval for every Lesson (+ ALL referenced widget assets!)
   for (const lessonBundle of loaded.lessons) {
@@ -556,7 +638,7 @@ function evaluateGate2ApprovalsAndAdjudications(
     }
   }
 
-  // 2. Exact-revision content_sha256 approval for every Item (Topic Test + Mock Exam)
+  // 2. Exact-revision content_sha256 approval for every Item (recomputed from live item + options + item_keys!)
   const itemById = new Map<string, TopicTestItemDocument | MockExamItemDocument>();
   for (const tt of loaded.topicTests) {
     for (const item of tt.items) itemById.set(item.item_id, item);
@@ -567,9 +649,33 @@ function evaluateGate2ApprovalsAndAdjudications(
     }
   }
 
-  for (const [itemId, expectedHash] of loaded.itemHashes) {
+  const recomputedItemHashes = new Map<string, string>();
+  for (const [itemId, item] of itemById) {
+    recomputedItemHashes.set(itemId, computeItemContentSha256(item as Record<string, unknown>));
+  }
+
+  const allItemIds = new Set<string>([...itemById.keys(), ...loaded.itemHashes.keys()]);
+  for (const itemId of allItemIds) {
+    if (missingItemKeysSet.has(itemId)) {
+      continue; // already reported via GATE2_MISSING_ITEM_KEY
+    }
+    const recomputedHash = recomputedItemHashes.get(itemId);
+    const storedHash = loaded.itemHashes.get(itemId);
     const key = `item:${itemId}`;
     const approval = approvalByKey.get(key);
+
+    if (!recomputedHash) {
+      blockers.push({
+        code: 'GATE2_APPROVAL_HASH_MISMATCH',
+        severity: 'blocker',
+        category: 'approvals',
+        targetType: 'item',
+        targetId: itemId,
+        message: `Orphan item "${itemId}" in items table is not linked to any assessment form`,
+      });
+      continue;
+    }
+
     if (!approval) {
       blockers.push({
         code: 'GATE2_MISSING_APPROVAL',
@@ -577,17 +683,34 @@ function evaluateGate2ApprovalsAndAdjudications(
         category: 'approvals',
         targetType: 'item',
         targetId: itemId,
-        message: `Missing exact-revision content_sha256 approval for ${key} (expected ${expectedHash})`,
+        message: `Missing exact-revision content_sha256 approval for ${key} (expected ${recomputedHash})`,
       });
-    } else if (approval.content_sha256 !== expectedHash) {
-      blockers.push({
-        code: 'GATE2_APPROVAL_HASH_MISMATCH',
-        severity: 'blocker',
-        category: 'approvals',
-        targetType: 'item',
-        targetId: itemId,
-        message: `Stale Item approval for ${key}: approval=${approval.content_sha256}, computed=${expectedHash}`,
-      });
+    } else {
+      const legacyCandidates = gate2Opts?.legacyPre0016ItemHashCandidates?.get(itemId);
+      // Strict single-hash check for all YAML releases and post-0016 DB rows (`hash_fidelity_json !== null`).
+      // For legacy pre-0016 DB rows (`hash_fidelity_json === null`), accept ONLY the narrow pre-0016
+      // representation variants computed from live DB rows while requiring approval === stored hash.
+      const hashVerified = legacyCandidates
+        ? legacyCandidates.has(approval.content_sha256) &&
+          (storedHash === undefined || storedHash === approval.content_sha256)
+        : approval.content_sha256 === recomputedHash &&
+          (storedHash === undefined || storedHash === recomputedHash);
+
+      if (!hashVerified) {
+        const legacyNotesHint =
+          gate2Opts?.legacyPre0016SupersededWithoutNotesItemIds?.has(itemId) &&
+          storedHash === approval.content_sha256
+            ? ' (legacy pre-0016 superseded item has supersedes_notes=NULL; if original YAML included supersedes.notes, backfill items.supersedes_notes or re-publish under migration 0016)'
+            : '';
+        blockers.push({
+          code: 'GATE2_APPROVAL_HASH_MISMATCH',
+          severity: 'blocker',
+          category: 'approvals',
+          targetType: 'item',
+          targetId: itemId,
+          message: `Stale or tampered Item approval for ${key}: approval=${approval.content_sha256}, stored=${storedHash ?? 'none'}, computed=${recomputedHash}${legacyNotesHint}`,
+        });
+      }
     }
   }
 
@@ -619,10 +742,16 @@ function evaluateGate2ApprovalsAndAdjudications(
   }
 
   // 4. Required written human adjudications:
-  // 4a. Near-duplicate pairs
+  // 4a. Near-duplicate pairs (must explicitly bind related_target_id to the other item in the pair!)
   for (const pair of adjudicationFlags.nearDuplicates) {
-    const okA = hasValidAdjudication(approvalByKey.get(`item:${pair.itemA}`), 'near_duplicate');
-    const okB = hasValidAdjudication(approvalByKey.get(`item:${pair.itemB}`), 'near_duplicate');
+    const okA = hasValidAdjudication(approvalByKey.get(`item:${pair.itemA}`), 'near_duplicate', {
+      relatedTargetId: pair.itemB,
+      requireRelatedTargetId: true,
+    });
+    const okB = hasValidAdjudication(approvalByKey.get(`item:${pair.itemB}`), 'near_duplicate', {
+      relatedTargetId: pair.itemA,
+      requireRelatedTargetId: true,
+    });
     if (!okA && !okB) {
       blockers.push({
         code: 'GATE2_MISSING_NEAR_DUPLICATE_ADJUDICATION',
@@ -630,36 +759,51 @@ function evaluateGate2ApprovalsAndAdjudications(
         category: 'adjudication',
         targetType: 'item',
         targetId: pair.itemA,
-        message: `Near-duplicate pair ("${pair.itemA}", "${pair.itemB}", Jaccard=${pair.similarity}) lacks written human near_duplicate adjudication`,
+        message: `Near-duplicate pair ("${pair.itemA}", "${pair.itemB}", Jaccard=${pair.similarity}) lacks written human near_duplicate adjudication with matching related_target_id`,
         detail: { ...pair },
       });
     }
   }
 
-  // 4b. §17 scope boundary flags
+  // 4b. §17 scope boundary flags (scoped per target AND per ruleId; lesson_asset requires related_target_id on parent Lesson approval!)
   const checkedSec17Targets = new Set<string>();
   for (const flag of adjudicationFlags.section17BoundaryFlags) {
     const key = `${flag.targetType}:${flag.targetId}`;
-    if (checkedSec17Targets.has(key)) continue;
-    checkedSec17Targets.add(key);
+    const dedupKey = `${key}:${flag.ruleId}`;
+    if (checkedSec17Targets.has(dedupKey)) continue;
+    checkedSec17Targets.add(dedupKey);
 
-    const approval =
-      approvalByKey.get(key) ??
-      (flag.targetType === 'lesson_asset'
+    const isConcreteRule = Boolean(flag.ruleId && flag.ruleId !== 'explicit_boundary_note');
+    const directApproval = approvalByKey.get(key);
+    const parentLessonApproval =
+      !directApproval && flag.targetType === 'lesson_asset'
         ? loaded.lessons
             .filter((l) => l.assets.some((a) => a.asset.asset_id === flag.targetId))
             .map((l) => approvalByKey.get(`lesson:${l.lesson.lesson_id}`))
             .find(Boolean)
-        : undefined);
+        : undefined;
 
-    if (!hasValidAdjudication(approval, 'section_17_scope')) {
+    const ok = directApproval
+      ? hasValidAdjudication(directApproval, 'section_17_scope', {
+          ruleId: flag.ruleId,
+          requireRuleId: isConcreteRule,
+          rejectUnrelatedTargetId: flag.targetId,
+        })
+      : hasValidAdjudication(parentLessonApproval, 'section_17_scope', {
+          relatedTargetId: flag.targetId,
+          requireRelatedTargetId: true,
+          ruleId: flag.ruleId,
+          requireRuleId: isConcreteRule,
+        });
+
+    if (!ok) {
       blockers.push({
         code: 'GATE2_MISSING_SECTION_17_ADJUDICATION',
         severity: 'blocker',
         category: 'adjudication',
         targetType: flag.targetType,
         targetId: flag.targetId,
-        message: `§17 scope boundary flag on ${key} (${flag.field}) lacks written human section_17_scope adjudication`,
+        message: `§17 scope boundary flag on ${key} (${flag.field}, rule=${flag.ruleId}) lacks matching written human section_17_scope adjudication`,
         detail: { ...flag },
       });
     }
@@ -687,7 +831,40 @@ function evaluateGate2ApprovalsAndAdjudications(
     }
   }
   for (const review of loaded.blindSolveReviews) {
+    const expectedHash =
+      recomputedItemHashes.get(review.item_id) ?? loaded.itemHashes.get(review.item_id);
+    const storedHash = loaded.itemHashes.get(review.item_id);
+    const legacyCandidates = gate2Opts?.legacyPre0016ItemHashCandidates?.get(review.item_id);
+    const hasHash = review.content_sha256 !== undefined;
+    const hashMatches =
+      hasHash &&
+      (legacyCandidates
+        ? legacyCandidates.has(review.content_sha256!) &&
+          (storedHash === undefined || storedHash === review.content_sha256)
+        : Boolean(expectedHash) && review.content_sha256 === expectedHash);
+
+    if (hasHash && !hashMatches) {
+      blockers.push({
+        code: 'GATE2_STALE_BLIND_SOLVE_REVIEW',
+        severity: 'blocker',
+        category: 'adjudication',
+        targetType: 'item',
+        targetId: review.item_id,
+        message: `Blind-solve review on item "${review.item_id}" has stale content_sha256 (${review.content_sha256} != ${expectedHash ?? 'missing'})`,
+      });
+    } else if (!hasHash && requireScenarioApprovals) {
+      blockers.push({
+        code: 'GATE2_STALE_BLIND_SOLVE_REVIEW',
+        severity: 'blocker',
+        category: 'adjudication',
+        targetType: 'item',
+        targetId: review.item_id,
+        message: `Blind-solve review on item "${review.item_id}" is missing exact-revision content_sha256 required for full_course releases`,
+      });
+    }
+
     if (
+      hashMatches &&
       (review.blind_solve_status === 'agreed' ||
         review.blind_solve_status === 'disagreement') &&
       Boolean(review.selected_option_id)
@@ -829,6 +1006,7 @@ async function evaluateGate3PineconeAnchorsAndEval(
   namespace: string,
   options: {
     pineconeAdapter?: PineconeTestAdapter;
+    pineconeSearchTransport?: PineconeSearchTransport;
     goldenQueries?: ReadonlyArray<GoldenRetrievalQuery>;
     enforceLatencyGate?: boolean;
   }
@@ -842,7 +1020,9 @@ async function evaluateGate3PineconeAnchorsAndEval(
   retrievalEvalSummary?: ReleaseGatesReport['gates']['pineconeAnchorsAndEval']['retrievalEval'];
 }> {
   const blockers: QaFinding[] = [];
-  const adapter = options.pineconeAdapter ?? getPineconeAdapter();
+  const adapter = options.pineconeSearchTransport
+    ? null
+    : (options.pineconeAdapter ?? getPineconeAdapter());
 
   const fetchRefsFn = adapter
     ? (
@@ -852,11 +1032,24 @@ async function evaluateGate3PineconeAnchorsAndEval(
     : (
         refs: SourceRef[],
         opts?: { namespace?: string; maxChunks?: number; taskStatementIds?: ReadonlyArray<string> }
-      ) => fetchCoreLessonSources(refs, opts);
+      ) =>
+        fetchCoreLessonSources(refs, {
+          ...opts,
+          ...(options.pineconeSearchTransport
+            ? { transport: options.pineconeSearchTransport }
+            : {}),
+          ruTracking: { enabled: false },
+        });
 
   const searchFn = adapter
     ? (params: Parameters<typeof searchDocs>[0]) => adapter.searchDocs(params)
-    : (params: Parameters<typeof searchDocs>[0]) => searchDocs(params);
+    : (params: Parameters<typeof searchDocs>[0]) =>
+        searchDocs(params, {
+          ...(options.pineconeSearchTransport
+            ? { transport: options.pineconeSearchTransport }
+            : {}),
+          ruTracking: { enabled: false },
+        });
 
   const ownedRefs = collectAllReleaseSourceRefs(loaded);
 
@@ -935,7 +1128,8 @@ async function evaluateGate3PineconeAnchorsAndEval(
         ? chunksBySectionKey.get(ref.ref_value) ?? []
         : chunksByDocSlug.get(ref.ref_value) ?? [];
 
-    const subtreeCheck = detectOutOfScopeSubtree(ref.ref_value, ref.ref_value);
+    const docSlug = ref.ref_value.split('#')[0];
+    const subtreeCheck = detectOutOfScopeSubtree(ref.ref_value, docSlug);
     if (subtreeCheck.excluded) {
       const dedupKey = `oos_subtree:${ownerType}:${ownerId}:${ref.ref_value}`;
       if (!reportedScopeViolations.has(dedupKey)) {
@@ -1072,7 +1266,9 @@ async function evaluateGate3PineconeAnchorsAndEval(
     }
   }
 
-  // Run full Golden Retrieval Evaluation against the candidate namespace
+  // Run full Golden Retrieval Evaluation against the candidate namespace,
+  // reusing already-fetched anchor chunks in memory so Gate 3 never downloads the corpus twice.
+  const cachedAnchorChunks = Array.from(allFetchedChunksById.values());
   let retrievalEvalReport: ReleaseGatesReport['retrievalEvalReport'];
   let retrievalEvalSummary: ReleaseGatesReport['gates']['pineconeAnchorsAndEval']['retrievalEval'];
   try {
@@ -1084,8 +1280,13 @@ async function evaluateGate3PineconeAnchorsAndEval(
       enforceLatencyGate: options.enforceLatencyGate ?? true,
       warmupCount: 1,
       searchFn: (params) => searchFn({ ...params, namespace }),
-      fetchRefsFn: (refs, fetchOpts) =>
-        fetchRefsFn(refs, { ...fetchOpts, namespace: fetchOpts?.namespace ?? namespace }),
+      fetchRefsFn: async (refs, fetchOpts) => ({
+        chunks: selectPreloadChunks(cachedAnchorChunks, refs, {
+          maxChunks: fetchOpts?.maxChunks ?? Number.POSITIVE_INFINITY,
+        }),
+        pineconeMs: 0,
+        resolvedNamespace: namespace,
+      }),
     });
 
     const primaryMode = retrievalEvalReport.modes[0];
@@ -1162,7 +1363,14 @@ export async function evaluateReleaseGates(
     const gate2FixtureBlockers = evaluateGate2ApprovalsAndAdjudications(
       loaded,
       draftQa.adjudicationFlags,
-      false
+      false,
+      {
+        missingItemKeys: options.missingItemKeys,
+        manifestHashMismatch: options.manifestHashMismatch,
+        legacyPre0016ItemHashCandidates: options.legacyPre0016ItemHashCandidates,
+        legacyPre0016SupersededWithoutNotesItemIds:
+          options.legacyPre0016SupersededWithoutNotesItemIds,
+      }
     );
     const allBlockers = [...draftQa.blockers, ...gate2FixtureBlockers];
     return {
@@ -1203,10 +1411,18 @@ export async function evaluateReleaseGates(
   const gate2Blockers = evaluateGate2ApprovalsAndAdjudications(
     loaded,
     draftQa.adjudicationFlags,
-    true
+    true,
+    {
+      missingItemKeys: options.missingItemKeys,
+      manifestHashMismatch: options.manifestHashMismatch,
+      legacyPre0016ItemHashCandidates: options.legacyPre0016ItemHashCandidates,
+      legacyPre0016SupersededWithoutNotesItemIds:
+        options.legacyPre0016SupersededWithoutNotesItemIds,
+    }
   );
   const gate3 = await evaluateGate3PineconeAnchorsAndEval(loaded, namespace, {
     pineconeAdapter: options.pineconeAdapter,
+    pineconeSearchTransport: options.pineconeSearchTransport,
     goldenQueries: options.goldenQueries,
     enforceLatencyGate: options.enforceLatencyGate,
   });
@@ -1259,10 +1475,31 @@ export async function evaluateReleaseGates(
   };
 }
 
+function normalizeTimestamptzDate(value: Date | string): Date {
+  return value instanceof Date ? value : new Date(value);
+}
+
+function resolveRawOrNormalizedIso(
+  dbValue: Date | string,
+  rawCandidate: string | undefined
+): string {
+  const dbDate = normalizeTimestamptzDate(dbValue);
+  if (
+    typeof rawCandidate === 'string' &&
+    rawCandidate.trim().length > 0 &&
+    Number.isFinite(Date.parse(rawCandidate)) &&
+    Date.parse(rawCandidate) === dbDate.getTime()
+  ) {
+    return rawCandidate;
+  }
+  return dbDate.toISOString();
+}
+
 /**
  * Reconstructs a full LoadedContentRelease from persisted Postgres rows for `releaseId`
- * so `activateRelease` enforces ALL Release-Blocking Gates (inventory, splits, recomputed
- * Lesson+asset/Scenario/Item approvals, adjudications, Pinecone anchors & golden eval)
+ * in 2 round-trips (using single-client `json_agg` subqueries) so `activateRelease`
+ * enforces ALL Release-Blocking Gates (inventory, splits, recomputed Lesson+asset/Scenario/Item
+ * approvals, adjudications, manifest_hash integrity, Pinecone anchors & golden eval)
  * without requiring local YAML files on disk.
  */
 export async function loadPersistedReleaseForGates(
@@ -1273,185 +1510,314 @@ export async function loadPersistedReleaseForGates(
   syllabusScope: 'full' | 'subset';
   missingItemKeys: string[];
   persistedSampleFingerprints: PersistedSampleFingerprintsBinding;
+  manifestHashMismatch: { stored: string; recomputed: string } | null;
+  legacyPre0016ItemHashCandidates: Map<string, Set<string>>;
+  legacyPre0016SupersededWithoutNotesItemIds: Set<string>;
 }> {
-  const relRes = await client.query<{
+  // Query 1: Release control + Course metadata
+  const headerRes = await client.query<{
     id: string;
     manifest_hash: string;
     version_label: string;
     manifest_json: Record<string, unknown>;
-  }>(`SELECT id, manifest_hash, version_label, manifest_json FROM content_releases WHERE id = $1`, [
-    releaseId,
-  ]);
-  const relRow = relRes.rows[0];
-  if (!relRow) {
+    course_id: string | null;
+    course_title: string | null;
+    exam_code: string | null;
+    exam_guide_version: string | null;
+    course_summary: string | null;
+    out_of_scope_rules_json: SyllabusDocument['out_of_scope_rules'] | null;
+    metadata_json: Record<string, unknown> | null;
+  }>(
+    `SELECT r.id,
+            r.manifest_hash,
+            r.version_label,
+            r.manifest_json,
+            c.course_id,
+            c.title AS course_title,
+            c.exam_code,
+            c.exam_guide_version,
+            c.summary AS course_summary,
+            c.out_of_scope_rules_json,
+            c.metadata_json
+       FROM content_releases r
+       LEFT JOIN courses c ON c.content_release_id = r.id
+      WHERE r.id = $1
+      LIMIT 1`,
+    [releaseId]
+  );
+  const headerRow = headerRes.rows[0];
+  if (!headerRow) {
     throw new Error(`Content release "${releaseId}" not found in content_releases`);
   }
-
-  const courseRes = await client.query<{
-    course_id: string;
-    title: string;
-    exam_code: string;
-    exam_guide_version: string;
-    summary: string;
-    out_of_scope_rules_json: SyllabusDocument['out_of_scope_rules'];
-    metadata_json: Record<string, unknown>;
-  }>(`SELECT * FROM courses WHERE content_release_id = $1 LIMIT 1`, [releaseId]);
-  const courseRow = courseRes.rows[0];
-  if (!courseRow) {
+  if (!headerRow.course_id) {
     throw new Error(`No course record found for release "${releaseId}"`);
   }
 
+  const metadataJson = headerRow.metadata_json ?? {};
   const syllabusScope: 'full' | 'subset' =
-    courseRow.metadata_json?.syllabus_scope === 'subset' ? 'subset' : 'full';
+    metadataJson.syllabus_scope === 'subset' ? 'subset' : 'full';
+  const topicLearnerTitles = (
+    metadataJson.topic_learner_titles &&
+    typeof metadataJson.topic_learner_titles === 'object' &&
+    !Array.isArray(metadataJson.topic_learner_titles)
+      ? metadataJson.topic_learner_titles
+      : {}
+  ) as Record<string, string>;
 
-  const domainsRes = await client.query<{
-    domain_id: string;
-    title: string;
-    weight_percent: number;
-    display_order: number;
-  }>(
-    `SELECT domain_id, title, weight_percent, display_order FROM exam_domains WHERE content_release_id = $1 ORDER BY display_order ASC`,
+  // Query 2: Fetch all 14 child tables in ONE single-client json_agg round-trip,
+  // strictly preserving every original ORDER BY clause.
+  type ChildBundleRow = {
+    exam_domains: Array<{
+      domain_id: string;
+      title: string;
+      weight_percent: number;
+      display_order: number;
+    }>;
+    task_statements: Array<{
+      task_statement_id: string;
+      domain_id: string;
+      title: string;
+      description: string;
+      exam_guide_version: string;
+      is_v1_2_addition: boolean;
+      display_order: number;
+    }>;
+    topics: Array<{
+      topic_id: string;
+      domain_id: string;
+      title: string;
+      summary: string;
+      display_order: number;
+    }>;
+    topic_task_statements: Array<{ topic_id: string; task_statement_id: string }>;
+    lessons: Array<{
+      lesson_id: string;
+      blueprint_json: LessonDocument;
+      content_sha256: string;
+    }>;
+    lesson_assets: Array<{
+      asset_id: string;
+      lesson_id: string;
+      asset_json: WidgetAssetDocument;
+      content_sha256: string;
+    }>;
+    source_refs: Array<{
+      owner_type: string;
+      owner_id: string;
+      ref_type: 'section_key' | 'doc_slug';
+      ref_value: string;
+      scope_constraint: 'standard' | 'conceptual_only';
+    }>;
+    assessment_forms: Array<{
+      form_id: string;
+      stable_form_id: string;
+      form_kind: 'topic_test' | 'mock_exam';
+      form_role: 'end_of_topic' | 'mid_topic' | 'mock';
+      topic_id: string | null;
+      title: string;
+      slug: string;
+      time_limit_seconds: number | null;
+      display_order: number;
+      description: string;
+    }>;
+    scenarios: Array<{
+      scenario_id: string;
+      form_id: string;
+      archetype: MockScenarioDocument['archetype'];
+      title: string;
+      body_markdown: string;
+      artifacts_json: MockScenarioDocument['artifacts'];
+      display_order: number;
+    }>;
+    form_items: Array<{
+      form_id: string;
+      scenario_id: string | null;
+      item_id: string;
+      display_order: number;
+    }>;
+    items: Array<{
+      item_id: string;
+      content_version: number;
+      content_sha256: string;
+      item_kind: 'topic_test' | 'mock_exam';
+      slot_id: string | null;
+      supersedes_item_id: string | null;
+      supersedes_reason: 'equivalent_refresh' | 'objective_changed' | 'invalid_key' | null;
+      supersedes_confirmed_by: string | null;
+      supersedes_confirmed_at: Date | string | null;
+      supersedes_notes: string | null;
+      primary_task_statement_id: string;
+      secondary_task_statement_ids: string[];
+      difficulty: TopicTestItemDocument['difficulty'];
+      stem_markdown: string;
+      source_refs_json: SourceRefInput[];
+      status: 'active' | 'retired';
+      hash_fidelity_json: ItemHashFidelity | null;
+    }>;
+    item_options: Array<{
+      item_id: string;
+      option_id: string;
+      text_markdown: string;
+      distractor_flaw_type: TopicTestItemDocument['options'][number]['distractor_flaw_type'];
+      display_order: number;
+    }>;
+    item_keys: Array<{
+      item_id: string;
+      correct_option_id: string;
+      per_option_rationales_json: Record<string, string>;
+      explanation_summary: string;
+      grading_source_refs_json: SourceRefInput[];
+    }>;
+    content_approvals: Array<{
+      target_type: ContentApprovalDocument['target_type'];
+      target_id: string;
+      content_sha256: string;
+      approved_by: string;
+      approved_at: Date | string;
+      adjudications_json: AdjudicationRecordDocument[];
+    }>;
+  };
+
+  const bundleRes = await client.query<ChildBundleRow>(
+    `SELECT
+       COALESCE((
+         SELECT json_agg(row_to_json(t) ORDER BY t.display_order ASC)
+           FROM (
+             SELECT domain_id, title, weight_percent, display_order
+               FROM exam_domains
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS exam_domains,
+       COALESCE((
+         SELECT json_agg(row_to_json(t) ORDER BY t.display_order ASC)
+           FROM (
+             SELECT task_statement_id, domain_id, title, description, exam_guide_version, is_v1_2_addition, display_order
+               FROM task_statements
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS task_statements,
+       COALESCE((
+         SELECT json_agg(row_to_json(t) ORDER BY t.display_order ASC)
+           FROM (
+             SELECT topic_id, domain_id, title, summary, display_order
+               FROM topics
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS topics,
+       COALESCE((
+         SELECT json_agg(json_build_object('topic_id', t.topic_id, 'task_statement_id', t.task_statement_id) ORDER BY t.display_order ASC)
+           FROM (
+             SELECT topic_id, task_statement_id, display_order
+               FROM topic_task_statements
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS topic_task_statements,
+       COALESCE((
+         SELECT json_agg(json_build_object('lesson_id', t.lesson_id, 'blueprint_json', t.blueprint_json, 'content_sha256', t.content_sha256) ORDER BY t.display_order ASC, t.lesson_id ASC)
+           FROM (
+             SELECT lesson_id, blueprint_json, content_sha256, display_order
+               FROM lessons
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS lessons,
+       COALESCE((
+         SELECT json_agg(json_build_object('asset_id', t.asset_id, 'lesson_id', t.lesson_id, 'asset_json', t.asset_json, 'content_sha256', t.content_sha256) ORDER BY t.display_order ASC, t.asset_id ASC)
+           FROM (
+             SELECT asset_id, lesson_id, asset_json, content_sha256, display_order
+               FROM lesson_assets
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS lesson_assets,
+       COALESCE((
+         SELECT json_agg(json_build_object('owner_type', t.owner_type, 'owner_id', t.owner_id, 'ref_type', t.ref_type, 'ref_value', t.ref_value, 'scope_constraint', t.scope_constraint) ORDER BY t.display_order ASC)
+           FROM (
+             SELECT owner_type, owner_id, ref_type, ref_value, scope_constraint, display_order
+               FROM source_refs
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS source_refs,
+       COALESCE((
+         SELECT json_agg(row_to_json(t) ORDER BY t.display_order ASC, t.form_id ASC)
+           FROM (
+             SELECT form_id, stable_form_id, form_kind, form_role, topic_id, title, slug, time_limit_seconds, display_order, description
+               FROM assessment_forms
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS assessment_forms,
+       COALESCE((
+         SELECT json_agg(row_to_json(t) ORDER BY t.display_order ASC, t.scenario_id ASC)
+           FROM (
+             SELECT scenario_id, form_id, archetype, title, body_markdown, artifacts_json, display_order
+               FROM scenarios
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS scenarios,
+       COALESCE((
+         SELECT json_agg(row_to_json(t) ORDER BY t.display_order ASC)
+           FROM (
+             SELECT form_id, scenario_id, item_id, display_order
+               FROM form_items
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS form_items,
+       COALESCE((
+         SELECT json_agg(row_to_json(t))
+           FROM (
+             SELECT item_id, content_version, content_sha256, item_kind, slot_id,
+                    supersedes_item_id, supersedes_reason, supersedes_confirmed_by,
+                    supersedes_confirmed_at, supersedes_notes,
+                    primary_task_statement_id, secondary_task_statement_ids,
+                    difficulty, stem_markdown, source_refs_json, status, hash_fidelity_json
+               FROM items
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS items,
+       COALESCE((
+         SELECT json_agg(row_to_json(t) ORDER BY t.display_order ASC)
+           FROM (
+             SELECT item_id, option_id, text_markdown, distractor_flaw_type, display_order
+               FROM item_options
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS item_options,
+       COALESCE((
+         SELECT json_agg(row_to_json(t))
+           FROM (
+             SELECT item_id, correct_option_id, per_option_rationales_json,
+                    explanation_summary, grading_source_refs_json
+               FROM item_keys
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS item_keys,
+       COALESCE((
+         SELECT json_agg(row_to_json(t))
+           FROM (
+             SELECT target_type, target_id, content_sha256, approved_by, approved_at, adjudications_json
+               FROM content_approvals
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS content_approvals`,
     [releaseId]
   );
-  const tsRes = await client.query<{
-    task_statement_id: string;
-    domain_id: string;
-    title: string;
-    description: string;
-    exam_guide_version: string;
-    is_v1_2_addition: boolean;
-    display_order: number;
-  }>(
-    `SELECT task_statement_id, domain_id, title, description, exam_guide_version, is_v1_2_addition, display_order
-       FROM task_statements WHERE content_release_id = $1 ORDER BY display_order ASC`,
-    [releaseId]
-  );
-  const topicsRes = await client.query<{
-    topic_id: string;
-    domain_id: string;
-    title: string;
-    summary: string;
-    display_order: number;
-  }>(
-    `SELECT topic_id, domain_id, title, summary, display_order FROM topics WHERE content_release_id = $1 ORDER BY display_order ASC`,
-    [releaseId]
-  );
-  const topicTsRes = await client.query<{ topic_id: string; task_statement_id: string }>(
-    `SELECT topic_id, task_statement_id FROM topic_task_statements WHERE content_release_id = $1 ORDER BY display_order ASC`,
-    [releaseId]
-  );
-  const lessonsRes = await client.query<{
-    lesson_id: string;
-    blueprint_json: LessonDocument;
-    content_sha256: string;
-  }>(
-    `SELECT lesson_id, blueprint_json, content_sha256 FROM lessons WHERE content_release_id = $1 ORDER BY display_order ASC, lesson_id ASC`,
-    [releaseId]
-  );
-  const assetsRes = await client.query<{
-    asset_id: string;
-    lesson_id: string;
-    asset_json: WidgetAssetDocument;
-    content_sha256: string;
-  }>(
-    `SELECT asset_id, lesson_id, asset_json, content_sha256 FROM lesson_assets WHERE content_release_id = $1 ORDER BY display_order ASC, asset_id ASC`,
-    [releaseId]
-  );
-  const sourceRefsRes = await client.query<{
-    owner_type: string;
-    owner_id: string;
-    ref_type: 'section_key' | 'doc_slug';
-    ref_value: string;
-    scope_constraint: 'standard' | 'conceptual_only';
-  }>(
-    `SELECT owner_type, owner_id, ref_type, ref_value, scope_constraint
-       FROM source_refs WHERE content_release_id = $1 ORDER BY display_order ASC`,
-    [releaseId]
-  );
-  const formsRes = await client.query<{
-    form_id: string;
-    stable_form_id: string;
-    form_kind: 'topic_test' | 'mock_exam';
-    form_role: 'end_of_topic' | 'mid_topic' | 'mock';
-    topic_id: string | null;
-    title: string;
-    slug: string;
-    time_limit_seconds: number | null;
-    display_order: number;
-    description: string;
-  }>(
-    `SELECT form_id, stable_form_id, form_kind, form_role, topic_id, title, slug, time_limit_seconds, display_order, description
-       FROM assessment_forms WHERE content_release_id = $1 ORDER BY display_order ASC, form_id ASC`,
-    [releaseId]
-  );
-  const scenariosRes = await client.query<{
-    scenario_id: string;
-    form_id: string;
-    archetype: MockScenarioDocument['archetype'];
-    title: string;
-    body_markdown: string;
-    artifacts_json: MockScenarioDocument['artifacts'];
-    display_order: number;
-  }>(
-    `SELECT scenario_id, form_id, archetype, title, body_markdown, artifacts_json, display_order
-       FROM scenarios WHERE content_release_id = $1 ORDER BY display_order ASC, scenario_id ASC`,
-    [releaseId]
-  );
-  const formItemsRes = await client.query<{
-    form_id: string;
-    scenario_id: string | null;
-    item_id: string;
-    display_order: number;
-  }>(
-    `SELECT form_id, scenario_id, item_id, display_order FROM form_items WHERE content_release_id = $1 ORDER BY display_order ASC`,
-    [releaseId]
-  );
-  const itemsRes = await client.query<{
-    item_id: string;
-    content_version: number;
-    content_sha256: string;
-    item_kind: 'topic_test' | 'mock_exam';
-    slot_id: string | null;
-    supersedes_item_id: string | null;
-    supersedes_reason: 'equivalent_refresh' | 'objective_changed' | 'invalid_key' | null;
-    supersedes_confirmed_by: string | null;
-    supersedes_confirmed_at: Date | null;
-    primary_task_statement_id: string;
-    secondary_task_statement_ids: string[];
-    difficulty: TopicTestItemDocument['difficulty'];
-    stem_markdown: string;
-    source_refs_json: SourceRefInput[];
-    status: 'active' | 'retired';
-  }>(`SELECT * FROM items WHERE content_release_id = $1`, [releaseId]);
-  const optionsRes = await client.query<{
-    item_id: string;
-    option_id: string;
-    text_markdown: string;
-    distractor_flaw_type: TopicTestItemDocument['options'][number]['distractor_flaw_type'];
-    display_order: number;
-  }>(
-    `SELECT item_id, option_id, text_markdown, distractor_flaw_type, display_order
-       FROM item_options WHERE content_release_id = $1 ORDER BY display_order ASC`,
-    [releaseId]
-  );
-  const keysRes = await client.query<{
-    item_id: string;
-    correct_option_id: string;
-    per_option_rationales_json: Record<string, string>;
-    explanation_summary: string;
-    grading_source_refs_json: SourceRefInput[];
-  }>(`SELECT * FROM item_keys WHERE content_release_id = $1`, [releaseId]);
-  const approvalsRes = await client.query<{
-    target_type: ContentApprovalDocument['target_type'];
-    target_id: string;
-    content_sha256: string;
-    approved_by: string;
-    approved_at: Date;
-    adjudications_json: AdjudicationRecordDocument[];
-  }>(`SELECT * FROM content_approvals WHERE content_release_id = $1`, [releaseId]);
+
+  const bundle = bundleRes.rows[0];
+  const domainsRows = bundle.exam_domains ?? [];
+  const tsRows = bundle.task_statements ?? [];
+  const topicsRows = bundle.topics ?? [];
+  const topicTsRows = bundle.topic_task_statements ?? [];
+  const lessonsRows = bundle.lessons ?? [];
+  const assetsRows = bundle.lesson_assets ?? [];
+  const sourceRefsRows = bundle.source_refs ?? [];
+  const formsRows = bundle.assessment_forms ?? [];
+  const scenariosRows = bundle.scenarios ?? [];
+  const formItemsRows = bundle.form_items ?? [];
+  const itemsRows = bundle.items ?? [];
+  const optionsRows = bundle.item_options ?? [];
+  const keysRows = bundle.item_keys ?? [];
+  const approvalsRows = bundle.content_approvals ?? [];
 
   const tsByTopic = new Map<string, string[]>();
-  for (const row of topicTsRes.rows) {
+  for (const row of topicTsRows) {
     const list = tsByTopic.get(row.topic_id) ?? [];
     list.push(row.task_statement_id);
     tsByTopic.set(row.topic_id, list);
@@ -1459,23 +1825,26 @@ export async function loadPersistedReleaseForGates(
 
   const syllabus: SyllabusDocument = {
     syllabus_scope: syllabusScope,
-    course_id: courseRow.course_id,
-    title: courseRow.title,
-    exam_code: courseRow.exam_code,
-    exam_guide_version: courseRow.exam_guide_version,
-    summary: courseRow.summary,
-    exam_domains: domainsRes.rows,
-    task_statements: tsRes.rows,
-    topics: topicsRes.rows.map((t) => ({
+    course_id: headerRow.course_id,
+    title: headerRow.course_title ?? '',
+    exam_code: headerRow.exam_code ?? '',
+    exam_guide_version: headerRow.exam_guide_version ?? '',
+    summary: headerRow.course_summary ?? '',
+    exam_domains: domainsRows,
+    task_statements: tsRows,
+    topics: topicsRows.map((t) => ({
       ...t,
+      ...(typeof topicLearnerTitles[t.topic_id] === 'string' && topicLearnerTitles[t.topic_id]
+        ? { learner_title: topicLearnerTitles[t.topic_id] }
+        : {}),
       task_statement_ids: tsByTopic.get(t.topic_id) ?? [],
     })),
-    out_of_scope_rules: courseRow.out_of_scope_rules_json ?? [],
+    out_of_scope_rules: headerRow.out_of_scope_rules_json ?? [],
   };
 
   // Group assets by lesson & recompute exact bundle SHA-256
   const assetsByLesson = new Map<string, LoadedLessonBundle['assets']>();
-  for (const row of assetsRes.rows) {
+  for (const row of assetsRows) {
     const list = assetsByLesson.get(row.lesson_id) ?? [];
     list.push({
       asset: row.asset_json,
@@ -1485,12 +1854,17 @@ export async function loadPersistedReleaseForGates(
     assetsByLesson.set(row.lesson_id, list);
   }
 
-  const qaMeta = (relRow.manifest_json?.qa_metadata ?? {}) as {
+  const rawQaMeta = headerRow.manifest_json?.qa_metadata;
+  const qaMeta = (
+    rawQaMeta && typeof rawQaMeta === 'object' && !Array.isArray(rawQaMeta) ? rawQaMeta : {}
+  ) as {
+    canonical_manifest_check_v1?: boolean;
     blind_solve_reviews?: BlindSolveRecordDocument[];
     sample_fingerprints_checked?: number;
     sample_fingerprints_digest_sha256?: string;
     sample_fingerprints_bound_manifest_hash?: string;
     sample_fingerprints_binding_sha256?: string;
+    approval_approved_at_raw?: Record<string, string>;
     approval_blind_solve?: Record<
       string,
       {
@@ -1525,7 +1899,7 @@ export async function loadPersistedReleaseForGates(
         : null,
   };
 
-  const lessons: LoadedLessonBundle[] = lessonsRes.rows.map((row) => {
+  const lessons: LoadedLessonBundle[] = lessonsRows.map((row) => {
     const lessonAssets = assetsByLesson.get(row.lesson_id) ?? [];
     // Note: keep stored row.content_sha256 so Gate 2 detects any mismatch between stored hash, recomputed hash, and approval hash!
     return {
@@ -1537,72 +1911,178 @@ export async function loadPersistedReleaseForGates(
   });
 
   // Group options, keys, and source_refs
-  const optionsByItem = new Map<string, TopicTestItemDocument['options']>();
-  for (const opt of optionsRes.rows) {
-    const list = optionsByItem.get(opt.item_id) ?? [];
-    list.push({
-      option_id: opt.option_id,
-      text_markdown: opt.text_markdown,
-      distractor_flaw_type: opt.distractor_flaw_type,
-    });
-    optionsByItem.set(opt.item_id, list);
+  const rawOptionsByItem = new Map<string, ChildBundleRow['item_options']>();
+  for (const opt of optionsRows) {
+    const list = rawOptionsByItem.get(opt.item_id) ?? [];
+    list.push(opt);
+    rawOptionsByItem.set(opt.item_id, list);
   }
 
-  const keyByItem = new Map(keysRes.rows.map((k) => [k.item_id, k]));
-  const itemRowById = new Map(itemsRes.rows.map((i) => [i.item_id, i]));
-  const itemHashes = new Map(itemsRes.rows.map((i) => [i.item_id, i.content_sha256]));
+  const keyByItem = new Map(keysRows.map((k) => [k.item_id, k]));
+  const itemRowById = new Map(itemsRows.map((i) => [i.item_id, i]));
+  const itemHashes = new Map(itemsRows.map((i) => [i.item_id, i.content_sha256]));
   const missingItemKeys: string[] = [];
+  const legacyPre0016ItemHashCandidates = new Map<string, Set<string>>();
+  const legacyPre0016SupersededWithoutNotesItemIds = new Set<string>();
 
   const buildItemDoc = (itemId: string): TopicTestItemDocument | MockExamItemDocument => {
     const row = itemRowById.get(itemId)!;
     const keyRow = keyByItem.get(itemId);
-    const opts = optionsByItem.get(itemId) ?? [];
+    const rawOpts = rawOptionsByItem.get(itemId) ?? [];
+    const fidelity = row.hash_fidelity_json ?? null;
+
     if (!keyRow) {
       missingItemKeys.push(itemId);
     }
+
     const boundaryNote = qaMeta.section_17_boundary_notes?.items?.[itemId];
-    return {
-      item_id: row.item_id,
-      content_version: row.content_version,
-      ...(row.supersedes_item_id && row.supersedes_reason
-        ? {
-            supersedes: {
-              item_id: row.supersedes_item_id,
-              reason: row.supersedes_reason,
-              ...(row.supersedes_confirmed_by ? { confirmed_by: row.supersedes_confirmed_by } : {}),
-              ...(row.supersedes_confirmed_at
-                ? { confirmed_at: row.supersedes_confirmed_at.toISOString() }
-                : {}),
-            },
+    const answerKey = keyRow
+      ? {
+          correct_option_id: keyRow.correct_option_id,
+          per_option_rationales: keyRow.per_option_rationales_json,
+          explanation_summary: keyRow.explanation_summary,
+          grading_source_refs: keyRow.grading_source_refs_json,
+        }
+      : {
+          correct_option_id: rawOpts[0]?.option_id ?? 'opt_missingkey',
+          per_option_rationales: {},
+          explanation_summary: 'Missing server-only item_keys record.',
+          grading_source_refs: [],
+        };
+
+    const assembleItemDoc = (opts: {
+      slotIdMode: 'value' | 'null' | 'omitted';
+      omitFlawOptionIds: ReadonlySet<string>;
+      supersedesConfirmedAt: string | undefined;
+    }): TopicTestItemDocument | MockExamItemDocument =>
+      ({
+        item_id: row.item_id,
+        content_version: row.content_version,
+        ...(row.supersedes_item_id && row.supersedes_reason
+          ? {
+              supersedes: {
+                item_id: row.supersedes_item_id,
+                reason: row.supersedes_reason,
+                ...(row.supersedes_confirmed_by
+                  ? { confirmed_by: row.supersedes_confirmed_by }
+                  : {}),
+                ...(opts.supersedesConfirmedAt
+                  ? { confirmed_at: opts.supersedesConfirmedAt }
+                  : {}),
+                ...(row.supersedes_notes !== null && row.supersedes_notes !== undefined
+                  ? { notes: row.supersedes_notes }
+                  : {}),
+              },
+            }
+          : {}),
+        primary_task_statement_id: row.primary_task_statement_id,
+        secondary_task_statement_ids: row.secondary_task_statement_ids ?? [],
+        difficulty: row.difficulty,
+        stem_markdown: row.stem_markdown,
+        source_refs: row.source_refs_json ?? [],
+        status: row.status,
+        ...(boundaryNote ? { section_17_boundary_note: boundaryNote } : {}),
+        ...(opts.slotIdMode === 'value'
+          ? { slot_id: row.slot_id }
+          : opts.slotIdMode === 'null'
+            ? { slot_id: null }
+            : {}),
+        options: rawOpts.map((opt) => ({
+          option_id: opt.option_id,
+          text_markdown: opt.text_markdown,
+          ...(opt.distractor_flaw_type !== null && opt.distractor_flaw_type !== undefined
+            ? { distractor_flaw_type: opt.distractor_flaw_type }
+            : opts.omitFlawOptionIds.has(opt.option_id)
+              ? {}
+              : { distractor_flaw_type: null }),
+        })),
+        answer_key: answerKey,
+      }) as TopicTestItemDocument | MockExamItemDocument;
+
+    // Post-0016 rows (`hash_fidelity_json !== null`): exact single canonical reconstruction & strict single-hash verification
+    if (fidelity !== null) {
+      const omittedFlawSet = new Set(fidelity.omitted_flaw_option_ids ?? []);
+      const supersedesConfirmedAt =
+        row.supersedes_confirmed_at !== null && row.supersedes_confirmed_at !== undefined
+          ? resolveRawOrNormalizedIso(
+              row.supersedes_confirmed_at,
+              fidelity.supersedes_confirmed_at_raw
+            )
+          : undefined;
+      return assembleItemDoc({
+        slotIdMode:
+          row.slot_id !== null && row.slot_id !== undefined
+            ? 'value'
+            : fidelity.slot_id_explicit_null === true
+              ? 'null'
+              : 'omitted',
+        omitFlawOptionIds: omittedFlawSet,
+        supersedesConfirmedAt,
+      });
+    }
+
+    // Legacy pre-0016 rows (`hash_fidelity_json === null`): enumerate ONLY the narrow pre-0016
+    // lossless representation variants so existing Production releases pass Gate 2 without
+    // weakening live DB tamper detection on stem, options, distractor flaws, keys, or explanations.
+    const slotModes: Array<'value' | 'null' | 'omitted'> =
+      row.slot_id !== null && row.slot_id !== undefined ? ['value'] : ['omitted', 'null'];
+
+    const correctOptWithNullFlaw = keyRow
+      ? rawOpts.find(
+          (o) =>
+            o.option_id === keyRow.correct_option_id &&
+            (o.distractor_flaw_type === null || o.distractor_flaw_type === undefined)
+        )
+      : undefined;
+    const flawOptionSets: Array<ReadonlySet<string>> = correctOptWithNullFlaw
+      ? [new Set<string>(), new Set<string>([correctOptWithNullFlaw.option_id])]
+      : [new Set<string>()];
+
+    let confirmedAtVariants: Array<string | undefined> = [undefined];
+    if (
+      row.supersedes_item_id &&
+      row.supersedes_reason &&
+      row.supersedes_confirmed_at !== null &&
+      row.supersedes_confirmed_at !== undefined
+    ) {
+      const iso = normalizeTimestamptzDate(row.supersedes_confirmed_at).toISOString();
+      confirmedAtVariants = iso.endsWith('.000Z') ? [iso, `${iso.slice(0, -5)}Z`] : [iso];
+    }
+
+    if (row.supersedes_item_id && row.supersedes_reason && row.supersedes_notes === null) {
+      legacyPre0016SupersededWithoutNotesItemIds.add(itemId);
+    }
+
+    const candidateHashes = new Set<string>();
+    let matchedDoc: TopicTestItemDocument | MockExamItemDocument | null = null;
+    let defaultDoc: TopicTestItemDocument | MockExamItemDocument | null = null;
+
+    for (const slotIdMode of slotModes) {
+      for (const omitFlawOptionIds of flawOptionSets) {
+        for (const supersedesConfirmedAt of confirmedAtVariants) {
+          const candidateDoc = assembleItemDoc({
+            slotIdMode,
+            omitFlawOptionIds,
+            supersedesConfirmedAt,
+          });
+          const candidateHash = computeItemContentSha256(candidateDoc as Record<string, unknown>);
+          candidateHashes.add(candidateHash);
+          if (!defaultDoc) {
+            defaultDoc = candidateDoc;
           }
-        : {}),
-      primary_task_statement_id: row.primary_task_statement_id,
-      secondary_task_statement_ids: row.secondary_task_statement_ids ?? [],
-      difficulty: row.difficulty,
-      stem_markdown: row.stem_markdown,
-      source_refs: row.source_refs_json ?? [],
-      status: row.status,
-      ...(boundaryNote ? { section_17_boundary_note: boundaryNote } : {}),
-      slot_id: row.slot_id ?? undefined,
-      options: opts,
-      answer_key: keyRow
-        ? {
-            correct_option_id: keyRow.correct_option_id,
-            per_option_rationales: keyRow.per_option_rationales_json,
-            explanation_summary: keyRow.explanation_summary,
-            grading_source_refs: keyRow.grading_source_refs_json,
+          if (!matchedDoc && candidateHash === row.content_sha256) {
+            matchedDoc = candidateDoc;
           }
-        : {
-            correct_option_id: opts[0]?.option_id ?? 'opt_missingkey',
-            per_option_rationales: {},
-            explanation_summary: 'Missing server-only item_keys record.',
-            grading_source_refs: [],
-          },
-    } as TopicTestItemDocument | MockExamItemDocument;
+        }
+      }
+    }
+
+    legacyPre0016ItemHashCandidates.set(itemId, candidateHashes);
+    return matchedDoc ?? defaultDoc!;
   };
 
   const scenarioRefsById = new Map<string, SourceRefInput[]>();
-  for (const r of sourceRefsRes.rows) {
+  for (const r of sourceRefsRows) {
     if (r.owner_type === 'scenario') {
       const list = scenarioRefsById.get(r.owner_id) ?? [];
       list.push({
@@ -1614,15 +2094,15 @@ export async function loadPersistedReleaseForGates(
     }
   }
 
-  const formItemsByForm = new Map<string, typeof formItemsRes.rows>();
-  for (const fi of formItemsRes.rows) {
+  const formItemsByForm = new Map<string, ChildBundleRow['form_items']>();
+  for (const fi of formItemsRows) {
     const list = formItemsByForm.get(fi.form_id) ?? [];
     list.push(fi);
     formItemsByForm.set(fi.form_id, list);
   }
 
-  const scenariosByForm = new Map<string, typeof scenariosRes.rows>();
-  for (const s of scenariosRes.rows) {
+  const scenariosByForm = new Map<string, ChildBundleRow['scenarios']>();
+  for (const s of scenariosRows) {
     const list = scenariosByForm.get(s.form_id) ?? [];
     list.push(s);
     scenariosByForm.set(s.form_id, list);
@@ -1632,7 +2112,7 @@ export async function loadPersistedReleaseForGates(
   const mockExams: ResolvedMockExamDocument[] = [];
   const scenarioHashes = new Map<string, string>();
 
-  for (const form of formsRes.rows) {
+  for (const form of formsRows) {
     const fis = formItemsByForm.get(form.form_id) ?? [];
     if (form.form_kind === 'topic_test' && form.topic_id) {
       topicTests.push({
@@ -1683,7 +2163,7 @@ export async function loadPersistedReleaseForGates(
     }
   }
 
-  const approvals: ContentApprovalDocument[] = approvalsRes.rows.map((a) => {
+  const approvals: ContentApprovalDocument[] = approvalsRows.map((a) => {
     const key = `${a.target_type}:${a.target_id}`;
     const blindMeta = qaMeta.approval_blind_solve?.[key];
     return {
@@ -1691,7 +2171,7 @@ export async function loadPersistedReleaseForGates(
       target_id: a.target_id,
       content_sha256: a.content_sha256,
       approved_by: a.approved_by,
-      approved_at: a.approved_at.toISOString(),
+      approved_at: resolveRawOrNormalizedIso(a.approved_at, qaMeta.approval_approved_at_raw?.[key]),
       ...(blindMeta?.blind_solve_status ? { blind_solve_status: blindMeta.blind_solve_status } : {}),
       ...(blindMeta?.blind_solver ? { blind_solver: blindMeta.blind_solver } : {}),
       ...(blindMeta?.blind_solved_at ? { blind_solved_at: blindMeta.blind_solved_at } : {}),
@@ -1702,58 +2182,91 @@ export async function loadPersistedReleaseForGates(
     };
   });
 
+  const blindSolveReviews = qaMeta.blind_solve_reviews ?? [];
+
+  // Recompute canonical release manifest_hash from live DB rows (using live recomputed Lesson bundle hashes)
+  const recomputedManifestHash = computeReleaseManifestHash({
+    version_label: headerRow.version_label,
+    syllabus,
+    lessons: lessons.map((l) => ({
+      lesson_id: l.lesson.lesson_id,
+      content_sha256: computeLessonBundleSha256(
+        l.lesson as Record<string, unknown>,
+        l.assets.map((a) => a.asset)
+      ),
+      lesson: l.lesson,
+      assets: l.assets.map((a) => ({
+        asset_id: a.asset.asset_id,
+        content_sha256: a.contentSha256,
+        asset: a.asset,
+      })),
+    })),
+    topic_tests: topicTests.map((tt) => ({ form_id: tt.form_id, data: tt })),
+    mock_exams: mockExams.map((me) => ({ form_id: me.form_id, data: me })),
+    approvals: approvals.map((a) => ({
+      target_type: a.target_type,
+      target_id: a.target_id,
+      data: a,
+    })),
+    blind_solve_reviews: blindSolveReviews,
+  });
+
+  const hasCanonicalManifestFidelity =
+    qaMeta.canonical_manifest_check_v1 === true ||
+    qaMeta.approval_approved_at_raw !== undefined ||
+    itemsRows.some((i) => i.hash_fidelity_json !== null);
+
+  let manifestHashMismatch: { stored: string; recomputed: string } | null = null;
+  if (!headerRow.manifest_hash || !/^[a-f0-9]{64}$/.test(headerRow.manifest_hash)) {
+    manifestHashMismatch = {
+      stored: headerRow.manifest_hash ?? '',
+      recomputed: recomputedManifestHash,
+    };
+  } else if (hasCanonicalManifestFidelity && recomputedManifestHash !== headerRow.manifest_hash) {
+    manifestHashMismatch = {
+      stored: headerRow.manifest_hash,
+      recomputed: recomputedManifestHash,
+    };
+  }
+
   const loaded: LoadedContentRelease = {
     manifest: {
       schema_version: 1,
-      version_label: relRow.version_label,
-      pinecone_namespace: String(relRow.manifest_json?.pinecone_namespace ?? ''),
-      syllabus: String(relRow.manifest_json?.syllabus ?? 'syllabus.yaml'),
-      lessons: Array.isArray(relRow.manifest_json?.lessons)
-        ? (relRow.manifest_json.lessons as string[])
+      version_label: headerRow.version_label,
+      pinecone_namespace: String(headerRow.manifest_json?.pinecone_namespace ?? ''),
+      syllabus: String(headerRow.manifest_json?.syllabus ?? 'syllabus.yaml'),
+      lessons: Array.isArray(headerRow.manifest_json?.lessons)
+        ? (headerRow.manifest_json.lessons as string[])
         : [],
-      widget_assets: Array.isArray(relRow.manifest_json?.widget_assets)
-        ? (relRow.manifest_json.widget_assets as string[])
+      widget_assets: Array.isArray(headerRow.manifest_json?.widget_assets)
+        ? (headerRow.manifest_json.widget_assets as string[])
         : [],
-      topic_tests: Array.isArray(relRow.manifest_json?.topic_tests)
-        ? (relRow.manifest_json.topic_tests as string[])
+      topic_tests: Array.isArray(headerRow.manifest_json?.topic_tests)
+        ? (headerRow.manifest_json.topic_tests as string[])
         : [],
-      mock_exams: Array.isArray(relRow.manifest_json?.mock_exams)
-        ? (relRow.manifest_json.mock_exams as string[])
+      mock_exams: Array.isArray(headerRow.manifest_json?.mock_exams)
+        ? (headerRow.manifest_json.mock_exams as string[])
         : [],
-      approvals: String(relRow.manifest_json?.approvals ?? 'approvals.yaml'),
+      approvals: String(headerRow.manifest_json?.approvals ?? 'approvals.yaml'),
     },
-    manifestHash:
-      relRow.manifest_hash ||
-      computeReleaseManifestHash({
-        version_label: relRow.version_label,
-        syllabus,
-        lessons: lessons.map((l) => ({
-          lesson_id: l.lesson.lesson_id,
-          content_sha256: l.contentSha256,
-          lesson: l.lesson,
-          assets: l.assets.map((a) => ({
-            asset_id: a.asset.asset_id,
-            content_sha256: a.contentSha256,
-            asset: a.asset,
-          })),
-        })),
-        topic_tests: topicTests.map((tt) => ({ form_id: tt.form_id, data: tt })),
-        mock_exams: mockExams.map((me) => ({ form_id: me.form_id, data: me })),
-        approvals: approvals.map((a) => ({
-          target_type: a.target_type,
-          target_id: a.target_id,
-          data: a,
-        })),
-      }),
+    manifestHash: headerRow.manifest_hash || recomputedManifestHash,
     syllabus,
     lessons,
     topicTests,
     mockExams,
     approvals,
-    blindSolveReviews: qaMeta.blind_solve_reviews ?? [],
+    blindSolveReviews,
     itemHashes,
     scenarioHashes,
   };
 
-  return { loaded, syllabusScope, missingItemKeys, persistedSampleFingerprints };
+  return {
+    loaded,
+    syllabusScope,
+    missingItemKeys,
+    persistedSampleFingerprints,
+    manifestHashMismatch,
+    legacyPre0016ItemHashCandidates,
+    legacyPre0016SupersededWithoutNotesItemIds,
+  };
 }

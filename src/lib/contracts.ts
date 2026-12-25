@@ -210,6 +210,7 @@ export interface TurnSummaryDTO {
   cachedTokens: number | null;
   resolvedNamespace: string | null;
   submissionId: string | null;
+  showAnotherWay?: boolean;
   leaseExpiresAt: string;
   createdAt: string;
   updatedAt: string;
@@ -231,6 +232,7 @@ export interface DataTurnStatusPayload {
   stepCount: number;
   ttftMs?: number | null;
   durationMs?: number | null;
+  guestTutorMessagesUsed?: number;
 }
 
 export interface CompactionSummary {
@@ -268,6 +270,7 @@ export interface PersistedSurfaceDTO {
   isActiveStageTab?: boolean;
   displayOrder?: number;
   assetId?: string | null;
+  authoredContentSha256?: string | null;
   beatIndex?: number | null;
   beatId?: string | null;
   state?: Record<string, unknown>;
@@ -430,8 +433,9 @@ export interface SessionStateResponse {
   messages: UIMessage[];
   surfaces: PersistedSurfaceDTO[];
   citations: CitationRecord[];
-  telemetry: TelemetryEntry[];
+  telemetry?: TelemetryEntry[];
   preloadPineconeMs?: number;
+  preloadPending?: boolean;
   region: string;
   /** Production pinned-release Lesson fields (populated for tutor_sessions rows) */
   pinnedContentReleaseId?: string;
@@ -493,6 +497,7 @@ export interface RpcResponse {
 export interface SurfaceStatePatchRequest {
   sessionId: string;
   expectedRevision: number;
+  expectedAuthoredContentSha256?: string | null;
   patch?: Record<string, unknown>;
   draftPatch?: Record<string, unknown>;
   baseState?: Record<string, unknown>;

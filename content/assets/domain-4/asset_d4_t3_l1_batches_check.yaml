@@ -11,7 +11,7 @@ source_refs:
     ref_value: "platform/batch-processing"
     scope_constraint: standard
 tutor_notes: >
-  Verify that the learner understands both the 24-hour asynchronous SLA boundary and
+  Verify that the learner understands both the 24-hour asynchronous processing window and
   selective resubmission of failed custom_id rows.
 prompt_markdown: >
   An overnight compliance sweep submits 12,000 policy documents through the Message Batches
@@ -20,16 +20,12 @@ prompt_markdown: >
 options:
   - option_id: opt_7zzwjgph
     label: "Persist all 11,840 `succeeded` rows keyed by `custom_id`, diagnose the 160 failed rows, and submit a follow-up batch containing only those 160 `custom_id`s"
-    detail: "Preserves completed work and isolates recovery strictly to failed records."
   - option_id: opt_ymkcqxyf
     label: "Discard the partial results and resubmit all 12,000 documents as a fresh batch so output line ordering matches input order"
-    detail: "Wastes completed work and wrongly assumes batches preserve line order."
   - option_id: opt_g4syzcd2
     label: "Match the first 11,840 input documents positionally to the succeeded JSONL lines and drop the trailing 160 inputs"
-    detail: "Corrupts record mapping because batch JSONL lines are unordered."
   - option_id: opt_zjb9xg8j
     label: "Enable `atomic_rollback: true` on the batch request so the API automatically retries errored items synchronously"
-    detail: "Relies on an invented Message Batches API parameter."
 server_only:
   correct_option_ids:
     - opt_7zzwjgph

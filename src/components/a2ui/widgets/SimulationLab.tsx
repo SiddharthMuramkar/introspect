@@ -62,7 +62,12 @@ function extractSimulationDraft(
       ? rawAction
       : DEFAULT_SIMULATION_DRAFT.preToolUseAction;
 
-  const rawHandoff = isRecord(merged.handoffFields) ? merged.handoffFields : {};
+  const rawHandoff: Record<string, unknown> = {
+    ...(isRecord(simState?.handoffFields) ? simState.handoffFields : {}),
+    ...(isRecord(nestedDraft.handoffFields) ? nestedDraft.handoffFields : {}),
+    ...(isRecord(overlay?.handoffFields) ? overlay.handoffFields : {}),
+    ...(isRecord(overlayConfig.handoffFields) ? overlayConfig.handoffFields : {}),
+  };
 
   const notes =
     typeof overlay?.notes === 'string'
@@ -345,20 +350,28 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
 
   const eventGroupName = useId();
 
-  const applyDraftUpdate = (patch: Partial<SimulationConfigDraft>) => {
+  type SimulationDraftPatch = Omit<Partial<SimulationConfigDraft>, 'handoffFields'> & {
+    handoffFields?: Partial<SimulationConfigDraft['handoffFields']>;
+  };
+
+  const applyDraftUpdate = (patch: SimulationDraftPatch) => {
     const nextDraft: SimulationConfigDraft = {
       ...draft,
       ...patch,
-      handoffFields: patch.handoffFields ? patch.handoffFields : draft.handoffFields,
+      handoffFields: patch.handoffFields
+        ? { ...draft.handoffFields, ...patch.handoffFields }
+        : draft.handoffFields,
     };
 
     const dataModel = context.dataContext.dataModel;
     if (hasConfigControls) {
       dataModel.set(`${statePath}/config`, nextDraft);
-      dataModel.set(`${statePath}/notes`, nextDraft.learnerNotes);
+      if (patch.learnerNotes !== undefined) {
+        dataModel.set(`${statePath}/notes`, nextDraft.learnerNotes);
+      }
       callbacks.onDraftChange(surfaceId, {
-        config: nextDraft as unknown as Record<string, unknown>,
-        notes: nextDraft.learnerNotes,
+        config: patch as Record<string, unknown>,
+        ...(patch.learnerNotes !== undefined ? { notes: patch.learnerNotes } : {}),
       });
     } else if (patch.learnerNotes !== undefined) {
       dataModel.set(`${statePath}/notes`, patch.learnerNotes);
@@ -455,8 +468,8 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
 
       <TutorNote state={simState} />
 
-      {/* Declarative State Machine Controls */}
-      {machine && (
+      {/* Declarative State Machine Controls (hidden when hook_lifecycle config lab controls are active) */}
+      {machine && !hasConfigControls && (
         <section
           aria-label="Simulation controls"
           data-testid="simulation-machine-panel"
@@ -567,8 +580,8 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
         </section>
       )}
 
-      {/* Declarative Trace Timeline */}
-      {machine && machine.trace.length > 0 && (
+      {/* Declarative Trace Timeline (hidden when hook_lifecycle config lab renders Hook evaluation trace) */}
+      {machine && !hasConfigControls && machine.trace.length > 0 && (
         <section aria-label="Simulation trace timeline" className="space-y-2">
           <h4 className="text-ui font-medium text-ink">Trace timeline</h4>
           <ol
@@ -693,7 +706,6 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                         onChange={(e) =>
                           applyDraftUpdate({
                             handoffFields: {
-                              ...draft.handoffFields,
                               [key]: e.target.checked,
                             },
                           })
@@ -707,15 +719,37 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void handleRunHookConfig()}
-            disabled={isStepping}
-            data-testid="sim-run-config-button"
-            className={machine ? 'btn-secondary' : 'btn-primary'}
-          >
-            {isStepping ? 'Checking…' : 'Check rules'}
-          </button>
+          <div className="action-row pt-1">
+            <button
+              type="button"
+              onClick={() => void handleRunHookConfig()}
+              disabled={isStepping}
+              data-testid="sim-run-config-button"
+              className="btn-primary"
+            >
+              {isStepping ? 'Checking…' : 'Check rules'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleResetMachine()}
+              disabled={isStepping}
+              data-testid="sim-reset-button"
+              className="btn-quiet inline-flex items-center gap-1.5"
+            >
+              <RotateCcw aria-hidden="true" className="size-4" />
+              Reset
+            </button>
+          </div>
+
+          {runResult && (
+            <p
+              role="status"
+              data-testid="simulation-verdict"
+              className={`text-ui ${runResult.passed ? 'text-ok' : 'text-warn'}`}
+            >
+              {runResult.policyVerdict}
+            </p>
+          )}
 
           {runResult && (
             <ol className="panel divide-y divide-line" aria-label="Hook evaluation trace">

@@ -52,7 +52,7 @@ teaching_beats:
     title: "Selecting Valid Lifecycle Events & Narrow Tool Matchers"
     target_concept: >
       Registering official lifecycle event names (PreToolUse, PostToolUse, PostToolUseFailure,
-      Stop) with precise regex matchers (such as '^issue_account_credit$') instead of broad '.*'
+      Stop) with precise regex matchers (such as '^mcp__billing__issue_account_credit$') instead of broad '.*'
       wildcards that trigger unnecessary checks on benign read tools.
     exam_traps:
       - "Inventing event names like 'BeforeToolCall' or attaching a wildcard '.*' PreToolUse matcher"
@@ -64,10 +64,10 @@ teaching_beats:
       explain: |
         A **hook** is code or a shell command that runs automatically at a specific point in an agent's lifecycle, outside Claude's prompt. Use exact, case-sensitive event names—like `PreToolUse` (before a tool runs), `PostToolUse` (after it returns), `PostToolUseFailure`, or `Stop`.
 
-        Attach a narrow regex `matcher` like `^issue_account_credit$` so your credit-limit guard fires only on that tool and leaves read-only tools like `lookup_customer` alone.
+        MCP tools appear to hooks as `mcp__<server>__<tool>`. Attach a narrow regex `matcher` like `^mcp__billing__issue_account_credit$` so your credit-limit guard fires only on that tool and leaves read-only tools like `lookup_customer` alone.
 
         The common mistakes are inventing event names like `BeforeToolCall` (or wrong capitalization like `preToolUse`), which never fire, or using `".*"`, which runs checks on every harmless tool call.
-      try_it: "Click Check my work on .claude/settings.json below to inspect the errors. Then change BeforeToolCall to PreToolUse and change matcher \".*\" to \"^issue_account_credit$\"."
+      try_it: "Click Check my work on .claude/settings.json below to inspect the errors and warnings. Then change BeforeToolCall to PreToolUse and change matcher \".*\" to \"^mcp__billing__issue_account_credit$\"."
       opener: "Hit Check my work on .claude/settings.json first. Why does `BeforeToolCall` fail validation, and why is `matcher: \".*\"` too broad?"
       starters:
         - "Which hook event names are valid?"
@@ -120,13 +120,13 @@ teaching_beats:
 
         Keep the timing straight: `PreToolUse` runs **before** the tool to block or adjust calls; `PostToolUse` runs **after** to inspect or clean up outputs.
 
-        The common mistake is swapping them—trying to clean up outputs before the tool runs, or trying to block a $1,000 wire transfer after the money already left.
-      try_it: "Read the TypeScript hook registration below, spot what is wired backwards, and click Check answer."
-      opener: "Check which event wraps `submit_wire_transfer` in the code below. What happens to the money if the $1,000 check only runs in `PostToolUse`?"
+        The common mistake is swapping them—trying to clean up outputs before the tool runs, or trying to block a wire transfer over $1,000 after the money already left.
+      try_it: "Read the TypeScript hook registration below, pick the defect, and click Check answer."
+      opener: "Trace one `submit_wire_transfer` call through the code below. When does each hook run?"
       starters:
         - "Can PostToolUse undo a wire transfer?"
         - "What is updatedToolOutput used for?"
-        - "Why not wait until the Stop hook to clean up data?"
+        - "When does a Stop hook run?"
 
   - beat_id: beat_4_hook_config_audit
     title: "Validating Hook Configuration Deterministically"
@@ -142,10 +142,10 @@ teaching_beats:
     learner:
       title: "Finish and check your settings.json hooks"
       explain: |
-        In Claude Code, project hooks live in `.claude/settings.json` (user hooks live in `~/.claude/settings.json`, and `hooks/hooks.json` is only for bundled plugins). Before shipping hooks for a billing or support agent, verify every field: a valid event name, a focused matcher, and a complete handler such as `"type": "command"` with a real `"command"` script path (alongside other handler types like `prompt` and `agent`).
+        In Claude Code, project hooks live in `.claude/settings.json` (user hooks live in `~/.claude/settings.json`, and `hooks/hooks.json` is only for hooks bundled with a plugin). Before shipping hooks for a billing or support agent, verify every field: a valid event name, a focused matcher, and a complete handler such as `"type": "command"` with a real `"command"` script path (alongside other handler types like `prompt` and `agent`).
 
         The common mistake is shipping an empty placeholder like `"command": ""` under `PostToolUse` or broken JSON syntax, which leaves ledger cleanup disabled or stops hooks from loading.
-      try_it: "Set the empty PostToolUse command to node scripts/normalize-ledger-payload.mjs, click Check my work until 0 errors remain, then open Reference diff."
+      try_it: "Set the empty PostToolUse command to node scripts/normalize-ledger-payload.mjs, click Check my work until 0 errors remain, then open Reference diff. The reference also sets an optional 5-second timeout on each hook."
       opener: "Fill in the missing PostToolUse command in .claude/settings.json and click Check my work. Open Reference diff once you hit zero errors—how close is your config?"
       starters:
         - "When would I use a prompt hook instead of command?"

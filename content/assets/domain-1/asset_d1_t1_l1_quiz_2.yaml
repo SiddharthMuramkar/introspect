@@ -14,6 +14,9 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/handling-stop-reasons"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
 tutor_notes: >
   Every tool_use block in Claude's reply requires a matching tool_result block in the next user
   message, even when a tool fails or times out (using is_error: true).
@@ -46,4 +49,7 @@ server_only:
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
       scope_constraint: standard

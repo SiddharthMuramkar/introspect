@@ -75,8 +75,8 @@ teaching_beats:
         Suppose an agent investigates a disputed hotel charge across twenty lookups. Running compaction early keeps the active prompt focused instead of waiting until the API rejects an oversized request.
 
         The common mistake is simply dropping the oldest messages to make room. That blind cutoff erases turn-one rules, like a customer's refund cap, while keeping noisy recent logs.
-      try_it: "Click **Next** once to run **Append verbose tool outputs** and watch the prompt size (`promptTokens`) cross the limit (`budgetTokens`, `32768`)."
-      opener: "Click Next once in the lab on the left to push the session over budget. Why is blindly deleting the oldest messages a bad way to free space?"
+      try_it: "Click Next once to run Append verbose tool outputs and watch the prompt size (promptTokens) cross the limit (budgetTokens, 32768)."
+      opener: "Click Next once in the lab to push the session over budget. Why is blindly deleting the oldest messages a bad way to free space?"
       starters:
         - "When should compaction run?"
         - "Why not drop the oldest messages?"
@@ -86,9 +86,10 @@ teaching_beats:
     title: "Preserving Exact Facts, Amounts & Decisions Across Compaction"
     target_concept: >
       Free-form narrative summaries routinely round dollar amounts, paraphrase order IDs, or
-      omit edge-case constraints. Compaction prompts must maintain a structured case-facts
-      block recording exact identifiers, numeric thresholds, approved decisions, and open
-      questions verbatim.
+      omit edge-case constraints. Pair explicit compaction instructions with a persistent
+      case-facts block kept outside summarized history so exact identifiers, numeric
+      thresholds, approved decisions, and open questions survive repeated compactions
+      verbatim.
     exam_traps:
       - "Compacting older turns into vague prose like 'the customer asked about a large refund'"
       - "Dropping unresolved edge-case constraints when summarizing multi-turn negotiations"
@@ -100,11 +101,11 @@ teaching_beats:
       explain: |
         A casual recap works for a story, not for an order or policy check. If turn two mentions "Order 9042 had a $640 refund request, above the $500 approval limit," a loose summary like "the customer asked for a large refund" loses the exact figures Claude needs next.
 
-        Guide compaction with clear instructions — such as a dedicated **case facts** list — that copies exact IDs, dollar amounts, dates, rules, agreed decisions, and open questions word for word.
+        Give compaction clear instructions to copy exact IDs, dollar amounts, dates, rules, agreed decisions, and open questions word for word. Better yet, pin those transactional facts in a persistent **case facts** block kept outside the summarized history so repeated compactions cannot erode them.
 
-        The common mistake is letting a generic summary paraphrase figures and drop edge cases, which leads to wrong payouts later in the chat.
-      try_it: "Select **Inject fault: vague prose summary dropping exact dollar/ID values** (click **Reset** and advance once first if needed), click **Next**, and check `exactNumbersPreserved`."
-      opener: "Try the vague prose summary fault in the lab on the left. What exact details vanished when the summary got too casual?"
+        The common mistake is letting a generic summary paraphrase figures and drop edge cases, causing wrong payouts later.
+      try_it: "Select Inject fault: vague prose summary dropping exact dollar/ID values (click Reset and advance once first if needed), click Next, and check exactNumbersPreserved."
+      opener: "Try the vague prose summary fault in the lab. What exact details vanished when the summary got too casual?"
       starters:
         - "What belongs in a case facts list?"
         - "Can I guide how compaction summarizes?"
@@ -126,12 +127,12 @@ teaching_beats:
     learner:
       title: "Compact only the prompt, never your saved log"
       explain: |
-        Compaction changes only the active prompt sent to Claude on the next turn. Your full, unedited conversation stays untouched in your database for audits, disputes, and replay — a pattern called **prompt-only compaction**.
+        Compaction changes only the active prompt sent to Claude on the next turn. Your full, unedited conversation stays untouched in your database for audits, disputes, and replay.
 
         Also leave the unchanging start of the prompt (your system rules and tools) untouched when compacting, so prompt caching can still reuse it instead of starting cold. For example, a bank support app compacts a fifty-turn dispute prompt to stay quick while keeping every original message stored for compliance.
 
         The common mistake is overwriting saved records with the summary or stamping a live clock time at the top of the system prompt.
-      try_it: "Click **Reset**, advance once, and try **Inject fault: rewrite system prompt with live timestamp**. Then **Reset**, advance, and run **Compact prompt only (keep immutable prefix + exact figures)**, watching prefix reuse (`prefixCacheHit`) and database history (`savedHistoryIntact`)."
+      try_it: "Click Reset, advance once, and try Inject fault: rewrite system prompt with live timestamp. Then Reset, advance, and run Compact prompt only (keep immutable prefix + exact figures), watching prefix reuse (prefixCacheHit) and database history (savedHistoryIntact)."
       opener: "Compare the timestamp fault against the clean compaction path in the lab. Why should your database keep the full chat even after the prompt shrinks?"
       starters:
         - "Does compaction edit saved chat logs?"
@@ -160,7 +161,7 @@ teaching_beats:
 
         The common mistakes are cramming hours of search into one bloated chat or clearing the session before writing down what you found.
       try_it: "Read the 35-turn migration scenario below and choose how to keep the file paths and API contract rules intact."
-      opener: "Look at the migration question on the left. If you clear a cluttered session before editing code, how do you keep the four file paths and rules?"
+      opener: "Look at the migration question in this step. If you clear a cluttered session before editing code, how do you keep the four file paths and rules?"
       starters:
         - "What should go in a scratchpad file?"
         - "When should I clear instead of compact?"

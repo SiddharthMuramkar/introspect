@@ -15,6 +15,7 @@ export {
 } from './types';
 
 export {
+  buildItemLineageIndex,
   resolveEligibleItemIdsForSlot,
   type ItemLineageRecord,
   type ResolvedSlotCarryForward,
@@ -23,5 +24,9 @@ export {
 export {
   computeDomainMasteryBand,
   computeLearnerMastery,
+  computeLearnerMasteryWithContext,
   computeTopicMasteryBand,
+  loadReleaseMasteryContext,
+  type ReleaseMasteryContext,
+  type ReleaseMasterySlotContext,
 } from './engine';

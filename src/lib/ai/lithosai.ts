@@ -78,6 +78,10 @@ export interface TutorTurnRuntimeContext {
   hasPublicOutput: boolean;
   hasCommittedToolMutation: boolean;
   providerAttempted: boolean;
+  /** True ONLY after the current attempt (initial or retry) actually dispatched outbound fetch. */
+  currentAttemptDispatched: boolean;
+  /** True when the server's 120s application deadline fired (distinct from learner cancellation). */
+  deadlineExceeded: boolean;
   /**
    * Monotonic `performance.now()` timestamp recorded once immediately before the
    * first outbound provider HTTP dispatch so server overhead reflects actual
@@ -94,6 +98,11 @@ export interface TutorTurnRuntimeContext {
     errorClass: RetryErrorClass;
     httpStatus: number | null;
     retryAfterSeconds: number | null;
+  } | null;
+  /** Captures mid-stream transport/runtime errors after first public output for telemetry alerting. */
+  streamFailure: {
+    errorClass: string;
+    httpStatus: number | null;
   } | null;
   usage: {
     total: Required<AttemptTokenUsage> | null;
@@ -161,6 +170,8 @@ export function createTutorTurnRuntimeContext(params: {
     hasPublicOutput: false,
     hasCommittedToolMutation: false,
     providerAttempted: false,
+    currentAttemptDispatched: false,
+    deadlineExceeded: false,
     firstProviderDispatchPerfMs: null,
     retriesAttempted: 0,
     lastRetryBackoffMs: null,
@@ -168,6 +179,7 @@ export function createTutorTurnRuntimeContext(params: {
     lastTraceresponse: null,
     lastErrorClass: null,
     providerFailure: null,
+    streamFailure: null,
     usage: { total: null, responsesWithoutFinalUsage: 0, receivedSuccessfulResponse: false },
     reserveRetryBudget: params.reserveRetryBudget,
     sleep: params.sleep ?? testOverrides?.sleep,
@@ -327,6 +339,19 @@ function wrapSseResponseWithObserver(
           controller.enqueue(value);
         }
       } catch (err) {
+        if (ctx.deadlineExceeded) {
+          ctx.lastErrorClass = 'upstream_timeout';
+          ctx.streamFailure = { errorClass: 'upstream_timeout', httpStatus: 504 };
+        } else {
+          const cls = classifyPreOutputError(err);
+          if (cls.errorClass !== 'client_cancelled') {
+            ctx.lastErrorClass = cls.errorClass;
+            ctx.streamFailure = {
+              errorClass: cls.errorClass,
+              httpStatus: cls.httpStatus ?? ctx.lastHttpStatus,
+            };
+          }
+        }
         controller.error(err);
       }
     },
@@ -357,6 +382,10 @@ const openAiNestedErrorSchema = z.object({
   }),
 });
 
+const lithosGenericNestedErrorSchema = z.object({
+  error: z.record(z.string(), z.unknown()),
+});
+
 const lithosFlatDetailErrorSchema = z.object({
   detail: z.union([
     z.string(),
@@ -381,6 +410,7 @@ const lithosFlatStringErrorSchema = z.object({
 
 export const lithosErrorSchema = z.union([
   openAiNestedErrorSchema,
+  lithosGenericNestedErrorSchema,
   lithosFlatDetailErrorSchema,
   lithosFlatMessageErrorSchema,
   lithosFlatStringErrorSchema,
@@ -389,9 +419,22 @@ export const lithosErrorSchema = z.union([
 export type LithosErrorPayload = z.infer<typeof lithosErrorSchema>;
 
 function formatLithosError(data: LithosErrorPayload): string {
-  if ('error' in data && data.error && typeof data.error === 'object' && 'message' in data.error) {
-    const codePart = data.error.code ? ` (${data.error.code})` : '';
-    return `${data.error.message}${codePart}`;
+  if ('error' in data && data.error && typeof data.error === 'object' && !Array.isArray(data.error)) {
+    const errObj = data.error as Record<string, unknown>;
+    const codePart =
+      typeof errObj.code === 'string' || typeof errObj.code === 'number'
+        ? ` (${errObj.code})`
+        : '';
+    if (typeof errObj.message === 'string' && errObj.message.trim().length > 0) {
+      return `${errObj.message}${codePart}`;
+    }
+    if (typeof errObj.title === 'string' && errObj.title.trim().length > 0) {
+      return `${errObj.title}${codePart}`;
+    }
+    if (codePart) {
+      return `Upstream error${codePart}`;
+    }
+    return JSON.stringify(errObj);
   }
   if ('detail' in data && data.detail !== undefined) {
     return typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
@@ -457,6 +500,8 @@ export function createLithosChatModel(options?: {
     const executeRawFetch = async (): Promise<Response> => {
       const t0 = performance.now();
       if (ctx) {
+        ctx.currentAttemptDispatched = true;
+        ctx.lastHttpStatus = null;
         ctx.firstProviderDispatchPerfMs ??= t0;
         ctx.usage.responsesWithoutFinalUsage += 1;
       }
@@ -509,7 +554,21 @@ export function createLithosChatModel(options?: {
                 response,
               });
             }
-            // Non-retryable 4xx (validation/auth): return directly without retrying
+            // Non-retryable 4xx (validation/auth/WAF): classify and record pre-output failure
+            // so `/api/tutor` degrades cleanly (503) and logs telemetry instead of 'stopped'.
+            const nonRetryableClass = classifyPreOutputError({ status: response.status });
+            ctx.lastErrorClass = nonRetryableClass.errorClass;
+            ctx.streamFailure = {
+              errorClass: nonRetryableClass.errorClass,
+              httpStatus: response.status,
+            };
+            if (!ctx.hasPublicOutput) {
+              ctx.providerFailure = {
+                errorClass: nonRetryableClass.errorClass,
+                httpStatus: response.status,
+                retryAfterSeconds: null,
+              };
+            }
             return response;
           }
 
@@ -549,6 +608,8 @@ export function createLithosChatModel(options?: {
             responsesWithoutFinalUsage: 0,
             receivedSuccessfulResponse: false,
           };
+          ctx.currentAttemptDispatched = false;
+          ctx.lastHttpStatus = null;
           ctx.retriesAttempted += 1;
           ctx.lastRetryBackoffMs = info.backoffMs;
           ctx.lastErrorClass = info.errorClass;
@@ -560,19 +621,37 @@ export function createLithosChatModel(options?: {
       }
       return retryResult.value;
     } catch (err) {
-      const classification = classifyPreOutputError(err, {
-        abortSignal: init?.signal ?? undefined,
-      });
-      ctx.lastErrorClass = classification.errorClass;
-      if (!ctx.hasPublicOutput && classification.errorClass !== 'client_cancelled') {
-        ctx.providerFailure = {
-          errorClass: classification.errorClass,
-          httpStatus: classification.httpStatus ?? ctx.lastHttpStatus,
-          retryAfterSeconds:
-            classification.retryAfterMs !== null
-              ? Math.max(1, Math.ceil(classification.retryAfterMs / 1000))
-              : null,
-        };
+      if (ctx.deadlineExceeded) {
+        ctx.lastErrorClass = 'upstream_timeout';
+        ctx.streamFailure = { errorClass: 'upstream_timeout', httpStatus: 504 };
+        if (!ctx.hasPublicOutput) {
+          ctx.providerFailure = {
+            errorClass: 'upstream_timeout',
+            httpStatus: 504,
+            retryAfterSeconds: 15,
+          };
+        }
+      } else {
+        const classification = classifyPreOutputError(err, {
+          abortSignal: init?.signal ?? undefined,
+        });
+        ctx.lastErrorClass = classification.errorClass;
+        if (classification.errorClass !== 'client_cancelled') {
+          ctx.streamFailure = {
+            errorClass: classification.errorClass,
+            httpStatus: classification.httpStatus ?? ctx.lastHttpStatus,
+          };
+          if (!ctx.hasPublicOutput) {
+            ctx.providerFailure = {
+              errorClass: classification.errorClass,
+              httpStatus: classification.httpStatus ?? ctx.lastHttpStatus,
+              retryAfterSeconds:
+                classification.retryAfterMs !== null
+                  ? Math.max(1, Math.ceil(classification.retryAfterMs / 1000))
+                  : null,
+            };
+          }
+        }
       }
       if (err instanceof RetryableHttpResponseError && err.response) {
         return err.response;

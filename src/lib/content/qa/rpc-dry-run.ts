@@ -22,6 +22,7 @@ import { SIMULATION_ARCHETYPE_TABLES } from '@/lib/a2ui/simulations';
 import type { ProductionSurfaceRowInternal } from '@/lib/a2ui/surface-store';
 import { assertNoSecretFields, stripConceptCheckSecrets } from '@/lib/content/projections';
 import type { WidgetAssetDocument } from '@/lib/content/schemas';
+import { extractInitialSimulationVariables } from '@/lib/lesson/step-widgets';
 
 export interface WidgetQaDryRunResult {
   ok: boolean;
@@ -93,6 +94,7 @@ function dryRunConfigInspector(
     widgetKind: 'config_inspector',
     title: compiled.title,
     createSurfaceMessage: compiled.createSurfaceMessage,
+    serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown> | null,
   });
 
   // Dry-run validateConfig RPC on starter files
@@ -107,10 +109,19 @@ function dryRunConfigInspector(
 
   const starterResult = starterOut.result as unknown as ConfigValidationResult;
 
-  // Build combined reference solution map (reference_solution + per-tab reference_content)
+  // Build combined reference solution map matching production compileConfigInspectorSurface precedence
+  // (per-tab reference_content wins over reference_solution[tab.id]); also flag divergent definitions.
   const referenceMap: Record<string, string> = { ...(asset.reference_solution ?? {}) };
   for (const tab of asset.tabs) {
-    if (typeof tab.reference_content === 'string' && !(tab.id in referenceMap)) {
+    if (typeof tab.reference_content === 'string') {
+      if (
+        tab.id in referenceMap &&
+        referenceMap[tab.id].trim() !== tab.reference_content.trim()
+      ) {
+        errors.push(
+          `ConfigInspector "${asset.asset_id}" tab "${tab.id}" has conflicting reference_solution and reference_content`
+        );
+      }
       referenceMap[tab.id] = tab.reference_content;
     }
   }
@@ -201,6 +212,7 @@ function dryRunSimulationLab(
     !Array.isArray(asset.initial_state.config)
       ? (asset.initial_state.config as SimulationConfigDraft)
       : undefined;
+  const initialVariables = extractInitialSimulationVariables(asset.initial_state);
 
   const compiled = compileSimulationLabSurface({
     surfaceId: asset.asset_id,
@@ -208,6 +220,7 @@ function dryRunSimulationLab(
     archetype: asset.archetype,
     title: asset.title,
     scenarioSummary: asset.scenario_summary,
+    ...(Object.keys(initialVariables).length > 0 ? { initialVariables } : {}),
     ...(initialConfig ? { config: initialConfig } : {}),
   });
 
@@ -378,6 +391,43 @@ function dryRunScenarioWalkthrough(
     }
   }
 
+  // Backward reachability from all stages with a terminal choice (catches trapped sub-cycles)
+  const revAdj = new Map<string, string[]>();
+  const canTerminate = new Set<string>();
+  const backQueue: string[] = [];
+  for (const stage of asset.stages) {
+    let hasTerminalChoice = false;
+    for (const ch of stage.choices) {
+      if (!ch.next_stage_id) {
+        hasTerminalChoice = true;
+      } else {
+        const preds = revAdj.get(ch.next_stage_id) ?? [];
+        preds.push(stage.stage_id);
+        revAdj.set(ch.next_stage_id, preds);
+      }
+    }
+    if (hasTerminalChoice) {
+      canTerminate.add(stage.stage_id);
+      backQueue.push(stage.stage_id);
+    }
+  }
+  while (backQueue.length > 0) {
+    const curr = backQueue.shift()!;
+    for (const pred of revAdj.get(curr) ?? []) {
+      if (!canTerminate.has(pred)) {
+        canTerminate.add(pred);
+        backQueue.push(pred);
+      }
+    }
+  }
+  for (const stageId of reachable) {
+    if (!canTerminate.has(stageId)) {
+      errors.push(
+        `ScenarioWalkthrough "${asset.asset_id}" reachable stage "${stageId}" cannot reach any terminating choice (trapped cycle detected)`
+      );
+    }
+  }
+
   // BFS for a terminating path from startStageId -> choice with next_stage_id === null
   const pathQueue: Array<{
     stageId: string;
@@ -422,6 +472,7 @@ function dryRunScenarioWalkthrough(
     widgetKind: 'scenario_walkthrough',
     title: compiled.title,
     createSurfaceMessage: compiled.createSurfaceMessage,
+    serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
   });
 
   for (let i = 0; i < terminatingPath.length; i++) {

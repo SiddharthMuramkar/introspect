@@ -70,8 +70,8 @@ teaching_beats:
         For compliance rules that can never be skipped, build a **prerequisite gate** in your code or a `PreToolUse` hook that blocks downstream tools until verification succeeds.
 
         The common mistake is trusting louder prompt wording—or checking after the payout already ran—instead of blocking the call beforehand.
-      try_it: "Follow steps 1 through 5 in the sequence diagram below. Click step 2 and step 3 to see how Session Prerequisite Gate stops an unverified call."
-      opener: "Look at steps 2 and 3 in the diagram on the left. What happens when Claims Agent tries `issue_replacement` before verifying serial SN-8841?"
+      try_it: "Follow steps 1 through 6 in the sequence diagram below. Click step 2 and step 3 to see how Session Prerequisite Gate stops an unverified call."
+      opener: "Look at steps 2 and 3 in the sequence diagram. What happens when Claims Agent tries `issue_replacement` before verifying serial SN-8841?"
       starters:
         - "Why do prompt rules still fail sometimes?"
         - "What should the gate tell Claude when it blocks?"
@@ -96,11 +96,11 @@ teaching_beats:
 
         The common mistake is saving `let serialVerified = true` in a shared global (module-level) variable or shared file. The moment Customer A verifies, Customer B on the same server can trigger shipments without ever verifying.
       try_it: "Read Decision 1 (Enforcing Serial Verification Across Concurrent Claims) below, pick the safest design for Harborline Appliances, and click Choose."
-      opener: "In the first decision, 200 customers share one server process. What goes wrong the second you store `serialVerified` in a module-level variable?"
+      opener: "In the first decision, 200 customers share one server process. What must the gate know before it lets a replacement ship?"
       starters:
         - "Where does a hook get the session_id?"
         - "How should state survive a server restart?"
-        - "Why is a prompt checklist still risky here?"
+        - "What does a PreToolUse gate check first?"
 
   - beat_id: beat_3_approval_boundaries
     title: "Interactive Approvals with canUseTool"
@@ -121,7 +121,7 @@ teaching_beats:
 
         The common mistakes are turning on `bypassPermissions` or adding the sensitive tool to `allowedTools`. Auto-approved tools skip `canUseTool` entirely, silently bypassing your human check.
       try_it: "Read the feature-flag deletion question below, choose the right SDK pattern for live engineer approval, and click Check answer."
-      opener: "If you put `delete_feature_flag` into `allowedTools`, does it still pause at `canUseTool` for an engineer's approval?"
+      opener: "An engineer must approve every flag deletion while the agent is running. At what point should your app ask?"
       starters:
         - "What can a canUseTool callback return?"
         - "When do PreToolUse hooks still run?"
@@ -146,9 +146,9 @@ teaching_beats:
         Build a structured escalation payload with four essentials: verified customer and item IDs, the policy root cause, the exact amount at stake, and a concrete recommended action. That lets specialists decide on first touch.
 
         The common mistake is sending only `{ escalated: true }` or dumping an unedited transcript, forcing specialists to re-verify everything and frustrating customers.
-      try_it: "Now complete Decision 2 (Escalating an Out-of-Policy Commercial Warranty Claim) below and click Choose."
+      try_it: "Finish Decision 1 first if you skipped it, then complete Decision 2 (Escalating an Out-of-Policy Commercial Warranty Claim) below and click Choose."
       opener: "In the second decision, specialists have five minutes per ticket. Which four details let them approve or decline right away without re-asking the customer?"
       starters:
         - "Can we still link the raw transcript for audits?"
         - "What makes a recommended action useful?"
-        - "Why does `{ escalated: true }` hurt resolution time?"
+        - "What does a specialist check first?"

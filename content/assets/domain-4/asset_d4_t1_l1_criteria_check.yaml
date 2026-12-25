@@ -22,17 +22,13 @@ prompt_markdown: >
   directly improves precision?
 options:
   - option_id: opt_v79285k5
-    label: "Define explicit criteria for breaking changes, list non-breaking exclusions, require verbatim quotes, and wrap inputs in XML tags"
-    detail: "Pairs observable inclusion/exclusion rules with clean structural boundaries."
+    label: "Define breaking-change criteria, list exclusions, require exact quotes, and wrap inputs in XML tags"
   - option_id: opt_frp3tdt8
     label: "Add 'Be extremely careful and double-check your work' at the top and bottom of the prompt"
-    detail: "Relies on stronger cautionary wording without clarifying decision boundaries."
   - option_id: opt_23wzz79f
     label: "Filter out any finding whose self-reported LLM confidence score is below 0.95"
-    detail: "Depends on uncalibrated model self-estimates rather than concrete rubric criteria."
   - option_id: opt_kzrgkc74
     label: "Truncate every release note to its first 200 words before sending it to Claude"
-    detail: "Drops later sections of the release note to reduce total alerts."
 server_only:
   correct_option_ids:
     - opt_v79285k5

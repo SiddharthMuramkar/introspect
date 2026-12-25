@@ -4,6 +4,7 @@ widget_kind: concept_check
 title: "Quick check: Selecting the Right Task Decomposition Strategy"
 check_id: chk_d1_t4_l1_decomp_choice
 check_kind: single_choice
+covers_beat_id: beat_4_when_to_add_subagents
 task_statement_ids:
   - "1.6"
 source_refs:
@@ -14,52 +15,49 @@ source_refs:
     ref_value: "agent-sdk/subagents"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner chooses hybrid deterministic outer orchestration + bounded adaptive
-  investigation rather than an unbounded free-form swarm or brittle single-shot prompt.
+  Confirm the learner chooses fixed outer workflow stages and test gates paired with bounded
+  parallel isolated per-service subagents rather than a giant single prompt, an unconstrained
+  peer-to-peer mesh, or an untested regex script.
 prompt_markdown: >
   A platform team needs to migrate 15 independent internal services from a deprecated logging
-  library to a new structured logger. Every service follows the same lifecycle (inspect
-  usages -> update code -> run unit tests -> produce diff summary), yet each service has
-  unique wrapper abstractions that require adaptive code edits. Which architecture balances
-  reliability and flexibility best?
+  library to a new structured logger. Each service has a large codebase with custom wrapper
+  abstractions, and every service must pass the same outer lifecycle (inspect usages -> update
+  code -> run unit tests -> produce diff summary). Which architecture balances reliability,
+  speed, and context isolation best?
 options:
   - option_id: opt_ccdwzyb4
-    label: "A single giant prompt containing all 15 repositories so Claude updates every file in one response"
-    detail: "Eliminates orchestration by outputting patches for all 15 services at once."
+    label: "A single giant prompt containing all 15 repositories so Claude updates every service in one turn without per-service loops"
   - option_id: opt_4bf5x5dq
-    label: "Fixed outer workflow iterating per service with test gates, using a scoped agentic loop inside each service"
-    detail: "Combines fixed lifecycle verification with adaptive code inspection per repository."
+    label: "A fixed outer workflow enforcing per-service test gates while running scoped parallel subagents with isolated context per service"
   - option_id: opt_s7jf44dq
-    label: "An unconstrained peer-to-peer network of 15 agents messaging each other until they agree migrations look complete"
-    detail: "Maximizes autonomy across all 15 repositories simultaneously."
+    label: "An unconstrained peer-to-peer mesh of 15 agents messaging each other freely until they agree migrations look complete"
   - option_id: opt_8kss4yhc
-    label: "A rigid regex find-and-replace script followed by a single summary prompt without running tests"
-    detail: "Avoids model-driven edits entirely even for custom logging wrappers."
+    label: "A rigid regex find-and-replace script over all 15 repositories followed by one summary prompt without running unit tests"
 server_only:
   correct_option_ids:
     - opt_4bf5x5dq
   per_option_rationales:
     opt_ccdwzyb4: >
-      Stuffing 15 repositories into a single turn blows context budgets, skips per-service
+      Stuffing 15 repositories into a single turn crowds the context window, skips per-service
       test execution, and makes partial failure recovery painful.
     opt_4bf5x5dq: >
-      Fixed outer workflow control guarantees every service runs unit tests and stays isolated
-      in blast radius, while an inner adaptive agentic loop handles each service's custom
-      wrapper abstractions cleanly.
+      Fixed outer workflow control enforces unit-test gates and isolates blast radius for each
+      service, while bounded parallel subagents keep each repository's heavy file-reading
+      context isolated and handle custom wrapper abstractions concurrently.
     opt_s7jf44dq: >
-      A peer-to-peer mesh adds severe coordination overhead and unpredictability when the 15
-      services are independent and follow a known test-gated lifecycle.
+      An unconstrained peer-to-peer mesh adds severe coordination overhead and unpredictability
+      when the 15 services are independent and follow a known test-gated lifecycle.
     opt_8kss4yhc: >
-      Static regex substitution breaks on custom wrapper abstractions and skipping tests leaves
-      regressions undetected.
+      Static regex substitution breaks on custom wrapper abstractions, and skipping unit tests
+      leaves regressions undetected.
   explanation_summary: >
-    Combine fixed outer workflow stages and test gates with bounded inner adaptive
-    agent loops (or isolated per-service subagents) when the lifecycle is predictable but
-    per-target code details vary.
+    Combine fixed outer workflow stages and test gates with bounded parallel isolated
+    subagents when work splits into independent high-context targets that share a known outer
+    lifecycle but require adaptive edits inside each target.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/building-effective-agents"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "agent-sdk/overview"
+      ref_value: "agent-sdk/subagents"
       scope_constraint: standard

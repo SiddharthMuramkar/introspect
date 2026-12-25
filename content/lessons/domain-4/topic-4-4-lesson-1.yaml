@@ -46,22 +46,24 @@ teaching_beats:
     target_concept: >
       When the same Claude session that wrote a patch or report is asked to review its own
       output, retained reasoning traces anchor the model to its original assumptions,
-      causing it to overlook subtle logic flaws and edge cases.
+      causing it to overlook subtle logic flaws and edge cases. Neither same-session
+      self-review instructions nor enabling extended thinking removes that retained-context
+      bias—an independent fresh-context reviewer instance is more effective.
     exam_traps:
-      - "Appending 'Now carefully double-check your code above for bugs' to the same generation conversation"
+      - "Appending 'Now carefully double-check your code above for bugs' or enabling extended thinking inside the same generation conversation instead of launching a fresh-context reviewer"
     check_goal: "Learner explains why fresh-context isolation beats same-session self-critique."
     asset_ids:
       - asset_d4_t4_l1_multipass_walkthrough
     learner:
       title: "Why self-review misses your own bugs"
       explain: |
-        Ask a developer to proofread a checkout patch they just spent an hour writing, and they skim right past their own blind spots because every line still feels reasonable to them.
+        Ask a developer to proofread a checkout patch they just wrote, and they skim past their own blind spots because every line still feels reasonable.
 
-        Claude has the same **self-review bias**. When you ask the same conversation that wrote a patch or report to "now double-check your code above for bugs," Claude still reads all its earlier explanations defending those choices and overlooks subtle edge-case errors.
+        Claude has the same **self-review bias**. When you ask the same conversation that wrote a patch or report to "now double-check your code above for bugs," Claude still reads its earlier explanations defending those choices and overlooks subtle edge-case errors.
 
-        The common mistake is trying to fix self-review inside the same session by writing "pretend you are a strict senior engineer." Role-play wording cannot erase the earlier conversation turns.
-      try_it: "Read Stage 1 below, pick the change that fixes Beacon Commerce's blind self-reviews, and click Choose."
-      opener: "Beacon Commerce's coding agent keeps missing bugs it introduced two turns earlier. Try Stage 1 on the left — why doesn't role-playing as a strict engineer fix it?"
+        The common mistake is trying to fix self-review inside the same session by writing "pretend you are a strict senior engineer" or turning on **extended thinking**. Neither role-play wording nor extra reasoning erases retained conversation turns—only a fresh-context independent reviewer removes that anchoring bias.
+      try_it: "Read Decision 1 below, pick the change that fixes Beacon Commerce's blind self-reviews, and click Choose."
+      opener: "Beacon Commerce's coding agent keeps missing bugs it introduced two turns earlier. Look at Decision 1 in the walkthrough. What does that agent already believe about its own code?"
       starters:
         - "Why does earlier chat history bias a review?"
         - "Does self-review bias happen in writing too?"
@@ -87,7 +89,7 @@ teaching_beats:
 
         The common mistake is pasting the author's full reasoning chat into the fresh reviewer "for helpful context." Forwarding the author's excuses brings the exact same bias right back.
       try_it: "Read the quick check below and pick the package of inputs that keeps the independent reviewer unbiased."
-      opener: "Starting a separate Claude call is only half the fix—what you feed it matters just as much. Try the quick check on the left: which input should stay out?"
+      opener: "Starting a separate Claude call is only half the fix—what you feed it matters just as much. Try the quick check in this step: which input should stay out?"
       starters:
         - "Which branch is REVIEW.md read from?"
         - "How is REVIEW.md different from CLAUDE.md?"
@@ -113,7 +115,7 @@ teaching_beats:
 
         The common mistake is running isolated per-file passes alone. Local bugs get caught, yet a renamed field between an API and a billing worker slips straight through.
       try_it: "Read the 28-file branch question below and pick the review setup that catches both local bugs and cross-file breaks."
-      opener: "Per-file passes fix attention dilution, yet teams still ship broken fields across services. Try the quick check on the left — what extra pass catches cross-module breaks?"
+      opener: "Per-file passes fix attention dilution, yet teams still ship broken fields across services. Try the quick check in this step — what extra pass catches cross-module breaks?"
       starters:
         - "What goes into a cross-file pass?"
         - "Why run per-file passes in parallel?"
@@ -123,8 +125,11 @@ teaching_beats:
     title: "Evidence Verification & Deduplication Pass"
     target_concept: >
       Consolidating multi-pass findings through a deterministic or fresh verification stage
-      that drops unsupported speculation, removes duplicate comments, and enforces
-      REVIEW.md severity thresholds before publishing PR feedback.
+      that drops unsupported speculation, removes duplicate comments, enforces REVIEW.md
+      severity thresholds before publishing PR feedback, and can self-report confidence
+      alongside each verified finding to support calibrated review routing (using thresholds
+      calibrated against real review outcomes alongside explicit REVIEW.md rules—never
+      replacing explicit criteria with vague confidence-only prompts).
     exam_traps:
       - "Posting raw unmerged output from ten parallel reviewer passes directly onto a pull request"
     check_goal: "Learner adds a synthesis/verification pass to maintain high review signal."
@@ -135,11 +140,11 @@ teaching_beats:
       explain: |
         Running dozens of parallel review passes creates a new problem: several passes flag the same checkout bug in different words, and a few post unproven guesses about code outside the diff.
 
-        Add a final **synthesis pass** before posting comments to the pull request. It merges duplicate findings, checks each claim against concrete `file:line` diff evidence, and applies your `REVIEW.md` severity rules and nit caps—mirroring Claude Code Review's separate finding, verifying, and summary steps.
+        Add a final **synthesis pass** before posting comments. It merges duplicates, verifies concrete `file:line` diff evidence, and enforces your `REVIEW.md` rules and nit caps—mirroring Claude Code Review's finding, verifying, and summary steps. Verification passes can also report confidence beside each finding to support **calibrated review routing**, tuning thresholds against real review outcomes alongside explicit rules rather than replacing criteria with confidence alone.
 
-        The common mistake is posting raw unmerged findings from every pass straight onto the pull request. Duplicate and speculative comments cause alert fatigue, and engineers mute automated reviews altogether.
-      try_it: "Finish Stage 2 if needed, then pick the best final stage in Stage 3 below to merge duplicates and filter unproven alerts."
-      opener: "In Stage 3 on the left, 36 review passes produce 24 raw comments—over half duplicates or guesses. What should happen to those findings before posting them?"
+        The common mistake is posting raw unmerged findings straight onto the pull request, triggering alert fatigue until engineers mute automated reviews.
+      try_it: "In Decision 2 below, choose the final synthesis step that merges duplicates and filters unproven alerts."
+      opener: "In Decision 2 of the walkthrough, 36 review passes produce 24 raw comments—over half duplicates or guesses. What should happen to those findings before posting them?"
       starters:
         - "How does a verifier check each claim?"
         - "Can code help remove duplicate findings?"

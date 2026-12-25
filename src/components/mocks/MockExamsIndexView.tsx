@@ -41,8 +41,10 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
       <TopNav learnerEmail={learnerEmail} />
 
       <main
+        id="main-content"
+        tabIndex={-1}
         data-testid="mock-exams-index-view"
-        className="page py-10 sm:py-14"
+        className="page py-10 sm:py-14 focus:outline-none"
       >
         <section aria-labelledby="mocks-index-headline" className="max-w-3xl">
           <p className="text-note text-ink-faint">4 timed mock exams</p>

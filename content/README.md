@@ -2,22 +2,30 @@
 
 All **Course** content (**Exam Domains**, **Task Statements**, **Topics**, **Lessons**, authored A2UI **Interactive Widget** assets) and graded assessments (**Topic Tests**, **Mock Exams**, **Scenarios**, items, and server-only answer keys) are authored as typed YAML and published idempotently to Neon Postgres via `pnpm content:cli` (`ADR-0004`).
 
-> Graded **Topic Tests**, **Mock Exams**, and exact-revision `approvals.yaml` for production releases live in the private graded-content repository (`content-private/`, gitignored) and are merged at publish time via `--private-dir`. Public fixtures under `content/fixtures/milestone-1/` exist for automated contract and Release CLI integration testing only.
+> Graded **Topic Tests**, **Mock Exams**, exact-revision `approvals/approvals.yaml`, and official Exam Guide v1.2 sample fingerprints (`fingerprints/exam-guide-v1.2-samples.{yaml,json}`) for production releases live in the private graded-content repository (`SiddharthMuramkar/introspect-content`, checked out into gitignored `content-private/`) and are merged via `--private-dir` and `--fingerprints-file`. Public fixtures under `content/fixtures/milestone-1/` exist for automated contract and Release CLI integration testing only.
 
 ## Directory Contract
 
 ```text
-<content-dir>/
-├── release-manifest.yaml      # Release inventory + pinecone_namespace
-├── syllabus.yaml              # Course, Exam Domains, Task Statements, Topics, §17 rules
-├── lessons/*.yaml             # Lesson blueprints (teaching beats, official source_refs, widget_asset_ids)
-├── assets/*.yaml              # Referenced Interactive Widget assets (simulation_lab, config_inspector, etc.)
-├── topic-tests/*.yaml         # Graded Topic Tests (or in --private-dir)
-├── mock-exams/<id>/
-│   ├── manifest.yaml          # 120-min (7200s) Mock Exam manifest (or in --private-dir)
-│   └── scenarios/*.yaml       # Ordered Scenarios (archetype A1–A6) + items (or in --private-dir)
-└── approvals.yaml             # Exact-revision content_sha256 ledger + adjudications (or in --private-dir)
+<public-content-dir>/ (content/)
+├── release-manifest.yaml              # Release inventory (public paths + private: refs) + pinecone_namespace
+├── syllabus.yaml                      # Course, Exam Domains, Task Statements, Topics, §17 rules
+├── lessons/domain-1..5/*.yaml         # Lesson blueprints (teaching_beats with per-beat learner block & 1 asset_id, core_source_refs, widget_asset_ids, 3 quiz_asset_ids)
+└── assets/domain-1..5/*.yaml          # Referenced Interactive Widget assets (simulation_lab, config_inspector, concept_check, etc.)
+
+<private-content-dir>/ (content-private/, SiddharthMuramkar/introspect-content)
+├── topic-tests/domain-1..5/*.yaml     # Graded Topic Tests (referenced via private:topic-tests/...)
+├── mock-exams/mock-1..4/
+│   ├── manifest.yaml                  # 120-min (7200s) Mock Exam manifest (private:mock-exams/...)
+│   └── scenarios/*.yaml               # Ordered Scenarios (archetype A1–A6) + items
+├── approvals/approvals.yaml           # Exact-revision content_sha256 ledger + adjudications (private:approvals/approvals.yaml)
+└── fingerprints/
+    └── exam-guide-v1.2-samples.{yaml,json}  # 12 canonical Exam Guide v1.2 sample fingerprints (passed via --fingerprints-file)
 ```
+
+In v2, every **Lesson** YAML requires:
+- `teaching_beats`: each **Teaching beat** requires `asset_ids` of exact length `1` (one **Interactive Widget** asset per beat) and a `learner` block (`title`, `explain`, `try_it`, `opener`, and `starters` of exact length `3`).
+- `quiz_asset_ids`: exact length `3` (the three ungraded **Concept Check** assets forming the **Lesson Quiz**).
 
 ## Key Invariants
 
@@ -41,8 +49,10 @@ All **Course** content (**Exam Domains**, **Task Statements**, **Topics**, **Les
    - Every **Topic Test** item requires a stable `slot_id`.
    - Semantic replacements allocate a new immutable `item_id` with `supersedes: { item_id, reason }`. `equivalent_refresh` requires explicit human reviewer `confirmed_by` and `confirmed_at`.
 5. **Release CLI (`pnpm content:cli`):**
-   - Requires direct unpooled Postgres (`DATABASE_URL_UNPOOLED` or `--database-url`, never pooled `DATABASE_URL`).
-   - `publish --dir <dir> [--private-dir <dir>] --release-id <id> --namespace <ns> [--actor <name>]`
-   - `activate --release-id <id> --namespace <ns> [--actor <name>] [--reason <text>]`
-   - `rollback [--to-release-id <id> --namespace <ns>] [--actor <name>] [--reason <text>]`
-   - `status`
+   - `publish`, `activate`, `rollback`, and `status` require direct unpooled Postgres (`DATABASE_URL_UNPOOLED` or `--database-url`, never pooled `DATABASE_URL`).
+   - Outside Vitest, `publish` and `activate` default strictly to `--release-profile full_course`, which enforces the 12 canonical Exam Guide v1.2 sample fingerprints gate (`release-manifest.yaml` does not embed a `fingerprints:` entry): on `publish`, fingerprints are loaded from `--fingerprints-file <path>` or auto-discovered at `<private-dir>/fingerprints/exam-guide-v1.2-samples.{yaml,json}` when `--private-dir` is provided; on `activate`, `--fingerprints-file <path>` is optional (when omitted, the CLI re-verifies the immutable 12-fingerprint binding persisted in Neon at publish time; when supplied, it additionally verifies the file matches that persisted binding with `--private-dir` bounding path containment). Use `--release-profile fixture_slice` (or `--allow-partial-fixture`, which does not enforce the fingerprints gate) only for non-production fixture smoke tests.
+   - `validate --public-dir <dir> [--private-dir <dir>] [--fingerprints-file <path>] [--release-mode] [--public-only] [--safe-aggregate-only] [--private-diagnostics-out <path>] [--json | --markdown] [--out-json <path>] [--out-md <path>]` (`--dir` is accepted as an alias for `--public-dir`).
+   - `publish --public-dir <dir> [--private-dir <dir>] [--fingerprints-file <path>] --release-id <id> --namespace <ns> [--actor <name>] [--release-profile full_course|fixture_slice | --allow-partial-fixture] [--safe-aggregate-only] [--skip-latency-gate] [--database-url <url>]` (`--dir` is accepted as an alias for `--public-dir`; in `full_course` mode, `--fingerprints-file` may be omitted when `<private-dir>/fingerprints/exam-guide-v1.2-samples.{yaml,json}` is auto-discovered).
+   - `activate --release-id <id> --namespace <ns> [--private-dir <dir>] [--fingerprints-file <path>] [--actor <name>] [--reason <text>] [--release-profile full_course|fixture_slice | --allow-partial-fixture] [--safe-aggregate-only] [--skip-latency-gate] [--database-url <url>]` (validates the persisted Neon release and its persisted 12-fingerprint binding in `full_course` mode; when `--fingerprints-file` is supplied, additionally verifies it matches that binding with `--private-dir` bounding path containment; does not read `--public-dir`).
+   - `rollback [--to-release-id <id> --namespace <ns>] [--actor <name>] [--reason <text>] [--database-url <url>]`
+   - `status [--database-url <url>]`

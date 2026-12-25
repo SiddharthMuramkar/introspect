@@ -205,7 +205,7 @@ async function createTopic21ReleaseDir(): Promise<{
     title: 'Tool Definitions & Clear Descriptions',
     summary: 'Designing clear Messages API tool schemas and boundaries.',
     task_statement_ids: ['2.1'],
-    display_order: 2,
+    display_order: 21, // after every fixture topic: the manifest hash follows display_order
   });
   await fs.writeFile(syllabusPath, stringifyYaml(syllabus), 'utf8');
 

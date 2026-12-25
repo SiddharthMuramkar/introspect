@@ -96,9 +96,11 @@ task_statements:
     domain_id: d1
     title: "Design task decomposition strategies for complex workflows"
     description: >
-      Select appropriately among single-turn prompts, deterministic prompt chaining,
-      dynamic decomposition, and multi-agent delegation based on task predictability,
-      verification needs, and blast radius.
+      Select appropriately between prompt chaining (per-file local analysis passes
+      plus a separate cross-file integration pass to avoid attention dilution) and
+      dynamic adaptive decomposition (mapping structure, identifying high-impact
+      areas, and adapting a prioritized plan) based on task predictability and
+      verification needs.
     exam_guide_version: "1.2"
     is_v1_2_addition: false
     display_order: 6
@@ -107,9 +109,11 @@ task_statements:
     domain_id: d1
     title: "Manage session state, resumption, and forking"
     description: >
-      Persist and resume long-running Claude Agent SDK sessions using session IDs,
-      fork exploration branches safely with fork_session without corrupting primary
-      transcripts, and recover cleanly after crashes or stale tool state.
+      Resume named Claude Code sessions (--resume <session-name>) and Claude Agent
+      SDK sessions by ID, fork independent exploration branches safely with
+      fork_session without corrupting primary transcripts, inform resumed sessions
+      about file changes, and start fresh with structured summaries when prior tool
+      state is stale.
     exam_guide_version: "1.2"
     is_v1_2_addition: false
     display_order: 7
@@ -164,8 +168,9 @@ task_statements:
     title: "Select and apply built-in tools effectively"
     description: >
       Use Claude Code built-in tools (Glob, Grep, Read, Edit, Write, Bash) for
-      incremental, low-noise codebase navigation and targeted edits rather than dumping
-      entire repositories into context.
+      incremental, low-noise codebase navigation, wrapper-module export tracing,
+      targeted Edit modifications, and full-file Read + Write fallback when Edit
+      lacks a unique anchor.
     exam_guide_version: "1.2"
     is_v1_2_addition: false
     display_order: 12
@@ -187,8 +192,8 @@ task_statements:
     title: "Create and configure custom slash commands and Agent Skills"
     description: >
       Author reusable project and personal slash commands and modular SKILL.md Agent
-      Skills using YAML frontmatter, context: fork isolation, and allowed-tools
-      scoping.
+      Skills using YAML frontmatter, context: fork isolation, allowed-tools scoping,
+      and argument-hint prompts.
     exam_guide_version: "1.2"
     is_v1_2_addition: false
     display_order: 14
@@ -208,7 +213,8 @@ task_statements:
     title: "Determine when to use Plan Mode versus direct execution"
     description: >
       Choose read-only Plan Mode for architectural exploration, ambiguous multi-file
-      changes, and risk assessment before committing edits, and direct execution for
+      changes, and risk assessment before committing edits, delegate verbose discovery
+      to the Explore subagent to preserve main context, and use direct execution for
       narrow, well-specified tasks.
     exam_guide_version: "1.2"
     is_v1_2_addition: false
@@ -218,9 +224,10 @@ task_statements:
     domain_id: d3
     title: "Apply iterative refinement techniques for effective collaboration"
     description: >
-      Guide Claude Code efficiently through concrete input/output examples, test-first
-      feedback loops, incremental checkpoints, and timely course-correction when
-      assumptions drift.
+      Guide Claude Code efficiently through concrete input/output examples,
+      test-driven iteration, the interview pattern before implementing in unfamiliar
+      domains, batching interacting issues in one message versus fixing independent
+      issues sequentially, and timely course-correction when assumptions drift.
     exam_guide_version: "1.2"
     is_v1_2_addition: false
     display_order: 17
@@ -230,8 +237,9 @@ task_statements:
     title: "Integrate Claude Code into CI/CD pipelines and automated code review"
     description: >
       Run Claude Code headlessly in CI (-p, --output-format json, --json-schema,
-      --max-turns, explicit tool permissions) and configure repository REVIEW.md
-      guidelines with independent fresh-context PR reviewers.
+      --max-turns, --max-budget-usd, --system-prompt/--append-system-prompt, explicit
+      tool permissions) and configure repository CLAUDE.md and REVIEW.md guidelines
+      with independent fresh-context PR reviewers.
     exam_guide_version: "1.2"
     is_v1_2_addition: true
     display_order: 18
@@ -242,8 +250,9 @@ task_statements:
     title: "Design prompts with explicit criteria to improve precision and reduce false positives"
     description: >
       Specify concrete decision rubrics, categorical severity definitions, explicit
-      exclusions, and XML tag boundaries so models evaluate evidence consistently with
-      minimal false positives.
+      exclusions, and XML tag boundaries so models evaluate evidence consistently, and
+      temporarily disable high false-positive categories while refining their criteria
+      to protect developer trust.
     exam_guide_version: "1.2"
     is_v1_2_addition: false
     display_order: 19
@@ -285,9 +294,10 @@ task_statements:
     domain_id: d4
     title: "Design efficient batch processing strategies with the Message Batches API"
     description: >
-      Identify workloads suited for asynchronous 24-hour Message Batches processing
-      versus interactive latency-sensitive flows, correlate results via custom_id, and
-      resubmit only failed or errored rows selectively.
+      Identify latency-tolerant workloads suited for asynchronous 24-hour Message
+      Batches processing (50% cost savings, no multi-turn tool calling) versus
+      blocking flows, size submission frequency to SLA budgets, correlate results via
+      custom_id, and resubmit only failed rows selectively.
     exam_guide_version: "1.2"
     is_v1_2_addition: false
     display_order: 23
@@ -297,8 +307,10 @@ task_statements:
     title: "Design multi-instance and multi-pass review architectures"
     description: >
       Separate generation from verification using fresh-context independent reviewer
-      instances to eliminate self-review confirmation bias, and layer per-file passes
-      with cross-file integration passes.
+      instances (overcoming retained-context bias that self-review prompts and
+      same-session extended thinking cannot eliminate), layer per-file and cross-file
+      integration passes, and run verification passes with confidence reporting for
+      calibrated review routing.
     exam_guide_version: "1.2"
     is_v1_2_addition: false
     display_order: 24
@@ -308,9 +320,11 @@ task_statements:
     domain_id: d5
     title: "Manage context window budgets, tool overhead, and progressive disclosure"
     description: >
-      Control token consumption from verbose tool definitions and bloated logs through
-      progressive disclosure, trim raw tool outputs cleanly, and maintain stable prompt
-      prefixes for conceptual prefix-caching awareness.
+      Preserve critical information across long conversations by pinning transactional
+      facts (IDs, amounts, dates, statuses) in a persistent case-facts block outside
+      summarized history, trimming verbose tool outputs, managing sliding windows and
+      tool-definition overhead, ordering aggregated inputs against lost-in-the-middle
+      effects, and maintaining stable prompt prefixes.
     exam_guide_version: "1.2"
     is_v1_2_addition: true
     display_order: 25
@@ -341,9 +355,10 @@ task_statements:
     domain_id: d5
     title: "Manage context preservation, compaction, and codebase exploration"
     description: >
-      Apply context compaction and externalized scratchpad summaries that retain exact
-      identifiers, amounts, constraints, and decisions across sliding windows and
-      extended repository investigations.
+      Manage context across large codebase explorations using scratchpad files for
+      verified findings, subagent delegation to isolate verbose discovery, structured
+      state-export manifests for crash recovery, and /compact when exploration context
+      fills.
     exam_guide_version: "1.2"
     is_v1_2_addition: false
     display_order: 28
@@ -352,9 +367,11 @@ task_statements:
     domain_id: d5
     title: "Design human review workflows and confidence calibration"
     description: >
-      Replace uncalibrated self-reported LLM confidence scores with stratified human
-      review sampling, per-field accuracy tracking, and targeted audit queues for
-      high-impact or ambiguous categories.
+      Avoid raw uncalibrated self-reported confidence gates; output field-level
+      confidence scores calibrated against labeled validation sets, validate accuracy
+      by document type and field segment, route low calibrated confidence or
+      ambiguous/contradictory extractions to human review, and run stratified random
+      sampling of high-confidence extractions.
     exam_guide_version: "1.2"
     is_v1_2_addition: false
     display_order: 29
@@ -413,8 +430,9 @@ topics:
     title: "Task Decomposition, Session Resume & Forking"
     learner_title: "Splitting up work and picking it up later"
     summary: >
-      Match task decomposition patterns to workflow complexity, and safely manage
-      persistent SDK sessions using resume, fork_session, and crash recovery.
+      Match task decomposition patterns to workflow complexity, and manage persistent
+      sessions using --resume <session-name>, SDK session resumption, fork_session,
+      and fresh-summary recovery.
     task_statement_ids:
       - "1.6"
       - "1.7"
@@ -496,8 +514,9 @@ topics:
     title: "Plan Mode, Direct Execution & Iterative Refinement"
     learner_title: "Planning and refining"
     summary: >
-      Decide between read-only Plan Mode and direct execution, and drive reliable code
-      changes through concrete I/O examples, tests, and structured course-correction.
+      Decide between read-only Plan Mode, Explore subagent discovery, and direct
+      execution, and refine code via concrete I/O examples, test-driven loops, the
+      interview pattern, and interacting vs. independent issue resolution.
     task_statement_ids:
       - "3.4"
       - "3.5"
@@ -567,8 +586,9 @@ topics:
     title: "Context Budgets, Sliding Windows & Exploration"
     learner_title: "Managing context"
     summary: >
-      Manage context window budgets, tool-definition overhead, conceptual prefix-caching
-      stability, compaction fidelity, and externalized exploration scratchpads.
+      Manage conversation context budgets, pinned case-facts blocks, sliding windows,
+      tool-definition overhead, prefix-caching stability, /compact, and codebase
+      exploration scratchpads.
     task_statement_ids:
       - "5.1"
       - "5.4"
@@ -591,8 +611,10 @@ topics:
     title: "Confidence Calibration & Information Provenance"
     learner_title: "Confidence and sources"
     summary: >
-      Calibrate extraction reliability through stratified human sampling and per-field
-      metrics, and preserve claim-level provenance while surfacing source conflicts.
+      Calibrate field-level confidence thresholds on labeled validation sets, route
+      low-confidence or ambiguous cases with stratified high-confidence sampling and
+      per-field metrics, and preserve claim-level provenance while surfacing source
+      conflicts.
     task_statement_ids:
       - "5.5"
       - "5.6"

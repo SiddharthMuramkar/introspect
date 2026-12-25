@@ -1,6 +1,6 @@
 # Staging & Preview Environment Specification and Runbook
 
-This document records the Staging/Preview topology, private graded-content Git storage boundaries, secret/variable names (never values), verification results from Ticket #25 (including verified WorkOS Staging readback), the remaining separate deploy-key workflow proof requirement on `main`, and exact commands to rerun every check.
+This document records the Staging/Preview topology, private graded-content Git storage boundaries, secret/variable names (never values), verification results from Ticket #25 (including verified WorkOS Staging readback), the deploy-key verification workflow on `main`, and exact commands to rerun every check.
 
 > **Security invariant:** Never store, print, commit, or log any secret value (deploy key private keys, API keys, database URLs with credentials, cookie passwords, or test learner credentials) in this repository, CI logs, or issue comments. Production provisioning is strictly out of scope here (tracked in #50).
 
@@ -51,9 +51,9 @@ Both local temporary private key files were shredded and deleted immediately aft
 
 - **Plain configuration variables:**
   - `APP_ORIGIN` = `https://introspect-staging.vercel.app` (exact origin, no trailing slash)
-  - `PINECONE_INDEX_NAME`
   - `PINECONE_INDEX_HOST`
   - `WORKOS_CLIENT_ID`
+  - `PINECONE_INDEX_NAME` _(provisioning metadata only; unused by app runtime, which reads `PINECONE_INDEX_HOST` exclusively)_
 - **Sensitive secrets (write-only in Vercel, verified from inside a Preview deployment):**
   - `DATABASE_URL` (Neon Staging pooled runtime role)
   - `DATABASE_URL_UNPOOLED` (Neon Staging direct unpooled migration/publisher role)
@@ -61,23 +61,29 @@ Both local temporary private key files were shredded and deleted immediately aft
   - `LITHOSAI_API_KEY`
   - `WORKOS_API_KEY`
   - `WORKOS_COOKIE_PASSWORD`
+- **Optional v2 runtime variables (when configured):**
+  - `GUEST_IP_HASH_SALT` (salted hash key for daily guest-IP buckets; falls back to `TELEMETRY_PSEUDONYM_SALT` / `WORKOS_COOKIE_PASSWORD` when omitted)
+  - `TELEMETRY_PSEUDONYM_SALT`
+  - `PINECONE_MONTHLY_RU_BUDGET`
+  - _(`AUTH_SIGN_UP_ENABLED` is intentionally left unset in Staging so account creation stays closed.)_
 
 ### Vercel Development (`target: development`)
 
 - `APP_ORIGIN` = `http://localhost:3000`
 - `DATABASE_URL`
 - `DATABASE_URL_UNPOOLED`
-- `NEON_PROJECT_ID`
+- `NEON_PROJECT_ID` _(provisioning metadata only; unused by app runtime)_
 - `PINECONE_API_KEY`
 - `PINECONE_INDEX_HOST`
-- `PINECONE_INDEX_NAME`
-- `PINECONE_PROJECT_ID`
+- `PINECONE_INDEX_NAME` _(provisioning metadata only; unused by app runtime)_
+- `PINECONE_PROJECT_ID` _(provisioning metadata only; unused by app runtime)_
 - `LITHOSAI_API_KEY`
 - `WORKOS_API_KEY`
 - `WORKOS_CLIENT_ID`
 - `WORKOS_COOKIE_PASSWORD`
 - `TEST_LEARNER_EMAIL`
 - `TEST_LEARNER_PASSWORD`
+- Optional v2 runtime variables (when configured locally): `GUEST_IP_HASH_SALT`, `TELEMETRY_PSEUDONYM_SALT`, `PINECONE_MONTHLY_RU_BUDGET`
 
 ### Vercel Production (`target: production`)
 
@@ -143,7 +149,7 @@ gh repo view SiddharthMuramkar/introspect-content --json nameWithOwner,isPrivate
 ```
 
 ### B. Verify read-only deploy keys via GitHub Actions workflow
-Once `.github/workflows/verify-content-deploy-keys.yml` is on `main`:
+Dispatch `.github/workflows/verify-content-deploy-keys.yml` on `main`:
 ```bash
 gh workflow run verify-content-deploy-keys.yml --repo SiddharthMuramkar/introspect
 gh run list --workflow verify-content-deploy-keys.yml --repo SiddharthMuramkar/introspect --limit 3

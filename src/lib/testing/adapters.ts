@@ -119,6 +119,10 @@ export function getServerClock(): ServerClock {
   return getRegistry().clock ?? realClock;
 }
 
+export function hasCustomServerClock(): boolean {
+  return isTestAdaptersEnabled() && getRegistry().clock !== null;
+}
+
 export function setServerClock(clock: ServerClock | null): void {
   if (clock !== null && !isTestAdaptersEnabled()) {
     throw new Error('Test adapters cannot be registered when test adapter mode is disabled.');

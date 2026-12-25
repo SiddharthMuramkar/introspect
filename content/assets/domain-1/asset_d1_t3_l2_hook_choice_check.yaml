@@ -24,11 +24,11 @@ code_language: typescript
 code_snippet: |
   const hooks = {
     PreToolUse: [{
-      matcher: "^fetch_ledger_entry$",
+      matcher: "^mcp__billing__fetch_ledger_entry$",
       hooks: [normalizeEpochAndStatusCodes]
     }],
     PostToolUse: [{
-      matcher: "^submit_wire_transfer$",
+      matcher: "^mcp__billing__submit_wire_transfer$",
       hooks: [denyIfAmountExceeds1000]
     }]
   };
@@ -50,8 +50,8 @@ server_only:
     - opt_ck3rwbb4
   per_option_rationales:
     opt_wttw7npt: >
-      Standard regex anchors like ^fetch_ledger_entry$ are valid and recommended to match exact
-      tool names cleanly.
+      Standard regex anchors like ^mcp__billing__fetch_ledger_entry$ are valid and recommended to
+      match exact tool names cleanly.
     opt_g82g2wsb: >
       Stop fires after the assistant finishes its turn, which is far too late to prevent an
       over-cap wire transfer or normalize ledger output before reasoning.

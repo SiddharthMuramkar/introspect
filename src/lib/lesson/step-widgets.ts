@@ -12,6 +12,7 @@ import {
   compileSimulationLabSurface,
 } from '@/lib/a2ui/server-compiler';
 import {
+  ReleaseChangedError,
   listProductionSurfaces,
   upsertProductionSurface,
 } from '@/lib/a2ui/surface-store';
@@ -109,6 +110,28 @@ export function resolveAssetCitationIndices(
 }
 
 /**
+ * Authored SimulationLab scenario variables: the primitive `initial_state` entries, without
+ * the reserved `config` and `currentState` keys. Shared with the content QA dry-run.
+ */
+export function extractInitialSimulationVariables(
+  initialState: Record<string, unknown>
+): Record<string, unknown> {
+  const initialVariables: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(initialState)) {
+    if (k === 'config' || k === 'currentState') continue;
+    if (
+      v === null ||
+      typeof v === 'string' ||
+      typeof v === 'number' ||
+      typeof v === 'boolean'
+    ) {
+      initialVariables[k] = v;
+    }
+  }
+  return initialVariables;
+}
+
+/**
  * Deterministically compiles any of the 5 authored Lesson widget asset kinds into a
  * validated A2UI v1.0 surface with zero model calls.
  * ConceptCheck `server_only` keys/rationales are isolated strictly into `serverSecrets`.
@@ -149,7 +172,7 @@ export function compileAuthoredWidgetAsset(params: {
       title: compiled.title,
       createSurfaceMessage: compiled.createSurfaceMessage,
       state: compiled.state,
-      serverSecrets: null,
+      serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown> | null,
     };
   }
 
@@ -182,12 +205,14 @@ export function compileAuthoredWidgetAsset(params: {
       !Array.isArray(asset.initial_state.config)
         ? (asset.initial_state.config as SimulationConfigDraft)
         : undefined;
+    const initialVariables = extractInitialSimulationVariables(asset.initial_state);
     const compiled = compileSimulationLabSurface({
       surfaceId: asset.asset_id,
       useStagePrefix: true,
       archetype: asset.archetype,
       title: asset.title,
       scenarioSummary: asset.scenario_summary,
+      ...(Object.keys(initialVariables).length > 0 ? { initialVariables } : {}),
       ...(initialConfig ? { config: initialConfig } : {}),
       citations: citationIndices,
     });
@@ -219,7 +244,7 @@ export function compileAuthoredWidgetAsset(params: {
       title: compiled.title,
       createSurfaceMessage: compiled.createSurfaceMessage,
       state: compiled.state,
-      serverSecrets: null,
+      serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
     };
   }
 
@@ -239,7 +264,6 @@ export function compileAuthoredWidgetAsset(params: {
     options: asset.options.map((o) => ({
       id: o.option_id,
       label: o.label,
-      ...(o.detail ? { detail: o.detail } : {}),
     })),
     correctOptionIds: asset.server_only.correct_option_ids,
     rationale: asset.server_only.explanation_summary,
@@ -374,11 +398,12 @@ export async function ensureStepWidgetsOpened(params: {
         activateStageTab: compiled.placement === 'stage',
         assetId: asset.asset_id,
         authoredContentSha256: row.content_sha256,
+        expectedContentReleaseId: params.pinnedContentReleaseId,
       });
 
       openedCount += 1;
     } catch (err) {
-      if (isNeonOutageError(err)) {
+      if (isNeonOutageError(err) || err instanceof ReleaseChangedError) {
         throw err;
       }
       const errorClass = normalizeRedactedErrorClass(err) ?? 'widget_build_error';

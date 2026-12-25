@@ -27,7 +27,7 @@ options:
   - option_id: opt_w7q4n8v6
     label: "Pass a `canUseTool` callback that displays the flag arguments to the engineer and returns allow or deny"
   - option_id: opt_c2j6r9d4
-    label: "Add `delete_feature_flag` to `allowedTools` so the call goes straight to your confirmation callback"
+    label: "Add the flag-deletion tool to `allowedTools` so the call goes straight to your confirmation callback"
   - option_id: opt_f3h8z5t7
     label: "Let `delete_feature_flag` run first, then email the engineer afterwards to ask whether to keep it"
 server_only:

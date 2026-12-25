@@ -1,50 +1,53 @@
 asset_id: asset_d5_t1_l1_quiz_3
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Protecting Prompt Caching at the Start"
+title: "Quiz 3: Trimming Verbose Tool Results"
 check_id: chk_d5_t1_l1_quiz_3
 check_kind: single_choice
-covers_beat_id: beat_4_conceptual_prefix_stability
+covers_beat_id: beat_3_trimming_raw_tool_outputs
 task_statement_ids:
   - "5.1"
 source_refs:
   - ref_type: doc_slug
-    ref_value: "platform/prompt-caching-overview"
-    scope_constraint: conceptual_only
-  - ref_type: doc_slug
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
 tutor_notes: >
-  Keep prompt caching strictly conceptual: unchanging instructions and tools belong at the front,
-  and per-turn changing values belong at the end so the opening prefix stays identical.
+  Verify that verbose multi-field tool responses should be filtered to only task-relevant
+  fields at the tool boundary before entering conversation history, preventing context rot
+  and lost-in-the-middle recall failures.
 prompt_markdown: >-
-  A package-tracking assistant places the live clock time and open queue count on line 1 of its
-  system prompt, ahead of its fixed rules and reference guides. Why does this keep prompt caching
-  from reusing earlier turns?
+  A support agent checks customer deliveries with a shipment lookup tool that returns 45 raw
+  fields per call (including warehouse audit trails, carrier debug headers, and raw XML logs)
+  when the agent only needs status, carrier, and estimated delivery date. Across a long chat,
+  the agent starts overlooking earlier warranty rules. What is the best fix?
 options:
-  - option_id: opt_yq9uhweb
-    label: "Changing line 1 breaks the matching opening prefix, so everything after it must be processed fresh"
   - option_id: opt_5a34myzh
-    label: "Prompt caching only works when a prompt contains no numbers anywhere in the text"
-  - option_id: opt_eeu6fvug
-    label: "Prompt caching skips system rules and only reuses the customer's latest message"
+    label: "Keep returning all 45 raw fields because a larger context window prevents clutter from affecting recall"
   - option_id: opt_qnrxgegs
-    label: "Clock times can only appear inside tool outputs, never inside a prompt message"
+    label: "Stop calling the shipment lookup tool and ask the customer to paste carrier delivery updates manually"
+  - option_id: opt_eeu6fvug
+    label: "Filter the tool response in your code to return only status, carrier, and estimated delivery date"
+  - option_id: opt_yq9uhweb
+    label: "Repeat the warranty rules inside every raw tool dump so Claude keeps reading them alongside the logs"
 server_only:
   correct_option_ids:
-    - opt_yq9uhweb
+    - opt_eeu6fvug
   per_option_rationales:
-    opt_yq9uhweb: "Prompt caching reuses only the matching opening portion of a prompt, so a changing value on line 1 breaks reuse for everything that follows."
-    opt_5a34myzh: "Numbers themselves do not break reuse; changing values placed ahead of static sections do."
-    opt_eeu6fvug: "Prompt caching reuses the stable leading section starting with tools and system instructions, not just the latest user turn."
-    opt_qnrxgegs: "You can include live clock times in the prompt as long as you place them at the end after the unchanging opening."
+    opt_5a34myzh: "Even in a large context window, accumulating verbose payloads causes context rot and buries earlier rules in the middle of cluttered history."
+    opt_qnrxgegs: "Dropping the lookup tool removes reliable automated shipment data instead of fixing the oversized payload."
+    opt_eeu6fvug: "Trimming bloated tool payloads in application code to return only high-signal fields prevents clutter from piling up and preserves recall of earlier rules."
+    opt_yq9uhweb: "Duplicating warranty rules inside every raw dump adds even more noise instead of removing irrelevant fields at the tool boundary."
   explanation_summary: >
-    Prompt caching relies on an identical opening across turns. Place stable tool definitions and
-    fixed system rules first, and move changing values like timestamps and queue counts to the end.
+    Bloated tool results pile up quickly and bury earlier rules in clutter, causing context rot
+    even inside large windows. Filter tool responses in your code so only high-signal fields
+    needed for the next step enter the conversation.
   grading_source_refs:
     - ref_type: doc_slug
-      ref_value: "platform/prompt-caching-overview"
-      scope_constraint: conceptual_only
-    - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
       scope_constraint: standard

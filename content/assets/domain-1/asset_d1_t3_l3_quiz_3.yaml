@@ -9,7 +9,7 @@ task_statement_ids:
   - "1.4"
 source_refs:
   - ref_type: section_key
-    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
     scope_constraint: standard
   - ref_type: section_key
     ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
@@ -41,7 +41,7 @@ server_only:
     action—so Tier-2 specialists resolve escalated claims on first touch.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+      ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"

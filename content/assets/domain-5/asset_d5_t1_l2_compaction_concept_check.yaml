@@ -8,6 +8,9 @@ task_statement_ids:
   - "5.4"
 source_refs:
   - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/compaction"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -32,8 +35,8 @@ options:
     label: "Replace the full history with a two-sentence narrative stating that legacy modules were reviewed and constraints apply"
     detail: "Compresses prior messages into brief high-level prose."
   - option_id: opt_n6dxywgp
-    label: "Overwrite the permanent session audit log with the shortened prompt so storage and context stay identical"
-    detail: "Mutates persisted conversation records whenever compaction runs."
+    label: "Clear the session immediately before saving notes so Claude starts fresh and re-discovers the target files"
+    detail: "Resets the window right away without recording verified paths or constraints first."
 server_only:
   correct_option_ids:
     - opt_7gdhyww2
@@ -49,12 +52,16 @@ server_only:
       Vague narrative summaries drop exact paths and concrete contract constraints, causing
       Claude to violate requirements or re-read files unnecessarily.
     opt_n6dxywgp: >
-      Compaction should transform only the active inference prompt; overwriting durable audit
-      transcripts destroys traceability and compliance history.
+      Resetting the session without first writing the four target module paths and three
+      contract constraints to a scratchpad throws away verified findings and forces redundant
+      re-discovery.
   explanation_summary: >
     Reliable long-horizon work pairs externalized structured scratchpads or fact ledgers
-    with clean prompt-only compaction so exact paths and constraints survive context resets.
+    with clean compaction of the prompt so exact paths and constraints survive context resets.
   grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "claude-code/best-practices"
       scope_constraint: standard

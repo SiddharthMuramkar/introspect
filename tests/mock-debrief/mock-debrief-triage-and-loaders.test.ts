@@ -23,7 +23,9 @@ import {
   DEBRIEF_SUMMARY_SURFACE_ID,
   MAX_MOCK_PRELOADED_ITEMS,
   MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE,
+  buildMockDebriefExtraTools,
   loadAttemptItemForDebrief,
+  loadDebriefSessionById,
   loadScenarioMissesForDebrief,
   type DebriefSessionApiResponse,
 } from '@/lib/debrief';
@@ -706,6 +708,28 @@ describe('Ticket #36 — Mock Exam Debrief Triage, Bounded Preload, Attempt-Scop
     expect(scenarioOut!.verifiedCitations.length).toBeGreaterThan(0);
     expect(scenarioOut!.verifiedCitations.every((citation) => /^\[\d+\]$/.test(citation.handle))).toBe(true);
     expect(scenarioOut!.itemDetails).toContain('load_attempt_item');
+
+    // 4. A stopped turn's lazy loader must not save citations, and must tell the engine to abort
+    const loaded = await loadDebriefSessionById({
+      learnerId: learner.id,
+      sessionId: debrief.session.id,
+    });
+    if (!loaded.ok) throw new Error(loaded.message);
+    await dbQuery(`DELETE FROM citations WHERE session_id = $1`, [debrief.session.id]);
+    let fencedCalls = 0;
+    const tools = buildMockDebriefExtraTools(loaded.context, {
+      resolvedNamespace: NAMESPACE_V1,
+      fencedTurn: { turnId: 'turn_stopped', expectedGeneration: 1, learnerId: learner.id },
+      onTurnFenced: () => {
+        fencedCalls += 1;
+      },
+    });
+    await expect(
+      tools.load_attempt_item.execute!({ questionNumber: 58 }, { toolCallId: 'c', messages: [] } as never)
+    ).rejects.toMatchObject({ code: 'TURN_FENCED' });
+    expect(fencedCalls).toBe(1);
+    const saved = await dbQuery(`SELECT 1 FROM citations WHERE session_id = $1`, [debrief.session.id]);
+    expect(saved.rowCount).toBe(0);
   });
 
   it('strictly enforces ownership and submitted/expired status on load_attempt_item & load_scenario_misses (rejecting cross-learner, cross-attempt override, in_progress, and abandoned attempts with zero data leaked)', async () => {

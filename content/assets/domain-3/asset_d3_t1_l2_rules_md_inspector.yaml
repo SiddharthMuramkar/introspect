@@ -2,7 +2,7 @@ asset_id: asset_d3_t1_l2_rules_md_inspector
 lesson_id: topic-3-1-lesson-2
 widget_kind: config_inspector
 title: "Debug Path-Specific .claude/rules/ Files"
-subtitle: "Correct YAML frontmatter, `paths:` arrays, and malformed glob expressions across two rule files"
+subtitle: "Correct YAML frontmatter keys, overly broad `paths:` globs, and malformed glob expressions across two rule files"
 config_format: markdown
 task_statement_ids:
   - "3.3"
@@ -11,8 +11,9 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Have the learner validate both tabs, fix the non-array/globs frontmatter and malformed leading
-  slash / unbalanced brace patterns, and verify that both rules pass with 0 errors and 0 warnings.
+  Have the learner validate both tabs, replace globs: with paths: in api-handlers.md, remove the
+  overly broad "**/*" catch-all and fix the malformed *** wildcard and unbalanced brace in
+  sql-migrations.md, and verify both rules pass with 0 errors and 0 warnings.
 tabs:
   - id: api_handlers_rule
     label: ".claude/rules/api-handlers.md"
@@ -23,8 +24,7 @@ tabs:
     content: |
       ---
       globs:
-        - "**/*"
-      paths: "services/api/src/routes/*.ts"
+        - "services/api/src/routes/**/*.ts"
       ---
 
       # API Handler Rules
@@ -50,7 +50,8 @@ tabs:
     content: |
       ---
       paths:
-        - "/db/migrations/***.sql"
+        - "**/*"
+        - "db/migrations/***.sql"
         - "db/migrations/{2025,2026/*.sql"
       ---
 

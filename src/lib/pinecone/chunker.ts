@@ -1,6 +1,10 @@
 import crypto from 'node:crypto';
 import { marked, type Token, type Tokens } from 'marked';
 import {
+  detectDuplicateAndSampleMatches,
+  type SampleQuestionFingerprint,
+} from '@/lib/content/qa/fingerprints';
+import {
   DOC_VERSION,
   EXAM_GUIDE_VERSION,
   detectOutOfScopeSubtree,
@@ -10,6 +14,8 @@ import {
   type ScopeStatus,
 } from './corpus-manifest';
 import { validateChunkDocumentSchema } from './index-schema';
+
+export type SampleQuestionFingerprintInput = string | SampleQuestionFingerprint;
 
 export const CHUNK_MIN_TOKENS = 100 as const;
 export const CHUNK_TARGET_MIN_TOKENS = 300 as const;
@@ -109,7 +115,7 @@ const AUTHORED_CONTENT_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }>
  */
 export function detectSampleQuestionContent(
   text: string,
-  extraFingerprints?: ReadonlyArray<string>
+  extraFingerprints?: ReadonlyArray<SampleQuestionFingerprintInput>
 ): string | null {
   for (const { label, regex } of SAMPLE_QUESTION_PATTERNS) {
     if (regex.test(text)) {
@@ -117,11 +123,34 @@ export function detectSampleQuestionContent(
     }
   }
   if (extraFingerprints && extraFingerprints.length > 0) {
-    const normalized = text.toLowerCase().replace(/\s+/g, ' ');
+    const stringNeedles: string[] = [];
+    const canonicalFingerprints: SampleQuestionFingerprint[] = [];
     for (const fp of extraFingerprints) {
-      const needle = fp.trim().toLowerCase().replace(/\s+/g, ' ');
-      if (needle.length >= 16 && normalized.includes(needle)) {
-        return `Matched excluded Exam Guide sample question fingerprint`;
+      if (typeof fp === 'string') {
+        stringNeedles.push(fp);
+      } else {
+        canonicalFingerprints.push(fp);
+      }
+    }
+
+    if (stringNeedles.length > 0) {
+      const normalized = text.toLowerCase().replace(/\s+/g, ' ');
+      for (const fp of stringNeedles) {
+        const needle = fp.trim().toLowerCase().replace(/\s+/g, ' ');
+        if (needle.length >= 16 && normalized.includes(needle)) {
+          return `Matched excluded Exam Guide sample question fingerprint`;
+        }
+      }
+    }
+
+    if (canonicalFingerprints.length > 0) {
+      const scan = detectDuplicateAndSampleMatches(
+        [{ itemId: 'corpus_chunk', bank: 'concept_check', stem: text }],
+        { sampleFingerprints: canonicalFingerprints }
+      );
+      if (scan.sampleMatches.length > 0) {
+        const hit = scan.sampleMatches[0];
+        return `Matched excluded Exam Guide sample question fingerprint (${hit.sampleId}, ${hit.matchKind})`;
       }
     }
   }
@@ -688,7 +717,7 @@ function chunkSectionBlocks(section: RawSection): string[] {
 }
 
 export interface ChunkMarkdownOptions {
-  extraSampleQuestionFingerprints?: ReadonlyArray<string>;
+  extraSampleQuestionFingerprints?: ReadonlyArray<SampleQuestionFingerprintInput>;
 }
 
 /**
@@ -787,16 +816,30 @@ export function chunkExamGuidePdfText(
         /^(Out-of-Scope Topics|Explicitly Out-of-Scope|In-Scope Technologies.*)$/i
       );
 
-      if (secMatch) {
+      const secMatchNum = secMatch ? Number(secMatch[1]) : null;
+      const secHeadingText = secMatch ? secMatch[2].trim() : '';
+      const looksLikeSentence = /[.?!,;:]\s*$/.test(secHeadingText);
+      const isAnswerKeyHeading =
+        secMatchNum === 10 && /sample question|answer key/i.test(secHeadingText);
+      const isTopLevelSection =
+        secMatch !== null &&
+        secMatchNum !== null &&
+        secMatchNum > currentSectionNumber &&
+        secMatchNum <= 20 &&
+        !looksLikeSentence &&
+        (!excludedSampleSection || isAnswerKeyHeading || secMatchNum >= 13);
+
+      if (isTopLevelSection && secMatch && secMatchNum !== null) {
         flush();
-        const num = Number(secMatch[1]);
-        currentSectionNumber = num;
-        currentSectionTitle = `${num}. ${secMatch[2]}`;
-        currentAnchor = `page-${pageNum}-${slugifyAnchor(secMatch[2]).slice(0, 40)}`;
+        currentSectionNumber = secMatchNum;
+        currentSectionTitle = `${secMatchNum}. ${secHeadingText}`;
+        currentAnchor = `page-${pageNum}-${slugifyAnchor(secHeadingText).slice(0, 40)}`;
         currentPage = pageNum;
         // Strictly exclude §9 Sample Questions and §10 Answer Key
         excludedSampleSection =
-          num === 9 || /sample question|answer key/i.test(secMatch[2]);
+          secMatchNum === 9 ||
+          secMatchNum === 10 ||
+          /sample question|answer key/i.test(secHeadingText);
         continue;
       }
 
@@ -822,7 +865,7 @@ export function chunkExamGuidePdfText(
 function materializeSections(
   entry: CuratedDocEntry,
   sections: RawSection[],
-  extraSampleQuestionFingerprints?: ReadonlyArray<string>
+  extraSampleQuestionFingerprints?: ReadonlyArray<SampleQuestionFingerprintInput>
 ): ChunkDocument[] {
   const docs: ChunkDocument[] = [];
   const usedSectionKeys = new Map<string, number>();

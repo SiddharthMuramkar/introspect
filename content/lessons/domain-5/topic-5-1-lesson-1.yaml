@@ -24,7 +24,7 @@ core_source_refs:
     ref_value: "claude-code/context-window"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/compaction"
+    ref_value: "platform/define-tools"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "anthropic-articles/effective-context-engineering"
@@ -66,13 +66,13 @@ teaching_beats:
     learner:
       title: "Every tool definition uses up working space"
       explain: |
-        Before a user even types a message, Claude's working space — called the **context window** — already holds your opening instructions (the system prompt), preloaded files, and every tool description you attach.
+        Before a user even types a message, Claude's working space — called the **context window** — already holds your opening instructions (the system prompt), preloaded files, and every tool description you send with the request.
 
         Imagine a refund agent that only needs four order tools, yet your app registers all fifty company tools on every turn (each back-and-forth exchange). Those extra descriptions eat up room and make similar tools harder to tell apart, so Claude picks the wrong one more often.
 
         The common mistake is assuming tool definitions are free background settings that don't count toward the window. Give each agent only the small set of tools its job needs.
-      try_it: "Click **Immutable Prefix (System Rules + Scoped Tools)** in the diagram below to see what belongs at the start of the window."
-      opener: "Click the first box in the diagram on the left. If a refund agent only looks up orders and issues refunds, why shouldn't you register all fifty company tools?"
+      try_it: "Read the selected Immutable Prefix (System Rules + Scoped Tools) note below the diagram, then click Active Reasoning Context to compare what stays fixed at the start against what runs each turn."
+      opener: "Compare Immutable Prefix and Active Reasoning Context in the diagram. If a refund agent only looks up orders and issues refunds, why shouldn't you register all fifty company tools?"
       starters:
         - "Do tool descriptions fill the window?"
         - "How many tools should one agent get?"
@@ -98,8 +98,8 @@ teaching_beats:
         For example, a travel support agent keeps a short index of baggage guides and opens the winter-sports guide only when a traveler asks about skis.
 
         The common mistake is stuffing every manual into turn one so Claude "knows everything." That wastes room on unrelated pages. Keep core rules loaded, and leave rare guides on the shelf until needed.
-      try_it: "Follow the arrow from **Progressive Disclosure Index** into **Active Reasoning Context**. What decides when a specialized guide gets loaded?"
-      opener: "Look at the Progressive Disclosure Index box on the left. If your team has twenty support guides, what should load on turn one?"
+      try_it: "Follow the arrow from Progressive Disclosure Index into Active Reasoning Context. What decides when a specialized guide gets loaded?"
+      opener: "Look at the Progressive Disclosure Index box in the diagram. If your team has twenty support guides, what should load on turn one?"
       starters:
         - "Does this drop required core rules?"
         - "When should a full guide load?"
@@ -126,8 +126,8 @@ teaching_beats:
         Suppose `lookup_order` returns forty database fields, including internal logs and raw shipping records, when a refund check only needs the status, amount, and delivery date. Returning the full dump on every call quickly buries the real rules in clutter.
 
         The common mistake is assuming a large window makes raw dumps harmless. Filter tool results in your code so only the fields needed for the job enter the chat.
-      try_it: "Trace the arrows between **Active Reasoning Context** and **Tool Output Field Projection** (the step that trims each result). What changes before a tool result returns to the chat?"
-      opener: "Follow the loop through Tool Output Field Projection on the left. If an order lookup returns forty fields and you only need three, where should the extra thirty-seven get removed?"
+      try_it: "Trace the arrows between Active Reasoning Context and Tool Output Field Projection (the step that trims each result). What changes before a tool result returns to the chat?"
+      opener: "Follow the loop through Tool Output Field Projection in the diagram. If an order lookup returns forty fields and you only need three, where should the extra thirty-seven get removed?"
       starters:
         - "Does a bigger window prevent clutter?"
         - "Which fields should my tool return?"
@@ -154,8 +154,8 @@ teaching_beats:
         Put unchanging pieces first — tool definitions, fixed system rules, and stable references — and put anything that changes each turn at the end, like the current clock time, live queue count, or the user's latest message.
 
         The common mistake is placing a live timestamp at line one of the system prompt, or shuffling tool order between turns. One changing line at the start breaks reuse for everything after it.
-      try_it: "Read the billing assistant question below and pick the change that keeps the opening steady and trims tool clutter."
-      opener: "Read the billing assistant check on the left. Why does putting the current server time on line 1 hurt every turn that follows?"
+      try_it: "Read the billing assistant question below, pick the best adjustment, and click Check answer."
+      opener: "Read the billing assistant check in this step. Which parts of its prompt change from one turn to the next?"
       starters:
         - "What belongs at the start of a prompt?"
         - "Where should live timestamps go?"

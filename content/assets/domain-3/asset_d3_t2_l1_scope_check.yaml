@@ -34,7 +34,7 @@ server_only:
     opt_k3r8m5x2: "Files in `~/.claude/skills/` stay on your machine, so teammates and CI runs don't receive `/release-check` through git."
     opt_v9p2n4c7: "Project scope (`.claude/skills/`) shares `/release-check` through git with teammates and CI, while personal scope (`~/.claude/skills/`) keeps `/standup-notes` private across all your projects."
     opt_w6b3t8q5: "Committing personal habits like `/standup-notes` adds clutter for teammates who don't use it."
-    opt_j4f7d2h9: "`CLAUDE.local.md` is gitignored (not shared), and `./CLAUDE.md` is shared startup memory rather than personal slash workflows."
+    opt_j4f7d2h9: "`CLAUDE.local.md` is meant to be gitignored (not shared), and `./CLAUDE.md` is shared startup memory rather than personal slash workflows."
   explanation_summary: >
     Commit team workflows to `.claude/skills/<name>/SKILL.md` so everyone and CI share them, and
     keep personal cross-project shortcuts in `~/.claude/skills/<name>/SKILL.md`.

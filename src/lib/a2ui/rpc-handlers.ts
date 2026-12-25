@@ -16,6 +16,10 @@ import {
 import {
   ScenarioWalkthroughError,
   commitScenarioStageDecision,
+  computeRemainingStageRange,
+  normalizeScenarioStages,
+  projectPublicScenarioStage,
+  resetScenarioWalkthrough,
   type ScenarioStageInput,
 } from './scenario-walkthrough';
 import {
@@ -90,6 +94,18 @@ function handleStepSimulation(params: {
         ? DEFAULT_SIMULATION_CONFIG
         : null;
 
+  const initialConfig =
+    currentState.initialConfig && typeof currentState.initialConfig === 'object'
+      ? normalizeSimulationConfig(currentState.initialConfig)
+      : null;
+
+  const initialVariables =
+    currentState.initialVariables &&
+    typeof currentState.initialVariables === 'object' &&
+    !Array.isArray(currentState.initialVariables)
+      ? (currentState.initialVariables as Record<string, unknown>)
+      : null;
+
   const currentLastRun =
     currentState.lastRun && typeof currentState.lastRun === 'object'
       ? (currentState.lastRun as SimulationRunResult)
@@ -117,6 +133,8 @@ function handleStepSimulation(params: {
       archetype,
       currentMachine,
       currentConfig,
+      initialConfig,
+      initialVariables,
       currentLastRun,
       args: stepArgs,
       submissionId,
@@ -182,6 +200,20 @@ function handleCheckConceptAnswer(params: {
   }
 
   const currentState = extractSurfaceState(surface.publicSnapshot);
+  const existingGrading = currentState.grading ?? currentState.result ?? currentState.lastResult;
+  if (
+    existingGrading &&
+    typeof existingGrading === 'object' &&
+    !Array.isArray(existingGrading) &&
+    ((typeof (existingGrading as Record<string, unknown>).submissionId === 'string' &&
+      ((existingGrading as Record<string, unknown>).submissionId as string).trim().length > 0) ||
+      typeof (existingGrading as Record<string, unknown>).isCorrect === 'boolean')
+  ) {
+    throw new RpcValidationError(
+      'ConceptCheck has already been graded. Retake the quiz to submit a new answer.',
+      409
+    );
+  }
   const checkKind: ConceptCheckKind =
     secrets.checkKind === 'multi_select' ||
     secrets.checkKind === 'spot_the_bug' ||
@@ -215,9 +247,9 @@ function handleCheckConceptAnswer(params: {
       400
     );
   }
-  if (checkKind === 'single_choice' && selectedOptionIds.length !== 1) {
+  if ((checkKind === 'single_choice' || checkKind === 'spot_the_bug') && selectedOptionIds.length !== 1) {
     throw new RpcValidationError(
-      'single_choice ConceptCheck accepts exactly one selected option id',
+      `${checkKind} ConceptCheck accepts exactly one selected option id`,
       400
     );
   }
@@ -310,23 +342,67 @@ function handleValidateConfig(params: {
         ? (currentState.files as Record<string, string>)
         : {};
 
-  const filesInput =
-    args.files && typeof args.files === 'object' && !Array.isArray(args.files)
-      ? { ...storedFiles, ...(args.files as Record<string, string>) }
-      : storedFiles;
+  const declaredTabIds = new Set(
+    tabs.map((t) => (typeof t?.id === 'string' ? t.id : '')).filter(Boolean)
+  );
 
-  const storedRefFiles =
-    currentState.referenceFiles &&
-    typeof currentState.referenceFiles === 'object' &&
-    !Array.isArray(currentState.referenceFiles)
-      ? (currentState.referenceFiles as Record<string, string>)
-      : {};
-  const referenceFiles =
-    args.referenceFiles &&
-    typeof args.referenceFiles === 'object' &&
-    !Array.isArray(args.referenceFiles)
-      ? { ...storedRefFiles, ...(args.referenceFiles as Record<string, string>) }
-      : storedRefFiles;
+  let filesInput: Record<string, string> = { ...storedFiles };
+  if (args.files !== undefined) {
+    if (!args.files || typeof args.files !== 'object' || Array.isArray(args.files)) {
+      throw new RpcValidationError('args.files must be an object mapping tab ids to string contents', 400);
+    }
+    const entries = Object.entries(args.files as Record<string, unknown>);
+    if (entries.length > 20) {
+      throw new RpcValidationError('args.files exceeds maximum of 20 files', 400);
+    }
+    const validatedOverlay: Record<string, string> = {};
+    for (const [fileId, content] of entries) {
+      if (declaredTabIds.size > 0 && !declaredTabIds.has(fileId)) {
+        throw new RpcValidationError(`Unknown ConfigInspector file id "${fileId}" in args.files`, 400);
+      }
+      if (typeof content !== 'string') {
+        throw new RpcValidationError(`ConfigInspector file "${fileId}" content must be a string`, 400);
+      }
+      if (content.length > 20_000) {
+        throw new RpcValidationError(
+          `ConfigInspector file "${fileId}" exceeds maximum size of 20,000 characters`,
+          400
+        );
+      }
+      validatedOverlay[fileId] = content;
+    }
+    filesInput = { ...storedFiles, ...validatedOverlay };
+  }
+
+  // Always read referenceFiles from serverSecrets (with legacy fallback ONLY when serverSecrets is null);
+  // strictly ignore untrusted client args.referenceFiles.
+  const secretRefFiles =
+    surface.serverSecrets &&
+    typeof surface.serverSecrets === 'object' &&
+    !Array.isArray(surface.serverSecrets) &&
+    surface.serverSecrets.referenceFiles &&
+    typeof surface.serverSecrets.referenceFiles === 'object' &&
+    !Array.isArray(surface.serverSecrets.referenceFiles)
+      ? (surface.serverSecrets.referenceFiles as Record<string, string>)
+      : null;
+
+  let referenceFiles: Record<string, string> = {};
+  if (secretRefFiles) {
+    referenceFiles = secretRefFiles;
+  } else if (surface.serverSecrets === null) {
+    const legacyStateRef =
+      currentState.referenceFiles &&
+      typeof currentState.referenceFiles === 'object' &&
+      !Array.isArray(currentState.referenceFiles)
+        ? (currentState.referenceFiles as Record<string, string>)
+        : {};
+    referenceFiles = { ...legacyStateRef };
+    for (const tab of tabs) {
+      if (typeof tab.referenceContent === 'string' && !(tab.id in referenceFiles)) {
+        referenceFiles[tab.id] = tab.referenceContent;
+      }
+    }
+  }
 
   const result = validateConfigFiles({
     files: filesInput,
@@ -362,9 +438,51 @@ function handleCommitScenarioStage(params: {
     );
   }
   const currentState = extractSurfaceState(surface.publicSnapshot);
-  const stages = Array.isArray(currentState.stages)
-    ? (currentState.stages as ScenarioStageInput[])
-    : [];
+  // Read authoritative full stages from serverSecrets (falling back to legacy public state.stages ONLY for pre-fix rows)
+  const secretStages =
+    surface.serverSecrets &&
+    typeof surface.serverSecrets === 'object' &&
+    !Array.isArray(surface.serverSecrets) &&
+    Array.isArray(surface.serverSecrets.stages)
+      ? (surface.serverSecrets.stages as ScenarioStageInput[])
+      : null;
+  const stages: ScenarioStageInput[] = secretStages
+    ? secretStages
+    : surface.serverSecrets === null && Array.isArray(currentState.stages)
+      ? (currentState.stages as ScenarioStageInput[])
+      : [];
+
+  // Idempotent reset/replay action (`args.action === 'reset'`)
+  if (args.action === 'reset') {
+    let resetResult;
+    try {
+      resetResult = resetScenarioWalkthrough({
+        stages,
+        submissionId,
+        nowIso,
+      });
+    } catch (err) {
+      if (err instanceof ScenarioWalkthroughError) {
+        throw new RpcValidationError(err.message, err.statusCode);
+      }
+      throw new RpcValidationError(
+        err instanceof Error ? err.message : 'Failed to reset scenario walkthrough',
+        400
+      );
+    }
+    const nextCreateSurfaceMessage = applyRpcResultToSurface(
+      surface.publicSnapshot,
+      'scenario_walkthrough',
+      resetResult as unknown as Record<string, unknown>
+    );
+    const nextState = extractSurfaceState(nextCreateSurfaceMessage);
+    return {
+      result: resetResult as unknown as RpcResponse['result'],
+      nextCreateSurfaceMessage,
+      nextState,
+    };
+  }
+
   const history = Array.isArray(currentState.history)
     ? (currentState.history as ScenarioHistoryEntry[])
     : Array.isArray(currentState.committedHistory)
@@ -372,10 +490,12 @@ function handleCommitScenarioStage(params: {
       : [];
 
   let result;
+  let normalizedStages;
   try {
+    normalizedStages = normalizeScenarioStages(stages);
     result = commitScenarioStageDecision({
       state: {
-        stages,
+        stages: normalizedStages,
         currentStageId:
           typeof currentState.currentStageId === 'string'
             ? currentState.currentStageId
@@ -403,13 +523,32 @@ function handleCommitScenarioStage(params: {
     );
   }
 
+  const nextStageObj = result.completed
+    ? null
+    : normalizedStages.find((s) => s.stageId === result.currentStageId) ?? null;
+  const projectedCurrentStage = nextStageObj ? projectPublicScenarioStage(nextStageObj) : null;
+  const remainingStageRange = result.completed
+    ? { min: 0, max: 0 }
+    : computeRemainingStageRange(normalizedStages, result.currentStageId);
+  const activeStageNumber = result.completed
+    ? Math.max(1, result.history.length)
+    : result.history.length + 1;
+
+  const enrichedResult = {
+    ...result,
+    currentStage: projectedCurrentStage,
+    stageCount: normalizedStages.length,
+    activeStageNumber,
+    remainingStageRange,
+  };
+
   const nextCreateSurfaceMessage = applyRpcResultToSurface(
     surface.publicSnapshot,
     'scenario_walkthrough',
-    result
+    enrichedResult
   );
   const nextState = extractSurfaceState(nextCreateSurfaceMessage);
-  return { result, nextCreateSurfaceMessage, nextState };
+  return { result: enrichedResult, nextCreateSurfaceMessage, nextState };
 }
 
 export const DETERMINISTIC_RPC_REGISTRY: Record<RpcFn, DeterministicRpcHandler> = {
