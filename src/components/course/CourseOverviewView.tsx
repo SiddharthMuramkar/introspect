@@ -31,7 +31,7 @@ export function CourseOverviewView({
     <div className="min-h-dvh bg-canvas text-ink">
       <TopNav learnerEmail={learnerEmail} />
 
-      <main className="page py-10 sm:py-14">
+      <main id="main-content" tabIndex={-1} className="page py-10 sm:py-14 focus:outline-none">
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
             <li>

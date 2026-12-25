@@ -65,8 +65,11 @@ export function LandingPreviewQuestion() {
             This billing triage agent often exits mid-investigation or returns cut-off answers.
             Which fix directly resolves the loop termination defect?
           </p>
-          <pre className="overflow-x-auto rounded-lg bg-canvas px-3.5 py-3 font-mono text-note leading-relaxed text-ink-muted">
-            <code>{PREVIEW_CODE}</code>
+          <pre
+            tabIndex={0}
+            className="overflow-x-auto rounded-lg bg-canvas px-3.5 py-3 font-mono text-note leading-relaxed text-ink-muted"
+          >
+            <code className="max-sm:whitespace-pre-wrap max-sm:wrap-anywhere">{PREVIEW_CODE}</code>
           </pre>
           <div role="group" aria-label="Answer choices" className="space-y-2">
             {PREVIEW_OPTIONS.map((option) => {
@@ -104,24 +107,24 @@ export function LandingPreviewQuestion() {
             })}
           </div>
 
-          {selected && (
-            <div
-              role="status"
-              aria-live="polite"
-              data-testid="landing-preview-feedback"
-              data-correct={selected.isCorrect ? 'true' : 'false'}
-              className={`rounded-lg border px-4 py-3 text-ui ${
-                selected.isCorrect
-                  ? 'border-ok bg-canvas text-ink'
-                  : 'border-bad bg-canvas text-ink'
-              }`}
-            >
-              <p className={`font-semibold ${selected.isCorrect ? 'text-ok' : 'text-bad'}`}>
-                {selected.isCorrect ? 'Right.' : 'Not quite.'}
-              </p>
-              <p className="mt-1 text-ink-muted">{selected.explanation}</p>
-            </div>
-          )}
+          <div role="status" aria-live="polite" className="empty:hidden">
+            {selected && (
+              <div
+                data-testid="landing-preview-feedback"
+                data-correct={selected.isCorrect ? 'true' : 'false'}
+                className={`rounded-lg border px-4 py-3 text-ui ${
+                  selected.isCorrect
+                    ? 'border-ok bg-canvas text-ink'
+                    : 'border-bad bg-canvas text-ink'
+                }`}
+              >
+                <p className={`font-semibold ${selected.isCorrect ? 'text-ok' : 'text-bad'}`}>
+                  {selected.isCorrect ? 'Right.' : 'Not quite.'}
+                </p>
+                <p className="mt-1 text-ink-muted">{selected.explanation}</p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
       <figcaption className="mt-3 text-note text-ink-faint">

@@ -68,17 +68,19 @@ export function MockExamResultsView({
   results,
   mockMeta,
   learnerEmail,
-  hasExistingDebrief: initialHasExistingDebrief = false,
+  hasExistingDebrief: initialHasExistingDebrief,
   debriefActionSlot,
   renderItemActions,
 }: MockExamResultsViewProps) {
   const [activeFilter, setActiveFilter] = useState<ResultsFilterTab>(results.defaultFilter);
   const [selectedScenarioId, setSelectedScenarioId] = useState<string>('all');
-  const [hasExistingDebrief, setHasExistingDebrief] = useState<boolean>(initialHasExistingDebrief);
+  const [hasExistingDebrief, setHasExistingDebrief] = useState<boolean>(
+    initialHasExistingDebrief ?? false
+  );
 
   // Lightweight read-only $0 check to update CTA label ("Resume Debrief") when a Debrief exists
   useEffect(() => {
-    if (debriefActionSlot || initialHasExistingDebrief) return;
+    if (debriefActionSlot || initialHasExistingDebrief !== undefined) return;
     let cancelled = false;
     fetch(`/api/debrief?attemptId=${encodeURIComponent(results.attemptId)}`, {
       cache: 'no-store',
@@ -150,12 +152,14 @@ export function MockExamResultsView({
       <TopNav learnerEmail={learnerEmail} />
 
       <main
+        id="main-content"
+        tabIndex={-1}
         data-testid="mock-exam-results-view"
         data-attempt-kind={mockMeta.attemptKind}
         data-auto-submitted={isExpiredAutoSubmit ? 'true' : 'false'}
         data-debrief-url={results.debriefUrl}
         data-default-filter={results.defaultFilter}
-        className="page py-10 sm:py-14"
+        className="page py-10 sm:py-14 focus:outline-none"
       >
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
@@ -568,7 +572,7 @@ export function MockExamResultsView({
                 aria-pressed={selectedScenarioId === 'all'}
                 data-testid="results-scenario-all"
                 onClick={() => setSelectedScenarioId('all')}
-                className={`rounded-full border px-3.5 py-1.5 text-note font-medium transition-colors ${
+                className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-note font-medium transition-colors sm:min-h-10 sm:py-1.5 ${
                   selectedScenarioId === 'all'
                     ? 'border-accent bg-raised text-accent'
                     : 'border-line bg-surface text-ink-muted hover:text-ink'
@@ -587,7 +591,7 @@ export function MockExamResultsView({
                     aria-pressed={isSelected}
                     data-testid={`results-scenario-${sc.scenarioId}`}
                     onClick={() => setSelectedScenarioId(sc.scenarioId)}
-                    className={`rounded-full border px-3.5 py-1.5 text-note font-medium tabular-nums transition-colors ${
+                    className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-note font-medium tabular-nums transition-colors sm:min-h-10 sm:py-1.5 ${
                       isSelected
                         ? 'border-accent bg-raised text-accent'
                         : 'border-line bg-surface text-ink-muted hover:text-ink'
@@ -601,16 +605,14 @@ export function MockExamResultsView({
             </div>
           )}
 
-          {/* Missed / All / Flagged Tabs */}
+          {/* Missed / All / Flagged Filter Group */}
           <div
-            role="tablist"
+            role="group"
             aria-label="Filter graded questions"
             className="mt-5 flex flex-wrap items-center gap-5 border-b border-line"
           >
             <button
               type="button"
-              role="tab"
-              aria-selected={activeFilter === 'missed'}
               aria-pressed={activeFilter === 'missed'}
               data-testid="results-filter-missed"
               onClick={() => setActiveFilter('missed')}
@@ -620,8 +622,6 @@ export function MockExamResultsView({
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={activeFilter === 'all'}
               aria-pressed={activeFilter === 'all'}
               data-testid="results-filter-all"
               onClick={() => setActiveFilter('all')}
@@ -631,8 +631,6 @@ export function MockExamResultsView({
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={activeFilter === 'flagged'}
               aria-pressed={activeFilter === 'flagged'}
               data-testid="results-filter-flagged"
               onClick={() => setActiveFilter('flagged')}

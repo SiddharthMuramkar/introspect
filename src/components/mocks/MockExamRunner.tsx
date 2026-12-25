@@ -1,6 +1,6 @@
 'use client';
 
-import {
+import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -8,14 +8,16 @@ import {
   useRef,
   useState,
 } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Clock, Ellipsis, Eye, EyeOff, Flag } from 'lucide-react';
 import {
   clearAttemptOfflineBuffer,
+  getAttemptBufferStorageKey,
   getUnconfirmedOfflineEntries,
-  markAttemptOfflineEntryConfirmed,
   readAttemptOfflineBuffer,
   writeAttemptOfflineEntry,
+  type AttemptOfflineBuffer,
 } from '@/lib/assessments/offline-buffer';
 import type {
   ActiveAttemptDetailDTO,
@@ -24,7 +26,16 @@ import type {
   AttemptScenarioDTO,
   SaveResponseResultDTO,
 } from '@/lib/assessments/types';
+import { extractClientErrorMessage } from '@/lib/http/client-error';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
+import {
+  mergeServerItemsIntoResponses,
+  mergeStorageBufferIntoResponses,
+  reconcileSavedResponse,
+  resolveBaseResponseForMutation,
+  trapDialogTabKey,
+  type LocalResponseMap,
+} from '@/components/assessments/runner-sync';
 
 export interface MockExamRunnerProps {
   initialAttempt: ActiveAttemptDetailDTO;
@@ -34,10 +45,6 @@ type NavFilter = 'all' | 'unanswered' | 'flagged';
 type RunnerMode = 'question' | 'review';
 type MobileTab = 'scenario' | 'question';
 
-interface LocalResponseMap {
-  [itemPosition: number]: AttemptResponseStateDTO;
-}
-
 interface ScenarioGroup {
   scenarioId: string;
   scenarioNumber: number;
@@ -46,6 +53,58 @@ interface ScenarioGroup {
   bodyMarkdown: string;
   artifacts: Array<Record<string, unknown>>;
   items: AttemptItemDTO[];
+}
+
+const EXPIRY_RETRY_SCHEDULE_MS = [2_000, 5_000, 10_000, 15_000] as const;
+const MAX_RETRY_AFTER_MS = 30_000;
+const TIMER_ANNOUNCE_THRESHOLDS: ReadonlyArray<{ seconds: number; message: string }> = [
+  { seconds: 900, message: '15 minutes remaining.' },
+  { seconds: 300, message: '5 minutes remaining. Timer is now visible.' },
+  { seconds: 60, message: '1 minute remaining.' },
+];
+
+export function computeExpiryRetryDelayMs(
+  attemptIndex: number,
+  retryAfterHeader?: string | null
+): number {
+  if (retryAfterHeader) {
+    const trimmed = retryAfterHeader.trim();
+    if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+      const parsedSeconds = Number.parseFloat(trimmed);
+      if (Number.isFinite(parsedSeconds) && parsedSeconds > 0) {
+        return Math.min(MAX_RETRY_AFTER_MS, Math.max(1_000, Math.round(parsedSeconds * 1000)));
+      }
+    }
+  }
+
+  const safeIndex = Math.max(0, Math.min(attemptIndex, EXPIRY_RETRY_SCHEDULE_MS.length - 1));
+  return EXPIRY_RETRY_SCHEDULE_MS[safeIndex];
+}
+
+export function resolveTimerThresholdAnnouncement(
+  remainingSeconds: number,
+  announcedThresholds: Set<number>
+): string | null {
+  if (remainingSeconds <= 0) return null;
+
+  let chosenMessage: string | null = null;
+  for (const threshold of TIMER_ANNOUNCE_THRESHOLDS) {
+    if (remainingSeconds <= threshold.seconds && !announcedThresholds.has(threshold.seconds)) {
+      announcedThresholds.add(threshold.seconds);
+      chosenMessage = threshold.message;
+    }
+  }
+  return chosenMessage;
+}
+
+function isAbortError(err: unknown): boolean {
+  return (
+    (err instanceof Error && err.name === 'AbortError') ||
+    (typeof err === 'object' &&
+      err !== null &&
+      'name' in err &&
+      (err as { name?: unknown }).name === 'AbortError')
+  );
 }
 
 function buildInitialResponses(attempt: ActiveAttemptDetailDTO): LocalResponseMap {
@@ -67,6 +126,13 @@ function formatHms(totalSeconds: number): string {
   const minutes = Math.floor((safe % 3600) / 60);
   const seconds = safe % 60;
   return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function computeRemainingFromClock(expiresAtMs: number, serverOffsetMs: number): number {
+  const serverNowMs = Date.now() + serverOffsetMs;
+  const diffMs = expiresAtMs - serverNowMs;
+  if (diffMs <= 0) return 0;
+  return Math.ceil(diffMs / 1000);
 }
 
 function renderScenarioArtifact(
@@ -93,8 +159,166 @@ function renderScenarioArtifact(
   return { title, content: rawContent };
 }
 
+export interface MockExamTimerProps {
+  expiresAtMs: number;
+  serverOffsetMs: number;
+  expiredLock: boolean;
+  onExpired: () => void;
+}
+
 /**
- * Plain deterministic distraction-free 60-item / 4-Scenario timed Mock Exam runner.
+ * Isolated self-contained countdown timer for the timed mock exam header.
+ * Owns 1-second tick state, Hide/Show toggle, <= 5:00 auto-expand, and
+ * single-fire polite threshold announcements so per-second ticks never
+ * re-render the scenario brief, stem, options, or 60-item navigator.
+ */
+function MockExamTimerImpl({
+  expiresAtMs,
+  serverOffsetMs,
+  expiredLock,
+  onExpired,
+}: MockExamTimerProps) {
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(() =>
+    computeRemainingFromClock(expiresAtMs, serverOffsetMs)
+  );
+  const [timerHidden, setTimerHidden] = useState<boolean>(false);
+  const [announcement, setAnnouncement] = useState<string>('');
+
+  const notifiedExpiredRef = useRef<boolean>(expiredLock);
+  const [announcedThresholds] = useState<Set<number>>(
+    () =>
+      new Set(
+        TIMER_ANNOUNCE_THRESHOLDS.filter((t) => remainingSeconds <= t.seconds).map(
+          (t) => t.seconds
+        )
+      )
+  );
+
+  useEffect(() => {
+    if (expiredLock) {
+      notifiedExpiredRef.current = true;
+      setRemainingSeconds(0);
+      setTimerHidden(false);
+      return;
+    }
+
+    const tick = () => {
+      const rem = computeRemainingFromClock(expiresAtMs, serverOffsetMs);
+      setRemainingSeconds(rem);
+
+      // Mandatory auto-expand at <= 5:00
+      if (rem <= 300) {
+        setTimerHidden(false);
+      }
+
+      const nextAnnouncement = resolveTimerThresholdAnnouncement(rem, announcedThresholds);
+      if (nextAnnouncement) {
+        setAnnouncement(nextAnnouncement);
+      }
+
+      if (rem <= 0) {
+        if (!notifiedExpiredRef.current) {
+          notifiedExpiredRef.current = true;
+          onExpired();
+        }
+      } else {
+        notifiedExpiredRef.current = false;
+      }
+    };
+
+    tick();
+    const intervalId = setInterval(tick, 500);
+    return () => clearInterval(intervalId);
+  }, [expiresAtMs, serverOffsetMs, expiredLock, onExpired, announcedThresholds]);
+
+  const effectiveRemaining = expiredLock ? 0 : remainingSeconds;
+  const isUrgent = effectiveRemaining <= 300;
+  const isWarn = !isUrgent && effectiveRemaining <= 900;
+  const timerState: 'expired' | 'urgent' | 'warn' | 'normal' =
+    expiredLock || effectiveRemaining <= 0
+      ? 'expired'
+      : isUrgent
+        ? 'urgent'
+        : isWarn
+          ? 'warn'
+          : 'normal';
+  const effectiveTimerHidden = timerHidden && !isUrgent && !expiredLock;
+
+  const timerClass =
+    timerState === 'expired' || timerState === 'urgent'
+      ? 'border-bad bg-raised text-bad'
+      : timerState === 'warn'
+        ? 'border-warn bg-raised text-warn'
+        : 'border-line bg-surface text-ink';
+
+  return (
+    <div className="flex items-center gap-1.5">
+      {effectiveTimerHidden ? (
+        <span data-testid="mock-timer-hidden-indicator" className="tag bg-surface py-1">
+          Timer hidden
+        </span>
+      ) : (
+        <span
+          role="timer"
+          aria-live="off"
+          data-testid="mock-timer-display"
+          data-timer-state={timerState}
+          className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-note font-semibold tabular-nums ${timerClass}`}
+        >
+          <Clock aria-hidden="true" className="size-3.5 shrink-0" />
+          <span>{formatHms(effectiveRemaining)}</span>
+        </span>
+      )}
+
+      <button
+        type="button"
+        disabled={isUrgent || expiredLock}
+        aria-label={effectiveTimerHidden ? 'Show timer' : 'Hide timer'}
+        title={
+          isUrgent
+            ? 'Timer stays visible under 5 minutes remaining'
+            : effectiveTimerHidden
+              ? 'Show countdown timer'
+              : 'Hide countdown timer (auto-expands at 5:00)'
+        }
+        data-testid="mock-timer-toggle"
+        onClick={() => {
+          if (!isUrgent && !expiredLock) {
+            setTimerHidden((prev) => !prev);
+          }
+        }}
+        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-line px-2.5 py-1 text-note font-medium text-ink-muted hover:bg-raised hover:text-ink disabled:opacity-50"
+      >
+        {effectiveTimerHidden ? (
+          <>
+            <Eye aria-hidden="true" className="size-3.5" />
+            <span className="hidden sm:inline">Show timer</span>
+          </>
+        ) : (
+          <>
+            <EyeOff aria-hidden="true" className="size-3.5" />
+            <span className="hidden sm:inline">Hide timer</span>
+          </>
+        )}
+      </button>
+
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-testid="mock-timer-announcement"
+        className="sr-only"
+      >
+        {announcement}
+      </div>
+    </div>
+  );
+}
+
+export const MockExamTimer = React.memo(MockExamTimerImpl);
+
+/**
+ * Plain distraction-free 60-item / 4-Scenario timed mock exam runner.
  * STRICTLY ZERO TopNav, ZERO Course links, ZERO A2UI runtime imports, and ZERO answer keys.
  *
  * - Preserves Scenario order (1..4) and within-Scenario item order (1..15) while displaying
@@ -104,8 +328,8 @@ function renderScenarioArtifact(
  * - Mobile (`< lg`, e.g. `390px`): sticky **Scenario | Question** tabs preserving scroll
  *   position per Scenario across all 15 items.
  * - Strict 120-minute server countdown synced on load, focus, and visibilitychange, warning at
- *   `<= 15:00`, urgent alert at `<= 5:00`, Hide timer toggle auto-expanding at `<= 5:00`, and
- *   automatic input lock + server expiry finalization at `00:00`.
+ *   `<= 15:00`, urgent visual alert at `<= 5:00`, Hide timer toggle auto-expanding at `<= 5:00`,
+ *   and automatic input lock + server expiry finalization at `00:00`.
  */
 export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const router = useRouter();
@@ -118,8 +342,9 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const [navFilter, setNavFilter] = useState<NavFilter>('all');
   const [mode, setMode] = useState<RunnerMode>('question');
   const [mobileTab, setMobileTab] = useState<MobileTab>('question');
+  const [questionScrollResetKey, setQuestionScrollResetKey] = useState<number>(0);
 
-  // Strict server-synced countdown state
+  // Strict server-synced deadline parameters (passed into isolated <MockExamTimer>)
   const initialExpiresMs = initialAttempt.expiresAt
     ? Date.parse(initialAttempt.expiresAt)
     : Date.now() + 7200 * 1000;
@@ -127,26 +352,34 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     initialAttempt.serverNow && Number.isFinite(Date.parse(initialAttempt.serverNow))
       ? Date.parse(initialAttempt.serverNow) - Date.now()
       : 0;
+  const safeInitialExpiresMs = Number.isFinite(initialExpiresMs)
+    ? initialExpiresMs
+    : Date.now() + 7200 * 1000;
 
-  const expiresAtMsRef = useRef<number>(
-    Number.isFinite(initialExpiresMs) ? initialExpiresMs : Date.now() + 7200 * 1000
-  );
+  const [timerClock, setTimerClock] = useState<{
+    expiresAtMs: number;
+    serverOffsetMs: number;
+  }>({
+    expiresAtMs: safeInitialExpiresMs,
+    serverOffsetMs: initialServerOffsetMs,
+  });
+
+  const expiresAtMsRef = useRef<number>(safeInitialExpiresMs);
   const serverOffsetMsRef = useRef<number>(initialServerOffsetMs);
 
   const computeRemainingSeconds = useCallback((): number => {
-    const serverNowMs = Date.now() + serverOffsetMsRef.current;
-    const diffMs = expiresAtMsRef.current - serverNowMs;
-    if (diffMs <= 0) return 0;
-    return Math.ceil(diffMs / 1000);
+    return computeRemainingFromClock(expiresAtMsRef.current, serverOffsetMsRef.current);
   }, []);
 
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(computeRemainingSeconds);
-  const [timerHidden, setTimerHidden] = useState<boolean>(false);
-  const [expiredLock, setExpiredLock] = useState<boolean>(() => computeRemainingSeconds() <= 0);
+  const [expiredLock, setExpiredLock] = useState<boolean>(
+    () => computeRemainingFromClock(safeInitialExpiresMs, initialServerOffsetMs) <= 0
+  );
   const [expirySyncing, setExpirySyncing] = useState<boolean>(false);
+  const [expirySyncError, setExpirySyncError] = useState<string | null>(null);
 
   const [inFlightCount, setInFlightCount] = useState<number>(0);
   const [unconfirmedPositions, setUnconfirmedPositions] = useState<number[]>([]);
+  const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   const [flushBusy, setFlushBusy] = useState<boolean>(false);
   const [flushGuardHighlighted, setFlushGuardHighlighted] = useState<boolean>(false);
   const [submitBusy, setSubmitBusy] = useState<boolean>(false);
@@ -159,12 +392,21 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const abandonDialogRef = useRef<HTMLDivElement | null>(null);
+  const abandonCancelButtonRef = useRef<HTMLButtonElement | null>(null);
+  const scenarioTabRef = useRef<HTMLButtonElement | null>(null);
+  const questionTabRef = useRef<HTMLButtonElement | null>(null);
+
   const responsesRef = useRef<LocalResponseMap>(responses);
   responsesRef.current = responses;
+  const isMountedRef = useRef<boolean>(true);
   const redirectedRef = useRef<boolean>(false);
   const expiryRetryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const expiryAbortRef = useRef<AbortController | null>(null);
+  const expirySyncInFlightRef = useRef<boolean>(false);
+  const expiryRetryAttemptRef = useRef<number>(0);
 
-  // Per-tab scroll preservation refs (Scenario scroll preserved per scenarioId across all 15 items!)
+  // Per-tab scroll preservation refs (Scenario scroll preserved per scenarioId across all 15 items)
   const scenarioPaneRef = useRef<HTMLElement | null>(null);
   const questionPaneRef = useRef<HTMLElement | null>(null);
   const scenarioScrollByIdRef = useRef<Record<string, number>>({});
@@ -205,7 +447,6 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       }
     }
 
-    // Fallback if items reference a scenarioId not in scenarios list or ungrouped
     for (const [scId, scItems] of itemsByScenario.entries()) {
       if (!groups.some((g) => g.scenarioId === scId)) {
         groups.push({
@@ -235,6 +476,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     return groups;
   }, [initialAttempt.scenarios, items]);
 
+  const totalQuestions = items.length;
   const currentItem = items[currentPosition] ?? items[0];
   const currentScenarioGroup = useMemo(() => {
     if (!currentItem) return scenarioGroups[0] ?? null;
@@ -254,15 +496,16 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     return idx >= 0 ? idx : 0;
   }, [currentScenarioGroup, currentItem]);
 
-  // Restore saved scroll position synchronously whenever switching mobile tabs or Scenario
+  // Restore saved scroll position synchronously whenever switching mobile tabs, Scenario, or jumping questions
   useLayoutEffect(() => {
+    if (mode !== 'question') return;
     if (mobileTab === 'scenario' && scenarioPaneRef.current) {
       scenarioPaneRef.current.scrollTop =
         scenarioScrollByIdRef.current[currentScenarioId] ?? 0;
     } else if (mobileTab === 'question' && questionPaneRef.current) {
       questionPaneRef.current.scrollTop = questionScrollRef.current;
     }
-  }, [mobileTab, currentScenarioId]);
+  }, [mode, mobileTab, currentScenarioId, questionScrollResetKey]);
 
   const handleSelectMobileTab = useCallback(
     (nextTab: MobileTab) => {
@@ -277,126 +520,269 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     [mobileTab, currentScenarioId]
   );
 
+  const handleMobileTabKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      let next: MobileTab | null = null;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        next = mobileTab === 'scenario' ? 'question' : 'scenario';
+      } else if (e.key === 'Home') {
+        next = 'scenario';
+      } else if (e.key === 'End') {
+        next = 'question';
+      }
+      if (!next) return;
+      e.preventDefault();
+      handleSelectMobileTab(next);
+      (next === 'scenario' ? scenarioTabRef : questionTabRef).current?.focus();
+    },
+    [handleSelectMobileTab, mobileTab]
+  );
+
+  // Jump to any question from review, navigator, or prev/next:
+  // always switches to Question mode + mobile Question tab and scrolls Question pane to top,
+  // while preserving Scenario scroll position in scenarioScrollByIdRef.
+  const jumpToQuestion = useCallback(
+    (nextPos: number) => {
+      const clamped = Math.max(0, Math.min(Math.max(0, totalQuestions - 1), nextPos));
+      questionScrollRef.current = 0;
+      if (questionPaneRef.current) {
+        questionPaneRef.current.scrollTop = 0;
+      }
+      setCurrentPosition(clamped);
+      setMode('question');
+      setMobileTab('question');
+      setQuestionScrollResetKey((k) => k + 1);
+    },
+    [totalQuestions]
+  );
+
+  const clearExpiryRetryTimer = useCallback(() => {
+    if (expiryRetryTimeoutRef.current !== null) {
+      clearTimeout(expiryRetryTimeoutRef.current);
+      expiryRetryTimeoutRef.current = null;
+    }
+  }, []);
+
   const navigateToResults = useCallback(
     (resultsUrl?: string) => {
       if (redirectedRef.current) return;
       redirectedRef.current = true;
+      clearExpiryRetryTimer();
       clearAttemptOfflineBuffer(learnerId, attemptId);
       router.push(resultsUrl || `/attempts/${encodeURIComponent(attemptId)}/results`);
     },
-    [attemptId, learnerId, router]
+    [attemptId, clearExpiryRetryTimer, learnerId, router]
+  );
+
+  const resultsPath = `/attempts/${encodeURIComponent(attemptId)}/results`;
+  const signInAttemptHref = `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}`)}`;
+  const signInResultsHref = `/sign-in?returnTo=${encodeURIComponent(resultsPath)}`;
+
+  const syncAttemptRef = useRef<(triggeredByExpiry?: boolean) => Promise<void>>(async () => {});
+
+  const scheduleExpiryRetry = useCallback(
+    (delayMs: number) => {
+      clearExpiryRetryTimer();
+      if (!isMountedRef.current || redirectedRef.current) return;
+      expiryRetryTimeoutRef.current = setTimeout(() => {
+        expiryRetryTimeoutRef.current = null;
+        if (!isMountedRef.current || redirectedRef.current) return;
+        void syncAttemptRef.current(true);
+      }, delayMs);
+    },
+    [clearExpiryRetryTimer]
   );
 
   const syncAttemptWithServer = useCallback(
     async (triggeredByExpiry = false) => {
-      if (redirectedRef.current) return;
+      if (!isMountedRef.current || redirectedRef.current) return;
       if (triggeredByExpiry) {
+        if (expirySyncInFlightRef.current) return;
+        expirySyncInFlightRef.current = true;
+        clearExpiryRetryTimer();
         setExpirySyncing(true);
       }
+
+      let abortController = expiryAbortRef.current;
+      if (!abortController || abortController.signal.aborted) {
+        abortController = new AbortController();
+        expiryAbortRef.current = abortController;
+      }
+      const { signal } = abortController;
+
       try {
         const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}`, {
           cache: 'no-store',
           credentials: 'same-origin',
+          signal,
         });
-        if (!res.ok) {
-          if (triggeredByExpiry && res.status === 503) {
-            if (expiryRetryTimeoutRef.current) clearTimeout(expiryRetryTimeoutRef.current);
-            expiryRetryTimeoutRef.current = setTimeout(() => {
-              void syncAttemptWithServer(true);
-            }, 15_000);
+
+        if (!isMountedRef.current || signal.aborted) return;
+
+        if (res.status === 401) {
+          setSessionExpired(true);
+          if (triggeredByExpiry) {
+            setExpirySyncError('Your session expired. Sign in to open your results.');
+            if (!redirectedRef.current) {
+              redirectedRef.current = true;
+              clearExpiryRetryTimer();
+              router.push(signInResultsHref);
+            }
           }
           return;
         }
+
+        if (!res.ok) {
+          if (triggeredByExpiry) {
+            const errBody = await res.json().catch(() => null);
+            if (!isMountedRef.current || signal.aborted) return;
+            if (res.status === 429 || res.status >= 500) {
+              setExpirySyncError(
+                extractClientErrorMessage(
+                  errBody,
+                  'Could not reach the server to open your results yet. Retrying automatically…',
+                  res.status
+                )
+              );
+              const delayMs = computeExpiryRetryDelayMs(
+                expiryRetryAttemptRef.current,
+                res.headers.get('retry-after')
+              );
+              expiryRetryAttemptRef.current += 1;
+              scheduleExpiryRetry(delayMs);
+            } else {
+              setExpirySyncError(
+                extractClientErrorMessage(
+                  errBody,
+                  'Could not open your results automatically.',
+                  res.status
+                )
+              );
+            }
+          }
+          return;
+        }
+
         const fresh = (await res.json()) as ActiveAttemptDetailDTO;
+        if (!isMountedRef.current || signal.aborted) return;
+
+        setSessionExpired(false);
+        setExpirySyncError(null);
+        expiryRetryAttemptRef.current = 0;
 
         if (fresh.status === 'expired' || fresh.status === 'submitted') {
           setExpiredLock(true);
-          setRemainingSeconds(0);
           navigateToResults(fresh.resultsUrl);
           return;
         }
 
         if (fresh.status === 'abandoned') {
-          clearAttemptOfflineBuffer(learnerId, attemptId);
-          router.push(fresh.returnUrl || `/mocks/${encodeURIComponent(initialAttempt.formId)}`);
+          if (!redirectedRef.current) {
+            redirectedRef.current = true;
+            clearExpiryRetryTimer();
+            clearAttemptOfflineBuffer(learnerId, attemptId);
+            router.push(fresh.returnUrl || `/mocks/${encodeURIComponent(initialAttempt.formId)}`);
+          }
           return;
         }
 
-        if (fresh.expiresAt && Number.isFinite(Date.parse(fresh.expiresAt))) {
-          expiresAtMsRef.current = Date.parse(fresh.expiresAt);
+        // Merge authoritative server responses across tabs
+        const merged = mergeServerItemsIntoResponses(
+          responsesRef.current,
+          fresh.items,
+          learnerId,
+          attemptId
+        );
+        if (merged.changed) {
+          responsesRef.current = merged.next;
+          setResponses(merged.next);
         }
-        if (fresh.serverNow && Number.isFinite(Date.parse(fresh.serverNow))) {
-          serverOffsetMsRef.current = Date.parse(fresh.serverNow) - Date.now();
+        if (merged.confirmedPositions.length > 0) {
+          const confirmedSet = new Set(merged.confirmedPositions);
+          setUnconfirmedPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
         }
 
-        const nextRem = computeRemainingSeconds();
-        setRemainingSeconds(nextRem);
-        if (nextRem <= 300) {
-          setTimerHidden(false);
+        let nextExpiresAtMs = expiresAtMsRef.current;
+        let nextServerOffsetMs = serverOffsetMsRef.current;
+        if (fresh.expiresAt && Number.isFinite(Date.parse(fresh.expiresAt))) {
+          nextExpiresAtMs = Date.parse(fresh.expiresAt);
+          expiresAtMsRef.current = nextExpiresAtMs;
         }
+        if (fresh.serverNow && Number.isFinite(Date.parse(fresh.serverNow))) {
+          nextServerOffsetMs = Date.parse(fresh.serverNow) - Date.now();
+          serverOffsetMsRef.current = nextServerOffsetMs;
+        }
+        setTimerClock({ expiresAtMs: nextExpiresAtMs, serverOffsetMs: nextServerOffsetMs });
+
+        const nextRem = computeRemainingSeconds();
         if (nextRem <= 0) {
           setExpiredLock(true);
-          // Server still had tiny positive clock delta; retry shortly until server expires
-          if (expiryRetryTimeoutRef.current) clearTimeout(expiryRetryTimeoutRef.current);
-          expiryRetryTimeoutRef.current = setTimeout(() => {
-            void syncAttemptWithServer(true);
-          }, 400);
+          // Server still had a tiny positive clock delta; retry shortly until server expires
+          scheduleExpiryRetry(400);
         } else if (triggeredByExpiry) {
           // Server had more time remaining than stale local clock; keep unlocked
           setExpiredLock(false);
         }
-      } catch {
-        // Network drop during sync: keep local deadline ticking & retry on next focus/tick
+      } catch (err) {
+        if (!isMountedRef.current || signal.aborted || isAbortError(err)) {
+          return;
+        }
         if (triggeredByExpiry) {
-          if (expiryRetryTimeoutRef.current) clearTimeout(expiryRetryTimeoutRef.current);
-          expiryRetryTimeoutRef.current = setTimeout(() => {
-            void syncAttemptWithServer(true);
-          }, 1500);
+          setExpirySyncError(
+            'Could not reach the server to open your results yet. Retrying automatically…'
+          );
+          const delayMs = computeExpiryRetryDelayMs(expiryRetryAttemptRef.current, null);
+          expiryRetryAttemptRef.current += 1;
+          scheduleExpiryRetry(delayMs);
         }
       } finally {
-        if (triggeredByExpiry) {
-          setExpirySyncing(false);
+        if (triggeredByExpiry && !signal.aborted) {
+          expirySyncInFlightRef.current = false;
+          if (isMountedRef.current) {
+            setExpirySyncing(false);
+          }
         }
       }
     },
-    [attemptId, computeRemainingSeconds, initialAttempt.formId, learnerId, navigateToResults, router]
+    [
+      attemptId,
+      clearExpiryRetryTimer,
+      computeRemainingSeconds,
+      initialAttempt.formId,
+      learnerId,
+      navigateToResults,
+      router,
+      scheduleExpiryRetry,
+      signInResultsHref,
+    ]
   );
+  syncAttemptRef.current = syncAttemptWithServer;
 
-  // Strict countdown ticker + auto-expand at <= 5:00 + expiry lock & server finalization at 00:00
+  // StrictMode-safe mount/unmount lifecycle: abort in-flight syncs and clear retry timers on unmount
   useEffect(() => {
-    const tick = () => {
-      const rem = computeRemainingSeconds();
-      setRemainingSeconds(rem);
-
-      // Mandatory auto-expand at <= 5:00
-      if (rem <= 300) {
-        setTimerHidden(false);
-      }
-
-      if (rem <= 0 && !expiredLock) {
-        setExpiredLock(true);
-        void syncAttemptWithServer(true);
-      }
-    };
-
-    tick();
-    const intervalId = setInterval(tick, 500);
+    isMountedRef.current = true;
+    expiryAbortRef.current = new AbortController();
     return () => {
-      clearInterval(intervalId);
-      if (expiryRetryTimeoutRef.current) {
-        clearTimeout(expiryRetryTimeoutRef.current);
-      }
+      isMountedRef.current = false;
+      expiryAbortRef.current?.abort();
+      expiryAbortRef.current = null;
+      expirySyncInFlightRef.current = false;
+      clearExpiryRetryTimer();
     };
-  }, [computeRemainingSeconds, expiredLock, syncAttemptWithServer]);
+  }, [clearExpiryRetryTimer]);
 
-  // Trigger expiry sync immediately if mounted already at <= 0
+  // Single authoritative expiry-sync trigger whenever expiredLock is active
   useEffect(() => {
     if (expiredLock) {
       void syncAttemptWithServer(true);
     }
   }, [expiredLock, syncAttemptWithServer]);
 
-  // Sync timer & expiry status on window focus and visibilitychange
+  const handleTimerExpired = useCallback(() => {
+    setExpiredLock(true);
+  }, []);
+
+  // Sync timer, responses, & expiry status on window focus and visibilitychange
   useEffect(() => {
     const onFocus = () => {
       void syncAttemptWithServer(false);
@@ -413,6 +799,34 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [syncAttemptWithServer]);
+
+  // Adopt cross-tab updates immediately via localStorage storage events
+  useEffect(() => {
+    const storageKey = getAttemptBufferStorageKey(learnerId, attemptId);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== storageKey || !e.newValue) return;
+      try {
+        const parsed = JSON.parse(e.newValue) as unknown;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+        const merged = mergeStorageBufferIntoResponses(
+          responsesRef.current,
+          parsed as AttemptOfflineBuffer
+        );
+        if (merged.changed) {
+          responsesRef.current = merged.next;
+          setResponses(merged.next);
+        }
+        if (merged.confirmedPositions.length > 0) {
+          const confirmedSet = new Set(merged.confirmedPositions);
+          setUnconfirmedPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
+        }
+      } catch {
+        // Ignore malformed storage values
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [attemptId, learnerId]);
 
   const persistSingleResponse = useCallback(
     async (
@@ -431,11 +845,19 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           }
         );
 
+        if (res.status === 401) {
+          setSessionExpired(true);
+          setUnconfirmedPositions((prev) =>
+            prev.includes(itemPosition) ? prev : [...prev, itemPosition].sort((a, b) => a - b)
+          );
+          return false;
+        }
+
         if (res.status === 409) {
-          const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
+          const errBody = (await res.json().catch(() => null)) as { error?: unknown } | null;
           if (errBody?.error === 'attempt_expired' || errBody?.error === 'attempt_not_in_progress') {
+            setUnconfirmedPositions((prev) => prev.filter((pos) => pos !== itemPosition));
             setExpiredLock(true);
-            void syncAttemptWithServer(true);
             return false;
           }
         }
@@ -447,26 +869,32 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           return false;
         }
 
+        setSessionExpired(false);
         const saved = (await res.json()) as SaveResponseResultDTO;
-        markAttemptOfflineEntryConfirmed(learnerId, attemptId, itemPosition, payload.sequenceRev);
+        const reconciled = reconcileSavedResponse({
+          learnerId,
+          attemptId,
+          itemPosition,
+          payloadSequenceRev: payload.sequenceRev,
+          saved,
+          latestLocal: responsesRef.current[itemPosition],
+        });
 
-        const latestLocal = responsesRef.current[itemPosition];
-        if (!latestLocal || latestLocal.sequenceRev <= payload.sequenceRev) {
+        if (reconciled.shouldUpdateState) {
           setResponses((prev) => {
             const cur = prev[itemPosition];
-            if (cur && cur.sequenceRev > saved.sequenceRev) {
+            if (cur && cur.sequenceRev > reconciled.nextEntry.sequenceRev) {
               return prev;
             }
-            return {
+            const nextMap = {
               ...prev,
-              [itemPosition]: {
-                selectedOptionId: saved.selectedOptionId,
-                flagged: saved.flagged,
-                sequenceRev: saved.sequenceRev,
-                updatedAt: saved.savedAt,
-              },
+              [itemPosition]: reconciled.nextEntry,
             };
+            responsesRef.current = nextMap;
+            return nextMap;
           });
+        }
+        if (reconciled.shouldClearUnconfirmed) {
           setUnconfirmedPositions((prev) => prev.filter((pos) => pos !== itemPosition));
         }
 
@@ -480,7 +908,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         setInFlightCount((c) => Math.max(0, c - 1));
       }
     },
-    [attemptId, learnerId, syncAttemptWithServer]
+    [attemptId, learnerId]
   );
 
   const flushAllUnconfirmed = useCallback(async (): Promise<boolean> => {
@@ -546,7 +974,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     }
 
     if (pendingPositions.length > 0) {
-      setResponses((prev) => ({ ...prev, ...mergedOverlay }));
+      setResponses((prev) => {
+        const nextMap = { ...prev, ...mergedOverlay };
+        responsesRef.current = nextMap;
+        return nextMap;
+      });
       setUnconfirmedPositions(pendingPositions.sort((a, b) => a - b));
       if (!expiredLock && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
         void flushAllUnconfirmed();
@@ -565,7 +997,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     return () => window.removeEventListener('online', handleOnline);
   }, [attemptId, expiredLock, flushAllUnconfirmed, learnerId, syncAttemptWithServer]);
 
-  // Close overflow menu on Escape / outside click
+  // Close overflow popover on Escape / outside click
   useEffect(() => {
     if (!menuOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -587,16 +1019,48 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     };
   }, [menuOpen]);
 
+  const closeAbandonDialog = useCallback(() => {
+    setAbandonDialogOpen(false);
+    setAbandonError(null);
+    requestAnimationFrame(() => {
+      menuTriggerRef.current?.focus();
+    });
+  }, []);
+
+  // Manage focus, Escape dismissal, and Tab trap inside abandon confirmation modal
+  useEffect(() => {
+    if (!abandonDialogOpen) return;
+    abandonCancelButtonRef.current?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (!abandonBusy) {
+          e.preventDefault();
+          closeAbandonDialog();
+        }
+        return;
+      }
+      trapDialogTabKey(e, abandonDialogRef.current);
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [abandonBusy, abandonDialogOpen, closeAbandonDialog]);
+
   const applyLocalResponseMutation = useCallback(
-    (itemPosition: number, nextSelectedOptionId: string | null, nextFlagged: boolean) => {
+    (
+      itemPosition: number,
+      mutation:
+        | { kind: 'select_option'; optionId: string }
+        | { kind: 'toggle_flag' }
+    ) => {
       if (expiredLock) return;
-      const current = responsesRef.current[itemPosition] ?? {
-        selectedOptionId: null,
-        flagged: false,
-        sequenceRev: 0,
-        updatedAt: null,
-      };
-      const nextRev = current.sequenceRev + 1;
+      const buffered = readAttemptOfflineBuffer(learnerId, attemptId)[String(itemPosition)];
+      const base = resolveBaseResponseForMutation(responsesRef.current[itemPosition], buffered);
+      const nextSelectedOptionId =
+        mutation.kind === 'select_option' ? mutation.optionId : base.selectedOptionId;
+      const nextFlagged = mutation.kind === 'toggle_flag' ? !base.flagged : base.flagged;
+      const nextRev = base.sequenceRev + 1;
       const nowIso = new Date().toISOString();
 
       const updated: AttemptResponseStateDTO = {
@@ -637,28 +1101,39 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     if (submitBusy) return;
     setSubmitBusy(true);
     setSubmitError(null);
+    let didNavigate = false;
     try {
       const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}/submit`, {
         method: 'POST',
         credentials: 'same-origin',
       });
+      if (res.status === 401) {
+        setSessionExpired(true);
+        setSubmitError('Your session expired. Sign in to submit your answers.');
+        return;
+      }
       const body = (await res.json().catch(() => null)) as {
         ok?: boolean;
         resultsUrl?: string;
-        error?: string;
-        message?: string;
+        error?: unknown;
+        message?: unknown;
       } | null;
 
       if (!res.ok || !body?.ok) {
-        setSubmitError(body?.message || body?.error || `Submission failed (${res.status})`);
+        setSubmitError(
+          extractClientErrorMessage(body, `Submission failed (${res.status})`, res.status)
+        );
         return;
       }
 
+      didNavigate = true;
       navigateToResults(body.resultsUrl);
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Unable to submit Mock Exam');
+      setSubmitError(err instanceof Error ? err.message : 'Unable to submit mock exam');
     } finally {
-      setSubmitBusy(false);
+      if (!didNavigate) {
+        setSubmitBusy(false);
+      }
     }
   }, [attemptId, navigateToResults, submitBusy]);
 
@@ -684,6 +1159,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     if (abandonBusy || expiredLock) return;
     setAbandonBusy(true);
     setAbandonError(null);
+    let didNavigate = false;
     try {
       const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}/abandon`, {
         method: 'POST',
@@ -694,8 +1170,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       const body = (await res.json().catch(() => null)) as {
         ok?: boolean;
         returnUrl?: string;
-        error?: string;
-        message?: string;
+        error?: unknown;
+        message?: unknown;
       } | null;
 
       if (res.status === 409 && body?.error === 'attempt_already_finalized') {
@@ -705,20 +1181,25 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       }
 
       if (!res.ok || !body?.ok) {
-        setAbandonError(body?.message || body?.error || 'Could not abandon attempt');
+        setAbandonError(
+          extractClientErrorMessage(body, 'Could not abandon attempt', res.status)
+        );
         return;
       }
 
+      didNavigate = true;
+      redirectedRef.current = true;
       clearAttemptOfflineBuffer(learnerId, attemptId);
       router.push(body.returnUrl || initialAttempt.returnUrl || '/mocks');
     } catch (err) {
       setAbandonError(err instanceof Error ? err.message : 'Unable to abandon attempt');
     } finally {
-      setAbandonBusy(false);
+      if (!didNavigate) {
+        setAbandonBusy(false);
+      }
     }
   };
 
-  const totalQuestions = items.length;
   const answeredCount = useMemo(
     () => items.filter((item) => Boolean(responses[item.itemPosition]?.selectedOptionId)).length,
     [items, responses]
@@ -771,25 +1252,6 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         ? 'local_pending'
         : 'saved';
 
-  const isUrgent = remainingSeconds <= 300;
-  const isWarn = !isUrgent && remainingSeconds <= 900;
-  const timerState: 'expired' | 'urgent' | 'warn' | 'normal' =
-    expiredLock || remainingSeconds <= 0
-      ? 'expired'
-      : isUrgent
-        ? 'urgent'
-        : isWarn
-          ? 'warn'
-          : 'normal';
-  const effectiveTimerHidden = timerHidden && !isUrgent && !expiredLock;
-
-  const timerClass =
-    timerState === 'expired' || timerState === 'urgent'
-      ? 'border-bad bg-raised text-bad'
-      : timerState === 'warn'
-        ? 'border-warn bg-raised text-warn'
-        : 'border-line bg-surface text-ink';
-
   const submitButtonLabel =
     unansweredCount > 0
       ? `Submit with ${unansweredCount} unanswered`
@@ -797,669 +1259,713 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
   return (
     <div data-testid="mock-exam-runner" className="min-h-dvh bg-canvas text-ink">
-      {/* Distraction-free Mock Runner Bar — strictly ZERO TopNav or Course links */}
-      <header className="sticky top-0 z-30 h-14 border-b border-line bg-canvas">
-        <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-          <div className="min-w-0">
-            <p className="truncate text-ui font-medium text-ink">{title}</p>
-            <p className="truncate text-note text-ink-faint tabular-nums">
-              Scenario {currentScenarioGroup?.scenarioNumber ?? 1} of {scenarioGroups.length} ·
-              Without the Tutor
-            </p>
-          </div>
+      <div inert={abandonDialogOpen} aria-hidden={abandonDialogOpen || undefined}>
+        {/* Single sticky header container prevents header/sub-bar growth from overlapping mobile tabs */}
+        <div className="sticky top-0 z-30 bg-canvas">
+          {/* Distraction-free Mock Runner Bar — strictly ZERO TopNav or Course links */}
+          <header className="min-h-14 border-b border-line bg-canvas py-1.5">
+            <div className="mx-auto flex min-h-11 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
+              <div className="min-w-0">
+                <h1 className="truncate text-ui font-medium text-ink">{title}</h1>
+                <p className="truncate text-note text-ink-faint tabular-nums">
+                  Scenario {currentScenarioGroup?.scenarioNumber ?? 1} of {scenarioGroups.length} ·
+                  Without the Tutor
+                </p>
+              </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            {/* Strict 120-Minute Server Timer + Hide toggle (auto-expands at <= 5:00) */}
-            <div className="flex items-center gap-1.5">
-              {effectiveTimerHidden ? (
-                <span
-                  data-testid="mock-timer-hidden-indicator"
-                  className="tag bg-surface py-1"
-                >
-                  Timer hidden
-                </span>
-              ) : (
-                <span
-                  role={timerState === 'urgent' || timerState === 'expired' ? 'alert' : 'timer'}
-                  aria-live={timerState === 'urgent' ? 'assertive' : 'off'}
-                  data-testid="mock-timer-display"
-                  data-timer-state={timerState}
-                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-note font-semibold tabular-nums ${timerClass}`}
-                >
-                  <Clock aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span>{formatHms(remainingSeconds)}</span>
-                </span>
-              )}
+              <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                <MockExamTimer
+                  expiresAtMs={timerClock.expiresAtMs}
+                  serverOffsetMs={timerClock.serverOffsetMs}
+                  expiredLock={expiredLock}
+                  onExpired={handleTimerExpired}
+                />
 
-              <button
-                type="button"
-                disabled={isUrgent || expiredLock}
-                aria-label={effectiveTimerHidden ? 'Show timer' : 'Hide timer'}
-                title={
-                  isUrgent
-                    ? 'Timer stays visible under 5 minutes remaining'
-                    : effectiveTimerHidden
-                      ? 'Show countdown timer'
-                      : 'Hide countdown timer (auto-expands at 5:00)'
-                }
-                data-testid="mock-timer-toggle"
-                onClick={() => {
-                  if (!isUrgent && !expiredLock) {
-                    setTimerHidden((prev) => !prev);
-                  }
-                }}
-                className="inline-flex min-h-9 items-center gap-1 rounded-full border border-line px-2.5 py-1 text-note font-medium text-ink-muted hover:bg-raised hover:text-ink disabled:opacity-50"
-              >
-                {effectiveTimerHidden ? (
-                  <>
-                    <Eye aria-hidden="true" className="size-3.5" />
-                    <span className="hidden sm:inline">Show timer</span>
-                  </>
-                ) : (
-                  <>
-                    <EyeOff aria-hidden="true" className="size-3.5" />
-                    <span className="hidden sm:inline">Hide timer</span>
-                  </>
+                {saveStatusState !== 'local_pending' && (
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    data-testid="save-status"
+                    className={`text-note ${
+                      saveStatusState === 'saving' ? 'text-ink-muted' : 'text-ok'
+                    }`}
+                  >
+                    {saveStatusState === 'saving' ? 'Saving…' : 'Saved'}
+                  </span>
                 )}
-              </button>
-            </div>
 
-            {saveStatusState === 'local_pending' ? (
+                <div
+                  ref={menuContainerRef}
+                  className="relative"
+                  onBlur={(e) => {
+                    if (
+                      menuOpen &&
+                      e.relatedTarget instanceof Node &&
+                      !menuContainerRef.current?.contains(e.relatedTarget)
+                    ) {
+                      setMenuOpen(false);
+                    }
+                  }}
+                >
+                  <button
+                    ref={menuTriggerRef}
+                    type="button"
+                    aria-label="Attempt options"
+                    aria-expanded={menuOpen}
+                    data-testid="runner-menu-trigger"
+                    onClick={() => setMenuOpen((v) => !v)}
+                    className="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-raised hover:text-ink"
+                  >
+                    <Ellipsis aria-hidden="true" className="size-5" />
+                  </button>
+
+                  {menuOpen && (
+                    <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-line bg-surface p-1.5 text-ui text-ink">
+                      <button
+                        type="button"
+                        disabled={expiredLock}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setMode('review');
+                        }}
+                        className="lesson-menu-item"
+                      >
+                        Review before submitting
+                      </button>
+                      <button
+                        type="button"
+                        disabled={expiredLock}
+                        data-testid="runner-abandon-trigger"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setAbandonDialogOpen(true);
+                        }}
+                        className="lesson-menu-item text-bad"
+                      >
+                        Abandon attempt
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </header>
+
+          {/* Full-width wrapping sub-bar when offline edits are pending (keeps 390px header overflow-free) */}
+          {saveStatusState === 'local_pending' && (
+            <div className="border-b border-warn bg-raised px-4 py-2 text-center">
               <button
                 type="button"
                 disabled={expiredLock}
                 onClick={() => void flushAllUnconfirmed()}
                 data-testid="save-status"
-                className="text-note text-warn underline underline-offset-4"
+                className="inline-flex min-h-11 items-center text-note font-medium text-warn underline underline-offset-4 sm:min-h-0"
               >
-                Offline — saved locally · Retry
+                {sessionExpired
+                  ? 'Sign in required — answers saved locally · Retry'
+                  : 'Offline — saved locally · Retry'}
               </button>
-            ) : (
-              <span
-                role="status"
-                aria-live="polite"
-                data-testid="save-status"
-                className={`hidden text-note sm:inline ${
-                  saveStatusState === 'saving' ? 'text-ink-muted' : 'text-ok'
-                }`}
-              >
-                {saveStatusState === 'saving' ? 'Saving…' : 'Saved'}
-              </span>
-            )}
+            </div>
+          )}
 
-            <div ref={menuContainerRef} className="relative">
+          {/* Session Expired Banner on 401 */}
+          {sessionExpired && !expiredLock && (
+            <div
+              role="alert"
+              data-testid="session-expired-banner"
+              className="border-b border-warn bg-raised px-4 py-2.5 text-ui text-ink"
+            >
+              <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 sm:px-2">
+                <p className="text-warn">
+                  Your session expired. Your answers are saved in this browser.
+                </p>
+                <Link href={signInAttemptHref} className="btn-quiet text-accent">
+                  Sign in to save your answers
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {/* Auto-Expiry Lock Banner at 00:00 with recovery controls */}
+          {expiredLock && (
+            <div
+              role="alert"
+              data-testid="mock-expiry-lock-banner"
+              className="border-b border-bad bg-raised px-4 py-3 text-ui text-bad"
+            >
+              <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center">
+                <p>
+                  {expirySyncError
+                    ? expirySyncError
+                    : expirySyncing
+                      ? 'Time expired (0:00:00). Locking inputs and finalizing your saved answers…'
+                      : 'Time expired (0:00:00). Opening your results…'}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    disabled={expirySyncing}
+                    data-testid="expiry-retry-button"
+                    onClick={() => void syncAttemptWithServer(true)}
+                    className="btn-secondary"
+                  >
+                    {expirySyncing ? 'Checking results…' : 'Retry opening results'}
+                  </button>
+                  {sessionExpired ? (
+                    <Link
+                      href={signInResultsHref}
+                      data-testid="expiry-sign-in-link"
+                      className="btn-quiet text-accent"
+                    >
+                      Sign in to open your results
+                    </Link>
+                  ) : (
+                    <Link
+                      href={resultsPath}
+                      data-testid="expiry-open-results-link"
+                      className="btn-quiet text-accent"
+                    >
+                      Open results
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Mobile Sticky Scenario | Question Tabs (< lg / 390px) */}
+          {mode === 'question' && (
+            <div
+              data-testid="mock-mobile-tabs"
+              role="tablist"
+              aria-label="Mock exam view switcher"
+              className="flex border-b border-line bg-canvas px-4 lg:hidden"
+            >
               <button
-                ref={menuTriggerRef}
+                ref={scenarioTabRef}
+                id="mock-mobile-tab-scenario"
                 type="button"
-                aria-label="Attempt options"
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                data-testid="runner-menu-trigger"
-                onClick={() => setMenuOpen((v) => !v)}
-                className="grid size-10 place-items-center rounded-full text-ink-muted hover:bg-raised hover:text-ink"
+                role="tab"
+                aria-selected={mobileTab === 'scenario'}
+                aria-controls="mock-scenario-pane"
+                tabIndex={mobileTab === 'scenario' ? 0 : -1}
+                data-testid="mock-mobile-tab-scenario"
+                onClick={() => handleSelectMobileTab('scenario')}
+                onKeyDown={handleMobileTabKeyDown}
+                className="tab flex-1 text-center"
               >
-                <Ellipsis aria-hidden="true" className="size-5" />
+                Scenario {currentScenarioGroup?.scenarioNumber ?? 1}
               </button>
-
-              {menuOpen && (
-                <div
-                  role="menu"
-                  aria-label="Attempt options"
-                  className="absolute right-0 mt-1.5 w-56 rounded-xl border border-line bg-surface p-1.5 text-ui text-ink"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={expiredLock}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setMode('review');
-                    }}
-                    className="lesson-menu-item"
-                  >
-                    Review before submitting
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={expiredLock}
-                    data-testid="runner-abandon-trigger"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setAbandonDialogOpen(true);
-                    }}
-                    className="lesson-menu-item text-bad"
-                  >
-                    Abandon attempt
-                  </button>
-                </div>
-              )}
+              <button
+                ref={questionTabRef}
+                id="mock-mobile-tab-question"
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === 'question'}
+                aria-controls="mock-question-pane"
+                tabIndex={mobileTab === 'question' ? 0 : -1}
+                data-testid="mock-mobile-tab-question"
+                onClick={() => handleSelectMobileTab('question')}
+                onKeyDown={handleMobileTabKeyDown}
+                className="tab flex-1 text-center tabular-nums"
+              >
+                Question {(currentItem?.itemPosition ?? 0) + 1}/{totalQuestions}
+              </button>
             </div>
-          </div>
+          )}
         </div>
-      </header>
 
-      {/* Auto-Expiry Lock Banner at 00:00 */}
-      {expiredLock && (
-        <div
-          role="alert"
-          data-testid="mock-expiry-lock-banner"
-          className="border-b border-bad bg-raised px-4 py-3 text-center text-ui text-bad"
-        >
-          {expirySyncing
-            ? 'Time expired (0:00:00). Locking inputs and finalizing your saved answers…'
-            : 'Time expired (0:00:00). Opening your results…'}
-        </div>
-      )}
-
-      {/* Mobile Sticky Scenario | Question Tabs (< lg / 390px) */}
-      {mode === 'question' && (
-        <div
-          data-testid="mock-mobile-tabs"
-          role="tablist"
-          aria-label="Mock Exam view switcher"
-          className="sticky top-14 z-20 flex border-b border-line bg-canvas px-4 lg:hidden"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mobileTab === 'scenario'}
-            aria-pressed={mobileTab === 'scenario'}
-            data-testid="mock-mobile-tab-scenario"
-            onClick={() => handleSelectMobileTab('scenario')}
-            className="tab flex-1 text-center"
+        {/* Active Question Mode: Desktop 5:7 Split (lg:grid-cols-12) & Mobile Tab Panes */}
+        {mode === 'question' && currentItem && (
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:py-6 focus:outline-none"
           >
-            Scenario {currentScenarioGroup?.scenarioNumber ?? 1}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mobileTab === 'question'}
-            aria-pressed={mobileTab === 'question'}
-            data-testid="mock-mobile-tab-question"
-            onClick={() => handleSelectMobileTab('question')}
-            className="tab flex-1 text-center tabular-nums"
-          >
-            Question {(currentItem?.itemPosition ?? 0) + 1}/{totalQuestions}
-          </button>
-        </div>
-      )}
-
-      {/* Active Question Mode: Desktop 5:7 Split (lg:grid-cols-12) & Mobile Tab Panes */}
-      {mode === 'question' && currentItem && (
-        <main className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:py-6">
-          {/* Scenario Brief Pane — Desktop col-span-5 with independent scroll; Mobile Scenario tab with scroll preservation */}
-          <section
-            ref={scenarioPaneRef}
-            aria-labelledby="scenario-brief-heading"
-            data-testid="mock-scenario-pane"
-            data-scenario-id={currentScenarioId}
-            onScroll={(e) => {
-              scenarioScrollByIdRef.current[currentScenarioId] = e.currentTarget.scrollTop;
-            }}
-            className={`panel max-h-[calc(100dvh-8.5rem)] overflow-y-auto p-5 sm:p-6 lg:sticky lg:top-20 lg:col-span-5 lg:block lg:max-h-[calc(100dvh-6.5rem)] ${
-              mobileTab === 'scenario' ? 'block' : 'hidden'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-              <span className="text-note font-semibold text-accent">
-                Scenario {currentScenarioGroup?.scenarioNumber ?? 1} of {scenarioGroups.length}
-              </span>
-            </div>
-
-            <h2
-              id="scenario-brief-heading"
-              className="mt-4 text-lead font-medium text-ink"
-            >
-              {currentScenarioGroup?.title ?? 'Enterprise Scenario'}
-            </h2>
-
-            {currentScenarioGroup?.bodyMarkdown && (
-              <div className="mt-4 text-ui text-ink-muted">
-                <PlainMarkdown text={currentScenarioGroup.bodyMarkdown} />
-              </div>
-            )}
-
-            {currentScenarioGroup && currentScenarioGroup.artifacts.length > 0 && (
-              <div className="mt-6 space-y-4 border-t border-line pt-5">
-                <p className="text-note text-ink-faint">Scenario artifacts</p>
-                {currentScenarioGroup.artifacts.map((art, idx) => {
-                  const rendered = renderScenarioArtifact(art, idx);
-                  if (!rendered) return null;
-                  return (
-                    <div key={idx} className="space-y-1.5">
-                      <p className="text-note font-medium text-accent">
-                        {rendered.title}
-                      </p>
-                      <pre className="code-block">
-                        <code>{rendered.content}</code>
-                      </pre>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* Question + A-D + Scenario-Grouped Navigator Pane — Desktop col-span-7; Mobile Question tab */}
-          <section
-            ref={questionPaneRef}
-            aria-label="Question workspace"
-            data-testid="mock-question-pane"
-            onScroll={(e) => {
-              questionScrollRef.current = e.currentTarget.scrollTop;
-            }}
-            className={`max-h-[calc(100dvh-8.5rem)] overflow-y-auto lg:col-span-7 lg:block lg:max-h-none lg:overflow-visible ${
-              mobileTab === 'question' ? 'block' : 'hidden'
-            }`}
-          >
-            {/* Active Question Panel */}
+            {/* Scenario Brief Pane — Desktop col-span-5 with independent scroll; Mobile Scenario tab with scroll preservation */}
             <section
-              aria-labelledby="question-heading"
-              data-testid="active-question-panel"
-              className="panel p-5 sm:p-6"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-note text-accent tabular-nums">
-                    Scenario {currentScenarioGroup?.scenarioNumber ?? 1} · Item{' '}
-                    {withinScenarioIndex + 1} of {currentScenarioGroup?.items.length ?? 15}
-                  </p>
-                  <h1
-                    id="question-heading"
-                    data-testid="question-counter"
-                    className="mt-1 font-display text-display text-ink tabular-nums"
-                  >
-                    Question {currentItem.itemPosition + 1} of {totalQuestions}
-                  </h1>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={expiredLock}
-                  aria-pressed={currentResponse.flagged}
-                  data-testid="flag-toggle-button"
-                  onClick={() =>
-                    applyLocalResponseMutation(
-                      currentItem.itemPosition,
-                      currentResponse.selectedOptionId,
-                      !currentResponse.flagged
-                    )
-                  }
-                  className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-1.5 text-ui font-medium transition-colors disabled:opacity-50 ${
-                    currentResponse.flagged
-                      ? 'border-warn bg-raised text-warn'
-                      : 'border-line text-ink-muted hover:border-ink-faint hover:text-ink'
-                  }`}
-                >
-                  <Flag aria-hidden="true" className="size-4" />
-                  <span>{currentResponse.flagged ? 'Flagged' : 'Flag for review'}</span>
-                </button>
-              </div>
-
-              <div data-testid="question-stem" className="mt-5 text-body text-ink">
-                <PlainMarkdown text={currentItem.stemMarkdown} />
-              </div>
-
-              <fieldset className="mt-6" disabled={expiredLock}>
-                <legend className="sr-only">
-                  Select one best answer for Question {currentItem.itemPosition + 1}
-                </legend>
-                <div className="space-y-3" role="radiogroup">
-                  {currentItem.options.map((opt) => {
-                    const isSelected = currentResponse.selectedOptionId === opt.optionId;
-                    return (
-                      <label
-                        key={opt.optionId}
-                        data-testid={`option-${opt.displayLetter}`}
-                        data-option-id={opt.optionId}
-                        className="choice"
-                      >
-                        <input
-                          type="radio"
-                          name={`question-${currentItem.itemPosition}`}
-                          value={opt.optionId}
-                          checked={isSelected}
-                          disabled={expiredLock}
-                          onChange={() =>
-                            applyLocalResponseMutation(
-                              currentItem.itemPosition,
-                              opt.optionId,
-                              currentResponse.flagged
-                            )
-                          }
-                        />
-                        <span className="text-ui font-semibold text-accent">
-                          {opt.displayLetter}.
-                        </span>
-                        <span className="min-w-0 flex-1 text-ui text-ink">
-                          <PlainMarkdown text={opt.textMarkdown} />
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-
-              {/* Footer Controls */}
-              <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    disabled={currentPosition === 0 || expiredLock}
-                    data-testid="prev-question-button"
-                    onClick={() => setCurrentPosition((p) => Math.max(0, p - 1))}
-                    className="btn-secondary"
-                  >
-                    Previous
-                  </button>
-                  <button
-                    type="button"
-                    disabled={currentPosition >= totalQuestions - 1 || expiredLock}
-                    data-testid="next-question-button"
-                    onClick={() =>
-                      setCurrentPosition((p) => Math.min(totalQuestions - 1, p + 1))
-                    }
-                    className="btn-secondary"
-                  >
-                    Next
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={expiredLock}
-                  data-testid="review-submit-button"
-                  onClick={() => setMode('review')}
-                  className="btn-primary"
-                >
-                  Review &amp; submit
-                </button>
-              </div>
-            </section>
-
-            {/* Scenario-Grouped Question Navigator */}
-            <section
-              aria-label="Question navigator"
-              data-testid="question-navigator"
-              className="panel mt-5 p-4 sm:p-5"
+              ref={scenarioPaneRef}
+              id="mock-scenario-pane"
+              role="tabpanel"
+              aria-labelledby="mock-mobile-tab-scenario"
+              tabIndex={0}
+              data-testid="mock-scenario-pane"
+              data-scenario-id={currentScenarioId}
+              onScroll={(e) => {
+                scenarioScrollByIdRef.current[currentScenarioId] = e.currentTarget.scrollTop;
+              }}
+              className={`panel max-h-[calc(100dvh-8.5rem)] overflow-y-auto p-5 sm:p-6 lg:sticky lg:top-20 lg:col-span-5 lg:block lg:max-h-[calc(100dvh-6.5rem)] ${
+                mobileTab === 'scenario' ? 'block' : 'hidden'
+              }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-                <div
-                  className="flex flex-wrap items-center gap-4"
-                  role="tablist"
-                  aria-label="Filter questions"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={navFilter === 'all'}
-                    aria-pressed={navFilter === 'all'}
-                    data-testid="nav-filter-all"
-                    onClick={() => setNavFilter('all')}
-                    className="tab py-1"
-                  >
-                    All ({totalQuestions})
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={navFilter === 'unanswered'}
-                    aria-pressed={navFilter === 'unanswered'}
-                    data-testid="nav-filter-unanswered"
-                    onClick={() => setNavFilter('unanswered')}
-                    className="tab py-1"
-                  >
-                    Unanswered ({unansweredCount})
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={navFilter === 'flagged'}
-                    aria-pressed={navFilter === 'flagged'}
-                    data-testid="nav-filter-flagged"
-                    onClick={() => setNavFilter('flagged')}
-                    className="tab py-1"
-                  >
-                    Flagged ({flaggedCount})
-                  </button>
-                </div>
-
-                <span className="text-note text-ink-faint tabular-nums">
-                  {answeredCount}/{totalQuestions} answered
+                <span className="text-note font-semibold text-accent">
+                  Scenario {currentScenarioGroup?.scenarioNumber ?? 1} of {scenarioGroups.length}
                 </span>
               </div>
 
-              {totalMatchingNavItems === 0 ? (
-                <p data-testid="nav-filter-empty" className="mt-3 text-note text-ink-faint">
-                  No questions match this filter.
-                </p>
-              ) : (
-                <div className="mt-4 space-y-4">
-                  {filteredGroups.map((group) => {
-                    if (group.visibleItems.length === 0) return null;
+              <h2
+                id="scenario-brief-heading"
+                className="mt-4 text-lead font-medium text-ink"
+              >
+                {currentScenarioGroup?.title ?? 'Enterprise Scenario'}
+              </h2>
+
+              {currentScenarioGroup?.bodyMarkdown && (
+                <div className="mt-4 text-ui text-ink-muted">
+                  <PlainMarkdown text={currentScenarioGroup.bodyMarkdown} />
+                </div>
+              )}
+
+              {currentScenarioGroup && currentScenarioGroup.artifacts.length > 0 && (
+                <div className="mt-6 space-y-4 border-t border-line pt-5">
+                  <p className="text-note text-ink-faint">Scenario artifacts</p>
+                  {currentScenarioGroup.artifacts.map((art, idx) => {
+                    const rendered = renderScenarioArtifact(art, idx);
+                    if (!rendered) return null;
                     return (
-                      <div
-                        key={group.scenarioId}
-                        data-testid={`nav-scenario-group-${group.scenarioId}`}
-                      >
-                        <div className="flex items-baseline justify-between gap-2">
-                          <p className="text-note font-medium text-ink-muted tabular-nums">
-                            Scenario {group.scenarioNumber}: {group.title}
-                          </p>
-                          <span className="shrink-0 text-note text-ink-faint tabular-nums">
-                            {group.answeredInGroup}/{group.items.length}
-                          </span>
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {group.visibleItems.map((item) => {
-                            const resp = responses[item.itemPosition];
-                            const isAnswered = Boolean(resp?.selectedOptionId);
-                            const isFlagged = Boolean(resp?.flagged);
-                            const isCurrent = item.itemPosition === currentPosition;
-                            return (
-                              <button
-                                key={item.itemPosition}
-                                type="button"
-                                disabled={expiredLock}
-                                data-testid={`nav-item-${item.itemPosition}`}
-                                data-answered={isAnswered ? 'true' : 'false'}
-                                data-flagged={isFlagged ? 'true' : 'false'}
-                                aria-current={isCurrent ? 'step' : undefined}
-                                onClick={() => {
-                                  setCurrentPosition(item.itemPosition);
-                                  setMode('question');
-                                }}
-                                className={`inline-flex min-h-9 min-w-9 items-center justify-center gap-0.5 rounded-lg border px-2 text-note font-medium tabular-nums transition-colors ${
-                                  isCurrent
-                                    ? 'border-accent bg-raised text-accent'
-                                    : isAnswered
-                                      ? 'border-line bg-raised text-ink hover:border-ink-faint'
-                                      : 'border-line bg-canvas text-ink-muted hover:border-ink-faint hover:text-ink'
-                                }`}
-                              >
-                                <span>{item.itemPosition + 1}</span>
-                                {isFlagged && (
-                                  <Flag aria-label="Flagged" className="size-3 text-warn" />
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
+                      <div key={idx} className="space-y-1.5">
+                        <p className="text-note font-medium text-accent">
+                          {rendered.title}
+                        </p>
+                        <pre tabIndex={0} className="code-block">
+                          <code>{rendered.content}</code>
+                        </pre>
                       </div>
                     );
                   })}
                 </div>
               )}
             </section>
-          </section>
-        </main>
-      )}
 
-      {/* Review Before Submitting Screen */}
-      {mode === 'review' && (
-        <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-          <section
-            aria-labelledby="review-heading"
-            data-testid="review-before-submit"
-            className="max-w-3xl"
-          >
-            <h1 id="review-heading" className="font-display text-display text-ink">
-              Review before submitting
-            </h1>
-            <p className="mt-3 text-lead text-ink-muted">
-              Check your progress across all four Scenarios before submitting. Blank questions are
-              graded incorrect.
-            </p>
-
-            <dl className="panel mt-6 grid grid-cols-3 gap-4 p-5">
-              <div>
-                <dt className="text-note text-ink-faint">Answered</dt>
-                <dd
-                  data-testid="review-answered-count"
-                  className="mt-1 text-lead font-medium text-ok tabular-nums"
-                >
-                  {answeredCount}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-note text-ink-faint">Unanswered</dt>
-                <dd
-                  data-testid="review-unanswered-count"
-                  className={`mt-1 text-lead font-medium tabular-nums ${
-                    unansweredCount > 0 ? 'text-warn' : 'text-ink'
-                  }`}
-                >
-                  {unansweredCount}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-note text-ink-faint">Flagged</dt>
-                <dd
-                  data-testid="review-flagged-count"
-                  className={`mt-1 text-lead font-medium tabular-nums ${
-                    flaggedCount > 0 ? 'text-warn' : 'text-ink'
-                  }`}
-                >
-                  {flaggedCount}
-                </dd>
-              </div>
-            </dl>
-
-            {(hasUnconfirmedLocal || flushGuardHighlighted) && (
-              <div
-                role="alert"
-                data-testid="pre-submit-flush-guard"
-                className="panel mt-6 border-warn p-5"
+            {/* Question + A-D + Scenario-Grouped Navigator Pane — Desktop col-span-7; Mobile Question tab */}
+            <section
+              ref={questionPaneRef}
+              id="mock-question-pane"
+              role="tabpanel"
+              aria-labelledby="mock-mobile-tab-question"
+              data-testid="mock-question-pane"
+              onScroll={(e) => {
+                questionScrollRef.current = e.currentTarget.scrollTop;
+              }}
+              className={`max-h-[calc(100dvh-8.5rem)] overflow-y-auto lg:col-span-7 lg:block lg:max-h-none lg:overflow-visible ${
+                mobileTab === 'question' ? 'block' : 'hidden'
+              }`}
+            >
+              {/* Active Question Panel */}
+              <section
+                aria-labelledby="question-heading"
+                data-testid="active-question-panel"
+                className="panel p-5 sm:p-6"
               >
-                <h2 className="text-body font-medium text-ink">
-                  Some answers are saved on this device only
-                </h2>
-                <p className="mt-1.5 text-ui text-ink-muted">
-                  {unconfirmedPositions.length}{' '}
-                  {unconfirmedPositions.length === 1 ? 'question has' : 'questions have'} answers
-                  saved in this browser that have not reached the server yet. Retry saving, or
-                  submit with only server-saved answers.
-                </p>
-                <div className="action-row mt-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-note text-accent tabular-nums">
+                      Scenario {currentScenarioGroup?.scenarioNumber ?? 1} · Item{' '}
+                      {withinScenarioIndex + 1} of {currentScenarioGroup?.items.length ?? 15}
+                    </p>
+                    <h2
+                      id="question-heading"
+                      data-testid="question-counter"
+                      className="mt-1 font-display text-display text-ink tabular-nums"
+                    >
+                      Question {currentItem.itemPosition + 1} of {totalQuestions}
+                    </h2>
+                  </div>
+
                   <button
                     type="button"
-                    disabled={flushBusy || submitBusy || expiredLock}
-                    data-testid="flush-retry-save"
-                    onClick={() => void flushAllUnconfirmed()}
-                    className="btn-secondary"
+                    disabled={expiredLock}
+                    aria-pressed={currentResponse.flagged}
+                    data-testid="flag-toggle-button"
+                    onClick={() =>
+                      applyLocalResponseMutation(currentItem.itemPosition, { kind: 'toggle_flag' })
+                    }
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-1.5 text-ui font-medium transition-colors disabled:opacity-50 ${
+                      currentResponse.flagged
+                        ? 'border-warn bg-raised text-warn'
+                        : 'border-line text-ink-muted hover:border-ink-faint hover:text-ink'
+                    }`}
                   >
-                    {flushBusy ? 'Retrying save…' : 'Retry save'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={flushBusy || submitBusy || expiredLock}
-                    data-testid="flush-submit-server-saved"
-                    onClick={() => void handleSubmitServerSavedOnly()}
-                    className="btn-quiet"
-                  >
-                    Submit with server-saved answers
+                    <Flag aria-hidden="true" className="size-4" />
+                    <span>{currentResponse.flagged ? 'Flagged' : 'Flag for review'}</span>
                   </button>
                 </div>
-              </div>
-            )}
 
-            {submitError && (
-              <div
-                role="alert"
-                data-testid="submit-error"
-                className="panel mt-6 border-bad p-4 text-ui text-bad"
-              >
-                {submitError}
-              </div>
-            )}
+                <div data-testid="question-stem" className="mt-5 text-body text-ink">
+                  <PlainMarkdown text={currentItem.stemMarkdown} />
+                </div>
 
-            <div className="mt-6 space-y-4">
-              {scenarioGroups.map((group) => (
-                <div key={group.scenarioId} className="panel p-4">
-                  <p className="text-note font-medium text-ink-muted tabular-nums">
-                    Scenario {group.scenarioNumber}: {group.title}
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {group.items.map((item) => {
-                      const resp = responses[item.itemPosition];
-                      const isAnswered = Boolean(resp?.selectedOptionId);
-                      const isFlagged = Boolean(resp?.flagged);
+                <fieldset className="mt-6" disabled={expiredLock}>
+                  <legend className="sr-only">
+                    Select one best answer for Question {currentItem.itemPosition + 1}
+                  </legend>
+                  <div className="space-y-3">
+                    {currentItem.options.map((opt) => {
+                      const isSelected = currentResponse.selectedOptionId === opt.optionId;
                       return (
-                        <button
-                          key={item.itemPosition}
-                          type="button"
-                          disabled={expiredLock}
-                          data-testid={`review-jump-${item.itemPosition}`}
-                          onClick={() => {
-                            setCurrentPosition(item.itemPosition);
-                            setMode('question');
-                          }}
-                          className={`inline-flex min-h-9 min-w-9 items-center justify-center gap-0.5 rounded-lg border px-2 text-note font-medium tabular-nums ${
-                            isAnswered
-                              ? 'border-line bg-raised text-ink hover:border-ink-faint'
-                              : 'border-warn bg-canvas text-warn hover:bg-raised'
-                          }`}
+                        <label
+                          key={opt.optionId}
+                          data-testid={`option-${opt.displayLetter}`}
+                          data-option-id={opt.optionId}
+                          className="choice"
                         >
-                          <span>{item.itemPosition + 1}</span>
-                          {isFlagged && (
-                            <Flag aria-label="Flagged" className="size-3 text-warn" />
-                          )}
-                        </button>
+                          <input
+                            type="radio"
+                            name={`question-${currentItem.itemPosition}`}
+                            value={opt.optionId}
+                            checked={isSelected}
+                            disabled={expiredLock}
+                            onChange={() =>
+                              applyLocalResponseMutation(currentItem.itemPosition, {
+                                kind: 'select_option',
+                                optionId: opt.optionId,
+                              })
+                            }
+                          />
+                          <span className="text-ui font-semibold text-accent">
+                            {opt.displayLetter}.
+                          </span>
+                          <span className="min-w-0 flex-1 text-ui text-ink">
+                            <PlainMarkdown text={opt.textMarkdown} />
+                          </span>
+                        </label>
                       );
                     })}
                   </div>
-                </div>
-              ))}
-            </div>
+                </fieldset>
 
-            <div className="action-row mt-8">
-              <button
-                type="button"
-                disabled={submitBusy || flushBusy || expiredLock}
-                data-testid="confirm-submit-button"
-                onClick={() => void handleRequestSubmit()}
-                className="btn-primary btn-lg"
+                {/* Footer Controls */}
+                <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={currentPosition === 0 || expiredLock}
+                      data-testid="prev-question-button"
+                      onClick={() => jumpToQuestion(currentPosition - 1)}
+                      className="btn-secondary"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={currentPosition >= totalQuestions - 1 || expiredLock}
+                      data-testid="next-question-button"
+                      onClick={() => jumpToQuestion(currentPosition + 1)}
+                      className="btn-secondary"
+                    >
+                      Next
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={expiredLock}
+                    data-testid="review-submit-button"
+                    onClick={() => setMode('review')}
+                    className="btn-primary"
+                  >
+                    Review &amp; submit
+                  </button>
+                </div>
+              </section>
+
+              {/* Scenario-Grouped Question Navigator */}
+              <section
+                aria-label="Question navigator"
+                data-testid="question-navigator"
+                className="panel mt-5 p-4 sm:p-5"
               >
-                {submitBusy ? 'Submitting…' : submitButtonLabel}
-              </button>
-              <button
-                type="button"
-                disabled={submitBusy || expiredLock}
-                data-testid="back-to-questions-button"
-                onClick={() => setMode('question')}
-                className="btn-quiet"
-              >
-                Back to questions
-              </button>
-            </div>
-          </section>
-        </main>
-      )}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                  <div
+                    className="flex flex-wrap items-center gap-4"
+                    role="group"
+                    aria-label="Filter questions"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={navFilter === 'all'}
+                      data-testid="nav-filter-all"
+                      onClick={() => setNavFilter('all')}
+                      className="tab"
+                    >
+                      All ({totalQuestions})
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={navFilter === 'unanswered'}
+                      data-testid="nav-filter-unanswered"
+                      onClick={() => setNavFilter('unanswered')}
+                      className="tab"
+                    >
+                      Unanswered ({unansweredCount})
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={navFilter === 'flagged'}
+                      data-testid="nav-filter-flagged"
+                      onClick={() => setNavFilter('flagged')}
+                      className="tab"
+                    >
+                      Flagged ({flaggedCount})
+                    </button>
+                  </div>
+
+                  <span className="text-note text-ink-faint tabular-nums">
+                    {answeredCount}/{totalQuestions} answered
+                  </span>
+                </div>
+
+                {totalMatchingNavItems === 0 ? (
+                  <p data-testid="nav-filter-empty" className="mt-3 text-note text-ink-faint">
+                    No questions match this filter.
+                  </p>
+                ) : (
+                  <div className="mt-4 space-y-4">
+                    {filteredGroups.map((group) => {
+                      if (group.visibleItems.length === 0) return null;
+                      return (
+                        <div
+                          key={group.scenarioId}
+                          data-testid={`nav-scenario-group-${group.scenarioId}`}
+                        >
+                          <div className="flex items-baseline justify-between gap-2">
+                            <p className="text-note font-medium text-ink-muted tabular-nums">
+                              Scenario {group.scenarioNumber}: {group.title}
+                            </p>
+                            <span className="shrink-0 text-note text-ink-faint tabular-nums">
+                              {group.answeredInGroup}/{group.items.length}
+                            </span>
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {group.visibleItems.map((item) => {
+                              const resp = responses[item.itemPosition];
+                              const isAnswered = Boolean(resp?.selectedOptionId);
+                              const isFlagged = Boolean(resp?.flagged);
+                              const isCurrent = item.itemPosition === currentPosition;
+                              const itemAriaLabel = `Question ${item.itemPosition + 1}, ${
+                                isAnswered ? 'answered' : 'unanswered'
+                              }${isFlagged ? ', flagged' : ''}`;
+                              return (
+                                <button
+                                  key={item.itemPosition}
+                                  type="button"
+                                  disabled={expiredLock}
+                                  data-testid={`nav-item-${item.itemPosition}`}
+                                  data-answered={isAnswered ? 'true' : 'false'}
+                                  data-flagged={isFlagged ? 'true' : 'false'}
+                                  aria-label={itemAriaLabel}
+                                  aria-current={isCurrent ? 'step' : undefined}
+                                  onClick={() => jumpToQuestion(item.itemPosition)}
+                                  className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-2 text-note font-medium tabular-nums transition-colors ${
+                                    isCurrent
+                                      ? 'border-accent bg-raised text-accent'
+                                      : isAnswered
+                                        ? 'border-ink-faint/60 bg-raised text-ink hover:border-ink-faint'
+                                        : 'border-dashed border-line bg-canvas text-ink-muted hover:border-ink-faint hover:text-ink'
+                                  }`}
+                                >
+                                  <span>{item.itemPosition + 1}</span>
+                                  {isAnswered && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="size-1.5 rounded-full bg-ok"
+                                    />
+                                  )}
+                                  {isFlagged && (
+                                    <Flag aria-hidden="true" className="size-3 text-warn" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </section>
+          </main>
+        )}
+
+        {/* Review Before Submitting Screen */}
+        {mode === 'review' && (
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10 focus:outline-none"
+          >
+            <section
+              aria-labelledby="review-heading"
+              data-testid="review-before-submit"
+              className="max-w-3xl"
+            >
+              <h2 id="review-heading" className="font-display text-display text-ink">
+                Review before submitting
+              </h2>
+              <p className="mt-3 text-lead text-ink-muted">
+                Check your progress across all four Scenarios before submitting. Blank questions are
+                graded incorrect.
+              </p>
+
+              <dl className="panel mt-6 grid grid-cols-3 gap-4 p-5">
+                <div>
+                  <dt className="text-note text-ink-faint">Answered</dt>
+                  <dd
+                    data-testid="review-answered-count"
+                    className="mt-1 text-lead font-medium text-ok tabular-nums"
+                  >
+                    {answeredCount}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-note text-ink-faint">Unanswered</dt>
+                  <dd
+                    data-testid="review-unanswered-count"
+                    className={`mt-1 text-lead font-medium tabular-nums ${
+                      unansweredCount > 0 ? 'text-warn' : 'text-ink'
+                    }`}
+                  >
+                    {unansweredCount}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-note text-ink-faint">Flagged</dt>
+                  <dd
+                    data-testid="review-flagged-count"
+                    className={`mt-1 text-lead font-medium tabular-nums ${
+                      flaggedCount > 0 ? 'text-warn' : 'text-ink'
+                    }`}
+                  >
+                    {flaggedCount}
+                  </dd>
+                </div>
+              </dl>
+
+              {(hasUnconfirmedLocal || flushGuardHighlighted) && (
+                <div
+                  role="alert"
+                  data-testid="pre-submit-flush-guard"
+                  className="panel mt-6 border-warn p-5"
+                >
+                  <h3 className="text-body font-medium text-ink">
+                    Some answers are saved on this device only
+                  </h3>
+                  <p className="mt-1.5 text-ui text-ink-muted">
+                    {unconfirmedPositions.length}{' '}
+                    {unconfirmedPositions.length === 1 ? 'question has' : 'questions have'} answers
+                    saved in this browser that have not reached the server yet. Retry saving, or
+                    submit with only server-saved answers.
+                  </p>
+                  <div className="action-row mt-4">
+                    <button
+                      type="button"
+                      disabled={flushBusy || submitBusy || expiredLock}
+                      data-testid="flush-retry-save"
+                      onClick={() => void flushAllUnconfirmed()}
+                      className="btn-secondary"
+                    >
+                      {flushBusy ? 'Retrying save…' : 'Retry save'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={flushBusy || submitBusy || expiredLock}
+                      data-testid="flush-submit-server-saved"
+                      onClick={() => void handleSubmitServerSavedOnly()}
+                      className="btn-quiet"
+                    >
+                      Submit with server-saved answers
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {submitError && (
+                <div
+                  role="alert"
+                  data-testid="submit-error"
+                  className="panel mt-6 border-bad p-4 text-ui text-bad"
+                >
+                  {submitError}
+                </div>
+              )}
+
+              <div className="mt-6 space-y-4">
+                {scenarioGroups.map((group) => (
+                  <div key={group.scenarioId} className="panel p-4">
+                    <p className="text-note font-medium text-ink-muted tabular-nums">
+                      Scenario {group.scenarioNumber}: {group.title}
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {group.items.map((item) => {
+                        const resp = responses[item.itemPosition];
+                        const isAnswered = Boolean(resp?.selectedOptionId);
+                        const isFlagged = Boolean(resp?.flagged);
+                        const itemAriaLabel = `Question ${item.itemPosition + 1}, ${
+                          isAnswered ? 'answered' : 'unanswered'
+                        }${isFlagged ? ', flagged' : ''}`;
+                        return (
+                          <button
+                            key={item.itemPosition}
+                            type="button"
+                            disabled={expiredLock}
+                            data-testid={`review-jump-${item.itemPosition}`}
+                            aria-label={itemAriaLabel}
+                            onClick={() => jumpToQuestion(item.itemPosition)}
+                            className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-2 text-note font-medium tabular-nums ${
+                              isAnswered
+                                ? 'border-ink-faint/60 bg-raised text-ink hover:border-ink-faint'
+                                : 'border-dashed border-warn bg-canvas text-warn hover:bg-raised'
+                            }`}
+                          >
+                            <span>{item.itemPosition + 1}</span>
+                            {isAnswered && (
+                              <span
+                                aria-hidden="true"
+                                className="size-1.5 rounded-full bg-ok"
+                              />
+                            )}
+                            {isFlagged && (
+                              <Flag aria-hidden="true" className="size-3 text-warn" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="action-row mt-8">
+                <button
+                  type="button"
+                  disabled={submitBusy || flushBusy || expiredLock}
+                  data-testid="confirm-submit-button"
+                  onClick={() => void handleRequestSubmit()}
+                  className="btn-primary btn-lg"
+                >
+                  {submitBusy ? 'Submitting…' : submitButtonLabel}
+                </button>
+                <button
+                  type="button"
+                  disabled={submitBusy || expiredLock}
+                  data-testid="back-to-questions-button"
+                  onClick={() => setMode('question')}
+                  className="btn-quiet"
+                >
+                  Back to questions
+                </button>
+              </div>
+            </section>
+          </main>
+        )}
+      </div>
 
       {/* Explicit Abandon Confirmation Modal */}
       {abandonDialogOpen && (
         <div
+          ref={abandonDialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="abandon-dialog-title"
@@ -1490,13 +1996,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 {abandonBusy ? 'Abandoning…' : 'Confirm abandon attempt'}
               </button>
               <button
+                ref={abandonCancelButtonRef}
                 type="button"
                 disabled={abandonBusy}
                 data-testid="runner-abandon-cancel"
-                onClick={() => {
-                  setAbandonDialogOpen(false);
-                  setAbandonError(null);
-                }}
+                onClick={closeAbandonDialog}
                 className="btn-quiet"
               >
                 Keep working

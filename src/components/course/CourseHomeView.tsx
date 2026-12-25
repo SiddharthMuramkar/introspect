@@ -73,7 +73,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
     <div className="min-h-dvh bg-canvas text-ink">
       <TopNav learnerEmail={learnerEmail} />
 
-      <main className="page py-10 sm:py-14">
+      <main id="main-content" tabIndex={-1} className="page py-10 sm:py-14 focus:outline-none">
         <section
           aria-labelledby="course-home-headline"
           data-testid="course-home-primary-action"
@@ -275,12 +275,12 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                               return (
                                 <li
                                   key={lesson.lessonId}
-                                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+                                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
                                 >
                                   <Link
                                     href={lesson.href}
                                     data-testid={`course-lesson-link-${lesson.lessonId}`}
-                                    className="text-note text-ink-muted hover:text-ink hover:underline underline-offset-4"
+                                    className="inline-flex min-h-10 items-center py-2 text-note text-ink-muted hover:text-ink hover:underline underline-offset-4 sm:min-h-0 sm:py-0.5"
                                   >
                                     {lesson.title}
                                   </Link>

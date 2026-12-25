@@ -5,7 +5,7 @@ export default function TopicNotFoundPage() {
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <TopNav learnerEmail={null} />
-      <main className="page py-14 sm:py-20">
+      <main id="main-content" tabIndex={-1} className="page py-14 sm:py-20 focus:outline-none">
         <p className="text-note text-ink-faint">Topic unavailable</p>
         <h1 className="mt-3 font-display text-display text-balance text-ink">
           Topic not found.

@@ -129,16 +129,18 @@ function MasteryDeltaRow({
 export function TopicTestResultsView({
   results,
   learnerEmail,
-  hasExistingDebrief: initialHasExistingDebrief = false,
+  hasExistingDebrief: initialHasExistingDebrief,
   debriefActionSlot,
   renderItemActions,
 }: TopicTestResultsViewProps) {
   const [activeFilter, setActiveFilter] = useState<ResultsFilterTab>(results.defaultFilter);
-  const [hasExistingDebrief, setHasExistingDebrief] = useState<boolean>(initialHasExistingDebrief);
+  const [hasExistingDebrief, setHasExistingDebrief] = useState<boolean>(
+    initialHasExistingDebrief ?? false
+  );
 
   // Lightweight read-only $0 check to update CTA label ("Resume Debrief") when a Debrief exists
   useEffect(() => {
-    if (debriefActionSlot || initialHasExistingDebrief) return;
+    if (debriefActionSlot || initialHasExistingDebrief !== undefined) return;
     let cancelled = false;
     fetch(`/api/debrief?attemptId=${encodeURIComponent(results.attemptId)}`, {
       cache: 'no-store',
@@ -174,10 +176,12 @@ export function TopicTestResultsView({
       <TopNav learnerEmail={learnerEmail} />
 
       <main
+        id="main-content"
+        tabIndex={-1}
         data-testid="attempt-results-view"
         data-debrief-url={results.debriefUrl}
         data-default-filter={results.defaultFilter}
-        className="page py-10 sm:py-14"
+        className="page py-10 sm:py-14 focus:outline-none"
       >
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
@@ -484,14 +488,12 @@ export function TopicTestResultsView({
             </div>
 
             <div
-              role="tablist"
+              role="group"
               aria-label="Filter graded questions"
               className="flex flex-wrap items-center gap-5 border-b border-line"
             >
               <button
                 type="button"
-                role="tab"
-                aria-selected={activeFilter === 'missed'}
                 aria-pressed={activeFilter === 'missed'}
                 data-testid="results-filter-missed"
                 onClick={() => setActiveFilter('missed')}
@@ -501,8 +503,6 @@ export function TopicTestResultsView({
               </button>
               <button
                 type="button"
-                role="tab"
-                aria-selected={activeFilter === 'all'}
                 aria-pressed={activeFilter === 'all'}
                 data-testid="results-filter-all"
                 onClick={() => setActiveFilter('all')}
@@ -512,8 +512,6 @@ export function TopicTestResultsView({
               </button>
               <button
                 type="button"
-                role="tab"
-                aria-selected={activeFilter === 'flagged'}
                 aria-pressed={activeFilter === 'flagged'}
                 data-testid="results-filter-flagged"
                 onClick={() => setActiveFilter('flagged')}

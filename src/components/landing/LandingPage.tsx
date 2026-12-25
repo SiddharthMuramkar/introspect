@@ -71,7 +71,7 @@ export function LandingPage({ learner }: LandingPageProps) {
     <div className="min-h-dvh bg-canvas text-ink">
       {learner ? <TopNav learnerEmail={learner.email} /> : <SignedOutHeader />}
 
-      <main>
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
         <section className="page grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
           <div>
             <h1 className="font-display text-display text-balance text-ink">

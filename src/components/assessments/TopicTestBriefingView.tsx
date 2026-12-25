@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { extractClientErrorMessage } from '@/lib/http/client-error';
 import type {
   ActiveAssessmentAttemptSummary,
   ActiveTutorTurnHint,
@@ -110,6 +111,7 @@ export function TopicTestBriefingView({
     if (startBusy) return;
     setStartBusy(true);
     setErrorMessage(null);
+    let didNavigate = false;
     try {
       const res = await fetch(
         `/api/assessments/${encodeURIComponent(initialBriefing.formId)}/start`,
@@ -126,8 +128,8 @@ export function TopicTestBriefingView({
             ok?: boolean;
             attemptId?: string;
             resumeUrl?: string;
-            error?: string;
-            message?: string;
+            error?: unknown;
+            message?: unknown;
             activeAttempt?: ActiveAssessmentAttemptSummary;
             activeTurn?: ActiveTutorTurnHint;
           }
@@ -135,6 +137,7 @@ export function TopicTestBriefingView({
 
       if (res.ok && body?.resumeUrl) {
         stopPolling();
+        didNavigate = true;
         router.push(body.resumeUrl);
         return;
       }
@@ -152,11 +155,15 @@ export function TopicTestBriefingView({
         return;
       }
 
-      setErrorMessage(body?.message || body?.error || `Could not start assessment (${res.status})`);
+      setErrorMessage(
+        extractClientErrorMessage(body, `Could not start assessment (${res.status})`, res.status)
+      );
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to start assessment');
     } finally {
-      setStartBusy(false);
+      if (!didNavigate) {
+        setStartBusy(false);
+      }
     }
   };
 
@@ -176,12 +183,14 @@ export function TopicTestBriefingView({
       );
       const body = (await res.json().catch(() => null)) as {
         ok?: boolean;
-        error?: string;
-        message?: string;
+        error?: unknown;
+        message?: unknown;
       } | null;
 
       if (!res.ok || !body?.ok) {
-        setErrorMessage(body?.message || body?.error || 'Could not abandon active attempt');
+        setErrorMessage(
+          extractClientErrorMessage(body, 'Could not abandon active attempt', res.status)
+        );
         return;
       }
 
@@ -200,7 +209,7 @@ export function TopicTestBriefingView({
   const isReadyManualStart = !isActiveAttemptGate && !isTutorTurnGate && readyAfterWait;
 
   return (
-    <main className="page py-10 sm:py-14">
+    <main id="main-content" tabIndex={-1} className="page py-10 sm:py-14 focus:outline-none">
       <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
         <ol className="flex flex-wrap items-center gap-2">
           <li>
