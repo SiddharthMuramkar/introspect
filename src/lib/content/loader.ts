@@ -363,7 +363,11 @@ export async function loadContentRelease(
       }
     }
 
+    const beatIds = new Set(lesson.teaching_beats.map((b) => b.beat_id));
+    const stepAssetIds = new Set(lesson.teaching_beats.flatMap((b) => b.asset_ids));
     const lessonAssets: LoadedWidgetAsset[] = [];
+    const seenLessonAssets = new Set<string>();
+
     for (const assetId of lesson.widget_asset_ids) {
       const loadedAsset = assetsById.get(assetId);
       if (!loadedAsset) {
@@ -377,8 +381,58 @@ export async function loadContentRelease(
           `Widget asset "${assetId}" declares lesson_id "${loadedAsset.asset.lesson_id}" but is referenced by "${lesson.lesson_id}"`
         );
       }
+      if (
+        loadedAsset.asset.widget_kind === 'concept_check' &&
+        loadedAsset.asset.covers_beat_id &&
+        !beatIds.has(loadedAsset.asset.covers_beat_id)
+      ) {
+        crossIssues.push(
+          `ConceptCheck "${assetId}" declares unknown covers_beat_id "${loadedAsset.asset.covers_beat_id}" for Lesson "${lesson.lesson_id}"`
+        );
+      }
       referencedAssetIds.add(assetId);
-      lessonAssets.push(loadedAsset);
+      if (!seenLessonAssets.has(assetId)) {
+        seenLessonAssets.add(assetId);
+        lessonAssets.push(loadedAsset);
+      }
+    }
+
+    for (const quizAssetId of lesson.quiz_asset_ids ?? []) {
+      if (stepAssetIds.has(quizAssetId)) {
+        crossIssues.push(
+          `Lesson "${lesson.lesson_id}" quiz_asset_ids entry "${quizAssetId}" must not also appear in a teaching beat`
+        );
+      }
+      const loadedAsset = assetsById.get(quizAssetId);
+      if (!loadedAsset) {
+        crossIssues.push(
+          `Lesson "${lesson.lesson_id}" quiz_asset_ids references missing widget asset "${quizAssetId}"`
+        );
+        continue;
+      }
+      if (loadedAsset.asset.lesson_id !== lesson.lesson_id) {
+        crossIssues.push(
+          `Quiz asset "${quizAssetId}" declares lesson_id "${loadedAsset.asset.lesson_id}" but is referenced by "${lesson.lesson_id}"`
+        );
+      }
+      if (loadedAsset.asset.widget_kind !== 'concept_check') {
+        crossIssues.push(
+          `Lesson "${lesson.lesson_id}" quiz_asset_ids entry "${quizAssetId}" must have widget_kind "concept_check" (found "${loadedAsset.asset.widget_kind}")`
+        );
+      } else if (!loadedAsset.asset.covers_beat_id) {
+        crossIssues.push(
+          `Quiz ConceptCheck "${quizAssetId}" for Lesson "${lesson.lesson_id}" must declare covers_beat_id naming the step it covers`
+        );
+      } else if (!beatIds.has(loadedAsset.asset.covers_beat_id)) {
+        crossIssues.push(
+          `Quiz ConceptCheck "${quizAssetId}" declares unknown covers_beat_id "${loadedAsset.asset.covers_beat_id}" for Lesson "${lesson.lesson_id}"`
+        );
+      }
+      referencedAssetIds.add(quizAssetId);
+      if (!seenLessonAssets.has(quizAssetId)) {
+        seenLessonAssets.add(quizAssetId);
+        lessonAssets.push(loadedAsset);
+      }
     }
 
     const contentSha256 = computeLessonBundleSha256(
@@ -400,7 +454,7 @@ export async function loadContentRelease(
       );
     } else if (!referencedAssetIds.has(assetId)) {
       crossIssues.push(
-        `Widget asset "${assetId}" is declared in release-manifest.yaml but not listed in Lesson "${loadedAsset.asset.lesson_id}" widget_asset_ids`
+        `Widget asset "${assetId}" is declared in release-manifest.yaml but not listed in Lesson "${loadedAsset.asset.lesson_id}" widget_asset_ids or quiz_asset_ids`
       );
     }
   }

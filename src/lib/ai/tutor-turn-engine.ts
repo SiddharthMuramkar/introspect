@@ -619,6 +619,15 @@ export async function runProductionTutorTurn(
         authoredSurfaceIdsAll.add(makeInlineSurfaceId(aid));
       }
     }
+    const rawQuizAssetIds = lessonLoadedContext.lesson.blueprint.quiz_asset_ids;
+    if (Array.isArray(rawQuizAssetIds)) {
+      for (const rawId of rawQuizAssetIds) {
+        const aid = String(rawId ?? '').trim();
+        if (!aid) continue;
+        authoredSurfaceIdsAll.add(makeStageSurfaceId(aid));
+        authoredSurfaceIdsAll.add(makeInlineSurfaceId(aid));
+      }
+    }
   }
   for (const s of initialSurfaces) {
     if (s.assetId) {

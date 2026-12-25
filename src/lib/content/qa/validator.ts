@@ -255,6 +255,109 @@ export function runDraftPrQaOnLoadedRelease(
   }
 
   // ============================================================================
+  // 1b. Lesson Quiz structural integrity (defense-in-depth for both YAML & DB loads)
+  // ============================================================================
+  for (const bundle of loaded.lessons) {
+    const lesson = bundle.lesson;
+    const beatIds = new Set(lesson.teaching_beats.map((b) => b.beat_id));
+    const stepAssetIds = new Set(lesson.teaching_beats.flatMap((b) => b.asset_ids));
+    const assetById = new Map(bundle.assets.map((a) => [a.asset.asset_id, a.asset]));
+
+    for (const loadedAsset of bundle.assets) {
+      if (
+        loadedAsset.asset.widget_kind === 'concept_check' &&
+        loadedAsset.asset.covers_beat_id &&
+        !beatIds.has(loadedAsset.asset.covers_beat_id)
+      ) {
+        blockers.push({
+          code: 'INVALID_LESSON_QUIZ',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: loadedAsset.asset.asset_id,
+          message: `ConceptCheck "${loadedAsset.asset.asset_id}" declares unknown covers_beat_id "${loadedAsset.asset.covers_beat_id}" for Lesson "${lesson.lesson_id}"`,
+        });
+      }
+    }
+
+    if (lesson.quiz_asset_ids !== undefined) {
+      if (lesson.quiz_asset_ids.length !== 3) {
+        blockers.push({
+          code: 'INVALID_LESSON_QUIZ',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson',
+          targetId: lesson.lesson_id,
+          message: `Lesson "${lesson.lesson_id}" quiz_asset_ids must contain exactly 3 Concept Checks (found ${lesson.quiz_asset_ids.length})`,
+        });
+      }
+      const seenQuizIds = new Set<string>();
+      for (const qid of lesson.quiz_asset_ids) {
+        if (seenQuizIds.has(qid)) {
+          blockers.push({
+            code: 'INVALID_LESSON_QUIZ',
+            severity: 'blocker',
+            category: 'structural_integrity',
+            targetType: 'lesson',
+            targetId: lesson.lesson_id,
+            message: `Lesson "${lesson.lesson_id}" has duplicate quiz asset_id "${qid}"`,
+          });
+          continue;
+        }
+        seenQuizIds.add(qid);
+        if (stepAssetIds.has(qid)) {
+          blockers.push({
+            code: 'INVALID_LESSON_QUIZ',
+            severity: 'blocker',
+            category: 'structural_integrity',
+            targetType: 'lesson',
+            targetId: lesson.lesson_id,
+            message: `Lesson "${lesson.lesson_id}" quiz asset "${qid}" must not also appear in a teaching beat`,
+          });
+        }
+        const asset = assetById.get(qid);
+        if (!asset) {
+          blockers.push({
+            code: 'INVALID_LESSON_QUIZ',
+            severity: 'blocker',
+            category: 'structural_integrity',
+            targetType: 'lesson',
+            targetId: lesson.lesson_id,
+            message: `Lesson "${lesson.lesson_id}" quiz_asset_ids references missing asset "${qid}"`,
+          });
+        } else if (asset.widget_kind !== 'concept_check') {
+          blockers.push({
+            code: 'INVALID_LESSON_QUIZ',
+            severity: 'blocker',
+            category: 'structural_integrity',
+            targetType: 'lesson_asset',
+            targetId: qid,
+            message: `Lesson "${lesson.lesson_id}" quiz asset "${qid}" must have widget_kind "concept_check" (found "${asset.widget_kind}")`,
+          });
+        } else if (!asset.covers_beat_id) {
+          blockers.push({
+            code: 'INVALID_LESSON_QUIZ',
+            severity: 'blocker',
+            category: 'structural_integrity',
+            targetType: 'lesson_asset',
+            targetId: qid,
+            message: `Quiz ConceptCheck "${qid}" for Lesson "${lesson.lesson_id}" must declare covers_beat_id`,
+          });
+        } else if (!beatIds.has(asset.covers_beat_id)) {
+          blockers.push({
+            code: 'INVALID_LESSON_QUIZ',
+            severity: 'blocker',
+            category: 'structural_integrity',
+            targetType: 'lesson_asset',
+            targetId: qid,
+            message: `Quiz ConceptCheck "${qid}" declares unknown covers_beat_id "${asset.covers_beat_id}" for Lesson "${lesson.lesson_id}"`,
+          });
+        }
+      }
+    }
+  }
+
+  // ============================================================================
   // 2. Production A2UI Compilation (RendererState.commit) & All 4 RPC Dry-Runs
   // ============================================================================
   let widgetDryRunsExecuted = 0;

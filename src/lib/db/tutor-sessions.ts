@@ -7,6 +7,7 @@ import type {
   LessonFollowupRecord,
   LessonProgressDTO,
   LessonProgressStatus,
+  LessonViewMode,
   SkippedBeatRecord,
   TeachingBeatDTO,
   TurnStatus,
@@ -41,6 +42,8 @@ export interface TutorSessionRow {
   pinnedContentReleaseId: string;
   pinnedCorpusNamespace: string;
   currentBeatIndex: number;
+  lessonView: LessonViewMode;
+  quizQuestionIndex: number;
   compactionSummary: CompactionSummary | null;
   compactionVersion: number;
   preloadedAt: string | null;
@@ -69,6 +72,8 @@ interface RawTutorSessionRow {
   pinned_content_release_id: string;
   pinned_corpus_namespace: string;
   current_beat_index: number;
+  lesson_view?: LessonViewMode;
+  quiz_question_index?: number;
   compaction_summary_json: string | null;
   compaction_version: number;
   preloaded_at: Date | string | null;
@@ -148,6 +153,10 @@ function safeParseJson<T>(raw: string | null | undefined, fallback: T): T {
   }
 }
 
+function normalizeLessonView(raw: unknown): LessonViewMode {
+  return raw === 'quiz' || raw === 'complete' || raw === 'step' ? raw : 'step';
+}
+
 function mapTutorSessionRow(row: RawTutorSessionRow): TutorSessionRow {
   return {
     id: row.id,
@@ -158,6 +167,8 @@ function mapTutorSessionRow(row: RawTutorSessionRow): TutorSessionRow {
     pinnedContentReleaseId: row.pinned_content_release_id,
     pinnedCorpusNamespace: row.pinned_corpus_namespace,
     currentBeatIndex: Number(row.current_beat_index),
+    lessonView: normalizeLessonView(row.lesson_view),
+    quizQuestionIndex: Math.max(0, Number(row.quiz_question_index ?? 0)),
     compactionSummary: safeParseJson<CompactionSummary | null>(row.compaction_summary_json, null),
     compactionVersion: Number(row.compaction_version),
     preloadedAt: toIso(row.preloaded_at),
@@ -267,6 +278,7 @@ export async function findLessonSessionByLearnerAndLesson(
   const res = await dbQuery<RawTutorSessionRow>(
     `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
             pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+            lesson_view, quiz_question_index,
             compaction_summary_json, compaction_version, preloaded_at, preload_version,
             created_at, updated_at
        FROM tutor_sessions
@@ -286,6 +298,7 @@ export async function getTutorSessionForLearner(
   const res = await dbQuery<RawTutorSessionRow>(
     `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
             pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+            lesson_view, quiz_question_index,
             compaction_summary_json, compaction_version, preloaded_at, preload_version,
             created_at, updated_at
        FROM tutor_sessions
@@ -320,6 +333,7 @@ export async function createOrGetPinnedLessonSession(params: {
        DO NOTHING
        RETURNING id, learner_id, session_kind, lesson_id, attempt_id,
                  pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+                 lesson_view, quiz_question_index,
                  compaction_summary_json, compaction_version, preloaded_at, preload_version,
                  created_at, updated_at`,
       [
@@ -342,6 +356,7 @@ export async function createOrGetPinnedLessonSession(params: {
       const existingRes = await client.query<RawTutorSessionRow>(
         `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
                 pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+                lesson_view, quiz_question_index,
                 compaction_summary_json, compaction_version, preloaded_at, preload_version,
                 created_at, updated_at
            FROM tutor_sessions
@@ -971,6 +986,7 @@ export async function migrateUnfinishedLessonSession(params: {
     const sessRes = await client.query<RawTutorSessionRow>(
       `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
               pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+              lesson_view, quiz_question_index,
               compaction_summary_json, compaction_version, preloaded_at, preload_version,
               created_at, updated_at
          FROM tutor_sessions
@@ -1043,6 +1059,7 @@ export async function migrateUnfinishedLessonSession(params: {
         WHERE id = $1
         RETURNING id, learner_id, session_kind, lesson_id, attempt_id,
                   pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+                  lesson_view, quiz_question_index,
                   compaction_summary_json, compaction_version, preloaded_at, preload_version,
                   created_at, updated_at`,
       [
@@ -1101,6 +1118,7 @@ export async function migrateUnfinishedLessonSession(params: {
       const rereadSess = await client.query<RawTutorSessionRow>(
         `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
                 pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+                lesson_view, quiz_question_index,
                 compaction_summary_json, compaction_version, preloaded_at, preload_version,
                 created_at, updated_at
            FROM tutor_sessions
@@ -1128,26 +1146,49 @@ export type LessonProgressAction =
   | { action: 'skip_beat'; beatIndex?: number; reason?: string }
   | { action: 'go_to_beat'; beatIndex: number }
   | { action: 'add_followup'; beatIndex?: number; note: string }
-  | { action: 'complete_lesson' };
+  | { action: 'complete_lesson' }
+  | { action: 'start_quiz'; questionIndex?: number }
+  | { action: 'go_to_quiz_question'; questionIndex: number }
+  | { action: 'retake_quiz' };
 
 export type UpdateLessonProgressResult =
-  | { ok: true; progress: LessonProgressDTO }
-  | { ok: false; code: 'SESSION_NOT_FOUND' | 'PREMATURE_COMPLETION' | 'INVALID_BEAT'; error: string };
+  | {
+      ok: true;
+      progress: LessonProgressDTO;
+      lessonView: LessonViewMode;
+      quizQuestionIndex: number;
+    }
+  | {
+      ok: false;
+      code:
+        | 'SESSION_NOT_FOUND'
+        | 'PREMATURE_COMPLETION'
+        | 'INVALID_BEAT'
+        | 'NO_QUIZ'
+        | 'QUIZ_INCOMPLETE'
+        | 'INVALID_QUIZ_QUESTION';
+      error: string;
+    };
 
 export async function applyLessonProgressMutation(params: {
   sessionId: string;
   learnerId: string;
   beats: TeachingBeatDTO[];
   mutation: LessonProgressAction;
+  quizCount?: number;
+  allQuizQuestionsGraded?: boolean;
   fencedTurn?: { turnId: string; expectedGeneration: number };
 }): Promise<UpdateLessonProgressResult | { ok: false; code: 'FENCED'; error: string }> {
   const now = getServerClock().now();
   const totalBeats = Math.max(1, params.beats.length);
+  const quizCount = Math.max(0, params.quizCount ?? 0);
+  const hasQuiz = quizCount > 0;
 
   return withTransaction(async (client) => {
     const sessRes = await client.query<RawTutorSessionRow>(
       `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
               pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
+              lesson_view, quiz_question_index,
               compaction_summary_json, compaction_version, preloaded_at, preload_version,
               created_at, updated_at
          FROM tutor_sessions
@@ -1158,7 +1199,8 @@ export async function applyLessonProgressMutation(params: {
     if (sessRes.rows.length === 0 || !sessRes.rows[0].lesson_id) {
       return { ok: false, code: 'SESSION_NOT_FOUND', error: 'Lesson session not found' };
     }
-    const lessonId = sessRes.rows[0].lesson_id;
+    const lockedSession = mapTutorSessionRow(sessRes.rows[0]);
+    const lessonId = lockedSession.lessonId!;
 
     // Optional generation fencing when called from an in-flight Tutor tool
     if (params.fencedTurn) {
@@ -1199,6 +1241,8 @@ export async function applyLessonProgressMutation(params: {
     let nextStatus: LessonProgressStatus =
       current.status === 'not_started' ? 'in_progress' : current.status;
     let completedAt: Date | null = current.completedAt ? new Date(current.completedAt) : null;
+    let nextLessonView: LessonViewMode = lockedSession.lessonView;
+    let nextQuizQuestionIndex = lockedSession.quizQuestionIndex;
 
     const closingBeatIndex = totalBeats - 1;
     const mutation = params.mutation;
@@ -1212,6 +1256,7 @@ export async function applyLessonProgressMutation(params: {
       if (targetIdx === current.currentBeatIndex && current.currentBeatIndex < closingBeatIndex) {
         nextBeatIndex = current.currentBeatIndex + 1;
       }
+      nextLessonView = 'step';
     } else if (mutation.action === 'skip_beat') {
       const targetIdx = mutation.beatIndex ?? current.currentBeatIndex;
       if (targetIdx < 0 || targetIdx >= totalBeats) {
@@ -1234,12 +1279,14 @@ export async function applyLessonProgressMutation(params: {
       if (targetIdx === current.currentBeatIndex && current.currentBeatIndex < closingBeatIndex) {
         nextBeatIndex = current.currentBeatIndex + 1;
       }
+      nextLessonView = 'step';
     } else if (mutation.action === 'go_to_beat') {
       const targetIdx = mutation.beatIndex;
       if (targetIdx < 0 || targetIdx >= totalBeats) {
         return { ok: false, code: 'INVALID_BEAT', error: `Invalid beat index ${targetIdx}` };
       }
       nextBeatIndex = targetIdx;
+      nextLessonView = 'step';
     } else if (mutation.action === 'add_followup') {
       const targetIdx = mutation.beatIndex ?? current.currentBeatIndex;
       if (targetIdx < 0 || targetIdx >= totalBeats) {
@@ -1253,8 +1300,56 @@ export async function applyLessonProgressMutation(params: {
         note: mutation.note.trim(),
         createdAt: now.toISOString(),
       });
+    } else if (mutation.action === 'start_quiz') {
+      if (!hasQuiz) {
+        return {
+          ok: false,
+          code: 'NO_QUIZ',
+          error: 'This lesson does not have a quiz yet.',
+        };
+      }
+      nextLessonView = 'quiz';
+      nextQuizQuestionIndex = Math.max(
+        0,
+        Math.min(mutation.questionIndex ?? 0, quizCount - 1)
+      );
+    } else if (mutation.action === 'go_to_quiz_question') {
+      if (!hasQuiz) {
+        return {
+          ok: false,
+          code: 'NO_QUIZ',
+          error: 'This lesson does not have a quiz yet.',
+        };
+      }
+      if (mutation.questionIndex < 0 || mutation.questionIndex >= quizCount) {
+        return {
+          ok: false,
+          code: 'INVALID_QUIZ_QUESTION',
+          error: `Invalid quiz question index ${mutation.questionIndex}`,
+        };
+      }
+      nextLessonView = 'quiz';
+      nextQuizQuestionIndex = mutation.questionIndex;
+    } else if (mutation.action === 'retake_quiz') {
+      if (!hasQuiz) {
+        return {
+          ok: false,
+          code: 'NO_QUIZ',
+          error: 'This lesson does not have a quiz yet.',
+        };
+      }
+      nextLessonView = 'quiz';
+      nextQuizQuestionIndex = 0;
     } else if (mutation.action === 'complete_lesson') {
-      if (current.currentBeatIndex < closingBeatIndex) {
+      if (hasQuiz) {
+        if (!params.allQuizQuestionsGraded) {
+          return {
+            ok: false,
+            code: 'QUIZ_INCOMPLETE',
+            error: `Answer all ${quizCount} quiz questions before finishing the lesson.`,
+          };
+        }
+      } else if (current.currentBeatIndex < closingBeatIndex) {
         return {
           ok: false,
           code: 'PREMATURE_COMPLETION',
@@ -1267,6 +1362,7 @@ export async function applyLessonProgressMutation(params: {
       }
       nextStatus = 'completed';
       completedAt = completedAt ?? now;
+      nextLessonView = 'complete';
     }
 
     const sortedCompleted = [...completedSet].sort((a, b) => a - b);
@@ -1302,12 +1398,19 @@ export async function applyLessonProgressMutation(params: {
     await client.query(
       `UPDATE tutor_sessions
           SET current_beat_index = $2,
-              updated_at = $3
+              lesson_view = $3,
+              quiz_question_index = $4,
+              updated_at = $5
         WHERE id = $1`,
-      [params.sessionId, nextBeatIndex, now]
+      [params.sessionId, nextBeatIndex, nextLessonView, nextQuizQuestionIndex, now]
     );
 
-    return { ok: true, progress: mapLessonProgressRow(updatedProgRes.rows[0]) };
+    return {
+      ok: true,
+      progress: mapLessonProgressRow(updatedProgRes.rows[0]),
+      lessonView: nextLessonView,
+      quizQuestionIndex: nextQuizQuestionIndex,
+    };
   });
 }
 

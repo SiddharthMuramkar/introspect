@@ -152,6 +152,26 @@ export type TurnStatus =
 
 export type LessonProgressStatus = 'not_started' | 'in_progress' | 'completed';
 
+export type LessonViewMode = 'step' | 'quiz' | 'complete';
+
+export interface LessonQuizQuestionMetaDTO {
+  questionIndex: number;
+  assetId: string;
+  surfaceId: string;
+  coversBeatId: string;
+  coversBeatIndex: number;
+  coversStepTitle: string;
+}
+
+export interface LessonNextStepDTO {
+  kind: 'next_lesson' | 'topic_test' | 'course_home';
+  href: string;
+  label: string;
+  title: string;
+  lessonId?: string;
+  formId?: string;
+}
+
 export interface TeachingBeatLearnerTextDTO {
   title: string;
   explain: string;
@@ -448,6 +468,10 @@ export interface SessionStateResponse {
   latestIncompleteTurn?: TurnSummaryDTO | null;
   runningTurn?: TurnSummaryDTO | null;
   widgetErrors?: StepWidgetLoadErrorDTO[];
+  lessonView?: LessonViewMode;
+  quizQuestionIndex?: number;
+  quizQuestions?: LessonQuizQuestionMetaDTO[];
+  nextStep?: LessonNextStepDTO | null;
 }
 
 export interface LearnerDraftDTO {

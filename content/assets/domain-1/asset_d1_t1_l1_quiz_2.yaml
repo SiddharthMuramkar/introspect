@@ -1,0 +1,49 @@
+asset_id: asset_d1_t1_l1_quiz_2
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Returning Parallel Tool Results"
+check_id: chk_d1_t1_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_tool_result_feedback
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  Every tool_use block in Claude's reply requires a matching tool_result block in the next user
+  message, even when a tool fails or times out (using is_error: true).
+prompt_markdown: >-
+  Claude asks for two tools in one reply. The first works and the second times out. What do you send back?
+options:
+  - option_id: opt_m6x3p9r5
+    label: "Only the result that worked"
+  - option_id: opt_k2w8n4t7
+    label: "Two separate messages, one for each tool"
+  - option_id: opt_d9h5c2f8
+    label: "Nothing until both tools work"
+  - option_id: opt_j4v7b6q3
+    label: "Two results in one message, with the second marked `is_error: true`"
+server_only:
+  correct_option_ids:
+    - opt_j4v7b6q3
+  per_option_rationales:
+    opt_m6x3p9r5: "Leaving out the second tool's result causes the API to reject the next request because a `tool_use_id` is missing its match."
+    opt_k2w8n4t7: "All `tool_result` blocks for a reply belong together in the single next user message, matched by `tool_use_id`."
+    opt_d9h5c2f8: "Waiting forever stalls the loop. Telling Claude about the timeout lets it retry or choose another path."
+    opt_j4v7b6q3: "Every `tool_use` block needs a matching `tool_result` in the next message, and marking the timed-out one with `is_error: true` tells Claude it failed."
+  explanation_summary: >
+    Send one matching `tool_result` block for every tool Claude requested, all in the next user
+    message. When a tool fails or times out, still return its result with `is_error: true` so the
+    API accepts the turn and Claude can recover.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard

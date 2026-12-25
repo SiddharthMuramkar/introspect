@@ -529,6 +529,7 @@ export const ConceptCheckAssetSchema = z
     widget_kind: z.literal('concept_check'),
     check_id: z.string().trim().min(1),
     check_kind: z.enum(['single_choice', 'multi_select', 'spot_the_bug']),
+    covers_beat_id: z.string().trim().min(1).optional(),
     prompt_markdown: z.string().trim().min(10),
     code_snippet: z.string().trim().min(4).optional(),
     code_language: z.string().trim().min(1).optional(),
@@ -654,12 +655,14 @@ export const LessonSchema = z
       .default([]),
     teaching_beats: z.array(TeachingBeatSchema).min(1),
     widget_asset_ids: z.array(z.string().trim().min(1)).default([]),
+    quiz_asset_ids: z.array(z.string().trim().min(1)).length(3).optional(),
     section_17_boundary_note: z.string().trim().min(1).optional(),
   })
   .strict()
   .superRefine((val, ctx) => {
     const beatIds = new Set<string>();
     const declaredAssets = new Set(val.widget_asset_ids);
+    const stepAssetIds = new Set<string>();
     for (let i = 0; i < val.teaching_beats.length; i++) {
       const beat = val.teaching_beats[i];
       if (beatIds.has(beat.beat_id)) {
@@ -671,11 +674,33 @@ export const LessonSchema = z
       }
       beatIds.add(beat.beat_id);
       for (const aid of beat.asset_ids) {
+        stepAssetIds.add(aid);
         if (!declaredAssets.has(aid)) {
           ctx.addIssue({
             code: 'custom',
             path: ['teaching_beats', i, 'asset_ids'],
             message: `Teaching beat "${beat.beat_id}" references asset_id "${aid}" not listed in widget_asset_ids`,
+          });
+        }
+      }
+    }
+    if (val.quiz_asset_ids) {
+      const seenQuizIds = new Set<string>();
+      for (let i = 0; i < val.quiz_asset_ids.length; i++) {
+        const qid = val.quiz_asset_ids[i];
+        if (seenQuizIds.has(qid)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['quiz_asset_ids', i],
+            message: `Duplicate quiz asset_id "${qid}" in quiz_asset_ids`,
+          });
+        }
+        seenQuizIds.add(qid);
+        if (stepAssetIds.has(qid)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['quiz_asset_ids', i],
+            message: `Quiz asset_id "${qid}" must not also appear in any teaching beat asset_ids`,
           });
         }
       }

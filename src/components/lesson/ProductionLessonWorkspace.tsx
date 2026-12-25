@@ -13,7 +13,10 @@ import type {
   CitationRecord,
   DataA2uiPayload,
   DataTurnStatusPayload,
+  LessonNextStepDTO,
   LessonProgressDTO,
+  LessonQuizQuestionMetaDTO,
+  LessonViewMode,
   PersistedSurfaceDTO,
   RpcRequest,
   RpcResponse,
@@ -57,6 +60,7 @@ import { TopNav } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from './AssessmentLockBanner';
 import { CitationText } from './CitationText';
 import { DegradationNotice } from './DegradationNotice';
+import { LessonEndScreen, LessonQuizPanel } from './LessonQuizPanel';
 import { SOURCE_CARD_ID, SourceCard } from './SourceCard';
 
 const VALID_DEGRADATION_MODES = new Set<DependencyDegradationMode>([
@@ -350,6 +354,11 @@ export function ProductionLessonWorkspace({
   const [pinnedReleaseId, setPinnedReleaseId] = useState<string>('');
   const [beats, setBeats] = useState<TeachingBeatDTO[]>([]);
   const [progress, setProgress] = useState<LessonProgressDTO | null>(null);
+  const [lessonView, setLessonView] = useState<LessonViewMode>('step');
+  const [quizQuestionIndex, setQuizQuestionIndex] = useState<number>(0);
+  const [quizQuestions, setQuizQuestions] = useState<LessonQuizQuestionMetaDTO[]>([]);
+  const [nextStep, setNextStep] = useState<LessonNextStepDTO | null>(null);
+  const [quizRetakeEpoch, setQuizRetakeEpoch] = useState<number>(0);
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [surfaces, setSurfaces] = useState<PersistedSurfaceDTO[]>([]);
   const [widgetErrors, setWidgetErrors] = useState<StepWidgetLoadErrorDTO[]>([]);
@@ -522,6 +531,10 @@ export function ProductionLessonWorkspace({
     setPinnedReleaseId(data.pinnedContentReleaseId ?? '');
     setBeats(data.beats ?? []);
     setProgress(data.progress ?? null);
+    setLessonView(data.lessonView ?? 'step');
+    setQuizQuestionIndex(data.quizQuestionIndex ?? 0);
+    setQuizQuestions(data.quizQuestions ?? []);
+    setNextStep(data.nextStep ?? null);
 
     const hydratedMessages = data.messages ?? [];
     if (!hasHydratedRef.current) {
@@ -1054,6 +1067,11 @@ export function ProductionLessonWorkspace({
 
   const handleSubmitConceptCheck = useCallback(
     async (surfaceId: string, selected: string | string[]) => {
+      const pendingTimer = draftDebounceTimersRef.current.get(surfaceId);
+      if (pendingTimer) {
+        clearTimeout(pendingTimer);
+        draftDebounceTimersRef.current.delete(surfaceId);
+      }
       const args = Array.isArray(selected)
         ? { selectedOptionIds: selected }
         : { selectedOptionId: selected };
@@ -1428,6 +1446,8 @@ export function ProductionLessonWorkspace({
         const body = (await res.json().catch(() => null)) as
           | ({
               progress?: LessonProgressDTO;
+              lessonView?: LessonViewMode;
+              quizQuestionIndex?: number;
               surfaces?: PersistedSurfaceDTO[];
               messages?: UIMessage[];
               widgetErrors?: StepWidgetLoadErrorDTO[];
@@ -1446,6 +1466,10 @@ export function ProductionLessonWorkspace({
         }
         if (body?.progress) {
           setProgress(body.progress);
+        }
+        setLessonView(body?.lessonView ?? 'step');
+        if (typeof body?.quizQuestionIndex === 'number') {
+          setQuizQuestionIndex(body.quizQuestionIndex);
         }
         if (Array.isArray(body?.surfaces)) {
           setSurfaces(body.surfaces);
@@ -1477,6 +1501,125 @@ export function ProductionLessonWorkspace({
     },
     [sessionId, progressBusy, beats.length, extractAssessmentLockFrom403]
   );
+
+  const runQuizProgressAction = useCallback(
+    async (
+      payload:
+        | { action: 'start_quiz'; questionIndex?: number }
+        | { action: 'go_to_quiz_question'; questionIndex: number }
+        | { action: 'complete_lesson' }
+        | { action: 'retake_quiz' }
+    ) => {
+      if (!sessionId || progressBusy) return;
+      setProgressBusy(true);
+      setProgressError(null);
+
+      if (payload.action === 'retake_quiz') {
+        const quizSurfaceIds = quizQuestions.map((q) => q.surfaceId);
+        for (const qSid of quizSurfaceIds) {
+          const pendingTimer = draftDebounceTimersRef.current.get(qSid);
+          if (pendingTimer) {
+            clearTimeout(pendingTimer);
+            draftDebounceTimersRef.current.delete(qSid);
+          }
+          delete draftBaseStateRef.current[qSid];
+          if (stateRef.current.learnerId && stateRef.current.sessionId) {
+            clearLocalSurfaceDraft(stateRef.current.learnerId, stateRef.current.sessionId, qSid);
+          }
+        }
+        setDirtyDraftOverlay((prev) => {
+          const next = { ...prev };
+          for (const qSid of quizSurfaceIds) delete next[qSid];
+          return next;
+        });
+      }
+
+      try {
+        const res = await fetch('/api/lesson/progress', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId, ...payload }),
+        });
+        const body = (await res.json().catch(() => null)) as
+          | ({
+              progress?: LessonProgressDTO;
+              lessonView?: LessonViewMode;
+              quizQuestionIndex?: number;
+              quizQuestions?: LessonQuizQuestionMetaDTO[];
+              nextStep?: LessonNextStepDTO | null;
+              surfaces?: PersistedSurfaceDTO[];
+              widgetErrors?: StepWidgetLoadErrorDTO[];
+              error?: string;
+            } & Record<string, unknown>)
+          | null;
+
+        if (res.status === 403) {
+          const lockInfo = extractAssessmentLockFrom403(body);
+          if (lockInfo) {
+            setAssessmentLock(lockInfo);
+            return;
+          }
+        }
+        if (!res.ok) {
+          throw new Error(body?.error || `Quiz action failed (${res.status})`);
+        }
+        if (body?.progress) setProgress(body.progress);
+        if (body?.lessonView) setLessonView(body.lessonView);
+        if (typeof body?.quizQuestionIndex === 'number') {
+          setQuizQuestionIndex(body.quizQuestionIndex);
+        }
+        if (Array.isArray(body?.quizQuestions)) setQuizQuestions(body.quizQuestions);
+        if (body?.nextStep !== undefined) setNextStep(body.nextStep);
+        if (Array.isArray(body?.surfaces)) {
+          setSurfaces(body.surfaces);
+          for (const s of body.surfaces) {
+            if (payload.action === 'retake_quiz' || !draftBaseStateRef.current[s.surfaceId]) {
+              draftBaseStateRef.current[s.surfaceId] = {
+                revision: s.revision,
+                state: extractClientSurfaceState(s),
+              };
+            }
+          }
+        }
+        if (body?.widgetErrors !== undefined) {
+          setWidgetErrors(body.widgetErrors);
+        } else if (Array.isArray(body?.surfaces)) {
+          setWidgetErrors([]);
+        }
+        if (payload.action === 'retake_quiz') {
+          setQuizRetakeEpoch((n) => n + 1);
+        }
+        if (lessonScrollRef.current) {
+          lessonScrollRef.current.scrollTop = 0;
+        }
+      } catch (err) {
+        setProgressError(err instanceof Error ? err.message : 'Unable to update quiz state');
+      } finally {
+        setProgressBusy(false);
+      }
+    },
+    [sessionId, progressBusy, quizQuestions, extractAssessmentLockFrom403]
+  );
+
+  const handleStartQuiz = useCallback(() => {
+    void runQuizProgressAction({ action: 'start_quiz' });
+  }, [runQuizProgressAction]);
+
+  const handleSelectQuizQuestion = useCallback(
+    (index: number) => {
+      void runQuizProgressAction({ action: 'go_to_quiz_question', questionIndex: index });
+    },
+    [runQuizProgressAction]
+  );
+
+  const handleCompleteLesson = useCallback(() => {
+    void runQuizProgressAction({ action: 'complete_lesson' });
+  }, [runQuizProgressAction]);
+
+  const handleRetakeQuiz = useCallback(() => {
+    void runQuizProgressAction({ action: 'retake_quiz' });
+  }, [runQuizProgressAction]);
 
   const widgetCallbacks = useMemo<WidgetCallbacksValue>(
     () => ({
@@ -1518,13 +1661,18 @@ export function ProductionLessonWorkspace({
 
   // Partition persisted surfaces into:
   // 1) Current step's authored widget(s)
-  // 2) Extra dynamic Tutor-created widgets (not authored assets of any step)
+  // 2) Extra dynamic Tutor-created widgets (not authored assets of any step or the quiz)
   const { stepSurfaces, extraSurfaces } = useMemo(() => {
     const allAuthoredIds = new Set<string>();
     for (const beat of beats) {
       for (const aid of beat.assetIds) {
         allAuthoredIds.add(aid);
       }
+    }
+    const quizSurfaceIds = new Set<string>();
+    for (const q of quizQuestions) {
+      allAuthoredIds.add(q.assetId);
+      quizSurfaceIds.add(q.surfaceId);
     }
 
     const activeStepAssetIds = currentBeat?.assetIds ?? [];
@@ -1540,7 +1688,7 @@ export function ProductionLessonWorkspace({
 
     const extra: PersistedSurfaceDTO[] = [];
     for (const s of surfaces) {
-      if (matchedStepIds.has(s.surfaceId)) continue;
+      if (matchedStepIds.has(s.surfaceId) || quizSurfaceIds.has(s.surfaceId)) continue;
       let belongsToAnyAuthoredBeat = false;
       for (const aid of allAuthoredIds) {
         if (matchesAuthoredAsset(s, aid)) {
@@ -1562,7 +1710,7 @@ export function ProductionLessonWorkspace({
     }
 
     return { stepSurfaces: matchedStep, extraSurfaces: extra };
-  }, [beats, currentBeat, currentBeatIndex, surfaces]);
+  }, [beats, currentBeat, currentBeatIndex, surfaces, quizQuestions]);
 
   // Deduplicated named official documents shown under the step's widget
   const namedStepSources = useMemo(() => {
@@ -1671,8 +1819,8 @@ export function ProductionLessonWorkspace({
             >
               {Array.from({ length: totalBeats }, (_, idx) => {
                 const beat = beats[idx];
-                const isCurrent = idx === currentBeatIndex;
-                const isVisited = idx < currentBeatIndex;
+                const isCurrent = lessonView === 'step' && idx === currentBeatIndex;
+                const isVisited = lessonView !== 'step' || idx < currentBeatIndex;
                 const labelText = beat?.learner?.title || beat?.title || `Step ${idx + 1}`;
                 return (
                   <button
@@ -1704,11 +1852,59 @@ export function ProductionLessonWorkspace({
               className="shrink-0 text-note text-ink-faint tabular-nums"
               data-testid="step-indicator"
             >
-              Step {currentBeatIndex + 1} of {totalBeats}
+              {lessonView === 'quiz'
+                ? 'Quiz'
+                : lessonView === 'complete'
+                  ? 'Complete'
+                  : `Step ${currentBeatIndex + 1} of ${totalBeats}`}
             </p>
           </div>
         </header>
 
+        {lessonView === 'quiz' && quizQuestions.length > 0 ? (
+          <>
+            {progressError && (
+              <p role="alert" className="text-note text-bad">
+                {progressError}
+              </p>
+            )}
+            <LessonQuizPanel
+              quizQuestions={quizQuestions}
+              questionIndex={quizQuestionIndex}
+              surfaces={surfaces}
+              totalBeats={totalBeats}
+              retakeEpoch={quizRetakeEpoch}
+              busy={progressBusy}
+              widgetErrors={widgetErrors}
+              faultedSurfaceIds={faultedSurfaceIds}
+              onSelectQuestion={handleSelectQuizQuestion}
+              onGoToStep={(beatIndex) => void handleGoToStep(beatIndex)}
+              onFinishQuiz={handleCompleteLesson}
+              onRetryLoad={() => void fetchSession(true)}
+              onContinueInChat={() => {
+                if (!isDesktop) openTutorSheet();
+              }}
+              renderConflictBanner={renderConflictBanner}
+            />
+          </>
+        ) : lessonView === 'complete' ? (
+          <>
+            {progressError && (
+              <p role="alert" className="text-note text-bad">
+                {progressError}
+              </p>
+            )}
+            <LessonEndScreen
+              quizQuestions={quizQuestions}
+              surfaces={surfaces}
+              nextStep={nextStep}
+              busy={progressBusy}
+              onGoToStep={(beatIndex) => void handleGoToStep(beatIndex)}
+              onRetakeQuiz={handleRetakeQuiz}
+            />
+          </>
+        ) : (
+          <>
         {/* Step Teaching Text (or fallback step title + concept for unwritten Lessons) */}
         <section aria-label="Step explanation" className="space-y-3">
           {currentBeat?.learner ? (
@@ -1855,7 +2051,7 @@ export function ProductionLessonWorkspace({
           </p>
         )}
 
-        {/* Step Navigation: Back / Next step */}
+        {/* Step Navigation: Back / Next step (or Take the quiz / Finish lesson on last step) */}
         <nav
           aria-label="Step navigation"
           data-testid="step-navigation"
@@ -1871,16 +2067,40 @@ export function ProductionLessonWorkspace({
             Back
           </button>
 
-          <button
-            type="button"
-            disabled={progressBusy || currentBeatIndex >= totalBeats - 1}
-            onClick={() => void handleGoToStep(currentBeatIndex + 1)}
-            data-testid="step-next-button"
-            className="btn-primary"
-          >
-            Next step
-          </button>
+          {currentBeatIndex < totalBeats - 1 ? (
+            <button
+              type="button"
+              disabled={progressBusy}
+              onClick={() => void handleGoToStep(currentBeatIndex + 1)}
+              data-testid="step-next-button"
+              className="btn-primary"
+            >
+              Next step
+            </button>
+          ) : quizQuestions.length > 0 ? (
+            <button
+              type="button"
+              disabled={progressBusy}
+              onClick={handleStartQuiz}
+              data-testid="take-quiz-button"
+              className="btn-primary"
+            >
+              Take the quiz
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={progressBusy}
+              onClick={handleCompleteLesson}
+              data-testid="finish-lesson-button"
+              className="btn-primary"
+            >
+              Finish lesson
+            </button>
+          )}
         </nav>
+          </>
+        )}
       </div>
     </div>
   );

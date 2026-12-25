@@ -42,6 +42,11 @@ widget_asset_ids:
   - asset_d1_t1_l1_stop_reason_check
   - asset_d1_t1_l1_limit_check
 
+quiz_asset_ids:
+  - asset_d1_t1_l1_quiz_1
+  - asset_d1_t1_l1_quiz_2
+  - asset_d1_t1_l1_quiz_3
+
 teaching_beats:
   - beat_id: beat_1_loop_structure
     title: "The Model-Driven While Loop"

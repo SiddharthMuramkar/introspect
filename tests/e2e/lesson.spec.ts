@@ -14,8 +14,8 @@ const TEST_DB_URL =
   process.env.DATABASE_URL ||
   'postgresql://introspect:introspect@127.0.0.1:5439/introspect_test';
 
-const E2E_RELEASE_ID = 'rel-e2e-t61-lesson-v2';
-const E2E_NAMESPACE = 'ns-e2e-t61-lesson-v2';
+const E2E_RELEASE_ID = 'rel-e2e-t61-lesson-v3';
+const E2E_NAMESPACE = 'ns-e2e-t61-lesson-v3';
 
 async function createCombinedLessonFixture(): Promise<{
   dir: string;
@@ -57,6 +57,9 @@ async function createCombinedLessonFixture(): Promise<{
     'asset_d1_t1_l1_loop_arch.yaml',
     'asset_d1_t1_l1_stop_reason_check.yaml',
     'asset_d1_t1_l1_limit_check.yaml',
+    'asset_d1_t1_l1_quiz_1.yaml',
+    'asset_d1_t1_l1_quiz_2.yaml',
+    'asset_d1_t1_l1_quiz_3.yaml',
   ]) {
     await fs.copyFile(
       path.join(PUBLIC_CONTENT_DIR, 'assets/domain-1', assetFile),
@@ -73,7 +76,10 @@ async function createCombinedLessonFixture(): Promise<{
   manifest.widget_assets.unshift(
     'assets/asset_d1_t1_l1_loop_arch.yaml',
     'assets/asset_d1_t1_l1_stop_reason_check.yaml',
-    'assets/asset_d1_t1_l1_limit_check.yaml'
+    'assets/asset_d1_t1_l1_limit_check.yaml',
+    'assets/asset_d1_t1_l1_quiz_1.yaml',
+    'assets/asset_d1_t1_l1_quiz_2.yaml',
+    'assets/asset_d1_t1_l1_quiz_3.yaml'
   );
   await fs.writeFile(manifestPath, stringifyYaml(manifest), 'utf8');
 
