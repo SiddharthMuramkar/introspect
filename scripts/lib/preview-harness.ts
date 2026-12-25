@@ -1998,14 +1998,18 @@ export function extractDebriefSessionId(
   return null;
 }
 
+const PREFERRED_LESSON_ID = 'topic-1-3-lesson-3';
+const PREFERRED_TOPIC_TEST_FORM_ID = 'tt-1-3-end';
+const PREFERRED_MOCK_FORM_ID = 'mock-exam-1';
+
 export function discoverCourseTargets(homeData: Record<string, unknown> | null): {
   lessonId: string;
   topicTestFormId: string;
   mockFormId: string;
 } {
-  let lessonId = 'topic-1-3-lesson-3';
-  let topicTestFormId = 'tt-1-3-end';
-  let mockFormId = 'mock-exam-1';
+  let lessonId: string = PREFERRED_LESSON_ID;
+  let topicTestFormId: string = PREFERRED_TOPIC_TEST_FORM_ID;
+  let mockFormId: string = PREFERRED_MOCK_FORM_ID;
 
   if (!homeData) {
     return { lessonId, topicTestFormId, mockFormId };
@@ -2016,36 +2020,63 @@ export function discoverCourseTargets(homeData: Record<string, unknown> | null):
     : Array.isArray(homeData.domains)
       ? homeData.domains
       : [];
-  let foundLesson = false;
-  let foundTopicTest = false;
+  let firstLessonId: string | null = null;
+  let hasPreferredLesson = false;
+  let firstTopicTestFormId: string | null = null;
+  let hasPreferredTopicTest = false;
   for (const dom of domains) {
     if (!dom || typeof dom !== 'object') continue;
     const topics = Array.isArray((dom as Record<string, unknown>).topics)
       ? ((dom as Record<string, unknown>).topics as Array<Record<string, unknown>>)
       : [];
     for (const topic of topics) {
+      if (!topic || typeof topic !== 'object') continue;
       const lessons = Array.isArray(topic.lessons)
         ? (topic.lessons as Array<Record<string, unknown>>)
         : [];
-      if (!foundLesson && lessons[0] && typeof lessons[0].lessonId === 'string') {
-        lessonId = lessons[0].lessonId;
-        foundLesson = true;
+      for (const lesson of lessons) {
+        if (!lesson || typeof lesson.lessonId !== 'string') continue;
+        if (firstLessonId === null) {
+          firstLessonId = lesson.lessonId;
+        }
+        if (lesson.lessonId === PREFERRED_LESSON_ID) {
+          hasPreferredLesson = true;
+        }
       }
       const tests = Array.isArray(topic.topicTests)
         ? (topic.topicTests as Array<Record<string, unknown>>)
         : [];
-      if (!foundTopicTest && tests[0] && typeof tests[0].formId === 'string') {
-        topicTestFormId = tests[0].formId;
-        foundTopicTest = true;
+      for (const test of tests) {
+        if (!test || typeof test.formId !== 'string') continue;
+        if (firstTopicTestFormId === null) {
+          firstTopicTestFormId = test.formId;
+        }
+        if (test.formId === PREFERRED_TOPIC_TEST_FORM_ID) {
+          hasPreferredTopicTest = true;
+        }
       }
     }
+  }
+
+  if (hasPreferredLesson) {
+    lessonId = PREFERRED_LESSON_ID;
+  } else if (firstLessonId !== null) {
+    lessonId = firstLessonId;
+  }
+
+  if (hasPreferredTopicTest) {
+    topicTestFormId = PREFERRED_TOPIC_TEST_FORM_ID;
+  } else if (firstTopicTestFormId !== null) {
+    topicTestFormId = firstTopicTestFormId;
   }
 
   const mocks = Array.isArray(homeData.mockExams)
     ? (homeData.mockExams as Array<Record<string, unknown>>)
     : [];
   const publishedMock =
-    mocks.find((m) => m && m.isPublished !== false && typeof m.formId === 'string') ?? mocks[0];
+    mocks.find((m) => m && m.isPublished !== false && m.formId === PREFERRED_MOCK_FORM_ID) ??
+    mocks.find((m) => m && m.isPublished !== false && typeof m.formId === 'string') ??
+    mocks[0];
   if (publishedMock && typeof publishedMock.formId === 'string') {
     mockFormId = publishedMock.formId;
   }

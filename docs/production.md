@@ -18,6 +18,7 @@ WorkOS stays the account system. The app serves its own pages and calls the Work
 `AUTH_SIGN_UP_ENABLED` controls whether the app creates accounts, by password or by first-time Google sign-in. Only the exact value `true` opens sign-up. Unset means closed. WorkOS's **Allow sign-up** setting does not replace it, because the app creates users with the API key.
 
 - While closed, a Google identity created in WorkOS within the last 10 minutes and without a learner row is refused and marked `introspect_sign_up_refused` in its WorkOS user metadata. The mark keeps refusing it until sign-up opens. Wait 10 minutes before the first Google sign-in of an account you create by hand.
+- `AUTH_SIGN_UP_ENABLED` gates **account creation only**; unauthenticated guest access to **Lesson** 1.1.1 (`topic-1-1-lesson-1`) remains open on public deployments (bounded by the 5-message lifetime guest **Tutor** cap, 10 new guests per IP per UTC day, and the USD 1 UTC-day aggregate guest spend pool).
 - Vercel **Production** must have `AUTH_SIGN_UP_ENABLED=true` before this flow is deployed, or sign-up closes.
 - [Staging](staging.md) leaves it unset, so sign-up stays closed there.
 - A change applies from the next deployment.
@@ -34,7 +35,7 @@ Before relying on password reset, set the password reset URL in WorkOS Productio
    - **Shared Pinecone RU monitoring caveat:** Because `pinecone_ru_usage` is tracked per Neon database, combined Staging + Production RU consumption against the shared `introspect-cca-f` Pinecone index is not auto-summed across environments; operators must monitor combined usage against published Pinecone plan limits (and verify both databases' RU counters) until a dedicated Production Pinecone project is provisioned.
 3. Assign Neon migrations and release writes to a dedicated role using the direct endpoint. Give the separate pooled runtime role only its required table and sequence privileges. Verify migrations twice through the direct connection and verify the pooled runtime can operate the application. Keep production release credentials in a protected GitHub Actions `production` environment restricted to trusted release refs. Select **Production** when adding sensitive variables to Vercel. The runtime has no private Git deploy key.
 4. Compare credential scopes without emitting credential values. Confirm isolated WorkOS environment and client, isolated Neon project and role, and separate `WORKOS_COOKIE_PASSWORD` and `CRON_SECRET` credentials (and separate Pinecone/LithosAI credentials once not operating under the [#50#issuecomment-8025810771](https://github.com/SiddharthMuramkar/introspect/issues/50#issuecomment-8025810771) launch waiver). From an approved isolated verification runner, prove the Preview Neon credential is refused by the Production database and a genuine Preview WorkOS session is refused by a signed-in Production endpoint (plus Preview Pinecone refusal when using a dedicated Production Pinecone project). Record only same/different and pass/fail. Verify Production uses its own resources when the same operations run with Production credentials.
-5. Verify current [LithosAI prices](https://www.lithosai.com/pricing/) and [Pinecone prices](https://www.pinecone.io/pricing/) against the actual plans or billing evidence. Record rates, date and the reservation calculation. The app uses integer micro-USD for the USD 10 UTC-day and USD 200 UTC-month inference caps, including open and retained reservations. The amount reserved per attempt must cover the configured uncached input and completion token ceilings at verified rates. Record the Pinecone RU budget and verify its 70% and 90% alerts and 95% discretionary search cap. Prove both inference caps reject an over-budget attempt before provider dispatch, using controlled test state. Never spend up to the caps just to test the guard.
+5. Verify current [LithosAI prices](https://www.lithosai.com/pricing/) and [Pinecone prices](https://www.pinecone.io/pricing/) against the actual plans or billing evidence. Record rates, date and the reservation calculation. The app uses integer micro-USD for the USD 10 UTC-day and USD 200 UTC-month platform inference caps—plus a USD 1 UTC-day aggregate guest spend pool (`1,000,000` micro-USD), a 5-message lifetime guest **Tutor** cap, and a 10-new-guests-per-IP-per-UTC-day creation cap—including open and retained reservations. The amount reserved per attempt must cover the configured uncached input and completion token ceilings at verified rates. Record the Pinecone RU budget and verify its 70% and 90% alerts and 95% discretionary search cap. Prove the inference caps reject an over-budget attempt before provider dispatch, using controlled test state. Never spend up to the caps just to test the guard.
 6. Wait for the candidate's required GitHub checks and keep the Production alias on its prior deployment while preparing the release. Record the candidate app SHA, private content SHA, manifest hash, release ID, Production namespace and the previously verified rollback pair. Include this runbook in the candidate PR. Record the actual Git SHA and deployment ID created from `main` after merge. Treat any subsequent app commit or content-release change as a new candidate for the launch gates.
 
 ### Environment names
@@ -54,7 +55,7 @@ Set `APP_ORIGIN` to the exact Production origin without a trailing slash. The li
 
 Use a trusted checkout of the candidate and an exact-revision checkout of the private bank. Use a new versioned namespace in the Production index and preserve the earlier verified namespace. Validate the real 12 sample fingerprints and exact-revision approvals before deploying to learners. Keep private checkout contents and detailed QA diagnostics in the protected lane.
 
-Run the following from the repository root with Production values already injected. The non-secret variables `PRIVATE_CONTENT_DIR`, `FINGERPRINTS_FILE`, `CONTENT_RELEASE_ID`, `CONTENT_NAMESPACE`, `RELEASE_ACTOR`, and `RELEASE_EVIDENCE_DIR` identify the approved local paths and release. The fingerprint file must resolve within the private checkout.
+Run the following from the repository root with Production values already injected. The non-secret variables `PRIVATE_CONTENT_DIR`, `FINGERPRINTS_FILE`, `CONTENT_RELEASE_ID`, `CONTENT_NAMESPACE`, `RELEASE_ACTOR`, and `RELEASE_EVIDENCE_DIR` identify the approved local paths and release. The fingerprint file must resolve within the private checkout. Ensure `pdftotext` (from `poppler-utils`, e.g. `apt-get install poppler-utils` on Debian/Ubuntu or `brew install poppler` on macOS) is installed on `PATH` before running `scripts/corpus-ingest.ts`, which invokes `pdftotext -layout` to extract text from the official Exam Guide v1.2 PDF.
 
 ```bash
 pnpm db:migrate
@@ -65,7 +66,7 @@ pnpm exec tsx scripts/corpus-ingest.ts --manifest full --namespace "$CONTENT_NAM
 pnpm content:cli publish --public-dir content --private-dir "$PRIVATE_CONTENT_DIR" \
   --fingerprints-file "$FINGERPRINTS_FILE" --release-id "$CONTENT_RELEASE_ID" \
   --namespace "$CONTENT_NAMESPACE" --actor "$RELEASE_ACTOR" --safe-aggregate-only
-pnpm content:cli activate --public-dir content --private-dir "$PRIVATE_CONTENT_DIR" \
+pnpm content:cli activate --private-dir "$PRIVATE_CONTENT_DIR" \
   --fingerprints-file "$FINGERPRINTS_FILE" --release-id "$CONTENT_RELEASE_ID" \
   --namespace "$CONTENT_NAMESPACE" --actor "$RELEASE_ACTOR" --safe-aggregate-only
 pnpm content:cli status
@@ -79,11 +80,12 @@ With signup still closed, exercise the Production main deployment at its exact o
 
 ```bash
 pnpm exec tsx scripts/verify-preview-acceptance.ts --base-url "$APP_ORIGIN" \
+  --lesson-id topic-1-3-lesson-3 --topic-test-form-id tt-1-3-end --mock-form-id mock-exam-1 \
   --out-json "$RELEASE_EVIDENCE_DIR/production-acceptance.json" \
   --out-md "$RELEASE_EVIDENCE_DIR/production-acceptance.md"
 ```
 
-The controlled-account browser rehearsal must cover the full signed-in Course Home → Lesson and Interactive Widget → cross-device resume → unassisted Topic Test → deterministic Results → Debrief and Drill → Mastery path. Verify Mock Exam timing and expiry, quota and Stop behavior, redacted telemetry and alerts, atomic release switch and rollback with pinned sessions, and second-account isolation. Verify that WorkOS and the app's `/sign-up` both refuse uninvited signup. Use the deliberate rollback rehearsal to confirm the known-good registered pair and compatible deployment can be restored. Return to the candidate pair and rerun launch gates against the original candidate deploy and release.
+The controlled-account browser rehearsal must cover the full signed-in Course Home → Lesson and Interactive Widget → cross-device resume → unassisted Topic Test → deterministic Results → Debrief and Drill → Mastery path. Verify Mock Exam timing and expiry, quota and Stop behavior, redacted telemetry and alerts, atomic release switch and rollback (verifying that reopening an unfinished **Lesson** migrates to the active release while completed **Lessons**, active/submitted **Topic Tests** and **Mock Exams**, and **Debriefs** stay pinned to their original release), and second-account isolation. Verify that WorkOS and the app's `/sign-up` both refuse uninvited account creation (unauthenticated guest access to **Lesson** 1.1.1 remains open under guest caps while `AUTH_SIGN_UP_ENABLED` is unset). Use the deliberate rollback rehearsal to confirm the known-good registered pair and compatible deployment can be restored. Return to the candidate pair and rerun launch gates against the original candidate deploy and release.
 
 Record on #50 the result and redacted evidence link for each gate, with the exact app commit, deployment ID, release ID and namespace. Keep signup closed for missing or failed evidence.
 
@@ -134,7 +136,7 @@ Require the expected deployment and release, no alerts or answer disclosure, Tut
 
 ## Close signup and roll back
 
-If any launch or watch check fails, immediately set WorkOS Production **Allow sign-up** off, remove `AUTH_SIGN_UP_ENABLED` from Vercel Production and redeploy. Read both back and confirm an uninvited address is refused. Save redacted evidence and use the compatible, rehearsed rollback target. If first-launch rollback has no safe prior content pair, keep signup closed and serve the recorded safe deployment while restoring a verified pair.
+If any launch or watch check fails, immediately set WorkOS Production **Allow sign-up** off, remove `AUTH_SIGN_UP_ENABLED` from Vercel Production and redeploy. Read both back and confirm uninvited account creation is refused (note that unauthenticated guest access to **Lesson** 1.1.1 remains open under guest caps). Save redacted evidence and use the compatible, rehearsed rollback target. If first-launch rollback has no safe prior content pair, keep signup closed and serve the recorded safe deployment while restoring a verified pair.
 
 ```bash
 pnpm content:cli rollback --to-release-id "$ROLLBACK_RELEASE_ID" \
@@ -143,4 +145,4 @@ pnpm content:cli rollback --to-release-id "$ROLLBACK_RELEASE_ID" \
 pnpm content:cli status
 ```
 
-If the fault is in the application or deployment, also use `vercel rollback "$ROLLBACK_DEPLOYMENT"` for the recorded previous compatible Production deployment. Verify the alias, the active pair, signup closure, learner isolation and pinned-session resume. Keep prior namespaces, release history and additive migrations. Document the failure and rerun all applicable launch gates on the repaired commit and release before reopening signup.
+If the fault is in the application or deployment, also use `vercel rollback "$ROLLBACK_DEPLOYMENT"` for the recorded previous compatible Production deployment. Verify the alias, the active pair, signup closure, learner isolation, and post-rollback session behavior (unfinished **Lessons** migrating to the active release while completed **Lessons**, active/submitted **Topic Tests** and **Mock Exams**, and **Debriefs** stay pinned). Keep prior namespaces, release history and additive migrations. Document the failure and rerun all applicable launch gates on the repaired commit and release before reopening signup.

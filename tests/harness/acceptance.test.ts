@@ -10,6 +10,7 @@ import {
   parseAcceptanceCliArgs,
   runPreviewAcceptance,
 } from '../../scripts/verify-preview-acceptance';
+import { discoverCourseTargets } from '../../scripts/lib/preview-harness';
 import {
   PRIMARY_BEARER_TOKEN,
   PRIMARY_COOKIE_HEADER,
@@ -437,5 +438,66 @@ describe('Live Preview 24-case scripted Tutor acceptance + multi-learner isolati
     expect(parsed.passed).toBe(true);
     expect(parsed.summary.totalCases).toBe(24);
     expect(parsed.summary.passedCases).toBe(24);
+  });
+
+  it('prefers topic-1-3-lesson-3 and tt-1-3-end in discoverCourseTargets on multi-topic Course Home payloads and falls back to the first targets when absent', () => {
+    const fullCourseHome = {
+      examDomains: [
+        {
+          domainId: 'domain-1',
+          topics: [
+            {
+              topicId: 'topic-1-1',
+              lessons: [
+                { lessonId: 'topic-1-1-lesson-1' },
+                { lessonId: 'topic-1-1-lesson-2' },
+              ],
+              topicTests: [{ formId: 'tt-1-1-end' }],
+            },
+            {
+              topicId: 'topic-1-3',
+              lessons: [
+                { lessonId: 'topic-1-3-lesson-1' },
+                { lessonId: 'topic-1-3-lesson-2' },
+                { lessonId: 'topic-1-3-lesson-3' },
+              ],
+              topicTests: [{ formId: 'tt-1-3-mid' }, { formId: 'tt-1-3-end' }],
+            },
+          ],
+        },
+      ],
+      mockExams: [
+        { formId: 'mock-exam-2', isPublished: true },
+        { formId: 'mock-exam-1', isPublished: true },
+      ],
+    };
+
+    expect(discoverCourseTargets(fullCourseHome)).toEqual({
+      lessonId: 'topic-1-3-lesson-3',
+      topicTestFormId: 'tt-1-3-end',
+      mockFormId: 'mock-exam-1',
+    });
+
+    const partialCourseHome = {
+      examDomains: [
+        {
+          domainId: 'domain-2',
+          topics: [
+            {
+              topicId: 'topic-2-1',
+              lessons: [{ lessonId: 'topic-2-1-lesson-1' }],
+              topicTests: [{ formId: 'tt-2-1-end' }],
+            },
+          ],
+        },
+      ],
+      mockExams: [{ formId: 'mock-exam-2', isPublished: true }],
+    };
+
+    expect(discoverCourseTargets(partialCourseHome)).toEqual({
+      lessonId: 'topic-2-1-lesson-1',
+      topicTestFormId: 'tt-2-1-end',
+      mockFormId: 'mock-exam-2',
+    });
   });
 });
