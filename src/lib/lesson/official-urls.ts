@@ -100,6 +100,12 @@ function decodePercentEncoding(input: string): { decoded: string; complete: bool
 }
 
 /**
+ * Characters no official docs path uses once decoded. Next to an excluded segment they would
+ * act as delimiters the subtree rules do not know, as in `bedrock%20` or `x%5Cbedrock`.
+ */
+const UNSAFE_DECODED_PATH_CHAR_RE = /[\s\p{Cc}\\?#]/u;
+
+/**
  * Checks whether a URL path or docSlug targets an excluded §17 documentation subtree
  * or app-authored Lesson/Assessment content path.
  */
@@ -191,10 +197,12 @@ export function isAllowedOfficialHostUrl(rawUrl: string | null | undefined): boo
  * Client- and server-safe strict official CCA-F citation URL allowlist (ADR-0002 & Issue #28).
  * Enforces BOTH the strict official host/path/PDF allowlist AND exclusion of all §17
  * out-of-scope doc subtrees and authored-content paths. Fails closed: a path that cannot be
- * fully percent-decoded is never allowed, because the subtree rules cannot inspect it.
+ * fully percent-decoded, or that decodes to unexpected delimiters, is never allowed, because
+ * the subtree rules cannot inspect it reliably.
  */
 export function isAllowedOfficialUrl(rawUrl: string | null | undefined): boolean {
   if (typeof rawUrl !== 'string' || !isAllowedOfficialHostUrl(rawUrl)) return false;
-  if (!decodePercentEncoding(new URL(rawUrl.trim()).pathname).complete) return false;
+  const { decoded, complete } = decodePercentEncoding(new URL(rawUrl.trim()).pathname);
+  if (!complete || UNSAFE_DECODED_PATH_CHAR_RE.test(decoded)) return false;
   return !detectOutOfScopeSubtree(rawUrl).excluded;
 }

@@ -81,6 +81,19 @@ function makeTextSse(content: string): Response {
   ]);
 }
 
+/**
+ * A provider fetch that never answers and only settles on abort. Like the real fetch, it also
+ * settles when the signal has already aborted, which happens when a short deadline fires first.
+ */
+function makeHangingFetch(onAbort: (reject: (reason: Error) => void) => void): typeof fetch {
+  return async (_input, init) =>
+    new Promise((_resolve, reject) => {
+      const signal = init?.signal;
+      if (signal?.aborted) onAbort(reject);
+      else signal?.addEventListener('abort', () => onAbort(reject), { once: true });
+    });
+}
+
 describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
   let db: IsolatedTestDatabase;
   const prevEnv = {
@@ -796,14 +809,7 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
     setLithosAdapter({
       apiKey: 'test-key',
       baseUrl: 'https://lithosai.test/v1',
-      fetch: async (_input, init) =>
-        new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener(
-            'abort',
-            () => reject(new DOMException('Aborted', 'AbortError')),
-            { once: true }
-          );
-        }),
+      fetch: makeHangingFetch((reject) => reject(new DOMException('Aborted', 'AbortError'))),
     });
     const deadlineStream = await runProductionTutorTurn({
       sessionId,
@@ -969,18 +975,11 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
     setLithosAdapter({
       apiKey: 'test-key',
       baseUrl: 'https://lithosai.test/v1',
-      fetch: async (_input, init) =>
-        new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener(
-            'abort',
-            () => {
-              abortObservedResolve();
-              // Delay rejection slightly so reader.cancel() races ahead of streamText catch!
-              setTimeout(() => reject(new DOMException('Aborted', 'AbortError')), 25);
-            },
-            { once: true }
-          );
-        }),
+      fetch: makeHangingFetch((reject) => {
+        abortObservedResolve();
+        // Delay rejection slightly so reader.cancel() races ahead of streamText catch!
+        setTimeout(() => reject(new DOMException('Aborted', 'AbortError')), 25);
+      }),
     });
     const timeoutStream = await runProductionTutorTurn({
       sessionId,
@@ -997,14 +996,17 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
     await abortObserved;
     await timeoutReader.cancel('route cancel after deadline');
 
-    const timeoutTurn = await dbQuery<{ status: string; finish_reason: string | null }>(
-      `SELECT status, finish_reason FROM turns WHERE id = $1`,
-      [admTimeout.turn.id]
-    );
-    expect(timeoutTurn.rows[0]).toEqual({
-      status: 'failed',
-      finish_reason: 'deadline_exceeded',
-    });
+    // If the deadline fired before the provider call, the engine's own abort path may still be
+    // committing. Finalizing only updates running turns, so a wrong outcome cannot be hidden here.
+    await expect
+      .poll(async () => {
+        const { rows } = await dbQuery<{ status: string; finish_reason: string | null }>(
+          `SELECT status, finish_reason FROM turns WHERE id = $1`,
+          [admTimeout.turn.id]
+        );
+        return rows[0];
+      }, { timeout: 5_000 })
+      .toEqual({ status: 'failed', finish_reason: 'deadline_exceeded' });
 
     // 3. Pre-response client abort returning 204 MUST finalize turns.status='stopped' BEFORE returning 204
     const preAbortCtrl = new AbortController();

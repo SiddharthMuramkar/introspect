@@ -1073,6 +1073,25 @@ describe('25-30 Labeled Golden Retrieval Evaluation & Release Gates', () => {
     expect(isAllowedOfficialUrl('https://code.claude.com/docs/en/caf%C3%A9#50%25')).toBe(true);
   });
 
+  it('rejects official-host URLs that hide a §17 segment behind an encoded delimiter', () => {
+    for (const path of [
+      'bedrock%20',
+      'bedrock%2520', // encoded twice
+      'bedrock%3Fx',
+      'bedrock%23x',
+      'bedrock%00',
+      'bedrock%C2%A0', // no-break space
+      'x%5Cbedrock',
+    ]) {
+      const url = `https://platform.claude.com/docs/en/${path}`;
+      expect(isAllowedOfficialUrl(url), url).toBe(false);
+      expect(isApprovedCitationUrl(url), url).toBe(false);
+    }
+
+    // The same delimiters outside the path stay allowed
+    expect(isAllowedOfficialUrl('https://code.claude.com/docs/en/hooks?q=a%20b#x%3Fy')).toBe(true);
+  });
+
   it('keeps every corpus manifest URL and every citation resolved from content/ allowed', async () => {
     for (const entry of CURATED_CORPUS_MANIFEST) {
       expect(isAllowedOfficialUrl(entry.sourceUrl), entry.sourceUrl).toBe(true);
