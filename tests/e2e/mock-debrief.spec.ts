@@ -340,14 +340,21 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
     );
     await expect(page.getByTestId('concept-check-feedback')).toContainText('Correct.');
 
-    // 9. Visit Course Home (/) -> verify Mastery is UNCHANGED (not_started) AND review flags remain OPEN!
+    // 9. Visit Course Home (/course) -> verify Mastery is UNCHANGED (not_started) AND review flags remain OPEN!
     await page.goto('/course');
     await assertCleanChromeAndNoOverflow(page, { expectSinglePrimary: true });
-    await expect(page.getByTestId('exam-domain-mastery-d1')).toHaveAttribute(
+    await expect(page.getByTestId('exam-domain-status-d1')).toHaveAttribute(
       'data-mastery-band',
       'not_started'
     );
-    await expect(page.getByTestId('exam-domain-review-flag-d1')).toBeVisible();
+    await expect(page.getByTestId('exam-domain-status-d1')).toHaveText('Review suggested');
+    const d1Open = await page
+      .getByTestId('exam-domain-d1')
+      .evaluate((el) => (el as HTMLDetailsElement).open);
+    if (!d1Open) {
+      await page.getByTestId('exam-domain-summary-d1').click();
+      await expect(page.getByTestId('exam-domain-d1')).toHaveJSProperty('open', true);
+    }
     await expect(page.getByTestId('topic-review-flag-topic-1-1')).toBeVisible();
   });
 });

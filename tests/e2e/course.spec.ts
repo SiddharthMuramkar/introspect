@@ -1,4 +1,9 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { parse as parseYaml } from 'yaml';
+import { createUnpooledPool } from '@/lib/db/pool';
 import { seedMultiDomainCourseRelease, upsertTestLessonProgress } from '../course/seed-fixtures';
 
 const TEST_DB_URL =
@@ -215,14 +220,11 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     expect(courseRes.headers()['location'] ?? '').toContain('/sign-in?returnTo=%2Fcourse');
   });
 
-  test('redirects signed-out visitors from /course/overview and /topics/[topicId] to /sign-in with returnTo', async ({
+  test('keeps /course/overview public for visitors while redirecting /topics/[topicId] to /sign-in with returnTo', async ({
     request,
   }) => {
     const overviewRes = await request.get('/course/overview', { maxRedirects: 0 });
-    expect([302, 303, 307]).toContain(overviewRes.status());
-    expect(decodeURIComponent(overviewRes.headers()['location'] ?? '')).toContain(
-      '/sign-in?returnTo=/course/overview'
-    );
+    expect(overviewRes.status()).toBe(200);
 
     const topicRes = await request.get('/topics/topic-1-2', { maxRedirects: 0 });
     expect([302, 303, 307]).toContain(topicRes.status());
@@ -231,7 +233,7 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     );
   });
 
-  test('renders Course Home (5 domains, live progress prioritization), non-graded Course Overview, and Topic Detail (Mid/End split tests) with WCAG AA contrast & keyboard focus', async ({
+  test('renders Course Home (5 folded rows, live progress prioritization, zero-network toggle), About the exam, and Topic Detail (Mid/End split tests) with WCAG AA contrast & keyboard focus', async ({
     page,
   }, testInfo) => {
     const learnerKey = `wos_e2e_course_${testInfo.project.name}_${Date.now()}`;
@@ -254,7 +256,7 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     expect(authRes.status).toBe(200);
     const learnerId = authRes.body.learnerId;
 
-    // 1. Course Home (/course) — brand-new learner state
+    // 1. Course Home (/course) — brand-new learner state with folded Exam Domain rows
     await page.goto('/course');
     await auditPageChromeLayoutAndContrast(page);
     await assertKeyboardFocusVisible(page);
@@ -271,10 +273,73 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     // Zero quiet secondary action links under the hero button (Issue #81)
     await expect(page.locator('[data-testid^="secondary-action-"]')).toHaveCount(0);
 
-    // Course Home shows plain list of Topics and direct Lessons, with Exam Domain plain lines
-    // above official names and zero banned v1 strings or "Course Home" / "Mock Exam N" / "(Mid · End)"
+    // "Your course" header shows total lesson count with NO progress bar yet
+    await expect(page.locator('#exam-domains-heading')).toHaveText('Your course');
+    await expect(page.getByTestId('course-lesson-totals')).toHaveText('9 lessons');
+    await expect(page.getByTestId('course-progress-bar')).toHaveCount(0);
+
+    // Five native <details> rows: ONLY Domain 1 starts open; Domains 2..5 start closed
+    await expect(page.getByTestId('exam-domain-d1')).toHaveJSProperty('open', true);
+    for (const closedDomainId of ['d2', 'd3', 'd4', 'd5']) {
+      await expect(page.getByTestId(`exam-domain-${closedDomainId}`)).toHaveJSProperty(
+        'open',
+        false
+      );
+    }
+
+    // Closed row status counts + plain line above official title
+    await expect(page.getByTestId('exam-domain-plain-line-d1')).toHaveText(
+      'How agents work, alone and in teams'
+    );
+    await expect(page.getByTestId('exam-domain-official-title-d1')).toHaveText(
+      'Agentic Architecture & Orchestration'
+    );
+    await expect(page.getByTestId('exam-domain-status-d1')).toHaveText('3 lessons');
+    await expect(page.getByTestId('exam-domain-status-d2')).toHaveText('1 lesson');
+
+    // Visible link count in <main> for the 9-lesson multi-domain fixture:
+    // 1 hero CTA + 2 D1 topics + 3 D1 lessons + 3 D1 topic tests + 1 Mock exams row = 10
+    await expect(page.locator('main a:visible')).toHaveCount(10);
+
+    // Height budget: <= 2.5 screens at 1280x800, <= 3 screens at 390x844
+    const initialMetrics = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    }));
+    const maxScreens = initialMetrics.viewportWidth >= 1024 ? 2.5 : 3;
+    expect(initialMetrics.scrollHeight).toBeLessThanOrEqual(
+      initialMetrics.viewportHeight * maxScreens
+    );
+
+    // Next lesson highlighted and marked "Next"; single Mock exams row below (no 4 cards)
+    await expect(page.getByTestId('course-lesson-link-topic-1-1-lesson-1')).toContainText(
+      'Agentic Loop Architecture'
+    );
+    await expect(page.getByTestId('lesson-status-topic-1-1-lesson-1')).toHaveText('Next');
+    await expect(page.getByTestId('course-home-all-mocks-link')).toHaveAttribute('href', '/mocks');
+    await expect(page.getByTestId('course-home-all-mocks-link')).toContainText(
+      "Four full-length practice exams, for when you've done the lessons"
+    );
+    await expect(page.locator('[data-testid^="mock-exam-link-"]')).toHaveCount(0);
+
+    // Opening a closed Exam Domain row makes ZERO network requests
+    const toggleRequests: string[] = [];
+    const onRequest = (req: { url: () => string }) => toggleRequests.push(req.url());
+    page.on('request', onRequest);
+    await expect(page.getByTestId('topic-link-topic-2-1')).toBeHidden();
+    await page.getByTestId('exam-domain-summary-d2').click();
+    await expect(page.getByTestId('exam-domain-d2')).toHaveJSProperty('open', true);
+    await expect(page.getByTestId('topic-link-topic-2-1')).toBeVisible();
+    await page.getByTestId('exam-domain-summary-d2').click();
+    await expect(page.getByTestId('exam-domain-d2')).toHaveJSProperty('open', false);
+    page.off('request', onRequest);
+    expect(toggleRequests).toEqual([]);
+
+    // Copy hygiene: zero "Not started", zero banned v1 terms, zero "Course Home"
     const courseHomeText = (await page.locator('body').textContent()) ?? '';
     expect(courseHomeText).not.toContain('Course Home');
+    expect(courseHomeText).not.toMatch(/not started/i);
     expect(courseHomeText).not.toContain('Task Statements 1.1–1.7');
     expect(courseHomeText).not.toContain('Topic Test slots covered');
     expect(courseHomeText).not.toContain('Every Topic, Lesson, and Topic Test is unlocked');
@@ -284,20 +349,7 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     expect(courseHomeText).not.toMatch(/\bD[1-5]\b/);
     expect((courseHomeText.match(/CCAR-F v1\.2/gi) ?? []).length).toBeLessThanOrEqual(1);
 
-    await expect(page.getByTestId('exam-domain-plain-line-d1')).toHaveText(
-      'How agents work, alone and in teams'
-    );
-    await expect(page.getByTestId('exam-domain-official-title-d1')).toHaveText(
-      'Agentic Architecture & Orchestration'
-    );
-    await expect(page.getByTestId('mock-exam-link-mock-exam-1')).toContainText('Mock exam 1');
-
-    await expect(page.getByTestId('course-lesson-link-topic-1-1-lesson-1')).toHaveText(
-      'Agentic Loop Architecture'
-    );
-    await expect(page.getByTestId('topic-lesson-count-topic-1-2')).toHaveText('0 / 2 lessons');
-
-    // 2. Navigate to non-graded "About the exam" (/course/overview)
+    // 2. Navigate to "About the exam" (/course/overview — Issue #85 folded Q&A + 5 details)
     await page.goto('/course/overview');
     await expect(page).toHaveURL(/\/course\/overview$/);
     await auditPageChromeLayoutAndContrast(page);
@@ -306,35 +358,44 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     const overviewText = (await page.locator('body').textContent()) ?? '';
     expect((overviewText.match(/CCAR-F v1\.2/gi) ?? []).length).toBeLessThanOrEqual(1);
     expect(overviewText).not.toMatch(/\bD[1-5]\b/);
+    expect(overviewText).not.toContain('§');
 
     await expect(page.getByTestId('course-overview-hero')).toContainText(/About the exam/i);
-    await expect(page.getByTestId('course-overview-hero')).toContainText(/Not graded/i);
-    await expect(page.getByTestId('overview-exam-format')).toContainText('60 questions');
-    await expect(page.getByTestId('overview-exam-format')).toContainText('120 minutes');
+    await expect(page.getByTestId('overview-exam-qa')).toContainText('60 multiple-choice questions');
+    await expect(page.getByTestId('overview-exam-qa')).toContainText('120 minutes');
+    await expect(page.getByTestId('overview-exam-qa')).toContainText('720 out of 1000');
+
+    const overviewDetails = page.locator('main details');
+    await expect(overviewDetails).toHaveCount(5);
+    for (let i = 0; i < 5; i += 1) {
+      await expect(overviewDetails.nth(i)).toHaveJSProperty('open', false);
+    }
+
+    await page.getByText('The five areas and how much each counts').click();
     await expect(page.getByTestId('overview-domain-weight-d1')).toHaveText('27% of the exam');
     await expect(page.getByTestId('overview-domain-weight-d2')).toHaveText('18% of the exam');
     await expect(page.getByTestId('overview-domain-weight-d3')).toHaveText('20% of the exam');
     await expect(page.getByTestId('overview-domain-weight-d4')).toHaveText('20% of the exam');
     await expect(page.getByTestId('overview-domain-weight-d5')).toHaveText('15% of the exam');
-    await expect(page.getByTestId('overview-exam-format')).toContainText('Exam objective 1.1');
 
+    await page.getByText('All 30 exam objectives').click();
+    await expect(page.getByTestId('overview-section-objectives')).toContainText('Exam objective 1.1');
+
+    await page.getByText("What isn't on the exam").click();
+    await expect(page.getByTestId('overview-exclusions')).toContainText(/Bedrock/i);
+    await expect(page.getByTestId('overview-exclusions')).toContainText(/Vertex AI/i);
+    await expect(page.getByTestId('overview-exclusions')).toContainText(/CCAR-P/);
+
+    await page.getByText('How we score your practice').click();
     await expect(page.getByTestId('overview-scoring-vs-mastery')).toContainText('720/1000');
     await expect(page.getByTestId('overview-scoring-vs-mastery')).toContainText('80%');
-    await expect(page.getByTestId('overview-scoring-vs-mastery')).toContainText(
-      /separate from Anthropic’s confidential scaled passing score/i
-    );
 
+    await page.getByText('Booking, fees and retakes').click();
     await expect(page.getByTestId('overview-cpn-pearson')).toContainText(/Claude Partner Network/i);
     await expect(page.getByTestId('overview-cpn-pearson')).toContainText(/Pearson VUE/i);
     await expect(page.getByTestId('overview-cpn-pearson')).toContainText(/non-refundable/i);
 
-    await expect(page.getByTestId('overview-section-17-exclusions')).toContainText(/§17/);
-    await expect(page.getByTestId('overview-section-17-exclusions')).toContainText(/Bedrock/i);
-    await expect(page.getByTestId('overview-section-17-exclusions')).toContainText(/Vertex AI/i);
-    await expect(page.getByTestId('overview-section-17-exclusions')).toContainText(/CCAR-P/);
-    await expect(page.getByTestId('overview-section-17-exclusions')).toContainText(/SSO/i);
-
-    // 3. Seed live learner lesson_progress -> verify Course Home updates primary action & counts
+    // 3. Seed live learner lesson_progress -> verify Course Home opens ONLY Domain 3 & updates progress bar + counts
     await upsertTestLessonProgress({
       connectionString: TEST_DB_URL,
       learnerId,
@@ -367,7 +428,7 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     await page.goto('/course');
     await auditPageChromeLayoutAndContrast(page);
 
-    // Most recently updated in_progress Lesson is topic-3-1-lesson-2 (short verb CTA + Lesson X of N)
+    // Most recently updated in_progress Lesson is topic-3-1-lesson-2 -> ONLY Domain 3 opens!
     await expect(page.getByTestId('course-home-primary-label')).toHaveText('Continue');
     await expect(page.locator('#course-home-headline')).toHaveText(
       'Path-Scoped Rules & Settings Inspection'
@@ -380,11 +441,32 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
       '/lessons/topic-3-1-lesson-2'
     );
     await expect(page.getByTestId('primary-action-cta')).toHaveText('Continue lesson');
-    await expect(page.getByTestId('topic-lesson-count-topic-1-1')).toHaveText('1 / 1 lesson');
-    await expect(page.getByTestId('topic-lesson-count-topic-1-2')).toHaveText('1 / 2 lessons');
-    await expect(page.getByTestId('topic-in-progress-topic-1-2')).toContainText('1 in progress');
 
-    // 4. Open Topic 1.2 detail -> verify live statuses + unlocked Mid/End split Topic Tests
+    await expect(page.getByTestId('course-lesson-totals')).toHaveText('2 of 9 lessons done');
+    await expect(page.getByTestId('course-progress-bar')).toBeVisible();
+    await expect(page.getByTestId('course-progress-bar')).toHaveAttribute('aria-valuenow', '2');
+    await expect(page.getByTestId('course-progress-bar')).toHaveAttribute('aria-valuemax', '9');
+
+    await expect(page.getByTestId('exam-domain-d3')).toHaveJSProperty('open', true);
+    for (const closedDomainId of ['d1', 'd2', 'd4', 'd5']) {
+      await expect(page.getByTestId(`exam-domain-${closedDomainId}`)).toHaveJSProperty(
+        'open',
+        false
+      );
+    }
+    await expect(page.getByTestId('exam-domain-status-d1')).toHaveText('2 of 3 done');
+    await expect(page.getByTestId('lesson-status-topic-3-1-lesson-2')).toHaveText(
+      'Next · In progress'
+    );
+
+    // 4. Open closed Domain 1 row first (AC #8), then open Topic 1.2 detail
+    await expect(page.getByTestId('topic-link-topic-1-2')).toBeHidden();
+    await page.getByTestId('exam-domain-summary-d1').click();
+    await expect(page.getByTestId('exam-domain-d1')).toHaveJSProperty('open', true);
+    await expect(page.getByTestId('topic-link-topic-1-2')).toBeVisible();
+    await expect(page.getByTestId('lesson-status-topic-1-1-lesson-1')).toContainText('Completed');
+    await expect(page.getByTestId('lesson-status-topic-1-2-lesson-2')).toHaveText('In progress');
+
     await page.getByTestId('topic-link-topic-1-2').click();
     await expect(page).toHaveURL(/\/topics\/topic-1-2$/);
     await auditPageChromeLayoutAndContrast(page);
@@ -447,5 +529,259 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
       'href',
       '/topics/topic-4-2/tests/tt-4-2-end'
     );
+  });
+});
+
+async function seedFull38LessonCourseShape(releaseId: string, namespace: string): Promise<void> {
+  const contentDir = path.resolve(process.cwd(), 'content');
+  const syllabus = parseYaml(fs.readFileSync(path.join(contentDir, 'syllabus.yaml'), 'utf8')) as {
+    exam_domains: Array<{
+      domain_id: string;
+      title: string;
+      weight_percent: number;
+      display_order: number;
+    }>;
+    task_statements: Array<{
+      task_statement_id: string;
+      domain_id: string;
+      title: string;
+      description: string;
+      is_v1_2_addition: boolean;
+      display_order: number;
+    }>;
+    topics: Array<{
+      topic_id: string;
+      domain_id: string;
+      title: string;
+      learner_title?: string;
+      summary: string;
+      task_statement_ids: string[];
+      display_order: number;
+    }>;
+  };
+  const manifest = parseYaml(
+    fs.readFileSync(path.join(contentDir, 'release-manifest.yaml'), 'utf8')
+  ) as { lessons: string[]; topic_tests: string[] };
+
+  const sha = (v: string) => crypto.createHash('sha256').update(v).digest('hex');
+  const pool = await createUnpooledPool(TEST_DB_URL);
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const existing = await client.query<{ id: string }>(
+      `SELECT id FROM content_releases WHERE id = $1`,
+      [releaseId]
+    );
+
+    if (existing.rows.length === 0) {
+      await client.query(
+        `INSERT INTO content_releases (id, manifest_hash, version_label, status, manifest_json, created_by)
+         VALUES ($1, $2, 'v1.2-e2e-full38-course', 'published', '{}'::jsonb, 'e2e-t82')`,
+        [releaseId, sha(`e2e-t82:${releaseId}`)]
+      );
+      await client.query(
+        `INSERT INTO release_pairs (content_release_id, pinecone_namespace, corpus_version)
+         VALUES ($1, $2, '2026-12-25')
+         ON CONFLICT (content_release_id, pinecone_namespace) DO NOTHING`,
+        [releaseId, namespace]
+      );
+
+      const topicLearnerTitles: Record<string, string> = {};
+      for (const topic of syllabus.topics) {
+        if (topic.learner_title) {
+          topicLearnerTitles[topic.topic_id] = topic.learner_title;
+        }
+      }
+
+      await client.query(
+        `INSERT INTO courses (
+           content_release_id, course_id, title, exam_code, exam_guide_version, summary,
+           out_of_scope_rules_json, metadata_json
+         ) VALUES ($1, 'ccar-f-v1.2', 'Claude Certified Architect – Foundations (CCAR-F v1.2)',
+                   'CCA-F', '1.2', 'Full 38-lesson course.', '[]'::jsonb, $2::jsonb)`,
+        [releaseId, JSON.stringify({ topic_learner_titles: topicLearnerTitles })]
+      );
+
+      for (const d of syllabus.exam_domains) {
+        await client.query(
+          `INSERT INTO exam_domains (content_release_id, domain_id, course_id, title, weight_percent, display_order)
+           VALUES ($1, $2, 'ccar-f-v1.2', $3, $4, $5)`,
+          [releaseId, d.domain_id, d.title, d.weight_percent, d.display_order]
+        );
+      }
+
+      for (const ts of syllabus.task_statements) {
+        await client.query(
+          `INSERT INTO task_statements (
+             content_release_id, task_statement_id, domain_id, title, description,
+             exam_guide_version, is_v1_2_addition, display_order
+           ) VALUES ($1, $2, $3, $4, $5, '1.2', $6, $7)`,
+          [
+            releaseId,
+            ts.task_statement_id,
+            ts.domain_id,
+            ts.title,
+            ts.description,
+            Boolean(ts.is_v1_2_addition),
+            ts.display_order,
+          ]
+        );
+      }
+
+      for (const t of syllabus.topics) {
+        await client.query(
+          `INSERT INTO topics (content_release_id, topic_id, domain_id, title, summary, display_order)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [releaseId, t.topic_id, t.domain_id, t.title, t.summary, t.display_order]
+        );
+        for (let i = 0; i < t.task_statement_ids.length; i += 1) {
+          await client.query(
+            `INSERT INTO topic_task_statements (content_release_id, topic_id, task_statement_id, display_order)
+             VALUES ($1, $2, $3, $4)`,
+            [releaseId, t.topic_id, t.task_statement_ids[i], i + 1]
+          );
+        }
+      }
+
+      for (const relPath of manifest.lessons) {
+        const lesson = parseYaml(fs.readFileSync(path.join(contentDir, relPath), 'utf8')) as {
+          lesson_id: string;
+          topic_id: string;
+          title: string;
+          learner_title?: string;
+          slug?: string;
+          display_order?: number;
+          is_lab?: boolean;
+        };
+        const blueprint = {
+          lesson_id: lesson.lesson_id,
+          topic_id: lesson.topic_id,
+          title: lesson.title,
+          learner_title: lesson.learner_title ?? null,
+        };
+        await client.query(
+          `INSERT INTO lessons (
+             content_release_id, lesson_id, topic_id, title, slug,
+             display_order, is_lab, blueprint_json, content_sha256
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)`,
+          [
+            releaseId,
+            lesson.lesson_id,
+            lesson.topic_id,
+            lesson.title,
+            lesson.slug ?? lesson.lesson_id,
+            lesson.display_order ?? 1,
+            Boolean(lesson.is_lab),
+            JSON.stringify(blueprint),
+            sha(JSON.stringify(blueprint)),
+          ]
+        );
+      }
+
+      for (const rawEntry of manifest.topic_tests) {
+        const formId = path.basename(rawEntry, '.yaml');
+        const m = /^tt-(\d+)-(\d+)-(mid|end)$/.exec(formId);
+        if (!m) continue;
+        const topicId = `topic-${m[1]}-${m[2]}`;
+        const formRole = m[3] === 'mid' ? 'mid_topic' : 'end_of_topic';
+        await client.query(
+          `INSERT INTO assessment_forms (
+             content_release_id, form_id, form_kind, stable_form_id, topic_id,
+             title, slug, time_limit_seconds, display_order, form_role, description
+           ) VALUES ($1, $2, 'topic_test', $2, $3, $2, $2, NULL, $4, $5, '')`,
+          [releaseId, formId, topicId, formRole === 'mid_topic' ? 1 : 2, formRole]
+        );
+      }
+    }
+
+    await client.query(
+      `INSERT INTO active_release (singleton_id, content_release_id, pinecone_namespace, activated_by, activated_at)
+       VALUES (1, $1, $2, 'e2e-t82', now())
+       ON CONFLICT (singleton_id) DO UPDATE
+         SET content_release_id = EXCLUDED.content_release_id,
+             pinecone_namespace = EXCLUDED.pinecone_namespace,
+             activated_by = EXCLUDED.activated_by,
+             activated_at = now()`,
+      [releaseId, namespace]
+    );
+    await client.query('COMMIT');
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // ignore rollback error
+    }
+    throw err;
+  } finally {
+    client.release();
+    await pool.end();
+  }
+}
+
+test.describe('Issue #82 — Full 38-lesson / 22-topic-test release folded Course page budget & 21 visible links', () => {
+  const FULL38_COURSE_RELEASE_ID = 'rel-e2e-t82-full38-course-v1';
+  const FULL38_COURSE_NAMESPACE = 'ns-e2e-t82-full38-course-v1';
+
+  test.beforeAll(async () => {
+    await seedFull38LessonCourseShape(FULL38_COURSE_RELEASE_ID, FULL38_COURSE_NAMESPACE);
+  });
+
+  test('opens on the full 38-lesson / 22-test release with 21 visible links in <main>, <= 2.5 screens desktop / <= 3 screens mobile, and zero network requests on row toggle', async ({
+    page,
+  }, testInfo) => {
+    const learnerKey = `wos_e2e_t82_full38_${testInfo.project.name}_${Date.now()}`;
+    await page.goto('/');
+    const status = await page.evaluate(async (workosUserId) => {
+      const res = await fetch('/auth/test-session', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workosUserId, email: `${workosUserId}@example.com` }),
+      });
+      return res.status;
+    }, learnerKey);
+    expect(status).toBe(200);
+
+    await page.goto('/course');
+    await auditPageChromeLayoutAndContrast(page);
+
+    // 1. Only Domain 1 open; Domains 2..5 closed
+    await expect(page.getByTestId('exam-domain-d1')).toHaveJSProperty('open', true);
+    for (const dId of ['d2', 'd3', 'd4', 'd5']) {
+      await expect(page.getByTestId(`exam-domain-${dId}`)).toHaveJSProperty('open', false);
+    }
+
+    // 2. "Your course" + "38 lessons", no progress bar, zero "Not started"
+    await expect(page.getByTestId('course-lesson-totals')).toHaveText('38 lessons');
+    await expect(page.getByTestId('course-progress-bar')).toHaveCount(0);
+    const bodyText = (await page.locator('body').textContent()) ?? '';
+    expect(bodyText).not.toMatch(/not started/i);
+
+    // 3. Issue #82 AC #2: EXACTLY 21 visible links inside <main>
+    //    1 hero CTA + 4 D1 Topics + 10 D1 Lessons + 5 D1 Topic Tests + 1 Mock exams row = 21
+    await expect(page.locator('main a:visible')).toHaveCount(21);
+
+    // 4. Issue #82 AC #1: Height <= 2.5 screens at 1280x800 (<= 2000px) & <= 3 screens at 390x844 (<= 2532px)
+    const metrics = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    }));
+    const maxScreens = metrics.viewportWidth >= 1024 ? 2.5 : 3;
+    expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.viewportHeight * maxScreens);
+
+    // 5. Issue #82 AC #4: Toggling closed rows makes ZERO network requests
+    const toggleRequests: string[] = [];
+    const onRequest = (req: { url: () => string }) => toggleRequests.push(req.url());
+    page.on('request', onRequest);
+    await page.getByTestId('exam-domain-summary-d2').click();
+    await expect(page.getByTestId('exam-domain-d2')).toHaveJSProperty('open', true);
+    await expect(page.getByTestId('topic-link-topic-2-1')).toBeVisible();
+    await page.getByTestId('exam-domain-summary-d2').click();
+    await expect(page.getByTestId('exam-domain-d2')).toHaveJSProperty('open', false);
+    page.off('request', onRequest);
+    expect(toggleRequests).toEqual([]);
   });
 });

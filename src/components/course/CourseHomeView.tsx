@@ -1,67 +1,187 @@
 import Link from 'next/link';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { CourseHomeAbandonControl } from '@/components/assessments/CourseHomeAbandonControl';
 import { ActiveMockCountdown } from '@/components/course/ActiveMockCountdown';
+import { TopicContentList } from '@/components/course/TopicContentList';
 import type {
   CourseHomeDTO,
+  CourseHomeExamDomainDTO,
   CourseHomePrimaryActionDTO,
-  CourseHomeTopicSummaryDTO,
-  LessonCompletionStatus,
 } from '@/lib/course/home-service';
-import { formatAccuracyPct, type MasteryBand, type MasterySummaryDTO } from '@/lib/mastery/types';
+import {
+  formatAccuracyPct,
+  MASTERY_BAND_LABELS,
+  type MasteryBand,
+} from '@/lib/mastery/types';
+import type { OpenReviewFlagDTO } from '@/lib/mocks/types';
 
 export interface CourseHomeViewProps {
   data: CourseHomeDTO;
   learnerEmail: string | null;
 }
 
-function getMasteryBadgeClass(band: MasteryBand): string {
+export interface ExamDomainRowStatus {
+  kind: 'review_suggested' | 'mastery' | 'lesson_progress' | 'lesson_count' | 'coming_soon';
+  label: string;
+  className: string;
+}
+
+function getMasteryTextClass(band: MasteryBand): string {
   switch (band) {
     case 'mastered':
-      return 'border-ok text-ok';
+      return 'text-ok';
     case 'developing':
       return 'text-accent';
     case 'needs_review':
-      return 'border-bad text-bad';
+      return 'text-bad';
     case 'not_started':
     default:
-      return 'border-transparent bg-transparent px-0 text-ink-faint';
+      return 'text-ink-faint';
   }
 }
 
-function formatMasteryBadgeText(mastery: MasterySummaryDTO): string {
-  if (mastery.band === 'not_started' || mastery.accuracyPct === null) {
-    return mastery.bandLabel;
+function getDomainReviewFlagCount(domain: CourseHomeExamDomainDTO): number {
+  const topicFlagTotal = domain.topics.reduce(
+    (sum, topic) => sum + topic.openReviewFlags.length,
+    0
+  );
+  return Math.max(domain.openReviewFlagCount, domain.openReviewFlags.length, topicFlagTotal);
+}
+
+/**
+ * Picks the ONE single right-side status string for an Exam Domain row by exact priority:
+ * 1. Any open Mock Exam review flag in this Exam Domain -> "Review suggested"
+ * 2. Any Topic Test taken in this Exam Domain (Mastery != not_started) -> Mastery label
+ * 3. Any Lesson finished in this Exam Domain -> "X of Y done"
+ * 4. Otherwise -> "Y lessons" (or "Coming soon" when unpublished)
+ * Never emits "Not started".
+ */
+export function getExamDomainRowStatus(domain: CourseHomeExamDomainDTO): ExamDomainRowStatus {
+  if (getDomainReviewFlagCount(domain) > 0) {
+    return {
+      kind: 'review_suggested',
+      label: 'Review suggested',
+      className: 'text-warn',
+    };
   }
-  return `${mastery.bandLabel} · ${formatAccuracyPct(mastery.accuracyPct)}`;
-}
 
-function formatLessonCount(topic: CourseHomeTopicSummaryDTO): string {
-  const unit = topic.totalLessons === 1 ? 'lesson' : 'lessons';
-  return `${topic.completedLessons} / ${topic.totalLessons} ${unit}`;
-}
-
-function formatTopicTestSummary(topic: CourseHomeTopicSummaryDTO): string {
-  if (topic.topicTestCount === 0) return 'No topic test';
-  return topic.topicTestCount === 1
-    ? '1 topic test'
-    : `${topic.topicTestCount} topic tests`;
-}
-
-function getLessonStatusLabel(status: LessonCompletionStatus): {
-  label: string;
-  className: string;
-} {
-  switch (status) {
-    case 'completed':
-      return { label: 'Completed', className: 'text-ok' };
-    case 'in_progress':
-      return { label: 'In progress', className: 'text-warn' };
-    case 'not_started':
-    default:
-      return { label: 'Not started', className: 'text-ink-faint' };
+  if (domain.mastery.band !== 'not_started') {
+    return {
+      kind: 'mastery',
+      label: MASTERY_BAND_LABELS[domain.mastery.band] ?? domain.mastery.bandLabel,
+      className: getMasteryTextClass(domain.mastery.band),
+    };
   }
+
+  if (domain.completedLessons > 0) {
+    return {
+      kind: 'lesson_progress',
+      label: `${domain.completedLessons} of ${domain.totalLessons} done`,
+      className: 'text-ink-muted',
+    };
+  }
+
+  if (!domain.hasPublishedContent || domain.totalLessons === 0) {
+    return {
+      kind: 'coming_soon',
+      label: 'Coming soon',
+      className: 'text-ink-faint',
+    };
+  }
+
+  return {
+    kind: 'lesson_count',
+    label: domain.totalLessons === 1 ? '1 lesson' : `${domain.totalLessons} lessons`,
+    className: 'text-ink-faint',
+  };
+}
+
+function extractTopicTestFormIdFromHref(href: string | null | undefined): string | null {
+  if (!href) return null;
+  const match = /^\/topics\/[^/]+\/tests\/([^/?#]+)/.exec(href.trim());
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+/**
+ * Resolves which single Exam Domain row starts open on `/course`.
+ * Returns `null` (all five closed) when the next step does not belong to a Topic
+ * (e.g. a Mock Exam next step, an active Mock Exam, or an empty release).
+ */
+export function resolveOpenExamDomainId(
+  data: Pick<CourseHomeDTO, 'examDomains' | 'primaryAction' | 'activeAttempt'>
+): string | null {
+  const { examDomains, primaryAction, activeAttempt } = data;
+
+  if (primaryAction.kind === 'take_mock_exam') {
+    return null;
+  }
+
+  if (
+    primaryAction.kind === 'resume_attempt' &&
+    (activeAttempt?.formKind === 'mock_exam' ||
+      (Boolean(primaryAction.mockFormId) && !primaryAction.topicId))
+  ) {
+    return null;
+  }
+
+  if (primaryAction.lessonId) {
+    const matchedByLesson = examDomains.find((domain) =>
+      domain.topics.some((topic) =>
+        topic.lessons.some((lesson) => lesson.lessonId === primaryAction.lessonId)
+      )
+    );
+    if (matchedByLesson) return matchedByLesson.domainId;
+  }
+
+  const targetTopicId =
+    primaryAction.topicId ??
+    (activeAttempt?.formKind === 'topic_test' ? activeAttempt.topicId : null);
+  if (targetTopicId) {
+    const matchedByTopic = examDomains.find((domain) =>
+      domain.topics.some((topic) => topic.topicId === targetTopicId)
+    );
+    if (matchedByTopic) return matchedByTopic.domainId;
+  }
+
+  const targetFormId =
+    primaryAction.formId ??
+    (activeAttempt?.formKind === 'topic_test' ? activeAttempt.formId : null) ??
+    extractTopicTestFormIdFromHref(primaryAction.ctaHref);
+  if (targetFormId) {
+    const matchedByForm = examDomains.find((domain) =>
+      domain.topics.some((topic) =>
+        topic.topicTests.some(
+          (test) => test.formId === targetFormId || test.stableFormId === targetFormId
+        )
+      )
+    );
+    if (matchedByForm) return matchedByForm.domainId;
+  }
+
+  return null;
+}
+
+function formatTopicReviewFlagStatus(flags: readonly OpenReviewFlagDTO[]): string {
+  const top = flags[0];
+  if (!top) return 'Review suggested';
+  const hasCounts =
+    Number.isFinite(top.lastCorrect) &&
+    Number.isFinite(top.lastTotal) &&
+    top.lastTotal > 0;
+  const scorePart = hasCounts
+    ? `${top.lastCorrect} of ${top.lastTotal} right`
+    : Number.isFinite(top.lastAccuracyPct)
+      ? formatAccuracyPct(top.lastAccuracyPct)
+      : null;
+  const suffix = flags.length > 1 ? ` (+${flags.length - 1} more)` : '';
+  return scorePart ? `Review suggested · ${scorePart}${suffix}` : `Review suggested${suffix}`;
 }
 
 function getDefaultPrimaryActionLabel(action: CourseHomePrimaryActionDTO): string {
@@ -88,18 +208,55 @@ function getDefaultPrimaryActionLabel(action: CourseHomePrimaryActionDTO): strin
 }
 
 export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
-  const { primaryAction, examDomains, mockExams, totals, activeAttempt } = data;
+  const { primaryAction, examDomains, totals, activeAttempt } = data;
   const heroLabel = primaryAction.label?.trim() || getDefaultPrimaryActionLabel(primaryAction);
   const showActiveMockCountdown =
     primaryAction.kind === 'resume_attempt' &&
     activeAttempt?.formKind === 'mock_exam' &&
     Boolean(activeAttempt.expiresAt);
 
+  const openDomainId = resolveOpenExamDomainId(data);
+
+  const nextLessonId =
+    primaryAction.kind === 'start_lesson' ||
+    primaryAction.kind === 'continue_lesson' ||
+    primaryAction.kind === 'next_lesson' ||
+    primaryAction.kind === 'all_lessons_completed'
+      ? primaryAction.lessonId
+      : null;
+
+  const activeTopicTestFormId =
+    activeAttempt?.formKind === 'topic_test'
+      ? activeAttempt.formId
+      : primaryAction.kind === 'resume_attempt' && !primaryAction.mockFormId
+        ? (primaryAction.formId ?? null)
+        : null;
+
+  const nextTopicTestFormId =
+    primaryAction.kind === 'all_lessons_completed' && !nextLessonId
+      ? (primaryAction.formId ?? extractTopicTestFormIdFromHref(primaryAction.ctaHref))
+      : null;
+
+  const hasFinishedLessons = totals.publishedLessons > 0 && totals.completedLessons > 0;
+  const progressPct = hasFinishedLessons
+    ? Math.min(100, Math.max(0, Math.round((totals.completedLessons / totals.publishedLessons) * 100)))
+    : 0;
+  const courseProgressLabel =
+    totals.publishedLessons === 0
+      ? null
+      : hasFinishedLessons
+        ? `${totals.completedLessons} of ${totals.publishedLessons} ${
+            totals.publishedLessons === 1 ? 'lesson' : 'lessons'
+          } done`
+        : totals.publishedLessons === 1
+          ? '1 lesson'
+          : `${totals.publishedLessons} lessons`;
+
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <TopNav learnerEmail={learnerEmail} />
 
-      <main id="main-content" tabIndex={-1} className="page py-10 sm:py-14 focus:outline-none">
+      <main id="main-content" tabIndex={-1} className="page py-7 sm:py-10 focus:outline-none">
         <section
           aria-labelledby="course-home-headline"
           data-testid="course-home-primary-action"
@@ -114,13 +271,13 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
           </p>
           <h1
             id="course-home-headline"
-            className="mt-2 font-display text-display text-balance break-words text-ink"
+            className="mt-1.5 font-display text-display text-balance break-words text-ink"
           >
             {primaryAction.headline}
           </h1>
           <p
             data-testid="course-home-primary-description"
-            className="mt-3 max-w-[58ch] text-lead text-ink-muted"
+            className="mt-2.5 max-w-[58ch] text-lead text-ink-muted"
           >
             {showActiveMockCountdown && activeAttempt?.expiresAt ? (
               <ActiveMockCountdown
@@ -132,7 +289,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
             )}
           </p>
 
-          <div className="mt-7">
+          <div className="mt-5">
             <Link
               href={primaryAction.ctaHref}
               data-testid="primary-action-cta"
@@ -143,7 +300,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
           </div>
 
           {primaryAction.kind === 'resume_attempt' && primaryAction.attemptId && (
-            <div className="mt-4">
+            <div className="mt-3.5">
               <CourseHomeAbandonControl
                 attemptId={primaryAction.attemptId}
                 learnerId={data.learnerId}
@@ -155,261 +312,189 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
         <section
           aria-labelledby="exam-domains-heading"
           data-testid="exam-domains-section"
-          className="mt-14 border-t border-line pt-10"
+          className="mt-8 max-w-3xl border-t border-line pt-7"
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-            <div>
-              <h2 id="exam-domains-heading" className="text-title text-ink">
-                Topics and lessons
-              </h2>
-            </div>
-            {totals.publishedLessons > 0 && (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1.5">
+            <h2 id="exam-domains-heading" className="text-title text-ink">
+              Your course
+            </h2>
+            {courseProgressLabel && (
               <p
                 data-testid="course-lesson-totals"
                 className="text-note text-ink-muted tabular-nums"
               >
-                {totals.completedLessons} / {totals.publishedLessons}{' '}
-                {totals.publishedLessons === 1 ? 'lesson' : 'lessons'} completed
+                {courseProgressLabel}
               </p>
             )}
           </div>
 
-          <div className="mt-6 space-y-5">
-            {examDomains.map((domain) => (
-              <section
-                key={domain.domainId}
-                aria-labelledby={`domain-heading-${domain.domainId}`}
-                data-testid={`exam-domain-${domain.domainId}`}
-                className="panel overflow-hidden"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 px-5 py-4 sm:px-6">
-                  <div className="min-w-0">
-                    <h3
-                      id={`domain-heading-${domain.domainId}`}
-                      data-testid={`exam-domain-plain-line-${domain.domainId}`}
-                      className="text-body font-medium text-ink"
-                    >
-                      {domain.plainLine}
-                    </h3>
-                    {domain.title !== domain.plainLine && (
-                      <p
-                        data-testid={`exam-domain-official-title-${domain.domainId}`}
-                        className="mt-0.5 text-note text-ink-faint"
-                      >
-                        {domain.title}
-                      </p>
-                    )}
-                    <p className="mt-1 text-note text-ink-faint tabular-nums">
-                      {domain.hasPublishedContent
-                        ? `${domain.completedLessons} / ${domain.totalLessons} ${
-                            domain.totalLessons === 1 ? 'lesson' : 'lessons'
-                          } completed`
-                        : 'Coming soon'}
-                    </p>
-                  </div>
+          {hasFinishedLessons && (
+            <div
+              role="progressbar"
+              aria-label="Course lessons completed"
+              aria-valuemin={0}
+              aria-valuenow={totals.completedLessons}
+              aria-valuemax={totals.publishedLessons}
+              aria-valuetext={courseProgressLabel ?? undefined}
+              data-testid="course-progress-bar"
+              className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-raised"
+            >
+              <div
+                className="h-full rounded-full bg-accent transition-[width]"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          )}
 
-                  <div className="flex shrink-0 flex-wrap items-center gap-3">
-                    {domain.openReviewFlagCount > 0 && (
+          <div className="mt-4 divide-y divide-line border-y border-line">
+            {examDomains.map((domain) => {
+              const isOpen = domain.domainId === openDomainId;
+              const status = getExamDomainRowStatus(domain);
+              const reviewFlagCount = getDomainReviewFlagCount(domain);
+
+              return (
+                <details
+                  key={domain.domainId}
+                  open={isOpen}
+                  data-testid={`exam-domain-${domain.domainId}`}
+                  data-mastery-band={domain.mastery.band}
+                  data-review-flag-count={reviewFlagCount}
+                  className="group"
+                >
+                  <summary
+                    data-testid={`exam-domain-summary-${domain.domainId}`}
+                    className="flex min-h-14 items-center justify-between gap-4 py-3 select-none list-none [&::-webkit-details-marker]:hidden"
+                  >
+                    <span className="min-w-0">
                       <span
-                        data-testid={`exam-domain-review-flag-${domain.domainId}`}
-                        className="tag border-warn text-warn"
+                        data-testid={`exam-domain-plain-line-${domain.domainId}`}
+                        className="block text-body font-medium leading-snug text-ink"
                       >
-                        {domain.openReviewFlagCount}{' '}
-                        {domain.openReviewFlagCount === 1
-                          ? 'review suggestion'
-                          : 'review suggestions'}
+                        {domain.plainLine}
                       </span>
-                    )}
-                    <span
-                      data-testid={`exam-domain-mastery-${domain.domainId}`}
-                      data-mastery-band={domain.mastery.band}
-                      className={`tag ${getMasteryBadgeClass(domain.mastery.band)}`}
-                    >
-                      {formatMasteryBadgeText(domain.mastery)}
+                      {domain.title !== domain.plainLine && (
+                        <span
+                          data-testid={`exam-domain-official-title-${domain.domainId}`}
+                          className="mt-0.5 block text-note text-ink-faint"
+                        >
+                          {domain.title}
+                        </span>
+                      )}
                     </span>
-                  </div>
-                </div>
 
-                {domain.hasPublishedContent ? (
-                  <ul className="divide-y divide-line border-t border-line">
-                    {domain.topics.map((topic) => (
-                      <li
-                        key={topic.topicId}
-                        data-testid={`course-topic-${topic.topicId}`}
-                        className="px-5 py-4 sm:px-6"
+                    <span className="flex shrink-0 items-center gap-2.5">
+                      <span
+                        data-testid={`exam-domain-status-${domain.domainId}`}
+                        data-status-kind={status.kind}
+                        data-mastery-band={domain.mastery.band}
+                        className={`text-note font-medium tabular-nums ${status.className}`}
                       >
-                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-                          <div className="min-w-0">
-                            <Link
-                              href={topic.href}
-                              data-testid={`topic-link-${topic.topicId}`}
-                              className="text-ui font-medium text-ink hover:text-accent hover:underline underline-offset-4"
-                            >
-                              {topic.title}
-                            </Link>
-                            <p className="mt-0.5 text-note text-ink-faint">
-                              {formatTopicTestSummary(topic)}
-                            </p>
-                          </div>
+                        {status.label}
+                      </span>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                      />
+                    </span>
+                  </summary>
 
-                          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-note tabular-nums">
-                            {topic.openReviewFlags.length > 0 && (
-                              <span
-                                data-testid={`topic-review-flag-${topic.topicId}`}
-                                className="tag border-warn text-warn"
-                              >
-                                Review exam objective {topic.openReviewFlags[0].taskStatementId} (
-                                {topic.openReviewFlags[0].lastCorrect}/
-                                {topic.openReviewFlags[0].lastTotal})
-                                {topic.openReviewFlags.length > 1
-                                  ? ` +${topic.openReviewFlags.length - 1}`
-                                  : ''}
-                              </span>
-                            )}
-                            <span
-                              data-testid={`topic-mastery-${topic.topicId}`}
-                              data-mastery-band={topic.mastery.band}
-                              className={`tag ${getMasteryBadgeClass(topic.mastery.band)}`}
-                            >
-                              {formatMasteryBadgeText(topic.mastery)}
-                            </span>
-                            <span
-                              data-testid={`topic-lesson-count-${topic.topicId}`}
-                              className="text-ink-muted"
-                            >
-                              {formatLessonCount(topic)}
-                            </span>
-                            {topic.inProgressLessons > 0 && (
-                              <span
-                                data-testid={`topic-in-progress-${topic.topicId}`}
-                                className="text-warn"
-                              >
-                                {topic.inProgressLessons} in progress
-                              </span>
-                            )}
-                            {topic.totalLessons > 0 &&
-                              topic.completedLessons === topic.totalLessons && (
-                                <span className="text-ok">Completed</span>
-                              )}
-                          </div>
-                        </div>
+                  {domain.hasPublishedContent ? (
+                    <div className="space-y-3 pb-4 pt-1">
+                      {domain.topics.map((topic) => {
+                        const hasTopicMastery = topic.mastery.band !== 'not_started';
+                        const hasTopicReviewFlag = topic.openReviewFlags.length > 0;
+                        const topicMasteryLabel =
+                          MASTERY_BAND_LABELS[topic.mastery.band] ?? topic.mastery.bandLabel;
 
-                        {topic.lessons.length > 0 && (
-                          <ul
-                            aria-label={`${topic.title} lessons`}
-                            className="mt-3 space-y-1.5 border-l border-line pl-4"
+                        return (
+                          <div
+                            key={topic.topicId}
+                            data-testid={`course-topic-${topic.topicId}`}
+                            className="border-l border-line pl-3.5"
                           >
-                            {topic.lessons.map((lesson) => {
-                              const statusMeta = getLessonStatusLabel(lesson.status);
-                              return (
-                                <li
-                                  key={lesson.lessonId}
-                                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                              <h3 className="min-w-0 text-ui font-semibold text-ink">
+                                <Link
+                                  href={topic.href}
+                                  data-testid={`topic-link-${topic.topicId}`}
+                                  className="inline-flex items-center py-0.5 hover:text-accent hover:underline underline-offset-4"
                                 >
-                                  <Link
-                                    href={lesson.href}
-                                    data-testid={`course-lesson-link-${lesson.lessonId}`}
-                                    className="inline-flex min-h-10 items-center py-2 text-note text-ink-muted hover:text-ink hover:underline underline-offset-4 sm:min-h-0 sm:py-0.5"
-                                  >
-                                    {lesson.title}
-                                  </Link>
-                                  <span className={`text-note ${statusMeta.className}`}>
-                                    {statusMeta.label}
-                                  </span>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div className="border-t border-line px-5 py-3.5 sm:px-6">
-                    <p className="text-note text-ink-faint">
-                      Topics for this area are not yet available.
-                    </p>
-                  </div>
-                )}
-              </section>
-            ))}
+                                  {topic.title}
+                                </Link>
+                              </h3>
+
+                              {(hasTopicReviewFlag || hasTopicMastery) && (
+                                <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-note tabular-nums">
+                                  {hasTopicReviewFlag && (
+                                    <span
+                                      data-testid={`topic-review-flag-${topic.topicId}`}
+                                      className="font-medium text-warn"
+                                    >
+                                      {formatTopicReviewFlagStatus(topic.openReviewFlags)}
+                                    </span>
+                                  )}
+                                  {hasTopicMastery && (
+                                    <span
+                                      data-testid={`topic-mastery-${topic.topicId}`}
+                                      data-mastery-band={topic.mastery.band}
+                                      className={`font-medium ${getMasteryTextClass(
+                                        topic.mastery.band
+                                      )}`}
+                                    >
+                                      {topicMasteryLabel}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            <TopicContentList
+                              topicId={topic.topicId}
+                              topicTitle={topic.title}
+                              lessons={topic.lessons}
+                              topicTests={topic.topicTests}
+                              nextLessonId={nextLessonId}
+                              nextTopicTestFormId={nextTopicTestFormId}
+                              activeTopicTestFormId={activeTopicTestFormId}
+                              density="compact"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="pb-4 pt-1">
+                      <p className="text-note text-ink-faint">
+                        Topics for this area are not yet available.
+                      </p>
+                    </div>
+                  )}
+                </details>
+              );
+            })}
           </div>
         </section>
 
         <section
-          aria-labelledby="mock-exams-heading"
+          aria-label="Mock exams"
           data-testid="mock-exams-summary"
-          className="mt-14 border-t border-line pt-10"
+          className="mt-6 max-w-3xl"
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-            <div>
-              <h2 id="mock-exams-heading" className="text-title text-ink">
+          <Link
+            href="/mocks"
+            data-testid="course-home-all-mocks-link"
+            className="panel flex min-h-14 items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-raised"
+          >
+            <span className="min-w-0">
+              <span className="block text-body font-medium leading-snug text-ink">
                 Mock exams
-              </h2>
-              <p className="mt-1 text-note text-ink-faint">
-                Four timed mock exams · 60 questions · 4 scenarios · 120 minutes without the Tutor.
-              </p>
-            </div>
-            <Link href="/mocks" data-testid="course-home-all-mocks-link" className="btn-quiet">
-              All mock exams
-            </Link>
-          </div>
-
-          <ul className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {mockExams.map((mock) => {
-              const minutes = Math.round(mock.timeLimitSeconds / 60);
-              const firstScore = mock.firstAttemptScore;
-              const scoreColor =
-                firstScore && firstScore.overallAccuracyPct >= 80
-                  ? 'text-ok'
-                  : firstScore && firstScore.overallAccuracyPct >= 65
-                    ? 'text-warn'
-                    : 'text-bad';
-
-              return (
-                <li key={mock.formId}>
-                  <Link
-                    href={mock.href}
-                    data-testid={`mock-exam-link-${mock.formId}`}
-                    className="panel block p-5 transition-colors hover:bg-raised"
-                  >
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-ui font-medium text-ink">{mock.title}</span>
-                      {mock.isActiveAttempt ? (
-                        <span
-                          data-testid={`mock-summary-active-${mock.formId}`}
-                          className="tag border-warn text-warn"
-                        >
-                          In progress
-                        </span>
-                      ) : firstScore ? (
-                        <span
-                          data-testid={`mock-summary-first-score-${mock.formId}`}
-                          className={`text-note font-semibold tabular-nums ${scoreColor}`}
-                        >
-                          First attempt: {formatAccuracyPct(firstScore.overallAccuracyPct)} (
-                          {firstScore.overallCorrect}/{firstScore.overallTotal})
-                        </span>
-                      ) : (
-                        <span className="text-note text-ink-faint tabular-nums">
-                          {minutes} min · Without the Tutor
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-2.5 text-note text-ink-faint tabular-nums">
-                      {mock.scenarioCount} {mock.scenarioCount === 1 ? 'scenario' : 'scenarios'} ·{' '}
-                      {mock.itemCount > 0 ? `${mock.itemCount} questions` : '60 questions'}
-                      {mock.practiceCount > 0
-                        ? ` · ${mock.practiceCount} practice ${
-                            mock.practiceCount === 1 ? 'retake' : 'retakes'
-                          }`
-                        : ''}
-                    </p>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+              </span>
+              <span className="mt-0.5 block text-note text-ink-faint">
+                Four full-length practice exams, for when you&apos;ve done the lessons
+              </span>
+            </span>
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-ink-faint" />
+          </Link>
         </section>
       </main>
       <SiteFooter />

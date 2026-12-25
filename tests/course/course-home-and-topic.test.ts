@@ -331,6 +331,7 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     expect(resumeTopicTest.description).toBe('Finish it to get the Tutor back');
     expect(resumeTopicTest.ctaLabel).toBe('Resume topic test');
     expect(resumeTopicTest.topicId).toBe('topic-1-2');
+    expect(resumeTopicTest.formId).toBe('tt-1-2-mid');
     expect(resumeTopicTest.headline).not.toContain('Mid-Topic Test');
     expect(resumeTopicTest.secondaryActions).toEqual([]);
 
@@ -362,6 +363,7 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     expect(homeAComplete.primaryAction.headline).toBe('Topic test: Agentic Loops & Stop Reasons');
     expect(homeAComplete.primaryAction.description).toBe("You've finished all 9 lessons");
     expect(homeAComplete.primaryAction.ctaHref).toMatch(/^\/topics\/[^/]+\/tests\//);
+    expect(homeAComplete.primaryAction.formId).toBe('tt-1-1-end');
     expect(homeAComplete.primaryAction.ctaLabel).toBe('Open topic test');
     expect(homeAComplete.primaryAction.headline).not.toContain('Topic 1.1 Test');
     expect(homeAComplete.primaryAction.secondaryActions).toEqual([]);
@@ -544,6 +546,33 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
       ['tt-1-2-end', 'Topic test 2 of 2'],
       ['tt-1-2-mid', 'Topic test 1 of 2'],
     ]);
+
+    // Course Home populates completed & latestAccuracyPct on submitted Topic Tests
+    const homeWithPastTests = (await (
+      await courseHomeGet(
+        new Request(`${APP_ORIGIN}/api/course/home`, {
+          headers: { Cookie: cookieHeader(tokenA) },
+        })
+      )
+    ).json()) as CourseHomeDTO;
+    const d1TopicsWithPast = homeWithPastTests.examDomains[0].topics;
+    const t11WithPast = d1TopicsWithPast.find((t) => t.topicId === 'topic-1-1');
+    const t12WithPast = d1TopicsWithPast.find((t) => t.topicId === 'topic-1-2');
+    expect(t11WithPast?.topicTests[0]).toMatchObject({
+      formId: 'tt-1-1-end',
+      completed: true,
+      latestAccuracyPct: 83.33,
+    });
+    expect(t12WithPast?.topicTests[0]).toMatchObject({
+      formId: 'tt-1-2-mid',
+      completed: true,
+      latestAccuracyPct: 66.67,
+    });
+    expect(t12WithPast?.topicTests[1]).toMatchObject({
+      formId: 'tt-1-2-end',
+      completed: true,
+      latestAccuracyPct: 87.5,
+    });
 
     // Verify getPublicLesson nextStep formats Topic Tests with global scope in a single SQL query
     const pool = await getDbPool();

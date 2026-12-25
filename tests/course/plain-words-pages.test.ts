@@ -443,9 +443,11 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
     const primaryMatches = html.match(/class="[^"]*\bbtn-primary\b[^"]*"/g) ?? [];
     expect(primaryMatches).toHaveLength(1);
 
-    // Overall progress + plain list of Topics AND Lessons + Exam Domain plain line above official name
+    // Overall progress + folded rows with plain line above official name + open Domain 1 Topics, Lessons & Topic Tests + single Mock exams row
     const text = stripHtml(html);
-    expect(text).toContain('1 / 3');
+    expect(text).toContain('Your course');
+    expect(text).toContain('1 of 3 lessons done');
+    expect(html).toContain('role="progressbar"');
     expect(text).toContain(EXAM_DOMAIN_PLAIN_LINES.d1);
     expect(text).toContain('Agentic Architecture & Orchestration');
     expect(text.indexOf(EXAM_DOMAIN_PLAIN_LINES.d1)).toBeLessThan(
@@ -453,13 +455,18 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
     );
     expect(text).toContain('How agent loops work');
     expect(text).toContain('Teams of agents');
-    expect(text).toContain('2 topic tests');
-    expect(text).toContain('Mock exam 1');
-    expect(text).toContain('Mock exam 2');
+    expect(text).toContain('Topic test 1 of 2');
+    expect(text).toContain('Topic test 2 of 2');
+    expect(text).toContain('Mock exams');
+    expect(text).toContain("Four full-length practice exams, for when you've done the lessons");
+    expect(html).toContain('href="/mocks"');
+    expect(html).not.toContain('data-testid="mock-exam-link-');
+    expect(text).not.toContain('Not started');
     expect(text).toContain('How an agent knows when to stop');
     expect(text).toContain('Debugging a stuck agent loop');
     expect(html).toContain('/lessons/topic-1-1-lesson-1');
     expect(html).toContain('/lessons/topic-1-1-lesson-2');
+    expect(html).toContain('/topics/topic-1-1/tests/tt-1-1-end');
 
     // Explicitly banned v1 strings from AC 2 + Issue #80 rules
     expect(text).not.toContain('Task Statements 1.1–1.7');
@@ -1481,10 +1488,13 @@ describe('Issue #80 — End-to-end projection & page leak detection with realist
         courseText.indexOf(domain.title)
       );
     }
-    expect(courseText).toContain('Mock exam 1');
-    expect(courseText).toContain('Mock exam 2');
-    expect(courseText).toContain('Mock exam 3');
-    expect(courseText).toContain('Mock exam 4');
+    expect(courseText).toContain('Your course');
+    expect(courseText).toContain('Mock exams');
+    expect(courseText).toContain(
+      "Four full-length practice exams, for when you've done the lessons"
+    );
+    expect(courseText).not.toContain('Not started');
+    expect(courseHomeHtml).not.toContain('data-testid="mock-exam-link-');
 
     // Topic Detail — 1-test Topic 1.1
     const topic11Dto = await getTopicDetailForLearner(pool, learner.id, 'topic-1-1');
