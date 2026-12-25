@@ -64,6 +64,9 @@ async function createGuestE2eFixture(): Promise<{
     'asset_d1_t1_l1_quiz_3.yaml',
     'asset_d1_t1_l2_loop_sim.yaml',
     'asset_d1_t1_l2_recovery_check.yaml',
+    'asset_d1_t1_l2_quiz_1.yaml',
+    'asset_d1_t1_l2_quiz_2.yaml',
+    'asset_d1_t1_l2_quiz_3.yaml',
   ]) {
     await fs.copyFile(
       path.join(PUBLIC_CONTENT_DIR, 'assets/domain-1', assetFile),
@@ -85,7 +88,10 @@ async function createGuestE2eFixture(): Promise<{
     'assets/asset_d1_t1_l1_quiz_2.yaml',
     'assets/asset_d1_t1_l1_quiz_3.yaml',
     'assets/asset_d1_t1_l2_loop_sim.yaml',
-    'assets/asset_d1_t1_l2_recovery_check.yaml'
+    'assets/asset_d1_t1_l2_recovery_check.yaml',
+    'assets/asset_d1_t1_l2_quiz_1.yaml',
+    'assets/asset_d1_t1_l2_quiz_2.yaml',
+    'assets/asset_d1_t1_l2_quiz_3.yaml'
   );
   await fs.writeFile(manifestPath, stringifyYaml(manifest), 'utf8');
 

@@ -1,0 +1,48 @@
+asset_id: asset_d1_t3_l2_quiz_3
+lesson_id: topic-1-3-lesson-2
+widget_kind: concept_check
+title: "Quiz 3: Targeting Only One Tool With a Matcher"
+check_id: chk_d1_t3_l2_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_1_hook_events_and_matchers
+task_statement_ids:
+  - "1.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  Check that the learner chooses exact case-sensitive PreToolUse with a narrow regex matcher
+  instead of broad wildcards or invented event names.
+prompt_markdown: >-
+  Your credit-cap check should run before `issue_account_credit` and leave read-only tools like `lookup_customer` untouched. Which `.claude/settings.json` hook registration is right?
+options:
+  - option_id: opt_x4r8d6f2
+    label: "Register under `PreToolUse` with matcher `\".*\"` so every tool call passes through the credit check"
+  - option_id: opt_z8t3g5h9
+    label: "Register under `preToolUse` (lowercase `p`) with an empty command string for flexibility"
+  - option_id: opt_b2v9j7k4
+    label: "Register under `PostToolUse` with matcher `\"^lookup_customer$\"` so credits are checked afterward"
+  - option_id: opt_c6w4m3p8
+    label: "Register under `PreToolUse` with the narrow matcher `\"^issue_account_credit$\"` and your check script"
+server_only:
+  correct_option_ids:
+    - opt_c6w4m3p8
+  per_option_rationales:
+    opt_x4r8d6f2: "A wildcard `.*` matcher runs your credit script on every harmless read tool too."
+    opt_z8t3g5h9: "Event names are case-sensitive (`PreToolUse`, not `preToolUse`), and an empty command string fails validation."
+    opt_b2v9j7k4: "`PostToolUse` runs after a tool finishes, and matching `lookup_customer` targets the wrong tool."
+    opt_c6w4m3p8: "Exact `PreToolUse` with matcher `^issue_account_credit$` fires before only that tool and ignores read-only tools."
+  explanation_summary: >
+    Use exact case-sensitive event names (`PreToolUse`) paired with narrow regex matchers like
+    `^issue_account_credit$` so guardrails fire only on the tools they govern.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hooks"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/hooks"
+      scope_constraint: standard

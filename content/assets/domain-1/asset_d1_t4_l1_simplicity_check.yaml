@@ -1,0 +1,50 @@
+asset_id: asset_d1_t4_l1_simplicity_check
+lesson_id: topic-1-4-lesson-1
+widget_kind: concept_check
+title: "Quick Check: Starting With the Simplest Pattern"
+check_id: chk_d1_t4_l1_simplicity
+check_kind: single_choice
+covers_beat_id: beat_1_predictability_spectrum
+task_statement_ids:
+  - "1.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+tutor_notes: >
+  Verify the learner starts with a single clear prompt with examples for straightforward
+  single-step classification before adding chaining or multi-agent orchestration.
+prompt_markdown: >
+  A retailer needs to route each incoming customer email to one of four queues: billing,
+  shipping, returns, or technical help. Each email fits easily in one message and needs no
+  external lookups. Which setup should the team build first?
+options:
+  - option_id: opt_p4v8b2n6
+    label: "A coordinator agent plus four specialist subagents that vote on the right queue"
+  - option_id: opt_r7m5x3k9
+    label: "A single clear prompt with queue definitions and examples, tested against real emails"
+  - option_id: opt_d6z2w9c4
+    label: "An open-ended multi-turn agent loop that searches the whole help center for every email"
+  - option_id: opt_n3q7h5f8
+    label: "A five-step prompt chain that rewrites the email four times before picking a queue"
+server_only:
+  correct_option_ids:
+    - opt_r7m5x3k9
+  per_option_rationales:
+    opt_p4v8b2n6: "A multi-agent voting team adds wait time, cost, and coordination complexity when one focused prompt handles single-label sorting cleanly."
+    opt_r7m5x3k9: "Starting with one clear prompt and measuring its accuracy is fastest and simplest; only add extra stages if tests show a single call falls short."
+    opt_d6z2w9c4: "Running an open-ended search loop for a straightforward sorting task wastes time and adds unnecessary failure modes."
+    opt_n3q7h5f8: "Rewriting an email across five calls adds latency without solving a real problem for a one-step routing task."
+  explanation_summary: >
+    Start with the simplest pattern that solves the job—often one well-crafted prompt with clear
+    examples—and only add chaining, loops, or subagents when tests show simpler setups fall short.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/overview"
+      scope_constraint: standard

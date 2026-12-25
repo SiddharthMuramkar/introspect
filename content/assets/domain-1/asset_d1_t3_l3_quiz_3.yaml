@@ -1,0 +1,48 @@
+asset_id: asset_d1_t3_l3_quiz_3
+lesson_id: topic-1-3-lesson-3
+widget_kind: concept_check
+title: "Quiz 3: Completing the Four-Field Tier-2 Handoff"
+check_id: chk_d1_t3_l3_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_kestrel_tier2_handoff
+task_statement_ids:
+  - "1.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccar-f-v1.2"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+    scope_constraint: standard
+tutor_notes: >
+  Check that the learner understands why omitting rootCause and recommendedAction degrades
+  first-touch resolution for Tier-2 specialists.
+prompt_markdown: >-
+  In the support lab, your `escalate_to_human` handoff includes `Customer ID` and `Refund amount`, while leaving `Root cause` and `Recommended action` unchecked. Why does the handoff check fail?
+options:
+  - option_id: opt_p4j7z2c8
+    label: "Tier-2 specialists are left guessing which rule blocked the refund and what action to take next"
+  - option_id: opt_q9k2b6d5
+    label: "Leaving those two boxes unchecked turns off `PreToolUse` blocking on `process_refund`"
+  - option_id: opt_r3m8c4f7
+    label: "The API rejects any escalation message unless all raw Unix timestamps are included too"
+  - option_id: opt_t6n5d9g2
+    label: "Unchecking `Root cause` automatically approves the refund for the full requested amount"
+server_only:
+  correct_option_ids:
+    - opt_p4j7z2c8
+  per_option_rationales:
+    opt_p4j7z2c8: "Without `Root cause` and `Recommended action`, the human specialist cannot tell why the agent stopped or what step to approve next without digging or re-asking the customer."
+    opt_q9k2b6d5: "Handoff fields are separate from `PreToolUse` blocking; the refund stays blocked, but the specialist lacks context."
+    opt_r3m8c4f7: "Specialists need clean, structured fields, not raw Unix timestamps."
+    opt_t6n5d9g2: "Missing handoff fields never auto-approve a blocked refund."
+  explanation_summary: >
+    Include all four structured fields—Customer ID, Root cause, Refund amount, and Recommended
+    action—so Tier-2 specialists resolve escalated claims on first touch.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "exam-guide/ccar-f-v1.2"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+      scope_constraint: standard

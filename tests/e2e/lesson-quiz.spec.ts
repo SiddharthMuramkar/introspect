@@ -56,12 +56,23 @@ async function createQuizE2eFixture(): Promise<{
   });
   await fs.writeFile(syllabusPath, stringifyYaml(syllabus), 'utf8');
 
-  for (const lessonFile of ['topic-1-1-lesson-1.yaml', 'topic-1-1-lesson-2.yaml']) {
-    await fs.copyFile(
-      path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1', lessonFile),
-      path.join(dir, 'lessons', lessonFile)
-    );
-  }
+  await fs.copyFile(
+    path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-1.yaml'),
+    path.join(dir, 'lessons/topic-1-1-lesson-1.yaml')
+  );
+  // Strip quiz_asset_ids on this temp copy so the E2E spec still verifies the quizless-lesson end screen
+  const rawLesson112 = parseYaml(
+    await fs.readFile(
+      path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-2.yaml'),
+      'utf8'
+    )
+  ) as Record<string, unknown>;
+  delete rawLesson112.quiz_asset_ids;
+  await fs.writeFile(
+    path.join(dir, 'lessons/topic-1-1-lesson-2.yaml'),
+    stringifyYaml(rawLesson112),
+    'utf8'
+  );
   for (const assetFile of [
     'asset_d1_t1_l1_loop_arch.yaml',
     'asset_d1_t1_l1_stop_reason_check.yaml',

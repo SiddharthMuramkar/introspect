@@ -1,6 +1,7 @@
 lesson_id: topic-1-2-lesson-3
 topic_id: topic-1-2
 title: "Topic 1.2 · Lesson 3: [Ex 4 A2UI Lab] Multi-Agent Research & Synthesis Coordinator"
+learner_title: "Lab: run a research team of agents"
 slug: topic-1-2-lesson-3-ex4-research-coordinator-lab
 display_order: 3
 is_lab: true
@@ -19,6 +20,9 @@ v1_2_flags: []
 
 core_source_refs:
   - ref_type: doc_slug
+    ref_value: "exam-guide/ccar-f-v1.2"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "agent-sdk/subagents"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -29,6 +33,9 @@ core_source_refs:
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 
 out_of_scope_guardrails:
@@ -42,6 +49,11 @@ widget_asset_ids:
   - asset_d1_t2_l3_ex4_loop_sim
   - asset_d1_t2_l3_ex4_check
 
+quiz_asset_ids:
+  - asset_d1_t2_l3_quiz_1
+  - asset_d1_t2_l3_quiz_2
+  - asset_d1_t2_l3_quiz_3
+
 teaching_beats:
   - beat_id: beat_1_coordinator_contract
     title: "Meridian Coordinator & Specialist Contracts"
@@ -54,6 +66,20 @@ teaching_beats:
     check_goal: "Learner inspects the hub-and-spoke research topology and tool boundaries."
     asset_ids:
       - asset_d1_t2_l3_ex4_arch
+    learner:
+      title: "Set up the coordinator and three specialists"
+      explain: |
+        In this lab, a policy analyst wants a battery-incentive brief covering three power-grid regions: ERCOT, CAISO, and PJM.
+
+        `Research Coordinator` only receives `Task`, so it focuses on planning, dispatching, and combining reports. Each specialist gets narrow read-only tools for one distinct lane: `filing_extractor` reads tariff dockets, `benchmark_analyst` checks storage cost bulletins, and `coverage_verifier` audits citations and gaps. None of the workers hold `Task`.
+
+        The common mistake is giving the coordinator raw web-scraping tools too. It then fetches pages directly into its own window, losing context isolation and cluttering synthesis.
+      try_it: "Select Research Coordinator, filing_extractor, and benchmark_analyst in the diagram below to compare their tool lists."
+      opener: "Inspect Research Coordinator and filing_extractor in the diagram. Why keep docket-fetching tools off the coordinator and Task off the specialists?"
+      starters:
+        - "Why does the coordinator only hold Task?"
+        - "What does coverage_verifier do?"
+        - "How are specialist descriptions kept distinct?"
 
   - beat_id: beat_2_parallel_dispatch_loop
     title: "Parallel Subagent Fan-Out Inside the Coordinator Loop"
@@ -66,6 +92,20 @@ teaching_beats:
     check_goal: "Learner steps through the coordinator loop simulation including tool error recovery."
     asset_ids:
       - asset_d1_t2_l3_ex4_loop_sim
+    learner:
+      title: "Keep sibling findings when one worker fails"
+      explain: |
+        Inside the coordinator's loop, `stop_reason: "tool_use"` launches ERCOT, CAISO, and PJM lookups in parallel. Real research APIs sometimes time out—for instance, PJM's docket server might fail while ERCOT and CAISO succeed.
+
+        Return a structured error with `is_error: true` naming what failed and what already worked. The coordinator keeps the finished ERCOT and CAISO findings, runs a focused retry for PJM, and marks any remaining gap clearly in the brief.
+
+        The common mistake is crashing the whole job on one timeout, discarding healthy findings—or guessing missing regional numbers.
+      try_it: "Step through Send user request -> Model returns stop_reason: \"tool_use\" -> Inject tool error (is_error: true) -> Model adjusts arguments & finishes."
+      opener: "Run the tool-error recovery path in the simulator on the left. When one region times out, what should happen to the other two regions' results?"
+      starters:
+        - "What details belong in a subagent error?"
+        - "When should the coordinator note a coverage gap?"
+        - "Why shouldn't one timeout restart all three regions?"
 
   - beat_id: beat_3_explicit_payload_and_gaps
     title: "Explicit Context Passing & Coverage-Gap Re-Dispatch"
@@ -78,6 +118,20 @@ teaching_beats:
     check_goal: "Learner resolves the missing exclusion & attribution bug in the concept check."
     asset_ids:
       - asset_d1_t2_l3_ex4_check
+    learner:
+      title: "Carry source links across isolated windows"
+      explain: |
+        Every fact in a research brief needs **provenance**—a clear link back to where it came from. Because `coverage_verifier` (or a report writer) starts in a fresh context window, it cannot see web pages or dockets that `filing_extractor` opened earlier.
+
+        Have each researcher return structured records separating the claim from its metadata: claim, evidence excerpt, source URL or docket name, and effective date. The coordinator passes those exact records inside the next subagent's `Task` prompt.
+
+        The common mistake is forwarding plain prose without links or dates, leaving the verifier unable to confirm any claim.
+      try_it: "Read why coverage_verifier flagged every claim as unverified below, choose the cleanest fix, and click Check answer."
+      opener: "In the quick check below, `filing_extractor` found valid docket links, yet `coverage_verifier` sees zero citations. How did those links get lost?"
+      starters:
+        - "Which metadata fields keep provenance intact?"
+        - "Why not let coverage_verifier re-scrape everything?"
+        - "Why shouldn't filing_extractor call coverage_verifier directly?"
 
   - beat_id: beat_4_synthesis_verification
     title: "Provenance-Preserving Synthesis Over Conflicting Sources"
@@ -89,4 +143,17 @@ teaching_beats:
     check_goal: "Learner verifies complete end_turn synthesis with preserved attribution and conflict flags."
     asset_ids:
       - asset_d1_t2_l3_ex4_arch
-      - asset_d1_t2_l3_ex4_loop_sim
+    learner:
+      title: "Report conflicting sources instead of averaging"
+      explain: |
+        Credible sources often disagree. Suppose a March industry bulletin lists a battery rebate of $80/kWh while an October regulatory filing lists $110/kWh.
+
+        In the final executive brief, keep **both** attributed figures with their sources and dates, explain which filing is newer, and distinguish settled facts from contested ones. Also list any open coverage gaps openly.
+
+        The common mistake is silently averaging $80 and $110 into $95/kWh—or quietly dropping the older figure. Averaging invents a number no source actually supports and hides real disagreements from decision-makers.
+      try_it: "Select coverage_verifier and Attributed Executive Brief in the diagram below, then click Ask about this on Attributed Executive Brief to inspect conflict handling."
+      opener: "If a March bulletin says $80/kWh and an October filing says $110/kWh, why is reporting $95/kWh as a compromise a serious mistake?"
+      starters:
+        - "How should newer vs older sources be presented?"
+        - "Should we ever silently drop an older credible figure?"
+        - "How should unresolved regional gaps be shown?"

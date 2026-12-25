@@ -1,0 +1,48 @@
+asset_id: asset_d1_t4_l2_quiz_3
+lesson_id: topic-1-4-lesson-2
+widget_kind: concept_check
+title: "Quiz 3: Knowing When to Restart Fresh Instead of Resuming"
+check_id: chk_d1_t4_l2_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_2_resume_vs_fresh_summary
+task_statement_ids:
+  - "1.7"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccar-f-v1.2"
+    scope_constraint: standard
+tutor_notes: >
+  Verify the learner recognizes when heavy codebase changes make a saved session's file reads
+  stale, requiring a fresh session seeded with a structured summary.
+prompt_markdown: >-
+  Last week's session read 18 pricing files and saved `sess_910`. Since then, teammates rewrote most of the pricing folder. Why is starting a fresh session with a short design summary safer than resuming `sess_910`?
+options:
+  - option_id: opt_x8r3h6k9
+    label: "Resuming `sess_910` replays outdated file snapshots from last week, whereas a fresh session with a summary reads current code cleanly"
+  - option_id: opt_z4t9j2m5
+    label: "Saved session IDs automatically expire and become unreadable after exactly twenty-four hours"
+  - option_id: opt_b6v4k8n2
+    label: "Resuming an existing session disables all file-reading tools permanently for safety"
+  - option_id: opt_c2w7m5p9
+    label: "A fresh session automatically reads every closed pull request without calling any tools"
+server_only:
+  correct_option_ids:
+    - opt_x8r3h6k9
+  per_option_rationales:
+    opt_x8r3h6k9: "Sessions store conversation history, not live files; resuming replays stale file contents, while a fresh session seeded with a structured summary keeps decisions and reads current code."
+    opt_z4t9j2m5: "Session files remain resumable on disk; the issue is that the cached file reads inside them no longer match disk."
+    opt_b6v4k8n2: "Resumed sessions still have tools enabled, but stale file contents already in context can mislead Claude's edits."
+    opt_c2w7m5p9: "Fresh sessions start clean and still use tools to inspect current files on disk."
+  explanation_summary: >
+    When underlying files have changed heavily since the last run, start a fresh session seeded
+    with a concise structured summary instead of resuming a transcript full of stale file reads.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/sessions"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "exam-guide/ccar-f-v1.2"
+      scope_constraint: standard

@@ -1,0 +1,48 @@
+asset_id: asset_d1_t4_l1_quiz_1
+lesson_id: topic-1-4-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Avoiding Unnecessary Orchestration"
+check_id: chk_d1_t4_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_predictability_spectrum
+task_statement_ids:
+  - "1.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce starting with the simplest single-prompt solution and measuring accuracy before
+  introducing chains, autonomous loops, or multi-agent subagents.
+prompt_markdown: >-
+  A shop wants to label each short customer review as positive, neutral, or negative. Which approach should the team build and evaluate first?
+options:
+  - option_id: opt_v8p2f5h9
+    label: "A coordinator with three specialist subagents that debate every review before voting"
+  - option_id: opt_w4q7g3j6
+    label: "A single well-written prompt with clear label definitions and examples, tested on real reviews"
+  - option_id: opt_x6r9h8k2
+    label: "An autonomous agent loop that searches product manuals before rating each review"
+  - option_id: opt_z3t4j6m8
+    label: "A four-stage prompt chain that translates each review twice before tagging it"
+server_only:
+  correct_option_ids:
+    - opt_w4q7g3j6
+  per_option_rationales:
+    opt_v8p2f5h9: "A coordinator and three subagents multiply wait time and cost for a single-step classification task."
+    opt_w4q7g3j6: "Start with one clear prompt and measure how well it performs; only add extra stages or agents if simpler setups fall short."
+    opt_x6r9h8k2: "Adding tool searches and multi-turn loops adds latency and failure points when the review text alone holds the answer."
+    opt_z3t4j6m8: "Extra chaining stages add delay without helping a straightforward one-step labeling job."
+  explanation_summary: >
+    Always start with the simplest pattern—often a single focused prompt—and add chains, loops,
+    or subagents only when testing shows the simpler approach falls short.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/overview"
+      scope_constraint: standard

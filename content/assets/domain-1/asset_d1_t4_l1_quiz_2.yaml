@@ -1,0 +1,48 @@
+asset_id: asset_d1_t4_l1_quiz_2
+lesson_id: topic-1-4-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Adding a Code Gate to Prompt Chaining"
+check_id: chk_d1_t4_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_prompt_chaining_gates
+task_statement_ids:
+  - "1.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+tutor_notes: >
+  Verify the learner understands why predictable fixed pipelines benefit from prompt chaining
+  separated by programmatic code gates (e.g., verifying math before downstream export).
+prompt_markdown: >-
+  An accounting workflow runs three fixed steps every night: extract receipt lines into JSON, verify line totals equal the receipt total, and export CSV rows. Why does prompt chaining with a code gate beat one combined prompt?
+options:
+  - option_id: opt_b9v5k2n7
+    label: "Because Claude cannot output JSON unless at least three separate prompts run first"
+  - option_id: opt_c3w8m6p4
+    label: "Because code gates automatically spawn parallel subagents for every single receipt"
+  - option_id: opt_d7x2n9q5
+    label: "Because each prompt stays focused and the code gate blocks bad math before CSV export runs"
+  - option_id: opt_f4z6p3r8
+    label: "Because prompt chaining removes the need to define fixed steps in advance"
+server_only:
+  correct_option_ids:
+    - opt_d7x2n9q5
+  per_option_rationales:
+    opt_b9v5k2n7: "Claude can output JSON in a single call; the reason to split is focused accuracy and code-level verification between steps."
+    opt_c3w8m6p4: "A code gate checks intermediate outputs in application code; it does not spawn subagents."
+    opt_d7x2n9q5: "Narrowing each call improves accuracy, and checking totals in code catches rounding or extraction mistakes before bad rows reach the CSV."
+    opt_f4z6p3r8: "Prompt chaining is built specifically for workflows whose steps are fixed and known in advance."
+  explanation_summary: >
+    For predictable multi-step jobs, prompt chaining keeps each model call focused while
+    programmatic gates catch defects between stages before downstream outputs are generated.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/overview"
+      scope_constraint: standard
