@@ -1,0 +1,49 @@
+asset_id: asset_d3_t3_l2_quiz_2
+lesson_id: topic-3-3-lesson-2
+widget_kind: concept_check
+title: "Quiz 2: Checkpointing Small Working Slices"
+check_id: chk_d3_t3_l2_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_incremental_checkpoints
+task_statement_ids:
+  - "3.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Verifies why locking in a tested parser increment before wiring up the next component beats
+  bundling unrelated work into one giant uncheckpointed diff.
+prompt_markdown: >-
+  Your invoice parser and its unit tests just turned green. Next you need to wire it into a nightly
+  CLI command and clean up an unrelated billing report. How should you sequence the work?
+options:
+  - option_id: opt_p6v3x9r2
+    label: "Bundle the CLI wiring and the billing report cleanup into one large prompt before saving anything"
+  - option_id: opt_k8m4t2c7
+    label: "Skip testing the CLI step because the unit tests for the parser already passed"
+  - option_id: opt_r3w7n5b8
+    label: "Checkpoint the green parser first, then wire and test the CLI step before tackling the unrelated report"
+  - option_id: opt_f9j2h6q4
+    label: "Ask Claude to delete git history for the parser edits and redo all three pieces together"
+server_only:
+  correct_option_ids:
+    - opt_r3w7n5b8
+  per_option_rationales:
+    opt_p6v3x9r2: "Combining three concerns without checkpointing makes any regression hard to isolate and rollback."
+    opt_k8m4t2c7: "Unit tests on the parser alone won't catch wiring or schema issues in the CLI command."
+    opt_r3w7n5b8: "Checkpointing each green increment keeps diffs focused, reviewable, and easy to revert if the next step uncovers a bug."
+    opt_f9j2h6q4: "Throwing away verified green progress wastes work and mixes unrelated changes."
+  explanation_summary: >
+    Checkpoint small, verified slices of work cleanly in git before starting the next step, and
+    keep unrelated tasks separate.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/common-workflows"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard

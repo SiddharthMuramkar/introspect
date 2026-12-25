@@ -1,0 +1,44 @@
+asset_id: asset_d3_t2_l2_quiz_1
+lesson_id: topic-3-2-lesson-2
+widget_kind: concept_check
+title: "Quiz 1: Fixing Broken Path Rule Frontmatter"
+check_id: chk_d3_t2_l2_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_extract_path_rules
+task_statement_ids:
+  - "3.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >
+  Verifies why unclosed brackets in .claude/rules/ paths: match nothing and how to write clean
+  quoted YAML lists of relative globs under paths: (not globs: or "**/*").
+prompt_markdown: >-
+  In `.claude/rules/ledger-migrations.md`, the header reads `paths: "/db/migrations/[unclosed/*.sql"`.
+  Which replacement fixes every problem with that header?
+options:
+  - option_id: opt_v3k8p6m2
+    label: "Keep the single string but remove the quotes around it"
+  - option_id: opt_x7r2c9t4
+    label: "Replace `paths:` with `globs: [\"**/*\"]` so every SQL file matches"
+  - option_id: opt_n5w4j8b6
+    label: "Use a YAML list of relative globs: `paths:` followed by `- \"db/migrations/**/*.sql\"`"
+  - option_id: opt_h9f6d3q2
+    label: "Move the leading slash to the end: `paths: \"db/migrations/*.sql/\"`"
+server_only:
+  correct_option_ids:
+    - opt_n5w4j8b6
+  per_option_rationales:
+    opt_v3k8p6m2: "Removing quotes still leaves the unclosed `[` bracket (which matches no files) and drops quotes that protect glob characters in YAML."
+    opt_x7r2c9t4: "`globs:` isn't read by Claude Code, and `\"**/*\"` would match every file in the repo instead of only migrations."
+    opt_n5w4j8b6: "A YAML list under `paths:` with quoted, forward-slash relative globs and balanced syntax matches migrations cleanly."
+    opt_h9f6d3q2: "A trailing slash treats the path like a folder instead of matching `.sql` files, and still omits nested subfolders."
+  explanation_summary: >
+    Write `paths:` in `.claude/rules/*.md` as a clean YAML list of quoted relative globs with
+    balanced brackets (such as `- \"db/migrations/**/*.sql\"`), and avoid catch-all `\"**/*\"` or
+    ignored `globs:` keys.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

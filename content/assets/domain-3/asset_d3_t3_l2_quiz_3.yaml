@@ -1,0 +1,43 @@
+asset_id: asset_d3_t3_l2_quiz_3
+lesson_id: topic-3-3-lesson-2
+widget_kind: concept_check
+title: "Quiz 3: Recovering After Repeated Failed Fixes"
+check_id: chk_d3_t3_l2_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_early_course_correction
+task_statement_ids:
+  - "3.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Checks that after two failed fixes on the same issue, running /clear (or /rewind) and starting
+  fresh with one specific prompt beats piling a third patch onto polluted history.
+prompt_markdown: >-
+  You've corrected Claude twice on the same booking-overlap bug and the code is still wrong, with
+  two failed diffs sitting in the conversation. What usually works best next?
+options:
+  - option_id: opt_t9c2m6x4
+    label: "Run `/clear` (or `/rewind` first) and send one fresh prompt folding in what you learned"
+  - option_id: opt_n3p8w5v7
+    label: "Send a third and fourth correction in the same thread telling Claude to try harder"
+  - option_id: opt_b5r7k2j8
+    label: "Let Claude keep editing unchecked for ten more turns until it guesses the right rule"
+  - option_id: opt_d6h4q9f3
+    label: "Remove the failing overlap tests so the rest of the suite turns green"
+server_only:
+  correct_option_ids:
+    - opt_t9c2m6x4
+  per_option_rationales:
+    opt_t9c2m6x4: "After two failed corrections, clearing polluted attempts and starting with one sharp prompt removes the wrong assumptions Claude keeps re-reading."
+    opt_n3p8w5v7: "Adding a third patch onto a thread full of failed diffs anchors Claude to the same broken approach."
+    opt_b5r7k2j8: "Letting a drifted session spin compounds bad edits and clutter instead of fixing the underlying misunderstanding."
+    opt_d6h4q9f3: "Removing failing tests hides the bug instead of solving it."
+  explanation_summary: >
+    Press `Esc` early when Claude drifts, use `/rewind` to roll back bad edits, and after two
+    failed corrections run `/clear` and start fresh with one clear prompt.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard

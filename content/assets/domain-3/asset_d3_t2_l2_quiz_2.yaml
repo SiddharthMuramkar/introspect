@@ -1,0 +1,51 @@
+asset_id: asset_d3_t2_l2_quiz_2
+lesson_id: topic-3-2-lesson-2
+widget_kind: concept_check
+title: "Quiz 2: Fixing a Broken Hook Event"
+check_id: chk_d3_t2_l2_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_enforce_settings_and_hooks
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+tutor_notes: >
+  Confirms that a made-up hook event name like PreToolRun or an empty command never blocks edits;
+  must use PreToolUse with an executable command script.
+prompt_markdown: >-
+  In `.claude/settings.json`, someone registered a guard under `"hooks": { "PreToolRun": [...] }`
+  with `"matcher": "Edit|Write"` and `"command": ""`, but Claude still edits frozen migrations.
+  What fixes the hook?
+options:
+  - option_id: opt_m2j7t5x9
+    label: "Rename `PreToolRun` to `PreToolUse` and set `command` to the real guard script"
+  - option_id: opt_k6p3v8r4
+    label: "Add `Bash(*)` to `permissions.allow` so the hook script has permission to execute"
+  - option_id: opt_b8n4w2c7
+    label: "Move the `PreToolRun` block into root `CLAUDE.md` under a `## Hooks` heading"
+  - option_id: opt_f5q9h3d6
+    label: "Leave `PreToolRun` as-is and change `matcher` to `*`"
+server_only:
+  correct_option_ids:
+    - opt_m2j7t5x9
+  per_option_rationales:
+    opt_m2j7t5x9: "`PreToolRun` isn't a valid lifecycle event and an empty command does nothing. Use `PreToolUse` with the actual guard script path."
+    opt_k6p3v8r4: "Granting `Bash(*)` weakens repo security and doesn't fix an invalid hook event name or missing command."
+    opt_b8n4w2c7: "Hooks are configured in JSON settings files, never inside Markdown `CLAUDE.md` files."
+    opt_f5q9h3d6: "Changing the matcher won't help while the event name is invalid and the command string is empty."
+  explanation_summary: >
+    Register pre-edit guards under the valid `PreToolUse` event in `.claude/settings.json` with a
+    real executable command script—Claude Code skips unknown event names like `PreToolRun` with a
+    settings warning, so the guard never runs.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/hooks"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/settings"
+      scope_constraint: standard

@@ -1,0 +1,45 @@
+asset_id: asset_d3_t1_l1_loading_check
+lesson_id: topic-3-1-lesson-1
+widget_kind: concept_check
+title: "Quick Check: Startup vs. Subfolder Loading"
+check_id: chk_d3_t1_l1_loading
+check_kind: single_choice
+covers_beat_id: beat_2_loading_and_specificity
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >
+  Checks that the learner knows ancestor CLAUDE.md files load at session startup while nested
+  child directory CLAUDE.md files wait until Claude reads, writes, or edits a file inside them.
+prompt_markdown: >-
+  A warehouse repo has `warehouse/CLAUDE.md`, `warehouse/orders/CLAUDE.md`, and
+  `warehouse/orders/shipments/CLAUDE.md`. You start Claude Code inside `warehouse/orders/`.
+  Before Claude opens any file in `shipments/`, which files are loaded?
+options:
+  - option_id: opt_m4k8p2w9
+    label: "All three files load right away so Claude sees every rule in the repo"
+  - option_id: opt_r7n3v6x2
+    label: "`warehouse/CLAUDE.md` and `warehouse/orders/CLAUDE.md` load at launch; `shipments/CLAUDE.md` waits"
+  - option_id: opt_b5t9c3j8
+    label: "Only `warehouse/orders/CLAUDE.md` loads, because parent folders are ignored"
+  - option_id: opt_f2q6h8d4
+    label: "None of them load until you manually run `/memory` in the session"
+server_only:
+  correct_option_ids:
+    - opt_r7n3v6x2
+  per_option_rationales:
+    opt_m4k8p2w9: "Subfolder files underneath your starting directory wait on disk until Claude reads, writes, or edits a file inside them."
+    opt_r7n3v6x2: "Claude Code loads your current folder and parent folders above it at startup, while child subfolders like `shipments/` load on demand when touched."
+    opt_b5t9c3j8: "Claude Code walks upward from your working directory and loads parent `CLAUDE.md` files first, then the current folder's file."
+    opt_f2q6h8d4: "Startup loading happens automatically when a session begins; `/memory` is for viewing or editing files, not activating them."
+  explanation_summary: >
+    At launch, Claude Code loads `CLAUDE.md` from your working directory and the parent folders
+    above it. Child subfolder `CLAUDE.md` files stay unloaded until Claude reads, writes, or edits
+    a file inside that subfolder.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

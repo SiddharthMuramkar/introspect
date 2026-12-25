@@ -462,6 +462,7 @@ topics:
   - topic_id: topic-3-1
     domain_id: d3
     title: "CLAUDE.md, Path Rules & Enforced Config"
+    learner_title: "CLAUDE.md, rules and settings"
     summary: >
       Structure user/project/local CLAUDE.md hierarchies with @import, author glob-scoped
       .claude/rules/ files, and enforce policy deterministically via settings.json
@@ -474,6 +475,7 @@ topics:
   - topic_id: topic-3-2
     domain_id: d3
     title: "Custom Slash Commands & Agent Skills"
+    learner_title: "Slash commands and skills"
     summary: >
       Build modular reusable slash commands and SKILL.md Agent Skills with YAML
       frontmatter, context: fork isolation, and allowed-tools restrictions.
@@ -484,6 +486,7 @@ topics:
   - topic_id: topic-3-3
     domain_id: d3
     title: "Plan Mode, Direct Execution & Iterative Refinement"
+    learner_title: "Planning and refining"
     summary: >
       Decide between read-only Plan Mode and direct execution, and drive reliable code
       changes through concrete I/O examples, tests, and structured course-correction.
@@ -495,6 +498,7 @@ topics:
   - topic_id: topic-3-4
     domain_id: d3
     title: "Claude Code in CI/CD & Automated Review"
+    learner_title: "Claude Code in CI"
     summary: >
       Automate headless Claude Code execution in CI (-p, --output-format json,
       --json-schema, --max-turns) and implement independent PR review using REVIEW.md.

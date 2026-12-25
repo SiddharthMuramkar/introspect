@@ -1,6 +1,7 @@
 lesson_id: topic-3-3-lesson-2
 topic_id: topic-3-3
 title: "Topic 3.3 · Lesson 2: Iterative Refinement, Concrete Examples & Test-Driven Loops"
+learner_title: "Get better code with examples and tests"
 slug: topic-3-3-lesson-2-iterative-refinement
 display_order: 2
 is_lab: false
@@ -32,7 +33,13 @@ out_of_scope_guardrails:
 
 widget_asset_ids:
   - asset_d3_t3_l2_refinement_walkthrough
+  - asset_d3_t3_l2_tdd_loop_check
   - asset_d3_t3_l2_refinement_check
+
+quiz_asset_ids:
+  - asset_d3_t3_l2_quiz_1
+  - asset_d3_t3_l2_quiz_2
+  - asset_d3_t3_l2_quiz_3
 
 teaching_beats:
   - beat_id: beat_1_concrete_io_examples
@@ -46,6 +53,20 @@ teaching_beats:
     check_goal: "Learner chooses concrete edge-case I/O examples to disambiguate transformation requirements."
     asset_ids:
       - asset_d3_t3_l2_refinement_walkthrough
+    learner:
+      title: "Show real inputs and expected outputs"
+      explain: |
+        Abstract instructions leave Claude guessing. Suppose you ask Claude to parse vendor invoice CSV files and "handle edge cases properly." It has no way to know that credits arrive in accounting parentheses like `($42.50)`, or that product names contain commas inside quotes.
+
+        Instead, give 2 to 4 concrete **input/output examples** showing exact raw inputs paired with the exact expected output for tricky cases—like quoted commas, negative credits, and blank trailing rows.
+
+        A common mistake is writing long vague prose without concrete examples, then burning turns fixing wrong guesses about signs, rounding, or formatting.
+      try_it: "Read Stage 1 of the Bramble Commerce walkthrough below, choose how to frame the first prompt, and click Choose to see the result."
+      opener: "Look at Stage 1 on the left. What specific details in a vendor invoice CSV would a vague prompt leave Claude guessing about?"
+      starters:
+        - "How many examples are enough?"
+        - "What makes a specific prompt better?"
+        - "Can I include sample files with @?"
 
   - beat_id: beat_2_test_driven_loops
     title: "Test-First Verification Loops"
@@ -57,8 +78,21 @@ teaching_beats:
       - "Letting Claude write implementation and mock-heavy tests simultaneously without first verifying tests fail against missing behavior"
     check_goal: "Learner structures a red-green verification loop using real test commands."
     asset_ids:
-      - asset_d3_t3_l2_refinement_walkthrough
-      - asset_d3_t3_l2_refinement_check
+      - asset_d3_t3_l2_tdd_loop_check
+    learner:
+      title: "Give Claude a failing test to turn green"
+      explain: |
+        Claude stops when the code *looks* finished. Without a runnable check, you become the test suite and only spot bugs later.
+
+        Give Claude something it can run that returns pass or fail—like a unit test suite, build check, or linter. Ask it to write failing tests for your edge cases first (such as order refund cutoffs across midnight), run the command to confirm they fail for the right reason, and then code until they pass. Ask for the command output as evidence.
+
+        A common mistake is writing code and mock-heavy tests together without ever seeing the tests fail first.
+      try_it: "Read the checkout helper scenario below and pick the verification loop that catches edge-case bugs reliably, then click Check answer."
+      opener: "Why does confirming a test fails *before* implementing save you from false confidence?"
+      starters:
+        - "What kinds of checks can Claude run?"
+        - "Why ask for real command output?"
+        - "Can a Stop hook enforce running tests?"
 
   - beat_id: beat_3_incremental_checkpoints
     title: "Small Reviewable Checkpoints"
@@ -70,6 +104,20 @@ teaching_beats:
     check_goal: "Learner sequences work into verifiable increments with clear completion checks."
     asset_ids:
       - asset_d3_t3_l2_refinement_walkthrough
+    learner:
+      title: "Lock in small, working steps"
+      explain: |
+        Once a small slice of work passes its tests—like an invoice CSV parser and its unit tests—save a clean checkpoint in git before moving on to the next piece, such as wiring up the nightly CLI importer.
+
+        Working in small, independently tested increments keeps every diff easy to read and makes reverting a bad step painless if the next piece uncovers a surprise.
+
+        A common mistake is bundling a schema change, a parser rewrite, and an unrelated report cleanup into one huge prompt. One regression in the report formatter then forces you to untangle all three changes at once.
+      try_it: "Finish Stages 2 and 3 of the Bramble Commerce walkthrough below to practice handling mid-stream drift and checkpointing the green parser before wiring the CLI."
+      opener: "In Stage 3 on the left, the parser tests are green. Why lock that in before touching the CLI importer and schema validator?"
+      starters:
+        - "How big should one increment be?"
+        - "Should I /clear between unrelated tasks?"
+        - "How do git commits work with /rewind?"
 
   - beat_id: beat_4_early_course_correction
     title: "Early Interruption, Rewind & Clean Context Resets"
@@ -82,5 +130,18 @@ teaching_beats:
       - "Letting Claude burn five consecutive repair turns on a fundamentally flawed regex parser while failed stack traces crowd context"
     check_goal: "Learner selects immediate rewind plus clarified constraints over stacking follow-up patches."
     asset_ids:
-      - asset_d3_t3_l2_refinement_walkthrough
       - asset_d3_t3_l2_refinement_check
+    learner:
+      title: "Stop, rewind, or /clear when Claude drifts"
+      explain: |
+        Watch the first minute of a task. If Claude heads down a dead end—like patching a tangled regex for invoice fields—press `Esc` right away to stop the turn and redirect.
+
+        Use `/rewind` (or press `Esc` twice on an empty prompt) to roll back Claude's file edits, the conversation, or both to an earlier point. After two failed fixes on the same bug, run `/clear` and write one fresh prompt folding in what you learned.
+
+        A common mistake is stacking a third or fourth patch onto a chat packed with failed diffs, where Claude keeps re-reading its own bad assumptions.
+      try_it: "Read the date-range overlap scenario below, choose the best recovery move, and click Check answer."
+      opener: "Claude has missed the same booking date boundary three times in a row. Why does `/clear` plus one sharper prompt beat sending a fourth correction?"
+      starters:
+        - "Does /rewind undo Bash file changes?"
+        - "When should I press Esc vs run /clear?"
+        - "What should go in the fresh prompt?"

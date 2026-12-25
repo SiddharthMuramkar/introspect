@@ -1,0 +1,43 @@
+asset_id: asset_d3_t1_l2_quiz_1
+lesson_id: topic-3-1-lesson-2
+widget_kind: concept_check
+title: "Quiz 1: Rule Without paths: Frontmatter"
+check_id: chk_d3_t1_l2_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_yaml_paths_frontmatter
+task_statement_ids:
+  - "3.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >
+  Checks that a .claude/rules/*.md file with no paths: frontmatter (or broken frontmatter YAML)
+  loads unconditionally at session start rather than being ignored.
+prompt_markdown: >-
+  You save `.claude/rules/receipt-emails.md` with Markdown bullets and no `paths:` frontmatter at
+  the top. When does Claude Code load it?
+options:
+  - option_id: opt_v7n2k5r8
+    label: "At session startup on every task, just like `CLAUDE.md`"
+  - option_id: opt_m4c9t3x6
+    label: "Never, because files under `.claude/rules/` without `paths:` are skipped"
+  - option_id: opt_p6w8b2j4
+    label: "Only when you type `/rules receipt-emails` in chat"
+  - option_id: opt_d2f5h9q7
+    label: "Only when Claude edits a file named `receipt-emails.ts`"
+server_only:
+  correct_option_ids:
+    - opt_v7n2k5r8
+  per_option_rationales:
+    opt_v7n2k5r8: "When you omit `paths:` in `.claude/rules/`, Claude Code loads that rule file at startup for every session alongside `CLAUDE.md`."
+    opt_m4c9t3x6: "Claude Code still loads rules without `paths:`—they simply become always-on startup rules instead of conditional ones."
+    opt_p6w8b2j4: "Rules under `.claude/rules/` are discovered automatically; they aren't triggered by a slash command."
+    opt_d2f5h9q7: "The filename is just for humans; Claude Code doesn't match files based on the rule's own filename."
+  explanation_summary: >
+    A `.claude/rules/*.md` file without `paths:` frontmatter loads at startup on every session
+    alongside `CLAUDE.md`. Add `paths:` to load it only for matching files.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

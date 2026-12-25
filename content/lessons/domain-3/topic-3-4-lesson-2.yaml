@@ -1,6 +1,7 @@
 lesson_id: topic-3-4-lesson-2
 topic_id: topic-3-4
 title: "Topic 3.4 · Lesson 2: Automated PR Review with REVIEW.md & Independent Reviewer Instances"
+learner_title: "Set up automatic code review"
 slug: topic-3-4-lesson-2-review-md-automation
 display_order: 2
 is_lab: false
@@ -27,6 +28,9 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "claude-code/headless"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
 
 out_of_scope_guardrails:
   - rule_id: sec17_oauth_billing_cloud
@@ -37,6 +41,11 @@ out_of_scope_guardrails:
 widget_asset_ids:
   - asset_d3_t4_l2_review_md_inspector
   - asset_d3_t4_l2_review_check
+
+quiz_asset_ids:
+  - asset_d3_t4_l2_quiz_1
+  - asset_d3_t4_l2_quiz_2
+  - asset_d3_t4_l2_quiz_3
 
 teaching_beats:
   - beat_id: beat_1_review_md_purpose
@@ -51,6 +60,20 @@ teaching_beats:
     check_goal: "Learner explains what belongs in REVIEW.md versus CLAUDE.md."
     asset_ids:
       - asset_d3_t4_l2_review_md_inspector
+    learner:
+      title: "Keep review rules in REVIEW.md"
+      explain: |
+        `CLAUDE.md` holds everyday project rules that apply to every task, like test commands for a booking service. **`REVIEW.md`** at the repository root is for code-review rules alone: it tells Code Review what to flag, at what severity, and what to skip.
+
+        Code Review reads `REVIEW.md` from your default or base branch—never from the pull request's own unmerged changes—so merge updates to `REVIEW.md` first. Protect your default branch so Code Review honors exclusions, nit caps, and severity overrides.
+
+        A common mistake is expecting review tools to guess merge-blocking criteria from generic build commands in `CLAUDE.md`, or writing vague rules like "flag every possible issue."
+      try_it: "Read the starter REVIEW.md below and click Check my work to see which errors and warnings it triggers."
+      opener: "Click Check my work on the starter `REVIEW.md` on the left. Why does \"flag every possible issue\" cause trouble on real pull requests?"
+      starters:
+        - "Which branch is REVIEW.md read from?"
+        - "What stays in CLAUDE.md vs REVIEW.md?"
+        - "Why protect the default branch?"
 
   - beat_id: beat_2_severity_and_scope_boundaries
     title: "Explicit Blocking vs. Advisory Severity & Scope Boundaries"
@@ -64,6 +87,21 @@ teaching_beats:
     check_goal: "Learner repairs a noisy REVIEW.md by adding clear severity tiers and scope skip rules."
     asset_ids:
       - asset_d3_t4_l2_review_md_inspector
+    learner:
+      title: "Define what blocks merge and what to skip"
+      explain: |
+        Without clear boundaries, automated review treats minor refactor ideas like emergencies and wastes attention on generated files. In `REVIEW.md`, define two clear things:
+
+        - **Severity criteria**: state what is **blocking** (security flaws, data loss, broken checkout migrations, unhandled errors) versus **advisory** (readability suggestions), and cap minor nit comments if needed.
+        - **Scope boundaries**: list critical folders to always check (like `services/billing/` and `db/migrations/`) and list paths to skip (generated clients, `pnpm-lock.yaml`, and vendored code).
+
+        A common mistake is leaving severity undefined or forgetting skip lists, burying real bugs under noisy comments on lockfiles.
+      try_it: "In REVIEW.md below, add a ## Severity Criteria section (blocking vs advisory) and a ## Review Scope Boundaries section naming folders to check and generated/lock files to skip, then click Check my work."
+      opener: "Add severity and scope sections to `REVIEW.md` on the left. What happens on a PR that updates dependencies if you forget to skip `pnpm-lock.yaml`?"
+      starters:
+        - "What counts as a blocking finding?"
+        - "Can I cap how many nits get posted?"
+        - "Which paths should reviews usually skip?"
 
   - beat_id: beat_3_false_positive_guardrails
     title: "False-Positive Guardrails & Delegating Style to Linters"
@@ -76,7 +114,20 @@ teaching_beats:
     check_goal: "Learner removes noisy style directives and adds evidence-based false-positive guardrails."
     asset_ids:
       - asset_d3_t4_l2_review_md_inspector
-      - asset_d3_t4_l2_review_check
+    learner:
+      title: "Leave style to linters and require evidence"
+      explain: |
+        Engineers quickly stop reading PR bots that cry wolf or nitpick spacing. In `REVIEW.md`, tell Code Review to skip everything CI already enforces—formatting, whitespace, and import ordering handled by Prettier and ESLint—and require concrete code evidence (such as a specific `file:line` citation in the diff and callers) before flagging a bug.
+
+        For example, a review on a refund endpoint should cite the exact line missing a tenant check, not argue over semicolons.
+
+        A common mistake is telling Claude to comment on whitespace nits or removing CI linters so Claude checks style instead.
+      try_it: "Remove the noisy formatting and catch-all bullets from REVIEW.md below, add a ## False-Positive Guardrails section requiring evidence and skipping linter rules, and click Check my work until all errors and warnings clear."
+      opener: "Clean up the remaining warnings in `REVIEW.md` on the left. Why is letting ESLint and Prettier handle formatting better than asking Claude to check it?"
+      starters:
+        - "What makes a good false-positive guardrail?"
+        - "Why do noisy nits hurt real bug catches?"
+        - "Can REVIEW.md require file:line citations?"
 
   - beat_id: beat_4_fresh_context_reviewer
     title: "Independent Fresh-Context Reviewer Instances"
@@ -90,3 +141,17 @@ teaching_beats:
     check_goal: "Learner explains why fresh-context independent review catches defects that same-session self-review misses."
     asset_ids:
       - asset_d3_t4_l2_review_check
+    learner:
+      title: "Review with a fresh, independent instance"
+      explain: |
+        Asking the same Claude session that just wrote a checkout feature "looks good, right?" suffers from **self-review confirmation bias**. Because that session still holds every shortcut and assumption it made while coding, it tends to overlook the same edge-case bugs.
+
+        Instead, review pull requests in a **fresh, independent instance**—such as a headless CI review job or clean session that starts with no authoring history and reads only the git diff, codebase, and `REVIEW.md`.
+
+        A common mistake is asking the authoring thread to "pretend you've never seen this code." Those earlier assumptions are still sitting right there in its history.
+      try_it: "Read the LoomWorks scenario below and pick the workflow that fixes both self-review bias and noisy generated-file comments, then click Check answer."
+      opener: "Why does telling the session that just wrote the code to \"pretend you're a new reviewer\" still miss bugs that a fresh CI instance catches?"
+      starters:
+        - "How does GitHub Actions run a fresh review?"
+        - "What does the fresh reviewer need to see?"
+        - "Can I run a fresh review locally too?"

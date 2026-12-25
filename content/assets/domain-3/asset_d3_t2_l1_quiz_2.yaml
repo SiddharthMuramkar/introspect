@@ -1,0 +1,49 @@
+asset_id: asset_d3_t2_l1_quiz_2
+lesson_id: topic-3-2-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Isolating Noisy Skill Output"
+check_id: chk_d3_t2_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_context_fork_isolation
+task_statement_ids:
+  - "3.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Verifies that context: fork runs a skill in an isolated subagent so verbose file reads stay out
+  of the main conversation and only a concise summary returns.
+prompt_markdown: >-
+  Your team's `/license-audit` skill scans 50 package manifests and fills your active coding chat
+  with raw file dumps. Which YAML frontmatter line keeps those raw reads out of your main thread?
+options:
+  - option_id: opt_p4w9m2x6
+    label: "`user-invocable: false`"
+  - option_id: opt_b7c3n8r5
+    label: "`disable-model-invocation: true`"
+  - option_id: opt_f2k6v9t4
+    label: "`context: fork`"
+  - option_id: opt_d8j4h3q7
+    label: "`allowed-tools: Read`"
+server_only:
+  correct_option_ids:
+    - opt_f2k6v9t4
+  per_option_rationales:
+    opt_p4w9m2x6: "`user-invocable: false` hides the skill from `/` so only Claude invokes it, but it still runs inline in your main chat."
+    opt_b7c3n8r5: "`disable-model-invocation: true` stops Claude from auto-starting the skill, without isolating its output."
+    opt_f2k6v9t4: "`context: fork` runs the skill in an isolated subagent with its own transcript and returns only a concise summary to your main chat."
+    opt_d8j4h3q7: "`allowed-tools: Read` pre-approves `Read` without prompting, but doesn't move the reads out of your main conversation."
+  explanation_summary: >
+    Add `context: fork` to `SKILL.md` frontmatter when a skill reads lots of files or logs. The
+    work runs inside a forked subagent and returns only a short summary to your main session.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/sub-agents"
+      scope_constraint: standard

@@ -1,0 +1,43 @@
+asset_id: asset_d3_t1_l1_quiz_1
+lesson_id: topic-3-1-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Sharing Team Instructions"
+check_id: chk_d3_t1_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_memory_scopes
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >
+  Verifies why team-wide project instructions must live in committed ./CLAUDE.md (or
+  ./.claude/CLAUDE.md) rather than personal ~/.claude/CLAUDE.md or gitignored CLAUDE.local.md.
+prompt_markdown: >-
+  A new teammate clones your booking repo and runs Claude Code, but doesn't see the team's
+  `pnpm test:bookings` command that you saved in `~/.claude/CLAUDE.md`. Why, and how do you fix it?
+options:
+  - option_id: opt_k9w4m2x7
+    label: "`~/.claude/CLAUDE.md` stays on your machine; move shared team commands to committed `./CLAUDE.md`"
+  - option_id: opt_p3v8n6r4
+    label: "Tell the teammate to rename the repo folder so `~/.claude/CLAUDE.md` matches it"
+  - option_id: opt_c6j2t9q5
+    label: "Move the command into `./CLAUDE.local.md` and keep it listed in `.gitignore`"
+  - option_id: opt_h8d5f3b2
+    label: "Prefix the command with `@https://` inside `~/.claude/CLAUDE.md` so git syncs it"
+server_only:
+  correct_option_ids:
+    - opt_k9w4m2x7
+  per_option_rationales:
+    opt_k9w4m2x7: "`~/.claude/CLAUDE.md` holds personal defaults only on your computer. Moving shared commands into `./CLAUDE.md` (or `./.claude/CLAUDE.md`) committed to git shares them with every teammate."
+    opt_p3v8n6r4: "Renaming a folder doesn't copy files from your home directory to a teammate's machine."
+    opt_c6j2t9q5: "`./CLAUDE.local.md` is kept out of git for personal overrides in one repo, so teammates still wouldn't receive it."
+    opt_h8d5f3b2: "`@` imports only resolve local files, never remote web URLs, and home-directory files aren't shared through the repo."
+  explanation_summary: >
+    Put team-shared commands and standards in `./CLAUDE.md` (or `./.claude/CLAUDE.md`) committed to
+    git. Keep `~/.claude/CLAUDE.md` for your own personal defaults across projects.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

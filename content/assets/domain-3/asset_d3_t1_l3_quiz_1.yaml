@@ -1,0 +1,44 @@
+asset_id: asset_d3_t1_l3_quiz_1
+lesson_id: topic-3-1-lesson-3
+widget_kind: concept_check
+title: "Quiz 1: Local Override Without Managed Policy"
+check_id: chk_d3_t1_l3_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_settings_tiers
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+tutor_notes: >
+  Checks precedence among user, shared project, and project local settings when no managed policy
+  or CLI flag is present.
+prompt_markdown: >-
+  No managed settings or `--settings` flags are active. You set one `model` in
+  `~/.claude/settings.json`, the repo commits a second `model` in `.claude/settings.json`, and you
+  put a third `model` in `.claude/settings.local.json`. Which one applies?
+options:
+  - option_id: opt_p2w6n8k4
+    label: "`~/.claude/settings.json`, because user defaults always come first"
+  - option_id: opt_x9c4m7r2
+    label: "`.claude/settings.json`, because shared team files beat local files"
+  - option_id: opt_b3v5t9h6
+    label: "`.claude/settings.local.json`, because project local sits above shared project and user"
+  - option_id: opt_f8q2d4j7
+    label: "Claude Code rejects all three files and asks you to pick every turn"
+server_only:
+  correct_option_ids:
+    - opt_b3v5t9h6
+  per_option_rationales:
+    opt_p2w6n8k4: "User settings (`~/.claude/settings.json`) sit at the lowest priority of the five levels."
+    opt_x9c4m7r2: "Shared project settings override user settings, but project local sits above shared project so you can customize one repo without editing team files."
+    opt_b3v5t9h6: "With no managed or `--settings` override, `.claude/settings.local.json` outranks both `.claude/settings.json` and `~/.claude/settings.json`."
+    opt_f8q2d4j7: "Setting the same key across levels is normal; Claude Code simply picks the highest-priority level."
+  explanation_summary: >
+    For single-value settings like `model`, `.claude/settings.local.json` overrides committed
+    `.claude/settings.json`, which in turn overrides `~/.claude/settings.json`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/settings"
+      scope_constraint: standard

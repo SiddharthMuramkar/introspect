@@ -1,0 +1,45 @@
+asset_id: asset_d3_t1_l3_quiz_2
+lesson_id: topic-3-1-lesson-3
+widget_kind: concept_check
+title: "Quiz 2: Narrow Allow vs. Broad Deny"
+check_id: chk_d3_t1_l3_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_deny_ask_allow_precedence
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  Verifies that permission rules always evaluate deny -> ask -> allow across every scope, and a
+  narrower allow rule cannot carve an exception out of a broader deny rule.
+prompt_markdown: >-
+  Your team's `.claude/settings.json` puts `Bash(aws *)` in `permissions.deny`. A developer adds a
+  more specific `Bash(aws s3 ls)` entry under `permissions.allow` in `.claude/settings.local.json`.
+  What happens when Claude tries to run `aws s3 ls`?
+options:
+  - option_id: opt_m7k3x5v9
+    label: "It runs without prompting, because `aws s3 ls` is more specific than `aws *`"
+  - option_id: opt_r4n8c2p6
+    label: "It is blocked, because `deny` always runs before `ask` and `allow` across every scope"
+  - option_id: opt_j6t2w9h3
+    label: "It runs without prompting, because `.claude/settings.local.json` outranks `.claude/settings.json`"
+  - option_id: opt_q5b7f3d8
+    label: "It prompts via `ask` whenever `allow` and `deny` match the same command"
+server_only:
+  correct_option_ids:
+    - opt_r4n8c2p6
+  per_option_rationales:
+    opt_m7k3x5v9: "Rule specificity never overrides evaluation order—an `allow` entry cannot carve out an exception to a `deny` entry."
+    opt_r4n8c2p6: "Claude Code checks all `deny` rules first, then `ask`, then `allow` across every active level, so `Bash(aws *)` still blocks `aws s3 ls`."
+    opt_j6t2w9h3: "File precedence merges permission lists across scopes, and `deny` from any level beats `allow` from any level."
+    opt_q5b7f3d8: "Conflicts between `allow` and `deny` never downgrade to `ask`; `deny` blocks the call outright."
+  explanation_summary: >
+    Permission rules are always evaluated in `deny` -> `ask` -> `allow` order across all active
+    scopes. A matching `deny` rule blocks the call even when a narrower or local `allow` rule also
+    matches.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/permissions"
+      scope_constraint: standard
