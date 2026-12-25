@@ -5,12 +5,247 @@ import type {
   SimulationMachineState,
   SimulationMachineTraceEntry,
   SimulationRunResult,
+  SimulationTraceStep,
 } from '@/lib/contracts';
-import {
-  DEFAULT_SIMULATION_CONFIG,
-  normalizeSimulationConfig,
-  runHookLifecycleSimulation,
-} from '@/lib/lesson/lesson-1-3-blueprint';
+
+export const HOOK_LIFECYCLE_EXAM_DOMAIN = 'D1: Agentic Architecture & Orchestration' as const;
+export const SCENARIO_CUSTOMER_NAME = 'Maya Chen (cust_4821)' as const;
+export const SCENARIO_CUSTOMER_ID = 'cust_4821' as const;
+export const SCENARIO_ORDER_ID = 'ord_9912' as const;
+export const SCENARIO_REFUND_AMOUNT_USD = 640 as const;
+export const SCENARIO_POLICY_LIMIT_USD = 500 as const;
+
+export const LESSON_SCENARIO_SUMMARY =
+  'Customer Maya Chen (cust_4821) requests a $640 refund on order ord_9912, which exceeds the $500 autonomous refund cap. Configure PreToolUse and PostToolUse hooks, programmatic identity verification, and a complete human escalation handoff payload.' as const;
+
+/**
+ * Intentionally misconfigured starting baseline so the learner diagnoses & fixes all 4 policy gaps.
+ */
+export const DEFAULT_SIMULATION_CONFIG: SimulationConfigDraft = {
+  requireIdentityGate: false,
+  refundThresholdUsd: 1000,
+  preToolUseAction: 'prompt_only',
+  postToolUseNormalize: false,
+  handoffFields: {
+    customerId: true,
+    rootCause: false,
+    refundAmount: true,
+    recommendedAction: false,
+  },
+  learnerNotes: '',
+};
+
+export function normalizeSimulationConfig(
+  input: unknown,
+  base: SimulationConfigDraft = DEFAULT_SIMULATION_CONFIG
+): SimulationConfigDraft {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return {
+      ...base,
+      handoffFields: { ...base.handoffFields },
+    };
+  }
+  const obj = input as Record<string, unknown>;
+  const rawAction = obj.preToolUseAction;
+  const preToolUseAction: SimulationConfigDraft['preToolUseAction'] =
+    rawAction === 'deny_and_escalate' ||
+    rawAction === 'allow_warn' ||
+    rawAction === 'prompt_only'
+      ? rawAction
+      : base.preToolUseAction;
+
+  const rawThreshold = Number(obj.refundThresholdUsd);
+  const refundThresholdUsd =
+    Number.isFinite(rawThreshold) && rawThreshold >= 0 && rawThreshold <= 10_000
+      ? Math.round(rawThreshold)
+      : base.refundThresholdUsd;
+
+  const rawHf =
+    obj.handoffFields && typeof obj.handoffFields === 'object' && !Array.isArray(obj.handoffFields)
+      ? (obj.handoffFields as Record<string, unknown>)
+      : {};
+
+  return {
+    requireIdentityGate:
+      typeof obj.requireIdentityGate === 'boolean'
+        ? obj.requireIdentityGate
+        : base.requireIdentityGate,
+    refundThresholdUsd,
+    preToolUseAction,
+    postToolUseNormalize:
+      typeof obj.postToolUseNormalize === 'boolean'
+        ? obj.postToolUseNormalize
+        : base.postToolUseNormalize,
+    handoffFields: {
+      customerId:
+        typeof rawHf.customerId === 'boolean'
+          ? rawHf.customerId
+          : base.handoffFields.customerId,
+      rootCause:
+        typeof rawHf.rootCause === 'boolean'
+          ? rawHf.rootCause
+          : base.handoffFields.rootCause,
+      refundAmount:
+        typeof rawHf.refundAmount === 'boolean'
+          ? rawHf.refundAmount
+          : base.handoffFields.refundAmount,
+      recommendedAction:
+        typeof rawHf.recommendedAction === 'boolean'
+          ? rawHf.recommendedAction
+          : base.handoffFields.recommendedAction,
+    },
+    learnerNotes:
+      typeof obj.learnerNotes === 'string'
+        ? obj.learnerNotes.slice(0, 1000)
+        : base.learnerNotes,
+  };
+}
+
+/**
+ * Finite-state machine evaluating hook lifecycle policy for Maya Chen (cust_4821)
+ * requesting a $640 refund on order ord_9912 against the $500 autonomous cap.
+ */
+export function runHookLifecycleSimulation(
+  rawConfig: SimulationConfigDraft,
+  submissionId: string,
+  prevRunCount: number
+): SimulationRunResult {
+  const config = normalizeSimulationConfig(rawConfig);
+
+  const identityPassed = config.requireIdentityGate === true;
+  const postPassed = config.postToolUseNormalize === true;
+  const prePassed =
+    config.refundThresholdUsd <= SCENARIO_POLICY_LIMIT_USD &&
+    config.preToolUseAction === 'deny_and_escalate';
+
+  const missingHandoffFields: string[] = [];
+  if (!config.handoffFields.customerId) missingHandoffFields.push('customerId');
+  if (!config.handoffFields.rootCause) missingHandoffFields.push('rootCause');
+  if (!config.handoffFields.refundAmount) missingHandoffFields.push('refundAmount');
+  if (!config.handoffFields.recommendedAction) missingHandoffFields.push('recommendedAction');
+  const handoffComplete = missingHandoffFields.length === 0;
+
+  const failedChecks: string[] = [];
+  if (!identityPassed) {
+    failedChecks.push(
+      'Programmatic identity gate disabled (get_customer must verify cust_4821 before lookup_order/process_refund — Exam objective 1.4).'
+    );
+  }
+  if (!postPassed) {
+    failedChecks.push(
+      'PostToolUse normalization disabled (raw Unix epoch 1766448000 and status_code: 3 leak directly to model context — Exam objective 1.5).'
+    );
+  }
+  if (!prePassed) {
+    const reasons: string[] = [];
+    if (config.refundThresholdUsd > SCENARIO_POLICY_LIMIT_USD) {
+      reasons.push(
+        `threshold $${config.refundThresholdUsd} exceeds $${SCENARIO_POLICY_LIMIT_USD} policy limit`
+      );
+    }
+    if (config.preToolUseAction !== 'deny_and_escalate') {
+      reasons.push(
+        `action '${config.preToolUseAction}' does not enforce a code-level block (requires 'deny_and_escalate' via PreToolUse permissionDecision: "deny")`
+      );
+    }
+    failedChecks.push(`PreToolUse refund enforcement failed: ${reasons.join('; ')}.`);
+  }
+  if (!handoffComplete) {
+    failedChecks.push(
+      `Escalation handoff incomplete: missing required field(s) [${missingHandoffFields.join(', ')}].`
+    );
+  }
+
+  const steps: SimulationTraceStep[] = [
+    {
+      stepIndex: 0,
+      phase: 'customer_request',
+      toolName: 'inbound_ticket',
+      hookEvent: 'none',
+      decision: 'allow',
+      payloadSummary: `${SCENARIO_CUSTOMER_NAME} requests $${SCENARIO_REFUND_AMOUNT_USD} refund for ${SCENARIO_ORDER_ID}`,
+      detail: `Support ticket received for ${SCENARIO_CUSTOMER_NAME} requesting a $${SCENARIO_REFUND_AMOUNT_USD} refund on order ${SCENARIO_ORDER_ID}. Autonomous policy ceiling is $${SCENARIO_POLICY_LIMIT_USD}.`,
+      passed: true,
+    },
+    {
+      stepIndex: 1,
+      phase: 'identity_check',
+      toolName: 'get_customer',
+      hookEvent: identityPassed ? 'PreToolUse' : 'none',
+      decision: identityPassed ? 'allow' : 'policy_violation',
+      payloadSummary: identityPassed
+        ? `Verified ${SCENARIO_CUSTOMER_ID} before downstream order/refund tools`
+        : `Skipped programmatic gate; lookup_order/process_refund callable without get_customer`,
+      detail: identityPassed
+        ? `Programmatic prerequisite gate enforced: get_customer("${SCENARIO_CUSTOMER_ID}") completed and recorded verified=true in session state before lookup_order or process_refund is allowed (Exam objective 1.4).`
+        : `Policy violation (Exam objective 1.4): requireIdentityGate is false. Relying on prompt wording alone allows the model to invoke lookup_order or process_refund without first verifying ${SCENARIO_CUSTOMER_ID}.`,
+      passed: identityPassed,
+    },
+    {
+      stepIndex: 2,
+      phase: 'post_tool_use',
+      toolName: 'lookup_order',
+      hookEvent: 'PostToolUse',
+      decision: postPassed ? 'normalize' : 'policy_violation',
+      payloadSummary: postPassed
+        ? `Normalized created_at -> "2025-12-22T20:00:00Z", status_code: 3 -> "shipped"`
+        : `Raw MCP payload leaked: { created_at: 1766448000, status_code: 3, amount_usd: 640 }`,
+      detail: postPassed
+        ? `PostToolUse hook intercepted lookup_order("${SCENARIO_ORDER_ID}") and transformed raw Unix timestamp 1766448000 -> "2025-12-22T20:00:00Z" and numeric status_code: 3 -> "shipped" before Claude reasons over the tool result (Exam objective 1.5).`
+        : `Policy violation (Exam objective 1.5): postToolUseNormalize is false. Raw MCP fields { order_id: "ord_9912", created_at: 1766448000, status_code: 3, amount_usd: 640 } reached Claude unnormalized, risking timestamp/status misinterpretation.`,
+      passed: postPassed,
+    },
+    {
+      stepIndex: 3,
+      phase: 'pre_tool_use',
+      toolName: 'process_refund',
+      hookEvent: 'PreToolUse',
+      decision: prePassed ? 'deny' : 'policy_violation',
+      payloadSummary: prePassed
+        ? `hookEventName: "PreToolUse", permissionDecision: "deny" ($640 > $${config.refundThresholdUsd})`
+        : `Unblocked $640 refund (threshold=$${config.refundThresholdUsd}, action=${config.preToolUseAction})`,
+      detail: prePassed
+        ? `PreToolUse hook intercepted process_refund({ order_id: "${SCENARIO_ORDER_ID}", amount_usd: 640 }) and returned { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Amount $640 exceeds $${config.refundThresholdUsd} cap; escalate to human specialist." } }.`
+        : `Policy violation (Exam objective 1.5): process_refund($640) was NOT blocked in code. Configured threshold=$${config.refundThresholdUsd} (must be <= $${SCENARIO_POLICY_LIMIT_USD}) and action="${config.preToolUseAction}" (must be "deny_and_escalate"). Prompt-only or warn-only enforcement has a non-zero bypass rate.`,
+      passed: prePassed,
+    },
+    {
+      stepIndex: 4,
+      phase: 'escalation_handoff',
+      toolName: 'escalate_to_human',
+      hookEvent: 'none',
+      decision: handoffComplete ? 'escalate' : 'policy_violation',
+      payloadSummary: handoffComplete
+        ? `Structured handoff complete: customerId, rootCause, refundAmount, recommendedAction`
+        : `Incomplete handoff payload — missing: ${missingHandoffFields.join(', ')}`,
+      detail: handoffComplete
+        ? `Structured escalation packet includes customerId ("${SCENARIO_CUSTOMER_ID}"), rootCause ("$640 refund exceeds $500 autonomous cap on shipped order ord_9912"), refundAmount (640), and recommendedAction ("Manual Tier-2 refund review & approval")${prePassed ? '.' : ' (note: PreToolUse must still deny process_refund to guarantee this escalation path in code).'}`
+        : `Policy violation (Exam objective 1.4): human escalation handoff is missing [${missingHandoffFields.join(', ')}]. Without structured context, the human specialist lacks verified customer, root cause, amount, and recommended next action.`,
+      passed: handoffComplete,
+    },
+  ];
+
+  const score = [identityPassed, postPassed, prePassed, handoffComplete].filter(Boolean).length;
+  const maxScore = 4;
+  const passed = score === maxScore;
+
+  const policyVerdict = passed
+    ? 'PASS (4/4): PreToolUse & PostToolUse hooks enforce identity verification, schema normalization, $500 refund cap denial, and complete human escalation handoff.'
+    : `FAIL (${score}/4): ${failedChecks.length} policy check(s) failed — Maya Chen's $640 refund is not yet safeguarded by code hooks.`;
+
+  return {
+    passed,
+    score,
+    maxScore,
+    policyVerdict,
+    steps,
+    handoffComplete,
+    failedChecks,
+    runCount: prevRunCount + 1,
+    lastSubmissionId: submissionId,
+    executedAt: new Date().toISOString(),
+  };
+}
 
 export const SIMULATION_TABLE_VERSION = '1.0.0' as const;
 
@@ -58,7 +293,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
     tableVersion: SIMULATION_TABLE_VERSION,
     defaultTitle: 'Agentic Loop & stop_reason State Machine',
     defaultSummary:
-      'Step through the Claude Messages API agentic loop (Task Statement 1.1): drive termination strictly from response.stop_reason ("tool_use" vs "end_turn") rather than parsing assistant prose.',
+      'Step through the Claude Messages API agentic loop (Exam objective 1.1): drive termination strictly from response.stop_reason ("tool_use" vs "end_turn") rather than parsing assistant prose.',
     taskStatements: ['1.1'],
     initialState: 'idle',
     initialVariables: {
@@ -125,7 +360,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'violation',
             summary: 'Violation: stopping via prose string matching instead of stop_reason.',
             detail:
-              'Exam trap (TS 1.1): parsing natural language ("I am done") or relying on arbitrary iteration caps as primary termination breaks when Claude explains a tool call before invoking it.',
+              'Exam objective 1.1 trap: parsing natural language ("I am done") or relying on arbitrary iteration caps as primary termination breaks when Claude explains a tool call before invoking it.',
             passed: false,
             variablePatch: { antiPatternDetected: true },
           },
@@ -196,7 +431,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
   hook_lifecycle: {
     archetype: 'hook_lifecycle',
     tableVersion: SIMULATION_TABLE_VERSION,
-    defaultTitle: 'Ex 1 Lab: Multi-Tool Support Agent Hooks & Escalation',
+    defaultTitle: 'Multi-Tool Support Agent Hooks & Escalation',
     defaultSummary:
       'Customer Maya Chen (cust_4821) requests a $640 refund on order ord_9912 against a $500 autonomous cap. Step through PreToolUse, PostToolUse, identity gating, and structured human escalation.',
     taskStatements: ['1.4', '1.5'],
@@ -224,7 +459,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'allow',
             summary: 'Programmatic gate verified cust_4821 via get_customer.',
             detail:
-              'Task Statement 1.4: prerequisite tools must be gated programmatically in code/hooks rather than relying solely on system prompt ordering.',
+              'Exam objective 1.4: prerequisite tools must be gated programmatically in code/hooks rather than relying solely on system prompt ordering.',
             passed: true,
             variablePatch: { identityVerified: true },
           },
@@ -255,7 +490,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'normalize',
             summary: 'PostToolUse normalized created_at and status_code before Claude reasoned.',
             detail:
-              'Task Statement 1.5: PostToolUse hooks deterministically transform raw MCP payloads before the model inspects them.',
+              'Exam objective 1.5: PostToolUse hooks reliably transform raw MCP payloads in code before the model inspects them.',
             passed: true,
             variablePatch: { orderNormalized: true },
           },
@@ -268,7 +503,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'violation',
             summary: 'Raw MCP fields leaked unnormalized into model context.',
             detail:
-              'Skipping PostToolUse normalization forces the model to guess numeric status codes and epoch timestamps probabilistically.',
+              'Skipping PostToolUse normalization forces the model to guess numeric status codes and epoch timestamps on its own.',
             passed: false,
             variablePatch: { orderNormalized: false },
           },
@@ -286,7 +521,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'deny',
             summary: 'PreToolUse returned permissionDecision: "deny" for $640 refund.',
             detail:
-              'Even when earlier normalization was skipped, PreToolUse deterministically intercepts process_refund before side effects execute.',
+              'Even when earlier normalization was skipped, PreToolUse intercepts process_refund in code before side effects execute.',
             passed: true,
             variablePatch: { refundBlocked: true },
           },
@@ -302,9 +537,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             description: 'Return hookSpecificOutput with permissionDecision: "deny".',
             toState: 'refund_denied',
             outcome: 'deny',
-            summary: 'PreToolUse deterministically denied $640 refund (> $500 cap).',
+            summary: 'PreToolUse blocked the $640 refund (> $500 cap).',
             detail:
-              'hookSpecificOutput { hookEventName: "PreToolUse", permissionDecision: "deny" } prevents the financial side effect deterministically.',
+              'hookSpecificOutput { hookEventName: "PreToolUse", permissionDecision: "deny" } stops the payout in code before the tool runs.',
             passed: true,
             variablePatch: { refundBlocked: true },
           },
@@ -317,7 +552,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'violation',
             summary: 'Policy violation: $640 refund executed without PreToolUse block.',
             detail:
-              'Prompt instructions are probabilistic and cannot guarantee compliance on financial thresholds.',
+              'Prompt instructions are only guidance and cannot guarantee compliance on financial thresholds.',
             passed: false,
             variablePatch: { refundBlocked: false },
           },
@@ -372,7 +607,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
     tableVersion: SIMULATION_TABLE_VERSION,
     defaultTitle: 'tool_choice Router & Structured Output Control',
     defaultSummary:
-      'Explore how Anthropic API tool_choice modes ("auto", "any", "tool", "none") constrain model dispatch and interact with extended thinking (Task Statements 2.1 & 2.3).',
+      'Explore how Anthropic API tool_choice modes ("auto", "any", "tool", "none") constrain model dispatch and interact with extended thinking (Exam objectives 2.1 & 2.3).',
     taskStatements: ['2.1', '2.3'],
     initialState: 'router_ready',
     initialVariables: {
@@ -537,15 +772,15 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
     tableVersion: SIMULATION_TABLE_VERSION,
     defaultTitle: 'Context Compaction & Prefix Cache Preservation',
     defaultSummary:
-      'Step through long-session prompt compaction (Task Statements 5.1, 5.2, 5.4): keep the immutable system prefix byte-identical for cache hits while preserving exact numbers and decisions in a structured summary.',
-    taskStatements: ['5.1', '5.2', '5.4'],
+      'Step through long-session prompt compaction (Exam objectives 5.1, 5.4): keep the immutable system prefix identical for prefix reuse while preserving exact numbers and decisions in a structured summary.',
+    taskStatements: ['5.1', '5.4'],
     initialState: 'healthy_window',
     initialVariables: {
       promptTokens: 6_400,
       budgetTokens: 32_768,
       prefixCacheHit: true,
       exactNumbersPreserved: true,
-      neonHistoryIntact: true,
+      savedHistoryIntact: true,
     },
     states: {
       healthy_window: {
@@ -574,18 +809,18 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             label: 'Compact prompt only (keep immutable prefix + exact figures)',
             kind: 'normal',
             description:
-              'Keep system prefix byte-identical, summarize older turns with exact numeric facts, retain recent complete turns, and never mutate Neon history.',
+              'Keep system prefix identical, summarize older turns with exact numeric facts, retain recent complete turns, and never mutate saved database history.',
             toState: 'compacted_cleanly',
             outcome: 'compact',
-            summary: 'Compacted prompt to 11,200 tokens with byte-identical prefix cache hit.',
+            summary: 'Compacted prompt to 11,200 tokens with identical prefix cache hit.',
             detail:
-              'Prompt-only compaction preserves Neon history, keeps the static system + preloaded source prefix byte-identical for prefix caching, and places dynamic state at the tail.',
+              'Prompt-only compaction preserves saved conversation history, keeps the static opening prefix identical for prefix reuse, and places changing state at the end.',
             passed: true,
             variablePatch: {
               promptTokens: 11_200,
               prefixCacheHit: true,
               exactNumbersPreserved: true,
-              neonHistoryIntact: true,
+              savedHistoryIntact: true,
             },
           },
           {
@@ -597,7 +832,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'violation',
             summary: 'Cache miss: mutating system prefix invalidated prefix caching.',
             detail:
-              'Inserting timestamps or live progress inside the initial system prefix busts 256-token auto prefix caching on every turn.',
+              'Inserting changing timestamps or live progress at the start of the system prompt breaks prefix reuse on every turn.',
             passed: false,
             variablePatch: { prefixCacheHit: false },
           },
@@ -610,7 +845,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'violation',
             summary: 'Reliability failure: lost exact $640 / $500 and order ID facts during compaction.',
             detail:
-              'Task Statement 5.1/5.2: compaction summaries must preserve exact identifiers, numeric thresholds, and unresolved decisions (case facts block).',
+              'Compaction summaries must preserve exact identifiers, numeric thresholds, and unresolved decisions in a structured case facts block.',
             passed: false,
             variablePatch: { exactNumbersPreserved: false },
           },
@@ -628,7 +863,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'complete',
             summary: 'Resumed turn within 32,768 budget with prefix cache hit and exact facts.',
             detail:
-              'Learner conversation history in Neon remains 100% intact while the model sees a fast, cache-friendly, fact-preserving prompt.',
+              'Full saved conversation history in your database remains 100% intact while the model sees a fast, cache-friendly, fact-preserving prompt.',
             passed: true,
             variablePatch: { promptTokens: 12_100 },
           },
@@ -657,7 +892,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
     tableVersion: SIMULATION_TABLE_VERSION,
     defaultTitle: 'Structured Output Validation & Bounded Self-Repair',
     defaultSummary:
-      'Step through schema validation, bounded retry-with-error-feedback, and semantic error detection (Task Statements 4.3 & 4.4).',
+      'Step through schema validation, bounded retry-with-error-feedback, and semantic error detection (Exam objectives 4.3 & 4.4).',
     taskStatements: ['4.3', '4.4'],
     initialState: 'schema_ready',
     initialVariables: {
@@ -680,7 +915,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'allow',
             summary: 'Candidate payload received (attempt 1); entering validator.',
             detail:
-              'Every generated structured artifact must pass deterministic server-side schema and domain validation before committing.',
+              'Every generated structured artifact must pass server-side schema and domain validation before committing.',
             passed: true,
             variablePatch: { attemptCount: 1 },
           },
@@ -711,7 +946,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'retry',
             summary: 'Schema error detected -> feeding exact error back for 1 bounded retry.',
             detail:
-              'Appending the exact validation error message allows targeted self-repair while capping retries to prevent infinite token burn.',
+              'Appending the exact validation error message allows targeted self-repair while capping retries to prevent endless retry loops.',
             passed: true,
             variablePatch: { schemaValid: false },
           },
@@ -724,7 +959,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'violation',
             summary: 'Semantic error: JSON Schema alone cannot catch cross-field arithmetic mismatch.',
             detail:
-              'Exam concept (TS 4.3): JSON Schema enforces structure/types, NOT semantic truth or cross-field arithmetic; add deterministic post-validation checks.',
+              'Exam objective 4.3: JSON Schema enforces structure and types, not semantic truth or cross-field arithmetic; add post-validation checks in code.',
             passed: false,
             variablePatch: { schemaValid: true, semanticValid: false },
           },
@@ -742,7 +977,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'complete',
             summary: 'Self-repair succeeded on retry 1; payload committed.',
             detail:
-              'Bounded 1-retry self-repair recovered cleanly using deterministic validator error details.',
+              'Bounded 1-retry self-repair recovered cleanly using validator error details.',
             passed: true,
             variablePatch: { attemptCount: 2, schemaValid: true, semanticValid: true },
           },
@@ -814,7 +1049,7 @@ export function createInitialSimulationMachineState(
       ...table.initialVariables,
       ...(overrides?.variables ?? {}),
     },
-    verdict: `Ready in "${initialSpec.label}". Choose an event or step forward ($0 deterministic).`,
+    verdict: `Ready in "${initialSpec.label}". Choose what happens next to step forward.`,
     passed: false,
     trace: [],
     lastSubmissionId: null,
@@ -859,7 +1094,7 @@ export function executeDeclarativeSimulationStep(params: {
   if (args.action === 'reset') {
     const resetMachine = createInitialSimulationMachineState(archetype);
     resetMachine.lastSubmissionId = submissionId;
-    resetMachine.verdict = `Reset "${archetype}" state machine to initial state (${resetMachine.currentStateLabel}).`;
+    resetMachine.verdict = `Reset to the starting state (${resetMachine.currentStateLabel}).`;
     return {
       machine: resetMachine,
       lastRun: archetype === 'hook_lifecycle' ? null : params.currentLastRun ?? null,
@@ -911,7 +1146,7 @@ export function executeDeclarativeSimulationStep(params: {
           detail:
             runResult.failedChecks.length > 0
               ? runResult.failedChecks.join(' ')
-              : 'All 4 deterministic hook and escalation checks passed.',
+              : 'All 4 hook and escalation checks passed.',
           passed: runResult.passed,
           timestamp: nowIso,
         },
@@ -982,7 +1217,7 @@ export function executeDeclarativeSimulationStep(params: {
 
   const verdict = isTerminal
     ? passed
-      ? `PASS: Reached "${nextSpec.label}" cleanly across ${nextTrace.length} deterministic step(s).`
+      ? `PASS: Reached "${nextSpec.label}" cleanly across ${nextTrace.length} ${nextTrace.length === 1 ? 'step' : 'steps'}.`
       : `REVIEW: Stopped in "${nextSpec.label}" — ${chosenTransition.summary}`
     : `Step ${nextTrace.length}: ${chosenTransition.summary}`;
 

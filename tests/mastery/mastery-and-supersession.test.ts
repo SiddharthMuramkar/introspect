@@ -758,7 +758,7 @@ describe('Ticket #33 — Mastery Engine Bands, Non-Topic-Test Isolation, slot_id
     const topic21 = (await topic21Res.json()) as TopicDetailDTO;
     expect(topic21.mastery).toMatchObject({
       band: 'needs_review',
-      bandLabel: 'Needs Review',
+      bandLabel: 'Needs review',
       accuracyPct: 50,
       coveredSlots: 6,
       requiredSlots: 6,

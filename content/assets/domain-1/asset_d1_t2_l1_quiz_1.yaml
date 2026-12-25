@@ -1,0 +1,48 @@
+asset_id: asset_d1_t2_l1_quiz_1
+lesson_id: topic-1-2-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Fixing Peer-to-Peer Agent Loops"
+check_id: chk_d1_t2_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_hub_and_spoke
+task_statement_ids:
+  - "1.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >
+  Check that the learner replaces lateral peer-to-peer subagent calls with a single central
+  coordinator that owns delegation, error tracking, and final synthesis.
+prompt_markdown: >-
+  In a trip-planning app, the flight, hotel, and budget specialists keep calling each other directly whenever prices shift, causing endless back-and-forth loops. What structural fix solves this?
+options:
+  - option_id: opt_v4k9m2p7
+    label: "Add a fourth specialist so all four agents can vote on every price change"
+  - option_id: opt_w6n3r8z5
+    label: "Let specialists keep calling each other, but tell them in prompts to stop quickly"
+  - option_id: opt_x8q2f7b4
+    label: "Route every assignment and result through one central coordinator so specialists never call each other"
+  - option_id: opt_z3h6d9t2
+    label: "Give every specialist full access to all flight, hotel, and payment tools at once"
+server_only:
+  correct_option_ids:
+    - opt_x8q2f7b4
+  per_option_rationales:
+    opt_v4k9m2p7: "Adding another lateral peer increases cross-calls instead of fixing unmanaged peer-to-peer routing."
+    opt_w6n3r8z5: "Prompt advice alone still leaves an unmanaged peer web where specialists can trigger circular calls and split ownership."
+    opt_x8q2f7b4: "A hub-and-spoke coordinator controls every delegation and combines all outputs in one place, preventing circular lateral calls and keeping errors easy to trace."
+    opt_z3h6d9t2: "Handing every tool to every specialist blurs role boundaries and increases tool-selection mistakes."
+  explanation_summary: >
+    Route all task delegation and return summaries through one central coordinator (hub-and-spoke)
+    so specialists never call one another directly in circular loops.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

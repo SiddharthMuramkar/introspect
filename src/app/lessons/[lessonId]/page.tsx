@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 import { ProductionLessonWorkspace } from '@/components/lesson/ProductionLessonWorkspace';
@@ -15,8 +16,9 @@ export default async function LessonPage(props: {
 }) {
   const { lessonId } = await props.params;
   const learner = await getCurrentLearner();
+  const isGuest = !learner && isGuestAllowedLessonId(lessonId);
 
-  if (!learner) {
+  if (!learner && !isGuest) {
     const returnTo = `/lessons/${encodeURIComponent(lessonId)}`;
     redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
   }
@@ -34,7 +36,8 @@ export default async function LessonPage(props: {
   return (
     <ProductionLessonWorkspace
       lessonId={lessonId}
-      learnerEmail={learner.email}
+      learnerEmail={learner?.email ?? null}
+      isGuest={isGuest}
       stillWorkingDelayMs={stillWorkingDelayMs}
     />
   );

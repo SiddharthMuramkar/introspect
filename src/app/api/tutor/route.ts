@@ -8,17 +8,18 @@ import {
 } from '@/lib/a2ui/surface-store';
 import {
   LITHOSAI_MODEL_ID,
-  LITHOSAI_REASONING_EFFORT,
   LITHOSAI_TOOL_CHOICE,
   createTutorTurnRuntimeContext,
   getVerifiedTutorAttemptUsage,
+  resolveTutorReasoningEffort,
   runWithTutorTurnContext,
+  type TutorTurnKind,
   type TutorTurnRuntimeContext,
 } from '@/lib/ai/lithosai';
-import { runTutorTurn } from '@/lib/ai/tutor-agent';
 import { runProductionTutorTurn } from '@/lib/ai/tutor-turn-engine';
+import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
-import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { getActiveReleasePair } from '@/lib/content/projections';
 import type { DataTurnStatusPayload, TutorRequestBody } from '@/lib/contracts';
 import {
@@ -26,12 +27,6 @@ import {
   buildAssessmentLockErrorPayload,
 } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
-import {
-  acquireTurnLock,
-  findSubmission,
-  getSessionForUser,
-  releaseTurnLockOnly,
-} from '@/lib/db/store';
 import {
   admitTutorTurn,
   finalizeTutorTurnFenced,
@@ -90,14 +85,16 @@ const SurfaceProjectionSchema = z.object({
 });
 
 /**
- * Zod strips unknown properties (including any legacy reasoningEffort/modelVariant keys)
- * so Tutor inference remains permanently locked to LithosAI Base 1214 / max / auto (ADR-0006).
+ * Zod strips unknown properties (including any client reasoningEffort/reasoning_effort/
+ * thinking/modelVariant keys) so Tutor inference remains governed strictly by the
+ * server-side turn-kind reasoning policy table (ADR-0007).
  */
 const TutorRequestSchema = z.object({
   sessionId: z.string().min(1).max(120),
   messages: z.array(z.any()).default([]),
   logicalTurnId: z.string().min(1).max(120).optional(),
   retry: z.boolean().optional(),
+  showAnotherWay: z.boolean().optional(),
   submissionId: z.string().min(1).max(120).optional(),
   widgetEvent: WidgetActionEventSchema.optional(),
   surfaceProjections: z.array(SurfaceProjectionSchema).optional(),
@@ -128,11 +125,16 @@ function buildDegradationJsonResponse(
 
 function isPreOutputControlChunk(chunk: UIMessageChunk): boolean {
   const type = (chunk as { type?: string }).type ?? '';
-  return type === 'start' || type === 'start-step';
+  return type === 'start' || type === 'start-step' || type === 'finish-step';
 }
 
 function isErrorChunk(chunk: UIMessageChunk): boolean {
   return (chunk as { type?: string }).type === 'error';
+}
+
+function isFirstVisibleWordChunk(chunk: UIMessageChunk): boolean {
+  if (chunk.type !== 'text-delta') return false;
+  return typeof chunk.delta === 'string' && /\S/.test(chunk.delta);
 }
 
 function extractTurnStatusChunk(chunk: UIMessageChunk): DataTurnStatusPayload | null {
@@ -175,9 +177,9 @@ export async function POST(request: Request) {
     );
   }
 
-  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  let learner: Awaited<ReturnType<typeof resolveLearnerOrGuest>>;
   try {
-    learner = await resolveAuthenticatedLearner(request);
+    learner = await resolveLearnerOrGuest(request);
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
@@ -314,9 +316,24 @@ export async function POST(request: Request) {
   }
   const prodSession = prodSessionResult.value;
 
+  if (
+    learner.isGuest &&
+    (!prodSession ||
+      prodSession.sessionKind !== 'lesson' ||
+      !isGuestAllowedLessonId(prodSession.lessonId))
+  ) {
+    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+  }
+
   if (prodSession) {
     const mode: TutorQuotaMode =
       prodSession.sessionKind === 'debrief' ? 'debrief' : 'lesson';
+    const turnKind: TutorTurnKind =
+      prodSession.sessionKind === 'debrief'
+        ? 'debrief'
+        : body.showAnotherWay
+          ? 'show_another_way'
+          : 'lesson_chat';
 
     if (activePairResult.status === 'rejected') {
       const err = activePairResult.reason;
@@ -397,6 +414,7 @@ export async function POST(request: Request) {
         logicalTurnId,
         resolvedNamespace,
         submissionId: body.submissionId ?? null,
+        allowIncompleteRetry: Boolean(body.retry),
       });
     } catch (err) {
       if (isNeonOutageError(err)) {
@@ -439,6 +457,29 @@ export async function POST(request: Request) {
           { status: 200 }
         );
       }
+      if (admission.reason === 'LOGICAL_TURN_ALREADY_USED') {
+        await safeRecordTelemetry({
+          requestId,
+          traceId,
+          learnerId: learner.learnerId,
+          mode,
+          provider: 'introspect_limits',
+          providerStatus: 'locked',
+          httpStatus: 409,
+          latencyMs: Math.round(performance.now() - requestStartMs),
+          redactedErrorClass: 'logical_turn_already_used',
+          retryCount: 0,
+          lockOutcome: 'logical_turn_already_used',
+        });
+        return NextResponse.json(
+          {
+            error: 'This logical turn ID has already been used and cannot be reused.',
+            code: 'LOGICAL_TURN_ALREADY_USED',
+            existingTurnId: admission.existingTurn.id,
+          },
+          { status: 409 }
+        );
+      }
       await safeRecordTelemetry({
         requestId,
         traceId,
@@ -474,6 +515,7 @@ export async function POST(request: Request) {
         turnId: turn.id,
         logicalTurnId: turn.logicalTurnId,
         attemptNumber: 1,
+        isRetryAttempt: false,
         pool,
       });
 
@@ -578,6 +620,7 @@ export async function POST(request: Request) {
           turnId: turn.id,
           logicalTurnId: turn.logicalTurnId,
           attemptNumber: retryInfo.attemptNumber,
+          isRetryAttempt: true,
           releasePreviousReservationId: activeReservationId,
           previousReservationOutcome: prevOutcome,
           pool,
@@ -592,6 +635,13 @@ export async function POST(request: Request) {
 
     let settledAndLogged = false;
     let observedTurnStatus: DataTurnStatusPayload | null = null;
+    let firstVisibleWordPerfMs: number | null = null;
+
+    const observeVisibleWord = (chunk: UIMessageChunk) => {
+      if (firstVisibleWordPerfMs === null && isFirstVisibleWordChunk(chunk)) {
+        firstVisibleWordPerfMs = performance.now();
+      }
+    };
 
     const settleAndLogOnce = async (finalState: {
       providerStatus: string;
@@ -646,6 +696,14 @@ export async function POST(request: Request) {
         }
       }
 
+      const latencyMs = Math.max(0, Math.round(performance.now() - requestStartMs));
+      const ttftMs =
+        firstVisibleWordPerfMs !== null
+          ? Math.min(latencyMs, Math.max(0, Math.round(firstVisibleWordPerfMs - requestStartMs)))
+          : observedTurnStatus?.ttftMs !== undefined && observedTurnStatus.ttftMs !== null
+            ? Math.min(latencyMs, Math.max(0, Math.round(observedTurnStatus.ttftMs)))
+            : null;
+
       await safeRecordTelemetry({
         requestId,
         traceId: turnCtx.lastTraceresponse || traceId,
@@ -654,7 +712,8 @@ export async function POST(request: Request) {
         provider: 'lithosai',
         providerStatus: finalState.providerStatus,
         httpStatus: finalState.httpStatus ?? turnCtx.lastHttpStatus,
-        latencyMs: Math.round(performance.now() - requestStartMs),
+        ttftMs,
+        latencyMs,
         inputTokens,
         completionTokens,
         cachedTokens,
@@ -678,6 +737,7 @@ export async function POST(request: Request) {
           sessionId: prodSession.id,
           learnerId: learner.learnerId,
           turn,
+          turnKind,
           requestBody: body,
           abortSignal: request.signal,
           requestStartMs,
@@ -698,6 +758,7 @@ export async function POST(request: Request) {
           streamDone = true;
           break;
         }
+        observeVisibleWord(value);
         const statusChunk = extractTurnStatusChunk(value);
         if (statusChunk) {
           observedTurnStatus = statusChunk;
@@ -820,6 +881,7 @@ export async function POST(request: Request) {
               controller.close();
               return;
             }
+            observeVisibleWord(value);
             const statusChunk = extractTurnStatusChunk(value);
             if (statusChunk) {
               observedTurnStatus = statusChunk;
@@ -858,6 +920,10 @@ export async function POST(request: Request) {
         Math.round(serverOverheadEndMs - requestStartMs)
       );
 
+      const resolvedEffortHeader = resolveTutorReasoningEffort(
+        turnCtx.effectiveTurnKind ?? turnKind
+      );
+
       return createUIMessageStreamResponse({
         stream: wrappedStream,
         headers: {
@@ -866,7 +932,7 @@ export async function POST(request: Request) {
           'X-Introspect-Logical-Turn-Id': turn.logicalTurnId,
           'X-Introspect-Turn-Generation': String(turn.generation),
           'X-Introspect-Model': LITHOSAI_MODEL_ID,
-          'X-Introspect-Reasoning-Effort': LITHOSAI_REASONING_EFFORT,
+          'X-Introspect-Reasoning-Effort': resolvedEffortHeader,
           'X-Introspect-Tool-Choice': LITHOSAI_TOOL_CHOICE,
           'X-Introspect-Server-Overhead-Ms': String(serverOverheadMs),
           'X-Introspect-Region': process.env.VERCEL_REGION || 'local',
@@ -925,79 +991,5 @@ export async function POST(request: Request) {
     }
   }
 
-  // 2. Legacy prototype `lesson_workspace_sessions` fallback (test/dev adapters only)
-  if (!isTestAdaptersEnabled()) {
-    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
-  }
-
-  let legacySession: Awaited<ReturnType<typeof getSessionForUser>>;
-  try {
-    legacySession = await getSessionForUser(body.sessionId, learner.learnerId);
-  } catch (err) {
-    if (isNeonOutageError(err)) {
-      return NextResponse.json(
-        buildNeonOutagePayload({ operation: 'ownership_check' }),
-        { status: 503, headers: { 'Retry-After': '15' } }
-      );
-    }
-    throw err;
-  }
-
-  if (!legacySession) {
-    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
-  }
-
-  if (body.submissionId) {
-    const existingSub = await findSubmission(body.sessionId, body.submissionId);
-    if (existingSub) {
-      return NextResponse.json(
-        {
-          ok: true,
-          idempotentReplay: true,
-          submissionId: body.submissionId,
-          result: JSON.parse(existingSub.responseJson),
-        },
-        { status: 200 }
-      );
-    }
-  }
-
-  const turnId = `turn_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
-  const locked = await acquireTurnLock(body.sessionId, learner.learnerId, turnId);
-  if (!locked) {
-    return NextResponse.json(
-      {
-        error: 'A tutor turn is already in progress for this session.',
-        code: 'TURN_LOCK_CONFLICT',
-      },
-      { status: 409 }
-    );
-  }
-
-  try {
-    const stream = await runTutorTurn({
-      sessionId: body.sessionId,
-      learnerId: learner.learnerId,
-      turnId,
-      requestBody: body,
-      abortSignal: request.signal,
-      requestStartMs,
-    });
-
-    return createUIMessageStreamResponse({
-      stream,
-      headers: {
-        'X-Introspect-Request-Id': requestId,
-        'X-Introspect-Turn-Id': turnId,
-        'X-Introspect-Region': process.env.VERCEL_REGION || 'local',
-      },
-    });
-  } catch (err) {
-    console.error('[api/tutor] setup error:', normalizeRedactedErrorClass(err));
-    await releaseTurnLockOnly(body.sessionId, turnId).catch(() => {});
-    return NextResponse.json(
-      { error: 'Failed to start tutor turn' },
-      { status: 500 }
-    );
-  }
+  return NextResponse.json({ error: 'Session not found' }, { status: 404 });
 }

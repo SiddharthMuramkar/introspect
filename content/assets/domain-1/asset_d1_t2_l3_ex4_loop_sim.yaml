@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l3_ex4_loop_sim
 lesson_id: topic-1-2-lesson-3
 widget_kind: simulation_lab
-title: "Ex 4 Lab: Coordinator Dispatch & Recovery Loop Simulator"
+title: "Coordinator Dispatch & Recovery Loop Simulator"
 archetype: agentic_loop
 task_statement_ids:
   - "1.2"

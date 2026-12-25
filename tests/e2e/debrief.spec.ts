@@ -121,10 +121,22 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
             },
           ],
           replies: [
-            // Lesson turn: opens ArchitectureDiagram Stage widget
+            // Lesson turn: typed diagram request triggers show_another_way -> opens ArchitectureDiagram
             {
               matchUserText: 'Open the hook lifecycle architecture diagram',
               steps: [
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_lesson_saw_1',
+                      name: 'show_another_way',
+                      args: {
+                        preferredWidgetKind: 'architecture_diagram',
+                        learnerGoal: 'Open the hook lifecycle architecture diagram widget.',
+                      },
+                    },
+                  ],
+                },
                 {
                   toolCalls: [
                     {
@@ -204,18 +216,23 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     await page.getByTestId('topic-lesson-link-topic-1-3-lesson-3').click();
     await expect(page).toHaveURL(/\/lessons\/topic-1-3-lesson-3$/);
 
+    if (isMobile) {
+      await page.getByTestId('open-tutor-sheet-button').click();
+      await expect(page.getByTestId('tutor-sheet')).toBeVisible();
+    }
     await page
       .locator('#lesson-tutor-composer')
       .fill('Open the hook lifecycle architecture diagram widget.');
     await page.getByTestId('tutor-send-button').click();
-    await expect(page.getByTestId('message-assistant')).toContainText(
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
       'Opened the PreToolUse enforcement diagram',
       { timeout: 15_000 }
     );
     if (isMobile) {
-      await page.getByTestId('mobile-tab-stage').click();
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
     }
-    await expect(page.getByTestId('stage-tab-stage_e2e_lesson_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_e2e_lesson_arch')).toBeVisible();
 
     // 3. Topic 1.3 -> Unassisted Topic Test (2 right, 2 wrong w/ Q3 flagged, 2 blank -> 33.3% Needs Review)
     await page.goto('/topics/topic-1-3/tests/tt-1-3-end');
@@ -261,7 +278,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     await assertCleanChromeAndNoOverflow(page);
     await expect(page.locator('.btn-primary')).toHaveCount(1);
     await expect(page.getByTestId('results-open-debrief-cta')).toContainText(
-      'Open Debrief with Tutor'
+      'Go over your mistakes'
     );
 
     await page.getByTestId('ask-tutor-debrief-2').click();
@@ -296,11 +313,23 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     }
     const summaryWidget = page.getByTestId('debrief-summary-widget');
     await expect(summaryWidget).toBeVisible();
+    await expect(page.getByTestId('debrief-summary-results-link')).toHaveText('Back to results');
+    // Verify DebriefSummary fits 700px column & 390px viewport with zero horizontal scroll
+    const summaryOverflow = await summaryWidget.evaluate((el) => {
+      const prevMax = (el as HTMLElement).style.maxWidth;
+      if (window.innerWidth >= 1024) {
+        (el as HTMLElement).style.maxWidth = '700px';
+      }
+      const diff = el.scrollWidth - el.clientWidth;
+      (el as HTMLElement).style.maxWidth = prevMax;
+      return diff;
+    });
+    expect(summaryOverflow).toBeLessThanOrEqual(1);
     await expect(page.getByTestId('debrief-summary-server-built')).toContainText(
-      'Server-built Debrief Summary'
+      'Go over your mistakes'
     );
     await expect(page.getByTestId('debrief-ungraded-drills-note')).toContainText(
-      'Ungraded Drills — excluded from Mastery'
+      'Extra practice — does not change your progress'
     );
     await expect(page.getByTestId('debrief-summary-accuracy')).toHaveText('33.3%');
     await expect(page.getByTestId('debrief-summary-correct-count')).toHaveText('2 / 6 correct');
@@ -335,7 +364,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     const ccCard = page.getByTestId('concept-check-card');
     await expect(ccCard).toBeVisible();
     await expect(page.getByTestId('concept-check-ungraded-badge')).toContainText(
-      'Excluded from Mastery'
+      "Doesn't count towards your score"
     );
     // Secret rationale must NOT be present before submit
     await expect(ccCard).not.toContainText('intercepts the tool call before execution');
@@ -346,7 +375,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
       timeout: 10_000,
     });
     await expect(page.getByTestId('concept-check-feedback')).toContainText(
-      'Practice check only — excluded from Mastery.'
+      "Practice only — doesn't count towards your score."
     );
 
     // 7. Click recommended Lesson link inside DebriefSummary -> navigates cleanly while preserving Debrief!
@@ -358,9 +387,12 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
 
     // 8. Return to $0 Results -> verify CTA says "Resume Debrief" & resumes EXACT SAME Debrief!
     await page.goto(`/attempts/${attemptId}/results`);
-    await expect(page.getByTestId('results-open-debrief-cta')).toContainText('Resume Debrief', {
-      timeout: 10_000,
-    });
+    await expect(page.getByTestId('results-open-debrief-cta')).toContainText(
+      'Continue going over mistakes',
+      {
+        timeout: 10_000,
+      }
+    );
     await page.getByTestId('results-open-debrief-cta').click();
     await expect(page).toHaveURL(new RegExp(`/attempts/${attemptId}/debrief$`));
 
@@ -382,7 +414,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
       'needs_review'
     );
     await expect(page.getByTestId('topic-mastery-topic-1-3')).toContainText(
-      'Needs Review · 33.3%'
+      'Needs review · 33.3%'
     );
   });
 });

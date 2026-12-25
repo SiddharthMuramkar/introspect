@@ -1,0 +1,49 @@
+asset_id: asset_d2_t2_l1_quiz_2
+lesson_id: topic-2-2-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Returning Valid Zero-Match Results"
+check_id: chk_d2_t2_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_empty_results_vs_failures
+task_statement_ids:
+  - "2.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Verify the learner returns isError: false with an explicit empty collection when a database
+  query succeeds and finds zero matching records.
+prompt_markdown: >-
+  Your `search_open_tickets` MCP tool runs cleanly against the database in 40ms and confirms
+  customer `C-904` has zero open tickets. What should the tool return?
+options:
+  - option_id: opt_fnknfx7j
+    label: "`isError: false` with an explicit empty result such as `{ \"tickets\": [], \"totalCount\": 0 }`"
+  - option_id: opt_dv3xb39s
+    label: "`isError: true` with error content `errorCategory: \"transient\"` and message `\"No tickets found\"`"
+  - option_id: opt_4dw9vw8d
+    label: "`isError: true` with error content `errorCategory: \"validation\"` because zero matches means a bad ID"
+  - option_id: opt_f2jrmv5j
+    label: "A JSON-RPC protocol error explaining that the ticket list is empty"
+server_only:
+  correct_option_ids:
+    - opt_fnknfx7j
+  per_option_rationales:
+    opt_fnknfx7j: "A clean query that finds zero matching records is normal data, not a failure; returning `isError: false` with an explicit empty list avoids false retries."
+    opt_dv3xb39s: "Flagging a genuine empty search as a transient error triggers unnecessary retries and false outage alerts."
+    opt_4dw9vw8d: "Having zero open tickets is completely valid for a real customer ID, not a validation error."
+    opt_f2jrmv5j: "Protocol errors are reserved for invalid requests or unknown tools, not valid empty queries."
+  explanation_summary: >
+    A successful lookup with zero matches is a valid empty result: return `isError: false`
+    with an explicit empty list and reserve `isError: true` for actual failures.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

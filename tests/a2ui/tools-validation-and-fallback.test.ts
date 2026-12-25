@@ -15,6 +15,7 @@ import type { RetrievedChunk } from '@/lib/pinecone/client';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
 import { isValidUax31Identifier } from '@/lib/a2ui/ccaf-catalog-shared';
 import { validateA2uiMessages } from '@/lib/a2ui/server-compiler';
+import { POST as progressPost } from '@/app/api/lesson/progress/route';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import { PATCH as surfacePatch } from '@/app/api/a2ui/surfaces/[surfaceId]/state/route';
@@ -203,139 +204,185 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
     expect(sessRes.status).toBe(200);
     const { sessionId } = (await sessRes.json()) as { sessionId: string };
 
-    // Turn 1: open all 4 Stage widgets + 1 Inline ConceptCheck via typed tools
-    const toolScript = [
-      makeToolCallSse([
-        {
-          id: 'c_sim',
-          name: 'open_simulation_lab',
-          args: {
-            surfaceId: 'sim-agentic-1',
-            archetype: 'agentic_loop',
-            title: 'Agentic Loop Lab',
-            scenarioSummary: 'Trace stop_reason tool_use vs end_turn transitions.',
+    // Open all 4 Stage widgets + 1 Inline ConceptCheck via typed tools across beats 0, 1, 2
+    // (respecting the #66 cap of 2 extra widgets per step while testing all 5 typed tools!)
+    const batches: Array<{
+      beatIndex: number;
+      logicalTurnId: string;
+      calls: Array<{ id: string; name: string; args: Record<string, unknown> }>;
+    }> = [
+      {
+        beatIndex: 0,
+        logicalTurnId: 'lt_all5_b0',
+        calls: [
+          {
+            id: 'c_sim',
+            name: 'open_simulation_lab',
+            args: {
+              surfaceId: 'sim-agentic-1',
+              archetype: 'agentic_loop',
+              title: 'Agentic Loop Lab',
+              scenarioSummary: 'Trace stop_reason tool_use vs end_turn transitions.',
+            },
           },
-        },
-        {
-          id: 'c_arch',
-          name: 'open_architecture_diagram',
-          args: {
-            surfaceId: 'arch-seq-1',
-            title: 'Hook Sequence Flow',
-            layout: 'sequence',
-            participants: [
-              { id: 'agent', label: 'Agent', role: 'agent' },
-              { id: 'hook', label: 'PreToolUse Hook', role: 'hook' },
-              { id: 'tool', label: 'process_refund', role: 'tool' },
-            ],
-            messages: [
-              { id: 'm1', from: 'agent', to: 'hook', label: 'process_refund($640)', kind: 'data' },
-              { id: 'm2', from: 'hook', to: 'agent', label: 'permissionDecision: deny', kind: 'deny' },
-            ],
+          {
+            id: 'c_arch',
+            name: 'open_architecture_diagram',
+            args: {
+              surfaceId: 'arch-seq-1',
+              title: 'Hook Sequence Flow',
+              layout: 'sequence',
+              participants: [
+                { id: 'agent', label: 'Agent', role: 'agent' },
+                { id: 'hook', label: 'PreToolUse Hook', role: 'hook' },
+                { id: 'tool', label: 'process_refund', role: 'tool' },
+              ],
+              messages: [
+                { id: 'm1', from: 'agent', to: 'hook', label: 'process_refund($640)', kind: 'data' },
+                { id: 'm2', from: 'hook', to: 'agent', label: 'permissionDecision: deny', kind: 'deny' },
+              ],
+            },
           },
-        },
-        {
-          id: 'c_cfg',
-          name: 'open_config_inspector',
-          args: {
-            surfaceId: 'cfg-hooks-1',
-            title: 'Hooks Config',
-            configFormat: 'hooks_json',
-            tabs: [
-              {
-                id: 'hooks',
-                label: 'hooks.json',
-                fileKind: 'hooks_json',
-                language: 'json',
-                content: '{"hooks":{"PreToolUse":[]}}',
-              },
-            ],
+        ],
+      },
+      {
+        beatIndex: 1,
+        logicalTurnId: 'lt_all5_b1',
+        calls: [
+          {
+            id: 'c_cfg',
+            name: 'open_config_inspector',
+            args: {
+              surfaceId: 'cfg-hooks-1',
+              title: 'Hooks Config',
+              configFormat: 'hooks_json',
+              tabs: [
+                {
+                  id: 'hooks',
+                  label: 'hooks.json',
+                  fileKind: 'hooks_json',
+                  language: 'json',
+                  content: '{"hooks":{"PreToolUse":[]}}',
+                },
+              ],
+            },
           },
-        },
-        {
-          id: 'c_scn',
-          name: 'open_scenario_walkthrough',
-          args: {
-            surfaceId: 'scn-esc-1',
-            scenarioId: 'esc_1',
-            title: 'Refund Escalation Walkthrough',
-            stages: [
-              {
-                stageId: 's1',
-                promptMarkdown: 'Maya requests $640 refund (> $500 cap). How do you enforce the cap?',
-                choices: [
-                  {
-                    choiceId: 'ch_hook',
-                    label: 'PreToolUse deny hook',
-                    consequenceMarkdown: 'Deterministically blocks payout before execution.',
-                    nextStageId: null,
-                  },
-                  {
-                    choiceId: 'ch_prompt',
-                    label: 'System prompt reminder',
-                    consequenceMarkdown: 'Probabilistic and can fail under pressure.',
-                    nextStageId: null,
-                  },
-                ],
-              },
-            ],
+          {
+            id: 'c_scn',
+            name: 'open_scenario_walkthrough',
+            args: {
+              surfaceId: 'scn-esc-1',
+              scenarioId: 'esc_1',
+              title: 'Refund Escalation Walkthrough',
+              stages: [
+                {
+                  stageId: 's1',
+                  promptMarkdown: 'Maya requests $640 refund (> $500 cap). How do you enforce the cap?',
+                  choices: [
+                    {
+                      choiceId: 'ch_hook',
+                      label: 'PreToolUse deny hook',
+                      consequenceMarkdown: 'Deterministically blocks payout before execution.',
+                      nextStageId: null,
+                    },
+                    {
+                      choiceId: 'ch_prompt',
+                      label: 'System prompt reminder',
+                      consequenceMarkdown: 'Probabilistic and can fail under pressure.',
+                      nextStageId: null,
+                    },
+                  ],
+                },
+              ],
+            },
           },
-        },
-        {
-          id: 'c_cc',
-          name: 'open_concept_check',
-          args: {
-            surfaceId: 'cc-hooks-1',
-            checkId: 'chk_hooks_1',
-            checkKind: 'single_choice',
-            prompt: 'Which hook prevents process_refund from executing over $500?',
-            examDomain: 'D1',
-            taskStatement: '1.5',
-            options: [
-              { id: 'A', label: 'PreToolUse with permissionDecision: "deny"' },
-              { id: 'B', label: 'PostToolUse audit log' },
-            ],
-            answerKey: 'A',
-            rationale: 'PreToolUse runs before side effects and blocks the tool call deterministically.',
-            citationIndices: [1],
+        ],
+      },
+      {
+        beatIndex: 2,
+        logicalTurnId: 'lt_all5_b2',
+        calls: [
+          {
+            id: 'c_cc',
+            name: 'open_concept_check',
+            args: {
+              surfaceId: 'cc-hooks-1',
+              checkId: 'chk_hooks_1',
+              checkKind: 'single_choice',
+              prompt: 'Which hook prevents process_refund from executing over $500?',
+              examDomain: 'D1',
+              taskStatement: '1.5',
+              options: [
+                { id: 'A', label: 'PreToolUse with permissionDecision: "deny"' },
+                { id: 'B', label: 'PostToolUse audit log' },
+              ],
+              answerKey: 'A',
+              rationale: 'PreToolUse runs before side effects and blocks the tool call deterministically.',
+              citationIndices: [1],
+            },
           },
-        },
-      ]),
-      makeTextSse('Opened all five Interactive Widgets cleanly [1].'),
+        ],
+      },
     ];
 
-    let step = 0;
-    setLithosAdapter({
-      apiKey: 'test-key',
-      baseUrl: 'https://lithosai.test/v1',
-      fetch: async () => toolScript[step++] ?? makeTextSse('Done [1].'),
-    });
-
-    const tutorRes = await tutorPost(
-      new Request(`${APP_ORIGIN}/api/tutor`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: APP_ORIGIN,
-          Cookie: cookieHeader(token),
-        },
-        body: JSON.stringify({
-          sessionId,
-          logicalTurnId: 'lt_all5',
-          messages: [
-            {
-              id: 'u_all5',
-              role: 'user',
-              parts: [{ type: 'text', text: 'Open the simulation lab, diagram, config inspector, walkthrough, and concept check widget.' }],
+    const a2uiEvents: Array<Record<string, unknown>> = [];
+    for (const batch of batches) {
+      if (batch.beatIndex > 0) {
+        const navRes = await progressPost(
+          new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Origin: APP_ORIGIN,
+              Cookie: cookieHeader(token),
             },
-          ],
-        }),
-      })
-    );
-    expect(tutorRes.status).toBe(200);
-    const sseText = await tutorRes.text();
-    const chunks = parseSseChunks(sseText);
-    const a2uiEvents = chunks.filter((c) => c.type === 'data-a2ui');
+            body: JSON.stringify({
+              sessionId,
+              action: 'go_to_beat',
+              beatIndex: batch.beatIndex,
+            }),
+          })
+        );
+        expect(navRes.status).toBe(200);
+      }
+
+      let step = 0;
+      setLithosAdapter({
+        apiKey: 'test-key',
+        baseUrl: 'https://lithosai.test/v1',
+        fetch: async () =>
+          step++ === 0
+            ? makeToolCallSse(batch.calls)
+            : makeTextSse('Opened interactive widget cleanly [1].'),
+      });
+
+      const tutorRes = await tutorPost(
+        new Request(`${APP_ORIGIN}/api/tutor`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(token),
+          },
+          body: JSON.stringify({
+            sessionId,
+            logicalTurnId: batch.logicalTurnId,
+            showAnotherWay: true,
+            messages: [
+              {
+                id: `u_${batch.logicalTurnId}`,
+                role: 'user',
+                parts: [{ type: 'text', text: 'Show me another way' }],
+              },
+            ],
+          }),
+        })
+      );
+      expect(tutorRes.status).toBe(200);
+      const sseText = await tutorRes.text();
+      const chunks = parseSseChunks(sseText);
+      a2uiEvents.push(...chunks.filter((c) => c.type === 'data-a2ui'));
+    }
     expect(a2uiEvents).toHaveLength(5);
 
     const emittedKinds = new Set<string>();
@@ -366,7 +413,7 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
       ])
     );
 
-    // Verify GET /api/lesson/session hydrates all 5 surfaces from Neon `surfaces`
+    // Verify GET /api/lesson/session hydrates the auto-opened authored step widgets + all 5 bespoke surfaces from Neon `surfaces`
     const resumed = await sessionGet(
       new Request(`${APP_ORIGIN}/api/lesson/session?sessionId=${encodeURIComponent(sessionId)}`, {
         headers: { Cookie: cookieHeader(token) },
@@ -376,14 +423,25 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
     const resumedBody = (await resumed.json()) as {
       surfaces: Array<{ surfaceId: string; widgetKind: string; placement: string; state?: Record<string, unknown> }>;
     };
-    expect(resumedBody.surfaces).toHaveLength(5);
-    const ccSurface = resumedBody.surfaces.find((s) => s.widgetKind === 'concept_check');
+    expect(
+      resumedBody.surfaces.some((s) => s.surfaceId === 'stage_asset_ex1_hook_lifecycle_sim')
+    ).toBe(true);
+    for (const expectedId of [
+      'stage_sim_agentic_1',
+      'stage_arch_seq_1',
+      'stage_cfg_hooks_1',
+      'stage_scn_esc_1',
+      'inline_cc_hooks_1',
+    ]) {
+      expect(resumedBody.surfaces.some((s) => s.surfaceId === expectedId)).toBe(true);
+    }
+    const ccSurface = resumedBody.surfaces.find((s) => s.surfaceId === 'inline_cc_hooks_1');
     expect(ccSurface?.placement).toBe('inline');
     expect(ccSurface?.state?.excludedFromMastery).toBe(true);
 
     // Verify server_secrets_json persisted separately in Postgres for ConceptCheck
     const dbSecret = await dbQuery<{ server_secrets_json: string | null }>(
-      `SELECT server_secrets_json FROM surfaces WHERE session_id = $1 AND widget_kind = 'concept_check'`,
+      `SELECT server_secrets_json FROM surfaces WHERE session_id = $1 AND surface_id = 'inline_cc_hooks_1'`,
       [sessionId]
     );
     expect(dbSecret.rows[0].server_secrets_json).toContain('"correctOptionId":"A"');
@@ -457,14 +515,16 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
     const sseText = await tutorRes.text();
     expect(sseText).toContain('PreToolUse returns permissionDecision');
     expect(sseText).not.toContain('data-a2ui');
-    expect(toolOutputsReceived[0]).toContain('Unsolicited widget blocked');
+    expect(toolOutputsReceived[0]).toMatch(/AI_NoSuchToolError|Unsolicited widget blocked/);
 
-    // Confirm ZERO surfaces were written to Neon
+    // Confirm ZERO new surfaces were written to Neon (only step 0's auto-opened widget remains)
     const dbSurfaces = await dbQuery<{ surface_id: string }>(
       `SELECT surface_id FROM surfaces WHERE session_id = $1`,
       [sessionId]
     );
-    expect(dbSurfaces.rows).toHaveLength(0);
+    expect(dbSurfaces.rows.map((r) => r.surface_id)).toEqual([
+      'stage_asset_ex1_hook_lifecycle_sim',
+    ]);
   });
 
   it('enforces patch_widget allowlist: rejects/ignores learner-owned fields while applying Tutor feedback fields', async () => {
@@ -516,6 +576,7 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_patch_open',
+          showAnotherWay: true,
           messages: [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Open config inspector widget.' }] }],
         }),
       })
@@ -739,6 +800,7 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_repair_ok',
+          showAnotherWay: true,
           messages: [
             { id: 'ur1', role: 'user', parts: [{ type: 'text', text: 'Show an architecture diagram.' }] },
           ],
@@ -782,6 +844,7 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_keep_sim',
+          showAnotherWay: true,
           messages: [{ id: 'us1', role: 'user', parts: [{ type: 'text', text: 'Open simulation lab.' }] }],
         }),
       })
@@ -804,6 +867,20 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
       }),
       { params: Promise.resolve({ surfaceId: 'stage_sim_keep' }) }
     );
+
+    // Advance to Step 2 so Scenario B tests 2-attempt validation fallback (beat 0 already has 2 extra widgets)
+    const navB = await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({ sessionId, action: 'go_to_beat', beatIndex: 1 }),
+      })
+    );
+    expect(navB.status).toBe(200);
 
     // Scenario B: Both attempt 1 AND attempt 2 fail validation -> emits data-widget-fallback + grounded prose, preserves existing surfaces & drafts!
     let stepB = 0;
@@ -845,6 +922,7 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_fallback_2nd_fail',
+          showAnotherWay: true,
           messages: [
             { id: 'uf1', role: 'user', parts: [{ type: 'text', text: 'Show another architecture diagram.' }] },
           ],

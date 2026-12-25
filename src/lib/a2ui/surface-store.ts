@@ -18,6 +18,19 @@ import {
 } from './redaction';
 import { extractSurfaceState, validateA2uiMessages } from './server-compiler';
 
+export class ExtraWidgetStepCapReachedError extends Error {
+  readonly code = 'EXTRA_WIDGET_STEP_CAP_REACHED' as const;
+  readonly limit: number;
+  readonly currentCount: number;
+
+  constructor(limit: number, currentCount: number) {
+    super(`Step already has ${currentCount} extra widget(s) (limit ${limit}).`);
+    this.name = 'ExtraWidgetStepCapReachedError';
+    this.limit = limit;
+    this.currentCount = currentCount;
+  }
+}
+
 export interface ProductionSurfaceRowInternal {
   sessionId: string;
   surfaceId: string;
@@ -30,6 +43,10 @@ export interface ProductionSurfaceRowInternal {
   isActiveStageTab: boolean;
   displayOrder: number;
   serverSecrets: Record<string, unknown> | null;
+  assetId?: string | null;
+  authoredContentSha256?: string | null;
+  beatIndex?: number | null;
+  beatId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -58,6 +75,10 @@ interface RawSurfaceRow {
   is_active_stage_tab: boolean;
   display_order: number;
   server_secrets_json?: string | null;
+  asset_id?: string | null;
+  authored_content_sha256?: string | null;
+  beat_index?: number | null;
+  beat_id?: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -106,6 +127,11 @@ function mapInternalRow(row: RawSurfaceRow): ProductionSurfaceRowInternal {
     isActiveStageTab: Boolean(row.is_active_stage_tab),
     displayOrder: Number(row.display_order),
     serverSecrets: row.server_secrets_json ? safeParseObject(row.server_secrets_json) : null,
+    assetId: row.asset_id ?? null,
+    authoredContentSha256: row.authored_content_sha256 ?? null,
+    beatIndex:
+      row.beat_index !== undefined && row.beat_index !== null ? Number(row.beat_index) : null,
+    beatId: row.beat_id ?? null,
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   };
@@ -143,6 +169,11 @@ export function toPublicProductionSurfaceDto(
     revision: internal.revision,
     isActiveStageTab: internal.isActiveStageTab,
     displayOrder: internal.displayOrder,
+    ...(internal.assetId ? { assetId: internal.assetId } : {}),
+    ...(internal.beatIndex !== undefined && internal.beatIndex !== null
+      ? { beatIndex: internal.beatIndex }
+      : {}),
+    ...(internal.beatId ? { beatId: internal.beatId } : {}),
     state: safeState,
     createSurfaceMessage: safeSnapshot,
   };
@@ -198,13 +229,194 @@ export async function listProductionSurfaces(sessionId: string): Promise<Persist
   const res = await dbQuery<RawSurfaceRow>(
     `SELECT session_id, surface_id, placement, widget_kind, title,
             public_snapshot_json, state_json, revision,
-            is_active_stage_tab, display_order, created_at, updated_at
+            is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+            beat_index, beat_id,
+            created_at, updated_at
        FROM surfaces
       WHERE session_id = $1
       ORDER BY display_order ASC, created_at ASC, surface_id ASC`,
     [sessionId]
   );
   return res.rows.map(toPublicProductionSurfaceDto);
+}
+
+/**
+ * Lists all surface rows (including `asset_id` and `authored_content_sha256`) inside an
+ * existing transaction that already holds `tutor_sessions FOR UPDATE`.
+ */
+export async function listProductionSurfacesInternalInTx(
+  client: PoolClient,
+  sessionId: string
+): Promise<ProductionSurfaceRowInternal[]> {
+  const res = await client.query<RawSurfaceRow>(
+    `SELECT session_id, surface_id, placement, widget_kind, title,
+            public_snapshot_json, state_json, revision,
+            is_active_stage_tab, display_order, server_secrets_json,
+            asset_id, authored_content_sha256, beat_index, beat_id,
+            created_at, updated_at
+       FROM surfaces
+      WHERE session_id = $1
+      ORDER BY display_order ASC, created_at ASC, surface_id ASC`,
+    [sessionId]
+  );
+  return res.rows.map(mapInternalRow);
+}
+
+/**
+ * Backfills `asset_id` and `authored_content_sha256` on a legacy pre-0012 surface row
+ * without modifying `state_json`, `public_snapshot_json`, `revision`, or learner edits.
+ */
+export async function backfillSurfaceAuthoredMetadataInTx(
+  client: PoolClient,
+  params: {
+    sessionId: string;
+    surfaceId: string;
+    assetId: string;
+    authoredContentSha256: string;
+  }
+): Promise<void> {
+  await client.query(
+    `UPDATE surfaces
+        SET asset_id = $3,
+            authored_content_sha256 = $4
+      WHERE session_id = $1
+        AND surface_id = $2`,
+    [params.sessionId, params.surfaceId, params.assetId, params.authoredContentSha256]
+  );
+}
+
+/**
+ * Deletes a stale or removed surface inside an active migration transaction.
+ * Cascading FK removes obsolete `submissions` receipts for the replaced/removed surface.
+ */
+export async function deleteProductionSurfaceInTx(
+  client: PoolClient,
+  sessionId: string,
+  surfaceId: string
+): Promise<void> {
+  await client.query(
+    `DELETE FROM surfaces
+      WHERE session_id = $1
+        AND surface_id = $2`,
+    [sessionId, surfaceId]
+  );
+}
+
+/**
+ * Inserts a freshly compiled surface at `revision = 1` inside an active migration transaction,
+ * enforcing zero-secret serialization and A2UI v1.0 catalog validation.
+ */
+export async function insertFreshSurfaceInTx(
+  client: PoolClient,
+  params: {
+    sessionId: string;
+    surfaceId: string;
+    placement: SurfacePlacement;
+    widgetKind: WidgetKind;
+    title: string;
+    createSurfaceMessage: Record<string, unknown>;
+    state: Record<string, unknown>;
+    serverSecrets: Record<string, unknown> | null;
+    displayOrder: number;
+    isActiveStageTab: boolean;
+    assetId: string | null;
+    authoredContentSha256: string | null;
+    now: Date;
+  }
+): Promise<void> {
+  const allowGradedFeedbackSlice = params.widgetKind === 'concept_check';
+  assertZeroSecretsSerialized(params.createSurfaceMessage, 'insertFreshSurfaceInTx.snapshot', {
+    allowGradedFeedbackSlice,
+  });
+  assertZeroSecretsSerialized(params.state, 'insertFreshSurfaceInTx.state', {
+    allowGradedFeedbackSlice,
+  });
+  validateA2uiMessages([params.createSurfaceMessage]);
+
+  const secretsJson =
+    params.serverSecrets !== undefined && params.serverSecrets !== null
+      ? JSON.stringify(params.serverSecrets)
+      : null;
+
+  await client.query(
+    `INSERT INTO surfaces (
+       session_id, surface_id, placement, widget_kind, title,
+       public_snapshot_json, state_json, revision,
+       is_active_stage_tab, display_order, server_secrets_json,
+       asset_id, authored_content_sha256,
+       created_at, updated_at
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10, $11, $12, $13, $13)
+     ON CONFLICT (session_id, surface_id) DO NOTHING`,
+    [
+      params.sessionId,
+      params.surfaceId,
+      params.placement,
+      params.widgetKind,
+      params.title,
+      JSON.stringify(params.createSurfaceMessage),
+      JSON.stringify(params.state),
+      params.placement === 'stage' && params.isActiveStageTab,
+      params.displayOrder,
+      secretsJson,
+      params.assetId,
+      params.authoredContentSha256,
+      params.now,
+    ]
+  );
+}
+
+/**
+ * Ensures at most one (and when any stage surface exists, exactly one) Stage surface is marked
+ * `is_active_stage_tab = TRUE` after surface reconciliation during release migration.
+ */
+export async function ensureActiveStageTabInTx(
+  client: PoolClient,
+  params: {
+    sessionId: string;
+    preferredAssetIds: ReadonlyArray<string>;
+    preferCurrentBeat: boolean;
+  }
+): Promise<void> {
+  const res = await client.query<{
+    surface_id: string;
+    asset_id: string | null;
+    is_active_stage_tab: boolean;
+  }>(
+    `SELECT surface_id, asset_id, is_active_stage_tab
+       FROM surfaces
+      WHERE session_id = $1
+        AND placement = 'stage'
+      ORDER BY display_order ASC, created_at ASC, surface_id ASC`,
+    [params.sessionId]
+  );
+  if (res.rows.length === 0) return;
+
+  const preferredSet = new Set(params.preferredAssetIds);
+  const currentBeatStage = res.rows.find(
+    (r) => r.asset_id !== null && preferredSet.has(r.asset_id)
+  );
+  const activeRows = res.rows.filter((r) => r.is_active_stage_tab);
+
+  let targetSurfaceId: string;
+  if (params.preferCurrentBeat && currentBeatStage) {
+    targetSurfaceId = currentBeatStage.surface_id;
+  } else if (activeRows.length === 1) {
+    return;
+  } else if (currentBeatStage) {
+    targetSurfaceId = currentBeatStage.surface_id;
+  } else {
+    targetSurfaceId = activeRows[0]?.surface_id ?? res.rows[0].surface_id;
+  }
+
+  await client.query(
+    `UPDATE surfaces
+        SET is_active_stage_tab = (surface_id = $2)
+      WHERE session_id = $1
+        AND placement = 'stage'
+        AND is_active_stage_tab IS DISTINCT FROM (surface_id = $2)`,
+    [params.sessionId, targetSurfaceId]
+  );
 }
 
 /**
@@ -220,6 +432,7 @@ export async function getProductionSurfaceInternal(
     SELECT session_id, surface_id, placement, widget_kind, title,
            public_snapshot_json, state_json, revision,
            is_active_stage_tab, display_order, server_secrets_json,
+           asset_id, authored_content_sha256, beat_index, beat_id,
            created_at, updated_at
       FROM surfaces
      WHERE session_id = $1 AND surface_id = $2
@@ -232,8 +445,11 @@ export async function getProductionSurfaceInternal(
 }
 
 /**
- * Upserts a validated public A2UI surface into `surfaces`, storing `server_secrets_json`
+ * Opens a validated public A2UI surface into `surfaces`, storing `server_secrets_json`
  * strictly separately and updating active Stage tab atomically when `placement === 'stage'`.
+ *
+ * Opening a surface that is already open is a strict no-op (ADR-0008, #60):
+ * existing learner files, notes, selections, results, and revision are NEVER overwritten.
  */
 export async function upsertProductionSurface(params: {
   sessionId: string;
@@ -245,6 +461,11 @@ export async function upsertProductionSurface(params: {
   state?: Record<string, unknown>;
   serverSecrets?: Record<string, unknown> | null;
   activateStageTab?: boolean;
+  assetId?: string | null;
+  authoredContentSha256?: string | null;
+  beatIndex?: number | null;
+  beatId?: string | null;
+  maxExtraPerStep?: number;
 }): Promise<PersistedSurfaceDTO> {
   const allowGradedFeedbackSlice = params.widgetKind === 'concept_check';
   assertZeroSecretsSerialized(params.createSurfaceMessage, 'upsertProductionSurface.snapshot', {
@@ -257,33 +478,79 @@ export async function upsertProductionSurface(params: {
     allowGradedFeedbackSlice,
   });
 
+  // Fast read-only path: if this surface is already open, return it untouched with zero writes!
+  const existingFast = await dbQuery<RawSurfaceRow>(
+    `SELECT session_id, surface_id, placement, widget_kind, title,
+            public_snapshot_json, state_json, revision,
+            is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+            beat_index, beat_id,
+            created_at, updated_at
+       FROM surfaces
+      WHERE session_id = $1 AND surface_id = $2
+      LIMIT 1`,
+    [params.sessionId, params.surfaceId]
+  );
+  if (existingFast.rows.length > 0) {
+    return toPublicProductionSurfaceDto(existingFast.rows[0]);
+  }
+
   const now = getServerClock().now();
   const shouldActivate = params.placement === 'stage' && params.activateStageTab !== false;
 
   return withTransaction(async (client) => {
-    const existingRes = await client.query<{
-      display_order: number;
-      revision: number;
-    }>(
-      `SELECT display_order, revision
+    // Serialize new-surface inserts on the parent tutor_sessions row to prevent concurrent
+    // duplicate races and AB-BA deadlocks when multiple widgets open in parallel.
+    await client.query(`SELECT id FROM tutor_sessions WHERE id = $1 FOR UPDATE`, [
+      params.sessionId,
+    ]);
+
+    const existingRes = await client.query<RawSurfaceRow>(
+      `SELECT session_id, surface_id, placement, widget_kind, title,
+              public_snapshot_json, state_json, revision,
+              is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+              beat_index, beat_id,
+              created_at, updated_at
          FROM surfaces
         WHERE session_id = $1 AND surface_id = $2
-        FOR UPDATE`,
+        LIMIT 1`,
       [params.sessionId, params.surfaceId]
     );
 
-    let displayOrder: number;
     if (existingRes.rows.length > 0) {
-      displayOrder = Number(existingRes.rows[0].display_order);
-    } else {
-      const maxRes = await client.query<{ max_order: number | null }>(
-        `SELECT MAX(display_order) AS max_order FROM surfaces WHERE session_id = $1`,
-        [params.sessionId]
+      return toPublicProductionSurfaceDto(existingRes.rows[0]);
+    }
+
+    if (
+      params.maxExtraPerStep !== undefined &&
+      !params.assetId &&
+      (params.beatId != null || params.beatIndex != null)
+    ) {
+      const countRes = await client.query<{ cnt: number }>(
+        `SELECT COUNT(*)::int AS cnt
+           FROM surfaces
+          WHERE session_id = $1
+            AND asset_id IS NULL
+            AND (
+              ($2::text IS NOT NULL AND beat_id = $2)
+              OR ($2::text IS NULL AND $3::int IS NOT NULL AND beat_index = $3)
+              OR (beat_id IS NULL AND $3::int IS NOT NULL AND beat_index = $3)
+            )`,
+        [params.sessionId, params.beatId ?? null, params.beatIndex ?? null]
       );
-      displayOrder = maxRes.rows[0]?.max_order !== null && maxRes.rows[0]?.max_order !== undefined
+      const currentCount = Number(countRes.rows[0]?.cnt ?? 0);
+      if (currentCount >= params.maxExtraPerStep) {
+        throw new ExtraWidgetStepCapReachedError(params.maxExtraPerStep, currentCount);
+      }
+    }
+
+    const maxRes = await client.query<{ max_order: number | null }>(
+      `SELECT MAX(display_order) AS max_order FROM surfaces WHERE session_id = $1`,
+      [params.sessionId]
+    );
+    const displayOrder =
+      maxRes.rows[0]?.max_order !== null && maxRes.rows[0]?.max_order !== undefined
         ? Number(maxRes.rows[0].max_order) + 1
         : 0;
-    }
 
     if (shouldActivate) {
       await client.query(
@@ -302,28 +569,21 @@ export async function upsertProductionSurface(params: {
         ? JSON.stringify(params.serverSecrets)
         : null;
 
-    const upsertRes = await client.query<RawSurfaceRow>(
+    const insertRes = await client.query<RawSurfaceRow>(
       `INSERT INTO surfaces (
          session_id, surface_id, placement, widget_kind, title,
          public_snapshot_json, state_json, revision,
          is_active_stage_tab, display_order, server_secrets_json,
+         asset_id, authored_content_sha256, beat_index, beat_id,
          created_at, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10, $11, $11)
-       ON CONFLICT (session_id, surface_id) DO UPDATE
-          SET title = EXCLUDED.title,
-              public_snapshot_json = EXCLUDED.public_snapshot_json,
-              state_json = EXCLUDED.state_json,
-              revision = surfaces.revision + 1,
-              is_active_stage_tab = CASE
-                WHEN $8::boolean THEN TRUE
-                ELSE surfaces.is_active_stage_tab
-              END,
-              server_secrets_json = COALESCE(EXCLUDED.server_secrets_json, surfaces.server_secrets_json),
-              updated_at = EXCLUDED.updated_at
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+       ON CONFLICT (session_id, surface_id) DO NOTHING
        RETURNING session_id, surface_id, placement, widget_kind, title,
                  public_snapshot_json, state_json, revision,
-                 is_active_stage_tab, display_order, created_at, updated_at`,
+                 is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+                 beat_index, beat_id,
+                 created_at, updated_at`,
       [
         params.sessionId,
         params.surfaceId,
@@ -335,11 +595,30 @@ export async function upsertProductionSurface(params: {
         shouldActivate,
         displayOrder,
         secretsJson,
+        params.assetId ?? null,
+        params.authoredContentSha256 ?? null,
+        params.beatIndex ?? null,
+        params.beatId ?? null,
         now,
       ]
     );
 
-    return toPublicProductionSurfaceDto(upsertRes.rows[0]);
+    if (insertRes.rows.length > 0) {
+      return toPublicProductionSurfaceDto(insertRes.rows[0]);
+    }
+
+    const fallbackRes = await client.query<RawSurfaceRow>(
+      `SELECT session_id, surface_id, placement, widget_kind, title,
+              public_snapshot_json, state_json, revision,
+              is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+              beat_index, beat_id,
+              created_at, updated_at
+         FROM surfaces
+        WHERE session_id = $1 AND surface_id = $2
+        LIMIT 1`,
+      [params.sessionId, params.surfaceId]
+    );
+    return toPublicProductionSurfaceDto(fallbackRes.rows[0]);
   });
 }
 
@@ -365,7 +644,9 @@ export async function updateProductionSurfaceTutorPatch(params: {
       WHERE session_id = $1 AND surface_id = $2
       RETURNING session_id, surface_id, placement, widget_kind, title,
                 public_snapshot_json, state_json, revision,
-                is_active_stage_tab, display_order, created_at, updated_at`,
+                is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+                beat_index, beat_id,
+                created_at, updated_at`,
     [
       params.sessionId,
       params.surfaceId,
@@ -413,7 +694,9 @@ export async function patchProductionSurfaceWithRevision(params: {
     const lockRes = await client.query<RawSurfaceRow>(
       `SELECT session_id, surface_id, placement, widget_kind, title,
               public_snapshot_json, state_json, revision,
-              is_active_stage_tab, display_order, created_at, updated_at
+              is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+              beat_index, beat_id,
+              created_at, updated_at
          FROM surfaces
         WHERE session_id = $1 AND surface_id = $2
         FOR UPDATE`,
@@ -474,7 +757,9 @@ export async function patchProductionSurfaceWithRevision(params: {
           AND revision = $3
         RETURNING session_id, surface_id, placement, widget_kind, title,
                   public_snapshot_json, state_json, revision,
-                  is_active_stage_tab, display_order, created_at, updated_at`,
+                  is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+                  beat_index, beat_id,
+                  created_at, updated_at`,
       [
         params.sessionId,
         params.surfaceId,
@@ -532,6 +817,10 @@ interface RawOptimisticSurfaceRpcRow {
   is_active_stage_tab: boolean | null;
   display_order: number | null;
   server_secrets_json: string | null;
+  asset_id: string | null;
+  authored_content_sha256: string | null;
+  beat_index: number | null;
+  beat_id: string | null;
   created_at: Date | string | null;
   updated_at: Date | string | null;
   sub_request_hash: string | null;
@@ -553,6 +842,10 @@ interface RawLockedSurfaceRpcRow {
   is_active_stage_tab: boolean | null;
   display_order: number | null;
   server_secrets_json: string | null;
+  asset_id: string | null;
+  authored_content_sha256: string | null;
+  beat_index: number | null;
+  beat_id: string | null;
   created_at: Date | string | null;
   updated_at: Date | string | null;
 }
@@ -670,6 +963,7 @@ async function executeSerializedSurfaceRpcFallback(params: {
   requestHash: string;
   startedAtMs: number;
   now: Date;
+  allowedLessonId?: string;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
@@ -701,6 +995,10 @@ async function executeSerializedSurfaceRpcFallback(params: {
            locked_surface.is_active_stage_tab,
            locked_surface.display_order,
            locked_surface.server_secrets_json,
+           locked_surface.asset_id,
+           locked_surface.authored_content_sha256,
+           locked_surface.beat_index,
+           locked_surface.beat_id,
            locked_surface.created_at,
            locked_surface.updated_at
          FROM active_lock
@@ -708,17 +1006,19 @@ async function executeSerializedSurfaceRpcFallback(params: {
            ON NOT active_lock.has_active_attempt
           AND owned_session.id = $1
           AND owned_session.learner_id = $2
+          AND ($4::text IS NULL OR (owned_session.session_kind = 'lesson' AND owned_session.lesson_id = $4))
          LEFT JOIN LATERAL (
            SELECT session_id, surface_id, placement, widget_kind, title,
                   public_snapshot_json, state_json, revision,
                   is_active_stage_tab, display_order, server_secrets_json,
+                  asset_id, authored_content_sha256, beat_index, beat_id,
                   created_at, updated_at
              FROM surfaces
             WHERE session_id = owned_session.id
               AND surface_id = $3
             FOR UPDATE
          ) AS locked_surface ON TRUE`,
-        [params.sessionId, params.learnerId, params.surfaceId]
+        [params.sessionId, params.learnerId, params.surfaceId, params.allowedLessonId ?? null]
       );
 
       const [surfaceRow] = surfaceRes.rows;
@@ -872,6 +1172,7 @@ export async function executeAtomicSurfaceRpc(params: {
   fn: RpcFn;
   args: Record<string, unknown>;
   startedAtMs: number;
+  allowedLessonId?: string;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
@@ -908,6 +1209,10 @@ export async function executeAtomicSurfaceRpc(params: {
          s.is_active_stage_tab,
          s.display_order,
          s.server_secrets_json,
+         s.asset_id,
+         s.authored_content_sha256,
+         s.beat_index,
+         s.beat_id,
          s.created_at,
          s.updated_at,
          sub.request_hash AS sub_request_hash,
@@ -918,13 +1223,20 @@ export async function executeAtomicSurfaceRpc(params: {
          ON NOT active_lock.has_active_attempt
         AND owned_session.id = $1
         AND owned_session.learner_id = $2
+        AND ($5::text IS NULL OR (owned_session.session_kind = 'lesson' AND owned_session.lesson_id = $5))
        LEFT JOIN surfaces AS s
          ON s.session_id = owned_session.id
         AND s.surface_id = $3
        LEFT JOIN submissions AS sub
          ON sub.session_id = owned_session.id
         AND sub.submission_id = $4`,
-      [params.sessionId, params.learnerId, params.surfaceId, params.submissionId]
+      [
+        params.sessionId,
+        params.learnerId,
+        params.surfaceId,
+        params.submissionId,
+        params.allowedLessonId ?? null,
+      ]
     );
     ownershipChecked = true;
 

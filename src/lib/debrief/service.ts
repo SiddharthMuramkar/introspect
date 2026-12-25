@@ -20,7 +20,6 @@ import {
 } from '@/lib/content/projections';
 import type {
   CitationRecord,
-  CompactionSummary,
   PersistedSurfaceDTO,
   TurnSummaryDTO,
 } from '@/lib/contracts';
@@ -32,10 +31,13 @@ import {
   getTutorSessionForLearner,
   listTutorSessionCitations,
   listTutorSessionMessages,
+  mapRawTutorSessionRow,
+  type RawTutorSessionRow,
   type StoredMessageRow,
   type TutorSessionRow,
 } from '@/lib/db/tutor-sessions';
 import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
+import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
@@ -68,54 +70,6 @@ import {
 // Register Ticket #36's Mock Exam triage + attempt-scoped lazy-loader strategy
 registerDebriefStrategy(MOCK_EXAM_DEBRIEF_STRATEGY);
 
-interface RawTutorSessionRow {
-  id: string;
-  learner_id: string;
-  session_kind: 'lesson' | 'debrief';
-  lesson_id: string | null;
-  attempt_id: string | null;
-  pinned_content_release_id: string;
-  pinned_corpus_namespace: string;
-  current_beat_index: number;
-  compaction_summary_json: string | null;
-  compaction_version: number;
-  preloaded_at: Date | string | null;
-  created_at: Date | string;
-  updated_at: Date | string;
-}
-
-function toIso(val: Date | string | null | undefined): string | null {
-  if (!val) return null;
-  return val instanceof Date ? val.toISOString() : String(val);
-}
-
-function safeParseCompaction(raw: string | null | undefined): CompactionSummary | null {
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as CompactionSummary;
-  } catch {
-    return null;
-  }
-}
-
-function mapRawTutorSessionRow(row: RawTutorSessionRow): TutorSessionRow {
-  return {
-    id: row.id,
-    learnerId: row.learner_id,
-    sessionKind: row.session_kind,
-    lessonId: row.lesson_id,
-    attemptId: row.attempt_id,
-    pinnedContentReleaseId: row.pinned_content_release_id,
-    pinnedCorpusNamespace: row.pinned_corpus_namespace,
-    currentBeatIndex: Number(row.current_beat_index),
-    compactionSummary: safeParseCompaction(row.compaction_summary_json),
-    compactionVersion: Number(row.compaction_version),
-    preloadedAt: toIso(row.preloaded_at),
-    createdAt: toIso(row.created_at) ?? new Date().toISOString(),
-    updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
-  };
-}
-
 function makeStemPreview(stemMarkdown: string, maxLen = 110): string {
   const plain = stemMarkdown
     .replace(/`([^`]+)`/g, '$1')
@@ -139,7 +93,8 @@ export async function findDebriefSessionForLearnerAndAttempt(
   const res = await pool.query<RawTutorSessionRow>(
     `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
             pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
-            compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+            compaction_summary_json, compaction_version, preloaded_at, preload_version,
+            created_at, updated_at
        FROM tutor_sessions
       WHERE learner_id = $1
         AND session_kind = 'debrief'
@@ -175,7 +130,8 @@ async function createOrGetPinnedDebriefSession(params: {
        DO NOTHING
        RETURNING id, learner_id, session_kind, lesson_id, attempt_id,
                  pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
-                 compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at`,
+                 compaction_summary_json, compaction_version, preloaded_at, preload_version,
+                 created_at, updated_at`,
       [
         newId,
         params.learnerId,
@@ -196,7 +152,8 @@ async function createOrGetPinnedDebriefSession(params: {
     const existingRes = await client.query<RawTutorSessionRow>(
       `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
               pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
-              compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+              compaction_summary_json, compaction_version, preloaded_at, preload_version,
+              created_at, updated_at
          FROM tutor_sessions
         WHERE learner_id = $1
           AND session_kind = 'debrief'
@@ -324,27 +281,27 @@ async function loadRecommendedLessonsForAttempt(
     if (clusterTopicIds.has(row.topic_id) && weakTs.length > 0) {
       const tsSummary = weakTs
         .slice(0, 2)
-        .map((ts) => `Task Statement ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
+        .map((ts) => `Exam objective ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
         .join(', ');
-      reason = `Top gap cluster remediation for ${tsSummary}`;
+      reason = `Top gap cluster review for ${tsSummary}`;
     } else if (weakTs.length > 0) {
       const tsSummary = weakTs
         .slice(0, 2)
-        .map((ts) => `Task Statement ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
+        .map((ts) => `Exam objective ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
         .join(', ');
       reason = `Targeted review for ${tsSummary}`;
     } else if (topicRow && topicRow.belowThreshold) {
-      reason = `Targeted review for ${topicRow.title} (${formatAccuracyPct(topicRow.accuracyPct)})`;
+      reason = `Targeted review for ${formatLearnerTitle(topicRow.title)} (${formatAccuracyPct(topicRow.accuracyPct)})`;
     } else if (results.missedCount === 0) {
-      reason = 'Optional enrichment & reference Lesson';
+      reason = 'Optional reference lesson';
     } else {
-      reason = 'Related Topic Lesson (Debrief stays saved)';
+      reason = 'Related lesson (your review stays saved)';
     }
 
     return {
       lessonId: row.lesson_id,
       topicId: row.topic_id,
-      title: row.title,
+      title: formatLearnerTitle(row.title, row.learner_title),
       href: `/lessons/${encodeURIComponent(row.lesson_id)}`,
       isLab: Boolean(row.is_lab),
       reason,

@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
-import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
-import { getLessonProgress } from '@/lib/db/tutor-sessions';
+import { getLessonProgress, getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
 import { applyLessonProgressActionForLearner } from '@/lib/lesson/session-service';
 import {
   buildNeonOutagePayload,
@@ -24,17 +25,8 @@ const ProgressActionSchema = z.discriminatedUnion('action', [
   z
     .object({
       sessionId: z.string().min(1).max(120),
-      action: z.literal('skip_beat'),
-      beatIndex: z.number().int().min(0).max(50).optional(),
-      reason: z.string().max(400).optional(),
-    })
-    .strict(),
-  z
-    .object({
-      sessionId: z.string().min(1).max(120),
-      action: z.literal('add_followup'),
-      beatIndex: z.number().int().min(0).max(50).optional(),
-      note: z.string().trim().min(1).max(600),
+      action: z.literal('go_to_beat'),
+      beatIndex: z.number().int().min(0).max(50),
     })
     .strict(),
   z
@@ -43,12 +35,32 @@ const ProgressActionSchema = z.discriminatedUnion('action', [
       action: z.literal('complete_lesson'),
     })
     .strict(),
+  z
+    .object({
+      sessionId: z.string().min(1).max(120),
+      action: z.literal('start_quiz'),
+      questionIndex: z.number().int().min(0).max(2).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      sessionId: z.string().min(1).max(120),
+      action: z.literal('go_to_quiz_question'),
+      questionIndex: z.number().int().min(0).max(2),
+    })
+    .strict(),
+  z
+    .object({
+      sessionId: z.string().min(1).max(120),
+      action: z.literal('retake_quiz'),
+    })
+    .strict(),
 ]);
 
 export async function GET(request: Request) {
-  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  let learner: Awaited<ReturnType<typeof resolveLearnerOrGuest>>;
   try {
-    learner = await resolveAuthenticatedLearner(request);
+    learner = await resolveLearnerOrGuest(request);
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
@@ -66,6 +78,9 @@ export async function GET(request: Request) {
   const lessonId = url.searchParams.get('lessonId')?.trim();
   if (!lessonId) {
     return NextResponse.json({ error: 'lessonId query parameter is required' }, { status: 400 });
+  }
+  if (learner.isGuest && !isGuestAllowedLessonId(lessonId)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
@@ -99,9 +114,9 @@ export async function POST(request: Request) {
     );
   }
 
-  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  let learner: Awaited<ReturnType<typeof resolveLearnerOrGuest>>;
   try {
-    learner = await resolveAuthenticatedLearner(request);
+    learner = await resolveLearnerOrGuest(request);
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
@@ -149,13 +164,31 @@ export async function POST(request: Request) {
   const mutation =
     data.action === 'advance_beat'
       ? { action: 'advance_beat' as const, beatIndex: data.beatIndex }
-      : data.action === 'skip_beat'
-        ? { action: 'skip_beat' as const, beatIndex: data.beatIndex, reason: data.reason }
-        : data.action === 'add_followup'
-          ? { action: 'add_followup' as const, beatIndex: data.beatIndex, note: data.note }
-          : { action: 'complete_lesson' as const };
+      : data.action === 'go_to_beat'
+        ? { action: 'go_to_beat' as const, beatIndex: data.beatIndex }
+        : data.action === 'start_quiz'
+          ? { action: 'start_quiz' as const, questionIndex: data.questionIndex }
+          : data.action === 'go_to_quiz_question'
+            ? { action: 'go_to_quiz_question' as const, questionIndex: data.questionIndex }
+            : data.action === 'retake_quiz'
+              ? { action: 'retake_quiz' as const }
+              : { action: 'complete_lesson' as const };
 
   try {
+    if (learner.isGuest) {
+      const guestSession = await getTutorSessionForLearner(data.sessionId, learner.learnerId);
+      if (
+        !guestSession ||
+        guestSession.sessionKind !== 'lesson' ||
+        !isGuestAllowedLessonId(guestSession.lessonId)
+      ) {
+        return NextResponse.json(
+          { error: 'Session not found', code: 'SESSION_NOT_FOUND' },
+          { status: 404 }
+        );
+      }
+    }
+
     const result = await applyLessonProgressActionForLearner({
       sessionId: data.sessionId,
       learnerId: learner.learnerId,
@@ -172,7 +205,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: result.error, code: result.code }, { status });
     }
 
-    return NextResponse.json({ ok: true, progress: result.progress });
+    return NextResponse.json({
+      ok: true,
+      progress: result.progress,
+      lessonView: result.lessonView,
+      quizQuestionIndex: result.quizQuestionIndex,
+      ...(result.quizQuestions !== undefined ? { quizQuestions: result.quizQuestions } : {}),
+      ...(result.nextStep !== undefined ? { nextStep: result.nextStep } : {}),
+      ...(result.surfaces !== undefined ? { surfaces: result.surfaces } : {}),
+      ...(result.messages !== undefined ? { messages: result.messages } : {}),
+      ...(result.widgetErrors && result.widgetErrors.length > 0
+        ? { widgetErrors: result.widgetErrors }
+        : {}),
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(

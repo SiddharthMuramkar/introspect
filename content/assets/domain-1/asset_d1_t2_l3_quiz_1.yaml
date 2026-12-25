@@ -1,0 +1,49 @@
+asset_id: asset_d1_t2_l3_quiz_1
+lesson_id: topic-1-2-lesson-3
+widget_kind: concept_check
+title: "Quiz 1: Handling One Failed Parallel Subagent"
+check_id: chk_d1_t2_l3_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_parallel_dispatch_loop
+task_statement_ids:
+  - "1.2"
+  - "1.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccar-f-v1.2"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce preserving completed sibling results, retrying or targeting the single failed region,
+  and disclosing any unresolved coverage gap in the final brief.
+prompt_markdown: >-
+  Your research coordinator runs ERCOT, CAISO, and PJM lookups in parallel. ERCOT and CAISO finish cleanly, while PJM's docket tool times out with `is_error: true`. What should the coordinator do?
+options:
+  - option_id: opt_d6r2x9g4
+    label: "Abort the whole report and discard the completed ERCOT and CAISO findings"
+  - option_id: opt_f3t8z5h7
+    label: "Keep ERCOT and CAISO, run a focused follow-up for PJM, and note any unresolved gap in the brief"
+  - option_id: opt_g8v4b2j9
+    label: "Estimate PJM's battery incentives from CAISO's numbers without mentioning the timeout"
+  - option_id: opt_h5w9c6k3
+    label: "Restart all three regions from scratch until every docket responds on the same turn"
+server_only:
+  correct_option_ids:
+    - opt_f3t8z5h7
+  per_option_rationales:
+    opt_d6r2x9g4: "Throwing away finished work from healthy regions wastes completed lookups and leaves the user with nothing."
+    opt_f3t8z5h7: "Preserving valid sibling findings, targeting only the missing PJM region, and disclosing any remaining gap keeps the report honest and resilient."
+    opt_g8v4b2j9: "Guessing missing regional figures fabricates data and hides an actual lookup failure."
+    opt_h5w9c6k3: "Re-running ERCOT and CAISO repeats work that already succeeded."
+  explanation_summary: >
+    When one parallel subagent returns a failure, preserve valid results from sibling workers,
+    target recovery only to the failed scope, and disclose any unresolved coverage gap explicitly.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "exam-guide/ccar-f-v1.2"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

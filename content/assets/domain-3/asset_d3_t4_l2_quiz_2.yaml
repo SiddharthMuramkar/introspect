@@ -1,0 +1,43 @@
+asset_id: asset_d3_t4_l2_quiz_2
+lesson_id: topic-3-4-lesson-2
+widget_kind: concept_check
+title: "Quiz 2: Cutting Noisy Automated PR Comments"
+check_id: chk_d3_t4_l2_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_false_positive_guardrails
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+tutor_notes: >
+  Tests how to make automated code review high-signal: skip generated files/lockfiles, exclude
+  formatting/lint checks already handled by CI, and require concrete code evidence.
+prompt_markdown: >-
+  Engineers have started ignoring automated PR reviews because most comments complain about
+  spacing, import order, and generated `pnpm-lock.yaml` diffs. What fixes the noise in `REVIEW.md`?
+options:
+  - option_id: opt_v5r2n8m4
+    label: "Remove ESLint and Prettier from CI so Claude handles formatting and bugs in one place"
+  - option_id: opt_k3p9t6c7
+    label: "Tell Claude to flag every possible issue across all files so nothing slips through"
+  - option_id: opt_w7x4b2j9
+    label: "Skip generated files and lockfiles, exclude style checks CI linters already enforce, and require concrete evidence"
+  - option_id: opt_h6q8d3f5
+    label: "Move all review criteria out of `REVIEW.md` into each developer's personal `CLAUDE.local.md`"
+server_only:
+  correct_option_ids:
+    - opt_w7x4b2j9
+  per_option_rationales:
+    opt_v5r2n8m4: "Linters and formatters catch spacing and formatting faster with zero false alarms; removing them makes PR noise worse."
+    opt_k3p9t6c7: "Asking Claude to flag every possible issue floods pull requests with minor nits and erodes team trust."
+    opt_w7x4b2j9: "Explicit skip lists, leaving style to CI linters, and requiring concrete `file:line` evidence keep reviews focused on real bugs."
+    opt_h6q8d3f5: "`CLAUDE.local.md` is gitignored and personal, so automated CI reviews never see it."
+  explanation_summary: >
+    Keep `REVIEW.md` high-signal by skipping generated files and lockfiles, leaving formatting to
+    CI linters and formatters, and requiring concrete code evidence for reported bugs.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard

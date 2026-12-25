@@ -7,7 +7,7 @@ import {
 const TEST_DB_URL =
   process.env.TEST_DATABASE_URL ||
   process.env.DATABASE_URL ||
-  'postgresql://introspect:introspect@127.0.0.1:5439/introspect_t36';
+  'postgresql://introspect:introspect@127.0.0.1:5439/introspect_test';
 
 const E2E_RELEASE_ID = 'rel-e2e-t36-mock-debrief-v1';
 const E2E_NAMESPACE = 'ns-e2e-t36-mock-debrief-v1';
@@ -220,7 +220,7 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
     await expect(page.getByTestId('mock-exam-results-view')).toBeVisible();
     await assertCleanChromeAndNoOverflow(page, { expectSinglePrimary: true });
     await expect(page.getByTestId('results-open-debrief-cta')).toContainText(
-      'Open Debrief with Tutor'
+      'Go over your mistakes'
     );
 
     // Filter to Scenario 4 -> Flagged -> jump to Question 58 (pos 57)!
@@ -248,7 +248,7 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
 
     // Explicit ungraded Drills note covering BOTH Mastery and review-suggestion clearing
     await expect(page.getByTestId('debrief-workspace-ungraded-note')).toContainText(
-      'Ungraded Drills — excluded from Mastery and review-suggestion clearing'
+      'Extra practice — does not change your progress or review suggestions'
     );
 
     // Focused Question 58 card with pinned rationale, Scenario 4 context, and official source links!
@@ -267,10 +267,10 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
     }
     await expect(page.getByTestId('debrief-summary-widget')).toBeVisible();
     await expect(page.getByTestId('debrief-summary-server-built')).toContainText(
-      'Server-built Debrief Summary'
+      'Go over your mistakes'
     );
     await expect(page.getByTestId('debrief-ungraded-drills-note')).toContainText(
-      'Ungraded Drills — excluded from Mastery and review-suggestion clearing'
+      'Extra practice — does not change your progress or review suggestions'
     );
     await expect(page.getByTestId('debrief-mock-attempt-kind')).toHaveText('First attempt');
     await expect(page.getByTestId('debrief-mock-context-budget-badge')).toContainText(
@@ -310,7 +310,7 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
     const ccCard = page.getByTestId('concept-check-card');
     await expect(ccCard).toBeVisible();
     await expect(page.getByTestId('concept-check-ungraded-badge')).toContainText(
-      'Excluded from Mastery'
+      "Doesn't count towards your score"
     );
     await expect(ccCard).not.toContainText('preserve verified identifiers without bloating');
 
@@ -320,14 +320,17 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
       timeout: 10_000,
     });
     await expect(page.getByTestId('concept-check-feedback')).toContainText(
-      'Practice check only — excluded from Mastery.'
+      "Practice only — doesn't count towards your score."
     );
 
     // 8. Return to $0 Mock Exam Results -> CTA says "Resume Debrief" -> click resumes EXACT SAME Debrief!
     await page.goto(`/attempts/${attemptId}/results`);
-    await expect(page.getByTestId('results-open-debrief-cta')).toContainText('Resume Debrief', {
-      timeout: 10_000,
-    });
+    await expect(page.getByTestId('results-open-debrief-cta')).toContainText(
+      'Continue going over mistakes',
+      {
+        timeout: 10_000,
+      }
+    );
     await page.getByTestId('results-open-debrief-cta').click();
     await expect(page).toHaveURL(new RegExp(`/attempts/${attemptId}/debrief$`));
     await expect(page.getByTestId('debrief-workspace')).toHaveAttribute(

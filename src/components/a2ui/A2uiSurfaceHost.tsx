@@ -146,7 +146,7 @@ export function A2uiSurfaceHost({
         reportErrorsOnly: true,
         errorHandler: (err) => {
           console.error('[A2uiSurfaceHost] Processor error:', err);
-          setSurfaceError(err.error?.message ?? 'A2UI surface processing error');
+          setSurfaceError(err.error?.message ?? 'Could not display this activity.');
         },
       }
     );
@@ -226,7 +226,7 @@ export function A2uiSurfaceHost({
         | undefined;
       setSurfaceModel(nextModel);
     } catch (err) {
-      setSurfaceError(err instanceof Error ? err.message : 'Failed to load A2UI surface');
+      setSurfaceError(err instanceof Error ? err.message : 'Could not load this activity.');
     }
   }, [surface.surfaceId, surface.revision, surface.createSurfaceMessage, reloadEpoch]);
 

@@ -1,0 +1,51 @@
+asset_id: asset_d5_t1_l1_quiz_1
+lesson_id: topic-5-1-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Tool Definitions and Working Space"
+check_id: chk_d5_t1_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_tool_definition_overhead
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that every registered tool description consumes context window space before the
+  first user message and increases tool-selection confusion when unneeded tools are attached.
+prompt_markdown: >-
+  A hotel booking agent only searches rooms and creates reservations, yet your app registers 45
+  company tools (including payroll, IT helpdesk, and shipping) on every turn. Why does this hurt
+  the agent?
+options:
+  - option_id: opt_hcx5js5k
+    label: "Tool definitions sit outside the context window, so only network transfer slows down"
+  - option_id: opt_fphsgd5t
+    label: "Every tool description uses context window space on every turn and makes picking the right tool harder"
+  - option_id: opt_fc2jz6tc
+    label: "Claude stops calling tools altogether once more than ten tools are registered"
+  - option_id: opt_ppfvsybx
+    label: "Extra tools let Claude guess hotel rules automatically without reading policy files"
+server_only:
+  correct_option_ids:
+    - opt_fphsgd5t
+  per_option_rationales:
+    opt_hcx5js5k: "Tool definitions are not free background metadata; they enter the context window on every turn before the user even writes a word."
+    opt_fphsgd5t: "Every registered tool description consumes working space on every turn and adds overlapping choices that raise tool-selection errors."
+    opt_fc2jz6tc: "Claude can still invoke tools when many are registered, but crowded catalogs reduce accuracy and waste working space."
+    opt_ppfvsybx: "Unrelated tools like payroll and shipping add clutter rather than hotel policy knowledge."
+  explanation_summary: >
+    Registered tool definitions count toward the context window on every turn and blur tool
+    boundaries when too many are attached. Give each agent only the small set of tools its job
+    actually requires.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/context-window"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard

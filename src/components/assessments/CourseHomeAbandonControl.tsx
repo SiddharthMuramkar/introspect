@@ -69,8 +69,8 @@ export function CourseHomeAbandonControl({
           className="panel mt-2 max-w-md border-warn p-4"
         >
           <p className="text-ui text-ink-muted">
-            Abandoning ends this attempt immediately, unlocks the Tutor, and records zero answer
-            keys, history, or Mastery evidence.
+            Abandoning ends this attempt immediately and unlocks the Tutor. No answers, history, or
+            progress will be saved.
           </p>
           {error && (
             <p role="alert" className="mt-2 text-note text-bad">

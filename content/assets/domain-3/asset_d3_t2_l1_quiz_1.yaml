@@ -1,0 +1,50 @@
+asset_id: asset_d3_t2_l1_quiz_1
+lesson_id: topic-3-2-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Skills vs. Root CLAUDE.md Loading"
+check_id: chk_d3_t2_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_commands_vs_skills
+task_statement_ids:
+  - "3.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >
+  Checks why long repeatable procedures belong in SKILL.md rather than root CLAUDE.md: only a
+  skill's name and description load at startup, while the body loads only when invoked.
+prompt_markdown: >-
+  Why is saving a 200-line release checklist in `.claude/skills/release/SKILL.md` better than
+  pasting those 200 lines into root `CLAUDE.md`?
+options:
+  - option_id: opt_m8x2r6n4
+    label: "Root `CLAUDE.md` loads in full every session; a skill loads its full body only when invoked"
+  - option_id: opt_c5t9p3w7
+    label: "Root `CLAUDE.md` cannot contain numbered checklists or shell commands"
+  - option_id: opt_h2v7k4j9
+    label: "Skills are never read by Claude unless you copy them into `~/.claude/` first"
+  - option_id: opt_q6d3f8b2
+    label: "Root `CLAUDE.md` is ignored whenever a project has a `.claude/skills/` folder"
+server_only:
+  correct_option_ids:
+    - opt_m8x2r6n4
+  per_option_rationales:
+    opt_m8x2r6n4: "Claude sees only a skill's short name and description at startup and loads the full `SKILL.md` body on demand, keeping unrelated sessions free of release-checklist noise."
+    opt_c5t9p3w7: "`CLAUDE.md` can hold commands and lists—the problem is that everything in it loads on every single session."
+    opt_h2v7k4j9: "Project skills in `.claude/skills/` load directly from the repository without copying to `~/.claude/`."
+    opt_q6d3f8b2: "`CLAUDE.md` and `.claude/skills/` work side by side; having skills doesn't disable `CLAUDE.md`."
+  explanation_summary: >
+    Put always-needed project notes in `CLAUDE.md` and repeatable multi-step playbooks in
+    `SKILL.md`. Skills expose only their short name and description at startup and load their full
+    instructions when invoked.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

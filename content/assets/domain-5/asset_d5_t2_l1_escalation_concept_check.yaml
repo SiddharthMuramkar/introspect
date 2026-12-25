@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l1_escalation_concept_check
 lesson_id: topic-5-2-lesson-1
 widget_kind: concept_check
-title: "Concept Check: Escalation Criteria & canUseTool"
+title: "Quick check: Escalation Criteria & canUseTool"
 check_id: chk_d5_t2_l1_escalation
 check_kind: single_choice
 task_statement_ids:
@@ -23,7 +23,7 @@ prompt_markdown: >
   escalation policy handle these two requests?
 options:
   - option_id: opt_2k88b9s5
-    label: "Escalate the polite VIP fee waiver via deterministic policy criteria and fulfill the routine receipt request autonomously"
+    label: "Escalate the polite VIP fee waiver under written policy criteria and fulfill the routine receipt request autonomously"
     detail: "Binds escalation to explicit authority limits rather than customer tone."
   - option_id: opt_qf37r6wt
     label: "Escalate the frustrated customer based on negative sentiment and auto-approve the polite VIP waiver to preserve goodwill"
@@ -39,7 +39,7 @@ server_only:
     - opt_2k88b9s5
   per_option_rationales:
     opt_2k88b9s5: >
-      Deterministic escalation depends on objective authority limits and policy exceptions, so
+      Rule-based escalation depends on objective authority limits and policy exceptions, so
       the fee waiver must go to a finance manager while an authorized receipt download completes
       directly without unnecessary delay.
     opt_qf37r6wt: >

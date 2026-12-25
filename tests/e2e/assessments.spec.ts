@@ -118,13 +118,22 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     // 3. Open Topic Test briefing in Tab 2 first (verifying briefing creates zero attempts & warms route)
     const testPage = await context.newPage();
     await testPage.goto('/topics/topic-1-3/tests/tt-1-3-end');
-    await expect(testPage.getByTestId('assessment-briefing-hero')).toContainText('6 A–D items');
-    await expect(testPage.getByTestId('assessment-briefing-hero')).toContainText('Untimed');
+    await expect(testPage.getByTestId('assessment-briefing-hero')).toContainText(
+      '6 multiple-choice questions'
+    );
+    await expect(testPage.getByTestId('assessment-briefing-hero')).toContainText('no time limit');
+    await expect(testPage.getByTestId('assessment-briefing-hero')).toContainText(
+      'Tutor is off until you finish'
+    );
     await expect(testPage.getByTestId('briefing-history-empty')).toBeVisible();
     await expect(testPage.getByTestId('start-assessment-button')).toBeVisible();
 
     // Open Lesson in Tab 1 and start a 3s Tutor turn to test live 409 -> "Wait for reply" -> manual "Start now"
     await page.goto('/lessons/topic-1-3-lesson-3');
+    if (testInfo.project.name.includes('mobile')) {
+      await page.getByTestId('open-tutor-sheet-button').click();
+      await expect(page.getByTestId('tutor-sheet')).toBeVisible();
+    }
     await expect(page.locator('#lesson-tutor-composer')).toBeVisible();
     await page.locator('#lesson-tutor-composer').fill('WAIT_GATE_SLOW_TURN');
     await page.getByTestId('tutor-send-button').click();
@@ -164,7 +173,7 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     await expect(testPage.getByTestId('briefing-history-empty')).toBeVisible();
 
     // 4. Test "Stop reply & start": start slow 10s Tutor reply in Tab 1 -> Stop & start from Tab 2
-    await expect(page.getByTestId('message-assistant')).toContainText('Finished slow Tutor reply cleanly');
+    await expect(page.getByTestId('message-assistant').last()).toContainText('Finished slow Tutor reply cleanly');
     await page.locator('#lesson-tutor-composer').fill('STOP_GATE_SLOW_TURN');
     await page.getByTestId('tutor-send-button').click();
     await expect(page.getByTestId('tutor-reasoning-status')).toBeVisible();
@@ -201,7 +210,9 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     );
     await expect(lockBanner.getByTestId('lock-banner-check-again')).toBeVisible();
     // Lesson remains readable AND unsaved local draft is preserved!
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Multi-Tool Support Agent');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+      "Lab: stop a refund your agent shouldn't make"
+    );
     await expect(page.locator('#lesson-tutor-composer')).toHaveValue(
       'Unsaved local draft during active exam'
     );
@@ -210,7 +221,7 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     // 6. Course Home Priority 0 verification (open a third page or navigate check on /course)
     const homePage = await context.newPage();
     await homePage.goto('/course');
-    await expect(homePage.getByTestId('primary-action-cta')).toHaveText('Resume Topic Test');
+    await expect(homePage.getByTestId('primary-action-cta')).toHaveText('Resume topic test');
     await expect(homePage.getByTestId('primary-action-cta')).toHaveAttribute(
       'href',
       `/attempts/${activeAttemptId}`
@@ -326,7 +337,7 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
       timeout: 15_000,
     });
     await expect(testPage.getByTestId('attempt-results-view')).toBeVisible();
-    await expect(testPage.getByTestId('results-deterministic-badge')).toContainText('$0');
+    await expect(testPage.getByTestId('results-deterministic-badge')).toContainText('Instant score');
     await expect(testPage.getByTestId('results-answered-summary')).toHaveText('2 / 6');
     const resultsText = (await testPage.locator('main').textContent()) ?? '';
     expect(resultsText).not.toContain('correct_option_id');
@@ -391,11 +402,11 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     await page.getByTestId('start-assessment-button').click();
     await expect(page).toHaveURL(/\/attempts\/att_/);
     await page.goto('/course');
-    await expect(page.getByTestId('primary-action-cta')).toHaveText('Resume Topic Test');
+    await expect(page.getByTestId('primary-action-cta')).toHaveText('Resume topic test');
     await page.getByTestId('course-home-abandon-trigger').click();
     await expect(page.getByTestId('course-home-abandon-confirm-panel')).toBeVisible();
     await page.getByTestId('course-home-abandon-confirm').click();
-    await expect(page.getByTestId('primary-action-cta')).not.toHaveText('Resume Topic Test', {
+    await expect(page.getByTestId('primary-action-cta')).not.toHaveText('Resume topic test', {
       timeout: 5_000,
     });
 

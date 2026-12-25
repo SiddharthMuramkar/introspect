@@ -1,31 +1,175 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
-import { publishRelease, activateRelease } from '@/lib/content/release-cli';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { expect, test, type Page } from '@playwright/test';
+import { computeLessonBundleSha256 } from '@/lib/content/hash';
+import { loadContentRelease } from '@/lib/content/loader';
+import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 
+const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
 const TEST_DB_URL =
   process.env.TEST_DATABASE_URL ||
   process.env.DATABASE_URL ||
   'postgresql://introspect:introspect@127.0.0.1:5439/introspect_test';
 
-const E2E_RELEASE_ID = 'rel-e2e-m1-v1';
-const E2E_NAMESPACE = 'ns-e2e-m1-v1';
+const E2E_RELEASE_ID = 'rel-e2e-t61-lesson-v3';
+const E2E_NAMESPACE = 'ns-e2e-t61-lesson-v3';
 
-test.describe('Production Lesson Workspace (/lessons/[lessonId])', () => {
+async function createCombinedLessonFixture(): Promise<{
+  dir: string;
+  manifestHash: string;
+  cleanup: () => Promise<void>;
+}> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-e2e-t61-'));
+  await fs.cp(MILESTONE_1_DIR, dir, { recursive: true });
+
+  const syllabusPath = path.join(dir, 'syllabus.yaml');
+  const syllabus = parseYaml(await fs.readFile(syllabusPath, 'utf8')) as {
+    task_statements: Array<Record<string, unknown>>;
+    topics: Array<Record<string, unknown>>;
+  };
+  syllabus.task_statements.unshift({
+    task_statement_id: '1.1',
+    domain_id: 'd1',
+    title: 'Design and implement agentic loops for autonomous task execution',
+    description: 'Model-driven tool loops branching on stop_reason.',
+    exam_guide_version: '1.2',
+    is_v1_2_addition: false,
+    display_order: 1,
+  });
+  syllabus.topics.unshift({
+    topic_id: 'topic-1-1',
+    domain_id: 'd1',
+    title: 'Topic 1.1: Agentic Loop Architecture',
+    learner_title: 'How agent loops work',
+    summary: 'How Claude asks for tools and decides when to stop.',
+    task_statement_ids: ['1.1'],
+    display_order: 1,
+  });
+  await fs.writeFile(syllabusPath, stringifyYaml(syllabus), 'utf8');
+
+  await fs.copyFile(
+    path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-1.yaml'),
+    path.join(dir, 'lessons/topic-1-1-lesson-1.yaml')
+  );
+  for (const assetFile of [
+    'asset_d1_t1_l1_loop_arch.yaml',
+    'asset_d1_t1_l1_stop_reason_check.yaml',
+    'asset_d1_t1_l1_limit_check.yaml',
+    'asset_d1_t1_l1_quiz_1.yaml',
+    'asset_d1_t1_l1_quiz_2.yaml',
+    'asset_d1_t1_l1_quiz_3.yaml',
+  ]) {
+    await fs.copyFile(
+      path.join(PUBLIC_CONTENT_DIR, 'assets/domain-1', assetFile),
+      path.join(dir, 'assets', assetFile)
+    );
+  }
+
+  const manifestPath = path.join(dir, 'release-manifest.yaml');
+  const manifest = parseYaml(await fs.readFile(manifestPath, 'utf8')) as {
+    lessons: string[];
+    widget_assets: string[];
+  };
+  manifest.lessons.unshift('lessons/topic-1-1-lesson-1.yaml');
+  manifest.widget_assets.unshift(
+    'assets/asset_d1_t1_l1_loop_arch.yaml',
+    'assets/asset_d1_t1_l1_stop_reason_check.yaml',
+    'assets/asset_d1_t1_l1_limit_check.yaml',
+    'assets/asset_d1_t1_l1_quiz_1.yaml',
+    'assets/asset_d1_t1_l1_quiz_2.yaml',
+    'assets/asset_d1_t1_l1_quiz_3.yaml'
+  );
+  await fs.writeFile(manifestPath, stringifyYaml(manifest), 'utf8');
+
+  const loaded = await loadContentRelease({ dir, requireApprovals: false });
+  const lesson111 = loaded.lessons.find((l) => l.lesson.lesson_id === 'topic-1-1-lesson-1')!;
+  const hash111 = computeLessonBundleSha256(
+    lesson111.lesson as unknown as Record<string, unknown>,
+    lesson111.assets.map((a) => a.asset)
+  );
+
+  const approvalsPath = path.join(dir, 'approvals.yaml');
+  const approvals = parseYaml(await fs.readFile(approvalsPath, 'utf8')) as {
+    approvals: Array<Record<string, unknown>>;
+  };
+  approvals.approvals.push({
+    target_type: 'lesson',
+    target_id: 'topic-1-1-lesson-1',
+    content_sha256: hash111,
+    approved_by: 'e2e-reviewer@introspect.test',
+    approved_at: '2026-12-25T00:00:00Z',
+    adjudications: [],
+  });
+  await fs.writeFile(approvalsPath, stringifyYaml(approvals), 'utf8');
+
+  return {
+    dir,
+    manifestHash: loaded.manifestHash,
+    cleanup: () => fs.rm(dir, { recursive: true, force: true }),
+  };
+}
+
+async function authenticateLearner(page: Page, workosUserId: string): Promise<void> {
+  await page.goto('/');
+  const res = await page.evaluate(async (uid) => {
+    const r = await fetch('/auth/test-session', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workosUserId: uid, email: `${uid}@example.com` }),
+    });
+    return r.status;
+  }, workosUserId);
+  expect(res).toBe(200);
+}
+
+async function openTutorIfMobile(page: Page, isMobile: boolean): Promise<void> {
+  if (!isMobile) return;
+  const sheet = page.getByTestId('tutor-sheet');
+  if (!(await sheet.isVisible())) {
+    await page.getByTestId('open-tutor-sheet-button').click();
+    await expect(sheet).toBeVisible();
+  }
+}
+
+async function closeTutorIfMobile(page: Page, isMobile: boolean): Promise<void> {
+  if (!isMobile) return;
+  const sheet = page.getByTestId('tutor-sheet');
+  if (await sheet.isVisible()) {
+    await page.getByTestId('tutor-sheet-close').click();
+    await expect(sheet).toHaveCount(0);
+  }
+}
+
+test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
+  let fixtureCleanup: (() => Promise<void>) | null = null;
+
   test.beforeAll(async () => {
+    const fixture = await createCombinedLessonFixture();
+    fixtureCleanup = fixture.cleanup;
+    const releaseId = `${E2E_RELEASE_ID}-${fixture.manifestHash.slice(0, 10)}`;
     await publishRelease({
-      dir: MILESTONE_1_DIR,
-      releaseId: E2E_RELEASE_ID,
+      dir: fixture.dir,
+      releaseId,
       namespace: E2E_NAMESPACE,
       actor: 'e2e-test',
       databaseUrl: TEST_DB_URL,
     });
     await activateRelease({
-      releaseId: E2E_RELEASE_ID,
+      releaseId,
       namespace: E2E_NAMESPACE,
       actor: 'e2e-test',
       databaseUrl: TEST_DB_URL,
     });
+  });
+
+  test.afterAll(async () => {
+    if (fixtureCleanup) {
+      await fixtureCleanup();
+    }
   });
 
   test('redirects signed-out visitors to /sign-in with internal returnTo', async ({ request }) => {
@@ -38,30 +182,344 @@ test.describe('Production Lesson Workspace (/lessons/[lessonId])', () => {
     expect(decodeURIComponent(location)).toContain('/lessons/topic-1-3-lesson-3');
   });
 
-  test('streams live Tutor with immediate reasoning status, still-working notice, Stop fencing, safe retry, XSS-safe [n] citation inspector, beat progression & cross-reload resume', async ({
+  test('Lesson 1.1.1 opens teaching on the left and Tutor on the right with zero LithosAI requests, supports step navigation, openers, named sources, mobile sheet, focus order, aria-live, and Tutor outage/quota resilience', async ({
     page,
   }, testInfo) => {
-    const learnerKey = `wos_e2e_lesson_${testInfo.project.name}_${Date.now()}`;
+    const isMobile = testInfo.project.name.includes('mobile');
+    const learnerKey = `wos_e2e_l111_${testInfo.project.name}_${Date.now()}`;
+    await authenticateLearner(page, learnerKey);
 
-    await page.goto('/');
-
-    // 1. Authenticate test learner via non-production test-session endpoint
-    const authRes = await page.evaluate(async (workosUserId) => {
-      const res = await fetch('/auth/test-session', {
+    const adapterStatus = await page.evaluate(async (namespace) => {
+      const res = await fetch('/api/tutor/test-adapter', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          workosUserId,
-          email: `${workosUserId}@example.com`,
+          reset: true,
+          namespace,
+          chunks: [
+            {
+              id: 'agent-sdk/agent-loop#overview#000',
+              chunkText:
+                'An agentic loop sends messages and tool schemas to Claude until stop_reason is end_turn.',
+              headingPath: 'Agent SDK > The Agent Loop',
+              sectionKey: 'agent-sdk/agent-loop#overview',
+              docSlug: 'agent-sdk/agent-loop',
+              docTitle: 'Agent loop',
+              citationUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop#overview',
+              docVersion: '2026-12-23',
+            },
+            {
+              id: 'platform/handling-stop-reasons#values#000',
+              chunkText:
+                'Check stop_reason: tool_use runs tools, end_turn finishes, and max_tokens means the reply was cut off.',
+              headingPath: 'Messages API > Handling stop reasons',
+              sectionKey: 'platform/handling-stop-reasons#values',
+              docSlug: 'platform/handling-stop-reasons',
+              docTitle: 'Handling stop reasons',
+              citationUrl:
+                'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#values',
+              docVersion: '2026-12-23',
+            },
+          ],
+          replies: [
+            {
+              matchUserText: 'What is max_tokens for?',
+              content:
+                '`max_tokens` tells your harness Claude ran out of output space mid-reply, not that the task finished [2].',
+              finishReason: 'stop',
+              delayMs: 30,
+            },
+          ],
         }),
       });
-      return { status: res.status, body: await res.json() };
-    }, learnerKey);
-    expect(authRes.status).toBe(200);
+      return res.status;
+    }, E2E_NAMESPACE);
+    expect(adapterStatus).toBe(200);
 
-    // 2. Register deterministic Pinecone + LithosAI adapters in the running test server
-    const adapterRes = await page.evaluate(async (namespace) => {
+    // Track /api/tutor network calls during open & navigation -> MUST stay 0!
+    let tutorCalls = 0;
+    const countTutorCalls = (req: { url: () => string }) => {
+      if (new URL(req.url()).pathname === '/api/tutor') {
+        tutorCalls += 1;
+      }
+    };
+    page.on('request', countTutorCalls);
+
+    await page.goto('/lessons/topic-1-1-lesson-1');
+
+    // AC 1: Title, Step 1 of 4, explanation, try_it, widget inline, zero LithosAI calls
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'How an agent knows when to stop'
+    );
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(page.getByTestId('step-title')).toHaveText('An agent is a loop');
+    await expect(page.getByTestId('step-explanation')).toContainText("Claude can't run your code.");
+    await expect(page.getByTestId('step-try-it')).toContainText(
+      'Start at User Request and follow the arrows.'
+    );
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    expect(tutorCalls).toBe(0);
+
+    // AC 5: All removed v1 controls, counters, numbered pills bar, and Stage tab bar are GONE
+    await expect(page.getByTestId('skip-beat-button')).toHaveCount(0);
+    await expect(page.getByTestId('toggle-followup-button')).toHaveCount(0);
+    await expect(page.getByTestId('complete-lesson-button')).toHaveCount(0);
+    await expect(page.getByTestId('completed-beats-count')).toHaveCount(0);
+    await expect(page.getByTestId('skipped-beats-count')).toHaveCount(0);
+    await expect(page.getByTestId('followups-count')).toHaveCount(0);
+    await expect(page.getByTestId('stage-tab-list')).toHaveCount(0);
+    await expect(page.getByTestId('mobile-pane-switcher')).toHaveCount(0);
+    await expect(page.getByTestId('beat-indicator')).toHaveCount(0);
+    await expect(page.locator('[data-testid="lesson-teaching-pane"] .citation-pill')).toHaveCount(0);
+    await expect(page.getByText('Skip beat')).toHaveCount(0);
+    await expect(page.getByText('Save follow-up')).toHaveCount(0);
+    await expect(page.getByText('Complete lesson')).toHaveCount(0);
+    await expect(page.getByText('Walk me through this beat')).toHaveCount(0);
+    await expect(page.getByText('PreToolUse')).toHaveCount(0);
+
+    // Layout check: desktop split (Lesson left, ~400px Tutor right) vs mobile 390px full width + sheet
+    if (!isMobile) {
+      const lessonBox = await page.getByTestId('lesson-teaching-pane').boundingBox();
+      const tutorBox = await page.getByTestId('workspace-tutor-pane').boundingBox();
+      expect(lessonBox).not.toBeNull();
+      expect(tutorBox).not.toBeNull();
+      expect(lessonBox!.x).toBeLessThan(tutorBox!.x);
+      expect(tutorBox!.width).toBeGreaterThanOrEqual(380);
+      expect(tutorBox!.width).toBeLessThanOrEqual(420);
+
+      // Step 1 opener & 3 step-specific suggested questions visible immediately with 0 model calls
+      await expect(page.getByTestId('message-assistant').first()).toContainText(
+        'Follow the arrows on the left and tell me which box sends you back round the loop.'
+      );
+      await expect(page.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
+      await expect(page.getByTestId('tutor-starter-1')).toHaveText('Show me a real example');
+      await expect(page.getByTestId('tutor-starter-2')).toHaveText('Why not script the steps?');
+
+      // AC 7: Focus order is text -> widget -> step buttons -> Tutor
+      const domOrder = await page.evaluate(() => {
+        const textEl = document.querySelector('[data-testid="step-explanation"]');
+        const widgetEl = document.querySelector('[data-testid="step-widget-region"]');
+        const navEl = document.querySelector('[data-testid="step-navigation"]');
+        const tutorEl = document.querySelector('[data-testid="workspace-tutor-pane"]');
+        if (!textEl || !widgetEl || !navEl || !tutorEl) return null;
+        return {
+          textBeforeWidget: Boolean(
+            textEl.compareDocumentPosition(widgetEl) & Node.DOCUMENT_POSITION_FOLLOWING
+          ),
+          widgetBeforeNav: Boolean(
+            widgetEl.compareDocumentPosition(navEl) & Node.DOCUMENT_POSITION_FOLLOWING
+          ),
+          navBeforeTutor: Boolean(
+            navEl.compareDocumentPosition(tutorEl) & Node.DOCUMENT_POSITION_FOLLOWING
+          ),
+        };
+      });
+      expect(domOrder).toEqual({
+        textBeforeWidget: true,
+        widgetBeforeNav: true,
+        navBeforeTutor: true,
+      });
+
+      // Verify keyboard Tab order moves from step Next button directly into Tutor controls
+      await page.getByTestId('step-next-button').focus();
+      await page.keyboard.press('Tab');
+      const focusedAfterNext = await page.evaluate(() =>
+        document.activeElement?.getAttribute('data-testid')
+      );
+      expect(focusedAfterNext).toBe('tutor-starter-0');
+    } else {
+      // AC 6: At 390px, Lesson is full width, "Ask the Tutor" opens sheet, closing restores scroll & focus
+      const lessonBox = await page.getByTestId('lesson-teaching-pane').boundingBox();
+      expect(lessonBox).not.toBeNull();
+      expect(lessonBox!.width).toBeGreaterThanOrEqual(385);
+
+      const lessonPane = page.getByTestId('lesson-teaching-pane');
+      await lessonPane.evaluate((el) => {
+        el.scrollTop = 220;
+      });
+      const scrollBeforeSheet = await lessonPane.evaluate((el) => el.scrollTop);
+      expect(scrollBeforeSheet).toBeGreaterThan(100);
+
+      const askBtn = page.getByTestId('open-tutor-sheet-button');
+      await expect(askBtn).toHaveText('Ask the Tutor');
+      await askBtn.click();
+
+      const sheet = page.getByTestId('tutor-sheet');
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByTestId('message-assistant').first()).toContainText(
+        'Follow the arrows on the left and tell me which box sends you back round the loop.'
+      );
+      await expect(sheet.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
+
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(sheet).toHaveCount(0);
+
+      const scrollAfterClose = await lessonPane.evaluate((el) => el.scrollTop);
+      expect(Math.abs(scrollAfterClose - scrollBeforeSheet)).toBeLessThanOrEqual(2);
+      const focusedAfterClose = await page.evaluate(() =>
+        document.activeElement?.getAttribute('data-testid')
+      );
+      expect(focusedAfterClose).toBe('open-tutor-sheet-button');
+    }
+
+    // AC 4: Named document sources appear under the widget and open the source card
+    const sourcesSection = page.getByTestId('lesson-sources');
+    await expect(sourcesSection).toBeVisible();
+    await expect(sourcesSection).toContainText('Agent loop');
+    await expect(sourcesSection).toContainText('Handling stop reasons');
+    await sourcesSection.getByRole('button', { name: 'Handling stop reasons' }).click();
+    const sourceCard = page.locator('#source-card');
+    await expect(sourceCard).toBeVisible();
+    await expect(sourceCard).toContainText('Handling stop reasons');
+    await expect(sourceCard.getByTestId('source-card-excerpt')).toContainText('Check stop_reason');
+    await page.keyboard.press('Escape');
+
+    // AC 2 & AC 3: Click Next step -> Step 2 via advance_beat (recording Step 1 completed), appends Step 2 opener, swaps 3 suggested questions, 0 LithosAI calls!
+    const [nextStepReq, nextStepRes] = await Promise.all([
+      page.waitForRequest(
+        (req) =>
+          req.method() === 'POST' && new URL(req.url()).pathname === '/api/lesson/progress'
+      ),
+      page.waitForResponse(
+        (res) =>
+          res.request().method() === 'POST' &&
+          new URL(res.url()).pathname === '/api/lesson/progress'
+      ),
+      page.getByTestId('step-next-button').click(),
+    ]);
+    expect(nextStepReq.postDataJSON()).toMatchObject({
+      action: 'advance_beat',
+      beatIndex: 0,
+    });
+    const nextStepBody = (await nextStepRes.json()) as {
+      progress?: { currentBeatIndex?: number; completedBeats?: number[] };
+    };
+    expect(nextStepBody.progress?.currentBeatIndex).toBe(1);
+    expect(nextStepBody.progress?.completedBeats).toEqual([0]);
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+    await expect(page.getByTestId('step-title')).toHaveText('One field says what to do next');
+    await expect(
+      page.getByTestId('lesson-surface-inline_asset_d1_t1_l1_stop_reason_check')
+    ).toBeVisible();
+    expect(tutorCalls).toBe(0);
+
+    // AC 7: Screen-reader aria-live announces the newly appended Step 2 opener
+    await expect(page.getByTestId('tutor-live-announcement')).toContainText(
+      'The code on the left has a bug that makes the agent quit early.'
+    );
+
+    await openTutorIfMobile(page, isMobile);
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'The code on the left has a bug that makes the agent quit early.'
+    );
+    await expect(page.getByTestId('tutor-starter-0')).toHaveText('What is max_tokens for?');
+    await expect(page.getByTestId('tutor-starter-1')).toHaveText(
+      'Why is checking for DONE risky?'
+    );
+    await expect(page.getByTestId('tutor-starter-2')).toHaveText('Show me the correct loop');
+
+    // Click a suggested starter -> real Tutor turn streams & updates aria-live announcement
+    page.off('request', countTutorCalls);
+    await page.getByTestId('tutor-starter-0').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'ran out of output space mid-reply',
+      { timeout: 10_000 }
+    );
+    await expect(page.getByTestId('tutor-live-announcement')).toContainText(
+      'ran out of output space mid-reply'
+    );
+    await closeTutorIfMobile(page, isMobile);
+
+    // AC 2: Jump via progress segment directly to Step 4 -> shows asset_d1_t1_l1_limit_check & stays on Step 4 on reload!
+    await page.getByTestId('step-segment-3').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
+    await expect(page.getByTestId('step-title')).toHaveText(
+      'A safety limit is not the finish line'
+    );
+    const limitCard = page.getByTestId('lesson-surface-inline_asset_d1_t1_l1_limit_check');
+    await expect(limitCard).toBeVisible();
+    await expect(limitCard).toContainText('eight warehouses');
+
+    await page.reload();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
+    await expect(page.getByTestId('step-title')).toHaveText(
+      'A safety limit is not the finish line'
+    );
+
+    // AC 8: Simulate Tutor unavailable (503) & quota exceeded (429) -> text, widget & step buttons STILL work!
+    let mockStatus: 503 | 429 = 503;
+    await page.route('**/api/tutor', async (route) => {
+      if (mockStatus === 503) {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: 'Live Tutor is temporarily unavailable.',
+            degradationMode: 'lithosai_unavailable',
+            retryAfterSeconds: 30,
+          }),
+        });
+      } else {
+        await route.fulfill({
+          status: 429,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: 'Daily Tutor usage limit reached.',
+            degradationMode: 'quota_exceeded',
+            retryAfterSeconds: 300,
+          }),
+        });
+      }
+    });
+
+    try {
+      await openTutorIfMobile(page, isMobile);
+      await page.getByTestId('tutor-starter-0').click();
+      await expect(page.getByTestId('degradation-notice')).toHaveAttribute(
+        'data-degradation-mode',
+        'lithosai_unavailable'
+      );
+
+      mockStatus = 429;
+      await page.getByTestId('tutor-starter-1').click();
+      await expect(page.getByTestId('degradation-notice')).toHaveAttribute(
+        'data-degradation-mode',
+        'quota_exceeded'
+      );
+      await closeTutorIfMobile(page, isMobile);
+
+      // Even while Tutor quota is exhausted, answering Step 4's widget & navigating Back work smoothly!
+      await limitCard.getByTestId('concept-check-option-opt_v6n3x8b5').click();
+      await limitCard.getByTestId('concept-check-submit').click();
+      await expect(limitCard.getByTestId('concept-check-feedback')).toContainText('Correct.');
+      await expect(limitCard.getByTestId('concept-check-option-opt_v6n3x8b5')).toContainText(
+        "The loop ended because the counter ran out. Claude wasn't finished, and nothing told the customer."
+      );
+
+      await page.getByTestId('step-back-button').click();
+      await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
+      await expect(page.getByTestId('step-title')).toHaveText(
+        'Match every answer to its request'
+      );
+    } finally {
+      await page.unroute('**/api/tutor');
+    }
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test('topic-1-3-lesson-3 opens with learner text, seeded opener & starters, and preserves streaming, Stop fencing, safe retry & XSS-safe [1] citations', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    const learnerKey = `wos_e2e_fallback_${testInfo.project.name}_${Date.now()}`;
+    await authenticateLearner(page, learnerKey);
+
+    const adapterStatus = await page.evaluate(async (namespace) => {
       const res = await fetch('/api/tutor/test-adapter', {
         method: 'POST',
         credentials: 'same-origin',
@@ -93,7 +551,6 @@ test.describe('Production Lesson Workspace (/lessons/[lessonId])', () => {
             },
           ],
           replies: [
-            // Turn 1: slow reply matched specifically to the slow reasoning check prompt
             {
               matchUserText: 'slow reasoning check',
               content: 'SHOULD_BE_STOPPED_BEFORE_COMMIT',
@@ -101,18 +558,16 @@ test.describe('Production Lesson Workspace (/lessons/[lessonId])', () => {
               finishReason: 'stop',
               delayMs: 8_000,
             },
-            // Turn 2 (Attempt 1): length-stopped reply to trigger safe Retry reply UI
             {
               matchUserText: 'Explain PreToolUse permissionDecision deny',
               content: 'Truncated partial reply...',
               finishReason: 'length',
               delayMs: 50,
             },
-            // Turn 2 (Retry): grounded reply with [1] citation + XSS probe + markdown link probe
             {
               matchUserText: 'Explain PreToolUse permissionDecision deny',
               content:
-                'Deterministic PreToolUse hooks return `permissionDecision: "deny"` [1]. Raw probe: <img src=x onerror="window.__xss=3"> and [click evil](https://evil.example/phish).',
+                'PreToolUse hooks return `permissionDecision: "deny"` [1]. Raw probe: <img src=x onerror="window.__xss=3"> and [click evil](https://evil.example/phish).',
               reasoning: 'SECRET_RETRY_REASONING_NEVER_SHOWN',
               finishReason: 'stop',
               delayMs: 50,
@@ -120,32 +575,42 @@ test.describe('Production Lesson Workspace (/lessons/[lessonId])', () => {
           ],
         }),
       });
-      return { status: res.status };
+      return res.status;
     }, E2E_NAMESPACE);
-    expect(adapterRes.status).toBe(200);
+    expect(adapterStatus).toBe(200);
 
-    // 3. Open production Lesson route (with deterministic 250ms stillWorkingMs test hook)
+    // Open topic-1-3-lesson-3 in the v2 layout
     await page.goto('/lessons/topic-1-3-lesson-3?stillWorkingMs=250');
 
-    // Verify slim h-14 TopNav chrome, zero model/effort toggles, zero sidebars, zero horizontal overflow
     const header = page.locator('header').first();
     await expect(header).toBeVisible();
     const headerBox = await header.boundingBox();
     expect(Math.round(headerBox!.height)).toBe(56);
     await expect(page.locator('aside')).toHaveCount(0);
     await expect(page.locator('select')).toHaveCount(0);
+
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
-      'Multi-Tool Support Agent'
+      "Lab: stop a refund your agent shouldn't make"
     );
-    await expect(page.getByTestId('beat-indicator')).toContainText('Beat 1 of 4');
-    await expect(page.getByTestId('complete-lesson-button')).toBeDisabled();
-
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(page.getByTestId('step-title')).toContainText(
+      'Block order tools until the customer is verified'
     );
-    expect(overflow).toBeLessThanOrEqual(1);
+    await expect(page.getByTestId('step-explanation')).not.toBeEmpty();
+    await expect(
+      page.getByTestId('lesson-surface-stage_asset_ex1_hook_lifecycle_sim')
+    ).toBeVisible();
 
-    // 4. Send Turn 1 (slow) -> immediate reasoning status -> still-working notice -> Stop!
+    await openTutorIfMobile(page, isMobile);
+
+    // Step 1 opens with 3 authored starters, Show me another way button, and its seeded Tutor opener
+    await expect(page.getByTestId('tutor-starters').locator('button')).toHaveCount(3);
+    await expect(page.getByTestId('show-another-way-button')).toBeVisible();
+    await expect(page.getByTestId('message-assistant').first()).toContainText(
+      'Run the rules once to see what fails first'
+    );
+
+    // Turn 1 (slow) -> thinking status -> still-working notice -> Stop!
     const composer = page.locator('#lesson-tutor-composer');
     await composer.fill('Walk me through a slow reasoning check');
     const [slowTurnRequest] = await Promise.all([
@@ -155,47 +620,40 @@ test.describe('Production Lesson Workspace (/lessons/[lessonId])', () => {
     const slowTurnId = slowTurnRequest.postDataJSON().logicalTurnId;
     expect(slowTurnId).toEqual(expect.any(String));
 
-    await expect(page.getByTestId('tutor-reasoning-status')).toContainText(
-      'Tutor is reasoning'
-    );
+    await expect(page.getByTestId('tutor-reasoning-status')).toBeVisible();
     await expect(page.getByTestId('tutor-still-working')).toContainText('Still working', {
       timeout: 3_000,
     });
 
     const stopButton = page.getByTestId('tutor-stop-button');
-    await expect(stopButton).toBeVisible();
     const [stopRequest] = await Promise.all([
       page.waitForRequest((request) => new URL(request.url()).pathname === '/api/tutor/stop'),
       stopButton.click(),
     ]);
     expect(stopRequest.postDataJSON().logicalTurnId).toBe(slowTurnId);
-
     await expect(page.getByTestId('tutor-status-notice')).toContainText('Reply stopped.');
     await expect(page.getByText('SHOULD_BE_STOPPED_BEFORE_COMMIT')).toHaveCount(0);
     await expect(page.getByText('SECRET_E2E_REASONING_NEVER_SHOWN')).toHaveCount(0);
 
-    // 5. Send Turn 2 (length-stopped) -> verify Retry reply control -> retry without duplicating user msg!
+    // Turn 2 (length-stopped) -> Retry reply without duplicating user message!
     await composer.fill('Explain PreToolUse permissionDecision deny.');
     await page.getByTestId('tutor-send-button').click();
 
     await expect(page.getByTestId('incomplete-reply-banner')).toBeVisible({ timeout: 5_000 });
-    const retryBtn = page.getByTestId('retry-reply-button');
-    await expect(retryBtn).toBeVisible();
-    await retryBtn.click();
+    await page.getByTestId('retry-reply-button').click();
 
-    await expect(page.getByTestId('message-assistant')).toContainText(
-      'Deterministic PreToolUse hooks return',
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'PreToolUse hooks return',
       { timeout: 5_000 }
     );
     await expect(page.getByTestId('incomplete-reply-banner')).toHaveCount(0);
-
-    // Verify user message was NOT duplicated on retry (exact count = 1!)
     await expect(page.getByTestId('message-user')).toHaveCount(1);
     await expect(page.getByText('SECRET_RETRY_REASONING_NEVER_SHOWN')).toHaveCount(0);
 
-    // 6. Click [1] citation pill -> verify official source inspector & XSS-safe untrusted rendering!
+    // Click inline [1] citation -> official source card & XSS-safe untrusted rendering!
     const citationPill = page
       .getByTestId('message-assistant')
+      .last()
       .locator('button.citation-pill[data-citation-index="1"]');
     await expect(citationPill).toBeVisible();
     await citationPill.click();
@@ -204,7 +662,6 @@ test.describe('Production Lesson Workspace (/lessons/[lessonId])', () => {
     await expect(sourceCard).toBeVisible();
     await expect(sourceCard).toContainText('Claude Agent SDK — Hooks');
     await expect(sourceCard).toContainText('Claude Agent SDK Hooks > Hook Outputs');
-    await expect(sourceCard.getByTestId('source-card-corpus-version')).toContainText('2026-12-23');
     await expect(sourceCard.getByTestId('source-card-url')).toContainText(
       'https://code.claude.com/docs/en/agent-sdk/hooks#outputs'
     );
@@ -212,7 +669,6 @@ test.describe('Production Lesson Workspace (/lessons/[lessonId])', () => {
       'block refunds over $500'
     );
 
-    // Verify ZERO XSS execution, ZERO injected <img>/<script> elements, ZERO raw links to evil.example!
     const securityAudit = await page.evaluate(() => {
       const prose = document.querySelector('.prose-tutor');
       const card = document.querySelector('#source-card');
@@ -234,46 +690,298 @@ test.describe('Production Lesson Workspace (/lessons/[lessonId])', () => {
       cardImgs: 0,
     });
 
-    // Close source card popover
     await page.keyboard.press('Escape');
+    await closeTutorIfMobile(page, isMobile);
 
-    // 7. Beat progression: advance beat 1 -> skip beat 2 -> add follow-up -> advance beat 3 -> complete at closing beat 4!
-    await page.getByTestId('advance-beat-button').click();
-    await expect(page.getByTestId('beat-indicator')).toContainText('Beat 2 of 4');
-    await expect(page.getByTestId('completed-beats-count')).toContainText('Completed: 1');
-    await expect(page.getByTestId('complete-lesson-button')).toBeDisabled();
-
-    await page.getByTestId('skip-beat-button').click();
-    await expect(page.getByTestId('beat-indicator')).toContainText('Beat 3 of 4');
-    await expect(page.getByTestId('skipped-beats-count')).toContainText('Skipped: 1');
-
-    await page.getByTestId('toggle-followup-button').click();
-    await page.locator('#followup-note-input').fill('Revisit PostToolUse schema normalization');
-    await page.getByTestId('save-followup-submit').click();
-    await expect(page.getByTestId('followups-count')).toContainText('Follow-ups: 1');
-
-    await page.getByTestId('advance-beat-button').click();
-    await expect(page.getByTestId('beat-indicator')).toContainText('Beat 4 of 4');
-
-    const completeBtn = page.getByTestId('complete-lesson-button');
-    await expect(completeBtn).toBeEnabled();
-    await completeBtn.click();
-    await expect(page.getByTestId('beat-indicator')).toContainText('Completed');
-
-    // 8. Full page reload -> proves cross-reload resume of messages, progress & verified [n] citations!
+    // Step navigation + reload persistence on fallback lesson
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
     await page.reload();
-    await expect(page.getByTestId('beat-indicator')).toContainText('Beat 4 of 4');
-    await expect(page.getByTestId('beat-indicator')).toContainText('Completed');
-    await expect(page.getByTestId('skipped-beats-count')).toContainText('Skipped: 1');
-    await expect(page.getByTestId('followups-count')).toContainText('Follow-ups: 1');
-    await expect(page.getByTestId('message-user')).toHaveCount(1);
-    await expect(page.getByTestId('message-assistant')).toContainText(
-      'Deterministic PreToolUse hooks return'
-    );
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
 
     const overflowAfter = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflowAfter).toBeLessThanOrEqual(1);
+  });
+
+  test('Show me another way button & typed requests build extra per-step widgets under "Another way to see it", survive reload, cap at 2 per step, and never show an error panel on widget failure (#66)', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    const learnerKey = `wos_e2e_t66_${testInfo.project.name}_${Date.now()}`;
+    await authenticateLearner(page, learnerKey);
+
+    const adapterStatus = await page.evaluate(async (namespace) => {
+      const res = await fetch('/api/tutor/test-adapter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reset: true,
+          namespace,
+          chunks: [
+            {
+              id: 'agent-sdk/agent-loop#overview#000',
+              chunkText:
+                'An agentic loop sends messages and tool schemas to Claude until stop_reason is end_turn.',
+              headingPath: 'Agent SDK > The Agent Loop',
+              sectionKey: 'agent-sdk/agent-loop#overview',
+              docSlug: 'agent-sdk/agent-loop',
+              docTitle: 'Agent loop',
+              citationUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop#overview',
+              docVersion: '2026-12-23',
+            },
+          ],
+          replies: [
+            // Turn 1 (Button press before any learner chat on Step 1): opens SimulationLab (different from authored ArchitectureDiagram!)
+            {
+              matchUserText: 'Show me another way',
+              steps: [
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_t66_sim_1',
+                      name: 'open_simulation_lab',
+                      args: {
+                        surfaceId: 'alt_loop_sim_1',
+                        archetype: 'agentic_loop',
+                        title: 'Try stepping through the loop',
+                        scenarioSummary:
+                          'Step through tool_use and end_turn transitions to see when the loop repeats.',
+                        citations: [1],
+                      },
+                    },
+                  ],
+                  finishReason: 'tool_calls',
+                },
+                {
+                  content:
+                    'Here is an interactive loop simulator for the same idea [1]. Press Next to watch how tool_use sends you back round the loop.',
+                  finishReason: 'stop',
+                },
+              ],
+            },
+            // Turn 2 (Typed request "draw this for me" on Step 1): calls show_another_way -> opens ScenarioWalkthrough (2nd extra widget on Step 1)
+            {
+              matchUserText: 'draw this for me',
+              steps: [
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_t66_saw_typed',
+                      name: 'show_another_way',
+                      args: { learnerGoal: 'draw this for me' },
+                    },
+                  ],
+                  finishReason: 'tool_calls',
+                },
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_t66_scn_2',
+                      name: 'open_scenario_walkthrough',
+                      args: {
+                        surfaceId: 'alt_loop_walk_2',
+                        title: 'Walk through one agent turn',
+                        stages: [
+                          {
+                            stageId: 's1',
+                            promptMarkdown: 'Claude replies with stop_reason="tool_use". What should your harness do next?',
+                            choices: [
+                              {
+                                choiceId: 'run_tool',
+                                label: 'Run the requested tool and send the result back',
+                                consequenceMarkdown: 'Claude now has the real tool output to finish the task.',
+                                nextStageId: null,
+                              },
+                              {
+                                choiceId: 'stop_now',
+                                label: 'Stop the loop immediately',
+                                consequenceMarkdown: 'The task stops half-finished before the tool ever runs.',
+                                nextStageId: null,
+                              },
+                            ],
+                          },
+                        ],
+                        citations: [1],
+                      },
+                    },
+                  ],
+                  finishReason: 'tool_calls',
+                },
+                {
+                  content:
+                    'Here is a quick decision walkthrough of one turn [1]. Pick what the harness should do when Claude asks for a tool.',
+                  finishReason: 'stop',
+                },
+              ],
+            },
+            // Turn 3 (3rd press of "Show me another way" on Step 1 -> cap reached -> plain words only!)
+            {
+              matchUserText: 'Show me another way',
+              content:
+                'Think of the loop like texting a colleague who asks you to check a spreadsheet [1]. You look up the number and text it back until they say they have everything they need.',
+              finishReason: 'stop',
+            },
+            // Turn 4 (Step 2 widget build failure -> 2 bad attempts -> plain explanation, ZERO error panel!)
+            {
+              matchUserText: 'Show me another way',
+              steps: [
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_t66_bad_1',
+                      name: 'open_architecture_diagram',
+                      args: {
+                        title: 'Broken Attempt 1',
+                        layout: 'dag_tb',
+                        nodes: [
+                          { id: 'a', label: 'A', role: 'agent' },
+                          { id: 'b', label: 'B', role: 'tool' },
+                        ],
+                        edges: [{ from: 'a', to: 'ghost', label: 'bad', kind: 'data' }],
+                      },
+                    },
+                  ],
+                  finishReason: 'tool_calls',
+                },
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_t66_bad_2',
+                      name: 'open_architecture_diagram',
+                      args: {
+                        title: 'Broken Attempt 2',
+                        layout: 'dag_tb',
+                        nodes: [
+                          { id: 'a', label: 'A', role: 'agent' },
+                          { id: 'b', label: 'B', role: 'tool' },
+                        ],
+                        edges: [{ from: 'a', to: 'still_ghost', label: 'bad', kind: 'data' }],
+                      },
+                    },
+                  ],
+                  finishReason: 'tool_calls',
+                },
+                {
+                  content:
+                    'Each reply carries stop_reason so your code never has to guess [1]: tool_use means keep going, while end_turn means Claude is done.',
+                  finishReason: 'stop',
+                },
+              ],
+            },
+          ],
+        }),
+      });
+      return res.status;
+    }, E2E_NAMESPACE);
+    expect(adapterStatus).toBe(200);
+
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+
+    // 1. Button is present beside suggested questions BEFORE any learner message has been sent
+    await openTutorIfMobile(page, isMobile);
+    const showAnotherBtn = page.getByTestId('show-another-way-button');
+    await expect(showAnotherBtn).toBeVisible();
+    await expect(showAnotherBtn).toHaveText('Show me another way');
+    await expect(page.getByTestId('message-user')).toHaveCount(0);
+
+    // Click "Show me another way" -> verify showAnotherWay: true & X-Introspect-Reasoning-Effort: low!
+    const [turn1Req, turn1Res] = await Promise.all([
+      page.waitForRequest((req) => new URL(req.url()).pathname === '/api/tutor'),
+      page.waitForResponse((res) => new URL(res.url()).pathname === '/api/tutor'),
+      showAnotherBtn.click(),
+    ]);
+    expect(turn1Req.postDataJSON().showAnotherWay).toBe(true);
+    expect(turn1Res.headers()['x-introspect-reasoning-effort']).toBe('low');
+
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'Here is an interactive loop simulator',
+      { timeout: 10_000 }
+    );
+    await closeTutorIfMobile(page, isMobile);
+
+    // Extra widget renders beneath the authored widget under heading "Another way to see it", NEVER replacing authored widget!
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
+    await expect(page.getByTestId('lesson-surface-stage_alt_loop_sim_1')).toBeVisible();
+
+    // Verify DOM order: authored widget appears BEFORE "Another way to see it" extra widget
+    const extraAfterAuthored = await page.evaluate(() => {
+      const authored = document.querySelector(
+        '[data-testid="lesson-surface-stage_asset_d1_t1_l1_loop_arch"]'
+      );
+      const extra = document.querySelector('[data-testid="extra-widgets-region"]');
+      if (!authored || !extra) return false;
+      return Boolean(authored.compareDocumentPosition(extra) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(extraAfterAuthored).toBe(true);
+
+    // Reload -> authored widget AND "Another way to see it" widget persist!
+    await page.reload();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
+    await expect(page.getByTestId('lesson-surface-stage_alt_loop_sim_1')).toBeVisible();
+
+    // 2. Typed request "draw this for me" follows the same path -> adds 2nd extra widget on Step 1
+    await openTutorIfMobile(page, isMobile);
+    await page.locator('#lesson-tutor-composer').fill('draw this for me');
+    const [typedRes] = await Promise.all([
+      page.waitForResponse((res) => new URL(res.url()).pathname === '/api/tutor'),
+      page.getByTestId('tutor-send-button').click(),
+    ]);
+    expect(typedRes.headers()['x-introspect-reasoning-effort']).toBe('low');
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'quick decision walkthrough',
+      { timeout: 10_000 }
+    );
+    await closeTutorIfMobile(page, isMobile);
+    await expect(page.getByTestId('lesson-surface-stage_alt_loop_walk_2')).toBeVisible();
+
+    // 3. 3rd press of "Show me another way" on Step 1 -> explains in words instead, NO 3rd extra widget!
+    await openTutorIfMobile(page, isMobile);
+    await page.getByTestId('show-another-way-button').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'texting a colleague who asks you to check a spreadsheet',
+      { timeout: 10_000 }
+    );
+    await closeTutorIfMobile(page, isMobile);
+    await expect(
+      page.locator('[data-testid="extra-widgets-region"] > [data-surface-id]')
+    ).toHaveCount(2);
+
+    // 4. Move to Step 2 -> Step 1 extra widgets do NOT bleed in; button still present; widget failure gives plain explanation & ZERO error panel!
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+    await expect(page.getByTestId('extra-widgets-region')).toHaveCount(0);
+
+    await openTutorIfMobile(page, isMobile);
+    await expect(page.getByTestId('show-another-way-button')).toBeVisible();
+    await page.getByTestId('show-another-way-button').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'Each reply carries stop_reason so your code never has to guess',
+      { timeout: 10_000 }
+    );
+    // NEVER show an error panel when a Tutor widget fails to build!
+    await expect(page.getByTestId('widget-fallback-banner')).toHaveCount(0);
+    await expect(page.getByTestId('tutor-turn-error')).toHaveCount(0);
+    await closeTutorIfMobile(page, isMobile);
+    await expect(page.getByTestId('extra-widgets-region')).toHaveCount(0);
+
+    // 5. Move back to Step 1 -> Step 1's 2 extra widgets under "Another way to see it" are still preserved!
+    await page.getByTestId('step-back-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
+    await expect(
+      page.locator('[data-testid="extra-widgets-region"] > [data-surface-id]')
+    ).toHaveCount(2);
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
   });
 });

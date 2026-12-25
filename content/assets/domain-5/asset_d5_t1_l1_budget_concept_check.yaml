@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_budget_concept_check
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Concept Check: Context Budgets & Prefix Stability"
+title: "Quick check: Context Budgets & Prefix Stability"
 check_id: chk_d5_t1_l1_budget
 check_kind: single_choice
 task_statement_ids:
@@ -52,7 +52,7 @@ server_only:
       Stuffing every runbook and example into the initial context window worsens token bloat
       and increases lost-in-the-middle attention failures instead of solving them.
     opt_zk2mkckv: >
-      Stripping descriptions saves tokens at the cost of ambiguous tool interfaces and
+      Stripping descriptions saves prompt space at the cost of ambiguous tool interfaces and
       frequent malformed or misrouted tool invocations.
   explanation_summary: >
     Efficient context engineering combines minimal role-scoped tools, progressive disclosure

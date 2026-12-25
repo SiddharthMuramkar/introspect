@@ -1,0 +1,43 @@
+asset_id: asset_d3_t4_l1_quiz_2
+lesson_id: topic-3-4-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Reading Schema-Validated CI Output"
+check_id: chk_d3_t4_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_structured_json_schema
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+tutor_notes: >
+  Checks that --output-format json + --json-schema places schema-matching data in structured_output
+  and that scripts should check is_error before trusting the result.
+prompt_markdown: >-
+  Your CI merge gate runs `claude -p` with `--output-format json` and `--json-schema` to count
+  blocking issues. How should your downstream `jq` script read the response safely?
+options:
+  - option_id: opt_m4c9w6x2
+    label: "Run `grep CRITICAL` over stdout so any mention of the word blocks the merge"
+  - option_id: opt_v8r3k2p7
+    label: "Check `is_error` first, then read the typed fields from `.structured_output`"
+  - option_id: opt_b5j7n9t4
+    label: "Read only the shell exit code and ignore the JSON payload completely"
+  - option_id: opt_f2d6q8h3
+    label: "Switch `--output-format` back to `text` so `structured_output` prints as plain Markdown"
+server_only:
+  correct_option_ids:
+    - opt_v8r3k2p7
+  per_option_rationales:
+    opt_m4c9w6x2: "Grepping prose causes false alarms on phrases like \"No CRITICAL bugs found\" and defeats structured JSON output."
+    opt_v8r3k2p7: "Checking `is_error` catches API or auth failures first, and reading `.structured_output` gets the schema-validated fields reliably."
+    opt_b5j7n9t4: "A successful `claude -p` run exits `0` even when blocking issues are reported inside the JSON findings."
+    opt_f2d6q8h3: "Plain text mode does not emit a JSON `structured_output` object for `jq` to query."
+  explanation_summary: >
+    Combine `--output-format json` with `--json-schema`, check `is_error` first, and extract typed
+    fields from `.structured_output` with `jq` instead of grepping prose.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/headless"
+      scope_constraint: standard

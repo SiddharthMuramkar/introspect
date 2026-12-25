@@ -1,0 +1,44 @@
+asset_id: asset_d2_t1_l1_quiz_2
+lesson_id: topic-2-1-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Constraining Choices and Units"
+check_id: chk_d2_t1_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_format_and_units
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce encoding discrete choices with JSON Schema enum and specifying units/formats
+  directly in each property's description.
+prompt_markdown: >-
+  A refund tool accepts `reason_code` (only three values are valid: `damaged_item`,
+  `late_delivery`, or `wrong_size`) and `amount_cents` (an integer in US cents). How do you
+  stop Claude from sending `"late"` or `"24.50"`?
+options:
+  - option_id: opt_f6jwbkf6
+    label: "Leave both fields as plain strings and ask Claude in the system prompt to be careful"
+  - option_id: opt_j3fq6hg9
+    label: "Put all three reason codes into the tool's `name` field"
+  - option_id: opt_kx6xsfb3
+    label: "Add an `enum` listing the three allowed `reason_code` values and explain integer US cents in `amount_cents`'s property description"
+  - option_id: opt_935hphqg
+    label: "Remove `amount_cents` from `properties` and list it only under `required`"
+server_only:
+  correct_option_ids:
+    - opt_kx6xsfb3
+  per_option_rationales:
+    opt_f6jwbkf6: "Open strings without an `enum` or unit guidance leave Claude guessing formats like `'late'` or `'24.50'`."
+    opt_j3fq6hg9: "Tool names identify the action; allowed parameter values belong in `input_schema` under each property."
+    opt_kx6xsfb3: "Using `enum` restricts `reason_code` to exact valid values, and stating integer US cents on `amount_cents` eliminates dollar-vs-cent guesswork."
+    opt_935hphqg: "Omitting `amount_cents` from `properties` removes its integer type and unit description, and fails strict schema checks where every `required` field must be defined in `properties`."
+  explanation_summary: >
+    Constrain fixed choices with JSON Schema `enum`, and document exact formats, units, and
+    defaults directly inside each parameter's `description`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard

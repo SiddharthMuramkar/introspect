@@ -1,0 +1,337 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  formatExamDomainWeight,
+  formatExamObjectiveLabel,
+  formatLearnerTitle,
+} from '@/lib/course/learner-copy';
+import { LessonSchema, TopicDefinitionSchema } from '@/lib/content/schemas';
+import { getCourseOutline, getPublicLesson } from '@/lib/content/projections';
+import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { computeLessonBundleSha256 } from '@/lib/content/hash';
+import { loadContentRelease } from '@/lib/content/loader';
+import { getCourseHomeForLearner, getTopicDetailForLearner } from '@/lib/course/home-service';
+import { closeDbPools, getDbPool } from '@/lib/db/pool';
+import { runMigrations } from '@/lib/db/migrate';
+import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
+import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+
+const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
+
+describe('Ticket #65 — Learner titles and plain-word helpers', () => {
+  it('prefers learner_title when present and otherwise strips lesson prefixes and bracketed tags', () => {
+    expect(
+      formatLearnerTitle(
+        'Topic 1.1 · Lesson 1: Agentic Loop Lifecycle & Stop Reasons',
+        'How an agent knows when to stop'
+      )
+    ).toBe('How an agent knows when to stop');
+
+    expect(
+      formatLearnerTitle('Topic 1.1 · Lesson 1: Agentic Loop Lifecycle & Stop Reasons')
+    ).toBe('Agentic Loop Lifecycle & Stop Reasons');
+
+    expect(
+      formatLearnerTitle(
+        'Topic 1.2 · Lesson 3: [Ex 4 A2UI Lab] Multi-Agent Research & Synthesis Coordinator'
+      )
+    ).toBe('Multi-Agent Research & Synthesis Coordinator');
+
+    expect(
+      formatLearnerTitle(
+        'Topic 2.1 · Lesson 1: [Lab] Designing Unambiguous Tool Interfaces & JSON Schemas'
+      )
+    ).toBe('Designing Unambiguous Tool Interfaces & JSON Schemas');
+
+    expect(
+      formatLearnerTitle(
+        'Topic 1.4 · Lesson 1: Task Decomposition: Prompt Chaining vs. Dynamic Planning vs. Subagents'
+      )
+    ).toBe('Task Decomposition: Prompt Chaining vs. Dynamic Planning vs. Subagents');
+
+    expect(formatLearnerTitle('Lesson 3.1.2: Path-Scoped Rules & Settings Inspection')).toBe(
+      'Path-Scoped Rules & Settings Inspection'
+    );
+
+    expect(formatLearnerTitle('Agentic Loop Mechanics & Model-Driven Control', '   ')).toBe(
+      'Agentic Loop Mechanics & Model-Driven Control'
+    );
+  });
+
+  it('formats Exam Domain weights and Exam objectives using glossary learner labels', () => {
+    expect(formatExamDomainWeight(27)).toBe('27% of the exam');
+    expect(formatExamObjectiveLabel('1.1')).toBe('Exam objective 1.1');
+  });
+
+  it('accepts optional learner_title on TopicDefinitionSchema and LessonSchema while preserving backwards compatibility', () => {
+    const topicWithout = TopicDefinitionSchema.safeParse({
+      topic_id: 'topic-1-1',
+      domain_id: 'd1',
+      title: 'Agentic Loop Mechanics',
+      summary: 'Loop summary',
+      task_statement_ids: ['1.1'],
+      display_order: 1,
+    });
+    expect(topicWithout.success).toBe(true);
+
+    const topicWith = TopicDefinitionSchema.safeParse({
+      topic_id: 'topic-1-1',
+      domain_id: 'd1',
+      title: 'Agentic Loop Mechanics',
+      learner_title: 'How agent loops work',
+      summary: 'Loop summary',
+      task_statement_ids: ['1.1'],
+      display_order: 1,
+    });
+    expect(topicWith.success).toBe(true);
+    if (topicWith.success) {
+      expect(topicWith.data.learner_title).toBe('How agent loops work');
+    }
+
+    const baseLesson = {
+      lesson_id: 'topic-1-1-lesson-1',
+      topic_id: 'topic-1-1',
+      title: 'Topic 1.1 · Lesson 1: Agentic Loop Lifecycle & Stop Reasons',
+      slug: 'topic-1-1-lesson-1',
+      display_order: 1,
+      learning_goal: 'Understand how stop_reason drives the agentic loop.',
+      summary: 'Learn when an agent keeps calling tools and when it stops.',
+      task_statement_ids: ['1.1'],
+      core_source_refs: [{ ref_type: 'doc_slug', ref_value: 'platform/handling-stop-reasons' }],
+      widget_asset_ids: ['asset_step_1'],
+      quiz_asset_ids: ['asset_q1', 'asset_q2', 'asset_q3'],
+      teaching_beats: [
+        {
+          beat_id: 'beat_1',
+          title: 'Stop reason',
+          target_concept: 'Inspect stop_reason on every response.',
+          check_goal: 'Identify end_turn vs tool_use.',
+          asset_ids: ['asset_step_1'],
+          learner: {
+            title: 'One field says what to do next',
+            explain: 'Check stop_reason on every reply from Claude before deciding whether to loop.',
+            try_it: 'Inspect the widget below and pick the right branch.',
+            opener: 'Which field tells your loop when to stop?',
+            starters: ['What is tool_use?', 'What is end_turn?', 'What is max_tokens?'],
+          },
+        },
+      ],
+    };
+
+    expect(LessonSchema.safeParse(baseLesson).success).toBe(true);
+
+    const lessonWithTitle = LessonSchema.safeParse({
+      ...baseLesson,
+      learner_title: 'How an agent knows when to stop',
+    });
+    expect(lessonWithTitle.success).toBe(true);
+    if (lessonWithTitle.success) {
+      expect(lessonWithTitle.data.learner_title).toBe('How an agent knows when to stop');
+    }
+
+    const lessonTooLong = LessonSchema.safeParse({
+      ...baseLesson,
+      learner_title: 'x'.repeat(61),
+    });
+    expect(lessonTooLong.success).toBe(false);
+  });
+});
+
+describe('Ticket #65 — learner_title publish, projection, and Course Home / Topic Detail flow', () => {
+  let db: IsolatedTestDatabase;
+  let tmpDir: string;
+  const prevEnv = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
+  };
+
+  beforeAll(async () => {
+    db = await createIsolatedTestDatabase('t65_titles');
+    process.env.DATABASE_URL = db.connectionString;
+    process.env.DATABASE_URL_UNPOOLED = db.connectionString;
+    await runMigrations({ connectionString: db.connectionString });
+
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-t65-'));
+    await fs.cp(MILESTONE_1_DIR, tmpDir, { recursive: true });
+
+    // Add learner_title to the Topic in syllabus.yaml and the Lesson YAML, then recompute lesson approval hash
+    const syllabusPath = path.join(tmpDir, 'syllabus.yaml');
+    const syllabusText = await fs.readFile(syllabusPath, 'utf8');
+    await fs.writeFile(
+      syllabusPath,
+      syllabusText.replace(
+        'topic_id: topic-1-3\n',
+        'topic_id: topic-1-3\n    learner_title: "Keeping agents within your rules"\n'
+      ),
+      'utf8'
+    );
+
+    const lessonPath = path.join(tmpDir, 'lessons/topic-1-3-lesson-3.yaml');
+    const lessonText = await fs.readFile(lessonPath, 'utf8');
+    await fs.writeFile(
+      lessonPath,
+      lessonText.replace(
+        /^learner_title:.*$/m,
+        'learner_title: "Stopping risky tool calls with hooks"'
+      ),
+      'utf8'
+    );
+
+    // Recompute exact lesson bundle sha256 for approvals.yaml
+    const loaded = await loadContentRelease({ dir: tmpDir, requireApprovals: false });
+    const lessonBundle = loaded.lessons[0];
+    const newHash = computeLessonBundleSha256(
+      lessonBundle.lesson as unknown as Record<string, unknown>,
+      lessonBundle.assets.map((a) => a.asset)
+    );
+    const approvalsPath = path.join(tmpDir, 'approvals.yaml');
+    const approvalsText = await fs.readFile(approvalsPath, 'utf8');
+    await fs.writeFile(
+      approvalsPath,
+      approvalsText.replace(
+        /(target_id:\s*topic-1-3-lesson-3\s*\n\s*content_sha256:\s*)[a-f0-9]{64}/,
+        `$1${newHash}`
+      ),
+      'utf8'
+    );
+
+    await publishRelease({
+      dir: tmpDir,
+      releaseId: 'rel-t65-learner-titles',
+      namespace: 'ns-t65-learner-titles',
+      actor: 't65-test',
+      databaseUrl: db.connectionString,
+    });
+    await activateRelease({
+      releaseId: 'rel-t65-learner-titles',
+      namespace: 'ns-t65-learner-titles',
+      actor: 't65-test',
+      databaseUrl: db.connectionString,
+    });
+  });
+
+  afterAll(async () => {
+    await closeDbPools();
+    process.env.DATABASE_URL = prevEnv.DATABASE_URL;
+    process.env.DATABASE_URL_UNPOOLED = prevEnv.DATABASE_URL_UNPOOLED;
+    await fs.rm(tmpDir, { recursive: true, force: true });
+    await db.drop();
+  });
+
+  it('publishes and surfaces Topic & Lesson learner_title on Course Home and Topic Detail', async () => {
+    const pool = await getDbPool();
+    const outline = await getCourseOutline(pool);
+    expect(outline).not.toBeNull();
+    const topic13 = outline!.examDomains[0].topics.find((t) => t.topicId === 'topic-1-3');
+    expect(topic13?.learnerTitle).toBe('Keeping agents within your rules');
+    expect(topic13?.lessons[0].learnerTitle).toBe('Stopping risky tool calls with hooks');
+
+    const publicLesson = await getPublicLesson(pool, 'topic-1-3-lesson-3');
+    expect(publicLesson?.learnerTitle).toBe('Stopping risky tool calls with hooks');
+
+    const learner = await upsertLearnerByWorkOsUserId('wos_t65_titles', 't65-titles@example.com');
+    const home = await getCourseHomeForLearner(pool, learner.id);
+    const homeTopic = home.examDomains[0].topics.find((t) => t.topicId === 'topic-1-3');
+    expect(homeTopic?.title).toBe('Keeping agents within your rules');
+    expect(homeTopic?.lessons[0].title).toBe('Stopping risky tool calls with hooks');
+    expect(home.primaryAction.ctaLabel).toContain('Stopping risky tool calls with hooks');
+
+    const topicDetail = await getTopicDetailForLearner(pool, learner.id, 'topic-1-3');
+    expect(topicDetail?.topic.title).toBe('Keeping agents within your rules');
+    expect(topicDetail?.lessons[0].title).toBe('Stopping risky tool calls with hooks');
+  });
+
+  it('uses glossary learner labels across Mastery, Topic Test briefing, Debrief notices, Degradation guidance, and Blueprint metadata', async () => {
+    const { MASTERY_BAND_LABELS } = await import('@/lib/mastery/types');
+    const { getAssessmentBriefing } = await import('@/lib/assessments/service');
+    const {
+      DEBRIEF_SERVER_BUILT_NOTICE,
+      DEBRIEF_UNGRADED_DRILLS_NOTE,
+      MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE,
+    } = await import('@/lib/debrief/types');
+    const { buildTutorDegradationPayload } = await import('@/lib/limits/degradation');
+    const { CANONICAL_MOCK_EXAMS, CCAR_F_SECTION_17_EXCLUSIONS } = await import(
+      '@/lib/course/blueprint'
+    );
+    const { normalizeAttemptMasteryDelta } = await import('@/lib/course/learner-copy');
+
+    expect(MASTERY_BAND_LABELS).toEqual({
+      not_started: 'Not started',
+      needs_review: 'Needs review',
+      developing: 'Almost there',
+      mastered: 'Mastered',
+    });
+
+    const learner = await upsertLearnerByWorkOsUserId('wos_t65_briefing', 't65-brief@example.com');
+    const briefing = await getAssessmentBriefing(learner.id, 'tt-1-3-end');
+    expect(briefing).not.toBeNull();
+    expect(briefing!.topicTitle).toBe('Keeping agents within your rules');
+
+    const summary = briefing!.unassistedPolicySummary;
+    const sentences = summary
+      .split(/[.!?]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    expect(sentences.length).toBeLessThanOrEqual(2);
+    expect(summary).toMatch(/\b6\b/);
+    expect(summary).toMatch(/no time limit/i);
+    expect(summary).toMatch(/tutor is off until you finish/i);
+    expect(summary).not.toMatch(/unassisted|task statement|\$0|deterministic/i);
+
+    for (const notice of [
+      DEBRIEF_SERVER_BUILT_NOTICE,
+      DEBRIEF_UNGRADED_DRILLS_NOTE,
+      MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE,
+    ]) {
+      expect(notice).not.toMatch(/deterministic|\$0|\bdrill|\bdebrief|\bmastery/i);
+    }
+
+    const deg = buildTutorDegradationPayload({
+      degradationMode: 'quota_exceeded',
+      code: 'QUOTA',
+      retryAfterSeconds: 60,
+    });
+    expect(deg.guidance).not.toMatch(/deterministic|\$0/i);
+
+    for (const mock of CANONICAL_MOCK_EXAMS) {
+      expect(mock.description).not.toMatch(/CCAR-F v1\.2|unassisted|task statement/i);
+    }
+    for (const excl of CCAR_F_SECTION_17_EXCLUSIONS) {
+      expect(excl.reference).not.toMatch(/CCAR-F v1\.2/i);
+      expect(excl.summary).not.toMatch(/Introspect v1/i);
+    }
+
+    // Legacy frozen mastery_delta_json labels normalize cleanly to glossary learner labels
+    const normalized = normalizeAttemptMasteryDelta({
+      appliesToMastery: true,
+      topic: {
+        id: 'topic-1-3',
+        title: 'Topic 1.3: Workflow Enforcement',
+        before: {
+          band: 'not_started',
+          bandLabel: 'Not Started',
+          accuracyPct: null,
+          coveredSlots: 0,
+          requiredSlots: 6,
+          correctSlots: 0,
+        },
+        after: {
+          band: 'developing',
+          bandLabel: 'Developing',
+          accuracyPct: 66.67,
+          coveredSlots: 6,
+          requiredSlots: 6,
+          correctSlots: 4,
+        },
+        bandChanged: true,
+        accuracyChanged: true,
+      },
+      examDomain: null,
+    });
+    expect(normalized.topic?.title).toBe('Workflow Enforcement');
+    expect(normalized.topic?.before.bandLabel).toBe('Not started');
+    expect(normalized.topic?.after.bandLabel).toBe('Almost there');
+  });
+});

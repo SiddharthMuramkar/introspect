@@ -1,0 +1,55 @@
+asset_id: asset_ex1_quiz_q2
+lesson_id: topic-1-3-lesson-3
+widget_kind: concept_check
+title: "Quiz Q2: Normalizing Raw Order Payloads"
+check_id: chk_ex1_quiz_q2
+check_kind: single_choice
+covers_beat_id: beat_2_post_tool_normalization
+task_statement_ids:
+  - "1.5"
+source_refs:
+  - ref_type: section_key
+    ref_value: "claude-code/hooks#posttooluse"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "agent-sdk/hooks#outputs"
+    scope_constraint: standard
+prompt_markdown: >
+  Your fulfillment tool returns `{ created_at: 1766448000, status_code: 3 }`. Where should you
+  translate those raw numbers into an ISO-8601 date and readable status label before Claude reasons over them?
+options:
+  - option_id: opt_v8d2n6m4
+    label: "Inside a PostToolUse hook that transforms the returned payload before it enters context"
+    detail: "Rewrites Unix timestamps and integer status codes right after lookup_order returns."
+  - option_id: opt_k3p7w9z5
+    label: "Inside a PreToolUse hook before lookup_order contacts the fulfillment service"
+    detail: "Attempts to transform fields before the backend response exists."
+  - option_id: opt_c6x4r2b9
+    label: "In a system prompt lookup table asking Claude to mentally convert Unix epochs"
+    detail: "Leaves raw integers in context and relies on model arithmetic."
+  - option_id: opt_h9t5q3j7
+    label: "In a SessionEnd hook after the conversation finishes"
+    detail: "Formats historical logs after the customer already received an answer."
+server_only:
+  correct_option_ids:
+    - opt_v8d2n6m4
+  per_option_rationales:
+    opt_v8d2n6m4: >
+      PostToolUse runs immediately after the tool returns and lets code normalize raw epochs
+      and status codes before Claude reads the result.
+    opt_k3p7w9z5: >
+      PreToolUse executes before the tool runs, so no fulfillment payload exists yet to normalize.
+    opt_c6x4r2b9: >
+      Relying on the model to decode Unix timestamps and integer codes introduces preventable errors.
+    opt_h9t5q3j7: >
+      SessionEnd runs after the turn is over and cannot improve mid-conversation reasoning.
+  explanation_summary: >
+    Use a PostToolUse hook to normalize cryptic tool output into clear ISO dates and status strings
+    before Claude evaluates eligibility.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#posttooluse"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/hooks#outputs"
+      scope_constraint: standard

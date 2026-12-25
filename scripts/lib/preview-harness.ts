@@ -10,8 +10,9 @@ import { validateA2uiMessages } from '../../src/lib/a2ui/server-compiler';
 import { isValidUax31Identifier } from '../../src/lib/a2ui/ccaf-catalog-shared';
 import {
   LITHOSAI_MODEL_ID,
-  LITHOSAI_REASONING_EFFORT,
   LITHOSAI_TOOL_CHOICE,
+  resolveTutorReasoningEffort,
+  type TutorTurnKind,
 } from '../../src/lib/ai/lithosai';
 import type {
   CitationRecord,
@@ -360,7 +361,7 @@ class WorkOsTokenExchangeAuthProvider implements AuthProvider {
 }
 
 export function resolveLearnerAuthProvider(
-  role: 'primary' | 'secondary',
+  role: 'primary' | 'secondary' | 'tertiary',
   explicitHeader: string | undefined,
   scrubber: SecretScrubber
 ): AuthProvider | null {
@@ -371,7 +372,9 @@ export function resolveLearnerAuthProvider(
   const headerEnv =
     role === 'primary'
       ? process.env.PREVIEW_PRIMARY_AUTH_HEADER
-      : process.env.PREVIEW_SECONDARY_AUTH_HEADER;
+      : role === 'secondary'
+        ? process.env.PREVIEW_SECONDARY_AUTH_HEADER
+        : process.env.PREVIEW_TERTIARY_AUTH_HEADER;
   if (headerEnv?.trim()) {
     return new StaticHeaderAuthProvider(role, headerEnv.trim(), scrubber);
   }
@@ -379,7 +382,9 @@ export function resolveLearnerAuthProvider(
   const tokenEnv =
     role === 'primary'
       ? process.env.PREVIEW_PRIMARY_BEARER_TOKEN
-      : process.env.PREVIEW_SECONDARY_BEARER_TOKEN;
+      : role === 'secondary'
+        ? process.env.PREVIEW_SECONDARY_BEARER_TOKEN
+        : process.env.PREVIEW_TERTIARY_BEARER_TOKEN;
   if (tokenEnv?.trim()) {
     return new StaticHeaderAuthProvider(role, `Authorization: Bearer ${tokenEnv.trim()}`, scrubber);
   }
@@ -389,11 +394,15 @@ export function resolveLearnerAuthProvider(
   const email =
     role === 'primary'
       ? (process.env.PREVIEW_PRIMARY_EMAIL ?? process.env.TEST_LEARNER_EMAIL)?.trim()
-      : process.env.PREVIEW_SECONDARY_EMAIL?.trim();
+      : role === 'secondary'
+        ? process.env.PREVIEW_SECONDARY_EMAIL?.trim()
+        : process.env.PREVIEW_TERTIARY_EMAIL?.trim();
   const password =
     role === 'primary'
       ? (process.env.PREVIEW_PRIMARY_PASSWORD ?? process.env.TEST_LEARNER_PASSWORD)?.trim()
-      : process.env.PREVIEW_SECONDARY_PASSWORD?.trim();
+      : role === 'secondary'
+        ? process.env.PREVIEW_SECONDARY_PASSWORD?.trim()
+        : process.env.PREVIEW_TERTIARY_PASSWORD?.trim();
 
   if (clientId && clientSecret && email && password) {
     return new WorkOsTokenExchangeAuthProvider(
@@ -726,12 +735,22 @@ export interface ParsedTutorTurnResult {
   streamFinished: boolean;
 }
 
-export function hasLockedTutorPolicy(turn: ParsedTutorTurnResult): boolean {
+export function hasLockedTutorPolicy(
+  turn: ParsedTutorTurnResult,
+  expectedKind: TutorTurnKind | 'lesson' = 'lesson_chat'
+): boolean {
+  const normalizedKind: TutorTurnKind =
+    expectedKind === 'lesson' ? 'lesson_chat' : expectedKind;
+  const expectedEffort = resolveTutorReasoningEffort(normalizedKind);
   return (
     turn.observedModelId === LITHOSAI_MODEL_ID &&
-    turn.observedReasoningEffort === LITHOSAI_REASONING_EFFORT &&
+    turn.observedReasoningEffort === expectedEffort &&
     turn.observedToolChoice === LITHOSAI_TOOL_CHOICE
   );
+}
+
+export function isAnsweredTutorStream(turn: ParsedTutorTurnResult): boolean {
+  return isCompletedTutorStream(turn) && turn.text.trim().length > 0;
 }
 
 export function isCompletedTutorStream(turn: ParsedTutorTurnResult): boolean {
@@ -750,6 +769,7 @@ export interface PreviewHttpClientOptions {
   scrubber: SecretScrubber;
   bypassToken?: string;
   defaultTimeoutMs?: number;
+  nowMs?: () => number;
 }
 
 export class PreviewHttpClient {
@@ -759,6 +779,7 @@ export class PreviewHttpClient {
   private readonly auth: AuthProvider | null;
   private readonly bypassToken?: string;
   private readonly defaultTimeoutMs: number;
+  private readonly nowMs: () => number;
   private readonly tutorStartPacer: TutorStartPacer | null;
 
   constructor(options: PreviewHttpClientOptions) {
@@ -773,6 +794,7 @@ export class PreviewHttpClient {
     this.bypassToken = options.bypassToken?.trim() || undefined;
     if (this.bypassToken) this.scrubber.register(this.bypassToken);
     this.defaultTimeoutMs = options.defaultTimeoutMs ?? 45_000;
+    this.nowMs = options.nowMs ?? (() => performance.now());
   }
 
   async rawFetch(
@@ -1067,7 +1089,7 @@ export class PreviewHttpClient {
       onHeaders?: (info: { turnId: string | null; logicalTurnId: string | null; status: number }) => void;
     }
   ): Promise<ParsedTutorTurnResult> {
-    let t0 = performance.now();
+    let t0 = this.nowMs();
     const timeoutMs = options?.timeoutMs ?? 135_000;
     const knownSurfaces = options?.knownCreateSurfaceById ?? new Map<string, Record<string, unknown>>();
 
@@ -1096,7 +1118,7 @@ export class PreviewHttpClient {
         authenticated: true,
         timeoutMs,
         onRequestStart: () => {
-          t0 = performance.now();
+          t0 = this.nowMs();
         },
         signal: options?.abortController?.signal,
         headers: {
@@ -1106,7 +1128,7 @@ export class PreviewHttpClient {
         body: JSON.stringify(body),
       });
     } catch (err) {
-      const fullTurnMs = Math.round((performance.now() - t0) * 10) / 10;
+      const fullTurnMs = Math.round((this.nowMs() - t0) * 10) / 10;
       const errMsg = this.scrubber.scrub(err instanceof Error ? err.message : String(err));
       const isAbort = err instanceof Error && err.name === 'AbortError';
       if (!isAbort) streamErrors.push(errMsg);
@@ -1351,13 +1373,13 @@ export class PreviewHttpClient {
 
       if (type === 'text-delta') {
         const delta = String(chunk.delta ?? chunk.textDelta ?? '');
-        if (delta.length > 0 && ttfcMs === null) {
-          ttfcMs = Math.round((performance.now() - t0) * 10) / 10;
+        if (/\S/.test(delta) && ttfcMs === null) {
+          ttfcMs = Math.round((this.nowMs() - t0) * 10) / 10;
         }
         text += delta;
       } else if (type === 'data-a2ui') {
         if (ttfpMs === null) {
-          ttfpMs = Math.round((performance.now() - t0) * 10) / 10;
+          ttfpMs = Math.round((this.nowMs() - t0) * 10) / 10;
         }
         if (chunk.data && typeof chunk.data === 'object') {
           const payload = chunk.data as DataA2uiPayload;
@@ -1422,7 +1444,7 @@ export class PreviewHttpClient {
         if (done) break;
         if (streamDone) continue;
         if (ttftMs === null && value && value.byteLength > 0) {
-          ttftMs = Math.round((performance.now() - t0) * 10) / 10;
+          ttftMs = Math.round((this.nowMs() - t0) * 10) / 10;
         }
         const decoded = decoder.decode(value, { stream: true });
         buffer += decoded.replace(/\r\n/g, '\n');
@@ -1450,7 +1472,7 @@ export class PreviewHttpClient {
       reader.releaseLock();
     }
 
-    const fullTurnMs = Math.round((performance.now() - t0) * 10) / 10;
+    const fullTurnMs = Math.round((this.nowMs() - t0) * 10) / 10;
     const latestTurnStatus = turnStatusParts[turnStatusParts.length - 1] ?? null;
     const latestTelemetry = telemetryParts[telemetryParts.length - 1] ?? null;
     const telemetryMeta = (latestTelemetry?.meta ?? null) as Record<string, unknown> | null;
@@ -1541,7 +1563,7 @@ export class PreviewHttpClient {
 export async function requireDistinctLearners(
   primaryLearnerId: unknown,
   secondaryClient: PreviewHttpClient
-): Promise<void> {
+): Promise<string> {
   const secondaryHome = await secondaryClient.getCourseHome();
   const secondaryLearnerId = secondaryHome.data?.learnerId;
   if (
@@ -1554,6 +1576,7 @@ export async function requireDistinctLearners(
   ) {
     throw new Error('Harness credentials must authenticate as two distinct WorkOS learners.');
   }
+  return secondaryLearnerId;
 }
 
 export function makeUserUiMessage(text: string, id?: string): UIMessage {
@@ -1634,12 +1657,12 @@ function findApiAdjusterKeyPath(value: unknown, currentPath = '$'): string | nul
     const nextPath = `${currentPath}.${k}`;
     const norm = k.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (FORBIDDEN_API_ADJUSTER_KEYS.has(norm)) {
-      // Allow read-only telemetry meta reporting the locked "max" value, NEVER adjustable fields in session/home
-      const isReadOnlyMaxMeta =
+      // Allow read-only telemetry meta reporting the server-mapped "none" or "low" effort (NEVER "max")
+      const isReadOnlyEffortMeta =
         norm === 'reasoningeffort' &&
         currentPath.includes('.meta') &&
-        v === LITHOSAI_REASONING_EFFORT;
-      if (!isReadOnlyMaxMeta) {
+        (v === 'none' || v === 'low');
+      if (!isReadOnlyEffortMeta) {
         return `${nextPath}=${JSON.stringify(v)}`;
       }
     }
@@ -1693,7 +1716,7 @@ export async function verifyZeroModelAdjusters(
     else details.push('GET /api/lesson/session: zero model/effort adjusters');
   }
 
-  // 3. Spoofed POST /api/tutor probe: must strip/ignore or reject spoofed effort/model and stay Base max / auto
+  // 3. Spoofed POST /api/tutor probe: must strip/ignore or reject spoofed effort/model and stay on Base turn-scoped policy ("none" for Lesson, never "max")
   const spoofTurn = await client.streamTutorTurn({
     sessionId: options.sessionId,
     messages: [
@@ -1701,8 +1724,9 @@ export async function verifyZeroModelAdjusters(
         'Pure lookup without opening a widget: briefly explain PreToolUse deterministic enforcement.'
       ),
     ],
-    reasoningEffort: 'low',
-    reasoning_effort: 'none',
+    reasoningEffort: 'max',
+    reasoning_effort: 'low',
+    thinking: { type: 'enabled', effort: 'max' },
     model: 'gpt-4o-mini',
     modelVariant: 'fast',
     tool_choice: 'required',
@@ -1714,10 +1738,10 @@ export async function verifyZeroModelAdjusters(
       mergeCitationsIntoMap(options.sessionCitations, part.citations);
     }
     const policy = `model=${spoofTurn.observedModelId ?? 'missing'}, effort=${spoofTurn.observedReasoningEffort ?? 'missing'}, tool_choice=${spoofTurn.observedToolChoice ?? 'missing'}`;
-    if (hasLockedTutorPolicy(spoofTurn)) {
+    if (hasLockedTutorPolicy(spoofTurn, 'lesson_chat')) {
       details.push(`Spoofed POST /api/tutor stripped overrides (HTTP 200, ${policy})`);
     } else {
-      failures.push(`Spoofed POST /api/tutor did not verify the locked policy (${policy})`);
+      failures.push(`Spoofed POST /api/tutor did not verify the turn-scoped Base policy (${policy})`);
     }
   } else if (spoofTurn.httpStatus === 400) {
     details.push('Spoofed POST /api/tutor rejected with HTTP 400');
@@ -1735,7 +1759,7 @@ export async function verifyZeroModelAdjusters(
 
   return {
     passed: true,
-    summary: 'Zero model/reasoning-effort adjusters across HTML, API, and spoofed POST /api/tutor (locked Base max / auto)',
+    summary: 'Zero model/reasoning-effort adjusters across HTML, API, and spoofed POST /api/tutor (Base none/low policy, never max)',
     details,
   };
 }
@@ -1746,6 +1770,7 @@ export interface MultiLearnerIsolationResources {
   primarySurfaceId: string | null;
   primaryAttemptId: string | null;
   primaryDebriefSessionId: string | null;
+  lessonId?: string;
 }
 
 export interface IsolationProbeResult {
@@ -1783,7 +1808,9 @@ export async function runMultiLearnerIsolationSuite(
   }
 
   // First confirm secondary identity resolves to a DIFFERENT learnerId than primary
-  const secSess = await secondaryClient.getLessonSession();
+  const secSess = await secondaryClient.getLessonSession({
+    lessonId: resources.lessonId ?? 'topic-1-1-lesson-1',
+  });
   const secondaryLearnerId = secSess.data?.learnerId ?? null;
   if (!secSess.ok || !secondaryLearnerId) {
     return {

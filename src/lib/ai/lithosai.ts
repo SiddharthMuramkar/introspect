@@ -17,12 +17,33 @@ import {
 } from './retry';
 
 /**
- * Permanently locked production Tutor inference policy (ADR-0006).
- * Zero runtime, API, UI, session, or degradation overrides are permitted.
+ * Server-enforced Tutor inference policy (ADR-0006 & ADR-0007).
+ * Model stays on LithosAI Base `deepseek-ai/DeepSeek-V4.1-Flash` with `tool_choice: "auto"`
+ * and zero learner-facing model or reasoning-effort overrides. Reasoning effort is selected
+ * strictly from the server-side turn-kind table below — NO turn ever uses `"max"`.
  */
 export const LITHOSAI_MODEL_ID = 'deepseek-ai/DeepSeek-V4.1-Flash' as const;
-export const LITHOSAI_REASONING_EFFORT = 'max' as const;
 export const LITHOSAI_TOOL_CHOICE = 'auto' as const;
+
+export type TutorTurnKind = 'lesson_chat' | 'show_another_way' | 'debrief' | 'drill';
+export type TutorReasoningEffort = 'none' | 'low';
+
+export const TUTOR_REASONING_EFFORT_BY_TURN_KIND: Readonly<
+  Record<TutorTurnKind, TutorReasoningEffort>
+> = Object.freeze({
+  lesson_chat: 'none',
+  show_another_way: 'low',
+  debrief: 'low',
+  drill: 'low',
+});
+
+export function resolveTutorReasoningEffort(turnKind: TutorTurnKind): TutorReasoningEffort {
+  const effort = TUTOR_REASONING_EFFORT_BY_TURN_KIND[turnKind];
+  if (!effort) {
+    throw new Error(`Unsupported Tutor turn kind: ${String(turnKind)}`);
+  }
+  return effort;
+}
 
 /**
  * Locked cumulative per-attempt Tutor budgets (Issue #28 & ADR-0006).
@@ -53,6 +74,7 @@ export interface TutorTurnRuntimeContext {
   traceId: string;
   startedAtMs: number;
   deadlineMs: number;
+  effectiveTurnKind?: TutorTurnKind;
   hasPublicOutput: boolean;
   hasCommittedToolMutation: boolean;
   providerAttempted: boolean;
@@ -388,30 +410,36 @@ export const lithosErrorStructure = {
   errorToMessage: formatLithosError,
 };
 
-export function getLithosProviderOptions() {
+export function getLithosProviderOptions(turnKind: TutorTurnKind = 'lesson_chat') {
   return {
     lithosai: {
-      reasoningEffort: LITHOSAI_REASONING_EFFORT,
+      reasoningEffort: resolveTutorReasoningEffort(turnKind),
     },
   } as const;
 }
 
 /**
  * Instantiates OpenAICompatibleChatLanguageModel directly (never createOpenAICompatible)
- * so LithosAI flat 400 error payloads, locked Base 1214 / reasoning_effort="max" /
+ * so LithosAI flat 400 error payloads, turn-scoped reasoning_effort (ADR-0007: "none" for
+ * Lesson chat, "low" for "Show me another way" / Debrief / Drill, never "max"),
  * tool_choice="auto" body serialization, structured outputs, usage streaming, W3C
  * traceresponse capture, and bounded single pre-output retry (when invoked inside
- * `runWithTutorTurnContext`) work deterministically with zero inference downgrades.
+ * `runWithTutorTurnContext`) work deterministically with zero caller overrides.
  */
 export function createLithosChatModel(options?: {
+  turnKind?: TutorTurnKind;
+  /** Optional dynamic turn-kind resolver (still strictly bounded by server policy table). */
+  getTurnKind?: () => TutorTurnKind;
   traceCapture?: LithosTraceCapture;
   /** Optional per-step completion token ceiling callback (never exceeds TUTOR_MAX_COMPLETION_TOKENS). */
   getStepMaxCompletionTokens?: () => number;
 }): {
   model: OpenAICompatibleChatLanguageModel;
   modelId: typeof LITHOSAI_MODEL_ID;
+  reasoningEffort: TutorReasoningEffort;
   traceCapture: LithosTraceCapture;
 } {
+  const reasoningEffort = resolveTutorReasoningEffort(options?.turnKind ?? 'lesson_chat');
   const testAdapter = getLithosAdapter();
   const baseUrl = (
     testAdapter?.baseUrl ||
@@ -572,11 +600,16 @@ export function createLithosChatModel(options?: {
     transformRequestBody: (args) => {
       const next: Record<string, unknown> = { ...args };
       delete next.reasoningEffort;
+      delete next.reasoning_effort;
+      delete next.thinking;
       delete next.modelVariant;
       delete next.variant;
-      // Permanently enforce Base 1214, max reasoning effort, and auto tool choice
+      // Enforce Base 1214, turn-scoped reasoning_effort (never "max"), and auto tool choice (ADR-0007)
+      const activeReasoningEffort = options?.getTurnKind
+        ? resolveTutorReasoningEffort(options.getTurnKind())
+        : reasoningEffort;
       next.model = LITHOSAI_MODEL_ID;
-      next.reasoning_effort = LITHOSAI_REASONING_EFFORT;
+      next.reasoning_effort = activeReasoningEffort;
       next.tool_choice = LITHOSAI_TOOL_CHOICE;
       if (options?.getStepMaxCompletionTokens) {
         const stepCap = Math.max(
@@ -633,5 +666,5 @@ export function createLithosChatModel(options?: {
     }
   };
 
-  return { model, modelId: LITHOSAI_MODEL_ID, traceCapture };
+  return { model, modelId: LITHOSAI_MODEL_ID, reasoningEffort, traceCapture };
 }

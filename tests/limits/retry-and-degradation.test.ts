@@ -8,8 +8,8 @@ import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import {
   LITHOSAI_MODEL_ID,
-  LITHOSAI_REASONING_EFFORT,
   LITHOSAI_TOOL_CHOICE,
+  resolveTutorReasoningEffort,
   setTutorRetryTestOverrides,
 } from '@/lib/ai/lithosai';
 import {
@@ -47,11 +47,7 @@ import {
   setServerClock,
 } from '@/lib/testing/adapters';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
-import {
-  DELETE as sessionDelete,
-  GET as sessionGet,
-  POST as sessionPost,
-} from '@/app/api/lesson/session/route';
+import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import { POST as tutorStopPost } from '@/app/api/tutor/stop/route';
 import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
@@ -491,10 +487,10 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     expect(sse).toContain('Recovered on pre-output retry [1].');
     expect(capturedBodies).toHaveLength(2);
 
-    // BOTH attempts kept locked Base 1214 / max / auto (ZERO downgrade on retry!)
+    // BOTH attempts kept turn-scoped Base 1214 / none / auto (ZERO change on retry!)
     for (const body of capturedBodies) {
       expect(body.model).toBe(LITHOSAI_MODEL_ID);
-      expect(body.reasoning_effort).toBe('max');
+      expect(body.reasoning_effort).toBe('none');
       expect(body.tool_choice).toBe('auto');
     }
 
@@ -828,7 +824,9 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
 
       expect(res.status).toBe(200);
       expect(res.headers.get('X-Introspect-Model')).toBe(LITHOSAI_MODEL_ID);
-      expect(res.headers.get('X-Introspect-Reasoning-Effort')).toBe(LITHOSAI_REASONING_EFFORT);
+      expect(res.headers.get('X-Introspect-Reasoning-Effort')).toBe(
+        resolveTutorReasoningEffort('lesson_chat')
+      );
       expect(res.headers.get('X-Introspect-Tool-Choice')).toBe(LITHOSAI_TOOL_CHOICE);
 
       const overheadRaw = res.headers.get('X-Introspect-Server-Overhead-Ms');
@@ -1286,23 +1284,18 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     }
   });
 
-  it.each([
-    ['GET', sessionGet],
-    ['POST', sessionPost],
-    ['DELETE', sessionDelete],
-  ] as const)('returns a fail-closed Lesson session response when Neon identity lookup fails (%s)', async (method, handler) => {
+  it('returns a fail-closed Lesson session response when Neon identity lookup fails (GET)', async () => {
     const pool = await getDbPool();
     const token = mintTestSessionToken({ workosUserId: 'wos_t37_lesson_neon' });
-    const error = method === 'GET'
-      ? new Error('timeout exceeded when trying to connect')
-      : Object.assign(new Error('private Neon connection detail'), { code: '57P01' });
+    const error = new Error('timeout exceeded when trying to connect');
     const spy = vi.spyOn(pool, 'query').mockRejectedValueOnce(error);
     try {
-      const response = await handler(new Request(`${APP_ORIGIN}/api/lesson/session`, {
-        method,
-        headers: { Cookie: cookieHeader(token), Origin: APP_ORIGIN },
-        ...(method === 'POST' ? { body: JSON.stringify({ action: 'reset' }) } : {}),
-      }));
+      const response = await sessionGet(
+        new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+          method: 'GET',
+          headers: { Cookie: cookieHeader(token), Origin: APP_ORIGIN },
+        })
+      );
       expect(response.status).toBe(503);
       expect(await response.json()).toMatchObject({
         code: 'NEON_UNAVAILABLE',
@@ -1629,7 +1622,9 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
       })
     );
     expect(lithosHtml).toContain('role="status"');
-    expect(lithosHtml).toContain('Topic Tests, Mock Exams, saved work, and $0 Results');
+    expect(lithosHtml).toContain(
+      'Interactive activities, topic tests, mock exams, saved work, and your results remain available.'
+    );
     expect(lithosHtml).toContain('~30s');
 
     const pineconeHtml = renderToStaticMarkup(

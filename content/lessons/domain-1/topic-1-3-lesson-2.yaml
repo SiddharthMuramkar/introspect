@@ -1,6 +1,7 @@
 lesson_id: topic-1-3-lesson-2
 topic_id: topic-1-3
 title: "Topic 1.3 · Lesson 2: PreToolUse & PostToolUse SDK Hooks and Payload Normalization"
+learner_title: "Block or fix a tool call with hooks"
 slug: topic-1-3-lesson-2-sdk-hooks-normalization
 display_order: 2
 is_lab: false
@@ -41,18 +42,37 @@ widget_asset_ids:
   - asset_d1_t3_l2_hooks_config
   - asset_d1_t3_l2_hook_choice_check
 
+quiz_asset_ids:
+  - asset_d1_t3_l2_quiz_1
+  - asset_d1_t3_l2_quiz_2
+  - asset_d1_t3_l2_quiz_3
+
 teaching_beats:
   - beat_id: beat_1_hook_events_and_matchers
     title: "Selecting Valid Lifecycle Events & Narrow Tool Matchers"
     target_concept: >
       Registering official lifecycle event names (PreToolUse, PostToolUse, PostToolUseFailure,
-      Stop) with precise regex matchers (such as '^issue_credit$') instead of broad '.*'
+      Stop) with precise regex matchers (such as '^issue_account_credit$') instead of broad '.*'
       wildcards that trigger unnecessary checks on benign read tools.
     exam_traps:
       - "Inventing event names like 'BeforeToolCall' or attaching a wildcard '.*' PreToolUse matcher"
     check_goal: "Learner repairs invalid event names and narrows matchers in the Config Inspector."
     asset_ids:
       - asset_d1_t3_l2_hooks_config
+    learner:
+      title: "Pick the exact hook event and narrow matcher"
+      explain: |
+        A **hook** is code or a shell command that runs automatically at a specific point in an agent's lifecycle, outside Claude's prompt. Use exact, case-sensitive event names—like `PreToolUse` (before a tool runs), `PostToolUse` (after it returns), `PostToolUseFailure`, or `Stop`.
+
+        Attach a narrow regex `matcher` like `^issue_account_credit$` so your credit-limit guard fires only on that tool and leaves read-only tools like `lookup_customer` alone.
+
+        The common mistakes are inventing event names like `BeforeToolCall` (or wrong capitalization like `preToolUse`), which never fire, or using `".*"`, which runs checks on every harmless tool call.
+      try_it: "Click Check my work on .claude/settings.json below to inspect the errors. Then change BeforeToolCall to PreToolUse and change matcher \".*\" to \"^issue_account_credit$\"."
+      opener: "Hit Check my work on .claude/settings.json first. Why does `BeforeToolCall` fail validation, and why is `matcher: \".*\"` too broad?"
+      starters:
+        - "Which hook event names are valid?"
+        - "How can one matcher target two tools?"
+        - "Do hooks consume Claude's context window?"
 
   - beat_id: beat_2_pretooluse_deny_and_reason
     title: "Deterministic Blocking via permissionDecision: 'deny' & Exit Code 2"
@@ -66,6 +86,20 @@ teaching_beats:
     check_goal: "Learner replaces echo-only PreToolUse hooks with a deterministic enforcement script."
     asset_ids:
       - asset_d1_t3_l2_hooks_config
+    learner:
+      title: "Block bad calls with deny or exit code 2"
+      explain: |
+        To stop an over-limit account credit in `PreToolUse`, return `hookSpecificOutput` with `hookEventName: "PreToolUse"`, `permissionDecision: "deny"`, and a clear `permissionDecisionReason` telling Claude what to do instead (you can also edit inputs via `updatedInput`).
+
+        In a shell command hook, either exit with code **2** and write the reason to `stderr`, or exit with code **0** and print that structured JSON to `stdout`.
+
+        The common mistake is printing plain text like `echo "Credit denied"` to `stdout` and exiting with code `0`, which lets the credit execute anyway—or denying with an empty reason so Claude retries blindly.
+      try_it: "Replace the echo command under PreToolUse with node scripts/enforce-credit-cap.mjs and click Check my work to clear the warning."
+      opener: "Look at the `echo` line in .claude/settings.json. Why does a command that prints plain text to stdout and exits `0` fail to stop an over-limit credit?"
+      starters:
+        - "Where does Claude read the reason on exit code 2?"
+        - "How does updatedInput change tool arguments?"
+        - "What if two PreToolUse hooks disagree?"
 
   - beat_id: beat_3_posttooluse_normalization
     title: "Normalizing Heterogeneous Outputs in PostToolUse"
@@ -79,14 +113,41 @@ teaching_beats:
     check_goal: "Learner spots the swapped PreToolUse/PostToolUse lifecycle bug in code."
     asset_ids:
       - asset_d1_t3_l2_hook_choice_check
+    learner:
+      title: "Clean up messy tool outputs in PostToolUse"
+      explain: |
+        Legacy shipping and billing tools often return cryptic data—Unix timestamps like `1766448000` or integer status codes like `1`, `2`, and `3`. A `PostToolUse` hook runs right after a tool returns, translating those fields in code (using `updatedToolOutput` or `additionalContext`) before Claude reasons over them.
+
+        Keep the timing straight: `PreToolUse` runs **before** the tool to block or adjust calls; `PostToolUse` runs **after** to inspect or clean up outputs.
+
+        The common mistake is swapping them—trying to clean up outputs before the tool runs, or trying to block a $1,000 wire transfer after the money already left.
+      try_it: "Read the TypeScript hook registration below, spot what is wired backwards, and click Check answer."
+      opener: "Check which event wraps `submit_wire_transfer` in the code below. What happens to the money if the $1,000 check only runs in `PostToolUse`?"
+      starters:
+        - "Can PostToolUse undo a wire transfer?"
+        - "What is updatedToolOutput used for?"
+        - "Why not wait until the Stop hook to clean up data?"
 
   - beat_id: beat_4_hook_config_audit
     title: "Validating Hook Configuration Deterministically"
     target_concept: >
-      Verifying hook JSON syntax, handler type ('command' | 'prompt' | 'agent'), executable
-      command paths, and narrow regex matchers before deploying to production agents.
+      Verifying hook JSON syntax, valid handler types ('command' | 'http' | 'mcp_tool' |
+      'prompt' | 'agent'), executable command paths, and narrow regex matchers before
+      deploying to production agents.
     exam_traps:
       - "Leaving incomplete command hook entries without a command string"
-    check_goal: "Learner produces a 0-error hooks.json configuration passing validateConfig."
+    check_goal: "Learner produces a 0-error .claude/settings.json hook configuration passing validateConfig."
     asset_ids:
       - asset_d1_t3_l2_hooks_config
+    learner:
+      title: "Finish and check your settings.json hooks"
+      explain: |
+        In Claude Code, project hooks live in `.claude/settings.json` (user hooks live in `~/.claude/settings.json`, and `hooks/hooks.json` is only for bundled plugins). Before shipping hooks for a billing or support agent, verify every field: a valid event name, a focused matcher, and a complete handler such as `"type": "command"` with a real `"command"` script path (alongside other handler types like `prompt` and `agent`).
+
+        The common mistake is shipping an empty placeholder like `"command": ""` under `PostToolUse` or broken JSON syntax, which leaves ledger cleanup disabled or stops hooks from loading.
+      try_it: "Set the empty PostToolUse command to node scripts/normalize-ledger-payload.mjs, click Check my work until 0 errors remain, then open Reference diff."
+      opener: "Fill in the missing PostToolUse command in .claude/settings.json and click Check my work. Open Reference diff once you hit zero errors—how close is your config?"
+      starters:
+        - "When would I use a prompt hook instead of command?"
+        - "Where are project hooks stored in Claude Code?"
+        - "What happens if a hook script times out?"

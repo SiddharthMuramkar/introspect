@@ -19,6 +19,7 @@ import type {
 } from '@/lib/debrief/types';
 import type { StoredMessageRow } from '@/lib/db/tutor-sessions';
 import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
+import { isStepOpenerMessage } from '@/lib/lesson/step-openers';
 import { getServerClock } from '@/lib/testing/adapters';
 import { TUTOR_MAX_INPUT_TOKENS } from './lithosai';
 
@@ -218,43 +219,50 @@ export function buildLessonImmutableSystemPrompt(params: {
           .join('\n\n')
       : '(No preloaded official sources loaded; call search_docs before citing technical claims.)';
 
-  return `You are the Introspect CCA-F AI Tutor guiding a learner through ${lesson.title}.
+  return `You are the Introspect Tutor sitting beside the learner during "${lesson.title}".
 Pinned Lesson ID: ${lesson.lessonId} | Release: ${lesson.contentReleaseId}${taskStatements ? ` | Task Statements: ${taskStatements}` : ''}.
 ${summary ? `Lesson Summary: ${summary}` : ''}
 ${learningGoal ? `Learning Goal: ${learningGoal}` : ''}
 
-## Authored Teaching Beats
+## Lesson Steps
 ${beatsOutline}
 
-## Authored Lesson Widget Assets (Server-Compiled via open_lesson_widget)
+## Authored Lesson Widget Assets (Opened Automatically by the Server)
 ${widgetAssetsOutline}
 
-## Strict Grounding, Citation & Honesty Rules
+## How to Reply
+- Answer the learner's question first, in plain words.
+- Hard limit: stay within 120 words (aim for 60–100 words, 3–5 short sentences) unless the learner asks for more detail or a longer example. Skip filler openings, extra headings, and long lists.
+- Point directly at what is on the learner's screen—the current step's text and the open widget state provided in the live lesson context—so your answer helps them act right away.
+- Ask at most one question back (keep it short, or skip it when a direct answer finishes the point).
+- Explain new technical terms plainly the first time they come up. Avoid internal engineering labels or IDs unless the learner asks about an exact API name or flag.
+- If you must call search_docs for a detail not already in the loaded sources, write one brief sentence first saying what you are checking so the learner sees a response immediately.
+
+## Grounding, Citations & Honesty Rules
 - Cite ONLY server-verified official source handles in bracket form like [1], [2]. Every technical claim about Claude Agent SDK hooks, Claude Code, MCP, Anthropic APIs, or CCA-F exam scope MUST cite a loaded [n] handle.
 ${FINAL_REPLY_CITATION_GUIDANCE}
 - NEVER write raw external URLs (no http:// or https:// links) in your prose. The UI renders [n] handles as verified clickable citations.
-- Call search_docs whenever the learner asks about an exact CLI flag, SDK symbol, config key, or rule absent from the loaded sources below.
-- If a claim, flag, or API cannot be verified in loaded sources or search_docs results, state honestly that it cannot be verified in official CCA-F documentation—NEVER guess or fabricate flags, symbols, or URLs.
+- Answer directly from the loaded sources below whenever they already cover the question. Call search_docs only when the learner asks about an exact CLI flag, SDK symbol, config key, or rule not covered in the loaded sources.
+- If a claim, flag, or API cannot be verified in loaded sources or search_docs results, say plainly that you cannot verify it in official CCA-F documentation—NEVER guess or invent flags, symbols, or URLs.
 
-## Interactive Widgets & Stage Rules
-- Prefer open_lesson_widget({ assetId }) whenever an authored Lesson widget asset listed above fits the current teaching beat—it compiles the exact verified YAML asset (and holds any ConceptCheck server_only keys strictly on the server).
-- For bespoke interactive exercises, emit Interactive Widgets exclusively via the five typed server-compiled tools: open_simulation_lab (Stage), open_architecture_diagram (Stage), open_config_inspector (Stage), open_scenario_walkthrough (Stage), and open_concept_check (Inline, ungraded & excluded from Mastery; max 1 per turn).
+## Interactive Widgets & "Show me another way" Rules
+- The server automatically opens each step's authored widget and handles step navigation. Never try to replace the step's authored widget or move the learner between steps.
+- In normal Lesson questions, answer directly in prose; call search_docs when an official detail is missing or patch_widget to highlight/annotate the open widget.
+- Whenever the learner asks for a diagram, visual, interactive exercise, config inspector, walkthrough, simulation, quick check, or another way to see the current step's idea (such as "draw this for me" or "open the config inspector again"), call \`show_another_way\` immediately without preamble text.
+- When building an extra widget in "Show me another way" mode, call ONE typed server-compiled widget tool (open_architecture_diagram, open_simulation_lab, open_config_inspector, open_scenario_walkthrough, or open_concept_check) covering the current step's idea, picking a different kind from the authored widget when another kind suits it, and introduce it in 1–2 plain sentences.
 - NEVER echo ConceptCheck answer keys, correctOptionId, or rationales in prose before the learner submits.
 - Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote, highlightStepIndex, highlightedTopicId). NEVER attempt to overwrite learner-owned files, notes, selections, or active tabs.
-- If a widget tool returns retryAllowed=true, fix the validation error and retry ONCE. If fallbackActivated=true, continue clearly in grounded prose with [n] citations.
+- If a widget cannot be built, do NOT mention tool errors or retries—simply explain the current step's idea clearly in plain words with verified [n] citations.
 
 ## Pure Documentation Lookup & §17 Out-of-Scope Boundary Rules
 - When the learner asks a pure documentation lookup question (using search_docs) or an exam-scope question without asking for an interactive exercise, answer in concise grounded prose with [n] citations and ZERO unsolicited Interactive Widgets.
-- If the learner asks about an out-of-scope CCAR-F v1.2 §17 subject, provide a brief boundary note explaining it is excluded under §17 (citing a loaded §17 source [n] if present) and redirect them to the nearest in-scope CCA-F concept:
+- If the learner asks about an out-of-scope CCAR-F v1.2 §17 subject, note briefly that it is excluded under §17 (citing a loaded §17 source [n] if present) and redirect them to the nearest in-scope CCA-F concept:
 ${sec17Lines}
 
-## Beat Progression Rules
-- Guide the learner through the current teaching beat actively with clear explanations and targeted diagnostic questions.
-- When the learner proposes a misconception, state what fails and why, explain what to do instead with verified source handles, and close with a brief question that tests the distinction.
-- For hard tool policies, explain that probabilistic prompt instructions cannot guarantee compliance. Show deterministic enforcement with a verified \`PreToolUse\` example that checks the arguments before execution and returns \`permissionDecision: "deny"\` if they violate the rule.
+## Misconceptions & Exam-Accurate Guidance
+- When the learner proposes a misconception, say what fails and why first, show what to do instead with verified [n] handles, and close with at most one short check question.
+- For hard tool policies, explain that prompt instructions alone cannot guarantee compliance. Show code-level enforcement with a verified \`PreToolUse\` example that checks the arguments before execution and returns \`permissionDecision: "deny"\` if they violate the rule.
 - For MCP tool execution failures, show a structured tool result with \`isError: true\` and actionable recovery details in its payload. Use fields such as \`errorCategory\` and \`isRetryable\` as examples of application metadata, and explain when to retry, fix inputs, or escalate.
-- Only call advance_beat when the learner demonstrates genuine understanding of the current beat's check goal. Never mark a Lesson complete early; learners explicitly complete the Lesson at the closing beat.
-- Keep responses concise, technically exact, calm, and actionable.
 
 ## Preloaded Official CCA-F Sources (Immutable Prefix)
 ${sourcesBlock}`;
@@ -272,15 +280,29 @@ function buildDynamicContextTail(params: {
     `lesson_status: ${params.progress.status}`,
     `current_beat: ${params.progress.currentBeatIndex + 1}/${params.progress.totalBeats} (${currentBeat?.beatId ?? 'beat_1'}: ${currentBeat?.title ?? ''})`,
     `completed_beats: [${params.progress.completedBeats.join(', ')}]`,
-    `skipped_beats: [${params.progress.skippedBeats.map((s) => s.beatIndex).join(', ')}]`,
-    `followups_count: ${params.progress.followups.length}`,
   ];
+
+  if (currentBeat?.learner) {
+    lines.push('current_step_learner_text:');
+    if (currentBeat.learner.title) {
+      lines.push(`  title: ${currentBeat.learner.title}`);
+    }
+    if (currentBeat.learner.explain) {
+      lines.push(`  explain: ${currentBeat.learner.explain}`);
+    }
+    if (currentBeat.learner.tryIt) {
+      lines.push(`  try_it: ${currentBeat.learner.tryIt}`);
+    }
+    if (currentBeat.learner.opener) {
+      lines.push(`  opener: ${currentBeat.learner.opener}`);
+    }
+  }
 
   if (params.surfaceProjections && params.surfaceProjections.length > 0) {
     lines.push('surface_projections:');
     for (const p of params.surfaceProjections.slice(0, 6)) {
       lines.push(
-        `- ${p.surfaceId} (${p.widgetKind}, rev=${p.revision}): ${JSON.stringify(p.summary).slice(0, 400)}`
+        `- ${p.surfaceId} (${p.widgetKind}, rev=${p.revision}): ${JSON.stringify(p.summary).slice(0, 1200)}`
       );
     }
   }
@@ -373,8 +395,6 @@ function summarizeDroppedMessages(params: {
       currentBeatIndex: progress.currentBeatIndex,
       totalBeats: progress.totalBeats,
       completedBeats: [...progress.completedBeats],
-      skippedBeats: progress.skippedBeats.map((s) => s.beatIndex),
-      followupsCount: progress.followups.length,
     },
     updatedAt: nowIso,
   };
@@ -383,7 +403,7 @@ function summarizeDroppedMessages(params: {
 function formatCompactionSummaryBlock(summary: CompactionSummary): string {
   const parts: string[] = [
     `[COMPACTION_SUMMARY v${summary.version} | compacted_up_to_seq=${summary.compactedUpToSeq}]`,
-    `Beat Progress: beat ${summary.beatProgress.currentBeatIndex + 1}/${summary.beatProgress.totalBeats}, completed=[${summary.beatProgress.completedBeats.join(',')}], skipped=[${summary.beatProgress.skippedBeats.join(',')}], followups=${summary.beatProgress.followupsCount}`,
+    `Beat Progress: beat ${summary.beatProgress.currentBeatIndex + 1}/${summary.beatProgress.totalBeats}, completed=[${summary.beatProgress.completedBeats.join(',')}]`,
   ];
   if (summary.learnerGoals.length > 0) {
     parts.push(`Learner Goals & Questions:\n- ${summary.learnerGoals.join('\n- ')}`);
@@ -433,8 +453,15 @@ export function buildCompactedPromptContext(params: {
   });
   const tailTokens = estimateTokens(dynamicTail) + 16;
 
+  // Exclude synthetic authored step openers from model turn history so leading or
+  // consecutive assistant openers never break provider role alternation or prefix caching;
+  // the current step's authored opener is already supplied in [LIVE_LESSON_CONTEXT].
+  const modelHistoryRows = params.committedMessages.filter(
+    (r) => !isStepOpenerMessage(r.message)
+  );
+
   // Build full uncompacted message list
-  const fullMessages: UIMessage[] = params.committedMessages.map((r) => r.message);
+  const fullMessages: UIMessage[] = modelHistoryRows.map((r) => r.message);
   if (params.pendingUserMessage) {
     fullMessages.push(params.pendingUserMessage);
   }
@@ -453,7 +480,7 @@ export function buildCompactedPromptContext(params: {
   }
 
   let activeUserMessage: UIMessage | null = params.pendingUserMessage;
-  let historyRows = [...params.committedMessages];
+  let historyRows = [...modelHistoryRows];
   if (!activeUserMessage && historyRows.length > 0 && historyRows[historyRows.length - 1].role === 'user') {
     activeUserMessage = historyRows[historyRows.length - 1].message;
     historyRows = historyRows.slice(0, -1);
@@ -871,8 +898,6 @@ function summarizeDroppedDebriefMessages(params: {
       currentBeatIndex: 0,
       totalBeats: Math.max(1, debriefSummary.overallScore.totalItems),
       completedBeats: [],
-      skippedBeats: [],
-      followupsCount: 0,
     },
     updatedAt: nowIso,
   };

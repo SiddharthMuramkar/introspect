@@ -22,18 +22,18 @@ stages:
     prompt_markdown: >
       Every night, Cascadia Freight processes 400 carrier rate sheets through the exact same
       three steps: (1) extract lane rates into strict JSON, (2) verify currency and weight-tier
-      invariants against deterministic math rules, and (3) render SQL upsert statements.
+      invariants against exact math rules, and (3) render SQL upsert statements.
       Which decomposition strategy fits best?
     context_note: "The step order never changes and mathematical validation must gate step 3."
     choices:
       - choice_id: choice_prompt_chain
-        label: "Deterministic prompt chaining with a programmatic validation gate between steps 1 and 3"
-        summary: "Fixed sequential stages with deterministic code verifying math invariants."
+        label: "Fixed prompt chaining with a programmatic validation gate between steps 1 and 3"
+        summary: "Fixed sequential stages with application code verifying math invariants."
         consequence_markdown: >
           Prompt chaining matches the fixed pipeline cleanly: each call stays narrow and
-          high-accuracy, while deterministic code verifies all math invariants before SQL
+          high-accuracy, while application code verifies all math invariants before SQL
           generation runs—with zero unnecessary orchestration overhead.
-        tradeoff_note: "Predictable latency, easy auditability, and deterministic gating."
+        tradeoff_note: "Predictable latency, easy auditability, and code-enforced gating."
         risk_level: low
         next_stage_id: stage_2_open_ended
       - choice_id: choice_five_subagent_swarm
@@ -51,7 +51,7 @@ stages:
         consequence_markdown: >
           Skipping programmatic math checks lets silent extraction or rounding mistakes flow
           straight into production SQL statements.
-        tradeoff_note: "Fastest single call, but loses deterministic verification between stages."
+        tradeoff_note: "Fastest single call, but loses programmatic verification between stages."
         risk_level: medium
         next_stage_id: stage_2_open_ended
 

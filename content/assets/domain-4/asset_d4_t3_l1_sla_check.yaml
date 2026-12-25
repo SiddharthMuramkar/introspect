@@ -1,0 +1,43 @@
+asset_id: asset_d4_t3_l1_sla_check
+lesson_id: topic-4-3-lesson-1
+widget_kind: concept_check
+title: "Quick Check: Picking the Right Workload for Batches"
+check_id: chk_d4_t3_l1_sla
+check_kind: single_choice
+covers_beat_id: beat_1_sla_workload_matching
+task_statement_ids:
+  - "4.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  Check that the learner pairs the asynchronous 24-hour Message Batches API with
+  non-blocking bulk jobs and keeps blocking or interactive workflows on the standard Messages API.
+prompt_markdown: >-
+  Which engineering workload is the right fit for the asynchronous Message Batches API?
+options:
+  - option_id: opt_c4m8r2v6
+    label: "A live customer-support chat that must reply to shoppers within a few seconds."
+  - option_id: opt_p7x3n9w2
+    label: "A blocking pre-merge check that stops developers from merging pull requests until it finishes."
+  - option_id: opt_k2q6t5h8
+    label: "An overnight job that tags 15,000 archived product listings for tomorrow's search index."
+  - option_id: opt_z9j4b7f3
+    label: "An interactive agent loop that pauses mid-reply to query your local inventory database."
+server_only:
+  correct_option_ids:
+    - opt_k2q6t5h8
+  per_option_rationales:
+    opt_c4m8r2v6: "Live chat needs immediate replies, whereas Message Batches has a 24-hour window with no guaranteed finish time."
+    opt_p7x3n9w2: "Blocking merge checks stall developers if routed through an asynchronous queue that can take hours."
+    opt_k2q6t5h8: "Overnight bulk tagging tolerates asynchronous processing and benefits from half-price batch execution."
+    opt_z9j4b7f3: "A batch request cannot pause mid-run to call your local tools and wait for a live database result."
+  explanation_summary: >
+    Use the Message Batches API for independent, latency-tolerant bulk jobs that can wait up to
+    24 hours, and keep live chat, blocking merge gates, and interactive local tool loops on the
+    standard synchronous Messages API.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/batch-processing"
+      scope_constraint: standard

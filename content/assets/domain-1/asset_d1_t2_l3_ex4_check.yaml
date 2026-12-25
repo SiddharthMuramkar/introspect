@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l3_ex4_check
 lesson_id: topic-1-2-lesson-3
 widget_kind: concept_check
-title: "Ex 4 Concept Check: Preserving Provenance Across Subagent Boundaries"
+title: "Quick check: Preserving Provenance Across Subagent Boundaries"
 check_id: chk_d1_t2_l3_ex4_provenance
 check_kind: single_choice
 task_statement_ids:
@@ -40,7 +40,7 @@ server_only:
     - opt_972k46jh
   per_option_rationales:
     opt_g7kvt9n2: >
-      Re-scraping every docket doubles token cost and latency while risking inconsistent
+      Re-scraping every docket doubles context work and latency while risking inconsistent
       source versions compared to what filing_extractor actually inspected.
     opt_972k46jh: >
       Because each subagent starts with an isolated context window, returning structured

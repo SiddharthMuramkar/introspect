@@ -8,7 +8,7 @@ import {
 const TEST_DB_URL =
   process.env.TEST_DATABASE_URL ||
   process.env.DATABASE_URL ||
-  'postgresql://introspect:introspect@127.0.0.1:5439/introspect_e2e_t35';
+  'postgresql://introspect:introspect@127.0.0.1:5439/introspect_test';
 
 const E2E_RELEASE_ID = 'rel-e2e-t35-mocks-v1';
 const E2E_NAMESPACE = 'ns-e2e-t35-mocks-v1';
@@ -254,7 +254,7 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
 
     // 9. Verify $0 Mock Exam Results content
     await expect(page.getByTestId('mock-results-attempt-kind-badge')).toHaveText('First attempt');
-    await expect(page.getByTestId('results-deterministic-badge')).toContainText('$0 deterministic');
+    await expect(page.getByTestId('results-deterministic-badge')).toContainText('Instant score');
     await expect(page.getByTestId('mock-results-expiry-notice')).toBeVisible();
     await expect(page.getByTestId('results-accuracy-pct')).toHaveText('5%');
     await expect(page.getByTestId('results-correct-summary')).toHaveText('3 / 60 correct');

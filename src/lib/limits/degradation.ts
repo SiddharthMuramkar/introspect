@@ -3,6 +3,7 @@ import type { QuotaRejectionReason } from './quotas';
 export type DependencyDegradationMode =
   | 'lithosai_unavailable'
   | 'quota_exceeded'
+  | 'guest_limit_reached'
   | 'spend_cap_reached'
   | 'answer_disclosure_paused'
   | 'pinecone_unavailable'
@@ -18,12 +19,16 @@ export const DETERMINISTIC_AVAILABLE_FEATURES = [
   'zero_dollar_results',
 ] as const;
 
+export const TUTOR_FALLBACK_AVAILABILITY_GUIDANCE =
+  'Interactive activities, topic tests, mock exams, saved work, and your results remain available.' as const;
+
 export interface TutorDegradationPayload {
   error: string;
   code: string;
   degradationMode:
     | 'lithosai_unavailable'
     | 'quota_exceeded'
+    | 'guest_limit_reached'
     | 'spend_cap_reached'
     | 'answer_disclosure_paused';
   retryAfterSeconds: number | null;
@@ -47,6 +52,8 @@ export function buildTutorDegradationPayload(params: {
   const defaultMessageByMode: Record<TutorDegradationPayload['degradationMode'], string> = {
     lithosai_unavailable: `The live Tutor inference service is temporarily unavailable.${retryPart}`,
     quota_exceeded: `You have reached your current Tutor usage limit.${retryPart}`,
+    guest_limit_reached:
+      "You've used your 5 free Tutor messages. Create a free account to keep asking the Tutor and save your progress.",
     spend_cap_reached: `Live Tutor inference is temporarily paused because the platform inference budget cap was reached.${retryPart}`,
     answer_disclosure_paused:
       'Live Tutor replies are temporarily paused during an automated integrity review and will resume once recovery is verified.',
@@ -57,8 +64,7 @@ export function buildTutorDegradationPayload(params: {
     code: params.code,
     degradationMode: params.degradationMode,
     retryAfterSeconds: params.retryAfterSeconds,
-    guidance:
-      'Deterministic widget actions (ConfigInspector, SimulationLab, ScenarioWalkthrough, ConceptCheck), Topic Tests, Mock Exams, saved work, and $0 Results remain fully available.',
+    guidance: TUTOR_FALLBACK_AVAILABILITY_GUIDANCE,
     availableFeatures: DETERMINISTIC_AVAILABLE_FEATURES,
     inferenceDowngraded: false,
   };
@@ -66,8 +72,12 @@ export function buildTutorDegradationPayload(params: {
 
 export function quotaReasonToDegradationMode(
   reason: QuotaRejectionReason
-): 'quota_exceeded' | 'spend_cap_reached' {
+): 'quota_exceeded' | 'guest_limit_reached' | 'spend_cap_reached' {
+  if (reason === 'GUEST_MESSAGE_LIMIT_REACHED') {
+    return 'guest_limit_reached';
+  }
   if (
+    reason === 'GUEST_DAILY_SPEND_CAP_REACHED' ||
     reason === 'AGGREGATE_DAILY_SPEND_CAP_REACHED' ||
     reason === 'AGGREGATE_MONTHLY_SPEND_CAP_REACHED'
   ) {

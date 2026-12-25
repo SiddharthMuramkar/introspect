@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l2_refinement_check
 lesson_id: topic-3-3-lesson-2
 widget_kind: concept_check
-title: "Concept Check: Recovering From Drifted Iterations"
+title: "Quick check: Recovering From Drifted Iterations"
 check_id: chk_d3_t3_l2_refinement
 check_kind: single_choice
 task_statement_ids:
@@ -23,13 +23,13 @@ prompt_markdown: >
 options:
   - option_id: opt_n8zsvsfk
     label: "Rewind or clear the polluted dead-end attempts, then re-prompt with 3 concrete inclusive/exclusive input-output cases and a failing unit test suite"
-    detail: "Resets drifted context and anchors the next iteration to exact deterministic test cases."
+    detail: "Resets drifted context and anchors the next iteration to exact repeatable test cases."
   - option_id: opt_zdphb6y4
     label: "Keep appending firmer reminders in the same session telling Claude to double-check its math carefully"
     detail: "Retains all contradictory failed attempts while adding vague prose pressure."
   - option_id: opt_ygsmpxrk
     label: "Disable the unit test suite temporarily so Claude can finish writing the surrounding API controller first"
-    detail: "Removes deterministic verification before fixing the core logic defect."
+    detail: "Removes automated test verification before fixing the core logic defect."
   - option_id: opt_jqs7hwqc
     label: "Copy the entire repository tree into the prompt so Claude sees every unrelated caller of the date utility"
     detail: "Floods the context window with unrelated files instead of clarifying boundary rules."
@@ -40,19 +40,19 @@ server_only:
     opt_n8zsvsfk: >
       After repeated failed corrections, resetting the polluted context (via rewind or `/clear`)
       and starting cleanly with concrete inclusive/exclusive I/O examples plus failing unit tests
-      gives Claude an unambiguous, deterministic target.
+      gives Claude an unambiguous, repeatable target.
     opt_zdphb6y4: >
       Leaving multiple contradictory failed diffs in context anchors future generations to broken
       assumptions, and vague reminders do not specify boundary semantics.
     opt_ygsmpxrk: >
-      Disabling tests removes the deterministic feedback loop and lets the boundary bug propagate
+      Disabling tests removes the automated feedback loop and lets the boundary bug propagate
       into downstream controller code.
     opt_jqs7hwqc: >
       Dumping unrelated repository files saturates the context window without defining the exact
       inclusive/exclusive date contract.
   explanation_summary: >
     When iterative corrections stall across multiple turns, rewind or clear polluted dead-end
-    context and re-anchor Claude with concrete I/O examples and failing deterministic tests.
+    context and re-anchor Claude with concrete I/O examples and failing automated tests.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/best-practices"

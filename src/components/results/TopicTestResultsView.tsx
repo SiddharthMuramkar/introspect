@@ -11,8 +11,10 @@ import type {
   ResultsFilterTab,
   ResultsItemDTO,
 } from '@/lib/assessments/types';
+import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import {
+  MASTERY_BAND_LABELS,
   formatAccuracyPct,
   type MasteryBand,
   type MasteryDeltaEntryDTO,
@@ -77,10 +79,11 @@ function getAccuracyTextClass(pct: number): string {
 }
 
 function formatMasterySnapshotInline(snap: MasterySummaryDTO): string {
+  const label = MASTERY_BAND_LABELS[snap.band] ?? snap.bandLabel;
   if (snap.band === 'not_started' || snap.accuracyPct === null) {
-    return snap.bandLabel;
+    return label;
   }
-  return `${snap.bandLabel} (${formatAccuracyPct(snap.accuracyPct)})`;
+  return `${label} (${formatAccuracyPct(snap.accuracyPct)})`;
 }
 
 function MasteryDeltaRow({
@@ -112,7 +115,7 @@ function MasteryDeltaRow({
           {formatMasterySnapshotInline(entry.after)}
         </span>
         <span className="text-ink-faint">
-          · {entry.after.coveredSlots}/{entry.after.requiredSlots} slots
+          · {entry.after.coveredSlots}/{entry.after.requiredSlots} questions
         </span>
       </div>
     </div>
@@ -164,7 +167,7 @@ export function TopicTestResultsView({
   }, [activeFilter, results.items]);
 
   const primaryCtaHref = results.topicUrl ?? results.returnUrl;
-  const primaryCtaLabel = results.topicUrl ? 'Back to Topic' : 'Retake Topic Test';
+  const primaryCtaLabel = results.topicUrl ? 'Back to topic' : 'Retake topic test';
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
@@ -225,8 +228,8 @@ export function TopicTestResultsView({
           </h1>
 
           <p className="mt-3 max-w-[62ch] text-lead text-ink-muted">
-            Your score, what it changed, and a rationale for every option. Lessons and the Tutor are
-            available again.
+            Your score, how your progress changed, and why each option is right or wrong. Lessons
+            and the Tutor are available again.
           </p>
 
           <dl
@@ -259,7 +262,7 @@ export function TopicTestResultsView({
               >
                 {formatElapsedTime(results.elapsedSeconds)}
               </dd>
-              <p className="mt-0.5 text-note text-ink-faint">Untimed sitting</p>
+              <p className="mt-0.5 text-note text-ink-faint">No time limit</p>
             </div>
 
             <div>
@@ -285,7 +288,7 @@ export function TopicTestResultsView({
             <div>
               <dt className="text-note text-ink-faint">Tutor access</dt>
               <dd className="mt-1 text-lead font-medium text-ok">Unlocked</dd>
-              <p className="mt-0.5 text-note text-ink-faint">Lessons &amp; Stage ready</p>
+              <p className="mt-0.5 text-note text-ink-faint">Lessons and Tutor ready</p>
             </div>
           </dl>
 
@@ -305,7 +308,7 @@ export function TopicTestResultsView({
                 data-testid="results-open-debrief-cta"
                 className="btn-secondary max-w-full shrink whitespace-normal text-center"
               >
-                {hasExistingDebrief ? 'Resume Debrief' : 'Open Debrief with Tutor'}
+                {hasExistingDebrief ? 'Continue going over mistakes' : 'Go over your mistakes'}
               </Link>
             )}
 
@@ -314,7 +317,7 @@ export function TopicTestResultsView({
               data-testid="results-retake-link"
               className="btn-secondary max-w-full shrink whitespace-normal text-center"
             >
-              Retake Topic Test
+              Retake topic test
             </Link>
 
             <Link href="/course" data-testid="results-course-home-link" className="btn-quiet">
@@ -333,24 +336,24 @@ export function TopicTestResultsView({
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 id="mastery-delta-heading" className="text-body font-medium text-ink">
-                  Mastery impact
+                  Progress update
                 </h2>
                 <span className="text-note text-ink-faint">
-                  Topic Test evidence · 80% Mastered bar
+                  Topic test · 80% target
                 </span>
               </div>
 
               <div className="mt-4 space-y-3">
                 {results.masteryDelta.topic && (
                   <MasteryDeltaRow
-                    label="Topic Mastery"
+                    label="Topic"
                     entry={results.masteryDelta.topic}
                     testId="mastery-delta-topic"
                   />
                 )}
                 {results.masteryDelta.examDomain && (
                   <MasteryDeltaRow
-                    label="Exam Domain Mastery"
+                    label="Exam area"
                     entry={results.masteryDelta.examDomain}
                     testId="mastery-delta-domain"
                   />
@@ -369,10 +372,10 @@ export function TopicTestResultsView({
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h2 id="breakdown-heading" className="text-title text-ink">
-                  Topic &amp; Task Statement breakdown
+                  Topic and exam objective breakdown
                 </h2>
                 <p className="mt-1 text-note text-ink-faint">
-                  Any Topic or Task Statement below 80% is highlighted for targeted follow-up.
+                  Any topic or exam objective below 80% is highlighted for review.
                 </p>
               </div>
               <span className="text-note text-ink-faint">Threshold: 80%</span>
@@ -380,7 +383,7 @@ export function TopicTestResultsView({
 
             {results.topicBreakdown.length > 0 && (
               <div className="mt-5">
-                <h3 className="text-note font-medium text-ink-muted">By Topic</h3>
+                <h3 className="text-note font-medium text-ink-muted">By topic</h3>
                 <ul className="mt-2.5 space-y-2">
                   {results.topicBreakdown.map((row) => (
                     <li
@@ -419,7 +422,7 @@ export function TopicTestResultsView({
 
             {results.taskStatementBreakdown.length > 0 && (
               <div className="mt-6">
-                <h3 className="text-note font-medium text-ink-muted">By Task Statement</h3>
+                <h3 className="text-note font-medium text-ink-muted">By exam objective</h3>
                 <ul className="mt-2.5 space-y-2">
                   {results.taskStatementBreakdown.map((row) => (
                     <li
@@ -433,7 +436,7 @@ export function TopicTestResultsView({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                           <span className="text-note font-medium text-accent">
-                            Task Statement {row.taskStatementId}
+                            {formatExamObjectiveLabel(row.taskStatementId)}
                           </span>
                           <span className="text-ui text-ink break-words">{row.title}</span>
                         </div>
@@ -565,7 +568,7 @@ export function TopicTestResultsView({
                         </span>
                         <span className="text-ink-faint">·</span>
                         <span className="text-accent">
-                          Task Statement {item.primaryTaskStatementId}
+                          {formatExamObjectiveLabel(item.primaryTaskStatementId)}
                         </span>
                         {item.flagged && (
                           <span className="tag gap-1 border-warn text-warn">
@@ -705,7 +708,7 @@ export function TopicTestResultsView({
                           className="btn-secondary gap-2"
                         >
                           <MessageSquare aria-hidden="true" className="size-4 shrink-0" />
-                          <span>Ask Tutor in Debrief</span>
+                          <span>Go over this with the Tutor</span>
                         </Link>
                       )}
                     </div>

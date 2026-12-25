@@ -3,7 +3,7 @@ import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import { runMigrations } from '@/lib/db/migrate';
 import {
-  LITHOSAI_BASE_MAX_PRICING,
+  LITHOSAI_BASE_PRICING,
   MICROUSD_PER_USD,
   computeLithosAttemptCostMicrousd,
   computeWorstCaseAttemptReservation,
@@ -75,16 +75,20 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
     await db.drop();
   });
 
-  it('uses exact integer micro-USD Base max pricing with zero float drift and locked worst-case ceilings', () => {
-    expect(LITHOSAI_BASE_MAX_PRICING.modelId).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
-    expect(LITHOSAI_BASE_MAX_PRICING.lockedReasoningLevel).toBe('max');
-    expect(LITHOSAI_BASE_MAX_PRICING.lockedToolChoice).toBe('auto');
+  it('uses exact integer micro-USD LithosAI Base regular pricing ($0.15 / $0.003 / $1.20 per 1M) with zero float drift', () => {
+    expect(LITHOSAI_BASE_PRICING.modelId).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
+    expect(LITHOSAI_BASE_PRICING.allowedReasoningLevels).toEqual(['none', 'low']);
+    expect(LITHOSAI_BASE_PRICING.allowedReasoningLevels).not.toContain('max');
+    expect(LITHOSAI_BASE_PRICING.lockedToolChoice).toBe('auto');
+    expect(LITHOSAI_BASE_PRICING.inputMicrousdPer1M).toBe(150_000);
+    expect(LITHOSAI_BASE_PRICING.cachedInputMicrousdPer1M).toBe(3_000);
+    expect(LITHOSAI_BASE_PRICING.completionMicrousdPer1M).toBe(1_200_000);
 
     const worstCase = computeWorstCaseAttemptReservation();
     expect(worstCase.reservedInputTokens).toBe(32_768);
     expect(worstCase.reservedCompletionTokens).toBe(32_768);
-    // 32,768 * $0.50/1M = 16,384 microusd; 32,768 * $2.00/1M = 65,536 microusd => 81,920 microusd
-    expect(worstCase.reservedCostMicrousd).toBe(81_920);
+    // ceil((32,768 * 150,000 + 32,768 * 1,200,000) / 1,000,000) = ceil(44,236.8) = 44,237 microusd ($0.044237)
+    expect(worstCase.reservedCostMicrousd).toBe(44_237);
     expect(Number.isInteger(worstCase.reservedCostMicrousd)).toBe(true);
 
     // Cached input discount verified with exact BigInt ceiling math
@@ -98,8 +102,10 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
       completionTokens: 1_000,
       cachedTokens: 8_000,
     });
-    expect(uncachedCost).toBe(5_000 + 2_000);
-    expect(cachedCost).toBe(1_000 + 800 + 2_000);
+    // 10k * $0.15/1M = 1,500; 1k * $1.20/1M = 1,200 => 2,700 microusd
+    expect(uncachedCost).toBe(1_500 + 1_200);
+    // 2k * $0.15/1M = 300; 8k * $0.003/1M = 24; 1k * $1.20/1M = 1,200 => 1,524 microusd
+    expect(cachedCost).toBe(300 + 24 + 1_200);
     expect(cachedCost).toBeLessThan(uncachedCost);
 
     // Default spec quotas match exactly
@@ -326,6 +332,7 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
       mode: 'lesson',
       logicalTurnId: existingLogicalTurnId,
       attemptNumber: 2,
+      isRetryAttempt: true,
       reservedCompletionTokens: 1_000,
       reservedCostMicrousd: 10_000,
     });
@@ -382,6 +389,7 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
       mode: 'drill',
       logicalTurnId: lastLogicalTurnId,
       attemptNumber: 2,
+      isRetryAttempt: true,
       reservedCompletionTokens: 500,
       reservedCostMicrousd: 5_000,
     });
@@ -561,5 +569,75 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
     expect(persistedKinds.has('pinecone_ru_70')).toBe(true);
     expect(persistedKinds.has('pinecone_ru_90')).toBe(true);
     expect(persistedKinds.has('pinecone_ru_95_cap')).toBe(true);
+  });
+
+  it('rejects logicalTurnId reuse from bypassing 5/min and 30/24h quotas when isRetryAttempt is not explicitly true', async () => {
+    const clock = createFixedClock('2026-12-23T14:00:00.000Z');
+    setServerClock(clock);
+
+    const learner = await upsertLearnerByWorkOsUserId('wos_t37_reuse_bypass', 'reuse-bypass@example.com');
+
+    // Attempt 5 initial calls reusing the EXACT SAME logicalTurnId without isRetryAttempt: true
+    for (let i = 0; i < 5; i += 1) {
+      const res = await reserveTutorAttemptBudget({
+        learnerId: learner.id,
+        mode: 'lesson',
+        logicalTurnId: 'lt_reused_bypass',
+        reservedCompletionTokens: 500,
+        reservedCostMicrousd: 5_000,
+      });
+      expect(res.allowed, `attempt ${i + 1}`).toBe(true);
+      if (res.allowed) {
+        await settleSpendReservation({
+          reservationId: res.reservation.id,
+          outcome: { status: 'ceiling_retained' },
+        });
+      }
+    }
+
+    // 6th call within the same minute reusing 'lt_reused_bypass' MUST hit STARTS_PER_MINUTE_EXCEEDED!
+    const sixthInMinute = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'lesson',
+      logicalTurnId: 'lt_reused_bypass',
+      reservedCompletionTokens: 500,
+      reservedCostMicrousd: 5_000,
+    });
+    expect(sixthInMinute.allowed).toBe(false);
+    if (!sixthInMinute.allowed) {
+      expect(sixthInMinute.reason).toBe('STARTS_PER_MINUTE_EXCEEDED');
+    }
+
+    // Fill the remaining 25 turns across minutes reusing the same logicalTurnId -> hits 30/24h cap!
+    for (let i = 5; i < 30; i += 1) {
+      if (i % 5 === 0) clock.advanceMs(61_000);
+      const res = await reserveTutorAttemptBudget({
+        learnerId: learner.id,
+        mode: 'lesson',
+        logicalTurnId: 'lt_reused_bypass',
+        reservedCompletionTokens: 500,
+        reservedCostMicrousd: 5_000,
+      });
+      expect(res.allowed, `24h attempt ${i + 1}`).toBe(true);
+      if (res.allowed) {
+        await settleSpendReservation({
+          reservationId: res.reservation.id,
+          outcome: { status: 'settled', actualCompletionTokens: 100, actualCostMicrousd: 500 },
+        });
+      }
+    }
+
+    clock.advanceMs(61_000);
+    const thirtyFirst = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'lesson',
+      logicalTurnId: 'lt_reused_bypass',
+      reservedCompletionTokens: 500,
+      reservedCostMicrousd: 5_000,
+    });
+    expect(thirtyFirst.allowed).toBe(false);
+    if (!thirtyFirst.allowed) {
+      expect(thirtyFirst.reason).toBe('DAILY_LOGICAL_TURNS_EXCEEDED');
+    }
   });
 });

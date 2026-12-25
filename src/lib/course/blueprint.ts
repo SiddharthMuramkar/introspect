@@ -118,7 +118,7 @@ export const CANONICAL_MOCK_EXAMS: readonly CanonicalMockExamBlueprint[] = [
     itemCount: 60,
     displayOrder: 1,
     description:
-      'Optional cold baseline or full-length timed CCAR-F v1.2 simulation across 4 enterprise Scenarios.',
+      'Optional baseline or full-length timed mock exam across 4 enterprise scenarios.',
   },
   {
     formId: 'mock-exam-2',
@@ -128,7 +128,7 @@ export const CANONICAL_MOCK_EXAMS: readonly CanonicalMockExamBlueprint[] = [
     scenarioCount: 4,
     itemCount: 60,
     displayOrder: 2,
-    description: 'Original 60-question, 120-minute unassisted simulation rotating enterprise Scenarios.',
+    description: 'Original 60-question, 120-minute mock exam without the Tutor across 4 enterprise scenarios.',
   },
   {
     formId: 'mock-exam-3',
@@ -138,7 +138,7 @@ export const CANONICAL_MOCK_EXAMS: readonly CanonicalMockExamBlueprint[] = [
     scenarioCount: 4,
     itemCount: 60,
     displayOrder: 3,
-    description: 'Original 60-question, 120-minute unassisted simulation covering all 5 Exam Domains.',
+    description: 'Original 60-question, 120-minute mock exam without the Tutor covering all 5 exam areas.',
   },
   {
     formId: 'mock-exam-4',
@@ -148,7 +148,7 @@ export const CANONICAL_MOCK_EXAMS: readonly CanonicalMockExamBlueprint[] = [
     scenarioCount: 4,
     itemCount: 60,
     displayOrder: 4,
-    description: 'Final full-length unassisted simulation completing 30/30 Task Statement coverage.',
+    description: 'Final full-length mock exam without the Tutor covering all 30 exam objectives.',
   },
 ] as const;
 
@@ -172,23 +172,23 @@ export const CCAR_F_SECTION_17_EXCLUSIONS: readonly CourseExclusionItem[] = [
     id: 'sec17_third_party_cloud_hosts',
     category: 'exam_guide_sec17',
     title: 'Third-party cloud hosts (Amazon Bedrock, Google Vertex AI, Microsoft Foundry)',
-    reference: 'CCAR-F v1.2 §17',
+    reference: 'Exam guide §17',
     summary:
-      'Cloud-provider IAM, VPC networking, region quotas, and deployment configuration for Bedrock, Vertex AI, and Microsoft Foundry / Azure are excluded from CCAR-F.',
+      'Cloud-provider IAM, VPC networking, region quotas, and deployment configuration for Bedrock, Vertex AI, and Microsoft Foundry / Azure are excluded from the exam.',
   },
   {
     id: 'sec17_enterprise_admin_sso_oauth',
     category: 'exam_guide_sec17',
     title: 'Enterprise administration, SSO/SAML/SCIM & OAuth server implementation',
-    reference: 'CCAR-F v1.2 §17 · Introspect v1',
+    reference: 'Exam guide §17',
     summary:
-      'Organization RBAC, SAML/SSO, SCIM directory sync, OAuth server flows, and billing or rate-limit arithmetic are out of scope for both the exam and this single-learner Course.',
+      'Organization RBAC, SAML/SSO, SCIM directory sync, OAuth server flows, and billing or rate-limit arithmetic are out of scope for both the exam and this course.',
   },
   {
     id: 'sec17_voice_vision_computer_use',
     category: 'exam_guide_sec17',
     title: 'Voice features, vision/multimodal uploads & GUI computer use',
-    reference: 'CCAR-F v1.2 §17',
+    reference: 'Exam guide §17',
     summary:
       'Voice dictation/real-time audio tutoring, image or PDF pixel vision pipelines, Files API multimodal uploads, and GUI computer-use coordinates are excluded.',
   },
@@ -196,7 +196,7 @@ export const CCAR_F_SECTION_17_EXCLUSIONS: readonly CourseExclusionItem[] = [
     id: 'sec17_streaming_embeddings_finetuning_mcp_hosting',
     category: 'exam_guide_sec17',
     title: 'Streaming/SSE protocols, embeddings, vector databases, fine-tuning & remote MCP hosting',
-    reference: 'CCAR-F v1.2 §17',
+    reference: 'Exam guide §17',
     summary:
       'Low-level Messages API SSE chunk framing, custom embedding models, vector database tuning, model fine-tuning, and production remote MCP server hosting infrastructure are excluded.',
   },
@@ -204,9 +204,9 @@ export const CCAR_F_SECTION_17_EXCLUSIONS: readonly CourseExclusionItem[] = [
     id: 'scope_ccar_p_and_non_v1',
     category: 'app_v1_scope',
     title: 'CCAR-P certification, billing/subscriptions & live container sandboxes',
-    reference: 'Introspect v1 scope',
+    reference: 'Out of scope',
     summary:
-      'Claude Certified Architect – Professional (CCAR-P), paid subscriptions, live CLI/container execution sandboxes, and invasive webcam proctoring are excluded from Introspect v1.',
+      'Claude Certified Architect – Professional (CCAR-P), paid subscriptions, live CLI/container execution sandboxes, and invasive webcam proctoring are excluded from this course.',
   },
 ] as const;
 

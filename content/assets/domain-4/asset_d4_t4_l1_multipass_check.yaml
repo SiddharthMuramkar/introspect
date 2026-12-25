@@ -1,7 +1,7 @@
 asset_id: asset_d4_t4_l1_multipass_check
 lesson_id: topic-4-4-lesson-1
 widget_kind: concept_check
-title: "Concept Check: Multi-Instance & Multi-Pass Code Review"
+title: "Quick check: Multi-Instance & Multi-Pass Code Review"
 check_id: chk_d4_t4_l1_multipass
 check_kind: single_choice
 task_statement_ids:

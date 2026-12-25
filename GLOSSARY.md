@@ -4,66 +4,106 @@ Exam preparation application for the Claude Certified Architect – Foundations 
 
 ## Language
 
+Code, docs, and tickets use the canonical terms below and follow the `_Avoid_` lists. Learner-facing interface text uses each term's `_Learner label_` instead; `_Avoid_` lists apply to code and docs only.
+
 ### Curriculum
 
 **Course**:
 The complete CCA-F exam preparation program, organized into five **Exam Domains** and concluding with four **Mock Exams**.
+_Learner label_: Course
 _Avoid_: Track, curriculum, program
 
 **Exam Domain**:
 One of the five official weighted subject areas defined by the CCA-F certification blueprint, containing a set of **Topics**.
+_Learner label_: Its official name, "27% of the exam" (never `D1 · 27%`)
 _Avoid_: Section, module, category
 
 **Task Statement**:
-One of the 30 official `CCAR-F` v1.2 syllabus objectives (`1.1`–`5.6` within an **Exam Domain**) used to tag **Lessons**, graded questions, and official documentation chunks.
+One of the 30 official `CCAR-F` v1.2 syllabus objectives (`1.1`–`5.6` within an **Exam Domain**) used to tag **Lessons**, graded questions, and official documentation.
+_Learner label_: Exam objective (e.g., `Exam objective 1.1`; never `TS 1.1`)
 _Avoid_: Objective, sub-topic, learning outcome, competency
 
 **Topic**:
 A cohesive concept area within an **Exam Domain** consisting of one or more **Lessons** and one or more **Topic Tests** (by default, one end-of-topic test).
+_Learner label_: Topic
 _Avoid_: Chapter, unit, sub-domain
 
 **Lesson**:
-An interactive instructional unit inside a **Topic**, led live by the **Tutor** through dialogue and **Interactive Widgets**.
+An interactive instructional unit inside a **Topic**, structured as a sequence of **Teaching beats** with the **Tutor** alongside and ending with a **Lesson Quiz**.
+_Learner label_: Lesson
 _Avoid_: Article, tutorial, lecture, module
 
+**Teaching beat**:
+A single instructional step inside a **Lesson** that teaches one idea through plain explanation, one **Interactive Widget**, and an opening **Tutor** message.
+_Learner label_: Step
+_Avoid_: Slide, page, section, card
+
 **Interactive Widget**:
-A live visual or hands-on surface embedded within a **Lesson**—such as a simulation, configuration inspector, diagram, or scenario walkthrough—that the learner manipulates directly.
+A live visual or hands-on surface embedded within a **Lesson**, **Debrief**, or **Drill**—such as a simulation, configuration inspector, diagram, scenario walkthrough, or **Concept Check**—that the learner manipulates directly.
+_Learner label_: (never shown)
 _Avoid_: Component, block, card, sandbox
 
 **Stage**:
-The persistent workspace alongside the **Tutor** conversation that hosts stateful **Interactive Widgets** across turns of a **Lesson**.
+The stateful **Interactive Widget** workspace inside a **Lesson** or **Debrief**, shown immediately when a **Teaching beat** opens and preserved across **Tutor** turns.
+_Learner label_: (never shown)
 _Avoid_: Canvas, side panel, drawer, workbench
 
 ### Assessment & Adaptation
 
 **Concept Check**:
-An ungraded mid-**Lesson** comprehension question presented as an **Interactive Widget** during **Tutor**-led instruction, explicitly excluded from **Mastery**.
+An ungraded comprehension question presented as an **Interactive Widget** inside a **Teaching beat** or a **Lesson Quiz**, explicitly excluded from **Mastery**.
+_Learner label_: Quick check
 _Avoid_: Quick quiz, mini-test, knowledge check
 
+**Lesson Quiz**:
+Three ungraded **Concept Checks** that end a **Lesson**; finishing them completes the **Lesson** at any score and never affects **Mastery** or review suggestions.
+_Learner label_: Quiz
+_Avoid_: End-of-lesson test, checkpoint, mini-exam
+
 **Topic Test**:
-An unassisted graded assessment belonging to a **Topic**, consisting of single-best-answer multiple-choice questions (A–D) used to verify understanding of one or more **Lessons**.
+An **Unassisted** graded assessment belonging to a **Topic**, consisting of single-best-answer multiple-choice questions (A–D) used to verify understanding of one or more **Lessons**.
+_Learner label_: Topic test
 _Avoid_: Quiz, check-in, practice test
 
 **Mock Exam**:
-One of four fixed, original, full-length unassisted simulations at the end of the **Course**, containing 60 single-best-answer multiple-choice questions (A–D) across four **Scenarios** under a 120-minute time limit.
+One of four fixed, original, full-length **Unassisted** simulations at the end of the **Course**, containing 60 single-best-answer multiple-choice questions (A–D) across four **Scenarios** under a 120-minute time limit.
+_Learner label_: Mock exam
 _Avoid_: Final exam, practice exam, simulation
 
 **Scenario**:
 A realistic enterprise engineering case study shared across a group of questions inside a **Mock Exam** (or walked through inside a **Lesson**).
+_Learner label_: Scenario
 _Avoid_: Case, vignette, prompt
 
+**Unassisted**:
+Completed with the **Tutor** disabled—the required condition for every **Topic Test** and **Mock Exam** attempt so **Mastery** and exam scores measure independent recall.
+_Learner label_: Without the Tutor
+_Avoid_: Solo, closed-book, proctored
+
 **Tutor**:
-The active AI instructor that teaches every **Lesson**, conducts post-submission **Debriefs**, and recommends targeted **Lessons** or **Drills**; it never assists during an active **Topic Test** or **Mock Exam**.
+The AI instructor beside every **Lesson** that answers questions, builds alternate **Interactive Widgets** when asked, conducts post-submission **Debriefs**, and leads **Drills**; it never assists during an active **Topic Test** or **Mock Exam**.
+_Learner label_: Tutor
 _Avoid_: Assistant, chatbot, copilot, coach
 
 **Debrief**:
 A post-submission review led by the **Tutor** after a **Topic Test** or **Mock Exam**, explaining mistakes and recommending targeted **Lessons** or **Drills**.
+_Learner label_: Go over your mistakes
 _Avoid_: Review, feedback, recap
 
 **Drill**:
 An ungraded, **Tutor**-led remedial practice set of dynamic **Interactive Widgets** targeting missed **Task Statements**, explicitly excluded from **Mastery**.
+_Learner label_: Extra practice
 _Avoid_: Practice test, mini-quiz, exercise
 
 **Mastery**:
-A learner's tracked proficiency level per **Topic** and **Exam Domain**, computed from graded **Topic Test** answers (separate from **Mock Exam** scores, whose misses instead flag weak **Task Statements** for follow-up).
+A learner's tracked proficiency level per **Topic** and **Exam Domain** (`Not Started`, `Needs Review`, `Developing`, `Mastered`), computed from graded **Topic Test** answers (separate from **Mock Exam** scores, whose misses instead flag weak **Task Statements** for follow-up).
+_Learner label_: Not started, Needs review, Almost there, Mastered (for `Not Started`, `Needs Review`, `Developing`, `Mastered`)
 _Avoid_: Progress, score, readiness
+
+### Never shown in the interface
+
+Internal engineering labels and shorthand never appear in learner-facing text:
+
+- `$0`, `tokens` (as a cost or billing unit), `deterministic`, `probabilistic`, `orthogonal`, `brittle`, `DAG`, `TS 1.1`, software/widget version numbers (e.g. `v1.0.0`), `"synced"` — _Learner label_: (never shown)
+
+> **Exam blueprint identifier exception:** The official exam blueprint code `(CCAR-F v1.2)` is distinct from software and widget version numbers and may appear at most once on the Landing page and at most once on the **About the exam** page.

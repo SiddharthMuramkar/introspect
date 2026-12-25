@@ -1,5 +1,9 @@
 import type { Pool, PoolClient } from 'pg';
 import type { DbQueryable } from '@/lib/content/projections';
+import {
+  formatLearnerTitle,
+  normalizeAttemptMasteryDelta,
+} from '@/lib/course/learner-copy';
 import { lockLearnerRow } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
@@ -382,15 +386,21 @@ export async function gradeAttemptInTx(
     topic_id: string;
     domain_id: string;
     title: string;
+    learner_title: string | null;
     display_order: number;
     domain_display_order: number;
   }>(
-    `SELECT t.topic_id, t.domain_id, t.title, t.display_order,
+    `SELECT t.topic_id, t.domain_id, t.title,
+            NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS learner_title,
+            t.display_order,
             ed.display_order AS domain_display_order
        FROM topics t
        JOIN exam_domains ed
          ON ed.content_release_id = t.content_release_id
         AND ed.domain_id = t.domain_id
+       LEFT JOIN courses c
+         ON c.content_release_id = ed.content_release_id
+        AND c.course_id = ed.course_id
       WHERE t.content_release_id = $1`,
     [ctx.pinnedContentReleaseId]
   );
@@ -424,7 +434,7 @@ export async function gradeAttemptInTx(
       {
         topicId: t.topic_id,
         domainId: t.domain_id,
-        title: t.title,
+        title: formatLearnerTitle(t.title, t.learner_title),
         displayOrder: Number(t.display_order),
         domainDisplayOrder: Number(t.domain_display_order),
       },
@@ -1125,6 +1135,7 @@ export async function getAttemptResultsForLearner(
       submitted_at: Date | string | null;
       form_title: string | null;
       topic_title: string | null;
+      topic_learner_title: string | null;
     }>(
       `SELECT
          a.id,
@@ -1137,7 +1148,8 @@ export async function getAttemptResultsForLearner(
          a.started_at,
          a.submitted_at,
          af.title AS form_title,
-         t.title AS topic_title
+         t.title AS topic_title,
+         NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS topic_learner_title
        FROM attempts a
        LEFT JOIN assessment_forms af
          ON af.content_release_id = a.pinned_content_release_id
@@ -1145,6 +1157,12 @@ export async function getAttemptResultsForLearner(
        LEFT JOIN topics t
          ON t.content_release_id = a.pinned_content_release_id
         AND t.topic_id = a.topic_id
+       LEFT JOIN exam_domains ed
+         ON ed.content_release_id = t.content_release_id
+        AND ed.domain_id = t.domain_id
+       LEFT JOIN courses c
+         ON c.content_release_id = ed.content_release_id
+        AND c.course_id = ed.course_id
       WHERE a.id = $1
       LIMIT 1`,
       [cleanAttemptId]
@@ -1274,13 +1292,26 @@ export async function getAttemptResultsForLearner(
   const returnUrl = buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind);
   const topicUrl = attempt.topic_id ? `/topics/${encodeURIComponent(attempt.topic_id)}` : null;
 
+  const rawMasteryDelta: AttemptMasteryDeltaDTO = outcome.mastery_delta_json ?? {
+    appliesToMastery: attempt.form_kind === 'topic_test',
+    topic: null,
+    examDomain: null,
+  };
+  const normalizedMasteryDelta = normalizeAttemptMasteryDelta(rawMasteryDelta);
+  const formattedTopicTitle = attempt.topic_title
+    ? formatLearnerTitle(attempt.topic_title, attempt.topic_learner_title)
+    : null;
+  if (formattedTopicTitle && normalizedMasteryDelta.topic && attempt.topic_id === normalizedMasteryDelta.topic.id) {
+    normalizedMasteryDelta.topic.title = formattedTopicTitle;
+  }
+
   const results: AttemptResultsDTO = {
     attemptId: attempt.id,
     learnerId: attempt.learner_id,
     formId: attempt.form_id,
     formKind: attempt.form_kind,
     topicId: attempt.topic_id,
-    topicTitle: attempt.topic_title ?? null,
+    topicTitle: formattedTopicTitle,
     title: attempt.form_title ?? attempt.form_id,
     pinnedContentReleaseId: attempt.pinned_content_release_id,
     status: attempt.status,
@@ -1296,21 +1327,23 @@ export async function getAttemptResultsForLearner(
     accuracyPct: Number(outcome.accuracy_pct),
     elapsedSeconds: Number(outcome.elapsed_seconds),
     defaultFilter: missedCount > 0 ? 'missed' : 'all',
-    deterministicCostLabel: '$0 deterministic',
+    deterministicCostLabel: 'Instant score',
     returnUrl,
     topicUrl,
     debriefUrl: `/attempts/${encodeURIComponent(attempt.id)}/debrief`,
     topicBreakdown: Array.isArray(outcome.topic_breakdown_json)
-      ? outcome.topic_breakdown_json
+      ? outcome.topic_breakdown_json.map((row) => ({
+          ...row,
+          title:
+            formattedTopicTitle && row.topicId === attempt.topic_id
+              ? formattedTopicTitle
+              : formatLearnerTitle(row.title),
+        }))
       : [],
     taskStatementBreakdown: Array.isArray(outcome.task_statement_breakdown_json)
       ? outcome.task_statement_breakdown_json
       : [],
-    masteryDelta: outcome.mastery_delta_json ?? {
-      appliesToMastery: attempt.form_kind === 'topic_test',
-      topic: null,
-      examDomain: null,
-    },
+    masteryDelta: normalizedMasteryDelta,
     items,
   };
 

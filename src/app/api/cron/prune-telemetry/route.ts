@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { pruneExpiredGuestLearners } from '@/lib/auth/guest';
 import { pruneExpiredTelemetry } from '@/lib/telemetry/logger';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
@@ -20,8 +21,17 @@ export async function GET(request: Request) {
   }
 
   try {
-    const result = await pruneExpiredTelemetry();
-    return NextResponse.json(result, { headers });
+    const [telemetryResult, guestResult] = await Promise.all([
+      pruneExpiredTelemetry(),
+      pruneExpiredGuestLearners(),
+    ]);
+    return NextResponse.json(
+      {
+        ...telemetryResult,
+        ...guestResult,
+      },
+      { headers }
+    );
   } catch (err) {
     console.error('[api/cron/prune-telemetry]', normalizeRedactedErrorClass(err));
     return NextResponse.json({ error: 'Service unavailable' }, { status: 503, headers });

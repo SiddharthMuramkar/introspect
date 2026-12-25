@@ -28,7 +28,7 @@ nodes:
   - id: stop_router
     label: "stop_reason Evaluator"
     role: policy
-    detail: "Deterministic switch on tool_use, end_turn, or max_tokens."
+    detail: "Exact code switch on tool_use, end_turn, or max_tokens."
   - id: tool_runner
     label: "Tool Executor"
     role: tool

@@ -14,7 +14,11 @@ import {
   validateA2uiMessages,
 } from '../../src/lib/a2ui/server-compiler';
 import { CCAF_CATALOG_ID, makeInlineSurfaceId } from '../../src/lib/a2ui/ccaf-catalog-shared';
-import { LITHOSAI_MODEL_ID, LITHOSAI_REASONING_EFFORT, LITHOSAI_TOOL_CHOICE } from '../../src/lib/ai/lithosai';
+import {
+  LITHOSAI_MODEL_ID,
+  LITHOSAI_TOOL_CHOICE,
+  resolveTutorReasoningEffort,
+} from '../../src/lib/ai/lithosai';
 import { EXAM_GUIDE_V1_2_PDF_URL } from '../../src/lib/lesson/official-urls';
 import type {
   CitationRecord,
@@ -31,6 +35,7 @@ import type {
 
 export const PRIMARY_BEARER_TOKEN = 'eyJhbGciOiJSUzI1NiIsImtpZCI6InRlc3QifQ.eyJzdWIiOiJ1c2VyX3ByaW1hcnlfMDAxIiwiZW1haWwiOiJwcmltYXJ5QGludHJvc3BlY3QuZGV2In0.primary_secret_sig_9x8y7z';
 export const SECONDARY_BEARER_TOKEN = 'eyJhbGciOiJSUzI1NiIsImtpZCI6InRlc3QifQ.eyJzdWIiOiJ1c2VyX3NlY29uZGFyeV8wMDIiLCJlbWFpbCI6InNlY29uZGFyeUBpbnRyb3NwZWN0LmRldiJ9.secondary_secret_sig_1a2b3c';
+export const TERTIARY_BEARER_TOKEN = 'eyJhbGciOiJSUzI1NiIsImtpZCI6InRlc3QifQ.eyJzdWIiOiJ1c2VyX3RlcnRpYXJ5XzAwMyIsImVtYWlsIjoidGVydGlhcnlAaW50cm9zcGVjdC5kZXYifQ.tertiary_secret_sig_4d5e6f';
 export const PRIMARY_COOKIE_HEADER = 'Cookie: wos-session=sealed_primary_cookie_secret_value_abc123';
 export const SECONDARY_COOKIE_HEADER = 'Cookie: wos-session=sealed_secondary_cookie_secret_value_xyz789';
 
@@ -50,7 +55,7 @@ export interface LocalPreviewFaults {
   failDebriefSetup?: boolean;
   benchmarkTurnFault?: {
     id: string;
-    kind: 'quota' | 'missing_policy' | 'missing_citation' | 'truncated_stream';
+    kind: 'quota' | 'missing_policy' | 'missing_citation' | 'truncated_stream' | 'empty_answer';
   };
   failTeachingCaseIds?: string[];
   leakTeachingCaseFault?: {
@@ -326,7 +331,7 @@ export interface LocalPreviewServerHandle {
   close(): Promise<void>;
   getStats(): {
     tutorTurnsReceived: number;
-    tutorTurnsByIdentity: { primary: number; secondary: number };
+    tutorTurnsByIdentity: { primary: number; secondary: number; tertiary: number };
     rpcCallsReceived: number;
     spoofedTutorBodiesSeen: Array<Record<string, unknown>>;
     stopCallsReceived: number;
@@ -348,15 +353,21 @@ export async function startLocalPreviewServer(
     workosUserId: 'user_secondary_002',
     email: 'secondary@introspect.dev',
   };
+  const tertiaryLearner: StoredLearner = {
+    learnerId: '33333333-3333-4333-8333-333333333333',
+    workosUserId: 'user_tertiary_003',
+    email: 'tertiary@introspect.dev',
+  };
 
   const sessions = new Map<string, StoredSession>();
   const attempts = new Map<string, StoredAttempt>();
   const masteryByLearner = new Map<string, { d1Accuracy: number; d1Band: string }>();
   masteryByLearner.set(primaryLearner.learnerId, { d1Accuracy: 67, d1Band: 'Developing' });
   masteryByLearner.set(secondaryLearner.learnerId, { d1Accuracy: 0, d1Band: 'Not Started' });
+  masteryByLearner.set(tertiaryLearner.learnerId, { d1Accuracy: 0, d1Band: 'Not Started' });
 
   let tutorTurnsReceived = 0;
-  const tutorTurnsByIdentity = { primary: 0, secondary: 0 };
+  const tutorTurnsByIdentity = { primary: 0, secondary: 0, tertiary: 0 };
   let rpcCallsReceived = 0;
   let stopCallsReceived = 0;
   const spoofedTutorBodiesSeen: Array<Record<string, unknown>> = [];
@@ -367,6 +378,7 @@ export async function startLocalPreviewServer(
     const auth = req.headers.authorization?.trim() ?? '';
     if (auth === `Bearer ${PRIMARY_BEARER_TOKEN}`) return primaryLearner;
     if (auth === `Bearer ${SECONDARY_BEARER_TOKEN}`) return secondaryLearner;
+    if (auth === `Bearer ${TERTIARY_BEARER_TOKEN}`) return tertiaryLearner;
     const cookie = req.headers.cookie?.trim() ?? '';
     if (cookie.includes('sealed_primary_cookie_secret_value_abc123')) return primaryLearner;
     if (cookie.includes('sealed_secondary_cookie_secret_value_xyz789')) return secondaryLearner;
@@ -1615,7 +1627,13 @@ export async function startLocalPreviewServer(
         }
 
         tutorTurnsReceived += 1;
-        tutorTurnsByIdentity[learner === primaryLearner ? 'primary' : 'secondary'] += 1;
+        const identityKey =
+          learner === primaryLearner
+            ? 'primary'
+            : learner === secondaryLearner
+              ? 'secondary'
+              : 'tertiary';
+        tutorTurnsByIdentity[identityKey] += 1;
         const turnId = `turn_${crypto.randomUUID().slice(0, 10)}`;
         session.runningTurnId = turnId;
 
@@ -1670,10 +1688,13 @@ export async function startLocalPreviewServer(
           faults.honorSpoofedReasoningEffort && typeof body.model === 'string'
             ? body.model
             : LITHOSAI_MODEL_ID;
+        const expectedEffort = resolveTutorReasoningEffort(
+          session.kind === 'debrief' ? 'debrief' : 'lesson_chat'
+        );
         const reportedEffort =
           faults.honorSpoofedReasoningEffort && typeof body.reasoningEffort === 'string'
             ? body.reasoningEffort
-            : LITHOSAI_REASONING_EFFORT;
+            : expectedEffort;
 
         const overheadMs = faults.warmServerOverheadMs ?? 28;
 
@@ -1709,9 +1730,12 @@ export async function startLocalPreviewServer(
         }
 
         const proseResult = generateTeachingOrDomainProse(userText, session);
-        let finalText = benchmarkFault === 'missing_citation'
-          ? proseResult.text.replace(/\[\d+\]/g, '')
-          : proseResult.text;
+        let finalText =
+          benchmarkFault === 'empty_answer'
+            ? ''
+            : benchmarkFault === 'missing_citation'
+              ? proseResult.text.replace(/\[\d+\]/g, '')
+              : proseResult.text;
 
         if (faults.emitUngroundedCitation || faults.failCitationCase === 'dangling_citation') {
           finalText += ' See unverified claim [99].';

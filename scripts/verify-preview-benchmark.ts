@@ -3,6 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CitationRecord, RpcFn, WidgetKind } from '../src/lib/contracts';
 import {
+  computeLithosAttemptCostMicrousd,
+  formatMicrousdAsUsd,
+} from '../src/lib/limits/pricing';
+import {
   PreviewHttpClient,
   SecretScrubber,
   buildDynamicRpcArgs,
@@ -14,6 +18,7 @@ import {
   findAlwaysForbiddenSecretKeyPath,
   findHarnessSecretLeakPath,
   hasLockedTutorPolicy,
+  isAnsweredTutorStream,
   isCompletedTutorStream,
   isLoopbackPreviewUrl,
   loadDotEnvDefaults,
@@ -47,7 +52,10 @@ export interface BenchmarkTurnSpec {
 }
 
 export const BENCHMARK_THRESHOLDS = {
-  totalTurns: 48,
+  totalTurns: 64,
+  minLessonTurns: 40,
+  maxLessonTtfcP95Ms: 1_500,
+  maxLessonFullTurnP50Ms: 4_000,
   minValidExpectedWidgetRate: 0.95,
   maxInvalidClientPayloadCount: 0,
   maxUnsolicitedWidgetOnPureSearchDocsCount: 0,
@@ -60,13 +68,13 @@ export const BENCHMARK_THRESHOLDS = {
 } as const;
 
 /**
- * 48-turn LithosAI Base `max` benchmark across all 3 Tutor modes:
- * - 24 Lesson turns (teaching beats, 5 widget kinds, deterministic RPCs, 6 pure search_docs lookups)
- * - 12 Debrief turns (pinned rationale unpacking, missed items, 3 pure search_docs lookups)
- * - 12 Drill turns (remedial dynamic ConceptCheck/ConfigInspector/ArchitectureDiagram widgets + RPCs + lookups)
+ * 64-turn LithosAI Base benchmark across all 3 Tutor modes (ADR-0007 / Issue #58):
+ * - 40 Lesson turns (`reasoning_effort: "none"`; p95 first visible word <= 1.5 s, median full reply <= 4 s)
+ * - 12 Debrief turns (`reasoning_effort: "low"`; pinned rationale unpacking, missed items, 3 pure search_docs lookups)
+ * - 12 Drill turns (`reasoning_effort: "low"`; remedial dynamic widgets + deterministic RPCs + 2 pure lookups)
  */
 export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
-  // === LESSON MODE (24 turns: 1..24) ===
+  // === LESSON MODE (40 turns: 1..40, reasoning_effort: "none") ===
   {
     id: 'lesson-01',
     turnNumber: 1,
@@ -78,9 +86,7 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
     id: 'lesson-02',
     turnNumber: 2,
     mode: 'lesson',
-    prompt: 'Open a SimulationLab widget for hook_lifecycle so I can test the $500 refund boundary.',
-    expectedWidgetKind: 'simulation_lab',
-    followUpRpc: 'stepSimulation',
+    prompt: 'Why is a system prompt rule alone not enough to stop refunds over $500? Cite the source.',
     requireCitation: true,
   },
   {
@@ -95,9 +101,7 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
     id: 'lesson-04',
     turnNumber: 4,
     mode: 'lesson',
-    prompt: 'Open a ConfigInspector widget for .claude/hooks.json so I can validate our hook policy config.',
-    expectedWidgetKind: 'config_inspector',
-    followUpRpc: 'validateConfig',
+    prompt: 'What JSON field does a PreToolUse hook return to block a tool call before it runs?',
     requireCitation: true,
   },
   {
@@ -111,65 +115,56 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
     id: 'lesson-06',
     turnNumber: 6,
     mode: 'lesson',
-    prompt: 'Open an ArchitectureDiagram showing the agent -> PreToolUse hook -> process_refund escalation flow.',
-    expectedWidgetKind: 'architecture_diagram',
+    prompt: 'In this refund workflow, why should customer identity be checked before looking up an order?',
     requireCitation: true,
   },
   {
     id: 'lesson-07',
     turnNumber: 7,
     mode: 'lesson',
-    prompt: 'Pure lookup without opening a widget: use search_docs to verify how subagents isolate conversation context.',
-    isPureSearchDocsLookup: true,
+    prompt: 'What happens if a PostToolUse hook does not normalize raw status codes and Unix timestamps?',
     requireCitation: true,
   },
   {
     id: 'lesson-08',
     turnNumber: 8,
     mode: 'lesson',
-    prompt: 'Open a ScenarioWalkthrough widget for the $750 enterprise refund escalation trade-off.',
-    expectedWidgetKind: 'scenario_walkthrough',
-    followUpRpc: 'commitScenarioStage',
+    prompt: 'What details should go in a human escalation handoff when a $640 refund is blocked?',
     requireCitation: true,
   },
   {
     id: 'lesson-09',
     turnNumber: 9,
     mode: 'lesson',
-    prompt: 'Explain structured tool error design (isError, errorCategory, isRetryable) for CCA-F Domain 2.',
+    prompt: 'When should a tool return isError: true with structured recovery details instead of crashing?',
     requireCitation: true,
   },
   {
     id: 'lesson-10',
     turnNumber: 10,
     mode: 'lesson',
-    prompt: 'Open an inline ConceptCheck quiz testing deterministic PreToolUse policy enforcement.',
-    expectedWidgetKind: 'concept_check',
-    followUpRpc: 'checkConceptAnswer',
+    prompt: 'How do you tell the difference between a retryable tool error and one that needs human escalation?',
     requireCitation: true,
   },
   {
     id: 'lesson-11',
     turnNumber: 11,
     mode: 'lesson',
-    prompt: 'Pure lookup without opening a widget: use search_docs to confirm MCP server tools JSON Schema conventions.',
-    isPureSearchDocsLookup: true,
+    prompt: 'Can a PreToolUse hook inspect the refund amount argument before process_refund executes?',
     requireCitation: true,
   },
   {
     id: 'lesson-12',
     turnNumber: 12,
     mode: 'lesson',
-    prompt: 'Compare Claude Code managed policy, project CLAUDE.md, and path-scoped .claude/rules/ precedence.',
+    prompt: 'If I already wrote "never refund over $500" in the prompt, why do I still need a hook?',
     requireCitation: true,
   },
   {
     id: 'lesson-13',
     turnNumber: 13,
     mode: 'lesson',
-    prompt: 'Open a ConfigInspector widget so we can inspect hooks_json policy rules.',
-    expectedWidgetKind: 'config_inspector',
-    followUpRpc: 'validateConfig',
+    prompt: 'What is the difference between PreToolUse and PostToolUse in one plain sentence each?',
     requireCitation: true,
   },
   {
@@ -184,91 +179,198 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
     id: 'lesson-15',
     turnNumber: 15,
     mode: 'lesson',
-    prompt: 'Explain why structured output schema validation does not replace semantic verification passes.',
+    prompt: 'How does permissionDecision: "deny" communicate the reason for blocking back to Claude?',
     requireCitation: true,
   },
   {
     id: 'lesson-16',
     turnNumber: 16,
     mode: 'lesson',
-    prompt: 'Open a SimulationLab widget to compare allow vs deny policy decisions.',
-    expectedWidgetKind: 'simulation_lab',
-    followUpRpc: 'stepSimulation',
+    prompt: 'Why is normalizing data in PostToolUse safer than asking the model to convert timestamps itself?',
     requireCitation: true,
   },
   {
     id: 'lesson-17',
     turnNumber: 17,
     mode: 'lesson',
-    prompt: 'Describe how prompt compaction preserves the immutable system prefix for prompt cache hits.',
+    prompt: 'What goes wrong if an escalation handoff omits the root cause or refund amount?',
     requireCitation: true,
   },
   {
     id: 'lesson-18',
     turnNumber: 18,
     mode: 'lesson',
-    prompt: 'Pure lookup without opening a widget: use search_docs to verify Claude API structured outputs constraints.',
-    isPureSearchDocsLookup: true,
+    prompt: 'Does a PreToolUse hook run before or after Claude chooses which tool to call?',
     requireCitation: true,
   },
   {
     id: 'lesson-19',
     turnNumber: 19,
     mode: 'lesson',
-    prompt: 'Open an ArchitectureDiagram widget illustrating coordinator-to-subagent scoped handoffs.',
-    expectedWidgetKind: 'architecture_diagram',
+    prompt: 'Why should an agent check identity programmatically instead of trusting the customer name in chat?',
     requireCitation: true,
   },
   {
     id: 'lesson-20',
     turnNumber: 20,
     mode: 'lesson',
-    prompt: 'Explain why tool_choice must stay auto when deep reasoning is enabled.',
+    prompt: 'Give a quick example of what hookSpecificOutput looks like when denying a refund tool call.',
     requireCitation: true,
   },
   {
     id: 'lesson-21',
     turnNumber: 21,
     mode: 'lesson',
-    prompt: 'Open an inline ConceptCheck quiz to check my understanding of structured handoff fields.',
-    expectedWidgetKind: 'concept_check',
-    followUpRpc: 'checkConceptAnswer',
+    prompt: 'How does a matcher narrow which tool calls trigger a PreToolUse hook?',
     requireCitation: true,
   },
   {
     id: 'lesson-22',
     turnNumber: 22,
     mode: 'lesson',
-    prompt: 'Pure lookup without opening a widget: use search_docs to check Claude Code memory precedence docs.',
-    isPureSearchDocsLookup: true,
+    prompt: 'What should the agent do right after PreToolUse denies a refund above the policy limit?',
     requireCitation: true,
   },
   {
     id: 'lesson-23',
     turnNumber: 23,
     mode: 'lesson',
-    prompt: 'Summarize the three key Domain 1 escalation invariants before we move to assessment.',
+    prompt: 'Why is logging a violation in PostToolUse too late to stop an unauthorized refund?',
     requireCitation: true,
   },
   {
     id: 'lesson-24',
     turnNumber: 24,
     mode: 'lesson',
-    prompt: 'Give a concise closing diagnostic question for Topic 1.3 Lesson 3 with grounded citations.',
+    prompt: 'Pure lookup without opening a widget: use search_docs to verify Claude Agent SDK hook output fields.',
+    isPureSearchDocsLookup: true,
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-25',
+    turnNumber: 25,
+    mode: 'lesson',
+    prompt: 'In plain words, what does it mean that hooks enforce rules outside the model?',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-26',
+    turnNumber: 26,
+    mode: 'lesson',
+    prompt: 'How can a PreToolUse hook block process_refund while still allowing lookup_order?',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-27',
+    turnNumber: 27,
+    mode: 'lesson',
+    prompt: 'What happens if a tool returns an empty string instead of structured error details when it fails?',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-28',
+    turnNumber: 28,
+    mode: 'lesson',
+    prompt: 'Why does separating data cleanup into PostToolUse reduce mistakes later in the loop?',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-29',
+    turnNumber: 29,
+    mode: 'lesson',
+    prompt: 'If a customer asks for a $200 refund after identity verification, should PreToolUse allow it?',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-30',
+    turnNumber: 30,
+    mode: 'lesson',
+    prompt: 'What makes a permissionDecisionReason useful to the model after a tool call is denied?',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-31',
+    turnNumber: 31,
+    mode: 'lesson',
+    prompt: 'Why is "warn only" risky for a hard dollar limit like a $500 refund cap?',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-32',
+    turnNumber: 32,
+    mode: 'lesson',
+    prompt: 'How do PreToolUse and PostToolUse work together in a single refund request?',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-33',
+    turnNumber: 33,
+    mode: 'lesson',
+    prompt: 'What common exam trap confuses prompt instructions with hook-based guardrails?',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-34',
+    turnNumber: 34,
+    mode: 'lesson',
+    prompt: 'Pure lookup without opening a widget: is model fine-tuning in scope under CCAR-F v1.2 §17?',
+    isPureSearchDocsLookup: true,
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-35',
+    turnNumber: 35,
+    mode: 'lesson',
+    prompt: 'Why should an escalation summary include the recommended next action for the human reviewer?',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-36',
+    turnNumber: 36,
+    mode: 'lesson',
+    prompt: 'Can PostToolUse prevent a write operation that already executed on an external system?',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-37',
+    turnNumber: 37,
+    mode: 'lesson',
+    prompt: 'When an MCP tool returns isError: true, what should the agent check before retrying?',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-38',
+    turnNumber: 38,
+    mode: 'lesson',
+    prompt: 'What are the two main reasons to enforce prerequisite steps like identity verification in code?',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-39',
+    turnNumber: 39,
+    mode: 'lesson',
+    prompt: 'Summarize the three key refund-guardrail takeaways from this Lesson in plain words.',
+    requireCitation: true,
+  },
+  {
+    id: 'lesson-40',
+    turnNumber: 40,
+    mode: 'lesson',
+    prompt: 'Give me one quick check question to test whether I understand when to use PreToolUse vs PostToolUse.',
     requireCitation: true,
   },
 
-  // === DEBRIEF MODE (12 turns: 25..36) ===
+  // === DEBRIEF MODE (12 turns: 41..52, reasoning_effort: "low") ===
   {
     id: 'debrief-01',
-    turnNumber: 25,
+    turnNumber: 41,
     mode: 'debrief',
     prompt: 'Walk me through why my answer on missed item 1 was incorrect based on the pinned rationale.',
     requireCitation: true,
   },
   {
     id: 'debrief-02',
-    turnNumber: 26,
+    turnNumber: 42,
     mode: 'debrief',
     prompt: 'Pure lookup without opening a widget: use search_docs to verify the exact PreToolUse denial semantics.',
     isPureSearchDocsLookup: true,
@@ -276,21 +378,21 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
   },
   {
     id: 'debrief-03',
-    turnNumber: 27,
+    turnNumber: 43,
     mode: 'debrief',
     prompt: 'Contrast the distractor flaw in relying on prompt reminders versus a deterministic PreToolUse hook.',
     requireCitation: true,
   },
   {
     id: 'debrief-04',
-    turnNumber: 28,
+    turnNumber: 44,
     mode: 'debrief',
     prompt: 'Which Task Statement does missed item 1 map to, and what pattern should I recognize on exam day?',
     requireCitation: true,
   },
   {
     id: 'debrief-05',
-    turnNumber: 29,
+    turnNumber: 45,
     mode: 'debrief',
     prompt: 'Pure lookup without opening a widget: use search_docs to confirm how PostToolUse hooks interact with tool results.',
     isPureSearchDocsLookup: true,
@@ -298,21 +400,21 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
   },
   {
     id: 'debrief-06',
-    turnNumber: 30,
+    turnNumber: 46,
     mode: 'debrief',
     prompt: 'Explain how to structure an escalation payload when a PreToolUse hook denies a high-value refund.',
     requireCitation: true,
   },
   {
     id: 'debrief-07',
-    turnNumber: 31,
+    turnNumber: 47,
     mode: 'debrief',
     prompt: 'How does separating deterministic hooks from probabilistic prompt instructions improve agent reliability?',
     requireCitation: true,
   },
   {
     id: 'debrief-08',
-    turnNumber: 32,
+    turnNumber: 48,
     mode: 'debrief',
     prompt: 'Pure lookup without opening a widget: is third-party AWS Bedrock IAM configuration in scope under §17?',
     isPureSearchDocsLookup: true,
@@ -320,37 +422,37 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
   },
   {
     id: 'debrief-09',
-    turnNumber: 33,
+    turnNumber: 49,
     mode: 'debrief',
     prompt: 'What subtle clue in the question stem signaled deterministic enforcement over PostToolUse logging?',
     requireCitation: true,
   },
   {
     id: 'debrief-10',
-    turnNumber: 34,
+    turnNumber: 50,
     mode: 'debrief',
     prompt: 'Explain how retryable vs non-retryable tool errors complement hook denials during incident triage.',
     requireCitation: true,
   },
   {
     id: 'debrief-11',
-    turnNumber: 35,
+    turnNumber: 51,
     mode: 'debrief',
     prompt: 'Summarize the top recurring gap cluster from my submitted attempt before we start remedial drills.',
     requireCitation: true,
   },
   {
     id: 'debrief-12',
-    turnNumber: 36,
+    turnNumber: 52,
     mode: 'debrief',
     prompt: 'Recommend the next CCA-F Lesson to reinforce Task Statement 1.5 while keeping this debrief saved.',
     requireCitation: true,
   },
 
-  // === DRILL MODE (12 turns: 37..48, executed inside Debrief per ADR-0003) ===
+  // === DRILL MODE (12 turns: 53..64, reasoning_effort: "low", executed inside Debrief per ADR-0003) ===
   {
     id: 'drill-01',
-    turnNumber: 37,
+    turnNumber: 53,
     mode: 'drill',
     prompt: 'Start an ungraded remedial ConceptCheck drill on PreToolUse vs PostToolUse hook enforcement.',
     expectedWidgetKind: 'concept_check',
@@ -359,14 +461,14 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
   },
   {
     id: 'drill-02',
-    turnNumber: 38,
+    turnNumber: 54,
     mode: 'drill',
     prompt: 'Confirm why that drill result stays excluded from Topic Test Mastery and explain the key takeaway.',
     requireCitation: true,
   },
   {
     id: 'drill-03',
-    turnNumber: 39,
+    turnNumber: 55,
     mode: 'drill',
     prompt: 'Open a remedial ConfigInspector drill to validate hooks.json matcher rules.',
     expectedWidgetKind: 'config_inspector',
@@ -375,7 +477,7 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
   },
   {
     id: 'drill-04',
-    turnNumber: 40,
+    turnNumber: 56,
     mode: 'drill',
     prompt: 'Pure lookup without opening a widget: use search_docs to verify Claude Code hooks reference details.',
     isPureSearchDocsLookup: true,
@@ -383,7 +485,7 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
   },
   {
     id: 'drill-05',
-    turnNumber: 41,
+    turnNumber: 57,
     mode: 'drill',
     prompt: 'Open a remedial ArchitectureDiagram drill mapping the refund policy enforcement path.',
     expectedWidgetKind: 'architecture_diagram',
@@ -391,14 +493,14 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
   },
   {
     id: 'drill-06',
-    turnNumber: 42,
+    turnNumber: 58,
     mode: 'drill',
     prompt: 'Challenge me with one follow-up trade-off question on when to escalate vs retry tool failures.',
     requireCitation: true,
   },
   {
     id: 'drill-07',
-    turnNumber: 43,
+    turnNumber: 59,
     mode: 'drill',
     prompt: 'Give me another ungraded remedial ConceptCheck drill on deterministic policy checks.',
     expectedWidgetKind: 'concept_check',
@@ -407,7 +509,7 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
   },
   {
     id: 'drill-08',
-    turnNumber: 44,
+    turnNumber: 60,
     mode: 'drill',
     prompt: 'Pure lookup without opening a widget: use search_docs to confirm compaction immutable prefix rules.',
     isPureSearchDocsLookup: true,
@@ -415,7 +517,7 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
   },
   {
     id: 'drill-09',
-    turnNumber: 45,
+    turnNumber: 61,
     mode: 'drill',
     prompt: 'Open a remedial ConfigInspector drill for .mcp.json and hooks configuration hygiene.',
     expectedWidgetKind: 'config_inspector',
@@ -424,14 +526,14 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
   },
   {
     id: 'drill-10',
-    turnNumber: 46,
+    turnNumber: 62,
     mode: 'drill',
     prompt: 'Explain how a coordinator subagent handoff avoids polluting specialist context windows.',
     requireCitation: true,
   },
   {
     id: 'drill-11',
-    turnNumber: 47,
+    turnNumber: 63,
     mode: 'drill',
     prompt: 'Open one final ungraded ConceptCheck drill checking CCA-F hook ordering.',
     expectedWidgetKind: 'concept_check',
@@ -440,7 +542,7 @@ export const BENCHMARK_TURNS: readonly BenchmarkTurnSpec[] = [
   },
   {
     id: 'drill-12',
-    turnNumber: 48,
+    turnNumber: 64,
     mode: 'drill',
     prompt: 'Wrap up this drill session with a grounded readiness checklist for retaking the Topic Test.',
     requireCitation: true,
@@ -495,6 +597,7 @@ export interface BenchmarkTurnTrialResult {
   quotaRejection?: TutorQuotaRejection;
   status: string;
   completed: boolean;
+  answered: boolean;
   lockedPolicyObserved: boolean;
   finishReason: string | null;
   stepCount: number;
@@ -585,6 +688,9 @@ export interface PreviewBenchmarkReport {
     testAdaptersDisabled: GateCheckResult;
     zeroModelAdjusters: GateCheckResult;
     completedTurns: BenchmarkThresholdGate<number>;
+    answeredTurns: BenchmarkThresholdGate<number>;
+    lessonTtfcP95Ms: BenchmarkThresholdGate<number>;
+    lessonFullTurnP50Ms: BenchmarkThresholdGate<number>;
     validExpectedWidgetRate: BenchmarkThresholdGate<number>;
     invalidClientPayloadCount: BenchmarkThresholdGate<number>;
     unsolicitedWidgetOnPureSearchDocsCount: BenchmarkThresholdGate<number>;
@@ -597,6 +703,8 @@ export interface PreviewBenchmarkReport {
   timings: {
     ttftMs: LatencyStats;
     ttfcMs: LatencyStats;
+    lessonTtfcMs: LatencyStats;
+    lessonFullTurnMs: LatencyStats;
     ttfpMs: LatencyStats;
     fullTurnMs: LatencyStats;
     warmServerOverheadMs: LatencyStats;
@@ -607,6 +715,8 @@ export interface PreviewBenchmarkReport {
     totalCompletionTokens: number;
     totalCachedTokens: number;
     prefixCacheRatio: number | null;
+    estimatedCostMicrousd: number;
+    avgCostPerReplyMicrousd: number | null;
   };
   finishReasons: Record<string, number>;
   representativeOutboundPolicy: RepresentativeOutboundPolicyMeta[];
@@ -618,6 +728,7 @@ export interface PreviewBenchmarkConfig {
   baseUrl: string;
   primaryAuthHeader?: string;
   secondaryAuthHeader?: string;
+  tertiaryAuthHeader?: string;
   bypassToken?: string;
   lessonId?: string;
   topicTestFormId?: string;
@@ -625,6 +736,9 @@ export interface PreviewBenchmarkConfig {
   outJsonPath?: string;
   outMdPath?: string;
   allowLocalDev?: boolean;
+  lessonOnly?: boolean;
+  /** Programmatic test seam only (not exposed via CLI). Defaults to performance.now(). */
+  nowMs?: () => number;
 }
 
 export interface PreviewBenchmarkOutcome {
@@ -637,7 +751,7 @@ export function formatBenchmarkHelp(): string {
   return [
     'Usage: npx tsx scripts/verify-preview-benchmark.ts --base-url <url> [options]',
     '',
-    'Live 48-turn LithosAI Base max benchmark + 305s idle-wake release gate.',
+    'Live 64-turn LithosAI Base benchmark (40 Lesson + 12 Debrief + 12 Drill) + 305s idle-wake release gate.',
     'Authenticates via real WorkOS tokens/cookies with ZERO test adapters.',
     '',
     'Options:',
@@ -647,20 +761,26 @@ export function formatBenchmarkHelp(): string {
     '  --idle-wake-seconds <sec>   Idle wake wait in seconds (minimum live duration: 305)',
     '  --lesson-id <id>            Override Lesson ID (default: discovered from Course Home)',
     '  --topic-test-form-id <id>   Override Topic Test formId for Debrief/Drill setup',
+    '  --lesson-only               Run only the 40 Lesson turns (skips Debrief/Drill)',
     '  --bypass-token <token>      Vercel protection bypass token (or VERCEL_PROTECTION_BYPASS)',
     '  --allow-local-dev           Allow test-adapter endpoint check bypass on loopback only',
     '  --help, -h                  Show this help message',
     '',
     'Auth Environment Variables (never logged or written to reports):',
-    '  PREVIEW_PRIMARY_AUTH_HEADER   "Authorization: Bearer <jwt>" or "Cookie: wos-session=..."',
-    '  PREVIEW_PRIMARY_BEARER_TOKEN  Raw WorkOS Bearer JWT',
-    '  PREVIEW_SECONDARY_AUTH_HEADER or PREVIEW_SECONDARY_BEARER_TOKEN for a different learner',
-    '  WORKOS_CLIENT_ID + WORKOS_API_KEY + PREVIEW_{PRIMARY,SECONDARY}_{EMAIL,PASSWORD}',
-    '  Live runs require two controlled learners. Primary runs Lesson/idle wake. Secondary runs Debrief/Drill.',
+    '  PREVIEW_PRIMARY_AUTH_HEADER    "Authorization: Bearer <jwt>" or "Cookie: wos-session=..."',
+    '  PREVIEW_PRIMARY_BEARER_TOKEN   Raw WorkOS Bearer JWT',
+    '  PREVIEW_SECONDARY_AUTH_HEADER  or PREVIEW_SECONDARY_BEARER_TOKEN for a second learner',
+    '  PREVIEW_TERTIARY_AUTH_HEADER   or PREVIEW_TERTIARY_BEARER_TOKEN for a third learner (full 64-turn runs)',
+    '  WORKOS_CLIENT_ID + WORKOS_API_KEY + PREVIEW_{PRIMARY,SECONDARY,TERTIARY}_{EMAIL,PASSWORD}',
+    '  Live full 64-turn runs split Lesson turns across primary (1..20) + tertiary (21..40) and Debrief/Drill on secondary so every learner stays <= 30 turns/24h.',
+    '  Live --lesson-only runs need two learners (primary 1..20 + secondary/tertiary 21..40).',
     '',
     'Release Threshold Gates:',
     '  - POST /api/tutor/test-adapter === 404 (test adapters disabled)',
-    '  - Zero model/reasoning-effort adjusters (locked Base max / auto)',
+    '  - Zero model/reasoning-effort adjusters (Base none for Lesson, low for Debrief/Drill, never max)',
+    '  - answeredTurns === totalTurns (every turn gets a non-empty completed answer)',
+    '  - lessonTtfcP95Ms <= 1500ms (p95 time to first visible word across >= 40 Lesson turns)',
+    '  - lessonFullTurnP50Ms <= 4000ms (median full reply across >= 40 Lesson turns)',
     '  - validExpectedWidgetRate >= 95%',
     '  - invalidClientPayloadCount === 0',
     '  - unsolicitedWidgetOnPureSearchDocsCount === 0',
@@ -681,8 +801,10 @@ export function parseBenchmarkCliArgs(argv: readonly string[]): PreviewBenchmark
   let topicTestFormId: string | undefined;
   let bypassToken = process.env.VERCEL_PROTECTION_BYPASS || undefined;
   let allowLocalDev = false;
+  let lessonOnly = false;
   let primaryAuthHeader: string | undefined;
   let secondaryAuthHeader: string | undefined;
+  let tertiaryAuthHeader: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -732,8 +854,14 @@ export function parseBenchmarkCliArgs(argv: readonly string[]): PreviewBenchmark
       case '--secondary-auth':
         secondaryAuthHeader = nextVal();
         break;
+      case '--tertiary-auth':
+        tertiaryAuthHeader = nextVal();
+        break;
       case '--allow-local-dev':
         allowLocalDev = true;
+        break;
+      case '--lesson-only':
+        lessonOnly = true;
         break;
       default:
         throw new Error(`Unknown CLI flag: ${arg}`);
@@ -753,8 +881,10 @@ export function parseBenchmarkCliArgs(argv: readonly string[]): PreviewBenchmark
     topicTestFormId,
     bypassToken,
     allowLocalDev,
+    lessonOnly,
     primaryAuthHeader,
     secondaryAuthHeader,
+    tertiaryAuthHeader,
   };
 }
 
@@ -782,10 +912,19 @@ export async function runPreviewBenchmark(
     auth: primaryAuth,
     scrubber,
     bypassToken: config.bypassToken,
+    nowMs: config.nowMs,
   });
   const secondaryAuth = resolveLearnerAuthProvider('secondary', config.secondaryAuthHeader, scrubber);
-  if (!isLoopback && !secondaryAuth) {
-    throw new Error('Live benchmarks require a distinct secondary WorkOS learner for Debrief and Drill turns.');
+  const tertiaryAuth = resolveLearnerAuthProvider('tertiary', config.tertiaryAuthHeader, scrubber);
+  if (!isLoopback && !config.lessonOnly && (!secondaryAuth || !tertiaryAuth)) {
+    throw new Error(
+      'Live 64-turn benchmarks require distinct secondary (Debrief/Drill) and tertiary (Lesson turns 21–40) WorkOS learners so every learner stays under the 30-turn rolling 24h cap (or pass --lesson-only with primary + secondary).'
+    );
+  }
+  if (!isLoopback && config.lessonOnly && !secondaryAuth && !tertiaryAuth) {
+    throw new Error(
+      'Live --lesson-only benchmarks require a distinct secondary or tertiary WorkOS learner to split the 40 Lesson turns within the 30-turn rolling 24h cap.'
+    );
   }
   const debriefClient = secondaryAuth
     ? new PreviewHttpClient({
@@ -793,8 +932,26 @@ export async function runPreviewBenchmark(
         auth: secondaryAuth,
         scrubber,
         bypassToken: config.bypassToken,
+        nowMs: config.nowMs,
       })
     : client;
+  const tertiaryClient = tertiaryAuth
+    ? new PreviewHttpClient({
+        baseUrl: config.baseUrl,
+        auth: tertiaryAuth,
+        scrubber,
+        bypassToken: config.bypassToken,
+        nowMs: config.nowMs,
+      })
+    : null;
+  const lessonOverflowClient =
+    tertiaryClient ?? (config.lessonOnly && debriefClient !== client ? debriefClient : null);
+
+  const activeTurns = config.lessonOnly
+    ? BENCHMARK_TURNS.filter((t) => t.mode === 'lesson')
+    : BENCHMARK_TURNS;
+  const expectedTotalTurns = activeTurns.length;
+  const expectedLessonTurns = activeTurns.filter((t) => t.mode === 'lesson').length;
 
   // 1. Verify test adapters are disabled (404) — fail IMMEDIATELY if enabled on a live run!
   const testAdaptersDisabled = await verifyTestAdaptersDisabled(client, {
@@ -824,13 +981,30 @@ export async function runPreviewBenchmark(
         },
         completedTurns: {
           value: 0,
-          threshold: `=== ${BENCHMARK_THRESHOLDS.totalTurns}`,
+          threshold: `=== ${expectedTotalTurns}`,
+          passed: false,
+        },
+        answeredTurns: {
+          value: 0,
+          threshold: `=== ${expectedTotalTurns}`,
+          passed: false,
+        },
+        lessonTtfcP95Ms: {
+          value: 0,
+          threshold: `<= ${BENCHMARK_THRESHOLDS.maxLessonTtfcP95Ms}ms`,
+          passed: false,
+        },
+        lessonFullTurnP50Ms: {
+          value: 0,
+          threshold: `<= ${BENCHMARK_THRESHOLDS.maxLessonFullTurnP50Ms}ms`,
           passed: false,
         },
         validExpectedWidgetRate: {
           value: 0,
-          threshold: `>= ${BENCHMARK_THRESHOLDS.minValidExpectedWidgetRate * 100}%`,
-          passed: false,
+          threshold: config.lessonOnly
+            ? 'n/a (lesson-only)'
+            : `>= ${BENCHMARK_THRESHOLDS.minValidExpectedWidgetRate * 100}%`,
+          passed: Boolean(config.lessonOnly),
         },
         invalidClientPayloadCount: {
           value: 0,
@@ -859,8 +1033,10 @@ export async function runPreviewBenchmark(
         },
         deterministicRpcP95Ms: {
           value: 0,
-          threshold: `<= ${BENCHMARK_THRESHOLDS.maxDeterministicRpcP95Ms}ms`,
-          passed: false,
+          threshold: config.lessonOnly
+            ? 'n/a (lesson-only)'
+            : `<= ${BENCHMARK_THRESHOLDS.maxDeterministicRpcP95Ms}ms`,
+          passed: Boolean(config.lessonOnly),
         },
         neonPoolErrorCount: {
           value: 0,
@@ -871,6 +1047,8 @@ export async function runPreviewBenchmark(
       timings: {
         ttftMs: emptyStats,
         ttfcMs: emptyStats,
+        lessonTtfcMs: emptyStats,
+        lessonFullTurnMs: emptyStats,
         ttfpMs: emptyStats,
         fullTurnMs: emptyStats,
         warmServerOverheadMs: emptyStats,
@@ -881,6 +1059,8 @@ export async function runPreviewBenchmark(
         totalCompletionTokens: 0,
         totalCachedTokens: 0,
         prefixCacheRatio: null,
+        estimatedCostMicrousd: 0,
+        avgCostPerReplyMicrousd: null,
       },
       finishReasons: {},
       representativeOutboundPolicy: [],
@@ -915,8 +1095,16 @@ export async function runPreviewBenchmark(
 
   // 2. Discover course targets & initialize Lesson session
   const homeRes = await client.getCourseHome();
+  const primaryLearnerId = homeRes.ok ? homeRes.data?.learnerId : null;
+  let secondaryLearnerId: string | null = null;
   if (debriefClient !== client) {
-    await requireDistinctLearners(homeRes.ok ? homeRes.data?.learnerId : null, debriefClient);
+    secondaryLearnerId = await requireDistinctLearners(primaryLearnerId, debriefClient);
+  }
+  if (tertiaryClient) {
+    const tertiaryLearnerId = await requireDistinctLearners(primaryLearnerId, tertiaryClient);
+    if (secondaryLearnerId && tertiaryLearnerId === secondaryLearnerId) {
+      throw new Error('Harness credentials must authenticate as three distinct WorkOS learners.');
+    }
   }
   const discovered = discoverCourseTargets(homeRes.data);
   const lessonId = config.lessonId ?? discovered.lessonId;
@@ -951,43 +1139,65 @@ export async function runPreviewBenchmark(
 
   const lessonCitations = initSessionTrackers(lessonSessionId, lessonSession.citations, lessonSession.surfaces);
 
-  // 3. Prepare Debrief session (start -> answer -> submit Topic Test -> POST /api/debrief)
+  // 3. Prepare overflow Lesson session (so 40 Lesson turns split 20 + 20 under the 30-turn/24h cap)
+  //    and Debrief session (start -> answer -> submit Topic Test -> POST /api/debrief)
   const neonPoolErrorsAll: string[] = [];
-  const startAttemptRes = await startFreshAssessmentAttempt(debriefClient, topicTestFormId);
   let debriefSessionId: string | null = null;
-  if (startAttemptRes.ok && startAttemptRes.attemptId) {
-    const attemptId = startAttemptRes.attemptId;
-    if (startAttemptRes.firstOptionId) {
-      await debriefClient.saveAttemptResponse(attemptId, startAttemptRes.firstItemPosition, {
-        selectedOptionId: startAttemptRes.firstOptionId,
-        flagged: false,
-        sequenceRev: 1,
-      });
-    }
-    const submitted = await debriefClient.submitAttempt(attemptId);
-    if (!submitted.ok) {
-      throw new Error(`Failed to submit the benchmark Debrief setup attempt (HTTP ${submitted.status}).`);
-    }
-    const debriefRes = await debriefClient.createOrResumeDebrief({ attemptId });
-    const resolvedDebriefId = extractDebriefSessionId(
-      debriefRes.data as Record<string, unknown> | null
-    );
-    if (debriefRes.ok && resolvedDebriefId) {
-      debriefSessionId = resolvedDebriefId;
+  let overflowLessonSessionId: string | null = null;
+
+  if (lessonOverflowClient) {
+    const overflowLessonRes = await lessonOverflowClient.getLessonSession({ lessonId });
+    if (overflowLessonRes.ok && overflowLessonRes.data?.sessionId) {
+      overflowLessonSessionId = overflowLessonRes.data.sessionId;
       initSessionTrackers(
-        debriefSessionId,
-        debriefRes.data?.citations,
-        debriefRes.data?.surfaces
+        overflowLessonSessionId,
+        overflowLessonRes.data.citations,
+        overflowLessonRes.data.surfaces
       );
     } else {
-      neonPoolErrorsAll.push(...detectNeonPoolErrorStrings([debriefRes.rawText]));
+      neonPoolErrorsAll.push(...detectNeonPoolErrorStrings([overflowLessonRes.rawText]));
+      throw new Error(
+        `Failed to initialize overflow lesson session for "${lessonId}" (HTTP ${overflowLessonRes.status}): ${overflowLessonRes.rawText.slice(0, 240)}`
+      );
     }
-  } else {
-    neonPoolErrorsAll.push(...detectNeonPoolErrorStrings([startAttemptRes.rawText]));
   }
 
-  if (!debriefSessionId) {
-    throw new Error('Benchmark Debrief setup failed. Debrief and Drill turns require a real, owned Debrief session.');
+  if (!config.lessonOnly) {
+    const startAttemptRes = await startFreshAssessmentAttempt(debriefClient, topicTestFormId);
+    if (startAttemptRes.ok && startAttemptRes.attemptId) {
+      const attemptId = startAttemptRes.attemptId;
+      if (startAttemptRes.firstOptionId) {
+        await debriefClient.saveAttemptResponse(attemptId, startAttemptRes.firstItemPosition, {
+          selectedOptionId: startAttemptRes.firstOptionId,
+          flagged: false,
+          sequenceRev: 1,
+        });
+      }
+      const submitted = await debriefClient.submitAttempt(attemptId);
+      if (!submitted.ok) {
+        throw new Error(`Failed to submit the benchmark Debrief setup attempt (HTTP ${submitted.status}).`);
+      }
+      const debriefRes = await debriefClient.createOrResumeDebrief({ attemptId });
+      const resolvedDebriefId = extractDebriefSessionId(
+        debriefRes.data as Record<string, unknown> | null
+      );
+      if (debriefRes.ok && resolvedDebriefId) {
+        debriefSessionId = resolvedDebriefId;
+        initSessionTrackers(
+          debriefSessionId,
+          debriefRes.data?.citations,
+          debriefRes.data?.surfaces
+        );
+      } else {
+        neonPoolErrorsAll.push(...detectNeonPoolErrorStrings([debriefRes.rawText]));
+      }
+    } else {
+      neonPoolErrorsAll.push(...detectNeonPoolErrorStrings([startAttemptRes.rawText]));
+    }
+
+    if (!debriefSessionId) {
+      throw new Error('Benchmark Debrief setup failed. Debrief and Drill turns require a real, owned Debrief session.');
+    }
   }
 
   // 4. Verify zero model/effort adjusters (HTML + API + spoofed POST /api/tutor)
@@ -997,10 +1207,12 @@ export async function runPreviewBenchmark(
     sessionCitations: lessonCitations,
   });
 
-  // 5. Execute all 48 benchmark turns across lesson (24), debrief (12), drill (12)
+  // 5. Execute all benchmark turns (40 lesson + optionally 12 debrief + 12 drill)
   const trials: BenchmarkTurnTrialResult[] = [];
   const ttftSamples: number[] = [];
   const ttfcSamples: number[] = [];
+  const lessonTtfcSamples: number[] = [];
+  const lessonFullTurnSamples: number[] = [];
   const ttfpSamples: number[] = [];
   const fullTurnSamples: number[] = [];
   const warmOverheadSamples: number[] = [];
@@ -1011,6 +1223,7 @@ export async function runPreviewBenchmark(
   let totalInputTokens = 0;
   let totalCompletionTokens = 0;
   let totalCachedTokens = 0;
+  let estimatedCostMicrousd = 0;
   let expectedWidgetTurns = 0;
   let validExpectedWidgetTurns = 0;
   let invalidClientPayloadCount = 0;
@@ -1020,10 +1233,21 @@ export async function runPreviewBenchmark(
   let totalValidCitedCount = 0;
   let totalUnallowlistedUrlCount = 0;
 
-  for (const spec of BENCHMARK_TURNS) {
-    const turnClient = spec.mode === 'lesson' ? client : debriefClient;
+  for (const spec of activeTurns) {
+    const useOverflowForLesson =
+      lessonOverflowClient !== null && overflowLessonSessionId !== null && spec.turnNumber > 20;
+    const turnClient =
+      spec.mode === 'lesson'
+        ? useOverflowForLesson
+          ? lessonOverflowClient
+          : client
+        : debriefClient;
     const targetSessionId =
-      spec.mode === 'lesson' ? lessonSessionId : debriefSessionId;
+      spec.mode === 'lesson'
+        ? useOverflowForLesson
+          ? overflowLessonSessionId!
+          : lessonSessionId
+        : debriefSessionId!;
     const citeMap =
       citationsBySession.get(targetSessionId) ?? new Map<number, CitationRecord>();
     const surfaceCache =
@@ -1044,7 +1268,7 @@ export async function runPreviewBenchmark(
       mergeCitationsIntoMap(citeMap, part.citations);
     }
 
-    const lockedPolicyObserved = hasLockedTutorPolicy(parsed);
+    const lockedPolicyObserved = hasLockedTutorPolicy(parsed, spec.mode);
     if (!representativeByMode.has(spec.mode)) {
       representativeByMode.set(spec.mode, {
         mode: spec.mode,
@@ -1066,17 +1290,32 @@ export async function runPreviewBenchmark(
 
     // Latency samples
     if (parsed.ttftMs !== null) ttftSamples.push(parsed.ttftMs);
-    if (parsed.ttfcMs !== null) ttfcSamples.push(parsed.ttfcMs);
+    if (parsed.ttfcMs !== null) {
+      ttfcSamples.push(parsed.ttfcMs);
+      if (spec.mode === 'lesson') {
+        lessonTtfcSamples.push(parsed.ttfcMs);
+      }
+    }
     if (parsed.ttfpMs !== null) ttfpSamples.push(parsed.ttfpMs);
     fullTurnSamples.push(parsed.fullTurnMs);
+    if (spec.mode === 'lesson') {
+      lessonFullTurnSamples.push(parsed.fullTurnMs);
+    }
     if (parsed.warmServerOverheadMs !== null) {
       warmOverheadSamples.push(parsed.warmServerOverheadMs);
     }
 
-    // Token splits & finish reason histogram
+    // Token splits, Base cost & finish reason histogram
     if (parsed.inputTokens !== null) totalInputTokens += parsed.inputTokens;
     if (parsed.completionTokens !== null) totalCompletionTokens += parsed.completionTokens;
     if (parsed.cachedTokens !== null) totalCachedTokens += parsed.cachedTokens;
+    if (parsed.inputTokens !== null && parsed.completionTokens !== null) {
+      estimatedCostMicrousd += computeLithosAttemptCostMicrousd({
+        inputTokens: parsed.inputTokens,
+        completionTokens: parsed.completionTokens,
+        cachedTokens: parsed.cachedTokens ?? 0,
+      });
+    }
     const reasonKey = parsed.finishReason ?? 'unknown';
     finishReasons[reasonKey] = (finishReasons[reasonKey] ?? 0) + 1;
 
@@ -1175,6 +1414,7 @@ export async function runPreviewBenchmark(
       ...(parsed.quotaRejection ? { quotaRejection: parsed.quotaRejection } : {}),
       status: parsed.status,
       completed: isCompletedTutorStream(parsed),
+      answered: isAnsweredTutorStream(parsed),
       lockedPolicyObserved,
       finishReason: parsed.finishReason,
       stepCount: parsed.stepCount,
@@ -1230,13 +1470,17 @@ export async function runPreviewBenchmark(
   }
   idleNeonErrors.push(...detectNeonPoolErrorStrings([wakeLesson.rawText]));
 
-  const wakeDebrief = await debriefClient.getDebriefSession(debriefSessionId);
-  if (!wakeDebrief.ok) {
+  const wakeDebrief = debriefSessionId
+    ? await debriefClient.getDebriefSession(debriefSessionId)
+    : null;
+  if (wakeDebrief && !wakeDebrief.ok) {
     idleNeonErrors.push(
       `Post-idle debrief session resume failed (HTTP ${wakeDebrief.status}): ${wakeDebrief.rawText.slice(0, 200)}`
     );
   }
-  idleNeonErrors.push(...detectNeonPoolErrorStrings([wakeDebrief.rawText]));
+  if (wakeDebrief) {
+    idleNeonErrors.push(...detectNeonPoolErrorStrings([wakeDebrief.rawText]));
+  }
 
   const wakeTurn = await client.streamTutorTurn({
     sessionId: lessonSessionId,
@@ -1255,6 +1499,7 @@ export async function runPreviewBenchmark(
   const postWakeTurnCompleted = isCompletedTutorStream(wakeTurn);
   const postWakeTurnCitationsGrounded =
     wakeCitationCheck.grounded && wakeCitationCheck.validCitedIndices.length > 0;
+  const wakePolicyLocked = hasLockedTutorPolicy(wakeTurn, 'lesson_chat');
 
   const uniqueIdleNeonErrors = [...new Set(idleNeonErrors.map((e) => scrubber.scrub(e)))];
   neonPoolErrorsAll.push(...uniqueIdleNeonErrors);
@@ -1264,7 +1509,7 @@ export async function runPreviewBenchmark(
     healthStatus: wakeHealth.status,
     healthDbOk: wakeHealthDbOk,
     lessonResumeStatus: wakeLesson.status,
-    debriefResumeStatus: wakeDebrief.status,
+    debriefResumeStatus: wakeDebrief ? wakeDebrief.status : null,
     postWakeTurnStatus: wakeTurn.httpStatus,
     ...(wakeTurn.quotaRejection ? { postWakeTurnQuotaRejection: wakeTurn.quotaRejection } : {}),
     postWakeTurnCompleted,
@@ -1273,9 +1518,9 @@ export async function runPreviewBenchmark(
     passed:
       wakeHealthDbOk &&
       wakeLesson.ok &&
-      wakeDebrief.ok &&
+      (wakeDebrief === null || wakeDebrief.ok) &&
       postWakeTurnCompleted &&
-      hasLockedTutorPolicy(wakeTurn) &&
+      wakePolicyLocked &&
       postWakeTurnCitationsGrounded &&
       wakeTurn.a2uiParts.length === 0 &&
       wakeTurn.secretLeaks.length === 0 &&
@@ -1284,14 +1529,18 @@ export async function runPreviewBenchmark(
 
   // 7. Compute aggregate percentiles & evaluate ALL release gates
   const validExpectedWidgetRate =
-    expectedWidgetTurns > 0 ? validExpectedWidgetTurns / expectedWidgetTurns : 0;
+    expectedWidgetTurns > 0 ? validExpectedWidgetTurns / expectedWidgetTurns : 1;
   const groundedCitationRate =
     totalUnallowlistedUrlCount === 0 && totalCitedCount > 0
       ? totalValidCitedCount / totalCitedCount
       : 0;
 
+  const lessonTtfcStats = computeLatencyStats(lessonTtfcSamples);
+  const lessonFullTurnStats = computeLatencyStats(lessonFullTurnSamples);
   const warmOverheadStats = computeLatencyStats(warmOverheadSamples);
   const rpcStats = computeLatencyStats(rpcLatencySamples);
+  const lessonTtfcP95Ms = lessonTtfcStats.p95 ?? 0;
+  const lessonFullTurnP50Ms = lessonFullTurnStats.p50 ?? 0;
   const warmServerOverheadP95Ms = warmOverheadStats.p95 ?? 0;
   const deterministicRpcP95Ms = rpcStats.p95 ?? 0;
   const neonPoolErrorCount = neonPoolErrorsAll.length;
@@ -1299,35 +1548,62 @@ export async function runPreviewBenchmark(
   const representativeOutboundPolicy = [...representativeByMode.values()];
   const unverifiedPolicyTrials = trials.filter((trial) => !trial.lockedPolicyObserved);
   const allOutboundPoliciesLocked =
-    unverifiedPolicyTrials.length === 0 && hasLockedTutorPolicy(wakeTurn);
+    unverifiedPolicyTrials.length === 0 && wakePolicyLocked;
   const zeroModelAdjustersGate: GateCheckResult =
     zeroModelAdjusters.passed && allOutboundPoliciesLocked
       ? zeroModelAdjusters
       : {
           passed: false,
           summary: zeroModelAdjusters.passed
-            ? 'One or more turns did not report the locked Base max / auto policy.'
+            ? 'One or more turns did not report the turn-scoped Base policy (none for Lesson, low for Debrief/Drill, never max).'
             : zeroModelAdjusters.summary,
           details: [
             ...zeroModelAdjusters.details,
             ...unverifiedPolicyTrials.map((trial) => `Unverified policy on ${trial.id}`),
-            ...(hasLockedTutorPolicy(wakeTurn) ? [] : ['Unverified policy on idle-wake turn']),
+            ...(wakePolicyLocked ? [] : ['Unverified policy on idle-wake turn']),
           ],
         };
 
   const completedTurns = trials.filter((trial) => trial.completed).length;
+  const answeredTurns = trials.filter((trial) => trial.answered).length;
   const gates: PreviewBenchmarkReport['gates'] = {
     testAdaptersDisabled,
     zeroModelAdjusters: zeroModelAdjustersGate,
     completedTurns: {
       value: completedTurns,
-      threshold: `=== ${BENCHMARK_THRESHOLDS.totalTurns}`,
-      passed: completedTurns === BENCHMARK_THRESHOLDS.totalTurns,
+      threshold: `=== ${expectedTotalTurns}`,
+      passed: completedTurns === expectedTotalTurns,
+    },
+    answeredTurns: {
+      value: answeredTurns,
+      threshold: `=== ${expectedTotalTurns}`,
+      passed: answeredTurns === expectedTotalTurns,
+    },
+    lessonTtfcP95Ms: {
+      value: lessonTtfcP95Ms,
+      threshold: `<= ${BENCHMARK_THRESHOLDS.maxLessonTtfcP95Ms}ms`,
+      passed:
+        expectedLessonTurns >= BENCHMARK_THRESHOLDS.minLessonTurns &&
+        lessonTtfcStats.count === expectedLessonTurns &&
+        lessonTtfcP95Ms <= BENCHMARK_THRESHOLDS.maxLessonTtfcP95Ms,
+    },
+    lessonFullTurnP50Ms: {
+      value: lessonFullTurnP50Ms,
+      threshold: `<= ${BENCHMARK_THRESHOLDS.maxLessonFullTurnP50Ms}ms`,
+      passed:
+        expectedLessonTurns >= BENCHMARK_THRESHOLDS.minLessonTurns &&
+        lessonFullTurnStats.count === expectedLessonTurns &&
+        lessonFullTurnP50Ms <= BENCHMARK_THRESHOLDS.maxLessonFullTurnP50Ms,
     },
     validExpectedWidgetRate: {
       value: Math.round(validExpectedWidgetRate * 10000) / 10000,
-      threshold: `>= ${BENCHMARK_THRESHOLDS.minValidExpectedWidgetRate * 100}%`,
-      passed: validExpectedWidgetRate >= BENCHMARK_THRESHOLDS.minValidExpectedWidgetRate,
+      threshold:
+        expectedWidgetTurns === 0
+          ? 'n/a (lesson-only)'
+          : `>= ${BENCHMARK_THRESHOLDS.minValidExpectedWidgetRate * 100}%`,
+      passed:
+        expectedWidgetTurns === 0 ||
+        validExpectedWidgetRate >= BENCHMARK_THRESHOLDS.minValidExpectedWidgetRate,
     },
     invalidClientPayloadCount: {
       value: invalidClientPayloadCount,
@@ -1357,16 +1633,20 @@ export async function runPreviewBenchmark(
       value: warmServerOverheadP95Ms,
       threshold: `<= ${BENCHMARK_THRESHOLDS.maxWarmServerOverheadP95Ms}ms`,
       passed:
-        warmOverheadStats.count === BENCHMARK_THRESHOLDS.totalTurns &&
+        warmOverheadStats.count === expectedTotalTurns &&
         warmServerOverheadP95Ms <= BENCHMARK_THRESHOLDS.maxWarmServerOverheadP95Ms,
     },
     deterministicRpcP95Ms: {
       value: deterministicRpcP95Ms,
-      threshold: `<= ${BENCHMARK_THRESHOLDS.maxDeterministicRpcP95Ms}ms`,
+      threshold:
+        expectedWidgetTurns === 0
+          ? 'n/a (lesson-only)'
+          : `<= ${BENCHMARK_THRESHOLDS.maxDeterministicRpcP95Ms}ms`,
       passed:
-        rpcStats.count > 0 &&
-        trials.every((trial) => !trial.rpcCheck || trial.rpcCheck.passed) &&
-        deterministicRpcP95Ms <= BENCHMARK_THRESHOLDS.maxDeterministicRpcP95Ms,
+        expectedWidgetTurns === 0 ||
+        (rpcStats.count > 0 &&
+          trials.every((trial) => !trial.rpcCheck || trial.rpcCheck.passed) &&
+          deterministicRpcP95Ms <= BENCHMARK_THRESHOLDS.maxDeterministicRpcP95Ms),
     },
     neonPoolErrorCount: {
       value: neonPoolErrorCount,
@@ -1378,10 +1658,13 @@ export async function runPreviewBenchmark(
   };
 
   const passed =
-    trials.length === BENCHMARK_THRESHOLDS.totalTurns &&
+    trials.length === expectedTotalTurns &&
     gates.testAdaptersDisabled.passed &&
     gates.zeroModelAdjusters.passed &&
     gates.completedTurns.passed &&
+    gates.answeredTurns.passed &&
+    gates.lessonTtfcP95Ms.passed &&
+    gates.lessonFullTurnP50Ms.passed &&
     gates.validExpectedWidgetRate.passed &&
     gates.invalidClientPayloadCount.passed &&
     gates.unsolicitedWidgetOnPureSearchDocsCount.passed &&
@@ -1390,6 +1673,11 @@ export async function runPreviewBenchmark(
     gates.warmServerOverheadP95Ms.passed &&
     gates.deterministicRpcP95Ms.passed &&
     gates.neonPoolErrorCount.passed;
+
+  const avgCostPerReplyMicrousd =
+    answeredTurns > 0 && estimatedCostMicrousd > 0
+      ? Math.round(estimatedCostMicrousd / answeredTurns)
+      : null;
 
   const report: PreviewBenchmarkReport = {
     schemaVersion: '1.0',
@@ -1412,6 +1700,8 @@ export async function runPreviewBenchmark(
     timings: {
       ttftMs: computeLatencyStats(ttftSamples),
       ttfcMs: computeLatencyStats(ttfcSamples),
+      lessonTtfcMs: lessonTtfcStats,
+      lessonFullTurnMs: lessonFullTurnStats,
       ttfpMs: computeLatencyStats(ttfpSamples),
       fullTurnMs: computeLatencyStats(fullTurnSamples),
       warmServerOverheadMs: warmOverheadStats,
@@ -1425,6 +1715,8 @@ export async function runPreviewBenchmark(
         totalInputTokens > 0
           ? Math.round((totalCachedTokens / totalInputTokens) * 10000) / 10000
           : null,
+      estimatedCostMicrousd,
+      avgCostPerReplyMicrousd,
     },
     finishReasons,
     representativeOutboundPolicy,
@@ -1456,7 +1748,7 @@ export function renderBenchmarkMarkdown(report: PreviewBenchmarkReport): string 
   const statusBadge = report.passed ? 'PASS' : 'FAIL';
   const postWakeQuotaRejection = report.idleWakeTrial.postWakeTurnQuotaRejection;
   const lines: string[] = [
-    `# 48-Turn LithosAI Base \`max\` Benchmark & Idle-Wake Report — ${statusBadge}`,
+    `# ${report.summary.totalTurns}-Turn LithosAI Base Benchmark & Idle-Wake Report — ${statusBadge}`,
     '',
     `- **Target:** \`${report.baseUrl}\``,
     `- **Generated:** \`${report.generatedAt}\``,
@@ -1467,8 +1759,11 @@ export function renderBenchmarkMarkdown(report: PreviewBenchmarkReport): string 
     '| Gate | Actual | Threshold | Status |',
     '| --- | --- | --- | --- |',
     `| Test Adapters Disabled | ${report.gates.testAdaptersDisabled.summary} | HTTP 404 | ${report.gates.testAdaptersDisabled.passed ? 'PASS' : 'FAIL'} |`,
-    `| Zero Model / Effort Adjusters | ${report.gates.zeroModelAdjusters.summary} | Base max / auto | ${report.gates.zeroModelAdjusters.passed ? 'PASS' : 'FAIL'} |`,
+    `| Zero Model / Effort Adjusters | ${report.gates.zeroModelAdjusters.summary} | Base none/low (never max) | ${report.gates.zeroModelAdjusters.passed ? 'PASS' : 'FAIL'} |`,
     `| Completed Tutor streams | ${report.gates.completedTurns.value} | ${report.gates.completedTurns.threshold} | ${report.gates.completedTurns.passed ? 'PASS' : 'FAIL'} |`,
+    `| Answered Turns (non-empty prose) | ${report.gates.answeredTurns.value} | ${report.gates.answeredTurns.threshold} | ${report.gates.answeredTurns.passed ? 'PASS' : 'FAIL'} |`,
+    `| Lesson Time to First Visible Word p95 | ${report.gates.lessonTtfcP95Ms.value}ms | ${report.gates.lessonTtfcP95Ms.threshold} | ${report.gates.lessonTtfcP95Ms.passed ? 'PASS' : 'FAIL'} |`,
+    `| Lesson Full Reply Median (p50) | ${report.gates.lessonFullTurnP50Ms.value}ms | ${report.gates.lessonFullTurnP50Ms.threshold} | ${report.gates.lessonFullTurnP50Ms.passed ? 'PASS' : 'FAIL'} |`,
     `| Valid Expected Widget Rate | ${(report.gates.validExpectedWidgetRate.value * 100).toFixed(1)}% (${report.summary.validExpectedWidgetTurns}/${report.summary.expectedWidgetTurns}) | ${report.gates.validExpectedWidgetRate.threshold} | ${report.gates.validExpectedWidgetRate.passed ? 'PASS' : 'FAIL'} |`,
     `| Invalid Client Payloads | ${report.gates.invalidClientPayloadCount.value} | ${report.gates.invalidClientPayloadCount.threshold} | ${report.gates.invalidClientPayloadCount.passed ? 'PASS' : 'FAIL'} |`,
     `| Unsolicited Widgets on Pure \`search_docs\` | ${report.gates.unsolicitedWidgetOnPureSearchDocsCount.value} | ${report.gates.unsolicitedWidgetOnPureSearchDocsCount.threshold} | ${report.gates.unsolicitedWidgetOnPureSearchDocsCount.passed ? 'PASS' : 'FAIL'} |`,
@@ -1478,22 +1773,26 @@ export function renderBenchmarkMarkdown(report: PreviewBenchmarkReport): string 
     `| Deterministic RPC p95 | ${report.gates.deterministicRpcP95Ms.value}ms | ${report.gates.deterministicRpcP95Ms.threshold} | ${report.gates.deterministicRpcP95Ms.passed ? 'PASS' : 'FAIL'} |`,
     `| Neon Pool Errors and ${report.idleWakeTrial.sleepSeconds}s Idle Wake | ${report.gates.neonPoolErrorCount.value} | ${report.gates.neonPoolErrorCount.threshold} | ${report.gates.neonPoolErrorCount.passed ? 'PASS' : 'FAIL'} |`,
     '',
-    '## Calibrated Base `max` Timing Percentiles',
+    '## Calibrated Base Tier Timing Percentiles',
     '',
     '| Metric | Count | Min | Mean | p50 | p95 | p99 | Max |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
-    `| TTFT | ${report.timings.ttftMs.count} | ${fmtStat(report.timings.ttftMs.min)} | ${fmtStat(report.timings.ttftMs.mean)} | ${fmtStat(report.timings.ttftMs.p50)} | ${fmtStat(report.timings.ttftMs.p95)} | ${fmtStat(report.timings.ttftMs.p99)} | ${fmtStat(report.timings.ttftMs.max)} |`,
-    `| TTFC | ${report.timings.ttfcMs.count} | ${fmtStat(report.timings.ttfcMs.min)} | ${fmtStat(report.timings.ttfcMs.mean)} | ${fmtStat(report.timings.ttfcMs.p50)} | ${fmtStat(report.timings.ttfcMs.p95)} | ${fmtStat(report.timings.ttfcMs.p99)} | ${fmtStat(report.timings.ttfcMs.max)} |`,
+    `| Lesson First Word (TTFC) | ${report.timings.lessonTtfcMs.count} | ${fmtStat(report.timings.lessonTtfcMs.min)} | ${fmtStat(report.timings.lessonTtfcMs.mean)} | ${fmtStat(report.timings.lessonTtfcMs.p50)} | ${fmtStat(report.timings.lessonTtfcMs.p95)} | ${fmtStat(report.timings.lessonTtfcMs.p99)} | ${fmtStat(report.timings.lessonTtfcMs.max)} |`,
+    `| Lesson Full Reply | ${report.timings.lessonFullTurnMs.count} | ${fmtStat(report.timings.lessonFullTurnMs.min)} | ${fmtStat(report.timings.lessonFullTurnMs.mean)} | ${fmtStat(report.timings.lessonFullTurnMs.p50)} | ${fmtStat(report.timings.lessonFullTurnMs.p95)} | ${fmtStat(report.timings.lessonFullTurnMs.p99)} | ${fmtStat(report.timings.lessonFullTurnMs.max)} |`,
+    `| All Turns TTFT | ${report.timings.ttftMs.count} | ${fmtStat(report.timings.ttftMs.min)} | ${fmtStat(report.timings.ttftMs.mean)} | ${fmtStat(report.timings.ttftMs.p50)} | ${fmtStat(report.timings.ttftMs.p95)} | ${fmtStat(report.timings.ttftMs.p99)} | ${fmtStat(report.timings.ttftMs.max)} |`,
+    `| All Turns TTFC | ${report.timings.ttfcMs.count} | ${fmtStat(report.timings.ttfcMs.min)} | ${fmtStat(report.timings.ttfcMs.mean)} | ${fmtStat(report.timings.ttfcMs.p50)} | ${fmtStat(report.timings.ttfcMs.p95)} | ${fmtStat(report.timings.ttfcMs.p99)} | ${fmtStat(report.timings.ttfcMs.max)} |`,
     `| TTFP (A2UI) | ${report.timings.ttfpMs.count} | ${fmtStat(report.timings.ttfpMs.min)} | ${fmtStat(report.timings.ttfpMs.mean)} | ${fmtStat(report.timings.ttfpMs.p50)} | ${fmtStat(report.timings.ttfpMs.p95)} | ${fmtStat(report.timings.ttfpMs.p99)} | ${fmtStat(report.timings.ttfpMs.max)} |`,
-    `| Full Turn | ${report.timings.fullTurnMs.count} | ${fmtStat(report.timings.fullTurnMs.min)} | ${fmtStat(report.timings.fullTurnMs.mean)} | ${fmtStat(report.timings.fullTurnMs.p50)} | ${fmtStat(report.timings.fullTurnMs.p95)} | ${fmtStat(report.timings.fullTurnMs.p99)} | ${fmtStat(report.timings.fullTurnMs.max)} |`,
+    `| All Turns Full Reply | ${report.timings.fullTurnMs.count} | ${fmtStat(report.timings.fullTurnMs.min)} | ${fmtStat(report.timings.fullTurnMs.mean)} | ${fmtStat(report.timings.fullTurnMs.p50)} | ${fmtStat(report.timings.fullTurnMs.p95)} | ${fmtStat(report.timings.fullTurnMs.p99)} | ${fmtStat(report.timings.fullTurnMs.max)} |`,
     `| Warm Server Overhead | ${report.timings.warmServerOverheadMs.count} | ${fmtStat(report.timings.warmServerOverheadMs.min)} | ${fmtStat(report.timings.warmServerOverheadMs.mean)} | ${fmtStat(report.timings.warmServerOverheadMs.p50)} | ${fmtStat(report.timings.warmServerOverheadMs.p95)} | ${fmtStat(report.timings.warmServerOverheadMs.p99)} | ${fmtStat(report.timings.warmServerOverheadMs.max)} |`,
     `| Deterministic RPC | ${report.timings.deterministicRpcMs.count} | ${fmtStat(report.timings.deterministicRpcMs.min)} | ${fmtStat(report.timings.deterministicRpcMs.mean)} | ${fmtStat(report.timings.deterministicRpcMs.p50)} | ${fmtStat(report.timings.deterministicRpcMs.p95)} | ${fmtStat(report.timings.deterministicRpcMs.p99)} | ${fmtStat(report.timings.deterministicRpcMs.max)} |`,
     '',
-    '## Token Usage, Prefix Cache & Finish Reasons',
+    '## Token Usage, Prefix Cache, Cost & Finish Reasons',
     '',
     `- **Input Tokens:** ${report.tokens.totalInputTokens}`,
     `- **Completion Tokens:** ${report.tokens.totalCompletionTokens}`,
     `- **Cached Tokens:** ${report.tokens.totalCachedTokens} (${report.tokens.prefixCacheRatio !== null ? `${(report.tokens.prefixCacheRatio * 100).toFixed(1)}%` : 'n/a'})`,
+    `- **Estimated Total Cost (Base regular rates $0.15/$0.003/$1.20):** ${formatMicrousdAsUsd(report.tokens.estimatedCostMicrousd)}`,
+    `- **Estimated Cost per Reply:** ${report.tokens.avgCostPerReplyMicrousd !== null ? formatMicrousdAsUsd(report.tokens.avgCostPerReplyMicrousd) : 'n/a'}`,
     `- **Finish Reasons:** ${Object.entries(report.finishReasons).map(([k, v]) => `\`${k}\`: ${v}`).join(', ') || 'none'}`,
     '',
     '## Representative Outbound Policy Across Modes',

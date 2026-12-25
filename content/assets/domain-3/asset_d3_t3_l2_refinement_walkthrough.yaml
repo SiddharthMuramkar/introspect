@@ -22,7 +22,7 @@ stages:
       Bramble Commerce ingests vendor CSV files containing quoted commas in product descriptions,
       parenthesized negative credits like `($42.50)`, and occasional blank trailing rows. You want
       Claude Code to implement `parseVendorInvoiceCsv`. How do you prompt the first iteration?
-    context_note: "Deterministic edge-case verification beats open-ended prose."
+    context_note: "Automated edge-case verification beats open-ended prose."
     choices:
       - choice_id: choice_examples_and_failing_tests
         label: "Provide 3 concrete CSV input -> JSON output examples (covering quoted commas, `($42.50)` credits, and blank lines) and ask Claude to write failing unit tests first"
@@ -30,7 +30,7 @@ stages:
         consequence_markdown: >
           Claude encodes all three edge cases into `tests/invoice-csv.test.ts`, runs `pnpm test` to
           confirm the suite fails on the unimplemented parser, and has an exact executable contract.
-        tradeoff_note: "Turns ambiguous prose into deterministic red-green feedback."
+        tradeoff_note: "Turns ambiguous prose into repeatable red-green feedback."
         risk_level: low
         next_stage_id: stage_2_drift
       - choice_id: choice_abstract_prose_only
@@ -59,7 +59,7 @@ stages:
           Rewinding drops the tangled regex diffs and noisy failure traces. Claude implements a
           clear character-state parser in 35 lines and immediately passes all quoted-comma, credit,
           and blank-line test cases.
-        tradeoff_note: "Preserves clean context and eliminates brittle patchwork."
+        tradeoff_note: "Preserves clean context and eliminates fragile patchwork."
         risk_level: low
         next_stage_id: stage_3_checkpoint
       - choice_id: choice_keep_patching_regex

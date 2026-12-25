@@ -1,0 +1,51 @@
+asset_id: asset_d3_t2_l2_quiz_3
+lesson_id: topic-3-2-lesson-2
+widget_kind: concept_check
+title: "Quiz 3: Placing an On-Demand 50-File Audit"
+check_id: chk_d3_t2_l2_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_pair_forked_audit_skill
+task_statement_ids:
+  - "3.2"
+  - "3.1"
+  - "3.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforces the responsibility split across CLAUDE.md, .claude/rules/, settings.json, and a
+  forked SKILL.md for heavy on-demand audit procedures.
+prompt_markdown: >-
+  Your accounting team wants an on-demand 12-step reconciliation audit that scans 50 files only
+  when someone runs it, without cluttering their active coding conversation. Where does it belong?
+options:
+  - option_id: opt_r4x6k9p2
+    label: "Inside root `./CLAUDE.md` so it is always ready on every turn"
+  - option_id: opt_c8m2v5n7
+    label: "Inside `.claude/rules/audit.md` with `paths: [\"**/*\"]`"
+  - option_id: opt_w3t7h4j8
+    label: "Inside `.claude/settings.json` under `permissions.ask`"
+  - option_id: opt_p9b5f2q6
+    label: "Inside `.claude/skills/ledger-audit/SKILL.md` with `context: fork`"
+server_only:
+  correct_option_ids:
+    - opt_p9b5f2q6
+  per_option_rationales:
+    opt_r4x6k9p2: "Root `CLAUDE.md` loads on every session and doesn't isolate a 50-file scan from your main chat."
+    opt_c8m2v5n7: "Path rules inject coding standards for matching files; they aren't on-demand playbooks and `**/*` loads on every edit."
+    opt_w3t7h4j8: "`permissions.ask` prompts before tool calls rather than storing multi-step audit instructions."
+    opt_p9b5f2q6: "A project skill in `.claude/skills/` runs only when requested, and `context: fork` keeps all 50 file reads in an isolated subagent so only a clean summary returns."
+  explanation_summary: >
+    Put heavy on-demand multi-step workflows in `.claude/skills/<name>/SKILL.md` with
+    `context: fork`, keeping root `CLAUDE.md` short and your main conversation uncluttered.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

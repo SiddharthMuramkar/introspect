@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
+import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import type { MockExamIndexDTO } from '@/lib/mocks/types';
 
@@ -44,19 +45,17 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
         className="page py-10 sm:py-14"
       >
         <section aria-labelledby="mocks-index-headline" className="max-w-3xl">
-          <p className="text-note text-ink-faint">
-            CCAR-F v1.2 · 4 timed Mock Exams
-          </p>
+          <p className="text-note text-ink-faint">4 timed mock exams</p>
           <h1
             id="mocks-index-headline"
             className="mt-3 font-display text-display text-balance text-ink"
           >
-            Mock Exams
+            Mock exams
           </h1>
           <p className="mt-4 max-w-[62ch] text-lead text-ink-muted">
-            Four original 60-question, 4-Scenario unassisted exams with a strict 120-minute timer.
-            Your first-attempt score is always kept. Practice retakes are unlimited, and neither
-            changes Topic Test Mastery.
+            Four original 60-question, 4-scenario exams taken without the Tutor on a strict
+            120-minute timer. Your first-attempt score is always kept, and practice retakes are
+            unlimited.
           </p>
 
           <div className="mt-8">
@@ -73,7 +72,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
               Course Home
             </Link>
             <Link href="/course/overview" className="btn-quiet">
-              Course overview
+              About the exam
             </Link>
           </div>
         </section>
@@ -88,8 +87,8 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
               {activeAttempt.title} is currently in progress
             </p>
             <p className="mt-1 text-ui text-ink-muted">
-              Only one unassisted assessment can run at a time. Resume or finish your active sitting
-              before starting another Mock Exam.
+              Only one test can run at a time. Resume or finish your active sitting before starting
+              another mock exam.
             </p>
           </section>
         )}
@@ -102,10 +101,10 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="mocks-open-flags-heading" className="text-title text-warn">
-                Open Task Statement review suggestions ({openReviewFlags.length})
+                Suggested exam objectives to review ({openReviewFlags.length})
               </h2>
               <span className="text-note text-ink-muted tabular-nums">
-                Raised from first Mock attempts (&lt; 80%)
+                Flagged from first mock exam attempts (&lt; 80%)
               </span>
             </div>
             <ul className="mt-3.5 divide-y divide-line border-t border-line">
@@ -119,10 +118,10 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                       href={flag.topicHref}
                       className="text-ui font-medium text-ink hover:text-accent hover:underline underline-offset-4"
                     >
-                      Task Statement {flag.taskStatementId}: {flag.taskStatementTitle}
+                      {formatExamObjectiveLabel(flag.taskStatementId)}: {flag.taskStatementTitle}
                     </Link>
                     <p className="text-note text-ink-faint">
-                      {flag.domainCode} · {flag.topicTitle}
+                      {flag.domainTitle} · {flag.topicTitle}
                     </p>
                   </div>
                   <span className="text-note font-semibold text-warn tabular-nums">
@@ -141,12 +140,12 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
           <div className="flex flex-wrap items-baseline justify-between gap-4">
             <div>
               <h2 id="mocks-list-heading" className="text-title text-ink">
-                All four Mock Exams
+                All four mock exams
               </h2>
               <p className="mt-1 text-note text-ink-faint">
                 {allDomainsMastered && openReviewFlags.length === 0
-                  ? 'All five Exam Domains are Mastered with zero open review suggestions.'
-                  : 'All Mock Exams are unlocked. Mock Exams 2–4 show a readiness note if you have areas still to work on.'}
+                  ? 'All five exam areas are mastered with no open review suggestions.'
+                  : 'Mock exams 2–4 show a readiness note if you still have areas to review.'}
               </p>
             </div>
             <span className="text-note text-ink-faint tabular-nums">
@@ -187,8 +186,8 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
 
                     <p className="mt-2.5 text-note text-ink-faint tabular-nums">
                       {mock.itemCount} questions · {mock.scenarioCount}{' '}
-                      {mock.scenarioCount === 1 ? 'Scenario' : 'Scenarios'} ·{' '}
-                      {mock.timeLimitMinutes} minutes strict · Unassisted
+                      {mock.scenarioCount === 1 ? 'scenario' : 'scenarios'} ·{' '}
+                      {mock.timeLimitMinutes} minutes · Without the Tutor
                     </p>
                   </div>
 
@@ -253,7 +252,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
 
                       {mock.firstAttempt.domainBreakdown.length > 0 && (
                         <ul
-                          aria-label={`${mock.title} first-attempt Exam Domain scores`}
+                          aria-label={`${mock.title} first-attempt exam area scores`}
                           className="flex flex-wrap gap-2"
                         >
                           {mock.firstAttempt.domainBreakdown.map((d) => (
@@ -261,7 +260,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                               key={d.domainId}
                               className="tag gap-1.5"
                             >
-                              <span className="text-ink-muted">{d.code}</span>{' '}
+                              <span className="text-ink-muted">{d.title}</span>{' '}
                               <span className={`font-semibold ${getAccuracyColor(d.accuracyPct)}`}>
                                 {formatAccuracyPct(d.accuracyPct)}
                               </span>

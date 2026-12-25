@@ -2,18 +2,18 @@
 
 Run these checks against the configured Staging HTTPS origin after the candidate Course release becomes active. Record the deployed commit and content release ID with both reports. Keep the candidate deployment and active release fixed until both runs finish.
 
-Provision three distinct controlled and verified WorkOS Staging learners. A fourth gives the isolation checks a dedicated identity. Each workload learner needs a fresh rolling 24-hour quota window and exclusive use for the run.
+Provision four distinct controlled and verified WorkOS Staging learners (three for the 64-turn full benchmark plus one for acceptance; a fifth gives isolation checks a dedicated identity, or Learner B/C can serve as acceptance secondary after the benchmark finishes). Each workload learner needs a fresh rolling 24-hour quota window (30 turns / 24h) and exclusive use for the run.
 
 | Learner | Usage |
 | --- | --- |
-| A | Benchmark primary needs capacity for up to 26 starts, covering 24 Lesson turns, the model-policy probe, and the post-idle turn |
-| B | Benchmark secondary needs capacity for 24 starts in its own Debrief session, covering 12 Debrief turns and 12 ungraded Drill turns |
-| C | Acceptance primary for the 24 scripted cases and their shared session state |
-| D | Acceptance secondary for isolation probes. B can serve this role after the benchmark finishes. |
+| A (`PREVIEW_PRIMARY_*`) | Benchmark primary needs capacity for up to 22 starts, covering Lesson turns 1–20, the model-policy probe, and the post-idle turn |
+| B (`PREVIEW_SECONDARY_*`) | Benchmark secondary needs capacity for 24 starts in its own Debrief session, covering 12 Debrief turns and 12 ungraded Drill turns (or Lesson turns 21–40 in `--lesson-only` mode) |
+| C (`PREVIEW_TERTIARY_*`) | Benchmark tertiary needs capacity for 20 starts in its own Lesson session, covering Lesson turns 21–40 in full 64-turn mode so all 40 Lesson turns stay under the 30-turn rolling 24h cap |
+| D | Acceptance primary for the 24 scripted cases and their shared session state; B or C can serve as acceptance secondary for isolation probes after the benchmark finishes. |
 
-Load `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `PREVIEW_PRIMARY_EMAIL`, `PREVIEW_PRIMARY_PASSWORD`, `PREVIEW_SECONDARY_EMAIL`, and `PREVIEW_SECONDARY_PASSWORD` from the authorized Staging secret store. The password pairs let the scripts refresh WorkOS access during the run. Clear inherited `PREVIEW_*_AUTH_HEADER` and `PREVIEW_*_BEARER_TOKEN` values when using password pairs because static auth takes precedence. Load `VERCEL_PROTECTION_BYPASS` where deployment protection requires it.
+Load `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `PREVIEW_PRIMARY_EMAIL`, `PREVIEW_PRIMARY_PASSWORD`, `PREVIEW_SECONDARY_EMAIL`, `PREVIEW_SECONDARY_PASSWORD`, `PREVIEW_TERTIARY_EMAIL`, and `PREVIEW_TERTIARY_PASSWORD` from the authorized Staging secret store (`PREVIEW_TERTIARY_*` may be omitted for `--lesson-only` runs). The password pairs let the scripts refresh WorkOS access during the run. Clear inherited `PREVIEW_*_AUTH_HEADER` and `PREVIEW_*_BEARER_TOKEN` values when using password pairs because static auth takes precedence. Load `VERCEL_PROTECTION_BYPASS` where deployment protection requires it.
 
-With A and B loaded as primary and secondary, run the benchmark.
+With A, B, and C loaded as primary, secondary, and tertiary, run the full 64-turn benchmark (40 Lesson + 12 Debrief + 12 Drill).
 
 ```sh
 pnpm exec tsx scripts/verify-preview-benchmark.ts \

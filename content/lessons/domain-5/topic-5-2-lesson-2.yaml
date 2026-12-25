@@ -1,6 +1,7 @@
 lesson_id: topic-5-2-lesson-2
 topic_id: topic-5-2
 title: "Topic 5.2 · Lesson 2: Multi-Agent Error Propagation & Partial-Success Integrity"
+learner_title: "When one agent fails, say so"
 slug: topic-5-2-lesson-2-multi-agent-error-propagation
 display_order: 2
 is_lab: false
@@ -37,6 +38,11 @@ widget_asset_ids:
   - asset_d5_t2_l2_error_propagation_arch
   - asset_d5_t2_l2_error_prop_concept_check
 
+quiz_asset_ids:
+  - asset_d5_t2_l2_quiz_1
+  - asset_d5_t2_l2_quiz_2
+  - asset_d5_t2_l2_quiz_3
+
 teaching_beats:
   - beat_id: beat_1_typed_failure_envelopes
     title: "Structured Subagent Error Envelopes vs. Silent Masking"
@@ -50,6 +56,18 @@ teaching_beats:
     check_goal: "Learner identifies the mandatory metadata fields inside a typed subagent failure envelope."
     asset_ids:
       - asset_d5_t2_l2_error_propagation_arch
+    learner:
+      title: "Return a structured failure report, never silence"
+      explain: |
+        In a multi-agent setup, a coordinator splits work across helper agents called **subagents**, each running in its own separate context window. When a subagent hits a timeout, outage, or blocked permission, it must return a structured error report — a fixed-shape **status envelope** carrying `status: "error"`, the failure category, whether retrying makes sense, what scope it tried, and any partial findings already gathered.
+
+        Suppose a supplier-check subagent hits an upstream outage. The common mistakes are returning an empty list marked `ok` or sending vague prose like "something broke," which stops the coordinator from reacting reliably.
+      try_it: "Click **Supplier Registry Subagent (Failed 503)** in the diagram below to see the exact fields it returns when a service outage stops the lookup."
+      opener: "Click the failed Supplier Registry box in the diagram on the left. Which fields tell the coordinator what failed and what it tried?"
+      starters:
+        - "What belongs in a status envelope?"
+        - "Why not return a plain error sentence?"
+        - "Should partial findings be kept on error?"
 
   - beat_id: beat_2_empty_vs_error
     title: "Distinguishing Legitimate Empty Results from Execution Errors"
@@ -63,7 +81,20 @@ teaching_beats:
     check_goal: "Learner contrasts verified empty coverage against unverified execution failure."
     asset_ids:
       - asset_d5_t2_l2_error_propagation_arch
-      - asset_d5_t2_l2_error_prop_concept_check
+    learner:
+      title: "Empty results and broken checks are not the same"
+      explain: |
+        A healthy lookup that finds zero problems is good news — a broken lookup means you checked nothing at all. Imagine screening a new vendor for lawsuits and regulatory sanctions.
+
+        If the lawsuit search succeeds with `status: "ok"` and zero matches, that is a **verified empty result**. If the sanctions service returns an HTTP 503 outage or an HTTP 403 permission error, that check never ran.
+
+        The common mistakes are treating an outage as "zero issues found," which falsely clears an unchecked vendor, or retrying a permanent 403 permission error repeatedly as if it were a temporary 503 hiccup.
+      try_it: "Compare **Litigation Subagent (Verified Empty)** and **Supplier Registry Subagent (Failed 503)** in the diagram. Notice how their outgoing arrow labels differ."
+      opener: "Compare the Litigation and Supplier Registry boxes on the left. Both found zero items — why must the coordinator treat them completely differently?"
+      starters:
+        - "How is HTTP 403 different from 503?"
+        - "Why is an empty list risky on error?"
+        - "When is an empty result actually safe?"
 
   - beat_id: beat_3_preserving_partial_successes
     title: "Isolating Worker Faults & Preserving Partial Successes"
@@ -78,6 +109,20 @@ teaching_beats:
     check_goal: "Learner designs bounded worker retries paired with partial-result preservation."
     asset_ids:
       - asset_d5_t2_l2_error_propagation_arch
+    learner:
+      title: "Keep healthy work when one worker fails"
+      explain: |
+        When parallel subagents check separate areas — such as patents, lawsuits, and supplier records — one failing worker should not erase the whole run. Let a subagent try a small, capped number of local retries for temporary errors like timeouts or HTTP 503 outages, while skipping retries for permanent errors like HTTP 403.
+
+        If the error still persists, isolate that worker's fault and keep the finished results from the healthy peers.
+
+        The common mistakes are aborting the whole pipeline and discarding valid peer results, or letting one stuck worker retry forever until the entire coordinator stalls.
+      try_it: "Trace all three arrows entering **Completeness & Coverage-Gap Gate** in the diagram. Which completed results survive when the supplier check fails?"
+      opener: "Look at the three workers feeding into the gate on the left. Why shouldn't one failed supplier lookup force you to throw away the patent and litigation reports?"
+      starters:
+        - "How many retries should a worker run?"
+        - "Which errors should skip retries?"
+        - "Why not restart the whole run on error?"
 
   - beat_id: beat_4_transparent_coverage_gaps
     title: "Honest Coverage-Gap Reporting in Coordinator Synthesis"
@@ -91,5 +136,18 @@ teaching_beats:
       - "Allowing a coordinator to approve a release gate when a required verification worker failed"
     check_goal: "Learner verifies how coordinator completeness checks downgrade verdicts and disclose gaps."
     asset_ids:
-      - asset_d5_t2_l2_error_propagation_arch
       - asset_d5_t2_l2_error_prop_concept_check
+    learner:
+      title: "Report gaps honestly instead of hiding them"
+      explain: |
+        Before writing a final brief or approving a release, the coordinator must check every subagent's status envelope in code. If any required check failed, block an "all clear" verdict.
+
+        Deliver the verified results that succeeded alongside an explicit **coverage gap** section stating what failed, why it failed, and what still needs checking. Imagine a merger review where patents and lawsuits pass, but supplier screening was down: leaders need both the verified findings and a clear notice that supplier screening is unverified.
+
+        The common mistake is leaving failed checks out so the report looks tidy, which silently hides real risk.
+      try_it: "Read the four-agent due-diligence scenario below and pick how the subagent and coordinator should handle the blocked sanctions check."
+      opener: "Look at the due-diligence check on the left. When three workers succeed and sanctions returns HTTP 403, what should the coordinator publish?"
+      starters:
+        - "Should one failed check block approval?"
+        - "What goes into a coverage gap section?"
+        - "Why check status in code instead of prose?"

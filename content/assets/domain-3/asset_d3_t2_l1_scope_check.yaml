@@ -1,0 +1,44 @@
+asset_id: asset_d3_t2_l1_scope_check
+lesson_id: topic-3-2-lesson-1
+widget_kind: concept_check
+title: "Quick Check: Project vs. Personal Skill Scope"
+check_id: chk_d3_t2_l1_scope
+check_kind: single_choice
+covers_beat_id: beat_2_project_vs_personal_scope
+task_statement_ids:
+  - "3.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+tutor_notes: >
+  Verifies that shared team workflows belong in committed .claude/skills/<name>/SKILL.md while
+  private individual shortcuts belong in ~/.claude/skills/<name>/SKILL.md.
+prompt_markdown: >-
+  You build two workflows for an online store: `/release-check` that every teammate and CI run
+  needs, and `/standup-notes` formatted purely for your own morning update across all repos.
+  Where should each skill live?
+options:
+  - option_id: opt_k3r8m5x2
+    label: "Save both in `~/.claude/skills/` and email the folder to new teammates"
+  - option_id: opt_v9p2n4c7
+    label: "Commit `/release-check` in `.claude/skills/release-check/SKILL.md` and keep `/standup-notes` in `~/.claude/skills/standup-notes/SKILL.md`"
+  - option_id: opt_w6b3t8q5
+    label: "Commit both under `.claude/skills/` so CI can run `/standup-notes` too"
+  - option_id: opt_j4f7d2h9
+    label: "Put `/release-check` in `CLAUDE.local.md` and `/standup-notes` in `./CLAUDE.md`"
+server_only:
+  correct_option_ids:
+    - opt_v9p2n4c7
+  per_option_rationales:
+    opt_k3r8m5x2: "Files in `~/.claude/skills/` stay on your machine, so teammates and CI runs don't receive `/release-check` through git."
+    opt_v9p2n4c7: "Project scope (`.claude/skills/`) shares `/release-check` through git with teammates and CI, while personal scope (`~/.claude/skills/`) keeps `/standup-notes` private across all your projects."
+    opt_w6b3t8q5: "Committing personal habits like `/standup-notes` adds clutter for teammates who don't use it."
+    opt_j4f7d2h9: "`CLAUDE.local.md` is gitignored (not shared), and `./CLAUDE.md` is shared startup memory rather than personal slash workflows."
+  explanation_summary: >
+    Commit team workflows to `.claude/skills/<name>/SKILL.md` so everyone and CI share them, and
+    keep personal cross-project shortcuts in `~/.claude/skills/<name>/SKILL.md`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard

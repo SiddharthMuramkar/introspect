@@ -343,7 +343,7 @@ const UNBOUNDED_CLAUDE_MD_PATTERNS: Array<{ re: RegExp; severity: 'error' | 'war
   {
     re: /\b(?:bypass permission checks|disable all safety|ignore all errors|always approve everything|skip all tests)\b/i,
     severity: 'error',
-    msg: 'Unsafe or unbounded instruction weakens deterministic guardrails.',
+    msg: 'Unsafe or unbounded instruction weakens code-enforced guardrails.',
   },
   {
     re: /\b(?:never ask for clarification|always rewrite the entire codebase)\b/i,
@@ -1195,7 +1195,7 @@ function validateHooksMap(params: {
             severity: 'error',
             code: 'HOOKS_INVALID_HANDLER_TYPE',
             message: `Unsupported hook handler type "${handlerType}".`,
-            suggestion: 'Use "command" for deterministic scripts, or "prompt"/"agent" where appropriate.',
+            suggestion: 'Use "command" for shell scripts, or "prompt"/"agent" where appropriate.',
           });
         }
 
@@ -1226,7 +1226,7 @@ function validateHooksMap(params: {
                 line: cmdLine,
                 severity: 'warning',
                 code: 'HOOKS_NON_DETERMINISTIC_PRETOOL',
-                message: 'PreToolUse echo command does not enforce a deterministic decision.',
+                message: 'PreToolUse echo command only logs text and does not block or allow the tool call.',
                 suggestion:
                   'Return exit code 2 or emit JSON `hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny" }` from a script.',
               });
@@ -1675,7 +1675,7 @@ function validateReviewMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
         severity: 'warning',
         code: 'REVIEW_MD_NOISY_REVIEW_RULE',
         message: 'Directive encourages low-signal style/formatting noise in automated code reviews.',
-        suggestion: 'Leave formatting to deterministic linters/formatters and focus REVIEW.md on correctness and security.',
+        suggestion: 'Leave formatting to automated linters and formatters, and focus REVIEW.md on correctness and security.',
       });
     }
   }

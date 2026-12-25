@@ -119,10 +119,20 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
               },
             ],
             replies: [
-              // Turn 1: Open multi-file ConfigInspector + multi-stage branching ScenarioWalkthrough
+              // Turn 1: Typed request triggers show_another_way -> opens multi-file ConfigInspector + multi-stage branching ScenarioWalkthrough
               {
                 matchUserText: 'Open my Stage widgets',
                 steps: [
+                  {
+                    toolCalls: [
+                      {
+                        id: 'call_saw_t31',
+                        name: 'show_another_way',
+                        args: { learnerGoal: 'Open my Stage widgets now' },
+                      },
+                    ],
+                    finishReason: 'tool_calls',
+                  },
                   {
                     toolCalls: [
                       {
@@ -252,7 +262,7 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
               // Turn 2: Triggered by ConfigInspector "Ask Tutor" button -> calls patch_widget with
               // allowlisted feedback PLUS forbidden overwrite attempts (files/draftFiles/activeFileId)!
               {
-                matchUserText: 'ConfigInspector',
+                matchUserText: 'CCA-F Config Lab',
                 steps: [
                   {
                     toolCalls: [
@@ -284,7 +294,7 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
               },
               // Turn 3: Triggered by ScenarioWalkthrough "Discuss trade-offs with Tutor"
               {
-                matchUserText: 'ScenarioWalkthrough',
+                matchUserText: 'Enterprise Refund Escalation',
                 content:
                   'Choosing a deterministic PreToolUse hook trades a small amount of harness code for guaranteed zero over-cap payouts [1].',
                 finishReason: 'stop',
@@ -303,37 +313,43 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     );
     expect(adapterRes.status).toBe(200);
 
-    // 3. Open Lesson & trigger Tutor to open both Stage widgets
+    // 3. Open Lesson & trigger Tutor to open both widgets (open mobile sheet first on 390px)
     await page.goto('/lessons/topic-1-3-lesson-3');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Multi-Tool Support Agent');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+      "Lab: stop a refund your agent shouldn't make"
+    );
 
+    if (isMobileProject) {
+      await page.getByTestId('open-tutor-sheet-button').click();
+      await expect(page.getByTestId('tutor-sheet')).toBeVisible();
+    }
     await page.locator('#lesson-tutor-composer').fill('Open my Stage widgets now');
     await page.getByTestId('tutor-send-button').click();
-    await expect(page.getByTestId('message-assistant').first()).toContainText(
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
       'Opened your ConfigInspector',
       { timeout: 10_000 }
     );
-
-    // 4. Switch to Stage (on mobile 390px, tap Stage tab first!)
     if (isMobileProject) {
-      await expect(page.getByTestId('mobile-pane-switcher')).toBeVisible();
-      await page.getByTestId('mobile-tab-stage').click();
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
     }
-    await expect(page.getByTestId('stage-panel')).toBeVisible();
-    await expect(page.getByTestId('stage-tab-stage_cfg_ccaf_e2e')).toBeVisible();
-    await expect(page.getByTestId('stage-tab-stage_scn_refund_e2e')).toBeVisible();
 
-    // Activate ConfigInspector Stage tab
-    await page.getByTestId('stage-tab-stage_cfg_ccaf_e2e').click();
-    const cfgPanel = page.getByTestId('stage-tabpanel-stage_cfg_ccaf_e2e');
+    // 4. Both widgets render inline in the Lesson column with zero Stage tab bar!
+    const cfgPanel = page.getByTestId('lesson-surface-stage_cfg_ccaf_e2e');
+    const scnPanelEarly = page.getByTestId('lesson-surface-stage_scn_refund_e2e');
     await expect(cfgPanel.getByTestId('config-inspector-widget')).toBeVisible();
+    await expect(scnPanelEarly.getByTestId('scenario-walkthrough-widget')).toBeVisible();
 
-    // 5. Run $0 deterministic Validate config BEFORE fixing -> line diagnostics + Reference diff appear!
+    // 5. Run Check my work BEFORE fixing -> line diagnostics + Reference diff appear!
+    await expect(cfgPanel.getByTestId('config-inspector-validate-btn')).toContainText(
+      'Check my work'
+    );
     await cfgPanel.getByTestId('config-inspector-validate-btn').click();
     await expect(cfgPanel.getByTestId('config-inspector-diagnostics')).toBeVisible({
       timeout: 5_000,
     });
-    await expect(cfgPanel.getByTestId('config-diagnostic-0')).toContainText(
+    await expect(cfgPanel.getByTestId('config-diagnostic-0')).toHaveAttribute(
+      'data-code',
       'MCP_JSON_HARDCODED_SECRET'
     );
 
@@ -368,19 +384,17 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     // Wait for debounced PATCH to persist both draftFiles.mcp and activeFileId='rules'
     await page.waitForTimeout(750);
 
-    // Switch Stage tabs (ConfigInspector -> ScenarioWalkthrough -> ConfigInspector) & toggle mobile Tutor|Stage
-    await page.getByTestId('stage-tab-stage_scn_refund_e2e').click();
-    const scnPanelEarly = page.getByTestId('stage-tabpanel-stage_scn_refund_e2e');
     // Select an unsaved draft choice in ScenarioWalkthrough BEFORE reload to verify draft persistence across reload!
     await scnPanelEarly.getByTestId('scenario-choice-pre_tool_deny').click();
     await page.waitForTimeout(700);
     if (isMobileProject) {
-      await page.getByTestId('mobile-tab-tutor').click();
-      await page.getByTestId('mobile-tab-stage').click();
+      await page.getByTestId('open-tutor-sheet-button').click();
+      await expect(page.getByTestId('tutor-sheet')).toBeVisible();
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
     }
-    await page.getByTestId('stage-tab-stage_cfg_ccaf_e2e').click();
 
-    // Verify active file tab AND editor scroll survived tab switches & mobile toggle!
+    // Verify active file tab AND editor scroll survived mobile sheet toggle!
     await expect(cfgPanel.getByTestId('config-file-tab-rules')).toHaveAttribute(
       'aria-selected',
       'true'
@@ -390,11 +404,9 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
 
     // 7. Full page reload -> verify edited `.mcp.json`, active file tab `rules`, AND editor scroll persist!
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Multi-Tool Support Agent');
-    if (isMobileProject) {
-      await page.getByTestId('mobile-tab-stage').click();
-    }
-    await page.getByTestId('stage-tab-stage_cfg_ccaf_e2e').click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+      "Lab: stop a refund your agent shouldn't make"
+    );
     await expect(cfgPanel.getByTestId('config-file-tab-rules')).toHaveAttribute(
       'aria-selected',
       'true'
@@ -420,9 +432,9 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     );
 
     if (isMobileProject) {
-      await page.getByTestId('mobile-tab-stage').click();
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
     }
-    await page.getByTestId('stage-tab-stage_cfg_ccaf_e2e').click();
 
     // Verify Tutor feedback rendered cleanly via patch_widget!
     await expect(cfgPanel.getByTestId('tutor-widget-note')).toContainText(
@@ -439,15 +451,15 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     await cfgPanel.getByTestId('config-file-tab-mcp').click();
     await expect(cfgPanel.getByTestId('config-inspector-editor')).toHaveValue(editedMcp);
 
-    // 9. Switch to ScenarioWalkthrough tab, commit branching choices at $0, verify history & Discuss trade-offs!
-    await page.getByTestId('stage-tab-stage_scn_refund_e2e').click();
-    const scnPanel = page.getByTestId('stage-tabpanel-stage_scn_refund_e2e');
+    // 9. Interact with ScenarioWalkthrough inline, commit branching choices, verify history & Discuss trade-offs!
+    const scnPanel = page.getByTestId('lesson-surface-stage_scn_refund_e2e');
     await expect(scnPanel.getByTestId('scenario-walkthrough-widget')).toBeVisible();
     await expect(scnPanel.getByTestId('scenario-active-stage')).toContainText(
       'Stage 1: Over-Cap Enforcement'
     );
 
-    // Verify unsaved ScenarioWalkthrough choice draft persisted across reload, then commit at $0 tokens!
+    // Verify unsaved ScenarioWalkthrough choice draft persisted across reload, then Choose!
+    await expect(scnPanel.getByTestId('scenario-commit-choice')).toHaveText('Choose');
     await expect(
       scnPanel.getByTestId('scenario-choice-pre_tool_deny').locator('input[type="radio"]')
     ).toBeChecked();

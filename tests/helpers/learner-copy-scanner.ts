@@ -1,0 +1,750 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import ts from 'typescript';
+import { parse as parseYaml } from 'yaml';
+
+/**
+ * Shared AST + YAML scanner helper for Ticket #64 AC 1 & Glossary plain-words gates.
+ *
+ * Checks every learner-visible string in the app and authored content against:
+ *   1. `$0`
+ *   2. `deterministic` (case-insensitive)
+ *   3. `probabilistic` (case-insensitive)
+ *   4. `orthogonal` (case-insensitive)
+ *   5. `brittle` (case-insensitive)
+ *   6. `DAG`
+ *   7. `TS 1.`–`TS 5.` (including dynamic `TS {id}` / ``TS ${id}`` prefixes)
+ *   8. `Task Statement` / `Task Statements`
+ *   9. `tokens` used as a cost / billing / metering metric
+ *  10. `archetype` (case-insensitive)
+ *  11. `Ex N Lab` / `Ex N Concept Check` / `Concept Check`
+ *  12. `A2UI` and internal widget class names (`ConfigInspector`, `ScenarioWalkthrough`)
+ *  13. Widget version numbers (`v1.0.0` or dynamic `v{tableVersion}`)
+ *  14. Title-cased `Topic Tests` / `Mock Exams` in learner-facing messages
+ */
+
+export const REPO_ROOT = path.resolve(__dirname, '..', '..');
+
+export const LEARNER_FACING_LIB_FILES = [
+  'src/lib/a2ui/simulations.ts',
+  'src/lib/a2ui/config-inspector.ts',
+  'src/lib/a2ui/scenario-walkthrough.ts',
+  'src/lib/a2ui/server-compiler.ts',
+  'src/lib/assessments/grading.ts',
+  'src/lib/assessments/types.ts',
+  'src/lib/assessments/service.ts',
+  'src/lib/course/home-service.ts',
+  'src/lib/debrief/types.ts',
+  'src/lib/debrief/mock-triage.ts',
+  'src/lib/limits/degradation.ts',
+  'src/lib/limits/spend.ts',
+  'src/lib/mastery/types.ts',
+  'src/lib/mocks/service.ts',
+];
+
+const IGNORED_JSX_ATTRS = new Set([
+  'className',
+  'class',
+  'id',
+  'htmlFor',
+  'name',
+  'href',
+  'src',
+  'type',
+  'role',
+  'target',
+  'rel',
+  'value',
+  'defaultValue',
+  'key',
+  'stroke',
+  'strokeWidth',
+  'strokeLinecap',
+  'strokeLinejoin',
+  'fill',
+  'viewBox',
+  'd',
+  'xmlns',
+  'popover',
+  'popoverTarget',
+  'popoverTargetAction',
+  'inputMode',
+  'autoComplete',
+  'autoCapitalize',
+  'autoCorrect',
+  'spellCheck',
+  'method',
+  'encType',
+  'action',
+  'formMethod',
+  'accept',
+  'aria-controls',
+  'aria-labelledby',
+  'aria-describedby',
+  'aria-live',
+]);
+
+const LEARNER_VISIBLE_LIB_PROPERTY_NAMES = new Set([
+  'verdict',
+  'summary',
+  'detail',
+  'label',
+  'description',
+  'defaultSummary',
+  'defaultTitle',
+  'message',
+  'msg',
+  'suggestion',
+  'guidance',
+  'error',
+  'deterministicCostLabel',
+  'unassistedPolicySummary',
+  'policyVerdict',
+  'reason',
+  'title',
+  'subtitle',
+]);
+
+const LEARNER_VISIBLE_LIB_CONST_PREFIXES = [
+  'DEBRIEF_',
+  'MOCK_DEBRIEF_',
+  'LESSON_SCENARIO_',
+  'MASTERY_BAND_LABELS',
+];
+
+export interface ExtractedString {
+  file: string;
+  line: number;
+  text: string;
+  followedByInterpolation: boolean;
+  interpolationHint?: string;
+}
+
+export interface BannedViolation {
+  file: string;
+  line: number;
+  rule: string;
+  text: string;
+}
+
+export function checkLearnerStringForBannedTerms(
+  entry: Pick<ExtractedString, 'text' | 'followedByInterpolation' | 'interpolationHint'>
+): string[] {
+  const { text, followedByInterpolation, interpolationHint } = entry;
+  const rules: string[] = [];
+
+  if (/(?<!\w)\$0(?![\d,])/.test(text)) {
+    rules.push('$0');
+  }
+
+  if (/deterministic/i.test(text)) {
+    rules.push('deterministic');
+  }
+
+  if (/probabilistic/i.test(text)) {
+    rules.push('probabilistic');
+  }
+
+  if (/\borthogonal\b/i.test(text)) {
+    rules.push('orthogonal');
+  }
+
+  if (/\bbrittle\b/i.test(text)) {
+    rules.push('brittle');
+  }
+
+  if (/\bDAG\b/.test(text)) {
+    rules.push('DAG');
+  }
+
+  if (/\bTS\s+[1-5]\./.test(text) || (followedByInterpolation && /\bTS\s*$/.test(text))) {
+    rules.push('TS 1.');
+  }
+
+  if (/\bTask Statements?\b/i.test(text)) {
+    rules.push('Task Statement');
+  }
+
+  if (/\bEx\s+\d+\s+(?:Lab|Concept Check|A2UI)\b/i.test(text)) {
+    rules.push('Ex N Lab');
+  }
+
+  if (/\bConcept Check\b/i.test(text)) {
+    rules.push('Concept Check');
+  }
+
+  if (/\bA2UI\b/.test(text)) {
+    rules.push('A2UI');
+  }
+
+  if (/\b(?:ConfigInspector|ScenarioWalkthrough)\b/.test(text)) {
+    rules.push('internal-widget-class');
+  }
+
+  if (/\b(?:Topic Tests|Mock Exams)\b/.test(text)) {
+    rules.push('title-cased-assessment-plural');
+  }
+
+  if (
+    /\b(?:\$0|0)\s+tokens?\b/i.test(text) ||
+    /\btokens?\s+(?:cost|burn|used|spent|billed|per\s+turn|quota|budget)\b/i.test(text) ||
+    /\b(?:cost|burn|quota|budget|billed|completion)\s+tokens?\b/i.test(text) ||
+    /\bcompletion\s+token\b/i.test(text) ||
+    /\btoken\s+(?:cost|burn|quota|budget|limit|usage)\b/i.test(text) ||
+    /\(\d[\d,]*\s+tokens\)/i.test(text)
+  ) {
+    rules.push('tokens-as-cost');
+  }
+
+  if (/\barchetype\b/i.test(text)) {
+    rules.push('archetype');
+  }
+
+  if (
+    /\bv\d+\.\d+\.\d+\b/i.test(text) ||
+    (followedByInterpolation &&
+      /(?:^|[\s·(])v$/i.test(text) &&
+      Boolean(
+        interpolationHint &&
+          /version/i.test(interpolationHint) &&
+          !/examGuideVersion|corpusVersion|docVersion/i.test(interpolationHint)
+      ))
+  ) {
+    rules.push('widget-version');
+  }
+
+  return rules;
+}
+
+function getLine(sf: ts.SourceFile, pos: number): number {
+  return sf.getLineAndCharacterOfPosition(pos).line + 1;
+}
+
+function isInsideIgnoredUiContext(node: ts.Node): boolean {
+  let curr: ts.Node | undefined = node.parent;
+  let child: ts.Node = node;
+
+  while (curr) {
+    if (
+      ts.isImportDeclaration(curr) ||
+      ts.isExportDeclaration(curr) ||
+      ts.isImportTypeNode(curr) ||
+      ts.isTypeNode(curr) ||
+      ts.isTypeAliasDeclaration(curr) ||
+      ts.isInterfaceDeclaration(curr) ||
+      ts.isTypeParameterDeclaration(curr) ||
+      ts.isThrowStatement(curr)
+    ) {
+      return true;
+    }
+
+    // Only skip the `case '...'` expression itself, NEVER the statements inside the case block
+    if (ts.isCaseClause(curr) && curr.expression === child) {
+      return true;
+    }
+
+    if (ts.isPropertyAssignment(curr) && curr.name === child) {
+      return true;
+    }
+
+    if (
+      ts.isBinaryExpression(curr) &&
+      (curr.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+        curr.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+        curr.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken ||
+        curr.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsToken)
+    ) {
+      return true;
+    }
+
+    if (ts.isJsxAttribute(curr)) {
+      const attrName = curr.name.getText();
+      if (attrName.startsWith('data-') || IGNORED_JSX_ATTRS.has(attrName)) {
+        return true;
+      }
+      return false;
+    }
+
+    if (ts.isCallExpression(curr) && curr.expression !== child) {
+      const callee = curr.expression.getText();
+      if (
+        callee.startsWith('console.') ||
+        callee === 'fetch' ||
+        callee === 'RegExp' ||
+        callee === 'encodeURIComponent' ||
+        callee === 'decodeURIComponent' ||
+        callee === 'makeSubmissionId' ||
+        callee.includes('localStorage.') ||
+        callee.includes('sessionStorage.') ||
+        callee.includes('dataModel.') ||
+        callee.includes('searchParams.') ||
+        callee.includes('headers.') ||
+        callee.includes('resolveStatePath') ||
+        callee.includes('querySelector') ||
+        callee.includes('closest')
+      ) {
+        return true;
+      }
+    }
+
+    if (ts.isNewExpression(curr)) {
+      const callee = curr.expression.getText();
+      if (callee === 'Error' || callee === 'RegExp' || callee === 'URL' || callee === 'URLSearchParams') {
+        return true;
+      }
+    }
+
+    if (ts.isPropertyAssignment(curr) && curr.initializer === child) {
+      const keyName = ts.isIdentifier(curr.name)
+        ? curr.name.text
+        : ts.isStringLiteral(curr.name)
+          ? curr.name.text
+          : '';
+      if (
+        keyName === 'fn' ||
+        keyName === 'surfaceId' ||
+        keyName === 'statePath' ||
+        keyName === 'code' ||
+        keyName === 'event' ||
+        keyName === 'name' ||
+        keyName === 'action' ||
+        keyName === 'href' ||
+        keyName === 'className' ||
+        keyName === 'badgeClass' ||
+        keyName === 'borderClass' ||
+        keyName === 'version' ||
+        keyName === 'tableVersion' ||
+        keyName === 'layout' ||
+        keyName === 'archetype'
+      ) {
+        return true;
+      }
+    }
+
+    child = curr;
+    curr = curr.parent;
+  }
+
+  return false;
+}
+
+function extractUiStringsFromSource(file: string, sourceText: string): ExtractedString[] {
+  const sf = ts.createSourceFile(
+    file,
+    sourceText,
+    ts.ScriptTarget.Latest,
+    true,
+    file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  );
+  const out: ExtractedString[] = [];
+
+  function visit(node: ts.Node): void {
+    if (ts.isJsxText(node)) {
+      const raw = node.getText(sf);
+      const trimmed = raw.replace(/\s+/g, ' ').trim();
+      if (trimmed) {
+        let followedByInterpolation = false;
+        let interpolationHint: string | undefined;
+        if (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent)) {
+          const children = node.parent.children;
+          const idx = children.indexOf(node);
+          const next = idx >= 0 ? children[idx + 1] : undefined;
+          if (next && ts.isJsxExpression(next) && next.expression) {
+            followedByInterpolation = true;
+            interpolationHint = next.expression.getText(sf);
+          }
+        }
+        out.push({
+          file,
+          line: getLine(sf, node.getStart(sf)),
+          text: trimmed,
+          followedByInterpolation,
+          interpolationHint,
+        });
+      }
+      return;
+    }
+
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      if (!isInsideIgnoredUiContext(node)) {
+        const text = node.text.trim();
+        if (text) {
+          out.push({
+            file,
+            line: getLine(sf, node.getStart(sf)),
+            text,
+            followedByInterpolation: false,
+          });
+        }
+      }
+      return;
+    }
+
+    if (ts.isTemplateExpression(node)) {
+      if (!isInsideIgnoredUiContext(node)) {
+        const headText = node.head.text;
+        const firstExprHint = node.templateSpans[0]?.expression.getText(sf);
+        if (headText.trim()) {
+          out.push({
+            file,
+            line: getLine(sf, node.head.getStart(sf)),
+            text: headText,
+            followedByInterpolation: node.templateSpans.length > 0,
+            interpolationHint: firstExprHint,
+          });
+        }
+        for (let i = 0; i < node.templateSpans.length; i++) {
+          const span = node.templateSpans[i];
+          visit(span.expression);
+          const litText = span.literal.text;
+          const nextSpan = node.templateSpans[i + 1];
+          if (litText.trim()) {
+            out.push({
+              file,
+              line: getLine(sf, span.literal.getStart(sf)),
+              text: litText,
+              followedByInterpolation: Boolean(nextSpan),
+              interpolationHint: nextSpan?.expression.getText(sf),
+            });
+          }
+        }
+      }
+      return;
+    }
+
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sf);
+  return out;
+}
+
+function isInsideLearnerLibValue(node: ts.Node): boolean {
+  let curr: ts.Node | undefined = node.parent;
+  let child: ts.Node = node;
+
+  while (curr) {
+    if (
+      ts.isImportDeclaration(curr) ||
+      ts.isThrowStatement(curr) ||
+      ts.isTypeNode(curr) ||
+      ts.isInterfaceDeclaration(curr) ||
+      ts.isTypeAliasDeclaration(curr)
+    ) {
+      return false;
+    }
+
+    if (ts.isPropertyAssignment(curr) && curr.initializer === child) {
+      const propName = ts.isIdentifier(curr.name)
+        ? curr.name.text
+        : ts.isStringLiteral(curr.name)
+          ? curr.name.text
+          : '';
+      if (LEARNER_VISIBLE_LIB_PROPERTY_NAMES.has(propName)) {
+        return true;
+      }
+      if (propName === 'code' || propName === 'event' || propName === 'archetype') {
+        return false;
+      }
+    }
+
+    if (ts.isBinaryExpression(curr) && curr.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      const lhs = curr.left.getText();
+      if (lhs.endsWith('.verdict') || lhs.endsWith('.summary') || lhs.endsWith('.label')) {
+        return true;
+      }
+    }
+
+    if (ts.isVariableDeclaration(curr) && ts.isIdentifier(curr.name)) {
+      const varName = curr.name.text;
+      if (
+        LEARNER_VISIBLE_LIB_CONST_PREFIXES.some((prefix) => varName.startsWith(prefix)) ||
+        varName === 'verdict' ||
+        varName === 'policyVerdict' ||
+        varName === 'summary' ||
+        varName === 'label' ||
+        varName === 'tsLabels' ||
+        varName === 'detailParts' ||
+        varName === 'failedChecks'
+      ) {
+        return true;
+      }
+    }
+
+    if (ts.isCallExpression(curr) && curr.expression !== child) {
+      const callee = curr.expression.getText();
+      if (callee === 'reject' || callee === 'failedChecks.push') {
+        return true;
+      }
+    }
+
+    child = curr;
+    curr = curr.parent;
+  }
+
+  return false;
+}
+
+function extractLearnerLibStringsFromSource(file: string, sourceText: string): ExtractedString[] {
+  const sf = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const out: ExtractedString[] = [];
+
+  function visit(node: ts.Node): void {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      if (isInsideLearnerLibValue(node)) {
+        const text = node.text.trim();
+        if (text) {
+          out.push({
+            file,
+            line: getLine(sf, node.getStart(sf)),
+            text,
+            followedByInterpolation: false,
+          });
+        }
+      }
+      return;
+    }
+
+    if (ts.isTemplateExpression(node)) {
+      if (isInsideLearnerLibValue(node)) {
+        const headText = node.head.text;
+        const firstExprHint = node.templateSpans[0]?.expression.getText(sf);
+        if (headText.trim()) {
+          out.push({
+            file,
+            line: getLine(sf, node.head.getStart(sf)),
+            text: headText,
+            followedByInterpolation: node.templateSpans.length > 0,
+            interpolationHint: firstExprHint,
+          });
+        }
+        for (let i = 0; i < node.templateSpans.length; i++) {
+          const span = node.templateSpans[i];
+          visit(span.expression);
+          const litText = span.literal.text;
+          const nextSpan = node.templateSpans[i + 1];
+          if (litText.trim()) {
+            out.push({
+              file,
+              line: getLine(sf, span.literal.getStart(sf)),
+              text: litText,
+              followedByInterpolation: Boolean(nextSpan),
+              interpolationHint: nextSpan?.expression.getText(sf),
+            });
+          }
+        }
+      }
+      return;
+    }
+
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sf);
+  return out;
+}
+
+function collectUiFiles(dirRel: string): string[] {
+  const absDir = path.join(REPO_ROOT, dirRel);
+  if (!fs.existsSync(absDir)) return [];
+  const results: string[] = [];
+
+  function walk(dir: string): void {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      const rel = path.relative(REPO_ROOT, full).replace(/\\/g, '/');
+      if (entry.isDirectory()) {
+        if (
+          rel === 'src/app/api' ||
+          rel === 'src/app/auth' ||
+          rel === 'src/app/callback' ||
+          rel === 'src/app/sign-out'
+        ) {
+          continue;
+        }
+        walk(full);
+      } else if (entry.isFile() && (rel.endsWith('.tsx') || rel.endsWith('.ts'))) {
+        if (rel === 'src/app/(auth)/actions.ts') continue;
+        if (rel.endsWith('/route.ts')) continue;
+        results.push(rel);
+      }
+    }
+  }
+
+  walk(absDir);
+  return results.sort();
+}
+
+function collectYamlFiles(dirRel: string): string[] {
+  const absDir = path.join(REPO_ROOT, dirRel);
+  if (!fs.existsSync(absDir)) return [];
+  const results: string[] = [];
+
+  function walk(dir: string): void {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      const rel = path.relative(REPO_ROOT, full).replace(/\\/g, '/');
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile() && rel.endsWith('.yaml')) {
+        results.push(rel);
+      }
+    }
+  }
+
+  walk(absDir);
+  return results.sort();
+}
+
+const ASSET_NON_LEARNER_KEYS = new Set([
+  'asset_id',
+  'widget_kind',
+  'covers_beat_id',
+  'task_statement_ids',
+  'citation_refs',
+  'description',
+  'tutor_notes',
+  'archetype',
+  'layout',
+  'surface_id',
+  'id',
+  'from',
+  'to',
+  'role',
+  'kind',
+  'next_stage_id',
+  'correct_option_ids',
+  'answer_key',
+  'format',
+  'file_path',
+  'stage_id',
+  'choice_id',
+  'check_kind',
+]);
+
+function extractLearnerStringsFromAssetYaml(file: string, rawYaml: string): ExtractedString[] {
+  const parsed = parseYaml(rawYaml) as unknown;
+  const out: ExtractedString[] = [];
+
+  function walk(value: unknown): void {
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed) {
+        out.push({ file, line: 1, text: trimmed, followedByInterpolation: false });
+      }
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item);
+      return;
+    }
+    if (value && typeof value === 'object') {
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+        if (ASSET_NON_LEARNER_KEYS.has(k)) continue;
+        walk(v);
+      }
+    }
+  }
+
+  walk(parsed);
+  return out;
+}
+
+function extractLearnerStringsFromLessonYaml(file: string, rawYaml: string): ExtractedString[] {
+  const parsed = parseYaml(rawYaml) as
+    | {
+        learner_title?: unknown;
+        teaching_beats?: Array<{
+          learner?: {
+            title?: unknown;
+            explain?: unknown;
+            try_it?: unknown;
+            opener?: unknown;
+            starters?: unknown[];
+          };
+        }>;
+      }
+    | null;
+  if (!parsed || typeof parsed !== 'object') return [];
+  const out: ExtractedString[] = [];
+  const pushStr = (val: unknown) => {
+    if (typeof val === 'string' && val.trim()) {
+      out.push({ file, line: 1, text: val.trim(), followedByInterpolation: false });
+    }
+  };
+  pushStr(parsed.learner_title);
+  for (const beat of parsed.teaching_beats ?? []) {
+    if (!beat?.learner) continue;
+    pushStr(beat.learner.title);
+    pushStr(beat.learner.explain);
+    pushStr(beat.learner.try_it);
+    pushStr(beat.learner.opener);
+    for (const s of beat.learner.starters ?? []) pushStr(s);
+  }
+  return out;
+}
+
+export function scanAllLearnerVisibleStrings(): {
+  filesScanned: number;
+  stringsScanned: number;
+  violations: BannedViolation[];
+} {
+  const uiFiles = [...collectUiFiles('src/components'), ...collectUiFiles('src/app')];
+  const assetFiles = collectYamlFiles('content/assets');
+  const lessonFiles = collectYamlFiles('content/lessons');
+  const violations: BannedViolation[] = [];
+  let stringsScanned = 0;
+
+  for (const rel of uiFiles) {
+    const src = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    const extracted = extractUiStringsFromSource(rel, src);
+    stringsScanned += extracted.length;
+    for (const item of extracted) {
+      for (const rule of checkLearnerStringForBannedTerms(item)) {
+        violations.push({ file: item.file, line: item.line, rule, text: item.text });
+      }
+    }
+  }
+
+  for (const rel of LEARNER_FACING_LIB_FILES) {
+    const abs = path.join(REPO_ROOT, rel);
+    if (!fs.existsSync(abs)) continue;
+    const src = fs.readFileSync(abs, 'utf8');
+    const extracted = extractLearnerLibStringsFromSource(rel, src);
+    stringsScanned += extracted.length;
+    for (const item of extracted) {
+      for (const rule of checkLearnerStringForBannedTerms(item)) {
+        violations.push({ file: item.file, line: item.line, rule, text: item.text });
+      }
+    }
+  }
+
+  for (const rel of assetFiles) {
+    const raw = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    const extracted = extractLearnerStringsFromAssetYaml(rel, raw);
+    stringsScanned += extracted.length;
+    for (const item of extracted) {
+      for (const rule of checkLearnerStringForBannedTerms(item)) {
+        violations.push({ file: item.file, line: item.line, rule, text: item.text });
+      }
+    }
+  }
+
+  for (const rel of lessonFiles) {
+    const raw = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    const extracted = extractLearnerStringsFromLessonYaml(rel, raw);
+    stringsScanned += extracted.length;
+    for (const item of extracted) {
+      for (const rule of checkLearnerStringForBannedTerms(item)) {
+        violations.push({ file: item.file, line: item.line, rule, text: item.text });
+      }
+    }
+  }
+
+  return {
+    filesScanned:
+      uiFiles.length + LEARNER_FACING_LIB_FILES.length + assetFiles.length + lessonFiles.length,
+    stringsScanned,
+    violations,
+  };
+}

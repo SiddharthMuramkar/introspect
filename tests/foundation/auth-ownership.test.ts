@@ -1,7 +1,10 @@
 import crypto from 'node:crypto';
+import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
-import { closeDbPools } from '@/lib/db/pool';
+import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { clearImmutableReleaseCachesForTests } from '@/lib/content/projections';
+import { closeDbPools, getDbPool } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { sanitizeReturnTo, verifySameOrigin } from '@/lib/auth/security';
 import {
@@ -27,10 +30,7 @@ import {
   GET as draftByIdGet,
   PATCH as draftByIdPatch,
 } from '@/app/api/lesson/drafts/[draftId]/route';
-import {
-  GET as sessionGet,
-  POST as sessionPost,
-} from '@/app/api/lesson/session/route';
+import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
@@ -77,6 +77,21 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
     process.env.APP_ORIGIN = APP_ORIGIN;
     process.env.WORKOS_CLIENT_ID = 'client_test_introspect_123';
     await runMigrations({ connectionString: db.connectionString });
+    const m1Dir = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
+    await publishRelease({
+      dir: m1Dir,
+      releaseId: 'rel-auth-own-v1',
+      namespace: 'ns-auth-own',
+      releaseProfile: 'fixture_slice',
+      databaseUrl: db.connectionString,
+    });
+    await activateRelease({
+      releaseId: 'rel-auth-own-v1',
+      namespace: 'ns-auth-own',
+      releaseProfile: 'fixture_slice',
+      databaseUrl: db.connectionString,
+    });
+    clearImmutableReleaseCachesForTests(await getDbPool());
   });
 
   afterEach(() => {
@@ -286,7 +301,7 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
     const alphaDraftId = savedDraft.draft.id;
 
     const sessResA = await sessionGet(
-      new Request(`${APP_ORIGIN}/api/lesson/session`, {
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
         headers: { Cookie: cookieHeader(tokenA1) },
       })
     );
@@ -485,8 +500,8 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
     expect(delRes.status).toBe(200);
   });
 
-  it('rejects set_effort on /api/lesson/session and locks /api/tutor to Base 1214 / max / auto even when caller sends override params', async () => {
-    setPineconeAdapter(createInMemoryPineconeAdapter([]));
+  it('locks /api/tutor to Base 1214 / none / auto on Lesson chat even when caller sends override params', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace: 'ns-auth-own' }));
 
     const capturedBodies: Array<Record<string, unknown>> = [];
     setLithosAdapter({
@@ -503,7 +518,7 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
             choices: [
               {
                 index: 0,
-                delta: { role: 'assistant', content: 'Locked Base max reply.' },
+                delta: { role: 'assistant', content: 'Locked Base policy reply.' },
                 finish_reason: null,
               },
             ],
@@ -533,23 +548,9 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
       sessionId: 'sess_locked_1',
     });
 
-    // set_effort must be rejected with 400
-    const setEffortRes = await sessionPost(
-      new Request(`${APP_ORIGIN}/api/lesson/session`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: APP_ORIGIN,
-          Cookie: cookieHeader(token),
-        },
-        body: JSON.stringify({ action: 'set_effort', reasoningEffort: 'none' }),
-      })
-    );
-    expect(setEffortRes.status).toBe(400);
-
-    // Initialize session
+    // Initialize production Lesson session
     const initRes = await sessionGet(
-      new Request(`${APP_ORIGIN}/api/lesson/session`, {
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
         headers: { Cookie: cookieHeader(token) },
       })
     );
@@ -567,7 +568,8 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
         },
         body: JSON.stringify({
           sessionId,
-          reasoningEffort: 'none',
+          reasoningEffort: 'max',
+          reasoning_effort: 'max',
           modelVariant: 'fast',
           messages: [
             {
@@ -581,11 +583,11 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
     );
     expect(tutorRes.status).toBe(200);
     const streamText = await tutorRes.text();
-    expect(streamText).toContain('Locked Base max reply.');
+    expect(streamText).toContain('Locked Base policy reply.');
 
     expect(capturedBodies).toHaveLength(1);
     expect(capturedBodies[0].model).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
-    expect(capturedBodies[0].reasoning_effort).toBe('max');
+    expect(capturedBodies[0].reasoning_effort).toBe('none');
     expect(capturedBodies[0].tool_choice).toBe('auto');
     expect(capturedBodies[0].stream_options).toEqual({ include_usage: true });
     expect(capturedBodies[0].reasoningEffort).toBeUndefined();

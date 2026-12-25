@@ -31,7 +31,7 @@ describe('Draft PR Deterministic QA Validator (validateContentRelease)', () => {
       expect(report.summary.mockExams).toBe(4);
       expect(report.summary.scenarios).toBe(16);
       expect(report.summary.mockExamItems).toBe(240);
-      expect(report.summary.widgetDryRunsExecuted).toBe(5);
+      expect(report.summary.widgetDryRunsExecuted).toBe(152);
 
       const md = formatDraftPrQaMarkdown(report);
       expect(md).toContain('**Status:** PASS');

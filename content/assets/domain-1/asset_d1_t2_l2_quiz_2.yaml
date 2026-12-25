@@ -1,0 +1,49 @@
+asset_id: asset_d1_t2_l2_quiz_2
+lesson_id: topic-1-2-lesson-2
+widget_kind: concept_check
+title: "Quiz 2: Enabling Subagent Dispatch on the Coordinator"
+check_id: chk_d1_t2_l2_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_agent_definition_contract
+task_statement_ids:
+  - "1.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccar-f-v1.2"
+    scope_constraint: standard
+tutor_notes: >
+  Verify the learner knows the coordinator must enable the Task (subagent) tool in allowedTools
+  to invoke AgentDefinition subagents, while leaf workers omit it.
+prompt_markdown: >-
+  You declared two specialist `AgentDefinition` entries in `agents`, with clear descriptions and prompts, yet the coordinator never launches either subagent. What wiring step is most likely missing?
+options:
+  - option_id: opt_r3g7k4m9
+    label: "Adding `Task` to every leaf subagent's own `tools` array so they self-launch"
+  - option_id: opt_t6h2n8v3
+    label: "Including the subagent-spawning tool (`Task` / `Agent`) in the coordinator's `allowedTools`"
+  - option_id: opt_v9j4p3w7
+    label: "Setting `inheritParentConversation: true` inside each `AgentDefinition` block"
+  - option_id: opt_w5k8q6x2
+    label: "Giving both specialists the exact same `description` so the coordinator picks either one"
+server_only:
+  correct_option_ids:
+    - opt_t6h2n8v3
+  per_option_rationales:
+    opt_r3g7k4m9: "Leaf subagents should omit `Task` to prevent unwanted recursive spawning; the coordinator is the one that dispatches them."
+    opt_t6h2n8v3: "Declaring `agents` alone isn't enough—the coordinator must have the subagent-spawning tool (`Task` / `Agent`) enabled in `allowedTools` to invoke them."
+    opt_v9j4p3w7: "No `inheritParentConversation` option exists on `AgentDefinition`."
+    opt_w5k8q6x2: "Identical or overlapping descriptions confuse routing instead of fixing dispatch."
+  explanation_summary: >
+    Registering `AgentDefinition` entries requires enabling the subagent-spawning tool (`Task` /
+    `Agent`) in the coordinator's `allowedTools`, while keeping distinct descriptions and omitting
+    spawning tools from leaf subagents.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "exam-guide/ccar-f-v1.2"
+      scope_constraint: standard

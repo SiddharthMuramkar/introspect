@@ -33,4 +33,4 @@ initial_state:
   budgetTokens: 32768
   prefixCacheHit: true
   exactNumbersPreserved: true
-  neonHistoryIntact: true
+  savedHistoryIntact: true

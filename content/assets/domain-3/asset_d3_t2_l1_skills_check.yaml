@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l1_skills_check
 lesson_id: topic-3-2-lesson-1
 widget_kind: concept_check
-title: "Concept Check: Forked Skills & Least-Privilege Scoping"
+title: "Quick check: Forked Skills & Least-Privilege Scoping"
 check_id: chk_d3_t2_l1_skills_fork
 check_kind: single_choice
 task_statement_ids:

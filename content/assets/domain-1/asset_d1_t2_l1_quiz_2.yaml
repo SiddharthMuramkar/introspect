@@ -1,0 +1,48 @@
+asset_id: asset_d1_t2_l1_quiz_2
+lesson_id: topic-1-2-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Scoping Tools to a Subagent's Role"
+check_id: chk_d1_t2_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_scoped_toolsets
+task_statement_ids:
+  - "1.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce least-privilege tool scoping: giving only role-needed tools prevents accidental
+  write/deploy actions and reduces tool-selection confusion.
+prompt_markdown: >-
+  A policy-checker subagent only reads refund rules before a payout, yet its tool list also includes `delete_account` and `issue_payout`. Why should you remove those two tools?
+options:
+  - option_id: opt_b5m8q3k9
+    label: "Removing unused write tools prevents accidental harmful actions and reduces tool-selection confusion"
+  - option_id: opt_c7p4w2n6
+    label: "Subagents are only allowed to list exactly one tool in their configuration"
+  - option_id: opt_d2r9x6v4
+    label: "Removing write tools lets the policy checker call other specialists directly"
+  - option_id: opt_f8t5z3h2
+    label: "Write tools only run when a subagent has access to raw server logs too"
+server_only:
+  correct_option_ids:
+    - opt_b5m8q3k9
+  per_option_rationales:
+    opt_b5m8q3k9: "Giving a subagent only the read-only tools its job needs eliminates accidental mutations and keeps its tool list short and clear."
+    opt_c7p4w2n6: "Subagents can hold several read-only tools (such as Read, Grep, and Glob) when their role requires them."
+    opt_d2r9x6v4: "Tool scoping limits what a worker can do; it does not enable peer-to-peer calling between subagents."
+    opt_f8t5z3h2: "Write tools have no dependency on server logs; they simply do not belong on a read-only checker."
+  explanation_summary: >
+    Give every subagent only the minimal tools needed for its job so read-only workers cannot
+    trigger destructive actions and don't get confused by extra tool choices.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/sub-agents"
+      scope_constraint: standard

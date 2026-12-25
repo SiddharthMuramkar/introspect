@@ -1,0 +1,53 @@
+asset_id: asset_d2_t1_l2_quiz_1
+lesson_id: topic-2-1-lesson-2
+widget_kind: concept_check
+title: "Quiz 1: Guaranteeing One of Several Routing Tools"
+check_id: chk_d2_t1_l2_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_tool_choice_modes
+task_statement_ids:
+  - "2.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that tool_choice: { type: "any" } guarantees Claude calls one of the provided tools
+  while letting Claude pick which one fits (on models that support forced tool use, without
+  manual extended thinking).
+prompt_markdown: >-
+  A triage agent (on a model that supports forced tool use, without manual extended thinking)
+  has three routing tools: `route_refund`, `route_shipping`, and `route_tech_support`. On
+  every ticket, Claude must call whichever one fits and must never reply in plain text. Which
+  `tool_choice` setting should you pass?
+options:
+  - option_id: opt_s4rknvw3
+    label: "`tool_choice: { type: \"auto\" }`"
+  - option_id: opt_wwbqb4xc
+    label: "`tool_choice: { type: \"tool\", name: \"route_refund\" }`"
+  - option_id: opt_bk5b3kg2
+    label: "`tool_choice: { type: \"none\" }`"
+  - option_id: opt_64wmzf54
+    label: "`tool_choice: { type: \"any\" }`"
+server_only:
+  correct_option_ids:
+    - opt_64wmzf54
+  per_option_rationales:
+    opt_s4rknvw3: "`auto` lets Claude answer in plain text instead of calling a routing tool."
+    opt_wwbqb4xc: "`type: \"tool\"` forces `route_refund` on every ticket, even shipping or tech-support tickets."
+    opt_bk5b3kg2: "`none` prevents Claude from calling any tool and forces a plain-text reply."
+    opt_64wmzf54: "`any` requires Claude to call at least one provided tool while still letting it choose the matching route."
+  explanation_summary: >
+    On models that support forced tool use (without manual extended thinking), use
+    `tool_choice: { type: "any" }` when Claude must invoke one of several available tools
+    instead of answering in plain text.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard

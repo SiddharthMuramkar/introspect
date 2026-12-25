@@ -8,7 +8,7 @@ import { getDbPool } from '@/lib/db/pool';
 import { getMockExamBriefingForLearner } from '@/lib/mocks/service';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Mock Exam' };
+export const metadata: Metadata = { title: 'Mock exam' };
 
 export default async function MockExamBriefingPage(props: {
   params: Promise<{ formId: string }>;

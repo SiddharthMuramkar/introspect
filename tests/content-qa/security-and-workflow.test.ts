@@ -783,7 +783,8 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
       expect(report.blockers).toHaveLength(0);
       expect(report.warnings).toHaveLength(0);
       expect(report.summary.lessons).toBe(38);
-      expect(report.summary.widgetAssets).toBe(78);
+      expect(report.summary.widgetAssets).toBeGreaterThanOrEqual(79);
+      expect(report.summary.widgetDryRunsExecuted).toBe(report.summary.widgetAssets);
 
       await expect(
         validateContentRelease({

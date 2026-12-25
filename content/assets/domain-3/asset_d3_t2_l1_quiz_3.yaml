@@ -1,0 +1,44 @@
+asset_id: asset_d3_t2_l1_quiz_3
+lesson_id: topic-3-2-lesson-1
+widget_kind: concept_check
+title: "Quiz 3: Preventing Automatic Skill Runs"
+check_id: chk_d3_t2_l1_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_allowed_tools_and_invocation
+task_statement_ids:
+  - "3.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+tutor_notes: >
+  Distinguishes disable-model-invocation: true (user-only manual invocation) from user-invocable:
+  false (model-only background knowledge).
+prompt_markdown: >-
+  You author a `/deploy-prod` skill that tags and pushes production releases. Claude tried to run
+  it when a teammate merely asked how deploys work. Which frontmatter line stops Claude from
+  starting `/deploy-prod` on its own while still letting engineers run `/deploy-prod` manually?
+options:
+  - option_id: opt_t6n3w8k2
+    label: "`user-invocable: false`"
+  - option_id: opt_r9m5x2p7
+    label: "`disable-model-invocation: true`"
+  - option_id: opt_c4h8v6j3
+    label: "`context: fork`"
+  - option_id: opt_q7b2f5d9
+    label: "`disallowed-tools: Read`"
+server_only:
+  correct_option_ids:
+    - opt_r9m5x2p7
+  per_option_rationales:
+    opt_t6n3w8k2: "`user-invocable: false` does the exact opposite: it blocks you from typing `/deploy-prod` while still letting Claude invoke it."
+    opt_r9m5x2p7: "`disable-model-invocation: true` prevents Claude from starting the skill automatically, so it runs only when you explicitly type `/deploy-prod`."
+    opt_c4h8v6j3: "`context: fork` isolates execution in a subagent, but Claude can still auto-trigger the skill unless you disable model invocation."
+    opt_q7b2f5d9: "`disallowed-tools: Read` blocks reading files inside the skill rather than controlling who can invoke it."
+  explanation_summary: >
+    Set `disable-model-invocation: true` on skills with real-world side effects like deployments so
+    Claude never starts them on its own and only explicit `/skill-name` runs trigger them.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard

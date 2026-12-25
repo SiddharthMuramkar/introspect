@@ -1,6 +1,7 @@
 lesson_id: topic-1-1-lesson-1
 topic_id: topic-1-1
 title: "Topic 1.1 · Lesson 1: Agentic Loop Lifecycle & Stop Reasons"
+learner_title: "How an agent knows when to stop"
 slug: topic-1-1-lesson-1-agentic-loop-stop-reasons
 display_order: 1
 is_lab: false
@@ -39,6 +40,12 @@ out_of_scope_guardrails:
 widget_asset_ids:
   - asset_d1_t1_l1_loop_arch
   - asset_d1_t1_l1_stop_reason_check
+  - asset_d1_t1_l1_limit_check
+
+quiz_asset_ids:
+  - asset_d1_t1_l1_quiz_1
+  - asset_d1_t1_l1_quiz_2
+  - asset_d1_t1_l1_quiz_3
 
 teaching_beats:
   - beat_id: beat_1_loop_structure
@@ -52,6 +59,20 @@ teaching_beats:
     check_goal: "Learner maps each stage of the request -> stop_reason -> tool_result cycle."
     asset_ids:
       - asset_d1_t1_l1_loop_arch
+    learner:
+      title: "An agent is a loop"
+      explain: |
+        Claude can't run your code. It can only ask. When it needs something, it replies with a request, such as "run `lookup_order` for order 812". Your program runs the tool and sends back the result. Claude reads it, then either asks for another tool or gives the final answer.
+
+        That round trip, repeated until the job is done, is called an **agentic loop**. The program that runs it is called the **harness**.
+
+        You don't script the steps in advance. Claude picks the next one from what the last result said. If the order was already refunded, it skips the refund.
+      try_it: "Start at User Request and follow the arrows. Which box sends you back to the start of the loop?"
+      opener: "Follow the arrows on the left and tell me which box sends you back round the loop. If a word is new, ask me."
+      starters:
+        - "What does the harness do?"
+        - "Show me a real example"
+        - "Why not script the steps?"
 
   - beat_id: beat_2_stop_reason_branching
     title: "Branching Strictly on stop_reason"
@@ -64,8 +85,23 @@ teaching_beats:
       - "Silently displaying truncated output when stop_reason equals 'max_tokens'"
     check_goal: "Learner distinguishes tool_use, end_turn, and max_tokens handling in loop control."
     asset_ids:
-      - asset_d1_t1_l1_loop_arch
       - asset_d1_t1_l1_stop_reason_check
+    learner:
+      title: "One field says what to do next"
+      explain: |
+        Every reply from Claude carries a field called `stop_reason`. It tells you why Claude stopped writing. Three values matter here:
+
+        - `tool_use`: Claude wants a tool. Run it, send the result, go round again.
+        - `end_turn`: Claude is finished. Use the answer.
+        - `max_tokens`: Claude ran out of space mid-reply. Treat it as cut off, not finished.
+
+        The common mistake is to read the words instead, for example stopping when the text contains "DONE". Claude might write "DONE" while describing its plan, and your loop would quit early. Check the field, never the wording.
+      try_it: "Read the code in the question below. Find the line that decides when to stop."
+      opener: "The code on the left has a bug that makes the agent quit early. Look for the line that decides when to stop. What is it checking?"
+      starters:
+        - "What is max_tokens for?"
+        - "Why is checking for DONE risky?"
+        - "Show me the correct loop"
 
   - beat_id: beat_3_tool_result_feedback
     title: "Preserving Assistant Blocks & Matching tool_use_id"
@@ -78,6 +114,20 @@ teaching_beats:
     check_goal: "Learner verifies why every tool_use block needs a corresponding tool_result in the next turn."
     asset_ids:
       - asset_d1_t1_l1_loop_arch
+    learner:
+      title: "Match every answer to its request"
+      explain: |
+        Each tool request has an ID. Put the same ID on the result you send back, as `tool_use_id`, so Claude knows which request it answers.
+
+        Claude can ask for several tools in one reply, such as looking up an order and checking the refund policy. Send one result for each, all in your next message. If a tool fails, still send a result and mark it with `is_error: true`. If you leave one out, the API rejects the request.
+
+        Keep Claude's own message in the history exactly as it came, then add the results after it.
+      try_it: "Find the arrow labelled Append tool_result. What has to travel along it?"
+      opener: "Say Claude asks for two tools at once and one of them fails. How many results do you send back?"
+      starters:
+        - "What if a tool fails?"
+        - "Can tools run at the same time?"
+        - "Why keep Claude's message?"
 
   - beat_id: beat_4_termination_antipatterns
     title: "Safety Circuit Breakers vs. Primary Termination"
@@ -86,6 +136,20 @@ teaching_beats:
       relying on stop_reason === 'end_turn' as the primary completion signal.
     exam_traps:
       - "Hardcoding a 3-turn ceiling as the primary loop exit condition, cutting off multi-step reasoning"
-    check_goal: "Learner identifies both bugs in the spot-the-bug loop controller."
+    check_goal: "Learner identifies why a low iteration cap silently cuts off multi-step work."
     asset_ids:
-      - asset_d1_t1_l1_stop_reason_check
+      - asset_d1_t1_l1_limit_check
+    learner:
+      title: "A safety limit is not the finish line"
+      explain: |
+        A loop that never ends burns money, so put a limit on it, such as 25 rounds. If you hit the limit, stop and report a problem. It works like a smoke alarm: it's only for when something has gone wrong.
+
+        The mistake is setting the limit to 3 and treating it as the normal way to finish. A job that needs eight lookups gets cut off after three, and the customer gets half an answer.
+
+        Normal endings come from `end_turn`. The limit only catches runaway loops.
+      try_it: "Read the question below and pick what the customer sees."
+      opener: "A loop that stops after 3 rounds works fine in a demo. When would it fail for a real customer?"
+      starters:
+        - "What limit should I pick?"
+        - "What should happen at the limit?"
+        - "Give me a harder example"

@@ -1,7 +1,7 @@
 asset_id: asset_d2_t2_l1_concept_check
 lesson_id: topic-2-2-lesson-1
 widget_kind: concept_check
-title: "Concept Check: Empty Query Results vs Transient MCP Errors"
+title: "Quick check: Empty Query Results vs Transient MCP Errors"
 check_id: chk_d2_t2_l1_mcp_iserror
 check_kind: single_choice
 task_statement_ids:

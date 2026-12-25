@@ -68,8 +68,11 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
 
     const primaryButtons = page.locator('.btn-primary');
     await expect(primaryButtons).toHaveCount(1);
-    await expect(primaryButtons.first()).toHaveAttribute('href', '/sign-up');
-    await expect(primaryButtons.first()).toHaveText('Get started');
+    await expect(primaryButtons.first()).toHaveAttribute('href', '/lessons/topic-1-1-lesson-1');
+    await expect(primaryButtons.first()).toHaveText('Try the first lesson');
+    await expect(
+      page.locator('.action-row').getByRole('link', { name: 'Create a free account' })
+    ).toHaveAttribute('href', '/sign-up');
     await expect(
       page.locator('header').getByRole('link', { name: 'Sign in' })
     ).toHaveAttribute('href', '/sign-in');
@@ -114,6 +117,19 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     expect(focusInfo?.tag).toBe('A');
     expect(focusInfo?.outlineStyle).not.toBe('none');
     expect(focusInfo?.outlineWidth ?? 0).toBeGreaterThanOrEqual(2);
+
+    // Interactive landing page preview question grades both wrong and right choices with explanations
+    await page.getByTestId('landing-preview-option-A').click();
+    const feedback = page.getByTestId('landing-preview-feedback');
+    await expect(feedback).toBeVisible();
+    await expect(feedback).toHaveAttribute('data-correct', 'false');
+    await expect(feedback).toContainText('Not quite.');
+    await expect(feedback).toContainText('max_tokens');
+
+    await page.getByTestId('landing-preview-option-B').click();
+    await expect(feedback).toHaveAttribute('data-correct', 'true');
+    await expect(feedback).toContainText('Right.');
+    await expect(feedback).toContainText('stop_reason');
   });
 
   test('signed-in chrome renders slim h-14 TopNav with zero sidebars/bottom-bars, zero model toggles, and sign-out invalidates session & purges browser drafts', async ({
@@ -167,12 +183,12 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
       'href',
       '/course'
     );
-    await expect(primaryNav.getByRole('link', { name: 'Mock Exams' })).toHaveAttribute(
+    await expect(primaryNav.getByRole('link', { name: 'Mock exams' })).toHaveAttribute(
       'href',
       '/mocks'
     );
     const isPhone = (page.viewportSize()?.width ?? 0) < 640;
-    await expect(primaryNav.getByRole('link', { name: 'Course overview' })).toHaveCount(
+    await expect(primaryNav.getByRole('link', { name: 'About the exam' })).toHaveCount(
       isPhone ? 0 : 1
     );
 
@@ -216,7 +232,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     await page.keyboard.press('Enter');
     await expect(accountMenu).toBeVisible();
     await expect(accountMenu).toContainText('e2e-learner@example.com');
-    const menuOverview = accountMenu.getByRole('link', { name: 'Course overview' });
+    const menuOverview = accountMenu.getByRole('link', { name: 'About the exam' });
     if (isPhone) {
       await expect(menuOverview).toHaveAttribute('href', '/course/overview');
     } else {
@@ -236,7 +252,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     ]);
 
     // Signed-out landing page is shown again
-    await expect(page.getByRole('link', { name: 'Get started' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Try the first lesson' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Account' })).toHaveCount(0);
 
     // Local browser drafts in both localStorage and sessionStorage MUST be purged

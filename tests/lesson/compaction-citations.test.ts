@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildCompactedPromptContext,
   buildDebriefImmutableSystemPrompt,
   buildLessonImmutableSystemPrompt,
 } from '@/lib/ai/compaction';
-import type { CitationRecord } from '@/lib/contracts';
+import { parseTeachingBeats } from '@/lib/lesson/session-service';
+import type { CitationRecord, LessonProgressDTO, TeachingBeatDTO } from '@/lib/contracts';
 
 const source: CitationRecord = {
   index: 1,
@@ -84,5 +86,148 @@ describe('grounded Tutor final replies', () => {
     expect(system).toContain('In the final learner-visible reply, place verified [n] handles beside the claims they support');
     expect(system).toContain('Include handles in the reply even when a tool result or widget already contains citations.');
     expect(system).toContain('If no relevant verified evidence is available, explain that limitation.');
+  });
+
+  it('instructs the Lesson Tutor to answer first, use plain words, stay within 120 words, and refer to the step on screen', () => {
+    const lessonPrompt = prompts[0][1]();
+    expect(lessonPrompt).toMatch(/answer[^\n]*first/i);
+    expect(lessonPrompt).toMatch(/plain words/i);
+    expect(lessonPrompt).toMatch(/120 words/i);
+    expect(lessonPrompt).toMatch(/unless the learner asks for more/i);
+    expect(lessonPrompt).toMatch(/at most one question/i);
+  });
+
+  it('includes the current step learner text (when present) and full open widget state in the dynamic tail without changing the immutable prefix', () => {
+    const beats: TeachingBeatDTO[] = parseTeachingBeats({
+      teaching_beats: [
+        {
+          beat_id: 'beat_1',
+          title: 'Stop reason basics',
+          target_concept: 'Read stop_reason before looping',
+          exam_traps: ['Checking text instead of stop_reason'],
+          check_goal: 'Explain why end_turn exits the loop',
+          asset_ids: ['asset_sim_1'],
+          learner: {
+            title: 'One field says what to do next',
+            explain: 'Every reply from Claude includes a field called stop_reason that tells your loop whether to run a tool or stop.',
+            try_it: 'Find the line that decides when to stop.',
+            opener: 'Look at the loop on the left. Which line makes it quit early?',
+            starters: ['What is max_tokens for?'],
+          },
+        },
+        {
+          beat_id: 'beat_2',
+          title: 'Legacy beat without learner block',
+          target_concept: 'Handle tool_use blocks',
+          exam_traps: [],
+          check_goal: 'Return tool_result',
+          asset_ids: [],
+        },
+      ],
+    });
+
+    expect(beats[0].learner).toEqual({
+      title: 'One field says what to do next',
+      explain:
+        'Every reply from Claude includes a field called stop_reason that tells your loop whether to run a tool or stop.',
+      tryIt: 'Find the line that decides when to stop.',
+      opener: 'Look at the loop on the left. Which line makes it quit early?',
+      starters: ['What is max_tokens for?'],
+    });
+    expect(beats[1].learner).toBeUndefined();
+
+    const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
+      ...common,
+      lesson: {
+        contentReleaseId: 'fixture',
+        lessonId: 'test-lesson',
+        topicId: 'test-topic',
+        title: 'How an agent knows when to stop',
+        slug: 'test-lesson',
+        displayOrder: 0,
+        isLab: false,
+        contentSha256: 'fixture',
+        blueprint: {},
+        sourceRefs: [],
+        widgetAssets: [],
+      },
+      beats,
+    });
+
+    const baseProgress: LessonProgressDTO = {
+      learnerId: 'learner_1',
+      lessonId: 'test-lesson',
+      status: 'in_progress',
+      currentBeatIndex: 0,
+      totalBeats: 2,
+      completedBeats: [],
+      completedAt: null,
+      updatedAt: '2026-12-25T00:00:00.000Z',
+    };
+
+    const longWidgetNotes = 'Learner edited line 14 to check stop_reason === "end_turn". '.repeat(10);
+    const step1Compacted = buildCompactedPromptContext({
+      immutableSystemPrompt,
+      committedMessages: [],
+      pendingUserMessage: {
+        id: 'u1',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Why did my loop stop early?' }],
+      },
+      existingSummary: null,
+      beats,
+      progress: baseProgress,
+      dynamicCitations: [],
+      surfaceProjections: [
+        {
+          surfaceId: 'stage_stop_reason',
+          widgetKind: 'config_inspector',
+          placement: 'stage',
+          revision: 3,
+          summary: {
+            activeTabId: 'loop',
+            padding: 'x'.repeat(380),
+            learnerNotes: longWidgetNotes,
+          },
+        },
+      ],
+    });
+
+    const step1UserText = step1Compacted.promptMessages
+      .at(-1)!
+      .parts.filter((p): p is Extract<typeof p, { type: 'text' }> => p.type === 'text')
+      .map((p) => p.text)
+      .join('');
+
+    expect(step1Compacted.immutableSystemPrompt).not.toContain('current_step_learner_text');
+    expect(step1UserText).toContain('current_step_learner_text:');
+    expect(step1UserText).toContain('One field says what to do next');
+    expect(step1UserText).toContain('Every reply from Claude includes a field called stop_reason');
+    expect(step1UserText).toContain('Find the line that decides when to stop.');
+    expect(step1UserText).toContain('Look at the loop on the left. Which line makes it quit early?');
+    // Open widget state beyond 400 chars is still preserved for the Tutor
+    expect(step1UserText).toContain('Learner edited line 14 to check stop_reason');
+
+    // Step 2 has no learner block -> omits current_step_learner_text cleanly
+    const step2Compacted = buildCompactedPromptContext({
+      immutableSystemPrompt,
+      committedMessages: [],
+      pendingUserMessage: {
+        id: 'u2',
+        role: 'user',
+        parts: [{ type: 'text', text: 'What happens next?' }],
+      },
+      existingSummary: null,
+      beats,
+      progress: { ...baseProgress, currentBeatIndex: 1 },
+      dynamicCitations: [],
+      surfaceProjections: [],
+    });
+    const step2UserText = step2Compacted.promptMessages
+      .at(-1)!
+      .parts.filter((p): p is Extract<typeof p, { type: 'text' }> => p.type === 'text')
+      .map((p) => p.text)
+      .join('');
+    expect(step2UserText).not.toContain('current_step_learner_text:');
   });
 });

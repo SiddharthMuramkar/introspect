@@ -222,7 +222,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           <li aria-hidden="true">/</li>
           <li>
             <Link href="/mocks" className="hover:text-ink hover:underline underline-offset-4">
-              Mock Exams
+              Mock exams
             </Link>
           </li>
           <li aria-hidden="true">/</li>
@@ -239,9 +239,9 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
       >
         <div className="flex flex-wrap items-center gap-2.5 text-note tabular-nums">
           <span className="text-accent">
-            Timed Mock Exam · {initialBriefing.questionCount} questions ·{' '}
+            Timed mock exam · {initialBriefing.questionCount} questions ·{' '}
             {initialBriefing.scenarioCount}{' '}
-            {initialBriefing.scenarioCount === 1 ? 'Scenario' : 'Scenarios'} ·{' '}
+            {initialBriefing.scenarioCount === 1 ? 'scenario' : 'scenarios'} ·{' '}
             {initialBriefing.timeLimitMinutes} min
           </span>
           {isPracticeRetake ? (
@@ -283,7 +283,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             <dt className="text-note text-ink-faint">Format</dt>
             <dd className="mt-1 text-body font-medium text-ink tabular-nums">
               {initialBriefing.questionCount} questions · {initialBriefing.scenarioCount}{' '}
-              {initialBriefing.scenarioCount === 1 ? 'Scenario' : 'Scenarios'}
+              {initialBriefing.scenarioCount === 1 ? 'scenario' : 'scenarios'}
             </dd>
           </div>
           <div>
@@ -298,10 +298,10 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             <dd className="mt-1 text-body font-medium text-ink">
               {isPracticeRetake ? 'Practice retake' : 'First attempt'}
             </dd>
-            <p className="mt-0.5 text-note text-ink-faint">Separate from Mastery</p>
+            <p className="mt-0.5 text-note text-ink-faint">Separate from topic tests</p>
           </div>
           <div className="sm:col-span-3 border-t border-line pt-4">
-            <dt className="sr-only">Unassisted timing policy</dt>
+            <dt className="sr-only">Exam rules</dt>
             <dd className="text-ui text-ink-muted">
               {initialBriefing.unassistedPolicySummary}
             </dd>
@@ -319,21 +319,21 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
               This sitting is labeled <span className="text-accent">Practice</span>
             </h2>
             <p className="mt-1.5 text-ui text-ink-muted">
-              Your preserved first-attempt score is{' '}
+              Your saved first-attempt score is{' '}
               <span className="font-semibold text-ink tabular-nums">
                 {formatAccuracyPct(initialBriefing.firstAttemptScore.overallAccuracyPct)} (
                 {initialBriefing.firstAttemptScore.overallCorrect}/
                 {initialBriefing.firstAttemptScore.overallTotal})
               </span>
-              . Starting a Practice retake will not overwrite your first-attempt score, alter
-              Topic Test Mastery, or raise/clear Task Statement review suggestions.
+              . Starting a practice retake will not overwrite your first-attempt score, change your
+              topic test progress, or alter your review suggestions.
             </p>
             <div className="mt-3">
               <Link
                 href={initialBriefing.firstAttemptScore.resultsUrl}
                 className="btn-quiet"
               >
-                Inspect first-attempt Results
+                View first-attempt results
               </Link>
             </div>
           </section>
@@ -345,8 +345,8 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             data-testid="mock-cold-baseline-note"
             className="mt-6 text-ui text-ink-muted"
           >
-            Mock Exam 1 is available anytime as an optional cold baseline. Your score is recorded
-            separately and will never pull down Topic or Exam Domain Mastery.
+            Mock Exam 1 is available anytime as an optional baseline. Your score is tracked
+            separately and will never lower your topic test progress.
           </p>
         )}
 
@@ -412,8 +412,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
               >
                 <p className="text-ui text-ink-muted">
                   Abandoning ends that attempt now and discards it. You get no answer key or
-                  explanations, it stays out of your history, and it does not count toward
-                  Mastery.
+                  explanations, it stays out of your history, and it does not affect your progress.
                 </p>
                 <div className="action-row mt-4">
                   <button
@@ -451,8 +450,9 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
               A Tutor reply is currently in progress
             </h2>
             <p className="mt-2 text-ui text-ink-muted">
-              Unassisted Mock Exams cannot overlap with a streaming Tutor reply. Stop the reply now
-              or wait until it finishes — your 120-minute timer will never start automatically.
+              You take mock exams without the Tutor, so a Tutor reply can’t run at the same time.
+              Stop the reply now or wait until it finishes — your 120-minute timer will never start
+              automatically.
             </p>
 
             {waitingForTutor ? (
@@ -532,7 +532,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 {startBusy ? 'Starting…' : 'Start now'}
               </button>
               <Link href="/mocks" className="btn-quiet">
-                Back to Mock Exams
+                Back to mock exams
               </Link>
             </div>
           </section>
@@ -552,9 +552,8 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 Readiness note before starting {initialBriefing.title}
               </h2>
               <p className="mt-2 text-ui text-ink-muted">
-                You have unmastered Exam Domains or open Task Statement review suggestions. Save
-                fresh Mock Exams for when you are ready, or start anyway if you prefer to
-                test now.
+                You still have exam areas below 80% or open review suggestions. Save fresh mock
+                exams for when you are ready, or start anyway if you prefer to test now.
               </p>
 
               <ul
@@ -590,10 +589,10 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                   data-testid="mock-start-anyway-button"
                   className="btn-primary btn-lg"
                 >
-                  {startBusy ? 'Starting Mock Exam…' : 'Start anyway'}
+                  {startBusy ? 'Starting mock exam…' : 'Start anyway'}
                 </button>
                 <Link href="/mocks" className="btn-quiet">
-                  Back to Mock Exams
+                  Back to mock exams
                 </Link>
               </div>
             </section>
@@ -613,13 +612,13 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 className="btn-primary btn-lg"
               >
                 {startBusy
-                  ? 'Starting Mock Exam…'
+                  ? 'Starting mock exam…'
                   : isPracticeRetake
                     ? `Start Practice retake`
                     : `Start ${initialBriefing.title}`}
               </button>
               <Link href="/mocks" className="btn-quiet">
-                Back to Mock Exams
+                Back to mock exams
               </Link>
             </div>
           )}

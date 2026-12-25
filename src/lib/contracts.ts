@@ -1,9 +1,5 @@
 import type { UIMessage } from 'ai';
 
-export const LESSON_ID = 'topic-1-3-lesson-3' as const;
-export const LESSON_TITLE =
-  'Topic 1.3 · Lesson 3: [Ex 1 A2UI Lab] Multi-Tool Support Agent w/ Hooks & Escalation' as const;
-
 export type LessonPhase =
   | 'intro'
   | 'simulation'
@@ -152,6 +148,34 @@ export type TurnStatus =
 
 export type LessonProgressStatus = 'not_started' | 'in_progress' | 'completed';
 
+export type LessonViewMode = 'step' | 'quiz' | 'complete';
+
+export interface LessonQuizQuestionMetaDTO {
+  questionIndex: number;
+  assetId: string;
+  surfaceId: string;
+  coversBeatId: string;
+  coversBeatIndex: number;
+  coversStepTitle: string;
+}
+
+export interface LessonNextStepDTO {
+  kind: 'next_lesson' | 'topic_test' | 'course_home';
+  href: string;
+  label: string;
+  title: string;
+  lessonId?: string;
+  formId?: string;
+}
+
+export interface TeachingBeatLearnerTextDTO {
+  title: string;
+  explain: string;
+  tryIt: string;
+  opener: string;
+  starters: string[];
+}
+
 export interface TeachingBeatDTO {
   beatIndex: number;
   beatId: string;
@@ -160,22 +184,7 @@ export interface TeachingBeatDTO {
   examTraps: string[];
   checkGoal: string;
   assetIds: string[];
-}
-
-export interface SkippedBeatRecord {
-  beatIndex: number;
-  beatId: string;
-  title: string;
-  reason?: string;
-  skippedAt: string;
-}
-
-export interface LessonFollowupRecord {
-  id: string;
-  beatIndex: number;
-  beatId: string;
-  note: string;
-  createdAt: string;
+  learner?: TeachingBeatLearnerTextDTO;
 }
 
 export interface LessonProgressDTO {
@@ -185,8 +194,6 @@ export interface LessonProgressDTO {
   currentBeatIndex: number;
   totalBeats: number;
   completedBeats: number[];
-  skippedBeats: SkippedBeatRecord[];
-  followups: LessonFollowupRecord[];
   completedAt: string | null;
   updatedAt: string;
 }
@@ -222,6 +229,8 @@ export interface DataTurnStatusPayload {
   compactionVersion: number;
   resolvedNamespace: string;
   stepCount: number;
+  ttftMs?: number | null;
+  durationMs?: number | null;
 }
 
 export interface CompactionSummary {
@@ -235,8 +244,6 @@ export interface CompactionSummary {
     currentBeatIndex: number;
     totalBeats: number;
     completedBeats: number[];
-    skippedBeats: number[];
-    followupsCount: number;
   };
   updatedAt: string;
 }
@@ -260,9 +267,18 @@ export interface PersistedSurfaceDTO {
   revision: number;
   isActiveStageTab?: boolean;
   displayOrder?: number;
+  assetId?: string | null;
+  beatIndex?: number | null;
+  beatId?: string | null;
   state?: Record<string, unknown>;
   /** Compact canonical A2UI v1.0 createSurface message (never contains server_secrets) */
   createSurfaceMessage: Record<string, unknown>;
+}
+
+export interface StepWidgetLoadErrorDTO {
+  assetId: string;
+  beatIndex: number;
+  message: string;
 }
 
 export interface SimulationConfigDraft {
@@ -402,9 +418,13 @@ export interface SessionStateResponse {
   sessionId: string;
   lessonId: string;
   lessonTitle: string;
+  lessonLearnerTitle?: string | null;
   learnerId: string;
   workosUserId: string;
   userEmail: string | null;
+  isGuest?: boolean;
+  guestTutorMessagesUsed?: number;
+  guestTutorMessageLimit?: number;
   phase: LessonPhase;
   activeTurnId: string | null;
   messages: UIMessage[];
@@ -426,6 +446,11 @@ export interface SessionStateResponse {
   compactionVersion?: number;
   latestIncompleteTurn?: TurnSummaryDTO | null;
   runningTurn?: TurnSummaryDTO | null;
+  widgetErrors?: StepWidgetLoadErrorDTO[];
+  lessonView?: LessonViewMode;
+  quizQuestionIndex?: number;
+  quizQuestions?: LessonQuizQuestionMetaDTO[];
+  nextStep?: LessonNextStepDTO | null;
 }
 
 export interface LearnerDraftDTO {
@@ -491,6 +516,7 @@ export interface TutorRequestBody {
   messages: UIMessage[];
   logicalTurnId?: string;
   retry?: boolean;
+  showAnotherWay?: boolean;
   submissionId?: string;
   widgetEvent?: WidgetActionEvent;
   surfaceProjections?: SurfaceProjection[];
@@ -504,6 +530,8 @@ export interface DataA2uiPayload {
   widgetKind: WidgetKind;
   title: string;
   revision: number;
+  beatIndex?: number | null;
+  beatId?: string | null;
   messages: Array<Record<string, unknown>>;
 }
 

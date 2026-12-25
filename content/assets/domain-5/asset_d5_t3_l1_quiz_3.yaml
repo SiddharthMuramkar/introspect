@@ -1,0 +1,49 @@
+asset_id: asset_d5_t3_l1_quiz_3
+lesson_id: topic-5-3-lesson-1
+widget_kind: concept_check
+title: "Quiz 3: Keeping a Routine Baseline Slice in Audits"
+check_id: chk_d5_t3_l1_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_stratified_human_sampling
+task_statement_ids:
+  - "5.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  Verify why spending the entire human audit budget solely on model-flagged low-confidence items
+  leaves a blind spot for confident errors and silent drift on routine forms.
+prompt_markdown: >-
+  Reviewers can audit 300 of 6,000 weekly loan applications. If they spend all 300 reviews only
+  on items the model flagged as low confidence, what blind spot do they create?
+options:
+  - option_id: opt_jwp7cv4r
+    label: "They waste reviewer capacity because high-confidence outputs never contain errors"
+  - option_id: opt_76e5agx9
+    label: "They never inspect routine high-confidence outputs, so silent bugs on changed templates go unnoticed"
+  - option_id: opt_tax7vg4s
+    label: "They cannot measure per-field accuracy unless reviewers inspect all 6,000 applications every week"
+  - option_id: opt_2p7uvtc3
+    label: "They prevent the model from returning structured fields on any flagged loan application"
+server_only:
+  correct_option_ids:
+    - opt_76e5agx9
+  per_option_rationales:
+    opt_jwp7cv4r: "High-confidence extractions can still be wrong, which is exactly why a routine baseline audit slice matters."
+    opt_76e5agx9: "Without a baseline slice of routine outputs, systematic errors that the model rates with high confidence stay completely invisible."
+    opt_tax7vg4s: "Stratified sampling lets you measure accuracy across risk groups and routine forms within a fixed 300-item budget."
+    opt_2p7uvtc3: "Choosing which outputs humans review does not alter how the model formats its extraction fields."
+  explanation_summary: >
+    Stratified sampling weights human reviews toward high-risk cases and weak fields while keeping
+    a steady baseline slice of routine outputs so silent high-confidence mistakes are caught early.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard

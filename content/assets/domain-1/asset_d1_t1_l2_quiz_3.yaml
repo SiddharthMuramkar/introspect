@@ -1,0 +1,48 @@
+asset_id: asset_d1_t1_l2_quiz_3
+lesson_id: topic-1-1-lesson-2
+widget_kind: concept_check
+title: "Quiz 3: Exiting Cleanly on end_turn"
+check_id: chk_d1_t1_l2_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_clean_end_turn
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Verify the learner sees why a fixed loop count that ignores stop_reason === "end_turn"
+  wastes extra turns and can confuse the model after it has already finished.
+prompt_markdown: >-
+  An order-support program runs a fixed loop for five rounds and ignores `stop_reason: "end_turn"` on round two. What goes wrong?
+options:
+  - option_id: opt_p9t3g7d2
+    label: "Claude refuses to answer on round one unless all five rounds run first"
+  - option_id: opt_q4b8h6w3
+    label: "The program keeps sending pointless extra requests after Claude already finished, wasting time and money"
+  - option_id: opt_r7m2k5v8
+    label: "The API automatically turns round two's answer into a `tool_use` call"
+  - option_id: opt_t2x6n9c4
+    label: "Ignoring `end_turn` converts the session into a multi-agent team automatically"
+server_only:
+  correct_option_ids:
+    - opt_q4b8h6w3
+  per_option_rationales:
+    opt_p9t3g7d2: "Claude answers as soon as it has enough facts; it never waits for a fixed round count."
+    opt_q4b8h6w3: "`end_turn` means Claude is finished with no more tool calls, so continuing a fixed loop wastes extra API calls and delays the user."
+    opt_r7m2k5v8: "The API never rewrites an `end_turn` response into a tool request."
+    opt_t2x6n9c4: "Continuing a loop after `end_turn` has nothing to do with spawning subagents."
+  explanation_summary: >
+    Exit the loop immediately as soon as `stop_reason` is `"end_turn"` so you return Claude's
+    completed answer without making wasteful extra rounds.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l2_fewshot_check
 lesson_id: topic-4-1-lesson-2
 widget_kind: concept_check
-title: "Concept Check: Curating Effective Few-Shot Examples"
+title: "Quick check: Curating Effective Few-Shot Examples"
 check_id: chk_d4_t1_l2_fewshot
 check_kind: single_choice
 task_statement_ids:

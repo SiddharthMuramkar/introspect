@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l3_ex3_validation_sim
 lesson_id: topic-4-2-lesson-3
 widget_kind: simulation_lab
-title: "Ex 3 Lab: Helios Freight Manifest Validation & Bounded Self-Repair"
+title: "Helios Freight Manifest Validation & Bounded Self-Repair"
 archetype: validation_retry
 task_statement_ids:
   - "4.3"
@@ -20,7 +20,7 @@ tutor_notes: >
   demonstrating why deterministic post-schema verification is mandatory.
 scenario_summary: >
   Helios Freight Logistics extracts structured customs manifests (manifest mfst_7419) into
-  downstream billing. Step through syntactic JSON Schema validation, deterministic cross-field
+  downstream billing. Step through syntactic JSON Schema validation, code-level cross-field
   subtotal verification ($17,950 line sum vs. $18,450 declared total), single-retry diagnostic
   self-repair, and safe fallback emission when retry budget is exhausted.
 initial_state:

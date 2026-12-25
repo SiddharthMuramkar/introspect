@@ -23,14 +23,6 @@ import {
   WidgetError,
 } from './shared';
 
-const ARCHETYPE_LABELS: Record<SimulationArchetype, string> = {
-  agentic_loop: 'Agentic Loop (TS 1.1)',
-  hook_lifecycle: 'Hook Lifecycle (TS 1.4 & 1.5)',
-  tool_choice_router: 'tool_choice Router (TS 2.1 & 2.3)',
-  context_compaction: 'Context Compaction (TS 5.1–5.4)',
-  validation_retry: 'Validation & Retry (TS 4.3 & 4.4)',
-};
-
 const DEFAULT_SIMULATION_DRAFT: SimulationConfigDraft = {
   requireIdentityGate: false,
   refundThresholdUsd: 500,
@@ -320,12 +312,6 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
 
   const title = resolveTextProp(context, props.title, 'Simulation Lab');
   const scenarioSummary = resolveTextProp(context, props.scenarioSummary, '');
-  const tableVersion =
-    typeof simState?.tableVersion === 'string'
-      ? simState.tableVersion
-      : typeof props.tableVersion === 'string'
-        ? props.tableVersion
-        : '1.0.0';
 
   const machine = isRecord(simState?.machine)
     ? (simState.machine as unknown as SimulationMachineState)
@@ -458,24 +444,10 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
   const variableEntries = machine?.variables ? Object.entries(machine.variables) : [];
 
   return (
-    <div className="@container flex flex-col gap-6" data-testid="simulation-lab-widget">
-      {/* Header + Archetype & $0 Deterministic Badge */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            data-testid="simulation-archetype-badge"
-            className="tag text-accent"
-          >
-            {ARCHETYPE_LABELS[archetype]}
-          </span>
-          <span
-            data-testid="deterministic-zero-cost-badge"
-            className="tag bg-surface text-ok"
-          >
-            $0 tokens · Deterministic v{tableVersion}
-          </span>
-        </div>
-        <h3 className="text-lead leading-snug font-medium text-ink">{title}</h3>
+    <div className="@container flex min-w-0 flex-col gap-6" data-testid="simulation-lab-widget">
+      {/* Header */}
+      <div className="min-w-0 space-y-2">
+        <h3 className="text-lead leading-snug font-medium break-words text-ink">{title}</h3>
         {scenarioSummary && (
           <p className="max-w-[65ch] text-ui text-ink-muted wrap-anywhere">{scenarioSummary}</p>
         )}
@@ -483,12 +455,12 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
 
       <TutorNote state={simState} />
 
-      {/* Declarative State Machine Controls (ALL 5 archetypes) */}
+      {/* Declarative State Machine Controls */}
       {machine && (
         <section
-          aria-label="Declarative state machine"
+          aria-label="Simulation controls"
           data-testid="simulation-machine-panel"
-          className="panel space-y-4 p-5"
+          className="panel min-w-0 space-y-4 p-4 sm:p-5"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
@@ -530,13 +502,13 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           )}
 
           {availableEvents.length > 0 && (
-            <fieldset className="space-y-2 border-t border-line pt-4">
-              <legend className="text-ui font-medium text-ink">Next transition event</legend>
+            <fieldset className="min-w-0 space-y-2 border-t border-line pt-4">
+              <legend className="text-ui font-medium text-ink">What happens next?</legend>
               <div className="grid gap-2">
                 {availableEvents.map((ev) => (
                   <label
                     key={ev.id}
-                    className="choice"
+                    className="choice min-w-0"
                     data-testid={`sim-event-${ev.id}`}
                   >
                     <input
@@ -548,7 +520,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                     />
                     <span className="min-w-0 flex-1 text-ui">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-ink">{ev.label}</span>
+                        <span className="font-medium break-words text-ink">{ev.label}</span>
                         <span
                           className={`rounded px-1.5 py-0.5 text-note ${
                             ev.kind === 'fault'
@@ -558,10 +530,10 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                                 : 'bg-raised text-ok'
                           }`}
                         >
-                          {ev.kind === 'fault' ? 'Fault injection' : ev.kind === 'branch' ? 'Branch' : 'Next step'}
+                          {ev.kind === 'fault' ? 'Fault' : ev.kind === 'branch' ? 'Branch' : 'Next step'}
                         </span>
                       </span>
-                      <span className="mt-0.5 block text-note text-ink-muted">
+                      <span className="mt-0.5 block text-note text-ink-muted wrap-anywhere">
                         {ev.description}
                       </span>
                     </span>
@@ -571,7 +543,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
             </fieldset>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="action-row pt-1">
             <button
               type="button"
               onClick={() => void handleStepMachine()}
@@ -579,14 +551,14 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
               data-testid="sim-step-button"
               className="btn-primary"
             >
-              {isStepping ? 'Stepping…' : 'Step simulation ($0)'}
+              {isStepping ? 'Stepping…' : 'Next'}
             </button>
             <button
               type="button"
               onClick={() => void handleResetMachine()}
               disabled={isStepping || (machine.stepCount === 0 && machine.trace.length === 0)}
               data-testid="sim-reset-button"
-              className="btn-secondary gap-1.5"
+              className="btn-quiet inline-flex items-center gap-1.5"
             >
               <RotateCcw aria-hidden="true" className="size-4" />
               Reset
@@ -740,9 +712,9 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
             onClick={() => void handleRunHookConfig()}
             disabled={isStepping}
             data-testid="sim-run-config-button"
-            className="btn-secondary"
+            className={machine ? 'btn-secondary' : 'btn-primary'}
           >
-            {isStepping ? 'Running…' : 'Evaluate hook rules ($0)'}
+            {isStepping ? 'Checking…' : 'Check rules'}
           </button>
 
           {runResult && (
@@ -765,10 +737,10 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
         </WidgetError>
       )}
 
-      {/* Learner Notes Draft (optimistically synced at $0 across tabs & devices) */}
-      <div>
+      {/* Learner Notes Draft */}
+      <div className="min-w-0">
         <label htmlFor={`${surfaceId}-notes`} className="text-ui font-medium text-ink">
-          Your lab notes (autosaved locally & synced at $0)
+          Notes
         </label>
         <textarea
           id={`${surfaceId}-notes`}
@@ -785,7 +757,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           onClick={handleReviewCheckpoint}
           disabled={callbacks.isTutorStreaming}
           data-testid="sim-review-with-tutor"
-          className="btn-secondary mt-3"
+          className="btn-quiet mt-2"
         >
           Review with tutor
         </button>

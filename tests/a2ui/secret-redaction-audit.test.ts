@@ -317,6 +317,7 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_sec_1',
+          showAnotherWay: true,
           messages: [
             { id: 'u_sec1', role: 'user', parts: [{ type: 'text', text: 'Give me a concept check.' }] },
           ],
@@ -429,6 +430,7 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_sec_2_malformed',
+          showAnotherWay: true,
           messages: [
             { id: 'u_sec2', role: 'user', parts: [{ type: 'text', text: 'Another concept check please.' }] },
           ],
@@ -460,7 +462,7 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
       assertNoSecretLeaks(row.message_text, `messages.message_text seq=${row.seq}`);
     }
 
-    // Audit persisted public_snapshot_json and state_json on surfaces table
+    // Audit persisted public_snapshot_json and state_json on ALL surfaces (auto-opened step widget + Tutor ConceptCheck)
     const surfRows = await dbQuery<{
       surface_id: string;
       public_snapshot_json: string;
@@ -468,8 +470,13 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
     }>(`SELECT surface_id, public_snapshot_json, state_json FROM surfaces WHERE session_id = $1`, [
       sessionId,
     ]);
-    expect(surfRows.rows).toHaveLength(1);
-    assertNoSecretLeaks(surfRows.rows[0].public_snapshot_json, 'surfaces.public_snapshot_json');
-    assertNoSecretLeaks(surfRows.rows[0].state_json, 'surfaces.state_json');
+    expect(surfRows.rows.map((r) => r.surface_id).sort()).toEqual([
+      'inline_cc_audit_1',
+      'stage_asset_ex1_hook_lifecycle_sim',
+    ]);
+    for (const row of surfRows.rows) {
+      assertNoSecretLeaks(row.public_snapshot_json, `surfaces.public_snapshot_json (${row.surface_id})`);
+      assertNoSecretLeaks(row.state_json, `surfaces.state_json (${row.surface_id})`);
+    }
   });
 });

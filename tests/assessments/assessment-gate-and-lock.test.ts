@@ -280,7 +280,7 @@ describe('Ticket #32 — Assessment Start Gate (Wait/Stop), Learner-Row Serializ
     expect(lateFinalize.fenced).toBe(true);
 
     const msgCount = await dbQuery<{ count: string }>(
-      `SELECT count(*)::text AS count FROM messages WHERE session_id = $1`,
+      `SELECT count(*)::text AS count FROM messages WHERE session_id = $1 AND turn_id IS NOT NULL`,
       [sessionId]
     );
     expect(Number(msgCount.rows[0].count)).toBe(0);

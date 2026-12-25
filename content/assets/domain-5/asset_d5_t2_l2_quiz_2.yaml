@@ -1,0 +1,49 @@
+asset_id: asset_d5_t2_l2_quiz_2
+lesson_id: topic-5-2-lesson-2
+widget_kind: concept_check
+title: "Quiz 2: Empty Results vs. Execution Errors"
+check_id: chk_d5_t2_l2_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_empty_vs_error
+task_statement_ids:
+  - "5.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >
+  Confirm why disguising a failed permission check (HTTP 403) as an empty ok result falsely
+  certifies an uninspected area as clean.
+prompt_markdown: >-
+  A vendor-screening subagent receives an HTTP 403 permission error from a court archive and
+  returns `status: "ok"` with an empty matches list. Why is this dangerous?
+options:
+  - option_id: opt_mrdpftw2
+    label: "HTTP 403 means the archive had too many matches to fit inside a single response"
+  - option_id: opt_h8avm9vk
+    label: "It disguises an unrun check as a clean zero-match result, falsely clearing an uninspected vendor"
+  - option_id: opt_7ctdgtsf
+    label: "The subagent should have retried HTTP 403 forever until the archive granted access"
+  - option_id: opt_g9hyegyz
+    label: "An empty list is never valid even when a healthy database search finds zero issues"
+server_only:
+  correct_option_ids:
+    - opt_h8avm9vk
+  per_option_rationales:
+    opt_mrdpftw2: "HTTP 403 is a permission denial, not a large result list; the lookup never ran."
+    opt_h8avm9vk: "Returning `ok` with zero matches makes the coordinator think the vendor passed court screening when no check actually happened."
+    opt_7ctdgtsf: "HTTP 403 is a permanent permission failure, so retrying forever only stalls the coordinator."
+    opt_g9hyegyz: "A healthy query that succeeds with zero matches is a valid verified empty result — the problem is pretending an error was a healthy search."
+  explanation_summary: >
+    A verified empty result means a healthy lookup confirmed zero issues, whereas an HTTP 403 or
+    503 error means the check never ran. Never return `status: "ok"` with an empty list on failure.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

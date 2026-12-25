@@ -1,0 +1,43 @@
+asset_id: asset_d3_t1_l1_quiz_2
+lesson_id: topic-3-1-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Local @import Rules"
+check_id: chk_d3_t1_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_at_import_modularity
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >
+  Confirms that @import works only with local file paths (relative to the importing file) and
+  never resolves remote HTTP/HTTPS URLs.
+prompt_markdown: >-
+  Your team moves its checkout style guide onto an internal wiki and writes
+  `@https://wiki.shop.example/checkout.md` in root `CLAUDE.md`. Why won't Claude read it?
+options:
+  - option_id: opt_t4x7q9n2
+    label: "Root `CLAUDE.md` can only import files from `~/.claude/`, never from docs"
+  - option_id: opt_w6m3b8k5
+    label: "`@` imports require double quotes around the web address to load"
+  - option_id: opt_v2p9r5c8
+    label: "`@` imports only read local files on disk, never remote web URLs"
+  - option_id: opt_d7h4j6f3
+    label: "Only `CLAUDE.local.md` supports `@` imports; root `CLAUDE.md` ignores them"
+server_only:
+  correct_option_ids:
+    - opt_v2p9r5c8
+  per_option_rationales:
+    opt_t4x7q9n2: "Root `CLAUDE.md` freely imports local project files such as `@docs/testing-workflow.md`, not just files under `~/.claude/`."
+    opt_w6m3b8k5: "Wrapping an import path in quotes doesn't enable web fetching—remote URLs are unsupported either way."
+    opt_v2p9r5c8: "`@` imports expand local files relative to the file containing the import; remote `https://` URLs are never fetched."
+    opt_d7h4j6f3: "Root `CLAUDE.md` supports local `@` imports directly, up to four hops deep."
+  explanation_summary: >
+    `@` imports in `CLAUDE.md` only resolve local files on disk (for example `@docs/checkout.md`),
+    never remote web URLs.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

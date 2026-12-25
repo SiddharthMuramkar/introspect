@@ -116,7 +116,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
   const statePath = resolveStatePath(props.statePath, '/debriefSummary');
 
   const summaryState = useDataModelSlice<Record<string, unknown>>(context, statePath);
-  const titleProp = resolveTextProp(context, props.title, 'Debrief Summary');
+  const titleProp = resolveTextProp(context, props.title, 'Go over your mistakes');
 
   const formTitle =
     typeof summaryState?.formTitle === 'string' && summaryState.formTitle
@@ -127,7 +127,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
   const ungradedDrillsNote =
     typeof summaryState?.ungradedDrillsNote === 'string'
       ? summaryState.ungradedDrillsNote
-      : 'Ungraded Drills — excluded from Mastery';
+      : 'Extra practice — does not change your progress';
 
   const overallScore = isRecord(summaryState?.overallScore)
     ? (summaryState.overallScore as unknown as DebriefOverallScoreDTO)
@@ -168,8 +168,8 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
   const handleJumpToItem = (chip: DebriefSummaryItemChipDTO) => {
     const scenarioPrefix = chip.scenarioNumber ? ` in Scenario ${chip.scenarioNumber}` : '';
     const prompt = !chip.isCorrect
-      ? `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (Task Statement ${chip.primaryTaskStatementId}): explain why ${chip.selectedDisplayLetter ? `option ${chip.selectedDisplayLetter}` : 'leaving it blank'} missed the rule and why option ${chip.correctDisplayLetter} is right.`
-      : `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (Task Statement ${chip.primaryTaskStatementId}) to double-check my reasoning and run an enrichment drill if helpful.`;
+      ? `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (Exam objective ${chip.primaryTaskStatementId}): explain why ${chip.selectedDisplayLetter ? `option ${chip.selectedDisplayLetter}` : 'leaving it blank'} missed the rule and why option ${chip.correctDisplayLetter} is right.`
+      : `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (Exam objective ${chip.primaryTaskStatementId}) to double-check my reasoning and try extra practice if helpful.`;
 
     if (callbacks.onAskTutorAboutElement) {
       callbacks.onAskTutorAboutElement(prompt, {
@@ -204,7 +204,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
     <article
       data-testid="debrief-summary-widget"
       data-surface-id={surfaceId}
-      className="panel space-y-6 p-5 sm:p-6"
+      className="panel min-w-0 space-y-6 p-4 sm:p-6"
     >
       {/* Header & Server-Built Provenance */}
       <header className="space-y-2 border-b border-line pb-4">
@@ -213,7 +213,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
             data-testid="debrief-summary-server-built"
             className="text-accent"
           >
-            Server-built Debrief Summary
+            Go over your mistakes
           </span>
           <span
             data-testid="debrief-ungraded-drills-note"
@@ -232,8 +232,8 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
 
         <p className="text-note text-ink-faint">
           {mockSummary
-            ? 'Built from your submitted Mock Exam. Remedial Drills inside this Debrief are ungraded practice and never alter Mastery or clear review suggestions.'
-            : 'Built from your submitted attempt. Remedial Drills inside this Debrief are ungraded practice and never alter Mastery.'}
+            ? 'Built from your submitted mock exam. Extra practice here is ungraded and never changes your progress or clears review suggestions.'
+            : 'Built from your submitted attempt. Extra practice here is ungraded and never changes your progress.'}
         </p>
       </header>
 
@@ -299,25 +299,25 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         />
       )}
 
-      {/* Mastery Delta (Topic Tests only) */}
+      {/* Progress update (Topic tests only) */}
       {masteryDelta?.appliesToMastery && (masteryDelta.topic || masteryDelta.examDomain) && (
         <section
-          aria-label="Mastery delta"
+          aria-label="Progress update"
           data-testid="debrief-summary-mastery-delta"
           className="space-y-2.5"
         >
-          <h3 className="text-note font-medium text-ink-muted">Mastery impact (from Topic Test)</h3>
+          <h3 className="text-note font-medium text-ink-muted">Progress update (from topic test)</h3>
           <div className="space-y-2">
             {masteryDelta.topic && (
               <DeltaRow
-                label="Topic Mastery"
+                label="Topic progress"
                 entry={masteryDelta.topic}
                 testId="debrief-mastery-delta-topic"
               />
             )}
             {masteryDelta.examDomain && (
               <DeltaRow
-                label="Exam Domain Mastery"
+                label="Exam area progress"
                 entry={masteryDelta.examDomain}
                 testId="debrief-mastery-delta-domain"
               />
@@ -326,16 +326,16 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         </section>
       )}
 
-      {/* Topic & Task Statement Breakdown (< 80% highlighted) */}
+      {/* Topic & Exam Objective Breakdown (< 80% highlighted) */}
       {(topicBreakdown.length > 0 || taskStatementBreakdown.length > 0) && (
         <section
-          aria-label="Topic and Task Statement breakdown"
+          aria-label="Topic and exam objective breakdown"
           data-testid="debrief-summary-breakdown"
           className="space-y-3 border-t border-line pt-4"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-note font-medium text-ink-muted">
-              Topic &amp; Task Statement breakdown
+              Topic &amp; exam objective breakdown
             </h3>
             <span className="text-note text-ink-faint tabular-nums">Below 80% highlighted</span>
           </div>
@@ -383,7 +383,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                 >
                   <div className="min-w-0">
                     <span className="text-note font-medium text-accent tabular-nums">
-                      TS {row.taskStatementId}
+                      Exam objective {row.taskStatementId}
                     </span>{' '}
                     <span className="text-note text-ink break-words">{row.title}</span>
                   </div>
@@ -417,7 +417,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           <div>
             <h3 className="text-note font-medium text-ink-muted">
               {showingAllForPerfect
-                ? 'All questions — pick any item for enrichment review or Drills'
+                ? 'All questions — pick any item for a closer look or extra practice'
                 : 'Missed & flagged items — jump into Tutor review'}
             </h3>
             <p className="mt-0.5 text-note text-ink-faint">
@@ -496,7 +496,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                       <span className="tabular-nums text-ink-faint">S{chip.scenarioNumber}</span>
                     ) : null}
                     <span className="tabular-nums text-ink-faint">
-                      TS {chip.primaryTaskStatementId}
+                      Exam objective {chip.primaryTaskStatementId}
                     </span>
                     <span className="tabular-nums text-ink-muted">
                       {chip.isCorrect
@@ -517,17 +517,17 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         </section>
       )}
 
-      {/* Recommended Lessons (preserves Debrief when clicked!) */}
+      {/* Recommended lessons (preserves review session when clicked!) */}
       {recommendedLessons.length > 0 && (
         <section
-          aria-label="Recommended Lessons"
+          aria-label="Recommended lessons"
           data-testid="debrief-recommended-lessons"
           className="space-y-3 border-t border-line pt-4"
         >
           <div>
-            <h3 className="text-note font-medium text-ink-muted">Recommended Lessons</h3>
+            <h3 className="text-note font-medium text-ink-muted">Recommended lessons</h3>
             <p className="mt-0.5 text-note text-ink-faint">
-              Following a Lesson keeps this Debrief saved so you can resume anytime.
+              Following a lesson keeps this review saved so you can come back anytime.
             </p>
           </div>
 
@@ -565,7 +565,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         <Sources indices={summaryState?.citations} />
       </div>
 
-      {/* Quiet link back to deterministic $0 Results */}
+      {/* Quiet link back to Results */}
       {resultsUrl && (
         <div className="border-t border-line pt-3">
           <Link
@@ -573,7 +573,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
             data-testid="debrief-summary-results-link"
             className="btn-quiet text-note"
           >
-            Back to $0 Results
+            Back to results
           </Link>
         </div>
       )}

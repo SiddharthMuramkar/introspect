@@ -219,7 +219,7 @@ export function TopicTestBriefingView({
           </li>
           <li aria-hidden="true">/</li>
           <li aria-current="page" className="text-ink">
-            Topic Test
+            Topic test
           </li>
         </ol>
       </nav>
@@ -229,10 +229,7 @@ export function TopicTestBriefingView({
         data-testid="assessment-briefing-hero"
         className="mt-6 max-w-3xl"
       >
-        <p className="text-note text-accent tabular-nums">
-          Unassisted Topic Test · {initialBriefing.questionCount}{' '}
-          {initialBriefing.questionCount === 1 ? 'question' : 'questions'} · Untimed
-        </p>
+        <p className="text-note text-accent">Topic test</p>
 
         <h1
           id="briefing-headline"
@@ -241,42 +238,12 @@ export function TopicTestBriefingView({
           {initialBriefing.title}
         </h1>
 
-        {initialBriefing.description && (
-          <p className="mt-4 max-w-[62ch] text-lead text-ink-muted">
-            {initialBriefing.description}
-          </p>
-        )}
-
-        {/* Policy Summary Panel */}
-        <dl
+        <p
           data-testid="briefing-policy-summary"
-          className="panel mt-8 grid grid-cols-1 gap-4 p-5 sm:grid-cols-3"
+          className="mt-4 max-w-[62ch] text-lead text-ink-muted"
         >
-          <div>
-            <dt className="text-note text-ink-faint">Questions</dt>
-            <dd className="mt-1 text-body font-medium text-ink tabular-nums">
-              {initialBriefing.questionCount} A–D items
-            </dd>
-          </div>
-          <div>
-            <dt className="text-note text-ink-faint">Timing</dt>
-            <dd className="mt-1 text-body font-medium text-ink">
-              Untimed
-            </dd>
-          </div>
-          <div>
-            <dt className="text-note text-ink-faint">Assistance boundary</dt>
-            <dd className="mt-1 text-body font-medium text-warn">
-              Unassisted
-            </dd>
-          </div>
-          <div className="sm:col-span-3 border-t border-line pt-4">
-            <dt className="sr-only">Unassisted policy</dt>
-            <dd className="text-ui text-ink-muted">
-              {initialBriefing.unassistedPolicySummary}
-            </dd>
-          </div>
-        </dl>
+          {initialBriefing.unassistedPolicySummary}
+        </p>
 
         {errorMessage && (
           <div role="alert" data-testid="briefing-error" className="panel mt-6 border-bad p-4 text-ui text-bad">
@@ -292,12 +259,12 @@ export function TopicTestBriefingView({
             className="panel mt-8 border-warn p-6"
           >
             <h2 className="text-body font-medium text-ink">
-              Another assessment is already in progress
+              Another test is already in progress
             </h2>
             <p className="mt-2 text-ui text-ink-muted">
-              Only one active assessment can run at a time. Resume{' '}
-              <span className="font-medium text-ink">{activeAttempt.title}</span> or explicitly
-              abandon it before starting a new attempt.
+              Only one test can run at a time. Resume{' '}
+              <span className="font-medium text-ink">{activeAttempt.title}</span> or abandon it
+              before starting a new attempt.
             </p>
 
             <div className="action-row mt-5">
@@ -326,8 +293,8 @@ export function TopicTestBriefingView({
                 className="mt-5 border-t border-line pt-4"
               >
                 <p className="text-ui text-ink-muted">
-                  Abandoning releases the unassisted lock immediately and discards this attempt
-                  with zero answer keys, rationales, history, or Mastery evidence.
+                  Abandoning ends this attempt now and unlocks the Tutor. No answers, explanations,
+                  history, or progress will be saved.
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <button
@@ -365,9 +332,8 @@ export function TopicTestBriefingView({
               A Tutor reply is currently in progress
             </h2>
             <p className="mt-2 text-ui text-ink-muted">
-              Unassisted assessments cannot overlap with a streaming Tutor reply on any tab or
-              device. Choose whether to stop the active reply immediately or wait until it
-              finishes.
+              You take this topic test without the Tutor, so a Tutor reply can’t run at the same
+              time. Choose whether to stop the active reply now or wait until it finishes.
             </p>
 
             {waitingForTutor ? (
@@ -433,8 +399,8 @@ export function TopicTestBriefingView({
           >
             <h2 className="text-body font-medium text-ink">Tutor reply finished</h2>
             <p className="mt-2 text-ui text-ink-muted">
-              No Tutor reply is running. Click Start now whenever you are ready to begin the
-              unassisted Topic Test.
+              No Tutor reply is running. Click Start now whenever you are ready to begin the topic
+              test.
             </p>
             <div className="action-row mt-5">
               <button
@@ -463,10 +429,10 @@ export function TopicTestBriefingView({
               data-testid="start-assessment-button"
               className="btn-primary btn-lg"
             >
-              {startBusy ? 'Starting Topic Test…' : 'Start Topic Test'}
+              {startBusy ? 'Starting topic test…' : 'Start topic test'}
             </button>
             <Link href={`/topics/${encodeURIComponent(topicId)}`} className="btn-quiet">
-              Back to Topic
+              Back to topic
             </Link>
           </div>
         )}
@@ -479,10 +445,10 @@ export function TopicTestBriefingView({
         className="mt-14 border-t border-line pt-10"
       >
         <h2 id="past-attempts-heading" className="text-title text-ink">
-          Submitted attempt history
+          Past attempts
         </h2>
         <p className="mt-1 text-note text-ink-faint">
-          Only submitted attempts are recorded. Abandoned attempts are excluded.
+          Only submitted attempts are listed. Abandoned attempts are not saved.
         </p>
 
         {initialBriefing.pastAttempts.length === 0 ? (

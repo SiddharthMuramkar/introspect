@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   LITHOSAI_MODEL_ID,
-  LITHOSAI_REASONING_EFFORT,
   LITHOSAI_TOOL_CHOICE,
+  TUTOR_REASONING_EFFORT_BY_TURN_KIND,
   createLithosChatModel,
   getLithosProviderOptions,
   lithosErrorSchema,
   lithosErrorStructure,
+  resolveTutorReasoningEffort,
+  type TutorTurnKind,
 } from '@/lib/ai/lithosai';
 import {
   createFixedClock,
@@ -33,134 +35,167 @@ function buildSseResponse(chunks: Array<Record<string, unknown>>, headers?: Reco
   });
 }
 
-describe('Locked LithosAI Base 1214 / max reasoning_effort / auto tool_choice', () => {
+describe('Turn-scoped LithosAI Base 1214 reasoning_effort policy & auto tool_choice (ADR-0007)', () => {
   afterEach(() => {
     resetAllTestAdapters();
   });
 
-  it('hardcodes Base 1214 model ID, max reasoning_effort, and auto tool_choice', () => {
+  it('maps each Tutor turn kind to none or low in one server-side policy table and never allows max', () => {
     expect(LITHOSAI_MODEL_ID).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
-    expect(LITHOSAI_REASONING_EFFORT).toBe('max');
     expect(LITHOSAI_TOOL_CHOICE).toBe('auto');
-    expect(getLithosProviderOptions()).toEqual({
-      lithosai: {
-        reasoningEffort: 'max',
-      },
+    expect(TUTOR_REASONING_EFFORT_BY_TURN_KIND).toEqual({
+      lesson_chat: 'none',
+      show_another_way: 'low',
+      debrief: 'low',
+      drill: 'low',
+    });
+    expect(Object.values(TUTOR_REASONING_EFFORT_BY_TURN_KIND)).not.toContain('max');
+
+    expect(resolveTutorReasoningEffort('lesson_chat')).toBe('none');
+    expect(resolveTutorReasoningEffort('show_another_way')).toBe('low');
+    expect(resolveTutorReasoningEffort('debrief')).toBe('low');
+    expect(resolveTutorReasoningEffort('drill')).toBe('low');
+
+    expect(getLithosProviderOptions('lesson_chat')).toEqual({
+      lithosai: { reasoningEffort: 'none' },
+    });
+    expect(getLithosProviderOptions('show_another_way')).toEqual({
+      lithosai: { reasoningEffort: 'low' },
+    });
+    expect(getLithosProviderOptions('debrief')).toEqual({
+      lithosai: { reasoningEffort: 'low' },
+    });
+    expect(getLithosProviderOptions('drill')).toEqual({
+      lithosai: { reasoningEffort: 'low' },
     });
   });
 
-  it('sends Base 1214, reasoning_effort="max", tool_choice="auto", stream_options.include_usage=true, supportsStructuredOutputs=true, and captures W3C traceresponse', async () => {
-    const capturedBodies: Array<Record<string, unknown>> = [];
-    const capturedHeaders: Array<Headers> = [];
+  it.each<[TutorTurnKind, 'none' | 'low']>([
+    ['lesson_chat', 'none'],
+    ['show_another_way', 'low'],
+    ['debrief', 'low'],
+    ['drill', 'low'],
+  ])(
+    'sends Base 1214, reasoning_effort="%s" -> "%s", tool_choice="auto", strips caller overrides, and captures W3C traceresponse',
+    async (turnKind, expectedEffort) => {
+      const capturedBodies: Array<Record<string, unknown>> = [];
+      const capturedHeaders: Array<Headers> = [];
 
-    setLithosAdapter({
-      apiKey: 'test-lithos-key',
-      baseUrl: 'https://lithosai.test/v1',
-      fetch: async (_input, init) => {
-        capturedHeaders.push(new Headers(init?.headers));
-        capturedBodies.push(JSON.parse(String(init?.body ?? '{}')));
-        return buildSseResponse(
-          [
-            {
-              id: 'chatcmpl_1',
-              object: 'chat.completion.chunk',
-              created: 1766448000,
-              model: LITHOSAI_MODEL_ID,
-              choices: [
-                {
-                  index: 0,
-                  delta: { role: 'assistant', content: 'PreToolUse hooks run deterministically.' },
-                  finish_reason: null,
-                },
-              ],
-            },
-            {
-              id: 'chatcmpl_1',
-              object: 'chat.completion.chunk',
-              created: 1766448000,
-              model: LITHOSAI_MODEL_ID,
-              choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
-              usage: {
-                prompt_tokens: 120,
-                completion_tokens: 45,
-                total_tokens: 165,
+      setLithosAdapter({
+        apiKey: 'test-lithos-key',
+        baseUrl: 'https://lithosai.test/v1',
+        fetch: async (_input, init) => {
+          capturedHeaders.push(new Headers(init?.headers));
+          capturedBodies.push(JSON.parse(String(init?.body ?? '{}')));
+          return buildSseResponse(
+            [
+              {
+                id: 'chatcmpl_1',
+                object: 'chat.completion.chunk',
+                created: 1766448000,
+                model: LITHOSAI_MODEL_ID,
+                choices: [
+                  {
+                    index: 0,
+                    delta: { role: 'assistant', content: 'PreToolUse hooks run before a tool executes.' },
+                    finish_reason: null,
+                  },
+                ],
               },
-            },
-          ],
-          {
-            traceresponse: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
-          }
-        );
-      },
-    });
-
-    // Even if a caller forcefully passes legacy prototype override keys, they must be ignored.
-    const { model, modelId, traceCapture } = (
-      createLithosChatModel as unknown as (opts: Record<string, unknown>) => ReturnType<typeof createLithosChatModel>
-    )({
-      variant: 'fast',
-      modelVariant: 'fast',
-      reasoningEffort: 'none',
-    });
-
-    expect(modelId).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
-    expect(model.supportsStructuredOutputs).toBe(true);
-
-    const streamResult = await model.doStream({
-      prompt: [
-        {
-          role: 'user',
-          content: [{ type: 'text', text: 'Explain PreToolUse hooks.' }],
+              {
+                id: 'chatcmpl_1',
+                object: 'chat.completion.chunk',
+                created: 1766448000,
+                model: LITHOSAI_MODEL_ID,
+                choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+                usage: {
+                  prompt_tokens: 120,
+                  completion_tokens: 45,
+                  total_tokens: 165,
+                },
+              },
+            ],
+            {
+              traceresponse: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
+            }
+          );
         },
-      ],
-      tools: [
-        {
-          type: 'function',
-          name: 'search_docs',
-          description: 'Search official docs',
-          inputSchema: {
-            type: 'object',
-            properties: { query: { type: 'string' } },
-            required: ['query'],
+      });
+
+      // Even if a caller passes legacy override keys, outbound body enforces the turn-kind policy table.
+      const { model, modelId, reasoningEffort, traceCapture } = (
+        createLithosChatModel as unknown as (
+          opts: Record<string, unknown>
+        ) => ReturnType<typeof createLithosChatModel>
+      )({
+        turnKind,
+        variant: 'fast',
+        modelVariant: 'fast',
+        reasoningEffort: 'max',
+      });
+
+      expect(modelId).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
+      expect(reasoningEffort).toBe(expectedEffort);
+      expect(model.supportsStructuredOutputs).toBe(true);
+
+      const streamResult = await model.doStream({
+        prompt: [
+          {
+            role: 'user',
+            content: [{ type: 'text', text: 'Explain PreToolUse hooks.' }],
+          },
+        ],
+        tools: [
+          {
+            type: 'function',
+            name: 'search_docs',
+            description: 'Search official docs',
+            inputSchema: {
+              type: 'object',
+              properties: { query: { type: 'string' } },
+              required: ['query'],
+            },
+          },
+        ],
+        // Attempt to force tool_choice and max reasoning via providerOptions — must still enforce policy table
+        toolChoice: { type: 'required' },
+        providerOptions: {
+          lithosai: {
+            reasoningEffort: 'max',
+            thinking: { type: 'enabled', effort: 'max' },
           },
         },
-      ],
-      // Attempt to force tool_choice — must still serialize as "auto"
-      toolChoice: { type: 'required' },
-      // Attempt to override reasoningEffort via providerOptions — must still serialize as "max"
-      providerOptions: {
-        lithosai: {
-          reasoningEffort: 'none',
-        },
-      },
-    });
+      });
 
-    const reader = streamResult.stream.getReader();
-    const parts: unknown[] = [];
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      parts.push(value);
+      const reader = streamResult.stream.getReader();
+      const parts: unknown[] = [];
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(value);
+      }
+
+      expect(capturedBodies).toHaveLength(1);
+      const outbound = capturedBodies[0];
+      expect(outbound.model).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
+      expect(outbound.reasoning_effort).toBe(expectedEffort);
+      expect(outbound.reasoning_effort).not.toBe('max');
+      expect(outbound.tool_choice).toBe('auto');
+      expect(outbound.stream).toBe(true);
+      expect(outbound.stream_options).toEqual({ include_usage: true });
+      expect(outbound.reasoningEffort).toBeUndefined();
+      expect(outbound.thinking).toBeUndefined();
+      expect(outbound.modelVariant).toBeUndefined();
+
+      expect(capturedHeaders[0].get('authorization')).toBe('Bearer test-lithos-key');
+      expect(traceCapture.traceresponse).toBe(
+        '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'
+      );
+      expect(traceCapture.httpStatus).toBe(200);
+      expect(traceCapture.requestCount).toBe(1);
+      expect(parts.length).toBeGreaterThan(0);
     }
-
-    expect(capturedBodies).toHaveLength(1);
-    const outbound = capturedBodies[0];
-    expect(outbound.model).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
-    expect(outbound.reasoning_effort).toBe('max');
-    expect(outbound.tool_choice).toBe('auto');
-    expect(outbound.stream).toBe(true);
-    expect(outbound.stream_options).toEqual({ include_usage: true });
-    expect(outbound.reasoningEffort).toBeUndefined();
-    expect(outbound.modelVariant).toBeUndefined();
-
-    expect(capturedHeaders[0].get('authorization')).toBe('Bearer test-lithos-key');
-    expect(traceCapture.traceresponse).toBe(
-      '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'
-    );
-    expect(traceCapture.httpStatus).toBe(200);
-    expect(traceCapture.requestCount).toBe(1);
-    expect(parts.length).toBeGreaterThan(0);
-  });
+  );
 
   it('parses both nested OpenAI errors and flat LithosAI 400 validation errors without matching valid SSE chunks', async () => {
     const nestedOpenAi = {

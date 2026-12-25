@@ -1,6 +1,7 @@
 lesson_id: topic-3-1-lesson-3
 topic_id: topic-3-1
 title: "Topic 3.1 · Lesson 3: Enforced Settings Precedence & Exit-Code-2 Command Hooks"
+learner_title: "Settings the agent can't ignore"
 slug: topic-3-1-lesson-3-enforced-settings-hooks
 display_order: 3
 is_lab: false
@@ -39,7 +40,13 @@ out_of_scope_guardrails:
 
 widget_asset_ids:
   - asset_d3_t1_l3_settings_hooks_inspector
+  - asset_d3_t1_l3_tiers_check
   - asset_d3_t1_l3_enforced_config_check
+
+quiz_asset_ids:
+  - asset_d3_t1_l3_quiz_1
+  - asset_d3_t1_l3_quiz_2
+  - asset_d3_t1_l3_quiz_3
 
 teaching_beats:
   - beat_id: beat_1_advisory_vs_enforced
@@ -53,6 +60,18 @@ teaching_beats:
     check_goal: "Learner separates advisory workflow norms from policies that must be enforced deterministically."
     asset_ids:
       - asset_d3_t1_l3_settings_hooks_inspector
+    learner:
+      title: "Move hard rules out of CLAUDE.md"
+      explain: |
+        Rules written in `CLAUDE.md` are suggestions Claude reads and tries to follow, so there's always a chance it bends one when solving a tough bug. Rules in `settings.json` and **command hooks**—shell scripts Claude Code runs at fixed moments—are enforced by Claude Code itself (for example, right before a tool runs).
+
+        Suppose a checkout repo stores live payment credentials in `.env` and forbids `rm -rf`. A common mistake is writing "NEVER touch `.env`" in bold capitals inside `CLAUDE.md`—or putting live API keys directly inside committed `.claude/settings.json`. Put hard bans in `permissions.deny` or a hook instead, and keep secrets out of shared files.
+      try_it: "Open .claude/settings.json below and click Check my work. Review every error flagged in permissions and env."
+      opener: "Click Check my work on `.claude/settings.json` on the left. Which lines create real security holes?"
+      starters:
+        - "Why isn't CLAUDE.md enough for secrets?"
+        - "Where should API keys live instead?"
+        - "What's the difference between rules and hooks?"
 
   - beat_id: beat_2_settings_tiers
     title: "Settings Scope Precedence Hierarchy"
@@ -65,7 +84,25 @@ teaching_beats:
       - "Expecting a developer's ~/.claude/settings.json allow entry to override a shared project or managed deny rule"
     check_goal: "Learner traces which tier wins when user, project, local, and managed settings configure overlapping rules."
     asset_ids:
-      - asset_d3_t1_l3_enforced_config_check
+      - asset_d3_t1_l3_tiers_check
+    learner:
+      title: "Which settings file wins?"
+      explain: |
+        Claude Code reads JSON settings from five levels, ranked highest to lowest:
+
+        1. **Managed settings** (organization policy)
+        2. **Command line** (`--settings` for one session)
+        3. **Project local** (`.claude/settings.local.json`, personal and out of git)
+        4. **Shared project** (`.claude/settings.json`, committed for the team)
+        5. **User** (`~/.claude/settings.json`, personal across all projects)
+
+        When two levels set the same single-value key—like which default model an order-team repo uses—the higher level wins. Lists like `permissions.allow` merge across levels. A common mistake is thinking `~/.claude/settings.json` beats team or organization rules; user settings sit at the bottom.
+      try_it: "Read the precedence scenario below and pick which settings source decides the final value, then click Check answer."
+      opener: "If your personal file, your repo's file, and your company's managed settings all set the same option, which one wins?"
+      starters:
+        - "When should I use settings.local.json?"
+        - "How does --settings work for one run?"
+        - "How can I check which files loaded?"
 
   - beat_id: beat_3_deny_ask_allow_precedence
     title: "Deterministic deny > ask > allow Evaluation"
@@ -79,7 +116,18 @@ teaching_beats:
     check_goal: "Learner repairs wildcard Bash permissions and verifies deny > ask > allow behavior."
     asset_ids:
       - asset_d3_t1_l3_settings_hooks_inspector
-      - asset_d3_t1_l3_enforced_config_check
+    learner:
+      title: "Deny always beats ask and allow"
+      explain: |
+        Claude Code evaluates permission rules in strict order across every active scope: **`deny` first, then `ask`, then `allow`**. The first match decides. Even if `.claude/settings.local.json` adds a narrow `allow` rule like `Bash(aws s3 ls)`, a project or managed `deny` rule like `Bash(aws *)` still blocks it.
+
+        Keep rules tight: allow `Bash(pnpm test *)` (keep the space before `*`), prompt with `ask` on `Bash(git commit *)`, and put risky actions in `deny`. A common mistake is adding `Bash(*)` or trying `defaultMode: "bypassPermissions"` in `.claude/settings.json`—project settings ignore `bypassPermissions`, and bypass mode belongs only in disposable containers.
+      try_it: "Edit .claude/settings.json to remove bypassPermissions, replace Bash(*) with specific test and lint commands, drop the duplicate rule from allow, and remove the API key. Click Check my work until .claude/settings.json has zero errors."
+      opener: "Clean up `.claude/settings.json` on the left so tests run smoothly without `Bash(*)` or `bypassPermissions`. Why does `git push --force*` stay blocked even when it's also in `allow`?"
+      starters:
+        - "Can a narrower allow beat a broad deny?"
+        - "What does an ask rule do?"
+        - "Why is Bash(*) risky locally?"
 
   - beat_id: beat_4_command_hooks_exit_2
     title: "Command Hooks & Exit Code 2 Blocking Semantics"
@@ -94,5 +142,19 @@ teaching_beats:
       - "Using an `echo`-only PreToolUse hook that logs a warning without exiting 2 or returning JSON deny output"
     check_goal: "Learner configures a valid PreToolUse command hook in hooks.json/settings.json and explains exit code 2 vs 0 vs 1."
     asset_ids:
-      - asset_d3_t1_l3_settings_hooks_inspector
       - asset_d3_t1_l3_enforced_config_check
+    learner:
+      title: "Block dynamic cases with exit code 2"
+      explain: |
+        Static permission patterns can't check every case, such as inspecting a Bash command for `DROP TABLE` on a billing database. A **`PreToolUse` command hook** runs your shell script right before the tool call and passes the tool input as JSON on stdin.
+
+        Exit codes control what happens next:
+        - **Exit `2`**: blocks the tool call and sends your stderr message to Claude so it can adjust.
+        - **Exit `0`**: reports no objection (normal permission checks still run), unless stdout returns JSON with `hookSpecificOutput.permissionDecision: "deny"`.
+        - **Exit `1` (or other non-zero codes)**: counts as a non-blocking hook error, so the hook doesn't block the call—a common bug.
+      try_it: "Read the scenario below combining a deny rule with a PreToolUse hook, pick the right outcome, and click Check answer."
+      opener: "Suppose your `PreToolUse` script prints a warning to stderr and exits with code `1`. Does Claude Code block the command?"
+      starters:
+        - "Where does stderr go on exit code 2?"
+        - "When should I use JSON output instead?"
+        - "What does a hook matcher like Edit|Write do?"

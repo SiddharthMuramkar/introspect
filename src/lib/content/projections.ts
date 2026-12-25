@@ -1,4 +1,6 @@
 import type { Pool, QueryResult, QueryResultRow } from 'pg';
+import type { LessonNextStepDTO } from '@/lib/contracts';
+import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import type {
   ContentWidgetKind,
   ItemDifficulty,
@@ -16,6 +18,7 @@ export interface ReleaseLessonSummaryRow {
   lesson_id: string;
   topic_id: string;
   title: string;
+  learner_title?: string | null;
   is_lab: boolean;
   display_order: number;
 }
@@ -200,12 +203,14 @@ export interface CourseOutlineDTO {
     topics: Array<{
       topicId: string;
       title: string;
+      learnerTitle?: string | null;
       summary: string;
       displayOrder: number;
       taskStatementIds: string[];
       lessons: Array<{
         lessonId: string;
         title: string;
+        learnerTitle?: string | null;
         slug: string;
         displayOrder: number;
         isLab: boolean;
@@ -240,6 +245,7 @@ export interface PublicLessonDTO {
   lessonId: string;
   topicId: string;
   title: string;
+  learnerTitle?: string | null;
   slug: string;
   displayOrder: number;
   isLab: boolean;
@@ -255,6 +261,7 @@ export interface PublicLessonDTO {
     asset: Record<string, unknown>;
     sourceRefs: PublicSourceRefDTO[];
   }>;
+  nextStep?: LessonNextStepDTO | null;
 }
 
 export interface PublicAssessmentOptionDTO {
@@ -383,8 +390,10 @@ export async function getCourseOutline(
     exam_guide_version: string;
     summary: string;
     out_of_scope_rules_json: Array<Record<string, unknown>>;
+    metadata_json: Record<string, unknown> | null;
   }>(
-    `SELECT course_id, title, exam_code, exam_guide_version, summary, out_of_scope_rules_json
+    `SELECT course_id, title, exam_code, exam_guide_version, summary,
+            out_of_scope_rules_json, metadata_json
        FROM courses
       WHERE content_release_id = $1
       ORDER BY course_id ASC
@@ -393,6 +402,15 @@ export async function getCourseOutline(
   );
   const courseRow = courseRes.rows[0];
   if (!courseRow) return null;
+
+  const rawTopicLearnerTitles =
+    courseRow.metadata_json &&
+    typeof courseRow.metadata_json === 'object' &&
+    typeof courseRow.metadata_json.topic_learner_titles === 'object' &&
+    courseRow.metadata_json.topic_learner_titles !== null &&
+    !Array.isArray(courseRow.metadata_json.topic_learner_titles)
+      ? (courseRow.metadata_json.topic_learner_titles as Record<string, unknown>)
+      : null;
 
   const [domainsRes, tsRes, topicsRes, topicTsRes, lessonsRes, formsRes] = await Promise.all([
     db.query<{
@@ -447,12 +465,15 @@ export async function getCourseOutline(
       lesson_id: string;
       topic_id: string;
       title: string;
+      learner_title: string | null;
       slug: string;
       display_order: number;
       is_lab: boolean;
       content_sha256: string;
     }>(
-      `SELECT lesson_id, topic_id, title, slug, display_order, is_lab, content_sha256
+      `SELECT lesson_id, topic_id, title,
+              NULLIF(BTRIM(blueprint_json->>'learner_title'), '') AS learner_title,
+              slug, display_order, is_lab, content_sha256
          FROM lessons
         WHERE content_release_id = $1
         ORDER BY display_order ASC, lesson_id ASC`,
@@ -524,6 +545,7 @@ export async function getCourseOutline(
     list.push({
       lessonId: row.lesson_id,
       title: row.title,
+      learnerTitle: typeof row.learner_title === 'string' && row.learner_title.trim() ? row.learner_title.trim() : null,
       slug: row.slug,
       displayOrder: row.display_order,
       isLab: row.is_lab,
@@ -569,9 +591,15 @@ export async function getCourseOutline(
   const topicsByDomain = new Map<string, CourseOutlineDTO['examDomains'][number]['topics']>();
   for (const row of topicsRes.rows) {
     const list = topicsByDomain.get(row.domain_id) ?? [];
+    const rawLearnerTitle = rawTopicLearnerTitles?.[row.topic_id];
+    const learnerTitle =
+      typeof rawLearnerTitle === 'string' && rawLearnerTitle.trim()
+        ? rawLearnerTitle.trim()
+        : null;
     list.push({
       topicId: row.topic_id,
       title: row.title,
+      learnerTitle,
       summary: row.summary,
       displayOrder: row.display_order,
       taskStatementIds: tsByTopic.get(row.topic_id) ?? [],
@@ -653,6 +681,16 @@ export async function getPublicLesson(
     source_refs: RawSourceRefJson[];
   };
 
+  type RawNextLessonJson = {
+    lesson_id: string;
+    title: string;
+    learner_title: string | null;
+  } | null;
+  type RawTopicTestJson = {
+    form_id: string;
+    title: string;
+  } | null;
+
   const lessonRes = await db.query<{
     lesson_id: string;
     topic_id: string;
@@ -664,6 +702,8 @@ export async function getPublicLesson(
     content_sha256: string;
     lesson_refs_json: RawSourceRefJson[];
     assets_json: RawAssetJson[];
+    next_lesson_json: RawNextLessonJson;
+    topic_test_json: RawTopicTestJson;
   }>(
     `SELECT
        l.lesson_id,
@@ -728,7 +768,37 @@ export async function getPublicLesson(
              AND la.lesson_id = l.lesson_id
          ),
          '[]'::json
-       ) AS assets_json
+       ) AS assets_json,
+       (
+         SELECT json_build_object(
+           'lesson_id', nl.lesson_id,
+           'title', nl.title,
+           'learner_title', NULLIF(BTRIM(nl.blueprint_json->>'learner_title'), '')
+         )
+         FROM lessons nl
+         WHERE nl.content_release_id = l.content_release_id
+           AND nl.topic_id = l.topic_id
+           AND (
+             nl.display_order > l.display_order
+             OR (nl.display_order = l.display_order AND nl.lesson_id > l.lesson_id)
+           )
+         ORDER BY nl.display_order ASC, nl.lesson_id ASC
+         LIMIT 1
+       ) AS next_lesson_json,
+       (
+         SELECT json_build_object(
+           'form_id', af.form_id,
+           'title', af.title
+         )
+         FROM assessment_forms af
+         WHERE af.content_release_id = l.content_release_id
+           AND af.form_kind = 'topic_test'
+           AND af.topic_id = l.topic_id
+         ORDER BY CASE WHEN af.form_role = 'end_of_topic' THEN 0 ELSE 1 END,
+                  af.display_order ASC,
+                  af.form_id ASC
+         LIMIT 1
+       ) AS topic_test_json
      FROM lessons l
     WHERE l.content_release_id = $1 AND l.lesson_id = $2`,
     [targetReleaseId, lessonId]
@@ -742,11 +812,49 @@ export async function getPublicLesson(
     : [];
   const rawAssets = Array.isArray(lessonRow.assets_json) ? lessonRow.assets_json : [];
 
+  const rawLessonLearnerTitle = lessonRow.blueprint_json?.learner_title;
+  const lessonLearnerTitle =
+    typeof rawLessonLearnerTitle === 'string' && rawLessonLearnerTitle.trim()
+      ? rawLessonLearnerTitle.trim()
+      : null;
+
+  let nextStep: LessonNextStepDTO;
+  if (lessonRow.next_lesson_json && lessonRow.next_lesson_json.lesson_id) {
+    const cleanTitle = formatLearnerTitle(
+      lessonRow.next_lesson_json.title,
+      lessonRow.next_lesson_json.learner_title
+    );
+    nextStep = {
+      kind: 'next_lesson',
+      href: `/lessons/${encodeURIComponent(lessonRow.next_lesson_json.lesson_id)}`,
+      label: `Next lesson: ${cleanTitle}`,
+      title: cleanTitle,
+      lessonId: lessonRow.next_lesson_json.lesson_id,
+    };
+  } else if (lessonRow.topic_test_json && lessonRow.topic_test_json.form_id) {
+    const cleanTitle = formatLearnerTitle(lessonRow.topic_test_json.title);
+    nextStep = {
+      kind: 'topic_test',
+      href: `/topics/${encodeURIComponent(lessonRow.topic_id)}/tests/${encodeURIComponent(lessonRow.topic_test_json.form_id)}`,
+      label: 'Take the topic test',
+      title: cleanTitle,
+      formId: lessonRow.topic_test_json.form_id,
+    };
+  } else {
+    nextStep = {
+      kind: 'course_home',
+      href: '/course',
+      label: 'Back to Course Home',
+      title: 'Course Home',
+    };
+  }
+
   const dto: PublicLessonDTO = {
     contentReleaseId: targetReleaseId,
     lessonId: lessonRow.lesson_id,
     topicId: lessonRow.topic_id,
     title: lessonRow.title,
+    learnerTitle: lessonLearnerTitle,
     slug: lessonRow.slug,
     displayOrder: lessonRow.display_order,
     isLab: lessonRow.is_lab,
@@ -772,6 +880,7 @@ export async function getPublicLesson(
         displayOrder: r.display_order,
       })),
     })),
+    nextStep,
   };
 
   assertNoSecretFields(dto, 'getPublicLesson');
@@ -851,7 +960,9 @@ export async function getReleaseLessonsSummary(
   }
 
   const res = await db.query<ReleaseLessonSummaryRow>(
-    `SELECT l.lesson_id, l.topic_id, l.title, l.is_lab, l.display_order
+    `SELECT l.lesson_id, l.topic_id, l.title,
+            NULLIF(BTRIM(l.blueprint_json->>'learner_title'), '') AS learner_title,
+            l.is_lab, l.display_order
        FROM lessons l
        JOIN topics t
          ON t.content_release_id = l.content_release_id
