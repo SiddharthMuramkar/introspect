@@ -707,9 +707,10 @@ export async function refreshTutorSessionPreloadCitations(params: {
       r.public_snapshot_json,
       r.state_json,
     ]);
+    const referencedIndices = extractReferencedCitationIndices(messageTexts, surfaceJsonTexts);
     const hasSearchDocs = existingCitations.some((c) => c.sourceStage === 'search_docs');
     const hasHistoricalState =
-      messageTexts.length > 0 || surfaceJsonTexts.length > 0 || hasSearchDocs;
+      messageTexts.length > 0 || hasSearchDocs || referencedIndices.size > 0;
 
     const identityOfCitation = (c: CitationRecord) =>
       `${c.chunkId}\0${c.contentSha256 ?? ''}\0${c.citationUrl}`;
@@ -757,7 +758,6 @@ export async function refreshTutorSessionPreloadCitations(params: {
         }
       }
     } else {
-      const referencedIndices = extractReferencedCitationIndices(messageTexts, surfaceJsonTexts);
       const existingByIdentity = new Map<string, CitationRecord>();
       for (const row of existingCitations) {
         const key = identityOfCitation(row);

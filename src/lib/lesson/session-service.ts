@@ -502,6 +502,7 @@ export async function startOrResumeLessonSession(params: {
   const lessonTaskStatementIds = Array.isArray(lesson.blueprint.task_statement_ids)
     ? lesson.blueprint.task_statement_ids.map(String)
     : [];
+  const preloadFresh = !lessonNeedsPreload(session) || preloadPineconeMs !== undefined;
   const opened = forTutorTurn
     ? { surfaces, widgetErrors: [] as StepWidgetLoadErrorDTO[], openedCount: 0 }
     : await ensureStepWidgetsOpened({
@@ -511,7 +512,7 @@ export async function startOrResumeLessonSession(params: {
         pinnedContentReleaseId: session.pinnedContentReleaseId,
         beat: beats[progress.currentBeatIndex] ?? beats[0],
         existingSurfaces: surfaces,
-        citations,
+        citations: preloadFresh ? citations : [],
         lessonTaskStatementIds,
         pool,
       });
