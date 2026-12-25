@@ -10,6 +10,15 @@ export default async function HomePage() {
   const target = canonicalUrl(await headers(), '/', { skipPreviewVercelHost: true });
   if (target) redirect(target);
 
-  const learner = await getCurrentLearner();
+  let learner: { email: string | null } | null = null;
+  try {
+    const current = await getCurrentLearner();
+    if (current) {
+      learner = { email: current.email };
+    }
+  } catch {
+    learner = null;
+  }
+
   return <LandingPage learner={learner} />;
 }

@@ -231,10 +231,14 @@ test.describe('Ticket #67 — Guest access to Lesson 1.1.1, 5-message Tutor limi
     }, E2E_NAMESPACE);
     expect(adapterStatus).toBe(200);
 
-    await page.getByTestId('landing-preview-option-C').click();
-    await expect(page.getByTestId('landing-preview-feedback')).toContainText('Not quite.');
-    await page.getByTestId('landing-preview-option-B').click();
-    await expect(page.getByTestId('landing-preview-feedback')).toContainText('Right.');
+    await page.getByTestId('landing-preview-question-harness').click();
+    await expect(page.getByTestId('landing-preview-tutor-response')).toContainText(
+      "It's the program around Claude."
+    );
+    await page.getByTestId('landing-preview-question-example').click();
+    await expect(page.getByTestId('landing-preview-tutor-response')).toContainText(
+      'A customer wants a refund.'
+    );
 
     await Promise.all([
       page.waitForURL('**/lessons/topic-1-1-lesson-1'),

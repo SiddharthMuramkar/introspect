@@ -70,9 +70,11 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     await expect(primaryButtons).toHaveCount(1);
     await expect(primaryButtons.first()).toHaveAttribute('href', '/lessons/topic-1-1-lesson-1');
     await expect(primaryButtons.first()).toHaveText('Try the first lesson');
+    await expect(page.getByText('Free. No account needed for the first lesson.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Create a free account' })).toHaveCount(0);
     await expect(
-      page.locator('.action-row').getByRole('link', { name: 'Create a free account' })
-    ).toHaveAttribute('href', '/sign-up');
+      page.locator('header').getByRole('link', { name: 'About the exam' })
+    ).toHaveAttribute('href', '/course/overview');
     await expect(
       page.locator('header').getByRole('link', { name: 'Sign in' })
     ).toHaveAttribute('href', '/sign-in');
@@ -145,18 +147,20 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     expect(supportFocus.outlineStyle).not.toBe('none');
     expect(supportFocus.outlineWidth).toBeGreaterThanOrEqual(2);
 
-    // Interactive landing page preview question grades both wrong and right choices with explanations
-    await page.getByTestId('landing-preview-option-A').click();
-    const feedback = page.getByTestId('landing-preview-feedback');
-    await expect(feedback).toBeVisible();
-    await expect(feedback).toHaveAttribute('data-correct', 'false');
-    await expect(feedback).toContainText('Not quite.');
-    await expect(feedback).toContainText('max_tokens');
+    // Interactive landing page lesson + Tutor preview answers both questions without network calls
+    await page.getByTestId('landing-preview-question-harness').click();
+    const tutorResponse = page.getByTestId('landing-preview-tutor-response');
+    await expect(tutorResponse).toBeVisible();
+    await expect(tutorResponse).toContainText('What does the harness do?');
+    await expect(tutorResponse).toContainText(
+      "It's the program around Claude. Claude asks for a tool, the harness runs it and hands back the result."
+    );
 
-    await page.getByTestId('landing-preview-option-B').click();
-    await expect(feedback).toHaveAttribute('data-correct', 'true');
-    await expect(feedback).toContainText('Right.');
-    await expect(feedback).toContainText('stop_reason');
+    await page.getByTestId('landing-preview-question-example').click();
+    await expect(tutorResponse).toContainText('Show me a real example');
+    await expect(tutorResponse).toContainText(
+      'A customer wants a refund. Claude asks for the order, your code looks it up, and Claude sees it was already refunded. So it skips the refund and replies.'
+    );
   });
 
   test('signed-in chrome renders slim h-14 TopNav with zero sidebars/bottom-bars, zero model toggles, and sign-out invalidates session & purges browser drafts', async ({
