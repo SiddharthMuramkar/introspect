@@ -1,5 +1,7 @@
 # Resume the saved Lesson and start assessments only after Tutor turns stop
 
+> **Amended in v2 ([Introspect v2, #56](https://github.com/SiddharthMuramkar/introspect/issues/56); see [What a release changes](#what-a-release-changes)):** Replaced v1's rule that pinned unfinished **Lesson** sessions to their starting content release forever. An unfinished **Lesson** now moves to the active content release when reopened, keeping its current **Teaching beat**, chat history, and unchanged widget edits; completed **Lessons** and **Debriefs** stay pinned to their original release.
+
 A learner can change devices, lose a connection or sign in again after a **Course** update. The WorkOS user ID identifies the learner. Neon keeps a separate history for each **Lesson** session and each submitted attempt's **Debrief**.
 
 ## Why save checkpoints
@@ -8,7 +10,11 @@ A stream can end between a widget action and the **Tutor** reply. Replaying both
 
 ## What a release changes
 
-Pin the **Lesson** blueprint and assets when the learner starts. Replacing them mid-exercise could make a saved draft invalid. Restore the saved **Stage**, drafts, committed messages and numbered source excerpts together. Each new turn reads the active content and corpus pair once for fresh lookups, as defined in ADR-0004. A new **Lesson** session starts on the current release. The same distinction keeps an old **Debrief** accurate after its source namespace retires.
+_Replaces v1's rule that pinned every **Lesson** session to its starting release forever (see [Introspect v2, #56](https://github.com/SiddharthMuramkar/introspect/issues/56))._ In v1, pinning prevented mid-exercise drafts from breaking across content updates, but meant anyone who had already opened a **Lesson** never saw updated text or widgets.
+
+In v2, reopening an unfinished **Lesson** moves the session to the active content release while keeping its current **Teaching beat** and committed chat history. For each open **Interactive Widget**, if its authored content is unchanged in the new release, the learner's saved edits stay intact; if its authored content changed, that widget opens fresh so stale drafts never invalidate updated widgets (and per [ADR-0008](./0008-server-opened-widgets-and-tutor-tool-scope.md), reopening an unchanged open widget never overwrites learner work).
+
+Completed **Lessons** and **Debriefs** stay pinned to their original release, restoring their saved **Stage**, committed messages, and saved source excerpts so historical transcripts stay accurate even after an older content release or Pinecone namespace retires. Each new **Tutor** turn reads the active content and corpus pair once for fresh lookups, as defined in [ADR-0004](./0004-git-authored-content-and-pinned-assessment-revisions.md). A new **Lesson** session starts on the current release.
 
 ## When an assessment can start
 
