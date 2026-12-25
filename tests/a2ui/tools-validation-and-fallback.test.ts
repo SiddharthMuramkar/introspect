@@ -366,7 +366,7 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
       ])
     );
 
-    // Verify GET /api/lesson/session hydrates all 5 surfaces from Neon `surfaces`
+    // Verify GET /api/lesson/session hydrates the auto-opened step widget + all 5 bespoke surfaces from Neon `surfaces`
     const resumed = await sessionGet(
       new Request(`${APP_ORIGIN}/api/lesson/session?sessionId=${encodeURIComponent(sessionId)}`, {
         headers: { Cookie: cookieHeader(token) },
@@ -376,7 +376,10 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
     const resumedBody = (await resumed.json()) as {
       surfaces: Array<{ surfaceId: string; widgetKind: string; placement: string; state?: Record<string, unknown> }>;
     };
-    expect(resumedBody.surfaces).toHaveLength(5);
+    expect(resumedBody.surfaces).toHaveLength(6);
+    expect(
+      resumedBody.surfaces.some((s) => s.surfaceId === 'stage_asset_ex1_hook_lifecycle_sim')
+    ).toBe(true);
     const ccSurface = resumedBody.surfaces.find((s) => s.widgetKind === 'concept_check');
     expect(ccSurface?.placement).toBe('inline');
     expect(ccSurface?.state?.excludedFromMastery).toBe(true);
@@ -457,14 +460,16 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
     const sseText = await tutorRes.text();
     expect(sseText).toContain('PreToolUse returns permissionDecision');
     expect(sseText).not.toContain('data-a2ui');
-    expect(toolOutputsReceived[0]).toContain('Unsolicited widget blocked');
+    expect(toolOutputsReceived[0]).toMatch(/AI_NoSuchToolError|Unsolicited widget blocked/);
 
-    // Confirm ZERO surfaces were written to Neon
+    // Confirm ZERO new surfaces were written to Neon (only step 0's auto-opened widget remains)
     const dbSurfaces = await dbQuery<{ surface_id: string }>(
       `SELECT surface_id FROM surfaces WHERE session_id = $1`,
       [sessionId]
     );
-    expect(dbSurfaces.rows).toHaveLength(0);
+    expect(dbSurfaces.rows.map((r) => r.surface_id)).toEqual([
+      'stage_asset_ex1_hook_lifecycle_sim',
+    ]);
   });
 
   it('enforces patch_widget allowlist: rejects/ignores learner-owned fields while applying Tutor feedback fields', async () => {

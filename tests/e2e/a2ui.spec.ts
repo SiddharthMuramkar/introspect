@@ -30,7 +30,7 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     });
   });
 
-  test('keeps Stage hidden until populated, opens SimulationLab + ArchitectureDiagram + inline ConceptCheck, preserves drafts & scroll across tabs and mobile Tutor|Stage toggles, handles $0 RPCs, Ask Tutor, 409 conflict UI, ErrorBoundary isolation & sign-out draft purge', async ({
+  test('opens the current step authored widget immediately with zero model calls, opens SimulationLab + ArchitectureDiagram + inline ConceptCheck, preserves drafts & scroll across tabs and mobile Tutor|Stage toggles, handles $0 RPCs, Ask Tutor, 409 conflict UI, ErrorBoundary isolation & sign-out draft purge', async ({
     page,
   }, testInfo) => {
     const isMobileProject = testInfo.project.name.includes('mobile');
@@ -187,12 +187,35 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     );
     expect(adapterRes.status).toBe(200);
 
-    // 3. Open Lesson: verify Stage is COMPLETELY HIDDEN before any Stage widget opens!
+    // 3. Open Lesson: verify the current step's authored widget opens IMMEDIATELY with zero /api/tutor calls!
+    let tutorRequestCountOnLoad = 0;
+    const onRequest = (req: { url: () => string }) => {
+      if (new URL(req.url()).pathname === '/api/tutor') {
+        tutorRequestCountOnLoad += 1;
+      }
+    };
+    page.on('request', onRequest);
+
     await page.goto('/lessons/topic-1-3-lesson-3');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Multi-Tool Support Agent');
-    await expect(page.getByTestId('stage-panel')).toHaveCount(0);
-    await expect(page.getByTestId('mobile-pane-switcher')).toHaveCount(0);
     await expect(page.locator('select')).toHaveCount(0);
+
+    if (isMobileProject) {
+      await expect(page.getByTestId('mobile-pane-switcher')).toBeVisible();
+      await page.getByTestId('mobile-tab-stage').click();
+      await expect(page.getByTestId('stage-panel')).toBeVisible();
+      await expect(
+        page.getByTestId('stage-tab-stage_asset_ex1_hook_lifecycle_sim')
+      ).toBeVisible();
+      await page.getByTestId('mobile-tab-tutor').click();
+    } else {
+      await expect(page.getByTestId('stage-panel')).toBeVisible();
+      await expect(
+        page.getByTestId('stage-tab-stage_asset_ex1_hook_lifecycle_sim')
+      ).toBeVisible();
+    }
+    expect(tutorRequestCountOnLoad).toBe(0);
+    page.off('request', onRequest);
 
     // 4. Ask Tutor to open SimulationLab, ArchitectureDiagram & inline ConceptCheck
     await page.locator('#lesson-tutor-composer').fill('Open my interactive lab widgets');
@@ -390,5 +413,109 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
       return keys;
     });
     expect(remainingDrafts).toEqual([]);
+  });
+
+  test('opens each step authored widget on step change with zero model calls, withholds Concept Check secrets before grading, and shows explicit error state when a widget fails to build', async ({
+    page,
+  }, testInfo) => {
+    const learnerKey = `wos_e2e_t60_step_${testInfo.project.name}_${Date.now()}`;
+
+    await page.goto('/');
+    const authRes = await page.evaluate(async (workosUserId) => {
+      const res = await fetch('/auth/test-session', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workosUserId,
+          email: `${workosUserId}@example.com`,
+        }),
+      });
+      return { status: res.status };
+    }, learnerKey);
+    expect(authRes.status).toBe(200);
+
+    let tutorCalls = 0;
+    page.on('request', (req) => {
+      if (new URL(req.url()).pathname === '/api/tutor') {
+        tutorCalls += 1;
+      }
+    });
+
+    // 1. Open Lesson -> Beat 1 SimulationLab opens with zero model calls
+    await page.goto('/lessons/topic-1-3-lesson-3');
+    await expect(page.getByTestId('beat-indicator')).toContainText('Beat 1 of 4');
+    await expect(page.getByTestId('stage-tab-stage_asset_ex1_hook_lifecycle_sim')).toBeAttached();
+    expect(tutorCalls).toBe(0);
+
+    // 2. Move Beat 1 -> Beat 2 -> Beat 3 -> Beat 3's authored Concept Check opens with zero model calls
+    await page.getByTestId('advance-beat-button').click();
+    await expect(page.getByTestId('beat-indicator')).toContainText('Beat 2 of 4');
+    await page.getByTestId('advance-beat-button').click();
+    await expect(page.getByTestId('beat-indicator')).toContainText('Beat 3 of 4');
+    expect(tutorCalls).toBe(0);
+
+    const authoredCc = page.getByTestId('inline-surface-inline_asset_ex1_hooks_concept_check');
+    await expect(authoredCc).toBeVisible();
+
+    // Answer key / rationale MUST NOT appear in DOM before submitting
+    const domBeforeAnswer = await page.evaluate(() => document.body.innerText);
+    expect(domBeforeAnswer).not.toContain('Financial and compliance blocks must run in PreToolUse');
+    expect(domBeforeAnswer).not.toContain('PostToolUse runs after the tool has already executed');
+
+    // Submit correct answer -> rationale appears ONLY after answering
+    await authoredCc.getByTestId('concept-check-option-opt_p4n8v2k6').click();
+    await authoredCc.getByTestId('concept-check-submit').click();
+    await expect(authoredCc.getByTestId('concept-check-feedback')).toContainText('Correct.');
+    await expect(authoredCc.getByTestId('concept-check-feedback')).toContainText(
+      'Financial and compliance blocks must run in PreToolUse'
+    );
+    expect(tutorCalls).toBe(0);
+
+    // 3. Build failure graceful UI: simulate server-returned widgetErrors on real session payload,
+    //    verify step text + explicit error state render cleanly, and "Try again" loads the real widget!
+    let shouldSimulateWidgetError = true;
+    const sessionRouteHandler = async (route: Parameters<Parameters<typeof page.route>[1]>[0]) => {
+      if (!shouldSimulateWidgetError) {
+        await route.continue();
+        return;
+      }
+      const upstream = await route.fetch();
+      const json = (await upstream.json()) as Record<string, unknown>;
+      await route.fulfill({
+        status: upstream.status(),
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...json,
+          surfaces: [],
+          widgetErrors: [
+            {
+              assetId: 'asset_ex1_hook_lifecycle_sim',
+              beatIndex: 2,
+              message: "This exercise couldn't load. Try again.",
+            },
+          ],
+        }),
+      });
+    };
+
+    await page.route('**/api/lesson/session*', sessionRouteHandler);
+    try {
+      await page.goto('/lessons/topic-1-3-lesson-3');
+      // Step text still renders cleanly alongside the explicit widget error state!
+      await expect(page.getByTestId('beat-indicator')).toContainText('Beat 3 of 4');
+      await expect(page.getByText('Deterministic PreToolUse Refund Cap Denial')).toBeVisible();
+      await expect(page.getByTestId('step-widget-error')).toContainText(
+        "This exercise couldn't load. Try again."
+      );
+
+      // Clear simulated error and click "Try again" -> real server response loads the step widget & clears error!
+      shouldSimulateWidgetError = false;
+      await page.getByTestId('step-widget-retry').click();
+      await expect(page.getByTestId('step-widget-error')).toHaveCount(0);
+      await expect(page.getByTestId('stage-tab-stage_asset_ex1_hook_lifecycle_sim')).toBeAttached();
+    } finally {
+      await page.unroute('**/api/lesson/session*', sessionRouteHandler);
+    }
   });
 });

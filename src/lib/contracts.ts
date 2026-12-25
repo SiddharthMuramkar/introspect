@@ -260,9 +260,16 @@ export interface PersistedSurfaceDTO {
   revision: number;
   isActiveStageTab?: boolean;
   displayOrder?: number;
+  assetId?: string | null;
   state?: Record<string, unknown>;
   /** Compact canonical A2UI v1.0 createSurface message (never contains server_secrets) */
   createSurfaceMessage: Record<string, unknown>;
+}
+
+export interface StepWidgetLoadErrorDTO {
+  assetId: string;
+  beatIndex: number;
+  message: string;
 }
 
 export interface SimulationConfigDraft {
@@ -426,6 +433,7 @@ export interface SessionStateResponse {
   compactionVersion?: number;
   latestIncompleteTurn?: TurnSummaryDTO | null;
   runningTurn?: TurnSummaryDTO | null;
+  widgetErrors?: StepWidgetLoadErrorDTO[];
 }
 
 export interface LearnerDraftDTO {

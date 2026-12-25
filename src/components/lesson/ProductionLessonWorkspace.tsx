@@ -20,6 +20,7 @@ import type {
   RpcResponse,
   SessionStateResponse,
   SimulationConfigDraft,
+  StepWidgetLoadErrorDTO,
   SurfaceProjection,
   SurfaceStatePatchResponse,
   TeachingBeatDTO,
@@ -343,6 +344,7 @@ export function ProductionLessonWorkspace({
   const [progress, setProgress] = useState<LessonProgressDTO | null>(null);
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [surfaces, setSurfaces] = useState<PersistedSurfaceDTO[]>([]);
+  const [widgetErrors, setWidgetErrors] = useState<StepWidgetLoadErrorDTO[]>([]);
   const [citations, setCitations] = useState<CitationRecord[]>([]);
   const [incompleteTurn, setIncompleteTurn] = useState<{
     logicalTurnId: string;
@@ -463,6 +465,7 @@ export function ProductionLessonWorkspace({
 
     const restoredSurfaces = data.surfaces ?? [];
     setSurfaces(restoredSurfaces);
+    setWidgetErrors(data.widgetErrors ?? []);
 
     // Hydrate base states & restore any learner/session/surface-scoped dirty local drafts
     const restoredOverlay: Record<string, Record<string, unknown>> = {};
@@ -1378,6 +1381,8 @@ export function ProductionLessonWorkspace({
       });
       const body = (await res.json().catch(() => null)) as {
         progress?: LessonProgressDTO;
+        surfaces?: PersistedSurfaceDTO[];
+        widgetErrors?: StepWidgetLoadErrorDTO[];
         error?: string;
       } | null;
       if (!res.ok) {
@@ -1385,6 +1390,41 @@ export function ProductionLessonWorkspace({
       }
       if (body?.progress) {
         setProgress(body.progress);
+      }
+      if (Array.isArray(body?.surfaces)) {
+        const nextSurfaces = body.surfaces;
+        setSurfaces(nextSurfaces);
+        for (const s of nextSurfaces) {
+          if (!draftBaseStateRef.current[s.surfaceId]) {
+            draftBaseStateRef.current[s.surfaceId] = {
+              revision: s.revision,
+              state: extractClientSurfaceState(s),
+            };
+          }
+        }
+        const nextStageSurfaces = nextSurfaces.filter((s) => s.placement === 'stage');
+        if (nextStageSurfaces.length > 0) {
+          const nextBeat =
+            body.progress !== undefined
+              ? beats[body.progress.currentBeatIndex]
+              : undefined;
+          const stepStageSurface = nextBeat
+            ? nextStageSurfaces.find(
+                (s) => s.assetId && nextBeat.assetIds.includes(s.assetId)
+              )
+            : undefined;
+          setActiveStageSurfaceId((prev) => {
+            if (stepStageSurface) return stepStageSurface.surfaceId;
+            if (prev && nextStageSurfaces.some((s) => s.surfaceId === prev)) return prev;
+            const serverActive = nextStageSurfaces.find((s) => s.isActiveStageTab);
+            return serverActive?.surfaceId ?? nextStageSurfaces[0].surfaceId;
+          });
+        }
+      }
+      if (body?.widgetErrors !== undefined) {
+        setWidgetErrors(body.widgetErrors);
+      } else if (Array.isArray(body?.surfaces)) {
+        setWidgetErrors([]);
       }
     } catch (err) {
       setProgressError(err instanceof Error ? err.message : 'Unable to update progress');
@@ -1680,6 +1720,25 @@ export function ProductionLessonWorkspace({
               </p>
             )}
           </section>
+
+          {/* Explicit widget build failure state (step text stays readable; learner can retry) */}
+          {widgetErrors.length > 0 && (
+            <section
+              role="alert"
+              data-testid="step-widget-error"
+              className="panel border-bad p-5 text-ui"
+            >
+              <p className="font-medium text-ink">{widgetErrors[0].message}</p>
+              <button
+                type="button"
+                onClick={() => void fetchSession(true)}
+                data-testid="step-widget-retry"
+                className="btn-secondary mt-3"
+              >
+                Try again
+              </button>
+            </section>
+          )}
 
           {/* Verified Official Sources Bar */}
           {citations.length > 0 && (

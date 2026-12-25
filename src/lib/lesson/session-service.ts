@@ -15,6 +15,7 @@ import type {
   LessonProgressDTO,
   PersistedSurfaceDTO,
   SessionStateResponse,
+  StepWidgetLoadErrorDTO,
   TeachingBeatDTO,
   TurnSummaryDTO,
 } from '@/lib/contracts';
@@ -37,6 +38,7 @@ import {
 } from '@/lib/db/tutor-sessions';
 import type { SourceRef } from '@/lib/pinecone/client';
 import { fetchLessonSources } from '@/lib/testing/adapters';
+import { ensureStepWidgetsOpened } from './step-widgets';
 
 export interface OutOfScopeRuleSummary {
   ruleId: string;
@@ -59,6 +61,7 @@ export interface LoadedTutorSessionContext {
   outOfScopeRules: OutOfScopeRuleSummary[];
   runningTurn: TurnSummaryDTO | null;
   latestIncompleteTurn: TurnSummaryDTO | null;
+  widgetErrors: StepWidgetLoadErrorDTO[];
   preloadPineconeMs?: number;
 }
 
@@ -268,6 +271,23 @@ export async function startOrResumeLessonSession(params: {
         existingProgress,
       });
 
+      const lessonTaskStatementIds = Array.isArray(fetchedLesson.blueprint.task_statement_ids)
+        ? fetchedLesson.blueprint.task_statement_ids.map(String)
+        : [];
+      const opened = forTutorTurn
+        ? { surfaces, widgetErrors: [] as StepWidgetLoadErrorDTO[], openedCount: 0 }
+        : await ensureStepWidgetsOpened({
+            sessionId: session.id,
+            learnerId: params.learnerId,
+            lessonId: fetchedLesson.lessonId,
+            pinnedContentReleaseId: session.pinnedContentReleaseId,
+            beat: beats[progress.currentBeatIndex] ?? beats[0],
+            existingSurfaces: surfaces,
+            citations,
+            lessonTaskStatementIds,
+            pool,
+          });
+
       return {
         ok: true,
         context: {
@@ -276,12 +296,13 @@ export async function startOrResumeLessonSession(params: {
           beats,
           progress,
           messages,
-          surfaces,
+          surfaces: opened.surfaces,
           citations,
           activeReleasePair: resolvedActivePair,
           outOfScopeRules,
           runningTurn,
           latestIncompleteTurn,
+          widgetErrors: opened.widgetErrors,
           preloadPineconeMs: undefined,
         },
       };
@@ -343,6 +364,23 @@ export async function startOrResumeLessonSession(params: {
           existingProgress,
         });
 
+        const lessonTaskStatementIds = Array.isArray(fetchedLesson.blueprint.task_statement_ids)
+          ? fetchedLesson.blueprint.task_statement_ids.map(String)
+          : [];
+        const opened = forTutorTurn
+          ? { surfaces, widgetErrors: [] as StepWidgetLoadErrorDTO[], openedCount: 0 }
+          : await ensureStepWidgetsOpened({
+              sessionId: session.id,
+              learnerId: params.learnerId,
+              lessonId: fetchedLesson.lessonId,
+              pinnedContentReleaseId: session.pinnedContentReleaseId,
+              beat: beats[progress.currentBeatIndex] ?? beats[0],
+              existingSurfaces: surfaces,
+              citations,
+              lessonTaskStatementIds,
+              pool,
+            });
+
         return {
           ok: true,
           context: {
@@ -351,12 +389,13 @@ export async function startOrResumeLessonSession(params: {
             beats,
             progress,
             messages,
-            surfaces,
+            surfaces: opened.surfaces,
             citations,
             activeReleasePair: resolvedActivePair,
             outOfScopeRules,
             runningTurn,
             latestIncompleteTurn,
+            widgetErrors: opened.widgetErrors,
             preloadPineconeMs: undefined,
           },
         };
@@ -448,6 +487,23 @@ export async function startOrResumeLessonSession(params: {
     existingProgress,
   });
 
+  const lessonTaskStatementIds = Array.isArray(lesson.blueprint.task_statement_ids)
+    ? lesson.blueprint.task_statement_ids.map(String)
+    : [];
+  const opened = forTutorTurn
+    ? { surfaces, widgetErrors: [] as StepWidgetLoadErrorDTO[], openedCount: 0 }
+    : await ensureStepWidgetsOpened({
+        sessionId: session.id,
+        learnerId: params.learnerId,
+        lessonId: lesson.lessonId,
+        pinnedContentReleaseId: session.pinnedContentReleaseId,
+        beat: beats[progress.currentBeatIndex] ?? beats[0],
+        existingSurfaces: surfaces,
+        citations,
+        lessonTaskStatementIds,
+        pool,
+      });
+
   return {
     ok: true,
     context: {
@@ -456,12 +512,13 @@ export async function startOrResumeLessonSession(params: {
       beats,
       progress,
       messages,
-      surfaces,
+      surfaces: opened.surfaces,
       citations,
       activeReleasePair: resolvedActivePair,
       outOfScopeRules,
       runningTurn,
       latestIncompleteTurn,
+      widgetErrors: opened.widgetErrors,
       preloadPineconeMs,
     },
   };
@@ -516,6 +573,7 @@ export function buildProductionSessionStateResponse(
     compactionVersion: session.compactionVersion,
     latestIncompleteTurn: context.latestIncompleteTurn,
     runningTurn: context.runningTurn,
+    ...(context.widgetErrors.length > 0 ? { widgetErrors: context.widgetErrors } : {}),
   };
 }
 
@@ -545,11 +603,56 @@ export async function applyLessonProgressActionForLearner(params: {
   }
 
   const beats = parseTeachingBeats(lesson.blueprint);
-  return applyLessonProgressMutation({
+  const res = await applyLessonProgressMutation({
     sessionId: session.id,
     learnerId: params.learnerId,
     beats,
     mutation: params.mutation,
     fencedTurn: params.fencedTurn,
   });
+
+  if (!res.ok) {
+    return res;
+  }
+
+  const shouldEnsureStepWidgets =
+    params.mutation.action === 'advance_beat' ||
+    params.mutation.action === 'skip_beat' ||
+    params.mutation.action === 'go_to_beat';
+
+  if (!shouldEnsureStepWidgets) {
+    return {
+      ok: true as const,
+      progress: res.progress,
+      surfaces: undefined as PersistedSurfaceDTO[] | undefined,
+      widgetErrors: [] as StepWidgetLoadErrorDTO[],
+    };
+  }
+
+  const [existingSurfaces, citations] = await Promise.all([
+    listProductionSurfaces(session.id),
+    listTutorSessionCitations(session.id),
+  ]);
+  const lessonTaskStatementIds = Array.isArray(lesson.blueprint.task_statement_ids)
+    ? lesson.blueprint.task_statement_ids.map(String)
+    : [];
+
+  const opened = await ensureStepWidgetsOpened({
+    sessionId: session.id,
+    learnerId: params.learnerId,
+    lessonId: lesson.lessonId,
+    pinnedContentReleaseId: session.pinnedContentReleaseId,
+    beat: beats[res.progress.currentBeatIndex] ?? beats[0],
+    existingSurfaces,
+    citations,
+    lessonTaskStatementIds,
+    pool,
+  });
+
+  return {
+    ok: true as const,
+    progress: res.progress,
+    surfaces: opened.surfaces,
+    widgetErrors: opened.widgetErrors,
+  };
 }

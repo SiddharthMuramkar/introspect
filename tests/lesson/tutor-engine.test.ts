@@ -1571,7 +1571,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(Number(countAfter.rows[0].cnt)).toBe(2);
   });
 
-  it('opens authored Lesson widget assets via open_lesson_widget (simulation_lab + concept_check) with zero server_only leakage', async () => {
+  it('removes open_lesson_widget and advance_beat from Tutor tools while server-opened step widgets preserve zero server_only leakage', async () => {
     await activateRelease({
       releaseId: 'rel-eng-v1',
       namespace: 'ns-eng-v1',
@@ -1591,36 +1591,63 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       })
     );
     expect(startRes.status).toBe(200);
-    const { sessionId } = (await startRes.json()) as { sessionId: string };
+    const started = (await startRes.json()) as {
+      sessionId: string;
+      surfaces: Array<{ surfaceId: string; widgetKind: string; placement: string }>;
+    };
+    const { sessionId } = started;
+    // Step 0's authored SimulationLab is already opened server-side with zero model calls
+    expect(started.surfaces).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          surfaceId: 'stage_asset_ex1_hook_lifecycle_sim',
+          widgetKind: 'simulation_lab',
+          placement: 'stage',
+        }),
+      ])
+    );
 
+    // Moving to beat 2 opens beat 2's Concept Check server-side with server_secrets_json isolated
+    const beat2Result = await applyLessonProgressActionForLearner({
+      sessionId,
+      learnerId: (
+        await dbQuery<{ learner_id: string }>(
+          `SELECT learner_id FROM tutor_sessions WHERE id = $1`,
+          [sessionId]
+        )
+      ).rows[0].learner_id,
+      mutation: { action: 'go_to_beat', beatIndex: 2 },
+    });
+    expect(beat2Result.ok).toBe(true);
+
+    // If a model attempts to call removed tools `open_lesson_widget` or `advance_beat`, both are unavailable
+    const offeredTools: string[][] = [];
     let step = 0;
     setLithosAdapter({
       apiKey: 'test-lithos-key',
       baseUrl: 'https://lithosai.test/v1',
-      fetch: async () => {
+      fetch: async (_input, init) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          tools?: Array<{ function: { name: string } }>;
+        };
+        offeredTools.push((body.tools ?? []).map((t) => t.function.name));
         step += 1;
         if (step === 1) {
           return makeToolCallSseResponse({
-            toolCallId: 'call_open_cc',
+            toolCallId: 'call_removed_olw',
             toolName: 'open_lesson_widget',
-            args: {
-              assetId: 'asset_ex1_hooks_concept_check',
-              tutorAnnotation: 'Check your understanding of PreToolUse vs PostToolUse.',
-            },
+            args: { assetId: 'asset_ex1_hooks_concept_check' },
           });
         }
         if (step === 2) {
           return makeToolCallSseResponse({
-            toolCallId: 'call_open_sim',
-            toolName: 'open_lesson_widget',
-            args: {
-              assetId: 'asset_ex1_hook_lifecycle_sim',
-              tutorAnnotation: 'Inspect how PreToolUse blocks payouts above $500.',
-            },
+            toolCallId: 'call_removed_adv',
+            toolName: 'advance_beat',
+            args: { beatIndex: 2 },
           });
         }
         return makeTextSseResponse({
-          content: 'Try the Concept Check inline and test the Hook Lifecycle simulator on the stage [1].',
+          content: 'Your step exercises are already open on screen [1].',
         });
       },
     });
@@ -1640,7 +1667,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
             {
               id: 'msg_olw_1',
               role: 'user',
-              parts: [{ type: 'text', text: 'Give me the authored concept check and simulator.' }],
+              parts: [{ type: 'text', text: 'Can you help me with this step?' }],
             },
           ],
         }),
@@ -1648,9 +1675,9 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     );
     expect(res.status).toBe(200);
     const sse = await res.text();
-    expect(sse).toContain('data-a2ui');
-    expect(sse).toContain('chk_ex1_pre_vs_post_hook');
-    expect(sse).toContain('simulation_lab');
+    expect([...offeredTools[0]].sort()).toEqual(['patch_widget', 'search_docs']);
+    expect(sse).toContain("unavailable tool 'open_lesson_widget'");
+    expect(sse).toContain("unavailable tool 'advance_beat'");
     // Zero server_only answer keys or rationales may leak into the SSE stream!
     expect(sse).not.toContain('correct_option_ids');
     expect(sse).not.toContain('correctOptionIds');
@@ -1886,9 +1913,13 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
         'open_simulation_lab',
         'open_architecture_diagram',
         'open_concept_check',
-        'open_lesson_widget',
+        'open_config_inspector',
+        'open_scenario_walkthrough',
+        'patch_widget',
       ])
     );
+    expect(offeredTools[0]).not.toContain('open_lesson_widget');
+    expect(offeredTools[0]).not.toContain('advance_beat');
     expect(sse).toContain('"widgetKind":"concept_check"');
   });
 
@@ -2284,10 +2315,12 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       ['PostToolUse normalize contract', ['PostToolUse']],
     ]));
 
-    // Step 0 offered full Lesson tools (including open_lesson_widget!) despite "Claude Agent SDK"
+    // Step 0 offered normal Lesson tools (search_docs + patch_widget) despite "Claude Agent SDK"
+    // and NEVER offers removed open_lesson_widget / advance_beat
     const step0ToolNames = (capturedPayloads[0].tools ?? []).map((t) => t.function.name);
-    expect(step0ToolNames).toContain('open_lesson_widget');
-    expect(step0ToolNames).toContain('search_docs');
+    expect([...step0ToolNames].sort()).toEqual(['patch_widget', 'search_docs']);
+    expect(step0ToolNames).not.toContain('open_lesson_widget');
+    expect(step0ToolNames).not.toContain('advance_beat');
 
     // Step 1 had activeTools=[] (no tools), kept tool_choice='auto', byte-identical system prefix,
     // both search_docs tool outputs returned ok:true with citationHandles + instruction,

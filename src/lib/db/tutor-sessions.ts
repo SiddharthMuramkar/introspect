@@ -536,6 +536,7 @@ export async function getLessonProgress(
 export type LessonProgressAction =
   | { action: 'advance_beat'; beatIndex?: number }
   | { action: 'skip_beat'; beatIndex?: number; reason?: string }
+  | { action: 'go_to_beat'; beatIndex: number }
   | { action: 'add_followup'; beatIndex?: number; note: string }
   | { action: 'complete_lesson' };
 
@@ -642,6 +643,12 @@ export async function applyLessonProgressMutation(params: {
       if (targetIdx === current.currentBeatIndex && current.currentBeatIndex < closingBeatIndex) {
         nextBeatIndex = current.currentBeatIndex + 1;
       }
+    } else if (mutation.action === 'go_to_beat') {
+      const targetIdx = mutation.beatIndex;
+      if (targetIdx < 0 || targetIdx >= totalBeats) {
+        return { ok: false, code: 'INVALID_BEAT', error: `Invalid beat index ${targetIdx}` };
+      }
+      nextBeatIndex = targetIdx;
     } else if (mutation.action === 'add_followup') {
       const targetIdx = mutation.beatIndex ?? current.currentBeatIndex;
       if (targetIdx < 0 || targetIdx >= totalBeats) {

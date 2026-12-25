@@ -32,6 +32,13 @@ const ProgressActionSchema = z.discriminatedUnion('action', [
   z
     .object({
       sessionId: z.string().min(1).max(120),
+      action: z.literal('go_to_beat'),
+      beatIndex: z.number().int().min(0).max(50),
+    })
+    .strict(),
+  z
+    .object({
+      sessionId: z.string().min(1).max(120),
       action: z.literal('add_followup'),
       beatIndex: z.number().int().min(0).max(50).optional(),
       note: z.string().trim().min(1).max(600),
@@ -151,9 +158,11 @@ export async function POST(request: Request) {
       ? { action: 'advance_beat' as const, beatIndex: data.beatIndex }
       : data.action === 'skip_beat'
         ? { action: 'skip_beat' as const, beatIndex: data.beatIndex, reason: data.reason }
-        : data.action === 'add_followup'
-          ? { action: 'add_followup' as const, beatIndex: data.beatIndex, note: data.note }
-          : { action: 'complete_lesson' as const };
+        : data.action === 'go_to_beat'
+          ? { action: 'go_to_beat' as const, beatIndex: data.beatIndex }
+          : data.action === 'add_followup'
+            ? { action: 'add_followup' as const, beatIndex: data.beatIndex, note: data.note }
+            : { action: 'complete_lesson' as const };
 
   try {
     const result = await applyLessonProgressActionForLearner({
@@ -172,7 +181,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: result.error, code: result.code }, { status });
     }
 
-    return NextResponse.json({ ok: true, progress: result.progress });
+    return NextResponse.json({
+      ok: true,
+      progress: result.progress,
+      ...(result.surfaces !== undefined ? { surfaces: result.surfaces } : {}),
+      ...(result.widgetErrors && result.widgetErrors.length > 0
+        ? { widgetErrors: result.widgetErrors }
+        : {}),
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
