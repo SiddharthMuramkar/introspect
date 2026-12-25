@@ -1,6 +1,7 @@
 lesson_id: topic-1-2-lesson-2
 topic_id: topic-1-2
 title: "Topic 1.2 · Lesson 2: AgentDefinition, Explicit Context Passing & Parallel Spawning"
+learner_title: "Give each subagent exactly what it needs"
 slug: topic-1-2-lesson-2-subagent-spawning-context
 display_order: 2
 is_lab: false
@@ -22,6 +23,9 @@ core_source_refs:
     ref_value: "agent-sdk/subagents"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "exam-guide/ccar-f-v1.2"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -40,6 +44,12 @@ out_of_scope_guardrails:
 widget_asset_ids:
   - asset_d1_t2_l2_spawning_walkthrough
   - asset_d1_t2_l2_isolation_check
+  - asset_d1_t2_l2_refinement_check
+
+quiz_asset_ids:
+  - asset_d1_t2_l2_quiz_1
+  - asset_d1_t2_l2_quiz_2
+  - asset_d1_t2_l2_quiz_3
 
 teaching_beats:
   - beat_id: beat_1_context_isolation
@@ -53,7 +63,20 @@ teaching_beats:
     check_goal: "Learner diagnoses missing context in a subagent failure and adds an explicit handoff block."
     asset_ids:
       - asset_d1_t2_l2_spawning_walkthrough
-      - asset_d1_t2_l2_isolation_check
+    learner:
+      title: "Subagents start without parent chat history"
+      explain: |
+        By default, each spawned (non-fork) subagent runs in its own isolated context window—it can load project files like `CLAUDE.md` when enabled, yet it does **not** automatically inherit the coordinator's earlier conversation or sibling workers' results.
+
+        Suppose a buyer tells your coordinator to ignore expired supplier contracts, and the coordinator sends a worker only "Summarize supplier contracts." The worker returns expired contracts because it never saw that rule.
+
+        Always write a self-contained brief with every filter, scope limit, and output format. Common mistakes are assuming parent turns carry over, or dumping an entire noisy chat log into every worker.
+      try_it: "Read Decision 1 (Missing Scope Exclusion) below, pick the fix for Solara Energy's missing 50 kW rule, and click Choose."
+      opener: "In the first decision below, the analyst excluded small rooftop solar plans in turn 1, yet `tariff_researcher` returned them anyway. Why didn't it see that rule?"
+      starters:
+        - "What does a newly spawned subagent receive?"
+        - "Why not paste the entire chat history?"
+        - "Can two subagents read each other's outputs live?"
 
   - beat_id: beat_2_agent_definition_contract
     title: "Authoring Programmatic AgentDefinition Contracts"
@@ -67,6 +90,20 @@ teaching_beats:
     check_goal: "Learner verifies required AgentDefinition and coordinator Task-tool wiring."
     asset_ids:
       - asset_d1_t2_l2_isolation_check
+    learner:
+      title: "Wire up AgentDefinition and the Task tool"
+      explain: |
+        In the Claude Agent SDK, you define each specialist with an `AgentDefinition` containing a crisp `description` (telling the coordinator when to pick it), a focused `prompt`, a minimal `tools` list, and an optional `model` choice (such as a lighter model for fast scanning).
+
+        Declaring subagents in `agents` is only half the wiring. The coordinator must also include the subagent-spawning tool—`"Agent"` in current SDK code, or its exam-guide alias `"Task"`—in its `allowedTools`.
+
+        The common mistakes are leaving `"Agent"` / `"Task"` off the coordinator's `allowedTools`, writing overlapping descriptions, or giving subagent-spawning tools to leaf workers so they spawn runaway nested agents.
+      try_it: "Check the two accurate statements about `AgentDefinition` and subagent rules below, then click Check answer."
+      opener: "Before you check two boxes on the left, think about both halves of subagent setup: what lets the coordinator spawn workers, and what context do workers start with?"
+      starters:
+        - "Why omit Task from leaf subagents?"
+        - "How does the coordinator pick which specialist to call?"
+        - "When should a subagent use a smaller model?"
 
   - beat_id: beat_3_parallel_task_fanout
     title: "Parallel Subagent Invocation in a Single Turn"
@@ -79,6 +116,20 @@ teaching_beats:
     check_goal: "Learner switches sequential independent Task calls to single-turn parallel fan-out."
     asset_ids:
       - asset_d1_t2_l2_spawning_walkthrough
+    learner:
+      title: "Launch independent workers in one turn"
+      explain: |
+        When several subtasks don't depend on one another—like checking warehouse stock in four regions or solar tariffs in Oregon, Nevada, and Arizona—don't make them wait in line.
+
+        Have the coordinator emit all the independent `Task` tool calls inside a **single** reply, each carrying its own explicit brief. The workers run at the same time in separate context windows, so total wait time drops to the slowest single worker instead of the sum of all of them.
+
+        The common mistake is launching one worker per turn sequentially, multiplying wait time with zero accuracy gain.
+      try_it: "Now complete Decision 2 (Cutting Latency Across Independent Regional Queries) below and click Choose."
+      opener: "In the second decision, Oregon, Nevada, and Arizona have no dependencies between them. How does the coordinator run all three at once?"
+      starters:
+        - "When must subagents run one after another?"
+        - "Does running in parallel mix their contexts?"
+        - "What if one parallel worker takes much longer?"
 
   - beat_id: beat_4_coordinator_refinement
     title: "Targeted Follow-Up Passes After Partial Results"
@@ -90,4 +141,18 @@ teaching_beats:
       - "Re-running every subagent blindly when only one jurisdiction or file was missed"
     check_goal: "Learner designs a narrow follow-up subagent brief carrying only the uncovered scope."
     asset_ids:
-      - asset_d1_t2_l2_spawning_walkthrough
+      - asset_d1_t2_l2_refinement_check
+    learner:
+      title: "Fill only the gap on a follow-up pass"
+      explain: |
+        After parallel workers report back, the coordinator checks whether every requested piece arrived before writing the final answer.
+
+        Suppose Oregon and Nevada returned full commercial rate tables, while Arizona missed rates above 50 kW. Keep the valid Oregon and Nevada work and send **one** narrow follow-up subagent brief scoped strictly to Arizona's missing table.
+
+        The common mistake is throwing away every finished result and restarting all three regional workers from scratch—or silently publishing a report with an undisclosed hole. Targeted follow-ups save time and keep good findings intact.
+      try_it: "Read the partial-results scenario below, pick the coordinator's best next move, and click Check answer."
+      opener: "Oregon and Nevada succeeded, and only Arizona left a gap. Why is restarting all three regional workers the wrong response?"
+      starters:
+        - "What should go in a follow-up brief?"
+        - "What if the follow-up still can't find the data?"
+        - "How does the coordinator check for gaps?"

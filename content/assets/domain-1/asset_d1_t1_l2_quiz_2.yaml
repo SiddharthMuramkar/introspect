@@ -1,0 +1,48 @@
+asset_id: asset_d1_t1_l2_quiz_2
+lesson_id: topic-1-1-lesson-2
+widget_kind: concept_check
+title: "Quiz 2: Reporting a Failed Tool Call"
+check_id: chk_d1_t1_l2_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_error_recovery_loop
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce why disguising a failed tool call as an empty non-error result misleads Claude,
+  whereas returning is_error: true with clear failure text enables safe recovery.
+prompt_markdown: >-
+  A package-tracking tool rejects an expired code with an error. Why is returning `{}` with `is_error: false` a mistake?
+options:
+  - option_id: opt_j3v7p6m2
+    label: "Claude only reads tool results when the payload contains at least ten fields"
+  - option_id: opt_k8w4n9q5
+    label: "Empty JSON objects automatically shut down the loop before the next round"
+  - option_id: opt_m2f6r4x9
+    label: "Claude mistakes the failed lookup for a real empty result instead of seeing the error and fixing it"
+  - option_id: opt_n5z9c7b3
+    label: "Setting `is_error: false` deletes all earlier turns from the conversation history"
+server_only:
+  correct_option_ids:
+    - opt_m2f6r4x9
+  per_option_rationales:
+    opt_j3v7p6m2: "Claude reads tool results of any size; the problem is pretending an error succeeded."
+    opt_k8w4n9q5: "Returning `{}` does not end the loop; it simply gives Claude misleading data to reason over."
+    opt_m2f6r4x9: "Masking an error as `{}` hides why the call failed, so Claude may tell the customer no package exists instead of correcting the code."
+    opt_n5z9c7b3: "The `is_error` flag marks whether a tool failed; it never deletes earlier messages."
+  explanation_summary: >
+    Return a matching `tool_result` with `is_error: true` and a clear explanation whenever a tool
+    fails, so Claude sees the error and can adjust its inputs instead of mistaking a failure for empty data.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

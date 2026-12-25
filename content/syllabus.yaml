@@ -375,6 +375,7 @@ topics:
   - topic_id: topic-1-1
     domain_id: d1
     title: "Agentic Loop Mechanics & Model-Driven Control"
+    learner_title: "How agents loop"
     summary: >
       Drive autonomous model-tool loops strictly via stop_reason signals (tool_use,
       end_turn, max_tokens), clean tool result feedback, and deterministic loop guards.
@@ -385,6 +386,7 @@ topics:
   - topic_id: topic-1-2
     domain_id: d1
     title: "Multi-Agent Orchestration & Subagent Spawning"
+    learner_title: "Teams of agents"
     summary: >
       Design coordinator-subagent topologies with explicit AgentDefinition contracts,
       scoped toolsets, explicit context passing, and parallel subagent execution.
@@ -396,6 +398,7 @@ topics:
   - topic_id: topic-1-3
     domain_id: d1
     title: "Workflow Enforcement, SDK Hooks & Handoffs"
+    learner_title: "Rules an agent can't skip"
     summary: >
       Enforce mandatory prerequisite tool sequences, apply PreToolUse and PostToolUse
       SDK hooks for deterministic policy blocking and payload normalization, and build
@@ -408,6 +411,7 @@ topics:
   - topic_id: topic-1-4
     domain_id: d1
     title: "Task Decomposition, Session Resume & Forking"
+    learner_title: "Splitting up work and picking it up later"
     summary: >
       Match task decomposition patterns to workflow complexity, and safely manage
       persistent SDK sessions using resume, fork_session, and crash recovery.

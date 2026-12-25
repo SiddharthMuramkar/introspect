@@ -1,6 +1,7 @@
 lesson_id: topic-1-4-lesson-1
 topic_id: topic-1-4
 title: "Topic 1.4 · Lesson 1: Task Decomposition: Prompt Chaining vs. Dynamic Planning vs. Subagents"
+learner_title: "Pick the simplest way to split the work"
 slug: topic-1-4-lesson-1-task-decomposition-strategies
 display_order: 1
 is_lab: false
@@ -34,8 +35,14 @@ out_of_scope_guardrails:
       context hygiene rather than cloud billing arithmetic or infrastructure pricing formulas.
 
 widget_asset_ids:
+  - asset_d1_t4_l1_simplicity_check
   - asset_d1_t4_l1_decomp_walkthrough
   - asset_d1_t4_l1_pattern_check
+
+quiz_asset_ids:
+  - asset_d1_t4_l1_quiz_1
+  - asset_d1_t4_l1_quiz_2
+  - asset_d1_t4_l1_quiz_3
 
 teaching_beats:
   - beat_id: beat_1_predictability_spectrum
@@ -48,7 +55,21 @@ teaching_beats:
       - "Defaulting to a multi-agent coordinator for a single predictable classification prompt"
     check_goal: "Learner rejects unnecessary multi-agent complexity when simpler patterns suffice."
     asset_ids:
-      - asset_d1_t4_l1_pattern_check
+      - asset_d1_t4_l1_simplicity_check
+    learner:
+      title: "Start with the simplest pattern that works"
+      explain: |
+        More agents do not automatically mean better results. Always start with the simplest setup that can solve the task—often a single clear prompt with good examples—and test it on real inputs.
+
+        For example, sorting short customer reviews or routing support emails into four queues (billing, shipping, returns, technical) usually works fast and accurately in one call.
+
+        The common mistake is building a coordinator with multiple subagents or an open-ended loop right away for a simple one-step job. Extra orchestration multiplies wait time, cost, and failure points without improving quality.
+      try_it: "Read the email-routing scenario below, choose the simplest setup the retailer should build first, and click Check answer."
+      opener: "Before adding chains, loops, or subagents, ask whether one well-written prompt is enough. Which option avoids over-engineering below?"
+      starters:
+        - "How do I know when one prompt isn't enough?"
+        - "What extra risks come with multi-agent systems?"
+        - "What is the difference between a workflow and an agent?"
 
   - beat_id: beat_2_prompt_chaining_gates
     title: "Deterministic Prompt Chaining With Code Gates"
@@ -61,6 +82,20 @@ teaching_beats:
     check_goal: "Learner picks prompt chaining with deterministic gates for Cascadia's nightly tariff ETL."
     asset_ids:
       - asset_d1_t4_l1_decomp_walkthrough
+    learner:
+      title: "Use prompt chaining for fixed pipelines"
+      explain: |
+        When a job always follows the exact same steps, use **prompt chaining**: a fixed sequence of model calls where each step works on the last step's output, with code checks (**gates**) in between.
+
+        Think of an accounting or freight pipeline that runs every night: extract receipt or tariff lines into JSON, verify totals and currency math in code, then write SQL or CSV rows. Each prompt stays narrow and accurate, and the code gate stops bad math before export.
+
+        The common mistakes are building a five-agent swarm for a fixed three-step job, or stuffing everything into one unvalidated call.
+      try_it: "Read Decision 1 (Nightly Carrier Tariff Normalization) below, pick the best strategy for Cascadia Freight's fixed three-step job, and click Choose."
+      opener: "In the first decision, the three steps never change and math rules must pass before SQL runs. Why is prompt chaining with a code gate the right fit?"
+      starters:
+        - "What does a code gate check between prompts?"
+        - "Why not combine extraction and SQL in one call?"
+        - "When does prompt chaining stop working?"
 
   - beat_id: beat_3_dynamic_decomposition
     title: "Dynamic Adaptive Decomposition for Open-Ended Work"
@@ -73,7 +108,20 @@ teaching_beats:
     check_goal: "Learner selects dynamic adaptive decomposition for open-ended incident diagnosis."
     asset_ids:
       - asset_d1_t4_l1_decomp_walkthrough
-      - asset_d1_t4_l1_pattern_check
+    learner:
+      title: "Use a dynamic loop when steps follow clues"
+      explain: |
+        Some problems can't be scripted in advance because every next step depends on what you discover along the way. Suppose latency triples across 14 backend services, or an app develops a mysterious memory leak.
+
+        Here you need **dynamic decomposition** inside an agentic loop: Claude inspects logs and metrics, follows stack traces into whichever service looks guilty, and adapts its next tool call based on live evidence.
+
+        The common mistake is forcing an open-ended investigation into a rigid three-file prompt chain—or dumping all 14 repositories into one giant prompt. Static lists miss clues outside preset files.
+      try_it: "Now complete Decision 2 (Diagnosing an Unfamiliar Production Latency Spike) below and click Choose."
+      opener: "In the second decision, nobody knows which of 14 services caused the slowdown yet. Why does a hardcoded 3-step prompt chain fail here?"
+      starters:
+        - "What safety limits should a dynamic loop have?"
+        - "Why not paste all 14 repos into one prompt?"
+        - "How does dynamic planning differ from routing?"
 
   - beat_id: beat_4_when_to_add_subagents
     title: "Combining Outer Determinism With Scoped Parallel Subagents"
@@ -86,3 +134,17 @@ teaching_beats:
     check_goal: "Learner distinguishes when multi-agent parallelism outperforms a single loop."
     asset_ids:
       - asset_d1_t4_l1_pattern_check
+    learner:
+      title: "Combine a fixed outer flow with scoped loops"
+      explain: |
+        Real systems often mix patterns. Imagine migrating 15 independent services to a new logging library: every service follows the same outer lifecycle (inspect, edit, run unit tests, summarize diff), while each service's custom wrappers require adaptive code edits inside.
+
+        A fixed outer workflow isolates each service and enforces unit-test gates, while a scoped inner loop—or parallel subagents when independent branches carry heavy context—handles the messy editing inside each repo.
+
+        The common mistake is spawning an unconstrained peer-to-peer network of agents—or spawning subagents one by one for tiny, tightly linked steps.
+      try_it: "Read the 15-service logger migration question below, choose the architecture that balances control and adaptability, and click Check answer."
+      opener: "In the quick check below, the outer stages are identical across all 15 services, but each repo's wrappers differ. How should you combine fixed control with an agent loop?"
+      starters:
+        - "When do parallel subagents beat one loop?"
+        - "Why keep the outer test gate in code?"
+        - "Why is a 15-agent peer mesh worse here?"
