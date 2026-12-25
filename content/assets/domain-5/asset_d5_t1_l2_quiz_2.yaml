@@ -6,7 +6,7 @@ check_id: chk_d5_t1_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_fact_preserving_summaries
 task_statement_ids:
-  - "5.4"
+  - "5.1"
 source_refs:
   - ref_type: doc_slug
     ref_value: "platform/compaction"

@@ -24,7 +24,7 @@ core_source_refs:
     ref_value: "claude-code/context-window"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/compaction"
+    ref_value: "platform/define-tools"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "anthropic-articles/effective-context-engineering"
@@ -71,8 +71,8 @@ teaching_beats:
         Imagine a refund agent that only needs four order tools, yet your app registers all fifty company tools on every turn (each back-and-forth exchange). Those extra descriptions eat up room and make similar tools harder to tell apart, so Claude picks the wrong one more often.
 
         The common mistake is assuming tool definitions are free background settings that don't count toward the window. Give each agent only the small set of tools its job needs.
-      try_it: "Click **Immutable Prefix (System Rules + Scoped Tools)** in the diagram below to see what belongs at the start of the window."
-      opener: "Click the first box in the diagram on the left. If a refund agent only looks up orders and issues refunds, why shouldn't you register all fifty company tools?"
+      try_it: "Read the selected **Immutable Prefix (System Rules + Scoped Tools)** note below the diagram, then click **Active Reasoning Context** to compare what stays fixed at the start against what runs each turn."
+      opener: "Compare Immutable Prefix and Active Reasoning Context in the diagram on the left. If a refund agent only looks up orders and issues refunds, why shouldn't you register all fifty company tools?"
       starters:
         - "Do tool descriptions fill the window?"
         - "How many tools should one agent get?"

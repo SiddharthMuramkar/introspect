@@ -8,6 +8,9 @@ covers_beat_id: beat_2_resolving_ambiguity
 task_statement_ids:
   - "5.2"
 source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+    scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "agent-sdk/user-input"
     scope_constraint: standard
@@ -41,6 +44,9 @@ server_only:
     When a user request matches multiple records, list the concrete options and ask one targeted
     clarifying question before invoking any tool that changes state.
   grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+      scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "agent-sdk/user-input"
       scope_constraint: standard

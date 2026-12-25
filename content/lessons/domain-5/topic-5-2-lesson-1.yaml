@@ -18,8 +18,20 @@ task_statement_ids:
 v1_2_flags: []
 
 core_source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "platform/reduce-hallucinations"
@@ -60,9 +72,9 @@ teaching_beats:
     learner:
       title: "Escalate on written rules, never on customer tone"
       explain: |
-        An agent should hand a case to a person based on clear, written rules: a policy exception beyond its authority, a high-risk irreversible action, missing required evidence, or a customer directly asking for a human. Never use politeness or anger as the main trigger.
+        An agent should hand a case to a person based on clear, written rules: a policy exception or gap beyond its authority, a high-risk irreversible action, missing required evidence, or a customer directly asking for a human. Never use politeness or anger as the main trigger.
 
-        Suppose a polite VIP asks to waive a cancellation fee that only finance managers may waive, while an angry caller simply wants a copy of last month's receipt.
+        Suppose a polite shopper asks for a competitor price match that company policy never covers, while an irritated caller simply wants a standard shipment tracking link.
 
         The common mistake is escalating on negative mood. That lets polite callers slip past policy limits while forcing frustrated callers to wait for routine help the agent could finish immediately.
       try_it: "Read the two billing requests below and pick how the escalation policy should handle the polite VIP and the frustrated customer."
@@ -93,8 +105,8 @@ teaching_beats:
         Never guess which plan they meant, and don't escalate a quick question straight to human support either. List the concrete matching options and ask one targeted clarifying question before running any tool that changes data.
 
         The common mistake is guessing the newest or cheapest plan to save a reply — one wrong guess can shut down a live production service.
-      try_it: "Work through **Stage 1: Ambiguous Cancellation Request** below and compare listing the three plans against guessing or escalating immediately."
-      opener: "Try Stage 1 on the left. When an account has three active plans, why shouldn't the agent either guess one or send the ticket straight to human support?"
+      try_it: "Work through **Decision 1: Ambiguous Cancellation Request** below and compare listing the three plans against guessing or escalating immediately."
+      opener: "Try Decision 1 on the left. When an account has three active plans, why shouldn't the agent either guess one or send the ticket straight to human support?"
       starters:
         - "When should the agent ask vs escalate?"
         - "How should I format clarifying options?"
@@ -108,7 +120,7 @@ teaching_beats:
       reviewer, approve with optional input adjustments, or deny with a clear reason fed back
       to Claude.
     exam_traps:
-      - "Relying only on system prompt warnings to stop irreversible mutations during unattended runs"
+      - "Relying only on system prompt warnings to stop irreversible mutations, or pre-approving risky tools in allowedTools or bypassPermissions so canUseTool is skipped"
       - "Denying a tool call in canUseTool without returning an informative explanation so Claude loops"
     check_goal: "Learner identifies how canUseTool enforces runtime approval gates with structured feedback."
     asset_ids:
@@ -118,11 +130,11 @@ teaching_beats:
       explain: |
         Warning Claude in a prompt not to issue credits over $350 helps, yet prompts are never a hard lock — under polite pressure, the model can still make the call.
 
-        In the Claude Agent SDK, pass a check function (callback) called `canUseTool` in your code. Before an unapproved tool runs, `canUseTool` pauses it, gives your app the tool name and exact inputs, and lets you allow it (even with adjusted inputs) or deny it with a clear message. Claude reads that message and adapts its plan.
+        In the Claude Agent SDK, pass a `canUseTool` callback to pause unapproved tools, inspect their inputs, and allow (even with edits) or deny them with a clear message so Claude adapts. Remember that tools pre-approved via `allowedTools` or `bypassPermissions`, or headless `dontAsk` runs, skip `canUseTool`; use a `PreToolUse` hook when a spending cap must always enforce.
 
-        The common mistakes are relying on prompt reminders alone or denying calls with no explanation, leaving Claude retrying in circles.
-      try_it: "In **Stage 2: High-Impact Tool Approval Gate**, compare blocking the $1,050 credit in `canUseTool` against relying on a prompt reminder."
-      opener: "Work through Stage 2 on the left. When `canUseTool` denies an over-limit credit, why should your callback include a clear reason?"
+        The common mistakes are relying on prompt warnings alone or denying calls without a reason, leaving Claude retrying in circles.
+      try_it: "In **Decision 2: High-Impact Tool Approval Gate**, compare blocking the $1,050 credit in `canUseTool` against relying on a prompt reminder."
+      opener: "Work through Decision 2 on the left. When `canUseTool` denies an over-limit credit, why should your callback include a clear reason?"
       starters:
         - "What does canUseTool receive?"
         - "Can canUseTool edit tool inputs?"
@@ -148,8 +160,8 @@ teaching_beats:
         For example, when escalating a $1,050 retroactive credit, include the verified subscription ID, the $350 policy cap, confirmation that the add-on was canceled, and approve, partial-credit, or deny choices.
 
         The common mistake is forwarding a raw chat transcript with "needs billing help," forcing the manager to re-read everything and re-run lookups.
-      try_it: "Finish **Stage 3: Assembling the Escalation Handoff** below and compare sending a structured packet against forwarding the raw transcript."
-      opener: "Complete Stage 3 on the left. Which details in the handoff packet save the billing manager from repeating work?"
+      try_it: "Finish **Decision 3: Assembling the Escalation Handoff** below and compare sending a structured packet against forwarding the raw transcript."
+      opener: "Complete Decision 3 on the left. Which details in the handoff packet save the billing manager from repeating work?"
       starters:
         - "What fields belong in a handoff packet?"
         - "Why not forward only the raw chat?"

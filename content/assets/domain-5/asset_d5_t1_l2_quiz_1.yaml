@@ -6,7 +6,6 @@ check_id: chk_d5_t1_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_compaction_triggers
 task_statement_ids:
-  - "5.4"
   - "5.1"
 source_refs:
   - ref_type: doc_slug

@@ -1,49 +1,52 @@
 asset_id: asset_d5_t2_l1_quiz_1
 lesson_id: topic-5-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Escalating on Policy Rules vs. Tone"
+title: "Quiz 1: Assembling a Structured Handoff Packet"
 check_id: chk_d5_t2_l1_quiz_1
 check_kind: single_choice
-covers_beat_id: beat_1_deterministic_escalation_triggers
+covers_beat_id: beat_4_structured_escalation_packets
 task_statement_ids:
   - "5.2"
 source_refs:
-  - ref_type: doc_slug
-    ref_value: "agent-sdk/user-input"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "anthropic-research/building-effective-agents"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
     scope_constraint: standard
 tutor_notes: >
-  Confirm that escalation follows explicit written authority rules and policy limits rather than
-  whether the customer sounds polite or frustrated.
+  Verify that escalation handoff packets give human reviewers verified IDs, exact policy
+  conflict details, checks already completed, and clear decision options instead of forcing
+  them to read raw transcripts or repeat lookups.
 prompt_markdown: >-
-  A calm, polite customer asks your support agent for a 90-day refund, while written company
-  policy limits agent-approved refunds to 30 days. What should the agent do?
+  Your support agent must escalate a damaged-laptop replacement request that falls outside its
+  60-day policy limit to a human specialist who cannot see the live chat. What should the
+  handoff include?
 options:
   - option_id: opt_a3sx2zmn
-    label: "Approve the 90-day refund directly because the customer is polite and reasonable"
-  - option_id: opt_m9bpbdb4
-    label: "Hand the request to a person because it exceeds the written 30-day policy limit"
+    label: "Only the raw forty-message chat transcript with a short note saying the customer needs warranty help"
   - option_id: opt_3qv43g3g
-    label: "Wait to escalate unless the customer sounds angry or explicitly asks for a manager"
+    label: "A one-line summary stating the customer sounds upset so the specialist can re-run every order lookup"
+  - option_id: opt_m9bpbdb4
+    label: "Verified order IDs, the 60-day policy limit versus the request, completed checks, and clear decision options"
   - option_id: opt_9htks6ya
-    label: "Send every refund under 30 days to a manager too so no rule is ever tested"
+    label: "Just the customer's name and email address so the specialist can ask the same questions from scratch"
 server_only:
   correct_option_ids:
     - opt_m9bpbdb4
   per_option_rationales:
-    opt_a3sx2zmn: "Politeness never overrides written authority limits; granting a 90-day refund breaks company policy."
-    opt_m9bpbdb4: "Escalation triggers must follow clear written rules, so any request outside the 30-day cap goes to a person regardless of tone."
-    opt_3qv43g3g: "Waiting for negative mood lets polite callers bypass policy boundaries."
-    opt_9htks6ya: "Escalating routine requests that fall inside the 30-day limit wastes reviewer time and slows customers down."
+    opt_a3sx2zmn: "Forwarding an unedited chat dump forces the human specialist to read forty messages and re-query order details before acting."
+    opt_3qv43g3g: "Passing along customer mood without verified facts or completed checks pushes redundant discovery work onto the specialist."
+    opt_m9bpbdb4: "A structured handoff packet with verified IDs, the exact policy gap, completed checks, and clear decision options lets the specialist act right away."
+    opt_9htks6ya: "Sending only contact info omits the policy conflict and checks already completed, making the customer repeat everything."
   explanation_summary: >
-    Trigger human handoffs from explicit written rules — such as policy exceptions, high-risk
-    actions, missing evidence, or direct human requests — never from customer politeness or anger.
+    Package escalations into a concise structured handoff containing verified entity IDs, the
+    exact policy limit in conflict, checks and actions already completed, and clear decision
+    options so human reviewers can decide immediately without repeating lookups.
   grading_source_refs:
-    - ref_type: doc_slug
-      ref_value: "agent-sdk/user-input"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
       scope_constraint: standard
-    - ref_type: doc_slug
-      ref_value: "anthropic-research/building-effective-agents"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
       scope_constraint: standard
