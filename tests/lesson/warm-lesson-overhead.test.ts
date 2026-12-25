@@ -205,12 +205,15 @@ describe('Warm Lesson session overhead guarantees (real Postgres)', () => {
     expect(fastSqls.filter((s) => /FROM\s+courses\b/i.test(s))).toHaveLength(0);
     expect(fetchCoreSpy).not.toHaveBeenCalled();
 
-    // Cold getPublicLesson collapses all lesson/asset/source_ref fetches into 1 SQL query,
+    // Cold getPublicLesson collapses all lesson/asset/source_ref/topic-context fetches into 1 SQL query,
     // and warm hits return defensive clones with 0 SQL queries and strict release isolation.
     clearImmutableReleaseCachesForTests(pool);
     querySpy.mockClear();
     const coldLesson = await getPublicLesson(pool, 'topic-1-3-lesson-3', RELEASE_V1);
     expect(coldLesson?.lessonId).toBe('topic-1-3-lesson-3');
+    expect(coldLesson?.topicTitle).toBeTruthy();
+    expect(coldLesson?.lessonPositionInTopic).toBe(1);
+    expect(coldLesson?.topicLessonCount).toBe(1);
     expect(coldLesson?.widgetAssets.length).toBeGreaterThan(0);
     expect(querySpy.mock.calls).toHaveLength(1);
 

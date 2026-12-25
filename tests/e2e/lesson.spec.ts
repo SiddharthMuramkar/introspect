@@ -126,6 +126,44 @@ async function authenticateLearner(page: Page, workosUserId: string): Promise<vo
   expect(res).toBe(200);
 }
 
+async function assertBottomBarInViewAndNotOverlapping(
+  page: Page,
+  navTestId: 'step-navigation' | 'quiz-navigation',
+  isMobile: boolean
+): Promise<void> {
+  const layout = await page.evaluate((targetNavTestId) => {
+    const pane = document.querySelector('[data-testid="lesson-teaching-pane"]');
+    const bar = document.querySelector('[data-testid="lesson-bottom-bar"]');
+    const nav = document.querySelector(`[data-testid="${targetNavTestId}"]`);
+    if (!pane || !bar || !nav) return null;
+    const paneRect = pane.getBoundingClientRect();
+    const barRect = bar.getBoundingClientRect();
+    const navRect = nav.getBoundingClientRect();
+    const askBtn = bar.querySelector('[data-testid="open-tutor-sheet-button"]');
+    const askRect = askBtn ? askBtn.getBoundingClientRect() : null;
+    return {
+      viewportHeight: window.innerHeight,
+      paneBottom: paneRect.bottom,
+      barTop: barRect.top,
+      barBottom: barRect.bottom,
+      navBottom: navRect.bottom,
+      barContainsNav: bar.contains(nav),
+      askVisible: askRect ? askRect.width > 0 && askRect.height > 0 : false,
+      askBottom: askRect?.bottom ?? null,
+    };
+  }, navTestId);
+
+  expect(layout, `${navTestId} missing persistent bottom bar`).not.toBeNull();
+  expect(layout!.barContainsNav).toBe(true);
+  expect(layout!.barTop).toBeGreaterThanOrEqual(layout!.paneBottom - 1);
+  expect(layout!.barBottom).toBeLessThanOrEqual(layout!.viewportHeight + 1);
+  expect(layout!.navBottom).toBeLessThanOrEqual(layout!.viewportHeight + 1);
+  if (isMobile) {
+    expect(layout!.askVisible).toBe(true);
+    expect(layout!.askBottom!).toBeLessThanOrEqual(layout!.viewportHeight + 1);
+  }
+}
+
 async function openTutorIfMobile(page: Page, isMobile: boolean): Promise<void> {
   if (!isMobile) return;
   const sheet = page.getByTestId('tutor-sheet');
@@ -248,17 +286,43 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     await page.goto('/lessons/topic-1-1-lesson-1');
 
-    // AC 1: Title, Step 1 of 4, explanation, try_it, widget inline, zero LithosAI calls
+    // AC 1: Title, Topic eyebrow, heading hierarchy, Step 1 of 4, explanation, try_it, widget inline, zero LithosAI calls
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'How an agent knows when to stop'
     );
+    await expect(page.getByTestId('lesson-topic-link')).toHaveText('How agent loops work');
+    await expect(page.getByTestId('lesson-topic-link')).toHaveAttribute('href', '/topics/topic-1-1');
+    // Single-lesson Topic in this fixture omits "Lesson 1 of 1"
+    await expect(page.getByTestId('lesson-topic-position')).toHaveCount(0);
+
+    // Issue #87 AC #4: <h1> stays Lesson title (smaller) and <h2> step title is strictly larger
+    const headingSizes = await page.evaluate(() => {
+      const h1 = document.querySelector('h1');
+      const h2 = document.querySelector('[data-testid="step-title"]');
+      if (!h1 || !h2) return null;
+      return {
+        h1Size: parseFloat(window.getComputedStyle(h1).fontSize),
+        h2Size: parseFloat(window.getComputedStyle(h2).fontSize),
+        activeTestId: document.activeElement?.getAttribute('data-testid') ?? null,
+      };
+    });
+    expect(headingSizes).not.toBeNull();
+    expect(headingSizes!.h2Size).toBeGreaterThan(headingSizes!.h1Size);
+    // Initial mount does NOT steal focus onto step-title
+    expect(headingSizes!.activeTestId).not.toBe('step-title');
+
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
     await expect(page.getByTestId('step-title')).toHaveText('An agent is a loop');
     await expect(page.getByTestId('step-explanation')).toContainText("Claude can't run your code.");
     await expect(page.getByTestId('step-try-it')).toContainText(
       'Start at User Request and follow the arrows.'
     );
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    const step1Surface = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch');
+    await expect(step1Surface).toBeVisible();
+    // Issue #87: authored step widget hides its duplicate built-in header
+    await expect(step1Surface.locator('h3')).toHaveCount(0);
+    // Issue #87 AC #1: persistent bottom bar visible without scrolling and never covers teaching pane
+    await assertBottomBarInViewAndNotOverlapping(page, 'step-navigation', isMobile);
     expect(tutorCalls).toBe(0);
 
     // AC 5: All removed v1 controls, counters, numbered pills bar, and Stage tab bar are GONE
@@ -402,6 +466,13 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(
       page.getByTestId('lesson-surface-inline_asset_d1_t1_l1_stop_reason_check')
     ).toBeVisible();
+    // Issue #87 AC #1 & #2: focus moves to new step <h2>, pane resets to top, bar stays in view
+    const step2FocusAndScroll = await page.evaluate(() => ({
+      activeTestId: document.activeElement?.getAttribute('data-testid') ?? null,
+      scrollTop: document.querySelector('[data-testid="lesson-teaching-pane"]')?.scrollTop ?? -1,
+    }));
+    expect(step2FocusAndScroll).toEqual({ activeTestId: 'step-title', scrollTop: 0 });
+    await assertBottomBarInViewAndNotOverlapping(page, 'step-navigation', isMobile);
     expect(tutorCalls).toBe(0);
 
     // AC 7: Screen-reader aria-live announces the newly appended Step 2 opener
@@ -437,6 +508,10 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('step-title')).toHaveText(
       'A safety limit is not the finish line'
     );
+    expect(
+      await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
+    ).toBe('step-title');
+    await assertBottomBarInViewAndNotOverlapping(page, 'step-navigation', isMobile);
     const limitCard = page.getByTestId('lesson-surface-inline_asset_d1_t1_l1_limit_check');
     await expect(limitCard).toBeVisible();
     await expect(limitCard).toContainText('eight warehouses');
@@ -502,6 +577,29 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       await expect(page.getByTestId('step-title')).toHaveText(
         'Match every answer to its request'
       );
+      expect(
+        await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
+      ).toBe('step-title');
+      await assertBottomBarInViewAndNotOverlapping(page, 'step-navigation', isMobile);
+
+      // Issue #87 #1: failed step transition shows its error alert inside the persistent bottom bar
+      await page.route('**/api/lesson/progress', async (route) => {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Temporary progress outage' }),
+        });
+      });
+      try {
+        await page.getByTestId('step-back-button').click();
+        const barError = page
+          .getByTestId('step-navigation')
+          .getByTestId('step-navigation-error');
+        await expect(barError).toBeVisible();
+        await expect(barError).toHaveAttribute('role', 'alert');
+      } finally {
+        await page.unroute('**/api/lesson/progress');
+      }
     } finally {
       await page.unroute('**/api/tutor');
     }
@@ -905,9 +1003,14 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await closeTutorIfMobile(page, isMobile);
 
     // Extra widget renders beneath the authored widget under heading "Another way to see it", NEVER replacing authored widget!
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    // Authored step widget hides its built-in header, while Tutor extra widgets keep theirs (#87).
+    const authoredStepSurface = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch');
+    await expect(authoredStepSurface).toBeVisible();
+    await expect(authoredStepSurface.locator('h3')).toHaveCount(0);
     await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
-    await expect(page.getByTestId('lesson-surface-stage_alt_loop_sim_1')).toBeVisible();
+    const extraSimSurface = page.getByTestId('lesson-surface-stage_alt_loop_sim_1');
+    await expect(extraSimSurface).toBeVisible();
+    await expect(extraSimSurface.locator('h3')).toContainText('Try stepping through the loop');
 
     // Verify DOM order: authored widget appears BEFORE "Another way to see it" extra widget
     const extraAfterAuthored = await page.evaluate(() => {

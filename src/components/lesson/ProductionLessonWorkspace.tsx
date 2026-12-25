@@ -68,7 +68,11 @@ import { TopNav } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from './AssessmentLockBanner';
 import { CitationText } from './CitationText';
 import { DegradationNotice } from './DegradationNotice';
-import { LessonEndScreen, LessonQuizPanel } from './LessonQuizPanel';
+import {
+  LessonEndScreen,
+  LessonQuizNavButtons,
+  LessonQuizPanel,
+} from './LessonQuizPanel';
 import {
   draftBaseFromSurface,
   learnerMessageWasSaved,
@@ -357,6 +361,464 @@ interface ActiveTurn {
   stopRequest?: Promise<unknown>;
 }
 
+export interface LessonWorkspaceHeaderProps {
+  topicId: string;
+  topicTitle: string;
+  lessonPositionInTopic: number | null;
+  topicLessonCount: number | null;
+  displayLessonTitle: string;
+  isGuest: boolean;
+  pinnedReleaseId?: string;
+  beats: TeachingBeatDTO[];
+  totalBeats: number;
+  currentBeatIndex: number;
+  completedBeats: number[];
+  lessonView: LessonViewMode;
+  progressBusy: boolean;
+  onGoToStep: (beatIndex: number) => void;
+}
+
+export function LessonWorkspaceHeader({
+  topicId,
+  topicTitle,
+  lessonPositionInTopic,
+  topicLessonCount,
+  displayLessonTitle,
+  isGuest,
+  pinnedReleaseId,
+  beats,
+  totalBeats,
+  currentBeatIndex,
+  completedBeats,
+  lessonView,
+  progressBusy,
+  onGoToStep,
+}: LessonWorkspaceHeaderProps) {
+  const showPositionInTopic =
+    topicLessonCount !== null &&
+    topicLessonCount > 1 &&
+    lessonPositionInTopic !== null &&
+    lessonPositionInTopic >= 1;
+
+  return (
+    <header className="space-y-2.5" data-release-id={pinnedReleaseId || undefined}>
+      <div className="space-y-1">
+        {topicTitle && (
+          <p
+            data-testid="lesson-topic-context"
+            className="flex flex-wrap items-baseline gap-x-1.5 text-note text-ink-faint"
+          >
+            {!isGuest && topicId ? (
+              <Link
+                href={`/topics/${encodeURIComponent(topicId)}`}
+                data-testid="lesson-topic-link"
+                className="text-ink-muted underline-offset-4 hover:text-ink hover:underline"
+              >
+                {topicTitle}
+              </Link>
+            ) : (
+              <span data-testid="lesson-topic-name" className="text-ink-muted">
+                {topicTitle}
+              </span>
+            )}
+            {showPositionInTopic && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span data-testid="lesson-topic-position" className="tabular-nums">
+                  Lesson {lessonPositionInTopic} of {topicLessonCount}
+                </span>
+              </>
+            )}
+          </p>
+        )}
+
+        <h1 className="text-ui font-medium text-ink-muted">{displayLessonTitle}</h1>
+      </div>
+
+      <div className="flex items-center gap-4">
+        <div
+          role="group"
+          aria-label="Lesson steps"
+          data-testid="step-progress-segments"
+          className="flex min-w-0 flex-1 items-center gap-2"
+        >
+          {Array.from({ length: totalBeats }, (_, idx) => {
+            const beat = beats[idx];
+            const isCurrent = lessonView === 'step' && idx === currentBeatIndex;
+            const isVisited =
+              lessonView !== 'step' ||
+              idx < currentBeatIndex ||
+              completedBeats.includes(idx);
+            const labelText = beat?.learner?.title || beat?.title || `Step ${idx + 1}`;
+            return (
+              <button
+                key={beat?.beatId ?? idx}
+                type="button"
+                disabled={progressBusy}
+                aria-current={isCurrent ? 'step' : undefined}
+                aria-label={`Step ${idx + 1} of ${totalBeats}: ${labelText}`}
+                data-testid={`step-segment-${idx}`}
+                data-active={isCurrent ? 'true' : 'false'}
+                onClick={() => onGoToStep(idx)}
+                className="group flex min-w-0 flex-1 items-center py-1.5"
+              >
+                <span
+                  className={`block h-1.5 w-full rounded-full transition-colors ${
+                    isCurrent
+                      ? 'bg-accent'
+                      : isVisited
+                        ? 'bg-accent/60 group-hover:bg-accent'
+                        : 'bg-line group-hover:bg-ink-faint'
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        <p
+          className="shrink-0 text-note text-ink-faint tabular-nums"
+          data-testid="step-indicator"
+        >
+          {lessonView === 'quiz'
+            ? 'Quiz'
+            : lessonView === 'complete'
+              ? 'Complete'
+              : `Step ${currentBeatIndex + 1} of ${totalBeats}`}
+        </p>
+      </div>
+    </header>
+  );
+}
+
+export interface LessonPersistentBottomBarProps {
+  lessonView: LessonViewMode;
+  quizQuestions: LessonQuizQuestionMetaDTO[];
+  quizQuestionIndex: number;
+  surfaces: PersistedSurfaceDTO[];
+  currentBeatIndex: number;
+  totalBeats: number;
+  progressBusy: boolean;
+  progressError: string | null;
+  openTutorSheetBtnRef?: React.RefObject<HTMLButtonElement | null>;
+  onOpenTutorSheet: () => void;
+  onGoToStep: (beatIndex: number) => void;
+  onAdvanceStep: (fromBeatIndex: number) => void;
+  onStartQuiz: () => void;
+  onSelectQuizQuestion: (questionIndex: number) => void;
+  onCompleteLesson: () => void;
+}
+
+export function LessonPersistentBottomBar({
+  lessonView,
+  quizQuestions,
+  quizQuestionIndex,
+  surfaces,
+  currentBeatIndex,
+  totalBeats,
+  progressBusy,
+  progressError,
+  openTutorSheetBtnRef,
+  onOpenTutorSheet,
+  onGoToStep,
+  onAdvanceStep,
+  onStartQuiz,
+  onSelectQuizQuestion,
+  onCompleteLesson,
+}: LessonPersistentBottomBarProps) {
+  const isQuizView = lessonView === 'quiz' && quizQuestions.length > 0;
+  const isCompleteView = lessonView === 'complete';
+
+  const errorBanner = progressError ? (
+    <p role="alert" data-testid="step-navigation-error" className="text-note text-bad">
+      {progressError}
+    </p>
+  ) : null;
+
+  const mobileAskTutorButton = (
+    <button
+      ref={openTutorSheetBtnRef}
+      type="button"
+      onClick={onOpenTutorSheet}
+      data-testid="open-tutor-sheet-button"
+      className="btn-secondary px-3.5 lg:hidden"
+    >
+      Ask the Tutor
+    </button>
+  );
+
+  if (isQuizView) {
+    return (
+      <div
+        data-testid="lesson-bottom-bar"
+        className="shrink-0 border-t border-line bg-canvas"
+      >
+        <nav
+          aria-label="Quiz navigation"
+          data-testid="quiz-navigation"
+          className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 py-3 sm:px-8"
+        >
+          {errorBanner}
+          <LessonQuizNavButtons
+            quizQuestions={quizQuestions}
+            questionIndex={quizQuestionIndex}
+            surfaces={surfaces}
+            totalBeats={totalBeats}
+            busy={progressBusy}
+            onSelectQuestion={onSelectQuizQuestion}
+            onGoToStep={onGoToStep}
+            onFinishQuiz={onCompleteLesson}
+            mobileSlot={mobileAskTutorButton}
+          />
+        </nav>
+      </div>
+    );
+  }
+
+  if (isCompleteView) {
+    return (
+      <div
+        data-testid="lesson-bottom-bar"
+        className={`shrink-0 border-t border-line bg-canvas ${progressError ? '' : 'lg:hidden'}`}
+      >
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 py-3 sm:px-8">
+          {errorBanner}
+          <div className="flex items-center justify-end lg:hidden">
+            <button
+              ref={openTutorSheetBtnRef}
+              type="button"
+              onClick={onOpenTutorSheet}
+              data-testid="open-tutor-sheet-button"
+              className="btn-secondary w-full"
+            >
+              Ask the Tutor
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-testid="lesson-bottom-bar"
+      className="shrink-0 border-t border-line bg-canvas"
+    >
+      <nav
+        aria-label="Step navigation"
+        data-testid="step-navigation"
+        className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 py-3 sm:px-8"
+      >
+        {errorBanner}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <button
+            type="button"
+            disabled={progressBusy || currentBeatIndex <= 0}
+            onClick={() => onGoToStep(currentBeatIndex - 1)}
+            data-testid="step-back-button"
+            className="btn-quiet"
+          >
+            Back
+          </button>
+
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+            {mobileAskTutorButton}
+
+            {currentBeatIndex < totalBeats - 1 ? (
+              <button
+                type="button"
+                disabled={progressBusy}
+                onClick={() => onAdvanceStep(currentBeatIndex)}
+                data-testid="step-next-button"
+                className="btn-primary"
+              >
+                Next step
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={progressBusy}
+                onClick={onStartQuiz}
+                data-testid="take-quiz-button"
+                className="btn-primary"
+              >
+                Take the quiz
+              </button>
+            )}
+          </div>
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+export interface LessonStepContentProps {
+  currentBeat: TeachingBeatDTO | undefined;
+  citations: CitationRecord[];
+  stepSurfaces: PersistedSurfaceDTO[];
+  extraSurfaces: PersistedSurfaceDTO[];
+  widgetErrors: StepWidgetLoadErrorDTO[];
+  faultedSurfaceIds: Record<string, boolean>;
+  namedStepSources: CitationRecord[];
+  draftSyncNotice: string | null;
+  stepHeadingRef?: React.RefObject<HTMLHeadingElement | null>;
+  onOpenCitation: (index: number, pill: HTMLElement) => void;
+  onRetryLoad: () => void;
+  onContinueInChat: () => void;
+  renderConflictBanner: (surfaceId: string) => React.ReactNode;
+}
+
+export function LessonStepContent({
+  currentBeat,
+  citations,
+  stepSurfaces,
+  extraSurfaces,
+  widgetErrors,
+  faultedSurfaceIds,
+  namedStepSources,
+  draftSyncNotice,
+  stepHeadingRef,
+  onOpenCitation,
+  onRetryLoad,
+  onContinueInChat,
+  renderConflictBanner,
+}: LessonStepContentProps) {
+  return (
+    <>
+      {/* Step Teaching Text */}
+      {currentBeat?.learner && (
+        <section aria-label="Step explanation" className="space-y-3">
+          <h2
+            ref={stepHeadingRef}
+            tabIndex={-1}
+            className="font-display text-display text-balance text-ink outline-none"
+            data-testid="step-title"
+          >
+            <InlineText text={currentBeat.learner.title} />
+          </h2>
+          <div data-testid="step-explanation">
+            <CitationText
+              text={currentBeat.learner.explain}
+              citations={citations}
+              onOpenCitation={onOpenCitation}
+            />
+          </div>
+          {currentBeat.learner.tryIt && (
+            <p className="pt-1 text-body text-ink-muted" data-testid="step-try-it">
+              <strong className="font-semibold text-ink">Try it.</strong>{' '}
+              <InlineText text={currentBeat.learner.tryIt} />
+            </p>
+          )}
+        </section>
+      )}
+
+      {/* Step Interactive Widget (rendered directly inline, zero Stage tab bar) */}
+      <section
+        aria-label="Step activity"
+        data-testid="step-widget-region"
+        className="flex flex-col gap-5"
+      >
+        {widgetErrors.length > 0 && (
+          <div
+            role="alert"
+            data-testid="step-widget-error"
+            className="panel border-bad p-5 text-ui"
+          >
+            <p className="font-medium text-ink">{widgetErrors[0].message}</p>
+            <button
+              type="button"
+              onClick={onRetryLoad}
+              data-testid="step-widget-retry"
+              className="btn-secondary mt-3"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {stepSurfaces.map((surface) => (
+          <div
+            key={surface.surfaceId}
+            data-testid={`lesson-surface-${surface.surfaceId}`}
+            data-surface-id={surface.surfaceId}
+          >
+            {renderConflictBanner(surface.surfaceId)}
+            <DynamicA2uiSurface
+              surface={surface}
+              hideHeader
+              simulateRenderError={Boolean(faultedSurfaceIds[surface.surfaceId])}
+              onContinueInChat={onContinueInChat}
+            />
+          </div>
+        ))}
+
+        {extraSurfaces.length > 0 && (
+          <div
+            aria-labelledby="another-way-heading"
+            data-testid="extra-widgets-region"
+            className="flex flex-col gap-5 border-t border-line pt-5"
+          >
+            <h3
+              id="another-way-heading"
+              data-testid="another-way-heading"
+              className="text-lead font-semibold text-ink"
+            >
+              Another way to see it
+            </h3>
+            {extraSurfaces.map((surface) => (
+              <div
+                key={surface.surfaceId}
+                data-testid={`lesson-surface-${surface.surfaceId}`}
+                data-surface-id={surface.surfaceId}
+              >
+                {renderConflictBanner(surface.surfaceId)}
+                <DynamicA2uiSurface
+                  surface={surface}
+                  simulateRenderError={Boolean(faultedSurfaceIds[surface.surfaceId])}
+                  onContinueInChat={onContinueInChat}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Named Official Document Sources directly below the widget */}
+      {namedStepSources.length > 0 && (
+        <section
+          aria-label="Step sources"
+          data-testid="lesson-sources"
+          className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-note text-ink-faint"
+        >
+          <span className="shrink-0 font-medium text-ink-faint">Sources:</span>
+          {namedStepSources.map((source, idx) => (
+            <React.Fragment key={`${source.docSlug}-${source.index}`}>
+              {idx > 0 && <span aria-hidden="true">·</span>}
+              <button
+                type="button"
+                popoverTarget={SOURCE_CARD_ID}
+                data-testid="lesson-source-link"
+                data-citation-index={source.index}
+                data-doc-slug={source.docSlug}
+                onClick={(e) => onOpenCitation(source.index, e.currentTarget)}
+                className="text-left text-ink-muted underline decoration-line underline-offset-4 hover:text-ink"
+              >
+                {source.docTitle}
+              </button>
+            </React.Fragment>
+          ))}
+        </section>
+      )}
+
+      {draftSyncNotice && (
+        <p role="status" data-testid="draft-sync-notice" className="text-note text-ok">
+          {draftSyncNotice}
+        </p>
+      )}
+    </>
+  );
+}
+
 export interface ProductionLessonWorkspaceProps {
   lessonId: string;
   learnerEmail: string | null;
@@ -380,6 +842,10 @@ export function ProductionLessonWorkspace({
   const [learnerId, setLearnerId] = useState<string>('');
   const [lessonTitle, setLessonTitle] = useState<string>(lessonId);
   const [lessonLearnerTitle, setLessonLearnerTitle] = useState<string | null>(null);
+  const [topicId, setTopicId] = useState<string>('');
+  const [topicTitle, setTopicTitle] = useState<string>('');
+  const [lessonPositionInTopic, setLessonPositionInTopic] = useState<number | null>(null);
+  const [topicLessonCount, setTopicLessonCount] = useState<number | null>(null);
   const [pinnedReleaseId, setPinnedReleaseId] = useState<string>('');
   const [beats, setBeats] = useState<TeachingBeatDTO[]>([]);
   const [progress, setProgress] = useState<LessonProgressDTO | null>(null);
@@ -429,9 +895,10 @@ export function ProductionLessonWorkspace({
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [turnError, setTurnError] = useState<string | null>(null);
 
-  // Step navigation busy & error states
+  // Step navigation busy, error & heading focus states
   const [progressBusy, setProgressBusy] = useState(false);
   const [progressError, setProgressError] = useState<string | null>(null);
+  const [focusRequestSeq, setFocusRequestSeq] = useState(0);
 
   // Citation popover
   const [activeCitationIndex, setActiveCitationIndex] = useState<number | null>(null);
@@ -452,6 +919,10 @@ export function ProductionLessonWorkspace({
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const openTutorSheetBtnRef = useRef<HTMLButtonElement | null>(null);
   const tutorSheetRef = useRef<HTMLDivElement | null>(null);
+  const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const quizHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const endHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const pendingHeadingFocusRef = useRef<boolean>(false);
   const savedLessonScrollTopRef = useRef<number>(0);
   const savedFocusBeforeSheetRef = useRef<HTMLElement | null>(null);
   const hasHydratedRef = useRef<boolean>(false);
@@ -642,6 +1113,14 @@ export function ProductionLessonWorkspace({
     }
     setLessonTitle(data.lessonTitle);
     setLessonLearnerTitle(data.lessonLearnerTitle ?? null);
+    setTopicId(data.topicId ?? '');
+    setTopicTitle(data.topicTitle ?? '');
+    setLessonPositionInTopic(
+      typeof data.lessonPositionInTopic === 'number' ? data.lessonPositionInTopic : null
+    );
+    setTopicLessonCount(
+      typeof data.topicLessonCount === 'number' ? data.topicLessonCount : null
+    );
     setPinnedReleaseId(data.pinnedContentReleaseId ?? '');
     setBeats(data.beats ?? []);
     setProgress(data.progress ?? null);
@@ -1672,9 +2151,8 @@ export function ProductionLessonWorkspace({
         if (Array.isArray(body?.messages)) {
           setMessages(body.messages);
         }
-        if (lessonScrollRef.current) {
-          lessonScrollRef.current.scrollTop = 0;
-        }
+        pendingHeadingFocusRef.current = true;
+        setFocusRequestSeq((n) => n + 1);
       } catch (err) {
         setProgressError(err instanceof Error ? err.message : 'Unable to change step');
       } finally {
@@ -1767,9 +2245,8 @@ export function ProductionLessonWorkspace({
         if (payload.action === 'retake_quiz') {
           setQuizRetakeEpoch((n) => n + 1);
         }
-        if (lessonScrollRef.current) {
-          lessonScrollRef.current.scrollTop = 0;
-        }
+        pendingHeadingFocusRef.current = true;
+        setFocusRequestSeq((n) => n + 1);
       } catch (err) {
         setProgressError(err instanceof Error ? err.message : 'Unable to update quiz state');
       } finally {
@@ -1847,6 +2324,22 @@ export function ProductionLessonWorkspace({
     () => formatLearnerTitle(lessonTitle, lessonLearnerTitle),
     [lessonTitle, lessonLearnerTitle]
   );
+
+  // Move focus to the active step / quiz / end heading and scroll top after user-initiated navigation
+  useEffect(() => {
+    if (!pendingHeadingFocusRef.current) return;
+    pendingHeadingFocusRef.current = false;
+    if (lessonScrollRef.current) {
+      lessonScrollRef.current.scrollTop = 0;
+    }
+    const target =
+      lessonView === 'quiz' && quizQuestions.length > 0
+        ? quizHeadingRef.current
+        : lessonView === 'complete'
+          ? endHeadingRef.current
+          : stepHeadingRef.current;
+    target?.focus({ preventScroll: true });
+  }, [focusRequestSeq, lessonView, currentBeatIndex, quizQuestionIndex, quizQuestions.length]);
 
   // Partition persisted surfaces into:
   // 1) Current step's authored widget(s)
@@ -1989,294 +2482,104 @@ export function ProductionLessonWorkspace({
 
   const sheetCoversLesson = !isDesktop && tutorSheetOpen;
 
-  // LEFT COLUMN: Lesson title -> progress segments -> step explanation -> widget -> named sources -> Back / Next step
+  // LEFT COLUMN: scrolling Lesson content + persistent bottom navigation bar
   const lessonColumn = (
     <div
-      ref={lessonScrollRef}
       inert={sheetCoversLesson}
-      data-testid="lesson-teaching-pane"
-      className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
     >
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8">
-        {/* Lesson Title + Segmented Progress Bar + Step N of M */}
-        <header className="space-y-4" data-release-id={pinnedReleaseId || undefined}>
-          <h1 className="font-display text-display text-balance text-ink">{displayLessonTitle}</h1>
+      <div
+        ref={lessonScrollRef}
+        data-testid="lesson-teaching-pane"
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+      >
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-6 sm:px-8 sm:py-7">
+          <LessonWorkspaceHeader
+            topicId={topicId}
+            topicTitle={topicTitle}
+            lessonPositionInTopic={lessonPositionInTopic}
+            topicLessonCount={topicLessonCount}
+            displayLessonTitle={displayLessonTitle}
+            isGuest={guestMode}
+            pinnedReleaseId={pinnedReleaseId}
+            beats={beats}
+            totalBeats={totalBeats}
+            currentBeatIndex={currentBeatIndex}
+            completedBeats={progress?.completedBeats ?? []}
+            lessonView={lessonView}
+            progressBusy={progressBusy}
+            onGoToStep={(idx) => void handleGoToStep(idx)}
+          />
 
-          <div className="flex items-center gap-4">
-            <div
-              role="group"
-              aria-label="Lesson steps"
-              data-testid="step-progress-segments"
-              className="flex min-w-0 flex-1 items-center gap-2"
-            >
-              {Array.from({ length: totalBeats }, (_, idx) => {
-                const beat = beats[idx];
-                const isCurrent = lessonView === 'step' && idx === currentBeatIndex;
-                const isVisited =
-                  lessonView !== 'step' ||
-                  idx < currentBeatIndex ||
-                  (progress?.completedBeats.includes(idx) ?? false);
-                const labelText = beat?.learner?.title || beat?.title || `Step ${idx + 1}`;
-                return (
-                  <button
-                    key={beat?.beatId ?? idx}
-                    type="button"
-                    disabled={progressBusy}
-                    aria-current={isCurrent ? 'step' : undefined}
-                    aria-label={`Step ${idx + 1} of ${totalBeats}: ${labelText}`}
-                    data-testid={`step-segment-${idx}`}
-                    data-active={isCurrent ? 'true' : 'false'}
-                    onClick={() => void handleGoToStep(idx)}
-                    className="group flex min-w-0 flex-1 items-center py-2"
-                  >
-                    <span
-                      className={`block h-1.5 w-full rounded-full transition-colors ${
-                        isCurrent
-                          ? 'bg-accent'
-                          : isVisited
-                            ? 'bg-accent/60 group-hover:bg-accent'
-                            : 'bg-line group-hover:bg-ink-faint'
-                      }`}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-
-            <p
-              className="shrink-0 text-note text-ink-faint tabular-nums"
-              data-testid="step-indicator"
-            >
-              {lessonView === 'quiz'
-                ? 'Quiz'
-                : lessonView === 'complete'
-                  ? 'Complete'
-                  : `Step ${currentBeatIndex + 1} of ${totalBeats}`}
-            </p>
-          </div>
-        </header>
-
-        {lessonView === 'quiz' && quizQuestions.length > 0 ? (
-          <>
-            {progressError && (
-              <p role="alert" className="text-note text-bad">
-                {progressError}
-              </p>
-            )}
+          {lessonView === 'quiz' && quizQuestions.length > 0 ? (
             <LessonQuizPanel
               quizQuestions={quizQuestions}
               questionIndex={quizQuestionIndex}
               surfaces={surfaces}
-              totalBeats={totalBeats}
               retakeEpoch={quizRetakeEpoch}
               busy={progressBusy}
               widgetErrors={widgetErrors}
               faultedSurfaceIds={faultedSurfaceIds}
+              headingRef={quizHeadingRef}
               onSelectQuestion={handleSelectQuizQuestion}
               onGoToStep={(beatIndex) => void handleGoToStep(beatIndex)}
-              onFinishQuiz={handleCompleteLesson}
               onRetryLoad={() => void fetchSession(true)}
               onContinueInChat={() => {
                 if (!isDesktop) openTutorSheet();
               }}
               renderConflictBanner={renderConflictBanner}
             />
-          </>
-        ) : lessonView === 'complete' ? (
-          <>
-            {progressError && (
-              <p role="alert" className="text-note text-bad">
-                {progressError}
-              </p>
-            )}
+          ) : lessonView === 'complete' ? (
             <LessonEndScreen
               quizQuestions={quizQuestions}
               surfaces={surfaces}
               nextStep={nextStep}
               busy={progressBusy}
               isGuest={guestMode}
+              headingRef={endHeadingRef}
               onGoToStep={(beatIndex) => void handleGoToStep(beatIndex)}
               onRetakeQuiz={handleRetakeQuiz}
             />
-          </>
-        ) : (
-          <>
-        {/* Step Teaching Text */}
-        {currentBeat?.learner && (
-          <section aria-label="Step explanation" className="space-y-3">
-            <h2 className="text-title text-ink" data-testid="step-title">
-              {currentBeat.learner.title}
-            </h2>
-            <div data-testid="step-explanation">
-              <CitationText
-                text={currentBeat.learner.explain}
-                citations={citations}
-                onOpenCitation={handleOpenCitation}
-              />
-            </div>
-            {currentBeat.learner.tryIt && (
-              <p className="pt-1 text-body text-ink-muted" data-testid="step-try-it">
-                <strong className="font-semibold text-ink">Try it.</strong>{' '}
-                <InlineText text={currentBeat.learner.tryIt} />
-              </p>
-            )}
-          </section>
-        )}
-
-        {/* Step Interactive Widget (rendered directly inline, zero Stage tab bar) */}
-        <section
-          aria-label="Step activity"
-          data-testid="step-widget-region"
-          className="flex flex-col gap-5"
-        >
-          {widgetErrors.length > 0 && (
-            <div
-              role="alert"
-              data-testid="step-widget-error"
-              className="panel border-bad p-5 text-ui"
-            >
-              <p className="font-medium text-ink">{widgetErrors[0].message}</p>
-              <button
-                type="button"
-                onClick={() => void fetchSession(true)}
-                data-testid="step-widget-retry"
-                className="btn-secondary mt-3"
-              >
-                Try again
-              </button>
-            </div>
-          )}
-
-          {stepSurfaces.map((surface) => (
-            <div
-              key={surface.surfaceId}
-              data-testid={`lesson-surface-${surface.surfaceId}`}
-              data-surface-id={surface.surfaceId}
-            >
-              {renderConflictBanner(surface.surfaceId)}
-              <DynamicA2uiSurface
-                surface={surface}
-                simulateRenderError={Boolean(faultedSurfaceIds[surface.surfaceId])}
-                onContinueInChat={() => {
-                  if (!isDesktop) openTutorSheet();
-                }}
-              />
-            </div>
-          ))}
-
-          {extraSurfaces.length > 0 && (
-            <div
-              aria-labelledby="another-way-heading"
-              data-testid="extra-widgets-region"
-              className="flex flex-col gap-5 border-t border-line pt-5"
-            >
-              <h3
-                id="another-way-heading"
-                data-testid="another-way-heading"
-                className="text-lead font-semibold text-ink"
-              >
-                Another way to see it
-              </h3>
-              {extraSurfaces.map((surface) => (
-                <div
-                  key={surface.surfaceId}
-                  data-testid={`lesson-surface-${surface.surfaceId}`}
-                  data-surface-id={surface.surfaceId}
-                >
-                  {renderConflictBanner(surface.surfaceId)}
-                  <DynamicA2uiSurface
-                    surface={surface}
-                    simulateRenderError={Boolean(faultedSurfaceIds[surface.surfaceId])}
-                    onContinueInChat={() => {
-                      if (!isDesktop) openTutorSheet();
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Named Official Document Sources directly below the widget */}
-        {namedStepSources.length > 0 && (
-          <section
-            aria-label="Step sources"
-            data-testid="lesson-sources"
-            className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-note text-ink-faint"
-          >
-            <span className="shrink-0 font-medium text-ink-faint">Sources:</span>
-            {namedStepSources.map((source, idx) => (
-              <React.Fragment key={`${source.docSlug}-${source.index}`}>
-                {idx > 0 && <span aria-hidden="true">·</span>}
-                <button
-                  type="button"
-                  popoverTarget={SOURCE_CARD_ID}
-                  data-testid="lesson-source-link"
-                  data-citation-index={source.index}
-                  data-doc-slug={source.docSlug}
-                  onClick={(e) => handleOpenCitation(source.index, e.currentTarget)}
-                  className="text-left text-ink-muted underline decoration-line underline-offset-4 hover:text-ink"
-                >
-                  {source.docTitle}
-                </button>
-              </React.Fragment>
-            ))}
-          </section>
-        )}
-
-        {draftSyncNotice && (
-          <p role="status" data-testid="draft-sync-notice" className="text-note text-ok">
-            {draftSyncNotice}
-          </p>
-        )}
-
-        {progressError && (
-          <p role="alert" className="text-note text-bad">
-            {progressError}
-          </p>
-        )}
-
-        {/* Step Navigation: Back / Next step (or Take the quiz on the last step) */}
-        <nav
-          aria-label="Step navigation"
-          data-testid="step-navigation"
-          className="flex items-center justify-between gap-4 border-t border-line pt-5"
-        >
-          <button
-            type="button"
-            disabled={progressBusy || currentBeatIndex <= 0}
-            onClick={() => void handleGoToStep(currentBeatIndex - 1)}
-            data-testid="step-back-button"
-            className="btn-quiet"
-          >
-            Back
-          </button>
-
-          {currentBeatIndex < totalBeats - 1 ? (
-            <button
-              type="button"
-              disabled={progressBusy}
-              onClick={() => void handleAdvanceStep(currentBeatIndex)}
-              data-testid="step-next-button"
-              className="btn-primary"
-            >
-              Next step
-            </button>
           ) : (
-            <button
-              type="button"
-              disabled={progressBusy}
-              onClick={handleStartQuiz}
-              data-testid="take-quiz-button"
-              className="btn-primary"
-            >
-              Take the quiz
-            </button>
+            <LessonStepContent
+              currentBeat={currentBeat}
+              citations={citations}
+              stepSurfaces={stepSurfaces}
+              extraSurfaces={extraSurfaces}
+              widgetErrors={widgetErrors}
+              faultedSurfaceIds={faultedSurfaceIds}
+              namedStepSources={namedStepSources}
+              draftSyncNotice={draftSyncNotice}
+              stepHeadingRef={stepHeadingRef}
+              onOpenCitation={handleOpenCitation}
+              onRetryLoad={() => void fetchSession(true)}
+              onContinueInChat={() => {
+                if (!isDesktop) openTutorSheet();
+              }}
+              renderConflictBanner={renderConflictBanner}
+            />
           )}
-        </nav>
-          </>
-        )}
+        </div>
       </div>
+
+      {/* Persistent bottom navigation bar (takes its own height; never covers scrolling Lesson text) */}
+      <LessonPersistentBottomBar
+        lessonView={lessonView}
+        quizQuestions={quizQuestions}
+        quizQuestionIndex={quizQuestionIndex}
+        surfaces={surfaces}
+        currentBeatIndex={currentBeatIndex}
+        totalBeats={totalBeats}
+        progressBusy={progressBusy}
+        progressError={progressError}
+        openTutorSheetBtnRef={openTutorSheetBtnRef}
+        onOpenTutorSheet={openTutorSheet}
+        onGoToStep={(beatIndex) => void handleGoToStep(beatIndex)}
+        onAdvanceStep={(fromBeatIndex) => void handleAdvanceStep(fromBeatIndex)}
+        onStartQuiz={handleStartQuiz}
+        onSelectQuizQuestion={handleSelectQuizQuestion}
+        onCompleteLesson={handleCompleteLesson}
+      />
     </div>
   );
 
@@ -2670,26 +2973,10 @@ export function ProductionLessonWorkspace({
             </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-              {/* 1. Lesson Teaching Column (full width on < 1024px, flex-1 left column on >= 1024px) */}
+              {/* 1. Lesson Teaching Column + Persistent Bottom Bar (full width on < 1024px, flex-1 left column on >= 1024px) */}
               {lessonColumn}
 
-              {/* 2. Mobile-only bottom "Ask the Tutor" trigger (< 1024px) */}
-              <div
-                inert={sheetCoversLesson}
-                className="shrink-0 border-t border-line bg-surface px-4 py-3 lg:hidden"
-              >
-                <button
-                  ref={openTutorSheetBtnRef}
-                  type="button"
-                  onClick={openTutorSheet}
-                  data-testid="open-tutor-sheet-button"
-                  className="btn-secondary w-full"
-                >
-                  Ask the Tutor
-                </button>
-              </div>
-
-              {/* 3. Tutor Column (>= 1024px, ~400px right side) OR Mobile Sheet (< 1024px when open) */}
+              {/* 2. Tutor Column (>= 1024px, ~400px right side) OR Mobile Sheet (< 1024px when open) */}
               {isDesktop ? (
                 <section
                   aria-label="Tutor"

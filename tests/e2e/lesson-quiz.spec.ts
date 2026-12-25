@@ -305,19 +305,41 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
 
     await page.goto('/lessons/topic-1-1-lesson-1');
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    // Issue #87: multi-lesson Topic shows linked Topic name + Lesson 1 of 2
+    await expect(page.getByTestId('lesson-topic-link')).toHaveText('How agent loops work');
+    await expect(page.getByTestId('lesson-topic-link')).toHaveAttribute('href', '/topics/topic-1-1');
+    await expect(page.getByTestId('lesson-topic-position')).toHaveText('Lesson 1 of 2');
 
-    // Jump to last step (Step 4 of 4) -> button MUST be "Take the quiz"
+    // Jump to last step (Step 4 of 4) -> button MUST be "Take the quiz" inside persistent bottom bar
     await page.getByTestId('step-segment-3').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
     const takeQuizBtn = page.getByTestId('take-quiz-button');
     await expect(takeQuizBtn).toBeVisible();
     await expect(takeQuizBtn).toHaveText('Take the quiz');
 
-    // Click "Take the quiz" -> Q1 of 3 opens with zero model calls & zero leaked secrets
+    // Click "Take the quiz" -> Q1 of 3 opens with zero model calls, focus on quiz heading, quiz nav in persistent bottom bar
     await takeQuizBtn.click();
     await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible();
     await expect(page.getByTestId('quiz-progress-indicator')).toContainText('Question 1 of 3');
     await expect(page.getByTestId('lesson-quiz-panel')).toContainText('stop_reason: "max_tokens"');
+    expect(
+      await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
+    ).toBe('quiz-heading');
+    const quizBarLayout = await page.evaluate(() => {
+      const pane = document.querySelector('[data-testid="lesson-teaching-pane"]');
+      const bar = document.querySelector('[data-testid="lesson-bottom-bar"]');
+      const quizNav = bar?.querySelector('[data-testid="quiz-navigation"]');
+      if (!pane || !bar || !quizNav) return null;
+      return {
+        paneBottom: pane.getBoundingClientRect().bottom,
+        barTop: bar.getBoundingClientRect().top,
+        barBottom: bar.getBoundingClientRect().bottom,
+        viewportHeight: window.innerHeight,
+      };
+    });
+    expect(quizBarLayout).not.toBeNull();
+    expect(quizBarLayout!.barTop).toBeGreaterThanOrEqual(quizBarLayout!.paneBottom - 1);
+    expect(quizBarLayout!.barBottom).toBeLessThanOrEqual(quizBarLayout!.viewportHeight + 1);
     expect(tutorCalls).toBe(0);
 
     // Verify zero correct answers or rationales reached the browser before picking an answer
@@ -384,8 +406,35 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
 
     const nextCta = page.getByTestId('lesson-end-next-cta');
     await expect(nextCta).toBeVisible();
+    await expect(nextCta).toHaveText('Next lesson');
     await expect(nextCta).toHaveAttribute('href', '/lessons/topic-1-1-lesson-2');
     await expect(nextCta).toHaveClass(/btn-primary/);
+    await expect(page.getByTestId('lesson-end-next-title')).toBeVisible();
+    await expect(page.getByTestId('lesson-end-next-title')).not.toBeEmpty();
+
+    // Issue #87 AC #6: score + primary button appear ABOVE the 3-question review and visible without scrolling
+    const endScreenLayout = await page.evaluate(() => {
+      const score = document.querySelector('[data-testid="lesson-quiz-score"]');
+      const cta = document.querySelector('[data-testid="lesson-end-next-cta"]');
+      const review = document.querySelector('[data-testid="lesson-end-quiz-review"]');
+      if (!score || !cta || !review) return null;
+      return {
+        scoreBeforeCta: Boolean(
+          score.compareDocumentPosition(cta) & Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+        ctaBeforeReview: Boolean(
+          cta.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+        scoreBottom: score.getBoundingClientRect().bottom,
+        ctaBottom: cta.getBoundingClientRect().bottom,
+        viewportHeight: window.innerHeight,
+      };
+    });
+    expect(endScreenLayout).not.toBeNull();
+    expect(endScreenLayout!.scoreBeforeCta).toBe(true);
+    expect(endScreenLayout!.ctaBeforeReview).toBe(true);
+    expect(endScreenLayout!.scoreBottom).toBeLessThanOrEqual(endScreenLayout!.viewportHeight + 1);
+    expect(endScreenLayout!.ctaBottom).toBeLessThanOrEqual(endScreenLayout!.viewportHeight + 1);
 
     // Verify ONLY ONE btn-primary on the end screen
     await expect(endScreen.locator('.btn-primary')).toHaveCount(1);
@@ -476,6 +525,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await page.getByTestId('lesson-end-next-cta').click();
     await expect(page).toHaveURL(/\/lessons\/topic-1-1-lesson-2$/);
     await expect(page.getByTestId('step-indicator')).toContainText('Step 1 of');
+    await expect(page.getByTestId('lesson-topic-position')).toHaveText('Lesson 2 of 2');
 
     // Jump to the last step of Lesson 1.1.2 and complete its 3-question quiz -> Topic Test main CTA!
     const lastSeg = page.locator('[data-testid^="step-segment-"]').last();
@@ -513,5 +563,57 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test('Guest sees plain Topic eyebrow (no link) and end-screen score + Create a free account with reason above the fold (#87)', async ({
+    page,
+  }) => {
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    await expect(page.getByTestId('guest-lesson-header')).toBeVisible();
+    await expect(page.getByTestId('lesson-topic-name')).toHaveText('How agent loops work');
+    await expect(page.getByTestId('lesson-topic-link')).toHaveCount(0);
+    await expect(page.getByTestId('lesson-topic-position')).toHaveText('Lesson 1 of 2');
+
+    await page.getByTestId('step-segment-3').click();
+    await page.getByTestId('take-quiz-button').click();
+
+    for (const [idx, optId] of [Q1_CORRECT, Q2_CORRECT, Q3_CORRECT].entries()) {
+      await page.getByTestId(`concept-check-option-${optId}`).click();
+      await page.getByTestId('concept-check-submit').click();
+      await expect(page.getByTestId('concept-check-feedback')).toBeVisible();
+      if (idx < 2) {
+        await page.getByTestId('quiz-next-button').click();
+      } else {
+        await page.getByTestId('quiz-finish-button').click();
+      }
+    }
+
+    await expect(page.getByTestId('lesson-end-screen')).toBeVisible();
+    await expect(page.getByTestId('lesson-end-next-cta')).toHaveText('Create a free account');
+    await expect(page.getByTestId('lesson-end-guest-note')).toBeVisible();
+
+    const guestEndLayout = await page.evaluate(() => {
+      const score = document.querySelector('[data-testid="lesson-quiz-score"]');
+      const cta = document.querySelector('[data-testid="lesson-end-next-cta"]');
+      const note = document.querySelector('[data-testid="lesson-end-guest-note"]');
+      const review = document.querySelector('[data-testid="lesson-end-quiz-review"]');
+      if (!score || !cta || !note || !review) return null;
+      return {
+        ctaBeforeReview: Boolean(
+          cta.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+        noteBeforeReview: Boolean(
+          note.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+        scoreBottom: score.getBoundingClientRect().bottom,
+        ctaBottom: cta.getBoundingClientRect().bottom,
+        viewportHeight: window.innerHeight,
+      };
+    });
+    expect(guestEndLayout).not.toBeNull();
+    expect(guestEndLayout!.ctaBeforeReview).toBe(true);
+    expect(guestEndLayout!.noteBeforeReview).toBe(true);
+    expect(guestEndLayout!.scoreBottom).toBeLessThanOrEqual(guestEndLayout!.viewportHeight + 1);
+    expect(guestEndLayout!.ctaBottom).toBeLessThanOrEqual(guestEndLayout!.viewportHeight + 1);
   });
 });

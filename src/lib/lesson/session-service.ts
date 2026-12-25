@@ -1407,6 +1407,14 @@ export function buildProductionSessionStateResponse(
     lessonId: lesson.lessonId,
     lessonTitle: lesson.title,
     lessonLearnerTitle: lesson.learnerTitle ?? null,
+    topicId: lesson.topicId,
+    ...(lesson.topicTitle ? { topicTitle: lesson.topicTitle } : {}),
+    ...(lesson.lessonPositionInTopic !== undefined
+      ? { lessonPositionInTopic: lesson.lessonPositionInTopic }
+      : {}),
+    ...(lesson.topicLessonCount !== undefined
+      ? { topicLessonCount: lesson.topicLessonCount }
+      : {}),
     learnerId: learner.learnerId,
     workosUserId: learner.workosUserId,
     userEmail: learner.email,
