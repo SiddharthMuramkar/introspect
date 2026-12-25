@@ -1,12 +1,16 @@
 asset_id: asset_d3_t3_l2_refinement_check
 lesson_id: topic-3-3-lesson-2
 widget_kind: concept_check
-title: "Quick check: Recovering From Drifted Iterations"
+title: "Quick Check: Grouping Interacting vs. Independent Fixes"
 check_id: chk_d3_t3_l2_refinement
 check_kind: single_choice
+covers_beat_id: beat_3_incremental_checkpoints
 task_statement_ids:
   - "3.5"
 source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+    scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
@@ -14,46 +18,48 @@ source_refs:
     ref_value: "claude-code/common-workflows"
     scope_constraint: standard
 tutor_notes: >
-  Verifies why interrupting, rewinding/clearing polluted failed attempts, and re-anchoring with
-  concrete examples plus failing tests outperforms endless follow-up patches.
+  Verifies when to describe multiple interacting issues together in a single detailed message
+  (shared schema/parser contract) versus resolving independent issues sequentially after
+  checkpointing green progress.
 prompt_markdown: >
-  After three back-and-forth correction turns on a date-range overlap calculator, Claude Code is
-  still producing off-by-one boundary bugs around inclusive end dates and the transcript is packed
-  with contradictory failed diffs. What is the most effective iterative refinement move?
+  After checkpointing your green invoice parser, you spot three remaining issues: (1) the parser
+  drops tax-exempt flags on vendor rows, (2) the schema validator rejects the updated tax-exempt
+  field format, and (3) an unrelated weekly sales summary script formats dates as `MM-DD` instead
+  of `YYYY-MM-DD`. How should you prompt Claude Code to fix them?
 options:
-  - option_id: opt_n8zsvsfk
-    label: "Rewind or clear the polluted dead-end attempts, then re-prompt with 3 concrete inclusive/exclusive input-output cases and a failing unit test suite"
-    detail: "Resets drifted context and anchors the next iteration to exact repeatable test cases."
   - option_id: opt_zdphb6y4
-    label: "Keep appending firmer reminders in the same session telling Claude to double-check its math carefully"
-    detail: "Retains all contradictory failed attempts while adding vague prose pressure."
+    label: "Bundle all three issues—the parser, schema validator, and unrelated sales script—into one large prompt without checkpointing between them"
+  - option_id: opt_n8zsvsfk
+    label: "Give Claude both interacting parser and validator issues in one detailed message, checkpoint when green, then fix the independent sales script sequentially"
   - option_id: opt_ygsmpxrk
-    label: "Disable the unit test suite temporarily so Claude can finish writing the surrounding API controller first"
-    detail: "Removes automated test verification before fixing the core logic defect."
+    label: "Fix the parser bug first without mentioning the schema validator, then separately ask Claude to adjust the validator in a later turn"
   - option_id: opt_jqs7hwqc
-    label: "Copy the entire repository tree into the prompt so Claude sees every unrelated caller of the date utility"
-    detail: "Floods the context window with unrelated files instead of clarifying boundary rules."
+    label: "Fix the unrelated sales-summary date bug and disable schema validation checks temporarily until the parser changes are finished"
 server_only:
   correct_option_ids:
     - opt_n8zsvsfk
   per_option_rationales:
-    opt_n8zsvsfk: >
-      After repeated failed corrections, resetting the polluted context (via rewind or `/clear`)
-      and starting cleanly with concrete inclusive/exclusive I/O examples plus failing unit tests
-      gives Claude an unambiguous, repeatable target.
     opt_zdphb6y4: >
-      Leaving multiple contradictory failed diffs in context anchors future generations to broken
-      assumptions, and vague reminders do not specify boundary semantics.
+      Bundling the unrelated sales script into the same uncheckpointed pass mixes independent
+      concerns and makes any regression harder to isolate or roll back.
+    opt_n8zsvsfk: >
+      Because the parser output and schema validator share the tax-exempt contract, describing both
+      interacting issues in one detailed message lets Claude resolve them coherently, while saving
+      the independent sales script for a separate sequential turn keeps checkpoints clean.
     opt_ygsmpxrk: >
-      Disabling tests removes the automated feedback loop and lets the boundary bug propagate
-      into downstream controller code.
+      Hiding the interacting schema-validator requirement during the parser fix risks mismatched
+      field shapes and avoidable rework on the next turn.
     opt_jqs7hwqc: >
-      Dumping unrelated repository files saturates the context window without defining the exact
-      inclusive/exclusive date contract.
+      Disabling schema validation removes automated contract verification and lets incompatible
+      parser changes slip through unnoticed.
   explanation_summary: >
-    When iterative corrections stall across multiple turns, rewind or clear polluted dead-end
-    context and re-anchor Claude with concrete I/O examples and failing automated tests.
+    Provide all interacting issues together in a single detailed message so Claude resolves shared
+    contracts coherently, checkpoint the green result in git, and fix independent issues
+    sequentially in separate turns.
   grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+      scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "claude-code/best-practices"
       scope_constraint: standard

@@ -1,13 +1,16 @@
 asset_id: asset_d3_t3_l2_quiz_2
 lesson_id: topic-3-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Checkpointing Small Working Slices"
+title: "Quiz 2: Single Message for Interacting Issues vs. Sequential Fixes"
 check_id: chk_d3_t3_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_incremental_checkpoints
 task_statement_ids:
   - "3.5"
 source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+    scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "claude-code/common-workflows"
     scope_constraint: standard
@@ -15,32 +18,36 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Verifies why locking in a tested parser increment before wiring up the next component beats
-  bundling unrelated work into one giant uncheckpointed diff.
+  Verifies distinguishing interacting issues (provide all together in a single detailed message)
+  from independent issues (fix sequentially with clean git checkpoints).
 prompt_markdown: >-
-  Your invoice parser and its unit tests just turned green. Next you need to wire it into a nightly
-  CLI command and clean up an unrelated billing report. How should you sequence the work?
+  A data migration script has two tightly coupled bugs—missing `null` defaults break both the row
+  transformer and its downstream upsert query—plus an unrelated typo in an admin health-check
+  endpoint. How should you sequence the fixes?
 options:
   - option_id: opt_p6v3x9r2
-    label: "Bundle the CLI wiring and the billing report cleanup into one large prompt before saving anything"
+    label: "Bundle both migration bugs and the unrelated health-check typo into one large uncheckpointed prompt"
   - option_id: opt_k8m4t2c7
-    label: "Skip testing the CLI step because the unit tests for the parser already passed"
+    label: "Ask Claude to fix the row transformer first without mentioning the coupled upsert query until a later turn"
   - option_id: opt_r3w7n5b8
-    label: "Checkpoint the green parser first, then wire and test the CLI step before tackling the unrelated report"
+    label: "Give Claude both interacting migration bugs in one detailed message, checkpoint when green, then fix the independent health-check typo sequentially"
   - option_id: opt_f9j2h6q4
-    label: "Ask Claude to delete git history for the parser edits and redo all three pieces together"
+    label: "Fix the unrelated health-check typo first and temporarily disable migration tests while editing the upsert query"
 server_only:
   correct_option_ids:
     - opt_r3w7n5b8
   per_option_rationales:
-    opt_p6v3x9r2: "Combining three concerns without checkpointing makes any regression hard to isolate and rollback."
-    opt_k8m4t2c7: "Unit tests on the parser alone won't catch wiring or schema issues in the CLI command."
-    opt_r3w7n5b8: "Checkpointing each green increment keeps diffs focused, reviewable, and easy to revert if the next step uncovers a bug."
-    opt_f9j2h6q4: "Throwing away verified green progress wastes work and mixes unrelated changes."
+    opt_p6v3x9r2: "Combining an unrelated health-check edit with migration changes without checkpointing makes regressions hard to isolate and roll back."
+    opt_k8m4t2c7: "Splitting two interacting migration bugs across separate turns forces Claude to guess half the contract and often triggers rework."
+    opt_r3w7n5b8: "Addressing interacting issues in one detailed message resolves the shared null-handling contract coherently, while checkpointing and fixing independent issues sequentially keeps diffs clean."
+    opt_f9j2h6q4: "Disabling migration tests removes verification on the exact null-value edge cases you need to fix."
   explanation_summary: >
-    Checkpoint small, verified slices of work cleanly in git before starting the next step, and
-    keep unrelated tasks separate.
+    Provide all interacting issues together in a single detailed message so Claude coordinates
+    coupled changes, checkpoint the green slice in git, and handle independent issues sequentially.
   grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+      scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "claude-code/common-workflows"
       scope_constraint: standard
