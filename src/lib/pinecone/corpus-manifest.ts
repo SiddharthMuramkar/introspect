@@ -1,3 +1,20 @@
+import {
+  EXAM_GUIDE_V1_2_PDF_URL,
+  OUT_OF_SCOPE_SUBTREE_RULES,
+  detectOutOfScopeSubtree,
+  isAllowedOfficialHostUrl,
+  isAllowedOfficialUrl,
+  type SubtreeCheckResult,
+} from '../lesson/official-urls';
+
+export {
+  EXAM_GUIDE_V1_2_PDF_URL,
+  OUT_OF_SCOPE_SUBTREE_RULES,
+  detectOutOfScopeSubtree,
+  isAllowedOfficialHostUrl,
+  type SubtreeCheckResult,
+};
+
 export type SourcePortal =
   | 'exam_guide'
   | 'code_docs'
@@ -36,9 +53,6 @@ export interface OfficialLlmsTxtManifest {
   description: string;
 }
 
-export const EXAM_GUIDE_V1_2_PDF_URL =
-  'https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf';
-
 export const DOC_VERSION = '2026-12-23';
 export const EXAM_GUIDE_VERSION = '1.2';
 
@@ -59,114 +73,6 @@ export const OFFICIAL_LLMS_TXT_MANIFESTS: ReadonlyArray<OfficialLlmsTxtManifest>
     description: 'Model Context Protocol official specification manifest',
   },
 ];
-
-interface OutOfScopeSubtreeRule {
-  ruleId: string;
-  description: string;
-  pattern: RegExp;
-}
-
-/**
- * §17 Out-of-Scope documentation subtrees and authored-content paths strictly excluded
- * from Pinecone ingestion and verified citation URLs (ADR-0002).
- */
-export const OUT_OF_SCOPE_SUBTREE_RULES: ReadonlyArray<OutOfScopeSubtreeRule> = [
-  {
-    ruleId: 'sec17_third_party_cloud_providers',
-    description: 'Third-party cloud deployment providers (Bedrock, Vertex AI, Microsoft Foundry, Azure)',
-    pattern:
-      /(?:^|\/)(?:amazon-bedrock|aws-bedrock|bedrock|google-vertex(?:-ai)?|vertex-ai|microsoft-foundry|azure(?:-ai)?|third-party)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'sec17_voice_and_audio',
-    description: 'Voice dictation and audio modality docs',
-    pattern: /(?:^|\/)(?:voice|voice-dictation|voice-mode|audio)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'sec17_admin_enterprise_iam_sso_billing',
-    description: 'Enterprise admin, SSO/SAML/SCIM, IAM, OAuth, analytics, pricing, billing, rate limits',
-    pattern:
-      /(?:^|\/)(?:iam|sso|saml|scim|enterprise(?:-[a-z0-9-]+)?|admin(?:-[a-z0-9-]+)?|analytics|billing|pricing|rate-limits|costs|usage-and-cost|oauth|authorization|zero-data-retention)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'sec17_non_ccaf_exams',
-    description: 'CCAR-P / Practitioner or non-CCA-F certification materials',
-    pattern: /(?:^|\/|[-_])(?:ccar-p|practitioner)(?:\/|\.md|[-_]|$)/i,
-  },
-  {
-    ruleId: 'sec17_streaming_and_sse',
-    description: 'Streaming / SSE transport APIs',
-    pattern: /(?:^|\/)(?:streaming|messages-streaming|sse)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'sec17_vision_multimodal_computer_use',
-    description: 'Vision, multimodal image/PDF upload APIs, and computer use',
-    pattern:
-      /(?:^|\/)(?:vision|computer-use(?:-tool)?|pdf-support|files-api|multimodal)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'sec17_embeddings_and_finetuning',
-    description: 'Embeddings, vector databases, and fine-tuning',
-    pattern:
-      /(?:^|\/)(?:embeddings|fine-tuning|finetuning|vector-database|vector-databases)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'sec17_remote_mcp_hosting',
-    description: 'Remote MCP server hosting / deployment infrastructure',
-    pattern: /(?:^|\/)(?:mcp-hosting|remote-mcp-hosting|hosting-mcp)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'authored_content_forbidden',
-    description: 'App-authored Lessons, Topic Tests, Mock Exams, and answer keys belong exclusively in Neon',
-    pattern:
-      /(?:^|\/)(?:content\/|lessons\/|topic-tests\/|mock-exams\/|approvals|item_keys|answer_keys)(?:\/|\.yaml|\.json|$)/i,
-  },
-];
-
-export interface SubtreeCheckResult {
-  excluded: boolean;
-  ruleId?: string;
-  reason?: string;
-}
-
-/**
- * Checks whether a URL path or docSlug targets an excluded §17 documentation subtree
- * or app-authored Lesson/Assessment content path.
- */
-export function detectOutOfScopeSubtree(
-  rawUrl: string,
-  docSlug?: string
-): SubtreeCheckResult {
-  let pathToInspect = rawUrl;
-  try {
-    const parsed = new URL(rawUrl);
-    // Exam Guide PDF itself is explicitly curated (§4-§8 & §17 rules only, never §9 sample questions)
-    if (rawUrl.startsWith(EXAM_GUIDE_V1_2_PDF_URL)) {
-      return { excluded: false };
-    }
-    pathToInspect = parsed.pathname;
-  } catch {
-    pathToInspect = rawUrl;
-  }
-
-  for (const rule of OUT_OF_SCOPE_SUBTREE_RULES) {
-    if (rule.pattern.test(pathToInspect)) {
-      return {
-        excluded: true,
-        ruleId: rule.ruleId,
-        reason: `URL "${rawUrl}" matches excluded subtree rule "${rule.ruleId}": ${rule.description}`,
-      };
-    }
-    if (docSlug && rule.pattern.test(docSlug)) {
-      return {
-        excluded: true,
-        ruleId: rule.ruleId,
-        reason: `docSlug "${docSlug}" matches excluded subtree rule "${rule.ruleId}": ${rule.description}`,
-      };
-    }
-  }
-  return { excluded: false };
-}
 
 /**
  * Full curated CCA-F v1.2 official corpus manifest covering:
@@ -759,39 +665,11 @@ const STAGING_DOC_SLUGS = new Set([
 ]);
 
 /**
- * Backwards-compatible 28-source staging slice (used by scripts/ingest-staging-corpus.ts).
+ * Compact 28-source staging slice (used by `scripts/corpus-ingest.ts --manifest staging`).
  */
 export const STAGING_CORPUS_MANIFEST: CuratedDocEntry[] = CURATED_CORPUS_MANIFEST.filter((e) =>
   STAGING_DOC_SLUGS.has(e.docSlug)
 );
-
-/**
- * Checks whether a URL belongs to one of the approved official Anthropic / MCP hosts/paths.
- */
-export function isAllowedOfficialHostUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:') return false;
-    if (parsed.username || parsed.password) return false;
-    const host = parsed.hostname.toLowerCase();
-    const path = parsed.pathname;
-
-    if (host === 'code.claude.com') return true;
-    if (host === 'platform.claude.com') return true;
-    if (host === 'modelcontextprotocol.io') return true;
-    if (host === 'www.anthropic.com' && path.startsWith('/research/')) return true;
-    if (host === 'claude.com' && path.startsWith('/resources/articles/')) return true;
-    if (
-      rawUrl.startsWith(EXAM_GUIDE_V1_2_PDF_URL) &&
-      (parsed.hash === '' || /^#page=[1-9]\d*$/.test(parsed.hash))
-    ) {
-      return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Approved official citation URL allowlist (ADR-0002):
@@ -799,8 +677,7 @@ export function isAllowedOfficialHostUrl(rawUrl: string): boolean {
  * out-of-scope doc subtrees and authored-content paths.
  */
 export function isApprovedCitationUrl(rawUrl: string): boolean {
-  if (!isAllowedOfficialHostUrl(rawUrl)) return false;
-  return !detectOutOfScopeSubtree(rawUrl).excluded;
+  return isAllowedOfficialUrl(rawUrl);
 }
 
 /**

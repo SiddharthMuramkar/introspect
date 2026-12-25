@@ -2,10 +2,15 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { Pinecone } from '@pinecone-database/pinecone';
 import {
   CURATED_CORPUS_MANIFEST,
   EXAM_GUIDE_V1_2_PDF_URL,
+  detectOutOfScopeSubtree,
+  isAllowedOfficialHostUrl,
+  isApprovedCitationUrl,
 } from '@/lib/pinecone/corpus-manifest';
+import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import {
   fetchCoreLessonSources,
   searchDocs,
@@ -1023,6 +1028,194 @@ describe('25-30 Labeled Golden Retrieval Evaluation & Release Gates', () => {
       expect(writtenMd).toContain('FAIL');
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('aligns isAllowedOfficialUrl, isAllowedOfficialHostUrl, detectOutOfScopeSubtree, and isApprovedCitationUrl on PDF URLs and §17 subtrees', () => {
+    expect(isAllowedOfficialUrl(EXAM_GUIDE_V1_2_PDF_URL)).toBe(true);
+    expect(isAllowedOfficialUrl(`${EXAM_GUIDE_V1_2_PDF_URL}#page=7`)).toBe(true);
+    expect(isAllowedOfficialUrl(`${EXAM_GUIDE_V1_2_PDF_URL}#page=0`)).toBe(false);
+    expect(isAllowedOfficialUrl(`${EXAM_GUIDE_V1_2_PDF_URL}?evil=1`)).toBe(false);
+    expect(isAllowedOfficialUrl(`${EXAM_GUIDE_V1_2_PDF_URL}.evil.pdf`)).toBe(false);
+
+    expect(isAllowedOfficialHostUrl(`${EXAM_GUIDE_V1_2_PDF_URL}#page=0`)).toBe(false);
+    expect(isAllowedOfficialHostUrl(`${EXAM_GUIDE_V1_2_PDF_URL}?evil=1`)).toBe(false);
+    expect(isAllowedOfficialHostUrl(`${EXAM_GUIDE_V1_2_PDF_URL}.evil.pdf`)).toBe(false);
+
+    expect(isApprovedCitationUrl(`${EXAM_GUIDE_V1_2_PDF_URL}?evil=1`)).toBe(false);
+    expect(isApprovedCitationUrl(`${EXAM_GUIDE_V1_2_PDF_URL}.evil.pdf`)).toBe(false);
+    expect(detectOutOfScopeSubtree(`${EXAM_GUIDE_V1_2_PDF_URL}.evil/amazon-bedrock`).excluded).toBe(true);
+
+    // §17 out-of-scope subtrees MUST be rejected consistently by both isAllowedOfficialUrl and isApprovedCitationUrl
+    const outOfScopeUrl = 'https://code.claude.com/docs/en/amazon-bedrock';
+    expect(isAllowedOfficialUrl(outOfScopeUrl)).toBe(false);
+    expect(isApprovedCitationUrl(outOfScopeUrl)).toBe(false);
+  });
+
+  it('redacts raw upstream error details in rerankFallbackReason while preserving 429_rate_limit:/rerank_error: prefixes', async () => {
+    const warnSpy = vi.fn();
+    const makeTransport = (errToThrow: Error): PineconeSearchTransport => ({
+      async search() {
+        return {
+          namespace: 'cca-f-test-ns',
+          matches: [
+            {
+              _id: 'agent-sdk/hooks#outputs#000',
+              _score: 0.9,
+              chunk_text: 'PreToolUse hook outputs',
+              heading_path: 'Hooks > Outputs',
+              section_key: 'agent-sdk/hooks#outputs',
+              doc_slug: 'agent-sdk/hooks',
+              source_portal: 'code_docs',
+              exam_domains: ['d1'],
+              task_statements: ['1.5'],
+              product_area: 'agent-sdk',
+              scope_status: 'core',
+              symbols: ['PreToolUse'],
+              citation_url: 'https://code.claude.com/docs/en/agent-sdk/hooks#outputs',
+              doc_title: 'Hooks',
+              doc_version: '2026-12-23',
+              chunk_index: 0,
+              chunk_count: 1,
+            },
+            {
+              _id: 'claude-code/hooks#pretooluse#000',
+              _score: 0.85,
+              chunk_text: 'Claude Code PreToolUse',
+              heading_path: 'Claude Code > PreToolUse',
+              section_key: 'claude-code/hooks#pretooluse',
+              doc_slug: 'claude-code/hooks',
+              source_portal: 'code_docs',
+              exam_domains: ['d1'],
+              task_statements: ['1.5'],
+              product_area: 'claude-code',
+              scope_status: 'core',
+              symbols: ['PreToolUse'],
+              citation_url: 'https://code.claude.com/docs/en/hooks#pretooluse',
+              doc_title: 'Hooks',
+              doc_version: '2026-12-23',
+              chunk_index: 0,
+              chunk_count: 1,
+            },
+          ],
+        };
+      },
+      async fetch() {
+        return { namespace: 'cca-f-test-ns', documents: {} };
+      },
+      async rerank() {
+        throw errToThrow;
+      },
+    });
+
+    const res429 = await searchDocs(
+      { query: 'PreToolUse', mode: 'rrf2_rerank', topK: 2, namespace: 'cca-f-test-ns' },
+      {
+        transport: makeTransport(
+          new Error('HTTP 429 Bearer pcsk_super_secret_1234567890 alice@example.com')
+        ),
+        logger: { warn: warnSpy },
+      }
+    );
+    expect(res429.rerankFallbackReason).toMatch(/^429_rate_limit:/);
+    expect(res429.rerankFallbackReason).not.toContain('pcsk_super_secret_1234567890');
+    expect(res429.rerankFallbackReason).not.toContain('alice@example.com');
+
+    const res503 = await searchDocs(
+      { query: 'PreToolUse', mode: 'rrf2_rerank', topK: 2, namespace: 'cca-f-test-ns' },
+      {
+        transport: makeTransport(
+          new Error('Upstream 503 postgres://u:secretpass@host/db failed')
+        ),
+        logger: { warn: warnSpy },
+      }
+    );
+    expect(res503.rerankFallbackReason).toMatch(/^rerank_error:/);
+    expect(res503.rerankFallbackReason).not.toContain('secretpass');
+    expect(warnSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('forwards SDK usage.readUnits from documents.search() and documents.fetch() into ruUnitsConsumed', async () => {
+    const prevKey = process.env.PINECONE_API_KEY;
+    const prevHost = process.env.PINECONE_INDEX_HOST;
+    process.env.PINECONE_API_KEY = 'pcsk_test_dummy_key_1234567890';
+    process.env.PINECONE_INDEX_HOST = 'https://cca-f-test-abc123.svc.aped-1234-b74a.pinecone.io';
+
+    const fakeIndex = {
+      documents: {
+        search: vi.fn(async () => ({
+          namespace: 'cca-f-sdk-ru-ns',
+          matches: [
+            {
+              _id: 'agent-sdk/hooks#outputs#000',
+              _score: 0.9,
+              chunk_text: 'PreToolUse hook outputs',
+              heading_path: 'Hooks > Outputs',
+              section_key: 'agent-sdk/hooks#outputs',
+              doc_slug: 'agent-sdk/hooks',
+              source_portal: 'code_docs',
+              exam_domains: ['d1'],
+              task_statements: ['1.5'],
+              product_area: 'agent-sdk',
+              scope_status: 'core',
+              symbols: ['PreToolUse'],
+              citation_url: 'https://code.claude.com/docs/en/agent-sdk/hooks#outputs',
+              doc_title: 'Hooks',
+              doc_version: '2026-12-23',
+              chunk_index: 0,
+              chunk_count: 1,
+            },
+          ],
+          usage: { readUnits: 17 },
+        })),
+        fetch: vi.fn(async () => ({
+          namespace: 'cca-f-sdk-ru-ns',
+          documents: {
+            'agent-sdk/hooks#outputs#000': {
+              chunk_text: 'PreToolUse hook outputs',
+              heading_path: 'Hooks > Outputs',
+              section_key: 'agent-sdk/hooks#outputs',
+              doc_slug: 'agent-sdk/hooks',
+              source_portal: 'code_docs',
+              exam_domains: ['d1'],
+              task_statements: ['1.5'],
+              product_area: 'agent-sdk',
+              scope_status: 'core',
+              symbols: ['PreToolUse'],
+              citation_url: 'https://code.claude.com/docs/en/agent-sdk/hooks#outputs',
+              doc_title: 'Hooks',
+              doc_version: '2026-12-23',
+              chunk_index: 0,
+              chunk_count: 1,
+            },
+          },
+          pagination: {},
+          usage: { readUnits: 13 },
+        })),
+      },
+    };
+    const indexSpy = vi
+      .spyOn(Pinecone.prototype, 'index')
+      .mockReturnValue(fakeIndex as unknown as ReturnType<Pinecone['index']>);
+
+    try {
+      const searchRes = await searchDocs(
+        { query: 'PreToolUse', mode: 'rrf2', topK: 2, namespace: 'cca-f-sdk-ru-ns' },
+        { ruTracking: { enabled: false } }
+      );
+      expect(searchRes.ruUnitsConsumed).toBe(17);
+
+      const preloadRes = await fetchCoreLessonSources(
+        [{ type: 'section', sectionKey: 'agent-sdk/hooks#outputs' }],
+        { namespace: 'cca-f-sdk-ru-ns', ruTracking: { enabled: false } }
+      );
+      expect(preloadRes.chunks).toHaveLength(1);
+      // Verify fetch usage.readUnits (13) flowed through instead of hardcoded 4
+      expect(preloadRes.ruUnitsConsumed).toBe(13);
+    } finally {
+      indexSpy.mockRestore();
+      process.env.PINECONE_API_KEY = prevKey;
+      process.env.PINECONE_INDEX_HOST = prevHost;
     }
   });
 });

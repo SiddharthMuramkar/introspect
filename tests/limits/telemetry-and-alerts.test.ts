@@ -9,10 +9,12 @@ import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
 import {
   clearAlertSinks,
+  emitOperationalAlert,
   evaluateDependencyOutageAlert,
   evaluateSpendThresholdAlerts,
   evaluateTutorFailureRateAlert,
   getActiveTrafficPause,
+  listOperationalAlerts,
   registerAlertSink,
   resolveAnswerDisclosureIncident,
   triggerAnswerDisclosureAlert,
@@ -26,9 +28,12 @@ import {
 import {
   TELEMETRY_RETENTION_DAYS,
   assertTelemetryStrictlyRedacted,
+  normalizeRedactedErrorClass,
   pseudonymizeLearnerId,
   sanitizeAlertMetadata,
+  sanitizeIncomingTraceId,
   sanitizeOperationalTelemetryInput,
+  scrubTelemetryString,
 } from '@/lib/telemetry/redaction';
 import {
   TEST_SESSION_COOKIE_NAME,
@@ -658,5 +663,168 @@ describe('Ticket #37 — 30-Day Redacted Operational Telemetry, Automated Alerti
     expect(byReq.get('req_ttft_err')?.ttftMs).toBeNull();
     expect(byReq.get('req_ttft_err')?.latencyMs).toBe(250);
     assertTelemetryStrictlyRedacted(rows, 'operational_telemetry with ttftMs');
+  });
+
+  it('scrubs JSON-quoted credentials & session cookies, rejects WorkOS/opaque error classes, sanitizes trace headers, and requires non-empty pseudonym salt in production', () => {
+    // 1. JSON-quoted and escaped credentials + session cookies
+    const jsonSecrets =
+      '{"password":"MyPassword123","api_key":"opaque_secret_999","cookie":"wos-session=abc123"}';
+    const scrubbedJson = scrubTelemetryString(jsonSecrets);
+    expect(scrubbedJson).not.toContain('MyPassword123');
+    expect(scrubbedJson).not.toContain('opaque_secret_999');
+    expect(scrubbedJson).not.toContain('abc123');
+    expect(() => assertTelemetryStrictlyRedacted({ detail: jsonSecrets })).toThrow(
+      /Redaction violation/i
+    );
+
+    const bareCookies =
+      'introspect-guest-session=guest_tok_123; introspect_test_session=test_tok_456; wos-session=wos_tok_789';
+    const scrubbedCookies = scrubTelemetryString(bareCookies);
+    expect(scrubbedCookies).not.toContain('guest_tok_123');
+    expect(scrubbedCookies).not.toContain('test_tok_456');
+    expect(scrubbedCookies).not.toContain('wos_tok_789');
+    expect(() => assertTelemetryStrictlyRedacted({ detail: bareCookies })).toThrow(
+      /Redaction violation/i
+    );
+
+    // 2. normalizeRedactedErrorClass rejects WorkOS IDs & high-entropy opaque tokens without throwing on sanitize
+    const wosClass = normalizeRedactedErrorClass('user_01MAGDEPJ3B8GNDQ46CXCMVTH9');
+    expect(wosClass).not.toContain('01magdepj3b8gndq46cxcmvth9');
+    expect(() =>
+      sanitizeOperationalTelemetryInput({
+        requestId: 'req_wos_err',
+        traceId: 'trace_wos_err',
+        learnerId: 'learner_1',
+        mode: 'lesson',
+        provider: 'lithosai',
+        providerStatus: 'error',
+        latencyMs: 10,
+        redactedErrorClass: 'user_01MAGDEPJ3B8GNDQ46CXCMVTH9',
+      })
+    ).not.toThrow();
+
+    const opaqueToken = 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0U1v';
+    const opaqueClass = normalizeRedactedErrorClass(opaqueToken);
+    expect(opaqueClass).not.toBe(opaqueToken.toLowerCase());
+
+    // Concise legitimate error classes still pass through
+    expect(normalizeRedactedErrorClass('http_503')).toBe('http_503');
+    expect(normalizeRedactedErrorClass('upstream_timeout')).toBe('upstream_timeout');
+    expect(normalizeRedactedErrorClass('guest_message_limit_reached')).toBe(
+      'guest_message_limit_reached'
+    );
+
+    // 3. sanitizeIncomingTraceId accepts strict W3C traceparent & safe token, rejects PII
+    const validTraceparent = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
+    expect(
+      sanitizeIncomingTraceId(
+        new Request('https://example.com', { headers: { traceparent: validTraceparent } })
+      )
+    ).toBe(validTraceparent);
+    expect(
+      sanitizeIncomingTraceId(
+        new Request('https://example.com', { headers: { 'x-trace-id': 'trace_abc12345' } })
+      )
+    ).toBe('trace_abc12345');
+
+    const piiTrace = sanitizeIncomingTraceId(
+      new Request('https://example.com', {
+        headers: { 'x-trace-id': 'John Doe 555-123-4567' },
+      })
+    );
+    expect(piiTrace).toMatch(/^trace_[a-f0-9]{20}$/);
+    expect(piiTrace).not.toContain('John');
+
+    const wosTrace = sanitizeIncomingTraceId(
+      new Request('https://example.com', {
+        headers: { 'x-trace-id': 'user_01MAGDEPJ3B8GNDQ46CXCMVTH9' },
+      })
+    );
+    expect(wosTrace).toMatch(/^trace_[a-f0-9]{20}$/);
+
+    // 4. pseudonymizeLearnerId ignores empty string env salt & fails closed in production without salt
+    const prevSalt = process.env.TELEMETRY_PSEUDONYM_SALT;
+    const prevCookiePw = process.env.WORKOS_COOKIE_PASSWORD;
+    const prevNodeEnv = process.env.NODE_ENV;
+    try {
+      process.env.TELEMETRY_PSEUDONYM_SALT = '   ';
+      process.env.WORKOS_COOKIE_PASSWORD = 'strong-fallback-cookie-secret';
+      expect(pseudonymizeLearnerId('alice@example.com')).toBe(
+        pseudonymizeLearnerId('alice@example.com', 'strong-fallback-cookie-secret')
+      );
+
+      delete process.env.TELEMETRY_PSEUDONYM_SALT;
+      delete process.env.WORKOS_COOKIE_PASSWORD;
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      expect(() => pseudonymizeLearnerId('alice@example.com')).toThrow(/salt/i);
+    } finally {
+      if (prevSalt === undefined) delete process.env.TELEMETRY_PSEUDONYM_SALT;
+      else process.env.TELEMETRY_PSEUDONYM_SALT = prevSalt;
+      if (prevCookiePw === undefined) delete process.env.WORKOS_COOKIE_PASSWORD;
+      else process.env.WORKOS_COOKIE_PASSWORD = prevCookiePw;
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
+    }
+  });
+
+  it('deduplicates concurrent emitOperationalAlert calls atomically, emits structured console logs, and posts to OPERATIONAL_ALERT_WEBHOOK_URL when configured', async () => {
+    const pool = await getDbPool();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const webhookPayloads: Array<{ url: string; body: string }> = [];
+    const origFetch = globalThis.fetch;
+    const prevWebhook = process.env.OPERATIONAL_ALERT_WEBHOOK_URL;
+    process.env.OPERATIONAL_ALERT_WEBHOOK_URL = 'https://alerts.example.test/hook';
+    globalThis.fetch = vi.fn(async (input, init) => {
+      webhookPayloads.push({
+        url: String(input),
+        body: String(init?.body ?? ''),
+      });
+      return new Response('ok', { status: 200 });
+    }) as typeof fetch;
+
+    try {
+      // 8 concurrent spend_70 emissions for the same scope -> EXACTLY ONE row inserted!
+      const results = await Promise.all(
+        Array.from({ length: 8 }, () =>
+          emitOperationalAlert({
+            alertKind: 'spend_70',
+            severity: 'warning',
+            scope: 'daily:2026-12-25',
+            metadata: { utilizationPercent: 72, detail: 'Bearer sk-secret-should-be-redacted' },
+            pool,
+          })
+        )
+      );
+      expect(results.filter((r) => r.emitted)).toHaveLength(1);
+      const openRows = await listOperationalAlerts({
+        pool,
+        alertKind: 'spend_70',
+        onlyOpen: true,
+      });
+      expect(openRows).toHaveLength(1);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(String(warnSpy.mock.calls[0][0])).toContain('"alertKind":"spend_70"');
+      expect(String(warnSpy.mock.calls[0][0])).not.toContain('sk-secret-should-be-redacted');
+
+      // Critical alert logs via console.error AND posts to webhook
+      await emitOperationalAlert({
+        alertKind: 'spend_90',
+        severity: 'critical',
+        scope: 'daily:2026-12-25',
+        metadata: { utilizationPercent: 92 },
+        pool,
+      });
+      expect(errSpy).toHaveBeenCalledTimes(1);
+      expect(String(errSpy.mock.calls[0][0])).toContain('"alertKind":"spend_90"');
+      expect(webhookPayloads).toHaveLength(2);
+      expect(webhookPayloads[0].url).toBe('https://alerts.example.test/hook');
+      expect(webhookPayloads[0].body).not.toContain('sk-secret-should-be-redacted');
+    } finally {
+      warnSpy.mockRestore();
+      errSpy.mockRestore();
+      globalThis.fetch = origFetch;
+      if (prevWebhook === undefined) delete process.env.OPERATIONAL_ALERT_WEBHOOK_URL;
+      else process.env.OPERATIONAL_ALERT_WEBHOOK_URL = prevWebhook;
+    }
   });
 });

@@ -152,16 +152,6 @@ export const PINECONE_RU_PRICING: PineconeRuPricingConfig = Object.freeze({
   }),
 });
 
-export function computePineconeRuCostMicrousd(
-  ruUnits: number,
-  ruMicrousdPer1M: number = PINECONE_RU_PRICING.ruMicrousdPer1M
-): number {
-  if (!Number.isFinite(ruUnits) || ruUnits <= 0) return 0;
-  // Scale RU to 1e-4 precision (matches NUMERIC(12,4)) for exact BigInt arithmetic
-  const scaledRu = BigInt(Math.round(ruUnits * 10_000));
-  return Number(ceilDivBigInt(scaledRu * BigInt(ruMicrousdPer1M), 10_000_000_000n));
-}
-
 export function formatMicrousdAsUsd(microusd: number): string {
   const sign = microusd < 0 ? '-' : '';
   const abs = Math.abs(Math.round(microusd));
