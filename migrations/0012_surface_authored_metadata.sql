@@ -1,4 +1,4 @@
--- 0011_surface_authored_metadata.sql
+-- 0012_surface_authored_metadata.sql
 -- Additive authored-widget metadata on `surfaces` so server-opened Teaching beat widgets
 -- can be identified by `asset_id` and compared by `authored_content_sha256` across
 -- Content Release migrations (#60, #62).
