@@ -30,35 +30,35 @@ code_snippet: |
 options:
   - option_id: opt_gccmf5rp
     label: "Frontmatter uses `globs:` instead of Claude Code's `paths:` key, so path scoping is not applied as intended"
-    detail: "Claude Code conditional rules recognize `paths:` as the YAML frontmatter list for matching files."
   - option_id: opt_tc4nzrv8
     label: "The rule file must be renamed to `.claude/rules/CLAUDE.md` because Claude Code ignores custom filenames"
-    detail: "Claims only files literally named CLAUDE.md are discovered under `.claude/rules/`."
   - option_id: opt_6f35p7sb
     label: "The glob pattern must begin with a leading `/` (`/services/payments/**/*.ts`) to match repo files"
-    detail: "Claims project-relative globs require an absolute leading slash."
   - option_id: opt_7nyz6cmc
     label: "Markdown rule files cannot be loaded unless every filename is manually listed in `.claude/settings.json`"
-    detail: "Claims `.claude/rules/` requires an explicit registry entry in settings.json."
 server_only:
   correct_option_ids:
     - opt_gccmf5rp
   per_option_rationales:
     opt_gccmf5rp: >
-      Claude Code reads the `paths:` YAML frontmatter array to attach conditional glob matching to
-      `.claude/rules/*.md` files; using `globs:` instead fails to declare the expected path filter.
+      Claude Code reads the `paths:` YAML frontmatter field (accepting a YAML list or
+      comma-separated string) to attach conditional glob matching to `.claude/rules/*.md` files;
+      using `globs:` instead is silently ignored so the rule loads unconditionally.
     opt_tc4nzrv8: >
       All `.md` files inside `.claude/rules/` (including nested subdirectories) are discovered
       automatically regardless of filename, so descriptive names like `payments-idempotency.md` are encouraged.
     opt_6f35p7sb: >
-      Glob patterns in `paths:` are relative to the repository root without a leading slash; a leading
-      slash makes the pattern non-portable and invalid.
+      Glob patterns in `paths:` do not require a leading `/`—patterns like
+      `services/payments/**/*.ts` are already relative to the base directory. A leading `/` only
+      anchors a pattern to the base directory (such as `/*.md` for root-level Markdown files only),
+      and the real bug here is using `globs:` instead of `paths:`.
     opt_7nyz6cmc: >
       Claude Code automatically discovers Markdown files under `.claude/rules/` without requiring
       manual registration inside `.claude/settings.json`.
   explanation_summary: >
-    Conditional rules in `.claude/rules/*.md` must declare a YAML `paths:` array of repository-relative
-    globs (not `globs:`) so Claude Code loads the Markdown instructions only when matching files are touched.
+    Conditional rules in `.claude/rules/*.md` must declare `paths:` (as a YAML list or
+    comma-separated string of repository-relative globs, not `globs:`) so Claude Code loads the
+    Markdown instructions only when matching files are touched.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

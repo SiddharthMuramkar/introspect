@@ -135,12 +135,12 @@ teaching_beats:
       For dynamic checks that static glob rules cannot express (such as inspecting SQL payloads or
       protecting frozen release directories), a PreToolUse command hook exits with status code 2 to
       deterministically block the tool call and feed stderr directly to Claude as actionable feedback;
-      exit code 0 allows (or emits structured JSON decision output), while other non-zero codes are
-      non-blocking hook errors.
+      exit code 0 reports no objection so normal permission checks still run (unless stdout emits
+      structured JSON decision output), while other non-zero codes are non-blocking hook errors.
     exam_traps:
       - "Exiting with code 1 from a PreToolUse shell script and assuming it blocks the tool call like exit code 2"
       - "Using an `echo`-only PreToolUse hook that logs a warning without exiting 2 or returning JSON deny output"
-    check_goal: "Learner configures a valid PreToolUse command hook in hooks.json/settings.json and explains exit code 2 vs 0 vs 1."
+    check_goal: "Learner explains how settings.json deny precedence combines with a PreToolUse command hook configured in .claude/settings.json, and distinguishes exit code 2 vs 0 vs 1."
     asset_ids:
       - asset_d3_t1_l3_enforced_config_check
     learner:

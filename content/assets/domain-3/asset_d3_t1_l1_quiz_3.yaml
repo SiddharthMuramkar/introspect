@@ -18,8 +18,8 @@ tutor_notes: >
   Reinforces that CLAUDE.md is advisory guidance rather than a hard safety barrier; zero-exception
   rules belong in settings.json deny rules or PreToolUse hooks.
 prompt_markdown: >-
-  You add `"NEVER DELETE PRODUCTION TABLES"` in all caps to `./CLAUDE.md`, yet you need a
-  guarantee that Claude cannot run that command under any circumstance. What is the right fix?
+  You add `"NEVER run git push --force to main"` in all caps to `./CLAUDE.md`, yet you need a
+  guarantee that Claude cannot run `git push --force` under any circumstance. What is the right fix?
 options:
   - option_id: opt_n5r8x2m4
     label: "Repeat the warning at both the top and bottom of `./CLAUDE.md`"
@@ -28,7 +28,7 @@ options:
   - option_id: opt_q8b4v2t7
     label: "Copy the warning into `~/.claude/CLAUDE.md` so it loads twice"
   - option_id: opt_f6p2d9h5
-    label: "Add 300 lines of examples explaining why deleting tables is risky"
+    label: "Add 300 lines of examples explaining why force-pushing to main is risky"
 server_only:
   correct_option_ids:
     - opt_j3c7k9w6

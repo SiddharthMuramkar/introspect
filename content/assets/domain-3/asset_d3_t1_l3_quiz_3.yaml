@@ -41,7 +41,7 @@ server_only:
   explanation_summary: >
     To block a tool call from a `PreToolUse` command hook, write the reason to stderr and exit with
     code `2` (or exit `0` with structured JSON setting `hookSpecificOutput.permissionDecision` to
-    `\"deny\"`). Exit code `1` is a non-blocking hook error.
+    `"deny"`). Exit code `1` is a non-blocking hook error.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/hooks"
