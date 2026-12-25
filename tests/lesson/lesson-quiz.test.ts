@@ -64,6 +64,13 @@ function makeValidBaseLesson() {
         exam_traps: [],
         check_goal: 'Map the loop.',
         asset_ids: ['asset_step_1'],
+        learner: {
+          title: 'An agent is a loop',
+          explain: 'Claude asks for tools and reads results in a loop until the task is done.',
+          try_it: 'Trace the arrows below from start to finish.',
+          opener: 'Which arrow sends the loop around again?',
+          starters: ['What runs the loop?', 'Why not script steps?', 'When does it end?'],
+        },
       },
       {
         beat_id: 'beat_2_stop',
@@ -72,6 +79,13 @@ function makeValidBaseLesson() {
         exam_traps: [],
         check_goal: 'Distinguish stop_reason values.',
         asset_ids: ['asset_step_2'],
+        learner: {
+          title: 'One field says what to do next',
+          explain: 'Every reply carries stop_reason telling your loop whether to run tools or stop.',
+          try_it: 'Find the bug in the stop check below.',
+          opener: 'What value of stop_reason means Claude is finished?',
+          starters: ['What is tool_use?', 'What is end_turn?', 'What is max_tokens?'],
+        },
       },
     ],
   };
@@ -119,11 +133,11 @@ function makeValidQuizAsset(
 }
 
 describe('Ticket #63 Slice 1 — Lesson quiz schema, loader/QA validation & Lesson 1.1.1 quiz content', () => {
-  it('accepts optional quiz_asset_ids with exactly 3 unique IDs none of which appear in a step, and optional covers_beat_id on ConceptCheck', () => {
+  it('requires quiz_asset_ids with exactly 3 unique IDs none of which appear in a step, and optional covers_beat_id on ConceptCheck', () => {
     const base = makeValidBaseLesson();
 
-    // Without quiz_asset_ids -> still valid
-    expect(LessonSchema.safeParse(base).success).toBe(true);
+    // Without quiz_asset_ids -> rejected under strict v2 gate (#73)
+    expect(LessonSchema.safeParse(base).success).toBe(false);
 
     // With 3 unique new quiz_asset_ids -> valid
     const withQuiz = LessonSchema.safeParse({
@@ -210,6 +224,10 @@ describe('Ticket #63 Slice 1 — Lesson quiz schema, loader/QA validation & Less
       await fs.writeFile(path.join(tmpDir, 'assets/asset_t63_quiz_2.yaml'), stringifyYaml(quiz2));
       await fs.writeFile(path.join(tmpDir, 'assets/asset_t63_quiz_3.yaml'), stringifyYaml(quiz3));
 
+      const oldQuizIds = new Set((rawLesson.quiz_asset_ids as string[]) ?? []);
+      rawManifest.widget_assets = rawManifest.widget_assets.filter(
+        (rel) => !oldQuizIds.has(path.basename(rel, '.yaml'))
+      );
       rawManifest.widget_assets.push(
         'assets/asset_t63_quiz_1.yaml',
         'assets/asset_t63_quiz_2.yaml',
@@ -453,23 +471,14 @@ async function createQuizCombinedFixture(): Promise<{
   });
   await fs.writeFile(syllabusPath, stringifyYaml(syllabus), 'utf8');
 
-  // Copy Lesson 1.1.1 (with quiz) AND Lesson 1.1.2 (strip quiz_asset_ids on this temp copy so
-  // Slice 2 continues verifying the NO_QUIZ fallback for quizless last-in-topic lessons)
+  // Copy Lesson 1.1.1 AND Lesson 1.1.2 with all their authored step + quiz assets
   await fs.copyFile(
     path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-1.yaml'),
     path.join(dir, 'lessons/topic-1-1-lesson-1.yaml')
   );
-  const rawLesson112 = parseYaml(
-    await fs.readFile(
-      path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-2.yaml'),
-      'utf8'
-    )
-  ) as Record<string, unknown>;
-  delete rawLesson112.quiz_asset_ids;
-  await fs.writeFile(
-    path.join(dir, 'lessons/topic-1-1-lesson-2.yaml'),
-    stringifyYaml(rawLesson112),
-    'utf8'
+  await fs.copyFile(
+    path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-2.yaml'),
+    path.join(dir, 'lessons/topic-1-1-lesson-2.yaml')
   );
   for (const assetFile of [
     'asset_d1_t1_l1_loop_arch.yaml',
@@ -480,6 +489,9 @@ async function createQuizCombinedFixture(): Promise<{
     'asset_d1_t1_l1_quiz_3.yaml',
     'asset_d1_t1_l2_loop_sim.yaml',
     'asset_d1_t1_l2_recovery_check.yaml',
+    'asset_d1_t1_l2_quiz_1.yaml',
+    'asset_d1_t1_l2_quiz_2.yaml',
+    'asset_d1_t1_l2_quiz_3.yaml',
   ]) {
     await fs.copyFile(
       path.join(PUBLIC_CONTENT_DIR, 'assets/domain-1', assetFile),
@@ -567,7 +579,10 @@ async function createQuizCombinedFixture(): Promise<{
     'assets/asset_d1_t1_l1_quiz_2.yaml',
     'assets/asset_d1_t1_l1_quiz_3.yaml',
     'assets/asset_d1_t1_l2_loop_sim.yaml',
-    'assets/asset_d1_t1_l2_recovery_check.yaml'
+    'assets/asset_d1_t1_l2_recovery_check.yaml',
+    'assets/asset_d1_t1_l2_quiz_1.yaml',
+    'assets/asset_d1_t1_l2_quiz_2.yaml',
+    'assets/asset_d1_t1_l2_quiz_3.yaml'
   );
   manifest.topic_tests.unshift('topic-tests/tt-1-1-end.yaml');
   await fs.writeFile(manifestPath, stringifyYaml(manifest), 'utf8');
@@ -1068,15 +1083,15 @@ describe('Ticket #63 Slice 2 — Real-Postgres HTTP seam for quiz lifecycle, sec
     }
   });
 
-  it('resolves the Topic Test after the last Lesson in a Topic and completes Lessons without a quiz cleanly', async () => {
+  it('resolves the Topic Test after the last Lesson in a Topic and completes Lesson 1.1.2 via its 3-question quiz', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter(QUIZ_TEST_CHUNKS, { namespace: 'ns-t63-v1' }));
 
     const token = mintTestSessionToken({
-      workosUserId: 'wos_t63_noquiz_last',
-      email: 'noquiz@example.com',
+      workosUserId: 'wos_t63_last_in_topic',
+      email: 'lastintopic@example.com',
     });
 
-    // Lesson 1.1.2 is the last Lesson in topic-1-1 and has no quiz yet -> nextStep is tt-1-1-end
+    // Lesson 1.1.2 is the last Lesson in topic-1-1 with 3 quiz questions -> nextStep is tt-1-1-end
     const openRes = await sessionGet(
       new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-1-lesson-2`, {
         headers: { Cookie: cookieHeader(token) },
@@ -1084,15 +1099,30 @@ describe('Ticket #63 Slice 2 — Real-Postgres HTTP seam for quiz lifecycle, sec
     );
     expect(openRes.status).toBe(200);
     const opened = (await openRes.json()) as SessionStateResponse;
-    expect(opened.quizQuestions).toEqual([]);
+    expect(opened.quizQuestions).toHaveLength(3);
     expect(opened.nextStep).toMatchObject({
       kind: 'topic_test',
       href: '/topics/topic-1-1/tests/tt-1-1-end',
       formId: 'tt-1-1-end',
     });
 
-    // start_quiz on a quizless lesson returns 400 NO_QUIZ
-    const badQuiz = await progressPost(
+    // Attempting complete_lesson before answering the 3 quiz questions -> 400 QUIZ_INCOMPLETE
+    const earlyComplete = await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({ sessionId: opened.sessionId, action: 'complete_lesson' }),
+      })
+    );
+    expect(earlyComplete.status).toBe(400);
+    expect(((await earlyComplete.json()) as { code?: string }).code).toBe('QUIZ_INCOMPLETE');
+
+    // Start quiz and answer all 3 quiz questions
+    const startQuizRes = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
         method: 'POST',
         headers: {
@@ -1103,26 +1133,33 @@ describe('Ticket #63 Slice 2 — Real-Postgres HTTP seam for quiz lifecycle, sec
         body: JSON.stringify({ sessionId: opened.sessionId, action: 'start_quiz' }),
       })
     );
-    expect(badQuiz.status).toBe(400);
-    expect(((await badQuiz.json()) as { code?: string }).code).toBe('NO_QUIZ');
+    expect(startQuizRes.status).toBe(200);
 
-    // Jump to last step and finish lesson -> status='completed', lessonView='complete', survives reload
-    const lastStepIdx = (opened.beats?.length ?? 1) - 1;
-    await progressPost(
-      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: APP_ORIGIN,
-          Cookie: cookieHeader(token),
-        },
-        body: JSON.stringify({
-          sessionId: opened.sessionId,
-          action: 'go_to_beat',
-          beatIndex: lastStepIdx,
-        }),
-      })
-    );
+    const quizAnswers = [
+      { surfaceId: opened.quizQuestions![0].surfaceId, optionId: 'opt_b7k3m9p4' },
+      { surfaceId: opened.quizQuestions![1].surfaceId, optionId: 'opt_j3v7p6m2' },
+      { surfaceId: opened.quizQuestions![2].surfaceId, optionId: 'opt_p9t3g7d2' },
+    ];
+    for (let i = 0; i < quizAnswers.length; i++) {
+      const rpcRes = await rpcPost(
+        new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(token),
+          },
+          body: JSON.stringify({
+            sessionId: opened.sessionId,
+            surfaceId: quizAnswers[i].surfaceId,
+            submissionId: `sub_t63_l112_q${i + 1}`,
+            fn: 'checkConceptAnswer',
+            args: { selectedOptionId: quizAnswers[i].optionId },
+          }),
+        })
+      );
+      expect(rpcRes.status).toBe(200);
+    }
 
     const completeRes = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
@@ -1150,7 +1187,7 @@ describe('Ticket #63 Slice 2 — Real-Postgres HTTP seam for quiz lifecycle, sec
     );
     const reloaded = (await reloadedRes.json()) as SessionStateResponse;
     expect(reloaded.lessonView).toBe('complete');
-    expect(reloaded.quizQuestions).toEqual([]);
+    expect(reloaded.quizQuestions).toHaveLength(3);
     expect(reloaded.nextStep?.href).toBe('/topics/topic-1-1/tests/tt-1-1-end');
   });
 });

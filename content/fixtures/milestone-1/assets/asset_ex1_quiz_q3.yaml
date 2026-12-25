@@ -1,0 +1,55 @@
+asset_id: asset_ex1_quiz_q3
+lesson_id: topic-1-3-lesson-3
+widget_kind: concept_check
+title: "Quiz Q3: Building a Complete Escalation Handoff"
+check_id: chk_ex1_quiz_q3
+check_kind: single_choice
+covers_beat_id: beat_4_structured_handoff
+task_statement_ids:
+  - "1.4"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "agent-sdk/user-input#handle-tool-approval-requests"
+    scope_constraint: standard
+prompt_markdown: >
+  After a PreToolUse hook blocks Maya Chen's $640 refund, the agent calls `escalate_to_human`.
+  What should that handoff packet contain so a Tier-2 specialist can resolve the case right away?
+options:
+  - option_id: opt_g4y8k2n6
+    label: "Verified customer ID, policy root cause, refund amount, and recommended next action"
+    detail: "Gives the specialist every verified detail needed for first-touch resolution."
+  - option_id: opt_z7m5p3w2
+    label: "Only the raw chat transcript with no structured summary fields"
+    detail: "Forces the specialist to read every turn to reconstruct amounts and policy rules."
+  - option_id: opt_b9q2f6x4
+    label: "Only the customer name and order number so the specialist can re-verify from scratch"
+    detail: "Drops the already verified customer ID, amount, and policy reason."
+  - option_id: opt_d3w6v8c5
+    label: "A silent error code telling the specialist a hook fired without stating which rule"
+    detail: "Hides both the refund amount and the recommended approval step."
+server_only:
+  correct_option_ids:
+    - opt_g4y8k2n6
+  per_option_rationales:
+    opt_g4y8k2n6: >
+      Sending verified customerId, rootCause, refundAmount, and recommendedAction lets the human
+      specialist act immediately without re-interviewing the customer.
+    opt_z7m5p3w2: >
+      A raw transcript lacks structured fields and slows down Tier-2 review.
+    opt_b9q2f6x4: >
+      Omitting rootCause, refundAmount, and recommendedAction wastes prior verification work.
+    opt_d3w6v8c5: >
+      An opaque error code fails to explain the $500 cap breach or what action Tier-2 should take.
+  explanation_summary: >
+    Human escalation packets must carry structured verified fields—customer ID, root cause,
+    refund amount, and recommended action—for immediate resolution.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/user-input#handle-tool-approval-requests"
+      scope_constraint: standard

@@ -173,7 +173,7 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     await expect(testPage.getByTestId('briefing-history-empty')).toBeVisible();
 
     // 4. Test "Stop reply & start": start slow 10s Tutor reply in Tab 1 -> Stop & start from Tab 2
-    await expect(page.getByTestId('message-assistant')).toContainText('Finished slow Tutor reply cleanly');
+    await expect(page.getByTestId('message-assistant').last()).toContainText('Finished slow Tutor reply cleanly');
     await page.locator('#lesson-tutor-composer').fill('STOP_GATE_SLOW_TURN');
     await page.getByTestId('tutor-send-button').click();
     await expect(page.getByTestId('tutor-reasoning-status')).toBeVisible();
@@ -210,7 +210,9 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     );
     await expect(lockBanner.getByTestId('lock-banner-check-again')).toBeVisible();
     // Lesson remains readable AND unsaved local draft is preserved!
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Multi-Tool Support Agent');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+      "Lab: stop a refund your agent shouldn't make"
+    );
     await expect(page.locator('#lesson-tutor-composer')).toHaveValue(
       'Unsaved local draft during active exam'
     );

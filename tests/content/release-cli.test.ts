@@ -179,7 +179,7 @@ describe('Additive 0003_content_releases schema & idempotent Release CLI (real P
     expect(countsAfterFirst.task_statements).toBe(2);
     expect(countsAfterFirst.topics).toBe(1);
     expect(countsAfterFirst.lessons).toBe(1);
-    expect(countsAfterFirst.lesson_assets).toBe(2);
+    expect(countsAfterFirst.lesson_assets).toBe(5);
     expect(countsAfterFirst.assessment_forms).toBe(2);
     expect(countsAfterFirst.scenarios).toBe(1);
     expect(countsAfterFirst.items).toBe(10); // 6 topic test + 4 mock exam items

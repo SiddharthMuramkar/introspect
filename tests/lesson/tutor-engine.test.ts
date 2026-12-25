@@ -403,11 +403,12 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(step4Max).toBeLessThan(step1Max);
 
     // Persisted Neon messages.message_text MUST contain ZERO raw reasoning and ZERO unpaired tool calls
+    // (seq 1 = seeded Step 1 opener + seq 2 = user + seq 3 = assistant)
     const dbMsgs = await dbQuery<{ seq: number; role: string; message_text: string }>(
       `SELECT seq, role, message_text FROM messages WHERE session_id = $1 ORDER BY seq ASC`,
       [sessionId]
     );
-    expect(dbMsgs.rows).toHaveLength(2);
+    expect(dbMsgs.rows).toHaveLength(3);
     for (const row of dbMsgs.rows) {
       expect(row.message_text).not.toContain(SECRET_REASONING);
       expect(row.message_text).not.toContain('CLIENT_INJECTED_REASONING_SHOULD_STRIP');
@@ -607,10 +608,10 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
        SELECT $1, seq, role, jsonb_build_object(
          'id', 'archive_' || seq, 'role', role,
          'parts', jsonb_build_array(jsonb_build_object('type', 'text', 'text',
-           CASE WHEN seq = 1 THEN $3::text ELSE '' END || $2::text))
+           CASE WHEN seq = 2 THEN $3::text ELSE '' END || $2::text))
        )::text
-       FROM (SELECT seq, CASE WHEN seq % 2 = 1 THEN 'user' ELSE 'assistant' END AS role
-             FROM generate_series(1, 24) AS seq) AS archive`,
+       FROM (SELECT seq, CASE WHEN seq % 2 = 0 THEN 'user' ELSE 'assistant' END AS role
+             FROM generate_series(2, 25) AS seq) AS archive`,
       [sessionId, archive, oldestMarker]
     );
 
@@ -679,8 +680,8 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       'SELECT seq, message_text FROM messages WHERE session_id = $1 ORDER BY seq',
       [sessionId]
     );
-    expect(stored.rows).toHaveLength(26);
-    expect(stored.rows[0].message_text).toContain(oldestMarker);
+    expect(stored.rows).toHaveLength(27);
+    expect(stored.rows[1].message_text).toContain(oldestMarker);
   });
 
   it('compacts model prompt with headroom for final prose, preserves the immutable prefix, and leaves Neon messages untouched', async () => {
@@ -774,12 +775,12 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(lastUserText).toContain('[LIVE_LESSON_CONTEXT]');
     expect(capturedSystems[4]).not.toContain('[LIVE_LESSON_CONTEXT]');
 
-    // 4. Neon messages table NEVER mutated or deleted (all 5 turns = 10 rows intact!)
+    // 4. Neon messages table NEVER mutated or deleted (seeded Step 1 opener + all 5 turns = 11 rows intact!)
     const dbMsgs = await dbQuery<{ seq: number }>(
       `SELECT seq FROM messages WHERE session_id = $1 ORDER BY seq ASC`,
       [sessionId]
     );
-    expect(dbMsgs.rows.map((r) => r.seq)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(dbMsgs.rows.map((r) => r.seq)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   });
 
   it('routes new search_docs to newly active namespace after release switch, reuses [n] for identical evidence, allocates [n+1] on changed chunk, and blocks non-allowlisted URLs', async () => {
@@ -1132,7 +1133,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(Number(turnCheck.rows[0].generation)).toBe(2);
 
     const msgsAfterStop = await dbQuery<{ message_text: string }>(
-      `SELECT message_text FROM messages WHERE session_id = $1`,
+      `SELECT message_text FROM messages WHERE session_id = $1 AND turn_id IS NOT NULL`,
       [sessionId]
     );
     expect(msgsAfterStop.rows).toHaveLength(0);
@@ -1308,9 +1309,9 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     const lenSse = await lenRes.text();
     expect(lenSse).toContain('incomplete_length');
 
-    // Verify 1 user message committed, 0 truncated assistant messages, and session reports latestIncompleteTurn
+    // Verify 1 user message committed (after seeded Step 1 opener), 0 truncated assistant messages
     const msgsAfterLen = await dbQuery<{ role: string; message_text: string }>(
-      `SELECT role, message_text FROM messages WHERE session_id = $1 ORDER BY seq ASC`,
+      `SELECT role, message_text FROM messages WHERE session_id = $1 AND turn_id IS NOT NULL ORDER BY seq ASC`,
       [sessionId]
     );
     expect(msgsAfterLen.rows.map((r) => r.role)).toEqual(['user']);
@@ -1357,7 +1358,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(await retryLenRes.text()).toContain('Complete concise explanation of all 4 checks [1].');
 
     const msgsAfterRetryLen = await dbQuery<{ role: string }>(
-      `SELECT role FROM messages WHERE session_id = $1 ORDER BY seq ASC`,
+      `SELECT role FROM messages WHERE session_id = $1 AND turn_id IS NOT NULL ORDER BY seq ASC`,
       [sessionId]
     );
     expect(msgsAfterRetryLen.rows.map((r) => r.role)).toEqual(['user', 'assistant']);
@@ -1399,7 +1400,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(emptySse).toContain('incomplete_empty');
 
     const msgsAfterEmpty = await dbQuery<{ role: string }>(
-      `SELECT role FROM messages WHERE session_id = $1 ORDER BY seq ASC`,
+      `SELECT role FROM messages WHERE session_id = $1 AND turn_id IS NOT NULL ORDER BY seq ASC`,
       [sessionId]
     );
     expect(msgsAfterEmpty.rows.map((r) => r.role)).toEqual(['user', 'assistant', 'user']);
@@ -1436,7 +1437,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(await retryEmptyRes.text()).toContain('out of scope under CCAR-F v1.2 §17');
 
     const msgsFinal = await dbQuery<{ role: string }>(
-      `SELECT role FROM messages WHERE session_id = $1 ORDER BY seq ASC`,
+      `SELECT role FROM messages WHERE session_id = $1 AND turn_id IS NOT NULL ORDER BY seq ASC`,
       [sessionId]
     );
     expect(msgsFinal.rows.map((r) => r.role)).toEqual(['user', 'assistant', 'user', 'assistant']);
@@ -1540,9 +1541,9 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     // Pinecone outage degraded cleanly to honest tool payload
     expect(capturedToolResult).toContain('unavailable');
 
-    // Persisted messages contain ZERO unpaired tool calls, ZERO secrets, and ZERO raw external URLs!
+    // Persisted turn messages contain ZERO unpaired tool calls, ZERO secrets, and ZERO raw external URLs!
     const storedMsgs = await dbQuery<{ role: string; message_text: string }>(
-      `SELECT role, message_text FROM messages WHERE session_id = $1 ORDER BY seq ASC`,
+      `SELECT role, message_text FROM messages WHERE session_id = $1 AND turn_id IS NOT NULL ORDER BY seq ASC`,
       [sessionId]
     );
     expect(storedMsgs.rows).toHaveLength(2);
@@ -1599,9 +1600,9 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       expect(staleBeat.code).toBe('FENCED');
     }
 
-    // Confirm message count stayed 2 and beat index stayed 0!
+    // Confirm turn message count stayed 2 (plus seeded Step 1 opener = 3 total) and beat index stayed 0!
     const countAfter = await dbQuery<{ cnt: string }>(
-      `SELECT count(*)::text AS cnt FROM messages WHERE session_id = $1`,
+      `SELECT count(*)::text AS cnt FROM messages WHERE session_id = $1 AND turn_id IS NOT NULL`,
       [sessionId]
     );
     expect(Number(countAfter.rows[0].cnt)).toBe(2);
@@ -2301,8 +2302,8 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
          'id', 'hist_' || seq, 'role', role,
          'parts', jsonb_build_array(jsonb_build_object('type', 'text', 'text', $2::text))
        )::text
-       FROM (SELECT seq, CASE WHEN seq % 2 = 1 THEN 'user' ELSE 'assistant' END AS role
-             FROM generate_series(1, 10) AS seq) AS hist`,
+       FROM (SELECT seq, CASE WHEN seq % 2 = 0 THEN 'user' ELSE 'assistant' END AS role
+             FROM generate_series(2, 11) AS seq) AS hist`,
       [sessionId, filler]
     );
 

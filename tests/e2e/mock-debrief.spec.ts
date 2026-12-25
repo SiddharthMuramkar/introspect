@@ -7,7 +7,7 @@ import {
 const TEST_DB_URL =
   process.env.TEST_DATABASE_URL ||
   process.env.DATABASE_URL ||
-  'postgresql://introspect:introspect@127.0.0.1:5439/introspect_t36';
+  'postgresql://introspect:introspect@127.0.0.1:5439/introspect_test';
 
 const E2E_RELEASE_ID = 'rel-e2e-t36-mock-debrief-v1';
 const E2E_NAMESPACE = 'ns-e2e-t36-mock-debrief-v1';

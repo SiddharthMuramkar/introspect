@@ -384,7 +384,6 @@ export function ProductionLessonWorkspace({
   const [learnerId, setLearnerId] = useState<string>('');
   const [lessonTitle, setLessonTitle] = useState<string>(lessonId);
   const [lessonLearnerTitle, setLessonLearnerTitle] = useState<string | null>(null);
-  const [lessonSummary, setLessonSummary] = useState<string>('');
   const [pinnedReleaseId, setPinnedReleaseId] = useState<string>('');
   const [beats, setBeats] = useState<TeachingBeatDTO[]>([]);
   const [progress, setProgress] = useState<LessonProgressDTO | null>(null);
@@ -570,7 +569,6 @@ export function ProductionLessonWorkspace({
     }
     setLessonTitle(data.lessonTitle);
     setLessonLearnerTitle(data.lessonLearnerTitle ?? null);
-    setLessonSummary(data.lessonSummary ?? '');
     setPinnedReleaseId(data.pinnedContentReleaseId ?? '');
     setBeats(data.beats ?? []);
     setProgress(data.progress ?? null);
@@ -1972,38 +1970,27 @@ export function ProductionLessonWorkspace({
           </>
         ) : (
           <>
-        {/* Step Teaching Text (or fallback step title + concept for unwritten Lessons) */}
-        <section aria-label="Step explanation" className="space-y-3">
-          {currentBeat?.learner ? (
-            <>
-              <h2 className="text-title text-ink" data-testid="step-title">
-                {currentBeat.learner.title}
-              </h2>
-              <div data-testid="step-explanation">
-                <CitationText
-                  text={currentBeat.learner.explain}
-                  citations={citations}
-                  onOpenCitation={handleOpenCitation}
-                />
-              </div>
-              {currentBeat.learner.tryIt && (
-                <p className="pt-1 text-body text-ink-muted" data-testid="step-try-it">
-                  <strong className="font-semibold text-ink">Try it.</strong>{' '}
-                  {currentBeat.learner.tryIt}
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              <h2 className="text-title text-ink" data-testid="step-title">
-                {currentBeat?.title || displayLessonTitle}
-              </h2>
-              <div className="prose-tutor" data-testid="step-explanation">
-                <p>{currentBeat?.targetConcept || lessonSummary}</p>
-              </div>
-            </>
-          )}
-        </section>
+        {/* Step Teaching Text */}
+        {currentBeat?.learner && (
+          <section aria-label="Step explanation" className="space-y-3">
+            <h2 className="text-title text-ink" data-testid="step-title">
+              {currentBeat.learner.title}
+            </h2>
+            <div data-testid="step-explanation">
+              <CitationText
+                text={currentBeat.learner.explain}
+                citations={citations}
+                onOpenCitation={handleOpenCitation}
+              />
+            </div>
+            {currentBeat.learner.tryIt && (
+              <p className="pt-1 text-body text-ink-muted" data-testid="step-try-it">
+                <strong className="font-semibold text-ink">Try it.</strong>{' '}
+                {currentBeat.learner.tryIt}
+              </p>
+            )}
+          </section>
+        )}
 
         {/* Step Interactive Widget (rendered directly inline, zero Stage tab bar) */}
         <section
@@ -2118,7 +2105,7 @@ export function ProductionLessonWorkspace({
           </p>
         )}
 
-        {/* Step Navigation: Back / Next step (or Take the quiz / Finish lesson on last step) */}
+        {/* Step Navigation: Back / Next step (or Take the quiz on the last step) */}
         <nav
           aria-label="Step navigation"
           data-testid="step-navigation"
@@ -2144,7 +2131,7 @@ export function ProductionLessonWorkspace({
             >
               Next step
             </button>
-          ) : quizQuestions.length > 0 ? (
+          ) : (
             <button
               type="button"
               disabled={progressBusy}
@@ -2153,16 +2140,6 @@ export function ProductionLessonWorkspace({
               className="btn-primary"
             >
               Take the quiz
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={progressBusy}
-              onClick={handleCompleteLesson}
-              data-testid="finish-lesson-button"
-              className="btn-primary"
-            >
-              Finish lesson
             </button>
           )}
         </nav>
@@ -2223,12 +2200,6 @@ export function ProductionLessonWorkspace({
         className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
       >
         <div aria-label="Tutor conversation" className="flex flex-col gap-5">
-          {messages.length === 0 && !isStreaming && (
-            <p className="text-ui text-ink-muted" data-testid="tutor-empty-fallback">
-              Ask anything about this step.
-            </p>
-          )}
-
           {messages.map((msg) => {
             const isUser = msg.role === 'user';
             const text = getMessagePlainText(msg);

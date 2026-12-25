@@ -124,10 +124,21 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       const manifestPath = path.join(badCounts.dir, 'release-manifest.yaml');
       const manifest = parseYaml(await fs.readFile(manifestPath, 'utf8')) as {
         lessons: string[];
+        widget_assets: string[];
         topic_tests: string[];
         mock_exams: string[];
       };
-      manifest.lessons.pop(); // 37 lessons
+      const droppedLessonRel = manifest.lessons.pop()!; // 37 lessons
+      const droppedLesson = parseYaml(
+        await fs.readFile(path.join(badCounts.dir, droppedLessonRel), 'utf8')
+      ) as { widget_asset_ids?: string[]; quiz_asset_ids?: string[] };
+      const droppedAssetIds = new Set([
+        ...(droppedLesson.widget_asset_ids ?? []),
+        ...(droppedLesson.quiz_asset_ids ?? []),
+      ]);
+      manifest.widget_assets = manifest.widget_assets.filter(
+        (rel) => !droppedAssetIds.has(path.basename(rel, '.yaml'))
+      );
       manifest.topic_tests.pop(); // 21 topic tests
       manifest.mock_exams.pop(); // 3 mock exams
       await fs.writeFile(manifestPath, stringifyYaml(manifest), 'utf8');

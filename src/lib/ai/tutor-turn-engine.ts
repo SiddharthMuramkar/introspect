@@ -80,8 +80,8 @@ import {
 } from '@/lib/lesson/citations';
 import {
   DEFAULT_SIMULATION_CONFIG,
-  LESSON_EXAM_DOMAIN,
-} from '@/lib/lesson/lesson-1-3-blueprint';
+  HOOK_LIFECYCLE_EXAM_DOMAIN as LESSON_EXAM_DOMAIN,
+} from '@/lib/a2ui/simulations';
 import {
   startOrResumeLessonSession,
 } from '@/lib/lesson/session-service';

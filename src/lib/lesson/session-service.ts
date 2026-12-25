@@ -271,8 +271,6 @@ function buildLessonProgress(params: {
       currentBeatIndex: params.session.currentBeatIndex,
       totalBeats: params.totalBeats,
       completedBeats: [],
-      skippedBeats: [],
-      followups: [],
       completedAt: null,
       updatedAt: params.session.updatedAt,
     }
@@ -1489,7 +1487,6 @@ export async function applyLessonProgressActionForLearner(params: {
 
   const shouldEnsureStepWidgets =
     params.mutation.action === 'advance_beat' ||
-    params.mutation.action === 'skip_beat' ||
     params.mutation.action === 'go_to_beat';
 
   if (!shouldEnsureStepWidgets) {

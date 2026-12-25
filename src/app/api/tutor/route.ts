@@ -16,7 +16,6 @@ import {
   type TutorTurnKind,
   type TutorTurnRuntimeContext,
 } from '@/lib/ai/lithosai';
-import { runTutorTurn } from '@/lib/ai/tutor-agent';
 import { runProductionTutorTurn } from '@/lib/ai/tutor-turn-engine';
 import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
@@ -28,12 +27,6 @@ import {
   buildAssessmentLockErrorPayload,
 } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
-import {
-  acquireTurnLock,
-  findSubmission,
-  getSessionForUser,
-  releaseTurnLockOnly,
-} from '@/lib/db/store';
 import {
   admitTutorTurn,
   finalizeTutorTurnFenced,
@@ -972,79 +965,5 @@ export async function POST(request: Request) {
     }
   }
 
-  // 2. Legacy prototype `lesson_workspace_sessions` fallback (test/dev adapters only)
-  if (!isTestAdaptersEnabled()) {
-    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
-  }
-
-  let legacySession: Awaited<ReturnType<typeof getSessionForUser>>;
-  try {
-    legacySession = await getSessionForUser(body.sessionId, learner.learnerId);
-  } catch (err) {
-    if (isNeonOutageError(err)) {
-      return NextResponse.json(
-        buildNeonOutagePayload({ operation: 'ownership_check' }),
-        { status: 503, headers: { 'Retry-After': '15' } }
-      );
-    }
-    throw err;
-  }
-
-  if (!legacySession) {
-    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
-  }
-
-  if (body.submissionId) {
-    const existingSub = await findSubmission(body.sessionId, body.submissionId);
-    if (existingSub) {
-      return NextResponse.json(
-        {
-          ok: true,
-          idempotentReplay: true,
-          submissionId: body.submissionId,
-          result: JSON.parse(existingSub.responseJson),
-        },
-        { status: 200 }
-      );
-    }
-  }
-
-  const turnId = `turn_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
-  const locked = await acquireTurnLock(body.sessionId, learner.learnerId, turnId);
-  if (!locked) {
-    return NextResponse.json(
-      {
-        error: 'A tutor turn is already in progress for this session.',
-        code: 'TURN_LOCK_CONFLICT',
-      },
-      { status: 409 }
-    );
-  }
-
-  try {
-    const stream = await runTutorTurn({
-      sessionId: body.sessionId,
-      learnerId: learner.learnerId,
-      turnId,
-      requestBody: body,
-      abortSignal: request.signal,
-      requestStartMs,
-    });
-
-    return createUIMessageStreamResponse({
-      stream,
-      headers: {
-        'X-Introspect-Request-Id': requestId,
-        'X-Introspect-Turn-Id': turnId,
-        'X-Introspect-Region': process.env.VERCEL_REGION || 'local',
-      },
-    });
-  } catch (err) {
-    console.error('[api/tutor] setup error:', normalizeRedactedErrorClass(err));
-    await releaseTurnLockOnly(body.sessionId, turnId).catch(() => {});
-    return NextResponse.json(
-      { error: 'Failed to start tutor turn' },
-      { status: 500 }
-    );
-  }
+  return NextResponse.json({ error: 'Session not found' }, { status: 404 });
 }

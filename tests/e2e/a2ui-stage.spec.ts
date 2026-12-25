@@ -315,7 +315,9 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
 
     // 3. Open Lesson & trigger Tutor to open both widgets (open mobile sheet first on 390px)
     await page.goto('/lessons/topic-1-3-lesson-3');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Multi-Tool Support Agent');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+      "Lab: stop a refund your agent shouldn't make"
+    );
 
     if (isMobileProject) {
       await page.getByTestId('open-tutor-sheet-button').click();
@@ -323,7 +325,7 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     }
     await page.locator('#lesson-tutor-composer').fill('Open my Stage widgets now');
     await page.getByTestId('tutor-send-button').click();
-    await expect(page.getByTestId('message-assistant').first()).toContainText(
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
       'Opened your ConfigInspector',
       { timeout: 10_000 }
     );
@@ -402,7 +404,9 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
 
     // 7. Full page reload -> verify edited `.mcp.json`, active file tab `rules`, AND editor scroll persist!
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Multi-Tool Support Agent');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+      "Lab: stop a refund your agent shouldn't make"
+    );
     await expect(cfgPanel.getByTestId('config-file-tab-rules')).toHaveAttribute(
       'aria-selected',
       'true'

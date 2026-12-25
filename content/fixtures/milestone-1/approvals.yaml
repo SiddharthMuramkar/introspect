@@ -2,7 +2,7 @@ schema_version: 1
 approvals:
   - target_type: lesson
     target_id: topic-1-3-lesson-3
-    content_sha256: 657692eb91ff043e4067d223cfe84ad7c460c20b82d78c80257027ab2818399f
+    content_sha256: 5d8f26f69f310c4bb57c701e71cb7b22a1f393cbc1db04aed0a7152db0ad2bfb
     approved_by: "curriculum-reviewer@introspect.test"
     approved_at: "2026-12-23T11:00:00Z"
     adjudications:

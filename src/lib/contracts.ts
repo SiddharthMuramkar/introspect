@@ -191,22 +191,6 @@ export interface TeachingBeatDTO {
   learner?: TeachingBeatLearnerTextDTO;
 }
 
-export interface SkippedBeatRecord {
-  beatIndex: number;
-  beatId: string;
-  title: string;
-  reason?: string;
-  skippedAt: string;
-}
-
-export interface LessonFollowupRecord {
-  id: string;
-  beatIndex: number;
-  beatId: string;
-  note: string;
-  createdAt: string;
-}
-
 export interface LessonProgressDTO {
   learnerId: string;
   lessonId: string;
@@ -214,8 +198,6 @@ export interface LessonProgressDTO {
   currentBeatIndex: number;
   totalBeats: number;
   completedBeats: number[];
-  skippedBeats: SkippedBeatRecord[];
-  followups: LessonFollowupRecord[];
   completedAt: string | null;
   updatedAt: string;
 }
@@ -266,8 +248,6 @@ export interface CompactionSummary {
     currentBeatIndex: number;
     totalBeats: number;
     completedBeats: number[];
-    skippedBeats: number[];
-    followupsCount: number;
   };
   updatedAt: string;
 }

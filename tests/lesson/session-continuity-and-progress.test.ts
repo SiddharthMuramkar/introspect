@@ -15,6 +15,7 @@ import {
   setPineconeAdapter,
 } from '@/lib/testing/adapters';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
+import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as progressPost } from '@/app/api/lesson/progress/route';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
@@ -291,7 +292,7 @@ describe('Lesson session pinned continuity, official URL filtering, progress & i
     expect([403, 404]).toContain(crossReadRes.status);
   });
 
-  it('tracks beat advancement, skips, and follow-ups separately, enforces closing-beat-only completion, and isolates progress mutations', async () => {
+  it('tracks step navigation, requires quiz completion before finishing, rejects removed skip/follow-up actions, and isolates progress mutations', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter(makeFixtureChunks()));
 
     const tokenOwner = mintTestSessionToken({
@@ -325,7 +326,7 @@ describe('Lesson session pinned continuity, official URL filtering, progress & i
     );
     expect([403, 404]).toContain(otherProgressRes.status);
 
-    // Premature completion at beat 0 MUST be rejected!
+    // Premature completion before grading all 3 quiz questions MUST be rejected!
     const earlyComplete = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
         method: 'POST',
@@ -339,9 +340,28 @@ describe('Lesson session pinned continuity, official URL filtering, progress & i
     );
     expect(earlyComplete.status).toBe(400);
     const earlyErr = (await earlyComplete.json()) as { code?: string };
-    expect(earlyErr.code).toBe('PREMATURE_COMPLETION');
+    expect(earlyErr.code).toBe('QUIZ_INCOMPLETE');
 
-    // Beat 0 -> advance via demonstrated understanding
+    // Removed legacy actions skip_beat and add_followup MUST be rejected with 400
+    for (const removedAction of [
+      { sessionId, action: 'skip_beat', reason: 'removed' },
+      { sessionId, action: 'add_followup', note: 'removed' },
+    ]) {
+      const removedRes = await progressPost(
+        new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(tokenOwner),
+          },
+          body: JSON.stringify(removedAction),
+        })
+      );
+      expect(removedRes.status).toBe(400);
+    }
+
+    // Beat 0 -> advance via advance_beat
     const adv0 = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
         method: 'POST',
@@ -357,11 +377,10 @@ describe('Lesson session pinned continuity, official URL filtering, progress & i
     const p1 = ((await adv0.json()) as { progress: Record<string, unknown> }).progress;
     expect(p1.currentBeatIndex).toBe(1);
     expect(p1.completedBeats).toEqual([0]);
-    expect(p1.skippedBeats).toEqual([]);
     expect(p1.status).toBe('in_progress');
 
-    // Beat 1 -> explicit skip
-    const skip1 = await progressPost(
+    // Free step navigation forward/back via go_to_beat
+    const jump2 = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
         method: 'POST',
         headers: {
@@ -369,55 +388,14 @@ describe('Lesson session pinned continuity, official URL filtering, progress & i
           Origin: APP_ORIGIN,
           Cookie: cookieHeader(tokenOwner),
         },
-        body: JSON.stringify({
-          sessionId,
-          action: 'skip_beat',
-          reason: 'Already comfortable with PostToolUse normalization',
-        }),
+        body: JSON.stringify({ sessionId, action: 'go_to_beat', beatIndex: 2 }),
       })
     );
-    expect(skip1.status).toBe(200);
-    const p2 = ((await skip1.json()) as { progress: Record<string, unknown> }).progress;
+    expect(jump2.status).toBe(200);
+    const p2 = ((await jump2.json()) as { progress: Record<string, unknown> }).progress;
     expect(p2.currentBeatIndex).toBe(2);
-    expect(p2.completedBeats).toEqual([0]);
-    expect((p2.skippedBeats as Array<{ beatIndex: number }>)[0].beatIndex).toBe(1);
 
-    // Record a separate follow-up item on Beat 2
-    const fu = await progressPost(
-      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: APP_ORIGIN,
-          Cookie: cookieHeader(tokenOwner),
-        },
-        body: JSON.stringify({
-          sessionId,
-          action: 'add_followup',
-          note: 'Review PreToolUse permissionDecisionReason formatting later',
-        }),
-      })
-    );
-    expect(fu.status).toBe(200);
-    const p2Fu = ((await fu.json()) as { progress: Record<string, unknown> }).progress;
-    expect((p2Fu.followups as Array<{ note: string }>)).toHaveLength(1);
-    expect((p2Fu.skippedBeats as unknown[])).toHaveLength(1);
-
-    // Still premature at beat 2 (closing beat is index 3)
-    const earlyComplete2 = await progressPost(
-      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: APP_ORIGIN,
-          Cookie: cookieHeader(tokenOwner),
-        },
-        body: JSON.stringify({ sessionId, action: 'complete_lesson' }),
-      })
-    );
-    expect(earlyComplete2.status).toBe(400);
-
-    // Advance beat 2 -> beat 3 (closing beat)
+    // Advance beat 2 -> beat 3 (closing beat); still requires quiz completion
     const adv2 = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
         method: 'POST',
@@ -434,7 +412,58 @@ describe('Lesson session pinned continuity, official URL filtering, progress & i
     expect(p3.currentBeatIndex).toBe(3);
     expect(p3.status).toBe('in_progress');
 
-    // Now at closing beat (index 3) -> complete_lesson succeeds!
+    const earlyComplete2 = await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(tokenOwner),
+        },
+        body: JSON.stringify({ sessionId, action: 'complete_lesson' }),
+      })
+    );
+    expect(earlyComplete2.status).toBe(400);
+    expect(((await earlyComplete2.json()) as { code?: string }).code).toBe('QUIZ_INCOMPLETE');
+
+    // Open & complete all 3 quiz questions -> complete_lesson succeeds!
+    const startQuiz = await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(tokenOwner),
+        },
+        body: JSON.stringify({ sessionId, action: 'start_quiz' }),
+      })
+    );
+    expect(startQuiz.status).toBe(200);
+    const quizQuestions = ((await startQuiz.json()) as {
+      quizQuestions: Array<{ surfaceId: string }>;
+    }).quizQuestions;
+    const quizOptions = ['opt_m2k8p4v7', 'opt_v8d2n6m4', 'opt_g4y8k2n6'];
+    for (let qi = 0; qi < quizQuestions.length; qi++) {
+      const rpcRes = await rpcPost(
+        new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(tokenOwner),
+          },
+          body: JSON.stringify({
+            sessionId,
+            surfaceId: quizQuestions[qi].surfaceId,
+            submissionId: `sub_cont_q${qi + 1}`,
+            fn: 'checkConceptAnswer',
+            args: { selectedOptionId: quizOptions[qi] },
+          }),
+        })
+      );
+      expect(rpcRes.status).toBe(200);
+    }
+
     const completeRes = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
         method: 'POST',
@@ -451,12 +480,6 @@ describe('Lesson session pinned continuity, official URL filtering, progress & i
     expect(doneProg.status).toBe('completed');
     expect(doneProg.completedAt).toBeTruthy();
     expect(doneProg.completedBeats).toEqual([0, 2, 3]);
-    expect((doneProg.skippedBeats as Array<{ beatIndex: number }>).map((s) => s.beatIndex)).toEqual(
-      [1]
-    );
-    expect((doneProg.followups as Array<{ note: string }>)[0].note).toContain(
-      'permissionDecisionReason'
-    );
 
     // Reloading session restores exact progress
     const reloadRes = await sessionGet(
@@ -468,7 +491,5 @@ describe('Lesson session pinned continuity, official URL filtering, progress & i
     const reloaded = (await reloadRes.json()) as { progress: Record<string, unknown> };
     expect(reloaded.progress.status).toBe('completed');
     expect(reloaded.progress.completedBeats).toEqual([0, 2, 3]);
-    expect((reloaded.progress.skippedBeats as unknown[])).toHaveLength(1);
-    expect((reloaded.progress.followups as unknown[])).toHaveLength(1);
   });
 });

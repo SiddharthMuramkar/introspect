@@ -1,6 +1,7 @@
 lesson_id: topic-1-3-lesson-3
 topic_id: topic-1-3
 title: "Topic 1.3 · Lesson 3: [Ex 1 A2UI Lab] Multi-Tool Support Agent w/ Hooks & Escalation"
+learner_title: "Lab: stop a refund your agent shouldn't make"
 slug: topic-1-3-lesson-3-ex1-hooks-lab
 display_order: 3
 is_lab: true
@@ -61,6 +62,11 @@ widget_asset_ids:
   - asset_ex1_hook_lifecycle_sim
   - asset_ex1_hooks_concept_check
 
+quiz_asset_ids:
+  - asset_ex1_quiz_q1
+  - asset_ex1_quiz_q2
+  - asset_ex1_quiz_q3
+
 teaching_beats:
   - beat_id: beat_1_identity_gate
     title: "Programmatic Prerequisite Verification Gate"
@@ -72,6 +78,20 @@ teaching_beats:
     check_goal: "Learner explains why programmatic state gates beat prompt instructions for prerequisites."
     asset_ids:
       - asset_ex1_hook_lifecycle_sim
+    learner:
+      title: "Block order tools until the customer is verified"
+      explain: |
+        In this lab, customer Maya Chen asks for a $640 refund on order `ord_9912`, above the $500 automatic cap. Four safety rules are currently broken, and you will fix them one by one.
+
+        First is identity verification: your code must block `lookup_order` and `process_refund` until `get_customer` succeeds and records verified status in session state.
+
+        The common mistake is leaving the identity gate off and trusting a prompt line saying "always verify first." Prompt reminders do not block tools in code, so an unverified caller can still inspect or refund someone else's order.
+      try_it: "Turn on Verify the customer first below, click Check rules, and confirm the identity check turns green."
+      opener: "Run the rules once to see what fails first, then turn on Verify the customer first and run again. What changed?"
+      starters:
+        - "Why block lookup_order before get_customer?"
+        - "Does the identity gate enforce the $500 cap too?"
+        - "Where is verified status kept during a chat?"
 
   - beat_id: beat_2_post_tool_normalization
     title: "PostToolUse Data Normalization"
@@ -83,6 +103,20 @@ teaching_beats:
     check_goal: "Learner enables PostToolUse normalization and identifies what fields are transformed."
     asset_ids:
       - asset_ex1_hook_lifecycle_sim
+    learner:
+      title: "Clean up raw order fields in PostToolUse"
+      explain: |
+        Once the caller is verified, `lookup_order` returns raw fulfillment fields: a Unix timestamp (`1766448000`) and a numeric status (`status_code: 3`).
+
+        Turning on a `PostToolUse` hook translates those cryptic values in code—converting `1766448000` into an ISO-8601 date and `status_code: 3` into `"shipped"`—before Claude reads the order and decides refund eligibility.
+
+        The common mistake is leaving raw numbers untouched and hoping Claude guesses what `status_code: 3` means every time. Code conversion removes guesswork before reasoning starts.
+      try_it: "Enable Clean up order data (PostToolUse) below, click Check rules, and inspect the normalized payload in the trace."
+      opener: "Enable PostToolUse normalization and run the rules. How did the order payload change before Claude reads it?"
+      starters:
+        - "Why does normalization run in PostToolUse?"
+        - "Does PostToolUse change the backend database?"
+        - "Why can't PreToolUse clean up order fields?"
 
   - beat_id: beat_3_pre_tool_denial
     title: "Deterministic PreToolUse Refund Cap Denial"
@@ -93,8 +127,21 @@ teaching_beats:
       - "Using allow_warn or PostToolUse to catch over-limit refunds after execution"
     check_goal: "Learner configures refundThresholdUsd <= 500 and preToolUseAction = deny_and_escalate."
     asset_ids:
-      - asset_ex1_hook_lifecycle_sim
       - asset_ex1_hooks_concept_check
+    learner:
+      title: "Block over-cap refunds before they run"
+      explain: |
+        Any refund above the $500 cap must be stopped inside a `PreToolUse` hook before `process_refund` executes. Returning `permissionDecision: "deny"` inside `hookSpecificOutput` blocks the payout in code.
+
+        Always pair `"deny"` with a clear `permissionDecisionReason` naming the $500 cap so Claude knows to escalate instead of retrying the refund tool.
+
+        The common mistake is checking amounts in `PostToolUse` or relying on a system prompt rule. `PostToolUse` runs after money already moved, and prompt rules still fail occasionally.
+      try_it: "Pick the hook setup below that blocks a $640 refund before payout, then click Check answer."
+      opener: "Look at the four choices below. Which one stops the $640 payout before `process_refund` ever executes?"
+      starters:
+        - "Why can't PostToolUse stop an over-cap refund?"
+        - "What should permissionDecisionReason include?"
+        - "Why isn't a system prompt rule enough for $500?"
 
   - beat_id: beat_4_structured_handoff
     title: "Complete Human Escalation Handoff"
@@ -106,3 +153,17 @@ teaching_beats:
     check_goal: "Learner completes all four handoff fields and passes the 4/4 simulation verdict."
     asset_ids:
       - asset_ex1_hook_lifecycle_sim
+    learner:
+      title: "Finish the $500 cap and 4-field handoff"
+      explain: |
+        Now put the final two pieces together in the lab. First, set the refund cap to `$500` and pick `Deny and escalate` so `PreToolUse` stops any payout over $500.
+
+        Second, make sure `escalate_to_human` sends all four structured fields: `Customer ID`, `Root cause`, `Refund amount`, and `Recommended action`.
+
+        The common mistake is leaving out `Root cause` and `Recommended action`. Without them, Tier-2 specialists see a customer ID and dollar figure but must guess which rule fired and what to do next.
+      try_it: "Set the refund limit to 500, pick Deny and escalate, select all four handoff fields, and run the rules so all four checks pass."
+      opener: "Set the $500 limit, choose Deny and escalate, and include all four handoff fields, then run the rules. Do all four checks pass?"
+      starters:
+        - "Why are Root cause and Recommended action required?"
+        - "What happens if the limit stays at $1,000?"
+        - "Which row fails if one handoff field is unchecked?"

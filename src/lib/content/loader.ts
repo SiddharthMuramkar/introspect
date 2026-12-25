@@ -397,7 +397,7 @@ export async function loadContentRelease(
       }
     }
 
-    for (const quizAssetId of lesson.quiz_asset_ids ?? []) {
+    for (const quizAssetId of lesson.quiz_asset_ids) {
       if (stepAssetIds.has(quizAssetId)) {
         crossIssues.push(
           `Lesson "${lesson.lesson_id}" quiz_asset_ids entry "${quizAssetId}" must not also appear in a teaching beat`
@@ -432,6 +432,21 @@ export async function loadContentRelease(
       if (!seenLessonAssets.has(quizAssetId)) {
         seenLessonAssets.add(quizAssetId);
         lessonAssets.push(loadedAsset);
+      }
+    }
+
+    const seenStepConceptCheckIds = new Set<string>();
+    for (const beat of lesson.teaching_beats) {
+      for (const stepAssetId of beat.asset_ids) {
+        const loadedAsset = assetsById.get(stepAssetId);
+        if (loadedAsset?.asset.widget_kind === 'concept_check') {
+          if (seenStepConceptCheckIds.has(stepAssetId)) {
+            crossIssues.push(
+              `ConceptCheck widget "${stepAssetId}" is repeated across steps in Lesson "${lesson.lesson_id}" (each Concept Check may appear in one step only)`
+            );
+          }
+          seenStepConceptCheckIds.add(stepAssetId);
+        }
       }
     }
 

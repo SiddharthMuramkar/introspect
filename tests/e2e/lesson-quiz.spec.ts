@@ -60,18 +60,9 @@ async function createQuizE2eFixture(): Promise<{
     path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-1.yaml'),
     path.join(dir, 'lessons/topic-1-1-lesson-1.yaml')
   );
-  // Strip quiz_asset_ids on this temp copy so the E2E spec still verifies the quizless-lesson end screen
-  const rawLesson112 = parseYaml(
-    await fs.readFile(
-      path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-2.yaml'),
-      'utf8'
-    )
-  ) as Record<string, unknown>;
-  delete rawLesson112.quiz_asset_ids;
-  await fs.writeFile(
-    path.join(dir, 'lessons/topic-1-1-lesson-2.yaml'),
-    stringifyYaml(rawLesson112),
-    'utf8'
+  await fs.copyFile(
+    path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-2.yaml'),
+    path.join(dir, 'lessons/topic-1-1-lesson-2.yaml')
   );
   for (const assetFile of [
     'asset_d1_t1_l1_loop_arch.yaml',
@@ -82,6 +73,9 @@ async function createQuizE2eFixture(): Promise<{
     'asset_d1_t1_l1_quiz_3.yaml',
     'asset_d1_t1_l2_loop_sim.yaml',
     'asset_d1_t1_l2_recovery_check.yaml',
+    'asset_d1_t1_l2_quiz_1.yaml',
+    'asset_d1_t1_l2_quiz_2.yaml',
+    'asset_d1_t1_l2_quiz_3.yaml',
   ]) {
     await fs.copyFile(
       path.join(PUBLIC_CONTENT_DIR, 'assets/domain-1', assetFile),
@@ -171,7 +165,10 @@ async function createQuizE2eFixture(): Promise<{
     'assets/asset_d1_t1_l1_quiz_2.yaml',
     'assets/asset_d1_t1_l1_quiz_3.yaml',
     'assets/asset_d1_t1_l2_loop_sim.yaml',
-    'assets/asset_d1_t1_l2_recovery_check.yaml'
+    'assets/asset_d1_t1_l2_recovery_check.yaml',
+    'assets/asset_d1_t1_l2_quiz_1.yaml',
+    'assets/asset_d1_t1_l2_quiz_2.yaml',
+    'assets/asset_d1_t1_l2_quiz_3.yaml'
   );
   manifest.topic_tests.unshift('topic-tests/tt-1-1-end.yaml');
   await fs.writeFile(manifestPath, stringifyYaml(manifest), 'utf8');
@@ -472,22 +469,33 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(page.getByTestId('end-missed-step-link-1')).toContainText('Step 3');
     await expect(page.getByTestId('end-missed-step-link-2')).toContainText('Step 2');
 
-    // Follow the main Next Lesson button directly into Lesson 1.1.2 (last Lesson in Topic 1.1, no quiz yet)
+    // Follow the main Next Lesson button directly into Lesson 1.1.2 (last Lesson in Topic 1.1)
     await page.getByTestId('lesson-end-next-cta').click();
     await expect(page).toHaveURL(/\/lessons\/topic-1-1-lesson-2$/);
     await expect(page.getByTestId('step-indicator')).toContainText('Step 1 of');
 
-    // Jump to the last step of Lesson 1.1.2 and finish -> end screen WITHOUT score & Topic Test main CTA!
+    // Jump to the last step of Lesson 1.1.2 and complete its 3-question quiz -> Topic Test main CTA!
     const lastSeg = page.locator('[data-testid^="step-segment-"]').last();
     await lastSeg.click();
-    const finishBtn = page.getByTestId('finish-lesson-button');
-    await expect(finishBtn).toBeVisible();
-    await finishBtn.click();
+    await expect(page.getByTestId('take-quiz-button')).toBeVisible();
+    await page.getByTestId('take-quiz-button').click();
+
+    await page.getByTestId('concept-check-option-opt_b7k3m9p4').click();
+    await page.getByTestId('concept-check-submit').click();
+    await page.getByTestId('quiz-next-button').click();
+
+    await page.getByTestId('concept-check-option-opt_j3v7p6m2').click();
+    await page.getByTestId('concept-check-submit').click();
+    await page.getByTestId('quiz-next-button').click();
+
+    await page.getByTestId('concept-check-option-opt_p9t3g7d2').click();
+    await page.getByTestId('concept-check-submit').click();
+    await page.getByTestId('quiz-finish-button').click();
 
     const endScreen = page.getByTestId('lesson-end-screen');
     await expect(endScreen).toBeVisible();
-    await expect(page.getByTestId('lesson-quiz-score')).toHaveCount(0);
-    await expect(page.getByTestId('lesson-quiz-retake-button')).toHaveCount(0);
+    await expect(page.getByTestId('lesson-quiz-score')).toBeVisible();
+    await expect(page.getByTestId('lesson-quiz-retake-button')).toBeVisible();
 
     const topicTestCta = page.getByTestId('lesson-end-next-cta');
     await expect(topicTestCta).toHaveText('Take the topic test');
