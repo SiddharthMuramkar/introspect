@@ -1,6 +1,7 @@
 lesson_id: topic-3-4-lesson-1
 topic_id: topic-3-4
 title: "Topic 3.4 · Lesson 1: Headless Claude Code in CI/CD Pipelines"
+learner_title: "Run Claude Code in your CI pipeline"
 slug: topic-3-4-lesson-1-headless-ci-cd
 display_order: 1
 is_lab: false
@@ -38,6 +39,11 @@ widget_asset_ids:
   - asset_d3_t4_l1_ci_pipeline_diagram
   - asset_d3_t4_l1_headless_ci_check
 
+quiz_asset_ids:
+  - asset_d3_t4_l1_quiz_1
+  - asset_d3_t4_l1_quiz_2
+  - asset_d3_t4_l1_quiz_3
+
 teaching_beats:
   - beat_id: beat_1_headless_print_mode
     title: "Non-Interactive Execution with `claude -p`"
@@ -50,6 +56,20 @@ teaching_beats:
     check_goal: "Learner selects `-p` headless mode for non-interactive CI automation."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
+    learner:
+      title: "Run without a terminal using -p"
+      explain: |
+        Running plain `claude` starts an interactive chat waiting for someone to type. Inside a **CI** (continuous integration) runner—such as a GitHub Actions job checking pull requests on a checkout service—nobody is sitting at a keyboard.
+
+        Adding `-p` (or `--print`) switches Claude Code into **headless** (non-interactive) mode. You can pipe input directly into it—like `git diff main | claude -p "Check for bugs"`—and it prints the answer and exits cleanly (`0` on success, non-zero on failure).
+
+        A common mistake is invoking plain `claude` inside a CI step without `-p`, causing the job to hang waiting for terminal input until it times out.
+      try_it: "Click CI Runner Trigger and Headless Claude Code (`claude -p`) in the diagram below to see how a pull request diff enters a non-interactive run."
+      opener: "Look at the top two boxes on the left. What happens if your GitHub Actions workflow runs plain `claude` instead of `claude -p`?"
+      starters:
+        - "How big can piped stdin be?"
+        - "What does --bare do in scripts?"
+        - "How do I continue a headless run?"
 
   - beat_id: beat_2_structured_json_schema
     title: "Deterministic CI Parsing via `--output-format json` & `--json-schema`"
@@ -62,7 +82,20 @@ teaching_beats:
     check_goal: "Learner pairs `--output-format json` and `--json-schema` to drive deterministic CI exit decisions."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
-      - asset_d3_t4_l1_headless_ci_check
+    learner:
+      title: "Get machine-readable JSON for CI gates"
+      explain: |
+        Never gate a pull request by running `grep CRITICAL` over plain text. If Claude writes "No CRITICAL security bugs found in the billing handler," `grep` still matches and blocks a clean merge!
+
+        Instead, pair `--output-format json` with `--json-schema '<schema>'`. Claude Code returns a JSON envelope with an `is_error` flag (check this first so API errors aren't mistaken for answers) and puts your schema-matching data in `structured_output`. A downstream `jq` step can then inspect `.structured_output.blocking_count` cleanly.
+
+        A common mistake is scraping Markdown headings with regexes, which break whenever phrasing changes.
+      try_it: "Click JSON Schema Output Contract and the final box beneath it in the diagram below to trace how typed fields drive the merge decision."
+      opener: "Suppose your CI check uses `grep CRITICAL` on Claude's reply and Claude writes \"No CRITICAL issues found.\" What happens to the build?"
+      starters:
+        - "Where do schema results live in JSON output?"
+        - "Why check is_error before reading output?"
+        - "How does jq read structured_output?"
 
   - beat_id: beat_3_bounded_max_turns
     title: "Bounding Autonomous CI Loops with `--max-turns`"
@@ -75,7 +108,20 @@ teaching_beats:
     check_goal: "Learner explains why `--max-turns` is an essential reliability guardrail in automated pipelines."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
-      - asset_d3_t4_l1_headless_ci_check
+    learner:
+      title: "Cap automated loops with --max-turns"
+      explain: |
+        In an interactive session, you can press `Esc` the moment Claude gets stuck retrying a broken test. In a CI pipeline checking an order-service pull request at 2 a.m., nobody is watching.
+
+        Passing `--max-turns <N>` (such as `--max-turns 5`, or setting it inside `claude_args` in GitHub Actions) puts a hard ceiling on how many turns Claude can run before exiting. That keeps flaky dependencies or unexpected failures from burning runner minutes and API spend.
+
+        A common mistake is running `claude -p` in CI with no `--max-turns` cap, letting a stuck loop run until the whole runner times out.
+      try_it: "In the diagram below, find the arrow labelled Escalate if --max-turns reached and click Headless Claude Code (`claude -p`) to see how turn limits bound the job."
+      opener: "Look at the dashed or escalation arrow leaving `claude -p` on the left. Why isn't the CI job's 60-minute timeout enough on its own?"
+      starters:
+        - "How do I pass --max-turns in GitHub Actions?"
+        - "What happens when a run hits --max-turns?"
+        - "How should I pick a number for --max-turns?"
 
   - beat_id: beat_4_ci_tool_permissions
     title: "Least-Privilege CI Tool Boundaries (`--allowedTools`)"
@@ -88,5 +134,16 @@ teaching_beats:
       - "Passing blanket unrestricted permissions to a pull-request analysis job triggered on untrusted branch diffs"
     check_goal: "Learner configures tight `--allowedTools` permissions matched to the CI job's exact role."
     asset_ids:
-      - asset_d3_t4_l1_ci_pipeline_diagram
       - asset_d3_t4_l1_headless_ci_check
+    learner:
+      title: "Grant only the tools the CI job needs"
+      explain: |
+        Because nobody can answer interactive prompts in CI, tool calls that normally need approval are denied in `-p` mode unless pre-approved (and `--permission-mode dontAsk` refuses unapproved prompts). Pass `--allowedTools` with only the minimal tools the job requires—for example, `"Read,Grep,Glob,Bash(git diff *)"` for a read-only PR check on a payments repo. Notice the space before `*`: `Bash(git commit *)` matches `git commit` arguments without accidentally matching `git commit-tree`.
+
+        Store API keys in CI secrets, never in repo files. A common mistake is granting `Edit,Write,Bash(*)` to a read-only PR analysis job, exposing the runner to unwanted writes or shell commands.
+      try_it: "Read the Cinder CI security-check scenario below, pick the CLI pattern that satisfies every requirement, and click Check answer."
+      opener: "Cinder CI wants a read-only SQL check on every pull request. Why is `--allowedTools \"Read,Grep,Glob,Bash(git diff *)\"` safer than `Edit,Write,Bash(*)`?"
+      starters:
+        - "Why does the space before * matter?"
+        - "What does --permission-mode dontAsk do?"
+        - "Where should ANTHROPIC_API_KEY live in CI?"

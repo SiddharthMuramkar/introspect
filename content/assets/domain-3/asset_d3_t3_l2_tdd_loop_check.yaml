@@ -1,0 +1,49 @@
+asset_id: asset_d3_t3_l2_tdd_loop_check
+lesson_id: topic-3-3-lesson-2
+widget_kind: concept_check
+title: "Quick Check: Closing the Loop With Failing Tests"
+check_id: chk_d3_t3_l2_tdd_loop
+check_kind: single_choice
+covers_beat_id: beat_2_test_driven_loops
+task_statement_ids:
+  - "3.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+tutor_notes: >
+  Tests why writing failing tests for tricky edge cases first, running them to confirm failure,
+  and iterating until they pass with real command output beats eyeballing code.
+prompt_markdown: >-
+  You need Claude Code to implement a refund-window helper that handles midnight cutoffs and
+  daylight-saving jumps accurately. Which approach gives Claude the most reliable feedback loop?
+options:
+  - option_id: opt_v8r4n2m6
+    label: "Ask Claude to write the helper first, eyeball it, and reply when it looks finished"
+  - option_id: opt_c3p7w5k9
+    label: "Have Claude write failing unit tests for the midnight and clock-change cases, confirm they fail, then code until the test command passes"
+  - option_id: opt_j6x2t8b4
+    label: "Ask Claude to mock out the date clock and write code plus passing tests in a single blind pass"
+  - option_id: opt_h4q9f3d7
+    label: "Tell Claude \"be very careful with timezones\" and skip running tests until code review"
+server_only:
+  correct_option_ids:
+    - opt_c3p7w5k9
+  per_option_rationales:
+    opt_v8r4n2m6: "Without a runnable check, Claude stops when code merely looks right, leaving subtle date bugs for you to catch."
+    opt_c3p7w5k9: "Confirming real tests fail first proves they test the missing behavior and gives Claude an objective pass/fail target to iterate against."
+    opt_j6x2t8b4: "Writing code and heavily mocked tests together without seeing a real failure risks tests that pass even when edge cases are broken."
+    opt_h4q9f3d7: "Vague reminders like \"be careful\" don't verify behavior; running real tests catches bugs immediately."
+  explanation_summary: >
+    Write failing tests for tricky edge cases first, verify they fail for the right reason, and let
+    Claude iterate against the real test command until every case passes.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/common-workflows"
+      scope_constraint: standard

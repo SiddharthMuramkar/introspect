@@ -1,6 +1,7 @@
 lesson_id: topic-3-3-lesson-1
 topic_id: topic-3-3
 title: "Topic 3.3 · Lesson 1: Choosing Plan Mode vs. Direct Execution"
+learner_title: "When to plan first and when to just do it"
 slug: topic-3-3-lesson-1-plan-mode-vs-direct
 display_order: 1
 is_lab: false
@@ -32,6 +33,12 @@ out_of_scope_guardrails:
 widget_asset_ids:
   - asset_d3_t3_l1_plan_mode_walkthrough
   - asset_d3_t3_l1_plan_mode_check
+  - asset_d3_t3_l1_direct_exec_check
+
+quiz_asset_ids:
+  - asset_d3_t3_l1_quiz_1
+  - asset_d3_t3_l1_quiz_2
+  - asset_d3_t3_l1_quiz_3
 
 teaching_beats:
   - beat_id: beat_1_plan_mode_readonly_boundary
@@ -45,6 +52,20 @@ teaching_beats:
     check_goal: "Learner explains why Plan Mode eliminates partial broken edits during exploratory analysis."
     asset_ids:
       - asset_d3_t3_l1_plan_mode_walkthrough
+    learner:
+      title: "Explore read-only before changing files"
+      explain: |
+        When you switch to **Plan Mode**—by pressing `Shift+Tab` in a session or starting with `claude --permission-mode plan`—Claude can search and read your repository and propose a step-by-step plan, without editing your code before you approve it.
+
+        Suppose you're migrating a rate limiter shared across four shipping services. Starting in Plan Mode lets Claude map every caller and test first, with zero broken partial edits sitting on disk.
+
+        A common mistake is thinking Plan Mode is just asking Claude for a summary in normal edit mode, where Claude can still jump ahead and rewrite files prematurely.
+      try_it: "Read Stage 1 of the Northstar Logistics walkthrough below, pick how you want to start, and click Choose to see the consequence."
+      opener: "Look at Stage 1 on the left. Why is starting in Plan Mode safer here than jumping straight into editing the rate limiter?"
+      starters:
+        - "How do I enter Plan Mode?"
+        - "Can Claude edit files in Plan Mode?"
+        - "How do I tell if Plan Mode is on?"
 
   - beat_id: beat_2_when_to_plan
     title: "High-Signal Triggers for Plan Mode"
@@ -56,8 +77,23 @@ teaching_beats:
       - "Jumping straight into direct execution on a cross-service contract refactor before mapping all callers and tests"
     check_goal: "Learner selects Plan Mode for ambiguous cross-cutting changes in the walkthrough."
     asset_ids:
-      - asset_d3_t3_l1_plan_mode_walkthrough
       - asset_d3_t3_l1_plan_mode_check
+    learner:
+      title: "Reach for Plan Mode on risky changes"
+      explain: |
+        Plan Mode pays off whenever a change touches unfamiliar code or carries wide impact. Reach for it when you are:
+
+        - Changing a shared package imported by several services
+        - Exploring an unfamiliar part of the codebase before editing
+        - Weighing two competing designs or resolving fuzzy requirements
+
+        For example, migrating an authentication layer shared by six booking services from session cookies to signed bearer credentials affects callers, headers, and tests across repos. A common mistake is editing straight away before locating every caller, leaving half-updated imports and broken contracts to untangle afterward.
+      try_it: "Read the four queued tasks (A–D) below, pick the one that most strongly needs Plan Mode, and click Check answer."
+      opener: "Compare tasks A, B, C, and D on the left. Which single task has hidden callers and design trade-offs that need mapping first?"
+      starters:
+        - "What if I don't know the requirements yet?"
+        - "Can Claude interview me to write a spec?"
+        - "When is exploring in a subagent helpful?"
 
   - beat_id: beat_3_when_to_execute_directly
     title: "When Direct Execution Is Faster and Safer"
@@ -69,7 +105,21 @@ teaching_beats:
       - "Mandating a multi-step Plan Mode review for a one-line typo or clearly bounded single-file fix"
     check_goal: "Learner distinguishes low-ambiguity localized tasks from tasks requiring upfront planning."
     asset_ids:
-      - asset_d3_t3_l1_plan_mode_check
+      - asset_d3_t3_l1_direct_exec_check
+    learner:
+      title: "Just do small, clear fixes directly"
+      explain: |
+        Plan Mode isn't needed for every task—it adds an extra planning and approval round. Use **direct execution** (letting Claude make the edit right away) when the change is small, localized, and already crystal clear.
+
+        Good candidates include fixing a confirmed missing `null` check on line 42 of an invoice helper, renaming a local variable, correcting a typo in a CLI help message, or adding a unit test whose exact inputs and outputs are already known.
+
+        A common mistake is putting a trivial one-line fix through a full Plan Mode review cycle, wasting turns without lowering real risk.
+      try_it: "Read the four small engineering tasks below and pick the right workflow choice, then click Check answer."
+      opener: "Suppose a teammate reports a confirmed one-line typo in an order summary label. Why skip Plan Mode here?"
+      starters:
+        - "What makes a task safe for direct edits?"
+        - "Should I mix a quick typo fix into a big session?"
+        - "How fast is it to switch modes?"
 
   - beat_id: beat_4_challenging_and_executing_plan
     title: "Challenging Plan Assumptions Before Execution"
@@ -82,3 +132,17 @@ teaching_beats:
     check_goal: "Learner revises a flawed draft plan before approving transition into edit mode."
     asset_ids:
       - asset_d3_t3_l1_plan_mode_walkthrough
+    learner:
+      title: "Challenge the draft plan before approval"
+      explain: |
+        The biggest value of Plan Mode happens *before* you leave it. Review Claude's draft plan like a careful code review: look for missed callers, backward-compatibility promises (like a partner webhook header on shipping alerts), and missing tests.
+
+        Updating a draft plan in Plan Mode takes seconds and requires zero file rollbacks. Once every caller and test is accounted for, approve the plan and execute it step by step.
+
+        A common mistake is approving an incomplete plan and hoping to patch missed callers later—often forcing a second rewrite of shared types once those callers break.
+      try_it: "Finish Stages 2 and 3 of the Northstar Logistics walkthrough below: catch the missing webhook caller before editing, then decide how to handle both the refactor and the unrelated typo."
+      opener: "In Stage 2 on the left, Claude's plan missed `services/webhooks/retry-policy.ts`. Why fix that in the plan now instead of after the first three services compile?"
+      starters:
+        - "What should I check in a draft plan?"
+        - "How do I recover if edits already broke files?"
+        - "Should I start a fresh session after planning?"

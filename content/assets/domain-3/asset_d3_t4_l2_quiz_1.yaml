@@ -1,0 +1,44 @@
+asset_id: asset_d3_t4_l2_quiz_1
+lesson_id: topic-3-4-lesson-2
+widget_kind: concept_check
+title: "Quiz 1: Which Branch REVIEW.md Loads From"
+check_id: chk_d3_t4_l2_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_review_md_purpose
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+tutor_notes: >
+  Verifies that Code Review reads REVIEW.md from the default or base branch rather than from the
+  pull request's own unmerged edits, so changes must be merged first.
+prompt_markdown: >-
+  A developer edits `REVIEW.md` inside their open pull request to tell Code Review to skip
+  checking `db/migrations/`, hoping that same PR won't get flagged. Why does Code Review still
+  check `db/migrations/`?
+options:
+  - option_id: opt_n8w3k6p2
+    label: "Code Review reads `REVIEW.md` from the default or base branch, never from the PR's own unmerged changes"
+  - option_id: opt_c4m7r9v5
+    label: "Code Review ignores `REVIEW.md` completely and only reads `~/.claude/CLAUDE.md`"
+  - option_id: opt_j2t6x8b3
+    label: "`REVIEW.md` must be renamed to `.claude/REVIEW.json` before skip rules apply"
+  - option_id: opt_d9f4q7h6
+    label: "Code Review skips `db/migrations/` only when you also edit `pnpm-lock.yaml`"
+server_only:
+  correct_option_ids:
+    - opt_n8w3k6p2
+  per_option_rationales:
+    opt_n8w3k6p2: "Code Review loads `REVIEW.md` from the default or base branch—not from the PR branch—so a PR cannot weaken its own review rules. Merge `REVIEW.md` updates first."
+    opt_c4m7r9v5: "Code Review specifically reads root `REVIEW.md` (alongside project `CLAUDE.md`), never a developer's personal `~/.claude/CLAUDE.md`."
+    opt_j2t6x8b3: "Review instructions live in plain Markdown at `REVIEW.md` in the repository root."
+    opt_d9f4q7h6: "Lockfiles have nothing to do with when `REVIEW.md` updates take effect."
+  explanation_summary: >
+    Automated Code Review reads `REVIEW.md` from the default or base branch, never from the open
+    pull request's own changes. Protect your default branch and merge `REVIEW.md` updates first.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard

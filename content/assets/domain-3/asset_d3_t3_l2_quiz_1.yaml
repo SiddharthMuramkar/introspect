@@ -1,0 +1,50 @@
+asset_id: asset_d3_t3_l2_quiz_1
+lesson_id: topic-3-3-lesson-2
+widget_kind: concept_check
+title: "Quiz 1: Fixing Ambiguous Prompts With Examples"
+check_id: chk_d3_t3_l2_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_concrete_io_examples
+task_statement_ids:
+  - "3.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforces supplying 2-4 concrete input/output examples covering tricky edge cases instead of
+  abstract prose exhortations.
+prompt_markdown: >-
+  You asked Claude to build a shipping-fee calculator and "handle discounts and rounding properly,"
+  but it rounds down instead of up and applies coupons in the wrong order. What improves the next
+  prompt most?
+options:
+  - option_id: opt_m5k9c3t7
+    label: "Add \"be thorough and handle all edge cases cleanly\" in capital letters"
+  - option_id: opt_w2n6r8p4
+    label: "Provide 3 concrete input-to-expected-output examples showing exact coupon order and rounding"
+  - option_id: opt_b7x3v5j9
+    label: "Paste every unrelated file from the repository so Claude guesses your style"
+  - option_id: opt_q4d8f2h6
+    label: "Ask Claude to write the function in twice as many lines with extra comments"
+server_only:
+  correct_option_ids:
+    - opt_w2n6r8p4
+  per_option_rationales:
+    opt_m5k9c3t7: "Vague emphasis still doesn't specify whether to round up or which coupon applies first."
+    opt_w2n6r8p4: "Concrete input/output pairs remove guesswork immediately by showing the exact expected result for each tricky case."
+    opt_b7x3v5j9: "Unrelated files add noise without stating the exact discount and rounding rules."
+    opt_q4d8f2h6: "More code and comments don't define the expected calculation behavior."
+  explanation_summary: >
+    Give 2–4 concrete input/output examples covering tricky cases like rounding, signs, and
+    escaping instead of relying on abstract prose.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/common-workflows"
+      scope_constraint: standard

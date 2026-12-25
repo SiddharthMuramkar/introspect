@@ -1,0 +1,44 @@
+asset_id: asset_d3_t1_l3_tiers_check
+lesson_id: topic-3-1-lesson-3
+widget_kind: concept_check
+title: "Quick Check: Settings Precedence Order"
+check_id: chk_d3_t1_l3_tiers
+check_kind: single_choice
+covers_beat_id: beat_2_settings_tiers
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+tutor_notes: >
+  Verifies the 5-level settings precedence stack (managed > --settings CLI > project local >
+  shared project > user) on a concrete single-value conflict.
+prompt_markdown: >-
+  Your company deploys a managed setting that sets a policy option, the repo sets a different value
+  in `.claude/settings.json`, and you set your own preference in `.claude/settings.local.json`.
+  Which value does Claude Code use?
+options:
+  - option_id: opt_h3k7p5n9
+    label: "The organization's managed setting, because managed policy sits at the top"
+  - option_id: opt_t8m4w2x6
+    label: "`.claude/settings.local.json`, because personal overrides always win locally"
+  - option_id: opt_v6r9c3b4
+    label: "`.claude/settings.json`, because committed repository files beat everything else"
+  - option_id: opt_d5j2q8f7
+    label: "Whichever file was edited most recently on disk"
+server_only:
+  correct_option_ids:
+    - opt_h3k7p5n9
+  per_option_rationales:
+    opt_h3k7p5n9: "Managed settings sit at the highest level above `--settings`, project local, shared project, and user files, so user or repo files cannot override them."
+    opt_t8m4w2x6: "Project local overrides shared project and user settings, but it still sits below `--settings` and managed settings."
+    opt_v6r9c3b4: "Shared project settings sit above user settings, but below project local, `--settings`, and managed settings."
+    opt_d5j2q8f7: "Precedence follows the fixed five-level stack, never file modification timestamps."
+  explanation_summary: >
+    Settings follow a fixed stack from highest to lowest: managed settings, `--settings` CLI
+    arguments, `.claude/settings.local.json`, `.claude/settings.json`, and `~/.claude/settings.json`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/settings"
+      scope_constraint: standard

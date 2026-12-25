@@ -1,0 +1,43 @@
+asset_id: asset_d3_t1_l2_quiz_3
+lesson_id: topic-3-1-lesson-2
+widget_kind: concept_check
+title: "Quiz 3: Valid Relative Glob Syntax"
+check_id: chk_d3_t1_l2_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_glob_precision
+task_statement_ids:
+  - "3.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >
+  Verifies recognition of valid quoted forward-slash relative globs with balanced braces under
+  paths: vs unclosed brackets, backslashes as path separators, or ignored globs: keys.
+prompt_markdown: >-
+  You want `.claude/rules/api.md` to load only for `.ts` and `.tsx` files anywhere under
+  `src/api/`. Which `paths:` frontmatter entry is valid?
+options:
+  - option_id: opt_w4n9c6t2
+    label: "Use an unclosed bracket expression: `paths: [\"src/api/[ts/*.tsx\"]`"
+  - option_id: opt_b7x3k2m8
+    label: "Use the `globs:` key instead of `paths:`: `globs: [\"src/api/**/*.{ts,tsx}\"]`"
+  - option_id: opt_f9p5v7r3
+    label: "Use Windows backslashes: `paths: [\"src\\api\\**\\*.ts\"]`"
+  - option_id: opt_c2j6h4q9
+    label: "Use a relative forward-slash list under `paths:`: `paths: [\"src/api/**/*.{ts,tsx}\"]`"
+server_only:
+  correct_option_ids:
+    - opt_c2j6h4q9
+  per_option_rationales:
+    opt_w4n9c6t2: "An unclosed `[` bracket is invalid glob syntax and matches no files at all."
+    opt_b7x3k2m8: "Claude Code only reads the `paths:` key in `.claude/rules/` frontmatter and ignores `globs:`."
+    opt_f9p5v7r3: "Use forward slashes as path separators in repository-relative globs—backslashes act as escape characters, not folder separators."
+    opt_c2j6h4q9: "This uses the `paths:` key, a quoted relative pattern with forward slashes, `**` for nested folders, and a balanced `{ts,tsx}` brace group."
+  explanation_summary: >
+    Write `paths:` with quoted, forward-slash, repository-relative globs and balanced braces, such
+    as `\"src/api/**/*.{ts,tsx}\"`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

@@ -1,0 +1,49 @@
+asset_id: asset_d3_t1_l1_quiz_3
+lesson_id: topic-3-1-lesson-1
+widget_kind: concept_check
+title: "Quiz 3: Enforcing Hard Rules"
+check_id: chk_d3_t1_l1_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_actionable_vs_advisory
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforces that CLAUDE.md is advisory guidance rather than a hard safety barrier; zero-exception
+  rules belong in settings.json deny rules or PreToolUse hooks.
+prompt_markdown: >-
+  You add `"NEVER DELETE PRODUCTION TABLES"` in all caps to `./CLAUDE.md`, yet you need a
+  guarantee that Claude cannot run that command under any circumstance. What is the right fix?
+options:
+  - option_id: opt_n5r8x2m4
+    label: "Repeat the warning at both the top and bottom of `./CLAUDE.md`"
+  - option_id: opt_j3c7k9w6
+    label: "Move the rule into `settings.json` deny rules or a `PreToolUse` hook"
+  - option_id: opt_q8b4v2t7
+    label: "Copy the warning into `~/.claude/CLAUDE.md` so it loads twice"
+  - option_id: opt_f6p2d9h5
+    label: "Add 300 lines of examples explaining why deleting tables is risky"
+server_only:
+  correct_option_ids:
+    - opt_j3c7k9w6
+  per_option_rationales:
+    opt_n5r8x2m4: "Repeating prose in `CLAUDE.md` still leaves it as advice that Claude could miss or bend."
+    opt_j3c7k9w6: "`CLAUDE.md` only guides Claude; rules with zero exceptions must live in `settings.json` deny rules or a `PreToolUse` hook that Claude Code enforces before running tools."
+    opt_q8b4v2t7: "User-level `CLAUDE.md` is also advisory guidance and doesn't reach teammates."
+    opt_f6p2d9h5: "Long `CLAUDE.md` files over 200 lines crowd Claude's attention and still don't create an enforced lock."
+  explanation_summary: >
+    `CLAUDE.md` is advisory guidance, not a hard barrier. Whenever a rule can have no exceptions,
+    enforce it with `settings.json` deny rules or a `PreToolUse` hook.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard

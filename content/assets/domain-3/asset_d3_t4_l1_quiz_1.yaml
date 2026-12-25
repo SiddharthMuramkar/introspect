@@ -1,0 +1,49 @@
+asset_id: asset_d3_t4_l1_quiz_1
+lesson_id: topic-3-4-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Fixing a Hanging CI Job"
+check_id: chk_d3_t4_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_headless_print_mode
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
+tutor_notes: >
+  Verifies that CI runners must invoke claude -p (or --print) for non-interactive headless
+  execution rather than launching interactive claude without a terminal.
+prompt_markdown: >-
+  A GitHub Actions step runs `git diff main | claude "Check for bugs"` and hangs until the runner
+  times out. Why did it hang, and how do you fix it?
+options:
+  - option_id: opt_k7v2m4r9
+    label: "Without `-p`, `claude` opens an interactive session; add `-p` so it runs non-interactively and exits"
+  - option_id: opt_p3n8c5w2
+    label: "`git diff` cannot be piped into Claude Code; save it to `~/.claude/CLAUDE.md` instead"
+  - option_id: opt_x6t4b9j7
+    label: "CI jobs require `claude --continue` on the first run so it skips startup checks"
+  - option_id: opt_h2q5f8d3
+    label: "GitHub Actions blocks `claude` unless you pass `defaultMode: \"bypassPermissions\"`"
+server_only:
+  correct_option_ids:
+    - opt_k7v2m4r9
+  per_option_rationales:
+    opt_k7v2m4r9: "Plain `claude` launches an interactive chat waiting for keystrokes. Adding `-p` (or `--print`) processes piped stdin, prints the result, and exits cleanly."
+    opt_p3n8c5w2: "Headless `claude -p` reads piped stdin directly—putting diffs into `~/.claude/CLAUDE.md` isn't how CI pipes data."
+    opt_x6t4b9j7: "`--continue` resumes a prior conversation rather than switching to non-interactive print mode."
+    opt_h2q5f8d3: "The hang comes from launching interactive mode without `-p`, not from permission settings."
+  explanation_summary: >
+    Always pass `-p` (or `--print`) in scripts and CI pipelines so Claude Code runs headlessly,
+    reads piped input, prints its response, and exits instead of waiting for terminal input.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/headless"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/github-actions"
+      scope_constraint: standard

@@ -1,0 +1,49 @@
+asset_id: asset_d3_t3_l1_quiz_3
+lesson_id: topic-3-3-lesson-1
+widget_kind: concept_check
+title: "Quiz 3: Catching a Gap in a Draft Plan"
+check_id: chk_d3_t3_l1_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_challenging_and_executing_plan
+task_statement_ids:
+  - "3.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforces refining a draft plan while still in Plan Mode rather than approving an incomplete
+  plan and trying to patch missed callers mid-edit.
+prompt_markdown: >-
+  While reading Claude's Plan Mode proposal for an order API update, you notice it omits a nightly
+  export worker that still reads the old response field. What should you do next?
+options:
+  - option_id: opt_t5m8r3v7
+    label: "Approve the plan now and mention the export worker after the API compiles"
+  - option_id: opt_k2w6p9n4
+    label: "Stay in Plan Mode, point Claude to the export worker, and revise the plan before approving edits"
+  - option_id: opt_x8c4j2b5
+    label: "Exit Plan Mode and delete the export worker's tests so the build stays green"
+  - option_id: opt_d7f3h6q9
+    label: "Start editing the export worker yourself in parallel while Claude runs the incomplete plan"
+server_only:
+  correct_option_ids:
+    - opt_k2w6p9n4
+  per_option_rationales:
+    opt_t5m8r3v7: "Approving a known-incomplete plan often forces a second rewrite of shared types once the omitted caller breaks."
+    opt_k2w6p9n4: "Updating the draft plan while still read-only in Plan Mode takes seconds with zero file rollbacks and ensures backward compatibility before code changes."
+    opt_x8c4j2b5: "Deleting tests hides a real breaking change instead of preserving compatibility."
+    opt_d7f3h6q9: "Editing the same codebase in parallel with an incomplete plan risks conflicting changes and broken contracts."
+  explanation_summary: >
+    Challenge draft plans while still in Plan Mode. Closing missed callers or compatibility gaps
+    before approving edits avoids costly mid-refactor rework.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/common-workflows"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard
