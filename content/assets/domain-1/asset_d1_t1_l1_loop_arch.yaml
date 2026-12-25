@@ -3,7 +3,7 @@ lesson_id: topic-1-1-lesson-1
 widget_kind: architecture_diagram
 title: "Model-Driven Agentic Loop Control Flow"
 subtitle: "How stop_reason governs tool dispatch, clean completion, and truncation guards"
-layout: dag_lr
+layout: dag_tb
 task_statement_ids:
   - "1.1"
 source_refs:
@@ -13,8 +13,11 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/handling-stop-reasons"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
 tutor_notes: >
-  Walk the learner left-to-right across the diagram, emphasizing that the harness never
+  Walk the learner top-to-bottom across the diagram, emphasizing that the harness never
   parses natural-language prose to decide whether to continue—only response.stop_reason.
 nodes:
   - id: user_goal
@@ -35,11 +38,11 @@ nodes:
     detail: "Runs all tool_use blocks and returns matched tool_result blocks."
   - id: final_output
     label: "Final Response"
-    role: human
+    role: user
     detail: "Delivered to caller only when stop_reason === 'end_turn'."
   - id: truncation_guard
     label: "Truncation Handler"
-    role: hook
+    role: agent
     detail: "Handles stop_reason === 'max_tokens' via continuation or bounded error."
 edges:
   - from: user_goal
@@ -53,16 +56,16 @@ edges:
   - from: stop_router
     to: tool_runner
     label: "stop_reason === 'tool_use'"
-    kind: allow
+    kind: data
   - from: tool_runner
     to: loop_harness
     label: "Append tool_result(tool_use_id)"
-    kind: normalize
+    kind: data
   - from: stop_router
     to: final_output
     label: "stop_reason === 'end_turn'"
-    kind: allow
+    kind: data
   - from: stop_router
     to: truncation_guard
     label: "stop_reason === 'max_tokens'"
-    kind: escalate
+    kind: data
