@@ -57,11 +57,11 @@ teaching_beats:
         - **`Glob`** matches file paths and names, like `**/*.test.ts` (including gitignored files by default).
         - **`Grep`** searches inside file contents for patterns like function names, imports, or error text—such as callers of `calculateProratedSeatDelta`—while skipping `.gitignore` entries.
 
-        (`Glob` and `Grep` are on by default on Windows and enabled via `--tools`, `--allowedTools`, subagent tool lists, or when `Bash` is disabled on macOS, Linux, and WSL.)
+        (`Glob` and `Grep` are on by default on Windows and enabled on macOS, Linux, and WSL via `--tools`, `--allowedTools`, subagent tool lists that omit `Bash`, Code Mode, or when `Bash` is disabled.)
 
         The common mistake is passing a function name to `Glob` or reading dozens of files before running one `Grep`.
       try_it: "In Decision 1 of the walkthrough below, pick the tool that finds calculateProratedSeatDelta and its callers, then click Choose."
-      opener: "In Decision 1 on the left, you know the function name calculateProratedSeatDelta but not the file name. Which tool finds it first?"
+      opener: "In Decision 1, you know the function name calculateProratedSeatDelta but not the file name. Which tool finds it first?"
       starters:
         - "When should I pick Glob instead?"
         - "What output modes does Grep have?"
@@ -72,8 +72,10 @@ teaching_beats:
     target_concept: >
       After `Grep` pinpoints exact file paths and line numbers, call `Read` on only the
       relevant line range (`offset` and `limit`) around each call site or symbol definition.
-      Incremental reading keeps token usage low and avoids diluting attention with thousands
-      of unrelated lines.
+      When tracing function usage across wrapper modules, read the wrapper first to identify
+      all exported or re-exported names, then run `Grep` for each exported name across the
+      codebase. Incremental reading keeps token usage low and avoids diluting attention with
+      thousands of unrelated lines.
     exam_traps:
       - "Loading every file in a module or dumping an entire 2,500-line file before checking `Grep` match line numbers"
     check_goal: "Learner chooses targeted `Grep` + sliced `Read` over full-directory dumps in the walkthrough."
@@ -82,12 +84,12 @@ teaching_beats:
     learner:
       title: "Read small line ranges, not whole giant files"
       explain: |
-        Once `Grep` points to an exact file and line number—say line 184 of a 1,400-line billing file—don't load the whole file at once.
+        Once `Grep` points to a file and line—say line 184 of a 1,400-line billing file—don't load the whole file at once.
 
-        Call **`Read`** with `offset` (starting line) and `limit` (line count) to inspect only the slice around that function, such as lines 170 to 260. When that code references a helper, trace it with another targeted `Grep` and sliced `Read`. `Read` operates on files (not directories) and includes line numbers.
+        Call **`Read`** with `offset` (starting line) and `limit` (line count) to inspect only lines 170 to 260. `Read` works on files (not directories) and returns line numbers. When tracing usage across a wrapper module, read the wrapper first to list all exported or re-exported names, then `Grep` for each exported name across the codebase.
 
-        The common mistake is dumping an entire huge file or reading every file in a folder upfront, crowding context with unrelated code and hitting read-size limits.
-      try_it: "Move to Decision 2 in the walkthrough below, pick how to inspect line 184 of proration.ts without loading all 1,400 lines, and click Choose."
+        The common mistake is dumping a huge file or reading every file in a folder upfront, crowding context with unrelated code and hitting read-size limits.
+      try_it: "In Decision 2 of the walkthrough below, pick how to inspect line 184 of proration.ts without loading all 1,400 lines, and click Choose."
       opener: "You know the bug is around line 184 in a 1,400-line file. How do you inspect it without pulling in 1,000 unrelated lines?"
       starters:
         - "What do offset and limit control?"
@@ -113,11 +115,11 @@ teaching_beats:
       explain: |
         For small changes in an existing file, use **`Edit`**. It replaces an exact `old_string` with `new_string` while leaving untouched code alone. `old_string` must match exact spacing and appear **once** (unless you intentionally set `replace_all: true`). Reserve **`Write`** for new files or deliberate full-file rewrites.
 
-        When `Edit` rejects a short snippet that repeats in three handlers, `Read` the surrounding lines and pass a longer `old_string` so it matches only the target handler.
+        If `Edit` rejects a short snippet that appears multiple times, inspect the surrounding lines and include enough extra context to make `old_string` unique. When a heavily duplicated file still blocks a unique anchor, fall back to a full-file `Read` followed by `Write`.
 
-        The common mistake is calling `Write` from partial memory—which erases the rest of the file—or setting `replace_all: true` when only one handler should change.
+        The common mistake is calling `Write` from partial context—erasing unread sections—or enabling `replace_all: true` when only one occurrence should change.
       try_it: "Read the duplicate-snippet Edit error in the quick check below and choose the safest recovery step."
-      opener: "In the quick check on the left, Edit failed because the 2-line snippet appeared three times. Why is calling Write from partial context or running sed -i so risky here?"
+      opener: "In the quick check, Edit failed because the 2-line snippet appeared three times. Why is calling Write from partial context or running sed -i so risky here?"
       starters:
         - "When is Write the right choice?"
         - "When should I use replace_all: true?"
@@ -144,7 +146,7 @@ teaching_beats:
 
         The common mistake is using `Bash` with `cat` to print whole files or `sed -i` to patch code, skipping `Edit`'s uniqueness check and risking unintended edits.
       try_it: "Complete Decision 3 in the walkthrough below to apply the 3-line proration fix safely and run its regression tests."
-      opener: "Look at the three choices in Decision 3. Why is running sed -i through Bash more dangerous than using Edit?"
+      opener: "Why should you reserve Bash for targeted test, build, or git runs and rely on Read(...) and Edit(...) permission boundaries instead of shell text pipelines?"
       starters:
         - "Why not use Bash with cat to read files?"
         - "How do Read and Edit permission rules work?"

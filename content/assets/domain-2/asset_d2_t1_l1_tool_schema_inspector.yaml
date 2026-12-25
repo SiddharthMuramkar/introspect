@@ -2,7 +2,7 @@ asset_id: asset_d2_t1_l1_tool_schema_inspector
 lesson_id: topic-2-1-lesson-1
 widget_kind: config_inspector
 title: "Tool Interface & JSON Schema Audit Lab"
-subtitle: "Fix overlapping names, sparse descriptions, and broken Messages API input_schema contracts"
+subtitle: "Fix invalid tool names, sparse descriptions, and broken Messages API input_schema contracts"
 config_format: json
 task_statement_ids:
   - "2.1"
