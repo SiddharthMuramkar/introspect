@@ -158,22 +158,26 @@ async function createTopic21ReleaseDir(): Promise<{
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-t59-release-'));
   await fs.cp(MILESTONE_1_DIR, dir, { recursive: true });
 
-  // Copy real topic-2-1-lesson-1 and its two authored widget assets from content/
-  await fs.copyFile(
-    path.join(REAL_CONTENT_DIR, 'lessons/domain-2/topic-2-1-lesson-1.yaml'),
-    path.join(dir, 'lessons/topic-2-1-lesson-1.yaml')
-  );
-  await fs.copyFile(
-    path.join(REAL_CONTENT_DIR, 'assets/domain-2/asset_d2_t1_l1_tool_schema_inspector.yaml'),
-    path.join(dir, 'assets/asset_d2_t1_l1_tool_schema_inspector.yaml')
-  );
-  await fs.copyFile(
-    path.join(REAL_CONTENT_DIR, 'assets/domain-2/asset_d2_t1_l1_concept_check.yaml'),
-    path.join(dir, 'assets/asset_d2_t1_l1_concept_check.yaml')
-  );
+  // Copy real topic-2-1-lesson-1 and all of its authored widget & quiz assets from content/
+  const { parse: parseYaml } = await import('yaml');
+  const realLessonPath = path.join(REAL_CONTENT_DIR, 'lessons/domain-2/topic-2-1-lesson-1.yaml');
+  const realLesson = parseYaml(await fs.readFile(realLessonPath, 'utf8')) as {
+    widget_asset_ids?: string[];
+    quiz_asset_ids?: string[];
+  };
+  await fs.copyFile(realLessonPath, path.join(dir, 'lessons/topic-2-1-lesson-1.yaml'));
+  const copiedAssetIds = [
+    ...(realLesson.widget_asset_ids ?? []),
+    ...(realLesson.quiz_asset_ids ?? []),
+  ];
+  for (const assetId of copiedAssetIds) {
+    await fs.copyFile(
+      path.join(REAL_CONTENT_DIR, `assets/domain-2/${assetId}.yaml`),
+      path.join(dir, `assets/${assetId}.yaml`)
+    );
+  }
 
   // Add Domain 2 / Task Statement 2.1 / Topic 2.1 to fixture syllabus
-  const { parse: parseYaml } = await import('yaml');
   const syllabusPath = path.join(dir, 'syllabus.yaml');
   const syllabus = parseYaml(await fs.readFile(syllabusPath, 'utf8')) as {
     exam_domains: Array<Record<string, unknown>>;
@@ -214,10 +218,7 @@ async function createTopic21ReleaseDir(): Promise<{
   };
   manifest.version_label = 't59-topic-2-1-fixture-v1';
   manifest.lessons.push('lessons/topic-2-1-lesson-1.yaml');
-  manifest.widget_assets.push(
-    'assets/asset_d2_t1_l1_tool_schema_inspector.yaml',
-    'assets/asset_d2_t1_l1_concept_check.yaml'
-  );
+  manifest.widget_assets.push(...copiedAssetIds.map((assetId) => `assets/${assetId}.yaml`));
   await fs.writeFile(manifestPath, stringifyYaml(manifest), 'utf8');
 
   // Compute exact-revision approval hash for topic-2-1-lesson-1 + its 2 assets

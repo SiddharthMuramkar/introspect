@@ -1,0 +1,50 @@
+asset_id: asset_d2_t1_l2_quiz_2
+lesson_id: topic-2-1-lesson-2
+widget_kind: concept_check
+title: "Quiz 2: Pausing Tool Calls Mid-Conversation"
+check_id: chk_d2_t1_l2_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_tool_choice_modes
+task_statement_ids:
+  - "2.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce using tool_choice: { type: "none" } to get a text-only reply while keeping tool
+  definitions intact in the conversation context.
+prompt_markdown: >-
+  Midway through a multi-turn session that already includes tool calls, you want Claude to
+  write a plain-text summary without calling any tools on this turn, while keeping the tool
+  definitions in context. What should you send?
+options:
+  - option_id: opt_32sjzcfc
+    label: "Keep the `tools` list in the request and set `tool_choice: { type: \"none\" }` for that turn"
+  - option_id: opt_n7b3vs9r
+    label: "Delete the `tools` list from the request and pass `tool_choice: { type: \"auto\" }`"
+  - option_id: opt_66qswwb8
+    label: "Set `tool_choice: { type: \"any\" }` and ask Claude in the prompt not to use tools"
+  - option_id: opt_m8brngn7
+    label: "Set `tool_choice: { type: \"tool\", name: \"end_turn\" }`"
+server_only:
+  correct_option_ids:
+    - opt_32sjzcfc
+  per_option_rationales:
+    opt_32sjzcfc: "`tool_choice: { type: \"none\" }` prevents any tool call on that turn while keeping tool definitions visible in conversation context."
+    opt_n7b3vs9r: "Stripping `tools` out mid-conversation is unnecessary and breaks continuity when prior turns already contain tool calls; `none` handles this cleanly."
+    opt_66qswwb8: "`any` forces a tool call even if your prompt asks for plain text."
+    opt_m8brngn7: "`end_turn` is a response `stop_reason`, not a tool name you can pass to `tool_choice`."
+  explanation_summary: >
+    When you want a text-only turn without removing tool definitions from an active conversation,
+    keep `tools` in place and set `tool_choice: { type: "none" }`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

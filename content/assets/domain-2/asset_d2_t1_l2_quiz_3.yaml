@@ -1,0 +1,45 @@
+asset_id: asset_d2_t1_l2_quiz_3
+lesson_id: topic-2-1-lesson-2
+widget_kind: concept_check
+title: "Quiz 3: Extended Thinking and Forced tool_choice"
+check_id: chk_d2_t1_l2_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_thinking_compatibility
+task_statement_ids:
+  - "2.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+tutor_notes: >
+  Verify the learner knows manual extended thinking supports tool_choice auto and none, and
+  returns an error when paired with forced tool_choice (any or tool).
+prompt_markdown: >-
+  You enable manual extended thinking (`thinking: { type: "enabled" }`) for a vendor-invoice
+  review and also pass `tool_choice: { type: "tool", name: "lookup_contract" }`. What happens,
+  and how should you fix it?
+options:
+  - option_id: opt_wrgg28f3
+    label: "Claude calls `lookup_contract` twice; switch `tool_choice` to `{ type: \"any\" }`"
+  - option_id: opt_kzxrs48m
+    label: "The request errors because forced tool use conflicts with manual extended thinking; switch `tool_choice` to `{ type: \"auto\" }`"
+  - option_id: opt_shqvz828
+    label: "Forced tool use works fine with manual extended thinking; only `{ type: \"none\" }` causes an error"
+  - option_id: opt_v96pzg5w
+    label: "The API silently deletes all tool definitions; move `lookup_contract` into the system prompt"
+server_only:
+  correct_option_ids:
+    - opt_kzxrs48m
+  per_option_rationales:
+    opt_wrgg28f3: "`any` is also a forced mode and conflicts with manual extended thinking just like `tool` does."
+    opt_kzxrs48m: "Manual extended thinking only supports `tool_choice: { type: \"auto\" }` and `{ type: \"none\" }`; switching to `auto` lets Claude think and still call `lookup_contract`."
+    opt_shqvz828: "This is backwards: `none` and `auto` are the two modes compatible with manual extended thinking, whereas `any` and `tool` return an error."
+    opt_v96pzg5w: "The API returns a request error instead of silently removing tools; setting `tool_choice` to `auto` resolves it."
+  explanation_summary: >
+    Manual extended thinking (`thinking: { type: "enabled" }`) is compatible with
+    `tool_choice: { type: "auto" }` and `{ type: "none" }`, and returns an error with forced
+    modes (`any` or `tool`).
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard

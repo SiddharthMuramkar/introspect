@@ -1,6 +1,7 @@
 lesson_id: topic-2-4-lesson-1
 topic_id: topic-2-4
 title: "Topic 2.4 · Lesson 1: Selecting Built-In Tools for Incremental Codebase Navigation"
+learner_title: "Find code without reading the whole repo"
 slug: topic-2-4-lesson-1-builtin-tools-codebase-nav
 display_order: 1
 is_lab: false
@@ -30,6 +31,11 @@ widget_asset_ids:
   - asset_d2_t4_l1_nav_walkthrough
   - asset_d2_t4_l1_concept_check
 
+quiz_asset_ids:
+  - asset_d2_t4_l1_quiz_1
+  - asset_d2_t4_l1_quiz_2
+  - asset_d2_t4_l1_quiz_3
+
 teaching_beats:
   - beat_id: beat_1_glob_vs_grep
     title: "`Glob` for File Path Patterns vs `Grep` for Content Search"
@@ -43,7 +49,23 @@ teaching_beats:
     check_goal: "Learner picks `Glob` for path discovery and `Grep` for content/symbol matching."
     asset_ids:
       - asset_d2_t4_l1_nav_walkthrough
-      - asset_d2_t4_l1_concept_check
+    learner:
+      title: "Use Glob for file names, Grep for file contents"
+      explain: |
+        In a 900-file codebase, opening files one by one crowds Claude's working memory (**context window**). Narrow down first with the right search tool:
+
+        - **`Glob`** matches file paths and names, like `**/*.test.ts` (including gitignored files by default).
+        - **`Grep`** searches inside file contents for patterns like function names, imports, or error text—such as callers of `calculateProratedSeatDelta`—while skipping `.gitignore` entries.
+
+        (`Glob` and `Grep` are on by default on Windows and enabled via `--tools`, `--allowedTools`, subagent tool lists, or when `Bash` is disabled on macOS, Linux, and WSL.)
+
+        The common mistake is passing a function name to `Glob` or reading dozens of files before running one `Grep`.
+      try_it: "In Decision 1 of the walkthrough below, pick the tool that finds calculateProratedSeatDelta and its callers, then click Choose."
+      opener: "In Decision 1 on the left, you know the function name calculateProratedSeatDelta but not the file name. Which tool finds it first?"
+      starters:
+        - "When should I pick Glob instead?"
+        - "What output modes does Grep have?"
+        - "Does Glob skip gitignored files?"
 
   - beat_id: beat_2_incremental_read
     title: "Incremental `Read` with Targeted Slices Over Whole-Repo Dumps"
@@ -57,6 +79,20 @@ teaching_beats:
     check_goal: "Learner chooses targeted `Grep` + sliced `Read` over full-directory dumps in the walkthrough."
     asset_ids:
       - asset_d2_t4_l1_nav_walkthrough
+    learner:
+      title: "Read small line ranges, not whole giant files"
+      explain: |
+        Once `Grep` points to an exact file and line number—say line 184 of a 1,400-line billing file—don't load the whole file at once.
+
+        Call **`Read`** with `offset` (starting line) and `limit` (line count) to inspect only the slice around that function, such as lines 170 to 260. When that code references a helper, trace it with another targeted `Grep` and sliced `Read`. `Read` operates on files (not directories) and includes line numbers.
+
+        The common mistake is dumping an entire huge file or reading every file in a folder upfront, crowding context with unrelated code and hitting read-size limits.
+      try_it: "Move to Decision 2 in the walkthrough below, pick how to inspect line 184 of proration.ts without loading all 1,400 lines, and click Choose."
+      opener: "You know the bug is around line 184 in a 1,400-line file. How do you inspect it without pulling in 1,000 unrelated lines?"
+      starters:
+        - "What do offset and limit control?"
+        - "What happens if a file is too large?"
+        - "Can Read list a directory?"
 
   - beat_id: beat_3_edit_vs_write
     title: "Targeted `Edit` Replacements vs Full-File `Write` and Recovery"
@@ -71,8 +107,21 @@ teaching_beats:
       - "Retrying an ambiguous `Edit` with the exact same non-unique snippet"
     check_goal: "Learner selects `Edit` with unique surrounding context over full-file `Write` for surgical bug fixes."
     asset_ids:
-      - asset_d2_t4_l1_nav_walkthrough
       - asset_d2_t4_l1_concept_check
+    learner:
+      title: "Use Edit for small fixes; add context if it repeats"
+      explain: |
+        For small changes in an existing file, use **`Edit`**. It replaces an exact `old_string` with `new_string` while leaving untouched code alone. `old_string` must match exact spacing and appear **once** (unless you intentionally set `replace_all: true`). Reserve **`Write`** for new files or deliberate full-file rewrites.
+
+        When `Edit` rejects a short snippet that repeats in three handlers, `Read` the surrounding lines and pass a longer `old_string` so it matches only the target handler.
+
+        The common mistake is calling `Write` from partial memory—which erases the rest of the file—or setting `replace_all: true` when only one handler should change.
+      try_it: "Read the duplicate-snippet Edit error in the quick check below and choose the safest recovery step."
+      opener: "In the quick check on the left, Edit failed because the 2-line snippet appeared three times. Why is calling Write from partial context or running sed -i so risky here?"
+      starters:
+        - "When is Write the right choice?"
+        - "When should I use replace_all: true?"
+        - "Does Edit always require reading a file first?"
 
   - beat_id: beat_4_scoped_bash
     title: "Reserving `Bash` for Execution, Tests, and Git Operations"
@@ -86,3 +135,17 @@ teaching_beats:
     check_goal: "Learner explains why dedicated built-in file tools beat ad-hoc `Bash` text pipelines and uses `Bash` for targeted verification."
     asset_ids:
       - asset_d2_t4_l1_nav_walkthrough
+    learner:
+      title: "Save Bash for running tests, builds, and git"
+      explain: |
+        Dedicated file tools (`Glob`, `Grep`, `Read`, `Edit`, `Write`) give structured outputs, exact-match safety on edits, and clear path-based permission rules (`Read(...)` covers `Read`, `Grep`, `Glob`, and `LSP`; `Edit(...)` covers `Edit`, `Write`, and `NotebookEdit`).
+
+        Save **`Bash`** (Claude's shell command tool) for running commands: targeted tests, typechecks, builds, linters, and `git`. For example, after patching a 3-line billing bug with `Edit`, run just that test file through `Bash` to verify it fast.
+
+        The common mistake is using `Bash` with `cat` to print whole files or `sed -i` to patch code, skipping `Edit`'s uniqueness check and risking unintended edits.
+      try_it: "Complete Decision 3 in the walkthrough below to apply the 3-line proration fix safely and run its regression tests."
+      opener: "Look at the three choices in Decision 3. Why is running sed -i through Bash more dangerous than using Edit?"
+      starters:
+        - "Why not use Bash with cat to read files?"
+        - "How do Read and Edit permission rules work?"
+        - "When is Bash the right tool?"

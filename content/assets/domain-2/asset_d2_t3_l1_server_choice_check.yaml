@@ -1,0 +1,56 @@
+asset_id: asset_d2_t3_l1_server_choice_check
+lesson_id: topic-2-3-lesson-1
+widget_kind: concept_check
+title: "Quick check: Existing vs Custom MCP Servers"
+check_id: chk_d2_t3_l1_server_choice
+check_kind: single_choice
+covers_beat_id: beat_4_existing_vs_custom_servers
+task_statement_ids:
+  - "2.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/architecture-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce adopting trusted existing/official MCP servers for standard external services like
+  GitHub while building custom MCP servers for proprietary internal workflows with strict business rules.
+prompt_markdown: >-
+  A retail engineering team wants Claude Code to inspect GitHub pull requests and also run
+  their proprietary store-refund eligibility engine, which enforces regional tax rules. What
+  is the cleanest MCP server plan?
+options:
+  - option_id: opt_4xmcfv7j
+    label: "Build custom MCP servers from scratch for both GitHub and the refund engine so everything shares one repo"
+  - option_id: opt_wfjvfq8q
+    label: "Connect a generic database MCP server with full write access so Claude runs raw SQL against the refund tables"
+  - option_id: opt_r98cdcdt
+    label: "Connect the trusted GitHub MCP server for pull requests, and build a custom MCP server for the proprietary refund engine"
+  - option_id: opt_pfwkztn4
+    label: "Connect only GitHub because Claude Code can load at most one MCP server per session"
+server_only:
+  correct_option_ids:
+    - opt_r98cdcdt
+  per_option_rationales:
+    opt_4xmcfv7j: "Rebuilding a custom GitHub server wastes effort when a maintained official GitHub MCP server already exists."
+    opt_wfjvfq8q: "Giving raw write access to refund tables bypasses your regional tax rules instead of enforcing them inside structured tools."
+    opt_r98cdcdt: "Adopting a trusted existing server for GitHub avoids reinventing standard integrations, while a custom MCP server enforces your proprietary refund rules cleanly."
+    opt_pfwkztn4: "Claude Code connects to multiple project and user MCP servers at once, naming each tool `mcp__<server>__<tool>`."
+  explanation_summary: >
+    Use trusted existing MCP servers for standard external services like GitHub, and reserve
+    custom MCP server engineering for proprietary internal workflows that enforce your own business rules.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/mcp"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/mcp"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/architecture-overview"
+      scope_constraint: standard

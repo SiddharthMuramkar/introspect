@@ -1,0 +1,43 @@
+asset_id: asset_d2_t4_l1_quiz_2
+lesson_id: topic-2-4-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Inspecting a Large File Incrementally"
+check_id: chk_d2_t4_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_incremental_read
+task_statement_ids:
+  - "2.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/tools-reference"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce calling Read with targeted offset and limit line windows after Grep locates the
+  relevant line number inside a large file.
+prompt_markdown: >-
+  `Grep` reports that `applyDiscount` starts at line 910 inside a 2,400-line file named
+  `pricing.ts`. What is the cleanest way to inspect that function?
+options:
+  - option_id: opt_zpbm8k9j
+    label: "Run `Bash` with `cat pricing.ts` so all 2,400 lines load into context at once"
+  - option_id: opt_qrvbmdkf
+    label: "Call `Read` on the parent directory to load `pricing.ts` alongside its sibling files"
+  - option_id: opt_b3n8pcw6
+    label: "Call `Glob` with `pricing.ts:910` to print only that function"
+  - option_id: opt_qxqqsg4q
+    label: "Call `Read` on `pricing.ts` with targeted `offset` and `limit` values around line 910"
+server_only:
+  correct_option_ids:
+    - opt_qxqqsg4q
+  per_option_rationales:
+    opt_zpbm8k9j: "Dumping all 2,400 lines via `cat` crowds context with unrelated code and uses `Bash` unnecessarily for a file read."
+    opt_qrvbmdkf: "`Read` reads individual files, not directories, and loading unrelated sibling files wastes context space."
+    opt_b3n8pcw6: "`Glob` matches file paths only; it cannot read lines inside a file."
+    opt_qxqqsg4q: "Passing `offset` and `limit` to `Read` loads only the lines around `applyDiscount` with line numbers intact, keeping context focused."
+  explanation_summary: >
+    After `Grep` pinpoints a line number in a large file, use `Read` with `offset` and `limit`
+    to inspect only the relevant slice instead of dumping the entire file.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/tools-reference"
+      scope_constraint: standard

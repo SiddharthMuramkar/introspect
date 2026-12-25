@@ -1,0 +1,51 @@
+asset_id: asset_d2_t1_l1_quiz_3
+lesson_id: topic-2-1-lesson-1
+widget_kind: concept_check
+title: "Quiz 3: Avoiding Generic Catch-All Tools"
+check_id: chk_d2_t1_l1_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_granularity_and_consolidation
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >
+  Confirm the learner understands why collapsing unrelated reads and writes into one untyped
+  catch-all dispatcher strips per-action schema validation and increases malformed tool calls.
+prompt_markdown: >-
+  A team replaces five clear billing tools (three read-only lookups and two refund writes)
+  with one catch-all tool called `run_billing_action(action, payload)` where `payload` is an
+  untyped JSON object. What goes wrong?
+options:
+  - option_id: opt_m9jjgxr5
+    label: "The Messages API refuses any tool that takes more than one parameter"
+  - option_id: opt_47qs77fr
+    label: "You lose per-action parameter schemas and mix safe reads with risky writes, causing more bad arguments"
+  - option_id: opt_2p9z4rn9
+    label: "Claude stops reading tool descriptions whenever a tool accepts an object parameter"
+  - option_id: opt_zpt6cf8b
+    label: "Combining tools forces the API to run every action twice before replying"
+server_only:
+  correct_option_ids:
+    - opt_47qs77fr
+  per_option_rationales:
+    opt_m9jjgxr5: "Tools routinely define many parameters under `input_schema.properties`; parameter count is not the issue."
+    opt_47qs77fr: "Stuffing unrelated reads and writes into an untyped `payload` removes sharp per-action schemas and blurs safety boundaries, so Claude passes wrong fields far more often."
+    opt_2p9z4rn9: "Claude reads tool descriptions regardless of parameter types; the problem is that an untyped catch-all hides each action's required fields."
+    opt_zpt6cf8b: "Tool design does not make the API run calls twice; the real cost is weaker schema enforcement and higher error rates."
+  explanation_summary: >
+    Consolidate redundant or closely related tools with clear typed parameters, but never
+    collapse unrelated reads and mutations into an untyped catch-all tool because it strips
+    per-action schemas and mixes safe lookups with risky changes.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard

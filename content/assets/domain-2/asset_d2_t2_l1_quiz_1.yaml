@@ -1,0 +1,51 @@
+asset_id: asset_d2_t2_l1_quiz_1
+lesson_id: topic-2-2-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Reporting a Policy Rejection in MCP"
+check_id: chk_d2_t2_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_protocol_vs_tool_errors
+task_statement_ids:
+  - "2.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce returning business policy rejections as MCP tool execution errors (isError: true
+  with structured error content like errorCategory: "business" and isRetryable: false) rather
+  than JSON-RPC protocol errors or isError: false responses.
+prompt_markdown: >-
+  A customer asks to cancel an order that already shipped, which violates store policy. How
+  should your MCP tool handler report this rejection?
+options:
+  - option_id: opt_dtmzf8w7
+    label: "Return a JSON-RPC protocol error (`-32603`) as if the server hit an internal protocol fault"
+  - option_id: opt_926wjk4w
+    label: "Return `isError: false` with a plain sentence saying the cancellation was refused"
+  - option_id: opt_cbxmb39z
+    label: "Return a tool result with `isError: true` and structured error content (`errorCategory: \"business\"`, `isRetryable: false`) explaining why the shipped order cannot be cancelled"
+  - option_id: opt_kcwvqgmj
+    label: "Return `isError: true` with `isRetryable: true` in its content so Claude retries the cancellation later"
+server_only:
+  correct_option_ids:
+    - opt_cbxmb39z
+  per_option_rationales:
+    opt_dtmzf8w7: "JSON-RPC protocol errors are meant for unknown tools or malformed requests; models are far less likely to recover from them than from tool execution errors."
+    opt_926wjk4w: "Setting `isError: false` tells the caller the tool call succeeded, hiding the refusal."
+    opt_cbxmb39z: "Returning `isError: true` with structured business-error details in the content gives Claude clear context to explain the policy and offer valid next steps."
+    opt_kcwvqgmj: "Marking a hard policy rule as retryable causes wasted retries on a call that will keep failing."
+  explanation_summary: >
+    Report business-rule rejections inside a tool result with `isError: true` and structured
+    error content (`errorCategory: "business"`, `isRetryable: false`, and a clear explanation)
+    so Claude can explain the block instead of failing to recover or retrying blindly.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

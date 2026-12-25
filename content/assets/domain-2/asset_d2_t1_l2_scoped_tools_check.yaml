@@ -1,0 +1,52 @@
+asset_id: asset_d2_t1_l2_scoped_tools_check
+lesson_id: topic-2-1-lesson-2
+widget_kind: concept_check
+title: "Quick check: Scoping Tools by Agent Role"
+check_id: chk_d2_t1_l2_scoped_tools
+check_kind: single_choice
+covers_beat_id: beat_1_scoped_tool_budgets
+task_statement_ids:
+  - "2.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that attaching every shared tool to every agent crowds the prompt and leads to
+  out-of-role calls; scoping each agent's tools array to just the small set its role requires
+  fixes both selection accuracy and safety.
+prompt_markdown: >-
+  A customer-operations app has three specialized agents: Billing Intake, Shipment Tracking,
+  and Account Security. All 20 company tools are attached to every agent, and a system prompt
+  tells each agent to ignore other departments' tools. Billing Intake still calls shipment tools
+  by mistake. What is the best fix?
+options:
+  - option_id: opt_c99vs669
+    label: "Repeat the 'ignore other departments' rule in bold at the top and bottom of the system prompt"
+  - option_id: opt_3zzbksw7
+    label: "Attach only the small set of tools (around 4–5) each agent needs for its role instead of passing all 20 to every agent"
+  - option_id: opt_nw9vhx7f
+    label: "Keep all 20 tools on every agent and set `tool_choice: { type: \"any\" }` on every turn"
+  - option_id: opt_9vfpk8mw
+    label: "Merge all 20 tools into one generic `call_department_tool` function"
+server_only:
+  correct_option_ids:
+    - opt_3zzbksw7
+  per_option_rationales:
+    opt_c99vs669: "Repeating prompt reminders still leaves all 20 schemas in the prompt and does not prevent Billing Intake from calling shipment tools."
+    opt_3zzbksw7: "Scoping each agent's `tools` list to just the small set its role requires reduces prompt clutter, lowers selection ambiguity, and prevents out-of-role calls."
+    opt_nw9vhx7f: "`tool_choice: { type: \"any\" }` forces a tool call on every turn without restricting which department's tools the agent can invoke."
+    opt_9vfpk8mw: "Collapsing 20 distinct operations into one generic function weakens parameter schemas and still exposes shipment actions to Billing Intake."
+  explanation_summary: >
+    Give each agent only the small set of tools its role actually needs instead of passing the
+    entire shared catalog and relying on system-prompt reminders to ignore unused tools.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard

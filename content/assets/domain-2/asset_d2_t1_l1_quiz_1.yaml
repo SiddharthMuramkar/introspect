@@ -1,0 +1,49 @@
+asset_id: asset_d2_t1_l1_quiz_1
+lesson_id: topic-2-1-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Messages API Schema Field Name"
+check_id: chk_d2_t1_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_strict_input_schema
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that Anthropic's Messages API requires snake_case input_schema, whereas MCP servers
+  use camelCase inputSchema and other APIs use parameters.
+prompt_markdown: >-
+  You copied a working tool definition from an MCP server directly into a Claude Messages API
+  request, and the API rejects it. Which field name must you change?
+options:
+  - option_id: opt_8z7cb8md
+    label: "Change `inputSchema` to `input_schema`"
+  - option_id: opt_3pbctd2f
+    label: "Change `inputSchema` to `parameters`"
+  - option_id: opt_82rdn3zj
+    label: "Change `properties` to `arguments`"
+  - option_id: opt_q4d6n4dz
+    label: "Change `required` to `mandatory`"
+server_only:
+  correct_option_ids:
+    - opt_8z7cb8md
+  per_option_rationales:
+    opt_8z7cb8md: "MCP servers spell the schema field `inputSchema`, while Claude's Messages API requires snake_case `input_schema`."
+    opt_3pbctd2f: "`parameters` is used by other APIs, not Claude's Messages API, which rejects it."
+    opt_82rdn3zj: "JSON Schema uses `properties` to list parameter definitions; renaming it to `arguments` breaks the schema."
+    opt_q4d6n4dz: "JSON Schema uses `required` to name required parameters; `mandatory` is not a valid JSON Schema keyword."
+  explanation_summary: >
+    MCP server tool definitions use camelCase `inputSchema`, but Claude's Messages API expects
+    snake_case `input_schema` (never `parameters` or `inputSchema`).
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard

@@ -1,0 +1,50 @@
+asset_id: asset_d2_t3_l2_quiz_1
+lesson_id: topic-2-3-lesson-2
+widget_kind: concept_check
+title: "Quiz 1: Keeping Mutations Out of MCP Resources"
+check_id: chk_d2_t3_l2_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_resources_vs_tools
+task_statement_ids:
+  - "2.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-resources"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that MCP Resources are read-only context primitives and state-changing actions like
+  deleting invoices belong in MCP Tools called via tools/call.
+prompt_markdown: >-
+  A teammate suggests adding an MCP Resource at `invoices://archive/{invoice_id}` whose
+  `resources/read` handler deletes the invoice from the database when opened. Why should you
+  reject this design?
+options:
+  - option_id: opt_v69xs3gc
+    label: "MCP Resources cannot include placeholders like `{invoice_id}` in their URIs"
+  - option_id: opt_p9drk3t7
+    label: "`resources/read` can only return binary files and never JSON data"
+  - option_id: opt_gtn3hj3b
+    label: "MCP Tools can only delete rows after a Resource has deleted them first"
+  - option_id: opt_jhr75wxh
+    label: "MCP Resources are read-only context primitives and must not mutate state; destructive actions belong in an MCP Tool called via `tools/call`"
+server_only:
+  correct_option_ids:
+    - opt_jhr75wxh
+  per_option_rationales:
+    opt_v69xs3gc: "MCP Resource templates specifically support parameterized URIs with placeholders like `{invoice_id}`."
+    opt_p9drk3t7: "MCP Resources can return text, JSON, structured data, or binary blobs."
+    opt_gtn3hj3b: "MCP Tools perform validated actions directly without relying on `resources/read` to mutate data."
+    opt_jhr75wxh: "Resources are for read-only context; any action that modifies or deletes records belongs in an executable MCP Tool invoked via `tools/call`."
+  explanation_summary: >
+    Keep MCP Resources strictly read-only. Actions that change or delete data belong in
+    model-invoked MCP Tools (`tools/call`) with explicit schemas and approval controls.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-resources"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard
