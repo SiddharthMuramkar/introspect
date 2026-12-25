@@ -11,12 +11,12 @@ export default function TopicNotFoundPage() {
           Topic not found.
         </h1>
         <p className="mt-4 max-w-[54ch] text-lead text-ink-muted">
-          This topic is not in the current course. Return to Course Home to pick any topic or
+          This topic is not in the current course. Go back to the course to pick any topic or
           lesson.
         </p>
         <div className="action-row mt-8">
           <Link href="/course" className="btn-primary btn-lg">
-            Back to Course Home
+            Back to course
           </Link>
         </div>
       </main>

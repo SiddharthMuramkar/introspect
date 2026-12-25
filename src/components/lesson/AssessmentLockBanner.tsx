@@ -20,8 +20,6 @@ export function AssessmentLockBanner({
   checking,
   onCheckAgain,
 }: AssessmentLockBannerProps) {
-  const kindLabel = lock.formKind === 'mock_exam' ? 'mock exam' : 'topic test';
-
   return (
     <div
       role="status"
@@ -32,7 +30,7 @@ export function AssessmentLockBanner({
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <p className="text-ui font-medium text-ink">
-            Active {kindLabel} in progress: {lock.title}
+            In progress: {lock.title}
           </p>
           <p className="mt-0.5 text-note text-ink-muted">
             Tutor replies and saving are paused until your test ends. This page stays readable and

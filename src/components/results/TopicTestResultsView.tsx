@@ -187,7 +187,7 @@ export function TopicTestResultsView({
           <ol className="flex flex-wrap items-center gap-2">
             <li>
               <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
-                Course Home
+                Course
               </Link>
             </li>
             {results.topicUrl && (
@@ -325,7 +325,7 @@ export function TopicTestResultsView({
             </Link>
 
             <Link href="/course" data-testid="results-course-home-link" className="btn-quiet">
-              Course Home
+              Course
             </Link>
           </div>
         </section>

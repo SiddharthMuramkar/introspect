@@ -96,7 +96,7 @@ export default async function AttemptResultsPage(props: {
               {isMock ? 'Back to mock exam' : 'Back to topic test'}
             </Link>
             <Link href="/course" className="btn-quiet">
-              Course Home
+              Course
             </Link>
           </div>
         </main>

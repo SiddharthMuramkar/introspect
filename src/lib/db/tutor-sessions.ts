@@ -23,9 +23,11 @@ import {
   getActiveAssessmentAttemptInTx,
   hasCustomLazyAttemptExpiryHandler,
   isLazyAttemptExpiryEnabled,
+  mapActiveAttemptRow,
   resolveAuthoritativeTxNow,
   runLazyAttemptExpiryHookInTx,
   withLearnerSerializationLock,
+  type RawActiveAttemptRow,
 } from './learner-lock';
 import { dbQuery, withTransaction } from './pool';
 
@@ -1645,15 +1647,7 @@ export async function admitTutorTurn(params: {
     // completed logical-turn check, prior incomplete show_another_way inheritance, and
     // next-generation computation into ONE round trip inside the learner row lock.
     const preflightRes = await client.query<{
-      active_attempt_json: {
-        id: string;
-        form_id: string;
-        form_kind: 'topic_test' | 'mock_exam';
-        topic_id: string | null;
-        title: string | null;
-        started_at: string;
-        expires_at: string | null;
-      } | null;
+      active_attempt_json: RawActiveAttemptRow | null;
       has_overdue_attempt: boolean;
       running_turn_json: RawTurnRow | null;
       completed_turn_json: RawTurnRow | null;
@@ -1673,11 +1667,59 @@ export async function admitTutorTurn(params: {
           RETURNING id
        ),
        active_attempt AS (
-         SELECT a.id, a.form_id, a.form_kind, a.topic_id, af.title, a.started_at, a.expires_at
+         SELECT
+           a.id,
+           a.form_id,
+           a.form_kind,
+           a.topic_id,
+           af.title,
+           af.stable_form_id,
+           af.display_order,
+           af.form_role,
+           t.title AS topic_title,
+           NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS topic_learner_title,
+           sibling_tests.test_number,
+           sibling_tests.total_tests_in_topic,
+           a.started_at,
+           a.expires_at
            FROM attempts a
            LEFT JOIN assessment_forms af
              ON af.content_release_id = a.pinned_content_release_id
             AND af.form_id = a.form_id
+           LEFT JOIN topics t
+             ON t.content_release_id = a.pinned_content_release_id
+            AND t.topic_id = a.topic_id
+           LEFT JOIN exam_domains ed
+             ON ed.content_release_id = t.content_release_id
+            AND ed.domain_id = t.domain_id
+           LEFT JOIN courses c
+             ON c.content_release_id = ed.content_release_id
+            AND c.course_id = ed.course_id
+           LEFT JOIN LATERAL (
+             SELECT
+               ranked.test_number,
+               ranked.total_tests_in_topic
+             FROM (
+               SELECT
+                 af2.form_id,
+                 ROW_NUMBER() OVER (
+                   ORDER BY
+                     CASE af2.form_role
+                       WHEN 'mid_topic' THEN 0
+                       WHEN 'end_of_topic' THEN 1
+                       ELSE 2
+                     END ASC,
+                     af2.display_order ASC,
+                     af2.form_id ASC
+                 )::int AS test_number,
+                 COUNT(*) OVER ()::int AS total_tests_in_topic
+               FROM assessment_forms af2
+               WHERE af2.content_release_id = a.pinned_content_release_id
+                 AND af2.form_kind = 'topic_test'
+                 AND af2.topic_id = a.topic_id
+             ) ranked
+             WHERE ranked.form_id = a.form_id
+           ) sibling_tests ON a.form_kind = 'topic_test' AND a.topic_id IS NOT NULL
           WHERE a.learner_id = $1
             AND a.status = 'in_progress'
           LIMIT 1
@@ -1789,24 +1831,7 @@ export async function admitTutorTurn(params: {
       await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
       activeAttempt = await getActiveAssessmentAttemptInTx(client, params.learnerId, now);
     } else if (preflight?.active_attempt_json) {
-      const rawAttempt = preflight.active_attempt_json;
-      const nowMs = now.getTime();
-      const startedAt = toIso(rawAttempt.started_at) ?? now.toISOString();
-      const expiresAt = toIso(rawAttempt.expires_at);
-      activeAttempt = {
-        attemptId: rawAttempt.id,
-        formId: rawAttempt.form_id,
-        formKind: rawAttempt.form_kind,
-        topicId: rawAttempt.topic_id,
-        title: rawAttempt.title ?? rawAttempt.form_id,
-        resumeUrl: `/attempts/${encodeURIComponent(rawAttempt.id)}`,
-        startedAt,
-        expiresAt,
-        remainingSeconds:
-          expiresAt !== null
-            ? Math.max(0, Math.floor((new Date(expiresAt).getTime() - nowMs) / 1000))
-            : null,
-      };
+      activeAttempt = mapActiveAttemptRow(preflight.active_attempt_json, now.getTime());
     }
 
     if (activeAttempt) {

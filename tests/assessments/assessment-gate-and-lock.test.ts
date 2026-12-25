@@ -164,6 +164,8 @@ describe('Ticket #32 — Assessment Start Gate (Wait/Stop), Learner-Row Serializ
       formId: 'tt-1-3-end',
       formKind: 'topic_test',
       topicId: 'topic-1-3',
+      title: 'Topic test',
+      topicTitle: 'Workflow Enforcement, SDK Hooks & Handoffs',
       questionCount: 6,
       timeLimitMinutes: null,
       timingPolicy: 'untimed',
@@ -534,6 +536,7 @@ describe('Ticket #32 — Assessment Start Gate (Wait/Stop), Learner-Row Serializ
       formId: 'tt-1-3-end',
       formKind: 'topic_test',
       topicId: 'topic-1-3',
+      title: 'Topic test: Workflow Enforcement, SDK Hooks & Handoffs',
       resumeUrl: `/attempts/${attemptId}`,
     });
 
