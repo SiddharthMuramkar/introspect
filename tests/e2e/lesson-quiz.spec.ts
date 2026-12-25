@@ -367,7 +367,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     // Advance to Q3 and answer RIGHT
     await page.getByTestId('quiz-next-button').click();
     await expect(page.getByTestId('quiz-progress-indicator')).toContainText('Question 3 of 3');
-    await expect(page.getByTestId('lesson-quiz-panel')).toContainText('FINISHED');
+    await expect(page.getByTestId('lesson-quiz-panel')).toContainText('decide which tools to run');
 
     await page.getByTestId(`concept-check-option-${Q3_CORRECT}`).click();
     await page.getByTestId('concept-check-submit').click();
@@ -470,7 +470,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(page.getByTestId('lesson-quiz-score')).toContainText('0 out of 3');
     await expect(page.getByTestId('end-missed-step-link-0')).toContainText('Step 2');
     await expect(page.getByTestId('end-missed-step-link-1')).toContainText('Step 3');
-    await expect(page.getByTestId('end-missed-step-link-2')).toContainText('Step 2');
+    await expect(page.getByTestId('end-missed-step-link-2')).toContainText('Step 1');
 
     // Follow the main Next Lesson button directly into Lesson 1.1.2 (last Lesson in Topic 1.1)
     await page.getByTestId('lesson-end-next-cta').click();

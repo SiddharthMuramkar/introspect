@@ -539,7 +539,9 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
       .getByTestId('simulation-lab-widget');
     await expect(simWidget).toBeVisible();
     await expect(simWidget.locator('.btn-primary')).toHaveCount(1);
-    await expect(simWidget.getByTestId('sim-step-button')).toHaveText('Next');
+    // Hook labs show only the rule settings, so their one main button checks the rules.
+    await expect(simWidget.getByTestId('sim-run-config-button')).toHaveText('Check rules');
+    await expect(simWidget.getByTestId('sim-step-button')).toHaveCount(0);
     await assertNoSidewaysScrollOutsideCodeBlocks(simWidget, 'SimulationLab');
     await assertNoBannedVisibleText(simWidget, 'SimulationLab');
 
