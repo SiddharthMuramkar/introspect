@@ -26,7 +26,7 @@ prompt_markdown: >
 options:
   - option_id: opt_wcctcntg
     label: "The coordinator must include the subagent-spawning tool ('Task' / 'Agent') in its allowedTools to invoke declared subagents"
-    detail: "Subagent dispatch flows through the built-in subagent-spawning tool ('Task' in the exam guide / 'Agent' in current SDK releases)."
+    detail: "Dispatch flows through the built-in tool ('Task' in the exam guide / 'Agent' in current SDK releases)."
   - option_id: opt_y3wcvf95
     label: "Subagents start with isolated context and need explicit curated inputs in the invocation prompt"
     detail: "Parent conversation turns are not implicitly inherited by spawned subagents."

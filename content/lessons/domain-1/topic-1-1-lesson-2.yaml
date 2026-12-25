@@ -78,7 +78,7 @@ teaching_beats:
       Claude can repair arguments or fall back instead of crashing the loop harness.
     exam_traps:
       - "Throwing an uncaught exception from a single tool failure and discarding session state"
-    check_goal: "Learner selects returning a matching tool_result with is_error: true and actionable validation context on the quick check."
+    check_goal: "Learner selects returning a matching tool_result with is_error: true and actionable validation context on the Concept Check."
     asset_ids:
       - asset_d1_t1_l2_recovery_check
     learner:

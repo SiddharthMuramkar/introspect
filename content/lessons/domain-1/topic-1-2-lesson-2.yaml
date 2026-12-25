@@ -71,7 +71,7 @@ teaching_beats:
         Suppose a buyer tells your coordinator to ignore expired supplier contracts, and the coordinator sends a worker only "Summarize supplier contracts." The worker returns expired contracts because it never saw that rule.
 
         Always write a self-contained brief with every filter, scope limit, and output format. Common mistakes are assuming parent turns carry over, or dumping an entire noisy chat log into every worker.
-      try_it: "Read Decision 1 (Missing Scope Exclusion) below, pick the fix for Solara Energy's missing 50 kW rule, and click Choose."
+      try_it: "In Decision 1 (Missing Scope Exclusion in Subagent Output) below, pick the fix for Solara Energy's missing 50 kW rule and click Choose—you'll tackle Decision 2 in step 3."
       opener: "In Decision 1 of the walkthrough, the analyst excluded small rooftop solar plans in turn 1, yet `tariff_researcher` returned them anyway. Why didn't it see that rule?"
       starters:
         - "What does a newly spawned subagent receive?"
@@ -124,7 +124,7 @@ teaching_beats:
         Have the coordinator emit all the independent `Task` tool calls inside a **single** reply, each carrying its own explicit brief. The workers run at the same time in separate context windows, so total wait time drops to the slowest single worker instead of the sum of all of them.
 
         The common mistake is launching one worker per turn sequentially, multiplying wait time with zero accuracy gain.
-      try_it: "Now complete Decision 2 (Cutting Latency Across Independent Regional Queries) below and click Choose."
+      try_it: "Continue the walkthrough below to Decision 2 (Cutting Latency Across Independent Regional Queries), pick how to dispatch Oregon, Nevada, and Arizona, and click Choose—or review your Decision 2 entry in the timeline if you already completed it."
       opener: "In the second decision, Oregon, Nevada, and Arizona have no dependencies between them. How does the coordinator run all three at once?"
       starters:
         - "When must subagents run one after another?"

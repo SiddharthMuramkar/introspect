@@ -39,9 +39,9 @@ nodes:
     role: agent
     detail: "Fresh-context verification subagent (no Task); checks explicit citation map, date windows, and conflicting numeric claims."
   - id: exec_brief
-    label: "Attributed Executive Brief"
+    label: "Policy Analyst (Attributed Brief)"
     role: user
-    detail: "Final deliverable returned to the Policy Analyst: preserves claim-level source URLs, effective dates, conflicting figures with attribution (never averaged), and open regulatory gaps."
+    detail: "Policy Analyst receiving the final attributed executive brief: preserves claim-level source URLs, effective dates, conflicting figures with attribution (never averaged), and open regulatory gaps."
 edges:
   - from: analyst
     to: research_coord

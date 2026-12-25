@@ -96,9 +96,9 @@ teaching_beats:
     learner:
       title: "Keep sibling findings when one worker fails"
       explain: |
-        Inside the coordinator's loop, `stop_reason: "tool_use"` launches ERCOT, CAISO, and PJM lookups in parallel. Real research APIs sometimes time out—for instance, PJM's docket server might fail while ERCOT and CAISO succeed.
+        Inside the coordinator's loop, `stop_reason: "tool_use"` launches ERCOT, CAISO, and PJM lookups in parallel. Real research APIs sometimes time out—for instance, PJM's docket server might fail while ERCOT, CAISO, and cost-benchmark lookups succeed.
 
-        Return a structured error with `is_error: true` naming what failed and what already worked. The coordinator keeps the finished ERCOT and CAISO findings, runs a focused retry for PJM, and marks any remaining gap clearly in the brief.
+        Have the failing worker return a structured `tool_result` with `is_error: true` naming its failed endpoint and whether it can be retried. The coordinator observes the sibling results, keeps completed ERCOT, CAISO, and benchmark findings, runs a focused retry for PJM's docket, and flags any remaining gap clearly in the brief.
 
         The common mistake is crashing the whole job on one timeout, discarding healthy findings—or guessing missing regional numbers.
       try_it: "Work through all three coordinator loop decisions below—parallel regional dispatch, PJM error recovery, and end_turn synthesis—clicking Choose on each step."
@@ -152,7 +152,7 @@ teaching_beats:
         In the final executive brief, keep **both** attributed figures with their sources and dates, explain which filing is newer, and distinguish settled facts from contested ones. Also list any open coverage gaps openly.
 
         The common mistake is silently averaging $80 and $110 into $95/kWh—or quietly dropping the older figure. Averaging invents a number no source actually supports and hides real disagreements from decision-makers.
-      try_it: "Select coverage_verifier and Attributed Executive Brief in the diagram below, then click Ask about this on Attributed Executive Brief to inspect conflict handling."
+      try_it: "Select coverage_verifier and Policy Analyst (Attributed Brief) in the diagram below, then click Ask about this on Policy Analyst (Attributed Brief) to inspect conflict handling."
       opener: "If a March bulletin says $80/kWh and an October filing says $110/kWh, why is reporting $95/kWh as a compromise a serious mistake?"
       starters:
         - "How should newer vs older sources be presented?"
