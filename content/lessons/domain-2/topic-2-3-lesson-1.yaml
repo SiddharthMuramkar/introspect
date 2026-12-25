@@ -82,7 +82,7 @@ teaching_beats:
     exam_traps:
       - "Embedding literal API keys inside `.mcp.json` `env`, `args`, or `headers`"
       - "Assuming `.mcp.json` is ignored by git automatically"
-    check_goal: "Learner replaces every hardcoded secret in ConfigInspector with `${ENV_VAR}` expansion and clears validateConfig."
+    check_goal: "Learner replaces every hardcoded secret in both `.mcp.json` and `~/.claude.json` with `${ENV_VAR}` expansion so both hardcoded-credential errors clear in validateConfig (remaining transport errors are fixed in Step 3)."
     asset_ids:
       - asset_d2_t3_l1_mcp_config_inspector
     learner:
@@ -94,7 +94,7 @@ teaching_beats:
         - `${VAR:-default}` uses `VAR` when set, or falls back to `default` for non-secret values like an overridable staging URL.
 
         The common mistake is assuming `.mcp.json` is ignored by git and pasting literal keys into `env`, `args`, `headers`, or `:-default` fallbacks, exposing secrets in version control.
-      try_it: "Click Check my work in the config inspector below, find the hardcoded credentials in both tabs, replace them with ${ENV_VAR} placeholders, and click Check my work again."
+      try_it: "Click Check my work in the config inspector below, find the hardcoded credentials in both tabs, replace them with ${ENV_VAR} placeholders, and click Check my work again so the hardcoded-credential errors clear (you will fix the remaining transport errors in Step 3)."
       opener: "Run Check my work on the left and check both file tabs. Which two lines leak hardcoded credentials?"
       starters:
         - "When should I use :-default?"
@@ -110,7 +110,7 @@ teaching_beats:
       Mixing both `command` and `url` or omitting transport fields fails validation.
     exam_traps:
       - "Declaring both `command` and `url` on the same server object or passing a single string instead of a string array to `args`"
-    check_goal: "Learner repairs malformed transport and `args` entries in `.mcp.json` until zero errors remain."
+    check_goal: "Learner repairs malformed transport and `args` entries in both `.mcp.json` and `~/.claude.json` (including removing the extra `url` from `personal-scratchpad`) until zero errors remain."
     asset_ids:
       - asset_d2_t3_l1_mcp_config_inspector
     learner:
