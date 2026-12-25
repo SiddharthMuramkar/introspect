@@ -1,6 +1,7 @@
 lesson_id: topic-4-4-lesson-1
 topic_id: topic-4-4
 title: "Topic 4.4 · Lesson 1: Multi-Instance Isolation & Multi-Pass Review Architectures"
+learner_title: "Don't let Claude mark its own homework"
 slug: topic-4-4-lesson-1-multi-instance-review
 display_order: 1
 is_lab: false
@@ -31,7 +32,13 @@ out_of_scope_guardrails: []
 
 widget_asset_ids:
   - asset_d4_t4_l1_multipass_walkthrough
+  - asset_d4_t4_l1_fresh_context_check
   - asset_d4_t4_l1_multipass_check
+
+quiz_asset_ids:
+  - asset_d4_t4_l1_quiz_1
+  - asset_d4_t4_l1_quiz_2
+  - asset_d4_t4_l1_quiz_3
 
 teaching_beats:
   - beat_id: beat_1_self_review_bias
@@ -45,7 +52,20 @@ teaching_beats:
     check_goal: "Learner explains why fresh-context isolation beats same-session self-critique."
     asset_ids:
       - asset_d4_t4_l1_multipass_walkthrough
-      - asset_d4_t4_l1_multipass_check
+    learner:
+      title: "Why self-review misses your own bugs"
+      explain: |
+        Ask a developer to proofread a checkout patch they just spent an hour writing, and they skim right past their own blind spots because every line still feels reasonable to them.
+
+        Claude has the same **self-review bias**. When you ask the same conversation that wrote a patch or report to "now double-check your code above for bugs," Claude still reads all its earlier explanations defending those choices and overlooks subtle edge-case errors.
+
+        The common mistake is trying to fix self-review inside the same session by writing "pretend you are a strict senior engineer." Role-play wording cannot erase the earlier conversation turns.
+      try_it: "Read Stage 1 below, pick the change that fixes Beacon Commerce's blind self-reviews, and click Choose."
+      opener: "Beacon Commerce's coding agent keeps missing bugs it introduced two turns earlier. Try Stage 1 on the left — why doesn't role-playing as a strict engineer fix it?"
+      starters:
+        - "Why does earlier chat history bias a review?"
+        - "Does self-review bias happen in writing too?"
+        - "What is the evaluator-optimizer pattern?"
 
   - beat_id: beat_2_fresh_context_reviewer
     title: "Independent Fresh-Context Reviewer Instances"
@@ -57,7 +77,21 @@ teaching_beats:
       - "Forwarding the authoring agent's full chain of explanations into the reviewer prompt"
     check_goal: "Learner specifies exactly what inputs belong in an independent reviewer prompt."
     asset_ids:
-      - asset_d4_t4_l1_multipass_walkthrough
+      - asset_d4_t4_l1_fresh_context_check
+    learner:
+      title: "Start the reviewer with a clean slate"
+      explain: |
+        The fix is an **independent reviewer**: a separate Claude call started with empty conversation history—just like the evaluator-optimizer workflow, where one call produces work and a separate call checks it against clear criteria.
+
+        Pass the fresh reviewer only what it needs to judge the change: the raw git diff for a billing update, your repository's `REVIEW.md` rules (read from the default or base branch so a PR can't weaken its own rules), and shared interface contracts.
+
+        The common mistake is pasting the author's full reasoning chat into the fresh reviewer "for helpful context." Forwarding the author's excuses brings the exact same bias right back.
+      try_it: "Read the quick check below and pick the package of inputs that keeps the independent reviewer unbiased."
+      opener: "Starting a separate Claude call is only half the fix—what you feed it matters just as much. Try the quick check on the left: which input should stay out?"
+      starters:
+        - "Which branch is REVIEW.md read from?"
+        - "How is REVIEW.md different from CLAUDE.md?"
+        - "What if the reviewer needs surrounding files?"
 
   - beat_id: beat_3_per_file_vs_cross_file_passes
     title: "Layering Per-File Passes with Cross-File Integration Passes"
@@ -69,8 +103,21 @@ teaching_beats:
       - "Running only isolated per-file passes and missing breaking signature or auth-boundary mismatches across files"
     check_goal: "Learner designs a two-pass architecture covering both local and cross-file defects."
     asset_ids:
-      - asset_d4_t4_l1_multipass_walkthrough
       - asset_d4_t4_l1_multipass_check
+    learner:
+      title: "Split big reviews into focused passes"
+      explain: |
+        Dumping a 35-file checkout refactor into one giant review call spreads Claude's focus too thin—called **attention dilution**. It catches surface bugs in the first few files and skips a broken permission check buried in file 29.
+
+        Split large reviews into two stages using parallel calls and prompt chaining. First, run parallel **per-file passes** so each call inspects one file deeply for local bugs. Second, run a dedicated **cross-file pass** over concise change summaries and shared contracts to verify callers and consumers match.
+
+        The common mistake is running isolated per-file passes alone. Local bugs get caught, yet a renamed field between an API and a billing worker slips straight through.
+      try_it: "Read the 28-file branch question below and pick the review setup that catches both local bugs and cross-file breaks."
+      opener: "Per-file passes fix attention dilution, yet teams still ship broken fields across services. Try the quick check on the left — what extra pass catches cross-module breaks?"
+      starters:
+        - "What goes into a cross-file pass?"
+        - "Why run per-file passes in parallel?"
+        - "When is one single pass still enough?"
 
   - beat_id: beat_4_finding_verification_synthesis
     title: "Evidence Verification & Deduplication Pass"
@@ -83,3 +130,17 @@ teaching_beats:
     check_goal: "Learner adds a synthesis/verification pass to maintain high review signal."
     asset_ids:
       - asset_d4_t4_l1_multipass_walkthrough
+    learner:
+      title: "Verify and merge findings before posting"
+      explain: |
+        Running dozens of parallel review passes creates a new problem: several passes flag the same checkout bug in different words, and a few post unproven guesses about code outside the diff.
+
+        Add a final **synthesis pass** before posting comments to the pull request. It merges duplicate findings, checks each claim against concrete `file:line` diff evidence, and applies your `REVIEW.md` severity rules and nit caps—mirroring Claude Code Review's separate finding, verifying, and summary steps.
+
+        The common mistake is posting raw unmerged findings from every pass straight onto the pull request. Duplicate and speculative comments cause alert fatigue, and engineers mute automated reviews altogether.
+      try_it: "Finish Stage 2 if needed, then pick the best final stage in Stage 3 below to merge duplicates and filter unproven alerts."
+      opener: "In Stage 3 on the left, 36 review passes produce 24 raw comments—over half duplicates or guesses. What should happen to those findings before posting them?"
+      starters:
+        - "How does a verifier check each claim?"
+        - "Can code help remove duplicate findings?"
+        - "How does REVIEW.md control final severity?"

@@ -1,0 +1,49 @@
+asset_id: asset_d5_t1_l2_quiz_3
+lesson_id: topic-5-1-lesson-2
+widget_kind: concept_check
+title: "Quiz 3: Using a Scratchpad After Long Exploration"
+check_id: chk_d5_t1_l2_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_exploration_scratchpads
+task_statement_ids:
+  - "5.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce saving verified file paths, confirmed findings, and next steps to an outside scratchpad
+  file before clearing or compacting a cluttered exploration session.
+prompt_markdown: >-
+  After an hour of tracing a payment bug across thirty files, your session is cluttered with old
+  search output and you are ready to write the fix. What is the cleanest way to continue?
+options:
+  - option_id: opt_e5tf5pwd
+    label: "Save the verified root cause, exact file paths, and fix plan to an outside scratchpad file, then reset the chat and build from it"
+  - option_id: opt_4p65ehe7
+    label: "Clear the chat right away without writing anything down so Claude can search from scratch"
+  - option_id: opt_qk8df43s
+    label: "Keep writing code inside the same crowded session until the window runs completely out of room"
+  - option_id: opt_6w54w9ar
+    label: "Overwrite your permanent database audit log with a short recap so saved history stays brief"
+server_only:
+  correct_option_ids:
+    - opt_e5tf5pwd
+  per_option_rationales:
+    opt_e5tf5pwd: "Writing verified paths, confirmed rules, and next steps to an outside scratchpad lets you start a clean window without losing your investigation."
+    opt_4p65ehe7: "Clearing the session before saving notes throws away an hour of verified file paths and root-cause findings."
+    opt_qk8df43s: "Continuing in a cluttered session increases confusion as dead-end search output crowds out the actual fix."
+    opt_6w54w9ar: "Compaction should never overwrite permanent saved logs, and altering audit storage does not clean up the working prompt."
+  explanation_summary: >
+    Write verified file paths, confirmed findings, and next steps into an outside scratchpad file
+    like NOTES.md before clearing or compacting noisy search history, then resume cleanly from it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard

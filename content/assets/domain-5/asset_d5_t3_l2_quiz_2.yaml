@@ -1,0 +1,50 @@
+asset_id: asset_d5_t3_l2_quiz_2
+lesson_id: topic-5-3-lesson-2
+widget_kind: concept_check
+title: "Quiz 2: Handling Superseded Policies With Dates"
+check_id: chk_d5_t3_l2_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_temporal_metadata
+task_statement_ids:
+  - "5.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Verify that preserving publication dates and supersession notes lets synthesis state the active
+  policy clearly while documenting what older rule it replaced, never averaging the two.
+prompt_markdown: >-
+  Two company travel memos enter the prompt: a 2023 memo allowing $200/night hotels and a 2026
+  memo marked "Supersedes 2023 travel policy" allowing $250/night. How should the summary report
+  the hotel cap?
+options:
+  - option_id: opt_naedxcph
+    label: "Average both policies and recommend a $225/night cap so neither memo is left out"
+  - option_id: opt_pddaawz6
+    label: "Strip the dates when splitting the memos into chunks so Claude compares only the dollar limits"
+  - option_id: opt_8y4ftsq9
+    label: "Report whichever limit appeared last in the prompt without mentioning any policy date"
+  - option_id: opt_k6au7v9v
+    label: "State the active $250/night limit citing the 2026 memo and note it replaced the 2023 $200/night rule"
+server_only:
+  correct_option_ids:
+    - opt_k6au7v9v
+  per_option_rationales:
+    opt_naedxcph: "Averaging an obsolete figure with an active policy invents a $225 limit that neither memo authorizes."
+    opt_pddaawz6: "Stripping publication dates hides which memo is current and lets outdated rules compete with active policy."
+    opt_8y4ftsq9: "Prompt order is arbitrary and unreliable; readers need dated proof showing why the newer rule governs."
+    opt_k6au7v9v: "Keeping temporal metadata intact lets the summary present the active 2026 $250 limit while transparently noting the 2023 rule it replaced."
+  explanation_summary: >
+    Keep publication dates, effective periods, and version notes attached to every passage so
+    synthesis cites the active superseding rule clearly while noting the older rule it replaced.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/citations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

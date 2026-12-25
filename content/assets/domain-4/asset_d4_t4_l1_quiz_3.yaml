@@ -1,0 +1,52 @@
+asset_id: asset_d4_t4_l1_quiz_3
+lesson_id: topic-4-4-lesson-1
+widget_kind: concept_check
+title: "Quiz 3: Merging and Verifying Multi-Pass Findings"
+check_id: chk_d4_t4_l1_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_finding_verification_synthesis
+task_statement_ids:
+  - "4.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce adding a final synthesis and verification pass that deduplicates overlapping
+  multi-pass findings, verifies concrete file:line diff evidence, and enforces REVIEW.md
+  severity rules and nit caps before posting PR comments.
+prompt_markdown: >-
+  After running 20 per-file passes and a cross-file pass, your pipeline collects 18 raw
+  findings—six are duplicates phrased differently and three speculate about code outside the
+  diff. What should happen before comments are posted to the pull request?
+options:
+  - option_id: opt_x2m8k6v4
+    label: "Post all 18 raw findings directly to the pull request so engineers can sort out duplicates themselves."
+  - option_id: opt_p7q4r9n3
+    label: "Keep only the first five findings returned by the passes and discard the other thirteen automatically."
+  - option_id: opt_c9h3t5w2
+    label: "Send the 18 raw findings back to the original coding session so it can choose which alerts look real."
+  - option_id: opt_j4b6z8d2
+    label: "Run a synthesis pass that merges duplicates, verifies `file:line` diff proof, and applies `REVIEW.md` rules and nit caps."
+server_only:
+  correct_option_ids:
+    - opt_j4b6z8d2
+  per_option_rationales:
+    opt_x2m8k6v4: "Posting unfiltered duplicate and speculative comments creates alert fatigue and causes engineers to mute automated reviews."
+    opt_p7q4r9n3: "Arbitrarily slicing the first five alerts risks throwing away real severe bugs while keeping duplicates or guesses."
+    opt_c9h3t5w2: "Asking the original coding session to filter critiques re-introduces self-review confirmation bias."
+    opt_j4b6z8d2: "A dedicated synthesis pass deduplicates alerts, removes unproven speculation, and enforces `REVIEW.md` severity rules and nit caps so every posted comment is actionable."
+  explanation_summary: >
+    Finish multi-pass review pipelines with a verification and synthesis pass that merges
+    duplicates, checks concrete `file:line` diff evidence, and enforces `REVIEW.md` severity and
+    nit-cap rules before posting comments.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/chain-prompts"
+      scope_constraint: standard

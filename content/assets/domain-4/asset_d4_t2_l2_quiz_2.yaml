@@ -1,0 +1,50 @@
+asset_id: asset_d4_t2_l2_quiz_2
+lesson_id: topic-4-2-lesson-2
+widget_kind: concept_check
+title: "Quiz 2: What to Include on a Repair Retry"
+check_id: chk_d4_t2_l2_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_diagnostic_error_feedback
+task_statement_ids:
+  - "4.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce sending the original source document, the prior JSON output, and the exact
+  failing field/rule error on a repair turn instead of a generic blind retry.
+prompt_markdown: >-
+  Your validator catches that a parsed restaurant receipt recorded `tax_usd` as `820` instead
+  of `8.20`, breaking `subtotal + tax === total`. What should your follow-up repair turn send
+  back to Claude?
+options:
+  - option_id: opt_p5x2n8m3
+    label: "Only the short message 'Your previous answer was invalid, try again.'"
+  - option_id: opt_v8r4q7k2
+    label: "Only the JSON Schema without the receipt text so Claude focuses on types."
+  - option_id: opt_c3w9t6b5
+    label: "The original receipt text, Claude's prior JSON output, and the exact error naming the `subtotal + tax != total` mismatch."
+  - option_id: opt_f7j2z4h9
+    label: "A prompt asking Claude to drop `tax_usd` so the remaining fields pass validation."
+server_only:
+  correct_option_ids:
+    - opt_c3w9t6b5
+  per_option_rationales:
+    opt_p5x2n8m3: "A vague retry gives Claude no clue which field failed, so it often repeats the same error or breaks other fields."
+    opt_v8r4q7k2: "Without the original receipt text, Claude cannot look up the true tax amount."
+    opt_c3w9t6b5: "Giving Claude the source text, its previous JSON, and the exact failing rule lets it pinpoint and fix the misread decimal cleanly."
+    opt_f7j2z4h9: "Dropping `tax_usd` discards real billing data instead of correcting the misread digit."
+  explanation_summary: >
+    Effective repair turns send three things: the original source document, the previous JSON
+    candidate, and the exact error naming the failing field and rule.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/chain-prompts"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard

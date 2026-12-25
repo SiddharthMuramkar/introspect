@@ -1,6 +1,7 @@
 lesson_id: topic-4-3-lesson-1
 topic_id: topic-4-3
 title: "Topic 4.3 · Lesson 1: Message Batches API, 24h SLA Tradeoffs & Selective Recovery"
+learner_title: "When a 24-hour batch is the right choice"
 slug: topic-4-3-lesson-1-message-batches-sla
 display_order: 1
 is_lab: false
@@ -31,8 +32,14 @@ out_of_scope_guardrails:
       resubmission mechanics rather than detailed pricing arithmetic or cloud quota formulas.
 
 widget_asset_ids:
+  - asset_d4_t3_l1_sla_check
   - asset_d4_t3_l1_batches_diagram
   - asset_d4_t3_l1_batches_check
+
+quiz_asset_ids:
+  - asset_d4_t3_l1_quiz_1
+  - asset_d4_t3_l1_quiz_2
+  - asset_d4_t3_l1_quiz_3
 
 teaching_beats:
   - beat_id: beat_1_sla_workload_matching
@@ -45,8 +52,21 @@ teaching_beats:
       - "Routing a pre-merge blocking CI gate or interactive support chat through Message Batches solely for lower cost"
     check_goal: "Learner classifies candidate enterprise workloads by SLA compatibility."
     asset_ids:
-      - asset_d4_t3_l1_batches_diagram
-      - asset_d4_t3_l1_batches_check
+      - asset_d4_t3_l1_sla_check
+    learner:
+      title: "Match the API to your deadline"
+      explain: |
+        When you need to process thousands of independent prompts overnight—such as tagging 20,000 product listings or summarizing last week's support tickets—nobody is sitting around waiting for a two-second reply.
+
+        The **Message Batches API** accepts up to 100,000 requests (or 256 MB) in one job at half the standard price. Most batches finish within an hour, though processing can take up to 24 hours with no guaranteed finish time—and a batch request cannot pause mid-run to call your local tools.
+
+        The common mistake is routing a blocking pre-merge pull-request check or live chat through Message Batches just to save money. Whenever someone is waiting, use the standard synchronous Messages API.
+      try_it: "Read the quick check below and pick which workload belongs on the Message Batches API."
+      opener: "Half the price makes Message Batches tempting for everything. Try the quick check on the left — which job can safely wait up to 24 hours?"
+      starters:
+        - "How fast do batches usually finish?"
+        - "Why can't blocking PR checks use batches?"
+        - "Can I use structured outputs in a batch?"
 
   - beat_id: beat_2_custom_id_correlation
     title: "Deterministic Record Correlation via custom_id"
@@ -59,6 +79,20 @@ teaching_beats:
     check_goal: "Learner explains why custom_id mapping is mandatory for batch ingestion."
     asset_ids:
       - asset_d4_t3_l1_batches_diagram
+    learner:
+      title: "Tag every row with a custom_id"
+      explain: |
+        Once a batch finishes, the API returns a **JSONL** file—one JSON result object per line—but those lines can arrive in any order. Request 500 can show up on line 1, and request 1 can arrive last.
+
+        To reconnect every reply to its source row, attach a unique **`custom_id`** to each request (1 to 64 letters, numbers, hyphens, or underscores), such as `doc_004821` or `order_004821`. Match outputs by `custom_id`—and download results within 29 days of batch creation.
+
+        The common mistake is matching output line 1 to input row 1 by position. Because batch lines are unordered, positional matching silently scrambles your records.
+      try_it: "Click Batch Request Builder and JSONL Result Partitioner in the diagram below to see how custom_id matches unordered lines back to each record."
+      opener: "Click JSONL Result Partitioner on the left. What goes wrong if your script matches output line 1 with input row 1 by row number?"
+      starters:
+        - "What characters are allowed in custom_id?"
+        - "How long are batch results available?"
+        - "What happens if two requests reuse a custom_id?"
 
   - beat_id: beat_3_partial_failure_resubmission
     title: "Partitioning Results & Resubmitting Only Failed Rows"
@@ -70,8 +104,21 @@ teaching_beats:
       - "Re-running an entire 20,000-document batch when 1.5% of rows errored or expired"
     check_goal: "Learner traces selective failed-row recovery in the batch pipeline diagram."
     asset_ids:
-      - asset_d4_t3_l1_batches_diagram
       - asset_d4_t3_l1_batches_check
+    learner:
+      title: "Keep what worked, retry only failures"
+      explain: |
+        One bad request in a batch never stops the others from finishing. When the batch ends, each line carries a `result.type` of `succeeded`, `errored`, `canceled`, or `expired` (missed the 24-hour window).
+
+        Save every `succeeded` row right away using its `custom_id`—and check `stop_reason` when using structured outputs. Then inspect the failures: fix invalid requests (such as splitting an oversized contract), retry server errors or expired items, and submit a small follow-up batch containing only those failed `custom_id`s.
+
+        The common mistake is discarding 11,840 good results and re-running all 12,000 documents. That wastes hours and pays twice for work that already succeeded.
+      try_it: "Read the overnight compliance sweep check below and pick the recovery plan for the 160 failed rows."
+      opener: "In the quick check on the left, 11,840 documents already succeeded. Why should you partition by result type instead of restarting all 12,000 rows?"
+      starters:
+        - "Am I charged for errored or expired rows?"
+        - "What causes a batch request to expire?"
+        - "How do I handle invalid_request_error rows?"
 
   - beat_id: beat_4_pilot_before_scale
     title: "Validating Prompts & Schemas Before Large Batch Submission"
@@ -84,3 +131,17 @@ teaching_beats:
     check_goal: "Learner places synchronous pilot validation ahead of bulk batch creation."
     asset_ids:
       - asset_d4_t3_l1_batches_diagram
+    learner:
+      title: "Test on a small sample before scaling"
+      explain: |
+        Before sending 40,000 customer reviews into a 24-hour batch, run a **pilot sample**—a small set of realistic rows sent through the standard synchronous Messages API first.
+
+        A quick synchronous dry run catches broken request shapes, tight `max_tokens` output limits (required on every batched request), unclear rubric rules, and JSON Schema edge cases in minutes instead of hours. Fix every flaw on those fifty sample rows, check the parsed outputs, and then launch the full batch.
+
+        The common mistake is launching all 40,000 rows untested to save setup time. One schema typo or vague rule leaves you waiting hours and paying for 40,000 unusable answers.
+      try_it: "Click Sync Pilot Sample at the start of the diagram below and trace what gets verified before Batch Request Builder runs."
+      opener: "Look at the very first box in the diagram on the left: Sync Pilot Sample. What bugs can fifty synchronous test calls catch before you submit a huge batch?"
+      starters:
+        - "How big should a pilot sample be?"
+        - "What should I verify in the pilot output?"
+        - "When should I split one giant batch into smaller ones?"

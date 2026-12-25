@@ -1,0 +1,50 @@
+asset_id: asset_d4_t2_l1_quiz_1
+lesson_id: topic-4-2-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Handling Unexpected Categories"
+check_id: chk_d4_t2_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_nullable_and_unknown_fields
+task_statement_ids:
+  - "4.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce the enum + "other" + nullable detail field escape hatch so fixed choice lists
+  do not force Claude to misclassify novel categories.
+prompt_markdown: >-
+  Your order-extraction schema restricts `shipping_tier` to an enum of `["standard", "express"]`.
+  When an order uses a special cold-chain courier, Claude forces it into `"express"`. What is
+  the cleanest schema update?
+options:
+  - option_id: opt_n4k8v2r7
+    label: "Remove the enum completely so Claude writes a free-form shipping description every time."
+  - option_id: opt_w9m3p6q2
+    label: "Add `\"other\"` to the `shipping_tier` enum and pair it with a nullable `shipping_tier_detail` field (`[\"string\", \"null\"]`)."
+  - option_id: opt_x5t2h8c4
+    label: "Tell Claude in prose to invent a new enum value whenever a cold-chain courier appears."
+  - option_id: opt_j7b4z3f9
+    label: "Drop JSON Schema enforcement and parse the courier name from plain text with regex."
+server_only:
+  correct_option_ids:
+    - opt_w9m3p6q2
+  per_option_rationales:
+    opt_n4k8v2r7: "Removing the enum breaks consistent routing for standard and express orders."
+    opt_w9m3p6q2: "Adding `\"other\"` plus a nullable detail field preserves clean categories for known tiers while capturing unusual couriers honestly without misrouting."
+    opt_x5t2h8c4: "A strict enum rejects values outside the allowed list, so Claude cannot invent new enum values."
+    opt_j7b4z3f9: "Abandoning the schema gives up reliable JSON structure instead of adding an explicit escape hatch."
+  explanation_summary: >
+    Pair closed enums with an `"other"` option and a nullable detail field so unexpected values
+    are captured cleanly without forcing wrong choices or breaking structured routing.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard
