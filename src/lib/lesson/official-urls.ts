@@ -78,6 +78,21 @@ function isExactExamGuidePdfUrl(parsed: URL): boolean {
   );
 }
 
+function safeDecodeUriComponent(input: string): string {
+  let current = input;
+  // Decode up to 2 passes to neutralize single/double percent-encoded §17 bypasses safely
+  for (let i = 0; i < 2; i += 1) {
+    try {
+      const decoded = decodeURIComponent(current);
+      if (decoded === current) break;
+      current = decoded;
+    } catch {
+      break;
+    }
+  }
+  return current;
+}
+
 /**
  * Checks whether a URL path or docSlug targets an excluded §17 documentation subtree
  * or app-authored Lesson/Assessment content path.
@@ -98,15 +113,21 @@ export function detectOutOfScopeSubtree(
     pathToInspect = rawUrl;
   }
 
+  const decodedPath = safeDecodeUriComponent(pathToInspect);
+  const decodedSlug = docSlug ? safeDecodeUriComponent(docSlug) : undefined;
+
   for (const rule of OUT_OF_SCOPE_SUBTREE_RULES) {
-    if (rule.pattern.test(pathToInspect)) {
+    if (rule.pattern.test(pathToInspect) || rule.pattern.test(decodedPath)) {
       return {
         excluded: true,
         ruleId: rule.ruleId,
         reason: `URL "${rawUrl}" matches excluded subtree rule "${rule.ruleId}": ${rule.description}`,
       };
     }
-    if (docSlug && rule.pattern.test(docSlug)) {
+    if (
+      (docSlug && rule.pattern.test(docSlug)) ||
+      (decodedSlug && rule.pattern.test(decodedSlug))
+    ) {
       return {
         excluded: true,
         ruleId: rule.ruleId,
@@ -128,6 +149,7 @@ export function isAllowedOfficialHostUrl(rawUrl: string | null | undefined): boo
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:') return false;
     if (parsed.username || parsed.password) return false;
+    if (parsed.port) return false;
 
     const host = parsed.hostname.toLowerCase();
     const pathname = parsed.pathname;

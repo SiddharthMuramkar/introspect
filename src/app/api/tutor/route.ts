@@ -315,6 +315,30 @@ export async function POST(request: Request) {
           payloadTooLarge = true;
           rawBody = undefined;
         }
+      } else if (request.body) {
+        const bodyReader = request.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let totalBytes = 0;
+        try {
+          while (true) {
+            const { done, value } = await bodyReader.read();
+            if (done) break;
+            if (!value || value.byteLength === 0) continue;
+            totalBytes += value.byteLength;
+            if (totalBytes > MAX_TUTOR_REQUEST_BODY_BYTES) {
+              payloadTooLarge = true;
+              await bodyReader.cancel('Request body exceeds 64 KB cap').catch(() => {});
+              break;
+            }
+            chunks.push(value);
+          }
+        } finally {
+          bodyReader.releaseLock();
+        }
+        if (!payloadTooLarge) {
+          const rawText = Buffer.concat(chunks, totalBytes).toString('utf8');
+          rawBody = JSON.parse(rawText);
+        }
       } else {
         const rawText = await request.text();
         if (Buffer.byteLength(rawText, 'utf8') > MAX_TUTOR_REQUEST_BODY_BYTES) {
@@ -1148,7 +1172,6 @@ export async function POST(request: Request) {
           (turnCtx.providerFailure || turnCtx.deadlineExceeded) &&
           !turnCtx.hasPublicOutput
         ) {
-          await reader.cancel().catch(() => {});
           const isTimeout = turnCtx.deadlineExceeded;
           const failureClass = isTimeout
             ? 'upstream_timeout'
@@ -1167,6 +1190,7 @@ export async function POST(request: Request) {
             userMessageText: null,
             assistantMessageText: null,
           }).catch(() => {});
+          await reader.cancel().catch(() => {});
 
           await settleAndLogOnce({
             providerStatus: isTimeout ? 'timeout' : 'unavailable',
@@ -1199,6 +1223,20 @@ export async function POST(request: Request) {
         const failureClass = isTimeout
           ? 'upstream_timeout'
           : turnCtx.providerFailure!.errorClass;
+        await finalizeTutorTurnFenced({
+          turnId: turn.id,
+          sessionId: prodSession.id,
+          learnerId: learner.learnerId,
+          logicalTurnId: turn.logicalTurnId,
+          expectedGeneration: turn.generation,
+          status: 'failed',
+          finishReason: isTimeout ? 'deadline_exceeded' : failureClass,
+          inputTokens: null,
+          completionTokens: null,
+          cachedTokens: null,
+          userMessageText: null,
+          assistantMessageText: null,
+        }).catch(() => {});
         await settleAndLogOnce({
           providerStatus: isTimeout ? 'timeout' : 'unavailable',
           httpStatus: isTimeout ? 504 : (turnCtx.providerFailure?.httpStatus ?? 503),
@@ -1218,16 +1256,30 @@ export async function POST(request: Request) {
         );
       }
 
-      // If client aborted before response construction, settle synchronously and return 204
+      // If client aborted before response construction, finalize + settle synchronously and return 204
       // so abandoned/unread streams NEVER strand `'reserved'` rows or cause 409 lockouts!
       if (request.signal.aborted) {
-        if (!streamDone) {
-          await reader.cancel('Client aborted request').catch(() => {});
-        }
         if (!turnAbort.signal.aborted) {
           turnAbort.abort();
         }
         unregisterActiveTurnAbort(turn.id);
+        await finalizeTutorTurnFenced({
+          turnId: turn.id,
+          sessionId: prodSession.id,
+          learnerId: learner.learnerId,
+          logicalTurnId: turn.logicalTurnId,
+          expectedGeneration: turn.generation,
+          status: 'stopped',
+          finishReason: 'stopped',
+          inputTokens: null,
+          completionTokens: null,
+          cachedTokens: null,
+          userMessageText: null,
+          assistantMessageText: null,
+        }).catch(() => {});
+        if (!streamDone) {
+          await reader.cancel('Client aborted request').catch(() => {});
+        }
         await settleAndLogOnce({
           providerStatus: 'stopped',
           httpStatus: turnCtx.lastHttpStatus,
@@ -1363,9 +1415,6 @@ export async function POST(request: Request) {
       });
     } catch (err) {
       detachAbortListener();
-      if (reader) {
-        await reader.cancel('Tutor route error').catch(() => {});
-      }
       if (!turnAbort.signal.aborted) {
         turnAbort.abort();
       }
@@ -1374,6 +1423,10 @@ export async function POST(request: Request) {
         '[api/tutor] production turn setup error:',
         normalizeRedactedErrorClass(err)
       );
+      const isTimeout = turnCtx.deadlineExceeded;
+      const failureClass = isTimeout
+        ? 'deadline_exceeded'
+        : (turnCtx.providerFailure?.errorClass ?? 'setup_error');
       await finalizeTutorTurnFenced({
         turnId: turn.id,
         sessionId: prodSession.id,
@@ -1381,13 +1434,16 @@ export async function POST(request: Request) {
         logicalTurnId: turn.logicalTurnId,
         expectedGeneration: turn.generation,
         status: 'failed',
-        finishReason: 'setup_error',
+        finishReason: failureClass,
         inputTokens: null,
         completionTokens: null,
         cachedTokens: null,
         userMessageText: null,
         assistantMessageText: null,
       }).catch(() => {});
+      if (reader) {
+        await reader.cancel('Tutor route error').catch(() => {});
+      }
 
       await settleAndLogOnce({
         providerStatus: turnCtx.deadlineExceeded ? 'timeout' : 'error',

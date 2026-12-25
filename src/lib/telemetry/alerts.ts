@@ -129,7 +129,7 @@ async function notifySinks(alert: OperationalAlertRecord): Promise<void> {
   const webhookUrl = process.env.OPERATIONAL_ALERT_WEBHOOK_URL?.trim();
   if (webhookUrl) {
     try {
-      await fetch(webhookUrl, {
+      const res = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -138,6 +138,16 @@ async function notifySinks(alert: OperationalAlertRecord): Promise<void> {
         }),
         signal: AbortSignal.timeout(3_000),
       });
+      try {
+        if (!res.ok) {
+          console.error(
+            '[telemetry/alerts] alert webhook returned non-OK status:',
+            res.status
+          );
+        }
+      } finally {
+        await res.body?.cancel().catch(() => {});
+      }
     } catch (err) {
       console.error(
         '[telemetry/alerts] alert webhook delivery failed:',

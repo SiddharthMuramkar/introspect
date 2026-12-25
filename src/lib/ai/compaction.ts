@@ -50,11 +50,21 @@ function escapeClosingTag(text: string, tagName: string): string {
   return text.replace(re, `&lt;/${tagName}&gt;`);
 }
 
-function sanitizeUntrustedLearnerTextForPrompt(text: string): string {
+const RESERVED_USER_MESSAGE_ID_PREFIXES = [
+  'step_opener_',
+  'compaction_summary_',
+  'debrief_compaction_',
+] as const;
+
+export function sanitizeUntrustedLearnerTextForPrompt(text: string): string {
   return escapeClosingTag(text, 'learner_message').replace(
     SPOOFED_SERVER_MARKER_RE,
     (match) => `(${match.slice(1, -1)})`
   );
+}
+
+export function wrapUntrustedLearnerTextForPrompt(text: string): string {
+  return `<learner_message>\n${sanitizeUntrustedLearnerTextForPrompt(text)}\n</learner_message>`;
 }
 
 function sanitizeSurfaceIdForPrompt(surfaceId: string): string {
@@ -223,7 +233,8 @@ export function sanitizeMessageForPersistence(
   if (cleanParts.length === 0) return null;
   const rawId = typeof msg.id === 'string' ? msg.id.trim() : '';
   const safeId =
-    msg.role === 'user' && (!rawId || rawId.startsWith('step_opener_'))
+    msg.role === 'user' &&
+    (!rawId || RESERVED_USER_MESSAGE_ID_PREFIXES.some((prefix) => rawId.startsWith(prefix)))
       ? `usr_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`
       : rawId || `msg_${Date.now().toString(36)}`;
   return {
@@ -438,22 +449,24 @@ function buildDynamicContextTail(params: {
   return lines.join('\n');
 }
 
-function attachTailToLatestUserMessage(messages: UIMessage[], tail: string): UIMessage[] {
+function attachTailToLatestUserMessage(
+  messages: UIMessage[],
+  tail: string,
+  syntheticSummaryMessages?: ReadonlySet<UIMessage>
+): UIMessage[] {
   const cloned = messages.map((m) => ({
     ...m,
     parts: Array.isArray(m.parts)
       ? m.parts.map((p) => {
           if (
             m.role === 'user' &&
-            !m.id.startsWith('compaction_summary_') &&
-            !m.id.startsWith('debrief_compaction_') &&
+            !syntheticSummaryMessages?.has(m) &&
             p &&
             typeof p === 'object' &&
             (p as { type?: unknown }).type === 'text' &&
             typeof (p as { text?: unknown }).text === 'string'
           ) {
-            const safeText = sanitizeUntrustedLearnerTextForPrompt((p as { text: string }).text);
-            return { ...p, text: `<learner_message>\n${safeText}\n</learner_message>` };
+            return { ...p, text: wrapUntrustedLearnerTextForPrompt((p as { text: string }).text) };
           }
           return { ...p };
         })
@@ -648,6 +661,7 @@ export function buildCompactedPromptContext(params: {
 
   const candidateKeepCounts = [2, 1, 0];
   let chosenSummary: CompactionSummary | null = null;
+  let chosenSummaryMsg: UIMessage | null = null;
   let chosenMessages: UIMessage[] = [];
   let chosenTokens = fullProjected;
 
@@ -681,6 +695,7 @@ export function buildCompactedPromptContext(params: {
       tailTokens;
 
     chosenSummary = summary;
+    chosenSummaryMsg = summaryMsg;
     chosenMessages = candidateList;
     chosenTokens = candidateTokens;
 
@@ -701,19 +716,21 @@ export function buildCompactedPromptContext(params: {
         32
     );
     const last = chosenMessages[chosenMessages.length - 1];
-    chosenMessages[chosenMessages.length - 1] = trimMessageTextToTokenBudget(
-      last,
-      availableForLast
-    );
+    const trimmedLast = trimMessageTextToTokenBudget(last, availableForLast);
+    if (last === chosenSummaryMsg) {
+      chosenSummaryMsg = trimmedLast;
+    }
+    chosenMessages[chosenMessages.length - 1] = trimmedLast;
     chosenTokens =
       systemTokens +
       chosenMessages.reduce((sum, m) => sum + estimateMessageTokens(m), 0) +
       tailTokens;
   }
 
+  const syntheticSummaries = chosenSummaryMsg ? new Set<UIMessage>([chosenSummaryMsg]) : undefined;
   return {
     immutableSystemPrompt: params.immutableSystemPrompt,
-    promptMessages: attachTailToLatestUserMessage(chosenMessages, dynamicTail),
+    promptMessages: attachTailToLatestUserMessage(chosenMessages, dynamicTail, syntheticSummaries),
     compacted: true,
     updatedSummary: chosenSummary,
     projectedInputTokens: chosenTokens,
@@ -1133,6 +1150,7 @@ export function buildDebriefCompactedPromptContext(params: {
 
   const candidateKeepCounts = [2, 1, 0];
   let chosenSummary: CompactionSummary | null = null;
+  let chosenSummaryMsg: UIMessage | null = null;
   let chosenMessages: UIMessage[] = [];
   let chosenTokens = fullProjected;
 
@@ -1165,6 +1183,7 @@ export function buildDebriefCompactedPromptContext(params: {
       tailTokens;
 
     chosenSummary = summary;
+    chosenSummaryMsg = summaryMsg;
     chosenMessages = candidateList;
     chosenTokens = candidateTokens;
 
@@ -1185,19 +1204,21 @@ export function buildDebriefCompactedPromptContext(params: {
         32
     );
     const last = chosenMessages[chosenMessages.length - 1];
-    chosenMessages[chosenMessages.length - 1] = trimMessageTextToTokenBudget(
-      last,
-      availableForLast
-    );
+    const trimmedLast = trimMessageTextToTokenBudget(last, availableForLast);
+    if (last === chosenSummaryMsg) {
+      chosenSummaryMsg = trimmedLast;
+    }
+    chosenMessages[chosenMessages.length - 1] = trimmedLast;
     chosenTokens =
       systemTokens +
       chosenMessages.reduce((sum, m) => sum + estimateMessageTokens(m), 0) +
       tailTokens;
   }
 
+  const syntheticSummaries = chosenSummaryMsg ? new Set<UIMessage>([chosenSummaryMsg]) : undefined;
   return {
     immutableSystemPrompt: params.immutableSystemPrompt,
-    promptMessages: attachTailToLatestUserMessage(chosenMessages, dynamicTail),
+    promptMessages: attachTailToLatestUserMessage(chosenMessages, dynamicTail, syntheticSummaries),
     compacted: true,
     updatedSummary: chosenSummary,
     projectedInputTokens: chosenTokens,

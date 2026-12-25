@@ -79,6 +79,9 @@ const SECRET_STRING_FIELD_RE =
 const INCOMPLETE_SECRET_FIELD_TAIL_RE =
   /["']?(?:answer[_-]?key|correct[_-]?option[_-]?ids?|per[_-]?option[_-]?rationales(?:_json)?|rationales?|explanation[_-]?summary|(?:distractor[_-]?)?flaw[_-]?types?|server[_-]?secrets(?:_json)?|server[_-]?only|item[_-]?keys|grading[_-]?source[_-]?refs(?:_json)?)["']?(?:\s*[:=]\s*(?:"(?:[^"\\]|\\.)*\\?|'(?:[^'\\]|\\.)*\\?|\[[^\]]*|\{[^}]*|[^\s,;}\]"']*)?|\s*)$/i;
 
+const UNCLOSED_SECRET_FIELD_ASSIGNMENT_TAIL_RE =
+  /["']?(?:answer[_-]?key|correct[_-]?option[_-]?ids?|per[_-]?option[_-]?rationales(?:_json)?|rationales?|explanation[_-]?summary|(?:distractor[_-]?)?flaw[_-]?types?|server[_-]?secrets(?:_json)?|server[_-]?only|item[_-]?keys|grading[_-]?source[_-]?refs(?:_json)?)["']?\s*[:=]\s*(?:"(?:[^"\\]|\\.)*\\?|'(?:[^'\\]|\\.)*\\?|\[[^\]]*|\{[^}]*|[^\s,;}\]"']*)$/i;
+
 const SECRET_FIELD_KEY_NAMES: readonly string[] = [
   'answerkey',
   'answer_key',
@@ -448,6 +451,57 @@ export function registerTurnSecrets(
   }
 }
 
+function isIndexInsideCompleteLiteralMatch(
+  buffer: string,
+  idx: number,
+  sortedKnown: readonly string[],
+  maxEnd: number
+): boolean {
+  for (const literal of sortedKnown) {
+    const searchFrom = Math.max(0, idx - literal.length + 1);
+    const hit = buffer.indexOf(literal, searchFrom);
+    if (hit !== -1 && hit < idx && idx < hit + literal.length && hit + literal.length <= maxEnd) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Finds the earliest index `idx < maxEnd` where `buffer.slice(idx)` is a strict prefix of
+ * a literal in `sortedKnown`, WITHOUT cutting strictly inside any complete match
+ * `[mStart, mEnd)` (where `mStart < idx < mEnd <= maxEnd`) of any literal in `sortedKnown`.
+ * If a complete match `L_short` starts at `idx` (`mStart === idx`) AND `buffer.slice(idx)`
+ * is a strict prefix of a longer literal `L_long`, `idx` is NOT strictly inside `L_short`,
+ * so we hold from `idx` (keeping the entire `L_short` buffered with 0 leaked chars).
+ */
+function findUnblockedStrictLiteralPrefixStart(
+  buffer: string,
+  sortedKnown: readonly string[],
+  maxEnd: number
+): number {
+  let earliest = maxEnd;
+  for (const literal of sortedKnown) {
+    const maxLen = Math.min(buffer.length, literal.length - 1);
+    if (maxLen <= 0) continue;
+    const minSearchStart = buffer.length - maxLen;
+    const firstChar = literal[0];
+    let idx = buffer.indexOf(firstChar, minSearchStart);
+    while (idx !== -1 && idx < earliest) {
+      const tail = buffer.slice(idx);
+      if (
+        literal.startsWith(tail) &&
+        !isIndexInsideCompleteLiteralMatch(buffer, idx, sortedKnown, maxEnd)
+      ) {
+        earliest = idx;
+        break;
+      }
+      idx = buffer.indexOf(firstChar, idx + 1);
+    }
+  }
+  return earliest;
+}
+
 function findStrictLiteralPrefixStart(buffer: string, sortedKnown: readonly string[]): number {
   let earliest = buffer.length;
   for (const literal of sortedKnown) {
@@ -521,11 +575,16 @@ export function createStreamingSecretFilter(state: SseRedactionState): {
       pending += delta;
       const sortedKnown = prepareKnownSecretLiterals(state.knownSecretLiterals, 10);
 
-      // Step 1: Protect any active incomplete secret-field tail or strict prefix of a longer
-      // known literal before running scrubSecretText on the completed prefix.
+      // Step 1: Scrub complete matches up to `incompleteFieldStart`, NEVER letting a
+      // trailing literal prefix cut strictly across a complete match of any literal in
+      // `sortedKnown`. Only hold back a complete match `L_short` starting at `idx` when
+      // `pending.slice(idx)` is itself a strict prefix of a longer literal `L_long`.
       const incompleteFieldStart = findIncompleteSecretFieldTailStart(pending);
-      const literalPrefixStart = findStrictLiteralPrefixStart(pending, sortedKnown);
-      const scrubBoundary = Math.min(incompleteFieldStart, literalPrefixStart);
+      const scrubBoundary = findUnblockedStrictLiteralPrefixStart(
+        pending,
+        sortedKnown,
+        incompleteFieldStart
+      );
 
       if (scrubBoundary > 0) {
         const scrubbedHead = scrubSecretText(pending.slice(0, scrubBoundary), sortedKnown);
@@ -533,7 +592,7 @@ export function createStreamingSecretFilter(state: SseRedactionState): {
       }
 
       // Step 2: Re-evaluate holdback (including partial field-key prefixes) on scrubbed pending
-      let holdStart = Math.min(
+      const holdStart = Math.min(
         findIncompleteSecretFieldTailStart(pending),
         findStrictLiteralPrefixStart(pending, sortedKnown),
         findSecretFieldKeyPrefixStart(pending)
@@ -545,8 +604,27 @@ export function createStreamingSecretFilter(state: SseRedactionState): {
         sortedKnown.length > 0 ? sortedKnown[0].length + 64 : 1024
       );
       if (pending.length - holdStart > maxHoldback) {
+        const unclosedMatch = UNCLOSED_SECRET_FIELD_ASSIGNMENT_TAIL_RE.exec(pending);
+        if (unclosedMatch && pending.length - unclosedMatch.index > maxHoldback) {
+          const prefixEmit = scrubSecretText(pending.slice(0, unclosedMatch.index), sortedKnown);
+          const tail = pending.slice(unclosedMatch.index);
+          const delimMatch = /^["']?[a-z_-]+["']?\s*[:=]\s*(["'\[{])/i.exec(tail);
+          if (delimMatch) {
+            const delim = delimMatch[1];
+            const trailingBackslashes = tail.match(/\\+$/)?.[0].length ?? 0;
+            const trailingEscape =
+              (delim === '"' || delim === "'") && trailingBackslashes % 2 === 1 ? '\\' : '';
+            pending = `rationale: ${delim}${trailingEscape}`;
+          } else {
+            pending = 'rationale: x';
+          }
+          return prefixEmit;
+        }
         const overflowCut = pending.length - maxHoldback;
-        const scrubbedOverflow = scrubSecretText(pending.slice(0, overflowCut), sortedKnown);
+        const overflowHead = pending
+          .slice(0, overflowCut)
+          .replace(UNCLOSED_SECRET_FIELD_ASSIGNMENT_TAIL_RE, '[redacted]');
+        const scrubbedOverflow = scrubSecretText(overflowHead, sortedKnown);
         pending = pending.slice(overflowCut);
         return scrubbedOverflow;
       }
@@ -558,7 +636,12 @@ export function createStreamingSecretFilter(state: SseRedactionState): {
     },
     finish(): string {
       if (!pending) return '';
-      const tail = scrubSecretText(pending, state.knownSecretLiterals);
+      const sortedKnown = prepareKnownSecretLiterals(state.knownSecretLiterals, 10);
+      const tailWithoutUnclosedField = pending.replace(
+        UNCLOSED_SECRET_FIELD_ASSIGNMENT_TAIL_RE,
+        '[redacted]'
+      );
+      const tail = scrubSecretText(tailWithoutUnclosedField, sortedKnown);
       pending = '';
       return tail;
     },

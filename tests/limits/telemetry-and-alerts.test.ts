@@ -827,4 +827,60 @@ describe('Ticket #37 — 30-Day Redacted Operational Telemetry, Automated Alerti
       else process.env.OPERATIONAL_ALERT_WEBHOOK_URL = prevWebhook;
     }
   });
+
+  it('logs non-OK alert webhook HTTP statuses and always cancels/drains the webhook response body', async () => {
+    const pool = await getDbPool();
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const origFetch = globalThis.fetch;
+    const prevWebhook = process.env.OPERATIONAL_ALERT_WEBHOOK_URL;
+    process.env.OPERATIONAL_ALERT_WEBHOOK_URL = 'https://alerts.example.test/hook-status';
+
+    const cancelledStatuses: number[] = [];
+    let nextStatus = 502;
+    globalThis.fetch = vi.fn(async () => {
+      const status = nextStatus;
+      const body = new ReadableStream<Uint8Array>({
+        start(ctrl) {
+          ctrl.enqueue(new TextEncoder().encode('upstream failure body'));
+        },
+        cancel() {
+          cancelledStatuses.push(status);
+        },
+      });
+      return new Response(body, { status });
+    }) as typeof fetch;
+
+    try {
+      await emitOperationalAlert({
+        alertKind: 'spend_70',
+        severity: 'warning',
+        scope: 'daily:2026-12-26',
+        metadata: { utilizationPercent: 71 },
+        pool,
+      });
+      expect(cancelledStatuses).toContain(502);
+      expect(
+        errSpy.mock.calls.some((args) =>
+          args.map(String).join(' ').includes('502')
+        )
+      ).toBe(true);
+
+      nextStatus = 200;
+      await emitOperationalAlert({
+        alertKind: 'spend_70',
+        severity: 'warning',
+        scope: 'daily:2026-12-27',
+        metadata: { utilizationPercent: 72 },
+        pool,
+      });
+      expect(cancelledStatuses).toEqual([502, 200]);
+    } finally {
+      errSpy.mockRestore();
+      warnSpy.mockRestore();
+      globalThis.fetch = origFetch;
+      if (prevWebhook === undefined) delete process.env.OPERATIONAL_ALERT_WEBHOOK_URL;
+      else process.env.OPERATIONAL_ALERT_WEBHOOK_URL = prevWebhook;
+    }
+  });
 });

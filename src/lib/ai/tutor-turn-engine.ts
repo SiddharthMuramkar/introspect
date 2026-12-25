@@ -111,6 +111,7 @@ import {
   estimateModelInputTokens,
   extractPlainTextFromMessage,
   sanitizeMessageForPersistence,
+  wrapUntrustedLearnerTextForPrompt,
   type CompactedPromptResult,
 } from './compaction';
 import {
@@ -484,6 +485,22 @@ export interface RunProductionTutorTurnParams {
 export async function runProductionTutorTurn(
   params: RunProductionTutorTurnParams
 ): Promise<ReadableStream<UIMessageChunk>> {
+  // Unified AbortController: register BEFORE session/Pinecone loading so /api/tutor/stop
+  // and stop_tutor_and_start can abort this turn immediately in-process.
+  const turnAbort = params.turnAbort ?? new AbortController();
+  registerActiveTurnAbort(params.turn.id, turnAbort);
+  try {
+    return await runProductionTutorTurnRegistered(params, turnAbort);
+  } catch (err) {
+    unregisterActiveTurnAbort(params.turn.id);
+    throw err;
+  }
+}
+
+async function runProductionTutorTurnRegistered(
+  params: RunProductionTutorTurnParams,
+  turnAbort: AbortController
+): Promise<ReadableStream<UIMessageChunk>> {
   const {
     sessionId,
     learnerId,
@@ -502,11 +519,6 @@ export async function runProductionTutorTurn(
   let sessionRow: TutorSessionRow | null;
   let activePair: ActiveReleasePairDTO | null;
   let alreadyHasUserMessage: boolean;
-
-  // Unified AbortController: register BEFORE session/Pinecone loading so /api/tutor/stop
-  // and stop_tutor_and_start can abort this turn immediately in-process.
-  const turnAbort = params.turnAbort ?? new AbortController();
-  registerActiveTurnAbort(turn.id, turnAbort);
 
   const assertTurnNotFenced = async (): Promise<void> => {
     if (turnAbort.signal.aborted) {
@@ -813,6 +825,7 @@ export async function runProductionTutorTurn(
 
   const authoredWidgetKindsOnStepSet = new Set<WidgetKind>();
   const currentStepExtraSurfaceIds = new Set<string>();
+  const currentStepExtraSurfaceById = new Map<string, PersistedSurfaceDTO>();
   const currentStepExtraWidgetKinds: WidgetKind[] = [];
   const otherStepExtraSurfaceIds = new Set<string>();
 
@@ -839,6 +852,7 @@ export async function runProductionTutorTurn(
             : false;
       if (belongsToCurrentStep) {
         currentStepExtraSurfaceIds.add(s.surfaceId);
+        currentStepExtraSurfaceById.set(s.surfaceId, s);
         currentStepExtraWidgetKinds.push(s.widgetKind);
       } else {
         otherStepExtraSurfaceIds.add(s.surfaceId);
@@ -865,12 +879,13 @@ export async function runProductionTutorTurn(
   const resolveLessonExtraSurfaceId = (
     requestedSurfaceId: string | undefined,
     kindShort: string,
-    placement: 'stage' | 'inline'
+    placement: 'stage' | 'inline',
+    widgetKind: WidgetKind
   ): string | undefined => {
     if (isDebrief) return requestedSurfaceId;
     const toCanonical = (raw: string) =>
       placement === 'inline' ? makeInlineSurfaceId(raw) : makeStageSurfaceId(raw);
-    const isTaken = (candidate: string) => {
+    const isTakenForNewSurface = (candidate: string) => {
       const canonical = toCanonical(candidate);
       return (
         authoredSurfaceIdsAll.has(canonical) ||
@@ -881,12 +896,34 @@ export async function runProductionTutorTurn(
     };
 
     const trimmed = requestedSurfaceId?.trim();
+    if (trimmed) {
+      const canonical = toCanonical(trimmed);
+      const existingOnCurrentStep = currentStepExtraSurfaceById.get(canonical);
+      // Ticket #60 idempotent no-overwrite reopen: if the Tutor explicitly reopens an
+      // already-open extra surface on the CURRENT step with the SAME widgetKind that has
+      // learner edits/progress (revision > 1), return its canonical ID unchanged so
+      // upsertProductionSurface preserves learner edits without creating a wiped duplicate.
+      // Any collision with authored step widgets, other steps, different widgetKind, or an
+      // untouched (revision <= 1) extra surface is disambiguated into a distinct extra ID (F7).
+      if (
+        existingOnCurrentStep &&
+        existingOnCurrentStep.widgetKind === widgetKind &&
+        existingOnCurrentStep.revision > 1 &&
+        !authoredSurfaceIdsAll.has(canonical) &&
+        !otherStepExtraSurfaceIds.has(canonical) &&
+        !allocatedExtraSurfaceIdsThisTurn.has(canonical)
+      ) {
+        allocatedExtraSurfaceIdsThisTurn.add(canonical);
+        return trimmed;
+      }
+    }
+
     const base = trimmed
       ? trimmed.slice(0, 34)
       : `extra_s${currentBeatIndex + 1}_${kindShort.slice(0, 12)}`;
 
-    let chosen = trimmed && !isTaken(trimmed) ? trimmed : `${base}_${turn.id.slice(-6)}`;
-    while (isTaken(chosen)) {
+    let chosen = trimmed && !isTakenForNewSurface(trimmed) ? trimmed : `${base}_${turn.id.slice(-6)}`;
+    while (isTakenForNewSurface(chosen)) {
       extraSurfaceAllocSeq += 1;
       chosen = `${base.slice(0, 30)}_${turn.id.slice(-6)}_${extraSurfaceAllocSeq}`;
     }
@@ -1832,7 +1869,12 @@ export async function runProductionTutorTurn(
           execute: async (input) => {
             const slot = claimWidgetCreationSlotSync();
             if (!slot.ok) return slot.response;
-            const targetSurfaceId = resolveLessonExtraSurfaceId(input.surfaceId, 'cfg', 'stage');
+            const targetSurfaceId = resolveLessonExtraSurfaceId(
+              input.surfaceId,
+              'cfg',
+              'stage',
+              'config_inspector'
+            );
             let succeeded = false;
             try {
               const res = await executeWidgetWithSelfRepair('config_inspector', targetSurfaceId, async () => {
@@ -1973,7 +2015,12 @@ export async function runProductionTutorTurn(
           execute: async (input) => {
             const slot = claimWidgetCreationSlotSync();
             if (!slot.ok) return slot.response;
-            const targetSurfaceId = resolveLessonExtraSurfaceId(input.surfaceId, 'arch', 'stage');
+            const targetSurfaceId = resolveLessonExtraSurfaceId(
+              input.surfaceId,
+              'arch',
+              'stage',
+              'architecture_diagram'
+            );
             let succeeded = false;
             try {
               return await executeWidgetWithSelfRepair('architecture_diagram', targetSurfaceId, async () => {
@@ -2071,7 +2118,8 @@ export async function runProductionTutorTurn(
             const targetSurfaceId = resolveLessonExtraSurfaceId(
               input.surfaceId,
               `sim_${input.archetype.slice(0, 6)}`,
-              'stage'
+              'stage',
+              'simulation_lab'
             );
             const targetIdHint = targetSurfaceId || `stage_sim_${input.archetype}`;
             let succeeded = false;
@@ -2197,7 +2245,12 @@ export async function runProductionTutorTurn(
           execute: async (input) => {
             const slot = claimWidgetCreationSlotSync();
             if (!slot.ok) return slot.response;
-            const targetSurfaceId = resolveLessonExtraSurfaceId(input.surfaceId, 'scn', 'stage');
+            const targetSurfaceId = resolveLessonExtraSurfaceId(
+              input.surfaceId,
+              'scn',
+              'stage',
+              'scenario_walkthrough'
+            );
             let succeeded = false;
             try {
               return await executeWidgetWithSelfRepair('scenario_walkthrough', targetSurfaceId, async () => {
@@ -2332,7 +2385,8 @@ export async function runProductionTutorTurn(
             const targetSurfaceId = resolveLessonExtraSurfaceId(
               input.surfaceId ?? checkId,
               'chk',
-              'inline'
+              'inline',
+              'concept_check'
             );
             const validCitationSet = new Set(currentCitations.map((c) => c.index));
             const filteredCitations = (input.citationIndices ?? []).filter((idx) =>
@@ -2715,7 +2769,12 @@ export async function runProductionTutorTurn(
           return undefined;
         }
         const compactParts: Array<{ type: 'text'; text: string }> = [
-          { type: 'text', text: latestUserText || 'Continue with the current request.' },
+          {
+            type: 'text',
+            text: wrapUntrustedLearnerTextForPrompt(
+              latestUserText || 'Continue with the current request.'
+            ),
+          },
         ];
         if (activeShowAnotherWayDirective) {
           compactParts.push({ type: 'text', text: activeShowAnotherWayDirective });
@@ -3229,9 +3288,15 @@ export async function runProductionTutorTurn(
       } catch (err) {
         void Promise.resolve(result.consumeStream()).catch(() => {});
         if (turnAbort.signal.aborted) {
+          const isDeadline = deadlineTriggered || Boolean(activeTurnCtx?.deadlineExceeded);
+          const providerFail = activeTurnCtx?.providerFailure;
           await finalizeOnce({
-            status: deadlineTriggered ? 'failed' : 'stopped',
-            finishReason: deadlineTriggered ? 'deadline_exceeded' : 'stopped',
+            status: isDeadline || providerFail ? 'failed' : 'stopped',
+            finishReason: isDeadline
+              ? 'deadline_exceeded'
+              : providerFail
+                ? providerFail.errorClass
+                : 'stopped',
             inputTokens: null,
             completionTokens: null,
             cachedTokens: null,
@@ -3266,13 +3331,17 @@ export async function runProductionTutorTurn(
     },
     onEnd: async () => {
       if (!finalized) {
+        const isDeadline = deadlineTriggered || Boolean(activeTurnCtx?.deadlineExceeded);
+        const providerFail = activeTurnCtx?.providerFailure;
         await finalizeOnce({
-          status: deadlineTriggered || !turnAbort.signal.aborted ? 'failed' : 'stopped',
-          finishReason: deadlineTriggered
+          status: isDeadline || providerFail || !turnAbort.signal.aborted ? 'failed' : 'stopped',
+          finishReason: isDeadline
             ? 'deadline_exceeded'
-            : turnAbort.signal.aborted
-              ? 'stopped'
-              : 'stream_ended_early',
+            : providerFail
+              ? providerFail.errorClass
+              : turnAbort.signal.aborted
+                ? 'stopped'
+                : 'stream_ended_early',
           inputTokens: null,
           completionTokens: null,
           cachedTokens: null,
@@ -3305,9 +3374,15 @@ export async function runProductionTutorTurn(
     async cancel(reason) {
       turnAbort.abort(makeAbortError('Stream cancelled by client'));
       await reader.cancel(reason).catch(() => {});
+      const isDeadline = deadlineTriggered || Boolean(activeTurnCtx?.deadlineExceeded);
+      const providerFail = activeTurnCtx?.providerFailure;
       await finalizeOnce({
-        status: 'stopped',
-        finishReason: 'cancelled',
+        status: isDeadline || providerFail ? 'failed' : 'stopped',
+        finishReason: isDeadline
+          ? 'deadline_exceeded'
+          : providerFail
+            ? providerFail.errorClass
+            : 'cancelled',
         inputTokens: null,
         completionTokens: null,
         cachedTokens: null,

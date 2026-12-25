@@ -941,4 +941,109 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
     expect(simSurface.rows[0]?.state_json).not.toContain('"answerKey"');
     expect(simSurface.rows[0]?.state_json.length).toBeLessThan(5000);
   });
+
+  it('never leaks self-border literals, cross-literal overlaps, nested prefix literals, or unclosed secret fields across chunks, finish(), or maxHoldback overflow', () => {
+    const streamChunks = (state: ReturnType<typeof createSseRedactionState>, chunks: string[]) => {
+      const filter = createStreamingSecretFilter(state);
+      let out = '';
+      for (const chunk of chunks) {
+        out += filter.write(chunk);
+      }
+      out += filter.finish();
+      return out;
+    };
+
+    const splitBySize = (text: string, size: number) => {
+      const out: string[] = [];
+      for (let i = 0; i < text.length; i += size) {
+        out.push(text.slice(i, i + size));
+      }
+      return out;
+    };
+
+    // 1. Self-border literal (`secret_rationale_tokens` starts and ends with 's')
+    const selfBorderState = createSseRedactionState();
+    selfBorderState.knownSecretLiterals.push('secret_rationale_tokens');
+
+    const exactBoundaryOut = streamChunks(selfBorderState, [
+      'Prefix secret_rationale_tokens',
+      ' suffix.',
+    ]);
+    expect(exactBoundaryOut).toBe('Prefix [redacted] suffix.');
+    expect(exactBoundaryOut).not.toContain('secret_rationale_token');
+
+    const selfBorder4CharOut = streamChunks(
+      selfBorderState,
+      splitBySize('Check secret_rationale_tokens now.', 4)
+    );
+    expect(selfBorder4CharOut).toBe('Check [redacted] now.');
+    expect(selfBorder4CharOut).not.toContain('secret_rationale_token');
+
+    // 2. Cross-literal end/start overlap (A ends with 'a', B starts with 'a')
+    const crossOverlapState = createSseRedactionState();
+    crossOverlapState.knownSecretLiterals.push('secret_key_alpha', 'alpha_rationale_99');
+
+    const crossBoundaryOut = streamChunks(crossOverlapState, [
+      'Leak secret_key_alpha',
+      ' and then alpha_rationale_99',
+      ' done.',
+    ]);
+    expect(crossBoundaryOut).toBe('Leak [redacted] and then [redacted] done.');
+    expect(crossBoundaryOut).not.toContain('secret_key_alph');
+    expect(crossBoundaryOut).not.toContain('alpha_rationale_9');
+
+    const cross4CharOut = streamChunks(
+      crossOverlapState,
+      splitBySize('Leak secret_key_alpha and alpha_rationale_99 done.', 4)
+    );
+    expect(cross4CharOut).toBe('Leak [redacted] and [redacted] done.');
+    expect(cross4CharOut).not.toContain('secret_key_alph');
+    expect(cross4CharOut).not.toContain('alpha_rationale_9');
+
+    // 3. Strict prefix nesting (L_short is a strict prefix of L_long at the same index)
+    const nestedState = createSseRedactionState();
+    nestedState.knownSecretLiterals.push(
+      'secret_rationale_tokens',
+      'secret_rationale_tokens explains why PreToolUse blocks execution'
+    );
+    const nestedOut = streamChunks(nestedState, [
+      'Hint: secret_rationale_tokens',
+      ' explains why PreToolUse blocks execution.',
+    ]);
+    expect(nestedOut).toBe('Hint: [redacted].');
+    expect(nestedOut).not.toContain('secret_rationale_token');
+    expect(nestedOut).not.toContain('explains why PreToolUse');
+
+    // Also when L_short is NOT followed by L_long's continuation, L_short is still redacted with 0 leak
+    const nestedShortOnlyOut = streamChunks(nestedState, [
+      'Hint: secret_rationale_tokens',
+      ' in isolation.',
+    ]);
+    expect(nestedShortOnlyOut).toBe('Hint: [redacted] in isolation.');
+    expect(nestedShortOnlyOut).not.toContain('secret_rationale_token');
+
+    // 4. Unclosed secret field prose scrubbed fully in finish(), while normal prose ending with "rationale" is preserved
+    const unclosedFinishState = createSseRedactionState();
+    const unclosedFinishOut = streamChunks(unclosedFinishState, [
+      'Debug: "rationale": "PreToolUse blocks over-cap ',
+      'refunds before execution',
+    ]);
+    expect(unclosedFinishOut).toBe('Debug: [redacted]');
+    expect(unclosedFinishOut).not.toContain('PreToolUse');
+    expect(unclosedFinishOut).not.toContain('refunds before execution');
+
+    const normalEndOut = streamChunks(unclosedFinishState, [
+      'Explain your rationale',
+    ]);
+    expect(normalEndOut).toBe('Explain your rationale');
+
+    // 5. Unclosed secret field prose overflowing maxHoldback (> 1024 chars) leaks zero secret words
+    const overflowPayload =
+      'Intro: "rationale": "' + 'CONFIDENTIAL_OVERFLOW_WORD '.repeat(60) + '" After.';
+    const overflowOut = streamChunks(unclosedFinishState, splitBySize(overflowPayload, 200));
+    expect(overflowOut).not.toContain('CONFIDENTIAL_OVERFLOW_WORD');
+    expect(overflowOut).toContain('Intro:');
+    expect(overflowOut).toContain('[redacted]');
+    expect(overflowOut).toContain('After.');
+  });
 });
