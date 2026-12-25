@@ -252,8 +252,35 @@ export async function runConfigValidationRpc(params: {
   return body;
 }
 
+export function buildConfigAskTutorPrompt(params: {
+  title: string;
+  hideHeader: boolean;
+  targetFile: string;
+  formatLabel: string;
+  diagnosticCount: number;
+  diag?: {
+    severity: string;
+    code: string;
+    filePath: string;
+    line: number;
+    message: string;
+  };
+}): string {
+  if (params.diag) {
+    const body = `me fix ${params.diag.severity} ${params.diag.code} at ${params.diag.filePath}:${params.diag.line} ("${params.diag.message}"). Explain the CCA-F rule without overwriting my file edits.`;
+    return params.hideHeader ? `Help ${body}` : `In "${params.title}", help ${body}`;
+  }
+  const body = `${params.targetFile} (${params.formatLabel})${
+    params.diagnosticCount > 0
+      ? ` — I currently see ${params.diagnosticCount} validation diagnostic(s).`
+      : '.'
+  } Give me targeted feedback without overwriting my file edits.`;
+  return params.hideHeader ? `Review ${body}` : `In "${params.title}", review ${body}`;
+}
+
 export function ConfigInspectorView({ context }: { context: ComponentContext }) {
   const callbacks = useWidgetCallbacks();
+  const hideHeader = Boolean(callbacks.hideHeader);
   const props = context.componentModel.properties;
   const surfaceId = context.dataContext.surface?.id ?? 'stage_config_inspector';
   const statePath = resolveStatePath(props.statePath, '/configInspector');
@@ -597,15 +624,17 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
 
   const handleAskTutor = (diag?: NormalizedDiagnostic) => {
     if (callbacks.isTutorStreaming) return;
-    const targetFile = diag?.filePath ?? activeTab?.filePath ?? title;
+    const targetFile =
+      diag?.filePath ?? activeTab?.filePath ?? (hideHeader ? 'this configuration file' : title);
     const targetFormat = diag?.format ?? activeTab?.format ?? configFormat;
-    const prompt = diag
-      ? `In "${title}", help me fix ${diag.severity} ${diag.code} at ${diag.filePath}:${diag.line} ("${diag.message}"). Explain the CCA-F rule without overwriting my file edits.`
-      : `In "${title}", review ${targetFile} (${FORMAT_BADGES[targetFormat] ?? targetFormat})${
-          diagnostics.length > 0
-            ? ` — I currently see ${diagnostics.length} validation diagnostic(s).`
-            : '.'
-        } Give me targeted feedback without overwriting my file edits.`;
+    const prompt = buildConfigAskTutorPrompt({
+      title,
+      hideHeader,
+      targetFile,
+      formatLabel: FORMAT_BADGES[targetFormat] ?? targetFormat,
+      diagnosticCount: diagnostics.length,
+      diag,
+    });
 
     const ctxPayload: Record<string, unknown> = {
       surfaceId,
@@ -660,16 +689,23 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   const warningCount = diagnostics.filter((d) => d.severity === 'warning').length;
 
   return (
-    <div className="min-w-0 space-y-5" data-testid="config-inspector-widget" data-surface-id={surfaceId}>
+    <div
+      className="min-w-0 space-y-5"
+      data-testid="config-inspector-widget"
+      data-surface-id={surfaceId}
+      {...(hideHeader ? { role: 'region', 'aria-label': 'Configuration files' } : {})}
+    >
       {/* Header */}
-      <div className="min-w-0 max-w-[68ch] break-words">
-        <h3 className="text-lead leading-snug font-medium text-ink">{title}</h3>
-        {subtitle && (
-          <p className="mt-1 text-ui text-ink-muted">
-            <InlineText text={subtitle} />
-          </p>
-        )}
-      </div>
+      {!hideHeader && (
+        <div className="min-w-0 max-w-[68ch] break-words">
+          <h3 className="text-lead leading-snug font-medium text-ink">{title}</h3>
+          {subtitle && (
+            <p className="mt-1 text-ui text-ink-muted">
+              <InlineText text={subtitle} />
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Calm Tutor feedback block (patched via patch_widget allowlist) */}
       <TutorNote state={tutorNoteState} />
@@ -679,7 +715,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         <div className="min-w-0 space-y-3">
           <div
             role="tablist"
-            aria-label={`${title} configuration files`}
+            aria-label={hideHeader ? 'Configuration files' : `${title} configuration files`}
             data-testid="config-inspector-file-tabs"
             className="flex flex-wrap gap-x-4 gap-y-1 border-b border-line pb-0.5"
           >

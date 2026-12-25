@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -8,6 +10,7 @@ import {
   type ComponentApi,
   type ProcessableMessage,
 } from '@a2ui/web_core/v1_0';
+import yaml from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { getCcafReactCatalog, WidgetCallbacksContext } from '@/components/a2ui/ccaf-catalog-react';
 import {
@@ -113,6 +116,208 @@ describe('InlineText, CitationText, and LessonEndScreen inline formatting', () =
     );
     expect(html3).toContain('<em>before</em>');
     expect(html3).toContain('services/*/routes/*.ts');
+  });
+
+  it('CitationText and InlineText properly wrap backtick code spans (including `*` inside backticks) in **bold** and *italic* while preserving Bash(*) and ".*" wildcards', () => {
+    const sample =
+      'Configure **`.claude/rules/*.md`**, **`Glob`**, *`.claude/rules/*.md`*, and **`deny` first, then `ask`, then `allow`**; never leave Bash(*) or Bash(*) or matcher ".*" or ".*" or **/* or db/migrations/**/*.sql or services/*/routes/*.ts or a/**/b/**/c or 2 * 3 * 4 unguarded.';
+
+    const citHtml = renderToStaticMarkup(
+      React.createElement(CitationText, {
+        text: sample,
+        citations: [],
+        onOpenCitation: () => {},
+      })
+    );
+    expect(citHtml).toContain('<strong><code>.claude/rules/*.md</code></strong>');
+    expect(citHtml).toContain('<strong><code>Glob</code></strong>');
+    expect(citHtml).toContain('<em><code>.claude/rules/*.md</code></em>');
+    expect(citHtml).toContain(
+      '<strong><code>deny</code> first, then <code>ask</code>, then <code>allow</code></strong>'
+    );
+    expect(citHtml).toContain('Bash(*) or Bash(*)');
+    expect(citHtml).toContain('&quot;.*&quot; or &quot;.*&quot;');
+    expect(citHtml).toContain('**/*');
+    expect(citHtml).toContain('db/migrations/**/*.sql');
+    expect(citHtml).toContain('services/*/routes/*.ts');
+    expect(citHtml).toContain('a/**/b/**/c');
+    expect(citHtml).toContain('2 * 3 * 4');
+    const citNoCode = citHtml
+      .replace(/<code\b[^>]*>[\s\S]*?<\/code>/g, '')
+      .replace(/<[^>]+>/g, '');
+    expect(citNoCode).not.toContain('`');
+    expect(citNoCode.replace(/\*\*\/|\/\*\*/g, '')).not.toContain('**');
+
+    const inlineHtml = renderToStaticMarkup(
+      React.createElement(InlineText, { text: sample })
+    );
+    expect(inlineHtml).toMatch(/<strong><code\b[^>]*>\.claude\/rules\/\*\.md<\/code><\/strong>/);
+    expect(inlineHtml).toMatch(/<strong><code\b[^>]*>Glob<\/code><\/strong>/);
+    expect(inlineHtml).toMatch(/<em><code\b[^>]*>\.claude\/rules\/\*\.md<\/code><\/em>/);
+    expect(inlineHtml).toMatch(
+      /<strong><code\b[^>]*>deny<\/code> first, then <code\b[^>]*>ask<\/code>, then <code\b[^>]*>allow<\/code><\/strong>/
+    );
+    expect(inlineHtml).toContain('Bash(*) or Bash(*)');
+    expect(inlineHtml).toContain('&quot;.*&quot; or &quot;.*&quot;');
+    expect(inlineHtml).toContain('**/*');
+    expect(inlineHtml).toContain('db/migrations/**/*.sql');
+    expect(inlineHtml).toContain('services/*/routes/*.ts');
+    expect(inlineHtml).toContain('a/**/b/**/c');
+    expect(inlineHtml).toContain('2 * 3 * 4');
+    const inlineNoCode = inlineHtml
+      .replace(/<code\b[^>]*>[\s\S]*?<\/code>/g, '')
+      .replace(/<[^>]+>/g, '');
+    expect(inlineNoCode).not.toContain('`');
+    expect(inlineNoCode.replace(/\*\*\/|\/\*\*/g, '')).not.toContain('**');
+  });
+
+  it('Full-corpus 38-lesson markdown rendering gate: zero raw backticks or unparsed ** / *word* emphasis across every beat explain, try_it, and quiz asset', () => {
+    const repoRoot = path.resolve(__dirname, '..', '..');
+    const walkYaml = (dir: string): string[] => {
+      const out: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) out.push(...walkYaml(full));
+        else if (entry.name.endsWith('.yaml')) out.push(full);
+      }
+      return out.sort();
+    };
+
+    const lessonFiles = walkYaml(path.join(repoRoot, 'content/lessons'));
+    expect(lessonFiles).toHaveLength(38);
+
+    const assetFiles = walkYaml(path.join(repoRoot, 'content/assets'));
+    const assetById = new Map<string, Record<string, unknown>>();
+    for (const af of assetFiles) {
+      const parsed = yaml.parse(fs.readFileSync(af, 'utf8')) as Record<string, unknown> | null;
+      if (parsed && typeof parsed.asset_id === 'string') {
+        assetById.set(parsed.asset_id, parsed);
+      }
+    }
+
+    const leaks: string[] = [];
+    let renderedCount = 0;
+
+    const assertRenderedClean = (label: string, html: string) => {
+      renderedCount += 1;
+      // Strip fenced <pre>...</pre> and inline <code>...</code> inner text, then remaining HTML tags
+      const plain = html
+        .replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/g, ' ')
+        .replace(/<code\b[^>]*>[\s\S]*?<\/code>/g, ' ')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#x27;|&#39;/g, "'");
+
+      if (plain.includes('`')) {
+        leaks.push(`${label}: raw backtick leaked -> ${JSON.stringify(plain)}`);
+      }
+      // Allow literal un-backticked globstars (**/* or /**/) while catching any unparsed **
+      const withoutGlobstars = plain.replace(/\*\*\/|\/\*\*/g, '');
+      if (withoutGlobstars.includes('**')) {
+        leaks.push(`${label}: raw ** leaked -> ${JSON.stringify(plain)}`);
+      }
+      if (
+        /(?<![/*A-Za-z0-9.])\*[^\s*/`)\]}.,;:"'!?](?:[^*\n]*?[^\s*/`(\[{])?\*(?![/*A-Za-z0-9])/.test(
+          plain
+        )
+      ) {
+        leaks.push(`${label}: raw *word* emphasis leaked -> ${JSON.stringify(plain)}`);
+      }
+    };
+
+    let verifiedTopic32Beat4 = false;
+
+    for (const lf of lessonFiles) {
+      const lesson = yaml.parse(fs.readFileSync(lf, 'utf8')) as {
+        lesson_id: string;
+        teaching_beats?: Array<{
+          beat_id: string;
+          learner?: { explain?: string; try_it?: string };
+        }>;
+        quiz_asset_ids?: string[];
+      };
+
+      for (const beat of lesson.teaching_beats ?? []) {
+        if (typeof beat.learner?.explain === 'string') {
+          const html = renderToStaticMarkup(
+            React.createElement(CitationText, {
+              text: beat.learner.explain,
+              citations: [],
+              onOpenCitation: () => {},
+            })
+          );
+          if (
+            lesson.lesson_id === 'topic-3-2-lesson-2' &&
+            beat.beat_id === 'beat_4_pair_forked_audit_skill'
+          ) {
+            expect(html).toContain('<strong><code>.claude/rules/*.md</code></strong>');
+            verifiedTopic32Beat4 = true;
+          }
+          assertRenderedClean(`${lesson.lesson_id}:${beat.beat_id}.explain`, html);
+        }
+        if (typeof beat.learner?.try_it === 'string') {
+          const html = renderToStaticMarkup(
+            React.createElement(InlineText, { text: beat.learner.try_it })
+          );
+          assertRenderedClean(`${lesson.lesson_id}:${beat.beat_id}.try_it`, html);
+        }
+      }
+
+      for (const qid of lesson.quiz_asset_ids ?? []) {
+        const asset = assetById.get(qid) as
+          | {
+              prompt_markdown?: string;
+              options?: Array<{ option_id?: string; id?: string; label?: string }>;
+              server_only?: {
+                explanation_summary?: string;
+                per_option_rationales?: Record<string, string>;
+              };
+            }
+          | undefined;
+        expect(asset, `Missing referenced quiz asset ${qid} in ${lesson.lesson_id}`).toBeDefined();
+        if (!asset) continue;
+
+        if (typeof asset.prompt_markdown === 'string') {
+          assertRenderedClean(
+            `${qid}.prompt_markdown`,
+            renderToStaticMarkup(React.createElement(InlineText, { text: asset.prompt_markdown }))
+          );
+        }
+        for (const opt of asset.options ?? []) {
+          if (typeof opt.label === 'string') {
+            assertRenderedClean(
+              `${qid}.option.${opt.option_id ?? opt.id}`,
+              renderToStaticMarkup(React.createElement(InlineText, { text: opt.label }))
+            );
+          }
+        }
+        if (typeof asset.server_only?.explanation_summary === 'string') {
+          assertRenderedClean(
+            `${qid}.explanation_summary`,
+            renderToStaticMarkup(
+              React.createElement(InlineText, { text: asset.server_only.explanation_summary })
+            )
+          );
+        }
+        for (const [optId, rationale] of Object.entries(
+          asset.server_only?.per_option_rationales ?? {}
+        )) {
+          if (typeof rationale === 'string') {
+            assertRenderedClean(
+              `${qid}.per_option_rationales.${optId}`,
+              renderToStaticMarkup(React.createElement(InlineText, { text: rationale }))
+            );
+          }
+        }
+      }
+    }
+
+    expect(verifiedTopic32Beat4).toBe(true);
+    expect(renderedCount).toBeGreaterThan(1000);
+    expect(leaks).toEqual([]);
   });
 
   it('CitationText renders bounded *italic* as <em> without breaking globs, multiplication, code, or citations', () => {

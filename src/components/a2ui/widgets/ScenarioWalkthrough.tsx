@@ -119,8 +119,27 @@ const RISK_STYLES: Record<
   },
 };
 
+export function buildScenarioDiscussTradeoffsPrompt(params: {
+  title: string;
+  hideHeader: boolean;
+  latest?: {
+    choiceLabel: string;
+    stageTitle: string;
+    consequence: string;
+  };
+  currentStageTitle?: string;
+}): string {
+  if (params.latest) {
+    const body = `discuss the architectural trade-offs of choosing "${params.latest.choiceLabel}" during ${params.latest.stageTitle} (consequence: "${params.latest.consequence}").`;
+    return params.hideHeader ? `Let's ${body}` : `In "${params.title}", let's ${body}`;
+  }
+  const body = `me evaluate the trade-offs of the available options in ${params.currentStageTitle ?? 'this decision'}.`;
+  return params.hideHeader ? `Help ${body}` : `In "${params.title}", help ${body}`;
+}
+
 export function ScenarioWalkthroughView({ context }: { context: ComponentContext }) {
   const callbacks = useWidgetCallbacks();
+  const hideHeader = Boolean(callbacks.hideHeader);
   const props = context.componentModel.properties;
   const surfaceId = context.dataContext.surface?.id ?? 'stage_scenario_walkthrough';
   const statePath = resolveStatePath(props.statePath, '/scenarioWalkthrough');
@@ -396,9 +415,12 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
   const handleDiscussTradeoffs = (entry?: HistoryEntryView) => {
     if (callbacks.isTutorStreaming) return;
     const latest = entry ?? history[history.length - 1];
-    const prompt = latest
-      ? `In "${title}", let's discuss the architectural trade-offs of choosing "${latest.choiceLabel}" during ${latest.stageTitle} (consequence: "${latest.consequence}").`
-      : `In "${title}", help me evaluate the trade-offs of the available options in ${currentStage?.title ?? 'this decision'}.`;
+    const prompt = buildScenarioDiscussTradeoffsPrompt({
+      title,
+      hideHeader,
+      latest,
+      currentStageTitle: currentStage?.title,
+    });
 
     const ctxPayload: Record<string, unknown> = {
       surfaceId,
@@ -458,26 +480,38 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       data-surface-id={surfaceId}
       data-current-stage-id={currentStageId}
       data-completed={completed ? 'true' : 'false'}
+      {...(hideHeader ? { role: 'region', 'aria-label': 'Scenario walkthrough' } : {})}
     >
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 max-w-[68ch] break-words">
-          <h3 className="text-lead leading-snug font-medium text-ink">
-            <InlineText text={title} />
-          </h3>
-          {subtitle && (
-            <p className="mt-1 text-ui text-ink-muted">
-              <InlineText text={subtitle} />
-            </p>
-          )}
+      {hideHeader ? (
+        <div className="flex items-center">
+          <span
+            data-testid="scenario-stage-progress"
+            className="tag shrink-0 bg-surface"
+          >
+            {progressLabel}
+          </span>
         </div>
-        <span
-          data-testid="scenario-stage-progress"
-          className="tag shrink-0 bg-surface"
-        >
-          {progressLabel}
-        </span>
-      </div>
+      ) : (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 max-w-[68ch] break-words">
+            <h3 className="text-lead leading-snug font-medium text-ink">
+              <InlineText text={title} />
+            </h3>
+            {subtitle && (
+              <p className="mt-1 text-ui text-ink-muted">
+                <InlineText text={subtitle} />
+              </p>
+            )}
+          </div>
+          <span
+            data-testid="scenario-stage-progress"
+            className="tag shrink-0 bg-surface"
+          >
+            {progressLabel}
+          </span>
+        </div>
+      )}
 
       {/* Calm Tutor Feedback (patched via allowlisted patch_widget fields) */}
       <TutorNote state={swState} />

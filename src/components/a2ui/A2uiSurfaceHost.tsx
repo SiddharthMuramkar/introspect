@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { A2uiSurface, type ReactCatalogComponent } from '@a2ui/react';
 import {
   basicCatalog,
@@ -18,7 +18,7 @@ import type { PersistedSurfaceDTO, WidgetActionEvent } from '@/lib/contracts';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { getCcafReactCatalog } from './ccaf-catalog-react';
 import { SurfaceErrorBoundary, SurfaceErrorFallback } from './SurfaceErrorBoundary';
-import { isRecord, useWidgetCallbacks } from './widgets/shared';
+import { isRecord, useWidgetCallbacks, WidgetCallbacksContext } from './widgets/shared';
 
 let stylesInitialized = false;
 let markdownInitialized = false;
@@ -90,12 +90,98 @@ export interface A2uiSurfaceHostProps {
   surface: PersistedSurfaceDTO;
   simulateRenderError?: boolean;
   onContinueInChat?: () => void;
+  /** When true, hides the widget's built-in title/subtitle header and strips surfaceTitle from error fallbacks. */
+  hideHeader?: boolean;
+}
+
+export interface A2uiSurfaceHostViewProps {
+  surfaceId: string;
+  surfaceTitle?: string;
+  hideHeader?: boolean;
+  surfaceError: string | null;
+  surfaceModel: SurfaceModel<ReactCatalogComponent> | undefined;
+  reloadEpoch: number;
+  simulateRenderError: boolean;
+  onReload: () => void;
+  onContinueInChat?: () => void;
+  /** Optional renderer override for unit tests in Node SSR (defaults to `<A2uiSurface>`). */
+  renderSurface?: (surface: SurfaceModel<ReactCatalogComponent>) => ReactNode;
+}
+
+export function A2uiSurfaceHostView({
+  surfaceId,
+  surfaceTitle,
+  hideHeader,
+  surfaceError,
+  surfaceModel,
+  reloadEpoch,
+  simulateRenderError,
+  onReload,
+  onContinueInChat,
+  renderSurface,
+}: A2uiSurfaceHostViewProps) {
+  const callbacks = useWidgetCallbacks();
+  const effectiveHideHeader = hideHeader ?? Boolean(callbacks.hideHeader);
+  const visibleSurfaceTitle = effectiveHideHeader ? undefined : surfaceTitle;
+  const surfaceCallbacks = useMemo(
+    () =>
+      effectiveHideHeader === Boolean(callbacks.hideHeader)
+        ? callbacks
+        : { ...callbacks, hideHeader: effectiveHideHeader },
+    [callbacks, effectiveHideHeader]
+  );
+
+  if (surfaceError) {
+    return (
+      <SurfaceErrorFallback
+        surfaceId={surfaceId}
+        surfaceTitle={visibleSurfaceTitle}
+        detail={surfaceError}
+        onReload={onReload}
+        onContinueInChat={onContinueInChat}
+      />
+    );
+  }
+
+  if (!surfaceModel) {
+    return <p className="text-ui text-ink-faint">Opening…</p>;
+  }
+
+  const surfaceBody = (
+    <div className="a2ui-surface a2ui-dark" data-surface-id={surfaceId}>
+      {renderSurface ? (
+        renderSurface(surfaceModel)
+      ) : (
+        <A2uiSurface key={`${surfaceId}:${reloadEpoch}`} surface={surfaceModel} />
+      )}
+    </div>
+  );
+
+  return (
+    <SurfaceErrorBoundary
+      surfaceId={surfaceId}
+      surfaceTitle={visibleSurfaceTitle}
+      resetKey={`${surfaceId}:${reloadEpoch}:${simulateRenderError ? 'fault' : 'ok'}`}
+      onReload={onReload}
+      onContinueInChat={onContinueInChat}
+    >
+      <RenderFaultTrigger shouldThrow={simulateRenderError} surfaceId={surfaceId} />
+      {surfaceCallbacks !== callbacks ? (
+        <WidgetCallbacksContext.Provider value={surfaceCallbacks}>
+          {surfaceBody}
+        </WidgetCallbacksContext.Provider>
+      ) : (
+        surfaceBody
+      )}
+    </SurfaceErrorBoundary>
+  );
 }
 
 export function A2uiSurfaceHost({
   surface,
   simulateRenderError = false,
   onContinueInChat,
+  hideHeader,
 }: A2uiSurfaceHostProps) {
   const callbacks = useWidgetCallbacks();
   const callbacksRef = useRef(callbacks);
@@ -236,34 +322,17 @@ export function A2uiSurfaceHost({
     setReloadEpoch((n) => n + 1);
   };
 
-  if (surfaceError) {
-    return (
-      <SurfaceErrorFallback
-        surfaceId={surface.surfaceId}
-        surfaceTitle={surface.title}
-        detail={surfaceError}
-        onReload={handleReload}
-        onContinueInChat={onContinueInChat}
-      />
-    );
-  }
-
-  if (!surfaceModel) {
-    return <p className="text-ui text-ink-faint">Opening…</p>;
-  }
-
   return (
-    <SurfaceErrorBoundary
+    <A2uiSurfaceHostView
       surfaceId={surface.surfaceId}
       surfaceTitle={surface.title}
-      resetKey={`${surface.surfaceId}:${reloadEpoch}:${simulateRenderError ? 'fault' : 'ok'}`}
+      hideHeader={hideHeader}
+      surfaceError={surfaceError}
+      surfaceModel={surfaceModel}
+      reloadEpoch={reloadEpoch}
+      simulateRenderError={simulateRenderError}
       onReload={handleReload}
       onContinueInChat={onContinueInChat}
-    >
-      <RenderFaultTrigger shouldThrow={simulateRenderError} surfaceId={surface.surfaceId} />
-      <div className="a2ui-surface a2ui-dark" data-surface-id={surface.surfaceId}>
-        <A2uiSurface key={`${surface.surfaceId}:${reloadEpoch}`} surface={surfaceModel} />
-      </div>
-    </SurfaceErrorBoundary>
+    />
   );
 }
