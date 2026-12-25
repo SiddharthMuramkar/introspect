@@ -38,7 +38,7 @@ nodes:
   - id: resource_reader
     label: "resources/read Handler"
     role: tool
-    detail: "Returns immutable URI content (table schemas, issue summaries, repo docs) with zero side effects."
+    detail: "Returns read-only URI content (table schemas, issue summaries, repo docs) with zero side effects."
   - id: tool_registry
     label: "MCP Tool Registry (Executable)"
     role: policy
@@ -55,7 +55,7 @@ edges:
   - from: mcp_client
     to: resource_catalog
     label: "resources/list & resources/templates/list"
-    kind: allow
+    kind: data
   - from: resource_catalog
     to: resource_reader
     label: "resources/read (catalog://tables/{name}/schema)"
@@ -63,15 +63,15 @@ edges:
   - from: resource_reader
     to: host_agent
     label: "Read-only URI content injected as context"
-    kind: normalize
+    kind: data
   - from: mcp_client
     to: tool_registry
     label: "tools/list (model-controlled schemas)"
-    kind: allow
+    kind: data
   - from: tool_registry
     to: tool_executor
     label: "tools/call (validated arguments)"
-    kind: allow
+    kind: data
   - from: tool_executor
     to: host_agent
     label: "Tool result or structured isError: true payload"
