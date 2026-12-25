@@ -316,8 +316,8 @@ export function LessonEndScreen({
   const effectiveNextStep: LessonNextStepDTO = nextStep ?? {
     kind: 'course_home',
     href: '/course',
-    label: 'Back to Course Home',
-    title: 'Course Home',
+    label: 'Back to course',
+    title: 'Course',
   };
 
   const scoreSummaryText =

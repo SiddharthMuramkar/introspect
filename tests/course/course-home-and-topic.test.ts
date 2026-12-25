@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { assertNoSecretFields } from '@/lib/content/projections';
+import { assertNoSecretFields, getPublicLesson } from '@/lib/content/projections';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
-import { closeDbPools, dbQuery } from '@/lib/db/pool';
+import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import {
@@ -10,6 +10,7 @@ import {
   mintTestSessionToken,
   resetAllTestAdapters,
 } from '@/lib/testing/adapters';
+import { EXAM_DOMAIN_PLAIN_LINES } from '@/lib/course/learner-copy';
 import { resolveCourseHomePrimaryAction } from '@/lib/course/home-service';
 import type { CourseHomeDTO, TopicDetailDTO } from '@/lib/course/home-service';
 import { GET as courseHomeGet } from '@/app/api/course/home/route';
@@ -103,25 +104,51 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     expect(JSON.stringify(body)).not.toContain('SECRET_RATIONALE');
     expect(JSON.stringify(body)).not.toContain('SECRET_EXPLANATION');
 
-    // All 5 canonical weighted Exam Domains in order
-    expect(body.examDomains.map((d) => [d.domainId, d.weightPercent])).toEqual([
-      ['d1', 27],
-      ['d2', 18],
-      ['d3', 20],
-      ['d4', 20],
-      ['d5', 15],
+    // All 5 canonical weighted Exam Domains in order with plain lines
+    expect(body.examDomains.map((d) => [d.domainId, d.weightPercent, d.plainLine])).toEqual([
+      ['d1', 27, EXAM_DOMAIN_PLAIN_LINES.d1],
+      ['d2', 18, EXAM_DOMAIN_PLAIN_LINES.d2],
+      ['d3', 20, EXAM_DOMAIN_PLAIN_LINES.d3],
+      ['d4', 20, EXAM_DOMAIN_PLAIN_LINES.d4],
+      ['d5', 15, EXAM_DOMAIN_PLAIN_LINES.d5],
     ]);
 
-    // Brand-new learner primary action points to Lesson 1.1 + quiet Mock Exam 1 & Course overview links
+    // Mock exam names are plain numbered names (never raw subtitles or Title Case "Mock Exam 1")
+    expect(body.mockExams.map((m) => m.title)).toEqual([
+      'Mock exam 1',
+      'Mock exam 2',
+      'Mock exam 3',
+      'Mock exam 4',
+    ]);
+    expect(JSON.stringify(body)).not.toContain('Customer Support Automation');
+    expect(JSON.stringify(body)).not.toContain('Agentic Loop Mechanics');
+    expect(JSON.stringify(body)).not.toContain('Mid-Topic Test');
+    expect(JSON.stringify(body)).not.toContain('End-of-Topic Test');
+
+    // Brand-new learner primary action points to Lesson 1.1 + quiet Mock exam 1 & About the exam links
     expect(body.primaryAction.kind).toBe('start_lesson');
     expect(body.primaryAction.isBrandNewLearner).toBe(true);
     expect(body.primaryAction.lessonId).toBe('topic-1-1-lesson-1');
     expect(body.primaryAction.ctaHref).toBe('/lessons/topic-1-1-lesson-1');
     expect(body.primaryAction.ctaLabel).toBe('Start Agentic Loop Architecture');
+    expect(body.primaryAction.description).toContain('Mock exam 1');
+    expect(body.primaryAction.description).not.toContain('Mock Exam 1');
 
     const secondaryHrefs = body.primaryAction.secondaryActions.map((a) => a.href);
     expect(secondaryHrefs).toContain('/mocks/mock-exam-1');
     expect(secondaryHrefs).toContain('/course/overview');
+    expect(
+      body.primaryAction.secondaryActions.find((a) => a.kind === 'baseline_mock')?.label
+    ).toBe('Take Mock exam 1');
+
+    // Topic test titles use plain topic-scoped labels ("Topic test" vs "Topic test 1 of 2" / "2 of 2")
+    const topic11 = body.examDomains[0].topics.find((t) => t.topicId === 'topic-1-1');
+    const topic12 = body.examDomains[0].topics.find((t) => t.topicId === 'topic-1-2');
+    expect(topic11?.topicTests.map((t) => t.title)).toEqual(['Topic test']);
+    expect(topic12?.topicTests.map((t) => t.title)).toEqual([
+      'Topic test 1 of 2',
+      'Topic test 2 of 2',
+    ]);
 
     // Zero hard locks & clean 0/N lesson counts on every Topic
     const allTopics = body.examDomains.flatMap((d) => d.topics);
@@ -250,6 +277,7 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     }
 
     // Future #32 seam: passing activeAttempt prepends resume_attempt above in_progress Lesson
+    // and strips raw live-release mock subtitles down to "Mock exam 1"
     const resumePrimary = resolveCourseHomePrimaryAction({
       examDomains: homeA2.examDomains,
       mockExams: homeA2.mockExams,
@@ -265,17 +293,39 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
         attemptId: 'att_mock_active_1',
         formId: 'mock-exam-1',
         formKind: 'mock_exam',
-        title: 'Mock Exam 1',
+        title:
+          'Mock Exam 1: Customer Support Automation, Codebase Audit, CI Gatekeeper & Research Pipeline',
         remainingSeconds: 5400,
       },
     });
     expect(resumePrimary.kind).toBe('resume_attempt');
     expect(resumePrimary.ctaHref).toBe('/attempts/att_mock_active_1');
-    expect(resumePrimary.ctaLabel).toContain('Mock Exam 1');
+    expect(resumePrimary.ctaLabel).toBe('Resume Mock exam 1');
+    expect(resumePrimary.description).toContain('Mock exam 1 is currently in progress');
+    expect(resumePrimary.description).not.toContain('Customer Support Automation');
+
+    // Active Topic Test formats with global scope ("Topic test 1 of 2: <Topic>")
+    const resumeTopicTest = resolveCourseHomePrimaryAction({
+      examDomains: homeA2.examDomains,
+      mockExams: homeA2.mockExams,
+      inProgressLessonsByRecency: [],
+      activeAttempt: {
+        attemptId: 'att_tt_active_1',
+        formId: 'tt-1-2-mid',
+        formKind: 'topic_test',
+        title: 'Topic 1.2 Mid-Topic Test: Multi-Agent Orchestration',
+      },
+    });
+    expect(resumeTopicTest.kind).toBe('resume_attempt');
+    expect(resumeTopicTest.ctaLabel).toBe('Resume topic test');
+    expect(resumeTopicTest.description).toContain(
+      'Topic test 1 of 2: Multi-Agent Orchestration & Subagents is currently in progress'
+    );
+    expect(resumeTopicTest.description).not.toContain('Mid-Topic Test');
 
     // Priority 4: complete ALL lessons (without mastering all 5 Exam Domains) ->
-    // primary CTA points to next unattempted Topic Test (NOT Mock Exam 1, which is Priority 5),
-    // while keeping Mock Exam 1 available as an optional secondary baseline action.
+    // primary CTA points to next unattempted Topic Test (NOT Mock exam 1, which is Priority 5),
+    // while keeping Mock exam 1 available as an optional secondary baseline action.
     const allLessonsRes = await dbQuery<{ lesson_id: string }>(
       `SELECT lesson_id FROM lessons WHERE content_release_id = 'rel-t29-multi-v1'`
     );
@@ -298,6 +348,10 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     ).json()) as CourseHomeDTO;
     expect(homeAComplete.primaryAction.kind).toBe('all_lessons_completed');
     expect(homeAComplete.primaryAction.ctaHref).toMatch(/^\/topics\/[^/]+\/tests\//);
+    expect(homeAComplete.primaryAction.ctaLabel).toBe(
+      'Take Topic test: Agentic Loops & Stop Reasons'
+    );
+    expect(homeAComplete.primaryAction.description).not.toContain('Topic 1.1 Test');
     expect(homeAComplete.primaryAction.secondaryActions.map((a) => a.href)).toContain(
       '/mocks/mock-exam-1'
     );
@@ -348,7 +402,19 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     );
     expect(authNotFoundRes.status).toBe(404);
 
-    // Check Mid/End split Topic Tests across Topics 1.2, 3.1, and 4.2
+    // Single-test Topic 1.1 uses plain "Topic test" (never raw "Topic 1.1 Test: ...")
+    const detail11Res = await topicDetailGet(
+      new Request(`${APP_ORIGIN}/api/course/topics/topic-1-1`, {
+        headers: { Cookie: cookieHeader(tokenA) },
+      }),
+      { params: Promise.resolve({ topicId: 'topic-1-1' }) }
+    );
+    expect(detail11Res.status).toBe(200);
+    const detail11 = (await detail11Res.json()) as TopicDetailDTO;
+    expect(detail11.topicTests).toHaveLength(1);
+    expect(detail11.topicTests[0].title).toBe('Topic test');
+
+    // Check numbered two-test Topics across Topics 1.2, 3.1, and 4.2 (no "Mid"/"End" badges)
     for (const splitTopicId of ['topic-1-2', 'topic-3-1', 'topic-4-2']) {
       const res = await topicDetailGet(
         new Request(`${APP_ORIGIN}/api/course/topics/${splitTopicId}`, {
@@ -366,14 +432,14 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
       expect(detail.topicTests).toHaveLength(2);
       expect(detail.topicTests[0]).toMatchObject({
         formRole: 'mid_topic',
-        splitLabel: 'Mid',
+        title: 'Topic test 1 of 2',
         timingPolicy: 'untimed',
         assistancePolicy: 'unassisted',
         unlocked: true,
       });
       expect(detail.topicTests[1]).toMatchObject({
         formRole: 'end_of_topic',
-        splitLabel: 'End',
+        title: 'Topic test 2 of 2',
         timingPolicy: 'untimed',
         assistancePolicy: 'unassisted',
         unlocked: true,
@@ -387,6 +453,107 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
       expect(detail.topicTests[0].itemCount).toBe(6);
       expect(detail.topicTests[1].itemCount).toBe(8);
     }
+
+    // Seed submitted attempts on single-test topic-1-1 & two-test topic-1-2 and verify
+    // pastAttempts[].formTitle uses plain topic-scoped labels ("Topic test", "Topic test 1 of 2", "Topic test 2 of 2")
+    const seededPastAttempts = [
+      {
+        attemptId: 'att_t29_past_11_end',
+        formId: 'tt-1-1-end',
+        topicId: 'topic-1-1',
+        submittedAt: '2026-12-23T08:00:00.000Z',
+        totalItems: 6,
+        correctCount: 5,
+      },
+      {
+        attemptId: 'att_t29_past_12_mid',
+        formId: 'tt-1-2-mid',
+        topicId: 'topic-1-2',
+        submittedAt: '2026-12-23T08:10:00.000Z',
+        totalItems: 6,
+        correctCount: 4,
+      },
+      {
+        attemptId: 'att_t29_past_12_end',
+        formId: 'tt-1-2-end',
+        topicId: 'topic-1-2',
+        submittedAt: '2026-12-23T08:20:00.000Z',
+        totalItems: 8,
+        correctCount: 7,
+      },
+    ];
+    for (const att of seededPastAttempts) {
+      await dbQuery(
+        `INSERT INTO attempts (
+           id, learner_id, form_id, form_kind, topic_id,
+           pinned_content_release_id, pinned_corpus_namespace, status, started_at, submitted_at
+         ) VALUES ($1, $2, $3, 'topic_test', $4, 'rel-t29-multi-v1', 'ns-t29-multi-v1', 'submitted', $5, $5)`,
+        [att.attemptId, learnerA.id, att.formId, att.topicId, att.submittedAt]
+      );
+      await dbQuery(
+        `INSERT INTO attempt_outcomes (
+           attempt_id, learner_id, form_id, form_kind, topic_id,
+           pinned_content_release_id, total_items,
+           correct_count, unanswered_count,
+           accuracy_pct, elapsed_seconds, graded_at
+         ) VALUES ($1, $2, $3, 'topic_test', $4, 'rel-t29-multi-v1', $5, $6, 0, $7, 120, $8)`,
+        [
+          att.attemptId,
+          learnerA.id,
+          att.formId,
+          att.topicId,
+          att.totalItems,
+          att.correctCount,
+          Math.round((att.correctCount / att.totalItems) * 10000) / 100,
+          att.submittedAt,
+        ]
+      );
+    }
+
+    const detail11WithPast = (await (
+      await topicDetailGet(
+        new Request(`${APP_ORIGIN}/api/course/topics/topic-1-1`, {
+          headers: { Cookie: cookieHeader(tokenA) },
+        }),
+        { params: Promise.resolve({ topicId: 'topic-1-1' }) }
+      )
+    ).json()) as TopicDetailDTO;
+    expect(detail11WithPast.pastAttempts.map((a) => [a.formId, a.formTitle])).toEqual([
+      ['tt-1-1-end', 'Topic test'],
+    ]);
+
+    const detail12WithPast = (await (
+      await topicDetailGet(
+        new Request(`${APP_ORIGIN}/api/course/topics/topic-1-2`, {
+          headers: { Cookie: cookieHeader(tokenA) },
+        }),
+        { params: Promise.resolve({ topicId: 'topic-1-2' }) }
+      )
+    ).json()) as TopicDetailDTO;
+    expect(detail12WithPast.pastAttempts.map((a) => [a.formId, a.formTitle])).toEqual([
+      ['tt-1-2-end', 'Topic test 2 of 2'],
+      ['tt-1-2-mid', 'Topic test 1 of 2'],
+    ]);
+
+    // Verify getPublicLesson nextStep formats Topic Tests with global scope in a single SQL query
+    const pool = await getDbPool();
+    const lesson11 = await getPublicLesson(pool, 'topic-1-1-lesson-1', 'rel-t29-multi-v1');
+    expect(lesson11?.nextStep).toEqual({
+      kind: 'topic_test',
+      href: '/topics/topic-1-1/tests/tt-1-1-end',
+      label: 'Take the topic test',
+      title: 'Topic test: Agentic Loops & Stop Reasons',
+      formId: 'tt-1-1-end',
+    });
+
+    const lesson12End = await getPublicLesson(pool, 'topic-1-2-lesson-2', 'rel-t29-multi-v1');
+    expect(lesson12End?.nextStep).toEqual({
+      kind: 'topic_test',
+      href: '/topics/topic-1-2/tests/tt-1-2-end',
+      label: 'Take the topic test',
+      title: 'Topic test 2 of 2: Multi-Agent Orchestration & Subagents',
+      formId: 'tt-1-2-end',
+    });
 
     // Verify Learner A's live Lesson statuses on topic-1-2 vs Learner B's isolated clean statuses
     const detailA = (await (

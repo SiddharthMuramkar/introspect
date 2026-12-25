@@ -325,6 +325,7 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
           domainId: 'd1',
           code: 'D1',
           title: 'Agentic Architecture',
+          plainLine: 'How agents work, alone and in teams',
           weightPercent: 27,
           displayOrder: 1,
           taskStatementRange: '1.1–1.7',
@@ -433,7 +434,7 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
     const mockBriefing: MockExamBriefingDTO = {
       formId: 'mock-exam-1',
       stableFormId: 'mock-exam-1',
-      title: 'Mock Exam 1',
+      title: 'Mock exam 1',
       description: 'Baseline exam.',
       displayOrder: 1,
       questionCount: 60,
@@ -536,7 +537,7 @@ function makeMinimalAttemptResults(formKind: 'topic_test' | 'mock_exam'): Attemp
     learnerId: 'learner_1',
     formId: formKind === 'mock_exam' ? 'mock-exam-1' : 'tt-1-1',
     formKind,
-    title: formKind === 'mock_exam' ? 'Mock Exam 1' : 'Agentic Loops topic test',
+    title: formKind === 'mock_exam' ? 'Mock exam 1' : 'Topic test: Agentic Loops',
     topicId: formKind === 'mock_exam' ? null : 'topic-1-1',
     topicTitle: formKind === 'mock_exam' ? null : 'Agentic Loops',
     topicUrl: formKind === 'mock_exam' ? null : '/topics/topic-1-1',
@@ -1071,7 +1072,7 @@ function makeActiveMockExamAttempt(overrides?: {
     learnerId: 'learner_1',
     formId: 'mock-exam-1',
     formKind: 'mock_exam',
-    title: 'Mock Exam 1',
+    title: 'Mock exam 1',
     description: 'Mock exam description.',
     pinnedContentReleaseId: 'rel_1',
     topicId: null,
@@ -1153,7 +1154,7 @@ describe('Slice 5 — MockExamRunner mobile, a11y, timer isolation, expiry retry
     const h1Matches = urgentHtml.match(/<h1\b[^>]*>/g) ?? [];
     expect(h1Matches).toHaveLength(1);
     expect(urgentHtml.indexOf('<h1')).toBeLessThan(urgentHtml.indexOf('<h2'));
-    expect(urgentHtml).toMatch(/<h1[^>]*>Mock Exam 1<\/h1>/);
+    expect(urgentHtml).toMatch(/<h1[^>]*>Mock exam 1<\/h1>/);
     expect(urgentHtml).toMatch(/<h2[^>]*id="question-heading"/);
 
     // Guardrail #7: <main id="main-content" tabIndex={-1}>

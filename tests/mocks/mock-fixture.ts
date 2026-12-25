@@ -52,7 +52,7 @@ const TOPICS = [
     lessonId: 'topic-1-1-lesson-1',
     lessonTitle: 'Lesson 1.1: Agentic Loop & Hook Architecture',
     testFormId: 'tt-1-1-end',
-    testTitle: 'Topic 1.1 Test: Agentic Loops & Hooks',
+    testTitle: 'Topic 1.1 Test: Agentic Loop Mechanics & Model-Driven Control',
     testItemTaskStatements: ['1.1', '1.1', '1.2', '1.2', '1.3', '1.3'],
   },
   {
@@ -65,7 +65,7 @@ const TOPICS = [
     lessonId: 'topic-2-1-lesson-1',
     lessonTitle: 'Lesson 2.1: Tool Interfaces & MCP Contracts',
     testFormId: 'tt-2-1-end',
-    testTitle: 'Topic 2.1 Test: Tool Design & MCP',
+    testTitle: 'Topic 2.1 Test: Tool Interfaces & MCP Server Contracts',
     testItemTaskStatements: ['2.1', '2.1', '2.1', '2.2', '2.2', '2.2'],
   },
   {
@@ -78,7 +78,7 @@ const TOPICS = [
     lessonId: 'topic-3-1-lesson-1',
     lessonTitle: 'Lesson 3.1: Configuration Precedence & Rules',
     testFormId: 'tt-3-1-end',
-    testTitle: 'Topic 3.1 Test: Claude Code Config & Workflows',
+    testTitle: 'Topic 3.1 Test: CLAUDE.md Hierarchy & Settings Precedence',
     testItemTaskStatements: ['3.1', '3.1', '3.1', '3.6', '3.6', '3.6'],
   },
   {
@@ -91,7 +91,7 @@ const TOPICS = [
     lessonId: 'topic-4-1-lesson-1',
     lessonTitle: 'Lesson 4.1: Schema Enforcement & Retries',
     testFormId: 'tt-4-1-end',
-    testTitle: 'Topic 4.1 Test: Prompting & Structured Output',
+    testTitle: 'Topic 4.1 Test: Prompt Engineering & Structured Output Enforcement',
     testItemTaskStatements: ['4.1', '4.1', '4.1', '4.3', '4.3', '4.3'],
   },
   {
@@ -104,7 +104,7 @@ const TOPICS = [
     lessonId: 'topic-5-1-lesson-1',
     lessonTitle: 'Lesson 5.1: Context Budgets & Reliability',
     testFormId: 'tt-5-1-end',
-    testTitle: 'Topic 5.1 Test: Context Management & Reliability',
+    testTitle: 'Topic 5.1 Test: Context Compaction & Long-Session Reliability',
     testItemTaskStatements: ['5.1', '5.1', '5.1', '5.2', '5.2', '5.2'],
   },
 ] as const;
@@ -380,15 +380,38 @@ export async function seedFullMockExamCourseRelease(
         }
       }
 
-      // Seed ALL 4 Fixed 60-Item / 4-Scenario Mock Exams
+      // Seed ALL 4 Fixed 60-Item / 4-Scenario Mock Exams with realistic raw live-release titles & descriptions
+      const realisticMockMetadata = [
+        {
+          title:
+            'Mock Exam 1: Customer Support Automation, Codebase Audit, CI Gatekeeper & Research Pipeline',
+          description:
+            'Optional cold baseline or full-length timed CCAR-F v1.2 simulation across 4 enterprise Scenarios (Customer Support Automation, Codebase Audit, CI Gatekeeper & Research Pipeline) — unassisted, 120 minutes.',
+        },
+        {
+          title:
+            'Mock Exam 2: Financial Disputes, Payments Refactor, Legacy Supply Chain & Contract Extraction',
+          description:
+            'Original 60-question, 120-minute unassisted CCAR-F v1.2 simulation (Form 2) covering Task Statements 1.1–5.6 across Financial Disputes, Payments Refactor, Legacy Supply Chain & Contract Extraction.',
+        },
+        {
+          title:
+            'Mock Exam 3: Regulated Compliance Triage, Monorepo Migration, Incident Response & Schema Audits',
+          description:
+            'Original 60-question, 120-minute unassisted CCAR-F v1.2 simulation (Form 3) across Scenario archetypes A2–A5.',
+        },
+        {
+          title:
+            'Mock Exam 4: Multi-Region Support Ops, Enterprise Governance, Release Verification & Synthesis',
+          description:
+            'Original 60-question, 120-minute unassisted CCAR-F v1.2 capstone simulation (Form 4) covering all 30 Task Statements.',
+        },
+      ] as const;
+
       for (let mockNum = 1; mockNum <= 4; mockNum += 1) {
         const formId = `mock-exam-${mockNum}`;
         const stableFormId = `mock-exam-${mockNum}`;
-        const title = `Mock Exam ${mockNum}`;
-        const description =
-          mockNum === 1
-            ? 'Optional cold baseline or full-length timed CCAR-F v1.2 simulation across 4 enterprise Scenarios.'
-            : `Original 60-question, 120-minute unassisted CCAR-F v1.2 simulation (Form ${mockNum}).`;
+        const { title, description } = realisticMockMetadata[mockNum - 1];
 
         await client.query(
           `INSERT INTO assessment_forms (

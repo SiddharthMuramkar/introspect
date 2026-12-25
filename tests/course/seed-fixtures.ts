@@ -113,7 +113,7 @@ const SEED_TASK_STATEMENTS = [
     id: '4.3',
     domainId: 'd4',
     title: 'Enforce structured JSON outputs using tool schemas and strict validation',
-    description: 'Constrain output schemas deterministically and distinguish syntax from semantics.',
+    description: 'Constrain output schemas reliably and distinguish syntax from semantics.',
     isV12: false,
     order: 3,
   },
@@ -140,7 +140,7 @@ const SEED_TOPICS: SeedTopicDef[] = [
     topicId: 'topic-1-1',
     domainId: 'd1',
     title: 'Agentic Loops & Stop Reasons',
-    summary: 'Build deterministic agentic loops around Messages API stop_reason transitions.',
+    summary: 'Build reliable agentic loops around Messages API stop_reason transitions.',
     displayOrder: 1,
     taskStatementIds: ['1.1'],
     lessons: [
@@ -156,11 +156,12 @@ const SEED_TOPICS: SeedTopicDef[] = [
     topicTests: [
       {
         formId: 'tt-1-1-end',
-        title: 'Topic 1.1 Test: Agentic Loops & Stop Reasons',
+        title: 'Topic 1.1 Test: Agentic Loop Mechanics & Model-Driven Control',
         slug: 'tt-1-1-end',
         formRole: 'end_of_topic',
         displayOrder: 1,
-        description: 'Unassisted Topic Test covering Task Statement 1.1.',
+        description:
+          'Unassisted Topic Test covering Task Statement 1.1 (agentic loop stop_reason control, tool results, and termination).',
         itemCount: 6,
         primaryTaskStatementId: '1.1',
       },
@@ -194,21 +195,23 @@ const SEED_TOPICS: SeedTopicDef[] = [
     topicTests: [
       {
         formId: 'tt-1-2-mid',
-        title: 'Topic 1.2 Mid Test: Coordinator-Subagent Patterns',
+        title: 'Topic 1.2 Mid-Topic Test: Multi-Agent Orchestration',
         slug: 'tt-1-2-mid',
         formRole: 'mid_topic',
         displayOrder: 1,
-        description: 'Mid-topic unassisted check covering Task Statement 1.2.',
+        description:
+          'Mid-topic unassisted assessment covering Task Statement 1.2 coordinator-subagent topologies.',
         itemCount: 6,
         primaryTaskStatementId: '1.2',
       },
       {
         formId: 'tt-1-2-end',
-        title: 'Topic 1.2 End Test: Subagent Spawning & Context Isolation',
+        title: 'Topic 1.2 End-of-Topic Test: Subagent Handoff & Context Isolation',
         slug: 'tt-1-2-end',
         formRole: 'end_of_topic',
         displayOrder: 2,
-        description: 'End-of-topic unassisted check covering Task Statements 1.2 and 1.3.',
+        description:
+          'End-of-topic unassisted assessment covering Task Statements 1.2 and 1.3 subagent handoffs and context isolation.',
         itemCount: 8,
         primaryTaskStatementId: '1.3',
       },
@@ -234,11 +237,12 @@ const SEED_TOPICS: SeedTopicDef[] = [
     topicTests: [
       {
         formId: 'tt-2-1-end',
-        title: 'Topic 2.1 Test: Tool Interfaces & Descriptions',
+        title: 'Topic 2.1 Test: Tool Interfaces, Schemas & Selection Clarity',
         slug: 'tt-2-1-end',
         formRole: 'end_of_topic',
         displayOrder: 1,
-        description: 'Unassisted Topic Test covering Task Statement 2.1.',
+        description:
+          'Unassisted Topic Test covering Task Statement 2.1 unambiguous tool interfaces and schema design.',
         itemCount: 6,
         primaryTaskStatementId: '2.1',
       },
@@ -272,7 +276,7 @@ const SEED_TOPICS: SeedTopicDef[] = [
     topicTests: [
       {
         formId: 'tt-3-1-mid',
-        title: 'Topic 3.1 Mid Test: CLAUDE.md Layering',
+        title: 'Topic 3.1 Mid-Topic Test: CLAUDE.md Hierarchy & Settings Precedence',
         slug: 'tt-3-1-mid',
         formRole: 'mid_topic',
         displayOrder: 1,
@@ -282,7 +286,7 @@ const SEED_TOPICS: SeedTopicDef[] = [
       },
       {
         formId: 'tt-3-1-end',
-        title: 'Topic 3.1 End Test: Path-Scoped Rules & Permissions',
+        title: 'Topic 3.1 End-of-Topic Test: Path-Scoped Rules & Permission Enforcement',
         slug: 'tt-3-1-end',
         formRole: 'end_of_topic',
         displayOrder: 2,
@@ -320,7 +324,7 @@ const SEED_TOPICS: SeedTopicDef[] = [
     topicTests: [
       {
         formId: 'tt-4-2-mid',
-        title: 'Topic 4.2 Mid Test: Structured Output Schemas',
+        title: 'Topic 4.2 Mid-Topic Test: Schema-Constrained Structured Output',
         slug: 'tt-4-2-mid',
         formRole: 'mid_topic',
         displayOrder: 1,
@@ -330,7 +334,7 @@ const SEED_TOPICS: SeedTopicDef[] = [
       },
       {
         formId: 'tt-4-2-end',
-        title: 'Topic 4.2 End Test: Validation & Retry Architecture',
+        title: 'Topic 4.2 End-of-Topic Test: Semantic Validation & Retry Architecture',
         slug: 'tt-4-2-end',
         formRole: 'end_of_topic',
         displayOrder: 2,
@@ -589,15 +593,16 @@ export async function seedMultiDomainCourseRelease(
         }
       }
 
-      // Seed Mock Exam 1
+      // Seed Mock Exam 1 with realistic raw live-release title & description
       await client.query(
         `INSERT INTO assessment_forms (
            content_release_id, form_id, form_kind, stable_form_id, topic_id,
            title, slug, time_limit_seconds, display_order, form_role, description
          ) VALUES (
            $1, 'mock-exam-1', 'mock_exam', 'mock-exam-1', NULL,
-           'Mock Exam 1', 'mock-exam-1', 7200, 1, 'mock',
-           'Full-length timed CCAR-F v1.2 baseline simulation across 4 Scenarios (120 minutes).'
+           'Mock Exam 1: Customer Support Automation, Codebase Audit, CI Gatekeeper & Research Pipeline',
+           'mock-exam-1', 7200, 1, 'mock',
+           'Full-length timed CCAR-F v1.2 baseline simulation across 4 enterprise Scenarios (Customer Support Automation, Codebase Audit, CI Gatekeeper & Research Pipeline) — 60 questions, 120 minutes, unassisted.'
          )`,
         [releaseId]
       );

@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/course',
@@ -52,7 +52,26 @@ import { MockTriagePanel } from '@/components/debrief/MockTriagePanel';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
-import type { CourseHomeDTO, TopicDetailDTO } from '@/lib/course/home-service';
+import { LessonEndScreen } from '@/components/lesson/LessonQuizPanel';
+import { getPublicLesson } from '@/lib/content/projections';
+import {
+  getCourseHomeForLearner,
+  getTopicDetailForLearner,
+  type CourseHomeDTO,
+  type TopicDetailDTO,
+} from '@/lib/course/home-service';
+import {
+  EXAM_DOMAIN_PLAIN_LINES,
+  formatMockExamName,
+  formatTopicTestName,
+} from '@/lib/course/learner-copy';
+import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
+import { runMigrations } from '@/lib/db/migrate';
+import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
+import {
+  getMockExamBriefingForLearner,
+  getMockExamsIndexForLearner,
+} from '@/lib/mocks/service';
 import type {
   ActiveAttemptDetailDTO,
   AssessmentBriefingDTO,
@@ -63,6 +82,9 @@ import type {
   MockExamIndexDTO,
   MockResultMetadataDTO,
 } from '@/lib/mocks/types';
+import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import { seedMultiDomainCourseRelease } from './seed-fixtures';
+import { seedFullMockExamCourseRelease } from '../mocks/mock-fixture';
 
 function stripHtml(html: string): string {
   return html
@@ -103,10 +125,19 @@ const BANNED_UI_PATTERNS: ReadonlyArray<{ name: string; regex: RegExp }> = [
   { name: 'Server-built', regex: /\bServer-built\b/i },
   { name: 'Mastery (internal label)', regex: /\bMastery\b/ },
   { name: 'Topic Test (Title Case)', regex: /\bTopic Tests?\b/ },
-  { name: 'Mock Exam (Title Case)', regex: /\bMock Exams\b|\bMock Exam(?!\s+[1-4]\b)\b/ },
+  { name: 'Mock Exam (Title Case)', regex: /\bMock Exams?\b/ },
+  { name: 'Raw Topic Test title', regex: /\bTopic\s+\d+(?:\.\d+)*\s+(?:Mid-?Topic\s+|End-of-?Topic\s+)?Test\b/i },
+  { name: 'Mid/End split label', regex: /\(Mid\s*·\s*End\)|\bMid-Topic\b|\bEnd-of-Topic\b/i },
+  { name: 'Raw live-release topic test subtitle', regex: /Agentic Loop Mechanics|Subagent Handoff & Context Isolation/i },
+  { name: 'Raw live-release mock exam subtitle', regex: /Customer Support Automation|Financial Disputes|Payments Refactor|Legacy Supply Chain|Contract Extraction/i },
   { name: 'Obj shorthand', regex: /\bObj\s+[1-5]\./ },
   { name: 'widget', regex: /\bwidget\b/i },
 ];
+
+function assertNoCourseHome(pageName: string, html: string): void {
+  const text = stripHtml(html);
+  expect(text, `${pageName} leaked "Course Home"`).not.toMatch(/\bCourse Home\b/i);
+}
 
 function assertPlainLearnerText(pageName: string, html: string): void {
   const text = stripHtml(html);
@@ -170,12 +201,13 @@ const sampleCourseHome: CourseHomeDTO = {
       domainId: 'd1',
       code: 'D1',
       title: 'Agentic Architecture & Orchestration',
+      plainLine: EXAM_DOMAIN_PLAIN_LINES.d1,
       weightPercent: 27,
       displayOrder: 1,
       taskStatementRange: '1.1–1.7',
       plannedTopicCount: 4,
       hasPublishedContent: true,
-      totalLessons: 2,
+      totalLessons: 3,
       completedLessons: 1,
       inProgressLessons: 1,
       mastery: {
@@ -256,12 +288,85 @@ const sampleCourseHome: CourseHomeDTO = {
             {
               formId: 'tt-1-1-end',
               stableFormId: 'tt-1-1-end',
-              title: 'Topic 1.1 Test: Agentic Loops',
+              title: formatTopicTestName({
+                scope: 'topic',
+                formRole: 'end_of_topic',
+                testNumber: 1,
+                totalTestsInTopic: 1,
+              }),
               formRole: 'end_of_topic',
-              splitLabel: null,
               displayOrder: 1,
               itemCount: 6,
               href: '/topics/topic-1-1/tests/tt-1-1-end',
+              unlocked: true,
+            },
+          ],
+        },
+        {
+          topicId: 'topic-1-2',
+          domainId: 'd1',
+          title: 'Teams of agents',
+          summary: 'Coordinate subagents cleanly without leaking raw context.',
+          displayOrder: 2,
+          taskStatementIds: ['1.2', '1.3'],
+          totalLessons: 1,
+          completedLessons: 0,
+          inProgressLessons: 0,
+          notStartedLessons: 1,
+          topicTestCount: 2,
+          hasSplitTopicTests: true,
+          href: '/topics/topic-1-2',
+          unlocked: true,
+          mastery: {
+            band: 'not_started',
+            bandLabel: 'Not started',
+            accuracyPct: null,
+            coveredSlots: 0,
+            requiredSlots: 14,
+            correctSlots: 0,
+          },
+          openReviewFlags: [],
+          lessons: [
+            {
+              lessonId: 'topic-1-2-lesson-1',
+              title: 'Splitting work across subagents',
+              slug: 'topic-1-2-lesson-1',
+              displayOrder: 1,
+              isLab: false,
+              status: 'not_started',
+              href: '/lessons/topic-1-2-lesson-1',
+              unlocked: true,
+            },
+          ],
+          topicTests: [
+            {
+              formId: 'tt-1-2-mid',
+              stableFormId: 'tt-1-2-mid',
+              title: formatTopicTestName({
+                scope: 'topic',
+                formRole: 'mid_topic',
+                testNumber: 1,
+                totalTestsInTopic: 2,
+              }),
+              formRole: 'mid_topic',
+              displayOrder: 1,
+              itemCount: 6,
+              href: '/topics/topic-1-2/tests/tt-1-2-mid',
+              unlocked: true,
+            },
+            {
+              formId: 'tt-1-2-end',
+              stableFormId: 'tt-1-2-end',
+              title: formatTopicTestName({
+                scope: 'topic',
+                formRole: 'end_of_topic',
+                testNumber: 2,
+                totalTestsInTopic: 2,
+              }),
+              formRole: 'end_of_topic',
+              displayOrder: 2,
+              itemCount: 8,
+              href: '/topics/topic-1-2/tests/tt-1-2-end',
               unlocked: true,
             },
           ],
@@ -273,12 +378,18 @@ const sampleCourseHome: CourseHomeDTO = {
     {
       formId: 'mock-exam-1',
       stableFormId: 'mock-exam-1',
-      title: 'Mock Exam 1',
+      title: formatMockExamName({
+        displayOrder: 1,
+        stableFormId: 'mock-exam-1',
+        rawTitle:
+          'Mock Exam 1: Customer Support Automation, Codebase Audit, CI Gatekeeper & Research Pipeline',
+      }),
       timeLimitSeconds: 7200,
       scenarioCount: 4,
       itemCount: 60,
       displayOrder: 1,
-      description: 'Optional baseline or full-length timed mock exam across 4 enterprise scenarios.',
+      description:
+        'Full-length timed CCAR-F v1.2 baseline simulation across 4 enterprise Scenarios (Customer Support Automation, Codebase Audit, CI Gatekeeper & Research Pipeline) — unassisted.',
       isPublished: true,
       href: '/mocks/mock-exam-1',
       unlocked: true,
@@ -287,10 +398,33 @@ const sampleCourseHome: CourseHomeDTO = {
       isActiveAttempt: false,
       activeAttemptId: null,
     },
+    {
+      formId: 'mock-exam-2',
+      stableFormId: 'mock-exam-2',
+      title: formatMockExamName({
+        displayOrder: 2,
+        stableFormId: 'mock-exam-2',
+        rawTitle:
+          'Mock Exam 2: Financial Disputes, Payments Refactor, Legacy Supply Chain & Contract Extraction',
+      }),
+      timeLimitSeconds: 7200,
+      scenarioCount: 4,
+      itemCount: 60,
+      displayOrder: 2,
+      description:
+        'Original 60-question, 120-minute unassisted CCAR-F v1.2 simulation across Financial Disputes, Payments Refactor, Legacy Supply Chain & Contract Extraction.',
+      isPublished: true,
+      href: '/mocks/mock-exam-2',
+      unlocked: true,
+      firstAttemptScore: null,
+      practiceCount: 0,
+      isActiveAttempt: false,
+      activeAttemptId: null,
+    },
   ],
   totals: {
-    publishedTopics: 1,
-    publishedLessons: 2,
+    publishedTopics: 2,
+    publishedLessons: 3,
     completedLessons: 1,
     inProgressLessons: 1,
   },
@@ -309,21 +443,32 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
     const primaryMatches = html.match(/class="[^"]*\bbtn-primary\b[^"]*"/g) ?? [];
     expect(primaryMatches).toHaveLength(1);
 
-    // Overall progress + plain list of Topics AND Lessons
+    // Overall progress + plain list of Topics AND Lessons + Exam Domain plain line above official name
     const text = stripHtml(html);
-    expect(text).toContain('1 / 2');
+    expect(text).toContain('1 / 3');
+    expect(text).toContain(EXAM_DOMAIN_PLAIN_LINES.d1);
+    expect(text).toContain('Agentic Architecture & Orchestration');
+    expect(text.indexOf(EXAM_DOMAIN_PLAIN_LINES.d1)).toBeLessThan(
+      text.indexOf('Agentic Architecture & Orchestration')
+    );
     expect(text).toContain('How agent loops work');
+    expect(text).toContain('Teams of agents');
+    expect(text).toContain('2 topic tests');
+    expect(text).toContain('Mock exam 1');
+    expect(text).toContain('Mock exam 2');
     expect(text).toContain('How an agent knows when to stop');
     expect(text).toContain('Debugging a stuck agent loop');
     expect(html).toContain('/lessons/topic-1-1-lesson-1');
     expect(html).toContain('/lessons/topic-1-1-lesson-2');
 
-    // Explicitly banned v1 strings from AC 2
+    // Explicitly banned v1 strings from AC 2 + Issue #80 rules
     expect(text).not.toContain('Task Statements 1.1–1.7');
     expect(text).not.toContain('Topic Test slots covered');
     expect(text).not.toContain('Every Topic, Lesson, and Topic Test is unlocked');
+    expect(text).not.toContain('(Mid · End)');
 
-    assertPlainLearnerText('Course Home', html);
+    assertNoCourseHome('Course', html);
+    assertPlainLearnerText('Course', html);
   });
 
   it('About the exam (/course/overview) keeps exam objectives & weights, uses plain words, and shows "CCAR-F v1.2" at most once', () => {
@@ -351,8 +496,11 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
     expect(text).toContain('15% of the exam');
     expect(text).toContain('Exam objective 1.1');
     expect(text).toContain('Design and implement agentic loops for autonomous task execution');
+    expect(text).toContain('Back to course');
+    expect(text).toContain('Take Mock exam 1');
     expect(countOccurrences(text, 'CCAR-F v1.2')).toBe(1);
 
+    assertNoCourseHome('About the exam', html);
     assertPlainLearnerText('About the exam', html);
   });
 
@@ -423,26 +571,41 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
       ],
       topicTests: [
         {
-          formId: 'tt-1-1-end',
-          stableFormId: 'tt-1-1-end',
-          title: 'Topic 1.1 Test: Agentic Loops',
-          slug: 'tt-1-1-end',
-          formRole: 'end_of_topic',
-          splitLabel: null,
+          formId: 'tt-1-2-mid',
+          stableFormId: 'tt-1-2-mid',
+          title: 'Topic test 1 of 2',
+          slug: 'tt-1-2-mid',
+          formRole: 'mid_topic',
           displayOrder: 1,
           itemCount: 6,
-          description: 'Unassisted Topic Test covering Task Statement 1.1.',
+          description:
+            'Topic 1.2 Mid-Topic Test: Multi-Agent Orchestration — Unassisted Topic Test covering Task Statement 1.2.',
           timingPolicy: 'untimed',
           assistancePolicy: 'unassisted',
-          href: '/topics/topic-1-1/tests/tt-1-1-end',
+          href: '/topics/topic-1-1/tests/tt-1-2-mid',
+          unlocked: true,
+        },
+        {
+          formId: 'tt-1-2-end',
+          stableFormId: 'tt-1-2-end',
+          title: 'Topic test 2 of 2',
+          slug: 'tt-1-2-end',
+          formRole: 'end_of_topic',
+          displayOrder: 2,
+          itemCount: 8,
+          description:
+            'Topic 1.2 End-of-Topic Test: Subagent Handoff & Context Isolation — Unassisted Topic Test covering Task Statements 1.2 and 1.3.',
+          timingPolicy: 'untimed',
+          assistancePolicy: 'unassisted',
+          href: '/topics/topic-1-1/tests/tt-1-2-end',
           unlocked: true,
         },
       ],
       pastAttempts: [
         {
           attemptId: 'att_1',
-          formId: 'tt-1-1-end',
-          formTitle: 'Topic 1.1 Test: Agentic Loops',
+          formId: 'tt-1-2-mid',
+          formTitle: 'Topic test 1 of 2',
           status: 'submitted',
           submittedAt: '2026-12-24T00:00:00.000Z',
           correctCount: 4,
@@ -467,10 +630,16 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
 
     expect(text).not.toContain('0 / 8');
     expect(text).not.toContain('Topic Test slots covered');
+    expect(html).not.toContain('topic-test-split-badge');
     expect(text).toContain('27% of the exam');
     expect(text).toContain('Exam objective 1.1');
     expect(text).toContain('Without the Tutor');
+    expect(text).toContain('Topic test 1 of 2');
+    expect(text).toContain('Topic test 2 of 2');
+    expect(text).toContain('Back to course');
+    expect(text).not.toMatch(/\bMid\b|\bEnd\b/);
 
+    assertNoCourseHome('Topic Detail', html);
     assertPlainLearnerText('Topic Detail', html);
   });
 
@@ -482,8 +651,9 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
       formRole: 'end_of_topic',
       topicId: 'topic-1-1',
       topicTitle: 'How agent loops work',
-      title: 'Topic 1.1 Test: Agentic Loops',
-      description: 'Unassisted Topic Test covering Task Statement 1.1.',
+      title: 'Topic test',
+      description:
+        'Topic 1.1 Test: Agentic Loop Mechanics & Model-Driven Control — Unassisted Topic Test covering Task Statement 1.1.',
       questionCount: 6,
       timeLimitMinutes: null,
       timingPolicy: 'untimed',
@@ -528,7 +698,7 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
       formKind: 'topic_test',
       topicId: 'topic-1-1',
       topicTitle: 'How agent loops work',
-      title: 'Topic 1.1 Test: Agentic Loops',
+      title: 'Topic test: How agent loops work',
       pinnedContentReleaseId: 'rel_1',
       status: 'submitted',
       startedAt: '2026-12-25T00:00:00.000Z',
@@ -707,7 +877,7 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
 
     const mockResultsHtml = renderToStaticMarkup(
       React.createElement(MockExamResultsView, {
-        results: { ...sampleResults, formKind: 'mock_exam', title: 'Mock Exam 1' },
+        results: { ...sampleResults, formKind: 'mock_exam', title: 'Mock exam 1' },
         mockMeta,
         learnerEmail: 'learner@example.com',
       })
@@ -727,7 +897,7 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
         {
           formId: 'mock-exam-1',
           stableFormId: 'mock-exam-1',
-          title: 'Mock Exam 1',
+          title: 'Mock exam 1',
           description: 'Optional baseline mock exam.',
           displayOrder: 1,
           timeLimitSeconds: 7200,
@@ -760,12 +930,13 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
         learnerEmail: 'learner@example.com',
       })
     );
+    assertNoCourseHome('Mock Exams Index', mockIndexHtml);
     assertPlainLearnerText('Mock Exams Index', mockIndexHtml);
 
     const mockBriefingData: MockExamBriefingDTO = {
       formId: 'mock-exam-2',
       stableFormId: 'mock-exam-2',
-      title: 'Mock Exam 2',
+      title: 'Mock exam 2',
       description: 'Original 60-question timed mock exam.',
       displayOrder: 2,
       questionCount: 60,
@@ -801,7 +972,40 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
       renderToStaticMarkup(
         React.createElement(MockExamBriefingView, { initialBriefing: mockBriefingData })
       ) + renderToStaticMarkup(React.createElement(SiteFooter));
+    assertNoCourseHome('Mock Exam Briefing', mockBriefingHtml);
     assertPlainLearnerText('Mock Exam Briefing', mockBriefingHtml);
+
+    const mock1ColdBriefingHtml = renderToStaticMarkup(
+      React.createElement(MockExamBriefingView, {
+        initialBriefing: {
+          ...mockBriefingData,
+          formId: 'mock-exam-1',
+          stableFormId: 'mock-exam-1',
+          title: 'Mock exam 1',
+          displayOrder: 1,
+          isColdBaselineForm: true,
+          showReadinessWarning: false,
+          readinessGaps: [],
+        },
+      })
+    );
+    assertNoCourseHome('Mock Exam 1 Cold Briefing', mock1ColdBriefingHtml);
+    assertPlainLearnerText('Mock Exam 1 Cold Briefing', mock1ColdBriefingHtml);
+    expect(stripHtml(mock1ColdBriefingHtml)).toContain('Mock exam 1 is available anytime');
+
+    const lessonEndFallbackHtml = renderToStaticMarkup(
+      React.createElement(LessonEndScreen, {
+        quizQuestions: [],
+        surfaces: [],
+        nextStep: null,
+        busy: false,
+        onGoToStep: () => {},
+        onRetakeQuiz: () => {},
+      })
+    );
+    assertNoCourseHome('Lesson End Screen (fallback)', lessonEndFallbackHtml);
+    assertPlainLearnerText('Lesson End Screen (fallback)', lessonEndFallbackHtml);
+    expect(stripHtml(lessonEndFallbackHtml)).toContain('Back to course');
 
     const activeAttempt: ActiveAttemptDetailDTO = {
       attemptId: 'att_run',
@@ -809,7 +1013,7 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
       formId: 'tt-1-1-end',
       formKind: 'topic_test',
       topicId: 'topic-1-1',
-      title: 'Topic 1.1 Test: Agentic Loops',
+      title: 'Topic test: How agent loops work',
       description: '',
       pinnedContentReleaseId: 'rel_1',
       status: 'in_progress',
@@ -840,6 +1044,7 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
     const topicRunnerHtml = renderToStaticMarkup(
       React.createElement(TopicTestRunner, { initialAttempt: activeAttempt })
     );
+    assertNoCourseHome('Topic Test Runner', topicRunnerHtml);
     assertPlainLearnerText('Topic Test Runner', topicRunnerHtml);
 
     const mockRunnerHtml = renderToStaticMarkup(
@@ -847,7 +1052,7 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
         initialAttempt: {
           ...activeAttempt,
           formKind: 'mock_exam',
-          title: 'Mock Exam 1',
+          title: 'Mock exam 1',
           expiresAt: '2026-12-25T02:00:00.000Z',
           serverNow: '2026-12-25T00:00:00.000Z',
           scenarios: mockMeta.scenarios,
@@ -855,6 +1060,7 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
         },
       })
     );
+    assertNoCourseHome('Mock Exam Runner', mockRunnerHtml);
     assertPlainLearnerText('Mock Exam Runner', mockRunnerHtml);
 
     const triageSummary: DebriefMockSummaryDTO = {
@@ -935,7 +1141,7 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
           formId: 'tt-1-1-end',
           formKind: 'topic_test',
           topicId: 'topic-1-1',
-          title: 'Topic 1.1 Test',
+          title: 'Topic test: How agent loops work',
           resumeUrl: '/attempts/att_1',
           startedAt: '2026-12-25T00:00:00.000Z',
           expiresAt: null,
@@ -998,7 +1204,7 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
       attemptId: 'att_topic_plain_1',
       formId: 'tt-1-1-end',
       formKind: 'topic_test',
-      formTitle: 'Topic 1.1 test: How agent loops work',
+      formTitle: 'Topic test: How agent loops work',
       topicId: 'topic-1-1',
       topicTitle: 'How agent loops work',
       pinnedContentReleaseId: 'rel_1',
@@ -1178,5 +1384,191 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
       })
     );
     assertPlainLearnerText('SurfaceErrorFallback', fallbackHtml);
+  });
+});
+
+describe('Issue #80 — End-to-end projection & page leak detection with realistic raw live-release fixtures', () => {
+  let db: IsolatedTestDatabase;
+  const prevEnv = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
+  };
+
+  beforeAll(async () => {
+    db = await createIsolatedTestDatabase('t80_pages');
+    process.env.DATABASE_URL = db.connectionString;
+    process.env.DATABASE_URL_UNPOOLED = db.connectionString;
+    await runMigrations({ connectionString: db.connectionString });
+  });
+
+  afterAll(async () => {
+    await closeDbPools();
+    process.env.DATABASE_URL = prevEnv.DATABASE_URL;
+    process.env.DATABASE_URL_UNPOOLED = prevEnv.DATABASE_URL_UNPOOLED;
+    await db.drop();
+  });
+
+  it('projects realistic raw Topic Test & Mock Exam titles/descriptions into plain names across Course, Topic Detail, Lesson nextStep, and Mock Exam pages without leaks', async () => {
+    // 1. Multi-domain release with 1-test Topic 1.1, 2-test Topic 1.2, and realistic raw Mock Exam 1
+    await seedMultiDomainCourseRelease({
+      connectionString: db.connectionString,
+      releaseId: 'rel-t80-course-v1',
+      namespace: 'ns-t80-course-v1',
+      activate: true,
+    });
+
+    const pool = await getDbPool();
+    const learner = await upsertLearnerByWorkOsUserId(
+      'wos_t80_plain_pages',
+      't80-plain@example.com'
+    );
+
+    // Seed submitted attempts on Topic 1.1 (1 test) & Topic 1.2 (2 tests) so pastAttempts are exercised
+    for (const att of [
+      { id: 'att_t80_11', formId: 'tt-1-1-end', topicId: 'topic-1-1', total: 6, correct: 5 },
+      { id: 'att_t80_12_m', formId: 'tt-1-2-mid', topicId: 'topic-1-2', total: 6, correct: 4 },
+      { id: 'att_t80_12_e', formId: 'tt-1-2-end', topicId: 'topic-1-2', total: 8, correct: 7 },
+    ]) {
+      await dbQuery(
+        `INSERT INTO attempts (
+           id, learner_id, form_id, form_kind, topic_id,
+           pinned_content_release_id, pinned_corpus_namespace, status, started_at, submitted_at
+         ) VALUES ($1, $2, $3, 'topic_test', $4, 'rel-t80-course-v1', 'ns-t80-course-v1', 'submitted', now(), now())`,
+        [att.id, learner.id, att.formId, att.topicId]
+      );
+      await dbQuery(
+        `INSERT INTO attempt_outcomes (
+           attempt_id, learner_id, form_id, form_kind, topic_id,
+           pinned_content_release_id, total_items,
+           correct_count, unanswered_count,
+           accuracy_pct, elapsed_seconds, graded_at
+         ) VALUES ($1, $2, $3, 'topic_test', $4, 'rel-t80-course-v1', $5, $6, 0, $7, 150, now())`,
+        [
+          att.id,
+          learner.id,
+          att.formId,
+          att.topicId,
+          att.total,
+          att.correct,
+          Math.round((att.correct / att.total) * 10000) / 100,
+        ]
+      );
+    }
+
+    // Course page (projected from DB with realistic raw titles)
+    const courseHomeDto = await getCourseHomeForLearner(pool, learner.id);
+    const courseHomeHtml = renderToStaticMarkup(
+      React.createElement(CourseHomeView, {
+        data: courseHomeDto,
+        learnerEmail: learner.email,
+      })
+    );
+    const courseText = stripHtml(courseHomeHtml);
+    assertNoCourseHome('Course (DB projected)', courseHomeHtml);
+    assertPlainLearnerText('Course (DB projected)', courseHomeHtml);
+    for (const domain of courseHomeDto.examDomains) {
+      expect(courseText).toContain(domain.plainLine);
+      expect(courseText).toContain(domain.title);
+      expect(courseText.indexOf(domain.plainLine)).toBeLessThan(
+        courseText.indexOf(domain.title)
+      );
+    }
+    expect(courseText).toContain('Mock exam 1');
+    expect(courseText).toContain('Mock exam 2');
+    expect(courseText).toContain('Mock exam 3');
+    expect(courseText).toContain('Mock exam 4');
+
+    // Topic Detail — 1-test Topic 1.1
+    const topic11Dto = await getTopicDetailForLearner(pool, learner.id, 'topic-1-1');
+    expect(topic11Dto).not.toBeNull();
+    const topic11Html = renderToStaticMarkup(
+      React.createElement(TopicDetailView, {
+        detail: topic11Dto!,
+        learnerEmail: learner.email,
+      })
+    );
+    assertNoCourseHome('Topic 1.1 Detail (DB projected)', topic11Html);
+    assertPlainLearnerText('Topic 1.1 Detail (DB projected)', topic11Html);
+    expect(stripHtml(topic11Html)).toContain('Topic test');
+    expect(topic11Dto!.pastAttempts[0]?.formTitle).toBe('Topic test');
+
+    // Topic Detail — 2-test Topic 1.2
+    const topic12Dto = await getTopicDetailForLearner(pool, learner.id, 'topic-1-2');
+    expect(topic12Dto).not.toBeNull();
+    const topic12Html = renderToStaticMarkup(
+      React.createElement(TopicDetailView, {
+        detail: topic12Dto!,
+        learnerEmail: learner.email,
+      })
+    );
+    const topic12Text = stripHtml(topic12Html);
+    assertNoCourseHome('Topic 1.2 Detail (DB projected)', topic12Html);
+    assertPlainLearnerText('Topic 1.2 Detail (DB projected)', topic12Html);
+    expect(topic12Text).toContain('Topic test 1 of 2');
+    expect(topic12Text).toContain('Topic test 2 of 2');
+    expect(topic12Html).not.toContain('topic-test-split-badge');
+    expect(topic12Text).not.toMatch(/\bMid\b|\bEnd\b/);
+
+    // Lesson nextStep projection (1-test Topic & 2-test Topic)
+    const lesson11 = await getPublicLesson(pool, 'topic-1-1-lesson-1', 'rel-t80-course-v1');
+    expect(lesson11?.nextStep?.title).toBe('Topic test: Agentic Loops & Stop Reasons');
+    const lesson12End = await getPublicLesson(pool, 'topic-1-2-lesson-2', 'rel-t80-course-v1');
+    expect(lesson12End?.nextStep?.title).toBe(
+      'Topic test 2 of 2: Multi-Agent Orchestration & Subagents'
+    );
+    const lessonEndHtml = renderToStaticMarkup(
+      React.createElement(LessonEndScreen, {
+        quizQuestions: [],
+        surfaces: [],
+        nextStep: lesson12End?.nextStep ?? null,
+        busy: false,
+        onGoToStep: () => {},
+        onRetakeQuiz: () => {},
+      })
+    );
+    assertNoCourseHome('Lesson End Screen (DB projected)', lessonEndHtml);
+    assertPlainLearnerText('Lesson End Screen (DB projected)', lessonEndHtml);
+
+    // 2. Full 4-Mock release with realistic raw Mock Exam 1..4 titles & descriptions
+    await seedFullMockExamCourseRelease({
+      connectionString: db.connectionString,
+      releaseId: 'rel-t80-mocks-v1',
+      namespace: 'ns-t80-mocks-v1',
+      activate: true,
+    });
+
+    const mocksIndexDto = await getMockExamsIndexForLearner(pool, learner.id);
+    expect(mocksIndexDto.mocks.map((m) => m.title)).toEqual([
+      'Mock exam 1',
+      'Mock exam 2',
+      'Mock exam 3',
+      'Mock exam 4',
+    ]);
+    const mocksIndexHtml = renderToStaticMarkup(
+      React.createElement(MockExamsIndexView, {
+        data: mocksIndexDto,
+        learnerEmail: learner.email,
+      })
+    );
+    assertNoCourseHome('Mock Exams Index (DB projected)', mocksIndexHtml);
+    assertPlainLearnerText('Mock Exams Index (DB projected)', mocksIndexHtml);
+    expect(stripHtml(mocksIndexHtml)).toContain('Mock exam 1');
+    expect(stripHtml(mocksIndexHtml)).toContain('Mock exam 4');
+
+    for (const [formId, expectedTitle] of [
+      ['mock-exam-1', 'Mock exam 1'],
+      ['mock-exam-2', 'Mock exam 2'],
+      ['mock-exam-3', 'Mock exam 3'],
+      ['mock-exam-4', 'Mock exam 4'],
+    ] as const) {
+      const briefingDto = await getMockExamBriefingForLearner(pool, learner.id, formId);
+      expect(briefingDto?.title).toBe(expectedTitle);
+      const briefingHtml = renderToStaticMarkup(
+        React.createElement(MockExamBriefingView, { initialBriefing: briefingDto! })
+      );
+      assertNoCourseHome(`Mock Briefing ${formId} (DB projected)`, briefingHtml);
+      assertPlainLearnerText(`Mock Briefing ${formId} (DB projected)`, briefingHtml);
+      expect(stripHtml(briefingHtml)).toContain(expectedTitle);
+    }
   });
 });

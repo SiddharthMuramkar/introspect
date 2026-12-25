@@ -32,7 +32,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
     : {
         label: firstUntouchedMock
           ? `Open ${firstUntouchedMock.title}`
-          : 'Open Mock Exam 1',
+          : 'Open Mock exam 1',
         href: firstUntouchedMock ? firstUntouchedMock.href : '/mocks/mock-exam-1',
       };
 
@@ -71,7 +71,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
           </div>
           <div className="action-row mt-5">
             <Link href="/course" className="btn-quiet">
-              Course Home
+              Course
             </Link>
             <Link href="/course/overview" className="btn-quiet">
               About the exam
