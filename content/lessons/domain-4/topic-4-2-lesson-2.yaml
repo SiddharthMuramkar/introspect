@@ -1,6 +1,7 @@
 lesson_id: topic-4-2-lesson-2
 topic_id: topic-4-2
 title: "Topic 4.2 · Lesson 2: Bounded Validation-Retry Loops & Semantic Feedback"
+learner_title: "Check the answer, then retry with a reason"
 slug: topic-4-2-lesson-2-validation-retry-loops
 display_order: 2
 is_lab: false
@@ -32,6 +33,12 @@ out_of_scope_guardrails: []
 widget_asset_ids:
   - asset_d4_t2_l2_retry_diagram
   - asset_d4_t2_l2_retry_check
+  - asset_d4_t2_l2_nonretry_check
+
+quiz_asset_ids:
+  - asset_d4_t2_l2_quiz_1
+  - asset_d4_t2_l2_quiz_2
+  - asset_d4_t2_l2_quiz_3
 
 teaching_beats:
   - beat_id: beat_1_two_layer_validation
@@ -45,6 +52,20 @@ teaching_beats:
     check_goal: "Learner identifies domain invariants that require post-schema deterministic code."
     asset_ids:
       - asset_d4_t2_l2_retry_diagram
+    learner:
+      title: "Run two checks before saving data"
+      explain: |
+        Reliable extraction runs two separate checks in your code before writing anything to your database.
+
+        First comes the **schema check**, which verifies valid JSON, required keys, value types, and allowed choices. Second comes the **meaning check** in your own program code, which verifies business rules a schema cannot express—for example, checking that a hotel bill's nightly charges equal the grand total, checkout comes after check-in, and quoted notes appear word-for-word in the raw bill.
+
+        The common mistake is saving data as soon as the schema check passes. Valid JSON with swapped dates or broken math silently corrupts downstream records.
+      try_it: "Click Schema Validator and Semantic Invariant Gate in the diagram below to compare what each gate checks before saving."
+      opener: "Trace the main path down the diagram on the left from Structured Extractor to Committed Record Store. Why do we need two separate gates instead of one?"
+      starters:
+        - "What rules belong in the second gate?"
+        - "Can code verify quoted evidence automatically?"
+        - "Why not save first and fix errors later?"
 
   - beat_id: beat_2_diagnostic_error_feedback
     title: "Targeted Diagnostic Feedback Over Blind Retries"
@@ -56,8 +77,21 @@ teaching_beats:
       - "Retrying with a generic 'Your previous response was invalid, try again' message without error details"
     check_goal: "Learner designs structured validator feedback payloads for targeted repair."
     asset_ids:
-      - asset_d4_t2_l2_retry_diagram
       - asset_d4_t2_l2_retry_check
+    learner:
+      title: "Tell Claude exactly what failed"
+      explain: |
+        When a check fails, ask Claude to repair its answer in a follow-up call—a pattern called **prompt chaining**, where your code inspects one reply before sending the next.
+
+        Pass three things on that repair turn: the original source document, Claude's previous JSON output, and the exact field-level error naming the broken rule—such as "on this invoice, `line_items` sum to `$4,820`, not `declared_subtotal_usd` (`$4,280`)."
+
+        The common mistake is sending a vague retry like "Your answer was invalid, try again." Without exact details, Claude often repeats the same slip or breaks fields that were already right.
+      try_it: "Read the invoice question below and pick the repair strategy that helps Claude fix the swapped digits."
+      opener: "Look at the quick check on the left. Why is silently overwriting the subtotal in code risky even though it makes the numbers match?"
+      starters:
+        - "Why send Claude's previous JSON back?"
+        - "Should I re-run all checks after a retry?"
+        - "What if a retry fixes one field and breaks another?"
 
   - beat_id: beat_3_bounded_retry_and_fallback
     title: "Bounded Retry Caps & Safe State Preservation"
@@ -70,6 +104,20 @@ teaching_beats:
     check_goal: "Learner traces bounded retry termination and safe fallback paths in the pipeline diagram."
     asset_ids:
       - asset_d4_t2_l2_retry_diagram
+    learner:
+      title: "Cap your retries and protect saved data"
+      explain: |
+        Every repair loop needs a hard cap—typically **one or two retries** at most. If the output still fails after that cap, stop retrying and send the record with its exact error notes to a **quarantine queue** for a human reviewer.
+
+        Equally important: stage every candidate in memory until both checks pass. On a supplier invoice update, never overwrite an already-saved billing record with a half-valid retry.
+
+        The common mistake is running an endless `while` loop until validation passes, or saving partial output before checks succeed. Endless loops stall pipelines; partial writes corrupt live records.
+      try_it: "Click Bounded Repair Router in the diagram below and trace both arrows leaving it. When does a record move to Human Review Quarantine?"
+      opener: "Look at the two arrows leaving Bounded Repair Router on the left. When a record fails its final retry, what happens to previously saved data?"
+      starters:
+        - "Why cap retries at one or two?"
+        - "What should be saved in quarantine?"
+        - "How do I keep committed data untouched?"
 
   - beat_id: beat_4_when_not_to_retry
     title: "Recognizing Non-Retryable Missing-Source Failures"
@@ -81,4 +129,18 @@ teaching_beats:
       - "Retrying extraction five times when a required invoice PO number does not appear anywhere in the document"
     check_goal: "Learner distinguishes retryable formatting/reconciliation errors from missing source data."
     asset_ids:
-      - asset_d4_t2_l2_retry_check
+      - asset_d4_t2_l2_nonretry_check
+    learner:
+      title: "Never retry when the fact isn't there"
+      explain: |
+        Retries fix misread digits or formatting slips because the true answer is sitting right there in the source text. Retries can never recover a missing fact.
+
+        Suppose a customer's booking email never mentions a purchase order number, yet your validator rejects replies without `po_number`. Retrying five times cannot make that number appear—worse, repeated pressure nudges Claude to invent one.
+
+        The common mistake is retrying every validation failure blindly. Separate **fixable errors** (math slips, wrong format) from **missing-source gaps**, which belong in a nullable field (`null`) or a human follow-up queue right away.
+      try_it: "Read the quick check below and pick the safe response when a required value is absent from the customer's email."
+      opener: "Imagine an invoice simply doesn't print a purchase order number anywhere on the page. Try the quick check on the left — what happens if your code keeps retrying?"
+      starters:
+        - "How do I tell a missing fact from a mistake?"
+        - "Should missing fields use null or quarantine?"
+        - "How do I help Claude admit missing info?"

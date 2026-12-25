@@ -1,6 +1,7 @@
 lesson_id: topic-5-2-lesson-1
 topic_id: topic-5-2
 title: "Topic 5.2 · Lesson 1: Deterministic Escalation, Ambiguity Resolution & canUseTool"
+learner_title: "When the agent should ask a person"
 slug: topic-5-2-lesson-1-escalation-ambiguity-canusetool
 display_order: 1
 is_lab: false
@@ -37,6 +38,11 @@ widget_asset_ids:
   - asset_d5_t2_l1_escalation_walkthrough
   - asset_d5_t2_l1_escalation_concept_check
 
+quiz_asset_ids:
+  - asset_d5_t2_l1_quiz_1
+  - asset_d5_t2_l1_quiz_2
+  - asset_d5_t2_l1_quiz_3
+
 teaching_beats:
   - beat_id: beat_1_deterministic_escalation_triggers
     title: "Explicit Policy Triggers vs. Sentiment-Based Escalation"
@@ -50,7 +56,21 @@ teaching_beats:
       - "Allowing an agent to resolve policy gaps autonomously to maximize ticket deflection metrics"
     check_goal: "Learner separates deterministic authority boundaries from subjective sentiment cues."
     asset_ids:
-      - asset_d5_t2_l1_escalation_walkthrough
+      - asset_d5_t2_l1_escalation_concept_check
+    learner:
+      title: "Escalate on written rules, never on customer tone"
+      explain: |
+        An agent should hand a case to a person based on clear, written rules: a policy exception beyond its authority, a high-risk irreversible action, missing required evidence, or a customer directly asking for a human. Never use politeness or anger as the main trigger.
+
+        Suppose a polite VIP asks to waive a cancellation fee that only finance managers may waive, while an angry caller simply wants a copy of last month's receipt.
+
+        The common mistake is escalating on negative mood. That lets polite callers slip past policy limits while forcing frustrated callers to wait for routine help the agent could finish immediately.
+      try_it: "Read the two billing requests below and pick how the escalation policy should handle the polite VIP and the frustrated customer."
+      opener: "Look at the two billing requests on the left. Why does escalating based on customer mood fail in both directions?"
+      starters:
+        - "Which situations always need a person?"
+        - "What if someone asks directly for a human?"
+        - "Should angry callers always escalate?"
 
   - beat_id: beat_2_resolving_ambiguity
     title: "Clarifying Ambiguous User Intent Without Guessing"
@@ -65,6 +85,20 @@ teaching_beats:
     check_goal: "Learner decides when to ask the user directly versus when to escalate to human operations."
     asset_ids:
       - asset_d5_t2_l1_escalation_walkthrough
+    learner:
+      title: "Ask the user to clarify instead of guessing"
+      explain: |
+        Sometimes a user's goal is clear, yet their account holds more than one matching record. Suppose a buyer says, "Cancel my plan," and your lookup finds three active subscriptions: Production ($4,200/mo), Staging ($350/mo), and Archive ($120/mo).
+
+        Never guess which plan they meant, and don't escalate a quick question straight to human support either. List the concrete matching options and ask one targeted clarifying question before running any tool that changes data.
+
+        The common mistake is guessing the newest or cheapest plan to save a reply — one wrong guess can shut down a live production service.
+      try_it: "Work through **Stage 1: Ambiguous Cancellation Request** below and compare listing the three plans against guessing or escalating immediately."
+      opener: "Try Stage 1 on the left. When an account has three active plans, why shouldn't the agent either guess one or send the ticket straight to human support?"
+      starters:
+        - "When should the agent ask vs escalate?"
+        - "How should I format clarifying options?"
+        - "What if the user still isn't sure?"
 
   - beat_id: beat_3_can_use_tool_gates
     title: "Interactive Approval Gates via Agent SDK canUseTool"
@@ -79,7 +113,20 @@ teaching_beats:
     check_goal: "Learner identifies how canUseTool enforces runtime approval gates with structured feedback."
     asset_ids:
       - asset_d5_t2_l1_escalation_walkthrough
-      - asset_d5_t2_l1_escalation_concept_check
+    learner:
+      title: "Pause risky tool calls with canUseTool"
+      explain: |
+        Warning Claude in a prompt not to issue credits over $350 helps, yet prompts are never a hard lock — under polite pressure, the model can still make the call.
+
+        In the Claude Agent SDK, pass a check function (callback) called `canUseTool` in your code. Before an unapproved tool runs, `canUseTool` pauses it, gives your app the tool name and exact inputs, and lets you allow it (even with adjusted inputs) or deny it with a clear message. Claude reads that message and adapts its plan.
+
+        The common mistakes are relying on prompt reminders alone or denying calls with no explanation, leaving Claude retrying in circles.
+      try_it: "In **Stage 2: High-Impact Tool Approval Gate**, compare blocking the $1,050 credit in `canUseTool` against relying on a prompt reminder."
+      opener: "Work through Stage 2 on the left. When `canUseTool` denies an over-limit credit, why should your callback include a clear reason?"
+      starters:
+        - "What does canUseTool receive?"
+        - "Can canUseTool edit tool inputs?"
+        - "Why isn't a prompt warning enough?"
 
   - beat_id: beat_4_structured_escalation_packets
     title: "Structured Handoff Packets for Unresolvable Exceptions"
@@ -93,3 +140,17 @@ teaching_beats:
     check_goal: "Learner specifies the required structured fields of a high-signal escalation handoff."
     asset_ids:
       - asset_d5_t2_l1_escalation_walkthrough
+    learner:
+      title: "Send a clean handoff packet, not a chat dump"
+      explain: |
+        Once an agent decides a person must step in, the handoff should let that reviewer decide in seconds without repeating lookups. Build a structured **handoff packet** holding verified account or order IDs, the exact policy limit versus what was requested, checks and actions already completed, and clear options for the reviewer.
+
+        For example, when escalating a $1,050 retroactive credit, include the verified subscription ID, the $350 policy cap, confirmation that the add-on was canceled, and approve, partial-credit, or deny choices.
+
+        The common mistake is forwarding a raw chat transcript with "needs billing help," forcing the manager to re-read everything and re-run lookups.
+      try_it: "Finish **Stage 3: Assembling the Escalation Handoff** below and compare sending a structured packet against forwarding the raw transcript."
+      opener: "Complete Stage 3 on the left. Which details in the handoff packet save the billing manager from repeating work?"
+      starters:
+        - "What fields belong in a handoff packet?"
+        - "Why not forward only the raw chat?"
+        - "Should completed actions be included?"

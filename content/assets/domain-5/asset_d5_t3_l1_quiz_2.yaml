@@ -1,0 +1,49 @@
+asset_id: asset_d5_t3_l1_quiz_2
+lesson_id: topic-5-3-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Spotting Hidden Errors Behind One Average"
+check_id: chk_d5_t3_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_per_field_and_category_metrics
+task_statement_ids:
+  - "5.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Confirm why an overall accuracy headline across easy boilerplate fields conceals high failure
+  rates on nuanced fields and rare document types.
+prompt_markdown: >-
+  A medical billing extractor scores 97% overall across ten fields, so the team wants to automate
+  every field. Why should they measure accuracy separately per field and document type first?
+options:
+  - option_id: opt_gffnhrr2
+    label: "Near-perfect scores on simple fields like patient name can hide high error rates on complex fields or rare forms"
+  - option_id: opt_ssjawzpc
+    label: "A 97% overall score already proves that every individual field is at least 97% accurate"
+  - option_id: opt_g5gfxu33
+    label: "Tracking fields separately shrinks the prompt automatically and prevents context rot"
+  - option_id: opt_bc9kcbrz
+    label: "Overall accuracy scores are only reliable when a document has fewer than five fields"
+server_only:
+  correct_option_ids:
+    - opt_gffnhrr2
+  per_option_rationales:
+    opt_gffnhrr2: "Easy high-volume fields pull the combined average up, hiding poor accuracy on tricky clauses or uncommon billing forms."
+    opt_ssjawzpc: "An average blends high and low performers; several fields can fail frequently while the combined score stays at 97%."
+    opt_g5gfxu33: "Measuring accuracy per field is an evaluation practice — it does not shrink the model's input prompt."
+    opt_bc9kcbrz: "Even a three-field form can hide one weak field behind two easy ones; always break accuracy down per field and document type."
+  explanation_summary: >
+    A strong combined accuracy headline can hide broken performance on high-stakes fields or rare
+    document layouts. Always measure accuracy separately by field and document type before automating.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

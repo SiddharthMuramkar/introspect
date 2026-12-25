@@ -1,0 +1,50 @@
+asset_id: asset_d4_t1_l1_quiz_2
+lesson_id: topic-4-1-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Stopping Speculative Warnings"
+check_id: chk_d4_t1_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_exclusions_false_positives
+task_statement_ids:
+  - "4.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-engineering-be-clear"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce pairing explicit do-not-report exclusions with required verbatim quotes or
+  file:line citations instead of self-rated confidence score thresholds.
+prompt_markdown: >-
+  Your pull-request reviewer keeps posting guesses such as "this helper might get an empty
+  value from another caller" even when nothing in the diff shows that bug. What change cuts
+  those guesses most reliably?
+options:
+  - option_id: opt_p6v2m9r4
+    label: "Ask Claude for a 0–100 self-rated confidence score and hide any warning scored below 90."
+  - option_id: opt_w3c8h5k2
+    label: "Instruct Claude to summarize each pull request in two sentences instead of listing line issues."
+  - option_id: opt_n9b4t7q6
+    label: "Add a do-not-report rule for unproven guesses, require a concrete `file:line` citation or exact quote, and allow reporting nothing."
+  - option_id: opt_f2j7x5z8
+    label: "Disable all correctness alerts in `REVIEW.md` and report only formatting comments."
+server_only:
+  correct_option_ids:
+    - opt_n9b4t7q6
+  per_option_rationales:
+    opt_p6v2m9r4: "Self-rated confidence scores are uncalibrated on plausible-sounding guesses, so speculative alerts still get through."
+    opt_w3c8h5k2: "Changing the summary length does not stop Claude from speculating about unseen callers."
+    opt_n9b4t7q6: "Excluding unproven speculation, requiring exact `file:line` or quoted proof, and permitting zero findings directly ground every alert in real diff evidence."
+    opt_f2j7x5z8: "Turning off correctness checks throws away real bug detection while keeping the low-value formatting noise."
+  explanation_summary: >
+    Combine explicit do-not-report exclusions with an evidence rule requiring exact quotes or
+    file:line citations and permission to report nothing when no rule triggers.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-engineering-be-clear"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard

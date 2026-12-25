@@ -1,0 +1,50 @@
+asset_id: asset_d5_t2_l1_quiz_3
+lesson_id: topic-5-2-lesson-1
+widget_kind: concept_check
+title: "Quiz 3: Returning Useful Feedback from canUseTool"
+check_id: chk_d5_t2_l1_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_can_use_tool_gates
+task_statement_ids:
+  - "5.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Verify that canUseTool enforces tool gates in code and should return an informative denial
+  message so Claude understands why the tool was blocked and adjusts instead of looping.
+prompt_markdown: >-
+  Your Claude Agent SDK app uses `canUseTool` to block `issue_account_credit` whenever the
+  amount exceeds $350. When Claude tries to issue a $1,050 credit, what should the callback
+  return?
+options:
+  - option_id: opt_4gc98wmf
+    label: "Allow the credit and add a system prompt note asking Claude not to exceed $350 next time"
+  - option_id: opt_dkf85c9g
+    label: "Remove `canUseTool` because prompt warnings alone always block over-limit tool calls"
+  - option_id: opt_fpawu69g
+    label: "Deny the call with an empty message so Claude does not learn your internal spending cap"
+  - option_id: opt_62956yfv
+    label: "Deny the call with a clear message stating the $350 cap so Claude adjusts its next step"
+server_only:
+  correct_option_ids:
+    - opt_62956yfv
+  per_option_rationales:
+    opt_4gc98wmf: "Allowing the call executes the unauthorized $1,050 credit immediately, and prompt notes do not enforce hard limits."
+    opt_dkf85c9g: "Prompt instructions alone can still fail under persistent user requests; code callbacks enforce the boundary."
+    opt_fpawu69g: "Denying without an explanation gives Claude no reason to change approach, so it often retries in circles."
+    opt_62956yfv: "Returning a deny result with a clear reason blocks the over-limit call and lets Claude adapt, such as escalating the credit."
+  explanation_summary: >
+    Use `canUseTool` to enforce runtime approval boundaries in code, and always include a clear
+    denial message when blocking a tool so Claude understands the rule and adjusts cleanly.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/user-input"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

@@ -1,0 +1,44 @@
+asset_id: asset_d4_t3_l1_quiz_2
+lesson_id: topic-4-3-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Matching Unordered Batch Results"
+check_id: chk_d4_t3_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_custom_id_correlation
+task_statement_ids:
+  - "4.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that Message Batches JSONL output lines are not guaranteed to preserve input
+  order and must always be correlated by unique custom_id.
+prompt_markdown: >-
+  A script submits 5,000 product descriptions to the Message Batches API and matches line 1 of
+  the returned JSONL file to row 1 of its product table, line 2 to row 2, and so on. After the
+  run, products end up with the wrong tags. Why?
+options:
+  - option_id: opt_m9v3k5r2
+    label: "Message Batches skips every tenth product row automatically, shifting later output lines upward."
+  - option_id: opt_w4h8p2x6
+    label: "JSONL result files cannot store structured product tags, so fields default to neighboring rows."
+  - option_id: opt_q7c2n6t9
+    label: "Batch JSONL lines can arrive in any order, so each output must be matched by a unique `custom_id`."
+  - option_id: opt_b5f9z3j4
+    label: "The batch results expired mid-download because results are deleted one hour after processing ends."
+server_only:
+  correct_option_ids:
+    - opt_q7c2n6t9
+  per_option_rationales:
+    opt_m9v3k5r2: "Batches return a result line for every submitted request; rows are scrambled, not dropped every tenth line."
+    opt_w4h8p2x6: "Each JSONL line holds a full JSON result object and supports structured outputs cleanly."
+    opt_q7c2n6t9: "Because batch result order is not guaranteed, matching by line number misaligns records; always key outputs by unique `custom_id`."
+    opt_b5f9z3j4: "Batch results stay available for download for 29 days after batch creation, and expiration does not scramble lines."
+  explanation_summary: >
+    Message Batches JSONL results may return in any order. Attach a unique `custom_id` to every
+    request and join results back by `custom_id`, never by line position.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/batch-processing"
+      scope_constraint: standard

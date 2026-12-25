@@ -510,6 +510,7 @@ topics:
   - topic_id: topic-4-1
     domain_id: d4
     title: "Explicit Criteria & Few-Shot Prompting"
+    learner_title: "Clear instructions and examples"
     summary: >
       Reduce false positives with concrete evaluation criteria and XML delimiters, and
       stabilize tricky boundary decisions with targeted few-shot examples.
@@ -521,6 +522,7 @@ topics:
   - topic_id: topic-4-2
     domain_id: d4
     title: "Structured Output Schemas & Validation-Retry"
+    learner_title: "Reliable structured output"
     summary: >
       Enforce strict JSON Schema outputs with nullable unknown fields and implement
       bounded validation-retry pipelines with semantic diagnostic feedback.
@@ -532,6 +534,7 @@ topics:
   - topic_id: topic-4-3
     domain_id: d4
     title: "Message Batches API & SLA Tradeoffs"
+    learner_title: "Batch processing"
     summary: >
       Match asynchronous 24-hour Message Batches workflows to non-interactive workloads,
       correlate rows via custom_id, and resubmit only failed items cleanly.
@@ -542,6 +545,7 @@ topics:
   - topic_id: topic-4-4
     domain_id: d4
     title: "Multi-Instance & Multi-Pass Review"
+    learner_title: "Independent review"
     summary: >
       Isolate generation from verification with fresh-context reviewer instances and
       combine focused per-file audits with cross-file integration passes.
@@ -553,6 +557,7 @@ topics:
   - topic_id: topic-5-1
     domain_id: d5
     title: "Context Budgets, Sliding Windows & Exploration"
+    learner_title: "Managing context"
     summary: >
       Manage context window budgets, tool-definition overhead, conceptual prefix-caching
       stability, compaction fidelity, and externalized exploration scratchpads.
@@ -564,6 +569,7 @@ topics:
   - topic_id: topic-5-2
     domain_id: d5
     title: "Escalation, Ambiguity & Error Propagation"
+    learner_title: "Asking for help and handling failure"
     summary: >
       Trigger deterministic human escalation via policy gates and canUseTool, and
       propagate structured multi-agent errors without masking partial failures.
@@ -575,6 +581,7 @@ topics:
   - topic_id: topic-5-3
     domain_id: d5
     title: "Confidence Calibration & Information Provenance"
+    learner_title: "Confidence and sources"
     summary: >
       Calibrate extraction reliability through stratified human sampling and per-field
       metrics, and preserve claim-level provenance while surfacing source conflicts.

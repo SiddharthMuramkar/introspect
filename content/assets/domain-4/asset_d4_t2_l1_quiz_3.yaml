@@ -1,0 +1,50 @@
+asset_id: asset_d4_t2_l1_quiz_3
+lesson_id: topic-4-2-lesson-1
+widget_kind: concept_check
+title: "Quiz 3: What Strict JSON Schema Does Not Check"
+check_id: chk_d4_t2_l1_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_syntax_vs_semantics
+task_statement_ids:
+  - "4.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that strict JSON Schema guarantees keys and value types, not cross-field math
+  or source truthfulness—program code must verify arithmetic invariants after parsing.
+prompt_markdown: >-
+  Your receipt extractor sends a strict JSON Schema through `output_config.format` with
+  `additionalProperties: false`. Every reply parses cleanly as JSON, yet several receipts
+  save a `total` that does not equal `subtotal + tax`. Why did those bad totals get through?
+options:
+  - option_id: opt_r7m4v8q3
+    label: "Setting `additionalProperties: false` turns off numeric validation checks across the whole JSON Schema."
+  - option_id: opt_b5n2k9w6
+    label: "Structured outputs validate string fields and enum lists only, leaving numeric fields unchecked."
+  - option_id: opt_p3x6c8h4
+    label: "Your parser forgot to strip markdown code fences from the reply before reading the numeric values."
+  - option_id: opt_t9z2j5f7
+    label: "JSON Schema checks structure and types only, so your own code must verify `subtotal + tax === total` after parsing."
+server_only:
+  correct_option_ids:
+    - opt_t9z2j5f7
+  per_option_rationales:
+    opt_r7m4v8q3: "`additionalProperties: false` only blocks unexpected extra keys; it does not disable type validation."
+    opt_b5n2k9w6: "JSON Schema validates numeric types as well—it just cannot verify that multiple numbers add up correctly."
+    opt_p3x6c8h4: "The prompt already stated that every reply parsed cleanly as JSON, so code fences are not the issue."
+    opt_t9z2j5f7: "A schema confirms that `subtotal`, `tax`, and `total` are numbers, while checking whether they reconcile requires a post-parse rule in your own code."
+  explanation_summary: >
+    Strict JSON Schema guarantees valid JSON keys and types, not factual accuracy or cross-field
+    arithmetic; always check totals, dates, and source support in your own code after parsing.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard
