@@ -13,46 +13,47 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through all three stages: selecting Plan Mode for an unfamiliar cross-service
+  Guide the learner through all three decisions: selecting Plan Mode for an unfamiliar cross-service
   refactor, spotting an omitted webhook worker consumer during plan review, and executing the
   revised plan cleanly.
 stages:
   - stage_id: stage_1_triage
-    title: "Stage 1: Choose the Entry Workflow"
+    title: "Decision 1: Choose the Entry Workflow"
     prompt_markdown: >
       You need to migrate Northstar Logistics' shared tenant rate-limiter package from fixed-window
-      counters to sliding-window quotas. At least four microservices import it, error headers must
-      remain backward-compatible for partner webhooks, and you have not read the worker service yet.
-      How do you start the Claude Code session?
+      counters to sliding-window quotas. Four microservices import it, error headers must remain
+      backward-compatible for partner webhooks, and you have not read the worker service yet. How
+      do you start the Claude Code session?
     context_note: "Multi-package shared dependency with unknown callers and strict compatibility constraints."
     choices:
       - choice_id: choice_enter_plan_mode
         label: "Start in Plan Mode (`Shift+Tab` / `--permission-mode plan`) to map all callers and propose a migration plan first"
         summary: "Read-only exploration before any file edits."
         consequence_markdown: >
-          Claude uses Read, Grep, and Glob to locate every consumer across `services/gateway`,
-          `services/dispatch`, and `services/webhooks`, drafting an explicit multi-step plan without
-          modifying a single file prematurely.
+          Claude uses Read, Grep, and Glob to map the primary callers across `services/gateway`,
+          `services/dispatch`, and `services/billing`, drafting an initial multi-step plan for your
+          review without modifying a single file prematurely.
         tradeoff_note: "Adds one upfront planning round, avoiding speculative edits across unknown services."
         risk_level: low
         next_stage_id: stage_2_plan_review
       - choice_id: choice_direct_edit_immediately
-        label: "Execute directly in default edit mode and tell Claude to rewrite the limiter and fix any compile errors afterward"
+        label: "Execute directly (skipping Plan Mode) and tell Claude to rewrite the limiter and fix any compile errors afterward"
         summary: "Skip upfront planning and mutate files immediately."
         consequence_markdown: >
           Claude edits `packages/rate-limit` immediately, breaking `services/webhooks` with a
-          changed retry header format and leaving half-updated imports across three packages. You
+          changed retry header format and leaving half-updated imports across four packages. You
           now must untangle partial edits before aligning on the design.
         tradeoff_note: "Direct execution shines for isolated single-file fixes, not unfamiliar cross-service refactors."
         risk_level: high
         next_stage_id: stage_2_recovery_review
 
   - stage_id: stage_2_plan_review
-    title: "Stage 2: Audit the Draft Plan"
+    title: "Decision 2: Audit the Draft Plan"
     prompt_markdown: >
-      Claude's Plan Mode proposal covers `packages/rate-limit`, `services/gateway`, and
-      `services/dispatch`, plus unit tests—but it omits `services/webhooks/retry-policy.ts`, which
-      parses the legacy `X-Quota-Reset` header. What is your next move?
+      Claude's Plan Mode proposal covers `packages/rate-limit`, `services/gateway`,
+      `services/dispatch`, and `services/billing`, plus unit tests—but it omits a fourth consumer,
+      `services/webhooks/retry-policy.ts`, which parses the legacy `X-Quota-Reset` header. What is
+      your next move?
     context_note: "Catching design gaps in Plan Mode costs zero file rollbacks."
     choices:
       - choice_id: choice_refine_plan_first
@@ -77,33 +78,35 @@ stages:
         next_stage_id: stage_3_execute_handoff
 
   - stage_id: stage_2_recovery_review
-    title: "Stage 2 (Recovery): Stabilize After Premature Edits"
+    title: "Decision 2 (Recovery): Stabilize After Premature Edits"
     prompt_markdown: >
-      Your working tree now has partial edits across two packages and failing webhook tests because
+      Your working tree now has partial edits across four packages and failing webhook tests because
       the refactor began without mapping every consumer. How do you regain control?
     context_note: "Resetting cleanly beats layering patches onto speculative edits."
     choices:
       - choice_id: choice_rewind_and_plan
-        label: "Rewind the partial edits, switch into Plan Mode, and map all consumers including `services/webhooks` before editing again"
-        summary: "Restore clean baseline and establish an explicit plan."
+        label: "Rewind the partial edits, switch into Plan Mode, and draft a full migration plan before editing again"
+        summary: "Restore clean baseline and inspect callers read-only first."
         consequence_markdown: >
-          Reverting the speculative edits removes broken state, and Plan Mode cleanly identifies all
-          four consumers plus the `X-Quota-Reset` header requirement before a single line is changed.
+          Reverting the speculative edits removes broken state, and Plan Mode inspects callers
+          read-only to produce Claude's initial draft migration plan for your review next—before a
+          single line is changed.
         tradeoff_note: "Fastest path back to a verified, coherent design."
         risk_level: low
-        next_stage_id: stage_3_execute_handoff
+        next_stage_id: stage_2_plan_review
       - choice_id: choice_keep_patching_blind
         label: "Keep applying ad-hoc patches in edit mode until TypeScript stops reporting errors"
         summary: "Chase compiler errors without verifying runtime contracts."
         consequence_markdown: >
           TypeScript compiles after adding type casts, but runtime webhook header semantics silently
-          diverge because no architectural plan verified behavioral compatibility.
+          diverge because no architectural plan verified behavioral compatibility. Reset and replay
+          the walkthrough to try starting in Plan Mode and auditing the draft plan instead.
         tradeoff_note: "Compiler green does not guarantee contract safety."
         risk_level: high
         next_stage_id: null
 
   - stage_id: stage_3_execute_handoff
-    title: "Stage 3: Execute & Verify Incrementally"
+    title: "Decision 3: Execute & Verify Incrementally"
     prompt_markdown: >
       The approved plan now covers all four consumers, preserves `X-Quota-Reset`, and lists target
       tests. Meanwhile, a teammate pings you about an unrelated one-line typo in a CLI help string
@@ -114,9 +117,9 @@ stages:
         label: "Exit Plan Mode to execute the approved refactor step-by-step with tests, and handle the isolated CLI typo via direct execution in a separate clean turn/session"
         summary: "Use planned execution for the refactor and direct execution for the trivial one-line fix."
         consequence_markdown: >
-          The multi-package refactor lands cleanly with all gateway, dispatch, and webhook tests
-          green, and the unrelated one-line CLI typo finishes directly in seconds without unnecessary
-          planning ceremony or mixed session context.
+          The multi-package refactor lands cleanly with all gateway, dispatch, billing, and webhook
+          tests green, and the unrelated one-line CLI typo finishes directly in seconds without
+          unnecessary planning ceremony or mixed session context.
         tradeoff_note: "Optimal balance of Plan Mode rigor and direct-execution speed."
         risk_level: low
         next_stage_id: null
@@ -125,7 +128,7 @@ stages:
         summary: "Mix unrelated work and over-plan a trivial edit."
         consequence_markdown: >
           Mixing unrelated tasks pollutes conversation context, and running full architectural
-          planning for a one-line string fix burns unnecessary tokens and developer time.
+          planning for a one-line string fix wastes turns and developer time.
         tradeoff_note: "Over-engineering simple changes slows delivery without reducing risk."
         risk_level: medium
         next_stage_id: null

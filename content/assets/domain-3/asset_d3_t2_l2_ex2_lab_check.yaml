@@ -30,16 +30,12 @@ prompt_markdown: >
 options:
   - option_id: opt_7cy7jv4d
     label: "(1) ./CLAUDE.md, (2) .claude/rules/ with `paths:`, (3) .claude/settings.json `permissions.deny`, (4) .claude/skills/ SKILL.md with `context: fork`"
-    detail: "Matches each concern to startup memory, conditional path rules, enforced settings rules, and isolated on-demand skill execution."
   - option_id: opt_kzgw6h4n
     label: "(1) .claude/settings.json, (2) ./CLAUDE.md, (3) .claude/rules/ with `paths:`, (4) ~/.claude/CLAUDE.md"
-    detail: "Places advisory build commands in settings.json and security denials in advisory Markdown rules."
   - option_id: opt_b5hrvwpp
     label: "(1) CLAUDE.local.md, (2) .claude/skills/ SKILL.md, (3) ./CLAUDE.md uppercase rule, (4) .claude/rules/ with `paths: [\"**/*\"]`"
-    detail: "Relies on gitignored local memory for team commands and prose warnings for secret protection."
   - option_id: opt_xg5d84zr
     label: "(1) ./CLAUDE.md, (2) .claude/settings.json `permissions.ask`, (3) .claude/skills/ `allowed-tools`, (4) nested db/CLAUDE.md"
-    detail: "Conflates interactive permission prompts with conditional Markdown standards and forked skill isolation."
 server_only:
   correct_option_ids:
     - opt_7cy7jv4d

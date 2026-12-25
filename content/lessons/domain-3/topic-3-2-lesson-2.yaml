@@ -80,9 +80,10 @@ teaching_beats:
   - beat_id: beat_2_extract_path_rules
     title: "Scope Database & Ledger Rules via .claude/rules/"
     target_concept: >
-      Move SQL migration and double-entry ledger invariants into .claude/rules/ledger-migrations.md
-      with a valid YAML `paths:` array targeting only `db/migrations/**/*.sql` and
-      `services/ledger/src/**/*.ts`, removing broken `globs:` keys and malformed globs.
+      Fix the broken `paths:` glob (`"/db/migrations/[unclosed/*.sql"`) in
+      `.claude/rules/ledger-migrations.md` by replacing it with a valid quoted YAML `paths:` list
+      targeting both `db/migrations/**/*.sql` and `services/ledger/src/**/*.ts`, avoiding ignored
+      `globs:` keys or overly broad `**/*` patterns.
     exam_traps:
       - "Using `globs:` or `paths: [\"**/*\"]`, causing migration rules to fire even during docs or UI edits"
     check_goal: "Learner fixes frontmatter syntax and glob precision in Tab 2 with zero errors or warnings."
@@ -106,9 +107,10 @@ teaching_beats:
   - beat_id: beat_3_enforce_settings_and_hooks
     title: "Lock Down Tool Boundaries in .claude/settings.json"
     target_concept: >
-      Replace dangerous `Bash(*)` and `bypassPermissions` settings with least-privilege `allow`,
-      explicit `ask` and `deny` rules (ensuring zero allow/deny overlap and no hardcoded secrets),
-      and attach a deterministic `PreToolUse` command hook on `Edit|Write` for immutable ledger schemas.
+      Replace dangerous `Bash(*)` in `.claude/settings.json` with least-privilege `allow` rules
+      (using trailing ` *` spacing such as `Bash(git diff *)`), explicit `ask` and `deny` rules,
+      and repair the unknown `PreToolRun` hook event and empty `command` into a valid `PreToolUse`
+      command hook on `Edit|Write` for immutable ledger schemas.
     exam_traps:
       - "Leaving `Bash(*)` enabled alongside a CLAUDE.md warning not to run destructive shell scripts"
     check_goal: "Learner passes deterministic validateConfig checks across all three workspace tabs simultaneously."
@@ -133,8 +135,9 @@ teaching_beats:
     title: "Complete the Workspace with a Forked SKILL.md Audit"
     target_concept: >
       Pair lean memory, conditional path rules, and enforced settings with a project
-      `.claude/skills/ledger-audit/SKILL.md` using `context: fork` and read-only `allowed-tools`
-      so heavy cross-repo compliance audits never pollute the active implementation thread.
+      `.claude/skills/ledger-audit/SKILL.md` using `context: fork` with read-only `allowed-tools`
+      pre-approval (`Read, Grep, Glob`) paired with `disallowed-tools` (or `agent: Explore`) to
+      block write/edit tools so heavy cross-repo compliance audits never pollute the active thread.
     exam_traps:
       - "Putting an interactive on-demand compliance audit playbook into `.claude/rules/` instead of a forked SKILL.md"
     check_goal: "Learner selects the right responsibility split across CLAUDE.md, .claude/rules/, settings.json, and SKILL.md."

@@ -29,18 +29,18 @@ nodes:
   - id: perm_boundary
     label: "Least-Privilege Tool Policy"
     role: policy
-    detail: "Restricts `--allowedTools` to Read, Grep, Glob, and read-only `Bash(git diff*)`; blocks edits and network writes."
+    detail: "Pre-approves only Read, Grep, Glob, and read-only `Bash(git diff *)` via `--allowedTools`; unapproved edits and mutating shell calls are denied in unattended `-p` mode (or explicitly blocked with `--disallowedTools`)."
   - id: repo_tools
     label: "Read-Only Workspace Inspection"
     role: tool
     detail: "Inspects surrounding callers, types, and tests referenced by the pull request diff."
   - id: schema_gate
     label: "JSON Schema Output Contract"
-    role: hook
+    role: policy
     detail: "Enforces `--output-format json` + `--json-schema` returning typed findings with severity and file:line anchors."
   - id: merge_check
     label: "Automated CI Gate"
-    role: human
+    role: tool
     detail: "Parses structured JSON cleanly: blocks merge only on verified blocking findings and posts high-signal PR comments."
 edges:
   - from: ci_trigger
@@ -62,15 +62,15 @@ edges:
   - from: repo_tools
     to: headless_cli
     label: "Targeted context slices"
-    kind: normalize
+    kind: data
   - from: headless_cli
     to: schema_gate
     label: "Emit schema-constrained JSON"
-    kind: normalize
+    kind: data
   - from: schema_gate
     to: merge_check
     label: "Typed severity & evidence payload"
-    kind: allow
+    kind: data
   - from: headless_cli
     to: merge_check
     label: "Escalate if --max-turns reached"
