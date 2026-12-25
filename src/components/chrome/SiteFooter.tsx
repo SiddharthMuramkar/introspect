@@ -1,9 +1,20 @@
+const SUPPORT_EMAIL = 'support@introclaude.online';
+
 export function SiteFooter() {
   return (
     <footer className="page">
       <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-t border-line py-8 text-note text-ink-faint">
         <p>Introspect</p>
         <p>Independent study course for the Claude Certified Architect – Foundations exam.</p>
+        <p className="max-w-full">
+          Write to us at{' '}
+          <a
+            href={`mailto:${SUPPORT_EMAIL}`}
+            className="break-words text-ink-muted underline underline-offset-4 hover:text-ink focus-visible:text-ink"
+          >
+            {SUPPORT_EMAIL}
+          </a>
+        </p>
       </div>
     </footer>
   );

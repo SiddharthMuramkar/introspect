@@ -118,6 +118,33 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     expect(focusInfo?.outlineStyle).not.toBe('none');
     expect(focusInfo?.outlineWidth ?? 0).toBeGreaterThanOrEqual(2);
 
+    // Site footer support email link: visible text, mailto href, AA contrast, focus ring, and mobile fit
+    const footer = page.locator('footer');
+    await expect(footer).toContainText('Write to us at support@introclaude.online');
+    const supportLink = footer.getByRole('link', { name: 'support@introclaude.online' });
+    await expect(supportLink).toHaveAttribute('href', 'mailto:support@introclaude.online');
+    await expect(supportLink).toBeVisible();
+    expect(await measureContrastRatio(page, 'footer a[href^="mailto:"]')).toBeGreaterThanOrEqual(
+      4.5
+    );
+    const supportBox = await supportLink.boundingBox();
+    const viewportWidth = page.viewportSize()?.width ?? 1280;
+    expect(supportBox).not.toBeNull();
+    expect(supportBox!.x).toBeGreaterThanOrEqual(0);
+    expect(supportBox!.x + supportBox!.width).toBeLessThanOrEqual(viewportWidth);
+    await supportLink.focus();
+    const supportFocus = await supportLink.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        matchesFocusVisible: el.matches(':focus-visible'),
+        outlineStyle: style.outlineStyle,
+        outlineWidth: Number.parseFloat(style.outlineWidth),
+      };
+    });
+    expect(supportFocus.matchesFocusVisible).toBe(true);
+    expect(supportFocus.outlineStyle).not.toBe('none');
+    expect(supportFocus.outlineWidth).toBeGreaterThanOrEqual(2);
+
     // Interactive landing page preview question grades both wrong and right choices with explanations
     await page.getByTestId('landing-preview-option-A').click();
     const feedback = page.getByTestId('landing-preview-feedback');
