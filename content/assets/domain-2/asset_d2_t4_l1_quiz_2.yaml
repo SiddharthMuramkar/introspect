@@ -19,7 +19,7 @@ prompt_markdown: >-
   `pricing.ts`. What is the cleanest way to inspect that function?
 options:
   - option_id: opt_zpbm8k9j
-    label: "Run `Bash` with `cat pricing.ts` so all 2,400 lines load into context at once"
+    label: "Run `Bash` with `cat pricing.ts` to print the whole file"
   - option_id: opt_qrvbmdkf
     label: "Call `Read` on the parent directory to load `pricing.ts` alongside its sibling files"
   - option_id: opt_b3n8pcw6
@@ -30,7 +30,7 @@ server_only:
   correct_option_ids:
     - opt_qxqqsg4q
   per_option_rationales:
-    opt_zpbm8k9j: "Dumping all 2,400 lines via `cat` crowds context with unrelated code and uses `Bash` unnecessarily for a file read."
+    opt_zpbm8k9j: "`cat` prints from line 1 and ignores the line number you already have. Output past `Bash`'s default inline limit (roughly 30,000 characters) is saved to a file with only a short preview, so `applyDiscount` at line 910 may not be shown."
     opt_qrvbmdkf: "`Read` reads individual files, not directories, and loading unrelated sibling files wastes context space."
     opt_b3n8pcw6: "`Glob` matches file paths only; it cannot read lines inside a file."
     opt_qxqqsg4q: "Passing `offset` and `limit` to `Read` loads only the lines around `applyDiscount` with line numbers intact, keeping context focused."

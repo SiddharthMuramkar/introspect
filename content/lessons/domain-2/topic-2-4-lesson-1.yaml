@@ -57,7 +57,7 @@ teaching_beats:
         - **`Glob`** matches file paths and names, like `**/*.test.ts` (including gitignored files by default).
         - **`Grep`** searches inside file contents for patterns like function names, imports, or error text—such as callers of `calculateProratedSeatDelta`—while skipping `.gitignore` entries.
 
-        (`Glob` and `Grep` are on by default on Windows and enabled on macOS, Linux, and WSL via `--tools`, `--allowedTools`, subagent tool lists that omit `Bash`, Code Mode, or when `Bash` is disabled.)
+        (`Glob` and `Grep` are on by default on Windows and enabled on macOS, Linux, and WSL via `--tools`, `--allowedTools`, subagent tool lists that name them and omit `Bash`, Code Mode, or when `Bash` is disabled.)
 
         The common mistake is passing a function name to `Glob` or reading dozens of files before running one `Grep`.
       try_it: "In Decision 1 of the walkthrough below, pick the tool that finds calculateProratedSeatDelta and its callers, then click Choose."

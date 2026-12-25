@@ -67,7 +67,7 @@ teaching_beats:
 
         Suppose a checkout repo stores live payment credentials in `.env` and forbids `rm -rf`. A common mistake is writing "NEVER touch `.env`" in bold capitals inside `CLAUDE.md`—or putting live API keys directly inside committed `.claude/settings.json`. Put hard bans in `permissions.deny` or a hook instead, and keep secrets out of shared files.
       try_it: "Open .claude/settings.json below and click Check my work. Review every error flagged in permissions and env."
-      opener: "Click Check my work on `.claude/settings.json` on the left. Which lines create real security holes?"
+      opener: "Click Check my work on `.claude/settings.json` in this step. Which lines create real security holes?"
       starters:
         - "Why isn't CLAUDE.md enough for secrets?"
         - "Where should API keys live instead?"
@@ -123,7 +123,7 @@ teaching_beats:
 
         Keep rules tight: allow `Bash(pnpm test *)` (keep the space before `*`), prompt with `ask` on `Bash(git commit *)`, and put risky actions in `deny`. A common mistake is adding `Bash(*)` or trying `defaultMode: "bypassPermissions"` in `.claude/settings.json`—project settings ignore `bypassPermissions`, and bypass mode belongs only in disposable containers.
       try_it: "Edit .claude/settings.json to remove bypassPermissions, replace Bash(*) with specific test and lint commands, drop the duplicate rule from allow, and remove the API key. Click Check my work until .claude/settings.json has zero errors."
-      opener: "Clean up `.claude/settings.json` on the left so tests run smoothly without `Bash(*)` or `bypassPermissions`. Why does `git push --force*` stay blocked even when it's also in `allow`?"
+      opener: "Clean up `.claude/settings.json` in this step so tests run smoothly without `Bash(*)` or `bypassPermissions`. Why does `git push --force*` stay blocked even when it's also in `allow`?"
       starters:
         - "Can a narrower allow beat a broad deny?"
         - "What does an ask rule do?"
@@ -136,7 +136,7 @@ teaching_beats:
       protecting frozen release directories), a PreToolUse command hook exits with status code 2 to
       deterministically block the tool call and feed stderr directly to Claude as actionable feedback;
       exit code 0 reports no objection so normal permission checks still run (unless stdout emits
-      structured JSON decision output), while other non-zero codes are non-blocking hook errors.
+      structured JSON decision output), while other non-zero codes are non-blocking hook errors by default.
     exam_traps:
       - "Exiting with code 1 from a PreToolUse shell script and assuming it blocks the tool call like exit code 2"
       - "Using an `echo`-only PreToolUse hook that logs a warning without exiting 2 or returning JSON deny output"
@@ -151,7 +151,7 @@ teaching_beats:
         Exit codes control what happens next:
         - **Exit `2`**: blocks the tool call and sends your stderr message to Claude so it can adjust.
         - **Exit `0`**: reports no objection (normal permission checks still run), unless stdout returns JSON with `hookSpecificOutput.permissionDecision: "deny"`.
-        - **Exit `1` (or other non-zero codes)**: counts as a non-blocking hook error, so the hook doesn't block the call—a common bug.
+        - **Exit `1` (or other non-zero codes)**: counts as a non-blocking hook error by default, so the hook doesn't block the call—a common bug.
       try_it: "Read the scenario below combining a deny rule with a PreToolUse hook, pick the right outcome, and click Check answer."
       opener: "Suppose your `PreToolUse` script prints a warning to stderr and exits with code `1`. Does Claude Code block the command?"
       starters:

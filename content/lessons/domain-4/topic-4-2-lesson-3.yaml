@@ -70,7 +70,7 @@ teaching_beats:
 
         The common mistake is assuming valid JSON syntax means a schema is ready to ship. Always audit both API rules and missing-data safety before running extraction.
       try_it: "Click Check my work on extract_shipment_manifest.schema.json below to see the first error and warning, then scan properties and required to spot the remaining schema bugs."
-      opener: "Welcome to the Helios Freight lab! Click Check my work on the left — what top-level error blocks the schema first, what else looks broken inside required and line_items, and which field could trick Claude into inventing a fake broker ID?"
+      opener: "Welcome to the Helios Freight lab! Click Check my work in this step — what top-level error blocks the schema first, what else looks broken inside required and line_items, and which field could trick Claude into inventing a fake broker ID?"
       starters:
         - "Why is inputSchema flagged as an error?"
         - "What is wrong with port_of_entry?"
@@ -96,7 +96,7 @@ teaching_beats:
 
         The common mistake is leaving `customs_broker_id` as a required string and telling Claude to type `"N/A"`. Fake strings look like real IDs and break downstream lookups, whereas `null` cleanly signals absent data.
       try_it: "Edit extract_shipment_manifest.schema.json below and click Check my work until all errors and warnings clear, then open Reference diff (or ask your Tutor) to verify nullable customs_broker_id, 'other' + incoterm_other_detail, and additionalProperties: false."
-      opener: "Fix the schema on the left and click Check my work until both errors and warnings clear, then open Reference diff to confirm nullable customs_broker_id, 'other' + incoterm_other_detail, and additionalProperties: false. Why is outputting null cleaner than 'N/A' when a domestic shipment has no customs broker?"
+      opener: "Fix the schema in this step and click Check my work until both errors and warnings clear, then open Reference diff to confirm nullable customs_broker_id, 'other' + incoterm_other_detail, and additionalProperties: false. Why is outputting null cleaner than 'N/A' when a domestic shipment has no customs broker?"
       starters:
         - "What should line_items.items contain?"
         - "Should I add additionalProperties: false?"
@@ -122,7 +122,7 @@ teaching_beats:
 
         The common mistake is treating a green schema check as proof that extracted totals match. Only a post-schema check in your own code catches the `$500` gap.
       try_it: "Select Generate structured JSON candidate and click Next. Try the wrong-math fault first, then click Reset and trace the schema-error fault through retry and safe fallback."
-      opener: "Run the wrong-math fault in the simulator on the left, then click Reset and test the schema-error retry path. How do those two failures differ?"
+      opener: "Run the wrong-math fault in the simulator, then click Reset and test the schema-error retry path. How do those two failures differ?"
       starters:
         - "Why did the wrong-math payload pass the schema?"
         - "What happens when retry 1 of 1 fails?"
@@ -149,7 +149,7 @@ teaching_beats:
 
         The common mistake is assuming that retrying an extraction indefinitely will eventually produce a valid result. Every production loop needs explicit stop conditions, targeted feedback, and a safe exit path.
       try_it: "Inspect the extractManifest code below and choose the primary bug in how it handles failed checks."
-      opener: "Read the TypeScript function on the left carefully. What happens to that loop if a shipping manifest has a damaged total that never reconciles?"
+      opener: "Read the TypeScript function in this step carefully. What happens to that loop if a shipping manifest has a damaged total that never reconciles?"
       starters:
         - "How would you rewrite extractManifest safely?"
         - "What should go into the retry message?"

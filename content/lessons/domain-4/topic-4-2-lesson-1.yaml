@@ -65,7 +65,7 @@ teaching_beats:
 
         The common mistake is writing "output ONLY raw JSON" and stripping code fences with regex. That still breaks whenever Claude renames a field or changes a number into text.
       try_it: "Inspect extract_vendor_contract.schema.json below and click Check my work to see what the schema checker flags."
-      opener: "Click Check my work on the schema on the left. Before fixing anything, which error would stop the Anthropic API from accepting this tool right away?"
+      opener: "Click Check my work on the schema in this step. Before fixing anything, which error would stop the Anthropic API from accepting this tool right away?"
       starters:
         - "What does additionalProperties: false do?"
         - "When should I use output_config.format vs a tool?"
@@ -91,7 +91,7 @@ teaching_beats:
 
         The common mistake is marking every attribute non-nullable or using fake numbers like `-999`, which corrupt downstream totals.
       try_it: "Read the legal-intake check below and pick the schema update that stops Claude from inventing fees."
-      opener: "Look at the quick check on the left. Why are returning 0 or -999 both dangerous when a contract omits a termination fee?"
+      opener: "Look at the quick check in this step. Why are returning 0 or -999 both dangerous when a contract omits a termination fee?"
       starters:
         - "Why not use a string like 'not mentioned'?"
         - "How does the 'other' plus detail pattern work?"
@@ -113,11 +113,11 @@ teaching_beats:
       explain: |
         Anthropic Messages API tool definitions include three core top-level keys: `name`, a clear `description`, and **`input_schema`** containing `"type": "object"`, named `properties`, and a `required` list for mandatory fields.
 
-        Every field in `required` must be declared under `properties`, every array needs an `items` schema saying what each element holds, and every property should explain its meaning—for example, stating that `renewal_notice_days` is calendar days or `null` when absent.
+        Every field in `required` should be declared under `properties`, every array should have an `items` schema saying what each element holds, and every property should explain its meaning—for example, stating that `renewal_notice_days` is calendar days or `null` when absent.
 
-        The common mistake is copying `parameters` or camelCase `inputSchema` from another platform, or listing an undeclared field in `required`. Anthropic expects snake_case `input_schema` with matching property declarations.
+        The common mistake is copying `parameters` or camelCase `inputSchema` from another platform, or listing an undeclared field in `required`. Use snake_case `input_schema` with matching property declarations.
       try_it: "Edit the schema below: change parameters to input_schema, fix required fields, add array items and descriptions, and make optional clauses nullable. Click Check my work for structural rules, then open Reference diff to compare strict, nullable, and enum design."
-      opener: "Try repairing extract_vendor_contract.schema.json on the left and clicking Check my work. After checking, open Reference diff if you want to compare — which bug was easiest to miss?"
+      opener: "Try repairing extract_vendor_contract.schema.json in this step and clicking Check my work. After checking, open Reference diff if you want to compare — which bug was easiest to miss?"
       starters:
         - "Why does Anthropic expect input_schema?"
         - "Why do arrays need an items schema?"
@@ -143,7 +143,7 @@ teaching_beats:
 
         The common mistake is trusting data the moment JSON parses cleanly. Always verify cross-field arithmetic, dates, and source accuracy in your own program code after parsing.
       try_it: "Read the quick check below and decide what a strict JSON Schema guarantees—and what your own code still must verify."
-      opener: "If Claude returns valid JSON matching every type in your schema, can the numbers still disagree? Try the quick check on the left."
+      opener: "If Claude returns valid JSON matching every type in your schema, can the numbers still disagree? Try the quick check in this step."
       starters:
         - "What does JSON Schema guarantee?"
         - "Why check stop_reason with structured outputs?"

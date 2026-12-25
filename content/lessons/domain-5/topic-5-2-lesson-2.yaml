@@ -62,8 +62,8 @@ teaching_beats:
         In a multi-agent setup, a coordinator splits work across helper agents called **subagents**, each running in its own separate context window. When a subagent hits a timeout, outage, or blocked permission, it must return a structured error report — a fixed-shape **status envelope** carrying `status: "error"`, the failure category, whether retrying makes sense, what scope it tried, and any partial findings already gathered.
 
         Suppose a supplier-check subagent hits an upstream outage. The common mistakes are returning an empty list marked `ok` or sending vague prose like "something broke," which stops the coordinator from reacting reliably.
-      try_it: "Click **Supplier Registry Subagent (Failed 503)** in the diagram below to see the exact fields it returns when a service outage stops the lookup."
-      opener: "Click the failed Supplier Registry box in the diagram on the left. Which fields tell the coordinator what failed and what it tried?"
+      try_it: "Click Supplier Registry Subagent (Failed 503) in the diagram below to see the exact fields it returns when a service outage stops the lookup."
+      opener: "Click the failed Supplier Registry box in the diagram. Which fields tell the coordinator what failed and what it tried?"
       starters:
         - "What belongs in a status envelope?"
         - "Why not return a plain error sentence?"
@@ -89,8 +89,8 @@ teaching_beats:
         If the lawsuit search succeeds with `status: "ok"` and zero matches, that is a **verified empty result**. If the sanctions service returns an HTTP 503 outage or an HTTP 403 permission error, that check never ran.
 
         The common mistakes are treating an outage as "zero issues found," which falsely clears an unchecked vendor, or retrying a permanent 403 permission error repeatedly as if it were a temporary 503 hiccup.
-      try_it: "Compare **Litigation Subagent (Verified Empty)** and **Supplier Registry Subagent (Failed 503)** in the diagram. Notice how their outgoing arrow labels differ."
-      opener: "Compare the Litigation and Supplier Registry boxes on the left. Neither returned any findings — why must the coordinator treat them completely differently?"
+      try_it: "Compare Litigation Subagent (Verified Empty) and Supplier Registry Subagent (Failed 503) in the diagram. Notice how their outgoing arrow labels differ."
+      opener: "Compare the Litigation and Supplier Registry boxes in the diagram. Neither returned any findings — why must the coordinator treat them completely differently?"
       starters:
         - "How is HTTP 403 different from 503?"
         - "Why is an empty list risky on error?"
@@ -117,8 +117,8 @@ teaching_beats:
         If the error still persists, isolate that worker's fault and keep the finished results from the healthy peers.
 
         The common mistakes are aborting the whole pipeline and discarding valid peer results, or letting one stuck worker retry forever until the entire coordinator stalls.
-      try_it: "Trace all three arrows entering **Completeness & Coverage-Gap Gate** in the diagram. Which completed results survive when the supplier check fails?"
-      opener: "Look at the three workers feeding into the gate on the left. Why shouldn't one failed supplier lookup force you to throw away the patent and litigation reports?"
+      try_it: "Trace all three arrows entering Completeness & Coverage-Gap Gate in the diagram. Which completed results survive when the supplier check fails?"
+      opener: "Look at the three workers feeding into the gate in the diagram. Why shouldn't one failed supplier lookup force you to throw away the patent and litigation reports?"
       starters:
         - "How many retries should a worker run?"
         - "Which errors should skip retries?"
@@ -146,7 +146,7 @@ teaching_beats:
 
         The common mistake is leaving failed checks out so the report looks tidy, which silently hides real risk.
       try_it: "Read the four-agent due-diligence scenario below and pick how the subagent and coordinator should handle the blocked sanctions check."
-      opener: "Look at the due-diligence check on the left. When three workers succeed and sanctions returns HTTP 403, what should the coordinator publish?"
+      opener: "Look at the due-diligence check in this step. When three workers succeed and sanctions returns HTTP 403, what should the coordinator publish?"
       starters:
         - "Should one failed check block approval?"
         - "What goes into a coverage gap section?"

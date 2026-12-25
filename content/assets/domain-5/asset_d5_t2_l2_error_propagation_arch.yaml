@@ -70,4 +70,4 @@ edges:
   - from: synthesis_gate
     to: human_brief
     label: "Publish partial results + explicit gap"
-    kind: escalate
+    kind: data

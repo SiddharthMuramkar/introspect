@@ -94,7 +94,7 @@ teaching_beats:
 
         The common mistake is showing only positive defect examples and trusting a prose reminder to prevent false alerts. Skewed examples quietly overpower prose rules.
       try_it: "Read the security-triage check below and pick the example fix that stops Claude from flagging benign test keys."
-      opener: "Every example in this security prompt catches a real leaked key. Try the quick check on the left — what happens when Claude inspects dummy keys in a clean repo?"
+      opener: "Every example in this security prompt catches a real leaked key. Try the quick check in this step — what happens when Claude inspects dummy keys in a clean repo?"
       starters:
         - "How many negative examples do I need?"
         - "What should an empty output look like?"
@@ -119,8 +119,8 @@ teaching_beats:
         Nest demonstrations inside **XML tags** like `<examples><example><input>...</input><output>...</output></example></examples>`, and place the live case in its own tag like `<order_input>`. Inside examples, use unmistakable fake placeholders such as `EXAMPLE-ORDER-001`, and show `null` when a field is missing.
 
         The common mistake is pasting real past customer records into examples. When a live booking omits its reference number, Claude can accidentally copy the realistic example ID instead of outputting `null`.
-      try_it: "In Decision 2 below, add an abstention example for incomplete claims, then complete Decision 3 to isolate examples with XML tags and fake policy IDs."
-      opener: "Work through Decision 2 (incomplete claims) and Decision 3 (leaking example policy numbers) on the left. Once you reach Decision 3, what two changes stop example values from bleeding into live reports?"
+      try_it: "Continue the walkthrough below to Decision 2 and add an abstention example for incomplete claims, then complete Decision 3 to isolate examples with XML tags and fake policy IDs."
+      opener: "Work through Decision 2 (incomplete claims) and Decision 3 (leaking example policy numbers) in this step. Once you reach Decision 3, what two changes stop example values from bleeding into live reports?"
       starters:
         - "Why not just delete the examples?"
         - "What makes a placeholder clearly fake?"
@@ -146,7 +146,7 @@ teaching_beats:
 
         The common mistake is piling on more examples whenever JSON breaks or a safety rule fails. Examples guide judgment; strict schemas and code enforce hard guarantees.
       try_it: "Read the quick check below and pick the combination that fixes both judgment drift and broken JSON."
-      opener: "Examples help so much that teams try to solve every bug with them. Try the quick check on the left — where do examples stop being enough?"
+      opener: "Examples help so much that teams try to solve every bug with them. Try the quick check in this step — where do examples stop being enough?"
       starters:
         - "When are examples better than a schema?"
         - "Can I combine examples with structured outputs?"

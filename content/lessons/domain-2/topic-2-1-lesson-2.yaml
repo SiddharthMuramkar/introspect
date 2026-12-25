@@ -97,8 +97,8 @@ teaching_beats:
         - `{"type": "none"}`: Claude replies in text only while keeping tool definitions in context.
 
         Some newer Claude models reject forced modes (`any` and `tool`), so use `auto` (or `none` when disabling tool calls). The common mistake is using `any` when one exact tool must run, or stripping `tools` out mid-chat instead of setting `none`, which drops tool context from the conversation.
-      try_it: "Try each of the four tool_choice modes in the simulator—pick a mode, click Next to trace it, then click Reset to compare another."
-      opener: "Pick tool_choice: { type: \"any\" } on the left and click Next. How does it behave differently from auto?"
+      try_it: "Try each of the four tool_choice modes in the simulator—pick a mode, click Next until the trace finishes, then click Reset to compare another."
+      opener: "Pick tool_choice: { type: \"any\" } in the simulator and click Next. How does it behave differently from auto?"
       starters:
         - "When should I use type: any?"
         - "Why use none instead of removing tools?"
@@ -151,7 +151,7 @@ teaching_beats:
 
         The common mistake is combining `thinking: {"type": "enabled"}` with forced `tool_choice`. Leave `tool_choice` as `auto` and ask for the needed tool in your prompt.
       try_it: "Click Reset if needed, pick tool_choice: { type: \"tool\", name: \"extract_invoice\" }, click Next, then pick the extended-thinking fault option and click Next. Click Reset and try auto."
-      opener: "Trigger the extended-thinking fault in the simulator on the left. Which two tool_choice modes still work with manual extended thinking?"
+      opener: "Trigger the extended-thinking fault in the simulator. Which two tool_choice modes still work with manual extended thinking?"
       starters:
         - "How does adaptive thinking differ here?"
         - "How do I steer tools while thinking is on?"

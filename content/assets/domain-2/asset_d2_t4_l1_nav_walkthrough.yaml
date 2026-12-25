@@ -72,8 +72,9 @@ stages:
         label: "Run `Bash` with `cat packages/billing/src/proration.ts` to print the entire file"
         summary: "Bypasses structured `Read` slicing and dumps all 1,400 lines via shell stdout."
         consequence_markdown: >
-          Shell output floods context with over a thousand unrelated lines and invokes `Bash`
-          unnecessarily for a standard file read operation.
+          A file this long can pass `Bash`'s default inline limit of roughly 30,000 characters.
+          Claude then gets a saved-file path and a preview of up to 2,000 characters, which may not
+          reach line 184. If the output does fit, over a thousand unrelated lines come with it.
         tradeoff_note: "Prefer structured `Read` slices over `Bash` `cat` commands."
         risk_level: high
         next_stage_id: stage_3_apply_and_verify

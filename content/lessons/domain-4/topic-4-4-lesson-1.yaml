@@ -89,7 +89,7 @@ teaching_beats:
 
         The common mistake is pasting the author's full reasoning chat into the fresh reviewer "for helpful context." Forwarding the author's excuses brings the exact same bias right back.
       try_it: "Read the quick check below and pick the package of inputs that keeps the independent reviewer unbiased."
-      opener: "Starting a separate Claude call is only half the fix—what you feed it matters just as much. Try the quick check on the left: which input should stay out?"
+      opener: "Starting a separate Claude call is only half the fix—what you feed it matters just as much. Try the quick check in this step: which input should stay out?"
       starters:
         - "Which branch is REVIEW.md read from?"
         - "How is REVIEW.md different from CLAUDE.md?"
@@ -115,7 +115,7 @@ teaching_beats:
 
         The common mistake is running isolated per-file passes alone. Local bugs get caught, yet a renamed field between an API and a billing worker slips straight through.
       try_it: "Read the 28-file branch question below and pick the review setup that catches both local bugs and cross-file breaks."
-      opener: "Per-file passes fix attention dilution, yet teams still ship broken fields across services. Try the quick check on the left — what extra pass catches cross-module breaks?"
+      opener: "Per-file passes fix attention dilution, yet teams still ship broken fields across services. Try the quick check in this step — what extra pass catches cross-module breaks?"
       starters:
         - "What goes into a cross-file pass?"
         - "Why run per-file passes in parallel?"

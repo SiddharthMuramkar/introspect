@@ -2,7 +2,7 @@ asset_id: asset_d4_t1_l1_criteria_walkthrough
 lesson_id: topic-4-1-lesson-1
 widget_kind: scenario_walkthrough
 title: "Kestrel Pay PR Review Precision Tuning"
-subtitle: "Eliminating a 62% false-positive rate with explicit criteria, exclusions, and XML boundaries"
+subtitle: "Reducing a 62% false-positive rate with explicit criteria, exclusions, and XML boundaries"
 task_statement_ids:
   - "4.1"
 source_refs:

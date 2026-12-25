@@ -41,7 +41,7 @@ nodes:
     detail: "Returns read-only URI content (table schemas, issue summaries, repo docs) with zero side effects."
   - id: tool_registry
     label: "MCP Tool Registry (Executable)"
-    role: policy
+    role: tool
     detail: "Exposes strict JSON Schema tool definitions via tools/list for model-driven invocation."
   - id: tool_executor
     label: "tools/call Backend Executor"

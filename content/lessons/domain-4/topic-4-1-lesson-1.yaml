@@ -64,7 +64,7 @@ teaching_beats:
 
         The common mistake is shouting louder with words like "ONLY flag VERY critical bugs." Stronger emphasis never defines the line between a real failure and a minor opinion.
       try_it: "Read Decision 1 below, pick the strongest first fix for Kestrel Pay's review prompt, and click Choose."
-      opener: "Kestrel Pay's review bot gets ignored because most of its comments are noise. Pick your fix in Decision 1 on the left — why do you think louder wording fails here?"
+      opener: "Kestrel Pay's review bot gets ignored because most of its comments are noise. Pick your fix in Decision 1 — why do you think louder wording fails here?"
       starters:
         - "How detailed should a rubric be?"
         - "What is the colleague test?"
@@ -90,7 +90,7 @@ teaching_beats:
 
         The common mistake is asking Claude to rate its own confidence and hiding low numbers instead of writing clear rules. Self-rated scores are uncalibrated on plausible guesses, so noisy alerts still slip through.
       try_it: "Read the quick check below and pick the change that stops formatting noise and unproven guesses."
-      opener: "Asking Claude to rate its own confidence sounds neat, yet noisy guesses still pass. Try the quick check on the left — what should you require instead?"
+      opener: "Asking Claude to rate its own confidence sounds neat, yet noisy guesses still pass. Try the quick check in this step — what should you require instead?"
       starters:
         - "Why do self-rated confidence scores fail?"
         - "What belongs on a do-not-report list?"
@@ -115,8 +115,8 @@ teaching_beats:
         Wrap each part of the prompt in named **XML tags**—matched labels like `<rubric>...</rubric>`, `<exclusions>...</exclusions>`, and `<diff>...</diff>`. Tell Claude to treat everything inside `<diff>` strictly as data to inspect, never as new instructions.
 
         The common mistake is separating sections with plain dashes like `---`. Customer notes and code diffs already contain dashes, so the boundary blurs back together.
-      try_it: "In Decision 2 below, pick how to isolate the diff with XML tags, then finish Decision 3 to apply an evidence rule."
-      opener: "In Decision 2 on the left, a comment inside a SQL file trips up the reviewer. Why do named XML tags protect your rules better than a line of dashes?"
+      try_it: "Continue the walkthrough below to Decision 2 and pick how to isolate the diff with XML tags, then finish Decision 3 to apply an evidence rule."
+      opener: "In Decision 2, a comment inside a SQL file trips up the reviewer. Why do named XML tags protect your rules better than a line of dashes?"
       starters:
         - "Do XML tag names have to be fixed?"
         - "Can I nest XML tags inside each other?"
@@ -144,7 +144,7 @@ teaching_beats:
 
         The common mistake is leaving a noisy category turned on—or permanently deleting core checks and chopping inputs short—instead of pausing that category briefly while you refine its prompt.
       try_it: "Read the release-notes check below and pick the prompt redesign that lowers false alerts without missing real breaking changes."
-      opener: "If a compliance checker keeps flagging marketing fluff as breaking changes, why would shortening every release note make things worse? Try the quick check on the left."
+      opener: "If a compliance checker keeps flagging marketing fluff as breaking changes, why would shortening every release note make things worse? Try the quick check in this step."
       starters:
         - "Where does REVIEW.md live?"
         - "How many nit comments should I allow?"

@@ -127,7 +127,7 @@ teaching_beats:
     learner:
       title: "Block over-cap refunds and tell Claude why"
       explain: |
-        Any refund above the $500 cap must be stopped inside a `PreToolUse` hook before `process_refund` executes. Choosing `Deny and escalate` returns `permissionDecision: "deny"` inside `hookSpecificOutput`.
+        Any refund above the $500 cap must be stopped inside a `PreToolUse` hook before `process_refund` executes. In the lab, choosing `Deny and escalate` returns `permissionDecision: "deny"` inside `hookSpecificOutput`.
 
         Always pair `"deny"` with a specific `permissionDecisionReason` naming the $500 cap and telling Claude to call `escalate_to_human`.
 
@@ -157,8 +157,8 @@ teaching_beats:
         Second, make sure `escalate_to_human` sends all four structured fields: `Customer ID`, `Root cause`, `Refund amount`, and `Recommended action`.
 
         The common mistake is leaving `Root cause` and `Recommended action` unchecked. Without them, Tier-2 specialists see a customer ID and dollar figure but are left guessing which rule blocked the refund and what to do next.
-      try_it: "Set When a refund is over $ to 500, pick Deny and escalate, check Root cause and Recommended action under Send with the handoff, and click Check rules so all four checks pass."
-      opener: "Set the $500 limit, choose Deny and escalate, and check the two missing handoff fields, then click Check rules. Do all four rows show green checks?"
+      try_it: "Keep the first two rules checked, set When a refund is over $ to 500, pick Deny and escalate, check Root cause and Recommended action under Send with the handoff, and click Check rules so all four checks pass."
+      opener: "Set the $500 limit, choose Deny and escalate, and check the two missing handoff fields, then click Check rules. Do all four rows below Refund request show green checks?"
       starters:
         - "Why are Root cause and Recommended action required?"
         - "What happens if the limit stays at $1,000?"

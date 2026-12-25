@@ -95,10 +95,10 @@ teaching_beats:
       explain: |
         In the Claude Agent SDK, you define each specialist with an `AgentDefinition` containing a crisp `description` (telling the coordinator when to pick it), a focused `prompt`, a minimal `tools` list, and an optional `model` choice (such as a lighter model for fast scanning).
 
-        Declaring subagents in `agents` is only half the wiring. The coordinator must also include the subagent-spawning tool—`"Agent"` in current SDK code, or its exam-guide alias `"Task"`—in its `allowedTools`.
+        Declaring subagents in `agents` is only half the wiring. The exam guide also requires the coordinator to include the subagent-spawning tool—`"Agent"` in current SDK code, or its exam-guide alias `"Task"`—in its `allowedTools`.
 
         The common mistakes are leaving `"Agent"` / `"Task"` off the coordinator's `allowedTools`, writing overlapping descriptions, or giving subagent-spawning tools to leaf workers so they spawn runaway nested agents.
-      try_it: "Check the two accurate statements about `AgentDefinition` and subagent rules below, then click Check answer."
+      try_it: "Check the two accurate statements about AgentDefinition and subagent rules below, then click Check answer."
       opener: "Before you pick two statements in the Quick check, think about both halves of subagent setup: what lets the coordinator spawn workers, and what context do workers start with?"
       starters:
         - "Why omit Task from leaf subagents?"

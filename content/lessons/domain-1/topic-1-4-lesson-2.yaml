@@ -108,7 +108,7 @@ teaching_beats:
 
         When underlying code drifts heavily, start a **fresh session** seeded with a concise structured summary of verified decisions, then read the current files cleanly. If only one small file changed, you can resume and tell Claude which file to re-read.
       try_it: "Read the Wednesday checkout-refactor scenario below, pick the safest continuation strategy, and click Check answer."
-      opener: "Between Monday and Wednesday, 35 pull requests reshaped the checkout modules. Which continuation strategy on the left avoids editing against stale reads, and why?"
+      opener: "Between Monday and Wednesday, 35 pull requests reshaped the checkout modules. Which continuation strategy in this step avoids editing against stale reads, and why?"
       starters:
         - "Does fork_session refresh old file reads?"
         - "What should go in a handoff summary?"
@@ -161,7 +161,7 @@ teaching_beats:
 
         Relying on transcript memory alone or restarting the whole batch from item 1 risks duplicating already-sent requests or skipping unfinished work.
       try_it: "Read the billing-agent crash scenario below, pick how to restart without double-charging invoice 42, and click Check answer."
-      opener: "A billing worker crashed mid-request on invoice 42 with its session_id saved. Look at the recovery options on the left—which one prevents both duplicate charges and skipped invoices?"
+      opener: "A billing worker crashed mid-request on invoice 42 with its session_id saved. Look at the recovery options in this step—which one prevents both duplicate charges and skipped invoices?"
       starters:
         - "What does an idempotency key do?"
         - "What should an external checkpoint record store?"

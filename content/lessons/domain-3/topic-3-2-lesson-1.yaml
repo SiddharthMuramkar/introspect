@@ -68,8 +68,8 @@ teaching_beats:
         When you keep pasting the same checklist—like cutting a release or drafting changelog notes—save it as a **skill** in `.claude/skills/<name>/SKILL.md`. A skill folder can bundle helper scripts and reference files alongside `SKILL.md`, and both skills and older `.claude/commands/` files accept runtime inputs via `$ARGUMENTS` (adding `argument-hint: [issue-number]` in frontmatter shows expected parameters during `/` autocomplete).
 
         Unlike root `CLAUDE.md`, which loads in full every session, Claude only sees a skill's name and description at startup—the full `SKILL.md` body loads when invoked. A common mistake is pasting a 200-line release playbook into `CLAUDE.md`, crowding unrelated bug fixes.
-      try_it: "Click Main Claude Code Session and SKILL.md Frontmatter Loader in the diagram below to see what loads at startup versus when `/schema-audit` runs."
-      opener: "Click the first two boxes on the left. Why doesn't a 200-line skill slow down an unrelated bug fix?"
+      try_it: "Click Main Claude Code Session and SKILL.md Frontmatter Loader in the diagram below to see what loads at startup versus when /schema-audit runs."
+      opener: "Click the first two boxes in this step. Why doesn't a 200-line skill slow down an unrelated bug fix?"
       starters:
         - "When should I use commands vs skills?"
         - "How does $ARGUMENTS work?"
@@ -122,7 +122,7 @@ teaching_beats:
 
         A common mistake is running big repo-wide audits inline without `context: fork`, burying your active work under raw search dumps.
       try_it: "In the diagram below, click Forked Skill Subagent (context: fork) and Synthesized Audit Summary to trace what stays isolated and what returns to your main session."
-      opener: "Look at Forked Skill Subagent (context: fork) and Synthesized Audit Summary in the diagram on the left. If a forked skill reads 40 SQL files, what actually lands back in your main chat?"
+      opener: "Look at Forked Skill Subagent (context: fork) and Synthesized Audit Summary in the diagram. If a forked skill reads 40 SQL files, what actually lands back in your main chat?"
       starters:
         - "When should a skill stay inline instead?"
         - "What does the agent: field do with context: fork?"
@@ -152,7 +152,7 @@ teaching_beats:
         - `disallowed-tools`: blocks mutating tools (`Edit`, `Write`, `Bash`) while active; pairing `context: fork` with `agent: Explore` restricts file-editing tools (`Edit`, `Write`, `NotebookEdit`) while still allowing `Bash`.
 
         A common mistake is omitting `disable-model-invocation: true` on a deploy skill, letting Claude trigger it from casual chat.
-      try_it: "Read the VerveHealth `/audit-migrations` scenario below and pick the configuration that meets every requirement, then click Check answer."
+      try_it: "Read the VerveHealth /audit-migrations scenario below and pick the configuration that meets every requirement, then click Check answer."
       opener: "Imagine a teammate asks in chat, \"How does our deploy skill work?\" Without `disable-model-invocation: true`, what could go wrong?"
       starters:
         - "How do allowed-tools and disallowed-tools differ?"

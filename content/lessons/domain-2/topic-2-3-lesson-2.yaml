@@ -70,7 +70,7 @@ teaching_beats:
 
         The common mistake is wrapping every static reference doc as a zero-argument tool, or letting a resource read modify or delete data. Keep read-only context in Resources and actions in Tools.
       try_it: "Compare the two branches below MCP Client Session in the diagram—click MCP Resource Catalog (Read-Only) and MCP Tool Registry (Executable) to inspect how each one works."
-      opener: "Click the two boxes right below MCP Client Session on the left. Who decides when a Resource is read versus when a Tool runs?"
+      opener: "Click the two boxes right below MCP Client Session in the diagram. Who decides when a Resource is read versus when a Tool runs?"
       starters:
         - "Can a Resource change database rows?"
         - "How do I attach a Resource in Claude Code?"
@@ -98,7 +98,7 @@ teaching_beats:
 
         The common mistake is stuffing full document bodies into `resources/list`. That wastes context on unrelated files upfront instead of fetching only the item needed on demand.
       try_it: "Click the arrow labelled resources/list & resources/templates/list, then click the resources/read Handler box to trace how metadata turns into context."
-      opener: "Follow the Resource branch on the left. What information comes back from resources/list before resources/read ever runs?"
+      opener: "Follow the Resource branch in the diagram. What information comes back from resources/list before resources/read ever runs?"
       starters:
         - "What fields are in resources/list?"
         - "What if a requested URI doesn't exist?"
@@ -151,7 +151,7 @@ teaching_beats:
 
         The common mistake is forcing Claude to spend three or four exploratory tool turns listing databases, schemas, and columns before it can run a single query. Resources eliminate those wasted discovery loops.
       try_it: "Read the 320-table analytics warehouse question below and choose the split between MCP Resources and MCP Tools."
-      opener: "In the quick check on the left, agents waste four turns just discovering table columns. How do Resources and Tools split the job cleanly?"
+      opener: "In the quick check, agents waste four turns just discovering table columns. How do Resources and Tools split the job cleanly?"
       starters:
         - "Why keep SQL queries as a Tool?"
         - "Can a Tool return a link to a Resource?"

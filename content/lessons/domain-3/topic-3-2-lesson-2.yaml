@@ -71,7 +71,7 @@ teaching_beats:
 
         Right now it has four classic flaws: a remote `@https://...` link (only local files work), conflicting "always use `pnpm test`" and "never use `pnpm test`" lines, vague advice to "follow best practices", and an unsafe line telling Claude to skip tests when the runner is slow. Replace them with clear test commands and local `@docs/` imports so startup guidance stays trustworthy.
       try_it: "Click Check my work first, then edit CLAUDE.md to replace the @https:// link with a local @docs/ import, resolve the conflicting pnpm test lines, and remove the vague and skip-tests bullets."
-      opener: "Click Check my work on the left to inspect Meridian Ledger's setup. How many errors show up in `CLAUDE.md` alone?"
+      opener: "Click Check my work in this step to inspect Meridian Ledger's setup. How many errors and warnings show up in `CLAUDE.md` alone?"
       starters:
         - "Why does @https:// fail here?"
         - "What belongs in CLAUDE.md vs docs?"
@@ -98,7 +98,7 @@ teaching_beats:
 
         A common mistake is writing `paths: ["**/*"]`, which loads migration rules on every unrelated edit.
       try_it: "Switch to the .claude/rules/ledger-migrations.md tab, replace paths: with a YAML list matching db/migrations/**/*.sql and services/ledger/src/**/*.ts, and click Check my work."
-      opener: "Open the `.claude/rules/ledger-migrations.md` tab on the left. Why does `[unclosed/` break matching, and which two patterns should the YAML `paths:` list include?"
+      opener: "Open the `.claude/rules/ledger-migrations.md` tab in this step. Why does `[unclosed/` break matching, and which two patterns should the YAML `paths:` list include?"
       starters:
         - "Why use a YAML list under paths:?"
         - "What does an unclosed [ bracket do?"
@@ -125,7 +125,7 @@ teaching_beats:
 
         A common mistake is leaving `Bash(*)` enabled while relying on `CLAUDE.md` warnings.
       try_it: "Switch to the .claude/settings.json tab, replace Bash(*) with narrow commands plus ask and deny rules, rename PreToolRun to PreToolUse with a real script command, and click Check my work until all three tabs pass."
-      opener: "Switch to `.claude/settings.json` on the left. Why won't the hook under `PreToolRun` ever protect your migration files?"
+      opener: "Switch to `.claude/settings.json` in this step. Why won't the hook under `PreToolRun` ever protect your migration files?"
       starters:
         - "Which hook event runs before Edit and Write?"
         - "What should go in allow vs ask vs deny?"
@@ -155,7 +155,7 @@ teaching_beats:
 
         A common mistake is putting an on-demand 50-file audit into `.claude/rules/` or relying on `CLAUDE.md` to block `.env.production` reads.
       try_it: "Read the four Meridian Ledger artifacts below and pick the mapping that assigns each one to its right file, then click Check answer."
-      opener: "Now that all four pieces fit together, look at the four Meridian Ledger needs on the left. Which one needs `context: fork` instead of `.claude/rules/`?"
+      opener: "Now that all four pieces fit together, look at the four Meridian Ledger needs in this step. Which one needs `context: fork` instead of `.claude/rules/`?"
       starters:
         - "Why not put the audit in .claude/rules/?"
         - "How do all four files work together?"

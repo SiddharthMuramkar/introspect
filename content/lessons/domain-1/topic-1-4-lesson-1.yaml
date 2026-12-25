@@ -68,7 +68,7 @@ teaching_beats:
 
         Adding extra chains, autonomous loops, or specialist teams before testing a simple baseline increases wait time, cost, and failure modes. Escalate orchestration complexity only when evaluation shows a simpler setup measurably falls short.
       try_it: "Read the email-routing scenario below, choose the setup the retailer should build first, and click Check answer."
-      opener: "Look at the email-routing scenario on the left. What traits of this workload should guide how much orchestration you start with?"
+      opener: "Look at the email-routing scenario in this step. What traits of this workload should guide how much orchestration you start with?"
       starters:
         - "How do I know when one prompt isn't enough?"
         - "What extra risks come with multi-agent systems?"
@@ -95,10 +95,10 @@ teaching_beats:
 
         Narrow prompts keep each pass accurate, and code gates block invalid intermediate output before later steps run—without adding unnecessary agent autonomy.
       try_it: "Read Decision 1 (Nightly Carrier Tariff Normalization) below, pick the best strategy for Cascadia Freight's fixed three-step job, and click Choose."
-      opener: "In Decision 1 on the left, review the nightly rate-sheet workload's structure and validation rules. Which decomposition strategy best fits a fixed sequence with strict math checks, and why?"
+      opener: "In Decision 1 of the walkthrough, review the nightly rate-sheet workload's structure and validation rules. Which decomposition strategy best fits a fixed sequence with strict math checks, and why?"
       starters:
         - "What does a code gate check between prompts?"
-        - "Why not combine extraction and SQL in one call?"
+        - "How do I decide where to split a prompt chain?"
         - "When does prompt chaining stop working?"
 
   - beat_id: beat_3_dynamic_decomposition
@@ -121,11 +121,11 @@ teaching_beats:
         Here you use **dynamic decomposition** inside an agentic loop: first map the repository structure, identify high-impact areas with critical behavior, and build a prioritized test plan that adapts as hidden dependencies and tricky seams appear.
 
         Unlike a fixed chain with preset inputs, an adaptive loop adjusts its next tool call to live evidence—paired with clear tool boundaries and turn limits to keep exploration focused.
-      try_it: "Now complete Decision 2 (Diagnosing an Unfamiliar Production Latency Spike) below and click Choose."
-      opener: "In Decision 2 on the left, engineers do not yet know which service or bottleneck triggered the slowdown. Which decomposition strategy fits when each lookup depends on the last finding, and why?"
+      try_it: "Finish Decision 1 first if you skipped it, then complete Decision 2 (Diagnosing an Unfamiliar Production Latency Spike) below and click Choose."
+      opener: "In Decision 2 of the walkthrough, engineers do not yet know which service or bottleneck triggered the slowdown. Which decomposition strategy fits when each lookup depends on the last finding, and why?"
       starters:
         - "What safety limits should a dynamic loop have?"
-        - "Why not paste all 14 repos into one prompt?"
+        - "How does the loop choose what to look at next?"
         - "How does dynamic planning differ from routing?"
 
   - beat_id: beat_4_when_to_add_subagents
@@ -147,9 +147,9 @@ teaching_beats:
         A fixed outer workflow enforces the same validation gate for every package, while isolated subagents run in parallel—each keeping its heavy file-reading history out of the main context and returning only a concise summary.
 
         Reserve subagents for independent, context-heavy branches. For small, tightly linked steps that depend on shared state, a single loop stays simpler, faster, and easier to debug.
-      try_it: "Read the 15-service logger migration question below, choose the architecture that balances control and adaptability, and click Check answer."
-      opener: "In the quick check on the left, all 15 services share the same release steps, yet each repo has its own custom logging wrappers. Which architecture fits both constraints, and why?"
+      try_it: "Read the 15-service logger migration question below, choose the architecture that best balances reliability, speed, and context isolation, and click Check answer."
+      opener: "In this step's quick check, all 15 services share the same release steps, yet each repo has its own custom logging wrappers. Which architecture fits both constraints, and why?"
       starters:
         - "When do parallel subagents beat one loop?"
-        - "Why keep the outer test gate in code?"
-        - "Why is a 15-agent peer mesh worse here?"
+        - "What should each subagent send back?"
+        - "How do I tell if two branches are independent?"

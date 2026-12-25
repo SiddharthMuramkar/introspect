@@ -67,8 +67,8 @@ teaching_beats:
         Adding `-p` (`--print`) switches Claude Code to **headless** mode: pipe input (`git diff main | claude -p "Check for bugs"`), and it prints the result and exits (`0` on success). Use `--append-system-prompt` to add CI role instructions while keeping defaults, or `--system-prompt` to replace the default prompt entirely (which also omits the default git status snapshot).
 
         A common mistake is running plain `claude` in CI without `-p`, causing the job to hang until timeout.
-      try_it: "Click CI Runner Trigger and Headless Claude Code (`claude -p`) in the diagram below to see how a pull request diff enters a non-interactive run."
-      opener: "Look at the top two boxes on the left. What happens if your GitHub Actions workflow runs plain `claude` instead of `claude -p`?"
+      try_it: "Click CI Runner Trigger and Headless Claude Code (claude -p) in the diagram below to see how a pull request diff enters a non-interactive run."
+      opener: "Look at the top two boxes in this step. What happens if your GitHub Actions workflow runs plain `claude` instead of `claude -p`?"
       starters:
         - "How big can piped stdin be?"
         - "What does --bare do in scripts?"
@@ -93,7 +93,7 @@ teaching_beats:
         Instead, pair `--output-format json` with `--json-schema '<schema>'`. Claude Code returns a JSON envelope with an `is_error` flag (check this first so API errors aren't mistaken for answers) and puts your schema-matching data in `structured_output`. A downstream `jq` step can then inspect `.structured_output.blocking_count` cleanly.
 
         A common mistake is scraping Markdown headings with regexes, which break whenever phrasing changes.
-      try_it: "Click JSON Schema Output Contract and the final box beneath it in the diagram below to trace how typed fields drive the merge decision."
+      try_it: "Click JSON Schema Output Contract and Automated CI Gate in the diagram below to trace how typed fields drive the merge decision."
       opener: "Suppose your CI check uses `grep CRITICAL` on Claude's reply and Claude writes \"No CRITICAL issues found.\" What happens to the build?"
       starters:
         - "Where do schema results live in JSON output?"
@@ -120,8 +120,8 @@ teaching_beats:
         Pass `--max-turns <N>` (such as `--max-turns 5`, or in GitHub Actions `claude_args`) to set a hard turn ceiling, and pair it with `--max-budget-usd <amount>` to cap direct API spend (checked after each model response, so leave slight headroom). Together they stop flaky dependencies from burning runner minutes and budget.
 
         A common mistake is running `claude -p` in CI with no turn or budget cap, letting a stuck loop run until the runner times out.
-      try_it: "In the diagram below, find the arrow labelled Escalate if --max-turns reached and click Headless Claude Code (`claude -p`) to see how turn limits bound the job."
-      opener: "Look at the `Escalate if --max-turns reached` connector above Automated CI Gate on the left. Why isn't the CI job's 60-minute timeout enough on its own?"
+      try_it: "In the diagram below, find the arrow labelled Escalate if --max-turns reached and click Headless Claude Code (claude -p) to see how turn limits bound the job."
+      opener: "Look at the `Escalate if --max-turns reached` connector above Automated CI Gate in this step. Why isn't the CI job's 60-minute timeout enough on its own?"
       starters:
         - "How do I pass --max-turns in GitHub Actions?"
         - "What happens when a run hits --max-turns?"
@@ -147,7 +147,7 @@ teaching_beats:
 
         Store API keys in CI secrets, never in repo files. A common mistake is granting `Edit,Write,Bash(*)` to a read-only PR job, exposing the runner to unwanted writes or shell commands.
       try_it: "Read the Cinder CI security-check scenario below, pick the CLI pattern that satisfies every requirement, and click Check answer."
-      opener: "Before you check your answer on the left, which capabilities does Cinder CI's read-only SQL diff check actually need—and what risk do you introduce if a PR job can edit files or run arbitrary shell commands?"
+      opener: "Before you check your answer in this step, which capabilities does Cinder CI's read-only SQL diff check actually need—and what risk do you introduce if a PR job can edit files or run arbitrary shell commands?"
       starters:
         - "Why does the space before * matter?"
         - "What does --permission-mode dontAsk do?"

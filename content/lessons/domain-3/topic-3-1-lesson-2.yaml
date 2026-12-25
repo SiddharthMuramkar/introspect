@@ -62,7 +62,7 @@ teaching_beats:
 
         A common mistake is dumping SQL, API, and UI rules into root `CLAUDE.md`, cluttering unrelated work.
       try_it: "Check both file tabs below (.claude/rules/api-handlers.md and .claude/rules/sql-migrations.md) and click Check my work to see what's broken in their headers."
-      opener: "Click Check my work on the left. Before editing anything, what problems jump out in the two rule headers?"
+      opener: "Click Check my work in this step. Before editing anything, what problems jump out in the two rule headers?"
       starters:
         - "Does Claude find nested rules folders?"
         - "When does a path-scoped rule load?"
@@ -88,7 +88,7 @@ teaching_beats:
 
         Two mistakes quietly break scoping. Writing `globs:` instead of `paths:` is ignored without an error, and leaving `paths:` out (or breaking the YAML) makes the rule load at startup on every session alongside `CLAUDE.md`.
       try_it: "Inspect the payment rule snippet below and pick the defect keeping it from scoping properly, then click Check answer."
-      opener: "Look at the top four lines of `payments-idempotency.md` on the left. Why does Claude ignore that filter?"
+      opener: "Look at the top four lines of `payments-idempotency.md` in this step. Why does Claude ignore that filter?"
       starters:
         - "What happens if I omit paths: completely?"
         - "Why quote patterns with * or braces?"
@@ -111,9 +111,9 @@ teaching_beats:
       explain: |
         A **glob** is a wildcard path pattern that matches filenames. Each pattern in `paths:` is relative to your project root using forward slashes—for example, `"db/migrations/**/*.sql"` for invoice migrations or `"src/api/**/*.{ts,tsx}"` for two extensions (a leading `/` like `"/*.md"` anchors only to the base folder).
 
-        Two mistakes commonly break scoping. Catch-all `"**/*"` matches every file in the repo, pulling database rules into unrelated edits. Invalid syntax—like an unclosed `[` bracket (`[2024/**`) or broken braces—matches nothing, and backslashes act as escapes rather than folder separators. Narrow each list to the exact paths that need it.
+        Two mistakes commonly break scoping. Catch-all `"**/*"` matches every file in the repo, pulling database rules into unrelated edits. Invalid syntax—like an unclosed `[` bracket (`[2024/**`)—matches nothing, and backslashes act as escapes rather than folder separators. Keep braces balanced, and narrow each list to the exact paths that need it.
       try_it: "Replace globs: with paths: in .claude/rules/api-handlers.md, switch to .claude/rules/sql-migrations.md to remove \"**/*\" and fix its malformed globs, and click Check my work until both tabs pass with zero errors or warnings."
-      opener: "Switch between both tabs on the left to replace `globs:` with `paths:` and fix the SQL migration globs. What happens if you leave `\"**/*\"` inside `paths:`?"
+      opener: "Switch between both tabs in this step to replace `globs:` with `paths:` and fix the SQL migration globs. What happens if you leave `\"**/*\"` inside `paths:`?"
       starters:
         - "What does ** match versus *?"
         - "How do brace groups like {ts,tsx} work?"
@@ -139,7 +139,7 @@ teaching_beats:
 
         A common mistake is copying one cross-repo standard into 8 separate `CLAUDE.md` files, which quickly drift out of sync.
       try_it: "Read the microservice testing scenario below and choose the cleanest way to organize those standards, then click Check answer."
-      opener: "Look at the shipping repo scenario on the left: you have one testing rule shared across 12 services and layout notes only for `apps/warehouse-ui/`. Where should each live?"
+      opener: "Look at the shipping repo scenario in this step: you have one testing rule shared across 12 services and layout notes only for `apps/warehouse-ui/`. Where should each live?"
       starters:
         - "When is a subfolder CLAUDE.md better?"
         - "Can personal rules live in ~/.claude/rules/?"

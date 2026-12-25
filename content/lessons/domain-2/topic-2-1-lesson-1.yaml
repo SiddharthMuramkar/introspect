@@ -64,7 +64,7 @@ teaching_beats:
 
         The common mistake is leaving a three-word description like "Gets account details" on two similar tools and hoping instructions in the system prompt fix it. Claude mixes them up because the tool definitions themselves overlap.
       try_it: "Click Check my work on issue_freight_credit.schema.json, spot the short-description warning, and rewrite the description to explain what it does and when not to use it."
-      opener: "Click Check my work on the left. Look at the description for issue_freight_credit—what could Claude accidentally use it for?"
+      opener: "Click Check my work in this step. Look at the description for issue_freight_credit—what could Claude accidentally use it for?"
       starters:
         - "What makes a description clear?"
         - "Why won't the system prompt fix this?"
@@ -74,9 +74,9 @@ teaching_beats:
     title: "Anthropic input_schema & Strict Parameter Contracts"
     target_concept: >
       Every Messages API tool declares `input_schema` (not `parameters` or `inputSchema`)
-      with `type: "object"`, explicit property types, `enum` constraints for bounded vocabularies,
-      array `items` definitions, units/formats in each property description, and a `required`
-      list matching defined properties exactly.
+      with `type: "object"`. Good schemas also set explicit property types, `enum` constraints
+      for bounded vocabularies, array `items` definitions, units/formats in each property
+      description, and a `required` list that names only defined properties.
     exam_traps:
       - "Using `parameters` or camelCase `inputSchema` in Messages API tool definitions"
       - "Listing fields in `required` that do not exist under `properties` or omitting `items` on array parameters"
@@ -86,11 +86,11 @@ teaching_beats:
     learner:
       title: "Use input_schema so Claude sends valid data"
       explain: |
-        Every tool in Claude's Messages API defines its argument shape in `input_schema`—a **JSON Schema** object with `"type": "object"`, a `properties` object defining each allowed field, and a `required` list naming the mandatory ones (every name in `required` must exist in `properties`). Array fields like `status_filters` also need an `items` schema describing each entry, and tool names allow only letters, numbers, underscores, and hyphens—no spaces.
+        Every tool in Claude's Messages API defines its argument shape in `input_schema`—a **JSON Schema** object with `"type": "object"`, a `properties` object defining each allowed field, and a `required` list naming the mandatory ones. List every required field under `properties` and give array fields like `status_filters` an `items` schema, so Claude knows what to send; Check my work flags both. Tool names allow only letters, numbers, underscores, and hyphens—no spaces.
 
-        The common mistake is copying `parameters` from another API or camelCase `inputSchema` from an MCP (Model Context Protocol) tool server. The Messages API rejects both, and spaces in names or missing `properties` entries fail schema checks immediately.
+        The common mistake is copying `parameters` from another API or camelCase `inputSchema` from an MCP (Model Context Protocol) tool server. The Messages API rejects both, along with tool names that contain spaces.
       try_it: "Fix the structural issues in both tabs—change parameters to input_schema, add shipment_id to properties, remove spaces from the second tool's name, and add items to status_filters—then click Check my work."
-      opener: "Switch between both tabs on the left after clicking Check my work. Which field name is wrong in the first tab?"
+      opener: "Switch between both tabs in this step after clicking Check my work. Which field name is wrong in the first tab?"
       starters:
         - "Why does MCP use inputSchema?"
         - "What happens if required misses properties?"
@@ -142,7 +142,7 @@ teaching_beats:
 
         Keep related actions tidy and typed, and separate unrelated reads from risky writes.
       try_it: "Read the two freight-agent tool definitions in the quick check below and pick the fix that stops Claude from mixing them up."
-      opener: "Look at the two JSON tools on the left. Why does Claude keep calling the wrong one for invoice balances?"
+      opener: "Look at the two JSON tools in this step. Why does Claude keep calling the wrong one for invoice balances?"
       starters:
         - "When should I merge two tools?"
         - "Why is a catch-all tool risky?"

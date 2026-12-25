@@ -68,7 +68,7 @@ teaching_beats:
 
         Suppose a safety brief lists a dosage warning: a reviewer should jump straight to the exact clause, not search fifteen unlinked URLs. The common mistake is settling for a report-level link list.
       try_it: "Start **Decision 1: Preserving Citations Across Subagent Synthesis** below and compare per-claim source objects against grouping 15 URLs in a footer."
-      opener: "Try Decision 1 on the left. Why isn't a neatly grouped list of fifteen URLs at the bottom of a report enough for a compliance reviewer?"
+      opener: "Try Decision 1 in this step. Why isn't a neatly grouped list of fifteen URLs at the bottom of a report enough for a compliance reviewer?"
       starters:
         - "What does a good citation include?"
         - "How do API citations work?"
@@ -96,7 +96,7 @@ teaching_beats:
 
         The common mistakes are stripping dates when splitting text into chunks or averaging old and new figures together.
       try_it: "Work through **Decision 2: Handling Superseded Regulatory Guidance** below and compare preserving both dates against averaging 25°C and 20°C."
-      opener: "Try Decision 2 on the left. Why is stating 20°C and noting the replaced 2022 rule better than blending them into 22.5°C?"
+      opener: "Try Decision 2 in this step. Why is stating 20°C and noting the replaced 2022 rule better than blending them into 22.5°C?"
       starters:
         - "What counts as temporal metadata?"
         - "How should a superseded rule appear?"
@@ -124,7 +124,7 @@ teaching_beats:
 
         The common mistake is reporting 14.4% — a made-up midpoint found in neither report — or quietly dropping one source.
       try_it: "Read the two 2026 solar reports below and choose how the executive summary should report 18.4% and 23.2%."
-      opener: "Look at the solar reports check on the left. What details does an executive summary need so decision-makers understand why two authoritative figures disagree?"
+      opener: "Look at the solar reports check in this step. What details does an executive summary need so decision-makers understand why two authoritative figures disagree?"
       starters:
         - "Why never average conflicting numbers?"
         - "What context explains a discrepancy?"
@@ -152,7 +152,7 @@ teaching_beats:
 
         The common mistake is letting subagents send uncited prose.
       try_it: "Complete **Decision 3: Keeping Provenance Intact Across Compaction & Citations** below and compare keeping structured claim-evidence records in a separate citation pass against compacting to prose and combining strict JSON with built-in citations."
-      opener: "Work through Decision 3 on the left. Why does compacting subagent notes into plain prose break provenance, and why can't you enable built-in API citations on a strict JSON response?"
+      opener: "Work through Decision 3 in this step. Why does compacting subagent notes into plain prose break provenance, and why can't you enable built-in API citations on a strict JSON response?"
       starters:
         - "What fields go in a claim-evidence record?"
         - "Can API citations run with strict JSON?"

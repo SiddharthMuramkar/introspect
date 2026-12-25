@@ -33,7 +33,7 @@ server_only:
     - opt_w2k6q4z8
   per_option_rationales:
     opt_v7j3p9x4: "Prompt instructions still have a non-zero chance of being skipped when a customer pushes hard or a chat grows complex."
-    opt_w2k6q4z8: "A code gate or `PreToolUse` hook checks session state before the tool runs, making it impossible to skip verification."
+    opt_w2k6q4z8: "A code gate or `PreToolUse` hook checks session state before the tool runs and blocks the call until verification succeeds."
     opt_x9m4r7b5: "`bypassPermissions` removes approval prompts and does nothing to enforce a prerequisite step."
     opt_z5n8t2c6: "Checking after `issue_store_credit` runs cannot prevent an unauthorized credit from going out."
   explanation_summary: >

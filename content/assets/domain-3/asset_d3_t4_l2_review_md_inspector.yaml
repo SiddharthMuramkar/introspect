@@ -2,7 +2,7 @@ asset_id: asset_d3_t4_l2_review_md_inspector
 lesson_id: topic-3-4-lesson-2
 widget_kind: config_inspector
 title: "Upgrade a Noisy REVIEW.md to High-Signal PR Criteria"
-subtitle: "Add blocking severity definitions, explicit skip boundaries, and false-positive guardrails"
+subtitle: "Add Important and Nit severity definitions, explicit skip boundaries, and false-positive guardrails"
 config_format: markdown
 task_statement_ids:
   - "3.6"
@@ -31,8 +31,8 @@ tabs:
       # Solstice Analytics Pull Request Review
 
       ## Severity Criteria
-      - **Blocking (Important / must-fix):** Security vulnerabilities (injection, broken access checks, secret exposure), data-loss risks, concurrency races, unhandled error paths, and backward-incompatible API or database migration breaks.
-      - **Advisory (Nit / non-blocking):** Maintainability improvements or minor readability suggestions that do not affect correctness or safety.
+      - **Important (must-fix):** Security vulnerabilities (injection, broken access checks, secret exposure), data-loss risks, concurrency races, unhandled error paths, and backward-incompatible API or database migration breaks.
+      - **Nit (advisory):** Maintainability improvements or minor readability suggestions that do not affect correctness or safety.
 
       ## Review Scope Boundaries
       - **Always check:** `services/query-engine/`, `services/billing/`, and `db/migrations/`.
@@ -48,8 +48,8 @@ reference_solution:
     # Solstice Analytics Pull Request Review
 
     ## Severity Criteria
-    - **Blocking (Important / must-fix):** Security vulnerabilities (injection, broken access checks, secret exposure), data-loss risks, concurrency races, unhandled error paths, and backward-incompatible API or database migration breaks.
-    - **Advisory (Nit / non-blocking):** Maintainability improvements or minor readability suggestions that do not affect correctness or safety.
+    - **Important (must-fix):** Security vulnerabilities (injection, broken access checks, secret exposure), data-loss risks, concurrency races, unhandled error paths, and backward-incompatible API or database migration breaks.
+    - **Nit (advisory):** Maintainability improvements or minor readability suggestions that do not affect correctness or safety.
 
     ## Review Scope Boundaries
     - **Always check:** `services/query-engine/`, `services/billing/`, and `db/migrations/`.

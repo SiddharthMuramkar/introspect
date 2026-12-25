@@ -37,11 +37,11 @@ server_only:
     - opt_e5tf5pwd
   per_option_rationales:
     opt_4p65ehe7: "Overwriting persisted conversation records destroys the verbatim audit trail required for compliance, disputes, and replay."
-    opt_e5tf5pwd: "Prompt-only compaction shrinks only the active prompt sent to Claude while preserving durable database history verbatim and leaving the unchanging opening prefix intact for prompt caching."
+    opt_e5tf5pwd: "This shrinks only the active prompt sent to Claude while preserving durable database history verbatim and leaving the unchanging opening prefix intact for prompt caching."
     opt_qk8df43s: "Writing a changing timestamp on line 1 alters the leading prefix and keeps prompt caching from reusing the static opening on subsequent turns."
     opt_6w54w9ar: "Removing opening rules and tool definitions drops required policy instructions and breaks tool usage on later turns."
   explanation_summary: >
-    Apply prompt-only compaction by reshaping only the active prompt sent to Claude. Keep the
+    Compact by reshaping only the active prompt sent to Claude. Keep the
     full verbatim conversation stored in your database for audits and leave the unchanging
     opening system rules and tool definitions untouched so prompt caching can continue reusing them.
   grading_source_refs:

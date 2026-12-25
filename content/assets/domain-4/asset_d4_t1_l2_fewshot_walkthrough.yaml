@@ -49,8 +49,8 @@ stages:
     title: "Decision 2: Preventing Forced Labeling on Incomplete Claims"
     prompt_markdown: >
       Audit logs reveal that whenever a submitted notice omits the cause-of-loss paragraph,
-      Claude still guesses `covered` or `excluded` because all current examples end in a
-      definitive coverage verdict. How should the `<examples>` block be adjusted?
+      Claude still guesses `covered` or `excluded` because none of the current
+      examples shows a claim with missing information. How should the `<examples>` block be adjusted?
     context_note: "Policy requires returning `insufficient_evidence` when cause-of-loss is missing."
     choices:
       - choice_id: ch_add_abstention_example
@@ -63,10 +63,10 @@ stages:
         risk_level: low
         next_stage_id: stage_3_xml_isolation
       - choice_id: ch_only_repeat_rule
-        label: "Keep all examples as definitive `covered`/`excluded` verdicts and bold the abstention rule in prose"
+        label: "Keep the current examples unchanged and bold the abstention rule in prose"
         summary: "Keep the existing verdict examples unchanged and emphasize the abstention rule in prose."
         consequence_markdown: >
-          Because every few-shot demonstration still models a decisive coverage verdict, Claude
+          Because every few-shot demonstration still shows a complete claim with a label, Claude
           continues to imitate that pattern on roughly one-third of incomplete submissions.
         tradeoff_note: "Skewed few-shot label distributions silently pull outputs away from prose abstention rules."
         risk_level: high
@@ -93,8 +93,8 @@ stages:
         label: "Delete all few-shot examples entirely and rely solely on zero-shot prose"
         summary: "Rely strictly on written triage criteria so no example records appear in the prompt."
         consequence_markdown: >
-          Leakage stops, but mixed-cause endorsement accuracy regresses back to 71%, reopening
-          the exact classification drift the team just fixed.
+          Leakage stops, but mixed-cause endorsement accuracy returns to its original 71%,
+          because written rules alone leave those borderline claims ambiguous.
         tradeoff_note: "Fix example isolation rather than abandoning high-leverage edge-case demonstrations."
         risk_level: high
         next_stage_id: null

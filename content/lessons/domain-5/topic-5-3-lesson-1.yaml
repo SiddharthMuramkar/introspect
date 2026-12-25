@@ -70,7 +70,7 @@ teaching_beats:
 
         The common mistakes are trusting raw uncalibrated cutoffs or asking the same chat to verify its own score.
       try_it: "In **Decision 1: Calibrating Field-Level Confidence** below, compare calibrating field-level scores on a labeled validation set against raising a raw cutoff from 92 to 98."
-      opener: "Read Decision 1 on the left. The model already reports confidence >= 92 on almost every lease, including wrong clauses. Why doesn't simply raising an uncalibrated cutoff from 92 to 98 solve the errors?"
+      opener: "Read Decision 1 in this step. The model already reports confidence >= 92 on almost every lease, including wrong clauses. Why doesn't simply raising an uncalibrated cutoff from 92 to 98 solve the errors?"
       starters:
         - "How do labeled validation sets calibrate scores?"
         - "Why can't Claude check its own score?"
@@ -98,7 +98,7 @@ teaching_beats:
 
         The common mistake is certifying an entire pipeline for automation from one combined average. Validate accuracy separately for each field and each document type before reducing human review.
       try_it: "In **Decision 2: Disaggregating a 93.8% Aggregate Score** below, compare measuring accuracy by field and lease template against automating all 12 fields from the combined headline."
-      opener: "Look at Decision 2 on the left. How can a 12-field lease pipeline score 93.8% overall while still missing crucial renewal and escalation clauses?"
+      opener: "Look at Decision 2 in this step. How can a 12-field lease pipeline score 93.8% overall while still missing crucial renewal and escalation clauses?"
       starters:
         - "How should I slice accuracy metrics?"
         - "Why do easy fields skew the headline?"
@@ -126,7 +126,7 @@ teaching_beats:
 
         The common mistakes are reviewing only low-confidence items, which misses confident mistakes, or uniform random sampling, which under-checks rare high-value files.
       try_it: "Complete **Decision 3: Allocating a 400-Lease Quarterly Audit Budget** below to compare stratified risk and baseline sampling against reviewing only low-confidence leases."
-      opener: "Work through Decision 3 on the left. If you spend all 400 reviews only on leases flagged as low confidence, what kind of mistake stays invisible?"
+      opener: "Work through Decision 3 in this step. If you spend all 400 reviews only on leases flagged as low confidence, what kind of mistake stays invisible?"
       starters:
         - "Why audit routine standard forms?"
         - "Why isn't pure random sampling enough?"
@@ -154,7 +154,7 @@ teaching_beats:
 
         The common mistakes are freezing launch thresholds forever or sending every single document to manual review.
       try_it: "Read the insurance claims scenario below and pick the tracking and review setup that fixes the hidden 28% exclusion-date error rate."
-      opener: "Look at the insurance intake check on the left. Even after you fix the prompt for exclusion dates, why shouldn't you turn off baseline human audits?"
+      opener: "Look at the insurance intake check in this step. Even after you fix the prompt for exclusion dates, why shouldn't you turn off baseline human audits?"
       starters:
         - "What should trigger a targeted queue?"
         - "When do routing rules need recalibrating?"

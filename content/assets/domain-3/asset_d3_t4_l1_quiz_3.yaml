@@ -39,7 +39,7 @@ server_only:
     opt_q7h5f3d9: "`--continue` resumes a previous session rather than capping turn count."
   explanation_summary: >
     Always set `--max-turns <N>` in unattended CI runs (or inside `claude_args` in GitHub Actions)
-    so unexpected failures exit cleanly instead of burning runner minutes.
+    so unexpected failures stop early instead of burning runner minutes.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/github-actions"

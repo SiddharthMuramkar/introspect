@@ -59,7 +59,7 @@ teaching_beats:
     learner:
       title: "Put each note in the right file"
       explain: |
-        Every new Claude Code session starts with a blank memory. To carry standing instructions across sessions, you save them in plain Markdown files named `CLAUDE.md`. Where you place the file decides who gets it:
+        Every new Claude Code session starts with a fresh context window. To carry standing instructions across sessions, you save them in plain Markdown files named `CLAUDE.md`. Where you place the file decides who gets it:
 
         - `./CLAUDE.md` (or `./.claude/CLAUDE.md`): team standards committed to git, such as how to test an order service.
         - `./CLAUDE.local.md`: your private notes for one repo, added to `.gitignore`, like a local sandbox URL.
@@ -67,7 +67,7 @@ teaching_beats:
 
         A common mistake is saving team test commands in `~/.claude/CLAUDE.md`. Teammates never receive them because that file stays on your machine.
       try_it: "Read the HeliosPay scenario below and pick where each set of notes belongs, then click Check answer."
-      opener: "Say you have one command the whole team needs and one local port only your laptop uses. Look at the options on the left—where should each live?"
+      opener: "Say you have one command the whole team needs and one local port only your laptop uses. Look at the options in this step—where should each live?"
       starters:
         - "Why keep CLAUDE.local.md out of git?"
         - "What goes in ~/.claude/CLAUDE.md?"
@@ -120,7 +120,7 @@ teaching_beats:
 
         Two mistakes break this fast. First, writing `@https://...` fails because `@` imports only read local files, never web URLs. Second, leaving contradicting rules—saying both "always run tests" and "never run tests"—leaves Claude guessing which one to follow. Keep one clear guide per topic and link it locally.
       try_it: "Open CLAUDE.md below and click Check my work. Before editing anything, spot the invalid @https:// link and the two conflicting pnpm test rules."
-      opener: "Click Check my work on the left first. Before editing anything, which line tries to import something Claude Code can't fetch, and which two lines contradict each other?"
+      opener: "Click Check my work in this step first. Before editing anything, which line tries to import something Claude Code can't fetch, and which two lines contradict each other?"
       starters:
         - "Do @imports shrink startup context?"
         - "How do I show @file literally in docs?"
@@ -144,7 +144,7 @@ teaching_beats:
 
         Remember what `CLAUDE.md` is—and isn't. Claude reads it as advice, not a hard lock. A common mistake is writing "NEVER delete production tables" in all caps and treating it as a safety barrier. When a rule can't have exceptions, move it into `settings.json` deny rules or a `PreToolUse` hook.
       try_it: "In CLAUDE.md below, replace the @https:// link with a local @docs/ import, resolve the conflicting pnpm test rules, replace the vague \"write clean code\" line with concrete commands, remove the bypass-permission line, and click Check my work until all errors and warnings clear."
-      opener: "Repair `CLAUDE.md` on the left until all errors and warnings clear. As you remove the bypass-permission line, why shouldn't a hard safety rule live in `CLAUDE.md`?"
+      opener: "Repair `CLAUDE.md` in this step until all errors and warnings clear. As you remove the bypass-permission line, why shouldn't a hard safety rule live in `CLAUDE.md`?"
       starters:
         - "Why skip facts Claude can read in code?"
         - "How long is too long for CLAUDE.md?"

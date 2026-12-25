@@ -34,7 +34,7 @@ server_only:
     - opt_8tkfmptg
   per_option_rationales:
     opt_643n7368: 'Claude Code defaults entries without `"type"` to `stdio`, so remote HTTP servers must explicitly set `"type": "http"`.'
-    opt_mnc4tmdk: 'Mixing `"command"` and `"url"` in one entry is an invalid dual-transport error; each server declares one transport only.'
+    opt_mnc4tmdk: 'A remote entry needs `"type": "http"` and `"url"`; `"command"` belongs to local `stdio` servers, so it is not required here.'
     opt_8tkfmptg: 'Without `"type": "http"`, Claude Code treats the entry as `stdio` and rejects a `url`-only entry as a configuration error.'
     opt_r94x75vw: 'Claude Code reports a configuration error and skips the server rather than executing a URL as a shell command.'
   explanation_summary: >
