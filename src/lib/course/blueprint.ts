@@ -1,7 +1,10 @@
+import { EXAM_DOMAIN_PLAIN_LINES, type ExamDomainId } from '@/lib/course/learner-copy';
+
 export interface CanonicalExamDomainBlueprint {
-  domainId: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+  domainId: ExamDomainId;
   code: 'D1' | 'D2' | 'D3' | 'D4' | 'D5';
   title: string;
+  plainLine: string;
   weightPercent: number;
   displayOrder: number;
   taskStatementRange: string;
@@ -9,6 +12,8 @@ export interface CanonicalExamDomainBlueprint {
   mockItemTarget: number;
   v12Additions: readonly string[];
 }
+
+export type CanonicalExamDomain = CanonicalExamDomainBlueprint;
 
 export interface CanonicalMockExamBlueprint {
   formId: string;
@@ -55,6 +60,7 @@ export const CANONICAL_EXAM_DOMAINS: readonly CanonicalExamDomainBlueprint[] = [
     domainId: 'd1',
     code: 'D1',
     title: 'Agentic Architecture & Orchestration',
+    plainLine: EXAM_DOMAIN_PLAIN_LINES.d1,
     weightPercent: 27,
     displayOrder: 1,
     taskStatementRange: '1.1–1.7',
@@ -66,6 +72,7 @@ export const CANONICAL_EXAM_DOMAINS: readonly CanonicalExamDomainBlueprint[] = [
     domainId: 'd2',
     code: 'D2',
     title: 'Tool Design & MCP Integration',
+    plainLine: EXAM_DOMAIN_PLAIN_LINES.d2,
     weightPercent: 18,
     displayOrder: 2,
     taskStatementRange: '2.1–2.5',
@@ -77,6 +84,7 @@ export const CANONICAL_EXAM_DOMAINS: readonly CanonicalExamDomainBlueprint[] = [
     domainId: 'd3',
     code: 'D3',
     title: 'Claude Code Configuration & Workflows',
+    plainLine: EXAM_DOMAIN_PLAIN_LINES.d3,
     weightPercent: 20,
     displayOrder: 3,
     taskStatementRange: '3.1–3.6',
@@ -88,6 +96,7 @@ export const CANONICAL_EXAM_DOMAINS: readonly CanonicalExamDomainBlueprint[] = [
     domainId: 'd4',
     code: 'D4',
     title: 'Prompt Engineering & Structured Output',
+    plainLine: EXAM_DOMAIN_PLAIN_LINES.d4,
     weightPercent: 20,
     displayOrder: 4,
     taskStatementRange: '4.1–4.6',
@@ -99,6 +108,7 @@ export const CANONICAL_EXAM_DOMAINS: readonly CanonicalExamDomainBlueprint[] = [
     domainId: 'd5',
     code: 'D5',
     title: 'Context Management & Reliability',
+    plainLine: EXAM_DOMAIN_PLAIN_LINES.d5,
     weightPercent: 15,
     displayOrder: 5,
     taskStatementRange: '5.1–5.6',
@@ -112,7 +122,7 @@ export const CANONICAL_MOCK_EXAMS: readonly CanonicalMockExamBlueprint[] = [
   {
     formId: 'mock-exam-1',
     stableFormId: 'mock-exam-1',
-    title: 'Mock Exam 1',
+    title: 'Mock exam 1',
     timeLimitSeconds: 7200,
     scenarioCount: 4,
     itemCount: 60,
@@ -123,7 +133,7 @@ export const CANONICAL_MOCK_EXAMS: readonly CanonicalMockExamBlueprint[] = [
   {
     formId: 'mock-exam-2',
     stableFormId: 'mock-exam-2',
-    title: 'Mock Exam 2',
+    title: 'Mock exam 2',
     timeLimitSeconds: 7200,
     scenarioCount: 4,
     itemCount: 60,
@@ -133,7 +143,7 @@ export const CANONICAL_MOCK_EXAMS: readonly CanonicalMockExamBlueprint[] = [
   {
     formId: 'mock-exam-3',
     stableFormId: 'mock-exam-3',
-    title: 'Mock Exam 3',
+    title: 'Mock exam 3',
     timeLimitSeconds: 7200,
     scenarioCount: 4,
     itemCount: 60,
@@ -143,7 +153,7 @@ export const CANONICAL_MOCK_EXAMS: readonly CanonicalMockExamBlueprint[] = [
   {
     formId: 'mock-exam-4',
     stableFormId: 'mock-exam-4',
-    title: 'Mock Exam 4',
+    title: 'Mock exam 4',
     timeLimitSeconds: 7200,
     scenarioCount: 4,
     itemCount: 60,
