@@ -48,7 +48,7 @@ edges:
   - from: agent
     to: gate
     label: "Attempt issue_replacement (unverified)"
-    kind: deny
+    kind: data
   - from: gate
     to: agent
     label: "Deny: run verify_serial_owner first"
@@ -59,8 +59,8 @@ edges:
     kind: allow
   - from: verify_tool
     to: gate
-    label: "Set sessionState[sid].verified = true"
-    kind: normalize
+    label: "Set sessionState[sessionId].serialVerified = true"
+    kind: data
   - from: agent
     to: tier2
     label: "Structured escalation packet (exception)"

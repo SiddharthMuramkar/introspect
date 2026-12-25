@@ -7,17 +7,17 @@ task_statement_ids:
   - "1.4"
 source_refs:
   - ref_type: doc_slug
-    ref_value: "agent-sdk/permissions"
+    ref_value: "agent-sdk/hooks"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "agent-sdk/user-input"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through Stage 1 (per-session verification state under concurrency) and
-  Stage 2 (complete structured handoff packet for a Tier-2 warranty specialist).
+  Guide the learner through Decision 1 (per-session verification state under concurrency) and
+  Decision 2 (complete structured handoff packet for a Tier-2 warranty specialist).
 stages:
   - stage_id: stage_1_prereq_state
-    title: "Stage 1: Enforcing Serial Verification Across Concurrent Claims"
+    title: "Decision 1: Enforcing Serial Verification Across Concurrent Claims"
     prompt_markdown: >
       Harborline Appliances runs a single Node.js Agent SDK service processing 200 concurrent
       warranty chats. Policy mandates `verify_serial_owner` must succeed before `ship_replacement`
@@ -54,7 +54,7 @@ stages:
         next_stage_id: stage_2_escalation_packet
 
   - stage_id: stage_2_escalation_packet
-    title: "Stage 2: Escalating an Out-of-Policy Commercial Warranty Claim"
+    title: "Decision 2: Escalating an Out-of-Policy Commercial Warranty Claim"
     prompt_markdown: >
       A verified customer requests replacement of a commercial espresso boiler valued at $1,250,
       which exceeds the $750 autonomous replacement cap. You escalate to Harborline's Tier-2

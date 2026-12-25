@@ -13,12 +13,12 @@ source_refs:
     ref_value: "agent-sdk/overview"
     scope_constraint: standard
 tutor_notes: >
-  Help the learner see why Stage 1's fixed, verifiable tariff pipeline calls for deterministic
-  prompt chaining with programmatic gates, whereas Stage 2's unknown latency bug demands
+  Help the learner see why Decision 1's fixed, verifiable tariff pipeline calls for deterministic
+  prompt chaining with programmatic gates, whereas Decision 2's unknown latency bug demands
   dynamic adaptive decomposition.
 stages:
   - stage_id: stage_1_fixed_pipeline
-    title: "Stage 1: Nightly Carrier Tariff Normalization"
+    title: "Decision 1: Nightly Carrier Tariff Normalization"
     prompt_markdown: >
       Every night, Cascadia Freight processes 400 carrier rate sheets through the exact same
       three steps: (1) extract lane rates into strict JSON, (2) verify currency and weight-tier
@@ -41,7 +41,7 @@ stages:
         summary: "Use full multi-agent autonomy to orchestrate the 3-step pipeline."
         consequence_markdown: >
           Over-engineering a fixed 3-step ETL into a 5-subagent swarm multiplies latency,
-          token overhead, and variance without adding any capability over a gated chain.
+          cost, and variance without adding any capability over a gated chain.
         tradeoff_note: "Classic over-engineering anti-pattern for predictable workflows."
         risk_level: high
         next_stage_id: stage_2_open_ended
@@ -56,7 +56,7 @@ stages:
         next_stage_id: stage_2_open_ended
 
   - stage_id: stage_2_open_ended
-    title: "Stage 2: Diagnosing an Unfamiliar Production Latency Spike"
+    title: "Decision 2: Diagnosing an Unfamiliar Production Latency Spike"
     prompt_markdown: >
       On Tuesday morning, Cascadia's dispatch API p95 latency triples across 14 microservices.
       Engineers do not yet know whether the culprit is a bad query plan, connection pool
@@ -76,7 +76,7 @@ stages:
         next_stage_id: null
       - choice_id: choice_rigid_chain
         label: "Hardcoded 3-step prompt chain that always reads the same three config files regardless of symptoms"
-        summary: "Reuse the fixed chaining pattern from Stage 1."
+        summary: "Use a fixed three-file prompt chain for the incident."
         consequence_markdown: >
           A static file list misses root causes outside those three files and cannot follow
           unexpected stack traces or database lock telemetry discovered mid-investigation.
