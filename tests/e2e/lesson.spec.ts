@@ -19,6 +19,7 @@ const E2E_NAMESPACE = 'ns-e2e-t61-lesson-v3';
 
 async function createCombinedLessonFixture(): Promise<{
   dir: string;
+  manifestHash: string;
   cleanup: () => Promise<void>;
 }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-e2e-t61-'));
@@ -106,6 +107,7 @@ async function createCombinedLessonFixture(): Promise<{
 
   return {
     dir,
+    manifestHash: loaded.manifestHash,
     cleanup: () => fs.rm(dir, { recursive: true, force: true }),
   };
 }
@@ -148,15 +150,16 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
   test.beforeAll(async () => {
     const fixture = await createCombinedLessonFixture();
     fixtureCleanup = fixture.cleanup;
+    const releaseId = `${E2E_RELEASE_ID}-${fixture.manifestHash.slice(0, 10)}`;
     await publishRelease({
       dir: fixture.dir,
-      releaseId: E2E_RELEASE_ID,
+      releaseId,
       namespace: E2E_NAMESPACE,
       actor: 'e2e-test',
       databaseUrl: TEST_DB_URL,
     });
     await activateRelease({
-      releaseId: E2E_RELEASE_ID,
+      releaseId,
       namespace: E2E_NAMESPACE,
       actor: 'e2e-test',
       databaseUrl: TEST_DB_URL,
@@ -372,8 +375,28 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(sourceCard.getByTestId('source-card-excerpt')).toContainText('Check stop_reason');
     await page.keyboard.press('Escape');
 
-    // AC 2 & AC 3: Click Next step -> Step 2, appends Step 2 opener, swaps 3 suggested questions, 0 LithosAI calls!
-    await page.getByTestId('step-next-button').click();
+    // AC 2 & AC 3: Click Next step -> Step 2 via advance_beat (recording Step 1 completed), appends Step 2 opener, swaps 3 suggested questions, 0 LithosAI calls!
+    const [nextStepReq, nextStepRes] = await Promise.all([
+      page.waitForRequest(
+        (req) =>
+          req.method() === 'POST' && new URL(req.url()).pathname === '/api/lesson/progress'
+      ),
+      page.waitForResponse(
+        (res) =>
+          res.request().method() === 'POST' &&
+          new URL(res.url()).pathname === '/api/lesson/progress'
+      ),
+      page.getByTestId('step-next-button').click(),
+    ]);
+    expect(nextStepReq.postDataJSON()).toMatchObject({
+      action: 'advance_beat',
+      beatIndex: 0,
+    });
+    const nextStepBody = (await nextStepRes.json()) as {
+      progress?: { currentBeatIndex?: number; completedBeats?: number[] };
+    };
+    expect(nextStepBody.progress?.currentBeatIndex).toBe(1);
+    expect(nextStepBody.progress?.completedBeats).toEqual([0]);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
     await expect(page.getByTestId('step-title')).toHaveText('One field says what to do next');
     await expect(

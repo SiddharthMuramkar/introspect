@@ -61,7 +61,7 @@ export interface StoredMessageRow {
   createdAt: string;
 }
 
-interface RawTutorSessionRow {
+export interface RawTutorSessionRow {
   id: string;
   learner_id: string;
   session_kind: 'lesson' | 'debrief';
@@ -153,6 +153,10 @@ function safeParseJson<T>(raw: string | null | undefined, fallback: T): T {
 
 function normalizeLessonView(raw: unknown): LessonViewMode {
   return raw === 'quiz' || raw === 'complete' || raw === 'step' ? raw : 'step';
+}
+
+export function mapRawTutorSessionRow(row: RawTutorSessionRow): TutorSessionRow {
+  return mapTutorSessionRow(row);
 }
 
 function mapTutorSessionRow(row: RawTutorSessionRow): TutorSessionRow {
@@ -1265,6 +1269,9 @@ export async function applyLessonProgressMutation(params: {
           error: 'This lesson is missing its required quiz questions.',
         };
       }
+      if (current.currentBeatIndex === closingBeatIndex) {
+        completedSet.add(closingBeatIndex);
+      }
       nextLessonView = 'quiz';
       nextQuizQuestionIndex = Math.max(
         0,
@@ -1376,7 +1383,10 @@ export type AdmitTurnResult =
     }
   | {
       admitted: false;
-      reason: 'TURN_LOCK_CONFLICT' | 'LOGICAL_TURN_ALREADY_COMPLETED';
+      reason:
+        | 'TURN_LOCK_CONFLICT'
+        | 'LOGICAL_TURN_ALREADY_COMPLETED'
+        | 'LOGICAL_TURN_ALREADY_USED';
       existingTurn: TurnSummaryDTO;
     };
 
@@ -1387,9 +1397,11 @@ export async function admitTutorTurn(params: {
   resolvedNamespace: string;
   submissionId?: string | null;
   leaseDurationMs?: number;
+  allowIncompleteRetry?: boolean;
 }): Promise<AdmitTurnResult> {
   const now = getServerClock().now();
   const leaseExpiresAt = new Date(now.getTime() + (params.leaseDurationMs ?? DEFAULT_TURN_LEASE_MS));
+  const allowIncompleteRetry = params.allowIncompleteRetry === true;
 
   return withLearnerSerializationLock(params.learnerId, async (client) => {
     // If a custom test hook was registered, run it explicitly before inspecting attempts.
@@ -1413,6 +1425,7 @@ export async function admitTutorTurn(params: {
       has_overdue_attempt: boolean;
       running_turn_json: RawTurnRow | null;
       completed_turn_json: RawTurnRow | null;
+      reused_turn_json: RawTurnRow | null;
       max_gen: string | number | null;
     }>(
       `WITH expired AS (
@@ -1457,6 +1470,39 @@ export async function admitTutorTurn(params: {
           ORDER BY generation DESC
           LIMIT 1
        ),
+       reused_turn AS (
+         SELECT id, session_id, learner_id, logical_turn_id, generation, status,
+                lease_expires_at, finish_reason, input_tokens, completion_tokens,
+                cached_tokens, resolved_namespace, submission_id, created_at, updated_at
+           FROM turns
+          WHERE learner_id = $1
+            AND logical_turn_id = $4
+            AND NOT (status = 'running' AND lease_expires_at <= $3)
+            AND (
+              session_id <> $2
+              OR status = 'stopped'
+              OR (status IN ('incomplete_length', 'incomplete_empty') AND $5::boolean = FALSE)
+              OR (
+                status = 'failed'
+                AND COALESCE(finish_reason, '') <> 'lease_expired'
+                AND (
+                  EXISTS (
+                    SELECT 1
+                      FROM spend_reservations sr
+                     WHERE sr.turn_id = turns.id
+                       AND sr.status IN ('settled', 'ceiling_retained')
+                  )
+                  OR EXISTS (
+                    SELECT 1
+                      FROM messages m
+                     WHERE m.turn_id = turns.id
+                  )
+                )
+              )
+            )
+          ORDER BY generation DESC, created_at DESC
+          LIMIT 1
+       ),
        gen_calc AS (
          SELECT MAX(
            CASE
@@ -1481,8 +1527,9 @@ export async function admitTutorTurn(params: {
          ) AS has_overdue_attempt,
          (SELECT row_to_json(running_turn) FROM running_turn) AS running_turn_json,
          (SELECT row_to_json(completed_turn) FROM completed_turn) AS completed_turn_json,
+         (SELECT row_to_json(reused_turn) FROM reused_turn) AS reused_turn_json,
          (SELECT max_gen FROM gen_calc) AS max_gen`,
-      [params.learnerId, params.sessionId, now, params.logicalTurnId]
+      [params.learnerId, params.sessionId, now, params.logicalTurnId, allowIncompleteRetry]
     );
 
     const preflight = preflightRes.rows[0];
@@ -1537,6 +1584,14 @@ export async function admitTutorTurn(params: {
         admitted: false,
         reason: 'LOGICAL_TURN_ALREADY_COMPLETED',
         existingTurn: mapTurnRow(preflight.completed_turn_json),
+      };
+    }
+
+    if (preflight?.reused_turn_json) {
+      return {
+        admitted: false,
+        reason: 'LOGICAL_TURN_ALREADY_USED',
+        existingTurn: mapTurnRow(preflight.reused_turn_json),
       };
     }
 

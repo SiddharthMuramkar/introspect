@@ -25,7 +25,7 @@ code_snippet: |
   ---
 
   # Payment Adapter Idempotency
-  - Every outbound charge call must pass a deterministic `idempotency_key`.
+  - Every outbound charge call must pass a stable, repeatable `idempotency_key`.
   - Persist ledger intent rows before invoking the card gateway.
 options:
   - option_id: opt_gccmf5rp

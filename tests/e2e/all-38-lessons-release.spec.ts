@@ -32,6 +32,7 @@ function percentile(values: number[], p: number): number {
 async function createFull38PublicLessonsFixture(): Promise<{
   dir: string;
   lessons: LoadedLessonBundle[];
+  manifestHash: string;
   cleanup: () => Promise<void>;
 }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-e2e-t73-full38-'));
@@ -110,6 +111,7 @@ async function createFull38PublicLessonsFixture(): Promise<{
   return {
     dir,
     lessons: loaded.lessons,
+    manifestHash: loaded.manifestHash,
     cleanup: () => fs.rm(dir, { recursive: true, force: true }),
   };
 }
@@ -156,16 +158,17 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
     allLessons = fixture.lessons;
     expect(allLessons).toHaveLength(38);
 
+    const releaseId = `${E2E_FULL38_RELEASE_ID}-${fixture.manifestHash.slice(0, 10)}`;
     await publishRelease({
       dir: fixture.dir,
-      releaseId: E2E_FULL38_RELEASE_ID,
+      releaseId,
       namespace: E2E_FULL38_NAMESPACE,
       releaseProfile: 'fixture_slice',
       actor: 'e2e-t73',
       databaseUrl: TEST_DB_URL,
     });
     await activateRelease({
-      releaseId: E2E_FULL38_RELEASE_ID,
+      releaseId,
       namespace: E2E_FULL38_NAMESPACE,
       releaseProfile: 'fixture_slice',
       actor: 'e2e-t73',

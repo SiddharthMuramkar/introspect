@@ -61,7 +61,7 @@ server_only:
       normalizeEpochAndStatusCodes must run after fetch_ledger_entry returns).
     opt_cxgdrbs7: >
       Both PreToolUse and PostToolUse receive structured tool input/output payloads, enabling
-      deterministic numeric checks and schema normalization in code.
+      strict numeric checks and schema normalization in code.
   explanation_summary: >
     Policy blocking must execute in PreToolUse before a mutating tool runs, while output
     normalization must execute in PostToolUse after the tool returns raw data.

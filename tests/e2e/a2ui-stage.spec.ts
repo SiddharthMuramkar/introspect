@@ -262,7 +262,7 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
               // Turn 2: Triggered by ConfigInspector "Ask Tutor" button -> calls patch_widget with
               // allowlisted feedback PLUS forbidden overwrite attempts (files/draftFiles/activeFileId)!
               {
-                matchUserText: 'ConfigInspector',
+                matchUserText: 'CCA-F Config Lab',
                 steps: [
                   {
                     toolCalls: [
@@ -294,7 +294,7 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
               },
               // Turn 3: Triggered by ScenarioWalkthrough "Discuss trade-offs with Tutor"
               {
-                matchUserText: 'ScenarioWalkthrough',
+                matchUserText: 'Enterprise Refund Escalation',
                 content:
                   'Choosing a deterministic PreToolUse hook trades a small amount of harness code for guaranteed zero over-cap payouts [1].',
                 finishReason: 'stop',

@@ -56,7 +56,6 @@ export async function ensureInitialStepOpenerMessage(params: {
 
   const beatId = params.beat.beatId;
   const now = getServerClock().now();
-  let inserted = false;
 
   await withTransaction(async (client) => {
     await client.query(`SELECT id FROM tutor_sessions WHERE id = $1 FOR UPDATE`, [
@@ -76,12 +75,8 @@ export async function ensureInitialStepOpenerMessage(params: {
        VALUES ($1, NULL, 1, 'assistant', $2, $3)`,
       [params.sessionId, JSON.stringify(msg), now]
     );
-    inserted = true;
   });
 
-  if (!inserted) {
-    return listTutorSessionMessages(params.sessionId);
-  }
   return listTutorSessionMessages(params.sessionId);
 }
 

@@ -22,7 +22,7 @@ stages:
       Bramble Cloud wants an automated pre-release audit covering database migration safety,
       API backward compatibility, and security advisory checks before shipping. How should
       the specialist agents coordinate?
-    context_note: "Three orthogonal verification streams must combine into one go/no-go report."
+    context_note: "Three independent verification streams must combine into one go/no-go report."
     choices:
       - choice_id: choice_hub_spoke
         label: "Hub-and-spoke coordinator dispatching three specialist subagents"

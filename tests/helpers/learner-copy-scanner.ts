@@ -1,18 +1,26 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { parse as parseYaml } from 'yaml';
 
 /**
- * Shared AST-powered scanner helper for Ticket #64 AC 1.
+ * Shared AST + YAML scanner helper for Ticket #64 AC 1 & Glossary plain-words gates.
  *
- * Checks every learner-visible string in the app against the banned patterns:
+ * Checks every learner-visible string in the app and authored content against:
  *   1. `$0`
  *   2. `deterministic` (case-insensitive)
- *   3. `DAG`
- *   4. `TS 1.`–`TS 5.` (including dynamic `TS {id}` / ``TS ${id}`` prefixes)
- *   5. `tokens` used as a cost / billing / metering metric
- *   6. `archetype` (case-insensitive)
- *   7. Widget version numbers (`v1.0.0` or dynamic `v{tableVersion}`)
+ *   3. `probabilistic` (case-insensitive)
+ *   4. `orthogonal` (case-insensitive)
+ *   5. `brittle` (case-insensitive)
+ *   6. `DAG`
+ *   7. `TS 1.`–`TS 5.` (including dynamic `TS {id}` / ``TS ${id}`` prefixes)
+ *   8. `Task Statement` / `Task Statements`
+ *   9. `tokens` used as a cost / billing / metering metric
+ *  10. `archetype` (case-insensitive)
+ *  11. `Ex N Lab` / `Ex N Concept Check` / `Concept Check`
+ *  12. `A2UI` and internal widget class names (`ConfigInspector`, `ScenarioWalkthrough`)
+ *  13. Widget version numbers (`v1.0.0` or dynamic `v{tableVersion}`)
+ *  14. Title-cased `Topic Tests` / `Mock Exams` in learner-facing messages
  */
 
 export const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -21,6 +29,7 @@ export const LEARNER_FACING_LIB_FILES = [
   'src/lib/a2ui/simulations.ts',
   'src/lib/a2ui/config-inspector.ts',
   'src/lib/a2ui/scenario-walkthrough.ts',
+  'src/lib/a2ui/server-compiler.ts',
   'src/lib/assessments/grading.ts',
   'src/lib/assessments/types.ts',
   'src/lib/assessments/service.ts',
@@ -132,12 +141,48 @@ export function checkLearnerStringForBannedTerms(
     rules.push('deterministic');
   }
 
+  if (/probabilistic/i.test(text)) {
+    rules.push('probabilistic');
+  }
+
+  if (/\borthogonal\b/i.test(text)) {
+    rules.push('orthogonal');
+  }
+
+  if (/\bbrittle\b/i.test(text)) {
+    rules.push('brittle');
+  }
+
   if (/\bDAG\b/.test(text)) {
     rules.push('DAG');
   }
 
   if (/\bTS\s+[1-5]\./.test(text) || (followedByInterpolation && /\bTS\s*$/.test(text))) {
     rules.push('TS 1.');
+  }
+
+  if (/\bTask Statements?\b/i.test(text)) {
+    rules.push('Task Statement');
+  }
+
+  if (/\bEx\s+\d+\s+(?:Lab|Concept Check|A2UI)\b/i.test(text)) {
+    rules.push('Ex N Lab');
+  }
+
+  if (/\bConcept Check\b/i.test(text)) {
+    rules.push('Concept Check');
+  }
+
+  if (/\bA2UI\b/.test(text)) {
+    rules.push('A2UI');
+  }
+
+  if (/\b(?:ConfigInspector|ScenarioWalkthrough)\b/.test(text)) {
+    rules.push('internal-widget-class');
+  }
+
+  if (/\b(?:Topic Tests|Mock Exams)\b/.test(text)) {
+    rules.push('title-cased-assessment-plural');
   }
 
   if (
@@ -530,12 +575,123 @@ function collectUiFiles(dirRel: string): string[] {
   return results.sort();
 }
 
+function collectYamlFiles(dirRel: string): string[] {
+  const absDir = path.join(REPO_ROOT, dirRel);
+  if (!fs.existsSync(absDir)) return [];
+  const results: string[] = [];
+
+  function walk(dir: string): void {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      const rel = path.relative(REPO_ROOT, full).replace(/\\/g, '/');
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile() && rel.endsWith('.yaml')) {
+        results.push(rel);
+      }
+    }
+  }
+
+  walk(absDir);
+  return results.sort();
+}
+
+const ASSET_NON_LEARNER_KEYS = new Set([
+  'asset_id',
+  'widget_kind',
+  'covers_beat_id',
+  'task_statement_ids',
+  'citation_refs',
+  'description',
+  'tutor_notes',
+  'archetype',
+  'layout',
+  'surface_id',
+  'id',
+  'from',
+  'to',
+  'role',
+  'kind',
+  'next_stage_id',
+  'correct_option_ids',
+  'answer_key',
+  'format',
+  'file_path',
+  'stage_id',
+  'choice_id',
+  'check_kind',
+]);
+
+function extractLearnerStringsFromAssetYaml(file: string, rawYaml: string): ExtractedString[] {
+  const parsed = parseYaml(rawYaml) as unknown;
+  const out: ExtractedString[] = [];
+
+  function walk(value: unknown): void {
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed) {
+        out.push({ file, line: 1, text: trimmed, followedByInterpolation: false });
+      }
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item);
+      return;
+    }
+    if (value && typeof value === 'object') {
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+        if (ASSET_NON_LEARNER_KEYS.has(k)) continue;
+        walk(v);
+      }
+    }
+  }
+
+  walk(parsed);
+  return out;
+}
+
+function extractLearnerStringsFromLessonYaml(file: string, rawYaml: string): ExtractedString[] {
+  const parsed = parseYaml(rawYaml) as
+    | {
+        learner_title?: unknown;
+        teaching_beats?: Array<{
+          learner?: {
+            title?: unknown;
+            explain?: unknown;
+            try_it?: unknown;
+            opener?: unknown;
+            starters?: unknown[];
+          };
+        }>;
+      }
+    | null;
+  if (!parsed || typeof parsed !== 'object') return [];
+  const out: ExtractedString[] = [];
+  const pushStr = (val: unknown) => {
+    if (typeof val === 'string' && val.trim()) {
+      out.push({ file, line: 1, text: val.trim(), followedByInterpolation: false });
+    }
+  };
+  pushStr(parsed.learner_title);
+  for (const beat of parsed.teaching_beats ?? []) {
+    if (!beat?.learner) continue;
+    pushStr(beat.learner.title);
+    pushStr(beat.learner.explain);
+    pushStr(beat.learner.try_it);
+    pushStr(beat.learner.opener);
+    for (const s of beat.learner.starters ?? []) pushStr(s);
+  }
+  return out;
+}
+
 export function scanAllLearnerVisibleStrings(): {
   filesScanned: number;
   stringsScanned: number;
   violations: BannedViolation[];
 } {
   const uiFiles = [...collectUiFiles('src/components'), ...collectUiFiles('src/app')];
+  const assetFiles = collectYamlFiles('content/assets');
+  const lessonFiles = collectYamlFiles('content/lessons');
   const violations: BannedViolation[] = [];
   let stringsScanned = 0;
 
@@ -563,8 +719,31 @@ export function scanAllLearnerVisibleStrings(): {
     }
   }
 
+  for (const rel of assetFiles) {
+    const raw = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    const extracted = extractLearnerStringsFromAssetYaml(rel, raw);
+    stringsScanned += extracted.length;
+    for (const item of extracted) {
+      for (const rule of checkLearnerStringForBannedTerms(item)) {
+        violations.push({ file: item.file, line: item.line, rule, text: item.text });
+      }
+    }
+  }
+
+  for (const rel of lessonFiles) {
+    const raw = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    const extracted = extractLearnerStringsFromLessonYaml(rel, raw);
+    stringsScanned += extracted.length;
+    for (const item of extracted) {
+      for (const rule of checkLearnerStringForBannedTerms(item)) {
+        violations.push({ file: item.file, line: item.line, rule, text: item.text });
+      }
+    }
+  }
+
   return {
-    filesScanned: uiFiles.length + LEARNER_FACING_LIB_FILES.length,
+    filesScanned:
+      uiFiles.length + LEARNER_FACING_LIB_FILES.length + assetFiles.length + lessonFiles.length,
     stringsScanned,
     violations,
   };

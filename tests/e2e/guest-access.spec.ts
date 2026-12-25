@@ -20,6 +20,7 @@ const E2E_NAMESPACE = 'ns-e2e-t67-guest-v1';
 
 async function createGuestE2eFixture(): Promise<{
   dir: string;
+  manifestHash: string;
   cleanup: () => Promise<void>;
 }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-e2e-t67-'));
@@ -120,6 +121,7 @@ async function createGuestE2eFixture(): Promise<{
 
   return {
     dir,
+    manifestHash: loaded.manifestHash,
     cleanup: () => fs.rm(dir, { recursive: true, force: true }),
   };
 }
@@ -148,15 +150,16 @@ test.describe('Ticket #67 — Guest access to Lesson 1.1.1, 5-message Tutor limi
   test.beforeAll(async () => {
     const fixture = await createGuestE2eFixture();
     fixtureCleanup = fixture.cleanup;
+    const releaseId = `${E2E_RELEASE_ID}-${fixture.manifestHash.slice(0, 10)}`;
     await publishRelease({
       dir: fixture.dir,
-      releaseId: E2E_RELEASE_ID,
+      releaseId,
       namespace: E2E_NAMESPACE,
       actor: 'e2e-guest',
       databaseUrl: TEST_DB_URL,
     });
     await activateRelease({
-      releaseId: E2E_RELEASE_ID,
+      releaseId,
       namespace: E2E_NAMESPACE,
       actor: 'e2e-guest',
       databaseUrl: TEST_DB_URL,

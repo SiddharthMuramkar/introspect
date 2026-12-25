@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l2_retry_check
 lesson_id: topic-4-2-lesson-2
 widget_kind: concept_check
-title: "Concept Check: Targeted Retry Diagnostics vs. Non-Retryable Gaps"
+title: "Quick check: Targeted Retry Diagnostics vs. Non-Retryable Gaps"
 check_id: chk_d4_t2_l2_retry
 check_kind: single_choice
 task_statement_ids:
@@ -17,7 +17,7 @@ tutor_notes: >
   Assess whether the learner pairs bounded retries with specific field-level error
   diagnostics instead of blind retries or retrying unfixable missing source data.
 prompt_markdown: >
-  An invoice extractor produces schema-valid JSON, but a deterministic validator finds
+  An invoice extractor produces schema-valid JSON, but an application-code validator finds
   that `line_items` sum to `$4,820.00` while `declared_subtotal_usd` is `$4,280.00`
   (a digit transposition). Which retry strategy is most effective?
 options:
@@ -51,7 +51,7 @@ server_only:
       JSON Schema enforces structure and types, not cross-field arithmetic invariants;
       `strict_math` is not a real JSON Schema keyword.
   explanation_summary: >
-    Effective validation-retry loops combine deterministic semantic checks with specific
+    Effective validation-retry loops combine code-level semantic checks with specific
     field-level diagnostic feedback and strict retry bounds before falling back to review.
   grading_source_refs:
     - ref_type: doc_slug

@@ -30,7 +30,7 @@ prompt_markdown: >
 options:
   - option_id: opt_7cy7jv4d
     label: "(1) ./CLAUDE.md, (2) .claude/rules/ with `paths:`, (3) .claude/settings.json `permissions.deny`, (4) .claude/skills/ SKILL.md with `context: fork`"
-    detail: "Matches each concern to startup memory, conditional path rules, deterministic enforcement, and isolated on-demand skill execution."
+    detail: "Matches each concern to startup memory, conditional path rules, enforced settings rules, and isolated on-demand skill execution."
   - option_id: opt_kzgw6h4n
     label: "(1) .claude/settings.json, (2) ./CLAUDE.md, (3) .claude/rules/ with `paths:`, (4) ~/.claude/CLAUDE.md"
     detail: "Places advisory build commands in settings.json and security denials in advisory Markdown rules."
@@ -46,11 +46,11 @@ server_only:
   per_option_rationales:
     opt_7cy7jv4d: >
       Shared repo commands belong in ./CLAUDE.md, path-conditional SQL standards belong in
-      .claude/rules/*.md with `paths:`, hard file blocks require deterministic `permissions.deny`
+      .claude/rules/*.md with `paths:`, hard file blocks require enforced `permissions.deny`
       in .claude/settings.json, and verbose on-demand audits belong in a forked SKILL.md.
     opt_kzgw6h4n: >
-      settings.json configures deterministic permissions and hooks rather than build documentation,
-      and Markdown path rules cannot deterministically block secret file reads.
+      settings.json configures hard permissions and hooks rather than build documentation,
+      and Markdown path rules cannot enforce secret file blocks.
     opt_b5hrvwpp: >
       CLAUDE.local.md is gitignored (not shared), prose warnings in CLAUDE.md are advisory rather
       than enforced, and a catch-all `**/*` path rule bloats every turn instead of isolating an audit.
@@ -59,7 +59,7 @@ server_only:
       CLAUDE.md does not provide forked subagent execution for a 50-file audit workflow.
   explanation_summary: >
     Modular Claude Code architecture separates concerns cleanly: always-on team commands in
-    ./CLAUDE.md, path-scoped conventions in .claude/rules/, deterministic bans in settings.json
+    ./CLAUDE.md, path-scoped conventions in .claude/rules/, hard bans in settings.json
     and hooks, and verbose on-demand playbooks in forked SKILL.md skills.
   grading_source_refs:
     - ref_type: doc_slug

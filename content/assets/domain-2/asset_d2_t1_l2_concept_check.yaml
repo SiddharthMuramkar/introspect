@@ -1,7 +1,7 @@
 asset_id: asset_d2_t1_l2_concept_check
 lesson_id: topic-2-1-lesson-2
 widget_kind: concept_check
-title: "Concept Check: Mandatory First Tool & tool_choice Lifecycle"
+title: "Quick check: Mandatory First Tool & tool_choice Lifecycle"
 check_id: chk_d2_t1_l2_tool_choice
 check_kind: single_choice
 task_statement_ids:

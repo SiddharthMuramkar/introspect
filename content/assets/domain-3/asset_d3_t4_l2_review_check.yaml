@@ -1,7 +1,7 @@
 asset_id: asset_d3_t4_l2_review_check
 lesson_id: topic-3-4-lesson-2
 widget_kind: concept_check
-title: "Concept Check: Independent Reviewers & REVIEW.md Signal Quality"
+title: "Quick check: Independent Reviewers & REVIEW.md Signal Quality"
 check_id: chk_d3_t4_l2_review_md
 check_kind: single_choice
 task_statement_ids:
@@ -30,7 +30,7 @@ options:
     detail: "Leaves all prior authoring rationalizations inside the active conversation context."
   - option_id: opt_vrt98gp8
     label: "Delete ESLint and Prettier from CI so Claude Code review is the single place that reports formatting and logic issues together"
-    detail: "Replaces deterministic linters with probabilistic model review and worsens comment noise."
+    detail: "Replaces rule-based linters with open-ended model review and worsens comment noise."
   - option_id: opt_zqw5y67j
     label: "Move all review criteria into each developer's `~/.claude/CLAUDE.md` and ask authors to self-approve before pushing"
     detail: "Removes shared repo review standards and retains self-review bias."
@@ -41,12 +41,12 @@ server_only:
     opt_7cmqz3zn: >
       A fresh independent reviewer instance inspects the diff without inheriting the author
       session's assumptions, while a shared `REVIEW.md` establishes blocking criteria, skips
-      generated artifacts, and keeps formatting nits in deterministic linters.
+      generated artifacts, and keeps formatting nits in rule-based linters.
     opt_wt2m28pb: >
       Prompting the authoring session to pretend it is a fresh reviewer cannot erase the prior
       reasoning trajectory still sitting in its context window, leaving confirmation bias intact.
     opt_vrt98gp8: >
-      Deterministic linters and formatters enforce style faster and with zero false positives;
+      Rule-based linters and formatters enforce style faster and with zero false positives;
       removing them increases noise and distracts Claude review from correctness and security bugs.
     opt_zqw5y67j: >
       Personal `~/.claude/CLAUDE.md` files are not shared across CI or teammates, and author
@@ -54,7 +54,7 @@ server_only:
   explanation_summary: >
     Effective automated code review combines an independent fresh-context Claude Code instance
     with a repository `REVIEW.md` specifying blocking vs advisory severity, skipped generated
-    paths, and false-positive guardrails that leave formatting to deterministic linters.
+    paths, and false-positive guardrails that leave formatting to rule-based linters.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/code-review-customize"

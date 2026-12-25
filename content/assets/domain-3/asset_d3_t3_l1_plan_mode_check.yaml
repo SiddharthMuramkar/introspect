@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l1_plan_mode_check
 lesson_id: topic-3-3-lesson-1
 widget_kind: concept_check
-title: "Concept Check: Selecting Plan Mode vs. Direct Execution"
+title: "Quick check: Selecting Plan Mode vs. Direct Execution"
 check_id: chk_d3_t3_l1_plan_mode
 check_kind: single_choice
 task_statement_ids:

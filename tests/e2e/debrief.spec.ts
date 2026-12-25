@@ -326,7 +326,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     });
     expect(summaryOverflow).toBeLessThanOrEqual(1);
     await expect(page.getByTestId('debrief-summary-server-built')).toContainText(
-      'Server-built Debrief Summary'
+      'Go over your mistakes'
     );
     await expect(page.getByTestId('debrief-ungraded-drills-note')).toContainText(
       'Extra practice — does not change your progress'

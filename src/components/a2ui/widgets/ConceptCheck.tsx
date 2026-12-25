@@ -35,7 +35,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
 
   const ccState = useDataModelSlice<Record<string, unknown>>(context, statePath);
   const checkId = typeof props.checkId === 'string' ? props.checkId : 'concept_check';
-  const prompt = resolveTextProp(context, props.prompt, 'Concept Check');
+  const prompt = resolveTextProp(context, props.prompt, 'Quick check');
   const examObjective =
     typeof props.taskStatement === 'string' ? props.taskStatement.match(/\d+\.\d+/)?.[0] : undefined;
 
@@ -147,7 +147,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       );
     } catch (err) {
       answeredHereRef.current = false;
-      setRpcError(err instanceof Error ? err.message : 'Concept check RPC failed');
+      setRpcError(err instanceof Error ? err.message : 'Could not check your answer. Please try again.');
     } finally {
       setIsSubmitting(false);
     }

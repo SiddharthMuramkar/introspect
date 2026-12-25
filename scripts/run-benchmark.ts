@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { UIMessage } from 'ai';
 import {
-  LESSON_ID,
   type CitationRecord,
   type ConceptCheckGradingResult,
   type DataA2uiPayload,
@@ -442,7 +441,9 @@ class ApiClient {
   }
 
   async getSession(sessionId?: string): Promise<{ data: SessionStateResponse; xVercelId: string | null; elapsedMs: number }> {
-    const q = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : '';
+    const q = sessionId
+      ? `?sessionId=${encodeURIComponent(sessionId)}`
+      : `?lessonId=${encodeURIComponent('topic-1-3-lesson-3')}`;
     const res = await this.jsonRequest<SessionStateResponse>(`/api/lesson/session${q}`, {
       method: 'GET',
       authenticated: true,
@@ -958,7 +959,7 @@ async function runSuiteA(client: ApiClient, config: CliConfig): Promise<SuiteARe
   try {
     const session = await client.resetSession('low');
     sessionId = session.sessionId;
-    assertCondition(session.lessonId === LESSON_ID, `unexpected lessonId=${session.lessonId}`);
+    assertCondition(session.lessonId === 'topic-1-3-lesson-3', `unexpected lessonId=${session.lessonId}`);
     preloadCitationCount = session.citations.length;
     const allApproved = session.citations.every((c) => isApprovedCitationUrl(c.citationUrl));
     recordCheck(

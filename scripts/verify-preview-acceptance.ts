@@ -1731,6 +1731,7 @@ export async function runPreviewAcceptance(
     primarySurfaceId: primaryStageSurfaceId,
     primaryAttemptId: topicAttemptId,
     primaryDebriefSessionId: debriefSessionId,
+    lessonId,
   });
 
   const categories = buildCategorySummaries(cases);

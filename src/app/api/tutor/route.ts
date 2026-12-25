@@ -414,6 +414,7 @@ export async function POST(request: Request) {
         logicalTurnId,
         resolvedNamespace,
         submissionId: body.submissionId ?? null,
+        allowIncompleteRetry: Boolean(body.retry),
       });
     } catch (err) {
       if (isNeonOutageError(err)) {
@@ -456,6 +457,29 @@ export async function POST(request: Request) {
           { status: 200 }
         );
       }
+      if (admission.reason === 'LOGICAL_TURN_ALREADY_USED') {
+        await safeRecordTelemetry({
+          requestId,
+          traceId,
+          learnerId: learner.learnerId,
+          mode,
+          provider: 'introspect_limits',
+          providerStatus: 'locked',
+          httpStatus: 409,
+          latencyMs: Math.round(performance.now() - requestStartMs),
+          redactedErrorClass: 'logical_turn_already_used',
+          retryCount: 0,
+          lockOutcome: 'logical_turn_already_used',
+        });
+        return NextResponse.json(
+          {
+            error: 'This logical turn ID has already been used and cannot be reused.',
+            code: 'LOGICAL_TURN_ALREADY_USED',
+            existingTurnId: admission.existingTurn.id,
+          },
+          { status: 409 }
+        );
+      }
       await safeRecordTelemetry({
         requestId,
         traceId,
@@ -491,6 +515,7 @@ export async function POST(request: Request) {
         turnId: turn.id,
         logicalTurnId: turn.logicalTurnId,
         attemptNumber: 1,
+        isRetryAttempt: false,
         pool,
       });
 
@@ -595,6 +620,7 @@ export async function POST(request: Request) {
           turnId: turn.id,
           logicalTurnId: turn.logicalTurnId,
           attemptNumber: retryInfo.attemptNumber,
+          isRetryAttempt: true,
           releasePreviousReservationId: activeReservationId,
           previousReservationOutcome: prevOutcome,
           pool,

@@ -6,6 +6,7 @@ import {
   type OperationalAlertRecord,
 } from '@/lib/telemetry/alerts';
 import { getServerClock } from '@/lib/testing/adapters';
+import { TUTOR_FALLBACK_AVAILABILITY_GUIDANCE } from './degradation';
 import {
   resolveTutorQuotaConfig,
   type QuotaRejectionReason,
@@ -174,6 +175,12 @@ export interface ReserveTutorAttemptBudgetParams {
   turnId?: string | null;
   logicalTurnId?: string | null;
   attemptNumber?: number;
+  /**
+   * True ONLY for server-initiated pre-output retries inside the same turn
+   * (called from `reserveRetryBudget`). Defaults to `false` so initial requests
+   * never exclude a client-supplied `logicalTurnId` from turn/guest counts.
+   */
+  isRetryAttempt?: boolean;
   /** Optional reservation from attempt #1 to atomically settle/release before reserving a retry. */
   releasePreviousReservationId?: string | null;
   previousReservationOutcome?: 'released' | 'ceiling_retained';
@@ -206,6 +213,7 @@ export async function reserveTutorAttemptBudget(
       : `lt_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
   const rawAttempt = params.attemptNumber ?? 1;
   const attemptNumber = Number.isFinite(rawAttempt) ? Math.max(1, Math.floor(rawAttempt)) : 1;
+  const isRetryAttempt = params.isRetryAttempt === true;
   const rawTokens = params.reservedCompletionTokens ?? cfg.reservedCompletionTokensPerAttempt;
   if (!Number.isFinite(rawTokens) || rawTokens < 0) {
     throw new Error(`Invalid reservedCompletionTokens: ${String(rawTokens)}`);
@@ -302,7 +310,7 @@ export async function reserveTutorAttemptBudget(
             AND status = 'running'
             AND lease_expires_at > $2
             AND ($3::text IS NULL OR id <> $3)
-            AND ($4::text IS NULL OR logical_turn_id <> $4)
+            AND ($11::boolean = FALSE OR $4::text IS NULL OR logical_turn_id <> $4)
        ),
        active_resv AS (
          SELECT COUNT(*)::int AS cnt, MIN(s.created_at) AS earliest_created
@@ -322,37 +330,100 @@ export async function reserveTutorAttemptBudget(
                  AND t.generation > 1
             )
        ),
+       learner_resv AS (
+         SELECT
+           id,
+           turn_id,
+           logical_turn_id,
+           created_at,
+           COALESCE(actual_completion_tokens, reserved_completion_tokens) AS eff_tokens,
+           CASE
+             WHEN turn_id IS NOT NULL THEN 'turn:' || turn_id
+             WHEN attempt_number = 1
+               AND logical_turn_id IS NOT NULL
+               AND ROW_NUMBER() OVER (
+                     PARTITION BY logical_turn_id, attempt_number
+                     ORDER BY created_at ASC, id ASC
+                   ) > 1
+               THEN 'dup:' || id
+             ELSE 'lt:' || COALESCE(logical_turn_id, id)
+           END AS turn_key
+           FROM spend_reservations
+          WHERE learner_id = $1
+            AND status IN ('reserved', 'settled', 'ceiling_retained')
+            AND created_at <= $2
+            AND (
+              $10::boolean = TRUE
+              OR created_at > LEAST($6::timestamptz, $7::timestamptz)
+            )
+       ),
        learner_window AS (
          SELECT
-           COUNT(DISTINCT COALESCE(logical_turn_id, id))
-             FILTER (WHERE created_at > $6 AND COALESCE(logical_turn_id, id) <> $4)::int AS starts_min_cnt,
+           COUNT(DISTINCT turn_key)
+             FILTER (
+               WHERE created_at > $6
+                 AND (
+                   $11::boolean = FALSE
+                   OR CASE
+                        WHEN $3::text IS NOT NULL THEN turn_id IS DISTINCT FROM $3
+                        ELSE COALESCE(logical_turn_id, id) IS DISTINCT FROM $4
+                      END
+                 )
+             )::int AS starts_min_cnt,
            MIN(created_at)
-             FILTER (WHERE created_at > $6 AND COALESCE(logical_turn_id, id) <> $4) AS starts_min_oldest,
-           COUNT(DISTINCT COALESCE(logical_turn_id, id))
-             FILTER (WHERE created_at > $7 AND COALESCE(logical_turn_id, id) <> $4)::int AS turns_24h_cnt,
+             FILTER (
+               WHERE created_at > $6
+                 AND (
+                   $11::boolean = FALSE
+                   OR CASE
+                        WHEN $3::text IS NOT NULL THEN turn_id IS DISTINCT FROM $3
+                        ELSE COALESCE(logical_turn_id, id) IS DISTINCT FROM $4
+                      END
+                 )
+             ) AS starts_min_oldest,
+           COUNT(DISTINCT turn_key)
+             FILTER (
+               WHERE created_at > $7
+                 AND (
+                   $11::boolean = FALSE
+                   OR CASE
+                        WHEN $3::text IS NOT NULL THEN turn_id IS DISTINCT FROM $3
+                        ELSE COALESCE(logical_turn_id, id) IS DISTINCT FROM $4
+                      END
+                 )
+             )::int AS turns_24h_cnt,
            MIN(created_at)
-             FILTER (WHERE created_at > $7 AND COALESCE(logical_turn_id, id) <> $4) AS turns_24h_oldest,
+             FILTER (
+               WHERE created_at > $7
+                 AND (
+                   $11::boolean = FALSE
+                   OR CASE
+                        WHEN $3::text IS NOT NULL THEN turn_id IS DISTINCT FROM $3
+                        ELSE COALESCE(logical_turn_id, id) IS DISTINCT FROM $4
+                      END
+                 )
+             ) AS turns_24h_oldest,
            COALESCE(
-             SUM(COALESCE(actual_completion_tokens, reserved_completion_tokens))
+             SUM(eff_tokens)
                FILTER (WHERE created_at > $7),
              0
            )::text AS tokens_24h_used,
            MIN(created_at) FILTER (WHERE created_at > $7) AS tokens_24h_oldest
-           FROM spend_reservations
-          WHERE learner_id = $1
-            AND status IN ('reserved', 'settled', 'ceiling_retained')
-            AND created_at > LEAST($6::timestamptz, $7::timestamptz)
-            AND created_at <= $2
+           FROM learner_resv
+          WHERE created_at > LEAST($6::timestamptz, $7::timestamptz)
        ),
        guest_lifetime AS (
          SELECT
-           COUNT(DISTINCT COALESCE(logical_turn_id, id))
-             FILTER (WHERE COALESCE(logical_turn_id, id) <> $4)::int AS total_turns_cnt
-           FROM spend_reservations
+           COUNT(DISTINCT turn_key)
+             FILTER (
+               WHERE $11::boolean = FALSE
+                 OR CASE
+                      WHEN $3::text IS NOT NULL THEN turn_id IS DISTINCT FROM $3
+                      ELSE COALESCE(logical_turn_id, id) IS DISTINCT FROM $4
+                    END
+             )::int AS total_turns_cnt
+           FROM learner_resv
           WHERE $10::boolean = TRUE
-            AND learner_id = $1
-            AND status IN ('reserved', 'settled', 'ceiling_retained')
-            AND created_at <= $2
        ),
        agg_spend AS (
          SELECT
@@ -408,6 +479,7 @@ export async function reserveTutorAttemptBudget(
         utcDayStart,
         utcMonthStart,
         isGuestLearner,
+        isRetryAttempt,
       ]
     );
 
@@ -520,7 +592,7 @@ export async function reserveTutorAttemptBudget(
       txResult = await reject(
         'DAILY_COMPLETION_TOKENS_EXCEEDED',
         retrySec,
-        'Rolling 24-hour Tutor usage limit reached. Interactive exercises, Topic Tests, Mock Exams, and Results remain available.'
+        `Rolling 24-hour Tutor usage limit reached. ${TUTOR_FALLBACK_AVAILABILITY_GUIDANCE}`
       );
       return txResult;
     }
@@ -549,7 +621,7 @@ export async function reserveTutorAttemptBudget(
       txResult = await reject(
         'AGGREGATE_DAILY_SPEND_CAP_REACHED',
         retrySec,
-        'The platform daily Tutor budget has been reached. Interactive exercises, Topic Tests, Mock Exams, and Results remain available.'
+        `The platform daily Tutor budget has been reached. ${TUTOR_FALLBACK_AVAILABILITY_GUIDANCE}`
       );
       return txResult;
     }
@@ -562,7 +634,7 @@ export async function reserveTutorAttemptBudget(
       txResult = await reject(
         'AGGREGATE_MONTHLY_SPEND_CAP_REACHED',
         retrySec,
-        'The platform monthly Tutor budget has been reached. Interactive exercises, Topic Tests, Mock Exams, and Results remain available.'
+        `The platform monthly Tutor budget has been reached. ${TUTOR_FALLBACK_AVAILABILITY_GUIDANCE}`
       );
       return txResult;
     }

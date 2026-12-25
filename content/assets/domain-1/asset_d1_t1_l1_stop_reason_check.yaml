@@ -1,7 +1,7 @@
 asset_id: asset_d1_t1_l1_stop_reason_check
 lesson_id: topic-1-1-lesson-1
 widget_kind: concept_check
-title: "Spot the Bug: Brittle Agentic Loop Termination"
+title: "Spot the Bug: Fragile Agentic Loop Termination"
 check_id: chk_d1_t1_l1_stop_reason
 check_kind: spot_the_bug
 task_statement_ids:
@@ -50,7 +50,7 @@ server_only:
     - opt_d39gyzmf
   per_option_rationales:
     opt_r9dwq6s4: >
-      Prompting for a sentinel string like FINAL_ANSWER remains brittle: Claude may quote the
+      Prompting for a sentinel string like FINAL_ANSWER remains fragile: Claude may quote the
       marker while explaining its plan, and it still ignores stop_reason === "max_tokens".
     opt_d39gyzmf: >
       Checking res.stop_reason programmatically distinguishes tool execution ("tool_use"),

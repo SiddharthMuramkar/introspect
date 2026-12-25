@@ -1,7 +1,7 @@
 asset_id: asset_d3_t4_l1_headless_ci_check
 lesson_id: topic-3-4-lesson-1
 widget_kind: concept_check
-title: "Concept Check: Safe Headless CI Invocation"
+title: "Quick check: Safe Headless CI Invocation"
 check_id: chk_d3_t4_l1_headless_ci
 check_kind: single_choice
 task_statement_ids:
@@ -27,7 +27,7 @@ options:
     detail: "Non-interactive print mode with typed JSON Schema output, bounded turns, and read-only least-privilege tools."
   - option_id: opt_d4t29pzb
     label: "Run interactive `claude` piped from `/dev/null`, parse Markdown headings with `grep CRITICAL`, and allow unrestricted `Bash`"
-    detail: "Relies on interactive mode, brittle regex scraping, and unbounded shell permissions."
+    detail: "Relies on interactive mode, fragile regex scraping, and unbounded shell permissions."
   - option_id: opt_8sqjpyd7
     label: "Run `claude -p` with plain text output, omit `--max-turns`, and grant `Edit,Write,Bash(*)` so Claude can auto-fix findings in CI"
     detail: "Unbounded execution with write permissions and unstructured text output."
@@ -46,7 +46,7 @@ server_only:
       Interactive mode is unsuited for CI runners, grepping Markdown prose breaks on phrasing
       variations, and unrestricted Bash violates least-privilege CI security.
     opt_8sqjpyd7: >
-      Plain text output is brittle to parse, omitting `--max-turns` risks runaway jobs, and
+      Plain text output is fragile to parse, omitting `--max-turns` risks runaway jobs, and
       granting `Edit,Write,Bash(*)` violates the read-only inspection requirement.
     opt_txcszgkn: >
       `CLAUDE.local.md` is a gitignored developer memory file, not a CI execution trigger.

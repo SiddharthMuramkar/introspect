@@ -728,6 +728,7 @@ export interface PreviewBenchmarkConfig {
   baseUrl: string;
   primaryAuthHeader?: string;
   secondaryAuthHeader?: string;
+  tertiaryAuthHeader?: string;
   bypassToken?: string;
   lessonId?: string;
   topicTestFormId?: string;
@@ -766,11 +767,13 @@ export function formatBenchmarkHelp(): string {
     '  --help, -h                  Show this help message',
     '',
     'Auth Environment Variables (never logged or written to reports):',
-    '  PREVIEW_PRIMARY_AUTH_HEADER   "Authorization: Bearer <jwt>" or "Cookie: wos-session=..."',
-    '  PREVIEW_PRIMARY_BEARER_TOKEN  Raw WorkOS Bearer JWT',
-    '  PREVIEW_SECONDARY_AUTH_HEADER or PREVIEW_SECONDARY_BEARER_TOKEN for a different learner',
-    '  WORKOS_CLIENT_ID + WORKOS_API_KEY + PREVIEW_{PRIMARY,SECONDARY}_{EMAIL,PASSWORD}',
-    '  Live runs require two controlled learners. Primary runs Lesson/idle wake. Secondary runs Debrief/Drill.',
+    '  PREVIEW_PRIMARY_AUTH_HEADER    "Authorization: Bearer <jwt>" or "Cookie: wos-session=..."',
+    '  PREVIEW_PRIMARY_BEARER_TOKEN   Raw WorkOS Bearer JWT',
+    '  PREVIEW_SECONDARY_AUTH_HEADER  or PREVIEW_SECONDARY_BEARER_TOKEN for a second learner',
+    '  PREVIEW_TERTIARY_AUTH_HEADER   or PREVIEW_TERTIARY_BEARER_TOKEN for a third learner (full 64-turn runs)',
+    '  WORKOS_CLIENT_ID + WORKOS_API_KEY + PREVIEW_{PRIMARY,SECONDARY,TERTIARY}_{EMAIL,PASSWORD}',
+    '  Live full 64-turn runs split Lesson turns across primary (1..20) + tertiary (21..40) and Debrief/Drill on secondary so every learner stays <= 30 turns/24h.',
+    '  Live --lesson-only runs need two learners (primary 1..20 + secondary/tertiary 21..40).',
     '',
     'Release Threshold Gates:',
     '  - POST /api/tutor/test-adapter === 404 (test adapters disabled)',
@@ -801,6 +804,7 @@ export function parseBenchmarkCliArgs(argv: readonly string[]): PreviewBenchmark
   let lessonOnly = false;
   let primaryAuthHeader: string | undefined;
   let secondaryAuthHeader: string | undefined;
+  let tertiaryAuthHeader: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -850,6 +854,9 @@ export function parseBenchmarkCliArgs(argv: readonly string[]): PreviewBenchmark
       case '--secondary-auth':
         secondaryAuthHeader = nextVal();
         break;
+      case '--tertiary-auth':
+        tertiaryAuthHeader = nextVal();
+        break;
       case '--allow-local-dev':
         allowLocalDev = true;
         break;
@@ -877,6 +884,7 @@ export function parseBenchmarkCliArgs(argv: readonly string[]): PreviewBenchmark
     lessonOnly,
     primaryAuthHeader,
     secondaryAuthHeader,
+    tertiaryAuthHeader,
   };
 }
 
@@ -907,8 +915,16 @@ export async function runPreviewBenchmark(
     nowMs: config.nowMs,
   });
   const secondaryAuth = resolveLearnerAuthProvider('secondary', config.secondaryAuthHeader, scrubber);
-  if (!isLoopback && !config.lessonOnly && !secondaryAuth) {
-    throw new Error('Live benchmarks require a distinct secondary WorkOS learner for Debrief and Drill turns.');
+  const tertiaryAuth = resolveLearnerAuthProvider('tertiary', config.tertiaryAuthHeader, scrubber);
+  if (!isLoopback && !config.lessonOnly && (!secondaryAuth || !tertiaryAuth)) {
+    throw new Error(
+      'Live 64-turn benchmarks require distinct secondary (Debrief/Drill) and tertiary (Lesson turns 21–40) WorkOS learners so every learner stays under the 30-turn rolling 24h cap (or pass --lesson-only with primary + secondary).'
+    );
+  }
+  if (!isLoopback && config.lessonOnly && !secondaryAuth && !tertiaryAuth) {
+    throw new Error(
+      'Live --lesson-only benchmarks require a distinct secondary or tertiary WorkOS learner to split the 40 Lesson turns within the 30-turn rolling 24h cap.'
+    );
   }
   const debriefClient = secondaryAuth
     ? new PreviewHttpClient({
@@ -919,6 +935,17 @@ export async function runPreviewBenchmark(
         nowMs: config.nowMs,
       })
     : client;
+  const tertiaryClient = tertiaryAuth
+    ? new PreviewHttpClient({
+        baseUrl: config.baseUrl,
+        auth: tertiaryAuth,
+        scrubber,
+        bypassToken: config.bypassToken,
+        nowMs: config.nowMs,
+      })
+    : null;
+  const lessonOverflowClient =
+    tertiaryClient ?? (config.lessonOnly && debriefClient !== client ? debriefClient : null);
 
   const activeTurns = config.lessonOnly
     ? BENCHMARK_TURNS.filter((t) => t.mode === 'lesson')
@@ -1068,8 +1095,16 @@ export async function runPreviewBenchmark(
 
   // 2. Discover course targets & initialize Lesson session
   const homeRes = await client.getCourseHome();
+  const primaryLearnerId = homeRes.ok ? homeRes.data?.learnerId : null;
+  let secondaryLearnerId: string | null = null;
   if (debriefClient !== client) {
-    await requireDistinctLearners(homeRes.ok ? homeRes.data?.learnerId : null, debriefClient);
+    secondaryLearnerId = await requireDistinctLearners(primaryLearnerId, debriefClient);
+  }
+  if (tertiaryClient) {
+    const tertiaryLearnerId = await requireDistinctLearners(primaryLearnerId, tertiaryClient);
+    if (secondaryLearnerId && tertiaryLearnerId === secondaryLearnerId) {
+      throw new Error('Harness credentials must authenticate as three distinct WorkOS learners.');
+    }
   }
   const discovered = discoverCourseTargets(homeRes.data);
   const lessonId = config.lessonId ?? discovered.lessonId;
@@ -1104,24 +1139,30 @@ export async function runPreviewBenchmark(
 
   const lessonCitations = initSessionTrackers(lessonSessionId, lessonSession.citations, lessonSession.surfaces);
 
-  // 3. Prepare Debrief session (start -> answer -> submit Topic Test -> POST /api/debrief)
+  // 3. Prepare overflow Lesson session (so 40 Lesson turns split 20 + 20 under the 30-turn/24h cap)
+  //    and Debrief session (start -> answer -> submit Topic Test -> POST /api/debrief)
   const neonPoolErrorsAll: string[] = [];
   let debriefSessionId: string | null = null;
-  let secondaryLessonSessionId: string | null = null;
+  let overflowLessonSessionId: string | null = null;
 
-  if (config.lessonOnly) {
-    if (debriefClient !== client) {
-      const secLessonRes = await debriefClient.getLessonSession({ lessonId });
-      if (secLessonRes.ok && secLessonRes.data?.sessionId) {
-        secondaryLessonSessionId = secLessonRes.data.sessionId;
-        initSessionTrackers(
-          secondaryLessonSessionId,
-          secLessonRes.data.citations,
-          secLessonRes.data.surfaces
-        );
-      }
+  if (lessonOverflowClient) {
+    const overflowLessonRes = await lessonOverflowClient.getLessonSession({ lessonId });
+    if (overflowLessonRes.ok && overflowLessonRes.data?.sessionId) {
+      overflowLessonSessionId = overflowLessonRes.data.sessionId;
+      initSessionTrackers(
+        overflowLessonSessionId,
+        overflowLessonRes.data.citations,
+        overflowLessonRes.data.surfaces
+      );
+    } else {
+      neonPoolErrorsAll.push(...detectNeonPoolErrorStrings([overflowLessonRes.rawText]));
+      throw new Error(
+        `Failed to initialize overflow lesson session for "${lessonId}" (HTTP ${overflowLessonRes.status}): ${overflowLessonRes.rawText.slice(0, 240)}`
+      );
     }
-  } else {
+  }
+
+  if (!config.lessonOnly) {
     const startAttemptRes = await startFreshAssessmentAttempt(debriefClient, topicTestFormId);
     if (startAttemptRes.ok && startAttemptRes.attemptId) {
       const attemptId = startAttemptRes.attemptId;
@@ -1193,18 +1234,18 @@ export async function runPreviewBenchmark(
   let totalUnallowlistedUrlCount = 0;
 
   for (const spec of activeTurns) {
-    const useSecondaryForLesson =
-      config.lessonOnly && secondaryLessonSessionId !== null && spec.turnNumber > 20;
+    const useOverflowForLesson =
+      lessonOverflowClient !== null && overflowLessonSessionId !== null && spec.turnNumber > 20;
     const turnClient =
       spec.mode === 'lesson'
-        ? useSecondaryForLesson
-          ? debriefClient
+        ? useOverflowForLesson
+          ? lessonOverflowClient
           : client
         : debriefClient;
     const targetSessionId =
       spec.mode === 'lesson'
-        ? useSecondaryForLesson
-          ? secondaryLessonSessionId!
+        ? useOverflowForLesson
+          ? overflowLessonSessionId!
           : lessonSessionId
         : debriefSessionId!;
     const citeMap =

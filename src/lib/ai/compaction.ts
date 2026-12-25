@@ -261,7 +261,7 @@ ${sec17Lines}
 
 ## Misconceptions & Exam-Accurate Guidance
 - When the learner proposes a misconception, say what fails and why first, show what to do instead with verified [n] handles, and close with at most one short check question.
-- For hard tool policies, explain that probabilistic prompt instructions cannot guarantee compliance. Show deterministic enforcement with a verified \`PreToolUse\` example that checks the arguments before execution and returns \`permissionDecision: "deny"\` if they violate the rule.
+- For hard tool policies, explain that prompt instructions alone cannot guarantee compliance. Show code-level enforcement with a verified \`PreToolUse\` example that checks the arguments before execution and returns \`permissionDecision: "deny"\` if they violate the rule.
 - For MCP tool execution failures, show a structured tool result with \`isError: true\` and actionable recovery details in its payload. Use fields such as \`errorCategory\` and \`isRetryable\` as examples of application metadata, and explain when to retry, fix inputs, or escalate.
 
 ## Preloaded Official CCA-F Sources (Immutable Prefix)

@@ -628,4 +628,171 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     expect(opened.beats!.every((b) => Boolean(b.learner?.title && b.learner?.explain && b.learner?.opener))).toBe(true);
     expect(JSON.stringify(opened.messages[0].parts)).toContain(opened.beats![0].learner!.opener);
   });
+
+  it('tracks completedBeats when advancing through steps and passes accurate completed_beats into [LIVE_LESSON_CONTEXT]', async () => {
+    setPineconeAdapter(
+      createInMemoryPineconeAdapter(LESSON_111_CHUNKS, { namespace: 'ns-t61-v1' })
+    );
+
+    const capturedRequests: Array<Record<string, unknown>> = [];
+    setLithosAdapter({
+      apiKey: 'test-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        capturedRequests.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+        return makeTextSse('Each tool result references its matching tool_use_id [1].');
+      },
+    });
+
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_t61_completed_beats',
+      email: 'completed-beats@example.com',
+    });
+
+    const openRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-1-lesson-1`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    expect(openRes.status).toBe(200);
+    const opened = (await openRes.json()) as SessionStateResponse;
+    expect(opened.progress?.completedBeats).toEqual([]);
+
+    // Next step from Step 1 -> Step 2 marks beat 0 completed
+    const adv1 = await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId: opened.sessionId,
+          action: 'advance_beat',
+          beatIndex: 0,
+        }),
+      })
+    );
+    expect(adv1.status).toBe(200);
+    const adv1Body = (await adv1.json()) as {
+      progress: { currentBeatIndex: number; completedBeats: number[] };
+    };
+    expect(adv1Body.progress.currentBeatIndex).toBe(1);
+    expect(adv1Body.progress.completedBeats).toEqual([0]);
+
+    // Next step from Step 2 -> Step 3 marks beat 1 completed
+    const adv2 = await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId: opened.sessionId,
+          action: 'advance_beat',
+          beatIndex: 1,
+        }),
+      })
+    );
+    expect(adv2.status).toBe(200);
+    const adv2Body = (await adv2.json()) as {
+      progress: { currentBeatIndex: number; completedBeats: number[] };
+    };
+    expect(adv2Body.progress.currentBeatIndex).toBe(2);
+    expect(adv2Body.progress.completedBeats).toEqual([0, 1]);
+
+    // Ask Tutor on Step 3 -> [LIVE_LESSON_CONTEXT] includes completed_beats: [0, 1]
+    const tutorRes = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId: opened.sessionId,
+          logicalTurnId: 'lt_t61_completed_beats_q1',
+          messages: [
+            {
+              id: 'u_cb_1',
+              role: 'user',
+              parts: [{ type: 'text', text: 'Why must tool_use_id match?' }],
+            },
+          ],
+        }),
+      })
+    );
+    expect(tutorRes.status).toBe(200);
+    await tutorRes.text();
+    expect(capturedRequests).toHaveLength(1);
+    const sentMsgs = capturedRequests[0].messages as Array<{ role: string; content: unknown }>;
+    const userPayloadText =
+      typeof sentMsgs[1].content === 'string'
+        ? sentMsgs[1].content
+        : JSON.stringify(sentMsgs[1].content);
+    expect(userPayloadText).toContain('completed_beats: [0, 1]');
+
+    // Going Back via go_to_beat keeps completedBeats intact
+    const backRes = await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId: opened.sessionId,
+          action: 'go_to_beat',
+          beatIndex: 0,
+        }),
+      })
+    );
+    expect(backRes.status).toBe(200);
+    const backBody = (await backRes.json()) as {
+      progress: { currentBeatIndex: number; completedBeats: number[] };
+    };
+    expect(backBody.progress.currentBeatIndex).toBe(0);
+    expect(backBody.progress.completedBeats).toEqual([0, 1]);
+
+    // Jump to final step (Step 4) and click Take the quiz -> records closing beat 3 completed
+    await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId: opened.sessionId,
+          action: 'go_to_beat',
+          beatIndex: 3,
+        }),
+      })
+    );
+    const quizRes = await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId: opened.sessionId,
+          action: 'start_quiz',
+        }),
+      })
+    );
+    expect(quizRes.status).toBe(200);
+    const quizBody = (await quizRes.json()) as {
+      progress: { completedBeats: number[] };
+    };
+    expect(quizBody.progress.completedBeats).toEqual([0, 1, 3]);
+  });
 });

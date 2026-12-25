@@ -267,7 +267,7 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
     }
     await expect(page.getByTestId('debrief-summary-widget')).toBeVisible();
     await expect(page.getByTestId('debrief-summary-server-built')).toContainText(
-      'Server-built Debrief Summary'
+      'Go over your mistakes'
     );
     await expect(page.getByTestId('debrief-ungraded-drills-note')).toContainText(
       'Extra practice — does not change your progress or review suggestions'

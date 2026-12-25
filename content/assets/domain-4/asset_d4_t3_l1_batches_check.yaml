@@ -1,7 +1,7 @@
 asset_id: asset_d4_t3_l1_batches_check
 lesson_id: topic-4-3-lesson-1
 widget_kind: concept_check
-title: "Concept Check: Message Batches SLA Fit & Partial Failure Recovery"
+title: "Quick check: Message Batches SLA Fit & Partial Failure Recovery"
 check_id: chk_d4_t3_l1_batches
 check_kind: single_choice
 task_statement_ids:
