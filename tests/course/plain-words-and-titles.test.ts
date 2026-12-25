@@ -3,10 +3,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  EXAM_DOMAIN_PLAIN_LINES,
+  compareTopicTestsForDisplay,
+  formatAssessmentName,
   formatExamDomainWeight,
   formatExamObjectiveLabel,
   formatLearnerTitle,
+  formatMockExamName,
+  formatTopicTestName,
+  getExamDomainPlainLine,
 } from '@/lib/course/learner-copy';
+import { CANONICAL_EXAM_DOMAINS, CANONICAL_MOCK_EXAMS } from '@/lib/course/blueprint';
 import { LessonSchema, TopicDefinitionSchema } from '@/lib/content/schemas';
 import { getCourseOutline, getPublicLesson } from '@/lib/content/projections';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
@@ -63,6 +70,307 @@ describe('Ticket #65 — Learner titles and plain-word helpers', () => {
   it('formats Exam Domain weights and Exam objectives using glossary learner labels', () => {
     expect(formatExamDomainWeight(27)).toBe('27% of the exam');
     expect(formatExamObjectiveLabel('1.1')).toBe('Exam objective 1.1');
+  });
+
+  it('defines canonical Exam Domain plain lines, lookup helper, and blueprint plainLine + Mock exam titles', () => {
+    expect(EXAM_DOMAIN_PLAIN_LINES).toEqual({
+      d1: 'How agents work, alone and in teams',
+      d2: 'Giving Claude tools it can use without mistakes',
+      d3: 'Setting up Claude Code for a real project',
+      d4: 'Asking clearly and getting answers you can use',
+      d5: 'Keeping long tasks on track',
+    });
+
+    expect(getExamDomainPlainLine('d1')).toBe('How agents work, alone and in teams');
+    expect(getExamDomainPlainLine('d2')).toBe('Giving Claude tools it can use without mistakes');
+    expect(getExamDomainPlainLine('d3')).toBe('Setting up Claude Code for a real project');
+    expect(getExamDomainPlainLine('d4')).toBe('Asking clearly and getting answers you can use');
+    expect(getExamDomainPlainLine('d5')).toBe('Keeping long tasks on track');
+    expect(getExamDomainPlainLine('D1')).toBe('How agents work, alone and in teams');
+    expect(getExamDomainPlainLine(' d3 ')).toBe('Setting up Claude Code for a real project');
+    expect(getExamDomainPlainLine('d6')).toBeNull();
+    expect(getExamDomainPlainLine('')).toBeNull();
+    expect(getExamDomainPlainLine('unknown')).toBeNull();
+    expect(getExamDomainPlainLine('toString')).toBeNull();
+    expect(getExamDomainPlainLine('__proto__')).toBeNull();
+
+    expect(CANONICAL_EXAM_DOMAINS.map((d) => [d.domainId, d.plainLine])).toEqual([
+      ['d1', EXAM_DOMAIN_PLAIN_LINES.d1],
+      ['d2', EXAM_DOMAIN_PLAIN_LINES.d2],
+      ['d3', EXAM_DOMAIN_PLAIN_LINES.d3],
+      ['d4', EXAM_DOMAIN_PLAIN_LINES.d4],
+      ['d5', EXAM_DOMAIN_PLAIN_LINES.d5],
+    ]);
+
+    expect(CANONICAL_MOCK_EXAMS.map((m) => m.title)).toEqual([
+      'Mock exam 1',
+      'Mock exam 2',
+      'Mock exam 3',
+      'Mock exam 4',
+    ]);
+  });
+
+  it('formats topic test names for topic and global scopes across single and multi-test Topics', () => {
+    // Topic scope: concise label without duplicating the Topic title
+    expect(formatTopicTestName({ scope: 'topic' })).toBe('Topic test');
+    expect(
+      formatTopicTestName({
+        scope: 'topic',
+        formRole: 'end_of_topic',
+        testNumber: 1,
+        totalTestsInTopic: 1,
+        topicLearnerTitle: 'How agents loop',
+      })
+    ).toBe('Topic test');
+    expect(
+      formatTopicTestName({
+        scope: 'topic',
+        formRole: 'mid_topic',
+        totalTestsInTopic: 2,
+      })
+    ).toBe('Topic test 1 of 2');
+    expect(
+      formatTopicTestName({
+        scope: 'topic',
+        formRole: 'end_of_topic',
+        totalTestsInTopic: 2,
+      })
+    ).toBe('Topic test 2 of 2');
+    expect(
+      formatTopicTestName({
+        scope: 'topic',
+        formRole: 'mid_topic',
+      })
+    ).toBe('Topic test 1 of 2');
+    expect(
+      formatTopicTestName({
+        scope: 'topic',
+        testNumber: 2,
+        totalTestsInTopic: 3,
+      })
+    ).toBe('Topic test 2 of 3');
+    // Invalid / out-of-range numeric inputs fall back safely
+    expect(
+      formatTopicTestName({
+        scope: 'topic',
+        formRole: 'mid_topic',
+        testNumber: 99,
+        totalTestsInTopic: 2,
+      })
+    ).toBe('Topic test 1 of 2');
+    expect(
+      formatTopicTestName({
+        scope: 'topic',
+        formRole: 'end_of_topic',
+        testNumber: 0,
+        totalTestsInTopic: 2,
+      })
+    ).toBe('Topic test 2 of 2');
+    expect(
+      formatTopicTestName({
+        scope: 'topic',
+        formRole: 'end_of_topic',
+        testNumber: Number.NaN,
+        totalTestsInTopic: 0,
+      })
+    ).toBe('Topic test');
+
+    // Global scope: includes clean Topic title (prefers learner title, otherwise cleans raw title)
+    expect(
+      formatTopicTestName({
+        scope: 'global',
+        topicTitle: 'Topic 1.1: Agentic Loop Mechanics',
+        topicLearnerTitle: 'How agents loop',
+        formRole: 'end_of_topic',
+        totalTestsInTopic: 1,
+      })
+    ).toBe('Topic test: How agents loop');
+    expect(
+      formatTopicTestName({
+        scope: 'global',
+        topicTitle: 'Topic 1.1: Agentic Loop Mechanics [Lab]',
+        topicLearnerTitle: null,
+        formRole: 'end_of_topic',
+        totalTestsInTopic: 1,
+      })
+    ).toBe('Topic test: Agentic Loop Mechanics');
+    expect(
+      formatTopicTestName({
+        scope: 'global',
+        topicTitle: 'Topic 1.2: Multi-Agent Coordination',
+        topicLearnerTitle: 'Teams of agents',
+        formRole: 'mid_topic',
+        testNumber: 1,
+        totalTestsInTopic: 2,
+      })
+    ).toBe('Topic test 1 of 2: Teams of agents');
+    expect(
+      formatTopicTestName({
+        scope: 'global',
+        topicTitle: 'Topic 1.2: Multi-Agent Coordination',
+        topicLearnerTitle: 'Teams of agents',
+        formRole: 'end_of_topic',
+        testNumber: 2,
+        totalTestsInTopic: 2,
+      })
+    ).toBe('Topic test 2 of 2: Teams of agents');
+    // Empty/missing topic titles fall back cleanly to base label
+    expect(
+      formatTopicTestName({
+        scope: 'global',
+        topicTitle: '   ',
+        topicLearnerTitle: null,
+        formRole: 'mid_topic',
+        totalTestsInTopic: 2,
+      })
+    ).toBe('Topic test 1 of 2');
+  });
+
+  it('formats mock exam names in priority order without leaking raw subtitles', () => {
+    // Priority 1: displayOrder
+    expect(
+      formatMockExamName({
+        displayOrder: 3,
+        stableFormId: 'mock-exam-1',
+        formId: 'mock-exam-2',
+        rawTitle: 'Mock Exam 4: Something Long',
+      })
+    ).toBe('Mock exam 3');
+
+    // Priority 2: stableFormId before formId (ignoring invalid displayOrder)
+    expect(
+      formatMockExamName({
+        displayOrder: 0,
+        stableFormId: 'mock-exam-2',
+        formId: 'mock-exam-3',
+        rawTitle: 'Mock Exam 4',
+      })
+    ).toBe('Mock exam 2');
+    expect(
+      formatMockExamName({
+        displayOrder: 1.5,
+        stableFormId: 'cca_mock_exam_04',
+      })
+    ).toBe('Mock exam 4');
+    expect(
+      formatMockExamName({
+        stableFormId: 'custom-form-id',
+        formId: 'cca-f-mock-3',
+      })
+    ).toBe('Mock exam 3');
+    expect(
+      formatMockExamName({
+        formId: 'mock2',
+      })
+    ).toBe('Mock exam 2');
+    expect(
+      formatMockExamName({
+        stableFormId: 'mock-exam-0',
+        formId: 'mock-exam-1',
+      })
+    ).toBe('Mock exam 1');
+
+    // Priority 3: rawTitle (including live-release long subtitle)
+    expect(
+      formatMockExamName({
+        rawTitle:
+          'Mock Exam 2: Financial Disputes, Payments Refactor, Legacy Supply Chain & Contract Extraction',
+      })
+    ).toBe('Mock exam 2');
+    expect(
+      formatMockExamName({
+        displayOrder: Number.NaN,
+        stableFormId: 'form-alpha',
+        formId: 'form-beta',
+        rawTitle: 'CCA-F Mock Exam 4 (Final)',
+      })
+    ).toBe('Mock exam 4');
+
+    // Fallback when no positive integer exam number exists
+    expect(formatMockExamName({})).toBe('Mock exam');
+    expect(
+      formatMockExamName({
+        displayOrder: -1,
+        stableFormId: 'practice-form',
+        rawTitle: 'Mock Exam 0: Invalid',
+      })
+    ).toBe('Mock exam');
+  });
+
+  it('dispatches formatAssessmentName to topic_test (defaulting to global scope) and mock_exam', () => {
+    expect(
+      formatAssessmentName({
+        formKind: 'mock_exam',
+        rawTitle:
+          'Mock Exam 2: Financial Disputes, Payments Refactor, Legacy Supply Chain & Contract Extraction',
+      })
+    ).toBe('Mock exam 2');
+
+    expect(
+      formatAssessmentName({
+        formKind: 'mock_exam',
+        displayOrder: 1,
+        stableFormId: 'mock-exam-1',
+      })
+    ).toBe('Mock exam 1');
+
+    expect(
+      formatAssessmentName({
+        formKind: 'topic_test',
+        topicTitle: 'Topic 1.1: Agentic Loop Mechanics',
+        topicLearnerTitle: 'How agents loop',
+        formRole: 'end_of_topic',
+        totalTestsInTopic: 1,
+      })
+    ).toBe('Topic test: How agents loop');
+
+    expect(
+      formatAssessmentName({
+        formKind: 'topic_test',
+        scope: 'topic',
+        topicLearnerTitle: 'Teams of agents',
+        formRole: 'mid_topic',
+        testNumber: 1,
+        totalTestsInTopic: 2,
+      })
+    ).toBe('Topic test 1 of 2');
+  });
+
+  it('orders topic tests consistently with compareTopicTestsForDisplay (mid_topic before end_of_topic, then displayOrder, then formId)', () => {
+    const tests = [
+      { formId: 'tt-1-2-end', formRole: 'end_of_topic', displayOrder: 1 },
+      { formId: 'tt-1-2-mid', formRole: 'mid_topic', displayOrder: 2 },
+    ];
+    const sorted = [...tests].sort(compareTopicTestsForDisplay);
+    expect(sorted.map((t) => t.formId)).toEqual(['tt-1-2-mid', 'tt-1-2-end']);
+    expect(
+      sorted.map((t, index) =>
+        formatTopicTestName({
+          scope: 'topic',
+          formRole: t.formRole,
+          testNumber: index + 1,
+          totalTestsInTopic: sorted.length,
+        })
+      )
+    ).toEqual(['Topic test 1 of 2', 'Topic test 2 of 2']);
+
+    // Ties on formRole fall back to displayOrder ASC, then formId ASC
+    const tieCases = [
+      { formId: 'tt-b', formRole: 'end_of_topic', displayOrder: 2 },
+      { formId: 'tt-a', formRole: 'end_of_topic', displayOrder: 2 },
+      { formId: 'tt-c', formRole: 'end_of_topic', displayOrder: 1 },
+      { formId: 'tt-d', formRole: 'end_of_topic', displayOrder: null },
+      { formId: 'tt-m2', formRole: 'mid_topic', displayOrder: 5 },
+      { formId: 'tt-m1', formRole: 'mid_topic', displayOrder: 1 },
+    ];
+    expect([...tieCases].sort(compareTopicTestsForDisplay).map((t) => t.formId)).toEqual([
+      'tt-m1',
+      'tt-m2',
+      'tt-c',
+      'tt-a',
+      'tt-b',
+      'tt-d',
+    ]);
   });
 
   it('accepts optional learner_title on TopicDefinitionSchema and LessonSchema while preserving backwards compatibility', () => {
