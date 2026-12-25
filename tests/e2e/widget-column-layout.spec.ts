@@ -79,11 +79,11 @@ async function assertNoBannedVisibleText(widget: Locator, label: string): Promis
 async function constrainStageColumnForDesktop700px(page: Page, isMobile: boolean): Promise<void> {
   if (isMobile) return;
   await page.evaluate(() => {
-    const stage = document.querySelector('[data-testid="stage-panel"]') as HTMLElement | null;
-    if (stage) {
-      stage.style.maxWidth = '700px';
-      stage.style.width = '700px';
-      stage.style.flex = '0 0 700px';
+    const lessonCol = document.querySelector(
+      '[data-testid="lesson-teaching-pane"] > div'
+    ) as HTMLElement | null;
+    if (lessonCol) {
+      lessonCol.style.maxWidth = '700px';
     }
   });
 }
@@ -319,15 +319,27 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
     expect(adapterRes.status).toBe(200);
 
     await page.goto('/lessons/topic-1-3-lesson-3');
+    if (isMobile) {
+      await page.getByTestId('open-tutor-sheet-button').click();
+      await expect(page.getByTestId('tutor-sheet')).toBeVisible();
+    }
     await page.locator('#lesson-tutor-composer').fill('Open all five lesson widgets');
     await page.getByTestId('tutor-send-button').click();
     await expect(page.getByTestId('message-assistant').first()).toContainText(
       'Opened all five widgets',
       { timeout: 10_000 }
     );
+    if (isMobile) {
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
+    }
 
-    // 1. Check inline ConceptCheck (with wide code block)
-    const ccCard = page.getByTestId('concept-check-card').first();
+    await constrainStageColumnForDesktop700px(page, isMobile);
+
+    // 1. Check ConceptCheck (with wide code block)
+    const ccCard = page
+      .getByTestId('lesson-surface-inline_cc_code_t64')
+      .getByTestId('concept-check-card');
     await expect(ccCard).toBeVisible();
     await expect(ccCard.locator('.btn-primary')).toHaveCount(1);
     await expect(ccCard.getByTestId('concept-check-submit')).toHaveText('Check answer');
@@ -337,17 +349,9 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
     await assertNoSidewaysScrollOutsideCodeBlocks(ccCard, 'ConceptCheck');
     await assertNoBannedVisibleText(ccCard, 'ConceptCheck');
 
-    // Switch to Stage and constrain column width to exactly 700px on desktop
-    if (isMobile) {
-      await page.getByTestId('mobile-tab-stage').click();
-    } else {
-      await constrainStageColumnForDesktop700px(page, isMobile);
-    }
-
     // 2. Check 6-box ArchitectureDiagram (dag_lr rendered top-to-bottom as ONE connected flow!)
-    await page.getByTestId('stage-tab-stage_arch_6box_t64').click();
     const archWidget = page
-      .getByTestId('stage-tabpanel-stage_arch_6box_t64')
+      .getByTestId('lesson-surface-stage_arch_6box_t64')
       .getByTestId('architecture-diagram-widget');
     await expect(archWidget).toBeVisible();
 
@@ -404,11 +408,11 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
 
     // 3. Check SimulationLab
     if (isMobile) {
-      await page.getByTestId('mobile-tab-stage').click();
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
     }
-    await page.getByTestId('stage-tab-stage_sim_hook_t64').click();
     const simWidget = page
-      .getByTestId('stage-tabpanel-stage_sim_hook_t64')
+      .getByTestId('lesson-surface-stage_sim_hook_t64')
       .getByTestId('simulation-lab-widget');
     await expect(simWidget).toBeVisible();
     await expect(simWidget.locator('.btn-primary')).toHaveCount(1);
@@ -417,9 +421,8 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
     await assertNoBannedVisibleText(simWidget, 'SimulationLab');
 
     // 4. Check ConfigInspector (4 file tabs + wide JSON + reference diff!)
-    await page.getByTestId('stage-tab-stage_cfg_multi_t64').click();
     const cfgWidget = page
-      .getByTestId('stage-tabpanel-stage_cfg_multi_t64')
+      .getByTestId('lesson-surface-stage_cfg_multi_t64')
       .getByTestId('config-inspector-widget');
     await expect(cfgWidget).toBeVisible();
     await expect(cfgWidget.locator('.btn-primary')).toHaveCount(1);
@@ -436,9 +439,8 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
     await assertNoBannedVisibleText(cfgWidget, 'ConfigInspector');
 
     // 5. Check ScenarioWalkthrough
-    await page.getByTestId('stage-tab-stage_scn_walk_t64').click();
     const scnWidget = page
-      .getByTestId('stage-tabpanel-stage_scn_walk_t64')
+      .getByTestId('lesson-surface-stage_scn_walk_t64')
       .getByTestId('scenario-walkthrough-widget');
     await expect(scnWidget).toBeVisible();
     await expect(scnWidget.locator('.btn-primary')).toHaveCount(1);

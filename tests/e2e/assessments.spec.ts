@@ -130,6 +130,10 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
 
     // Open Lesson in Tab 1 and start a 3s Tutor turn to test live 409 -> "Wait for reply" -> manual "Start now"
     await page.goto('/lessons/topic-1-3-lesson-3');
+    if (testInfo.project.name.includes('mobile')) {
+      await page.getByTestId('open-tutor-sheet-button').click();
+      await expect(page.getByTestId('tutor-sheet')).toBeVisible();
+    }
     await expect(page.locator('#lesson-tutor-composer')).toBeVisible();
     await page.locator('#lesson-tutor-composer').fill('WAIT_GATE_SLOW_TURN');
     await page.getByTestId('tutor-send-button').click();

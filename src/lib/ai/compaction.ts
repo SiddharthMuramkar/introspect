@@ -19,6 +19,7 @@ import type {
 } from '@/lib/debrief/types';
 import type { StoredMessageRow } from '@/lib/db/tutor-sessions';
 import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
+import { isStepOpenerMessage } from '@/lib/lesson/step-openers';
 import { getServerClock } from '@/lib/testing/adapters';
 import { TUTOR_MAX_INPUT_TOKENS } from './lithosai';
 
@@ -455,8 +456,15 @@ export function buildCompactedPromptContext(params: {
   });
   const tailTokens = estimateTokens(dynamicTail) + 16;
 
+  // Exclude synthetic authored step openers from model turn history so leading or
+  // consecutive assistant openers never break provider role alternation or prefix caching;
+  // the current step's authored opener is already supplied in [LIVE_LESSON_CONTEXT].
+  const modelHistoryRows = params.committedMessages.filter(
+    (r) => !isStepOpenerMessage(r.message)
+  );
+
   // Build full uncompacted message list
-  const fullMessages: UIMessage[] = params.committedMessages.map((r) => r.message);
+  const fullMessages: UIMessage[] = modelHistoryRows.map((r) => r.message);
   if (params.pendingUserMessage) {
     fullMessages.push(params.pendingUserMessage);
   }
@@ -475,7 +483,7 @@ export function buildCompactedPromptContext(params: {
   }
 
   let activeUserMessage: UIMessage | null = params.pendingUserMessage;
-  let historyRows = [...params.committedMessages];
+  let historyRows = [...modelHistoryRows];
   if (!activeUserMessage && historyRows.length > 0 && historyRows[historyRows.length - 1].role === 'user') {
     activeUserMessage = historyRows[historyRows.length - 1].message;
     historyRows = historyRows.slice(0, -1);

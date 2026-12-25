@@ -185,6 +185,7 @@ export async function POST(request: Request) {
       ok: true,
       progress: result.progress,
       ...(result.surfaces !== undefined ? { surfaces: result.surfaces } : {}),
+      ...(result.messages !== undefined ? { messages: result.messages } : {}),
       ...(result.widgetErrors && result.widgetErrors.length > 0
         ? { widgetErrors: result.widgetErrors }
         : {}),

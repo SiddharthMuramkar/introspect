@@ -60,6 +60,10 @@ import { recordOperationalTelemetry } from '@/lib/telemetry/logger';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 import { fetchLessonSources } from '@/lib/testing/adapters';
 import {
+  appendStepOpenerMessage,
+  ensureInitialStepOpenerMessage,
+} from './step-openers';
+import {
   STEP_WIDGET_LOAD_ERROR_MESSAGE,
   canonicalSurfaceIdForAuthoredAsset,
   compileAuthoredWidgetAsset,
@@ -651,17 +655,25 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     ? effectiveLesson.blueprint.task_statement_ids.map(String)
     : [];
 
-  const opened = await ensureStepWidgetsOpened({
-    sessionId: finalSession.id,
-    learnerId,
-    lessonId: effectiveLesson.lessonId,
-    pinnedContentReleaseId: finalSession.pinnedContentReleaseId,
-    beat: effectiveBeats[progress.currentBeatIndex] ?? effectiveBeats[0],
-    existingSurfaces: surfaces,
-    citations,
-    lessonTaskStatementIds,
-    pool,
-  });
+  const currentBeat = effectiveBeats[progress.currentBeatIndex] ?? effectiveBeats[0];
+  const [opened, seededMessages] = await Promise.all([
+    ensureStepWidgetsOpened({
+      sessionId: finalSession.id,
+      learnerId,
+      lessonId: effectiveLesson.lessonId,
+      pinnedContentReleaseId: finalSession.pinnedContentReleaseId,
+      beat: currentBeat,
+      existingSurfaces: surfaces,
+      citations,
+      lessonTaskStatementIds,
+      pool,
+    }),
+    ensureInitialStepOpenerMessage({
+      sessionId: finalSession.id,
+      beat: currentBeat,
+      existingMessages: messages,
+    }),
+  ]);
 
   const widgetErrors = [...migrationWidgetErrors];
   for (const err of opened.widgetErrors) {
@@ -675,7 +687,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     lesson: effectiveLesson,
     beats: effectiveBeats,
     progress,
-    messages,
+    messages: seededMessages,
     surfaces: opened.surfaces,
     citations,
     activeReleasePair: activePair,
@@ -777,22 +789,33 @@ export async function startOrResumeLessonSession(params: {
         existingProgress,
       });
 
+      const currentBeat = beats[progress.currentBeatIndex] ?? beats[0];
       const lessonTaskStatementIds = Array.isArray(fetchedLesson.blueprint.task_statement_ids)
         ? fetchedLesson.blueprint.task_statement_ids.map(String)
         : [];
-      const opened = forTutorTurn
-        ? { surfaces, widgetErrors: [] as StepWidgetLoadErrorDTO[], openedCount: 0 }
-        : await ensureStepWidgetsOpened({
-            sessionId: session.id,
-            learnerId: params.learnerId,
-            lessonId: fetchedLesson.lessonId,
-            pinnedContentReleaseId: session.pinnedContentReleaseId,
-            beat: beats[progress.currentBeatIndex] ?? beats[0],
-            existingSurfaces: surfaces,
-            citations,
-            lessonTaskStatementIds,
-            pool,
-          });
+      const [opened, seededMessages] = forTutorTurn
+        ? [
+            { surfaces, widgetErrors: [] as StepWidgetLoadErrorDTO[], openedCount: 0 },
+            messages,
+          ]
+        : await Promise.all([
+            ensureStepWidgetsOpened({
+              sessionId: session.id,
+              learnerId: params.learnerId,
+              lessonId: fetchedLesson.lessonId,
+              pinnedContentReleaseId: session.pinnedContentReleaseId,
+              beat: currentBeat,
+              existingSurfaces: surfaces,
+              citations,
+              lessonTaskStatementIds,
+              pool,
+            }),
+            ensureInitialStepOpenerMessage({
+              sessionId: session.id,
+              beat: currentBeat,
+              existingMessages: messages,
+            }),
+          ]);
 
       return {
         ok: true,
@@ -801,7 +824,7 @@ export async function startOrResumeLessonSession(params: {
           lesson: fetchedLesson,
           beats,
           progress,
-          messages,
+          messages: seededMessages,
           surfaces: opened.surfaces,
           citations,
           activeReleasePair: resolvedActivePair,
@@ -908,22 +931,33 @@ export async function startOrResumeLessonSession(params: {
           existingProgress,
         });
 
+        const currentBeat = beats[progress.currentBeatIndex] ?? beats[0];
         const lessonTaskStatementIds = Array.isArray(fetchedLesson.blueprint.task_statement_ids)
           ? fetchedLesson.blueprint.task_statement_ids.map(String)
           : [];
-        const opened = forTutorTurn
-          ? { surfaces, widgetErrors: [] as StepWidgetLoadErrorDTO[], openedCount: 0 }
-          : await ensureStepWidgetsOpened({
-              sessionId: session.id,
-              learnerId: params.learnerId,
-              lessonId: fetchedLesson.lessonId,
-              pinnedContentReleaseId: session.pinnedContentReleaseId,
-              beat: beats[progress.currentBeatIndex] ?? beats[0],
-              existingSurfaces: surfaces,
-              citations,
-              lessonTaskStatementIds,
-              pool,
-            });
+        const [opened, seededMessages] = forTutorTurn
+          ? [
+              { surfaces, widgetErrors: [] as StepWidgetLoadErrorDTO[], openedCount: 0 },
+              messages,
+            ]
+          : await Promise.all([
+              ensureStepWidgetsOpened({
+                sessionId: session.id,
+                learnerId: params.learnerId,
+                lessonId: fetchedLesson.lessonId,
+                pinnedContentReleaseId: session.pinnedContentReleaseId,
+                beat: currentBeat,
+                existingSurfaces: surfaces,
+                citations,
+                lessonTaskStatementIds,
+                pool,
+              }),
+              ensureInitialStepOpenerMessage({
+                sessionId: session.id,
+                beat: currentBeat,
+                existingMessages: messages,
+              }),
+            ]);
 
         return {
           ok: true,
@@ -932,7 +966,7 @@ export async function startOrResumeLessonSession(params: {
             lesson: fetchedLesson,
             beats,
             progress,
-            messages,
+            messages: seededMessages,
             surfaces: opened.surfaces,
             citations,
             activeReleasePair: resolvedActivePair,
@@ -1079,23 +1113,34 @@ export async function startOrResumeLessonSession(params: {
     existingProgress,
   });
 
+  const currentBeat = beats[progress.currentBeatIndex] ?? beats[0];
   const lessonTaskStatementIds = Array.isArray(lesson.blueprint.task_statement_ids)
     ? lesson.blueprint.task_statement_ids.map(String)
     : [];
   const preloadFresh = !lessonNeedsPreload(session) || preloadPineconeMs !== undefined;
-  const opened = forTutorTurn
-    ? { surfaces, widgetErrors: [] as StepWidgetLoadErrorDTO[], openedCount: 0 }
-    : await ensureStepWidgetsOpened({
-        sessionId: session.id,
-        learnerId: params.learnerId,
-        lessonId: lesson.lessonId,
-        pinnedContentReleaseId: session.pinnedContentReleaseId,
-        beat: beats[progress.currentBeatIndex] ?? beats[0],
-        existingSurfaces: surfaces,
-        citations: preloadFresh ? citations : [],
-        lessonTaskStatementIds,
-        pool,
-      });
+  const [opened, seededMessages] = forTutorTurn
+    ? [
+        { surfaces, widgetErrors: [] as StepWidgetLoadErrorDTO[], openedCount: 0 },
+        messages,
+      ]
+    : await Promise.all([
+        ensureStepWidgetsOpened({
+          sessionId: session.id,
+          learnerId: params.learnerId,
+          lessonId: lesson.lessonId,
+          pinnedContentReleaseId: session.pinnedContentReleaseId,
+          beat: currentBeat,
+          existingSurfaces: surfaces,
+          citations: preloadFresh ? citations : [],
+          lessonTaskStatementIds,
+          pool,
+        }),
+        ensureInitialStepOpenerMessage({
+          sessionId: session.id,
+          beat: currentBeat,
+          existingMessages: messages,
+        }),
+      ]);
 
   return {
     ok: true,
@@ -1104,7 +1149,7 @@ export async function startOrResumeLessonSession(params: {
       lesson,
       beats,
       progress,
-      messages,
+      messages: seededMessages,
       surfaces: opened.surfaces,
       citations,
       activeReleasePair: resolvedActivePair,
@@ -1139,6 +1184,7 @@ export function buildProductionSessionStateResponse(
     sessionId: session.id,
     lessonId: lesson.lessonId,
     lessonTitle: lesson.title,
+    lessonLearnerTitle: lesson.learnerTitle ?? null,
     learnerId: learner.learnerId,
     workosUserId: learner.workosUserId,
     userEmail: learner.email,
@@ -1218,13 +1264,19 @@ export async function applyLessonProgressActionForLearner(params: {
       ok: true as const,
       progress: res.progress,
       surfaces: undefined as PersistedSurfaceDTO[] | undefined,
+      messages: undefined as SessionStateResponse['messages'] | undefined,
       widgetErrors: [] as StepWidgetLoadErrorDTO[],
     };
   }
 
-  const [existingSurfaces, citations] = await Promise.all([
+  const nextBeat = beats[res.progress.currentBeatIndex] ?? beats[0];
+  const stepChanged = res.progress.currentBeatIndex !== session.currentBeatIndex;
+  const [existingSurfaces, citations, updatedMessages] = await Promise.all([
     listProductionSurfaces(session.id),
     listTutorSessionCitations(session.id),
+    stepChanged
+      ? appendStepOpenerMessage({ sessionId: session.id, beat: nextBeat })
+      : listTutorSessionMessages(session.id),
   ]);
   const lessonTaskStatementIds = Array.isArray(lesson.blueprint.task_statement_ids)
     ? lesson.blueprint.task_statement_ids.map(String)
@@ -1235,7 +1287,7 @@ export async function applyLessonProgressActionForLearner(params: {
     learnerId: params.learnerId,
     lessonId: lesson.lessonId,
     pinnedContentReleaseId: session.pinnedContentReleaseId,
-    beat: beats[res.progress.currentBeatIndex] ?? beats[0],
+    beat: nextBeat,
     existingSurfaces,
     citations,
     lessonTaskStatementIds,
@@ -1246,6 +1298,9 @@ export async function applyLessonProgressActionForLearner(params: {
     ok: true as const,
     progress: res.progress,
     surfaces: opened.surfaces,
+    messages: updatedMessages.map((m) =>
+      redactSecretsDeep(m.message, { scrubStrings: true })
+    ),
     widgetErrors: opened.widgetErrors,
   };
 }
