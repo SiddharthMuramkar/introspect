@@ -199,7 +199,7 @@ export async function POST(request: Request) {
       const status =
         result.code === 'SESSION_NOT_FOUND'
           ? 404
-          : result.code === 'FENCED'
+          : result.code === 'FENCED' || result.code === 'RELEASE_CHANGED'
             ? 409
             : 400;
       return NextResponse.json({ error: result.error, code: result.code }, { status });
@@ -210,6 +210,7 @@ export async function POST(request: Request) {
       progress: result.progress,
       lessonView: result.lessonView,
       quizQuestionIndex: result.quizQuestionIndex,
+      pinnedContentReleaseId: result.pinnedContentReleaseId,
       ...(result.quizQuestions !== undefined ? { quizQuestions: result.quizQuestions } : {}),
       ...(result.nextStep !== undefined ? { nextStep: result.nextStep } : {}),
       ...(result.surfaces !== undefined ? { surfaces: result.surfaces } : {}),

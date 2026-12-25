@@ -8,6 +8,7 @@ import {
   GUEST_RETENTION_DAYS,
   GUEST_SESSION_COOKIE_NAME,
   createGuestLearnerWithIpLimit,
+  getGuestTutorUsage,
   hashGuestIpAddress,
   isGuestAllowedLessonId,
   pruneExpiredGuestLearners,
@@ -16,6 +17,11 @@ import {
   transferGuestProgressToLearner,
   verifyGuestCookieToken,
 } from '@/lib/auth/guest';
+import {
+  admitTutorTurn,
+  createOrGetPinnedLessonSession,
+  finalizeTutorTurnFenced,
+} from '@/lib/db/tutor-sessions';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import { runMigrations } from '@/lib/db/migrate';
 import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
@@ -502,5 +508,274 @@ describe('Ticket #67 — Guest learner cookies, salted IP creation cap & 7-day r
       pool,
     });
     expect(nextDayGuest.allowed).toBe(true);
+  });
+
+  it('canonicalizes IPv6 to /64 prefix, unwraps IPv4-mapped IPv6, and enforces 10/day cap across distinct hosts in the same /64 (guest-limits-transfer-F1)', async () => {
+    const clock = createFixedClock('2026-12-25T14:00:00.000Z');
+    setServerClock(clock);
+    const pool = await getDbPool();
+
+    // Same /64 prefix in expanded vs compressed forms MUST hash identically
+    expect(hashGuestIpAddress('2001:db8:abcd:1234::1')).toBe(
+      hashGuestIpAddress('2001:0db8:abcd:1234:ffff:eeee:dddd:0099')
+    );
+    // Different /64 prefixes MUST hash differently
+    expect(hashGuestIpAddress('2001:db8:abcd:1234::1')).not.toBe(
+      hashGuestIpAddress('2001:db8:abcd:1235::1')
+    );
+    // IPv4-mapped IPv6 (dotted-decimal AND hex forms) MUST match plain IPv4
+    expect(hashGuestIpAddress('::ffff:198.51.100.77')).toBe(
+      hashGuestIpAddress('198.51.100.77')
+    );
+    expect(hashGuestIpAddress('::ffff:c633:644d')).toBe(
+      hashGuestIpAddress('198.51.100.77')
+    );
+
+    // 12 distinct interface IDs inside the same /64 -> strictly 10 succeed, 2 rejected
+    const outcomes = [];
+    for (let i = 1; i <= 12; i += 1) {
+      outcomes.push(
+        await createGuestLearnerWithIpLimit({
+          request: new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
+            headers: { 'x-forwarded-for': `2001:db8:abcd:9999::${i.toString(16)}` },
+          }),
+          pool,
+        })
+      );
+    }
+    expect(outcomes.filter((o) => o.ok)).toHaveLength(GUEST_MAX_NEW_PER_IP_PER_DAY);
+    expect(outcomes.filter((o) => !o.ok)).toHaveLength(2);
+  });
+
+  it('falls through blank/whitespace GUEST_IP_HASH_SALT and TELEMETRY_PSEUDONYM_SALT to WORKOS_COOKIE_PASSWORD (guest-limits-transfer-F6)', () => {
+    const prevGuestSalt = process.env.GUEST_IP_HASH_SALT;
+    const prevTelSalt = process.env.TELEMETRY_PSEUDONYM_SALT;
+    const prevCookiePw = process.env.WORKOS_COOKIE_PASSWORD;
+    try {
+      process.env.WORKOS_COOKIE_PASSWORD = 'explicit-workos-cookie-password-for-f6';
+      process.env.GUEST_IP_HASH_SALT = '   ';
+      process.env.TELEMETRY_PSEUDONYM_SALT = '';
+      expect(hashGuestIpAddress('198.51.100.77')).toBe(
+        hashGuestIpAddress('198.51.100.77', 'explicit-workos-cookie-password-for-f6')
+      );
+    } finally {
+      if (prevGuestSalt === undefined) delete process.env.GUEST_IP_HASH_SALT;
+      else process.env.GUEST_IP_HASH_SALT = prevGuestSalt;
+      if (prevTelSalt === undefined) delete process.env.TELEMETRY_PSEUDONYM_SALT;
+      else process.env.TELEMETRY_PSEUDONYM_SALT = prevTelSalt;
+      if (prevCookiePw === undefined) delete process.env.WORKOS_COOKIE_PASSWORD;
+      else process.env.WORKOS_COOKIE_PASSWORD = prevCookiePw;
+    }
+  });
+
+  it('aligns getGuestTutorUsage count with spend.ts turn_key when an incomplete turn is retried across two turn_ids (guest-limits-transfer-F7 / tutor-quota-F11)', async () => {
+    const clock = createFixedClock('2026-12-25T15:00:00.000Z');
+    setServerClock(clock);
+    const pool = await getDbPool();
+
+    const guest = await createGuestLearnerWithIpLimit({
+      request: new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
+        headers: { 'x-forwarded-for': '198.51.100.120' },
+      }),
+      pool,
+    });
+    if (!guest.ok) throw new Error('expected guest');
+    const guestId = guest.learner.learnerId;
+
+    const r1 = await reserveTutorAttemptBudget({
+      learnerId: guestId,
+      mode: 'lesson',
+      turnId: 'turn_g_retry_1',
+      logicalTurnId: 'lt_g_shared',
+      reservedCostMicrousd: 10_000,
+      reservedCompletionTokens: 200,
+      pool,
+    });
+    expect(r1.allowed).toBe(true);
+    if (r1.allowed) {
+      await settleSpendReservation({
+        reservationId: r1.reservation.id,
+        outcome: { status: 'settled', actualCompletionTokens: 50, actualCostMicrousd: 5_000 },
+        pool,
+      });
+    }
+
+    const r2 = await reserveTutorAttemptBudget({
+      learnerId: guestId,
+      mode: 'lesson',
+      turnId: 'turn_g_retry_2',
+      logicalTurnId: 'lt_g_shared',
+      reservedCostMicrousd: 10_000,
+      reservedCompletionTokens: 200,
+      pool,
+    });
+    expect(r2.allowed).toBe(true);
+    if (r2.allowed) {
+      await settleSpendReservation({
+        reservationId: r2.reservation.id,
+        outcome: { status: 'settled', actualCompletionTokens: 100, actualCostMicrousd: 8_000 },
+        pool,
+      });
+    }
+
+    for (let i = 3; i <= 5; i += 1) {
+      const r = await reserveTutorAttemptBudget({
+        learnerId: guestId,
+        mode: 'lesson',
+        turnId: `turn_g_norm_${i}`,
+        logicalTurnId: `lt_g_norm_${i}`,
+        reservedCostMicrousd: 10_000,
+        reservedCompletionTokens: 200,
+        pool,
+      });
+      expect(r.allowed).toBe(true);
+      if (r.allowed) {
+        await settleSpendReservation({
+          reservationId: r.reservation.id,
+          outcome: { status: 'settled', actualCompletionTokens: 100, actualCostMicrousd: 8_000 },
+          pool,
+        });
+      }
+    }
+
+    const r6 = await reserveTutorAttemptBudget({
+      learnerId: guestId,
+      mode: 'lesson',
+      turnId: 'turn_g_6',
+      logicalTurnId: 'lt_g_6',
+      reservedCostMicrousd: 10_000,
+      reservedCompletionTokens: 200,
+      pool,
+    });
+    expect(r6.allowed).toBe(false);
+
+    const usage = await getGuestTutorUsage(guestId, { pool });
+    expect(usage).toEqual({ used: 5, limit: GUEST_MAX_TUTOR_MESSAGES });
+  });
+
+  it('prevents AB-BA deadlocks between transferGuestProgressToLearner and finalizeTutorTurnFenced and returns stoppedTurnIds (db-F2 / multi-tab-F2 / tutor-quota-F10)', async () => {
+    const clock = createFixedClock('2026-12-25T16:00:00.000Z');
+    setServerClock(clock);
+    const pool = await getDbPool();
+
+    await dbQuery(
+      `INSERT INTO content_releases (id, version_label, manifest_hash, manifest_json, status)
+       VALUES ('rel_dl_test', 'v1', 'hash_dl_test', '{}'::jsonb, 'published')
+       ON CONFLICT (id) DO NOTHING`
+    );
+
+    for (let i = 0; i < 6; i += 1) {
+      const guest = await createGuestLearnerWithIpLimit({
+        request: new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
+          headers: { 'x-forwarded-for': `198.51.100.${130 + i}` },
+        }),
+        pool,
+      });
+      if (!guest.ok) throw new Error('expected guest');
+      const target = await upsertLearnerByWorkOsUserId(
+        `wos_deadlock_target_${i}`,
+        `dl-${i}@example.test`
+      );
+
+      const { session } = await createOrGetPinnedLessonSession({
+        learnerId: guest.learner.learnerId,
+        lessonId: GUEST_LESSON_ID,
+        pinnedContentReleaseId: 'rel_dl_test',
+        pinnedCorpusNamespace: 'ns_dl_test',
+        totalBeats: 4,
+      });
+
+      const admitted = await admitTutorTurn({
+        sessionId: session.id,
+        learnerId: guest.learner.learnerId,
+        logicalTurnId: `lt_dl_${i}`,
+        resolvedNamespace: 'ns_dl_test',
+      });
+      if (!admitted.admitted) throw new Error('expected admitted');
+
+      const [transferRes, finalizeRes] = await Promise.all([
+        transferGuestProgressToLearner({
+          guestLearnerId: guest.learner.learnerId,
+          targetLearnerId: target.id,
+          pool,
+        }),
+        finalizeTutorTurnFenced({
+          turnId: admitted.turn.id,
+          sessionId: session.id,
+          learnerId: guest.learner.learnerId,
+          logicalTurnId: `lt_dl_${i}`,
+          expectedGeneration: admitted.turn.generation,
+          status: 'completed',
+          finishReason: 'stop',
+          inputTokens: 100,
+          completionTokens: 50,
+          cachedTokens: 0,
+          userMessageText: JSON.stringify({
+            id: `u_dl_${i}`,
+            role: 'user',
+            parts: [{ type: 'text', text: 'Hi' }],
+          }),
+          assistantMessageText: JSON.stringify({
+            id: `a_dl_${i}`,
+            role: 'assistant',
+            parts: [{ type: 'text', text: 'Hello' }],
+          }),
+        }),
+      ]);
+
+      expect(transferRes.outcome).toBe('transferred');
+      if (transferRes.outcome === 'transferred') {
+        if (finalizeRes.fenced) {
+          expect((transferRes as { stoppedTurnIds?: string[] }).stoppedTurnIds).toEqual([
+            admitted.turn.id,
+          ]);
+        } else {
+          expect(finalizeRes.committed).toBe(true);
+        }
+      }
+    }
+
+    const guest2 = await createGuestLearnerWithIpLimit({
+      request: new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
+        headers: { 'x-forwarded-for': '198.51.100.180' },
+      }),
+      pool,
+    });
+    if (!guest2.ok) throw new Error('expected guest2');
+    const existingAccount = await upsertLearnerByWorkOsUserId(
+      'wos_existing_stopped_ids',
+      'existing-stopped@example.test'
+    );
+    await createOrGetPinnedLessonSession({
+      learnerId: existingAccount.id,
+      lessonId: GUEST_LESSON_ID,
+      pinnedContentReleaseId: 'rel_dl_test',
+      pinnedCorpusNamespace: 'ns_dl_test',
+      totalBeats: 4,
+    });
+    const { session: guest2Sess } = await createOrGetPinnedLessonSession({
+      learnerId: guest2.learner.learnerId,
+      lessonId: GUEST_LESSON_ID,
+      pinnedContentReleaseId: 'rel_dl_test',
+      pinnedCorpusNamespace: 'ns_dl_test',
+      totalBeats: 4,
+    });
+    const admitted2 = await admitTutorTurn({
+      sessionId: guest2Sess.id,
+      learnerId: guest2.learner.learnerId,
+      logicalTurnId: 'lt_dl_kept',
+      resolvedNamespace: 'ns_dl_test',
+    });
+    if (!admitted2.admitted) throw new Error('expected admitted2');
+
+    const keptRes = await transferGuestProgressToLearner({
+      guestLearnerId: guest2.learner.learnerId,
+      targetLearnerId: existingAccount.id,
+      pool,
+    });
+    expect(keptRes.outcome).toBe('kept_existing_account_progress');
+    expect((keptRes as { stoppedTurnIds?: string[] }).stoppedTurnIds).toEqual([
+      admitted2.turn.id,
+    ]);
   });
 });

@@ -1,4 +1,5 @@
 import type { UIMessage } from 'ai';
+import type { PoolClient } from 'pg';
 import type { TeachingBeatDTO } from '@/lib/contracts';
 import { withTransaction } from '@/lib/db/pool';
 import {
@@ -58,7 +59,7 @@ export async function ensureInitialStepOpenerMessage(params: {
   const now = getServerClock().now();
 
   await withTransaction(async (client) => {
-    await client.query(`SELECT id FROM tutor_sessions WHERE id = $1 FOR UPDATE`, [
+    await client.query(`SELECT id FROM tutor_sessions WHERE id = $1 FOR NO KEY UPDATE`, [
       params.sessionId,
     ]);
     const existingRes = await client.query<{ cnt: string | number }>(
@@ -81,6 +82,55 @@ export async function ensureInitialStepOpenerMessage(params: {
 }
 
 /**
+ * In-transaction core of `appendStepOpenerMessage`: caller must already hold
+ * `tutor_sessions FOR NO KEY UPDATE` (or `FOR UPDATE`).
+ */
+export async function appendStepOpenerMessageInTx(
+  client: PoolClient,
+  params: {
+    sessionId: string;
+    beat: TeachingBeatDTO | undefined;
+    now: Date;
+  }
+): Promise<boolean> {
+  const openerText = params.beat?.learner?.opener?.trim() ?? '';
+  if (!openerText || !params.beat) {
+    return false;
+  }
+
+  const latestRes = await client.query<{
+    seq: number;
+    role: 'user' | 'assistant';
+    message_text: string;
+  }>(
+    `SELECT seq, role, message_text
+       FROM messages
+      WHERE session_id = $1
+      ORDER BY seq DESC
+      LIMIT 1`,
+    [params.sessionId]
+  );
+
+  const latest = latestRes.rows[0];
+  if (
+    latest &&
+    latest.role === 'assistant' &&
+    extractMessageText(latest.message_text) === openerText
+  ) {
+    return false;
+  }
+
+  const nextSeq = Number(latest?.seq ?? 0) + 1;
+  const msg = buildStepOpenerUiMessage(params.beat.beatId, nextSeq, openerText);
+  await client.query(
+    `INSERT INTO messages (session_id, turn_id, seq, role, message_text, created_at)
+     VALUES ($1, NULL, $2, 'assistant', $3, $4)`,
+    [params.sessionId, nextSeq, JSON.stringify(msg), params.now]
+  );
+  return true;
+}
+
+/**
  * Appends the newly entered step's authored Tutor opener at the end of `messages`
  * (with `turn_id = NULL`, zero LithosAI calls). Guards against back-to-back
  * duplicate inserts if the very last message is already the identical opener.
@@ -94,42 +144,17 @@ export async function appendStepOpenerMessage(params: {
     return listTutorSessionMessages(params.sessionId);
   }
 
-  const beatId = params.beat.beatId;
   const now = getServerClock().now();
 
   await withTransaction(async (client) => {
-    await client.query(`SELECT id FROM tutor_sessions WHERE id = $1 FOR UPDATE`, [
+    await client.query(`SELECT id FROM tutor_sessions WHERE id = $1 FOR NO KEY UPDATE`, [
       params.sessionId,
     ]);
-    const latestRes = await client.query<{
-      seq: number;
-      role: 'user' | 'assistant';
-      message_text: string;
-    }>(
-      `SELECT seq, role, message_text
-         FROM messages
-        WHERE session_id = $1
-        ORDER BY seq DESC
-        LIMIT 1`,
-      [params.sessionId]
-    );
-
-    const latest = latestRes.rows[0];
-    if (
-      latest &&
-      latest.role === 'assistant' &&
-      extractMessageText(latest.message_text) === openerText
-    ) {
-      return;
-    }
-
-    const nextSeq = Number(latest?.seq ?? 0) + 1;
-    const msg = buildStepOpenerUiMessage(beatId, nextSeq, openerText);
-    await client.query(
-      `INSERT INTO messages (session_id, turn_id, seq, role, message_text, created_at)
-       VALUES ($1, NULL, $2, 'assistant', $3, $4)`,
-      [params.sessionId, nextSeq, JSON.stringify(msg), now]
-    );
+    await appendStepOpenerMessageInTx(client, {
+      sessionId: params.sessionId,
+      beat: params.beat,
+      now,
+    });
   });
 
   return listTutorSessionMessages(params.sessionId);

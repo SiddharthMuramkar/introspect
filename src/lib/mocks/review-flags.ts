@@ -397,58 +397,106 @@ export async function recordMockResultAndReviewFlagsInTx(
       openFlagsRes.rows.map((r) => [r.task_statement_id, r.source_stable_form_id])
     );
 
+    const toRaise: Array<{
+      ts: (typeof orderedTsList)[number];
+      accuracyPct: number;
+      existingSourceStableFormId: string | undefined;
+    }> = [];
+    const toClear: Array<{
+      ts: (typeof orderedTsList)[number];
+      accuracyPct: number;
+    }> = [];
+
     for (const ts of orderedTsList) {
       const accuracyPct = roundAccuracyPct(ts.correct, ts.total);
       const existingSourceStableFormId = openFlagsByTs.get(ts.taskStatementId);
 
       if (ts.correct * 100 < 80 * ts.total) {
-        // < 80% on a first Mock Exam attempt raises or refreshes an open review suggestion
-        // (even if the parent Topic / Exam Domain is already Mastered!).
-        await client.query(
-          `INSERT INTO review_flags (
-             learner_id,
-             task_statement_id,
-             topic_id,
-             domain_id,
-             status,
-             last_correct,
-             last_total,
-             last_accuracy_pct,
-             source_attempt_id,
-             source_stable_form_id,
-             raised_at,
-             cleared_at,
-             cleared_by_attempt_id,
-             updated_at
-           )
-           VALUES ($1, $2, $3, $4, 'open', $5, $6, $7, $8, $9, $10, NULL, NULL, $10)
-           ON CONFLICT (learner_id, task_statement_id) DO UPDATE
-             SET topic_id = EXCLUDED.topic_id,
-                 domain_id = EXCLUDED.domain_id,
-                 status = 'open',
-                 last_correct = EXCLUDED.last_correct,
-                 last_total = EXCLUDED.last_total,
-                 last_accuracy_pct = EXCLUDED.last_accuracy_pct,
-                 source_attempt_id = EXCLUDED.source_attempt_id,
-                 source_stable_form_id = EXCLUDED.source_stable_form_id,
-                 raised_at = EXCLUDED.raised_at,
-                 cleared_at = NULL,
-                 cleared_by_attempt_id = NULL,
-                 updated_at = EXCLUDED.updated_at`,
-          [
-            ctx.learnerId,
-            ts.taskStatementId,
-            ts.topicId,
-            ts.domainId,
-            ts.correct,
-            ts.total,
-            accuracyPct,
-            ctx.attemptId,
-            stableFormId,
-            ctx.finalizedAt,
-          ]
-        );
+        toRaise.push({ ts, accuracyPct, existingSourceStableFormId });
+      } else if (
+        existingSourceStableFormId !== undefined &&
+        existingSourceStableFormId !== stableFormId
+      ) {
+        toClear.push({ ts, accuracyPct });
+      }
+    }
 
+    if (toRaise.length > 0) {
+      await client.query(
+        `INSERT INTO review_flags (
+           learner_id,
+           task_statement_id,
+           topic_id,
+           domain_id,
+           status,
+           last_correct,
+           last_total,
+           last_accuracy_pct,
+           source_attempt_id,
+           source_stable_form_id,
+           raised_at,
+           cleared_at,
+           cleared_by_attempt_id,
+           updated_at
+         )
+         SELECT
+           $1,
+           v.task_statement_id,
+           v.topic_id,
+           v.domain_id,
+           'open',
+           v.last_correct,
+           v.last_total,
+           v.last_accuracy_pct,
+           $2,
+           $3,
+           $4,
+           NULL,
+           NULL,
+           $4
+         FROM unnest(
+           $5::text[],
+           $6::text[],
+           $7::text[],
+           $8::int[],
+           $9::int[],
+           $10::numeric[]
+         ) AS v(
+           task_statement_id,
+           topic_id,
+           domain_id,
+           last_correct,
+           last_total,
+           last_accuracy_pct
+         )
+         ON CONFLICT (learner_id, task_statement_id) DO UPDATE
+           SET topic_id = EXCLUDED.topic_id,
+               domain_id = EXCLUDED.domain_id,
+               status = 'open',
+               last_correct = EXCLUDED.last_correct,
+               last_total = EXCLUDED.last_total,
+               last_accuracy_pct = EXCLUDED.last_accuracy_pct,
+               source_attempt_id = EXCLUDED.source_attempt_id,
+               source_stable_form_id = EXCLUDED.source_stable_form_id,
+               raised_at = EXCLUDED.raised_at,
+               cleared_at = NULL,
+               cleared_by_attempt_id = NULL,
+               updated_at = EXCLUDED.updated_at`,
+        [
+          ctx.learnerId,
+          ctx.attemptId,
+          stableFormId,
+          ctx.finalizedAt,
+          toRaise.map((r) => r.ts.taskStatementId),
+          toRaise.map((r) => r.ts.topicId),
+          toRaise.map((r) => r.ts.domainId),
+          toRaise.map((r) => r.ts.correct),
+          toRaise.map((r) => r.ts.total),
+          toRaise.map((r) => r.accuracyPct),
+        ]
+      );
+
+      for (const { ts, accuracyPct, existingSourceStableFormId } of toRaise) {
         raisedEvents.push({
           taskStatementId: ts.taskStatementId,
           title: ts.title,
@@ -460,37 +508,50 @@ export async function recordMockResultAndReviewFlagsInTx(
           accuracyPct,
           action: existingSourceStableFormId !== undefined ? 'refreshed' : 'raised',
         });
-      } else if (
-        existingSourceStableFormId !== undefined &&
-        existingSourceStableFormId !== stableFormId
-      ) {
-        // >= 80% on a first attempt of a DIFFERENT Mock Exam form clears the open flag!
-        const clearedRes = await client.query<{ task_statement_id: string }>(
-          `UPDATE review_flags
-              SET status = 'cleared',
-                  last_correct = $4,
-                  last_total = $5,
-                  last_accuracy_pct = $6,
-                  cleared_at = $7,
-                  cleared_by_attempt_id = $8,
-                  updated_at = $7
-            WHERE learner_id = $1
-              AND task_statement_id = $2
-              AND status = 'open'
-              AND source_stable_form_id <> $3
-           RETURNING task_statement_id`,
-          [
-            ctx.learnerId,
-            ts.taskStatementId,
-            stableFormId,
-            ts.correct,
-            ts.total,
-            accuracyPct,
-            ctx.finalizedAt,
-            ctx.attemptId,
-          ]
-        );
-        if (clearedRes.rows.length > 0) {
+      }
+    }
+
+    if (toClear.length > 0) {
+      const clearedRes = await client.query<{ task_statement_id: string }>(
+        `UPDATE review_flags rf
+            SET status = 'cleared',
+                last_correct = v.last_correct,
+                last_total = v.last_total,
+                last_accuracy_pct = v.last_accuracy_pct,
+                cleared_at = $3,
+                cleared_by_attempt_id = $4,
+                updated_at = $3
+           FROM unnest(
+             $5::text[],
+             $6::int[],
+             $7::int[],
+             $8::numeric[]
+           ) AS v(
+             task_statement_id,
+             last_correct,
+             last_total,
+             last_accuracy_pct
+           )
+          WHERE rf.learner_id = $1
+            AND rf.task_statement_id = v.task_statement_id
+            AND rf.status = 'open'
+            AND rf.source_stable_form_id <> $2
+         RETURNING rf.task_statement_id`,
+        [
+          ctx.learnerId,
+          stableFormId,
+          ctx.finalizedAt,
+          ctx.attemptId,
+          toClear.map((c) => c.ts.taskStatementId),
+          toClear.map((c) => c.ts.correct),
+          toClear.map((c) => c.ts.total),
+          toClear.map((c) => c.accuracyPct),
+        ]
+      );
+
+      const clearedSet = new Set(clearedRes.rows.map((r) => r.task_statement_id));
+      for (const { ts, accuracyPct } of toClear) {
+        if (clearedSet.has(ts.taskStatementId)) {
           clearedEvents.push({
             taskStatementId: ts.taskStatementId,
             title: ts.title,
@@ -594,7 +655,12 @@ export async function evaluateTopicTestReviewFlagClearanceInTx(
     [ctx.attemptId, ctx.learnerId]
   );
 
-  const clearedIds: string[] = [];
+  const qualifying: Array<{
+    taskStatementId: string;
+    correct: number;
+    total: number;
+    accuracyPct: number;
+  }> = [];
 
   for (const row of tsRes.rows) {
     const correct = Number(row.correct_count);
@@ -603,37 +669,58 @@ export async function evaluateTopicTestReviewFlagClearanceInTx(
 
     // Exact integer check: >= 80% clears any open review suggestion for this Task Statement
     if (correct * 100 >= 80 * total) {
-      const accuracyPct = roundAccuracyPct(correct, total);
-      const upd = await client.query<{ task_statement_id: string }>(
-        `UPDATE review_flags
-            SET status = 'cleared',
-                last_correct = $3,
-                last_total = $4,
-                last_accuracy_pct = $5,
-                cleared_at = $6,
-                cleared_by_attempt_id = $7,
-                updated_at = $6
-          WHERE learner_id = $1
-            AND task_statement_id = $2
-            AND status = 'open'
-         RETURNING task_statement_id`,
-        [
-          ctx.learnerId,
-          row.primary_task_statement_id,
-          correct,
-          total,
-          accuracyPct,
-          ctx.finalizedAt,
-          ctx.attemptId,
-        ]
-      );
-      if (upd.rows.length > 0) {
-        clearedIds.push(row.primary_task_statement_id);
-      }
+      qualifying.push({
+        taskStatementId: row.primary_task_statement_id,
+        correct,
+        total,
+        accuracyPct: roundAccuracyPct(correct, total),
+      });
     }
   }
 
-  return clearedIds;
+  if (qualifying.length === 0) {
+    return [];
+  }
+
+  const upd = await client.query<{ task_statement_id: string }>(
+    `UPDATE review_flags rf
+        SET status = 'cleared',
+            last_correct = v.last_correct,
+            last_total = v.last_total,
+            last_accuracy_pct = v.last_accuracy_pct,
+            cleared_at = $2,
+            cleared_by_attempt_id = $3,
+            updated_at = $2
+       FROM unnest(
+         $4::text[],
+         $5::int[],
+         $6::int[],
+         $7::numeric[]
+       ) AS v(
+         task_statement_id,
+         last_correct,
+         last_total,
+         last_accuracy_pct
+       )
+      WHERE rf.learner_id = $1
+        AND rf.task_statement_id = v.task_statement_id
+        AND rf.status = 'open'
+     RETURNING rf.task_statement_id`,
+    [
+      ctx.learnerId,
+      ctx.finalizedAt,
+      ctx.attemptId,
+      qualifying.map((q) => q.taskStatementId),
+      qualifying.map((q) => q.correct),
+      qualifying.map((q) => q.total),
+      qualifying.map((q) => q.accuracyPct),
+    ]
+  );
+
+  const clearedSet = new Set(upd.rows.map((r) => r.task_statement_id));
+  return qualifying
+    .filter((q) => clearedSet.has(q.taskStatementId))
+    .map((q) => q.taskStatementId);
 }
 
 /**

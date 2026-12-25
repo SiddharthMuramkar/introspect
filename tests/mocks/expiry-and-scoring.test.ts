@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { assertNoSecretFields } from '@/lib/content/projections';
-import { closeDbPools, dbQuery } from '@/lib/db/pool';
+import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import { resetDefaultLazyAttemptExpiryHandler } from '@/lib/db/learner-lock';
@@ -953,5 +953,145 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
     expect(
       homePolish.primaryAction.secondaryActions.some((a) => a.kind === 'practice_retake')
     ).toBe(true);
+  });
+
+  it('re-evaluates authoritative server time AFTER acquiring learners FOR UPDATE so queued save/abandon/submit across expires_at finalize as expired (mastery-grading-F1)', async () => {
+    const clock = createFixedClock('2026-12-25T10:00:00.000Z');
+    setServerClock(clock);
+    const pool = await getDbPool();
+
+    // Learner 1: saveAttemptResponse enters 100ms before expiry, lock releases 5s after expiry
+    const learner1 = await upsertLearnerByWorkOsUserId('wos_f1_save_race', 'f1-save@example.com');
+    const token1 = mintTestSessionToken({
+      workosUserId: learner1.workosUserId,
+      email: learner1.email,
+      ttlMs: 12 * 60 * 60 * 1000,
+    });
+    const att1 = await startAttempt(token1, 'mock-exam-1');
+    const opt1 = att1.items[0].options[0].optionId;
+
+    clock.set('2026-12-25T11:59:59.900Z');
+    const locker1 = await pool.connect();
+    let saveRes: Response;
+    try {
+      await locker1.query('BEGIN');
+      await locker1.query(`SELECT id FROM learners WHERE id = $1 FOR UPDATE`, [learner1.id]);
+
+      const savePromise = responsePut(
+        new Request(`${APP_ORIGIN}/api/attempts/${att1.attemptId}/responses/0`, {
+          method: 'PUT',
+          headers: {
+            Cookie: cookieHeader(token1),
+            Origin: APP_ORIGIN,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ selectedOptionId: opt1, flagged: true, sequenceRev: 1 }),
+        }),
+        { params: Promise.resolve({ attemptId: att1.attemptId, itemPosition: '0' }) }
+      );
+
+      // Allow savePromise to reach learners FOR UPDATE wait, then advance clock past expires_at
+      await new Promise((r) => setTimeout(r, 80));
+      clock.set('2026-12-25T12:00:05.000Z');
+      await locker1.query('COMMIT');
+      saveRes = await savePromise;
+    } finally {
+      locker1.release();
+    }
+
+    expect(saveRes.status).toBe(409);
+    const saveJson = (await saveRes.json()) as { error: string };
+    expect(saveJson.error).toBe('attempt_expired');
+
+    const att1Row = await dbQuery<{ status: string }>(
+      `SELECT status FROM attempts WHERE id = $1`,
+      [att1.attemptId]
+    );
+    expect(att1Row.rows[0].status).toBe('expired');
+
+    // Learner 2: abandonAttempt enters 100ms before expiry, lock releases 5s after expiry
+    clock.set('2026-12-25T10:00:00.000Z');
+    const learner2 = await upsertLearnerByWorkOsUserId('wos_f1_abandon_race', 'f1-abandon@example.com');
+    const token2 = mintTestSessionToken({
+      workosUserId: learner2.workosUserId,
+      email: learner2.email,
+      ttlMs: 12 * 60 * 60 * 1000,
+    });
+    const att2 = await startAttempt(token2, 'mock-exam-1');
+
+    clock.set('2026-12-25T11:59:59.900Z');
+    const locker2 = await pool.connect();
+    let abandonRes: Response;
+    try {
+      await locker2.query('BEGIN');
+      await locker2.query(`SELECT id FROM learners WHERE id = $1 FOR UPDATE`, [learner2.id]);
+
+      const abandonPromise = attemptAbandonPost(
+        new Request(`${APP_ORIGIN}/api/attempts/${att2.attemptId}/abandon`, {
+          method: 'POST',
+          headers: {
+            Cookie: cookieHeader(token2),
+            Origin: APP_ORIGIN,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ confirmed: true }),
+        }),
+        { params: Promise.resolve({ attemptId: att2.attemptId }) }
+      );
+
+      await new Promise((r) => setTimeout(r, 80));
+      clock.set('2026-12-25T12:00:05.000Z');
+      await locker2.query('COMMIT');
+      abandonRes = await abandonPromise;
+    } finally {
+      locker2.release();
+    }
+
+    expect(abandonRes.status).toBe(409);
+    const att2Row = await dbQuery<{ status: string }>(
+      `SELECT status FROM attempts WHERE id = $1`,
+      [att2.attemptId]
+    );
+    expect(att2Row.rows[0].status).toBe('expired');
+
+    // Learner 3: submitAttempt enters 100ms before expiry, lock releases 5s after expiry -> expired
+    clock.set('2026-12-25T10:00:00.000Z');
+    const learner3 = await upsertLearnerByWorkOsUserId('wos_f1_submit_race', 'f1-submit@example.com');
+    const token3 = mintTestSessionToken({
+      workosUserId: learner3.workosUserId,
+      email: learner3.email,
+      ttlMs: 12 * 60 * 60 * 1000,
+    });
+    const att3 = await startAttempt(token3, 'mock-exam-1');
+
+    clock.set('2026-12-25T11:59:59.900Z');
+    const locker3 = await pool.connect();
+    let submitRes: Response;
+    try {
+      await locker3.query('BEGIN');
+      await locker3.query(`SELECT id FROM learners WHERE id = $1 FOR UPDATE`, [learner3.id]);
+
+      const submitPromise = attemptSubmitPost(
+        new Request(`${APP_ORIGIN}/api/attempts/${att3.attemptId}/submit`, {
+          method: 'POST',
+          headers: {
+            Cookie: cookieHeader(token3),
+            Origin: APP_ORIGIN,
+          },
+        }),
+        { params: Promise.resolve({ attemptId: att3.attemptId }) }
+      );
+
+      await new Promise((r) => setTimeout(r, 80));
+      clock.set('2026-12-25T12:00:05.000Z');
+      await locker3.query('COMMIT');
+      submitRes = await submitPromise;
+    } finally {
+      locker3.release();
+    }
+
+    expect(submitRes.status).toBe(200);
+    const submitJson = (await submitRes.json()) as { status: string };
+    expect(submitJson.status).toBe('expired');
   });
 });

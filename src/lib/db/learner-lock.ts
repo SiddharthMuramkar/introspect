@@ -6,8 +6,8 @@ import type {
   AssessmentFormKind,
   AssessmentLockErrorPayload,
 } from '@/lib/assessments/types';
-import { getServerClock } from '@/lib/testing/adapters';
-import { getDbPool, withTransaction } from './pool';
+import { getServerClock, hasCustomServerClock } from '@/lib/testing/adapters';
+import { TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL, getDbPool, withTransaction } from './pool';
 
 interface RawActiveAttemptRow {
   id: string;
@@ -29,11 +29,35 @@ function isPoolWithConnect(db: DbQueryable): db is Pool {
 }
 
 /**
- * Acquires the per-learner row lock (`SELECT id FROM learners WHERE id = $1 FOR UPDATE`)
+ * Resolves the authoritative server timestamp for a transaction or read query.
+ * - Uses PostgreSQL `clock_timestamp()` in production so all serverless containers
+ *   share one monotonic DB clock without NTP skew.
+ * - Honors registered test clocks (`hasCustomServerClock()`) for deterministic Vitest suites.
+ *
+ * CRITICAL: Inside locked transactions, ALWAYS invoke this as a SEPARATE statement
+ * AFTER `SELECT ... FOR UPDATE` resolves (never fold `clock_timestamp()` into the
+ * `SELECT ... FOR UPDATE` target list, which Postgres evaluates before acquiring the lock).
+ */
+export async function resolveAuthoritativeTxNow(db: DbQueryable): Promise<Date> {
+  if (hasCustomServerClock()) {
+    return getServerClock().now();
+  }
+  const res = await db.query<{ now: Date | string }>(`SELECT clock_timestamp() AS now`);
+  const raw = res.rows[0]?.now;
+  return raw instanceof Date ? raw : new Date(raw ?? Date.now());
+}
+
+/**
+ * Acquires the per-learner row lock (`SELECT id FROM learners WHERE id = $1 FOR NO KEY UPDATE`)
  * inside an active transaction. Must NEVER be held across network/LLM/Pinecone calls (ADR-0005).
+ *
+ * Uses `FOR NO KEY UPDATE` (instead of `FOR UPDATE`) so concurrent learner serialization locks
+ * still strictly serialize one another AND `transferGuestProgressToLearner` (`FOR UPDATE`),
+ * while NEVER blocking implicit `FOR KEY SHARE` FK checks from child-table writes such as
+ * `lesson_progress` or `surfaces` (eliminating cross-table FK deadlocks).
  */
 export async function lockLearnerRow(client: PoolClient, learnerId: string): Promise<void> {
-  await client.query(`SELECT id FROM learners WHERE id = $1 FOR UPDATE`, [learnerId]);
+  await client.query(`SELECT id FROM learners WHERE id = $1 FOR NO KEY UPDATE`, [learnerId]);
 }
 
 /**
@@ -62,7 +86,7 @@ async function withLearnerLockOnDb<T>(
   if (isPoolWithConnect(db)) {
     const client = await db.connect();
     try {
-      await client.query('BEGIN');
+      await client.query(TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL);
       await lockLearnerRow(client, learnerId);
       const result = await fn(client);
       await client.query('COMMIT');
@@ -209,27 +233,38 @@ export async function ensureOverdueAttemptsFinalized(
   db?: DbQueryable
 ): Promise<number> {
   if (!lazyExpiryHandler) return 0;
-  const now = getServerClock().now();
   const reader = db ?? (await getDbPool());
 
-  const checkRes = await reader.query<{ id: string }>(
-    `SELECT id
-       FROM attempts
-      WHERE learner_id = $1
-        AND status = 'in_progress'
-        AND expires_at IS NOT NULL
-        AND expires_at <= $2
-      LIMIT 1`,
-    [learnerId, now]
-  );
+  const checkRes = hasCustomServerClock()
+    ? await reader.query<{ id: string }>(
+        `SELECT id
+           FROM attempts
+          WHERE learner_id = $1
+            AND status = 'in_progress'
+            AND expires_at IS NOT NULL
+            AND expires_at <= $2
+          LIMIT 1`,
+        [learnerId, getServerClock().now()]
+      )
+    : await reader.query<{ id: string }>(
+        `SELECT id
+           FROM attempts
+          WHERE learner_id = $1
+            AND status = 'in_progress'
+            AND expires_at IS NOT NULL
+            AND expires_at <= clock_timestamp()
+          LIMIT 1`,
+        [learnerId]
+      );
 
   if (checkRes.rows.length === 0) {
     return 0;
   }
 
-  return withLearnerLockOnDb(db, learnerId, (client) =>
-    runLazyAttemptExpiryHookInTx(client, learnerId, now)
-  );
+  return withLearnerLockOnDb(db, learnerId, async (client) => {
+    const txNow = await resolveAuthoritativeTxNow(client);
+    return runLazyAttemptExpiryHookInTx(client, learnerId, txNow);
+  });
 }
 
 /**
@@ -240,9 +275,9 @@ export async function getActiveAssessmentAttempt(
   learnerId: string,
   db?: DbQueryable
 ): Promise<ActiveAssessmentAttemptSummary | null> {
-  const now = getServerClock().now();
   const reader = db ?? (await getDbPool());
-  const candidate = await getActiveAssessmentAttemptInTx(reader, learnerId, now);
+  const readNow = await resolveAuthoritativeTxNow(reader);
+  const candidate = await getActiveAssessmentAttemptInTx(reader, learnerId, readNow);
 
   if (!candidate) {
     return null;
@@ -251,11 +286,12 @@ export async function getActiveAssessmentAttempt(
   if (
     lazyExpiryHandler &&
     candidate.expiresAt !== null &&
-    new Date(candidate.expiresAt).getTime() <= now.getTime()
+    new Date(candidate.expiresAt).getTime() <= readNow.getTime()
   ) {
     return withLearnerLockOnDb(db, learnerId, async (client) => {
-      await runLazyAttemptExpiryHookInTx(client, learnerId, now);
-      return getActiveAssessmentAttemptInTx(client, learnerId, now);
+      const txNow = await resolveAuthoritativeTxNow(client);
+      await runLazyAttemptExpiryHookInTx(client, learnerId, txNow);
+      return getActiveAssessmentAttemptInTx(client, learnerId, txNow);
     });
   }
 

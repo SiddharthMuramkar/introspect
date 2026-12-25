@@ -208,6 +208,46 @@ export interface DebriefPreloadedItemDTO {
   sourceRefs: ResultsItemDTO['sourceRefs'];
 }
 
+export function toDebriefPreloadedItem(
+  item: ResultsItemDTO,
+  scenarioInfo?: {
+    scenarioId: string | null;
+    scenarioNumber: number | null;
+    scenarioTitle: string | null;
+    scenarioArchetype: string | null;
+  }
+): DebriefPreloadedItemDTO {
+  return {
+    itemPosition: item.itemPosition,
+    questionNumber: item.itemPosition + 1,
+    itemId: item.itemId,
+    itemRevisionId: item.itemRevisionId,
+    slotId: item.slotId,
+    domainId: item.domainId,
+    topicId: item.topicId,
+    primaryTaskStatementId: item.primaryTaskStatementId,
+    ...(scenarioInfo
+      ? {
+          scenarioId: scenarioInfo.scenarioId,
+          scenarioNumber: scenarioInfo.scenarioNumber,
+          scenarioTitle: scenarioInfo.scenarioTitle,
+          scenarioArchetype: scenarioInfo.scenarioArchetype,
+        }
+      : {}),
+    selectedOptionId: item.selectedOptionId,
+    selectedDisplayLetter: item.selectedDisplayLetter,
+    correctOptionId: item.correctOptionId,
+    correctDisplayLetter: item.correctDisplayLetter,
+    isCorrect: item.isCorrect,
+    isUnanswered: item.isUnanswered,
+    flagged: item.flagged,
+    stemMarkdown: item.stemMarkdown,
+    options: item.options,
+    explanationSummary: item.explanationSummary,
+    sourceRefs: item.sourceRefs,
+  };
+}
+
 export interface DebriefSessionMetaDTO {
   id: string;
   sessionId: string;
@@ -239,6 +279,7 @@ export interface DebriefSessionApiResponse {
   focusedItem: DebriefPreloadedItemDTO | null;
   focusedScenario?: DebriefFocusedScenarioDTO | null;
   activeAssessmentLock: ActiveAssessmentAttemptSummary | null;
+  preloadPending?: boolean;
 }
 
 export interface DebriefPreloadSelection {
@@ -269,6 +310,7 @@ export interface LoadedDebriefSessionContext {
   runningTurn: TurnSummaryDTO | null;
   latestIncompleteTurn: TurnSummaryDTO | null;
   preloadPineconeMs?: number;
+  preloadPending?: boolean;
 }
 
 export interface DebriefExtraToolHooks {

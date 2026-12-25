@@ -989,4 +989,117 @@ describe('Ticket #33 — Mastery Engine Bands, Non-Topic-Test Isolation, slot_id
       })
     ).toBe(originalR1Snapshot);
   });
+
+  it('ignores rolled_back and unactivated staged releases in supersession lineage (release-migration-open-lessons-F5)', async () => {
+    const clock = createFixedClock('2026-12-25T15:00:00.000Z');
+    setServerClock(clock);
+    const pool = await getDbPool();
+
+    const learner = await upsertLearnerByWorkOsUserId('wos_t33_f5_rollback', 't33-f5@example.com');
+    const token = mintTestSessionToken({
+      workosUserId: learner.workosUserId,
+      email: learner.email,
+      ttlMs: 6 * 60 * 60 * 1000,
+    });
+
+    // Activate base release & record activation history (as CLI activation does in prod)
+    await dbQuery(
+      `UPDATE active_release
+          SET content_release_id = 'rel-t33-base-v1',
+              pinecone_namespace = 'ns-t33-base-v1'
+        WHERE singleton_id = 1`
+    );
+    await dbQuery(
+      `INSERT INTO release_activation_history (content_release_id, pinecone_namespace, action, actor)
+       VALUES ('rel-t33-base-v1', 'ns-t33-base-v1', 'activate', 'test')`
+    );
+
+    // Master Topic 1.1 on rel-t33-base-v1 (6/6)
+    await runTopicTestWithExactCorrectCount({
+      token,
+      formId: 'tt-1-1-end',
+      correctCount: 6,
+      releaseId: 'rel-t33-base-v1',
+    });
+
+    const targetSlot = 'slot_tt_1_1_end_01';
+
+    // Publish a BAD release marking item_tt_1_1_end_01_v2_f5 as invalid_key, then roll it back!
+    await createAndActivateDerivedRelease({
+      baseReleaseId: 'rel-t33-base-v1',
+      newReleaseId: 'rel-t33-f5-bad-rolled-back',
+      newNamespace: 'ns-t33-f5-bad-rolled-back',
+      targetSlotId: targetSlot,
+      mutation: {
+        kind: 'replace',
+        newItemId: 'item_tt_1_1_end_01_v2_f5',
+        supersedesItemId: 'item_tt_1_1_end_01_v1',
+        reason: 'invalid_key',
+        confirmedBy: null,
+        confirmedAt: null,
+        newStem: 'Bad mis-tagged stem.',
+        newRationale: 'Bad mis-tagged rationale.',
+      },
+    });
+    await dbQuery(
+      `UPDATE content_releases SET status = 'rolled_back' WHERE id = 'rel-t33-f5-bad-rolled-back'`
+    );
+
+    // Publish and activate the FIXED release marking the same item as confirmed equivalent_refresh
+    await createAndActivateDerivedRelease({
+      baseReleaseId: 'rel-t33-base-v1',
+      newReleaseId: 'rel-t33-f5-fixed',
+      newNamespace: 'ns-t33-f5-fixed',
+      targetSlotId: targetSlot,
+      mutation: {
+        kind: 'replace',
+        newItemId: 'item_tt_1_1_end_01_v2_f5',
+        supersedesItemId: 'item_tt_1_1_end_01_v1',
+        reason: 'equivalent_refresh',
+        confirmedBy: 'reviewer@introspect.dev',
+        confirmedAt: '2026-12-25T15:05:00.000Z',
+        newStem: 'Confirmed equivalent refresh stem.',
+        newRationale: 'Confirmed equivalent refresh rationale.',
+      },
+    });
+    await dbQuery(
+      `INSERT INTO release_activation_history (content_release_id, pinecone_namespace, action, actor)
+       VALUES ('rel-t33-f5-fixed', 'ns-t33-f5-fixed', 'activate', 'test')`
+    );
+
+    // Also stage an UNACTIVATED release rel-t33-f5-staged marking the same item as objective_changed
+    // (NOT activated in active_release and NOT present in release_activation_history!)
+    await createAndActivateDerivedRelease({
+      baseReleaseId: 'rel-t33-base-v1',
+      newReleaseId: 'rel-t33-f5-staged',
+      newNamespace: 'ns-t33-f5-staged',
+      targetSlotId: targetSlot,
+      mutation: {
+        kind: 'replace',
+        newItemId: 'item_tt_1_1_end_01_v2_f5',
+        supersedesItemId: 'item_tt_1_1_end_01_v1',
+        reason: 'objective_changed',
+        confirmedBy: null,
+        confirmedAt: null,
+        newStem: 'Unactivated staged stem.',
+        newRationale: 'Unactivated staged rationale.',
+      },
+    });
+    // Restore active_release to rel-t33-f5-fixed (so rel-t33-f5-staged was never activated)
+    await dbQuery(
+      `UPDATE active_release
+          SET content_release_id = 'rel-t33-f5-fixed',
+              pinecone_namespace = 'ns-t33-f5-fixed'
+        WHERE singleton_id = 1`
+    );
+
+    const snap = await computeLearnerMastery(pool, learner.id);
+    // Carry-forward MUST survive (6/6 Mastered) — neither rolled_back nor unactivated staged release may poison it!
+    expect(snap.topicsById['topic-1-1']).toMatchObject({
+      band: 'mastered',
+      accuracyPct: 100,
+      coveredSlots: 6,
+      requiredSlots: 6,
+    });
+  });
 });

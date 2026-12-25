@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import type { PoolClient } from 'pg';
 import { abortActiveTurnInProcess } from '@/lib/ai/tutor-turn-engine';
 import {
   assertNoSecretFields,
@@ -13,6 +12,7 @@ import {
   expireStaleTutorTurnsInTx,
   getActiveAssessmentAttempt,
   getActiveAssessmentAttemptInTx,
+  resolveAuthoritativeTxNow,
   runLazyAttemptExpiryHookInTx,
   withLearnerSerializationLock,
 } from '@/lib/db/learner-lock';
@@ -21,7 +21,6 @@ import {
   evaluateTopicTestReviewFlagClearanceInTx,
   recordMockResultAndReviewFlagsInTx,
 } from '@/lib/mocks/review-flags';
-import { getServerClock } from '@/lib/testing/adapters';
 import { ensureAttemptOutcomeInTx, gradeAttemptInTx } from './grading';
 import { cryptoShuffle, shuffleOptionsToDisplayLetters } from './shuffle';
 import type {
@@ -88,28 +87,6 @@ async function queryActiveTutorTurn(
 }
 
 /**
- * Clean extension seam for Ticket #33 (deterministic $0 grading & Mastery outcomes).
- * Runs inside the exact same transaction as transitioning `in_progress` -> `submitted`.
- */
-export type AttemptSubmittedHook = (
-  client: PoolClient,
-  context: {
-    attemptId: string;
-    learnerId: string;
-    formId: string;
-    formKind: AssessmentFormKind;
-    pinnedContentReleaseId: string;
-    submittedAt: Date;
-  }
-) => Promise<void>;
-
-let attemptSubmittedHook: AttemptSubmittedHook | null = null;
-
-export function registerAttemptSubmittedHook(hook: AttemptSubmittedHook | null): void {
-  attemptSubmittedHook = hook;
-}
-
-/**
  * Loads the pre-start briefing for a Topic Test or Mock Exam.
  * Strictly read-only: NEVER creates an `attempts` row, NEVER includes abandoned attempts
  * in history, and strictly omits all answer keys, rationales, and grading refs.
@@ -122,8 +99,8 @@ export async function getAssessmentBriefing(
   if (!cleanFormId) return null;
 
   const pool = await getDbPool();
-  const now = getServerClock().now();
   await ensureOverdueAttemptsFinalized(learnerId, pool);
+  const now = await resolveAuthoritativeTxNow(pool);
 
   const form = await getPublicAssessmentForm(pool, cleanFormId);
   if (!form) return null;
@@ -147,6 +124,8 @@ export async function getAssessmentBriefing(
         )
       : Promise.resolve({ rows: [] as Array<{ title: string; learner_title: string | null }> }),
     // Explicitly ONLY submitted/expired attempts appear in history — abandoned attempts NEVER appear!
+    // Match both current form_id and stable_form_id so rotating a Topic Test's form_id across
+    // releases preserves prior attempt history.
     pool.query<{
       id: string;
       status: 'submitted' | 'expired';
@@ -169,13 +148,16 @@ export async function getAssessmentBriefing(
          ao.accuracy_pct::text AS accuracy_pct,
          ao.elapsed_seconds
        FROM attempts a
+       LEFT JOIN assessment_forms af
+         ON af.content_release_id = a.pinned_content_release_id
+        AND af.form_id = a.form_id
        LEFT JOIN attempt_outcomes ao ON ao.attempt_id = a.id
       WHERE a.learner_id = $1
-        AND a.form_id = $2
+        AND (a.form_id = $2 OR af.stable_form_id = $3)
         AND a.status IN ('submitted', 'expired')
       ORDER BY COALESCE(a.submitted_at, a.started_at) DESC, a.id DESC
       LIMIT 25`,
-      [learnerId, form.formId]
+      [learnerId, form.formId, form.stableFormId]
     ),
     getActiveAssessmentAttempt(learnerId, pool),
     queryActiveTutorTurn(pool, learnerId, now),
@@ -234,12 +216,12 @@ export async function getAssessmentBriefing(
 export async function getAssessmentGateStatus(
   learnerId: string
 ): Promise<AssessmentGateStatusDTO> {
-  const now = getServerClock().now();
   const pool = await getDbPool();
+  const now = await resolveAuthoritativeTxNow(pool);
 
   const [activeTutorTurn, activeAttempt] = await Promise.all([
     queryActiveTutorTurn(pool, learnerId, now),
-    getActiveAssessmentAttempt(learnerId),
+    getActiveAssessmentAttempt(learnerId, pool),
   ]);
 
   const dto: AssessmentGateStatusDTO = {
@@ -296,13 +278,15 @@ export async function startAssessmentAttempt(params: {
 }): Promise<StartAssessmentResult> {
   const cleanFormId = params.formId.trim();
   const action = params.action ?? 'start';
-  const now = getServerClock().now();
 
   let stoppedTurnIds: string[] = [];
 
   const txOutcome = await withLearnerSerializationLock<StartAssessmentResult>(
     params.learnerId,
     async (client) => {
+      // Resolve authoritative server timestamp AFTER acquiring learners FOR UPDATE (ADR-0005)
+      const now = await resolveAuthoritativeTxNow(client);
+
       // 1. Expire stale Tutor turns & run lazy mock expiry hook
       await expireStaleTutorTurnsInTx(client, params.learnerId, now);
       await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
@@ -446,30 +430,73 @@ export async function startAssessmentAttempt(params: {
               return a.itemId.localeCompare(b.itemId);
             });
 
+      const itemPositions: number[] = [];
+      const itemIdsCol: string[] = [];
+      const itemRevisionIdsCol: string[] = [];
+      const slotIdsCol: Array<string | null> = [];
+      const scenarioIdsCol: Array<string | null> = [];
+
+      const optPositions: number[] = [];
+      const optDisplayLetters: string[] = [];
+      const optOptionIds: string[] = [];
+      const optDisplayOrders: number[] = [];
+
       for (let pos = 0; pos < orderedItems.length; pos += 1) {
         const item = orderedItems[pos];
         const itemRevisionId =
           shaByItemId.get(item.itemId) ??
           `${activePair.contentReleaseId}:${item.itemId}:v${item.contentVersion}`;
 
+        itemPositions.push(pos);
+        itemIdsCol.push(item.itemId);
+        itemRevisionIdsCol.push(itemRevisionId);
+        slotIdsCol.push(item.slotId);
+        scenarioIdsCol.push(item.scenarioId);
+
+        const shuffledOptions = shuffleOptionsToDisplayLetters(item.options);
+        for (const opt of shuffledOptions) {
+          optPositions.push(pos);
+          optDisplayLetters.push(opt.displayLetter);
+          optOptionIds.push(opt.optionId);
+          optDisplayOrders.push(opt.displayOrder);
+        }
+      }
+
+      if (itemPositions.length > 0) {
         await client.query(
           `INSERT INTO attempt_items (
              attempt_id, item_position, item_id, item_revision_id, slot_id, scenario_id
            )
-           VALUES ($1, $2, $3, $4, $5, $6)`,
-          [attemptId, pos, item.itemId, itemRevisionId, item.slotId, item.scenarioId]
+           SELECT $1, pos, item_id, item_revision_id, slot_id, scenario_id
+             FROM unnest($2::int[], $3::text[], $4::text[], $5::text[], $6::text[])
+               AS v(pos, item_id, item_revision_id, slot_id, scenario_id)`,
+          [
+            attemptId,
+            itemPositions,
+            itemIdsCol,
+            itemRevisionIdsCol,
+            slotIdsCol,
+            scenarioIdsCol,
+          ]
         );
+      }
 
-        const shuffledOptions = shuffleOptionsToDisplayLetters(item.options);
-        for (const opt of shuffledOptions) {
-          await client.query(
-            `INSERT INTO attempt_options (
-               attempt_id, item_position, display_letter, option_id, display_order
-             )
-             VALUES ($1, $2, $3, $4, $5)`,
-            [attemptId, pos, opt.displayLetter, opt.optionId, opt.displayOrder]
-          );
-        }
+      if (optPositions.length > 0) {
+        await client.query(
+          `INSERT INTO attempt_options (
+             attempt_id, item_position, display_letter, option_id, display_order
+           )
+           SELECT $1, pos, display_letter, option_id, display_order
+             FROM unnest($2::int[], $3::text[], $4::text[], $5::int[])
+               AS v(pos, display_letter, option_id, display_order)`,
+          [
+            attemptId,
+            optPositions,
+            optDisplayLetters,
+            optOptionIds,
+            optDisplayOrders,
+          ]
+        );
       }
 
       return {
@@ -508,7 +535,7 @@ export async function getAttemptForLearner(
 
   const pool = await getDbPool();
   await ensureOverdueAttemptsFinalized(learnerId, pool);
-  const now = getServerClock().now();
+  const now = await resolveAuthoritativeTxNow(pool);
   const attemptRes = await pool.query<{
     id: string;
     learner_id: string;
@@ -769,22 +796,41 @@ export type SaveAttemptResponseOutcome =
   | SaveResponseResultDTO
   | { ok: false; status: 400 | 404 | 409; error: string; message: string };
 
+const MAX_ASSESSMENT_ITEM_POSITION = 10_000;
+
 /**
  * Atomically saves a learner's pick and/or flag for a single item position with
  * strictly monotonic per-item `sequence_rev`. Stale out-of-order writes with
  * `sequenceRev <= existing.sequence_rev` NEVER roll back newer picks.
+ * When `selectedOptionId` is omitted (`undefined`), performs a flag-only update
+ * that preserves any existing `responses.selected_option_id`.
  */
 export async function saveAttemptResponse(params: {
   learnerId: string;
   attemptId: string;
   itemPosition: number;
-  selectedOptionId: string | null;
+  selectedOptionId?: string | null;
   flagged: boolean;
   sequenceRev: number;
 }): Promise<SaveAttemptResponseOutcome> {
-  const now = getServerClock().now();
+  if (
+    !Number.isInteger(params.itemPosition) ||
+    params.itemPosition < 0 ||
+    params.itemPosition > MAX_ASSESSMENT_ITEM_POSITION
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'invalid_item_position',
+      message: 'Invalid question position.',
+    };
+  }
+
+  const hasSelectedOptionUpdate = params.selectedOptionId !== undefined;
+  const incomingSelectedOptionId = params.selectedOptionId ?? null;
 
   return withLearnerSerializationLock(params.learnerId, async (client) => {
+    const now = await resolveAuthoritativeTxNow(client);
     await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
 
     const attemptRes = await client.query<{
@@ -849,7 +895,7 @@ export async function saveAttemptResponse(params: {
       };
     }
 
-    if (params.selectedOptionId !== null) {
+    if (hasSelectedOptionUpdate && incomingSelectedOptionId !== null) {
       const optRes = await client.query<{ option_id: string }>(
         `SELECT option_id
            FROM attempt_options
@@ -857,7 +903,7 @@ export async function saveAttemptResponse(params: {
             AND item_position = $2
             AND option_id = $3
           LIMIT 1`,
-        [params.attemptId, params.itemPosition, params.selectedOptionId]
+        [params.attemptId, params.itemPosition, incomingSelectedOptionId]
       );
       if (optRes.rows.length === 0) {
         return {
@@ -907,7 +953,10 @@ export async function saveAttemptResponse(params: {
        )
        VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (attempt_id, item_position) DO UPDATE
-          SET selected_option_id = EXCLUDED.selected_option_id,
+          SET selected_option_id = CASE
+                WHEN $7::boolean THEN EXCLUDED.selected_option_id
+                ELSE responses.selected_option_id
+              END,
               flagged = EXCLUDED.flagged,
               sequence_rev = EXCLUDED.sequence_rev,
               updated_at = EXCLUDED.updated_at
@@ -916,10 +965,11 @@ export async function saveAttemptResponse(params: {
       [
         params.attemptId,
         params.itemPosition,
-        params.selectedOptionId,
+        incomingSelectedOptionId,
         params.flagged,
         params.sequenceRev,
         now,
+        hasSelectedOptionUpdate,
       ]
     );
 
@@ -969,11 +1019,10 @@ export async function abandonAttempt(params: {
     };
   }
 
-  const now = getServerClock().now();
-
   const outcome = await withLearnerSerializationLock<AbandonAttemptOutcome>(
     params.learnerId,
     async (client) => {
+      const now = await resolveAuthoritativeTxNow(client);
       await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
 
       const res = await client.query<{
@@ -982,8 +1031,9 @@ export async function abandonAttempt(params: {
         form_kind: AssessmentFormKind;
         topic_id: string | null;
         status: AttemptStatus;
+        expires_at: Date | string | null;
       }>(
-        `SELECT id, form_id, form_kind, topic_id, status
+        `SELECT id, form_id, form_kind, topic_id, status, expires_at
            FROM attempts
           WHERE id = $1
             AND learner_id = $2
@@ -1009,6 +1059,19 @@ export async function abandonAttempt(params: {
           attemptId: attempt.id,
           status: 'abandoned',
           returnUrl,
+        };
+      }
+
+      if (
+        attempt.status === 'expired' ||
+        (attempt.expires_at !== null &&
+          new Date(attempt.expires_at).getTime() <= now.getTime())
+      ) {
+        return {
+          ok: false,
+          status: 409,
+          error: 'attempt_expired',
+          message: 'Time has expired and this attempt has been finalized.',
         };
       }
 
@@ -1062,11 +1125,10 @@ export async function submitAttempt(params: {
   learnerId: string;
   attemptId: string;
 }): Promise<SubmitAttemptOutcome> {
-  const now = getServerClock().now();
-
   const outcome = await withLearnerSerializationLock<SubmitAttemptOutcome>(
     params.learnerId,
     async (client) => {
+      const now = await resolveAuthoritativeTxNow(client);
       await runLazyAttemptExpiryHookInTx(client, params.learnerId, now);
 
       const res = await client.query<{
@@ -1177,17 +1239,6 @@ export async function submitAttempt(params: {
           attemptId: attempt.id,
           learnerId: params.learnerId,
           finalizedAt,
-        });
-      }
-
-      if (attemptSubmittedHook) {
-        await attemptSubmittedHook(client, {
-          attemptId: attempt.id,
-          learnerId: params.learnerId,
-          formId: attempt.form_id,
-          formKind: attempt.form_kind,
-          pinnedContentReleaseId: attempt.pinned_content_release_id,
-          submittedAt: finalizedAt,
         });
       }
 

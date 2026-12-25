@@ -78,6 +78,22 @@ function selectAuthoritativeNode(
 }
 
 /**
+ * Indexes `ItemLineageRecord` rows by `itemId` once so callers resolving many active slots
+ * avoid rebuilding the map on every slot (`O(slots + lineage)` instead of `O(slots * lineage)`).
+ */
+export function buildItemLineageIndex(
+  records: readonly ItemLineageRecord[]
+): Map<string, ItemLineageRecord[]> {
+  const recordsByItemId = new Map<string, ItemLineageRecord[]>();
+  for (const rec of records) {
+    const list = recordsByItemId.get(rec.itemId) ?? [];
+    list.push(rec);
+    recordsByItemId.set(rec.itemId, list);
+  }
+  return recordsByItemId;
+}
+
+/**
  * Resolves the exact set of historical `item_id`s whose prior unassisted Topic Test
  * outcomes are eligible to carry forward onto an active `slot_id` (ADR-0003, ADR-0004):
  *
@@ -96,15 +112,12 @@ export function resolveEligibleItemIdsForSlot(params: {
   activeItemId: string;
   activeReleaseId: string;
   allLineageRecords: readonly ItemLineageRecord[];
+  recordsByItemId?: ReadonlyMap<string, ItemLineageRecord[]>;
 }): ResolvedSlotCarryForward {
   const { slotId, activeItemId, activeReleaseId, allLineageRecords } = params;
 
-  const recordsByItemId = new Map<string, ItemLineageRecord[]>();
-  for (const rec of allLineageRecords) {
-    const list = recordsByItemId.get(rec.itemId) ?? [];
-    list.push(rec);
-    recordsByItemId.set(rec.itemId, list);
-  }
+  const recordsByItemId =
+    params.recordsByItemId ?? buildItemLineageIndex(allLineageRecords);
 
   const eligibleItemIds: string[] = [activeItemId];
   const visited = new Set<string>([activeItemId]);

@@ -9,6 +9,7 @@ import {
 import {
   ensureOverdueAttemptsFinalized,
   getActiveAssessmentAttempt,
+  resolveAuthoritativeTxNow,
 } from '@/lib/db/learner-lock';
 import {
   computeLearnerMastery,
@@ -27,7 +28,6 @@ import type {
   MockFirstAttemptSummaryDTO,
   OpenReviewFlagDTO,
 } from '@/lib/mocks/types';
-import { getServerClock } from '@/lib/testing/adapters';
 import {
   CANONICAL_EXAM_DOMAINS,
   CANONICAL_MOCK_EXAMS,
@@ -892,11 +892,14 @@ export function resolveCourseHomePrimaryAction(
       }))
     )
   );
+  const isTopicTestCompleted = (test: { formId: string; stableFormId: string }) =>
+    completedTopicTestFormIds.has(test.formId) ||
+    completedTopicTestFormIds.has(test.stableFormId);
   const nextPriorityTopicTest =
     allTopicTests.find(
-      (entry) => !completedTopicTestFormIds.has(entry.test.formId) && !entry.topicMastered
+      (entry) => !isTopicTestCompleted(entry.test) && !entry.topicMastered
     ) ??
-    allTopicTests.find((entry) => !completedTopicTestFormIds.has(entry.test.formId)) ??
+    allTopicTests.find((entry) => !isTopicTestCompleted(entry.test)) ??
     allTopicTests.find((entry) => !entry.topicMastered) ??
     null;
 
@@ -1207,10 +1210,16 @@ export async function getCourseHomeForLearner(
 ): Promise<CourseHomeDTO> {
   // Always finalize overdue Mock Exams BEFORE reading attempts, mock_results, and review_flags!
   await ensureOverdueAttemptsFinalized(learnerId, db);
-  const now = getServerClock().now();
+
+  // Pin ONE active content_release_id before fanning out so reads are release-consistent
+  // and avoid redundant `active_release` queries.
+  const [activePair, now] = await Promise.all([
+    getActiveReleasePair(db),
+    resolveAuthoritativeTxNow(db),
+  ]);
+  const releaseId = activePair?.contentReleaseId;
 
   const [
-    activePair,
     outline,
     progressRes,
     liveActiveAttempt,
@@ -1219,8 +1228,7 @@ export async function getCourseHomeForLearner(
     openReviewFlags,
     mockResultsSummary,
   ] = await Promise.all([
-    getActiveReleasePair(db),
-    getCourseOutline(db),
+    getCourseOutline(db, releaseId),
     db.query<RawLearnerLessonProgressRow>(
       `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at
          FROM lesson_progress
@@ -1233,22 +1241,35 @@ export async function getCourseHomeForLearner(
       : getActiveAssessmentAttempt(learnerId, db),
     options?.completedTopicTestFormIds !== undefined
       ? Promise.resolve(null)
-      : db.query<{ form_id: string }>(
-          `SELECT DISTINCT form_id
-             FROM attempts
-            WHERE learner_id = $1
-              AND form_kind = 'topic_test'
-              AND status IN ('submitted', 'expired')`,
+      : db.query<{ form_id: string; stable_form_id: string | null }>(
+          `SELECT DISTINCT a.form_id, af.stable_form_id
+             FROM attempts a
+             LEFT JOIN assessment_forms af
+               ON af.content_release_id = a.pinned_content_release_id
+              AND af.form_id = a.form_id
+            WHERE a.learner_id = $1
+              AND a.form_kind = 'topic_test'
+              AND a.status IN ('submitted', 'expired')`,
           [learnerId]
         ),
-    computeLearnerMastery(db, learnerId),
-    getOpenReviewFlagsForLearner(db, learnerId),
+    computeLearnerMastery(db, learnerId, releaseId ? { contentReleaseId: releaseId } : undefined),
+    getOpenReviewFlagsForLearner(db, learnerId, releaseId),
     getLearnerMockResultsByForm(db, learnerId),
   ]);
 
-  const completedTopicTestFormIds =
-    options?.completedTopicTestFormIds ??
-    new Set((submittedFormsRes?.rows ?? []).map((r) => r.form_id));
+  let completedTopicTestFormIds: ReadonlySet<string>;
+  if (options?.completedTopicTestFormIds) {
+    completedTopicTestFormIds = options.completedTopicTestFormIds;
+  } else {
+    const idSet = new Set<string>();
+    for (const r of submittedFormsRes?.rows ?? []) {
+      idSet.add(r.form_id);
+      if (r.stable_form_id) {
+        idSet.add(r.stable_form_id);
+      }
+    }
+    completedTopicTestFormIds = idSet;
+  }
 
   const progressByLessonId = new Map<string, RawLearnerLessonProgressRow>();
   for (const row of progressRes.rows) {
@@ -1280,13 +1301,13 @@ export async function getCourseHomeForLearner(
   }
 
   const inProgressLessonsByRecency: InProgressLessonRecencyEntry[] = progressRes.rows
-    .filter((row) => row.status === 'in_progress')
+    .filter((row) => row.status === 'in_progress' && lessonMetaById.has(row.lesson_id))
     .map((row) => {
-      const meta = lessonMetaById.get(row.lesson_id);
+      const meta = lessonMetaById.get(row.lesson_id)!;
       return {
         lessonId: row.lesson_id,
-        topicId: meta?.topicId ?? null,
-        title: meta?.title ?? row.lesson_id,
+        topicId: meta.topicId,
+        title: meta.title,
         updatedAt: toIsoString(row.updated_at) ?? new Date(0).toISOString(),
       };
     });
