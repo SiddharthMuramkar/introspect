@@ -202,8 +202,35 @@ function EdgeLabel({ edge }: { edge: FlowEdge }) {
   );
 }
 
+export function buildArchitectureAskTutorPrompt(
+  params:
+    | {
+        kind: 'node';
+        title: string;
+        hideHeader: boolean;
+        label: string;
+        role?: string;
+      }
+    | {
+        kind: 'message';
+        title: string;
+        hideHeader: boolean;
+        fromLabel: string;
+        toLabel: string;
+        label?: string;
+      }
+): string {
+  if (params.kind === 'node') {
+    const suffix = `the role of ${params.label}${params.role ? ` (${params.role})` : ''} and how it fits into this flow.`;
+    return params.hideHeader ? `Explain ${suffix}` : `In "${params.title}", explain ${suffix}`;
+  }
+  const suffix = `the step from ${params.fromLabel} to ${params.toLabel}${params.label ? ` ("${params.label}")` : ''} and why it happens here.`;
+  return params.hideHeader ? `Explain ${suffix}` : `In "${params.title}", explain ${suffix}`;
+}
+
 export function ArchitectureDiagramView({ context }: { context: ComponentContext }) {
   const callbacks = useWidgetCallbacks();
+  const hideHeader = Boolean(callbacks.hideHeader);
   const props = context.componentModel.properties;
   const surfaceId = context.dataContext.surface?.id ?? 'stage_architecture_diagram';
   const statePath = resolveStatePath(props.statePath, '/architectureDiagram');
@@ -350,7 +377,13 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
   const askTutorAboutSelected = () => {
     if (callbacks.isTutorStreaming) return;
     if (selectedNode) {
-      const prompt = `In "${title}", explain the role of ${selectedNode.label}${selectedNode.role ? ` (${selectedNode.role})` : ''} and how it fits into this flow.`;
+      const prompt = buildArchitectureAskTutorPrompt({
+        kind: 'node',
+        title,
+        hideHeader,
+        label: selectedNode.label,
+        role: selectedNode.role,
+      });
       dispatchAskTutor(prompt, {
         surfaceId,
         title,
@@ -365,7 +398,14 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
       const fromLabel = nodeById.get(selectedMessage.from)?.label ?? selectedMessage.from;
       const toLabel = nodeById.get(selectedMessage.to)?.label ?? selectedMessage.to;
       const elementLabel = `${fromLabel} -> ${toLabel}${selectedMessage.label ? `: ${selectedMessage.label}` : ''}`;
-      const prompt = `In "${title}", explain the step from ${fromLabel} to ${toLabel}${selectedMessage.label ? ` ("${selectedMessage.label}")` : ''} and why it happens here.`;
+      const prompt = buildArchitectureAskTutorPrompt({
+        kind: 'message',
+        title,
+        hideHeader,
+        fromLabel,
+        toLabel,
+        label: selectedMessage.label,
+      });
       dispatchAskTutor(prompt, {
         surfaceId,
         title,
@@ -376,20 +416,30 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
     }
   };
 
+  const regionLabel =
+    layout === 'sequence'
+      ? 'Sequence diagram'
+      : layout === 'dag_tb' || layout === 'dag_lr'
+        ? 'Flow diagram'
+        : 'Diagram';
+
   return (
     <div
       className="@container min-w-0 space-y-5"
       data-testid="architecture-diagram-widget"
       data-layout={layout}
+      {...(hideHeader ? { role: 'region', 'aria-label': regionLabel } : {})}
     >
-      <div className="min-w-0 space-y-1.5">
-        <h3 className="text-lead leading-snug font-medium break-words text-ink">{title}</h3>
-        {subtitle && (
-          <p className="max-w-[68ch] text-ui break-words text-ink-muted">
-            <InlineText text={subtitle} />
-          </p>
-        )}
-      </div>
+      {!hideHeader && (
+        <div className="min-w-0 space-y-1.5">
+          <h3 className="text-lead leading-snug font-medium break-words text-ink">{title}</h3>
+          {subtitle && (
+            <p className="max-w-[68ch] text-ui break-words text-ink-muted">
+              <InlineText text={subtitle} />
+            </p>
+          )}
+        </div>
+      )}
 
       <TutorNote state={diagState} />
 

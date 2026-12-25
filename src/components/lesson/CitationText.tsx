@@ -132,9 +132,10 @@ function renderInlineUntrusted(
   const neutralized = text.replace(/\[([^\]]+)\]\(\s*[^)\s][^)]*\)/g, '$1');
 
   const nodes: React.ReactNode[] = [];
-  // Match inline code (`...`), bounded bold (**...**), bounded italic (*...*), or citation handle ([12])
+  // Match inline code (`...`), bounded bold (**...**) or italic (*...*) that may wrap inline code spans
+  // (including `*` inside backticks) while preserving un-backticked globs/math/wildcards, or citation handle ([12])
   const tokenRegex =
-    /(`[^`]+`|(?<![/*A-Za-z0-9])\*\*[^\s*/](?:[^*\n]*?[^\s*/])?\*\*(?![/*A-Za-z0-9])|(?<![/*A-Za-z0-9])\*[^\s*/](?:[^*\n]*?[^\s*/])?\*(?![/*A-Za-z0-9])|\[(\d{1,3})\])/g;
+    /(`[^`]+`|(?<![/*A-Za-z0-9])\*\*(?:`[^`]+`|[^\s*/`)\]}])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`]))?\*\*(?![/*A-Za-z0-9])|(?<![/*A-Za-z0-9.])\*(?:`[^`]+`|[^\s*/`)\]}.,;:"'!?])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`(\[{]))?\*(?![/*A-Za-z0-9])|\[(\d{1,3})\])/g;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
   let partIdx = 0;

@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import { SOURCE_CARD_ID } from '@/components/lesson/SourceCard';
 import type {
@@ -46,6 +46,8 @@ export interface WidgetCallbacksValue {
   dirtyDraftOverlay?: Record<string, Record<string, unknown>>;
   /** When true, the surrounding workspace renders named document sources under the widget. */
   hideInlineSources?: boolean;
+  /** When true, widgets hide their built-in title/subtitle header (e.g. authored step widgets whose step already renders a heading). */
+  hideHeader?: boolean;
 }
 
 const noopCallbacks: WidgetCallbacksValue = {
@@ -116,28 +118,51 @@ export function makeSubmissionId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-const INLINE_EMPHASIS_RE =
-  /(?<![/*A-Za-z0-9])\*\*([^\s*/](?:[^*\n]*?[^\s*/])?)\*\*(?![/*A-Za-z0-9])|(?<![/*A-Za-z0-9])\*([^\s*/](?:[^*\n]*?[^\s*/])?)\*(?![/*A-Za-z0-9])/g;
-
-function renderInlineEmphasis(segment: string, keyPrefix: string): ReactNode[] {
+function renderInlineNodes(segment: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
+  // Match atomic inline code spans first, then bounded bold/italic that may wrap inline code spans (including `*` inside backticks)
+  // while preserving un-backticked globs/math/wildcards like **/*, db/migrations/**/*.sql, services/*/routes/*.ts, 2 * 3 * 4, Bash(*), ".*".
+  const tokenRegex =
+    /(`[^`]+`|(?<![/*A-Za-z0-9])\*\*(?:`[^`]+`|[^\s*/`)\]}])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`]))?\*\*(?![/*A-Za-z0-9])|(?<![/*A-Za-z0-9.])\*(?:`[^`]+`|[^\s*/`)\]}.,;:"'!?])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`(\[{]))?\*(?![/*A-Za-z0-9]))/g;
   let lastIdx = 0;
   let partIdx = 0;
-  INLINE_EMPHASIS_RE.lastIndex = 0;
   let match: RegExpExecArray | null;
 
-  while ((match = INLINE_EMPHASIS_RE.exec(segment)) !== null) {
+  while ((match = tokenRegex.exec(segment)) !== null) {
     if (match.index > lastIdx) {
       nodes.push(segment.slice(lastIdx, match.index));
     }
-    if (match[1] !== undefined) {
-      nodes.push(<strong key={`${keyPrefix}-b-${partIdx}`}>{match[1]}</strong>);
-    } else if (match[2] !== undefined) {
-      nodes.push(<em key={`${keyPrefix}-i-${partIdx}`}>{match[2]}</em>);
+    const token = match[0];
+    if (token.startsWith('`') && token.endsWith('`') && token.length >= 2) {
+      nodes.push(
+        <code
+          key={`${keyPrefix}-c-${partIdx}`}
+          className="rounded bg-raised px-1 py-0.5 font-mono text-[0.9em]"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    } else if (token.startsWith('**') && token.endsWith('**') && token.length >= 5) {
+      nodes.push(
+        <strong key={`${keyPrefix}-b-${partIdx}`}>
+          {renderInlineNodes(token.slice(2, -2), `${keyPrefix}-bi-${partIdx}`)}
+        </strong>
+      );
+    } else if (
+      token.startsWith('*') &&
+      token.endsWith('*') &&
+      !token.startsWith('**') &&
+      token.length >= 3
+    ) {
+      nodes.push(
+        <em key={`${keyPrefix}-i-${partIdx}`}>
+          {renderInlineNodes(token.slice(1, -1), `${keyPrefix}-em-${partIdx}`)}
+        </em>
+      );
     } else {
-      nodes.push(match[0]);
+      nodes.push(token);
     }
-    lastIdx = match.index + match[0].length;
+    lastIdx = match.index + token.length;
     partIdx += 1;
   }
 
@@ -147,22 +172,9 @@ function renderInlineEmphasis(segment: string, keyPrefix: string): ReactNode[] {
   return nodes;
 }
 
-/** Tutor text often marks code with backticks and emphasis with bold or italic. Parses code spans first to protect glob literals. */
+/** Tutor text often marks code with backticks and emphasis with bold or italic. Parses code spans atomically so emphasis can wrap code containing `*` while protecting literal globs and wildcards. */
 export function InlineText({ text }: { text: string }) {
-  const parts = text.split(/`([^`]+)`/);
-  return (
-    <>
-      {parts.map((part, i) =>
-        i % 2 === 1 ? (
-          <code key={`c-${i}`} className="rounded bg-raised px-1 py-0.5 font-mono text-[0.9em]">
-            {part}
-          </code>
-        ) : (
-          <Fragment key={`t-${i}`}>{renderInlineEmphasis(part, `t-${i}`)}</Fragment>
-        )
-      )}
-    </>
-  );
+  return <>{renderInlineNodes(text, 'it')}</>;
 }
 
 /** Named links for the verified official documents a widget references. */

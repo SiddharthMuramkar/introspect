@@ -302,7 +302,7 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     // 6. Verify SimulationLab plain labels (no archetype/version/$0 badges), step, write notes, and scroll!
     await expect(simPanel.getByTestId('deterministic-zero-cost-badge')).toHaveCount(0);
     await expect(simPanel.getByTestId('simulation-archetype-badge')).toHaveCount(0);
-    await expect(simPanel.getByTestId('sim-step-button')).toHaveText('Next');
+    await expect(simPanel.getByTestId('sim-step-button')).toHaveText('Run event');
     await expect(simPanel.getByTestId('simulation-current-state')).toHaveAttribute(
       'data-state-id',
       'idle'
