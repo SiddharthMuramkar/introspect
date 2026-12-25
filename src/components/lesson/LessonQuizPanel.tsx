@@ -10,6 +10,7 @@ import type {
   StepWidgetLoadErrorDTO,
 } from '@/lib/contracts';
 import { DynamicA2uiSurface } from '@/components/a2ui/DynamicA2uiSurface';
+import { InlineText } from '@/components/a2ui/widgets/shared';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -367,13 +368,15 @@ export function LessonEndScreen({
                     <span className="mr-2 text-note text-ink-faint tabular-nums">
                       Q{meta.questionIndex + 1}
                     </span>
-                    {prompt || `Question ${meta.questionIndex + 1}`}
+                    <InlineText text={prompt || `Question ${meta.questionIndex + 1}`} />
                   </p>
                   <p className={`text-note font-medium ${isCorrect ? 'text-ok' : 'text-warn'}`}>
                     {isCorrect ? 'Correct' : 'Missed'}
                   </p>
                   {!isCorrect && grading?.rationale && (
-                    <p className="text-note break-words text-ink-muted">{grading.rationale}</p>
+                    <p className="text-note break-words text-ink-muted">
+                      <InlineText text={grading.rationale} />
+                    </p>
                   )}
                   {!isCorrect && (
                     <div className="pt-1">

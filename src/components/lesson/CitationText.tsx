@@ -132,8 +132,9 @@ function renderInlineUntrusted(
   const neutralized = text.replace(/\[([^\]]+)\]\(\s*[^)\s][^)]*\)/g, '$1');
 
   const nodes: React.ReactNode[] = [];
-  // Match inline code (`...`), bold (**...**), or citation handle ([12])
-  const tokenRegex = /(`[^`]+`|\*\*[^*]+\*\*|\[(\d{1,3})\])/g;
+  // Match inline code (`...`), bounded bold (**...**), bounded italic (*...*), or citation handle ([12])
+  const tokenRegex =
+    /(`[^`]+`|(?<![/*A-Za-z0-9])\*\*[^\s*/](?:[^*\n]*?[^\s*/])?\*\*(?![/*A-Za-z0-9])|(?<![/*A-Za-z0-9])\*[^\s*/](?:[^*\n]*?[^\s*/])?\*(?![/*A-Za-z0-9])|\[(\d{1,3})\])/g;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
   let partIdx = 0;
@@ -147,7 +148,7 @@ function renderInlineUntrusted(
 
     if (token.startsWith('`') && token.endsWith('`') && token.length >= 2) {
       nodes.push(<code key={`${keyPrefix}-c-${partIdx}`}>{token.slice(1, -1)}</code>);
-    } else if (token.startsWith('**') && token.endsWith('**') && token.length >= 4) {
+    } else if (token.startsWith('**') && token.endsWith('**') && token.length >= 5) {
       nodes.push(
         <strong key={`${keyPrefix}-b-${partIdx}`}>
           {renderInlineUntrusted(
@@ -157,6 +158,22 @@ function renderInlineUntrusted(
             `${keyPrefix}-bi-${partIdx}`
           )}
         </strong>
+      );
+    } else if (
+      token.startsWith('*') &&
+      token.endsWith('*') &&
+      !token.startsWith('**') &&
+      token.length >= 3
+    ) {
+      nodes.push(
+        <em key={`${keyPrefix}-i-${partIdx}`}>
+          {renderInlineUntrusted(
+            token.slice(1, -1),
+            verifiedCitationsByIndex,
+            onOpenCitation,
+            `${keyPrefix}-em-${partIdx}`
+          )}
+        </em>
       );
     } else if (citNumStr) {
       const citIndex = Number(citNumStr);
