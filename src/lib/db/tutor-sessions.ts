@@ -29,6 +29,7 @@ import {
 import { dbQuery, withTransaction } from './pool';
 
 export const DEFAULT_TURN_LEASE_MS = 150_000;
+export const CURRENT_LESSON_PRELOAD_VERSION = 2 as const;
 
 export interface TutorSessionRow {
   id: string;
@@ -42,6 +43,7 @@ export interface TutorSessionRow {
   compactionSummary: CompactionSummary | null;
   compactionVersion: number;
   preloadedAt: string | null;
+  preloadVersion: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -69,6 +71,7 @@ interface RawTutorSessionRow {
   compaction_summary_json: string | null;
   compaction_version: number;
   preloaded_at: Date | string | null;
+  preload_version?: number;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -157,6 +160,7 @@ function mapTutorSessionRow(row: RawTutorSessionRow): TutorSessionRow {
     compactionSummary: safeParseJson<CompactionSummary | null>(row.compaction_summary_json, null),
     compactionVersion: Number(row.compaction_version),
     preloadedAt: toIso(row.preloaded_at),
+    preloadVersion: Number(row.preload_version ?? 1),
     createdAt: toIso(row.created_at) ?? new Date().toISOString(),
     updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
   };
@@ -262,7 +266,8 @@ export async function findLessonSessionByLearnerAndLesson(
   const res = await dbQuery<RawTutorSessionRow>(
     `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
             pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
-            compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+            compaction_summary_json, compaction_version, preloaded_at, preload_version,
+            created_at, updated_at
        FROM tutor_sessions
       WHERE learner_id = $1
         AND session_kind = 'lesson'
@@ -280,7 +285,8 @@ export async function getTutorSessionForLearner(
   const res = await dbQuery<RawTutorSessionRow>(
     `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
             pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
-            compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+            compaction_summary_json, compaction_version, preloaded_at, preload_version,
+            created_at, updated_at
        FROM tutor_sessions
       WHERE id = $1
         AND learner_id = $2
@@ -313,7 +319,8 @@ export async function createOrGetPinnedLessonSession(params: {
        DO NOTHING
        RETURNING id, learner_id, session_kind, lesson_id, attempt_id,
                  pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
-                 compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at`,
+                 compaction_summary_json, compaction_version, preloaded_at, preload_version,
+                 created_at, updated_at`,
       [
         newId,
         params.learnerId,
@@ -334,7 +341,8 @@ export async function createOrGetPinnedLessonSession(params: {
       const existingRes = await client.query<RawTutorSessionRow>(
         `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
                 pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
-                compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+                compaction_summary_json, compaction_version, preloaded_at, preload_version,
+                created_at, updated_at
            FROM tutor_sessions
           WHERE learner_id = $1
             AND session_kind = 'lesson'
@@ -376,8 +384,22 @@ export async function createOrGetPinnedLessonSession(params: {
   });
 }
 
-export async function markTutorSessionPreloaded(sessionId: string): Promise<void> {
+export async function markTutorSessionPreloaded(
+  sessionId: string,
+  preloadVersion?: number
+): Promise<void> {
   const now = getServerClock().now();
+  if (preloadVersion !== undefined) {
+    await dbQuery(
+      `UPDATE tutor_sessions
+          SET preloaded_at = COALESCE(preloaded_at, $2),
+              preload_version = GREATEST(preload_version, $3),
+              updated_at = $2
+        WHERE id = $1`,
+      [sessionId, now, preloadVersion]
+    );
+    return;
+  }
   await dbQuery(
     `UPDATE tutor_sessions
         SET preloaded_at = COALESCE(preloaded_at, $2),
@@ -506,6 +528,333 @@ export async function upsertTutorSessionCitations(
   });
 }
 
+function collectBracketCitationHandles(text: string, out: Set<number>): void {
+  const bracketRe = /\[(\d{1,3})\]/g;
+  let match: RegExpExecArray | null;
+  while ((match = bracketRe.exec(text)) !== null) {
+    const num = Number(match[1]);
+    if (Number.isInteger(num) && num > 0) out.add(num);
+  }
+  const indexFieldRe = /"citationIndex"\s*:\s*(\d{1,3})\b/g;
+  while ((match = indexFieldRe.exec(text)) !== null) {
+    const num = Number(match[1]);
+    if (Number.isInteger(num) && num > 0) out.add(num);
+  }
+}
+
+function collectSurfaceCitationIndices(node: unknown, out: Set<number>): void {
+  if (typeof node === 'string') {
+    collectBracketCitationHandles(node, out);
+    return;
+  }
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      collectSurfaceCitationIndices(item, out);
+    }
+    return;
+  }
+  for (const [key, val] of Object.entries(node as Record<string, unknown>)) {
+    if ((key === 'citations' || key === 'citationIndices') && Array.isArray(val)) {
+      for (const entry of val) {
+        if (typeof entry === 'number' && Number.isInteger(entry) && entry > 0) {
+          out.add(entry);
+        } else if (typeof entry === 'string') {
+          const parsed = Number(entry.trim());
+          if (Number.isInteger(parsed) && parsed > 0) out.add(parsed);
+          collectBracketCitationHandles(entry, out);
+        }
+      }
+      continue;
+    }
+    collectSurfaceCitationIndices(val, out);
+  }
+}
+
+function extractReferencedCitationIndices(
+  messageTexts: ReadonlyArray<string>,
+  surfaceJsonTexts: ReadonlyArray<string>
+): Set<number> {
+  const referenced = new Set<number>();
+  for (const text of messageTexts) {
+    collectBracketCitationHandles(text, referenced);
+  }
+  for (const rawJson of surfaceJsonTexts) {
+    if (!rawJson) continue;
+    try {
+      collectSurfaceCitationIndices(JSON.parse(rawJson), referenced);
+    } catch {
+      collectBracketCitationHandles(rawJson, referenced);
+    }
+  }
+  return referenced;
+}
+
+export interface RefreshTutorPreloadCitationsResult {
+  refreshed: boolean;
+  allCitations: CitationRecord[];
+  rejectedCount: number;
+}
+
+/**
+ * Atomically persists or refreshes a Lesson session's preloaded citations and advances
+ * `tutor_sessions.preload_version` in one transaction:
+ * - On an untouched session (zero messages, surfaces, or search_docs citations), replaces
+ *   stale preload rows cleanly at [1..N].
+ * - On a session with existing messages, surfaces, or search_docs citations:
+ *   - NEVER renumbers or mutates any citation referenced by old messages/surfaces or search_docs.
+ *   - Keeps overlapping chunks at their existing index and ensures `source_stage = 'preload'`.
+ *   - Preserves referenced non-overlapping old preload citations at their exact original index
+ *     (demoted to `source_stage = 'search_docs'` so old message [n] pills still open while
+ *      excluding them from the Tutor's active preload block).
+ *   - Prunes unreferenced stale preload rows and inserts new preload chunks at strictly
+ *     monotonic indices > maxExistingIndex with `source_stage = 'preload'`.
+ */
+export async function refreshTutorSessionPreloadCitations(params: {
+  sessionId: string;
+  chunks: ReadonlyArray<RetrievedChunk>;
+  defaultCorpusVersion: string;
+  targetPreloadVersion?: number;
+}): Promise<RefreshTutorPreloadCitationsResult> {
+  const now = getServerClock().now();
+  const targetVersion = params.targetPreloadVersion ?? CURRENT_LESSON_PRELOAD_VERSION;
+
+  return withTransaction(async (client) => {
+    const sessRes = await client.query<{
+      id: string;
+      preloaded_at: Date | string | null;
+      preload_version: number;
+    }>(
+      `SELECT id, preloaded_at, preload_version
+         FROM tutor_sessions
+        WHERE id = $1
+        FOR UPDATE`,
+      [params.sessionId]
+    );
+    if (sessRes.rows.length === 0) {
+      return { refreshed: false, allCitations: [], rejectedCount: 0 };
+    }
+    const sessRow = sessRes.rows[0];
+
+    const existingRes = await client.query<RawCitationRow>(
+      `SELECT citation_index, chunk_id, content_sha256, doc_slug, section_key,
+              doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage
+         FROM citations
+        WHERE session_id = $1
+        ORDER BY citation_index ASC`,
+      [params.sessionId]
+    );
+    const existingCitations = existingRes.rows.map(mapCitationRow);
+
+    if (sessRow.preloaded_at && Number(sessRow.preload_version ?? 1) >= targetVersion) {
+      return { refreshed: false, allCitations: existingCitations, rejectedCount: 0 };
+    }
+
+    let rejectedCount = 0;
+    const incoming: Array<{
+      chunk: RetrievedChunk;
+      contentSha256: string;
+      identityKey: string;
+      excerpt: string;
+      corpusVersion: string;
+    }> = [];
+    const seenIncomingKeys = new Set<string>();
+
+    for (const chunk of params.chunks) {
+      if (!isAllowedOfficialUrl(chunk.citationUrl)) {
+        rejectedCount += 1;
+        continue;
+      }
+      const contentSha256 = computeChunkSha256(chunk.chunkText);
+      const identityKey = `${chunk.id}\0${contentSha256}\0${chunk.citationUrl}`;
+      if (seenIncomingKeys.has(identityKey)) continue;
+      seenIncomingKeys.add(identityKey);
+      incoming.push({
+        chunk,
+        contentSha256,
+        identityKey,
+        excerpt: makeSafeExcerpt(chunk.chunkText),
+        corpusVersion: chunk.docVersion?.trim() || params.defaultCorpusVersion || 'unknown',
+      });
+    }
+
+    // If the corpus returned 0 valid chunks, preserve any existing citations untouched.
+    if (incoming.length === 0) {
+      await client.query(
+        `UPDATE tutor_sessions
+            SET preloaded_at = COALESCE(preloaded_at, $2),
+                preload_version = GREATEST(preload_version, $3),
+                updated_at = $2
+          WHERE id = $1`,
+        [params.sessionId, now, targetVersion]
+      );
+      return { refreshed: true, allCitations: existingCitations, rejectedCount };
+    }
+
+    const [msgRes, surfRes] = await Promise.all([
+      client.query<{ message_text: string }>(
+        `SELECT message_text FROM messages WHERE session_id = $1`,
+        [params.sessionId]
+      ),
+      client.query<{ public_snapshot_json: string; state_json: string }>(
+        `SELECT public_snapshot_json, state_json FROM surfaces WHERE session_id = $1`,
+        [params.sessionId]
+      ),
+    ]);
+
+    const messageTexts = msgRes.rows.map((r) => r.message_text);
+    const surfaceJsonTexts = surfRes.rows.flatMap((r) => [
+      r.public_snapshot_json,
+      r.state_json,
+    ]);
+    const hasSearchDocs = existingCitations.some((c) => c.sourceStage === 'search_docs');
+    const hasHistoricalState =
+      messageTexts.length > 0 || surfaceJsonTexts.length > 0 || hasSearchDocs;
+
+    const identityOfCitation = (c: CitationRecord) =>
+      `${c.chunkId}\0${c.contentSha256 ?? ''}\0${c.citationUrl}`;
+
+    if (!hasHistoricalState) {
+      const alreadyMatchesExactOrder =
+        existingCitations.length === incoming.length &&
+        existingCitations.every(
+          (row, idx) =>
+            row.sourceStage === 'preload' &&
+            row.index === idx + 1 &&
+            identityOfCitation(row) === incoming[idx].identityKey
+        );
+
+      if (!alreadyMatchesExactOrder) {
+        if (existingCitations.length > 0) {
+          await client.query(
+            `DELETE FROM citations WHERE session_id = $1 AND source_stage = 'preload'`,
+            [params.sessionId]
+          );
+        }
+        for (let i = 0; i < incoming.length; i++) {
+          const item = incoming[i];
+          await client.query(
+            `INSERT INTO citations (
+               session_id, citation_index, chunk_id, content_sha256, doc_slug, section_key,
+               doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage, created_at
+             )
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'preload', $12)`,
+            [
+              params.sessionId,
+              i + 1,
+              item.chunk.id,
+              item.contentSha256,
+              item.chunk.docSlug,
+              item.chunk.sectionKey,
+              item.chunk.docTitle,
+              item.chunk.headingPath,
+              item.chunk.citationUrl,
+              item.excerpt,
+              item.corpusVersion,
+              now,
+            ]
+          );
+        }
+      }
+    } else {
+      const referencedIndices = extractReferencedCitationIndices(messageTexts, surfaceJsonTexts);
+      const existingByIdentity = new Map<string, CitationRecord>();
+      for (const row of existingCitations) {
+        const key = identityOfCitation(row);
+        if (!existingByIdentity.has(key)) {
+          existingByIdentity.set(key, row);
+        }
+      }
+
+      const maxExistingIndex =
+        existingCitations.length > 0 ? existingCitations[existingCitations.length - 1].index : 0;
+
+      for (const row of existingCitations) {
+        const key = identityOfCitation(row);
+        const isPrimaryMatch =
+          seenIncomingKeys.has(key) && existingByIdentity.get(key)?.index === row.index;
+
+        if (isPrimaryMatch) {
+          if (row.sourceStage !== 'preload') {
+            await client.query(
+              `UPDATE citations
+                  SET source_stage = 'preload'
+                WHERE session_id = $1 AND citation_index = $2`,
+              [params.sessionId, row.index]
+            );
+          }
+        } else if (row.sourceStage === 'preload') {
+          if (referencedIndices.has(row.index)) {
+            await client.query(
+              `UPDATE citations
+                  SET source_stage = 'search_docs'
+                WHERE session_id = $1 AND citation_index = $2`,
+              [params.sessionId, row.index]
+            );
+          } else {
+            await client.query(
+              `DELETE FROM citations
+                WHERE session_id = $1 AND citation_index = $2`,
+              [params.sessionId, row.index]
+            );
+          }
+        }
+      }
+
+      let nextIndex = maxExistingIndex + 1;
+      for (const item of incoming) {
+        if (existingByIdentity.has(item.identityKey)) continue;
+        await client.query(
+          `INSERT INTO citations (
+             session_id, citation_index, chunk_id, content_sha256, doc_slug, section_key,
+             doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage, created_at
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'preload', $12)`,
+          [
+            params.sessionId,
+            nextIndex,
+            item.chunk.id,
+            item.contentSha256,
+            item.chunk.docSlug,
+            item.chunk.sectionKey,
+            item.chunk.docTitle,
+            item.chunk.headingPath,
+            item.chunk.citationUrl,
+            item.excerpt,
+            item.corpusVersion,
+            now,
+          ]
+        );
+        nextIndex += 1;
+      }
+    }
+
+    await client.query(
+      `UPDATE tutor_sessions
+          SET preloaded_at = COALESCE(preloaded_at, $2),
+              preload_version = GREATEST(preload_version, $3),
+              updated_at = $2
+        WHERE id = $1`,
+      [params.sessionId, now, targetVersion]
+    );
+
+    const updatedRes = await client.query<RawCitationRow>(
+      `SELECT citation_index, chunk_id, content_sha256, doc_slug, section_key,
+              doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage
+         FROM citations
+        WHERE session_id = $1
+        ORDER BY citation_index ASC`,
+      [params.sessionId]
+    );
+
+    return {
+      refreshed: true,
+      allCitations: updatedRes.rows.map(mapCitationRow),
+      rejectedCount,
+    };
+  });
+}
+
 export async function listTutorSessionMessages(sessionId: string): Promise<StoredMessageRow[]> {
   const res = await dbQuery<RawMessageRow>(
     `SELECT id, session_id, turn_id, seq, role, message_text, created_at
@@ -558,7 +907,8 @@ export async function applyLessonProgressMutation(params: {
     const sessRes = await client.query<RawTutorSessionRow>(
       `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
               pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
-              compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+              compaction_summary_json, compaction_version, preloaded_at, preload_version,
+              created_at, updated_at
          FROM tutor_sessions
         WHERE id = $1 AND learner_id = $2 AND session_kind = 'lesson'
         FOR UPDATE`,
