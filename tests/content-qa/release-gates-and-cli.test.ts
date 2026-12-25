@@ -971,27 +971,42 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         });
       }
     }
-    // Include the explicit Exercise 1 Exam Guide section_key listed by topic-1-3-lesson-3
-    denseCorpusChunks.push({
-      id: 'exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with#000',
-      score: null,
-      chunkText: 'Exercise 1: Build a multi-tool agent with hooks and escalation.',
-      headingPath: 'Exam Guide > Exercise 1',
-      sectionKey: 'exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with',
-      docSlug: 'exam-guide/ccar-f-v1.2',
-      sourcePortal: 'exam_guide',
-      examDomains: ['d1'],
-      taskStatements: ['1.4', '1.5'],
-      productArea: 'exam-guide',
-      scopeStatus: 'core',
-      symbols: [],
-      citationUrl: `${EXAM_GUIDE_V1_2_PDF_URL}#page=25`,
-      docTitle: 'Claude Certified Architect – Foundations Exam Guide (v1.2)',
-      docVersion: '2026-12-23',
-      chunkIndex: 0,
-      chunkCount: 1,
-      pdfPage: 25,
-    });
+    // Include all explicit section_keys referenced by public Lessons (e.g. Exam Guide Task Statements & Exercise 1)
+    const seenExplicitSections = new Set(denseCorpusChunks.map((c) => c.sectionKey));
+    for (const bundle of loadedPublic.lessons) {
+      for (const ref of bundle.lesson.core_source_refs) {
+        if (ref.ref_type !== 'section_key' || seenExplicitSections.has(ref.ref_value)) continue;
+        seenExplicitSections.add(ref.ref_value);
+        const [docSlug, anchor] = ref.ref_value.split('#');
+        const isExamGuide = docSlug === 'exam-guide/ccar-f-v1.2';
+        const pageMatch = anchor?.match(/^page-(\d+)/);
+        const pdfPage = pageMatch ? Number(pageMatch[1]) : 5;
+        denseCorpusChunks.push({
+          id: `${ref.ref_value}#000`,
+          score: null,
+          chunkText: `Official reference passage for ${ref.ref_value}.`,
+          headingPath: isExamGuide ? `Exam Guide > ${anchor}` : `${docSlug} > ${anchor}`,
+          sectionKey: ref.ref_value,
+          docSlug,
+          sourcePortal: isExamGuide ? 'exam_guide' : 'platform',
+          examDomains: ['d1'],
+          taskStatements: bundle.lesson.task_statement_ids,
+          productArea: isExamGuide ? 'exam-guide' : 'agent-sdk',
+          scopeStatus: 'core',
+          symbols: [],
+          citationUrl: isExamGuide
+            ? `${EXAM_GUIDE_V1_2_PDF_URL}#page=${pdfPage}`
+            : `https://docs.anthropic.com/en/docs/${docSlug}#${anchor}`,
+          docTitle: isExamGuide
+            ? 'Claude Certified Architect – Foundations Exam Guide (v1.2)'
+            : docSlug,
+          docVersion: '2026-12-23',
+          chunkIndex: 0,
+          chunkCount: 1,
+          ...(isExamGuide ? { pdfPage } : {}),
+        });
+      }
+    }
 
     const adapter = createInMemoryPineconeAdapter(denseCorpusChunks, {
       namespace: 'cca-f-dense-38-lessons',
