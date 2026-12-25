@@ -29,7 +29,7 @@ options:
   - option_id: opt_m5k9c3t7
     label: "Tell Claude to \"build a fast cache layer and handle all invalidation edge cases cleanly\" right away"
   - option_id: opt_w2n6r8p4
-    label: "Ask Claude to interview you with clarifying questions about invalidation, failure modes, and scope until it can write a spec, then build from that spec"
+    label: "Ask Claude to interview you on invalidation, failure modes, and scope to write a spec, then build from it"
   - option_id: opt_b7x3v5j9
     label: "Paste every unrelated file from the repository into the prompt so Claude guesses your preferred caching design"
   - option_id: opt_q4d8f2h6
@@ -39,7 +39,7 @@ server_only:
     - opt_w2n6r8p4
   per_option_rationales:
     opt_m5k9c3t7: "Vague prose still leaves cache invalidation rules and failure modes unspecified, forcing Claude to guess."
-    opt_w2n6r8p4: "The interview pattern lets Claude ask targeted questions that surface unanticipated design decisions (like invalidation and failure modes) before coding starts."
+    opt_w2n6r8p4: "The interview pattern lets Claude ask targeted questions that surface invalidation rules and failure modes before coding."
     opt_b7x3v5j9: "Unrelated files add noise without deciding requirements that do not yet exist in the repository."
     opt_q4d8f2h6: "More code and comments lock in unverified guesses instead of surfacing missing design choices upfront."
   explanation_summary: >

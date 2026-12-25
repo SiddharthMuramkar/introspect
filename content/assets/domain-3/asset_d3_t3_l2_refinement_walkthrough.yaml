@@ -41,7 +41,7 @@ stages:
         risk_level: high
         next_stage_id: stage_2_drift
       - choice_id: choice_examples_and_failing_tests
-        label: "Have Claude interview you first to clarify cache invalidation and malformed-row failure modes, supply 3 concrete CSV input -> JSON output examples (quoted commas, `($42.50)` credits, blank rows), and ask it to write failing unit tests first"
+        label: "Have Claude interview you on cache invalidation and failure modes, give 3 concrete edge-case CSV -> JSON examples, and have it write failing tests first"
         consequence_markdown: >
           Claude asks focused questions that surface re-import cache invalidation and malformed-row
           handling, encodes all three CSV edge cases into `tests/invoice-csv.test.ts`, and runs
@@ -69,7 +69,7 @@ stages:
     context_note: "Two failed test runs and lengthy regex diffs are already sitting in the session transcript."
     choices:
       - choice_id: choice_interrupt_rewind_reframe
-        label: "Press `Esc` to interrupt, use `/rewind` to roll back the regex attempts, and direct Claude to implement a small character-state scanner (or use an existing CSV library) against the failing tests"
+        label: "Press `Esc`, use `/rewind` to undo the regex, and switch to a character-state scanner or CSV library against the tests"
         consequence_markdown: >
           Rewinding drops the tangled regex diffs and noisy failure traces. Claude implements a
           clear 35-line character-state scanner and passes all quoted-comma, credit, escaped-quote,
@@ -78,7 +78,7 @@ stages:
         risk_level: low
         next_stage_id: stage_3_checkpoint
       - choice_id: choice_keep_patching_regex
-        label: "Ask Claude to add a fourth lookahead clause to the regex in the same thread and keep retrying until the tests pass"
+        label: "Keep the current thread going, ask Claude to add a fourth regex lookahead for escaped quotes, and retry until the tests pass"
         consequence_markdown: >
           Two more retries append failed stack traces and fragile lookahead hacks that still break
           on escaped double quotes, wasting turns and bloating context until you eventually stop,
@@ -106,12 +106,12 @@ stages:
         risk_level: high
         next_stage_id: null
       - choice_id: choice_commit_checkpoint_then_wire
-        label: "Checkpoint the green parser + tests in git, give Claude the two interacting schema-validator and CLI-importer updates together in one detailed message verified by an integration test, then fix the independent billing report sequentially in a separate clean turn"
+        label: "Checkpoint the green parser in git, send the interacting validator and importer updates in one detailed message with an integration test, then fix the report sequentially"
         consequence_markdown: >
           Your git checkpoint protects the verified parser, batching the two interacting contract
           updates lets Claude align types and integration tests in one coherent pass, and isolating
           the independent billing report keeps every diff small and easy to review.
-        tradeoff_note: "Combines git checkpoints with single-message resolution for interacting issues and sequential isolation for independent work."
+        tradeoff_note: "Protects green work in git, aligns interacting updates in one message, and isolates independent edits."
         risk_level: low
         next_stage_id: null
       - choice_id: choice_split_interacting_blindly

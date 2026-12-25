@@ -65,11 +65,11 @@ teaching_beats:
     learner:
       title: "Show concrete examples—or let Claude interview you"
       explain: |
-        Abstract instructions leave Claude guessing. Suppose you ask Claude to parse vendor invoice CSV files and "handle edge cases properly." It has no way to know that credits arrive in accounting parentheses like `($42.50)`, product names contain commas inside quotes, or migration scripts must handle `null` values explicitly. Instead, give **2 to 3 concrete input/output examples** pairing exact raw inputs with exact expected outputs for tricky cases.
+        Abstract prompts like "handle edge cases properly" leave Claude guessing—it cannot know vendor invoice CSV credits use parentheses like `($42.50)`, product names have quoted commas, or migration scripts need explicit `null` handling. Instead, give **2–3 concrete input/output examples** pairing exact inputs with expected outputs.
 
-        When you are working in an **unfamiliar domain** and haven't pinned down every requirement yet, use the **interview pattern**: ask Claude to interview you first—for example, `"Interview me until you could write the spec, then write it to SPEC.md."` Claude's questions surface design considerations you might not have anticipated—such as cache invalidation strategies, failure modes, and out-of-scope boundaries—before writing code, and you can then start a fresh session to build from that spec.
+        In an **unfamiliar domain**, use the **interview pattern**: tell Claude, `"Interview me until you could write the spec, then write it to SPEC.md."` Its questions surface unanticipated design considerations—cache invalidation strategies, failure modes, and out-of-scope boundaries—before coding, and you can build from that spec in a fresh session.
 
-        A common mistake is writing vague prose or coding straight away without pinning down tricky edge cases and failure modes, then burning turns fixing wrong guesses.
+        A common mistake is coding from vague prose without pinning down edge cases, then fixing wrong guesses.
       try_it: "Read Stage 1 of the Bramble Commerce walkthrough below, choose how to frame the first prompt, and click Choose to see the result. Save Stages 2 and 3 for Step 4."
       opener: "Look at Stage 1 on the left. Why does pairing an upfront interview with 3 concrete CSV input/output examples beat a general prose prompt here?"
       starters:
@@ -119,12 +119,12 @@ teaching_beats:
     learner:
       title: "Batch interacting issues; isolate independent ones"
       explain: |
-        When several issues show up at once, decide how to group them based on whether the fixes **interact**:
+        When several issues surface together, group them by whether their fixes **interact**:
 
-        - **Interacting issues → one detailed message:** If two or more fixes share a contract—such as a parser output field, its schema validator rule, and the importer that consumes both—describe **all** of them in a single detailed message so Claude resolves the shared design coherently instead of churning through conflicting partial edits.
-        - **Independent issues → sequential checkpoints:** If another issue is unrelated—like date formatting in a separate reporting script—keep it out of that turn. Finish the first verified slice, save a clean **git checkpoint** once its tests pass, and fix independent issues sequentially (using `/clear` between unrelated tasks).
+        - **Interacting issues → one detailed message:** If fixes share a contract—like a parser output field, schema validator rule, and consuming importer—describe **all** of them in one detailed message so Claude resolves the shared design coherently instead of conflicting partial edits.
+        - **Independent issues → sequential checkpoints:** Keep unrelated work—like date formatting in a separate reporting script—out of that turn. Save a clean **git checkpoint** once tests pass, then fix independent issues sequentially (using `/clear` between unrelated tasks).
 
-        A common mistake is either trickling interacting bugs one at a time without sharing the full contract, or bundling unrelated tasks into one giant uncheckpointed diff where one regression forces you to untangle everything at once.
+        A common mistake is trickling interacting bugs piecemeal, or bundling unrelated changes into one uncheckpointed diff.
       try_it: "Read the three-bug rollout scenario below, choose how to group the interacting and independent issues, and click Check answer."
       opener: "In the quick check on the left, two bugs share the invoice schema contract while the third lives in an unrelated sales script. Why put the first two in one detailed message and fix the third sequentially?"
       starters:
@@ -147,11 +147,11 @@ teaching_beats:
     learner:
       title: "Stop, rewind, or /clear when Claude drifts"
       explain: |
-        Watch the first minute of a task. If Claude heads down a dead end—like patching a tangled 140-character regex for escaped CSV quotes—press `Esc` right away to stop the turn and redirect.
+        Watch the first minute. If Claude drifts—like patching a tangled 140-character regex for escaped CSV quotes—press `Esc` immediately to stop and redirect.
 
-        Use `/rewind` (or press `Esc` twice on an empty prompt) to roll back Claude's file edits, the conversation, or both to an earlier point. Because Claude Code checkpoints track files edited with Claude's file tools rather than Bash commands, they work alongside git commits rather than replacing them. After two failed fixes on the same bug, run `/clear` and write one fresh prompt folding in concrete test cases and what you learned.
+        Use `/rewind` (or press `Esc` twice on an empty prompt) to roll back Claude's file edits, the conversation, or both. Because checkpoints track files edited via Claude's file tools rather than Bash commands, they complement git commits instead of replacing them. After two failed fixes on the same bug, run `/clear` and write one fresh prompt with concrete test cases and what you learned.
 
-        A common mistake is stacking a third or fourth patch onto a chat packed with failed diffs, where Claude keeps re-reading its own bad assumptions.
+        A common mistake is stacking more patches onto failed diffs, where Claude keeps re-reading its own bad assumptions.
       try_it: "Finish Stages 2 and 3 of the Bramble Commerce walkthrough below to practice recovering from mid-stream regex drift and sequencing the remaining interacting and independent tasks."
       opener: "Look at Stage 2 on the left. Claude has spent two failed runs patching a 140-character regex for escaped quotes—why interrupt and rewind now instead of asking for one more regex patch?"
       starters:

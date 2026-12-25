@@ -30,7 +30,7 @@ options:
   - option_id: opt_zdphb6y4
     label: "Bundle all three issues—the parser, schema validator, and unrelated sales script—into one large prompt without checkpointing between them"
   - option_id: opt_n8zsvsfk
-    label: "Give Claude both interacting parser and validator issues in one detailed message, checkpoint when green, then fix the independent sales script sequentially"
+    label: "Describe both interacting parser and validator bugs in one detailed message, checkpoint green, then fix the sales script sequentially"
   - option_id: opt_ygsmpxrk
     label: "Fix the parser bug first without mentioning the schema validator, then separately ask Claude to adjust the validator in a later turn"
   - option_id: opt_jqs7hwqc
@@ -43,9 +43,8 @@ server_only:
       Bundling the unrelated sales script into the same uncheckpointed pass mixes independent
       concerns and makes any regression harder to isolate or roll back.
     opt_n8zsvsfk: >
-      Because the parser output and schema validator share the tax-exempt contract, describing both
-      interacting issues in one detailed message lets Claude resolve them coherently, while saving
-      the independent sales script for a separate sequential turn keeps checkpoints clean.
+      The parser and validator share the tax-exempt contract, so one detailed message aligns both
+      coherently while leaving the independent sales script for a separate turn.
     opt_ygsmpxrk: >
       Hiding the interacting schema-validator requirement during the parser fix risks mismatched
       field shapes and avoidable rework on the next turn.
