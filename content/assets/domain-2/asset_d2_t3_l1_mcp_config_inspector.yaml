@@ -67,7 +67,7 @@ tabs:
       }
   - id: user_claude_mcp
     label: "~/.claude.json (User Scope)"
-    file_kind: mcp_json
+    file_kind: claude_json
     path: "~/.claude.json"
     language: json
     summary: "Personal user-scoped MCP servers with ambiguous dual transport and literal secret"
