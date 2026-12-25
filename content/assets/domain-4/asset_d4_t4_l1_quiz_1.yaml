@@ -1,0 +1,52 @@
+asset_id: asset_d4_t4_l1_quiz_1
+lesson_id: topic-4-4-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Keeping a Fresh Reviewer Unbiased"
+check_id: chk_d4_t4_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_fresh_context_reviewer
+task_statement_ids:
+  - "4.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce launching an independent fresh-context reviewer with only the raw diff,
+  base-branch REVIEW.md criteria, and shared contracts—omitting the authoring session's
+  reasoning history.
+prompt_markdown: >-
+  A coding agent spends 25 turns updating a payment webhook. You launch a fresh Claude
+  instance to review the pull request. Which set of inputs should you pass to the independent
+  reviewer?
+options:
+  - option_id: opt_t7k3m5r9
+    label: "The coding agent's 25-turn conversation explaining why it chose each change, plus a reminder to be strict."
+  - option_id: opt_v4n8p2w6
+    label: "Only the raw git diff, the repository's `REVIEW.md` rules from the default or base branch, and the shared webhook interface contract."
+  - option_id: opt_q9c6x3h2
+    label: "The coding agent's closing summary of the pull request without the raw git diff."
+  - option_id: opt_b2z5j8f4
+    label: "The original coding session itself with a final prompt asking Claude to pretend it is a stranger."
+server_only:
+  correct_option_ids:
+    - opt_v4n8p2w6
+  per_option_rationales:
+    opt_t7k3m5r9: "Forwarding the author's reasoning transcript brings back confirmation bias by anchoring the reviewer to the author's excuses."
+    opt_v4n8p2w6: "Handing a fresh instance only the diff, trusted default- or base-branch `REVIEW.md` criteria, and shared contracts produces an unbiased audit."
+    opt_q9c6x3h2: "Reviewing an author's summary without the actual diff hides implementation bugs."
+    opt_b2z5j8f4: "Role-play inside the same session cannot erase the 25 earlier turns still sitting in the conversation."
+  explanation_summary: >
+    Start an independent reviewer with a clean context containing only the raw diff, default- or
+    base-branch `REVIEW.md` rules, and relevant shared contracts—never the authoring agent's
+    reasoning chat.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

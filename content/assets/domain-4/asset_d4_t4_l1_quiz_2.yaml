@@ -1,0 +1,50 @@
+asset_id: asset_d4_t4_l1_quiz_2
+lesson_id: topic-4-4-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Catching Cross-File Contract Breaks"
+check_id: chk_d4_t4_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_per_file_vs_cross_file_passes
+task_statement_ids:
+  - "4.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce pairing parallel per-file review passes (which prevent attention dilution on large
+  PRs) with a dedicated cross-file pass over concise summaries and shared contracts.
+prompt_markdown: >-
+  Your automated reviewer runs parallel per-file passes on a 30-file refactor. It catches
+  local bugs reliably, yet misses a field renamed in `order-api.ts` that breaks
+  `invoice-worker.ts`. What should you add to the review pipeline?
+options:
+  - option_id: opt_w5r2n9k3
+    label: "Run a second identical per-file pass on `order-api.ts` alone."
+  - option_id: opt_m3p7v4x8
+    label: "Add a dedicated cross-file pass over concise per-file summaries and shared contracts to check callers and consumers together."
+  - option_id: opt_h6t4b8q2
+    label: "Add stronger wording to each per-file prompt telling Claude to watch for broken APIs."
+  - option_id: opt_z9c2f5j7
+    label: "Drop all per-file passes and dump all 30 full files back into one giant prompt."
+server_only:
+  correct_option_ids:
+    - opt_m3p7v4x8
+  per_option_rationales:
+    opt_w5r2n9k3: "Inspecting `order-api.ts` twice in isolation still never shows how `invoice-worker.ts` reads the renamed field."
+    opt_m3p7v4x8: "Pairing per-file passes with a focused cross-file integration pass catches both deep local bugs and mismatched contracts across modules."
+    opt_h6t4b8q2: "A per-file pass cannot spot a mismatch in another file it never sees, no matter how strong the prompt wording is."
+    opt_z9c2f5j7: "Dumping 30 full files into a single call re-introduces attention dilution and causes local bugs in later files to be missed."
+  explanation_summary: >
+    Combine parallel per-file passes (for deep local focus) with a dedicated cross-file pass over
+    shared contracts and summaries so breaking changes across modules never slip through.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/chain-prompts"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

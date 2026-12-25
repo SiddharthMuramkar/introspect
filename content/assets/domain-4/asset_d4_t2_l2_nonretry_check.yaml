@@ -1,0 +1,50 @@
+asset_id: asset_d4_t2_l2_nonretry_check
+lesson_id: topic-4-2-lesson-2
+widget_kind: concept_check
+title: "Quick Check: Missing Facts vs. Fixable Errors"
+check_id: chk_d4_t2_l2_nonretry
+check_kind: single_choice
+covers_beat_id: beat_4_when_not_to_retry
+task_statement_ids:
+  - "4.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Verify the learner recognizes that retrying cannot recover a value absent from the
+  source document and instead risks inducing fabrication.
+prompt_markdown: >-
+  A customer's booking email never mentions a purchase order number, yet your validator
+  rejects any extraction without `po_number`. What happens if your code retries Claude
+  five times, and what should you do instead?
+options:
+  - option_id: opt_b7r3k9m4
+    label: "Retries will eventually recover the purchase order number from context; raise the retry cap to ten."
+  - option_id: opt_z2w6p8n5
+    label: "Retries cannot invent missing source facts; make `po_number` nullable and route missing-PO bookings to manual follow-up."
+  - option_id: opt_h9t4c2v6
+    label: "Retries succeed if you resend only the JSON Schema and omit the original booking email."
+  - option_id: opt_k5x8j3q7
+    label: "Fill in a placeholder string like `'PO-0000'` in code so the booking saves without follow-up."
+server_only:
+  correct_option_ids:
+    - opt_z2w6p8n5
+  per_option_rationales:
+    opt_b7r3k9m4: "No number of retries can extract information that does not exist anywhere in the email."
+    opt_z2w6p8n5: "Allowing `null` lets Claude report the gap honestly, and routing to manual follow-up gets the real PO number from the customer without fabricating data."
+    opt_h9t4c2v6: "Omitting the source email removes all evidence and makes fabrication even more likely."
+    opt_k5x8j3q7: "Writing a fake placeholder ID silently puts bogus purchase order data into live billing systems."
+  explanation_summary: >
+    Retries fix misreads and format errors when the answer is in the source text. When a fact is
+    absent from the document, model it as nullable and route to human follow-up instead of retrying.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard
