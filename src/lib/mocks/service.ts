@@ -7,6 +7,7 @@ import {
   getActiveReleasePair,
   getCourseOutline,
   getPublicAssessmentForm,
+  isPoolInstance,
   type CourseOutlineDTO,
   type DbQueryable,
 } from '@/lib/content/projections';
@@ -319,13 +320,29 @@ export async function getMockExamsIndexForLearner(
   const releaseId = activePair?.contentReleaseId;
 
   const [outline, activeAttempt, masterySnapshot, openReviewFlags, mockResultsSummary] =
-    await Promise.all([
-      getCourseOutline(db, releaseId),
-      getActiveAssessmentAttempt(learnerId, db),
-      computeLearnerMastery(db, learnerId, releaseId ? { contentReleaseId: releaseId } : undefined),
-      getOpenReviewFlagsForLearner(db, learnerId, releaseId),
-      getLearnerMockResultsByForm(db, learnerId),
-    ]);
+    isPoolInstance(db)
+      ? await Promise.all([
+          getCourseOutline(db, releaseId),
+          getActiveAssessmentAttempt(learnerId, db),
+          computeLearnerMastery(
+            db,
+            learnerId,
+            releaseId ? { contentReleaseId: releaseId } : undefined
+          ),
+          getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+          getLearnerMockResultsByForm(db, learnerId),
+        ])
+      : [
+          await getCourseOutline(db, releaseId),
+          await getActiveAssessmentAttempt(learnerId, db),
+          await computeLearnerMastery(
+            db,
+            learnerId,
+            releaseId ? { contentReleaseId: releaseId } : undefined
+          ),
+          await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+          await getLearnerMockResultsByForm(db, learnerId),
+        ];
 
   const { allDomainsMastered, readinessGaps } = buildMockReadinessGaps({
     outline,
@@ -414,21 +431,41 @@ export async function getMockExamBriefingForLearner(
   if (!cleanFormId) return null;
 
   await ensureOverdueAttemptsFinalized(learnerId, db);
-  const [activePair, now] = await Promise.all([
-    getActiveReleasePair(db),
-    resolveAuthoritativeTxNow(db),
-  ]);
+  const canParallelize = isPoolInstance(db);
+  const [activePair, now] = canParallelize
+    ? await Promise.all([
+        getActiveReleasePair(db),
+        resolveAuthoritativeTxNow(db),
+      ])
+    : [await getActiveReleasePair(db), await resolveAuthoritativeTxNow(db)];
   const releaseId = activePair?.contentReleaseId;
 
   const [outline, directLiveForm, activeAttempt, activeTutorTurn, masterySnapshot, openReviewFlags] =
-    await Promise.all([
-      getCourseOutline(db, releaseId),
-      getPublicAssessmentForm(db, cleanFormId, releaseId),
-      getActiveAssessmentAttempt(learnerId, db),
-      queryActiveTutorTurn(db, learnerId, now),
-      computeLearnerMastery(db, learnerId, releaseId ? { contentReleaseId: releaseId } : undefined),
-      getOpenReviewFlagsForLearner(db, learnerId, releaseId),
-    ]);
+    canParallelize
+      ? await Promise.all([
+          getCourseOutline(db, releaseId),
+          getPublicAssessmentForm(db, cleanFormId, releaseId),
+          getActiveAssessmentAttempt(learnerId, db),
+          queryActiveTutorTurn(db, learnerId, now),
+          computeLearnerMastery(
+            db,
+            learnerId,
+            releaseId ? { contentReleaseId: releaseId } : undefined
+          ),
+          getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+        ])
+      : [
+          await getCourseOutline(db, releaseId),
+          await getPublicAssessmentForm(db, cleanFormId, releaseId),
+          await getActiveAssessmentAttempt(learnerId, db),
+          await queryActiveTutorTurn(db, learnerId, now),
+          await computeLearnerMastery(
+            db,
+            learnerId,
+            releaseId ? { contentReleaseId: releaseId } : undefined
+          ),
+          await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+        ];
 
   const canonical = CANONICAL_MOCK_EXAMS.find(
     (m) => m.formId === cleanFormId || m.stableFormId === cleanFormId
@@ -460,8 +497,7 @@ export async function getMockExamBriefingForLearner(
   const scenarioCount = liveForm ? liveForm.scenarios.length : canonical!.scenarioCount;
   const isPublished = Boolean(liveForm && liveForm.items.length > 0);
 
-  const [mockResultsSummary, historyRes] = await Promise.all([
-    getLearnerMockResultsByForm(db, learnerId),
+  const queryHistory = () =>
     db.query<{
       id: string;
       status: 'submitted' | 'expired';
@@ -497,8 +533,11 @@ export async function getMockExamBriefingForLearner(
       ORDER BY COALESCE(a.submitted_at, a.started_at) DESC, a.id DESC
       LIMIT 30`,
       [learnerId, resolvedFormId, resolvedStableFormId]
-    ),
-  ]);
+    );
+
+  const [mockResultsSummary, historyRes] = canParallelize
+    ? await Promise.all([getLearnerMockResultsByForm(db, learnerId), queryHistory()])
+    : [await getLearnerMockResultsByForm(db, learnerId), await queryHistory()];
 
   const firstAttemptScore =
     mockResultsSummary.firstAttemptByStableFormId.get(resolvedStableFormId) ?? null;
@@ -580,7 +619,7 @@ export async function getMockResultMetadataForAttempt(
   pinnedContentReleaseId: string,
   formId: string
 ): Promise<MockResultMetadataDTO | null> {
-  const [mrRes, scenariosRes, attemptItemsRes] = await Promise.all([
+  const queryMockResult = () =>
     db.query<RawMockResultRow>(
       `SELECT
          attempt_id,
@@ -601,7 +640,8 @@ export async function getMockResultMetadataForAttempt(
         AND learner_id = $2
       LIMIT 1`,
       [attemptId, learnerId]
-    ),
+    );
+  const queryScenarios = () =>
     db.query<{
       scenario_id: string;
       archetype: string;
@@ -616,15 +656,19 @@ export async function getMockResultMetadataForAttempt(
           AND form_id = $2
         ORDER BY display_order ASC, scenario_id ASC`,
       [pinnedContentReleaseId, formId]
-    ),
+    );
+  const queryAttemptItems = () =>
     db.query<{ item_position: number; scenario_id: string | null }>(
       `SELECT item_position, scenario_id
          FROM attempt_items
         WHERE attempt_id = $1
         ORDER BY item_position ASC`,
       [attemptId]
-    ),
-  ]);
+    );
+
+  const [mrRes, scenariosRes, attemptItemsRes] = isPoolInstance(db)
+    ? await Promise.all([queryMockResult(), queryScenarios(), queryAttemptItems()])
+    : [await queryMockResult(), await queryScenarios(), await queryAttemptItems()];
 
   const row = mrRes.rows[0];
   if (!row) return null;

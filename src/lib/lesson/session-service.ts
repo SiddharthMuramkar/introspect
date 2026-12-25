@@ -1027,7 +1027,10 @@ export async function startOrResumeLessonSession(params: {
             : getActiveReleasePair(pool),
         ]);
 
-        if (!forTutorTurn && shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress)) {
+        if (
+          !forTutorTurn &&
+          shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
+        ) {
           const migratedContext = await migrateAndLoadUnfinishedLessonContext({
             session,
             oldLesson: fetchedLesson,

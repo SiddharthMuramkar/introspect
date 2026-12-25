@@ -13,12 +13,16 @@ import {
 } from '@/lib/db/learners';
 import { runMigrations } from '@/lib/db/migrate';
 import {
+  createInMemoryPineconeAdapter,
   mintTestSessionToken,
   resetAllTestAdapters,
+  setPineconeAdapter,
   TEST_SESSION_COOKIE_NAME,
 } from '@/lib/testing/adapters';
+import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { PUT as draftsPut } from '@/app/api/lesson/drafts/route';
 import { PATCH as draftPatch } from '@/app/api/lesson/drafts/[draftId]/route';
+import { POST as progressPost } from '@/app/api/lesson/progress/route';
 import { GET as gateStatusGet } from '@/app/api/assessments/gate-status/route';
 import { GET as courseHomeGet } from '@/app/api/course/home/route';
 import { GET as debriefGet, POST as debriefPost } from '@/app/api/debrief/route';
@@ -35,10 +39,16 @@ import {
   admitTutorTurn,
   createOrGetPinnedLessonSession,
   finalizeTutorTurnFenced,
+  getRunningTurnForSession,
   stopRunningTutorTurn,
   upsertTutorSessionCitations,
 } from '@/lib/db/tutor-sessions';
-import { resolveMigratedCompletedBeats } from '@/lib/lesson/session-service';
+import {
+  applyLessonProgressActionForLearner,
+  buildProductionSessionStateResponse,
+  resolveMigratedCompletedBeats,
+  startOrResumeLessonSession,
+} from '@/lib/lesson/session-service';
 import type { TeachingBeatDTO } from '@/lib/contracts';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
@@ -73,6 +83,17 @@ describe('v2 DB hardening: migration 0017, pool/tx timeouts, learner read-only f
     await dbQuery(`DELETE FROM learner_drafts`);
     await dbQuery(`DELETE FROM revoked_sessions`);
     await dbQuery(`DELETE FROM learners`);
+    await dbQuery(`DELETE FROM active_release`);
+    await dbQuery(`DELETE FROM release_activation_history`);
+    await dbQuery(`DELETE FROM release_pairs`);
+    await dbQuery(`DELETE FROM source_refs`);
+    await dbQuery(`DELETE FROM lesson_assets`);
+    await dbQuery(`DELETE FROM lessons`);
+    await dbQuery(`DELETE FROM topic_task_statements`);
+    await dbQuery(`DELETE FROM topics`);
+    await dbQuery(`DELETE FROM task_statements`);
+    await dbQuery(`DELETE FROM exam_domains`);
+    await dbQuery(`DELETE FROM courses`);
     await dbQuery(`DELETE FROM content_releases`);
   });
 
@@ -176,6 +197,7 @@ describe('v2 DB hardening: migration 0017, pool/tx timeouts, learner read-only f
 
       await locker.query('COMMIT');
     } finally {
+      await locker.query('ROLLBACK').catch(() => {});
       locker.release();
     }
 
@@ -555,5 +577,529 @@ describe('v2 DB hardening: migration 0017, pool/tx timeouts, learner read-only f
     const oldBeats = [makeBeat(0, 'b_intro'), makeBeat(1, 'b_removed'), makeBeat(2, 'b_core')];
     const newBeats = [makeBeat(0, 'b_new_prefix'), makeBeat(1, 'b_core'), makeBeat(2, 'b_intro')];
     expect(resolveMigratedCompletedBeats([0, 1, 2], oldBeats, newBeats)).toEqual([1, 2]);
+  });
+
+  it('rejects optimistic CAS RPC with 409 surface_stale_conflict when pinned_content_release_id or authored_content_sha256 changes concurrently at unchanged revision', async () => {
+    const learner = await upsertLearnerByWorkOsUserId('wos_cas_precond', 'cas-precond@example.com');
+    const token = mintTestSessionToken({
+      workosUserId: learner.workosUserId,
+      email: learner.email,
+    });
+    await dbQuery(
+      `INSERT INTO content_releases (id, manifest_hash, version_label, manifest_json, status)
+       VALUES ('rel_cas_v1', 'sha_rel_cas_v1', 'v1', '{}'::jsonb, 'published'),
+              ('rel_cas_v2', 'sha_rel_cas_v2', 'v2', '{}'::jsonb, 'published')`
+    );
+    const { session } = await createOrGetPinnedLessonSession({
+      learnerId: learner.id,
+      lessonId: 'topic-1-1-lesson-1',
+      pinnedContentReleaseId: 'rel_cas_v1',
+      pinnedCorpusNamespace: 'ns_cas_v1',
+      totalBeats: 2,
+    });
+
+    const sim1 = compileSimulationLabSurface({
+      surfaceId: 'sim_cas_rel_race',
+      useStagePrefix: true,
+      archetype: 'hook_lifecycle',
+      title: 'CAS Release Race',
+      scenarioSummary: 'Verify release precondition in optimistic CAS UPDATE.',
+    });
+    await upsertProductionSurface({
+      sessionId: session.id,
+      surfaceId: sim1.surfaceId,
+      placement: 'stage',
+      widgetKind: 'simulation_lab',
+      title: sim1.title,
+      createSurfaceMessage: sim1.createSurfaceMessage,
+      state: sim1.state,
+      authoredContentSha256: 'sha_cas_v1',
+    });
+
+    const pool = await getDbPool();
+    const origQuery = pool.query.bind(pool);
+
+    // 1. Concurrent tutor_sessions.pinned_content_release_id change between probe & CAS UPDATE
+    //    while surfaces.revision stays at 1 -> MUST fail CAS and return 409 surface_stale_conflict.
+    let injectedReleaseMigration = false;
+    const relRaceSpy = vi
+      .spyOn(pool, 'query')
+      .mockImplementation((...args: Parameters<typeof pool.query>) => {
+        const sql =
+          typeof args[0] === 'string' ? args[0] : (args[0] as { text?: string })?.text ?? '';
+        if (!injectedReleaseMigration && /WITH\s+updated_surface\s+AS/i.test(sql)) {
+          injectedReleaseMigration = true;
+          return (async () => {
+            await origQuery(
+              `UPDATE tutor_sessions SET pinned_content_release_id = 'rel_cas_v2' WHERE id = $1`,
+              [session.id]
+            );
+            return (origQuery as (...a: unknown[]) => Promise<unknown>)(...args);
+          })() as unknown as ReturnType<typeof pool.query>;
+        }
+        return (origQuery as (...a: unknown[]) => unknown)(...args) as ReturnType<typeof pool.query>;
+      });
+
+    const relRaceRes = await rpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId: session.id,
+          surfaceId: sim1.surfaceId,
+          submissionId: 'sub_cas_rel_race_1',
+          fn: 'stepSimulation',
+          args: { action: 'step' },
+          expectedContentReleaseId: 'rel_cas_v1',
+          expectedAuthoredContentSha256: 'sha_cas_v1',
+        }),
+      })
+    );
+    relRaceSpy.mockRestore();
+
+    expect(injectedReleaseMigration).toBe(true);
+    expect(relRaceRes.status).toBe(409);
+    const relRaceBody = (await relRaceRes.json()) as { error: string };
+    expect(relRaceBody.error).toBe('surface_stale_conflict');
+
+    const sim1After = await dbQuery<{ revision: number }>(
+      `SELECT revision FROM surfaces WHERE session_id = $1 AND surface_id = $2`,
+      [session.id, sim1.surfaceId]
+    );
+    expect(sim1After.rows[0].revision).toBe(1);
+    const sub1After = await dbQuery<{ submission_id: string }>(
+      `SELECT submission_id FROM submissions WHERE session_id = $1 AND submission_id = 'sub_cas_rel_race_1'`,
+      [session.id]
+    );
+    expect(sub1After.rows).toHaveLength(0);
+
+    // 2. Concurrent authored_content_sha256 metadata backfill (NULL -> hash) at unchanged revision 1
+    //    -> MUST fail CAS and return 409 surface_stale_conflict.
+    const sim2 = compileSimulationLabSurface({
+      surfaceId: 'sim_cas_sha_race',
+      useStagePrefix: true,
+      archetype: 'hook_lifecycle',
+      title: 'CAS Sha Backfill Race',
+      scenarioSummary: 'Verify authored_content_sha256 precondition in optimistic CAS UPDATE.',
+    });
+    await upsertProductionSurface({
+      sessionId: session.id,
+      surfaceId: sim2.surfaceId,
+      placement: 'stage',
+      widgetKind: 'simulation_lab',
+      title: sim2.title,
+      createSurfaceMessage: sim2.createSurfaceMessage,
+      state: sim2.state,
+      authoredContentSha256: null,
+    });
+
+    let injectedShaBackfill = false;
+    const shaRaceSpy = vi
+      .spyOn(pool, 'query')
+      .mockImplementation((...args: Parameters<typeof pool.query>) => {
+        const sql =
+          typeof args[0] === 'string' ? args[0] : (args[0] as { text?: string })?.text ?? '';
+        if (!injectedShaBackfill && /WITH\s+updated_surface\s+AS/i.test(sql)) {
+          injectedShaBackfill = true;
+          return (async () => {
+            await origQuery(
+              `UPDATE surfaces SET authored_content_sha256 = 'sha_backfilled_v2' WHERE session_id = $1 AND surface_id = $2`,
+              [session.id, sim2.surfaceId]
+            );
+            return (origQuery as (...a: unknown[]) => Promise<unknown>)(...args);
+          })() as unknown as ReturnType<typeof pool.query>;
+        }
+        return (origQuery as (...a: unknown[]) => unknown)(...args) as ReturnType<typeof pool.query>;
+      });
+
+    const shaRaceRes = await rpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId: session.id,
+          surfaceId: sim2.surfaceId,
+          submissionId: 'sub_cas_sha_race_1',
+          fn: 'stepSimulation',
+          args: { action: 'step' },
+          expectedContentReleaseId: 'rel_cas_v2',
+          expectedAuthoredContentSha256: null,
+        }),
+      })
+    );
+    shaRaceSpy.mockRestore();
+
+    expect(injectedShaBackfill).toBe(true);
+    expect(shaRaceRes.status).toBe(409);
+    const shaRaceBody = (await shaRaceRes.json()) as { error: string };
+    expect(shaRaceBody.error).toBe('surface_stale_conflict');
+
+    const sim2After = await dbQuery<{ revision: number }>(
+      `SELECT revision FROM surfaces WHERE session_id = $1 AND surface_id = $2`,
+      [session.id, sim2.surfaceId]
+    );
+    expect(sim2After.rows[0].revision).toBe(1);
+    const sub2After = await dbQuery<{ submission_id: string }>(
+      `SELECT submission_id FROM submissions WHERE session_id = $1 AND submission_id = 'sub_cas_sha_race_1'`,
+      [session.id]
+    );
+    expect(sub2After.rows).toHaveLength(0);
+  });
+
+  async function seedMinimalPublishedLesson(params: {
+    releaseId: string;
+    namespace: string;
+    lessonId: string;
+  }) {
+    const blueprint = {
+      summary: 'Hooks lifecycle lesson summary.',
+      learning_goal: 'Understand PreToolUse and PostToolUse hooks.',
+      task_statement_ids: ['1.5'],
+      teaching_beats: [
+        {
+          beat_id: 'b_intro',
+          title: 'Intro to Hooks',
+          target_concept: 'Hook events',
+          exam_traps: [],
+          check_goal: 'Explain PreToolUse',
+          asset_ids: [],
+        },
+        {
+          beat_id: 'b_deep',
+          title: 'Blocking vs Allowing',
+          target_concept: 'Exit code 2 blocking',
+          exam_traps: [],
+          check_goal: 'Differentiate exit code 2',
+          asset_ids: [],
+        },
+      ],
+    };
+
+    await dbQuery(
+      `INSERT INTO content_releases (id, manifest_hash, version_label, manifest_json, status)
+       VALUES ($1, $2, 'v1', '{}'::jsonb, 'published')`,
+      [params.releaseId, `sha_${params.releaseId}`]
+    );
+    await dbQuery(
+      `INSERT INTO release_pairs (content_release_id, pinecone_namespace, corpus_version)
+       VALUES ($1, $2, 'v1')`,
+      [params.releaseId, params.namespace]
+    );
+    await dbQuery(
+      `INSERT INTO active_release (singleton_id, content_release_id, pinecone_namespace, activated_by)
+       VALUES (1, $1, $2, 'test')
+       ON CONFLICT (singleton_id) DO UPDATE
+         SET content_release_id = EXCLUDED.content_release_id,
+             pinecone_namespace = EXCLUDED.pinecone_namespace`,
+      [params.releaseId, params.namespace]
+    );
+    await dbQuery(
+      `INSERT INTO courses (content_release_id, course_id, title, exam_code, exam_guide_version)
+       VALUES ($1, 'ccaf', 'CCA-F', 'CCA-F', 'v1.2')`,
+      [params.releaseId]
+    );
+    await dbQuery(
+      `INSERT INTO exam_domains (content_release_id, domain_id, course_id, title, weight_percent, display_order)
+       VALUES ($1, 'd1', 'ccaf', 'Domain 1', 100, 0)`,
+      [params.releaseId]
+    );
+    await dbQuery(
+      `INSERT INTO topics (content_release_id, topic_id, domain_id, title, display_order)
+       VALUES ($1, 'topic-1-1', 'd1', 'Topic 1.1', 0)`,
+      [params.releaseId]
+    );
+    await dbQuery(
+      `INSERT INTO lessons (content_release_id, lesson_id, topic_id, title, slug, display_order, blueprint_json, content_sha256)
+       VALUES ($1, $2, 'topic-1-1', 'Lesson 1', 'lesson-1', 0, $3::jsonb, $4)`,
+      [params.releaseId, params.lessonId, JSON.stringify(blueprint), `lsha_${params.releaseId}`]
+    );
+    await dbQuery(
+      `INSERT INTO source_refs (content_release_id, owner_type, owner_id, ref_type, ref_value, scope_constraint, display_order)
+       VALUES ($1, 'lesson', $2, 'section_key', 'agent-sdk/hooks#pre', 'standard', 0)`,
+      [params.releaseId, params.lessonId]
+    );
+  }
+
+  it('stops and fences an active running Tutor turn when learner advances lesson progress via POST /api/lesson/progress (area-show-another-way F1)', async () => {
+    await seedMinimalPublishedLesson({
+      releaseId: 'rel_prog_fence_1',
+      namespace: 'ns_prog_fence_1',
+      lessonId: 'topic-1-1-lesson-1',
+    });
+    const learner = await upsertLearnerByWorkOsUserId('wos_prog_fence', 'prog-fence@example.com');
+    const token = mintTestSessionToken({
+      workosUserId: learner.workosUserId,
+      email: learner.email,
+    });
+    const { session } = await createOrGetPinnedLessonSession({
+      learnerId: learner.id,
+      lessonId: 'topic-1-1-lesson-1',
+      pinnedContentReleaseId: 'rel_prog_fence_1',
+      pinnedCorpusNamespace: 'ns_prog_fence_1',
+      totalBeats: 2,
+    });
+
+    const adm = await admitTutorTurn({
+      sessionId: session.id,
+      learnerId: learner.id,
+      logicalTurnId: 'lt_prog_fence_1',
+      resolvedNamespace: 'ns_prog_fence_1',
+    });
+    expect(adm.admitted).toBe(true);
+    if (!adm.admitted) return;
+    expect(adm.turn.status).toBe('running');
+    expect(adm.turn.generation).toBe(1);
+
+    // Direct learner navigation via POST /api/lesson/progress MUST stop & fence the running turn
+    const progressRes = await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId: session.id,
+          action: 'advance_beat',
+        }),
+      })
+    );
+    expect(progressRes.status).toBe(200);
+    const progressBody = (await progressRes.json()) as {
+      ok: boolean;
+      progress: { currentBeatIndex: number };
+    };
+    expect(progressBody.ok).toBe(true);
+    expect(progressBody.progress.currentBeatIndex).toBe(1);
+
+    // Running turn must now be stopped with bumped generation so stale workers are fenced
+    const turnRow = await dbQuery<{ status: string; generation: string | number }>(
+      `SELECT status, generation FROM turns WHERE id = $1`,
+      [adm.turn.id]
+    );
+    expect(turnRow.rows[0].status).toBe('stopped');
+    expect(Number(turnRow.rows[0].generation)).toBeGreaterThan(adm.turn.generation);
+    expect(await getRunningTurnForSession(session.id)).toBeNull();
+
+    // Late writes from the stale turn generation MUST be rejected by the DB fence
+    const lateFinalize = await finalizeTutorTurnFenced({
+      turnId: adm.turn.id,
+      sessionId: session.id,
+      learnerId: learner.id,
+      logicalTurnId: 'lt_prog_fence_1',
+      expectedGeneration: adm.turn.generation,
+      status: 'completed',
+      finishReason: 'stop',
+      inputTokens: 50,
+      completionTokens: 20,
+      cachedTokens: 0,
+      userMessageText: null,
+      assistantMessageText: null,
+    });
+    expect(lateFinalize.committed).toBe(false);
+    expect(lateFinalize.fenced).toBe(true);
+
+    const lateProgress = await applyLessonProgressActionForLearner({
+      sessionId: session.id,
+      learnerId: learner.id,
+      mutation: { action: 'go_to_beat', beatIndex: 0 },
+      fencedTurn: { turnId: adm.turn.id, expectedGeneration: adm.turn.generation },
+    });
+    expect(lateProgress.ok).toBe(false);
+    if (!lateProgress.ok) {
+      expect(lateProgress.code).toBe('FENCED');
+    }
+  });
+
+  it('defers Pinecone preload when startOrResumeLessonSession is called with deferPreload: true (area-bundle-render-perf F3)', async () => {
+    await seedMinimalPublishedLesson({
+      releaseId: 'rel_defer_preload_1',
+      namespace: 'ns_defer_preload_1',
+      lessonId: 'topic-1-1-lesson-1',
+    });
+    const learner = await upsertLearnerByWorkOsUserId('wos_defer_preload', 'defer@example.com');
+
+    const pineconeAdapter = createInMemoryPineconeAdapter(
+      [
+        {
+          id: 'chunk_hooks_pre_1',
+          score: 0.95,
+          chunkText: 'PreToolUse hooks can block tool calls via exit code 2.',
+          headingPath: 'Hooks > PreToolUse',
+          sectionKey: 'agent-sdk/hooks#pre',
+          docSlug: 'agent-sdk/hooks',
+          sourcePortal: 'code_docs',
+          examDomains: ['d1'],
+          taskStatements: ['1.5'],
+          productArea: 'agent-sdk',
+          scopeStatus: 'core',
+          symbols: [],
+          citationUrl: 'https://code.claude.com/docs/en/agent-sdk/hooks#pre',
+          docTitle: 'Hooks',
+          docVersion: 'v1',
+          chunkIndex: 0,
+          chunkCount: 1,
+        },
+      ],
+      { namespace: 'ns_defer_preload_1' }
+    );
+    const fetchCoreSpy = vi.spyOn(pineconeAdapter, 'fetchCoreLessonSources');
+    setPineconeAdapter(pineconeAdapter);
+
+    // 1. Cold session creation with deferPreload: true -> preloadPending: true, 0 Pinecone calls
+    const created = await startOrResumeLessonSession({
+      learnerId: learner.id,
+      lessonId: 'topic-1-1-lesson-1',
+      deferPreload: true,
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.context.preloadPending).toBe(true);
+    expect(created.context.preloadPineconeMs).toBeUndefined();
+    expect(fetchCoreSpy).toHaveBeenCalledTimes(0);
+
+    const dto = buildProductionSessionStateResponse(created.context, {
+      learnerId: learner.id,
+      userId: learner.id,
+      workosUserId: learner.workosUserId,
+      email: learner.email,
+      authMethod: 'test_cookie',
+      sessionId: 'sess_defer_1',
+      isGuest: false,
+    });
+    expect(dto.preloadPending).toBe(true);
+
+    // 2. Cold resume by sessionId and by lessonId with deferPreload: true -> still 0 Pinecone calls
+    const resumedById = await startOrResumeLessonSession({
+      learnerId: learner.id,
+      sessionId: created.context.session.id,
+      deferPreload: true,
+    });
+    expect(resumedById.ok).toBe(true);
+    if (!resumedById.ok) return;
+    expect(resumedById.context.preloadPending).toBe(true);
+    expect(fetchCoreSpy).toHaveBeenCalledTimes(0);
+
+    const resumedByLesson = await startOrResumeLessonSession({
+      learnerId: learner.id,
+      lessonId: 'topic-1-1-lesson-1',
+      deferPreload: true,
+    });
+    expect(resumedByLesson.ok).toBe(true);
+    if (!resumedByLesson.ok) return;
+    expect(resumedByLesson.context.preloadPending).toBe(true);
+    expect(fetchCoreSpy).toHaveBeenCalledTimes(0);
+
+    // 3. Control: non-deferred resume executes Pinecone preload (proves source_refs genuinely trigger Pinecone)
+    const preloaded = await startOrResumeLessonSession({
+      learnerId: learner.id,
+      sessionId: created.context.session.id,
+    });
+    expect(preloaded.ok).toBe(true);
+    if (!preloaded.ok) return;
+    expect(preloaded.context.preloadPending).toBeUndefined();
+    expect(fetchCoreSpy).toHaveBeenCalledTimes(1);
+    expect(preloaded.context.citations.length).toBeGreaterThan(0);
+  });
+
+  it('recovers cleanly via SAVEPOINT when linkSubmissionToLogicalTurn hits a concurrent 23505 unique violation without aborting the outer transaction', async () => {
+    const learner = await upsertLearnerByWorkOsUserId('wos_sp_23505', 'sp-23505@example.com');
+    await dbQuery(
+      `INSERT INTO content_releases (id, manifest_hash, version_label, manifest_json, status)
+       VALUES ('rel_sp_1', 'sha_sp_1', 'v1', '{}'::jsonb, 'published')`
+    );
+    const { session } = await createOrGetPinnedLessonSession({
+      learnerId: learner.id,
+      lessonId: 'topic-1-1-lesson-1',
+      pinnedContentReleaseId: 'rel_sp_1',
+      pinnedCorpusNamespace: 'ns_sp_1',
+      totalBeats: 2,
+    });
+    const sim = compileSimulationLabSurface({
+      surfaceId: 'sim_sp_test',
+      useStagePrefix: true,
+      archetype: 'hook_lifecycle',
+      title: 'Savepoint Test',
+      scenarioSummary: 'Verify SAVEPOINT recovery on concurrent 23505.',
+    });
+    await upsertProductionSurface({
+      sessionId: session.id,
+      surfaceId: sim.surfaceId,
+      placement: 'stage',
+      widgetKind: 'simulation_lab',
+      title: sim.title,
+      createSurfaceMessage: sim.createSurfaceMessage,
+      state: sim.state,
+    });
+    await dbQuery(
+      `INSERT INTO submissions (session_id, submission_id, surface_id, fn, request_hash, response_json, resulting_revision, logical_turn_id)
+       VALUES ($1, 'sub_sp_a', $2, 'stepSimulation', 'h_sp_a', '{}', 2, NULL),
+              ($1, 'sub_sp_b', $2, 'stepSimulation', 'h_sp_b', '{}', 3, NULL)`,
+      [session.id, sim.surfaceId]
+    );
+
+    const pool = await getDbPool();
+    const origConnect = pool.connect.bind(pool);
+    let injectedRace = false;
+    let commitCommand: string | null = null;
+
+    const connectSpy = vi.spyOn(pool, 'connect').mockImplementationOnce((async () => {
+      const client = await origConnect();
+      const origClientQuery = client.query.bind(client);
+      const origRelease = client.release.bind(client);
+      (client as unknown as { query: (...args: unknown[]) => unknown }).query = (...args: unknown[]) => {
+        const sql =
+          typeof args[0] === 'string' ? args[0] : (args[0] as { text?: string })?.text ?? '';
+        if (!injectedRace && /UPDATE\s+submissions\s+SET\s+logical_turn_id\s*=/i.test(sql)) {
+          injectedRace = true;
+          return (async () => {
+            await dbQuery(
+              `UPDATE submissions SET logical_turn_id = 'lt_sp_race_1' WHERE session_id = $1 AND submission_id = 'sub_sp_a'`,
+              [session.id]
+            );
+            return (origClientQuery as (...a: unknown[]) => Promise<unknown>)(...args);
+          })();
+        }
+        if (/^\s*COMMIT\s*;?\s*$/i.test(sql)) {
+          return (origClientQuery as (...a: unknown[]) => Promise<{ command?: string }>)(...args).then(
+            (res) => {
+              commitCommand = res?.command ?? null;
+              return res;
+            }
+          );
+        }
+        return (origClientQuery as (...a: unknown[]) => unknown)(...args);
+      };
+      client.release = ((err?: Error | boolean) => {
+        (client as unknown as { query: unknown }).query = origClientQuery;
+        client.release = origRelease;
+        return origRelease(err);
+      }) as typeof client.release;
+      return client;
+    }) as typeof pool.connect);
+
+    const linkRes = await linkSubmissionToLogicalTurn({
+      sessionId: session.id,
+      submissionId: 'sub_sp_b',
+      logicalTurnId: 'lt_sp_race_1',
+    });
+    connectSpy.mockRestore();
+
+    expect(injectedRace).toBe(true);
+    expect(linkRes).toEqual({
+      ok: false,
+      reason: 'LOGICAL_TURN_ALREADY_LINKED',
+    });
+    // Without a SAVEPOINT around the UPDATE, Postgres aborts the outer tx and COMMIT returns 'ROLLBACK'.
+    expect(commitCommand).toBe('COMMIT');
   });
 });

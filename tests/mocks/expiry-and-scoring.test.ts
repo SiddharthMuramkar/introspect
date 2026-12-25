@@ -996,6 +996,7 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
       await locker1.query('COMMIT');
       saveRes = await savePromise;
     } finally {
+      await locker1.query('ROLLBACK').catch(() => {});
       locker1.release();
     }
 
@@ -1044,6 +1045,7 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
       await locker2.query('COMMIT');
       abandonRes = await abandonPromise;
     } finally {
+      await locker2.query('ROLLBACK').catch(() => {});
       locker2.release();
     }
 
@@ -1087,6 +1089,7 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
       await locker3.query('COMMIT');
       submitRes = await submitPromise;
     } finally {
+      await locker3.query('ROLLBACK').catch(() => {});
       locker3.release();
     }
 

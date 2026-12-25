@@ -4,8 +4,6 @@ import { attachDatabasePool } from '@vercel/functions/db-connections';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const RUNTIME_QUERY_TIMEOUT_MS = 15_000 as const;
-export const TX_LOCAL_TIMEOUTS_SQL =
-  "SET LOCAL lock_timeout = '5000ms'; SET LOCAL statement_timeout = '15000ms';" as const;
 export const TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL =
   "BEGIN; SET LOCAL lock_timeout = '5000ms'; SET LOCAL statement_timeout = '15000ms';" as const;
 

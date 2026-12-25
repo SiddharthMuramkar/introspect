@@ -534,11 +534,9 @@ export async function upsertTutorSessionCitations(
   defaultCorpusVersion: string,
   options?: {
     fencedTurn?: TurnFenceSpec;
-    fence?: TurnFenceSpec;
-    turnFence?: TurnFenceSpec;
   }
 ): Promise<UpsertTutorCitationsResult> {
-  const activeFence = options?.fencedTurn ?? options?.fence ?? options?.turnFence;
+  const activeFence = options?.fencedTurn;
 
   return withTransaction(async (client) => {
     const sessRes = await client.query<{ id: string; learner_id: string }>(

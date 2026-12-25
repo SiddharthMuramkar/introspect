@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { PATCH as surfacePatch } from '@/app/api/a2ui/surfaces/[surfaceId]/state/route';
@@ -2455,9 +2455,11 @@ describe('Ticket #62: Move unfinished Lessons to the newest content release (rea
       actor: 'test',
       databaseUrl: db.connectionString,
     });
-    setPineconeAdapter(
-      createInMemoryPineconeAdapter(makeV2Chunks(), { namespace: 'ns-t62-v7-cfg-changed' })
-    );
+    const v7Adapter = createInMemoryPineconeAdapter(makeV2Chunks(), {
+      namespace: 'ns-t62-v7-cfg-changed',
+    });
+    const fetchCoreSpy = vi.spyOn(v7Adapter, 'fetchCoreLessonSources');
+    setPineconeAdapter(v7Adapter);
 
     const duringTurnRes = (await (
       await sessionGet(
@@ -2467,6 +2469,7 @@ describe('Ticket #62: Move unfinished Lessons to the newest content release (rea
       )
     ).json()) as { pinnedContentReleaseId: string };
     expect(duringTurnRes.pinnedContentReleaseId).toBe('rel-t62-v5-swap');
+    expect(fetchCoreSpy).toHaveBeenCalledTimes(0);
 
     // Finish the running turn -> next reopen migrates cleanly and bumps replaced surface revision monotonically (> 1)
     await dbQuery(`UPDATE turns SET status = 'completed' WHERE id = 'turn_active_mig_defer'`);

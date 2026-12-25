@@ -513,8 +513,6 @@ export async function upsertProductionSurface(params: {
   maxExtraPerStep?: number;
   expectedContentReleaseId?: string;
   fencedTurn?: TurnFenceSpec;
-  fence?: TurnFenceSpec;
-  turnFence?: TurnFenceSpec;
 }): Promise<PersistedSurfaceDTO> {
   const allowGradedFeedbackSlice = params.widgetKind === 'concept_check';
   assertZeroSecretsSerialized(params.createSurfaceMessage, 'upsertProductionSurface.snapshot', {
@@ -527,7 +525,7 @@ export async function upsertProductionSurface(params: {
     allowGradedFeedbackSlice,
   });
 
-  const activeFence = params.fencedTurn ?? params.fence ?? params.turnFence;
+  const activeFence = params.fencedTurn;
 
   // Fast read-only path ONLY when unfenced and no release precondition is required:
   // if this surface is already open with the matching widgetKind, return it untouched.
@@ -729,8 +727,6 @@ export async function patchProductionSurfaceByTutorFenced<TExtra = Record<string
   sessionId: string;
   surfaceId: string;
   fencedTurn?: TurnFenceSpec;
-  fence?: TurnFenceSpec;
-  turnFence?: TurnFenceSpec;
   computePatch: (
     current: ProductionSurfaceRowInternal
   ) => {
@@ -743,7 +739,7 @@ export async function patchProductionSurfaceByTutorFenced<TExtra = Record<string
   | { ok: false; fenced: true; notFound?: false }
   | { ok: false; fenced?: false; notFound: true }
 > {
-  const activeFence = params.fencedTurn ?? params.fence ?? params.turnFence;
+  const activeFence = params.fencedTurn;
 
   return withTransaction(async (client) => {
     const sessRes = await client.query<{ id: string; learner_id: string }>(
@@ -836,7 +832,7 @@ export async function patchProductionSurfaceByTutorFenced<TExtra = Record<string
 /**
  * Applies an allowlisted Tutor patch directly onto a production surface row,
  * bumping revision cleanly while NEVER touching learner-owned fields or secrets.
- * When `fencedTurn`/`fence`/`turnFence` is provided, executes inside a transaction
+ * When `fencedTurn` is provided, executes inside a transaction
  * enforcing the turn generation fence (`TurnFencedError` on violation).
  */
 export async function updateProductionSurfaceTutorPatch(params: {
@@ -845,11 +841,9 @@ export async function updateProductionSurfaceTutorPatch(params: {
   nextCreateSurfaceMessage: Record<string, unknown>;
   nextState: Record<string, unknown>;
   fencedTurn?: TurnFenceSpec;
-  fence?: TurnFenceSpec;
-  turnFence?: TurnFenceSpec;
 }): Promise<PersistedSurfaceDTO | null> {
   validateA2uiMessages([params.nextCreateSurfaceMessage]);
-  const activeFence = params.fencedTurn ?? params.fence ?? params.turnFence;
+  const activeFence = params.fencedTurn;
 
   if (activeFence) {
     const fencedRes = await patchProductionSurfaceByTutorFenced({
@@ -1577,6 +1571,13 @@ export async function executeAtomicSurfaceRpc(params: {
                  WHERE session_id = $1
                    AND submission_id = $8
               )
+              AND ($12::text IS NULL OR EXISTS (
+                SELECT 1
+                  FROM tutor_sessions ts
+                 WHERE ts.id = $1
+                   AND ts.pinned_content_release_id = $12
+              ))
+              AND (NOT $13::boolean OR authored_content_sha256 IS NOT DISTINCT FROM $14::text)
            RETURNING session_id, surface_id, revision
          ),
          inserted_submission AS (
@@ -1610,6 +1611,9 @@ export async function executeAtomicSurfaceRpc(params: {
           params.fn,
           requestHash,
           prepared.serializedResponsePayload,
+          params.expectedContentReleaseId || null,
+          params.expectedAuthoredContentSha256 !== undefined,
+          params.expectedAuthoredContentSha256 ?? null,
         ]
       );
 
@@ -1726,6 +1730,7 @@ export async function linkSubmissionToLogicalTurn(params: {
       };
     }
 
+    await client.query('SAVEPOINT sp_link_submission');
     try {
       await client.query(
         `UPDATE submissions
@@ -1733,8 +1738,11 @@ export async function linkSubmissionToLogicalTurn(params: {
           WHERE session_id = $1 AND submission_id = $2 AND logical_turn_id IS NULL`,
         [params.sessionId, params.submissionId, params.logicalTurnId]
       );
+      await client.query('RELEASE SAVEPOINT sp_link_submission');
     } catch (err) {
       if (isPgUniqueViolation(err)) {
+        await client.query('ROLLBACK TO SAVEPOINT sp_link_submission');
+        await client.query('RELEASE SAVEPOINT sp_link_submission');
         return {
           ok: false,
           reason: 'LOGICAL_TURN_ALREADY_LINKED',
