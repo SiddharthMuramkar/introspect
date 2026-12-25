@@ -34,7 +34,7 @@ server_only:
   correct_option_ids:
     - opt_cbxmb39z
   per_option_rationales:
-    opt_dtmzf8w7: "JSON-RPC protocol errors are meant for unknown tools or malformed requests; models are far less likely to recover from them than from tool execution errors."
+    opt_dtmzf8w7: "JSON-RPC protocol errors are meant for unknown tools or malformed requests; models are less likely to recover from them than from tool execution errors."
     opt_926wjk4w: "Setting `isError: false` tells the caller the tool call succeeded, hiding the refusal."
     opt_cbxmb39z: "Returning `isError: true` with structured business-error details in the content gives Claude clear context to explain the policy and offer valid next steps."
     opt_kcwvqgmj: "Marking a hard policy rule as retryable causes wasted retries on a call that will keep failing."

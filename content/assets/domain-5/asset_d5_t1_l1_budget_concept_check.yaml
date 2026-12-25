@@ -21,7 +21,7 @@ tutor_notes: >
   disclosure under Task Statement 5.1 without touching low-level caching API syntax.
 prompt_markdown: >
   A multi-turn billing assistant embeds the current server timestamp and open queue length
-  on line 1 of its system prompt and registers all 55 enterprise MCP tools on every turn.
+  on line 1 of its system prompt and registers all 55 enterprise tools on every turn.
   Latency climbs and reasoning drifts as sessions grow. Which architectural adjustment best
   restores context efficiency and conceptual prefix stability?
 options:

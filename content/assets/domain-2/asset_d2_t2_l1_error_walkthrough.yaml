@@ -57,7 +57,7 @@ stages:
   - stage_id: stage_2_empty_lookup
     title: "Stage 2: Valid Query With Zero Matching Lots"
     prompt_markdown: >
-      Next, the agent calls `list_cold_chain_lots(facility_id=\"DEN-02\", sku=\"VAC-409\")`.
+      Next, the agent calls `list_cold_chain_lots(facility_id="DEN-02", sku="VAC-409")`.
       The database query succeeds in 35ms and confirms facility `DEN-02` currently holds zero
       matching lots. What should the MCP server return?
     context_note: "Both parameters are valid and the ERP database responded cleanly with 0 rows."

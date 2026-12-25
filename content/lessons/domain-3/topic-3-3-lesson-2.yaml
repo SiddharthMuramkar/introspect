@@ -71,7 +71,7 @@ teaching_beats:
 
         A common mistake is coding from vague prose without pinning down edge cases, then fixing wrong guesses.
       try_it: "Read Stage 1 of the Bramble Commerce walkthrough below, choose how to frame the first prompt, and click Choose to see the result. Save Stages 2 and 3 for Step 4."
-      opener: "Look at Stage 1 on the left. Why does pairing an upfront interview with 3 concrete CSV input/output examples beat a general prose prompt here?"
+      opener: "Look at Stage 1 in this step. Why does pairing an upfront interview with 3 concrete CSV input/output examples beat a general prose prompt here?"
       starters:
         - "When should I use the interview pattern?"
         - "How many I/O examples are enough?"
@@ -126,7 +126,7 @@ teaching_beats:
 
         A common mistake is trickling interacting bugs piecemeal, or bundling unrelated changes into one uncheckpointed diff.
       try_it: "Read the three-bug rollout scenario below, choose how to group the interacting and independent issues, and click Check answer."
-      opener: "In the quick check on the left, two bugs share the invoice schema contract while the third lives in an unrelated sales script. Why put the first two in one detailed message and fix the third sequentially?"
+      opener: "In the quick check in this step, two bugs share the invoice schema contract while the third lives in an unrelated sales script. Why put the first two in one detailed message and fix the third sequentially?"
       starters:
         - "How do I tell if two issues interact?"
         - "How big should one checkpointed increment be?"
@@ -152,8 +152,8 @@ teaching_beats:
         Use `/rewind` (or press `Esc` twice on an empty prompt) to roll back Claude's file edits, the conversation, or both. Because checkpoints track files edited via Claude's file tools rather than Bash commands, they complement git commits instead of replacing them. After two failed fixes on the same bug, run `/clear` and write one fresh prompt with concrete test cases and what you learned.
 
         A common mistake is stacking more patches onto failed diffs, where Claude keeps re-reading its own bad assumptions.
-      try_it: "Finish Stages 2 and 3 of the Bramble Commerce walkthrough below to practice recovering from mid-stream regex drift and sequencing the remaining interacting and independent tasks."
-      opener: "Look at Stage 2 on the left. Claude has spent two failed runs patching a 140-character regex for escaped quotes—why interrupt and rewind now instead of asking for one more regex patch?"
+      try_it: "Finish Stages 2 and 3 of the Bramble Commerce walkthrough below to practice recovering from mid-stream regex drift and sequencing the remaining interacting and independent tasks. If you already finished them, click Start over."
+      opener: "Look at Stage 2 in this step. Claude has spent two failed runs patching a 140-character regex for escaped quotes—why interrupt and rewind now instead of asking for one more regex patch?"
       starters:
         - "Does /rewind undo Bash file changes?"
         - "When should I press Esc vs run /clear?"

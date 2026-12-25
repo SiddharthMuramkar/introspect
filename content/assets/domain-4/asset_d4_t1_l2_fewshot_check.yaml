@@ -41,8 +41,7 @@ server_only:
       Adding even more positive-only leak examples intensifies class-imbalance bias and makes
       over-flagging on benign test fixtures worse.
     opt_yj5cc6z5: >
-      Raising temperature increases output variance and inconsistency rather than teaching
-      the distinction between real secrets and synthetic test fixtures.
+      A temperature setting does not teach Claude the distinction between real secrets and synthetic test fixtures.
     opt_5vmnn393: >
       Removing structured formatting degrades downstream parsing without correcting the skewed
       few-shot demonstrations causing false alerts.

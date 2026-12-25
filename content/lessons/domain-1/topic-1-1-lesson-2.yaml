@@ -65,7 +65,7 @@ teaching_beats:
 
         The common mistake is assuming Claude runs tools itself and waiting for live numbers without executing the request. That leaves the tool unanswered and stalls the loop.
       try_it: "Pick Send user request and click Next, then step through Model returns stop_reason: \"tool_use\" and Execute tool & append tool_result."
-      opener: "Run the first three steps in the simulator on the left. Who actually calls the inventory tool—Claude or your program?"
+      opener: "Run the first three steps in the simulator. Who actually calls the inventory tool—Claude or your program?"
       starters:
         - "What sits inside a tool_use block?"
         - "Why does the loop return to awaiting_model?"

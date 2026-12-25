@@ -70,8 +70,8 @@ stages:
       The coordinator inspects the returned sibling `tool_result` blocks from the initial fan-out:
       ERCOT and CAISO tariff filings plus `benchmark_analyst`'s 2026 storage cost benchmarks
       (including PJM's) all succeeded with citations, while PJM's isolated `filing_extractor`
-      returns a `tool_result` with `is_error: true` reporting only its own retryable gateway
-      timeout on PJM's tariff docket endpoint. What should the coordinator do next inside the loop?
+      reports a structured error: its docket tool call came back with `is_error: true`, a retryable
+      gateway timeout on PJM's tariff docket endpoint. What should the coordinator do next inside the loop?
     context_note: "Coordinator state already holds verified ERCOT and CAISO filings plus all three regions' 2026 storage cost benchmarks."
     choices:
       - choice_id: choice_preserve_and_retry_pjm

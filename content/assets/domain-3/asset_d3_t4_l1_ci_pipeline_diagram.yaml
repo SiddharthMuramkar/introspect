@@ -25,7 +25,7 @@ nodes:
   - id: headless_cli
     label: "Headless Claude Code (`claude -p`)"
     role: agent
-    detail: "Runs non-interactively with `--max-turns 6` so analysis always finishes within CI bounds."
+    detail: "Runs non-interactively with `--max-turns 6`, so a stuck run stops after six turns. A run that hits the limit counts as unfinished and escalates."
   - id: perm_boundary
     label: "Least-Privilege Tool Policy"
     role: policy

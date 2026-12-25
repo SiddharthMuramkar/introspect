@@ -60,13 +60,13 @@ teaching_beats:
     learner:
       title: "Explore read-only before changing files"
       explain: |
-        When you switch to **Plan Mode**—by pressing `Shift+Tab` in a session or starting with `claude --permission-mode plan`—Claude can search and read your repository and propose a step-by-step plan, without editing your code before you approve it.
+        When you switch to **Plan Mode**—by pressing `Shift+Tab` in a session until the status bar shows plan mode on, or starting with `claude --permission-mode plan`—Claude can search and read your repository and propose a step-by-step plan, without editing your code before you approve it.
 
         Suppose you're migrating a rate limiter shared across four shipping services. Starting in Plan Mode lets Claude map every caller and test first, with zero broken partial edits sitting on disk.
 
         A common mistake is thinking Plan Mode is just asking Claude for a summary in normal edit mode, where Claude can still jump ahead and rewrite files prematurely.
       try_it: "Read Decision 1 of the Northstar Logistics walkthrough below, pick how you want to start, and click Choose to see the consequence."
-      opener: "Look at Decision 1 on the left. Why is starting in Plan Mode safer here than jumping straight into editing the rate limiter?"
+      opener: "Look at Decision 1 in this step. Why is starting in Plan Mode safer here than jumping straight into editing the rate limiter?"
       starters:
         - "How do I enter Plan Mode?"
         - "Can Claude edit files in Plan Mode?"
@@ -96,7 +96,7 @@ teaching_beats:
 
         For broad discovery, Claude can delegate noisy file searches to the built-in **Explore** subagent—a read-only worker that isolates raw search output and returns a short summary to protect your main context. For example, migrating an authentication layer shared by six booking services affects callers, headers, and tests across repos. A common mistake is editing straight away before locating every caller, leaving broken contracts to untangle afterward.
       try_it: "Read the four queued tasks (A–D) below, pick the one that most strongly needs Plan Mode, and click Check answer."
-      opener: "Compare tasks A, B, C, and D on the left. Which single task has hidden callers and design trade-offs that need mapping first?"
+      opener: "Compare tasks A, B, C, and D in this step. Which single task has hidden callers and design trade-offs that need mapping first?"
       starters:
         - "What if I don't know the requirements yet?"
         - "Can Claude interview me to write a spec?"
@@ -147,8 +147,8 @@ teaching_beats:
         Updating a draft plan in Plan Mode takes seconds and requires zero file rollbacks. Once every caller and test is accounted for, approve the plan and execute it step by step.
 
         A common mistake is approving an incomplete plan and hoping to patch missed callers later—often forcing a second rewrite of shared types once those callers break.
-      try_it: "In the Northstar Logistics walkthrough below, review Claude's draft plan to catch the missed `services/webhooks/retry-policy.ts` caller, then advance to the execution handoff for the refactor and unrelated typo. If you took the direct-edit dead end earlier, replay the walkthrough to try Plan Mode."
-      opener: "In the plan-review step of the walkthrough, Claude's draft plan missed `services/webhooks/retry-policy.ts`. Why revise the plan before advancing to the execution handoff instead of patching webhooks after the first three services compile? (If you took the direct-edit dead end earlier, replay the walkthrough to reach the draft plan.)"
+      try_it: "In the Northstar Logistics walkthrough below, review Claude's draft plan to catch the missed services/webhooks/retry-policy.ts caller, then advance to the execution handoff for the refactor and unrelated typo. If you took the direct-edit dead end earlier, click Start over to try Plan Mode."
+      opener: "In the plan-review step of the walkthrough, Claude's draft plan missed `services/webhooks/retry-policy.ts`. Why revise the plan before advancing to the execution handoff instead of patching webhooks after the first three services compile? (If you took the direct-edit dead end earlier, click Start over to reach the draft plan.)"
       starters:
         - "What should I check in a draft plan?"
         - "How do I recover if edits already broke files?"

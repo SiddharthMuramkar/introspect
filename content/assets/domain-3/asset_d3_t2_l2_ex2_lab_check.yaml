@@ -48,7 +48,7 @@ server_only:
       settings.json configures hard permissions and hooks rather than build documentation,
       and Markdown path rules cannot enforce secret file blocks.
     opt_b5hrvwpp: >
-      CLAUDE.local.md is gitignored (not shared), prose warnings in CLAUDE.md are advisory rather
+      CLAUDE.local.md is meant to be gitignored (not shared), prose warnings in CLAUDE.md are advisory rather
       than enforced, and a catch-all `**/*` path rule bloats every turn instead of isolating an audit.
     opt_xg5d84zr: >
       `permissions.ask` gates tool execution rather than injecting SQL conventions, and a nested

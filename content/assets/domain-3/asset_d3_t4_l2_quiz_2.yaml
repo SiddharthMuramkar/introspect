@@ -33,7 +33,7 @@ server_only:
     opt_v5r2n8m4: "Linters and formatters catch spacing and formatting faster with zero false alarms; removing them makes PR noise worse."
     opt_k3p9t6c7: "Asking Claude to flag every possible issue floods pull requests with minor nits and erodes team trust."
     opt_w7x4b2j9: "Explicit skip lists, leaving style to CI linters, and requiring concrete `file:line` evidence keep reviews focused on real bugs."
-    opt_h6q8d3f5: "`CLAUDE.local.md` is gitignored and personal, so automated CI reviews never see it."
+    opt_h6q8d3f5: "`CLAUDE.local.md` is personal and meant to be gitignored, so automated CI reviews never see it."
   explanation_summary: >
     Keep `REVIEW.md` high-signal by skipping generated files and lockfiles, leaving formatting to
     CI linters and formatters, and requiring concrete code evidence for reported bugs.

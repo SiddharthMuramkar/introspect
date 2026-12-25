@@ -65,7 +65,7 @@ teaching_beats:
 
         Avoid protocol errors for routine failures, or `isError: false` when a tool fails.
       try_it: "In Decision 1 of the warehouse walkthrough below, compare how each option reports the inventory database timeout, pick the response that signals a recoverable tool execution error, and click Choose."
-      opener: "In Decision 1 on the left, the inventory database timed out. Why shouldn't check_warehouse_stock mask that timeout as an empty list with isError: false—or return an opaque 'Error 500' string instead of structured isError: true guidance?"
+      opener: "In Decision 1 of the walkthrough, the inventory database timed out. Why shouldn't check_warehouse_stock mask that timeout as an empty list with isError: false—or return an opaque 'Error 500' string instead of structured isError: true guidance?"
       starters:
         - "When should I use a protocol error?"
         - "How does isError map to Messages API?"
@@ -94,7 +94,7 @@ teaching_beats:
 
         Avoid generic `"Request failed"` strings, and never attach an error category to a healthy query that simply found zero matches.
       try_it: "Move to Decision 2 in the warehouse walkthrough below, decide whether a healthy zero-match lot query belongs in a transient error category or an isError: false result, and click Choose."
-      opener: "In Decision 2 on the left, list_cold_chain_lots ran cleanly in 35ms and found zero matching lots. What goes wrong if you return isError: true with errorCategory: 'transient' here?"
+      opener: "In Decision 2 of the walkthrough, list_cold_chain_lots ran cleanly in 35ms and found zero matching lots. What goes wrong if you return isError: true with errorCategory: 'transient' here?"
       starters:
         - "What are the four error categories?"
         - "Should my loop limit retries?"
@@ -123,7 +123,7 @@ teaching_beats:
 
         Both mix-ups hurt: masking an outage with `isError: false` tricks Claude into declaring a shipment clear, while marking real empty queries `isError: true` causes wasted retries and false outage alerts.
       try_it: "Read the medical-device recall scenario in the quick check below and pick how to separate a database timeout from verified zero matching recalls."
-      opener: "In the recall check on the left, the database timed out and returned an empty list with isError: false. What will the agent tell the user?"
+      opener: "In the recall check, the database timed out and returned an empty list with isError: false. What will the agent tell the user?"
       starters:
         - "How should I format zero matches?"
         - "Why not mark empty results as errors?"
@@ -150,7 +150,7 @@ teaching_beats:
 
         Avoid setting `isRetryable: true` on hard rules (which causes futile retry loops) or falling back to a raw JSON-RPC protocol error, which clients may omit and which lacks structured recovery guidance.
       try_it: "Complete Decision 3 in the warehouse walkthrough below for the rejected hazmat transfer, click Choose, and review your committed decision timeline."
-      opener: "Look at Decision 3 on the left. What two pieces of information let Claude reroute the hazmat transfer without wasting retries?"
+      opener: "Look at Decision 3 of the walkthrough. What two pieces of information let Claude reroute the hazmat transfer without wasting retries?"
       starters:
         - "How should validation errors help Claude?"
         - "When should an agent escalate instead?"

@@ -16,7 +16,7 @@ tutor_notes: >
   quoted YAML lists of relative globs under paths: (not globs: or "**/*").
 prompt_markdown: >-
   In `.claude/rules/ledger-migrations.md`, the header reads `paths: "/db/migrations/[unclosed/*.sql"`.
-  Which replacement fixes every problem with that header?
+  Which replacement makes the rule load only for SQL migration files?
 options:
   - option_id: opt_v3k8p6m2
     label: "Keep the single string but remove the quotes around it"
@@ -36,7 +36,7 @@ server_only:
     opt_h9f6d3q2: "A trailing slash treats the path like a folder instead of matching `.sql` files, and still omits nested subfolders."
   explanation_summary: >
     Write `paths:` in `.claude/rules/*.md` as a clean YAML list of quoted relative globs with
-    balanced brackets (such as `- \"db/migrations/**/*.sql\"`), and avoid catch-all `\"**/*\"` or
+    balanced brackets (such as `- "db/migrations/**/*.sql"`), and avoid catch-all `"**/*"` or
     ignored `globs:` keys.
   grading_source_refs:
     - ref_type: doc_slug

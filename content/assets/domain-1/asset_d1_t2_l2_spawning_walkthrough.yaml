@@ -33,7 +33,7 @@ stages:
         consequence_markdown: >
           Because subagents do not inherit the coordinator's prior chat turns automatically,
           passing an explicit structured brief guarantees `tariff_researcher` honors the
-          commercial-only (>50 kW) filter on its first pass.
+          under-50 kW residential exclusion on its first pass.
         tradeoff_note: "Keeps context lean and eliminates implicit-history assumptions."
         risk_level: low
         next_stage_id: stage_2_parallelism

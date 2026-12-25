@@ -78,7 +78,7 @@ teaching_beats:
 
         The common mistake is escalating on negative mood. That lets polite callers slip past policy limits while forcing frustrated callers to wait for routine help the agent could finish immediately.
       try_it: "Read the two billing requests below and pick how the escalation policy should handle the polite VIP and the frustrated customer."
-      opener: "Look at the two billing requests on the left. Why does escalating based on customer mood fail in both directions?"
+      opener: "Look at the two billing requests in this step. Why does escalating based on customer mood fail in both directions?"
       starters:
         - "Which situations always need a person?"
         - "What if someone asks directly for a human?"
@@ -105,8 +105,8 @@ teaching_beats:
         Never guess which plan they meant, and don't escalate a quick question straight to human support either. List the concrete matching options and ask one targeted clarifying question before running any tool that changes data.
 
         The common mistake is guessing the newest or cheapest plan to save a reply — one wrong guess can shut down a live production service.
-      try_it: "Work through **Decision 1: Ambiguous Cancellation Request** below and compare listing the three plans against guessing or escalating immediately."
-      opener: "Try Decision 1 on the left. When an account has three active plans, why shouldn't the agent either guess one or send the ticket straight to human support?"
+      try_it: "Work through Decision 1: Ambiguous Cancellation Request below and compare listing the three plans against guessing or escalating immediately."
+      opener: "Try Decision 1 in this step. When an account has three active plans, why shouldn't the agent either guess one or send the ticket straight to human support?"
       starters:
         - "When should the agent ask vs escalate?"
         - "How should I format clarifying options?"
@@ -133,8 +133,8 @@ teaching_beats:
         In the Claude Agent SDK, pass a `canUseTool` callback to pause unapproved tools, inspect their inputs, and allow (even with edits) or deny them with a clear message so Claude adapts. Remember that tools pre-approved via `allowedTools` or `bypassPermissions`, or headless `dontAsk` runs, skip `canUseTool`; use a `PreToolUse` hook when a spending cap must always enforce.
 
         The common mistakes are relying on prompt warnings alone or denying calls without a reason, leaving Claude retrying in circles.
-      try_it: "In **Decision 2: High-Impact Tool Approval Gate**, compare blocking the $1,050 credit in `canUseTool` against relying on a prompt reminder."
-      opener: "Work through Decision 2 on the left. When `canUseTool` denies an over-limit credit, why should your callback include a clear reason?"
+      try_it: "Continue the walkthrough below to Decision 2: High-Impact Tool Approval Gate, then compare blocking the $1,050 credit in canUseTool against relying on a prompt reminder."
+      opener: "Continue to Decision 2 in this step. When `canUseTool` denies an over-limit credit, why should your callback include a clear reason?"
       starters:
         - "What does canUseTool receive?"
         - "Can canUseTool edit tool inputs?"
@@ -160,8 +160,8 @@ teaching_beats:
         For example, when escalating a $1,050 retroactive credit, include the verified subscription ID, the $350 policy cap, confirmation that the add-on was canceled, and approve, partial-credit, or deny choices.
 
         The common mistake is forwarding a raw chat transcript with "needs billing help," forcing the manager to re-read everything and re-run lookups.
-      try_it: "Finish **Decision 3: Assembling the Escalation Handoff** below and compare sending a structured packet against forwarding the raw transcript."
-      opener: "Complete Decision 3 on the left. Which details in the handoff packet save the billing manager from repeating work?"
+      try_it: "Continue the walkthrough below to Decision 3: Assembling the Escalation Handoff and compare sending a structured packet against forwarding the raw transcript."
+      opener: "Continue to Decision 3 in this step. Which details in the handoff packet save the billing manager from repeating work?"
       starters:
         - "What fields belong in a handoff packet?"
         - "Why not forward only the raw chat?"

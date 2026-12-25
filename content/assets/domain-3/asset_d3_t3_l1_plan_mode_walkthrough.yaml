@@ -72,7 +72,7 @@ stages:
         consequence_markdown: >
           During implementation, Claude changes the exported limiter return type in ways that force
           a second rewrite of both `packages/rate-limit` and `services/gateway` once webhook
-          requirements surface.
+          requirements surface and are added to the plan.
         tradeoff_note: "Approving a known-incomplete plan multiplies rework."
         risk_level: high
         next_stage_id: stage_3_execute_handoff
@@ -99,8 +99,8 @@ stages:
         summary: "Chase compiler errors without verifying runtime contracts."
         consequence_markdown: >
           TypeScript compiles after adding type casts, but runtime webhook header semantics silently
-          diverge because no architectural plan verified behavioral compatibility. Reset and replay
-          the walkthrough to try starting in Plan Mode and auditing the draft plan instead.
+          diverge because no architectural plan verified behavioral compatibility. Click Start over
+          to try starting in Plan Mode and auditing the draft plan instead.
         tradeoff_note: "Compiler green does not guarantee contract safety."
         risk_level: high
         next_stage_id: null

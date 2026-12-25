@@ -61,7 +61,7 @@ teaching_beats:
 
         The common mistake is saving data as soon as the schema check passes. Valid JSON with swapped dates or broken math silently corrupts downstream records.
       try_it: "Click Schema Validator and Semantic Invariant Gate in the diagram below to compare what each gate checks before saving."
-      opener: "Trace the main path down the diagram on the left from Structured Extractor to Committed Record Store. Why do we need two separate gates instead of one?"
+      opener: "Trace the main path down the diagram in this step from Structured Extractor to Committed Record Store. Why do we need two separate gates instead of one?"
       starters:
         - "What rules belong in the second gate?"
         - "Can code verify quoted evidence automatically?"
@@ -87,7 +87,7 @@ teaching_beats:
 
         The common mistake is sending a vague retry like "Your answer was invalid, try again." Without exact details, Claude often repeats the same slip or breaks fields that were already right.
       try_it: "Read the invoice question below and pick the repair strategy that helps Claude fix the swapped digits."
-      opener: "Look at the quick check on the left. Why is silently overwriting the subtotal in code risky even though it makes the numbers match?"
+      opener: "Look at the quick check in this step. Why is silently overwriting the subtotal in code risky even though it makes the numbers match?"
       starters:
         - "Why send Claude's previous JSON back?"
         - "Should I re-run all checks after a retry?"
@@ -112,8 +112,8 @@ teaching_beats:
         Equally important: stage every candidate in memory until both checks pass. On a supplier invoice update, never overwrite an already-saved billing record with a half-valid retry.
 
         The common mistake is running an endless `while` loop until validation passes, or saving partial output before checks succeed. Endless loops stall pipelines; partial writes corrupt live records.
-      try_it: "Click Bounded Repair Router in the diagram below and trace both arrows leaving it. When does a record move to Human Review Quarantine?"
-      opener: "Look at the two arrows leaving Bounded Repair Router on the left. When a record fails its final retry, what happens to previously saved data?"
+      try_it: "Click Bounded Repair Router in the diagram below and trace both paths leaving it: the dashed Returns to Structured Extractor row under the box, and the 4b label above Human Review Quarantine. When does a record move to Human Review Quarantine?"
+      opener: "Look at the two paths leaving Bounded Repair Router in the diagram. When a record fails its final retry, what happens to previously saved data?"
       starters:
         - "Why cap retries at one or two?"
         - "What should be saved in quarantine?"
@@ -139,7 +139,7 @@ teaching_beats:
 
         The common mistake is retrying every validation failure blindly. Separate **fixable errors** (math slips, wrong format) from **missing-source gaps**, which belong in a nullable field (`null`) or a human follow-up queue right away.
       try_it: "Read the quick check below and pick the safe response when a required value is absent from the customer's email."
-      opener: "Imagine an invoice simply doesn't print a purchase order number anywhere on the page. Try the quick check on the left — what happens if your code keeps retrying?"
+      opener: "Imagine an invoice simply doesn't print a purchase order number anywhere on the page. Try the quick check in this step — what happens if your code keeps retrying?"
       starters:
         - "How do I tell a missing fact from a mistake?"
         - "Should missing fields use null or quarantine?"

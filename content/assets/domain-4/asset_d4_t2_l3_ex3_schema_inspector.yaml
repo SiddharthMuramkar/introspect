@@ -2,7 +2,7 @@ asset_id: asset_d4_t2_l3_ex3_schema_inspector
 lesson_id: topic-4-2-lesson-3
 widget_kind: config_inspector
 title: "Shipment Manifest Tool Schema Inspector"
-subtitle: "Repair extract_shipment_manifest.schema.json with strict Anthropic input_schema and nullable broker fields"
+subtitle: "Repair extract_shipment_manifest.schema.json with Anthropic input_schema and nullable broker fields"
 config_format: json
 task_statement_ids:
   - "4.3"

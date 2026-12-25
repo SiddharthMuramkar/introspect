@@ -25,7 +25,7 @@ nodes:
   - id: research_coord
     label: "Research Coordinator"
     role: agent
-    detail: "Enables 'Task' ('Agent' in current SDK) in allowedTools while withholding scraping/docket tools via disallowedTools; decomposes regions, tracks gaps, and synthesizes the final brief."
+    detail: "Enables 'Task' ('Agent' in current SDK) in allowedTools; holds no scraping/docket tools, which are attached only to the specialists via inline mcpServers; decomposes regions, tracks gaps, and synthesizes the final brief."
   - id: filing_sub
     label: "filing_extractor"
     role: agent
