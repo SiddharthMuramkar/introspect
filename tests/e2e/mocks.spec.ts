@@ -319,7 +319,7 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
     await expect(sourceLink).toBeVisible();
     expect(await sourceLink.getAttribute('href')).toMatch(/^https:\/\//);
 
-    // 10. Navigate to Course Home -> verify compact Mock summary, raised review flags, Priority 3, & untouched Mastery!
+    // 10. Navigate to Course Home -> verify raised review flags, Priority 3, untouched Mastery, & single Mock exams row!
     await page.getByTestId('results-course-home-link').click();
     await expect(page).toHaveURL(/\/course$/);
     await assertCleanNoOverflowAndSinglePrimary(page, { expectTopNav: true });
@@ -328,14 +328,23 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
       'data-priority-kind',
       'review_suggestion'
     );
-    await expect(page.getByTestId('exam-domain-review-flag-d1')).toBeVisible();
-    await expect(page.getByTestId('topic-review-flag-topic-1-1')).toBeVisible();
-    // Mastery remained Not Started (Mock Exam 1 cold baseline never alters Mastery!)
-    await expect(page.getByTestId('exam-domain-mastery-d1')).toHaveAttribute(
+    // Closed/open Domain 1 summary shows "Review suggested" while Mastery remains not_started!
+    await expect(page.getByTestId('exam-domain-status-d1')).toHaveText('Review suggested');
+    await expect(page.getByTestId('exam-domain-status-d1')).toHaveAttribute(
       'data-mastery-band',
       'not_started'
     );
-    await expect(page.getByTestId('mock-summary-first-score-mock-exam-1')).toContainText('5%');
+    await expect(page.getByTestId('course-home-all-mocks-link')).toHaveAttribute('href', '/mocks');
+
+    // Open Domain 1 row first if another Domain's review suggestion opened instead (Issue #82 AC #8)
+    const d1Open = await page
+      .getByTestId('exam-domain-d1')
+      .evaluate((el) => (el as HTMLDetailsElement).open);
+    if (!d1Open) {
+      await page.getByTestId('exam-domain-summary-d1').click();
+      await expect(page.getByTestId('exam-domain-d1')).toHaveJSProperty('open', true);
+    }
+    await expect(page.getByTestId('topic-review-flag-topic-1-1')).toBeVisible();
 
     // 11. Navigate to Topic 1.1 detail -> verify open Mock Exam review suggestion appears!
     await page.getByTestId('topic-link-topic-1-1').click();

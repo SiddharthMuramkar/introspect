@@ -91,6 +91,7 @@ export interface CourseHomePrimaryActionDTO {
   lessonId: string | null;
   topicId: string | null;
   attemptId: string | null;
+  formId?: string | null;
   taskStatementId?: string | null;
   mockFormId?: string | null;
   secondaryActions: CourseHomeSecondaryActionDTO[];
@@ -116,6 +117,8 @@ export interface CourseHomeTopicTestSummaryDTO {
   itemCount: number;
   href: string;
   unlocked: true;
+  completed?: boolean;
+  latestAccuracyPct?: number | null;
 }
 
 export interface CourseHomeTopicSummaryDTO {
@@ -749,6 +752,7 @@ export function resolveCourseHomePrimaryAction(
       lessonId: null,
       topicId: resolvedTopicId,
       attemptId: activeAttempt.attemptId,
+      formId: isMock ? null : activeAttempt.formId,
       mockFormId: isMock ? activeAttempt.formId : null,
       secondaryActions: [],
     };
@@ -1047,6 +1051,7 @@ export function resolveCourseHomePrimaryAction(
       lessonId: null,
       topicId: nextPriorityTopicTest.topicId,
       attemptId: null,
+      formId: nextPriorityTopicTest.test.formId,
       secondaryActions: [],
     };
   }
@@ -1138,7 +1143,9 @@ function buildMergedExamDomains(
   outline: CourseOutlineDTO | null,
   progressByLessonId: ReadonlyMap<string, RawLearnerLessonProgressRow>,
   masterySnapshot: LearnerMasterySnapshot | null,
-  openReviewFlags: readonly OpenReviewFlagDTO[]
+  openReviewFlags: readonly OpenReviewFlagDTO[],
+  completedTopicTestFormIds: ReadonlySet<string>,
+  latestTopicTestAccuracyByFormId: ReadonlyMap<string, number | null>
 ): CourseHomeExamDomainDTO[] {
   const liveDomainsById = new Map(
     (outline?.examDomains ?? []).map((domain) => [domain.domainId, domain])
@@ -1183,21 +1190,32 @@ function buildMergedExamDomains(
       const sortedTopicTests = [...topic.topicTests].sort(compareTopicTestsForDisplay);
       const totalTestsInTopic = sortedTopicTests.length;
 
-      const topicTests: CourseHomeTopicTestSummaryDTO[] = sortedTopicTests.map((tt, idx) => ({
-        formId: tt.formId,
-        stableFormId: tt.stableFormId,
-        title: formatTopicTestName({
-          scope: 'topic',
+      const topicTests: CourseHomeTopicTestSummaryDTO[] = sortedTopicTests.map((tt, idx) => {
+        const isCompleted =
+          completedTopicTestFormIds.has(tt.formId) ||
+          completedTopicTestFormIds.has(tt.stableFormId);
+        const latestAccuracyPct =
+          latestTopicTestAccuracyByFormId.get(tt.formId) ??
+          latestTopicTestAccuracyByFormId.get(tt.stableFormId) ??
+          null;
+        return {
+          formId: tt.formId,
+          stableFormId: tt.stableFormId,
+          title: formatTopicTestName({
+            scope: 'topic',
+            formRole: tt.formRole,
+            testNumber: idx + 1,
+            totalTestsInTopic,
+          }),
           formRole: tt.formRole,
-          testNumber: idx + 1,
-          totalTestsInTopic,
-        }),
-        formRole: tt.formRole,
-        displayOrder: tt.displayOrder,
-        itemCount: tt.itemCount,
-        href: `/topics/${encodeURIComponent(topic.topicId)}/tests/${encodeURIComponent(tt.formId)}`,
-        unlocked: true,
-      }));
+          displayOrder: tt.displayOrder,
+          itemCount: tt.itemCount,
+          href: `/topics/${encodeURIComponent(topic.topicId)}/tests/${encodeURIComponent(tt.formId)}`,
+          unlocked: true,
+          completed: isCompleted,
+          latestAccuracyPct,
+        };
+      });
 
       const completedLessons = lessons.filter((l) => l.status === 'completed').length;
       const inProgressLessons = lessons.filter((l) => l.status === 'in_progress').length;
@@ -1420,15 +1438,27 @@ export async function getCourseHomeForLearner(
   const querySubmittedForms = () =>
     options?.completedTopicTestFormIds !== undefined
       ? Promise.resolve(null)
-      : db.query<{ form_id: string; stable_form_id: string | null }>(
-          `SELECT DISTINCT a.form_id, af.stable_form_id
+      : db.query<{
+          form_id: string;
+          stable_form_id: string | null;
+          accuracy_pct: string | null;
+        }>(
+          `SELECT DISTINCT ON (COALESCE(af.stable_form_id, a.form_id))
+                  a.form_id,
+                  af.stable_form_id,
+                  ao.accuracy_pct::text AS accuracy_pct
              FROM attempts a
              LEFT JOIN assessment_forms af
                ON af.content_release_id = a.pinned_content_release_id
               AND af.form_id = a.form_id
+             LEFT JOIN attempt_outcomes ao
+               ON ao.attempt_id = a.id
             WHERE a.learner_id = $1
               AND a.form_kind = 'topic_test'
-              AND a.status IN ('submitted', 'expired')`,
+              AND a.status IN ('submitted', 'expired')
+            ORDER BY COALESCE(af.stable_form_id, a.form_id),
+                     COALESCE(a.submitted_at, ao.graded_at) DESC NULLS LAST,
+                     a.id DESC`,
           [learnerId]
         );
   const queryMastery = () =>
@@ -1463,6 +1493,7 @@ export async function getCourseHomeForLearner(
       ];
 
   let completedTopicTestFormIds: ReadonlySet<string>;
+  const latestTopicTestAccuracyByFormId = new Map<string, number | null>();
   if (options?.completedTopicTestFormIds) {
     completedTopicTestFormIds = options.completedTopicTestFormIds;
   } else {
@@ -1471,6 +1502,16 @@ export async function getCourseHomeForLearner(
       idSet.add(r.form_id);
       if (r.stable_form_id) {
         idSet.add(r.stable_form_id);
+      }
+      const parsedPct =
+        r.accuracy_pct !== null && Number.isFinite(Number(r.accuracy_pct))
+          ? Number(r.accuracy_pct)
+          : null;
+      if (!latestTopicTestAccuracyByFormId.has(r.form_id)) {
+        latestTopicTestAccuracyByFormId.set(r.form_id, parsedPct);
+      }
+      if (r.stable_form_id && !latestTopicTestAccuracyByFormId.has(r.stable_form_id)) {
+        latestTopicTestAccuracyByFormId.set(r.stable_form_id, parsedPct);
       }
     }
     completedTopicTestFormIds = idSet;
@@ -1485,7 +1526,9 @@ export async function getCourseHomeForLearner(
     outline,
     progressByLessonId,
     masterySnapshot,
-    openReviewFlags
+    openReviewFlags,
+    completedTopicTestFormIds,
+    latestTopicTestAccuracyByFormId
   );
   const mockExams = buildMockExamSummaries(
     outline,
