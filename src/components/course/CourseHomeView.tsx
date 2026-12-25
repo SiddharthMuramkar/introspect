@@ -3,7 +3,11 @@ import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { CourseHomeAbandonControl } from '@/components/assessments/CourseHomeAbandonControl';
 import { ActiveMockCountdown } from '@/components/course/ActiveMockCountdown';
-import type { CourseHomeDTO, CourseHomeTopicSummaryDTO } from '@/lib/course/home-service';
+import type {
+  CourseHomeDTO,
+  CourseHomeTopicSummaryDTO,
+  LessonCompletionStatus,
+} from '@/lib/course/home-service';
 import { formatAccuracyPct, type MasteryBand, type MasterySummaryDTO } from '@/lib/mastery/types';
 
 export interface CourseHomeViewProps {
@@ -38,25 +42,32 @@ function formatLessonCount(topic: CourseHomeTopicSummaryDTO): string {
 }
 
 function formatTopicTestSummary(topic: CourseHomeTopicSummaryDTO): string {
-  if (topic.topicTestCount === 0) return 'No Topic Test';
+  if (topic.topicTestCount === 0) return 'No topic test';
   if (topic.hasSplitTopicTests && topic.topicTestCount > 1) {
-    return `${topic.topicTestCount} Topic Tests (Mid · End)`;
+    return `${topic.topicTestCount} topic tests (Mid · End)`;
   }
   return topic.topicTestCount === 1
-    ? '1 Topic Test'
-    : `${topic.topicTestCount} Topic Tests`;
+    ? '1 topic test'
+    : `${topic.topicTestCount} topic tests`;
 }
 
-/** "Start Topic 1.1 · Lesson 1: Agentic Loops" keeps the button to the part before the colon. */
-function splitCtaLabel(label: string): { button: string; title: string | null } {
-  const colon = label.indexOf(': ');
-  if (colon === -1) return { button: label, title: null };
-  return { button: label.slice(0, colon), title: label.slice(colon + 2) };
+function getLessonStatusLabel(status: LessonCompletionStatus): {
+  label: string;
+  className: string;
+} {
+  switch (status) {
+    case 'completed':
+      return { label: 'Completed', className: 'text-ok' };
+    case 'in_progress':
+      return { label: 'In progress', className: 'text-warn' };
+    case 'not_started':
+    default:
+      return { label: 'Not started', className: 'text-ink-faint' };
+  }
 }
 
 export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
   const { primaryAction, examDomains, mockExams, totals, activeAttempt } = data;
-  const cta = splitCtaLabel(primaryAction.ctaLabel);
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
@@ -70,9 +81,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
           className="max-w-3xl"
         >
           <div className="flex flex-wrap items-center gap-3">
-            <p className="text-note text-ink-faint">
-              CCA-F (CCAR-F v{data.course.examGuideVersion}) Course
-            </p>
+            <p className="text-note text-ink-faint">Course</p>
             {primaryAction.kind === 'resume_attempt' &&
               activeAttempt?.formKind === 'mock_exam' &&
               activeAttempt.expiresAt && (
@@ -93,15 +102,12 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
           </p>
 
           <div className="mt-8">
-            {cta.title && !primaryAction.description.includes(cta.title) && (
-              <p className="mb-3 text-ui font-medium text-ink">{cta.title}</p>
-            )}
             <Link
               href={primaryAction.ctaHref}
               data-testid="primary-action-cta"
               className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
             >
-              {cta.button}
+              {primaryAction.ctaLabel}
             </Link>
           </div>
 
@@ -134,12 +140,8 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
             <div>
               <h2 id="exam-domains-heading" className="text-title text-ink">
-                Exam Domains
+                Topics and lessons
               </h2>
-              <p className="mt-1 text-note text-ink-faint">
-                All five weighted CCAR-F v1.2 Exam Domains · Every Topic, Lesson, and Topic Test
-                is unlocked.
-              </p>
             </div>
             {totals.publishedLessons > 0 && (
               <p
@@ -162,22 +164,18 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 px-5 py-4 sm:px-6">
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                      <span className="text-note text-ink-faint">{domain.code}</span>
-                      <h3
-                        id={`domain-heading-${domain.domainId}`}
-                        className="text-body font-medium text-ink"
-                      >
-                        {domain.title}
-                      </h3>
-                    </div>
-                    <p className="mt-1 text-note text-ink-faint">
-                      Task Statements {domain.taskStatementRange}
+                    <h3
+                      id={`domain-heading-${domain.domainId}`}
+                      className="text-body font-medium text-ink"
+                    >
+                      {domain.title}
+                    </h3>
+                    <p className="mt-1 text-note text-ink-faint tabular-nums">
                       {domain.hasPublishedContent
-                        ? ` · ${domain.completedLessons} / ${domain.totalLessons} ${
+                        ? `${domain.completedLessons} / ${domain.totalLessons} ${
                             domain.totalLessons === 1 ? 'lesson' : 'lessons'
                           } completed`
-                        : ` · ${domain.plannedTopicCount} planned Topics`}
+                        : 'Coming soon'}
                     </p>
                   </div>
 
@@ -196,17 +194,9 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                     <span
                       data-testid={`exam-domain-mastery-${domain.domainId}`}
                       data-mastery-band={domain.mastery.band}
-                      className={`tag ${getMasteryBadgeClass(
-                        domain.mastery.band
-                      )}`}
+                      className={`tag ${getMasteryBadgeClass(domain.mastery.band)}`}
                     >
                       {formatMasteryBadgeText(domain.mastery)}
-                    </span>
-                    <span
-                      data-testid={`exam-domain-weight-${domain.domainId}`}
-                      className="text-ui font-medium text-accent tabular-nums"
-                    >
-                      {domain.weightPercent}%
                     </span>
                   </div>
                 </div>
@@ -214,18 +204,22 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                 {domain.hasPublishedContent ? (
                   <ul className="divide-y divide-line border-t border-line">
                     {domain.topics.map((topic) => (
-                      <li key={topic.topicId} data-testid={`course-topic-${topic.topicId}`}>
-                        <Link
-                          href={topic.href}
-                          data-testid={`topic-link-${topic.topicId}`}
-                          className="flex flex-col gap-2 px-5 py-4 transition-colors hover:bg-raised sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6"
-                        >
+                      <li
+                        key={topic.topicId}
+                        data-testid={`course-topic-${topic.topicId}`}
+                        className="px-5 py-4 sm:px-6"
+                      >
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                           <div className="min-w-0">
-                            <p className="text-ui font-medium text-ink">{topic.title}</p>
-                            <p className="mt-1 text-note text-ink-faint">
-                              Task{' '}
-                              {topic.taskStatementIds.length === 1 ? 'Statement' : 'Statements'}{' '}
-                              {topic.taskStatementIds.join(', ')} · {formatTopicTestSummary(topic)}
+                            <Link
+                              href={topic.href}
+                              data-testid={`topic-link-${topic.topicId}`}
+                              className="text-ui font-medium text-ink hover:text-accent hover:underline underline-offset-4"
+                            >
+                              {topic.title}
+                            </Link>
+                            <p className="mt-0.5 text-note text-ink-faint">
+                              {formatTopicTestSummary(topic)}
                             </p>
                           </div>
 
@@ -235,7 +229,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                                 data-testid={`topic-review-flag-${topic.topicId}`}
                                 className="tag border-warn text-warn"
                               >
-                                Review Exam objective {topic.openReviewFlags[0].taskStatementId} (
+                                Review exam objective {topic.openReviewFlags[0].taskStatementId} (
                                 {topic.openReviewFlags[0].lastCorrect}/
                                 {topic.openReviewFlags[0].lastTotal})
                                 {topic.openReviewFlags.length > 1
@@ -246,9 +240,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                             <span
                               data-testid={`topic-mastery-${topic.topicId}`}
                               data-mastery-band={topic.mastery.band}
-                              className={`tag ${getMasteryBadgeClass(
-                                topic.mastery.band
-                              )}`}
+                              className={`tag ${getMasteryBadgeClass(topic.mastery.band)}`}
                             >
                               {formatMasteryBadgeText(topic.mastery)}
                             </span>
@@ -271,15 +263,42 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                                 <span className="text-ok">Completed</span>
                               )}
                           </div>
-                        </Link>
+                        </div>
+
+                        {topic.lessons.length > 0 && (
+                          <ul
+                            aria-label={`${topic.title} lessons`}
+                            className="mt-3 space-y-1.5 border-l border-line pl-4"
+                          >
+                            {topic.lessons.map((lesson) => {
+                              const statusMeta = getLessonStatusLabel(lesson.status);
+                              return (
+                                <li
+                                  key={lesson.lessonId}
+                                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+                                >
+                                  <Link
+                                    href={lesson.href}
+                                    data-testid={`course-lesson-link-${lesson.lessonId}`}
+                                    className="text-note text-ink-muted hover:text-ink hover:underline underline-offset-4"
+                                  >
+                                    {lesson.title}
+                                  </Link>
+                                  <span className={`text-note ${statusMeta.className}`}>
+                                    {statusMeta.label}
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
                       </li>
                     ))}
                   </ul>
                 ) : (
                   <div className="border-t border-line px-5 py-3.5 sm:px-6">
                     <p className="text-note text-ink-faint">
-                      Domain {domain.displayOrder} Topics ({domain.plannedTopicCount} planned) are
-                      not yet published in this active Content Release.
+                      Topics for this area are not yet available.
                     </p>
                   </div>
                 )}
@@ -296,15 +315,14 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
             <div>
               <h2 id="mock-exams-heading" className="text-title text-ink">
-                Mock Exams
+                Mock exams
               </h2>
               <p className="mt-1 text-note text-ink-faint">
-                Four original unassisted simulations · 60 questions · 4 Scenarios · 120 minutes ·
-                Tracked separately from Topic Test Mastery.
+                Four timed mock exams · 60 questions · 4 scenarios · 120 minutes without the Tutor.
               </p>
             </div>
             <Link href="/mocks" data-testid="course-home-all-mocks-link" className="btn-quiet">
-              All Mock Exams
+              All mock exams
             </Link>
           </div>
 
@@ -345,16 +363,15 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                         </span>
                       ) : (
                         <span className="text-note text-ink-faint tabular-nums">
-                          {minutes} min · Unassisted
+                          {minutes} min · Without the Tutor
                         </span>
                       )}
                     </div>
-                    <p className="mt-2 text-note text-ink-muted">{mock.description}</p>
                     <p className="mt-2.5 text-note text-ink-faint tabular-nums">
-                      {mock.scenarioCount} {mock.scenarioCount === 1 ? 'Scenario' : 'Scenarios'} ·{' '}
-                      {mock.itemCount > 0 ? `${mock.itemCount} questions` : '60 questions target'}
+                      {mock.scenarioCount} {mock.scenarioCount === 1 ? 'scenario' : 'scenarios'} ·{' '}
+                      {mock.itemCount > 0 ? `${mock.itemCount} questions` : '60 questions'}
                       {mock.practiceCount > 0
-                        ? ` · ${mock.practiceCount} Practice ${
+                        ? ` · ${mock.practiceCount} practice ${
                             mock.practiceCount === 1 ? 'retake' : 'retakes'
                           }`
                         : ''}

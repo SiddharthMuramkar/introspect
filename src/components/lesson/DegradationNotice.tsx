@@ -46,7 +46,7 @@ function getNoticeCopy(
         title: 'Live Tutor temporarily unavailable',
         body:
           customMessage ||
-          `The Tutor service is temporarily unreachable.${retrySuffix} Interactive exercises, Topic Tests, Mock Exams, saved work, and Results remain fully available.`,
+          `The Tutor is temporarily unreachable.${retrySuffix} Interactive activities, topic tests, mock exams, saved work, and your results remain available.`,
         borderClass: 'border-warn',
         role: 'status',
         ariaLive: 'polite',
@@ -56,27 +56,27 @@ function getNoticeCopy(
         title: 'Tutor usage limit reached',
         body:
           customMessage ||
-          `You have reached your current Tutor quota.${retrySuffix} Interactive exercises, Topic Tests, Mock Exams, saved work, and Results remain fully available.`,
+          `You have reached your current Tutor limit.${retrySuffix} Interactive activities, topic tests, mock exams, saved work, and your results remain available.`,
         borderClass: 'border-warn',
         role: 'status',
         ariaLive: 'polite',
       };
     case 'spend_cap_reached':
       return {
-        title: 'Live Tutor paused for daily or monthly budget cap',
+        title: 'Live Tutor temporarily paused',
         body:
           customMessage ||
-          `Platform Tutor capacity is temporarily paused.${retrySuffix} Interactive exercises, Topic Tests, Mock Exams, saved work, and Results remain fully available.`,
+          `Tutor capacity is temporarily paused.${retrySuffix} Interactive activities, topic tests, mock exams, saved work, and your results remain available.`,
         borderClass: 'border-warn',
         role: 'status',
         ariaLive: 'polite',
       };
     case 'answer_disclosure_paused':
       return {
-        title: 'Live Tutor temporarily paused for integrity verification',
+        title: 'Live Tutor temporarily paused',
         body:
           customMessage ||
-          'Tutor replies are paused pending verification and will resume once recovery is confirmed. Interactive exercises, Topic Tests, Mock Exams, and saved work remain available.',
+          'Tutor replies are paused briefly and will resume shortly. Interactive activities, topic tests, mock exams, and saved work remain available.',
         borderClass: 'border-bad',
         role: 'alert',
         ariaLive: 'assertive',
@@ -87,7 +87,7 @@ function getNoticeCopy(
         title: 'Fresh documentation lookup unavailable',
         body:
           customMessage ||
-          'Fresh official documentation search is temporarily unavailable. Lessons and Debriefs continue using already verified saved sources where sufficient, and the Tutor will tell you whenever fresh verification is unavailable.',
+          'Fresh official documentation search is temporarily unavailable. Lessons and mistake reviews continue using already verified saved sources where sufficient, and the Tutor will tell you whenever fresh verification is unavailable.',
         borderClass: 'border-warn',
         role: 'status',
         ariaLive: 'polite',

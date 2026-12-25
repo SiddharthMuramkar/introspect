@@ -13,8 +13,8 @@ export interface TopNavProps {
 
 const LINKS = [
   { href: '/course', label: 'Course', sections: ['/topics', '/lessons'], onPhone: true },
-  { href: '/mocks', label: 'Mock Exams', sections: ['/mocks'], onPhone: true },
-  { href: '/course/overview', label: 'Course overview', sections: [], onPhone: false },
+  { href: '/mocks', label: 'Mock exams', sections: ['/mocks'], onPhone: true },
+  { href: '/course/overview', label: 'About the exam', sections: [], onPhone: false },
 ];
 
 export function TopNav({ learnerEmail }: TopNavProps) {
@@ -77,7 +77,7 @@ export function TopNav({ learnerEmail }: TopNavProps) {
             onClick={() => menuRef.current?.hidePopover()}
             className="lesson-menu-item sm:hidden"
           >
-            Course overview
+            About the exam
           </Link>
           <button
             type="button"

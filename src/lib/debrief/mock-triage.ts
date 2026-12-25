@@ -139,7 +139,7 @@ export function computeTopRecurringGapCluster(
       const dom = domainMetaById.get(item.domainId);
       byTs.set(tsId, {
         taskStatementId: tsId,
-        title: tsRow?.title ?? `Task Statement ${tsId}`,
+        title: tsRow?.title ?? `Exam objective ${tsId}`,
         domainId: item.domainId,
         domainCode: dom?.code ?? item.domainId.toUpperCase(),
         topicId: tsRow?.topicId ?? item.topicId ?? null,
@@ -232,11 +232,11 @@ export function computeTopRecurringGapCluster(
 
   const missedInCluster = selectedTs.reduce((sum, ts) => sum + ts.missed, 0);
   const totalInCluster = selectedTs.reduce((sum, ts) => sum + ts.total, 0);
-  const tsLabels = selectedTs.map((ts) => `Exam objective ${ts.taskStatementId}`);
+  const objectiveIds = selectedTs.map((ts) => ts.taskStatementId);
   const label =
     selectedTs.length === 1
-      ? `${primaryDomainCode} · Exam objective ${primary.taskStatementId}`
-      : `${primaryDomainCode} · ${tsLabels.join(' & ')}`;
+      ? `${primaryDomainTitle} · Exam objective ${primary.taskStatementId}`
+      : `${primaryDomainTitle} · Exam objectives ${objectiveIds.join(' & ')}`;
 
   const detailParts = selectedTs.map(
     (ts) =>

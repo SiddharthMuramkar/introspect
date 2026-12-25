@@ -8,6 +8,7 @@ import type {
   DebriefMockSummaryDTO,
   DebriefSummaryItemChipDTO,
 } from '@/lib/debrief/types';
+import { formatExamDomainWeight, formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 
 function getAccuracyClass(pct: number): string {
@@ -42,7 +43,7 @@ export function MockTriagePanel({
   const cluster = mockSummary.topGapCluster;
 
   return (
-    <div data-testid="debrief-mock-triage-panel" className="min-w-0 space-y-6">
+    <div data-testid="debrief-mock-triage-panel" className="space-y-6">
       {/* Attempt Kind + Expiry Status Strip */}
       <div className="flex flex-wrap items-center gap-2 text-note">
         <span
@@ -105,7 +106,7 @@ export function MockTriagePanel({
               >
                 <div className="min-w-0">
                   <span className="text-note font-medium text-accent tabular-nums">
-                    Exam objective {ts.taskStatementId}
+                    {formatExamObjectiveLabel(ts.taskStatementId)}
                   </span>{' '}
                   <span className="text-note text-ink break-words">{ts.title}</span>
                 </div>
@@ -162,7 +163,7 @@ export function MockTriagePanel({
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-note font-medium text-ink-muted">
-              5-Exam Domain breakdown
+              Breakdown by exam area
             </h3>
             <span className="text-note text-ink-faint tabular-nums">Target: ≥ 80%</span>
           </div>
@@ -178,10 +179,10 @@ export function MockTriagePanel({
                 }`}
               >
                 <div className="min-w-0">
+                  <span className="text-note text-ink break-words">{row.title}</span>{' '}
                   <span className="text-note font-medium text-accent tabular-nums">
-                    {row.code} · {row.weightPercent}%
-                  </span>{' '}
-                  <span className="text-note text-ink break-words">{row.title}</span>
+                    {formatExamDomainWeight(row.weightPercent)}
+                  </span>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
                   <span className="text-ink">
@@ -212,10 +213,10 @@ export function MockTriagePanel({
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="inline-flex items-center gap-1.5 text-note font-medium text-ink-muted">
               <Layers aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
-              <span>Scenario triage (loads lazily on demand)</span>
+              <span>By scenario</span>
             </h3>
             <span className="text-note text-ink-faint tabular-nums">
-              {mockSummary.scenarioBreakdown.length} Scenarios
+              {mockSummary.scenarioBreakdown.length} scenarios
             </span>
           </div>
 
@@ -258,12 +259,12 @@ export function MockTriagePanel({
 
       {/* Raised & Cleared Review Suggestions */}
       <section
-        aria-label="Task Statement review suggestions"
+        aria-label="Review suggestions"
         data-testid="debrief-mock-review-suggestions"
         className="space-y-2.5 border-t border-line pt-4"
       >
         <h3 className="text-note font-medium text-ink-muted">
-          Task Statement review suggestions
+          Review suggestions
         </h3>
 
         {mockSummary.isPractice ? (
@@ -271,16 +272,18 @@ export function MockTriagePanel({
             data-testid="debrief-mock-practice-flags-note"
             className="text-note text-ink-muted"
           >
-            Practice retakes never raise or clear review suggestions, and remedial Drills inside
-            this Debrief never clear open review suggestions.
+            Practice retakes never add or clear review suggestions, and extra practice here never
+            clears open review suggestions.
           </p>
         ) : (
           <div className="space-y-3">
             {mockSummary.reviewSuggestionsRaised.length > 0 && (
               <div className="space-y-2 rounded-lg border border-warn bg-raised p-3.5">
                 <p className="text-note font-medium text-warn">
-                  Raised / refreshed ({mockSummary.reviewSuggestionsRaised.length} Task{' '}
-                  {mockSummary.reviewSuggestionsRaised.length === 1 ? 'Statement' : 'Statements'}{' '}
+                  Added or refreshed ({mockSummary.reviewSuggestionsRaised.length}{' '}
+                  {mockSummary.reviewSuggestionsRaised.length === 1
+                    ? 'exam objective'
+                    : 'exam objectives'}{' '}
                   below 80%)
                 </p>
                 <ul className="space-y-2">
@@ -293,7 +296,7 @@ export function MockTriagePanel({
                       <div className="min-w-0">
                         <p className="text-note font-medium text-ink break-words">
                           <span className="text-accent tabular-nums">
-                            Exam objective {ev.taskStatementId}
+                            {formatExamObjectiveLabel(ev.taskStatementId)}
                           </span>{' '}
                           · {ev.title}
                         </p>
@@ -308,7 +311,7 @@ export function MockTriagePanel({
                           data-testid={`debrief-raised-flag-link-${ev.taskStatementId}`}
                           className="inline-flex items-center gap-1 text-accent underline underline-offset-4 hover:text-accent-hover"
                         >
-                          <span>Study Topic</span>
+                          <span>Study topic</span>
                           <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
                         </Link>
                       </div>
@@ -334,7 +337,7 @@ export function MockTriagePanel({
                     >
                       <span className="text-ink break-words">
                         <span className="text-accent tabular-nums">
-                          Exam objective {ev.taskStatementId}
+                          {formatExamObjectiveLabel(ev.taskStatementId)}
                         </span>{' '}
                         · {ev.title}
                       </span>
@@ -350,7 +353,7 @@ export function MockTriagePanel({
             {mockSummary.reviewSuggestionsRaised.length === 0 &&
               mockSummary.reviewSuggestionsCleared.length === 0 && (
                 <p className="text-note text-ok">
-                  Every Task Statement achieved ≥ 80% — zero review suggestions raised.
+                  Every exam objective reached at least 80% — no review suggestions added.
                 </p>
               )}
           </div>

@@ -58,7 +58,7 @@ export function buildTutorDegradationPayload(params: {
     degradationMode: params.degradationMode,
     retryAfterSeconds: params.retryAfterSeconds,
     guidance:
-      'Interactive exercises, Topic Tests, Mock Exams, saved work, and Results remain fully available.',
+      'Interactive activities, topic tests, mock exams, saved work, and your results remain available.',
     availableFeatures: DETERMINISTIC_AVAILABLE_FEATURES,
     inferenceDowngraded: false,
   };

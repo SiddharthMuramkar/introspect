@@ -7,7 +7,7 @@ import { TopNav } from '@/components/chrome/TopNav';
 import { TopicTestBriefingView } from '@/components/assessments/TopicTestBriefingView';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Topic Test' };
+export const metadata: Metadata = { title: 'Topic test' };
 
 export default async function TopicTestBriefingPage(props: {
   params: Promise<{ topicId: string; formId: string }>;

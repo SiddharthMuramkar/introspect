@@ -220,7 +220,7 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
     await expect(page.getByTestId('mock-exam-results-view')).toBeVisible();
     await assertCleanChromeAndNoOverflow(page, { expectSinglePrimary: true });
     await expect(page.getByTestId('results-open-debrief-cta')).toContainText(
-      'Open Debrief with Tutor'
+      'Go over your mistakes'
     );
 
     // Filter to Scenario 4 -> Flagged -> jump to Question 58 (pos 57)!
@@ -248,7 +248,7 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
 
     // Explicit ungraded Drills note covering BOTH Mastery and review-suggestion clearing
     await expect(page.getByTestId('debrief-workspace-ungraded-note')).toContainText(
-      'Ungraded Drills — excluded from Mastery and review-suggestion clearing'
+      'Extra practice — does not change your progress or review suggestions'
     );
 
     // Focused Question 58 card with pinned rationale, Scenario 4 context, and official source links!
@@ -270,7 +270,7 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
       'Server-built Debrief Summary'
     );
     await expect(page.getByTestId('debrief-ungraded-drills-note')).toContainText(
-      'Ungraded Drills — excluded from Mastery and review-suggestion clearing'
+      'Extra practice — does not change your progress or review suggestions'
     );
     await expect(page.getByTestId('debrief-mock-attempt-kind')).toHaveText('First attempt');
     await expect(page.getByTestId('debrief-mock-context-budget-badge')).toContainText(
@@ -325,9 +325,12 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
 
     // 8. Return to $0 Mock Exam Results -> CTA says "Resume Debrief" -> click resumes EXACT SAME Debrief!
     await page.goto(`/attempts/${attemptId}/results`);
-    await expect(page.getByTestId('results-open-debrief-cta')).toContainText('Resume Debrief', {
-      timeout: 10_000,
-    });
+    await expect(page.getByTestId('results-open-debrief-cta')).toContainText(
+      'Continue going over mistakes',
+      {
+        timeout: 10_000,
+      }
+    );
     await page.getByTestId('results-open-debrief-cta').click();
     await expect(page).toHaveURL(new RegExp(`/attempts/${attemptId}/debrief$`));
     await expect(page.getByTestId('debrief-workspace')).toHaveAttribute(

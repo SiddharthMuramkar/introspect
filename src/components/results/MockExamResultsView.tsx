@@ -11,6 +11,7 @@ import type {
   ResultsFilterTab,
   ResultsItemDTO,
 } from '@/lib/assessments/types';
+import { formatExamDomainWeight, formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
@@ -166,7 +167,7 @@ export function MockExamResultsView({
             <li aria-hidden="true">/</li>
             <li>
               <Link href="/mocks" className="hover:text-ink hover:underline underline-offset-4">
-                Mock Exams
+                Mock exams
               </Link>
             </li>
             <li aria-hidden="true">/</li>
@@ -220,8 +221,8 @@ export function MockExamResultsView({
 
           <p className="mt-3 max-w-[64ch] text-lead text-ink-muted">
             {mockMeta.isFirstAttempt
-              ? 'Your first-attempt Mock Exam score is preserved permanently and tracked separately from Topic Test Mastery. Unassisted Tutor lock is now released.'
-              : 'Practice retake. Your first-attempt score, Topic Test Mastery, and review suggestions remain unchanged.'}
+              ? 'Your first-attempt mock exam score is saved and tracked separately from your topic tests. The Tutor is available again.'
+              : 'Practice retake. Your first-attempt score, topic test progress, and review suggestions remain unchanged.'}
           </p>
 
           {/* Auto-Submit Notice on 120-Minute Expiry */}
@@ -296,9 +297,9 @@ export function MockExamResultsView({
             </div>
 
             <div>
-              <dt className="text-note text-ink-faint">Mastery impact</dt>
+              <dt className="text-note text-ink-faint">Topic tests</dt>
               <dd className="mt-1 text-lead font-medium text-ink">Separate</dd>
-              <p className="mt-0.5 text-note text-ink-faint">Topic Mastery unchanged</p>
+              <p className="mt-0.5 text-note text-ink-faint">Topic progress unchanged</p>
             </div>
           </dl>
 
@@ -318,7 +319,7 @@ export function MockExamResultsView({
                 data-testid="results-open-debrief-cta"
                 className="btn-secondary max-w-full shrink whitespace-normal text-center"
               >
-                {hasExistingDebrief ? 'Resume Debrief' : 'Open Debrief with Tutor'}
+                {hasExistingDebrief ? 'Continue going over mistakes' : 'Go over your mistakes'}
               </Link>
             )}
 
@@ -331,7 +332,7 @@ export function MockExamResultsView({
             </Link>
 
             <Link href="/mocks" data-testid="results-all-mocks-link" className="btn-quiet">
-              All Mock Exams
+              All mock exams
             </Link>
           </div>
         </section>
@@ -346,10 +347,10 @@ export function MockExamResultsView({
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h2 id="mock-domain-breakdown-heading" className="text-title text-ink">
-                  Exam Domain breakdown
+                  Breakdown by exam area
                 </h2>
                 <p className="mt-1 text-note text-ink-faint">
-                  Percent correct across all five weighted CCAR-F v1.2 Exam Domains.
+                  Percent correct across all five exam areas.
                 </p>
               </div>
               <span className="text-note text-ink-faint">Target: ≥ 80%</span>
@@ -367,10 +368,10 @@ export function MockExamResultsView({
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="text-note font-medium text-accent">
-                        {row.code} · {row.weightPercent}%
-                      </span>
                       <span className="text-ui font-medium text-ink break-words">{row.title}</span>
+                      <span className="text-note font-medium text-accent">
+                        {formatExamDomainWeight(row.weightPercent)}
+                      </span>
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
@@ -394,7 +395,7 @@ export function MockExamResultsView({
           className="mt-14 border-t border-line pt-10"
         >
           <h2 id="mock-review-suggestions-heading" className="text-title text-ink">
-            Task Statement review suggestions
+            Review suggestions
           </h2>
 
           {mockMeta.isPractice ? (
@@ -402,9 +403,9 @@ export function MockExamResultsView({
               data-testid="mock-results-practice-no-flags"
               className="mt-3 text-ui text-ink-muted"
             >
-              Practice retakes never raise or clear Task Statement review suggestions. Clear open
-              suggestions by scoring ≥ 80% on that Task Statement in an unassisted Topic Test or a
-              first attempt on a different Mock Exam form.
+              Practice retakes never add or clear review suggestions. Clear open suggestions by
+              scoring at least 80% on that exam objective in a topic test or a first attempt on
+              another mock exam.
             </p>
           ) : (
             <div className="mt-4 space-y-5">
@@ -414,8 +415,10 @@ export function MockExamResultsView({
                   className="panel border-warn p-5"
                 >
                   <p className="text-ui font-medium text-warn">
-                    Raised / refreshed ({mockMeta.reviewSuggestionsRaised.length} Task{' '}
-                    {mockMeta.reviewSuggestionsRaised.length === 1 ? 'Statement' : 'Statements'}{' '}
+                    Added or refreshed ({mockMeta.reviewSuggestionsRaised.length}{' '}
+                    {mockMeta.reviewSuggestionsRaised.length === 1
+                      ? 'exam objective'
+                      : 'exam objectives'}{' '}
                     below 80%)
                   </p>
                   <ul className="mt-3 divide-y divide-line border-t border-line">
@@ -428,7 +431,7 @@ export function MockExamResultsView({
                         <div className="min-w-0">
                           <p className="text-ui font-medium text-ink break-words">
                             <span className="text-accent">
-                              Task Statement {ev.taskStatementId}
+                              {formatExamObjectiveLabel(ev.taskStatementId)}
                             </span>{' '}
                             · {ev.title}
                           </p>
@@ -442,7 +445,7 @@ export function MockExamResultsView({
                             href={`/topics/${encodeURIComponent(ev.topicId)}`}
                             className="btn-quiet"
                           >
-                            Study Topic
+                            Study topic
                           </Link>
                         </div>
                       </li>
@@ -470,7 +473,7 @@ export function MockExamResultsView({
                       >
                         <p className="text-ui text-ink">
                           <span className="text-accent">
-                            Task Statement {ev.taskStatementId}
+                            {formatExamObjectiveLabel(ev.taskStatementId)}
                           </span>{' '}
                           · {ev.title}
                         </p>
@@ -489,14 +492,14 @@ export function MockExamResultsView({
                     data-testid="mock-results-no-flags-raised"
                     className="text-ui text-ok"
                   >
-                    Every Task Statement achieved ≥ 80% — zero review suggestions raised.
+                    Every exam objective reached at least 80% — no review suggestions added.
                   </p>
                 )}
             </div>
           )}
         </section>
 
-        {/* Per-Task Statement Breakdown */}
+        {/* Per-Exam Objective Breakdown */}
         {results.taskStatementBreakdown.length > 0 && (
           <section
             aria-labelledby="mock-ts-breakdown-heading"
@@ -504,7 +507,7 @@ export function MockExamResultsView({
             className="mt-14 border-t border-line pt-10"
           >
             <h2 id="mock-ts-breakdown-heading" className="text-title text-ink">
-              Task Statement breakdown
+              Breakdown by exam objective
             </h2>
             <ul className="mt-4 space-y-2">
               {results.taskStatementBreakdown.map((row) => (
@@ -518,7 +521,7 @@ export function MockExamResultsView({
                 >
                   <div className="min-w-0">
                     <span className="text-note font-medium text-accent">
-                      Task Statement {row.taskStatementId}
+                      {formatExamObjectiveLabel(row.taskStatementId)}
                     </span>{' '}
                     <span className="text-ui text-ink break-words">{row.title}</span>
                   </div>
@@ -694,7 +697,7 @@ export function MockExamResultsView({
                         )}
                         <span className="text-ink-faint">·</span>
                         <span className="text-accent">
-                          Task Statement {item.primaryTaskStatementId}
+                          {formatExamObjectiveLabel(item.primaryTaskStatementId)}
                         </span>
                         {item.flagged && (
                           <span className="tag gap-1 border-warn text-warn">
@@ -835,7 +838,7 @@ export function MockExamResultsView({
                           className="btn-secondary gap-2"
                         >
                           <MessageSquare aria-hidden="true" className="size-4 shrink-0" />
-                          <span>Ask Tutor in Debrief</span>
+                          <span>Go over this with the Tutor</span>
                         </Link>
                       )}
                     </div>

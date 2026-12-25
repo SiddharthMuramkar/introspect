@@ -122,7 +122,7 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
     await expect(page.getByTestId('attempt-results-view')).toBeVisible();
     await assertCleanLayoutAndNoOverflow(page);
 
-    // Overall %, correct/total, answered/blank, elapsed time, and $0 badge
+    // Overall %, correct/total, answered/blank, elapsed time, and Instant score badge
     await expect(page.getByTestId('results-deterministic-badge')).toContainText('Instant score');
     await expect(page.getByTestId('results-accuracy-pct')).toHaveText('33.3%');
     await expect(page.getByTestId('results-correct-summary')).toHaveText('2 / 6 correct');
@@ -130,12 +130,12 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
     await expect(page.getByTestId('results-unanswered-note')).toContainText('2 blank (incorrect)');
     await expect(page.getByTestId('results-elapsed-time')).toHaveText(/^\d{2}:\d{2}(:\d{2})?$/);
 
-    // Mastery delta banner: Not Started -> Needs Review (33.3%)
+    // Mastery delta banner: Not started -> Needs review (33.3%)
     await expect(page.getByTestId('results-mastery-delta')).toBeVisible();
-    await expect(page.getByTestId('mastery-delta-topic')).toContainText('Not Started');
-    await expect(page.getByTestId('mastery-delta-topic')).toContainText('Needs Review (33.3%)');
-    await expect(page.getByTestId('mastery-delta-domain')).toContainText('Not Started');
-    await expect(page.getByTestId('mastery-delta-domain')).toContainText('Needs Review (33.3%)');
+    await expect(page.getByTestId('mastery-delta-topic')).toContainText('Not started');
+    await expect(page.getByTestId('mastery-delta-topic')).toContainText('Needs review (33.3%)');
+    await expect(page.getByTestId('mastery-delta-domain')).toContainText('Not started');
+    await expect(page.getByTestId('mastery-delta-domain')).toContainText('Needs review (33.3%)');
 
     // Topic & Task Statement breakdown highlighting < 80%
     await expect(page.getByTestId('topic-breakdown-topic-1-3')).toHaveAttribute(
@@ -192,12 +192,12 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
       'data-mastery-band',
       'needs_review'
     );
-    await expect(page.getByTestId('exam-domain-mastery-d1')).toContainText('Needs Review · 33.3%');
+    await expect(page.getByTestId('exam-domain-mastery-d1')).toContainText('Needs review · 33.3%');
     await expect(page.getByTestId('topic-mastery-topic-1-3')).toHaveAttribute(
       'data-mastery-band',
       'needs_review'
     );
-    await expect(page.getByTestId('topic-mastery-topic-1-3')).toContainText('Needs Review · 33.3%');
+    await expect(page.getByTestId('topic-mastery-topic-1-3')).toContainText('Needs review · 33.3%');
 
     // Course Home primary CTA prioritizes the Needs Review Topic!
     await expect(page.getByTestId('primary-action-cta')).toHaveAttribute('href', '/topics/topic-1-3');
@@ -212,7 +212,7 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
       'data-mastery-band',
       'needs_review'
     );
-    await expect(page.getByTestId('topic-detail-mastery')).toContainText('Needs Review · 33.3%');
+    await expect(page.getByTestId('topic-detail-mastery')).toContainText('Needs review · 33.3%');
     await expect(page.getByTestId('topic-detail-slot-coverage')).toContainText('6 / 6');
 
     await expect(page.getByTestId(`topic-past-attempt-${attemptId}`)).toBeVisible();

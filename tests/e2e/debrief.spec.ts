@@ -261,7 +261,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     await assertCleanChromeAndNoOverflow(page);
     await expect(page.locator('.btn-primary')).toHaveCount(1);
     await expect(page.getByTestId('results-open-debrief-cta')).toContainText(
-      'Open Debrief with Tutor'
+      'Go over your mistakes'
     );
 
     await page.getByTestId('ask-tutor-debrief-2').click();
@@ -312,7 +312,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
       'Server-built Debrief Summary'
     );
     await expect(page.getByTestId('debrief-ungraded-drills-note')).toContainText(
-      'Ungraded Drills — excluded from Mastery'
+      'Extra practice — does not change your progress'
     );
     await expect(page.getByTestId('debrief-summary-accuracy')).toHaveText('33.3%');
     await expect(page.getByTestId('debrief-summary-correct-count')).toHaveText('2 / 6 correct');
@@ -370,9 +370,12 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
 
     // 8. Return to $0 Results -> verify CTA says "Resume Debrief" & resumes EXACT SAME Debrief!
     await page.goto(`/attempts/${attemptId}/results`);
-    await expect(page.getByTestId('results-open-debrief-cta')).toContainText('Resume Debrief', {
-      timeout: 10_000,
-    });
+    await expect(page.getByTestId('results-open-debrief-cta')).toContainText(
+      'Continue going over mistakes',
+      {
+        timeout: 10_000,
+      }
+    );
     await page.getByTestId('results-open-debrief-cta').click();
     await expect(page).toHaveURL(new RegExp(`/attempts/${attemptId}/debrief$`));
 
@@ -394,7 +397,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
       'needs_review'
     );
     await expect(page.getByTestId('topic-mastery-topic-1-3')).toContainText(
-      'Needs Review · 33.3%'
+      'Needs review · 33.3%'
     );
   });
 });

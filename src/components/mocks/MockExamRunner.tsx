@@ -793,7 +793,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const submitButtonLabel =
     unansweredCount > 0
       ? `Submit with ${unansweredCount} unanswered`
-      : 'Submit Mock Exam';
+      : 'Submit mock exam';
 
   return (
     <div data-testid="mock-exam-runner" className="min-h-dvh bg-canvas text-ink">
@@ -804,7 +804,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             <p className="truncate text-ui font-medium text-ink">{title}</p>
             <p className="truncate text-note text-ink-faint tabular-nums">
               Scenario {currentScenarioGroup?.scenarioNumber ?? 1} of {scenarioGroups.length} ·
-              Unassisted
+              Without the Tutor
             </p>
           </div>
 
@@ -947,8 +947,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           className="border-b border-bad bg-raised px-4 py-3 text-center text-ui text-bad"
         >
           {expirySyncing
-            ? 'Time expired (0:00:00). Locking inputs and finalizing your server-confirmed answers…'
-            : 'Time expired (0:00:00). Redirecting to your results…'}
+            ? 'Time expired (0:00:00). Locking inputs and finalizing your saved answers…'
+            : 'Time expired (0:00:00). Opening your results…'}
         </div>
       )}
 
@@ -1353,13 +1353,13 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 className="panel mt-6 border-warn p-5"
               >
                 <h2 className="text-body font-medium text-ink">
-                  Unsaved local changes pending sync
+                  Some answers are saved on this device only
                 </h2>
                 <p className="mt-1.5 text-ui text-ink-muted">
                   {unconfirmedPositions.length}{' '}
-                  {unconfirmedPositions.length === 1 ? 'question has' : 'questions have'} local
-                  changes buffered in this browser that have not reached the server yet. Retry
-                  saving, or explicitly submit with only server-confirmed answers.
+                  {unconfirmedPositions.length === 1 ? 'question has' : 'questions have'} answers
+                  saved in this browser that have not reached the server yet. Retry saving, or
+                  submit with only server-saved answers.
                 </p>
                 <div className="action-row mt-4">
                   <button
@@ -1468,11 +1468,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         >
           <div className="panel w-full max-w-md border-warn p-6">
             <h2 id="abandon-dialog-title" className="text-body font-medium text-ink">
-              Abandon this Mock Exam?
+              Abandon this mock exam?
             </h2>
             <p className="mt-2 text-ui text-ink-muted">
-              Abandoning ends this attempt immediately, releases the Tutor lock, and records zero
-              answer keys, rationales, Mock Exam scores, history entries, or review suggestions.
+              Abandoning ends this attempt immediately and unlocks the Tutor. No answers,
+              explanations, mock exam scores, history, or review suggestions will be saved.
             </p>
             {abandonError && (
               <p role="alert" className="mt-3 text-note text-bad">

@@ -27,13 +27,13 @@ import type {
 export const DEBRIEF_SUMMARY_SURFACE_ID = 'stage_debrief_summary' as const;
 
 export const DEBRIEF_UNGRADED_DRILLS_NOTE =
-  'Ungraded Drills — excluded from Mastery' as const;
+  'Extra practice — does not change your progress' as const;
 
 export const MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE =
-  'Ungraded Drills — excluded from Mastery and review-suggestion clearing' as const;
+  'Extra practice — does not change your progress or review suggestions' as const;
 
 export const DEBRIEF_SERVER_BUILT_NOTICE =
-  'Built directly on the server from your submitted attempt — never AI-generated.' as const;
+  'Built from your submitted attempt.' as const;
 
 export interface DebriefOverallScoreDTO {
   accuracyPct: number;

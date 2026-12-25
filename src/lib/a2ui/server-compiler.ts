@@ -1022,7 +1022,7 @@ export function compileDebriefSummarySurface(summary: DebriefSummaryDTO): {
   const surfaceId = DEBRIEF_SUMMARY_SURFACE_ID;
   assertValidUax31Identifier(surfaceId, 'surfaceId');
 
-  const title = 'Debrief Summary';
+  const title = 'Summary';
   const state: Record<string, unknown> = {
     attemptId: summary.attemptId,
     formId: summary.formId,

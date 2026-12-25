@@ -258,9 +258,9 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
 
     const primaryCta = page.getByTestId('primary-action-cta');
     await expect(primaryCta).toHaveAttribute('href', '/lessons/topic-1-1-lesson-1');
-    await expect(primaryCta).toContainText('Lesson 1.1');
+    await expect(primaryCta).toContainText('Agentic Loop Architecture');
 
-    // Quiet baseline Mock Exam 1 & Course overview links present for brand-new learner
+    // Quiet baseline Mock Exam 1 & About the exam links present for brand-new learner
     await expect(page.getByTestId('secondary-action-baseline_mock')).toHaveAttribute(
       'href',
       '/mocks/mock-exam-1'
@@ -270,27 +270,39 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
       '/course/overview'
     );
 
-    // All 5 weighted Exam Domains visible with exact weights
-    await expect(page.getByTestId('exam-domain-weight-d1')).toHaveText('27%');
-    await expect(page.getByTestId('exam-domain-weight-d2')).toHaveText('18%');
-    await expect(page.getByTestId('exam-domain-weight-d3')).toHaveText('20%');
-    await expect(page.getByTestId('exam-domain-weight-d4')).toHaveText('20%');
-    await expect(page.getByTestId('exam-domain-weight-d5')).toHaveText('15%');
+    // Course Home shows plain list of Topics and direct Lessons, with zero banned v1 strings
+    const courseHomeText = (await page.locator('body').textContent()) ?? '';
+    expect(courseHomeText).not.toContain('Task Statements 1.1–1.7');
+    expect(courseHomeText).not.toContain('Topic Test slots covered');
+    expect(courseHomeText).not.toContain('Every Topic, Lesson, and Topic Test is unlocked');
+    expect(courseHomeText).not.toMatch(/\bD[1-5]\b/);
+    expect((courseHomeText.match(/CCAR-F v1\.2/gi) ?? []).length).toBeLessThanOrEqual(1);
+
+    await expect(page.getByTestId('course-lesson-link-topic-1-1-lesson-1')).toHaveText(
+      'Agentic Loop Architecture'
+    );
     await expect(page.getByTestId('topic-lesson-count-topic-1-2')).toHaveText('0 / 2 lessons');
 
-    // 2. Navigate to non-graded Course Overview (/course/overview)
+    // 2. Navigate to non-graded "About the exam" (/course/overview)
     await page.getByTestId('secondary-action-course_overview').click();
     await expect(page).toHaveURL(/\/course\/overview$/);
     await auditPageChromeLayoutAndContrast(page);
     await assertKeyboardFocusVisible(page);
 
-    await expect(page.getByTestId('course-overview-hero')).toContainText(/Non-graded/i);
-    await expect(page.getByTestId('overview-exam-format')).toContainText('60 A–D items');
+    const overviewText = (await page.locator('body').textContent()) ?? '';
+    expect((overviewText.match(/CCAR-F v1\.2/gi) ?? []).length).toBeLessThanOrEqual(1);
+    expect(overviewText).not.toMatch(/\bD[1-5]\b/);
+
+    await expect(page.getByTestId('course-overview-hero')).toContainText(/About the exam/i);
+    await expect(page.getByTestId('course-overview-hero')).toContainText(/Not graded/i);
+    await expect(page.getByTestId('overview-exam-format')).toContainText('60 questions');
     await expect(page.getByTestId('overview-exam-format')).toContainText('120 minutes');
-    await expect(page.getByTestId('overview-exam-format')).toContainText('27%');
-    await expect(page.getByTestId('overview-exam-format')).toContainText('18%');
-    await expect(page.getByTestId('overview-exam-format')).toContainText('20%');
-    await expect(page.getByTestId('overview-exam-format')).toContainText('15%');
+    await expect(page.getByTestId('overview-domain-weight-d1')).toHaveText('27% of the exam');
+    await expect(page.getByTestId('overview-domain-weight-d2')).toHaveText('18% of the exam');
+    await expect(page.getByTestId('overview-domain-weight-d3')).toHaveText('20% of the exam');
+    await expect(page.getByTestId('overview-domain-weight-d4')).toHaveText('20% of the exam');
+    await expect(page.getByTestId('overview-domain-weight-d5')).toHaveText('15% of the exam');
+    await expect(page.getByTestId('overview-exam-format')).toContainText('Exam objective 1.1');
 
     await expect(page.getByTestId('overview-scoring-vs-mastery')).toContainText('720/1000');
     await expect(page.getByTestId('overview-scoring-vs-mastery')).toContainText('80%');
@@ -341,15 +353,13 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     await page.goto('/course');
     await auditPageChromeLayoutAndContrast(page);
 
-    // Most recently updated in_progress Lesson is topic-3-1-lesson-2
+    // Most recently updated in_progress Lesson is topic-3-1-lesson-2 (prefix stripped!)
     await expect(page.getByTestId('primary-action-cta')).toHaveAttribute(
       'href',
       '/lessons/topic-3-1-lesson-2'
     );
-    await expect(page.getByTestId('primary-action-cta')).toContainText('Lesson 3.1.2');
-    // The CTA is shortened; the full Lesson title is shown above it.
-    await expect(page.getByTestId('course-home-primary-action')).toContainText(
-      'Path-Scoped Rules & Settings Inspection'
+    await expect(page.getByTestId('primary-action-cta')).toContainText(
+      'Continue Path-Scoped Rules & Settings Inspection'
     );
     await expect(page.getByTestId('topic-lesson-count-topic-1-1')).toHaveText('1 / 1 lesson');
     await expect(page.getByTestId('topic-lesson-count-topic-1-2')).toHaveText('1 / 2 lessons');

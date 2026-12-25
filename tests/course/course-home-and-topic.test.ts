@@ -117,7 +117,7 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     expect(body.primaryAction.isBrandNewLearner).toBe(true);
     expect(body.primaryAction.lessonId).toBe('topic-1-1-lesson-1');
     expect(body.primaryAction.ctaHref).toBe('/lessons/topic-1-1-lesson-1');
-    expect(body.primaryAction.ctaLabel).toContain('Lesson 1.1');
+    expect(body.primaryAction.ctaLabel).toBe('Start Agentic Loop Architecture');
 
     const secondaryHrefs = body.primaryAction.secondaryActions.map((a) => a.href);
     expect(secondaryHrefs).toContain('/mocks/mock-exam-1');
@@ -185,7 +185,7 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     expect(homeA.primaryAction.kind).toBe('continue_lesson');
     expect(homeA.primaryAction.lessonId).toBe('topic-3-1-lesson-2');
     expect(homeA.primaryAction.ctaLabel).toBe(
-      'Continue Lesson 3.1.2: Path-Scoped Rules & Settings Inspection'
+      'Continue Path-Scoped Rules & Settings Inspection'
     );
     expect(homeA.primaryAction.ctaHref).toBe('/lessons/topic-3-1-lesson-2');
 
@@ -226,7 +226,7 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     expect(homeA2.primaryAction.kind).toBe('continue_lesson');
     expect(homeA2.primaryAction.lessonId).toBe('topic-1-2-lesson-1');
     expect(homeA2.primaryAction.ctaLabel).toBe(
-      'Continue Lesson 1.2.1: Coordinator & Subagent Topologies'
+      'Continue Coordinator & Subagent Topologies'
     );
     expect(homeA2.primaryAction.ctaHref).toBe('/lessons/topic-1-2-lesson-1');
 

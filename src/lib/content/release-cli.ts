@@ -688,6 +688,13 @@ export async function publishRelease(
       [releaseId, namespace, loaded.manifest.corpus_version ?? null]
     );
 
+    const topicLearnerTitles: Record<string, string> = {};
+    for (const topic of loaded.syllabus.topics) {
+      if (topic.learner_title) {
+        topicLearnerTitles[topic.topic_id] = topic.learner_title;
+      }
+    }
+
     // 2. Course + Exam Domains + Task Statements + Topics
     await client.query(
       `INSERT INTO courses (
@@ -702,7 +709,12 @@ export async function publishRelease(
         loaded.syllabus.exam_guide_version,
         loaded.syllabus.summary,
         JSON.stringify(loaded.syllabus.out_of_scope_rules),
-        JSON.stringify({ syllabus_scope: loaded.syllabus.syllabus_scope }),
+        JSON.stringify({
+          syllabus_scope: loaded.syllabus.syllabus_scope,
+          ...(Object.keys(topicLearnerTitles).length > 0
+            ? { topic_learner_titles: topicLearnerTitles }
+            : {}),
+        }),
       ]
     );
 
