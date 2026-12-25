@@ -23,7 +23,7 @@ pnpm exec tsx scripts/verify-preview-benchmark.ts \
   --out-md /tmp/introspect-preview-benchmark.md
 ```
 
-After the benchmark finishes, load C and D (or B) as primary and secondary in a separate invocation and run acceptance. Keep other requests off the target during the benchmark's idle period.
+After the benchmark finishes, load D and C (or B) as primary and secondary in a separate invocation and run acceptance. Keep other requests off the target during the benchmark's idle period.
 
 ```sh
 pnpm exec tsx scripts/verify-preview-acceptance.ts \
