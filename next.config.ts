@@ -45,6 +45,10 @@ const nextConfig: NextConfig = {
         headers: globalSecurityHeaders,
       },
       {
+        source: '/lessons/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
         source: '/api/health',
         headers: strictApiCspHeaders,
       },

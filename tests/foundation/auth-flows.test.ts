@@ -21,6 +21,7 @@ import {
   readPendingVerification,
 } from '@/lib/auth/pending-verification';
 import { isSignUpEnabled } from '@/lib/auth/sign-up-policy';
+import { unsealWorkOsSessionCookie } from '@/lib/auth/session';
 import { closeDbPools, dbQuery } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
@@ -692,8 +693,63 @@ describe('first-party auth', () => {
     );
   });
 
-  describe('completeSignIn guest transfer ordering (Guardrail #3)', () => {
-    it('saves session before transferring guest progress and clears the guest cookie even if transfer fails', async () => {
+  describe('completeSignIn guest transfer safety', () => {
+    it('does not run transferGuestProgressToLearner and leaves guest DB row + cookie intact when saveSession fails (JWKS 503 outage)', async () => {
+      const fakeGuestId = '00000000-0000-4000-8000-000000000098';
+      await dbQuery(
+        `INSERT INTO learners (id, workos_user_id, email, is_guest, guest_expires_at)
+         VALUES ($1, $2, NULL, TRUE, NOW() + INTERVAL '7 days')`,
+        [fakeGuestId, `guest:${fakeGuestId}`]
+      );
+
+      // Advance clock past jose's 10m JWKS cache TTL so saveSession must refetch /sso/jwks/.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.advanceTimersByTime(11 * 60 * 1000);
+      try {
+        const guestToken = signGuestCookieToken({
+          guestLearnerId: fakeGuestId,
+          expMs: Date.now() + 60 * 60 * 1000,
+        });
+        server.cookies.set(GUEST_SESSION_COOKIE_NAME, guestToken);
+
+        let jwksAttempts = 0;
+        vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = new URL(input instanceof Request ? input.url : input);
+          if (url.hostname !== 'api.workos.com') {
+            throw new Error(`Unexpected fixture host: ${url.hostname}`);
+          }
+          if (url.pathname.startsWith('/sso/jwks/')) {
+            jwksAttempts += 1;
+            return new Response('JWKS temporarily unavailable', { status: 503 });
+          }
+          calls.push({
+            method: init?.method ?? 'GET',
+            path: url.pathname,
+            body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {},
+          });
+          return authenticated(workOsUser('user_signin_jwks_503'));
+        });
+
+        const result = await run(signInAction, credentials());
+        expect(jwksAttempts).toBeGreaterThanOrEqual(1);
+        expect(result.redirect).toBeUndefined();
+        expect(result.state).toMatchObject({ status: 'error', code: 'service_unavailable' });
+        expect(sessionWasWritten()).toBe(false);
+        expect(session()).toBeUndefined();
+        expect(server.cookies.get(GUEST_SESSION_COOKIE_NAME)?.value).toBe(guestToken);
+
+        const { rows: guestRows } = await dbQuery<{ id: string; is_guest: boolean }>(
+          'SELECT id, is_guest FROM learners WHERE id = $1',
+          [fakeGuestId]
+        );
+        expect(guestRows).toEqual([{ id: fakeGuestId, is_guest: true }]);
+      } finally {
+        vi.useRealTimers();
+        await dbQuery('DELETE FROM learners WHERE id = $1', [fakeGuestId]);
+      }
+    });
+
+    it('expires the WorkOS session cookie, returns service_unavailable, and leaves guest cookie + DB row intact when transfer fails after saveSession', async () => {
       const fakeGuestId = '00000000-0000-4000-8000-000000000099';
       const guestToken = signGuestCookieToken({
         guestLearnerId: fakeGuestId,
@@ -701,24 +757,90 @@ describe('first-party auth', () => {
       });
       server.cookies.set(GUEST_SESSION_COOKIE_NAME, guestToken);
 
-      // Force transferGuestProgressToLearner query on tutor_sessions to fail while learner upsert succeeds
+      await dbQuery(
+        `INSERT INTO learners (id, workos_user_id, email, is_guest, guest_expires_at)
+         VALUES ($1, $2, NULL, TRUE, NOW() + INTERVAL '7 days')`,
+        [fakeGuestId, `guest:${fakeGuestId}`]
+      );
       await dbQuery(`CREATE FUNCTION fail_guest_transfer() RETURNS trigger LANGUAGE plpgsql AS
         $$ BEGIN RAISE EXCEPTION 'transfer fixture error'; END $$`);
-      await dbQuery(`INSERT INTO learners (id, workos_user_id, email)
-        VALUES ($1, $2, NULL)`, [fakeGuestId, `guest:${fakeGuestId}`]);
       await dbQuery(`CREATE TRIGGER fail_guest_transfer BEFORE DELETE ON learners
         FOR EACH ROW EXECUTE FUNCTION fail_guest_transfer()`);
       try {
         stubWorkOs(() => authenticated(workOsUser('user_signin_transfer_fail')));
         const result = await run(signInAction, credentials());
-        expect(result.redirect?.pathname).toBe('/course');
-        expect(session()?.value).toBeTruthy();
-        expect(server.cookies.get(GUEST_SESSION_COOKIE_NAME)).toBeUndefined();
+
+        expect(result.redirect).toBeUndefined();
+        expect(result.state).toMatchObject({ status: 'error', code: 'service_unavailable' });
+        expect(session()).toBeUndefined();
+
+        const sessionWrites = server.writes.filter((cookie) => cookie.name === SESSION_COOKIE);
+        expect(sessionWrites.length).toBeGreaterThanOrEqual(2);
+        const lastSessionWrite = sessionWrites.at(-1);
+        expect(lastSessionWrite).toMatchObject({
+          name: SESSION_COOKIE,
+          value: '',
+          options: expect.objectContaining({
+            httpOnly: true,
+            sameSite: 'lax',
+            secure: true,
+            path: '/',
+            maxAge: 0,
+          }),
+        });
+
+        expect(server.cookies.get(GUEST_SESSION_COOKIE_NAME)?.value).toBe(guestToken);
+        const { rows: guestRows } = await dbQuery<{ id: string; is_guest: boolean }>(
+          'SELECT id, is_guest FROM learners WHERE id = $1',
+          [fakeGuestId]
+        );
+        expect(guestRows).toEqual([{ id: fakeGuestId, is_guest: true }]);
       } finally {
         await dbQuery('DROP TRIGGER fail_guest_transfer ON learners');
         await dbQuery('DROP FUNCTION fail_guest_transfer()');
         await dbQuery('DELETE FROM learners WHERE id = $1', [fakeGuestId]);
       }
+    });
+  });
+
+  describe('unsealWorkOsSessionCookie Fe26.2 hardening', () => {
+    function buildIronV2Token(opts: { encSalt: string; hmacSalt: string; suffix?: string }): string {
+      const password = process.env.WORKOS_COOKIE_PASSWORD!;
+      const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+      const jwt = `${part({ alg: 'RS256' })}.${part({ sub: 'user_fe26_test', sid: 'sid_fe26_test' })}.sig`;
+      const payload = JSON.stringify({ accessToken: jwt, user: { id: 'user_fe26_test' } });
+      const iv = crypto.randomBytes(16);
+      const encKey = crypto.pbkdf2Sync(password, opts.encSalt, 1, 32, 'sha1');
+      const cipher = crypto.createCipheriv('aes-256-cbc', encKey, iv);
+      const encrypted = Buffer.concat([cipher.update(payload, 'utf8'), cipher.final()]);
+      const macBase = `Fe26.2**${opts.encSalt}*${iv.toString('base64url')}*${encrypted.toString('base64url')}*`;
+      const hmacKey = crypto.pbkdf2Sync(password, opts.hmacSalt, 1, 32, 'sha1');
+      const hmac = crypto.createHmac('sha256', hmacKey).update(macBase, 'utf8').digest('base64url');
+      return `${macBase}*${opts.hmacSalt}*${hmac}${opts.suffix ?? '~2'}`;
+    }
+
+    it('rejects Fe26.2 cookies with > 2 tilde segments or empty encSalt/hmacSalt', () => {
+      const valid = buildIronV2Token({ encSalt: 'encsaltfixture', hmacSalt: 'hmacsaltfixture' });
+      const makeReq = (value: string) =>
+        new Request(ORIGIN, { headers: { cookie: `${SESSION_COOKIE}=${value}` } });
+
+      expect(unsealWorkOsSessionCookie(makeReq(valid))).toEqual({
+        sessionId: 'sid_fe26_test',
+        workosUserId: 'user_fe26_test',
+      });
+
+      const extraTilde = buildIronV2Token({
+        encSalt: 'encsaltfixture',
+        hmacSalt: 'hmacsaltfixture',
+        suffix: '~2~extra',
+      });
+      expect(unsealWorkOsSessionCookie(makeReq(extraTilde))).toBeNull();
+
+      const emptyEncSalt = buildIronV2Token({ encSalt: '', hmacSalt: 'hmacsaltfixture' });
+      expect(unsealWorkOsSessionCookie(makeReq(emptyEncSalt))).toBeNull();
+
+      const emptyHmacSalt = buildIronV2Token({ encSalt: 'encsaltfixture', hmacSalt: '' });
+      expect(unsealWorkOsSessionCookie(makeReq(emptyHmacSalt))).toBeNull();
     });
   });
 });

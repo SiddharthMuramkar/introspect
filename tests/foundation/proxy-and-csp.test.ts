@@ -66,6 +66,9 @@ describe('next.config.ts security, cache, and robots headers', () => {
     expect(allHeaders['strict-transport-security']).toBeUndefined();
     expect(allHeaders['x-robots-tag']).toBeUndefined();
 
+    // /lessons/:path* is always noindex, nofollow (even when global preview X-Robots-Tag is off)
+    expect(bySource('/lessons/:path*')['x-robots-tag']).toBe('noindex, nofollow');
+
     // /reset-password overrides Referrer-Policy
     expect(bySource('/reset-password')['referrer-policy']).toBe('no-referrer');
 
@@ -104,6 +107,19 @@ describe('next.config.ts security, cache, and robots headers', () => {
     );
     expect(allHeaders['strict-transport-security']).toBe('max-age=63072000; includeSubDomains');
     expect(allHeaders['x-robots-tag']).toBe('noindex, nofollow');
+
+    // In production Vercel, global X-Robots-Tag is omitted while /lessons/:path* stays noindex, nofollow
+    vi.stubEnv('VERCEL_ENV', 'production');
+    const prodRules = await nextConfig.headers!();
+    const prodBySource = (src: string) =>
+      Object.fromEntries(
+        prodRules
+          .filter((r) => r.source === src)
+          .flatMap((r) => r.headers)
+          .map((h) => [h.key.toLowerCase(), h.value])
+      );
+    expect(prodBySource('/(.*)')['x-robots-tag']).toBeUndefined();
+    expect(prodBySource('/lessons/:path*')['x-robots-tag']).toBe('noindex, nofollow');
   });
 });
 
@@ -348,57 +364,59 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
       clear: () => store.clear(),
     };
     const assign = vi.fn();
-    vi.stubGlobal('window', {
-      localStorage: fakeStorage,
-      sessionStorage: fakeStorage,
-      location: { assign },
-    });
+    try {
+      vi.stubGlobal('window', {
+        localStorage: fakeStorage,
+        sessionStorage: fakeStorage,
+        location: { assign },
+      });
 
-    // 1. Server 500 with object error body: drafts remain intact, no redirect, returns { ok: false, error }
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        new Response(JSON.stringify({ error: { message: 'Temporary sign-out failure' } }), {
-          status: 500,
-          headers: { 'content-type': 'application/json' },
+      // 1. Server 500 with object error body: drafts remain intact, no redirect, returns { ok: false, error }
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          new Response(JSON.stringify({ error: { message: 'Temporary sign-out failure' } }), {
+            status: 500,
+            headers: { 'content-type': 'application/json' },
+          })
+        )
+      );
+      const failRes = await signOutAndPurgeDrafts({ redirectTo: '/' });
+      expect(failRes).toMatchObject({ ok: false });
+      expect(typeof failRes?.error).toBe('string');
+      expect(failRes?.error).not.toContain('[object Object]');
+      expect(store.get('introspect:draft:1')).toBe('{"text":"keep me"}');
+      expect(assign).not.toHaveBeenCalled();
+
+      // 2. Network rejection: drafts remain intact, no redirect, returns { ok: false }
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          throw new TypeError('Failed to fetch');
         })
-      )
-    );
-    const failRes = await signOutAndPurgeDrafts({ redirectTo: '/' });
-    expect(failRes).toMatchObject({ ok: false });
-    expect(typeof failRes?.error).toBe('string');
-    expect(failRes?.error).not.toContain('[object Object]');
-    expect(store.get('introspect:draft:1')).toBe('{"text":"keep me"}');
-    expect(assign).not.toHaveBeenCalled();
+      );
+      const netFailRes = await signOutAndPurgeDrafts({ redirectTo: '/' });
+      expect(netFailRes).toMatchObject({ ok: false });
+      expect(store.get('introspect:draft:1')).toBe('{"text":"keep me"}');
+      expect(assign).not.toHaveBeenCalled();
 
-    // 2. Network rejection: drafts remain intact, no redirect, returns { ok: false }
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new TypeError('Failed to fetch');
-      })
-    );
-    const netFailRes = await signOutAndPurgeDrafts({ redirectTo: '/' });
-    expect(netFailRes).toMatchObject({ ok: false });
-    expect(store.get('introspect:draft:1')).toBe('{"text":"keep me"}');
-    expect(assign).not.toHaveBeenCalled();
-
-    // 3. Server 200 OK: purges drafts and navigates to server redirectTo
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        new Response(JSON.stringify({ ok: true, redirectTo: '/signed-out' }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        })
-      )
-    );
-    const okRes = await signOutAndPurgeDrafts({ redirectTo: '/' });
-    expect(okRes).toEqual({ ok: true });
-    expect(store.size).toBe(0);
-    expect(assign).toHaveBeenCalledWith('/signed-out');
-
-    vi.unstubAllGlobals();
+      // 3. Server 200 OK: purges drafts and navigates to server redirectTo
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          new Response(JSON.stringify({ ok: true, redirectTo: '/signed-out' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        )
+      );
+      const okRes = await signOutAndPurgeDrafts({ redirectTo: '/' });
+      expect(okRes).toEqual({ ok: true });
+      expect(store.size).toBe(0);
+      expect(assign).toHaveBeenCalledWith('/signed-out');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('TopNav mounts an accessible alert region inside #account-menu for sign-out errors', () => {

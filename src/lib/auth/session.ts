@@ -97,7 +97,7 @@ function getOrCreatePublicKey(jwk: JwkKey): crypto.KeyObject | null {
 
   try {
     const keyObj = crypto.createPublicKey({
-      key: jwk as crypto.JsonWebKey,
+      key: jwk,
       format: 'jwk',
     });
     if (keyObj.asymmetricKeyType !== 'rsa') return null;
@@ -365,7 +365,10 @@ const IRON_MIN_PASSWORD_LENGTH = 32;
 function unsealIronSessionPayload(sealed: string, password: string): Record<string, unknown> | null {
   if (!sealed || password.length < IRON_MIN_PASSWORD_LENGTH) return null;
 
-  const [sealWithoutVersion, versionStr] = sealed.split('~');
+  const tildeParts = sealed.split('~');
+  if (tildeParts.length > 2) return null;
+  const [sealWithoutVersion, versionStr] = tildeParts;
+  if (versionStr !== undefined && !/^\d+$/.test(versionStr)) return null;
   const tokenVersion = versionStr === undefined ? null : Number.parseInt(versionStr, 10);
   const parts = sealWithoutVersion.split('*');
   if (parts.length !== 8) return null;
@@ -373,6 +376,7 @@ function unsealIronSessionPayload(sealed: string, password: string): Record<stri
   const [prefix, passwordId, encSalt, encIvB64, encB64, expiration, hmacSalt, hmacB64] = parts;
   if (prefix !== IRON_MAC_PREFIX) return null;
   if (passwordId !== '' && passwordId !== '1' && passwordId !== 'default') return null;
+  if (!encSalt || !hmacSalt) return null;
 
   if (expiration) {
     if (!/^\d+$/.test(expiration)) return null;

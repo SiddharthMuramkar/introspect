@@ -217,4 +217,3 @@ describe('canonical host normalization and redirects', () => {
     });
   });
 });
-

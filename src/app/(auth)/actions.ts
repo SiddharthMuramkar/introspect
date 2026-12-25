@@ -1,6 +1,6 @@
 'use server';
 
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getWorkOS, saveSession } from '@workos-inc/authkit-nextjs';
 import { isRefusedNewLearner } from '@/lib/auth/admission';
@@ -114,6 +114,26 @@ const needsUnsupportedStep = (error: unknown) =>
     /^(mfa_|sso_required|organization_selection_required|radar_)/.test(code)
   );
 
+async function clearWorkOsSessionCookie(origin: string): Promise<void> {
+  const cookieName = process.env.WORKOS_COOKIE_NAME || 'wos-session';
+  const rawSameSite = process.env.WORKOS_COOKIE_SAMESITE?.toLowerCase();
+  const sameSite: 'lax' | 'strict' | 'none' =
+    rawSameSite === 'strict' || rawSameSite === 'none' ? rawSameSite : 'lax';
+  const secure =
+    sameSite === 'none' ||
+    origin.startsWith('https://') ||
+    (process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI?.startsWith('https://') ?? false);
+  const domain = process.env.WORKOS_COOKIE_DOMAIN;
+  (await cookies()).set(cookieName, '', {
+    httpOnly: true,
+    sameSite,
+    secure,
+    path: '/',
+    maxAge: 0,
+    ...(domain ? { domain } : {}),
+  });
+}
+
 /** Saves the Learner row before the session, so a failed write leaves nobody signed in. */
 async function completeSignIn(
   context: ActionContext,
@@ -139,9 +159,10 @@ async function completeSignIn(
       });
     } catch (error) {
       logFailure('transferring guest progress', error);
-    } finally {
-      await clearGuestSessionCookie(context.origin);
+      await clearWorkOsSessionCookie(context.origin);
+      return 'service_unavailable';
     }
+    await clearGuestSessionCookie(context.origin);
   }
   return null;
 }
