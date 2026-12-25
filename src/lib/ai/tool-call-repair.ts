@@ -343,21 +343,6 @@ function repairSearchDocs(
   return input;
 }
 
-function repairOpenLessonWidget(
-  input: Record<string, unknown>,
-  knownSecrets: readonly string[]
-): Record<string, unknown> | null {
-  applyIdentifierBound(input, 'assetId', 120);
-  applyIdentifierBound(input, 'surfaceId', 60);
-  applyProseBound(input, 'tutorAnnotation', 600, knownSecrets);
-  applyProseBound(input, 'hint', 500, knownSecrets);
-  if (input.citations !== undefined) {
-    const cleaned = normalizePositiveIntArray(input.citations, 8);
-    if (cleaned) input.citations = cleaned;
-  }
-  return input;
-}
-
 function repairOpenConfigInspector(
   input: Record<string, unknown>,
   knownSecrets: readonly string[]
@@ -967,9 +952,6 @@ export function repairTutorToolCall<
   switch (toolCall.toolName) {
     case 'search_docs':
       repaired = repairSearchDocs(working, knownSecrets);
-      break;
-    case 'open_lesson_widget':
-      repaired = repairOpenLessonWidget(working, knownSecrets);
       break;
     case 'open_config_inspector':
       repaired = repairOpenConfigInspector(working, knownSecrets);

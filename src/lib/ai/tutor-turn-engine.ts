@@ -42,15 +42,11 @@ import {
   getActiveReleasePair,
   type ActiveReleasePairDTO,
 } from '@/lib/content/projections';
-import { WidgetAssetSchema } from '@/lib/content/schemas';
 import type {
   CitationRecord,
   DataA2uiPayload,
   DataTurnStatusPayload,
   DataWidgetFallbackPayload,
-  SimulationConfigDraft,
-  SimulationMachineState,
-  SimulationRunResult,
   SurfaceProjection,
   TutorRequestBody,
   TutorUIMessage,
@@ -80,10 +76,8 @@ import {
 import {
   DEFAULT_SIMULATION_CONFIG,
   LESSON_EXAM_DOMAIN,
-  normalizeSimulationConfig,
 } from '@/lib/lesson/lesson-1-3-blueprint';
 import {
-  applyLessonProgressActionForLearner,
   startOrResumeLessonSession,
 } from '@/lib/lesson/session-service';
 import { buildPineconeDegradationPayload } from '@/lib/limits/degradation';
@@ -133,8 +127,6 @@ const MODEL_INPUT_FRAMING_TOKENS = 384;
 const STATIC_TOOL_TOKEN_ESTIMATE_CACHE = new Map<string, number>();
 const STATIC_TOOL_NAMES = new Set([
   'search_docs',
-  'advance_beat',
-  'open_lesson_widget',
   'open_config_inspector',
   'open_architecture_diagram',
   'open_simulation_lab',
@@ -176,7 +168,6 @@ function recentTurnMessages(
 }
 
 const ALL_WIDGET_TOOL_NAMES = [
-  'open_lesson_widget',
   'open_config_inspector',
   'open_architecture_diagram',
   'open_simulation_lab',
@@ -251,7 +242,7 @@ const NAMED_WIDGET_TARGETS = [
 ] as const;
 
 const WIDGET_REQUEST_TARGET = String.raw`(?:widgets?|simulation(?: ?labs?)?|labs?|config ?inspectors?|inspectors?|architecture ?diagrams?|sequence ?diagrams?|diagrams?|scenario ?walkthroughs?|walkthroughs?|concept ?checks?|(?:interactive )?exercises?|quiz(?:zes)?|drills?|practice (?:checks?|questions?)|stage)`;
-const WIDGET_REQUEST_MODIFIER = '(?:me|us|my|our|an?|the|one|another|this|that|inline|interactive|ungraded|remedial|final|short|brief|new|quick|simple|sample|practice|focused|small|stage)';
+const WIDGET_REQUEST_MODIFIER = '(?:me|us|my|our|an?|the|all|both|some|several|one|two|three|four|five|another|different|other|alternate|alternative|this|that|lesson|inline|interactive|visual|ungraded|remedial|final|short|brief|new|quick|simple|sample|practice|focused|small|stage)';
 const AFFIRMATIVE_WIDGET_REQUEST = new RegExp(
   String.raw`\b(?:open|show|create|build|render|display|draw|start|give|launch|make|generate|add|use|want|need)(?:\s+${WIDGET_REQUEST_MODIFIER}){0,8}\s+(${WIDGET_REQUEST_TARGET})\b|\b(?:quiz me|test me|spot the bug)\b|^\s*(?:please )?(${WIDGET_REQUEST_TARGET})(?: please)?[.!]?\s*$`
 );
@@ -624,7 +615,7 @@ export async function runProductionTutorTurn(
   );
   const { intent: widgetIntent, namedKind: requestedWidgetKind } = widgetIntentForTurn(
     latestUserText,
-    hasInteractiveWidgetEvent
+    isDebrief ? hasInteractiveWidgetEvent : false
   );
   const pureLookupIntent =
     widgetIntent === 'blocked' ||
@@ -763,14 +754,10 @@ export async function runProductionTutorTurn(
   const isUnsolicitedWidgetBlocked = () =>
     pureLookupIntent || (searchDocsCalledThisTurn && widgetIntent !== 'requested');
 
+  const isWidgetCreationBlocked = () =>
+    isUnsolicitedWidgetBlocked() || (!isDebrief && widgetIntent !== 'requested');
+
   const requestedWidgetTool = requestedWidgetKind ? `open_${requestedWidgetKind}` : undefined;
-  const hasMatchingAuthoredWidget = Boolean(
-    !isDebrief &&
-      requestedWidgetKind &&
-      lessonLoadedContext?.lesson.widgetAssets.some(
-        (asset) => asset.widgetKind === requestedWidgetKind
-      )
-  );
 
   const resolvedTurnKind: TutorTurnKind = params.turnKind ?? (isDebrief ? 'debrief' : 'lesson_chat');
 
@@ -1037,7 +1024,7 @@ export async function runProductionTutorTurn(
                     requestedWidgetTool
                   ))
               ) {
-                return `Verified official evidence loaded (${handleList}). Next, call ${requestedWidgetTool}${hasMatchingAuthoredWidget ? ' (or open_lesson_widget if an authored asset fits)' : ''} using these verified citations, then give a concise explanation citing [n] handles inline.`;
+                return `Verified official evidence loaded (${handleList}). Next, call ${requestedWidgetTool} using these verified citations, then give a concise explanation citing [n] handles inline.`;
               }
               return `Verified official evidence loaded (${handleList}). Do not call search_docs again unless another distinct rule is missing; write your concise learner-facing answer now citing these [n] handles inline.`;
             };
@@ -1257,361 +1244,6 @@ export async function runProductionTutorTurn(
               : { type: 'json', value: output },
         }),
 
-        advance_beat: tool({
-          description:
-            'Advance the learner to the next authored teaching beat after they demonstrate understanding of the current beat check goal. Never marks a Lesson complete prematurely.',
-          inputSchema: z.object({
-            beatIndex: z.number().int().min(0).max(50).optional(),
-            reason: z.string().min(3).max(300).optional(),
-          }),
-          execute: async (input) => {
-            if (turnAbort.signal.aborted) {
-              return { ok: false, aborted: true };
-            }
-            const res = await applyLessonProgressActionForLearner({
-              sessionId,
-              learnerId,
-              mutation: { action: 'advance_beat', beatIndex: input.beatIndex },
-              fencedTurn: { turnId: turn.id, expectedGeneration: turn.generation },
-            });
-            if (!res.ok) {
-              return { ok: false, code: res.code, error: res.error };
-            }
-            return {
-              ok: true,
-              currentBeatIndex: res.progress.currentBeatIndex,
-              totalBeats: res.progress.totalBeats,
-              completedBeats: res.progress.completedBeats,
-              status: res.progress.status,
-            };
-          },
-        }),
-
-        // 0. open_lesson_widget (server-compiled authored Lesson widget asset from Postgres)
-        open_lesson_widget: tool({
-          description:
-            'Open one of the pre-authored verified widget assets attached to the current Lesson by its assetId (ConfigInspector, ArchitectureDiagram, SimulationLab, ScenarioWalkthrough, or ungraded inline ConceptCheck). Keeps ConceptCheck server_only keys strictly on the server.',
-          inputSchema: z.object({
-            assetId: z.string().trim().min(1).max(120),
-            surfaceId: z.string().trim().min(1).max(60).optional(),
-            tutorAnnotation: z.string().max(600).optional(),
-            hint: z.string().max(500).optional(),
-            citations: z.array(z.number().int().positive()).max(8).optional(),
-          }),
-          execute: async (input) => {
-            if (isDebrief || !lessonLoadedContext) {
-              return {
-                ok: false,
-                error: 'open_lesson_widget is only available inside Lesson sessions.',
-              };
-            }
-            if (isUnsolicitedWidgetBlocked()) {
-              return {
-                ok: false,
-                blocked: true,
-                reason:
-                  'Unsolicited widget blocked during pure search_docs lookup. Answer concisely in grounded prose with [n] citations.',
-              };
-            }
-
-            const pool = await getDbPool();
-            const assetRes = await pool.query<{
-              asset_id: string;
-              widget_kind: WidgetKind;
-              title: string;
-              asset_json: unknown;
-            }>(
-              `SELECT asset_id, widget_kind, title, asset_json
-                 FROM lesson_assets
-                WHERE content_release_id = $1
-                  AND lesson_id = $2
-                  AND asset_id = $3
-                LIMIT 1`,
-              [
-                loadedSession.pinnedContentReleaseId,
-                lessonLoadedContext.lesson.lessonId,
-                input.assetId,
-              ]
-            );
-            const row = assetRes.rows[0];
-            if (!row) {
-              return {
-                ok: false,
-                error: `Authored widget asset "${input.assetId}" was not found for this Lesson.`,
-              };
-            }
-
-            const parsedAsset = WidgetAssetSchema.safeParse(row.asset_json);
-            if (!parsedAsset.success) {
-              return {
-                ok: false,
-                error: `Authored widget asset "${input.assetId}" failed schema validation.`,
-              };
-            }
-
-            const asset = parsedAsset.data;
-            if (asset.widget_kind === 'concept_check' && inlineConceptChecksThisTurn >= 1) {
-              return {
-                ok: false,
-                blocked: true,
-                reason:
-                  'Maximum of one inline ConceptCheck per Tutor turn reached. Wait for the learner to submit before opening another.',
-              };
-            }
-
-            return executeWidgetWithSelfRepair(
-              asset.widget_kind,
-              input.surfaceId ?? asset.asset_id,
-              async () => {
-                const citationList =
-                  input.citations && input.citations.length > 0
-                    ? input.citations
-                    : currentCitations.slice(0, 2).map((c) => c.index);
-
-                if (asset.widget_kind === 'config_inspector') {
-                  const compiled = compileConfigInspectorSurface({
-                    surfaceId: input.surfaceId ?? asset.asset_id,
-                    useStagePrefix: true,
-                    sessionId,
-                    title: asset.title,
-                    subtitle: asset.subtitle,
-                    configFormat: asset.config_format,
-                    tabs: asset.tabs.map((tab) => ({
-                      id: tab.id,
-                      label: tab.label,
-                      path: tab.path,
-                      fileKind: tab.file_kind,
-                      language: tab.language,
-                      content: tab.content,
-                      referenceContent: tab.reference_content,
-                      summary: tab.summary,
-                    })),
-                    referenceFiles: asset.reference_solution,
-                    tutorAnnotation: input.tutorAnnotation,
-                    hint: input.hint,
-                    citations: citationList,
-                  });
-                  const persisted = await upsertProductionSurface({
-                    sessionId,
-                    surfaceId: compiled.surfaceId,
-                    placement: 'stage',
-                    widgetKind: 'config_inspector',
-                    title: compiled.title,
-                    createSurfaceMessage: compiled.createSurfaceMessage,
-                    state: compiled.state,
-                    activateStageTab: true,
-                  });
-                  emitValidatedA2ui({
-                    surfaceId: persisted.surfaceId,
-                    placement: persisted.placement,
-                    widgetKind: persisted.widgetKind,
-                    title: persisted.title,
-                    revision: persisted.revision,
-                    messages: [compiled.createSurfaceMessage],
-                  });
-                  return {
-                    ok: true,
-                    assetId: asset.asset_id,
-                    surfaceId: persisted.surfaceId,
-                    widgetKind: persisted.widgetKind,
-                    placement: persisted.placement,
-                    revision: persisted.revision,
-                    title: persisted.title,
-                  };
-                }
-
-                if (asset.widget_kind === 'architecture_diagram') {
-                  const compiled = compileArchitectureDiagramSurface({
-                    surfaceId: input.surfaceId ?? asset.asset_id,
-                    useStagePrefix: true,
-                    title: asset.title,
-                    subtitle: asset.subtitle,
-                    layout: asset.layout,
-                    nodes: asset.nodes,
-                    edges: asset.edges,
-                    tutorAnnotation: input.tutorAnnotation,
-                    citations: citationList,
-                  });
-                  const persisted = await upsertProductionSurface({
-                    sessionId,
-                    surfaceId: compiled.surfaceId,
-                    placement: 'stage',
-                    widgetKind: 'architecture_diagram',
-                    title: compiled.title,
-                    createSurfaceMessage: compiled.createSurfaceMessage,
-                    state: compiled.state,
-                    activateStageTab: true,
-                  });
-                  emitValidatedA2ui({
-                    surfaceId: persisted.surfaceId,
-                    placement: persisted.placement,
-                    widgetKind: persisted.widgetKind,
-                    title: persisted.title,
-                    revision: persisted.revision,
-                    messages: [compiled.createSurfaceMessage],
-                  });
-                  return {
-                    ok: true,
-                    assetId: asset.asset_id,
-                    surfaceId: persisted.surfaceId,
-                    widgetKind: persisted.widgetKind,
-                    placement: persisted.placement,
-                    revision: persisted.revision,
-                    title: persisted.title,
-                  };
-                }
-
-                if (asset.widget_kind === 'simulation_lab') {
-                  const initialConfig =
-                    asset.initial_state.config &&
-                    typeof asset.initial_state.config === 'object' &&
-                    !Array.isArray(asset.initial_state.config)
-                      ? (asset.initial_state.config as SimulationConfigDraft)
-                      : undefined;
-                  const compiled = compileSimulationLabSurface({
-                    surfaceId: input.surfaceId ?? asset.asset_id,
-                    useStagePrefix: true,
-                    archetype: asset.archetype,
-                    title: asset.title,
-                    scenarioSummary: asset.scenario_summary,
-                    ...(initialConfig ? { config: initialConfig } : {}),
-                    tutorAnnotation: input.tutorAnnotation,
-                    citations: citationList,
-                  });
-                  const persisted = await upsertProductionSurface({
-                    sessionId,
-                    surfaceId: compiled.surfaceId,
-                    placement: 'stage',
-                    widgetKind: 'simulation_lab',
-                    title: compiled.title,
-                    createSurfaceMessage: compiled.createSurfaceMessage,
-                    state: compiled.state,
-                    activateStageTab: true,
-                  });
-                  emitValidatedA2ui({
-                    surfaceId: persisted.surfaceId,
-                    placement: persisted.placement,
-                    widgetKind: persisted.widgetKind,
-                    title: persisted.title,
-                    revision: persisted.revision,
-                    messages: [compiled.createSurfaceMessage],
-                  });
-                  return {
-                    ok: true,
-                    assetId: asset.asset_id,
-                    surfaceId: persisted.surfaceId,
-                    widgetKind: persisted.widgetKind,
-                    placement: persisted.placement,
-                    revision: persisted.revision,
-                    title: persisted.title,
-                  };
-                }
-
-                if (asset.widget_kind === 'scenario_walkthrough') {
-                  const compiled = compileScenarioWalkthroughSurface({
-                    surfaceId: input.surfaceId ?? asset.asset_id,
-                    scenarioId: asset.asset_id,
-                    title: asset.title,
-                    subtitle: asset.subtitle,
-                    stages: asset.stages,
-                    tutorAnnotation: input.tutorAnnotation,
-                    citations: citationList,
-                  });
-                  const persisted = await upsertProductionSurface({
-                    sessionId,
-                    surfaceId: compiled.surfaceId,
-                    placement: 'stage',
-                    widgetKind: 'scenario_walkthrough',
-                    title: compiled.title,
-                    createSurfaceMessage: compiled.createSurfaceMessage,
-                    state: compiled.state,
-                    activateStageTab: true,
-                  });
-                  emitValidatedA2ui({
-                    surfaceId: persisted.surfaceId,
-                    placement: persisted.placement,
-                    widgetKind: persisted.widgetKind,
-                    title: persisted.title,
-                    revision: persisted.revision,
-                    messages: [compiled.createSurfaceMessage],
-                  });
-                  return {
-                    ok: true,
-                    assetId: asset.asset_id,
-                    surfaceId: persisted.surfaceId,
-                    widgetKind: persisted.widgetKind,
-                    placement: persisted.placement,
-                    revision: persisted.revision,
-                    title: persisted.title,
-                  };
-                }
-
-                // concept_check (inline, ungraded & excluded from Mastery; server_only keys NEVER leave server)
-                registerTurnSecrets(redactionState, {
-                  rationale: asset.server_only.explanation_summary,
-                  perOptionRationales: asset.server_only.per_option_rationales,
-                });
-
-                const compiled = compileConceptCheckSurface({
-                  surfaceId: input.surfaceId ?? asset.asset_id,
-                  useInlinePrefix: true,
-                  checkId: asset.check_id,
-                  checkKind: asset.check_kind,
-                  prompt: asset.prompt_markdown,
-                  codeSnippet: asset.code_snippet,
-                  codeLanguage: asset.code_language,
-                  examDomain: defaultDrillExamDomain,
-                  taskStatement: asset.task_statement_ids[0],
-                  options: asset.options.map((o) => ({
-                    id: o.option_id,
-                    label: o.label,
-                    ...(o.detail ? { detail: o.detail } : {}),
-                  })),
-                  correctOptionIds: asset.server_only.correct_option_ids,
-                  rationale: asset.server_only.explanation_summary,
-                  perOptionRationales: asset.server_only.per_option_rationales,
-                  citationIndices: citationList,
-                });
-
-                const persisted = await upsertProductionSurface({
-                  sessionId,
-                  surfaceId: compiled.surfaceId,
-                  placement: 'inline',
-                  widgetKind: 'concept_check',
-                  title: compiled.title,
-                  createSurfaceMessage: compiled.createSurfaceMessage,
-                  state: compiled.state,
-                  serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
-                });
-
-                inlineConceptChecksThisTurn += 1;
-
-                emitValidatedA2ui({
-                  surfaceId: persisted.surfaceId,
-                  placement: persisted.placement,
-                  widgetKind: persisted.widgetKind,
-                  title: persisted.title,
-                  revision: persisted.revision,
-                  messages: [compiled.createSurfaceMessage],
-                });
-
-                return {
-                  ok: true,
-                  assetId: asset.asset_id,
-                  surfaceId: persisted.surfaceId,
-                  checkId: asset.check_id,
-                  checkKind: asset.check_kind,
-                  widgetKind: persisted.widgetKind,
-                  excludedFromMastery: true,
-                  placement: persisted.placement,
-                  revision: persisted.revision,
-                  title: persisted.title,
-                };
-              }
-            );
-          },
-        }),
-
         // 1. open_config_inspector (Stage)
         open_config_inspector: tool({
           description:
@@ -1683,7 +1315,7 @@ export async function runProductionTutorTurn(
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
-            if (isUnsolicitedWidgetBlocked()) {
+            if (isWidgetCreationBlocked()) {
               return {
                 ok: false,
                 blocked: true,
@@ -1728,7 +1360,7 @@ export async function runProductionTutorTurn(
                 widgetKind: persisted.widgetKind,
                 title: persisted.title,
                 revision: persisted.revision,
-                messages: [compiled.createSurfaceMessage],
+                messages: [persisted.createSurfaceMessage],
               });
               for (const index of citations) configSources.add(index);
 
@@ -1802,7 +1434,7 @@ export async function runProductionTutorTurn(
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
-            if (isUnsolicitedWidgetBlocked()) {
+            if (isWidgetCreationBlocked()) {
               return {
                 ok: false,
                 blocked: true,
@@ -1844,7 +1476,7 @@ export async function runProductionTutorTurn(
                 widgetKind: persisted.widgetKind,
                 title: persisted.title,
                 revision: persisted.revision,
-                messages: [compiled.createSurfaceMessage],
+                messages: [persisted.createSurfaceMessage],
               });
 
               return {
@@ -1880,7 +1512,7 @@ export async function runProductionTutorTurn(
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
-            if (isUnsolicitedWidgetBlocked()) {
+            if (isWidgetCreationBlocked()) {
               return {
                 ok: false,
                 blocked: true,
@@ -1890,32 +1522,13 @@ export async function runProductionTutorTurn(
             }
             const targetIdHint = input.surfaceId || `stage_sim_${input.archetype}`;
             return executeWidgetWithSelfRepair('simulation_lab', targetIdHint, async () => {
-              const existing = await getProductionSurfaceInternal(sessionId, targetIdHint);
-              const existingState = existing ? existing.state : null;
-              const preservedConfig: SimulationConfigDraft | undefined =
-                input.archetype === 'hook_lifecycle'
-                  ? existingState?.config
-                    ? normalizeSimulationConfig(existingState.config)
-                    : DEFAULT_SIMULATION_CONFIG
-                  : undefined;
-              const preservedMachine =
-                existingState?.machine && typeof existingState.machine === 'object'
-                  ? (existingState.machine as SimulationMachineState)
-                  : undefined;
-              const preservedLastRun = (existingState?.lastRun ?? null) as SimulationRunResult | null;
-              const preservedNotes =
-                typeof existingState?.notes === 'string' ? existingState.notes : undefined;
-
               const compiled = compileSimulationLabSurface({
                 surfaceId: input.surfaceId || `sim_${input.archetype}`,
                 useStagePrefix: true,
                 archetype: input.archetype,
                 title: input.title,
                 scenarioSummary: input.scenarioSummary,
-                config: preservedConfig,
-                machine: preservedMachine,
-                lastRun: preservedLastRun,
-                notes: preservedNotes,
+                config: input.archetype === 'hook_lifecycle' ? DEFAULT_SIMULATION_CONFIG : undefined,
                 tutorAnnotation: input.tutorAnnotation,
                 citations: input.citations,
               });
@@ -1937,7 +1550,7 @@ export async function runProductionTutorTurn(
                 widgetKind: persisted.widgetKind,
                 title: persisted.title,
                 revision: persisted.revision,
-                messages: [compiled.createSurfaceMessage],
+                messages: [persisted.createSurfaceMessage],
               });
 
               return {
@@ -2007,7 +1620,7 @@ export async function runProductionTutorTurn(
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
-            if (isUnsolicitedWidgetBlocked()) {
+            if (isWidgetCreationBlocked()) {
               return {
                 ok: false,
                 blocked: true,
@@ -2046,7 +1659,7 @@ export async function runProductionTutorTurn(
                 widgetKind: persisted.widgetKind,
                 title: persisted.title,
                 revision: persisted.revision,
-                messages: [compiled.createSurfaceMessage],
+                messages: [persisted.createSurfaceMessage],
               });
 
               return {
@@ -2099,7 +1712,7 @@ export async function runProductionTutorTurn(
               perOptionRationales: input.perOptionRationales,
             });
 
-            if (isUnsolicitedWidgetBlocked()) {
+            if (isWidgetCreationBlocked()) {
               return {
                 ok: false,
                 blocked: true,
@@ -2154,7 +1767,7 @@ export async function runProductionTutorTurn(
                 widgetKind: persisted.widgetKind,
                 title: persisted.title,
                 revision: persisted.revision,
-                messages: [compiled.createSurfaceMessage],
+                messages: [persisted.createSurfaceMessage],
               });
 
               return {
@@ -2314,8 +1927,6 @@ export async function runProductionTutorTurn(
           }
         : {
             search_docs: allTools.search_docs,
-            advance_beat: allTools.advance_beat,
-            open_lesson_widget: allTools.open_lesson_widget,
             open_config_inspector: allTools.open_config_inspector,
             open_architecture_diagram: allTools.open_architecture_diagram,
             open_simulation_lab: allTools.open_simulation_lab,
@@ -2324,9 +1935,15 @@ export async function runProductionTutorTurn(
             patch_widget: allTools.patch_widget,
           };
 
+      // Per ADR-0008 (#60): normal Lesson turns expose ONLY `search_docs` and `patch_widget`;
+      // authored widgets open server-side on step open and learners navigate steps directly.
+      // Typed `open_*` widget tools activate only on explicit widget requests ("Show me another way")
+      // or in Debrief/Drill sessions.
       const fullActiveToolNames: string[] = isDebrief
         ? ['search_docs', ...DEBRIEF_DRILL_WIDGET_TOOL_NAMES, ...extraDebriefToolNames]
-        : ['search_docs', 'advance_beat', ...ALL_WIDGET_TOOL_NAMES];
+        : widgetIntent === 'requested'
+          ? ['search_docs', ...ALL_WIDGET_TOOL_NAMES]
+          : ['search_docs', 'patch_widget'];
 
       const lookupOnlyToolNames: string[] = isDebrief
         ? ['search_docs', ...extraDebriefToolNames]
@@ -2368,12 +1985,9 @@ export async function runProductionTutorTurn(
       const latestModelRequest = modelMessages.findLast((message) => message.role === 'user');
       const widgetRequestDirective = namedWidgetAvailable
         ? `[CURRENT_WIDGET_REQUEST] Prioritize opening the learner's requested widget with ${requestedWidgetTool}. ` +
-          (hasMatchingAuthoredWidget
-            ? 'Prefer open_lesson_widget if an authored asset of the requested kind fits this exercise. '
-            : '') +
           (sourceLookupRequested || !relatedPinnedEvidence
             ? 'Use search_docs for supporting evidence before opening it. If the lookup found no evidence, disclose that before relying on pinned excerpts. '
-            : `Do NOT call search_docs on this step (only ${requestedWidgetTool}${hasMatchingAuthoredWidget ? ' or open_lesson_widget' : ''} is enabled); call ${requestedWidgetTool} directly now using the relevant verified sources already supplied above. `) +
+            : `Do NOT call search_docs on this step (only ${requestedWidgetTool} is enabled); call ${requestedWidgetTool} directly now using the relevant verified sources already supplied above. `) +
           'Use only evidence that supports the exercise. If evidence is insufficient, say what cannot be verified. ' +
           'After opening it, explain it briefly with relevant verified [n] handles.'
         : null;
@@ -2398,10 +2012,7 @@ export async function runProductionTutorTurn(
             verifiedSearchEvidence.length > 0 ||
             (!canSearch && hasAnySavedEvidence);
           if (needsFirstLookup || !hasEvidence) return searchTool;
-          return [
-            requestedWidgetTool,
-            ...(hasMatchingAuthoredWidget ? ['open_lesson_widget'] : []),
-          ];
+          return [requestedWidgetTool];
         }
         const candidates = isUnsolicitedWidgetBlocked() ? lookupOnlyToolNames : fullActiveToolNames;
         return canSearch ? candidates : candidates.filter((name) => name !== 'search_docs');
