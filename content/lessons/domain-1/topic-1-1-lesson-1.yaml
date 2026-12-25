@@ -25,6 +25,9 @@ core_source_refs:
     ref_value: "platform/handling-stop-reasons"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "agent-sdk/overview"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -68,7 +71,7 @@ teaching_beats:
 
         You don't script the steps in advance. Claude picks the next one from what the last result said. If the order was already refunded, it skips the refund.
       try_it: "Start at User Request and follow the arrows. Which box sends you back to the start of the loop?"
-      opener: "Follow the arrows on the left and tell me which box sends you back round the loop. If a word is new, ask me."
+      opener: "Follow the arrows in the diagram and tell me which box sends you back round the loop. If a word is new, ask me."
       starters:
         - "What does the harness do?"
         - "Show me a real example"
@@ -97,7 +100,7 @@ teaching_beats:
 
         The common mistake is to read the words instead, for example stopping when the text contains "DONE". Claude might write "DONE" while describing its plan, and your loop would quit early. Check the field, never the wording.
       try_it: "Read the code in the question below. Find the line that decides when to stop."
-      opener: "The code on the left has a bug that makes the agent quit early. Look for the line that decides when to stop. What is it checking?"
+      opener: "The code in this step has a bug that makes the agent quit early. Look for the line that decides when to stop. What is it checking?"
       starters:
         - "What is max_tokens for?"
         - "Why is checking for DONE risky?"

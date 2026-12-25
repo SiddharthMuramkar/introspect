@@ -22,7 +22,7 @@ prompt_markdown: >
   termination defect?
 code_language: typescript
 code_snippet: |
-  for (let turn = 0; turn < 3; turn++) {
+  while (true) {
     const res = await client.messages.create({ model, max_tokens: 1024, tools, messages });
     messages.push({ role: "assistant", content: res.content });
     const text = extractText(res.content);
@@ -34,38 +34,36 @@ code_snippet: |
   }
 options:
   - option_id: opt_r9dwq6s4
-    label: "Add an instruction telling Claude to print FINAL_ANSWER only after calling three tools"
-    detail: "Keeps the prose marker check and enforces step count through prompt guidance."
+    label: "Instruct Claude to write FINAL_ANSWER only at the end and check text.endsWith() instead"
   - option_id: opt_d39gyzmf
-    label: "Branch strictly on res.stop_reason ('tool_use' vs 'end_turn' vs 'max_tokens') with a generous safety cap"
-    detail: "Removes prose parsing, handles truncation explicitly, and stops normally on end_turn."
+    label: "Branch strictly on res.stop_reason for 'tool_use', 'end_turn', and 'max_tokens' handling"
   - option_id: opt_gb5qh55c
-    label: "Keep the 3-turn ceiling and strip assistant text blocks before appending to messages"
-    detail: "Forces faster convergence by discarding narrative context on every turn."
+    label: "Remove the FINAL_ANSWER check and stop whenever res.content has no tool blocks at all"
   - option_id: opt_pczpg7hb
-    label: "Switch tool_choice to 'none' on turn 2 so the model always ends before turn 3"
-    detail: "Prevents extra tool calls regardless of whether evidence gathering finished."
+    label: "Stop as soon as extractText(res.content) returns non-empty text, ignoring tool blocks"
 server_only:
   correct_option_ids:
     - opt_d39gyzmf
   per_option_rationales:
     opt_r9dwq6s4: >
-      Prompting for a sentinel string like FINAL_ANSWER remains fragile: Claude may quote the
-      marker while explaining its plan, and it still ignores stop_reason === "max_tokens".
+      Prompting for a sentinel string like FINAL_ANSWER remains unreliable even with endsWith():
+      Claude may still include or omit it unexpectedly, and the loop still ignores
+      stop_reason === "max_tokens".
     opt_d39gyzmf: >
       Checking res.stop_reason programmatically distinguishes tool execution ("tool_use"),
-      normal completion ("end_turn"), and output truncation ("max_tokens"), while a higher
-      safety iteration limit protects against runaway loops without truncating valid work.
+      normal completion ("end_turn"), and cut-off output ("max_tokens"), preventing early exits
+      on assistant prose and avoiding silently returning truncated replies.
     opt_gb5qh55c: >
-      A hardcoded 3-turn cap cuts off legitimate multi-step lookups, and dropping assistant
-      context breaks continuity without fixing max_tokens or prose-marker defects.
+      Dropping FINAL_ANSWER fixes the prose-marker bug, but stopping whenever there are no tool
+      blocks still treats a stop_reason === "max_tokens" reply as a finished answer instead of
+      cut-off output.
     opt_pczpg7hb: >
-      Forcing tool_choice to "none" on an arbitrary turn prevents Claude from completing needed
-      lookups whenever a case requires more than two tool calls.
+      Claude often writes brief text alongside a tool_use block, so exiting on any non-empty
+      text stops the agent mid-investigation and still returns cut-off max_tokens text as final.
   explanation_summary: >
     Agentic loops must control execution via response.stop_reason ('tool_use' to run tools,
-    'end_turn' to exit cleanly, 'max_tokens' to handle truncation) rather than sentinel text
-    parsing or tight arbitrary turn limits.
+    'end_turn' to exit cleanly, 'max_tokens' to handle cut-off output) rather than sentinel text
+    parsing, text presence checks, or tool-block presence alone.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handling-stop-reasons"
