@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg';
 import { gradeAttemptInTx } from '@/lib/assessments/grading';
 import type { AssessmentFormKind } from '@/lib/assessments/types';
 import { recordMockResultAndReviewFlagsInTx } from '@/lib/mocks/review-flags';
-import { getServerClock } from '@/lib/testing/adapters';
+import { getServerClock, hasCustomServerClock } from '@/lib/testing/adapters';
 
 interface RawExpiredAttemptRow {
   id: string;
@@ -27,8 +27,19 @@ interface RawExpiredAttemptRow {
 export async function finalizeExpiredMockAttemptsInTx(
   client: PoolClient,
   learnerId: string,
-  now: Date = getServerClock().now()
+  now?: Date
 ): Promise<number> {
+  let effectiveNow: Date;
+  if (now) {
+    effectiveNow = now;
+  } else if (hasCustomServerClock()) {
+    effectiveNow = getServerClock().now();
+  } else {
+    const tsRes = await client.query<{ now: Date | string }>(`SELECT clock_timestamp() AS now`);
+    const raw = tsRes.rows[0]?.now;
+    effectiveNow = raw instanceof Date ? raw : new Date(raw ?? Date.now());
+  }
+
   const overdueRes = await client.query<RawExpiredAttemptRow>(
     `SELECT
        id,
@@ -44,7 +55,7 @@ export async function finalizeExpiredMockAttemptsInTx(
       AND expires_at IS NOT NULL
       AND expires_at <= $2
     FOR UPDATE`,
-    [learnerId, now]
+    [learnerId, effectiveNow]
   );
 
   let finalizedCount = 0;
@@ -55,7 +66,7 @@ export async function finalizeExpiredMockAttemptsInTx(
     const expiresAt =
       row.expires_at instanceof Date ? row.expires_at : new Date(row.expires_at);
     const effectiveFinalizedAt =
-      expiresAt.getTime() <= now.getTime() ? expiresAt : now;
+      expiresAt.getTime() <= effectiveNow.getTime() ? expiresAt : effectiveNow;
 
     const updatedRes = await client.query<{ id: string }>(
       `UPDATE attempts
@@ -65,7 +76,7 @@ export async function finalizeExpiredMockAttemptsInTx(
         WHERE id = $1
           AND status = 'in_progress'
        RETURNING id`,
-      [row.id, effectiveFinalizedAt, now]
+      [row.id, effectiveFinalizedAt, effectiveNow]
     );
 
     if (updatedRes.rows.length === 0) {

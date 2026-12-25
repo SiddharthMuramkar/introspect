@@ -152,12 +152,6 @@ export const CANONICAL_MOCK_EXAMS: readonly CanonicalMockExamBlueprint[] = [
   },
 ] as const;
 
-/**
- * Topics 1.2, 3.1, and 4.2 carry Mid/End split Topic Tests in the CCAR-F v1.2 Course inventory
- * (22 total Topic Tests across 19 Topics).
- */
-export const SPLIT_TOPIC_TEST_TOPIC_IDS = new Set(['topic-1-2', 'topic-3-1', 'topic-4-2']);
-
 export function getTopicTestSplitLabel(
   formRole: 'mid_topic' | 'end_of_topic',
   totalTestsInTopic: number

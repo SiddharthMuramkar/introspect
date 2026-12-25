@@ -42,14 +42,12 @@ import { formatAccuracyPct } from '@/lib/mastery/types';
 import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
 import { getServerClock } from '@/lib/testing/adapters';
-import { MOCK_EXAM_DEBRIEF_STRATEGY } from './mock-tools';
 import {
   buildDebriefMockSummary,
   computeTopRecurringGapCluster,
 } from './mock-triage';
 import {
   ensureDebriefSessionPreloaded,
-  registerDebriefStrategy,
   selectDebriefItemsForAttempt,
 } from './preload';
 import {
@@ -66,9 +64,6 @@ import {
   type DebriefSummaryItemChipDTO,
   type LoadedDebriefSessionContext,
 } from './types';
-
-// Register Ticket #36's Mock Exam triage + attempt-scoped lazy-loader strategy
-registerDebriefStrategy(MOCK_EXAM_DEBRIEF_STRATEGY);
 
 function makeStemPreview(stemMarkdown: string, maxLen = 110): string {
   const plain = stemMarkdown
@@ -451,27 +446,37 @@ export async function startOrResumeDebriefSession(params: {
   learnerId: string;
   attemptId: string;
   focusItemPosition?: number | null;
+  deferPreload?: boolean;
+  prefetchedResults?: AttemptResultsDTO;
+  skipOverdueCheck?: boolean;
 }): Promise<StartOrResumeDebriefResult> {
   const pool = await getDbPool();
 
   // 0. Ensure any overdue timed Mock Exam is atomically finalized before reading outcomes
-  await ensureOverdueAttemptsFinalized(params.learnerId, pool);
+  if (!params.skipOverdueCheck) {
+    await ensureOverdueAttemptsFinalized(params.learnerId, pool);
+  }
 
   // 1. Validate learner ownership, attempt status, and load frozen outcomes
-  const resultsOutcome = await getAttemptResultsForLearner(
-    params.learnerId,
-    params.attemptId,
-    pool
-  );
-  if (!resultsOutcome.ok) {
-    return {
-      ok: false,
-      status: resultsOutcome.status,
-      error: resultsOutcome.error,
-      message: resultsOutcome.message,
-    };
+  let results: AttemptResultsDTO;
+  if (params.prefetchedResults && params.prefetchedResults.attemptId === params.attemptId) {
+    results = params.prefetchedResults;
+  } else {
+    const resultsOutcome = await getAttemptResultsForLearner(
+      params.learnerId,
+      params.attemptId,
+      pool
+    );
+    if (!resultsOutcome.ok) {
+      return {
+        ok: false,
+        status: resultsOutcome.status,
+        error: resultsOutcome.error,
+        message: resultsOutcome.message,
+      };
+    }
+    results = resultsOutcome.results;
   }
-  const results = resultsOutcome.results;
 
   // 2. Read the attempt's pinned_corpus_namespace
   const attemptNsRes = await pool.query<{
@@ -508,6 +513,7 @@ export async function startOrResumeDebriefSession(params: {
     isNew,
     results,
     focusItemPosition: params.focusItemPosition ?? null,
+    deferPreload: params.deferPreload,
   });
 }
 
@@ -632,17 +638,33 @@ export async function loadDebriefSessionById(params: {
   });
 }
 
+function isFocusedSourceRefSatisfied(
+  ref: { refType: string; refValue: string },
+  citations: ReadonlyArray<CitationRecord>
+): boolean {
+  const rawVal = ref.refValue.trim();
+  if (!rawVal) return true;
+  if (ref.refType === 'section_key') {
+    return citations.some((c) => c.sectionKey === rawVal);
+  }
+  const hashIdx = rawVal.indexOf('#');
+  const baseSlug = hashIdx >= 0 ? rawVal.slice(0, hashIdx) : rawVal;
+  return citations.some((c) => c.docSlug === rawVal || c.docSlug === baseSlug);
+}
+
 async function hydrateDebriefContext(params: {
   session: TutorSessionRow;
   isNew: boolean;
   results: AttemptResultsDTO;
   focusItemPosition: number | null;
   forTutorTurn?: boolean;
+  deferPreload?: boolean;
   activeReleasePairOverride?: ActiveReleasePairDTO | null;
   prefetched?: PrefetchedDebriefSessionData;
 }): Promise<{ ok: true; context: LoadedDebriefSessionContext }> {
   const { session, isNew, results, prefetched } = params;
   const forTutorTurn = Boolean(params.forTutorTurn);
+  const deferPreload = Boolean(params.deferPreload) && !forTutorTurn;
   const pool = await getDbPool();
 
   const normalizedFocus =
@@ -744,16 +766,27 @@ async function hydrateDebriefContext(params: {
     surfaces = ensured.surfaces;
   }
 
-  // Preload official Pinecone chunks & persist verified [n] citations on cold sessions,
-  // or when a warm session newly focuses an un-preloaded item with official source refs.
+  // Load existing citations upfront so warm focused-item sync only calls Pinecone when
+  // at least one sourceRef on the focused item is still missing from persisted citations.
+  const existingCitations = prefetched
+    ? prefetched.citations
+    : await listTutorSessionCitations(session.id);
+
+  const hasUnsatisfiedFocusedSourceRef = Boolean(
+    focusedItem &&
+      !preloadedItems.some((p) => p.itemPosition === focusedItem.itemPosition) &&
+      focusedItem.sourceRefs.length > 0 &&
+      focusedItem.sourceRefs.some(
+        (ref) => !isFocusedSourceRefSatisfied(ref, existingCitations)
+      )
+  );
+
+  const needsInitialPreload = !session.preloadedAt;
   const needsFocusedItemCitationSync =
-    Boolean(session.preloadedAt) &&
-    Boolean(
-      focusedItem &&
-        !preloadedItems.some((p) => p.itemPosition === focusedItem.itemPosition) &&
-        focusedItem.sourceRefs.length > 0
-    );
-  const shouldRunPreload = !session.preloadedAt || needsFocusedItemCitationSync;
+    Boolean(session.preloadedAt) && hasUnsatisfiedFocusedSourceRef;
+  const preloadPending = needsInitialPreload && deferPreload;
+  const shouldRunPreload =
+    (needsInitialPreload && !deferPreload) || needsFocusedItemCitationSync;
 
   const preloadPineconeMs = shouldRunPreload
     ? await ensureDebriefSessionPreloaded({
@@ -775,7 +808,7 @@ async function hydrateDebriefContext(params: {
     messages = prefetched.messages;
     citations = shouldRunPreload
       ? await listTutorSessionCitations(session.id)
-      : prefetched.citations;
+      : existingCitations;
     runningTurn = prefetched.runningTurn;
     latestIncompleteTurn = prefetched.latestIncompleteTurn;
     outOfScopeRules = prefetched.outOfScopeRules;
@@ -783,7 +816,9 @@ async function hydrateDebriefContext(params: {
     [messages, citations, runningTurn, latestIncompleteTurn, outOfScopeRules] =
       await Promise.all([
         listTutorSessionMessages(session.id),
-        listTutorSessionCitations(session.id),
+        shouldRunPreload
+          ? listTutorSessionCitations(session.id)
+          : Promise.resolve(existingCitations),
         forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
         forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
         loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
@@ -811,6 +846,7 @@ async function hydrateDebriefContext(params: {
       runningTurn,
       latestIncompleteTurn,
       preloadPineconeMs,
+      ...(preloadPending ? { preloadPending: true } : {}),
     },
   };
 }
@@ -876,5 +912,6 @@ export function buildDebriefSessionApiResponse(
     focusedItem,
     focusedScenario,
     activeAssessmentLock,
+    ...(context.preloadPending ? { preloadPending: true } : {}),
   };
 }

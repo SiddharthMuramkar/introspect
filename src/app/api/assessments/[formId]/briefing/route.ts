@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import { requireLearner } from '@/lib/auth/session';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import { getAssessmentBriefing } from '@/lib/assessments/service';
+import {
+  buildNeonOutagePayload,
+  isNeonOutageError,
+} from '@/lib/limits/degradation';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +14,25 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ formId: string }> }
 ) {
-  const learner = await requireLearner(request);
+  let learner: Awaited<ReturnType<typeof requireLearner>>;
+  try {
+    learner = await requireLearner(request);
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error(
+      '[api/assessments/[formId]/briefing] auth error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
+    return NextResponse.json(
+      { error: 'Failed to load assessment briefing' },
+      { status: 500 }
+    );
+  }
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -27,9 +50,18 @@ export async function GET(
     assertNoSecretFields(briefing, 'GET /api/assessments/[formId]/briefing');
     return NextResponse.json(briefing, { status: 200 });
   } catch (err) {
-    console.error('[api/assessments/[formId]/briefing] GET error:', err);
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'read' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error(
+      '[api/assessments/[formId]/briefing] GET error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to load assessment briefing' },
+      { error: 'Failed to load assessment briefing' },
       { status: 500 }
     );
   }

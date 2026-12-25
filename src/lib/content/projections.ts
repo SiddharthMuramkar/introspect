@@ -36,17 +36,27 @@ export interface ReleaseOutOfScopeRuleDTO {
 // Keyed by Pool instance via WeakMap so isolated test databases / fresh pools NEVER collide,
 // and never populated for transactional PoolClients mid-publish.
 const MAX_IMMUTABLE_CACHE_ENTRIES = 128;
+const courseOutlinePoolCache = new WeakMap<Pool, Map<string, CourseOutlineDTO>>();
 const publicLessonPoolCache = new WeakMap<Pool, Map<string, PublicLessonDTO>>();
 const outOfScopeRulesPoolCache = new WeakMap<Pool, Map<string, ReleaseOutOfScopeRuleDTO[]>>();
 const releaseLessonsPoolCache = new WeakMap<Pool, Map<string, ReleaseLessonSummaryRow[]>>();
+const extraImmutableCacheClearers: Array<(pool: Pool) => void> = [];
+
+export function registerImmutableReleaseCacheClearer(clearer: (pool: Pool) => void): void {
+  extraImmutableCacheClearers.push(clearer);
+}
 
 export function clearImmutableReleaseCachesForTests(pool: Pool): void {
+  courseOutlinePoolCache.delete(pool);
   publicLessonPoolCache.delete(pool);
   outOfScopeRulesPoolCache.delete(pool);
   releaseLessonsPoolCache.delete(pool);
+  for (const clearer of extraImmutableCacheClearers) {
+    clearer(pool);
+  }
 }
 
-function isPoolInstance(db: DbQueryable): db is Pool {
+export function isPoolInstance(db: DbQueryable): db is Pool {
   return (
     'connect' in db &&
     typeof (db as Pool).connect === 'function' &&
@@ -380,8 +390,23 @@ export async function getCourseOutline(
   db: DbQueryable,
   releaseId?: string
 ): Promise<CourseOutlineDTO | null> {
-  const targetReleaseId = await resolveTargetReleaseId(db, releaseId);
+  const poolHandle = isPoolInstance(db) ? db : null;
+  if (releaseId && poolHandle) {
+    const cached = courseOutlinePoolCache.get(poolHandle)?.get(releaseId);
+    if (cached) {
+      return structuredClone(cached);
+    }
+  }
+
+  const targetReleaseId = releaseId ?? (await resolveTargetReleaseId(db, undefined));
   if (!targetReleaseId) return null;
+
+  if (!releaseId && poolHandle) {
+    const cached = courseOutlinePoolCache.get(poolHandle)?.get(targetReleaseId);
+    if (cached) {
+      return structuredClone(cached);
+    }
+  }
 
   const courseRes = await db.query<{
     course_id: string;
@@ -412,7 +437,7 @@ export async function getCourseOutline(
       ? (courseRow.metadata_json.topic_learner_titles as Record<string, unknown>)
       : null;
 
-  const [domainsRes, tsRes, topicsRes, topicTsRes, lessonsRes, formsRes] = await Promise.all([
+  const queryDomains = () =>
     db.query<{
       domain_id: string;
       title: string;
@@ -424,7 +449,8 @@ export async function getCourseOutline(
         WHERE content_release_id = $1
         ORDER BY display_order ASC, domain_id ASC`,
       [targetReleaseId]
-    ),
+    );
+  const queryTaskStatements = () =>
     db.query<{
       task_statement_id: string;
       domain_id: string;
@@ -440,7 +466,8 @@ export async function getCourseOutline(
         WHERE content_release_id = $1
         ORDER BY display_order ASC, task_statement_id ASC`,
       [targetReleaseId]
-    ),
+    );
+  const queryTopics = () =>
     db.query<{
       topic_id: string;
       domain_id: string;
@@ -453,14 +480,16 @@ export async function getCourseOutline(
         WHERE content_release_id = $1
         ORDER BY display_order ASC, topic_id ASC`,
       [targetReleaseId]
-    ),
+    );
+  const queryTopicTs = () =>
     db.query<{ topic_id: string; task_statement_id: string }>(
       `SELECT topic_id, task_statement_id
          FROM topic_task_statements
         WHERE content_release_id = $1
         ORDER BY display_order ASC, task_statement_id ASC`,
       [targetReleaseId]
-    ),
+    );
+  const queryLessons = () =>
     db.query<{
       lesson_id: string;
       topic_id: string;
@@ -478,7 +507,8 @@ export async function getCourseOutline(
         WHERE content_release_id = $1
         ORDER BY display_order ASC, lesson_id ASC`,
       [targetReleaseId]
-    ),
+    );
+  const queryForms = () =>
     db.query<{
       form_id: string;
       stable_form_id: string;
@@ -490,8 +520,8 @@ export async function getCourseOutline(
       time_limit_seconds: number | null;
       display_order: number;
       description: string;
-      item_count: string;
-      scenario_count: string;
+      item_count: number;
+      scenario_count: number;
     }>(
       `SELECT
          af.form_id,
@@ -504,16 +534,51 @@ export async function getCourseOutline(
          af.time_limit_seconds,
          af.display_order,
          af.description,
-         (SELECT count(*)::text FROM form_items fi
-           WHERE fi.content_release_id = af.content_release_id AND fi.form_id = af.form_id) AS item_count,
-         (SELECT count(*)::text FROM scenarios s
-           WHERE s.content_release_id = af.content_release_id AND s.form_id = af.form_id) AS scenario_count
+         COALESCE(fi_counts.item_count, 0) AS item_count,
+         COALESCE(sc_counts.scenario_count, 0) AS scenario_count
        FROM assessment_forms af
+       LEFT JOIN (
+         SELECT form_id, count(*)::int AS item_count
+           FROM form_items
+          WHERE content_release_id = $1
+          GROUP BY form_id
+       ) fi_counts ON fi_counts.form_id = af.form_id
+       LEFT JOIN (
+         SELECT form_id, count(*)::int AS scenario_count
+           FROM scenarios
+          WHERE content_release_id = $1
+          GROUP BY form_id
+       ) sc_counts ON sc_counts.form_id = af.form_id
       WHERE af.content_release_id = $1
       ORDER BY af.display_order ASC, af.form_id ASC`,
       [targetReleaseId]
-    ),
-  ]);
+    );
+
+  // Only fan out parallel queries on a Pool; run sequentially on a transactional PoolClient.
+  let domainsRes: Awaited<ReturnType<typeof queryDomains>>;
+  let tsRes: Awaited<ReturnType<typeof queryTaskStatements>>;
+  let topicsRes: Awaited<ReturnType<typeof queryTopics>>;
+  let topicTsRes: Awaited<ReturnType<typeof queryTopicTs>>;
+  let lessonsRes: Awaited<ReturnType<typeof queryLessons>>;
+  let formsRes: Awaited<ReturnType<typeof queryForms>>;
+
+  if (poolHandle) {
+    [domainsRes, tsRes, topicsRes, topicTsRes, lessonsRes, formsRes] = await Promise.all([
+      queryDomains(),
+      queryTaskStatements(),
+      queryTopics(),
+      queryTopicTs(),
+      queryLessons(),
+      queryForms(),
+    ]);
+  } else {
+    domainsRes = await queryDomains();
+    tsRes = await queryTaskStatements();
+    topicsRes = await queryTopics();
+    topicTsRes = await queryTopicTs();
+    lessonsRes = await queryLessons();
+    formsRes = await queryForms();
+  }
 
   const tsByDomain = new Map<string, CourseOutlineDTO['examDomains'][number]['taskStatements']>();
   for (const row of tsRes.rows) {
@@ -631,6 +696,13 @@ export async function getCourseOutline(
   };
 
   assertNoSecretFields(outline, 'getCourseOutline');
+  if (poolHandle) {
+    setBoundedCacheEntry(
+      getPoolScopedMap(courseOutlinePoolCache, poolHandle),
+      targetReleaseId,
+      structuredClone(outline)
+    );
+  }
   return outline;
 }
 
@@ -1017,7 +1089,7 @@ export async function getPublicAssessmentForm(
   const formRow = formRes.rows[0];
   if (!formRow) return null;
 
-  const [scenariosRes, itemsRes] = await Promise.all([
+  const queryScenarios = () =>
     db.query<{
       scenario_id: string;
       archetype: ScenarioArchetype;
@@ -1031,7 +1103,8 @@ export async function getPublicAssessmentForm(
         WHERE content_release_id = $1 AND form_id = $2
         ORDER BY display_order ASC, scenario_id ASC`,
       [targetReleaseId, formId]
-    ),
+    );
+  const queryItems = () =>
     db.query<{
       item_id: string;
       content_version: number;
@@ -1064,8 +1137,17 @@ export async function getPublicAssessmentForm(
         AND i.status = 'active'
       ORDER BY fi.display_order ASC, i.item_id ASC`,
       [targetReleaseId, formId]
-    ),
-  ]);
+    );
+
+  // Only run parallel queries on a Pool; execute sequentially on a transactional PoolClient.
+  let scenariosRes: Awaited<ReturnType<typeof queryScenarios>>;
+  let itemsRes: Awaited<ReturnType<typeof queryItems>>;
+  if (isPoolInstance(db)) {
+    [scenariosRes, itemsRes] = await Promise.all([queryScenarios(), queryItems()]);
+  } else {
+    scenariosRes = await queryScenarios();
+    itemsRes = await queryItems();
+  }
 
   const itemIds = itemsRes.rows.map((row) => row.item_id);
   const optionsByItemId = new Map<string, PublicAssessmentOptionDTO[]>();

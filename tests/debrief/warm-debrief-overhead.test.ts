@@ -5,6 +5,7 @@ import { POST as attemptAbandonPost } from '@/app/api/attempts/[attemptId]/aband
 import { PUT as responsePut } from '@/app/api/attempts/[attemptId]/responses/[itemPosition]/route';
 import { GET as attemptGet } from '@/app/api/attempts/[attemptId]/route';
 import { POST as attemptSubmitPost } from '@/app/api/attempts/[attemptId]/submit/route';
+import { GET as debriefSessionGet } from '@/app/api/debrief/[sessionId]/route';
 import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
 import type { ActiveAttemptDetailDTO } from '@/lib/assessments/types';
 import { getActiveReleasePair } from '@/lib/content/projections';
@@ -411,5 +412,173 @@ describe('Warm Debrief overhead & getAttemptResultsForLearner parallel query gua
         recreated.context.surfaces.some((s) => s.surfaceId === DEBRIEF_SUMMARY_SURFACE_ID)
       ).toBe(true);
     }
+  });
+
+  it('fetches Pinecone ONCE with ruTracking.learnerId when focusing a non-preloaded item and performs 0 calls on repeats, and supports deferPreload (debrief-drill-F5 / bundle-render-speed-F7)', async () => {
+    const pool = await getDbPool();
+
+    // Start an attempt on tt-1-3-end and look up item 0's true correct option & source_refs
+    const started = await startAttempt(tokenA);
+    const keyRes = await pool.query<{
+      item_id: string;
+      correct_option_id: string;
+    }>(
+      `SELECT ai.item_id,
+              ik.correct_option_id
+         FROM attempt_items ai
+         JOIN attempts a ON a.id = ai.attempt_id
+         JOIN item_keys ik
+           ON ik.content_release_id = a.pinned_content_release_id
+          AND ik.item_id = ai.item_id
+        WHERE ai.attempt_id = $1 AND ai.item_position = 0
+        LIMIT 1`,
+      [started.attemptId]
+    );
+    const item0 = keyRes.rows[0];
+    expect(item0).toBeTruthy();
+
+    // Answer item 0 CORRECTLY (unflagged) and leave remaining items unanswered (missed)
+    // so item 0 is NOT in preloadedItems (missed-only) while remaining items ARE!
+    const saveRes = await responsePut(
+      new Request(`${APP_ORIGIN}/api/attempts/${started.attemptId}/responses/0`, {
+        method: 'PUT',
+        headers: {
+          Cookie: cookieHeader(tokenA),
+          Origin: APP_ORIGIN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          selectedOptionId: item0.correct_option_id,
+          flagged: false,
+          sequenceRev: 1,
+        }),
+      }),
+      { params: Promise.resolve({ attemptId: started.attemptId, itemPosition: '0' }) }
+    );
+    expect(saveRes.status).toBe(200);
+
+    const submitRes = await attemptSubmitPost(
+      new Request(`${APP_ORIGIN}/api/attempts/${started.attemptId}/submit`, {
+        method: 'POST',
+        headers: {
+          Cookie: cookieHeader(tokenA),
+          Origin: APP_ORIGIN,
+        },
+      }),
+      { params: Promise.resolve({ attemptId: started.attemptId }) }
+    );
+    expect(submitRes.status).toBe(200);
+
+    // Give item 0 a distinct section_key + doc_slug source ref not present in the missed items' preload
+    const distinctSectionKey = 'claude-code/memory#focused-item-distinct-anchor';
+    await pool.query(
+      `UPDATE attempt_outcome_items
+          SET pinned_grading_source_refs_json = $2::jsonb
+        WHERE attempt_id = $1 AND item_position = 0`,
+      [
+        started.attemptId,
+        JSON.stringify([
+          {
+            refType: 'section_key',
+            refValue: distinctSectionKey,
+            label: 'Distinct Focused Anchor',
+            url: `https://code.claude.com/docs/en/${distinctSectionKey}`,
+          },
+        ]),
+      ]
+    );
+
+    const focusedChunk: RetrievedChunk = {
+      ...OFFICIAL_CHUNKS[0],
+      id: `${distinctSectionKey}#000`,
+      sectionKey: distinctSectionKey,
+      docSlug: 'claude-code/memory',
+      examDomains: ['d3'],
+      taskStatements: ['3.1'],
+      chunkText: 'CLAUDE.md hierarchy loads project memory files deterministically.',
+      citationUrl: `https://code.claude.com/docs/en/${distinctSectionKey}`,
+    };
+
+    const fetchCoreSpy = vi.fn();
+    const coldAdapter = createInMemoryPineconeAdapter(OFFICIAL_CHUNKS, {
+      namespace: NAMESPACE_V1,
+    });
+    const fullAdapter = createInMemoryPineconeAdapter([...OFFICIAL_CHUNKS, focusedChunk], {
+      namespace: NAMESPACE_V1,
+    });
+    setPineconeAdapter({
+      async fetchCoreLessonSources(refs, opts) {
+        fetchCoreSpy(refs, opts);
+        return coldAdapter.fetchCoreLessonSources(refs, opts);
+      },
+      searchDocs: coldAdapter.searchDocs,
+    });
+
+    // 1. Test bundle-render-speed-F7 opt-in deferPreload: true -> 0 Pinecone calls + preloadPending: true
+    const deferred = await startOrResumeDebriefSession({
+      learnerId: learnerAId,
+      attemptId: started.attemptId,
+      deferPreload: true,
+    });
+    expect(deferred.ok).toBe(true);
+    if (!deferred.ok) return;
+    expect(deferred.context.preloadPending).toBe(true);
+    expect(fetchCoreSpy).toHaveBeenCalledTimes(0);
+
+    // 2. Run normal cold preload (without focus) so session.preloadedAt is set
+    const coldRes = await startOrResumeDebriefSession({
+      learnerId: learnerAId,
+      attemptId: started.attemptId,
+    });
+    expect(coldRes.ok).toBe(true);
+    if (!coldRes.ok) return;
+    const sessionId = coldRes.context.session.id;
+    expect(coldRes.context.preloadedItems.some((p) => p.itemPosition === 0)).toBe(false);
+    expect(coldRes.context.citations.some((c) => c.sectionKey === distinctSectionKey)).toBe(false);
+
+    fetchCoreSpy.mockClear();
+    setPineconeAdapter({
+      async fetchCoreLessonSources(refs, opts) {
+        fetchCoreSpy(refs, opts);
+        return fullAdapter.fetchCoreLessonSources(refs, opts);
+      },
+      searchDocs: fullAdapter.searchDocs,
+    });
+
+    // 3. First focus on non-preloaded item 0: MUST call Pinecone ONCE with ruTracking.learnerId
+    //    and return numeric preloadPineconeMs (NOT undefined)!
+    const firstFocus = await loadDebriefSessionById({
+      learnerId: learnerAId,
+      sessionId,
+      focusItemPosition: 0,
+    });
+    expect(firstFocus.ok).toBe(true);
+    if (!firstFocus.ok) return;
+    expect(fetchCoreSpy).toHaveBeenCalledTimes(1);
+    expect(fetchCoreSpy.mock.calls[0]?.[1]).toMatchObject({
+      ruTracking: { learnerId: learnerAId },
+    });
+    expect(typeof firstFocus.context.preloadPineconeMs).toBe('number');
+    expect(firstFocus.context.citations.some((c) => c.sectionKey === distinctSectionKey)).toBe(true);
+
+    // 4. Repeat focus on item 0 (direct service + HTTP GET /api/debrief/[sessionId]?focusItem=0):
+    //    MUST perform ZERO additional Pinecone calls!
+    fetchCoreSpy.mockClear();
+    const repeatFocus = await loadDebriefSessionById({
+      learnerId: learnerAId,
+      sessionId,
+      focusItemPosition: 0,
+    });
+    expect(repeatFocus.ok).toBe(true);
+    expect(fetchCoreSpy).toHaveBeenCalledTimes(0);
+
+    const httpFocusRes = await debriefSessionGet(
+      new Request(`${APP_ORIGIN}/api/debrief/${sessionId}?focusItem=0`, {
+        headers: { Cookie: cookieHeader(tokenA) },
+      }),
+      { params: Promise.resolve({ sessionId }) }
+    );
+    expect(httpFocusRes.status).toBe(200);
+    expect(fetchCoreSpy).toHaveBeenCalledTimes(0);
   });
 });

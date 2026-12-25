@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { verifySameOrigin } from '@/lib/auth/security';
+import { verifyCookieCsrf } from '@/lib/auth/security';
 import { requireLearner } from '@/lib/auth/session';
 import { startAssessmentAttempt } from '@/lib/assessments/service';
+import {
+  buildNeonOutagePayload,
+  isNeonOutageError,
+} from '@/lib/limits/degradation';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,25 +17,37 @@ const StartAssessmentSchema = z
   })
   .strict();
 
-function hasBearerAuth(request: Request): boolean {
-  return Boolean(request.headers.get('authorization')?.trim().match(/^Bearer\s+/i));
-}
-
 export async function POST(
   request: Request,
   context: { params: Promise<{ formId: string }> }
 ) {
-  if (!hasBearerAuth(request) || request.headers.get('origin')) {
-    const originCheck = verifySameOrigin(request);
-    if (!originCheck.ok) {
-      return NextResponse.json(
-        { error: 'Cross-origin request forbidden', reason: originCheck.reason },
-        { status: 403 }
-      );
-    }
+  const originCheck = verifyCookieCsrf(request);
+  if (!originCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: originCheck.reason },
+      { status: 403 }
+    );
   }
 
-  const learner = await requireLearner(request);
+  let learner: Awaited<ReturnType<typeof requireLearner>>;
+  try {
+    learner = await requireLearner(request);
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error(
+      '[api/assessments/[formId]/start] auth error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
+    return NextResponse.json(
+      { error: 'Failed to start assessment' },
+      { status: 500 }
+    );
+  }
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -87,9 +104,18 @@ export async function POST(
 
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
-    console.error('[api/assessments/[formId]/start] POST error:', err);
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'mutation' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error(
+      '[api/assessments/[formId]/start] POST error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to start assessment' },
+      { error: 'Failed to start assessment' },
       { status: 500 }
     );
   }

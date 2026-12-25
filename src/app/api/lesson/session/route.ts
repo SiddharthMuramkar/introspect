@@ -5,7 +5,7 @@ import {
   isGuestAllowedLessonId,
   resolveGuestLearner,
 } from '@/lib/auth/guest';
-import { hasBearerAuth } from '@/lib/auth/security';
+import { hasBearerAuth, verifySameOrigin } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
 import { resolveTutorQuotaConfig } from '@/lib/limits/quotas';
 import { getActiveReleasePair } from '@/lib/content/projections';
@@ -23,18 +23,44 @@ import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request) {
+function hasAnyBearerAuthHeader(request: Request): boolean {
+  if (hasBearerAuth(request)) return true;
+  const rawAuth = request.headers.get('authorization')?.trim();
+  return Boolean(rawAuth && /^Bearer(?:\s|$)/i.test(rawAuth));
+}
+
+async function handleLessonSession(
+  request: Request,
+  options: { allowGuestMint: boolean; methodLabel: 'GET' | 'POST' }
+) {
   try {
     const url = new URL(request.url);
-    const requestedSessionId = url.searchParams.get('sessionId')?.trim() || null;
-    const requestedLessonId = url.searchParams.get('lessonId')?.trim() || null;
+    let requestedSessionId = url.searchParams.get('sessionId')?.trim() || null;
+    let requestedLessonId = url.searchParams.get('lessonId')?.trim() || null;
+
+    if (options.methodLabel === 'POST' && !requestedSessionId && !requestedLessonId) {
+      try {
+        const text = await request.text();
+        if (text.trim().length > 0) {
+          const parsed = JSON.parse(text) as { sessionId?: unknown; lessonId?: unknown };
+          if (typeof parsed?.sessionId === 'string' && parsed.sessionId.trim()) {
+            requestedSessionId = parsed.sessionId.trim();
+          }
+          if (typeof parsed?.lessonId === 'string' && parsed.lessonId.trim()) {
+            requestedLessonId = parsed.lessonId.trim();
+          }
+        }
+      } catch {
+        // Ignore malformed optional body when query params are used
+      }
+    }
 
     let learner = await resolveAuthenticatedLearner(request);
     let newlyMintedGuestCookie: string | null = null;
     const pool = await getDbPool();
 
     if (!learner) {
-      if (hasBearerAuth(request)) {
+      if (hasAnyBearerAuthHeader(request)) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
       }
 
@@ -46,12 +72,8 @@ export async function GET(request: Request) {
       } else if (isGuestAllowedLessonId(requestedLessonId)) {
         learner = await resolveGuestLearner(request, pool);
         if (!learner) {
-          const secFetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase();
-          if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
-            return NextResponse.json(
-              { error: 'Cross-origin request forbidden' },
-              { status: 403 }
-            );
+          if (!options.allowGuestMint) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
           }
           const created = await createGuestLearnerWithIpLimit({ request, pool });
           if (!created.ok) {
@@ -168,14 +190,41 @@ export async function GET(request: Request) {
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
-        buildNeonOutagePayload({ operation: 'read' }),
+        buildNeonOutagePayload({ operation: options.allowGuestMint ? 'mutation' : 'read' }),
         { status: 503, headers: { 'Retry-After': '15' } }
       );
     }
-    console.error('[api/lesson/session] GET error:', normalizeRedactedErrorClass(err));
+    console.error(
+      `[api/lesson/session] ${options.methodLabel} error:`,
+      normalizeRedactedErrorClass(err)
+    );
     return NextResponse.json(
       { error: 'Failed to load lesson session' },
       { status: 500 }
     );
   }
+}
+
+/**
+ * Strictly read-only for unauthenticated callers: requires either a signed-in session
+ * or an already-minted verified guest cookie (`401` otherwise). Never mints guest rows on GET.
+ */
+export async function GET(request: Request) {
+  return handleLessonSession(request, { allowGuestMint: false, methodLabel: 'GET' });
+}
+
+/**
+ * Same-origin protected Lesson session bootstrap (`POST /api/lesson/session`):
+ * mints a new guest learner + HttpOnly cookie for `topic-1-1-lesson-1` (when unauthenticated
+ * and no guest cookie exists) or resumes an existing guest/signed-in session.
+ */
+export async function POST(request: Request) {
+  const originCheck = verifySameOrigin(request);
+  if (!originCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: originCheck.reason },
+      { status: 403 }
+    );
+  }
+  return handleLessonSession(request, { allowGuestMint: true, methodLabel: 'POST' });
 }

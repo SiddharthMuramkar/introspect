@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { makeInlineSurfaceId } from '@/lib/a2ui/ccaf-catalog-shared';
 import {
+  ReleaseChangedError,
   deleteProductionSurfaceInTx,
   insertFreshSurfaceInTx,
   listProductionSurfaces,
@@ -229,10 +230,11 @@ export async function ensureQuizSurfacesOpened(params: {
         activateStageTab: false,
         assetId: asset.asset_id,
         authoredContentSha256: row.content_sha256,
+        expectedContentReleaseId: params.pinnedContentReleaseId,
       });
       openedCount += 1;
     } catch (err) {
-      if (isNeonOutageError(err)) {
+      if (isNeonOutageError(err) || err instanceof ReleaseChangedError) {
         throw err;
       }
       const errorClass = normalizeRedactedErrorClass(err) ?? 'quiz_build_error';
@@ -268,14 +270,19 @@ export async function ensureQuizSurfacesOpened(params: {
   return { surfaces, widgetErrors, openedCount };
 }
 
+export interface CompiledQuizRetakeItem {
+  assetId: string;
+  contentSha256: string;
+  compiled: ReturnType<typeof compileAuthoredWidgetAsset>;
+}
+
 /**
- * Atomically resets all 3 quiz Concept Check surfaces (deleting old surfaces and
- * cascading their old `submissions` receipts, then inserting fresh ungraded revision-1
- * surfaces with server-only answer keys) and switches the session back to Q1 of 3.
+ * Loads and compiles all authored quiz Concept Check surfaces before acquiring any DB lock.
+ * Reports `aborted: true` if ANY expected quiz asset is missing or fails schema/compilation
+ * so callers can abort retakes non-destructively without deleting existing quiz surfaces.
  */
-export async function resetQuizSurfacesForRetake(params: {
+export async function compileQuizSurfacesForRetake(params: {
   sessionId: string;
-  learnerId: string;
   lessonId: string;
   pinnedContentReleaseId: string;
   quizAssetIds: ReadonlyArray<string>;
@@ -283,8 +290,9 @@ export async function resetQuizSurfacesForRetake(params: {
   lessonTaskStatementIds?: string[];
   pool?: Pool;
 }): Promise<{
-  surfaces: PersistedSurfaceDTO[];
+  compiledItems: CompiledQuizRetakeItem[];
   widgetErrors: StepWidgetLoadErrorDTO[];
+  aborted: boolean;
 }> {
   const pool = params.pool ?? (await getDbPool());
   const res = await pool.query<RawLessonAssetRow>(
@@ -297,11 +305,7 @@ export async function resetQuizSurfacesForRetake(params: {
   );
   const rowByAssetId = new Map(res.rows.map((r) => [r.asset_id, r]));
 
-  const compiledItems: Array<{
-    assetId: string;
-    contentSha256: string;
-    compiled: ReturnType<typeof compileAuthoredWidgetAsset>;
-  }> = [];
+  const compiledItems: CompiledQuizRetakeItem[] = [];
   const widgetErrors: StepWidgetLoadErrorDTO[] = [];
 
   for (const assetId of params.quizAssetIds) {
@@ -337,44 +341,137 @@ export async function resetQuizSurfacesForRetake(params: {
     }
   }
 
+  return {
+    compiledItems,
+    widgetErrors,
+    aborted: compiledItems.length !== params.quizAssetIds.length,
+  };
+}
+
+/**
+ * Replaces all quiz surfaces inside an existing transaction (caller already holds
+ * `tutor_sessions FOR NO KEY UPDATE`), preserving strictly monotonic surface revisions
+ * (`(priorRevision ?? 0) + 1`) so stale client patches/RPCs always hit 409 conflict.
+ */
+export async function replaceQuizSurfacesInTx(
+  client: PoolClient,
+  params: {
+    sessionId: string;
+    quizAssetIds: ReadonlyArray<string>;
+    compiledItems: ReadonlyArray<CompiledQuizRetakeItem>;
+    now: Date;
+  }
+): Promise<void> {
+  const quizSurfaceIds = params.quizAssetIds.map((id) => makeInlineSurfaceId(id));
+  const existingRevRes = await client.query<{ surface_id: string; revision: number }>(
+    `SELECT surface_id, revision
+       FROM surfaces
+      WHERE session_id = $1
+        AND surface_id = ANY($2::text[])`,
+    [params.sessionId, quizSurfaceIds]
+  );
+  const existingRevBySurfaceId = new Map(
+    existingRevRes.rows.map((r) => [r.surface_id, Number(r.revision)])
+  );
+
+  const maxRes = await client.query<{ max_order: number | null }>(
+    `SELECT MAX(display_order) AS max_order FROM surfaces WHERE session_id = $1`,
+    [params.sessionId]
+  );
+  let nextOrder =
+    maxRes.rows[0]?.max_order !== null && maxRes.rows[0]?.max_order !== undefined
+      ? Number(maxRes.rows[0].max_order) + 1
+      : 0;
+
+  for (const surfaceId of quizSurfaceIds) {
+    await deleteProductionSurfaceInTx(client, params.sessionId, surfaceId);
+  }
+
+  for (const item of params.compiledItems) {
+    const priorRev = existingRevBySurfaceId.get(item.compiled.surfaceId) ?? 0;
+    await insertFreshSurfaceInTx(client, {
+      sessionId: params.sessionId,
+      surfaceId: item.compiled.surfaceId,
+      placement: item.compiled.placement,
+      widgetKind: item.compiled.widgetKind,
+      title: item.compiled.title,
+      createSurfaceMessage: item.compiled.createSurfaceMessage,
+      state: item.compiled.state,
+      serverSecrets: item.compiled.serverSecrets,
+      displayOrder: nextOrder,
+      isActiveStageTab: false,
+      assetId: item.assetId,
+      authoredContentSha256: item.contentSha256,
+      initialRevision: priorRev + 1,
+      now: params.now,
+    });
+    nextOrder += 1;
+  }
+}
+
+/**
+ * Atomically resets all 3 quiz Concept Check surfaces (deleting old surfaces and
+ * cascading their old `submissions` receipts, then inserting fresh ungraded surfaces
+ * with strictly monotonic revisions and server-only answer keys) and switches the
+ * session back to Q1 of 3. Aborts non-destructively if any quiz asset fails to compile.
+ */
+export async function resetQuizSurfacesForRetake(params: {
+  sessionId: string;
+  learnerId: string;
+  lessonId: string;
+  pinnedContentReleaseId: string;
+  expectedContentReleaseId?: string;
+  quizAssetIds: ReadonlyArray<string>;
+  citations: CitationRecord[];
+  lessonTaskStatementIds?: string[];
+  pool?: Pool;
+}): Promise<{
+  surfaces: PersistedSurfaceDTO[];
+  widgetErrors: StepWidgetLoadErrorDTO[];
+  aborted?: boolean;
+}> {
+  const { compiledItems, widgetErrors, aborted } = await compileQuizSurfacesForRetake({
+    sessionId: params.sessionId,
+    lessonId: params.lessonId,
+    pinnedContentReleaseId: params.pinnedContentReleaseId,
+    quizAssetIds: params.quizAssetIds,
+    citations: params.citations,
+    lessonTaskStatementIds: params.lessonTaskStatementIds,
+    pool: params.pool,
+  });
+
+  if (aborted) {
+    const existingSurfaces = await listProductionSurfaces(params.sessionId);
+    return { surfaces: existingSurfaces, widgetErrors, aborted: true };
+  }
+
   const now = getServerClock().now();
   await withTransaction(async (client) => {
-    await client.query(
-      `SELECT id FROM tutor_sessions WHERE id = $1 AND learner_id = $2 FOR UPDATE`,
+    const sessRes = await client.query<{
+      id: string;
+      pinned_content_release_id: string;
+    }>(
+      `SELECT id, pinned_content_release_id
+         FROM tutor_sessions
+        WHERE id = $1 AND learner_id = $2
+        FOR NO KEY UPDATE`,
       [params.sessionId, params.learnerId]
     );
-
-    const maxRes = await client.query<{ max_order: number | null }>(
-      `SELECT MAX(display_order) AS max_order FROM surfaces WHERE session_id = $1`,
-      [params.sessionId]
-    );
-    let nextOrder =
-      maxRes.rows[0]?.max_order !== null && maxRes.rows[0]?.max_order !== undefined
-        ? Number(maxRes.rows[0].max_order) + 1
-        : 0;
-
-    for (const assetId of params.quizAssetIds) {
-      await deleteProductionSurfaceInTx(client, params.sessionId, makeInlineSurfaceId(assetId));
+    const sessRow = sessRes.rows[0];
+    if (!sessRow) return;
+    if (
+      params.expectedContentReleaseId &&
+      sessRow.pinned_content_release_id !== params.expectedContentReleaseId
+    ) {
+      throw new ReleaseChangedError(sessRow.pinned_content_release_id);
     }
 
-    for (const item of compiledItems) {
-      await insertFreshSurfaceInTx(client, {
-        sessionId: params.sessionId,
-        surfaceId: item.compiled.surfaceId,
-        placement: item.compiled.placement,
-        widgetKind: item.compiled.widgetKind,
-        title: item.compiled.title,
-        createSurfaceMessage: item.compiled.createSurfaceMessage,
-        state: item.compiled.state,
-        serverSecrets: item.compiled.serverSecrets,
-        displayOrder: nextOrder,
-        isActiveStageTab: false,
-        assetId: item.assetId,
-        authoredContentSha256: item.contentSha256,
-        now,
-      });
-      nextOrder += 1;
-    }
+    await replaceQuizSurfacesInTx(client, {
+      sessionId: params.sessionId,
+      quizAssetIds: params.quizAssetIds,
+      compiledItems,
+      now,
+    });
 
     await client.query(
       `UPDATE tutor_sessions
@@ -387,5 +484,5 @@ export async function resetQuizSurfacesForRetake(params: {
   });
 
   const surfaces = await listProductionSurfaces(params.sessionId);
-  return { surfaces, widgetErrors };
+  return { surfaces, widgetErrors, aborted: false };
 }

@@ -938,7 +938,7 @@ describe('Ticket #63 Slice 2 — Real-Postgres HTTP seam for quiz lifecycle, sec
     for (const qSid of [Q1_SURFACE_ID, Q2_SURFACE_ID, Q3_SURFACE_ID]) {
       const s = retaken.surfaces.find((x) => x.surfaceId === qSid);
       expect(s).toBeDefined();
-      expect(s?.revision).toBe(1);
+      expect(s?.revision).toBe(3);
       expect(s?.state?.grading).toBeNull();
       expect(s?.state?.selectedOptionId).toBeNull();
     }
@@ -1189,5 +1189,225 @@ describe('Ticket #63 Slice 2 — Real-Postgres HTTP seam for quiz lifecycle, sec
     expect(reloaded.lessonView).toBe('complete');
     expect(reloaded.quizQuestions).toHaveLength(3);
     expect(reloaded.nextStep?.href).toBe('/topics/topic-1-1/tests/tt-1-1-end');
+  });
+
+  it('keeps complete_lesson and retake_quiz atomic under concurrency, aborts partial retake non-destructively, preserves lessonView on stale advance_beat, and returns pinnedContentReleaseId (mastery-grading-F3 / multi-tab-races-F3 / release-migration-F7)', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter(QUIZ_TEST_CHUNKS, { namespace: 'ns-t63-v1' }));
+    const pool = await getDbPool();
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_t63_atomic_quiz',
+      email: 'atomic-quiz@example.com',
+    });
+
+    const opened = (await (
+      await sessionGet(
+        new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-1-lesson-1`, {
+          headers: { Cookie: cookieHeader(token) },
+        })
+      )
+    ).json()) as SessionStateResponse;
+
+    const startQuizRes = await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({ sessionId: opened.sessionId, action: 'start_quiz' }),
+      })
+    );
+    expect(startQuizRes.status).toBe(200);
+    const startQuizBody = (await startQuizRes.json()) as {
+      pinnedContentReleaseId?: string;
+      lessonView: string;
+    };
+    expect(startQuizBody.pinnedContentReleaseId).toBe('rel-t63-v1');
+    expect(startQuizBody.lessonView).toBe('quiz');
+
+    // Stale advance_beat while already in lessonView = 'quiz' MUST NOT regress lessonView back to 'step'
+    const staleAdvRes = await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({ sessionId: opened.sessionId, action: 'advance_beat', beatIndex: 0 }),
+      })
+    );
+    expect(staleAdvRes.status).toBe(200);
+    const staleAdvBody = (await staleAdvRes.json()) as { lessonView: string };
+    expect(staleAdvBody.lessonView).toBe('quiz');
+
+    // Grade all 3 quiz questions
+    const answers = [
+      { surfaceId: Q1_SURFACE_ID, optionId: Q1_CORRECT },
+      { surfaceId: Q2_SURFACE_ID, optionId: Q2_CORRECT },
+      { surfaceId: Q3_SURFACE_ID, optionId: Q3_CORRECT },
+    ];
+    for (let i = 0; i < 3; i += 1) {
+      const r = await rpcPost(
+        new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(token),
+          },
+          body: JSON.stringify({
+            sessionId: opened.sessionId,
+            surfaceId: answers[i].surfaceId,
+            submissionId: `sub_atomic_${i}`,
+            fn: 'checkConceptAnswer',
+            args: { selectedOptionId: answers[i].optionId },
+          }),
+        })
+      );
+      expect(r.status).toBe(200);
+    }
+
+    // 1. Non-destructive partial compile failure on retake_quiz:
+    //    Temporarily hide 1 of 3 quiz assets and verify ALL 3 existing graded surfaces stay intact!
+    const removedAsset = await pool.query<{
+      content_release_id: string;
+      lesson_id: string;
+      asset_id: string;
+      widget_kind: string;
+      title: string;
+      asset_json: unknown;
+      content_sha256: string;
+      display_order: number;
+    }>(
+      `DELETE FROM lesson_assets
+        WHERE content_release_id = 'rel-t63-v1'
+          AND lesson_id = 'topic-1-1-lesson-1'
+          AND asset_id = 'asset_d1_t1_l1_quiz_3'
+       RETURNING content_release_id, lesson_id, asset_id, widget_kind, title, asset_json, content_sha256, display_order`
+    );
+    try {
+      const failedRetake = await progressPost(
+        new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(token),
+          },
+          body: JSON.stringify({ sessionId: opened.sessionId, action: 'retake_quiz' }),
+        })
+      );
+      expect(failedRetake.status).toBe(200);
+      const failedRetakeBody = (await failedRetake.json()) as {
+        surfaces: Array<{ surfaceId: string; state?: Record<string, unknown> }>;
+        widgetErrors?: Array<{ assetId: string }>;
+      };
+      expect(failedRetakeBody.widgetErrors?.length).toBeGreaterThanOrEqual(1);
+      // All 3 previously graded surfaces MUST still exist and remain graded!
+      for (const sid of [Q1_SURFACE_ID, Q2_SURFACE_ID, Q3_SURFACE_ID]) {
+        const s = failedRetakeBody.surfaces.find((row) => row.surfaceId === sid);
+        expect(s).toBeTruthy();
+        expect(s?.state?.grading).toBeTruthy();
+      }
+    } finally {
+      const r = removedAsset.rows[0];
+      if (r) {
+        await pool.query(
+          `INSERT INTO lesson_assets (
+             content_release_id, lesson_id, asset_id, widget_kind, title, asset_json, content_sha256, display_order
+           ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)`,
+          [
+            r.content_release_id,
+            r.lesson_id,
+            r.asset_id,
+            r.widget_kind,
+            r.title,
+            JSON.stringify(r.asset_json),
+            r.content_sha256,
+            r.display_order,
+          ]
+        );
+      }
+    }
+
+    // 2. Race concurrent retake_quiz and complete_lesson across 3 rounds:
+    //    NEVER end in { lessonView: 'complete', gradedQuizCount < 3 }!
+    for (let round = 0; round < 3; round += 1) {
+      // Ensure all 3 are graded before racing
+      const checkSess = (await (
+        await sessionGet(
+          new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-1-lesson-1`, {
+            headers: { Cookie: cookieHeader(token) },
+          })
+        )
+      ).json()) as SessionStateResponse;
+      for (let i = 0; i < 3; i += 1) {
+        const s = checkSess.surfaces.find((x) => x.surfaceId === answers[i].surfaceId);
+        if (!s?.state?.grading) {
+          const g = await rpcPost(
+            new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Origin: APP_ORIGIN,
+                Cookie: cookieHeader(token),
+              },
+              body: JSON.stringify({
+                sessionId: opened.sessionId,
+                surfaceId: answers[i].surfaceId,
+                submissionId: `sub_race_r${round}_q${i}`,
+                fn: 'checkConceptAnswer',
+                args: { selectedOptionId: answers[i].optionId },
+              }),
+            })
+          );
+          expect(g.status).toBe(200);
+        }
+      }
+
+      const [retakeRes, completeRes] = await Promise.all([
+        progressPost(
+          new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Origin: APP_ORIGIN,
+              Cookie: cookieHeader(token),
+            },
+            body: JSON.stringify({ sessionId: opened.sessionId, action: 'retake_quiz' }),
+          })
+        ),
+        progressPost(
+          new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Origin: APP_ORIGIN,
+              Cookie: cookieHeader(token),
+            },
+            body: JSON.stringify({ sessionId: opened.sessionId, action: 'complete_lesson' }),
+          })
+        ),
+      ]);
+
+      expect(retakeRes.status).toBe(200);
+      expect([200, 400]).toContain(completeRes.status);
+
+      const postRace = (await (
+        await sessionGet(
+          new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-1-lesson-1`, {
+            headers: { Cookie: cookieHeader(token) },
+          })
+        )
+      ).json()) as SessionStateResponse;
+      const gradedAfter = [Q1_SURFACE_ID, Q2_SURFACE_ID, Q3_SURFACE_ID].filter((sid) =>
+        Boolean(postRace.surfaces.find((x) => x.surfaceId === sid)?.state?.grading)
+      ).length;
+      if (postRace.lessonView === 'complete') {
+        expect(gradedAfter).toBe(3);
+      }
+    }
   });
 });

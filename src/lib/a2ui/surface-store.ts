@@ -8,7 +8,13 @@ import type {
   SurfaceSummaryDTO,
   WidgetKind,
 } from '@/lib/contracts';
+import { resolveAuthoritativeTxNow } from '@/lib/db/learner-lock';
 import { dbQuery, withTransaction } from '@/lib/db/pool';
+import {
+  TurnFencedError,
+  assertTurnFenceInTx,
+  type TurnFenceSpec,
+} from '@/lib/db/tutor-sessions';
 import { isNeonOutageError } from '@/lib/limits/degradation';
 import { getServerClock } from '@/lib/testing/adapters';
 import { CCAF_CATALOG_ID } from './ccaf-catalog-shared';
@@ -17,6 +23,34 @@ import {
   redactSecretsDeep,
 } from './redaction';
 import { extractSurfaceState, validateA2uiMessages } from './server-compiler';
+
+export { TurnFencedError, type TurnFenceSpec };
+
+export class SurfaceKindCollisionError extends Error {
+  readonly code = 'SURFACE_KIND_COLLISION' as const;
+  readonly existingWidgetKind: WidgetKind;
+  readonly requestedWidgetKind: WidgetKind;
+
+  constructor(surfaceId: string, existingKind: WidgetKind, requestedKind: WidgetKind) {
+    super(
+      `Surface "${surfaceId}" already exists with widgetKind "${existingKind}" (cannot reuse as "${requestedKind}").`
+    );
+    this.name = 'SurfaceKindCollisionError';
+    this.existingWidgetKind = existingKind;
+    this.requestedWidgetKind = requestedKind;
+  }
+}
+
+export class ReleaseChangedError extends Error {
+  readonly code = 'RELEASE_CHANGED' as const;
+  readonly currentContentReleaseId: string;
+
+  constructor(currentContentReleaseId: string) {
+    super(`Session release changed to "${currentContentReleaseId}".`);
+    this.name = 'ReleaseChangedError';
+    this.currentContentReleaseId = currentContentReleaseId;
+  }
+}
 
 export class ExtraWidgetStepCapReachedError extends Error {
   readonly code = 'EXTRA_WIDGET_STEP_CAP_REACHED' as const;
@@ -170,6 +204,9 @@ export function toPublicProductionSurfaceDto(
     isActiveStageTab: internal.isActiveStageTab,
     displayOrder: internal.displayOrder,
     ...(internal.assetId ? { assetId: internal.assetId } : {}),
+    ...(internal.authoredContentSha256 !== undefined && internal.authoredContentSha256 !== null
+      ? { authoredContentSha256: internal.authoredContentSha256 }
+      : {}),
     ...(internal.beatIndex !== undefined && internal.beatIndex !== null
       ? { beatIndex: internal.beatIndex }
       : {}),
@@ -303,8 +340,8 @@ export async function deleteProductionSurfaceInTx(
 }
 
 /**
- * Inserts a freshly compiled surface at `revision = 1` inside an active migration transaction,
- * enforcing zero-secret serialization and A2UI v1.0 catalog validation.
+ * Inserts a freshly compiled surface at `initialRevision` (default `1`) inside an active
+ * migration/retake transaction, enforcing zero-secret serialization and A2UI v1.0 catalog validation.
  */
 export async function insertFreshSurfaceInTx(
   client: PoolClient,
@@ -321,6 +358,7 @@ export async function insertFreshSurfaceInTx(
     isActiveStageTab: boolean;
     assetId: string | null;
     authoredContentSha256: string | null;
+    initialRevision?: number;
     now: Date;
   }
 ): Promise<void> {
@@ -337,6 +375,12 @@ export async function insertFreshSurfaceInTx(
     params.serverSecrets !== undefined && params.serverSecrets !== null
       ? JSON.stringify(params.serverSecrets)
       : null;
+  const initialRevision =
+    params.initialRevision !== undefined &&
+    Number.isInteger(params.initialRevision) &&
+    params.initialRevision >= 1
+      ? params.initialRevision
+      : 1;
 
   await client.query(
     `INSERT INTO surfaces (
@@ -346,7 +390,7 @@ export async function insertFreshSurfaceInTx(
        asset_id, authored_content_sha256,
        created_at, updated_at
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10, $11, $12, $13, $13)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14)
      ON CONFLICT (session_id, surface_id) DO NOTHING`,
     [
       params.sessionId,
@@ -356,6 +400,7 @@ export async function insertFreshSurfaceInTx(
       params.title,
       JSON.stringify(params.createSurfaceMessage),
       JSON.stringify(params.state),
+      initialRevision,
       params.placement === 'stage' && params.isActiveStageTab,
       params.displayOrder,
       secretsJson,
@@ -466,6 +511,8 @@ export async function upsertProductionSurface(params: {
   beatIndex?: number | null;
   beatId?: string | null;
   maxExtraPerStep?: number;
+  expectedContentReleaseId?: string;
+  fencedTurn?: TurnFenceSpec;
 }): Promise<PersistedSurfaceDTO> {
   const allowGradedFeedbackSlice = params.widgetKind === 'concept_check';
   assertZeroSecretsSerialized(params.createSurfaceMessage, 'upsertProductionSurface.snapshot', {
@@ -478,31 +525,72 @@ export async function upsertProductionSurface(params: {
     allowGradedFeedbackSlice,
   });
 
-  // Fast read-only path: if this surface is already open, return it untouched with zero writes!
-  const existingFast = await dbQuery<RawSurfaceRow>(
-    `SELECT session_id, surface_id, placement, widget_kind, title,
-            public_snapshot_json, state_json, revision,
-            is_active_stage_tab, display_order, asset_id, authored_content_sha256,
-            beat_index, beat_id,
-            created_at, updated_at
-       FROM surfaces
-      WHERE session_id = $1 AND surface_id = $2
-      LIMIT 1`,
-    [params.sessionId, params.surfaceId]
-  );
-  if (existingFast.rows.length > 0) {
-    return toPublicProductionSurfaceDto(existingFast.rows[0]);
+  const activeFence = params.fencedTurn;
+
+  // Fast read-only path ONLY when unfenced and no release precondition is required:
+  // if this surface is already open with the matching widgetKind, return it untouched.
+  if (!activeFence && !params.expectedContentReleaseId) {
+    const existingFast = await dbQuery<RawSurfaceRow>(
+      `SELECT session_id, surface_id, placement, widget_kind, title,
+              public_snapshot_json, state_json, revision,
+              is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+              beat_index, beat_id,
+              created_at, updated_at
+         FROM surfaces
+        WHERE session_id = $1 AND surface_id = $2
+        LIMIT 1`,
+      [params.sessionId, params.surfaceId]
+    );
+    if (existingFast.rows.length > 0) {
+      if (existingFast.rows[0].widget_kind !== params.widgetKind) {
+        throw new SurfaceKindCollisionError(
+          params.surfaceId,
+          existingFast.rows[0].widget_kind,
+          params.widgetKind
+        );
+      }
+      return toPublicProductionSurfaceDto(existingFast.rows[0]);
+    }
   }
 
-  const now = getServerClock().now();
   const shouldActivate = params.placement === 'stage' && params.activateStageTab !== false;
 
   return withTransaction(async (client) => {
-    // Serialize new-surface inserts on the parent tutor_sessions row to prevent concurrent
-    // duplicate races and AB-BA deadlocks when multiple widgets open in parallel.
-    await client.query(`SELECT id FROM tutor_sessions WHERE id = $1 FOR UPDATE`, [
-      params.sessionId,
-    ]);
+    // Serialize new-surface inserts on the parent tutor_sessions row using FOR NO KEY UPDATE
+    // so concurrent FK inserts into submissions/messages/turns (FOR KEY SHARE) never deadlock.
+    const sessRes = await client.query<{
+      id: string;
+      learner_id: string;
+      pinned_content_release_id: string;
+    }>(
+      `SELECT id, learner_id, pinned_content_release_id
+         FROM tutor_sessions
+        WHERE id = $1
+        FOR NO KEY UPDATE`,
+      [params.sessionId]
+    );
+    const sessRow = sessRes.rows[0];
+    const now = await resolveAuthoritativeTxNow(client);
+
+    if (activeFence) {
+      if (!sessRow) {
+        throw new TurnFencedError('Tutor session no longer exists.');
+      }
+      await assertTurnFenceInTx(client, {
+        sessionId: params.sessionId,
+        sessionLearnerId: sessRow.learner_id,
+        fence: activeFence,
+        now,
+      });
+    }
+
+    if (
+      params.expectedContentReleaseId &&
+      sessRow &&
+      sessRow.pinned_content_release_id !== params.expectedContentReleaseId
+    ) {
+      throw new ReleaseChangedError(sessRow.pinned_content_release_id);
+    }
 
     const existingRes = await client.query<RawSurfaceRow>(
       `SELECT session_id, surface_id, placement, widget_kind, title,
@@ -517,6 +605,13 @@ export async function upsertProductionSurface(params: {
     );
 
     if (existingRes.rows.length > 0) {
+      if (existingRes.rows[0].widget_kind !== params.widgetKind) {
+        throw new SurfaceKindCollisionError(
+          params.surfaceId,
+          existingRes.rows[0].widget_kind,
+          params.widgetKind
+        );
+      }
       return toPublicProductionSurfaceDto(existingRes.rows[0]);
     }
 
@@ -623,16 +718,152 @@ export async function upsertProductionSurface(params: {
 }
 
 /**
+ * Transactional, turn-fenced allowlisted Tutor patch (`multi-tab-races-F1`):
+ * Locks `tutor_sessions FOR NO KEY UPDATE` -> verifies `fencedTurn` (`turns FOR SHARE` +
+ * no active `in_progress` attempt) -> locks `surfaces FOR UPDATE` -> invokes `computePatch`
+ * on the freshly locked row -> atomically updates snapshot/state and bumps revision.
+ */
+export async function patchProductionSurfaceByTutorFenced<TExtra = Record<string, never>>(params: {
+  sessionId: string;
+  surfaceId: string;
+  fencedTurn?: TurnFenceSpec;
+  computePatch: (
+    current: ProductionSurfaceRowInternal
+  ) => {
+    nextCreateSurfaceMessage: Record<string, unknown>;
+    nextState: Record<string, unknown>;
+    extra?: TExtra;
+  };
+}): Promise<
+  | { ok: true; surface: PersistedSurfaceDTO; extra?: TExtra }
+  | { ok: false; fenced: true; notFound?: false }
+  | { ok: false; fenced?: false; notFound: true }
+> {
+  const activeFence = params.fencedTurn;
+
+  return withTransaction(async (client) => {
+    const sessRes = await client.query<{ id: string; learner_id: string }>(
+      `SELECT id, learner_id
+         FROM tutor_sessions
+        WHERE id = $1
+        FOR NO KEY UPDATE`,
+      [params.sessionId]
+    );
+    const sessRow = sessRes.rows[0];
+    if (!sessRow) {
+      return activeFence ? { ok: false, fenced: true } : { ok: false, notFound: true };
+    }
+    const now = await resolveAuthoritativeTxNow(client);
+
+    if (activeFence) {
+      try {
+        await assertTurnFenceInTx(client, {
+          sessionId: params.sessionId,
+          sessionLearnerId: sessRow.learner_id,
+          fence: activeFence,
+          now,
+        });
+      } catch (err) {
+        if (err instanceof TurnFencedError) {
+          return { ok: false, fenced: true };
+        }
+        throw err;
+      }
+    }
+
+    const lockRes = await client.query<RawSurfaceRow>(
+      `SELECT session_id, surface_id, placement, widget_kind, title,
+              public_snapshot_json, state_json, revision,
+              is_active_stage_tab, display_order, server_secrets_json,
+              asset_id, authored_content_sha256, beat_index, beat_id,
+              created_at, updated_at
+         FROM surfaces
+        WHERE session_id = $1 AND surface_id = $2
+        FOR UPDATE`,
+      [params.sessionId, params.surfaceId]
+    );
+    if (lockRes.rows.length === 0) {
+      return { ok: false, notFound: true };
+    }
+
+    const currentInternal = mapInternalRow(lockRes.rows[0]);
+    const { nextCreateSurfaceMessage, nextState, extra } = params.computePatch(currentInternal);
+    const allowGradedFeedbackSlice = currentInternal.widgetKind === 'concept_check';
+    assertZeroSecretsSerialized(nextCreateSurfaceMessage, 'patchSurfaceByTutor.snapshot', {
+      allowGradedFeedbackSlice,
+    });
+    assertZeroSecretsSerialized(nextState, 'patchSurfaceByTutor.state', {
+      allowGradedFeedbackSlice,
+    });
+    validateA2uiMessages([nextCreateSurfaceMessage]);
+
+    const updateRes = await client.query<RawSurfaceRow>(
+      `UPDATE surfaces
+          SET public_snapshot_json = $3,
+              state_json = $4,
+              revision = revision + 1,
+              updated_at = $5
+        WHERE session_id = $1 AND surface_id = $2
+        RETURNING session_id, surface_id, placement, widget_kind, title,
+                  public_snapshot_json, state_json, revision,
+                  is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+                  beat_index, beat_id,
+                  created_at, updated_at`,
+      [
+        params.sessionId,
+        params.surfaceId,
+        JSON.stringify(nextCreateSurfaceMessage),
+        JSON.stringify(nextState),
+        now,
+      ]
+    );
+
+    if (updateRes.rows.length === 0) {
+      return { ok: false, notFound: true };
+    }
+    return {
+      ok: true,
+      surface: toPublicProductionSurfaceDto(updateRes.rows[0]),
+      extra,
+    };
+  });
+}
+
+/**
  * Applies an allowlisted Tutor patch directly onto a production surface row,
  * bumping revision cleanly while NEVER touching learner-owned fields or secrets.
+ * When `fencedTurn` is provided, executes inside a transaction
+ * enforcing the turn generation fence (`TurnFencedError` on violation).
  */
 export async function updateProductionSurfaceTutorPatch(params: {
   sessionId: string;
   surfaceId: string;
   nextCreateSurfaceMessage: Record<string, unknown>;
   nextState: Record<string, unknown>;
+  fencedTurn?: TurnFenceSpec;
 }): Promise<PersistedSurfaceDTO | null> {
   validateA2uiMessages([params.nextCreateSurfaceMessage]);
+  const activeFence = params.fencedTurn;
+
+  if (activeFence) {
+    const fencedRes = await patchProductionSurfaceByTutorFenced({
+      sessionId: params.sessionId,
+      surfaceId: params.surfaceId,
+      fencedTurn: activeFence,
+      computePatch: () => ({
+        nextCreateSurfaceMessage: params.nextCreateSurfaceMessage,
+        nextState: params.nextState,
+      }),
+    });
+    if (!fencedRes.ok) {
+      if (fencedRes.fenced) {
+        throw new TurnFencedError();
+      }
+      return null;
+    }
+    return fencedRes.surface;
+  }
+
   const now = getServerClock().now();
 
   const res = await dbQuery<RawSurfaceRow>(
@@ -682,6 +913,7 @@ export async function patchProductionSurfaceWithRevision(params: {
   sessionId: string;
   surfaceId: string;
   expectedRevision: number;
+  expectedAuthoredContentSha256?: string | null;
   computeNext: (current: ProductionSurfaceRowInternal) => {
     nextCreateSurfaceMessage: Record<string, unknown>;
     nextState: Record<string, unknown>;
@@ -710,7 +942,11 @@ export async function patchProductionSurfaceWithRevision(params: {
     const currentInternal = mapInternalRow(lockRes.rows[0]);
     const currentDto = toPublicProductionSurfaceDto(currentInternal);
 
-    if (currentInternal.revision !== params.expectedRevision) {
+    if (
+      currentInternal.revision !== params.expectedRevision ||
+      (params.expectedAuthoredContentSha256 !== undefined &&
+        currentInternal.authoredContentSha256 !== params.expectedAuthoredContentSha256)
+    ) {
       return {
         status: 'conflict',
         currentRevision: currentInternal.revision,
@@ -799,6 +1035,7 @@ export type AtomicSurfaceRpcResult =
   | { kind: 'session_not_found' }
   | { kind: 'ownership_unavailable' }
   | { kind: 'not_found'; error: string }
+  | { kind: 'stale_surface_conflict'; currentSurface: PersistedSurfaceDTO }
   | { kind: 'payload_mismatch'; submissionId: string; surfaceId: string }
   | { kind: 'replay'; response: RpcResponse; logicalTurnId: string | null }
   | { kind: 'executed'; response: RpcResponse };
@@ -806,6 +1043,7 @@ export type AtomicSurfaceRpcResult =
 interface RawOptimisticSurfaceRpcRow {
   has_active_attempt: boolean;
   owned_session_id: string | null;
+  owned_session_release_id: string | null;
   session_id: string | null;
   surface_id: string | null;
   placement: SurfacePlacement | null;
@@ -831,6 +1069,7 @@ interface RawOptimisticSurfaceRpcRow {
 interface RawLockedSurfaceRpcRow {
   has_active_attempt: boolean;
   owned_session_id: string | null;
+  owned_session_release_id: string | null;
   session_id: string | null;
   surface_id: string | null;
   placement: SurfacePlacement | null;
@@ -964,6 +1203,8 @@ async function executeSerializedSurfaceRpcFallback(params: {
   startedAtMs: number;
   now: Date;
   allowedLessonId?: string;
+  expectedAuthoredContentSha256?: string | null;
+  expectedContentReleaseId?: string | null;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
@@ -984,6 +1225,7 @@ async function executeSerializedSurfaceRpcFallback(params: {
          SELECT
            active_lock.has_active_attempt,
            owned_session.id AS owned_session_id,
+           owned_session.pinned_content_release_id AS owned_session_release_id,
            locked_surface.session_id,
            locked_surface.surface_id,
            locked_surface.placement,
@@ -1056,6 +1298,17 @@ async function executeSerializedSurfaceRpcFallback(params: {
       }
 
       const surfaceInternal = mapInternalRow(surfaceRow as unknown as RawSurfaceRow);
+      if (
+        (params.expectedAuthoredContentSha256 !== undefined &&
+          surfaceInternal.authoredContentSha256 !== params.expectedAuthoredContentSha256) ||
+        (params.expectedContentReleaseId &&
+          surfaceRow.owned_session_release_id !== params.expectedContentReleaseId)
+      ) {
+        return {
+          kind: 'stale_surface_conflict',
+          currentSurface: toPublicProductionSurfaceDto(surfaceInternal),
+        };
+      }
       const prepared = buildValidatedSurfaceRpcCommit({
         surfaceInternal,
         submissionId: params.submissionId,
@@ -1173,6 +1426,8 @@ export async function executeAtomicSurfaceRpc(params: {
   args: Record<string, unknown>;
   startedAtMs: number;
   allowedLessonId?: string;
+  expectedAuthoredContentSha256?: string | null;
+  expectedContentReleaseId?: string | null;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
@@ -1198,6 +1453,7 @@ export async function executeAtomicSurfaceRpc(params: {
        SELECT
          active_lock.has_active_attempt,
          owned_session.id AS owned_session_id,
+         owned_session.pinned_content_release_id AS owned_session_release_id,
          s.session_id,
          s.surface_id,
          s.placement,
@@ -1270,6 +1526,17 @@ export async function executeAtomicSurfaceRpc(params: {
     }
 
     const surfaceInternal = mapInternalRow(probeRow as unknown as RawSurfaceRow);
+    if (
+      (params.expectedAuthoredContentSha256 !== undefined &&
+        surfaceInternal.authoredContentSha256 !== params.expectedAuthoredContentSha256) ||
+      (params.expectedContentReleaseId &&
+        probeRow.owned_session_release_id !== params.expectedContentReleaseId)
+    ) {
+      return {
+        kind: 'stale_surface_conflict',
+        currentSurface: toPublicProductionSurfaceDto(surfaceInternal),
+      };
+    }
     const prepared = buildValidatedSurfaceRpcCommit({
       surfaceInternal,
       submissionId: params.submissionId,
@@ -1304,6 +1571,13 @@ export async function executeAtomicSurfaceRpc(params: {
                  WHERE session_id = $1
                    AND submission_id = $8
               )
+              AND ($12::text IS NULL OR EXISTS (
+                SELECT 1
+                  FROM tutor_sessions ts
+                 WHERE ts.id = $1
+                   AND ts.pinned_content_release_id = $12
+              ))
+              AND (NOT $13::boolean OR authored_content_sha256 IS NOT DISTINCT FROM $14::text)
            RETURNING session_id, surface_id, revision
          ),
          inserted_submission AS (
@@ -1337,6 +1611,9 @@ export async function executeAtomicSurfaceRpc(params: {
           params.fn,
           requestHash,
           prepared.serializedResponsePayload,
+          params.expectedContentReleaseId || null,
+          params.expectedAuthoredContentSha256 !== undefined,
+          params.expectedAuthoredContentSha256 ?? null,
         ]
       );
 
@@ -1453,12 +1730,26 @@ export async function linkSubmissionToLogicalTurn(params: {
       };
     }
 
-    await client.query(
-      `UPDATE submissions
-          SET logical_turn_id = $3
-        WHERE session_id = $1 AND submission_id = $2 AND logical_turn_id IS NULL`,
-      [params.sessionId, params.submissionId, params.logicalTurnId]
-    );
+    await client.query('SAVEPOINT sp_link_submission');
+    try {
+      await client.query(
+        `UPDATE submissions
+            SET logical_turn_id = $3
+          WHERE session_id = $1 AND submission_id = $2 AND logical_turn_id IS NULL`,
+        [params.sessionId, params.submissionId, params.logicalTurnId]
+      );
+      await client.query('RELEASE SAVEPOINT sp_link_submission');
+    } catch (err) {
+      if (isPgUniqueViolation(err)) {
+        await client.query('ROLLBACK TO SAVEPOINT sp_link_submission');
+        await client.query('RELEASE SAVEPOINT sp_link_submission');
+        return {
+          ok: false,
+          reason: 'LOGICAL_TURN_ALREADY_LINKED',
+        };
+      }
+      throw err;
+    }
 
     return { ok: true, logicalTurnId: params.logicalTurnId, found: true };
   });

@@ -31,6 +31,8 @@ const RpcRequestSchema = z.object({
     'checkConceptAnswer',
   ]),
   args: z.record(z.string(), z.unknown()).default({}),
+  expectedAuthoredContentSha256: z.string().min(1).max(128).nullable().optional(),
+  expectedContentReleaseId: z.string().min(1).max(120).nullable().optional(),
 });
 
 export async function POST(request: Request) {
@@ -75,7 +77,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const { sessionId, surfaceId, submissionId, fn, args } = parsed.data;
+  const {
+    sessionId,
+    surfaceId,
+    submissionId,
+    fn,
+    args,
+    expectedAuthoredContentSha256,
+    expectedContentReleaseId,
+  } = parsed.data;
 
   // Production `tutor_sessions` + atomic `surfaces` & `submissions` path
   // Active-assessment lock presence is checked inside the initial probe query so
@@ -92,6 +102,12 @@ export async function POST(request: Request) {
         args,
         startedAtMs: t0,
         ...(learner.isGuest ? { allowedLessonId: GUEST_LESSON_ID } : {}),
+        ...(expectedAuthoredContentSha256 !== undefined
+          ? { expectedAuthoredContentSha256 }
+          : {}),
+        ...(expectedContentReleaseId !== undefined
+          ? { expectedContentReleaseId }
+          : {}),
         execute: (surfaceRow) =>
           executeDeterministicRpcHandler({
             fn,
@@ -145,6 +161,16 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: outcome.kind === 'not_found' ? outcome.error : 'Session not found' },
         { status: 404 }
+      );
+    }
+    if (outcome.kind === 'stale_surface_conflict') {
+      return NextResponse.json(
+        {
+          error: 'surface_stale_conflict',
+          surfaceId,
+          surface: outcome.currentSurface,
+        },
+        { status: 409 }
       );
     }
     if (outcome.kind === 'payload_mismatch') {

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { verifySameOrigin } from '@/lib/auth/security';
+import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import {
@@ -8,6 +8,11 @@ import {
   findDebriefSessionForLearnerAndAttempt,
   startOrResumeDebriefSession,
 } from '@/lib/debrief';
+import {
+  buildNeonOutagePayload,
+  isNeonOutageError,
+} from '@/lib/limits/degradation';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,17 +23,28 @@ const StartDebriefRequestSchema = z
   })
   .strict();
 
-function hasBearerAuth(request: Request): boolean {
-  return Boolean(request.headers.get('authorization')?.trim().match(/^Bearer\s+/i));
-}
-
 /**
  * Lightweight read-only existence check (`GET /api/debrief?attemptId=...`) so Results
  * pages can label "Resume Debrief" vs. "Open Debrief with Tutor" at $0 without ever
  * creating a Debrief session prematurely.
  */
 export async function GET(request: Request) {
-  const learner = await resolveAuthenticatedLearner(request);
+  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  try {
+    learner = await resolveAuthenticatedLearner(request);
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error(
+      '[api/debrief] GET auth error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
+    return NextResponse.json({ error: 'Unable to check debrief status' }, { status: 500 });
+  }
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -49,7 +65,16 @@ export async function GET(request: Request) {
       sessionId: existing?.id ?? null,
     });
   } catch (err) {
-    console.error('[api/debrief] GET error:', err);
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'read' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error(
+      '[api/debrief] GET error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
     return NextResponse.json({ error: 'Unable to check debrief status' }, { status: 500 });
   }
 }
@@ -65,17 +90,33 @@ export async function GET(request: Request) {
  *   pinned rationales, and verified official `[n]` citations.
  */
 export async function POST(request: Request) {
-  if (!hasBearerAuth(request) || request.headers.get('origin')) {
-    const originCheck = verifySameOrigin(request);
-    if (!originCheck.ok) {
-      return NextResponse.json(
-        { error: 'Cross-origin request forbidden', reason: originCheck.reason },
-        { status: 403 }
-      );
-    }
+  const originCheck = verifyCookieCsrf(request);
+  if (!originCheck.ok) {
+    return NextResponse.json(
+      { error: 'Cross-origin request forbidden', reason: originCheck.reason },
+      { status: 403 }
+    );
   }
 
-  const learner = await resolveAuthenticatedLearner(request);
+  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  try {
+    learner = await resolveAuthenticatedLearner(request);
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error(
+      '[api/debrief] POST auth error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
+    return NextResponse.json(
+      { error: 'Unable to open debrief session.' },
+      { status: 500 }
+    );
+  }
   if (!learner) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -98,18 +139,35 @@ export async function POST(request: Request) {
   // Enforce global unassisted assessment lock across all Tutor/Debrief entry points:
   // - If the target attemptId itself is currently in_progress -> 409 attempt_in_progress.
   // - If a DIFFERENT attempt is currently in_progress -> 403 assessment_lock_active.
-  const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
-  if (!lockCheck.ok) {
-    if (lockCheck.activeAttempt.attemptId === parsed.data.attemptId) {
+  try {
+    const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+    if (!lockCheck.ok) {
+      if (lockCheck.activeAttempt.attemptId === parsed.data.attemptId) {
+        return NextResponse.json(
+          {
+            error: 'attempt_in_progress',
+            message: 'Debrief is not available while this attempt is still in progress.',
+          },
+          { status: 409 }
+        );
+      }
+      return NextResponse.json(lockCheck.payload, { status: 403 });
+    }
+  } catch (err) {
+    if (isNeonOutageError(err)) {
       return NextResponse.json(
-        {
-          error: 'attempt_in_progress',
-          message: 'Debrief is not available while this attempt is still in progress.',
-        },
-        { status: 409 }
+        buildNeonOutagePayload({ operation: 'ownership_check' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
       );
     }
-    return NextResponse.json(lockCheck.payload, { status: 403 });
+    console.error(
+      '[api/debrief] POST lock check error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
+    return NextResponse.json(
+      { error: 'Unable to open debrief session.' },
+      { status: 500 }
+    );
   }
 
   try {
@@ -131,7 +189,16 @@ export async function POST(request: Request) {
       { status: 200 }
     );
   } catch (err) {
-    console.error('[api/debrief] POST error:', err);
+    if (isNeonOutageError(err)) {
+      return NextResponse.json(
+        buildNeonOutagePayload({ operation: 'mutation' }),
+        { status: 503, headers: { 'Retry-After': '15' } }
+      );
+    }
+    console.error(
+      '[api/debrief] POST error:',
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
     return NextResponse.json(
       { error: 'Unable to open debrief session.' },
       { status: 500 }

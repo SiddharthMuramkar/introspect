@@ -1,6 +1,37 @@
 import type { LearnerDraftDTO } from '@/lib/contracts';
 import { dbQuery } from './pool';
 
+export const MAX_LEARNER_DRAFT_BYTES = 65_536 as const;
+export const MAX_LEARNER_DRAFTS_PER_LEARNER = 100 as const;
+
+export class LearnerDraftLimitError extends Error {
+  readonly code: 'DRAFT_PAYLOAD_TOO_LARGE' | 'DRAFT_COUNT_LIMIT_EXCEEDED';
+  readonly status: 413 | 400;
+
+  constructor(
+    code: 'DRAFT_PAYLOAD_TOO_LARGE' | 'DRAFT_COUNT_LIMIT_EXCEEDED',
+    status: 413 | 400,
+    message: string
+  ) {
+    super(message);
+    this.name = 'LearnerDraftLimitError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+function serializeDraftPayloadBounded(payload: Record<string, unknown>): string {
+  const serialized = JSON.stringify(payload);
+  if (Buffer.byteLength(serialized, 'utf8') > MAX_LEARNER_DRAFT_BYTES) {
+    throw new LearnerDraftLimitError(
+      'DRAFT_PAYLOAD_TOO_LARGE',
+      413,
+      `Draft payload exceeds maximum size of ${MAX_LEARNER_DRAFT_BYTES} bytes`
+    );
+  }
+  return serialized;
+}
+
 export interface LearnerRow {
   id: string;
   workosUserId: string;
@@ -90,6 +121,30 @@ export async function upsertLearnerForSession(
     throw new Error('workosUserId is required');
   }
   const normalizedEmail = email && email.trim().length > 0 ? email.trim() : null;
+  const cleanSessionId = sessionId?.trim() || null;
+
+  // Lock-free read-only fast path: avoids learners row locks, XID churn, and WAL writes
+  // on every authenticated request when the learner already exists with an unchanged email.
+  const fastRes = await dbQuery<RawLearnerDbRow & { is_revoked: boolean }>(
+    `SELECT l.id, l.workos_user_id, l.email, l.created_at, l.updated_at,
+            EXISTS (
+              SELECT 1 FROM revoked_sessions rs WHERE rs.session_id = $2
+            ) AS is_revoked
+       FROM learners l
+      WHERE l.workos_user_id = $1
+      LIMIT 1`,
+    [trimmedId, cleanSessionId]
+  );
+
+  if (fastRes.rows.length > 0) {
+    const existing = fastRes.rows[0];
+    if (existing.is_revoked) {
+      return null;
+    }
+    if (normalizedEmail === null || normalizedEmail === existing.email) {
+      return mapLearnerRow(existing);
+    }
+  }
 
   const res = await dbQuery<RawLearnerDbRow>(
     `INSERT INTO learners (workos_user_id, email)
@@ -105,7 +160,7 @@ export async function upsertLearnerForSession(
              ELSE learners.updated_at
            END
      RETURNING id, workos_user_id, email, created_at, updated_at`,
-    [trimmedId, normalizedEmail, sessionId?.trim() || null]
+    [trimmedId, normalizedEmail, cleanSessionId]
   );
   return res.rows.length > 0 ? mapLearnerRow(res.rows[0]) : null;
 }
@@ -129,8 +184,9 @@ export async function listLearnerDrafts(learnerId: string): Promise<LearnerDraft
     `SELECT id, learner_id, draft_key, payload_json, revision, created_at, updated_at
        FROM learner_drafts
       WHERE learner_id = $1
-      ORDER BY updated_at DESC`,
-    [learnerId]
+      ORDER BY updated_at DESC
+      LIMIT $2`,
+    [learnerId, MAX_LEARNER_DRAFTS_PER_LEARNER]
   );
   return res.rows.map(mapDraftRow);
 }
@@ -154,16 +210,34 @@ export async function upsertLearnerDraft(params: {
   draftKey: string;
   payload: Record<string, unknown>;
 }): Promise<LearnerDraftDTO> {
+  const serialized = serializeDraftPayloadBounded(params.payload);
   const res = await dbQuery<RawDraftDbRow>(
     `INSERT INTO learner_drafts (learner_id, draft_key, payload_json, revision)
-     VALUES ($1, $2, $3, 1)
+     SELECT $1, $2, $3, 1
+      WHERE EXISTS (
+              SELECT 1
+                FROM learner_drafts
+               WHERE learner_id = $1 AND draft_key = $2
+            )
+         OR (
+              SELECT COUNT(*)
+                FROM learner_drafts
+               WHERE learner_id = $1
+            ) < $4
      ON CONFLICT (learner_id, draft_key) DO UPDATE
        SET payload_json = EXCLUDED.payload_json,
            revision = learner_drafts.revision + 1,
            updated_at = now()
      RETURNING id, learner_id, draft_key, payload_json, revision, created_at, updated_at`,
-    [params.learnerId, params.draftKey, JSON.stringify(params.payload)]
+    [params.learnerId, params.draftKey, serialized, MAX_LEARNER_DRAFTS_PER_LEARNER]
   );
+  if (res.rows.length === 0) {
+    throw new LearnerDraftLimitError(
+      'DRAFT_COUNT_LIMIT_EXCEEDED',
+      400,
+      `Maximum of ${MAX_LEARNER_DRAFTS_PER_LEARNER} drafts per learner reached`
+    );
+  }
   return mapDraftRow(res.rows[0]);
 }
 
@@ -172,6 +246,7 @@ export async function patchLearnerDraftById(params: {
   learnerId: string;
   payload: Record<string, unknown>;
 }): Promise<LearnerDraftDTO | null> {
+  const serialized = serializeDraftPayloadBounded(params.payload);
   const res = await dbQuery<RawDraftDbRow>(
     `UPDATE learner_drafts
         SET payload_json = $3,
@@ -179,7 +254,7 @@ export async function patchLearnerDraftById(params: {
             updated_at = now()
       WHERE id = $1 AND learner_id = $2
       RETURNING id, learner_id, draft_key, payload_json, revision, created_at, updated_at`,
-    [params.draftId, params.learnerId, JSON.stringify(params.payload)]
+    [params.draftId, params.learnerId, serialized]
   );
   return res.rows.length > 0 ? mapDraftRow(res.rows[0]) : null;
 }

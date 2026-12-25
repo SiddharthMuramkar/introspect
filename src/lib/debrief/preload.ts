@@ -1,7 +1,6 @@
 import type {
   AssessmentFormKind,
   AttemptResultsDTO,
-  ResultsItemDTO,
 } from '@/lib/assessments/types';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
 import type { RetrievedChunk, SourceRef } from '@/lib/pinecone/client';
@@ -15,50 +14,14 @@ import {
   searchOfficialDocs,
 } from '@/lib/testing/adapters';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
-import type {
-  DebriefPreloadedItemDTO,
-  DebriefStrategy,
+import { MOCK_EXAM_DEBRIEF_STRATEGY } from './mock-tools';
+import {
+  toDebriefPreloadedItem,
+  type DebriefPreloadedItemDTO,
+  type DebriefStrategy,
 } from './types';
 
-export function toDebriefPreloadedItem(
-  item: ResultsItemDTO,
-  scenarioInfo?: {
-    scenarioId: string | null;
-    scenarioNumber: number | null;
-    scenarioTitle: string | null;
-    scenarioArchetype: string | null;
-  }
-): DebriefPreloadedItemDTO {
-  return {
-    itemPosition: item.itemPosition,
-    questionNumber: item.itemPosition + 1,
-    itemId: item.itemId,
-    itemRevisionId: item.itemRevisionId,
-    slotId: item.slotId,
-    domainId: item.domainId,
-    topicId: item.topicId,
-    primaryTaskStatementId: item.primaryTaskStatementId,
-    ...(scenarioInfo
-      ? {
-          scenarioId: scenarioInfo.scenarioId,
-          scenarioNumber: scenarioInfo.scenarioNumber,
-          scenarioTitle: scenarioInfo.scenarioTitle,
-          scenarioArchetype: scenarioInfo.scenarioArchetype,
-        }
-      : {}),
-    selectedOptionId: item.selectedOptionId,
-    selectedDisplayLetter: item.selectedDisplayLetter,
-    correctOptionId: item.correctOptionId,
-    correctDisplayLetter: item.correctDisplayLetter,
-    isCorrect: item.isCorrect,
-    isUnanswered: item.isUnanswered,
-    flagged: item.flagged,
-    stemMarkdown: item.stemMarkdown,
-    options: item.options,
-    explanationSummary: item.explanationSummary,
-    sourceRefs: item.sourceRefs,
-  };
-}
+export { toDebriefPreloadedItem } from './types';
 
 /**
  * Default Topic Test Debrief strategy:
@@ -102,55 +65,10 @@ const DEFAULT_TOPIC_TEST_STRATEGY: DebriefStrategy = {
   },
 };
 
-/**
- * Default Mock Exam Debrief fallback strategy (clean hook overridden by Ticket #36
- * when adding full 60-item Mock Exam triage + attempt-scoped lazy loaders).
- */
-const DEFAULT_MOCK_EXAM_STRATEGY: DebriefStrategy = {
-  formKind: 'mock_exam',
-  selectPreloadedItems({ results }) {
-    const missed = results.items.filter((i) => !i.isCorrect);
-    const weakTsIds = new Set(
-      results.taskStatementBreakdown
-        .filter((ts) => ts.belowThreshold)
-        .sort((a, b) => a.accuracyPct - b.accuracyPct)
-        .slice(0, 2)
-        .map((ts) => ts.taskStatementId)
-    );
-
-    const topCluster = missed
-      .filter((i) => weakTsIds.has(i.primaryTaskStatementId))
-      .slice(0, 8);
-    const fallbackItems = topCluster.length > 0 ? topCluster : missed.slice(0, 8);
-
-    const triageSummaryLines = results.taskStatementBreakdown
-      .filter((ts) => ts.belowThreshold)
-      .sort((a, b) => a.accuracyPct - b.accuracyPct)
-      .slice(0, 6)
-      .map(
-        (ts) =>
-          `Task Statement ${ts.taskStatementId} (${ts.title}): ${ts.correct}/${ts.total} (${ts.accuracyPct}%)`
-      );
-
-    return {
-      items: fallbackItems.map((item) => toDebriefPreloadedItem(item)),
-      triageSummaryLines,
-    };
-  },
-};
-
 const strategyRegistry = new Map<AssessmentFormKind, DebriefStrategy>([
   ['topic_test', DEFAULT_TOPIC_TEST_STRATEGY],
-  ['mock_exam', DEFAULT_MOCK_EXAM_STRATEGY],
+  ['mock_exam', MOCK_EXAM_DEBRIEF_STRATEGY],
 ]);
-
-/**
- * Registers or overrides a form-kind Debrief strategy (used by #36 for Mock Exam triage
- * and attempt-scoped `load_attempt_item` / `load_scenario_misses` tools).
- */
-export function registerDebriefStrategy(strategy: DebriefStrategy): void {
-  strategyRegistry.set(strategy.formKind, strategy);
-}
 
 export function getDebriefStrategy(formKind: AssessmentFormKind): DebriefStrategy {
   return strategyRegistry.get(formKind) ?? DEFAULT_TOPIC_TEST_STRATEGY;
@@ -264,7 +182,11 @@ export async function ensureDebriefSessionPreloaded(params: {
         const { exactRefs, docSlugRefs } = collectSourceRefsFromItems([focusedItem]);
         const fetched = await fetchLessonSources(
           exactRefs.length > 0 ? exactRefs : docSlugRefs,
-          { namespace: activeNamespace || targetNamespace, maxChunks: 6 }
+          {
+            namespace: activeNamespace || targetNamespace,
+            maxChunks: 6,
+            ruTracking: { learnerId: session.learnerId },
+          }
         );
         if (fetched.chunks.length > 0) {
           await upsertTutorSessionCitations(
@@ -274,6 +196,7 @@ export async function ensureDebriefSessionPreloaded(params: {
             corpusVersionHint || activeNamespace || session.pinnedCorpusNamespace
           );
         }
+        return fetched.pineconeMs;
       } catch (err) {
         console.warn(
           '[debrief/preload] focused-item citation fetch failed (degrading honestly):',
@@ -281,7 +204,7 @@ export async function ensureDebriefSessionPreloaded(params: {
         );
       }
     }
-    return undefined;
+    return 0;
   }
 
   const itemsForInitialPreload =
@@ -335,19 +258,23 @@ export async function ensureDebriefSessionPreloaded(params: {
         // 3. Augment via searchOfficialDocs against candidate namespace when needed so
         //    missed-item concepts have verified [n] excerpts available immediately on turn 1
         if (collected.length < Math.min(2, Math.max(1, itemsForInitialPreload.length))) {
-          for (const q of searchQueries.slice(0, 3)) {
-            const searchRes = await searchOfficialDocs(
-              {
-                query: q.query,
-                examDomain: q.examDomain,
-                taskStatement: q.taskStatement,
-                mode: 'rrf2',
-                topK: 4,
-                expandNeighbors: true,
-                namespace: ns,
-              },
-              { ruTracking: { learnerId: session.learnerId } }
-            );
+          const searchResults = await Promise.all(
+            searchQueries.slice(0, 3).map((q) =>
+              searchOfficialDocs(
+                {
+                  query: q.query,
+                  examDomain: q.examDomain,
+                  taskStatement: q.taskStatement,
+                  mode: 'rrf2',
+                  topK: 4,
+                  expandNeighbors: true,
+                  namespace: ns,
+                },
+                { ruTracking: { learnerId: session.learnerId } }
+              )
+            )
+          );
+          for (const searchRes of searchResults) {
             totalPineconeMs += searchRes.pineconeMs;
             collected.push(...searchRes.chunks);
           }

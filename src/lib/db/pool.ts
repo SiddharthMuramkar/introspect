@@ -1,6 +1,11 @@
 import dns from 'node:dns/promises';
 import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
 import { attachDatabasePool } from '@vercel/functions/db-connections';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
+
+export const RUNTIME_QUERY_TIMEOUT_MS = 15_000 as const;
+export const TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL =
+  "BEGIN; SET LOCAL lock_timeout = '5000ms'; SET LOCAL statement_timeout = '15000ms';" as const;
 
 declare global {
   var __introspectRuntimePool: Pool | undefined;
@@ -29,6 +34,8 @@ async function buildPool(
 ): Promise<Pool> {
   const isVercel = Boolean(process.env.VERCEL);
   const useSsl = shouldUseSsl(connectionString);
+  const queryTimeoutConfig =
+    options.label === 'runtime-pool' ? { query_timeout: RUNTIME_QUERY_TIMEOUT_MS } : {};
   let pool: Pool;
 
   if (isVercel) {
@@ -37,6 +44,7 @@ async function buildPool(
       max: options.max,
       idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 10_000,
+      ...queryTimeoutConfig,
       ssl: useSsl ? { rejectUnauthorized: true } : undefined,
     });
   } else {
@@ -67,6 +75,7 @@ async function buildPool(
         max: options.max,
         idleTimeoutMillis: 10_000,
         connectionTimeoutMillis: 10_000,
+        ...queryTimeoutConfig,
         ssl: useSsl ? { rejectUnauthorized: true } : undefined,
       });
     } else {
@@ -79,6 +88,7 @@ async function buildPool(
         max: options.max,
         idleTimeoutMillis: 10_000,
         connectionTimeoutMillis: 10_000,
+        ...queryTimeoutConfig,
         ssl: useSsl
           ? {
               servername: originalHost,
@@ -90,7 +100,10 @@ async function buildPool(
   }
 
   pool.on('error', (err) => {
-    console.error(`[pg-${options.label}] unexpected idle client error:`, err.message);
+    console.error(
+      `[pg-${options.label}] unexpected idle client error:`,
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
+    );
   });
 
   if (options.attachFluidCompute) {
@@ -194,24 +207,39 @@ export async function dbQuery<T extends QueryResultRow = QueryResultRow>(
   return pool.query<T>(sql, params);
 }
 
-export async function withTransaction<T>(
+/**
+ * Runs `fn` in one transaction on a client checked out of `pool`.
+ *
+ * If ROLLBACK itself fails or times out, the client is released WITH that error so the pool
+ * destroys the connection. Returning it instead would hand the next caller a session whose
+ * transaction may still be open, and that caller's COMMIT would persist the failed writes.
+ */
+export async function withPoolTransaction<T>(
+  pool: Pool,
   fn: (client: PoolClient) => Promise<T>
 ): Promise<T> {
-  const pool = await getDbPool();
   const client = await pool.connect();
+  let rollbackError: Error | undefined;
   try {
-    await client.query('BEGIN');
+    await client.query(TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL);
     const result = await fn(client);
     await client.query('COMMIT');
     return result;
   } catch (err) {
     try {
       await client.query('ROLLBACK');
-    } catch {
-      // ignore rollback failure; surface original error
+    } catch (cause) {
+      rollbackError =
+        cause instanceof Error ? cause : new Error('ROLLBACK failed', { cause });
     }
     throw err;
   } finally {
-    client.release();
+    client.release(rollbackError);
   }
+}
+
+export async function withTransaction<T>(
+  fn: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  return withPoolTransaction(await getDbPool(), fn);
 }

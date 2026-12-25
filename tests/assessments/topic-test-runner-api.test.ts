@@ -499,4 +499,99 @@ describe('Ticket #32 — Plain Topic Test Runner APIs, Shuffle Persistence, Mono
     expect(afterHome.primaryAction.kind).toBe('continue_lesson');
     expect(afterHome.primaryAction.attemptId).toBeNull();
   });
+
+  it('rejects int4-overflow itemPosition with 400 and preserves selectedOptionId on flag-only PUT without selectedOptionId (mastery-grading-F6 & multi-tab-races-F4)', async () => {
+    const learner = await upsertLearnerByWorkOsUserId('wos_t32_f6_f4', 't32-f6f4@example.com');
+    const token = mintTestSessionToken({
+      workosUserId: learner.workosUserId,
+      email: learner.email,
+    });
+
+    const startRes = await assessmentStartPost(
+      new Request(`${APP_ORIGIN}/api/assessments/tt-1-3-end/start`, {
+        method: 'POST',
+        headers: {
+          Cookie: cookieHeader(token),
+          Origin: APP_ORIGIN,
+        },
+      }),
+      { params: Promise.resolve({ formId: 'tt-1-3-end' }) }
+    );
+    expect(startRes.status).toBe(201);
+    const { attemptId } = (await startRes.json()) as { attemptId: string };
+
+    const detail = (await (
+      await attemptGet(
+        new Request(`${APP_ORIGIN}/api/attempts/${attemptId}`, {
+          headers: { Cookie: cookieHeader(token) },
+        }),
+        { params: Promise.resolve({ attemptId }) }
+      )
+    ).json()) as ActiveAttemptDetailDTO;
+    const chosenOptionId = detail.items[0].options[0].optionId;
+
+    // 1. int4 overflow itemPosition must return 400 (never 500 PG 22003)
+    const overflowRes = await responsePut(
+      new Request(`${APP_ORIGIN}/api/attempts/${attemptId}/responses/9999999999`, {
+        method: 'PUT',
+        headers: {
+          Cookie: cookieHeader(token),
+          Origin: APP_ORIGIN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          selectedOptionId: chosenOptionId,
+          flagged: false,
+          sequenceRev: 1,
+        }),
+      }),
+      { params: Promise.resolve({ attemptId, itemPosition: '9999999999' }) }
+    );
+    expect(overflowRes.status).toBe(400);
+
+    // 2. Save a valid pick at sequenceRev=1
+    const pickRes = await responsePut(
+      new Request(`${APP_ORIGIN}/api/attempts/${attemptId}/responses/0`, {
+        method: 'PUT',
+        headers: {
+          Cookie: cookieHeader(token),
+          Origin: APP_ORIGIN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          selectedOptionId: chosenOptionId,
+          flagged: false,
+          sequenceRev: 1,
+        }),
+      }),
+      { params: Promise.resolve({ attemptId, itemPosition: '0' }) }
+    );
+    expect(pickRes.status).toBe(200);
+
+    // 3. Flag-only PUT omitting selectedOptionId at sequenceRev=2 must preserve chosenOptionId!
+    const flagOnlyRes = await responsePut(
+      new Request(`${APP_ORIGIN}/api/attempts/${attemptId}/responses/0`, {
+        method: 'PUT',
+        headers: {
+          Cookie: cookieHeader(token),
+          Origin: APP_ORIGIN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          flagged: true,
+          sequenceRev: 2,
+        }),
+      }),
+      { params: Promise.resolve({ attemptId, itemPosition: '0' }) }
+    );
+    expect(flagOnlyRes.status).toBe(200);
+    const flagOnlyBody = (await flagOnlyRes.json()) as {
+      selectedOptionId: string | null;
+      flagged: boolean;
+      sequenceRev: number;
+    };
+    expect(flagOnlyBody.selectedOptionId).toBe(chosenOptionId);
+    expect(flagOnlyBody.flagged).toBe(true);
+    expect(flagOnlyBody.sequenceRev).toBe(2);
+  });
 });

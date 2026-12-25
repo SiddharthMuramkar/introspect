@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { PATCH as surfacePatch } from '@/app/api/a2ui/surfaces/[surfaceId]/state/route';
@@ -1104,7 +1104,7 @@ describe('Ticket #62: Move unfinished Lessons to the newest content release (rea
     expect(JSON.stringify(reopenedCc.createSurfaceMessage)).toContain('Updated v2 prompt');
     expect(reopenedCc.state.grading).toBeNull();
     expect(reopenedCc.state.selectedOptionId ?? null).toBeNull();
-    expect(reopenedCc.revision).toBe(1);
+    expect(reopenedCc.revision).toBe(3);
 
     // Old stale submission for the replaced ConceptCheck was cleared; submitting fresh grades cleanly
     const oldSubRes = await dbQuery<{ submission_id: string }>(
@@ -1969,7 +1969,7 @@ describe('Ticket #62: Move unfinished Lessons to the newest content release (rea
       );
 
       const bCc = body.surfaces.find((s) => s.assetId === 'asset_ex1_hooks_concept_check')!;
-      expect(bCc.revision).toBe(1);
+      expect(bCc.revision).toBe(3);
       expect(bCc.state.grading).toBeNull();
       expect(JSON.stringify(bCc.createSurfaceMessage)).toContain('Updated v2 prompt');
     }
@@ -2299,7 +2299,7 @@ describe('Ticket #62: Move unfinished Lessons to the newest content release (rea
     expect(changedCfgRes.pinnedContentReleaseId).toBe('rel-t62-v7-cfg-changed');
     const freshCfg = changedCfgRes.surfaces.find((s) => s.assetId === 'asset_ex1_v5_hooks_cfg')!;
     expect(freshCfg.title).toBe('Hooks Config Inspector (Updated in v7)');
-    expect(freshCfg.revision).toBe(1);
+    expect(freshCfg.revision).toBe(validatedRev + 1);
     expect(freshCfg.state.notes).toBe('');
     expect(JSON.stringify(freshCfg.state)).toContain('refund-gate-v7.mjs');
     expect(JSON.stringify(freshCfg.state)).not.toContain('my-learner-gate.mjs');
@@ -2387,5 +2387,171 @@ describe('Ticket #62: Move unfinished Lessons to the newest content release (rea
       [legStart.sessionId]
     );
     expect(preloadVerRow.rows[0].preload_version).toBe(2);
+  });
+
+  it('keeps surface revisions monotonic across release migration so stale-tab PATCH/RPC get 409, defers migration during running turns, and remaps completedBeats by beat_id (release-migration-F1/F2/F3/F6 & flaky-F2)', async () => {
+    await activateRelease({
+      releaseId: 'rel-t62-v5-swap',
+      namespace: 'ns-t62-v5-swap',
+      actor: 'test',
+      databaseUrl: db.connectionString,
+    });
+    setPineconeAdapter(createInMemoryPineconeAdapter(makeV1Chunks(), { namespace: 'ns-t62-v5-swap' }));
+
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_t62_stale_tab_f1',
+      email: 'stale-tab-f1@example.com',
+    });
+
+    // Tab A opens on rel-t62-v5-swap and navigates to beat 2 where asset_ex1_v5_hooks_cfg opens at rev 1
+    const tabAOpen = (await (
+      await sessionGet(
+        new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+          headers: { Cookie: cookieHeader(token) },
+        })
+      )
+    ).json()) as {
+      sessionId: string;
+      learnerId: string;
+      pinnedContentReleaseId: string;
+    };
+    const beat2 = (await (
+      await progressPost(
+        new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(token),
+          },
+          body: JSON.stringify({
+            sessionId: tabAOpen.sessionId,
+            action: 'go_to_beat',
+            beatIndex: 2,
+          }),
+        })
+      )
+    ).json()) as {
+      surfaces: Array<{
+        surfaceId: string;
+        assetId?: string;
+        authoredContentSha256?: string | null;
+        revision: number;
+      }>;
+    };
+    const cfgV5 = beat2.surfaces.find((s) => s.assetId === 'asset_ex1_v5_hooks_cfg')!;
+    expect(cfgV5.revision).toBe(1);
+    expect(typeof cfgV5.authoredContentSha256).toBe('string');
+
+    // Simulate an active running turn -> Tab B reopen MUST defer migration until turn finishes (F3)
+    await dbQuery(
+      `INSERT INTO turns (id, session_id, learner_id, logical_turn_id, generation, status, lease_expires_at, resolved_namespace)
+       VALUES ('turn_active_mig_defer', $1, $2, 'lt_active_defer', 1, 'running', now() + interval '2 minutes', 'ns-t62-v5-swap')`,
+      [tabAOpen.sessionId, tabAOpen.learnerId]
+    );
+    await activateRelease({
+      releaseId: 'rel-t62-v7-cfg-changed',
+      namespace: 'ns-t62-v7-cfg-changed',
+      actor: 'test',
+      databaseUrl: db.connectionString,
+    });
+    const v7Adapter = createInMemoryPineconeAdapter(makeV2Chunks(), {
+      namespace: 'ns-t62-v7-cfg-changed',
+    });
+    const fetchCoreSpy = vi.spyOn(v7Adapter, 'fetchCoreLessonSources');
+    setPineconeAdapter(v7Adapter);
+
+    const duringTurnRes = (await (
+      await sessionGet(
+        new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+          headers: { Cookie: cookieHeader(token) },
+        })
+      )
+    ).json()) as { pinnedContentReleaseId: string };
+    expect(duringTurnRes.pinnedContentReleaseId).toBe('rel-t62-v5-swap');
+    expect(fetchCoreSpy).toHaveBeenCalledTimes(0);
+
+    // Finish the running turn -> next reopen migrates cleanly and bumps replaced surface revision monotonically (> 1)
+    await dbQuery(`UPDATE turns SET status = 'completed' WHERE id = 'turn_active_mig_defer'`);
+    const migrated = (await (
+      await sessionGet(
+        new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+          headers: { Cookie: cookieHeader(token) },
+        })
+      )
+    ).json()) as {
+      pinnedContentReleaseId: string;
+      surfaces: Array<{
+        surfaceId: string;
+        assetId?: string;
+        authoredContentSha256?: string | null;
+        revision: number;
+        state: Record<string, unknown>;
+      }>;
+    };
+    expect(migrated.pinnedContentReleaseId).toBe('rel-t62-v7-cfg-changed');
+    const cfgV7 = migrated.surfaces.find((s) => s.assetId === 'asset_ex1_v5_hooks_cfg')!;
+    expect(cfgV7.revision).toBe(2);
+    expect(cfgV7.authoredContentSha256).not.toBe(cfgV5.authoredContentSha256);
+
+    // Stale Tab A sends debounced PATCH with expectedRevision: 1 -> MUST reject with 409 (NOT 200)!
+    const stalePatchRes = await surfacePatch(
+      new Request(`${APP_ORIGIN}/api/a2ui/surfaces/${encodeURIComponent(cfgV5.surfaceId)}/state`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId: tabAOpen.sessionId,
+          expectedRevision: 1,
+          patch: { notes: 'STALE V5 OVERWRITE' },
+        }),
+      }),
+      { params: Promise.resolve({ surfaceId: cfgV5.surfaceId }) }
+    );
+    expect(stalePatchRes.status).toBe(409);
+
+    // Even with matching expectedRevision: 2, mismatched expectedAuthoredContentSha256 -> 409!
+    const shaMismatchPatch = await surfacePatch(
+      new Request(`${APP_ORIGIN}/api/a2ui/surfaces/${encodeURIComponent(cfgV7.surfaceId)}/state`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId: tabAOpen.sessionId,
+          expectedRevision: cfgV7.revision,
+          expectedAuthoredContentSha256: cfgV5.authoredContentSha256,
+          patch: { notes: 'SHA MISMATCH OVERWRITE' },
+        }),
+      }),
+      { params: Promise.resolve({ surfaceId: cfgV7.surfaceId }) }
+    );
+    expect(shaMismatchPatch.status).toBe(409);
+
+    // Stale Tab A RPC with mismatched expectedAuthoredContentSha256 -> 409!
+    const shaMismatchRpc = await rpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId: tabAOpen.sessionId,
+          surfaceId: cfgV7.surfaceId,
+          submissionId: 'sub_stale_sha_rpc',
+          fn: 'validateConfig',
+          expectedAuthoredContentSha256: cfgV5.authoredContentSha256,
+          args: { files: {} },
+        }),
+      })
+    );
+    expect(shaMismatchRpc.status).toBe(409);
   });
 });

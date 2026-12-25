@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { AuthenticatedLearner } from '@/lib/auth/session';
 import { redactSecretsDeep } from '@/lib/a2ui/redaction';
 import {
+  ReleaseChangedError,
   backfillSurfaceAuthoredMetadataInTx,
   deleteProductionSurfaceInTx,
   ensureActiveStageTabInTx,
@@ -49,6 +50,7 @@ import {
   migrateUnfinishedLessonSession,
   refreshTutorSessionPreloadCitations,
   refreshTutorSessionPreloadCitationsInTx,
+  stopRunningTutorTurn,
   type LessonProgressAction,
   type StoredMessageRow,
   type TutorSessionRow,
@@ -63,16 +65,15 @@ import { recordOperationalTelemetry } from '@/lib/telemetry/logger';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 import { fetchLessonSources } from '@/lib/testing/adapters';
 import {
-  appendStepOpenerMessage,
+  appendStepOpenerMessageInTx,
   ensureInitialStepOpenerMessage,
 } from './step-openers';
 import {
   buildLessonQuizQuestionsMeta,
-  countGradedQuizSurfaces,
+  compileQuizSurfacesForRetake,
   ensureQuizSurfacesOpened,
   extractLessonQuizAssetIds,
-  findFirstUnansweredQuizIndex,
-  resetQuizSurfacesForRetake,
+  replaceQuizSurfacesInTx,
 } from './quiz';
 import {
   STEP_WIDGET_LOAD_ERROR_MESSAGE,
@@ -109,6 +110,7 @@ export interface LoadedTutorSessionContext {
   quizQuestions: LessonQuizQuestionMetaDTO[];
   nextStep: LessonNextStepDTO | null;
   preloadPineconeMs?: number;
+  preloadPending?: boolean;
 }
 
 export function parseTeachingBeats(blueprint: Record<string, unknown>): TeachingBeatDTO[] {
@@ -242,7 +244,7 @@ export async function ensureTutorSessionPreloaded(
   } catch (err) {
     console.warn(
       '[lesson/session-service] preload fetch failed (degrading honestly):',
-      err instanceof Error ? err.message : String(err)
+      normalizeRedactedErrorClass(err) ?? 'unknown_error'
     );
     return undefined;
   }
@@ -280,15 +282,60 @@ function buildLessonProgress(params: {
 function shouldAttemptReleaseMigration(
   session: TutorSessionRow,
   activePair: ActiveReleasePairDTO | null,
-  progress: LessonProgressDTO | null
+  progress: LessonProgressDTO | null,
+  runningTurn: TurnSummaryDTO | null
 ): activePair is ActiveReleasePairDTO {
   if (session.sessionKind !== 'lesson' || !session.lessonId) return false;
   if (progress?.status === 'completed') return false;
+  if (runningTurn) return false;
   if (!activePair) return false;
   return (
     activePair.contentReleaseId !== session.pinnedContentReleaseId ||
     activePair.pineconeNamespace !== session.pinnedCorpusNamespace
   );
+}
+
+/**
+ * Remaps `lesson_progress.completed_beats_json` indices by stable `beatId` across
+ * release migrations (dropping removed beats, deduplicating, and sorting ascending).
+ * Falls back to clamping against `newBeats.length` only when `oldBeats` is unavailable.
+ */
+export function resolveMigratedCompletedBeats(
+  completedBeats: ReadonlyArray<number>,
+  oldBeats: ReadonlyArray<TeachingBeatDTO> | null,
+  newBeats: ReadonlyArray<TeachingBeatDTO>
+): number[] {
+  if (newBeats.length === 0) return [];
+  if (!oldBeats) {
+    return [
+      ...new Set(
+        completedBeats.filter(
+          (idx) => Number.isInteger(idx) && idx >= 0 && idx < newBeats.length
+        )
+      ),
+    ].sort((a, b) => a - b);
+  }
+
+  const newIndexByBeatId = new Map<string, number>();
+  for (let i = 0; i < newBeats.length; i += 1) {
+    if (!newIndexByBeatId.has(newBeats[i].beatId)) {
+      newIndexByBeatId.set(newBeats[i].beatId, i);
+    }
+  }
+
+  const remapped = new Set<number>();
+  for (const oldIdx of completedBeats) {
+    if (!Number.isInteger(oldIdx) || oldIdx < 0 || oldIdx >= oldBeats.length) {
+      continue;
+    }
+    const oldBeat = oldBeats[oldIdx];
+    const mappedIdx = oldBeat ? newIndexByBeatId.get(oldBeat.beatId) : undefined;
+    if (mappedIdx !== undefined) {
+      remapped.add(mappedIdx);
+    }
+  }
+
+  return [...remapped].sort((a, b) => a - b);
 }
 
 /**
@@ -420,7 +467,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
           .catch((err) => {
             console.warn(
               '[lesson/session-service] migration preload fetch failed (degrading honestly):',
-              err instanceof Error ? err.message : String(err)
+              normalizeRedactedErrorClass(err) ?? 'unknown_error'
             );
             return null;
           });
@@ -450,6 +497,8 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     targetCorpusNamespace: activePair.pineconeNamespace,
     newTotalBeats: newBeats.length,
     resolveBeatIndex: (currentIdx) => resolveMigratedBeatIndex(currentIdx, oldBeats, newBeats),
+    resolveCompletedBeats: (completed) =>
+      resolveMigratedCompletedBeats(completed, oldBeats, newBeats),
     markPreloadPending: fetchedPreload === null,
     onMigratedInTx: async (client, txState) => {
       const existingSurfaces = await listProductionSurfacesInternalInTx(
@@ -461,6 +510,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
         assetRow: RawLessonAssetRow;
         displayOrder: number;
         wasActiveStageTab: boolean;
+        previousRevision: number;
       }> = [];
 
       for (const surface of existingSurfaces) {
@@ -508,6 +558,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
           assetRow: newAssetRow,
           displayOrder: surface.displayOrder,
           wasActiveStageTab: surface.isActiveStageTab,
+          previousRevision: surface.revision,
         });
       }
 
@@ -565,6 +616,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
             isActiveStageTab: compiled.placement === 'stage' && item.wasActiveStageTab,
             assetId: asset.asset_id,
             authoredContentSha256: item.assetRow.content_sha256,
+            initialRevision: item.previousRevision + 1,
             now: txState.now,
           });
         } catch (err) {
@@ -738,26 +790,52 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
   };
 }
 
-/**
- * Starts or resumes the learner's single current Lesson session.
- * Unfinished Lessons move to the active (content_release_id, pinecone_namespace) on reopen
- * (ADR-0005 v2, #62); completed Lessons stay pinned to their original release.
- */
-export async function startOrResumeLessonSession(params: {
+interface StartOrResumeLessonSessionParams {
   learnerId: string;
   lessonId?: string;
   sessionId?: string;
   existingSession?: TutorSessionRow;
   activeReleasePair?: ActiveReleasePairDTO | null;
   forTutorTurn?: boolean;
-}): Promise<StartOrResumeResult> {
+  deferPreload?: boolean;
+}
+
+/**
+ * Starts or resumes the learner's single current Lesson session.
+ * Unfinished Lessons move to the active (content_release_id, pinecone_namespace) on reopen
+ * (ADR-0005 v2, #62); completed Lessons stay pinned to their original release.
+ *
+ * Retries once when another request moves the session to a new release while this one is
+ * opening quiz surfaces. The retry drops the caller's `existingSession` and `activeReleasePair`
+ * snapshots: both predate the move, so reusing them would load (or migrate back to) the old one.
+ */
+export async function startOrResumeLessonSession(
+  params: StartOrResumeLessonSessionParams
+): Promise<StartOrResumeResult> {
+  try {
+    return await loadLessonSession(params);
+  } catch (err) {
+    if (!(err instanceof ReleaseChangedError)) throw err;
+    return loadLessonSession({
+      ...params,
+      existingSession: undefined,
+      activeReleasePair: undefined,
+    });
+  }
+}
+
+async function loadLessonSession(
+  params: StartOrResumeLessonSessionParams
+): Promise<StartOrResumeResult> {
   const pool = await getDbPool();
   const forTutorTurn = Boolean(params.forTutorTurn);
+  const deferPreload = Boolean(params.deferPreload) && !forTutorTurn;
   let activePair: ActiveReleasePairDTO | null = params.activeReleasePair ?? null;
 
   let session: TutorSessionRow | null = null;
   let lesson: PublicLessonDTO | null = null;
   let preloadPineconeMs: number | undefined;
+  let preloadPending = false;
 
   if (params.sessionId) {
     session =
@@ -797,7 +875,10 @@ export async function startOrResumeLessonSession(params: {
           : getActiveReleasePair(pool),
       ]);
 
-      if (!forTutorTurn && shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress)) {
+      if (
+        !forTutorTurn &&
+        shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
+      ) {
         const migratedContext = await migrateAndLoadUnfinishedLessonContext({
           session,
           oldLesson: fetchedLesson,
@@ -899,15 +980,18 @@ export async function startOrResumeLessonSession(params: {
     }
 
     if (!forTutorTurn) {
-      const [resolvedActivePair, existingProgress, oldLesson] = await Promise.all([
+      const [resolvedActivePair, existingProgress, oldLesson, runningTurn] = await Promise.all([
         params.activeReleasePair !== undefined
           ? Promise.resolve(params.activeReleasePair)
           : getActiveReleasePair(pool),
         getLessonProgress(params.learnerId, session.lessonId),
         getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId),
+        getRunningTurnForSession(session.id),
       ]);
       activePair = resolvedActivePair;
-      if (shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress)) {
+      if (
+        shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
+      ) {
         const migratedContext = await migrateAndLoadUnfinishedLessonContext({
           session,
           oldLesson,
@@ -927,7 +1011,11 @@ export async function startOrResumeLessonSession(params: {
     if (!lesson) {
       return { ok: false, code: 'LESSON_NOT_FOUND', error: 'Pinned lesson blueprint not found' };
     }
-    preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson);
+    if (deferPreload) {
+      preloadPending = true;
+    } else {
+      preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson);
+    }
   } else {
     const targetLessonId = params.lessonId?.trim();
     if (!targetLessonId) {
@@ -962,7 +1050,10 @@ export async function startOrResumeLessonSession(params: {
             : getActiveReleasePair(pool),
         ]);
 
-        if (!forTutorTurn && shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress)) {
+        if (
+          !forTutorTurn &&
+          shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
+        ) {
           const migratedContext = await migrateAndLoadUnfinishedLessonContext({
             session,
             oldLesson: fetchedLesson,
@@ -1064,15 +1155,18 @@ export async function startOrResumeLessonSession(params: {
       }
 
       if (!forTutorTurn) {
-        const [resolvedActivePair, existingProgress, oldLesson] = await Promise.all([
+        const [resolvedActivePair, existingProgress, oldLesson, runningTurn] = await Promise.all([
           params.activeReleasePair !== undefined
             ? Promise.resolve(params.activeReleasePair)
             : getActiveReleasePair(pool),
           getLessonProgress(params.learnerId, targetLessonId),
           getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId),
+          getRunningTurnForSession(session.id),
         ]);
         activePair = resolvedActivePair;
-        if (shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress)) {
+        if (
+          shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
+        ) {
           const migratedContext = await migrateAndLoadUnfinishedLessonContext({
             session,
             oldLesson,
@@ -1096,7 +1190,11 @@ export async function startOrResumeLessonSession(params: {
           error: `Pinned lesson "${targetLessonId}" not found in release "${session.pinnedContentReleaseId}"`,
         };
       }
-      preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson);
+      if (deferPreload) {
+        preloadPending = true;
+      } else {
+        preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson);
+      }
     } else {
       // 2. Create a new session pinned to Neon's active (content_release_id, pinecone_namespace)
       activePair =
@@ -1131,9 +1229,11 @@ export async function startOrResumeLessonSession(params: {
 
       // If a concurrent request had just created or held an earlier-release unfinished session,
       // migrate it to the active release instead of falling back to the stale release.
+      const runningTurn =
+        forTutorTurn || created.isNew ? null : await getRunningTurnForSession(session.id);
       if (
         !forTutorTurn &&
-        shouldAttemptReleaseMigration(session, activePair, created.progress)
+        shouldAttemptReleaseMigration(session, activePair, created.progress, runningTurn)
       ) {
         const oldLesson = await getPublicLesson(
           pool,
@@ -1158,11 +1258,15 @@ export async function startOrResumeLessonSession(params: {
           (await getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId)) ?? lesson;
       }
 
-      preloadPineconeMs = await ensureTutorSessionPreloaded(
-        session,
-        lesson,
-        activePair.corpusVersion
-      );
+      if (deferPreload && lessonNeedsPreload(session)) {
+        preloadPending = true;
+      } else {
+        preloadPineconeMs = await ensureTutorSessionPreloaded(
+          session,
+          lesson,
+          activePair.corpusVersion
+        );
+      }
     }
   }
 
@@ -1265,6 +1369,7 @@ export async function startOrResumeLessonSession(params: {
       quizQuestions,
       nextStep,
       preloadPineconeMs,
+      ...(preloadPending ? { preloadPending: true } : {}),
     },
   };
 }
@@ -1317,10 +1422,10 @@ export function buildProductionSessionStateResponse(
     messages: safeMessages,
     surfaces: safeSurfaces,
     citations,
-    telemetry: [],
     ...(context.preloadPineconeMs !== undefined
       ? { preloadPineconeMs: context.preloadPineconeMs }
       : {}),
+    ...(context.preloadPending ? { preloadPending: true } : {}),
     region: process.env.VERCEL_REGION || 'local',
     pinnedContentReleaseId: session.pinnedContentReleaseId,
     pinnedCorpusNamespace: session.pinnedCorpusNamespace,
@@ -1351,60 +1456,22 @@ export async function applyLessonProgressActionForLearner(params: {
   fencedTurn?: { turnId: string; expectedGeneration: number };
 }) {
   const pool = await getDbPool();
-  const session = await getTutorSessionForLearner(params.sessionId, params.learnerId);
-  if (!session || session.sessionKind !== 'lesson' || !session.lessonId) {
-    return {
-      ok: false as const,
-      code: 'SESSION_NOT_FOUND' as const,
-      error: 'Session not found',
-    };
-  }
 
-  const lesson = await getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId);
-  if (!lesson) {
-    return {
-      ok: false as const,
-      code: 'SESSION_NOT_FOUND' as const,
-      error: 'Pinned lesson not found',
-    };
-  }
-
-  const beats = parseTeachingBeats(lesson.blueprint);
-  const quizAssetIds = extractLessonQuizAssetIds(lesson.blueprint);
-  const quizQuestions = buildLessonQuizQuestionsMeta(lesson, beats);
-  const lessonTaskStatementIds = Array.isArray(lesson.blueprint.task_statement_ids)
-    ? lesson.blueprint.task_statement_ids.map(String)
-    : [];
-
-  // Pre-check quiz grading status for `complete_lesson` and initial index for `start_quiz`
-  let allQuizQuestionsGraded = false;
-  let effectiveMutation: LessonProgressAction = params.mutation;
-
-  if (params.mutation.action === 'complete_lesson' && quizAssetIds.length > 0) {
-    const currentSurfaces = await listProductionSurfaces(session.id);
-    allQuizQuestionsGraded = countGradedQuizSurfaces(quizAssetIds, currentSurfaces).allGraded;
-  } else if (
-    params.mutation.action === 'start_quiz' &&
-    quizAssetIds.length > 0 &&
-    params.mutation.questionIndex === undefined
-  ) {
-    const currentSurfaces = await listProductionSurfaces(session.id);
-    const firstUnanswered = findFirstUnansweredQuizIndex(quizAssetIds, currentSurfaces);
-    effectiveMutation = { action: 'start_quiz', questionIndex: firstUnanswered };
-  }
-
-  const res = await applyLessonProgressMutation({
-    sessionId: session.id,
-    learnerId: params.learnerId,
-    beats,
-    mutation: effectiveMutation,
-    quizCount: quizAssetIds.length,
-    allQuizQuestionsGraded,
-    fencedTurn: params.fencedTurn,
-  });
-
-  if (!res.ok) {
-    return res;
+  // Direct learner navigation / quiz transitions immediately stop & fence any in-flight Tutor turn
+  // so stale tools/stream output from the previous step or view cannot overwrite the new state.
+  if (!params.fencedTurn) {
+    const stopped = await stopRunningTutorTurn({
+      sessionId: params.sessionId,
+      learnerId: params.learnerId,
+    });
+    if (stopped) {
+      try {
+        const { abortActiveTurnInProcess } = await import('@/lib/ai/tutor-turn-engine');
+        abortActiveTurnInProcess(stopped.id);
+      } catch {
+        // Best-effort local abort; DB generation fence guarantees late writes cannot commit.
+      }
+    }
   }
 
   const redactSurfaces = (list: PersistedSurfaceDTO[]) =>
@@ -1414,128 +1481,229 @@ export async function applyLessonProgressActionForLearner(params: {
       })
     );
 
-  if (params.mutation.action === 'start_quiz') {
-    const [existingSurfaces, citations] = await Promise.all([
+  // Retry once on concurrent release migration (`RELEASE_CHANGED` / `ReleaseChangedError`)
+  // so mutations and newly opened surfaces always execute against the session's live release.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const session = await getTutorSessionForLearner(params.sessionId, params.learnerId);
+    if (!session || session.sessionKind !== 'lesson' || !session.lessonId) {
+      return {
+        ok: false as const,
+        code: 'SESSION_NOT_FOUND' as const,
+        error: 'Session not found',
+      };
+    }
+
+    const lesson = await getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId);
+    if (!lesson) {
+      return {
+        ok: false as const,
+        code: 'SESSION_NOT_FOUND' as const,
+        error: 'Pinned lesson not found',
+      };
+    }
+
+    const beats = parseTeachingBeats(lesson.blueprint);
+    const quizAssetIds = extractLessonQuizAssetIds(lesson.blueprint);
+    const quizQuestions = buildLessonQuizQuestionsMeta(lesson, beats);
+    const quizSurfaceIds = quizQuestions.map((q) => q.surfaceId);
+    const lessonTaskStatementIds = Array.isArray(lesson.blueprint.task_statement_ids)
+      ? lesson.blueprint.task_statement_ids.map(String)
+      : [];
+
+    // Pre-compile quiz retake surfaces outside any DB lock so partial compilation failures
+    // abort non-destructively without touching existing graded surfaces or session state.
+    let compiledRetake:
+      | Awaited<ReturnType<typeof compileQuizSurfacesForRetake>>
+      | null = null;
+    if (params.mutation.action === 'retake_quiz' && quizAssetIds.length > 0) {
+      const citations = await listTutorSessionCitations(session.id);
+      compiledRetake = await compileQuizSurfacesForRetake({
+        sessionId: session.id,
+        lessonId: lesson.lessonId,
+        pinnedContentReleaseId: session.pinnedContentReleaseId,
+        quizAssetIds,
+        citations,
+        lessonTaskStatementIds,
+        pool,
+      });
+
+      if (compiledRetake.aborted) {
+        const [existingSurfaces, existingProgress] = await Promise.all([
+          listProductionSurfaces(session.id),
+          getLessonProgress(params.learnerId, lesson.lessonId),
+        ]);
+        const progress = buildLessonProgress({
+          learnerId: params.learnerId,
+          lessonId: lesson.lessonId,
+          session,
+          totalBeats: beats.length,
+          existingProgress,
+        });
+        return {
+          ok: true as const,
+          progress,
+          lessonView: session.lessonView,
+          quizQuestionIndex: session.quizQuestionIndex,
+          pinnedContentReleaseId: session.pinnedContentReleaseId,
+          quizQuestions,
+          nextStep: lesson.nextStep ?? null,
+          surfaces: redactSurfaces(existingSurfaces),
+          messages: undefined as SessionStateResponse['messages'] | undefined,
+          widgetErrors: compiledRetake.widgetErrors,
+        };
+      }
+    }
+
+    const res = await applyLessonProgressMutation({
+      sessionId: session.id,
+      learnerId: params.learnerId,
+      beats,
+      mutation: params.mutation,
+      quizCount: quizAssetIds.length,
+      quizSurfaceIds,
+      expectedPinnedContentReleaseId: session.pinnedContentReleaseId,
+      fencedTurn: params.fencedTurn,
+      onLockedBeforeCommit:
+        params.mutation.action === 'retake_quiz' && compiledRetake
+          ? async (client, txState) => {
+              await replaceQuizSurfacesInTx(client, {
+                sessionId: session.id,
+                quizAssetIds,
+                compiledItems: compiledRetake.compiledItems,
+                now: txState.now,
+              });
+            }
+          : params.mutation.action === 'advance_beat' || params.mutation.action === 'go_to_beat'
+            ? async (client, txState) => {
+                if (txState.nextBeatIndex !== txState.previousBeatIndex) {
+                  await appendStepOpenerMessageInTx(client, {
+                    sessionId: session.id,
+                    beat: beats[txState.nextBeatIndex] ?? beats[0],
+                    now: txState.now,
+                  });
+                }
+              }
+            : undefined,
+    });
+
+    if (!res.ok) {
+      if (res.code === 'RELEASE_CHANGED' && attempt === 0) {
+        continue;
+      }
+      return res;
+    }
+
+    if (params.mutation.action === 'start_quiz') {
+      try {
+        const [existingSurfaces, citations] = await Promise.all([
+          listProductionSurfaces(session.id),
+          listTutorSessionCitations(session.id),
+        ]);
+        const openedQuiz = await ensureQuizSurfacesOpened({
+          sessionId: session.id,
+          learnerId: params.learnerId,
+          lessonId: lesson.lessonId,
+          pinnedContentReleaseId: res.pinnedContentReleaseId,
+          quizAssetIds,
+          existingSurfaces,
+          citations,
+          lessonTaskStatementIds,
+          pool,
+        });
+        return {
+          ok: true as const,
+          progress: res.progress,
+          lessonView: res.lessonView,
+          quizQuestionIndex: res.quizQuestionIndex,
+          pinnedContentReleaseId: res.pinnedContentReleaseId,
+          quizQuestions,
+          nextStep: lesson.nextStep ?? null,
+          surfaces: redactSurfaces(openedQuiz.surfaces),
+          messages: undefined as SessionStateResponse['messages'] | undefined,
+          widgetErrors: openedQuiz.widgetErrors,
+        };
+      } catch (err) {
+        if (err instanceof ReleaseChangedError && attempt === 0) {
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    if (params.mutation.action === 'retake_quiz') {
+      const updatedSurfaces = await listProductionSurfaces(session.id);
+      return {
+        ok: true as const,
+        progress: res.progress,
+        lessonView: res.lessonView,
+        quizQuestionIndex: res.quizQuestionIndex,
+        pinnedContentReleaseId: res.pinnedContentReleaseId,
+        quizQuestions,
+        nextStep: lesson.nextStep ?? null,
+        surfaces: redactSurfaces(updatedSurfaces),
+        messages: undefined as SessionStateResponse['messages'] | undefined,
+        widgetErrors: compiledRetake?.widgetErrors ?? ([] as StepWidgetLoadErrorDTO[]),
+      };
+    }
+
+    if (
+      params.mutation.action === 'go_to_quiz_question' ||
+      params.mutation.action === 'complete_lesson'
+    ) {
+      return {
+        ok: true as const,
+        progress: res.progress,
+        lessonView: res.lessonView,
+        quizQuestionIndex: res.quizQuestionIndex,
+        pinnedContentReleaseId: res.pinnedContentReleaseId,
+        quizQuestions,
+        nextStep: lesson.nextStep ?? null,
+        surfaces: undefined as PersistedSurfaceDTO[] | undefined,
+        messages: undefined as SessionStateResponse['messages'] | undefined,
+        widgetErrors: [] as StepWidgetLoadErrorDTO[],
+      };
+    }
+
+    // `advance_beat` / `go_to_beat`: step opener was appended atomically inside
+    // `applyLessonProgressMutation`; load surfaces/messages and ensure step widgets are open.
+    const nextBeat = beats[res.progress.currentBeatIndex] ?? beats[0];
+    const [existingSurfaces, citations, updatedMessages] = await Promise.all([
       listProductionSurfaces(session.id),
       listTutorSessionCitations(session.id),
+      listTutorSessionMessages(session.id),
     ]);
-    const openedQuiz = await ensureQuizSurfacesOpened({
+
+    const opened = await ensureStepWidgetsOpened({
       sessionId: session.id,
       learnerId: params.learnerId,
       lessonId: lesson.lessonId,
-      pinnedContentReleaseId: session.pinnedContentReleaseId,
-      quizAssetIds,
+      pinnedContentReleaseId: res.pinnedContentReleaseId,
+      beat: nextBeat,
       existingSurfaces,
       citations,
       lessonTaskStatementIds,
       pool,
     });
+
     return {
       ok: true as const,
       progress: res.progress,
       lessonView: res.lessonView,
       quizQuestionIndex: res.quizQuestionIndex,
-      quizQuestions,
-      nextStep: lesson.nextStep ?? null,
-      surfaces: redactSurfaces(openedQuiz.surfaces),
-      messages: undefined as SessionStateResponse['messages'] | undefined,
-      widgetErrors: openedQuiz.widgetErrors,
-    };
-  }
-
-  if (params.mutation.action === 'retake_quiz') {
-    const citations = await listTutorSessionCitations(session.id);
-    const resetResult = await resetQuizSurfacesForRetake({
-      sessionId: session.id,
-      learnerId: params.learnerId,
-      lessonId: lesson.lessonId,
-      pinnedContentReleaseId: session.pinnedContentReleaseId,
-      quizAssetIds,
-      citations,
-      lessonTaskStatementIds,
-      pool,
-    });
-    return {
-      ok: true as const,
-      progress: res.progress,
-      lessonView: res.lessonView,
-      quizQuestionIndex: res.quizQuestionIndex,
-      quizQuestions,
-      nextStep: lesson.nextStep ?? null,
-      surfaces: redactSurfaces(resetResult.surfaces),
-      messages: undefined as SessionStateResponse['messages'] | undefined,
-      widgetErrors: resetResult.widgetErrors,
-    };
-  }
-
-  if (
-    params.mutation.action === 'go_to_quiz_question' ||
-    params.mutation.action === 'complete_lesson'
-  ) {
-    return {
-      ok: true as const,
-      progress: res.progress,
-      lessonView: res.lessonView,
-      quizQuestionIndex: res.quizQuestionIndex,
-      quizQuestions,
-      nextStep: lesson.nextStep ?? null,
-      surfaces: undefined as PersistedSurfaceDTO[] | undefined,
-      messages: undefined as SessionStateResponse['messages'] | undefined,
-      widgetErrors: [] as StepWidgetLoadErrorDTO[],
-    };
-  }
-
-  const shouldEnsureStepWidgets =
-    params.mutation.action === 'advance_beat' ||
-    params.mutation.action === 'go_to_beat';
-
-  if (!shouldEnsureStepWidgets) {
-    return {
-      ok: true as const,
-      progress: res.progress,
-      lessonView: res.lessonView,
-      quizQuestionIndex: res.quizQuestionIndex,
+      pinnedContentReleaseId: res.pinnedContentReleaseId,
       quizQuestions,
       nextStep: undefined as LessonNextStepDTO | undefined,
-      surfaces: undefined as PersistedSurfaceDTO[] | undefined,
-      messages: undefined as SessionStateResponse['messages'] | undefined,
-      widgetErrors: [] as StepWidgetLoadErrorDTO[],
+      surfaces: redactSurfaces(opened.surfaces),
+      messages: updatedMessages.map((m) =>
+        redactSecretsDeep(m.message, { scrubStrings: true })
+      ),
+      widgetErrors: opened.widgetErrors,
     };
   }
 
-  const nextBeat = beats[res.progress.currentBeatIndex] ?? beats[0];
-  const stepChanged = res.progress.currentBeatIndex !== session.currentBeatIndex;
-  const [existingSurfaces, citations, updatedMessages] = await Promise.all([
-    listProductionSurfaces(session.id),
-    listTutorSessionCitations(session.id),
-    stepChanged
-      ? appendStepOpenerMessage({ sessionId: session.id, beat: nextBeat })
-      : listTutorSessionMessages(session.id),
-  ]);
-
-  const opened = await ensureStepWidgetsOpened({
-    sessionId: session.id,
-    learnerId: params.learnerId,
-    lessonId: lesson.lessonId,
-    pinnedContentReleaseId: session.pinnedContentReleaseId,
-    beat: nextBeat,
-    existingSurfaces,
-    citations,
-    lessonTaskStatementIds,
-    pool,
-  });
-
   return {
-    ok: true as const,
-    progress: res.progress,
-    lessonView: res.lessonView,
-    quizQuestionIndex: res.quizQuestionIndex,
-    quizQuestions,
-    nextStep: undefined as LessonNextStepDTO | undefined,
-    surfaces: redactSurfaces(opened.surfaces),
-    messages: updatedMessages.map((m) =>
-      redactSecretsDeep(m.message, { scrubStrings: true })
-    ),
-    widgetErrors: opened.widgetErrors,
+    ok: false as const,
+    code: 'RELEASE_CHANGED' as const,
+    error: 'Lesson content release changed concurrently',
   };
 }

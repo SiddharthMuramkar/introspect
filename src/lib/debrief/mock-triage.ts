@@ -2,14 +2,14 @@ import type { AttemptResultsDTO, ResultsItemDTO } from '@/lib/assessments/types'
 import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
 import { formatAccuracyPct, roundAccuracyPct } from '@/lib/mastery/types';
 import type { MockDomainBreakdownRowDTO, MockResultMetadataDTO } from '@/lib/mocks/types';
-import { toDebriefPreloadedItem } from './preload';
-import type {
-  DebriefMockGapClusterDTO,
-  DebriefMockGapClusterTaskStatementDTO,
-  DebriefMockReviewSuggestionDTO,
-  DebriefMockScenarioOverviewDTO,
-  DebriefMockSummaryDTO,
-  DebriefPreloadedItemDTO,
+import {
+  toDebriefPreloadedItem,
+  type DebriefMockGapClusterDTO,
+  type DebriefMockGapClusterTaskStatementDTO,
+  type DebriefMockReviewSuggestionDTO,
+  type DebriefMockScenarioOverviewDTO,
+  type DebriefMockSummaryDTO,
+  type DebriefPreloadedItemDTO,
 } from './types';
 
 /**
