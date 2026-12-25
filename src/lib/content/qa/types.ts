@@ -95,6 +95,8 @@ export interface ReleaseGatesReport {
       blockerCount: number;
       checkedSourceRefs: number;
       unresolvedRefs: number;
+      checkedLessonsPreload?: number;
+      lessonPreloadGaps?: number;
       retrievalEval?: {
         gatePassed: boolean;
         recallAt5: number;

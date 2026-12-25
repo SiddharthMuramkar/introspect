@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import {
+  DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
   fetchCoreLessonSources,
   searchDocs,
+  selectPreloadChunks,
   type PineconeRuTrackingOptions,
   type RetrievedChunk,
   type SearchDocsDeps,
@@ -29,7 +31,11 @@ export interface LithosTestAdapter {
 export interface PineconeTestAdapter {
   fetchCoreLessonSources(
     refs: SourceRef[],
-    options?: { namespace?: string; maxChunks?: number }
+    options?: {
+      namespace?: string;
+      maxChunks?: number;
+      taskStatementIds?: ReadonlyArray<string>;
+    }
   ): Promise<{ chunks: RetrievedChunk[]; pineconeMs: number; resolvedNamespace: string }>;
   searchDocs(params: SearchDocsParams): Promise<SearchDocsResult>;
 }
@@ -168,27 +174,10 @@ export function createInMemoryPineconeAdapter(
 
   return {
     async fetchCoreLessonSources(refs, fetchOpts) {
-      const sectionSet = new Set(
-        refs
-          .filter((r): r is { type: 'section'; sectionKey: string } => r.type === 'section')
-          .map((r) => r.sectionKey)
-      );
-      const slugSet = new Set(
-        refs
-          .filter((r): r is { type: 'page'; docSlug: string } => r.type === 'page')
-          .map((r) => r.docSlug)
-      );
-      const matched = fixtures
-        .filter(
-          (chunk) =>
-            (sectionSet.size > 0 && sectionSet.has(chunk.sectionKey)) ||
-            (slugSet.size > 0 && slugSet.has(chunk.docSlug))
-        )
-        .sort((a, b) => {
-          const cmp = a.sectionKey.localeCompare(b.sectionKey);
-          return cmp !== 0 ? cmp : a.chunkIndex - b.chunkIndex;
-        })
-        .slice(0, fetchOpts?.maxChunks ?? 16);
+      const matched = selectPreloadChunks(fixtures, refs, {
+        maxChunks: fetchOpts?.maxChunks ?? DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
+        taskStatementIds: fetchOpts?.taskStatementIds,
+      });
 
       return {
         chunks: matched,
@@ -255,7 +244,12 @@ export function createInMemoryPineconeAdapter(
  */
 export async function fetchLessonSources(
   refs: SourceRef[],
-  options?: { namespace?: string; maxChunks?: number; ruTracking?: PineconeRuTrackingOptions }
+  options?: {
+    namespace?: string;
+    maxChunks?: number;
+    taskStatementIds?: ReadonlyArray<string>;
+    ruTracking?: PineconeRuTrackingOptions;
+  }
 ): Promise<{ chunks: RetrievedChunk[]; pineconeMs: number; resolvedNamespace: string; ruUnitsConsumed?: number }> {
   const adapter = getPineconeAdapter();
   if (adapter) {

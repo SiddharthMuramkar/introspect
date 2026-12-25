@@ -81,6 +81,7 @@ interface RawTutorSessionRow {
   compaction_summary_json: string | null;
   compaction_version: number;
   preloaded_at: Date | string | null;
+  preload_version?: number;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -112,6 +113,7 @@ function mapRawTutorSessionRow(row: RawTutorSessionRow): TutorSessionRow {
     compactionSummary: safeParseCompaction(row.compaction_summary_json),
     compactionVersion: Number(row.compaction_version),
     preloadedAt: toIso(row.preloaded_at),
+    preloadVersion: Number(row.preload_version ?? 1),
     createdAt: toIso(row.created_at) ?? new Date().toISOString(),
     updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
   };
@@ -140,7 +142,8 @@ export async function findDebriefSessionForLearnerAndAttempt(
   const res = await pool.query<RawTutorSessionRow>(
     `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
             pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
-            compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+            compaction_summary_json, compaction_version, preloaded_at, preload_version,
+            created_at, updated_at
        FROM tutor_sessions
       WHERE learner_id = $1
         AND session_kind = 'debrief'
@@ -176,7 +179,8 @@ async function createOrGetPinnedDebriefSession(params: {
        DO NOTHING
        RETURNING id, learner_id, session_kind, lesson_id, attempt_id,
                  pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
-                 compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at`,
+                 compaction_summary_json, compaction_version, preloaded_at, preload_version,
+                 created_at, updated_at`,
       [
         newId,
         params.learnerId,
@@ -197,7 +201,8 @@ async function createOrGetPinnedDebriefSession(params: {
     const existingRes = await client.query<RawTutorSessionRow>(
       `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
               pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
-              compaction_summary_json, compaction_version, preloaded_at, created_at, updated_at
+              compaction_summary_json, compaction_version, preloaded_at, preload_version,
+              created_at, updated_at
          FROM tutor_sessions
         WHERE learner_id = $1
           AND session_kind = 'debrief'
