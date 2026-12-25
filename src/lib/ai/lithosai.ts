@@ -74,6 +74,7 @@ export interface TutorTurnRuntimeContext {
   traceId: string;
   startedAtMs: number;
   deadlineMs: number;
+  effectiveTurnKind?: TutorTurnKind;
   hasPublicOutput: boolean;
   hasCommittedToolMutation: boolean;
   providerAttempted: boolean;
@@ -427,6 +428,8 @@ export function getLithosProviderOptions(turnKind: TutorTurnKind = 'lesson_chat'
  */
 export function createLithosChatModel(options?: {
   turnKind?: TutorTurnKind;
+  /** Optional dynamic turn-kind resolver (still strictly bounded by server policy table). */
+  getTurnKind?: () => TutorTurnKind;
   traceCapture?: LithosTraceCapture;
   /** Optional per-step completion token ceiling callback (never exceeds TUTOR_MAX_COMPLETION_TOKENS). */
   getStepMaxCompletionTokens?: () => number;
@@ -602,8 +605,11 @@ export function createLithosChatModel(options?: {
       delete next.modelVariant;
       delete next.variant;
       // Enforce Base 1214, turn-scoped reasoning_effort (never "max"), and auto tool choice (ADR-0007)
+      const activeReasoningEffort = options?.getTurnKind
+        ? resolveTutorReasoningEffort(options.getTurnKind())
+        : reasoningEffort;
       next.model = LITHOSAI_MODEL_ID;
-      next.reasoning_effort = reasoningEffort;
+      next.reasoning_effort = activeReasoningEffort;
       next.tool_choice = LITHOSAI_TOOL_CHOICE;
       if (options?.getStepMaxCompletionTokens) {
         const stepCap = Math.max(

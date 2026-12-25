@@ -9,7 +9,8 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Create account' };
 
 export default async function SignUpPage({ searchParams }: { searchParams: SearchParams }) {
-  const returnTo = authReturnTo(first((await searchParams).returnTo));
+  const params = await searchParams;
+  const returnTo = authReturnTo(first(params.returnTo) ?? first(params.next));
   const query = `?returnTo=${encodeURIComponent(returnTo)}`;
   await requireCanonicalHost(`/sign-up${query}`);
   await redirectIfSignedIn(returnTo);

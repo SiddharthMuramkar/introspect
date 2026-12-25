@@ -61,6 +61,16 @@ function getNoticeCopy(
         role: 'status',
         ariaLive: 'polite',
       };
+    case 'guest_limit_reached':
+      return {
+        title: 'Free Tutor message limit reached',
+        body:
+          customMessage ||
+          'Create a free account to keep asking the Tutor and save your progress. The lesson text, activities, and quiz keep working right here.',
+        borderClass: 'border-warn',
+        role: 'status',
+        ariaLive: 'polite',
+      };
     case 'spend_cap_reached':
       return {
         title: 'Live Tutor temporarily paused',

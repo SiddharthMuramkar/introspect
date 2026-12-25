@@ -10,18 +10,20 @@ import {
   isTestAdaptersEnabled,
   verifyTestSessionToken,
 } from '@/lib/testing/adapters';
-import { parseCookieHeader } from './security';
+import { hasBearerAuth, parseCookieHeader } from './security';
+import { resolveGuestLearner } from './guest';
 
 export interface AuthenticatedLearner {
   /** Internal immutable Postgres UUID (`learners.id`) used for all ownership checks. */
   learnerId: string;
-  /** Immutable WorkOS subject ID (`learners.workos_user_id`). */
+  /** Immutable WorkOS subject ID (`learners.workos_user_id`), or synthetic `guest:<uuid>` for guests. */
   workosUserId: string;
   /** Alias for `learnerId` kept for internal route compatibility. */
   userId: string;
   email: string | null;
-  authMethod: 'cookie' | 'bearer_jwt' | 'test_cookie' | 'test_bearer';
+  authMethod: 'cookie' | 'bearer_jwt' | 'test_cookie' | 'test_bearer' | 'guest_cookie';
   sessionId: string | null;
+  isGuest?: boolean;
 }
 
 interface JwkKey {
@@ -473,7 +475,23 @@ export const requireLearner = resolveAuthenticatedLearner;
 /**
  * Server Component helper to resolve the signed-in learner (supporting both
  * WorkOS AuthKit cookies and test adapter cookies in non-production test mode).
+ * Strictly returns `null` for guests so protected pages continue to require sign-in.
  */
 export async function getCurrentLearner(): Promise<AuthenticatedLearner | null> {
   return resolveAuthenticatedLearner(undefined);
+}
+
+/**
+ * Resolves a signed-in learner first, falling back to an existing verified guest cookie
+ * ONLY when no `Authorization: Bearer` header is present.
+ * Use ONLY on Lesson 1.1.1-scoped seams; every other route must use `resolveAuthenticatedLearner`.
+ */
+export async function resolveLearnerOrGuest(
+  request?: Request,
+  onVerifiedSubject?: (workosUserId: string) => void
+): Promise<AuthenticatedLearner | null> {
+  const authenticated = await resolveAuthenticatedLearner(request, onVerifiedSubject);
+  if (authenticated) return authenticated;
+  if (request && hasBearerAuth(request)) return null;
+  return resolveGuestLearner(request);
 }
