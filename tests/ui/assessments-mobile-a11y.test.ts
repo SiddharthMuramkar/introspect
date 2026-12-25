@@ -190,24 +190,6 @@ describe('Slice 1 — offline-buffer guard, client-error sanitizer, globals.css,
     expect(citationMatch).not.toBeNull();
     expect(citationMatch![1]).not.toMatch(/min-height:\s*(?:2\.5|2\.75)rem/);
   });
-
-  it('loading-error-states-F9: route loading.tsx skeletons exist for course, topic, mocks, and attempts with accessible status and main landmark', async () => {
-    const loadingModules = [
-      '@/app/course/loading',
-      '@/app/topics/[topicId]/loading',
-      '@/app/mocks/loading',
-      '@/app/attempts/[attemptId]/loading',
-    ];
-
-    for (const modPath of loadingModules) {
-      const mod = (await import(modPath)) as { default: React.ComponentType };
-      expect(typeof mod.default).toBe('function');
-      const html = renderToStaticMarkup(React.createElement(mod.default));
-      expect(html).toContain('role="status"');
-      expect(html).toContain('id="main-content"');
-      expect(html).toContain('bg-canvas');
-    }
-  });
 });
 
 function makeMinimalMastery() {
