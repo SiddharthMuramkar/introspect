@@ -470,7 +470,8 @@ export function runDraftPrQaOnLoadedRelease(
     refs: ReadonlyArray<SourceRefInput>
   ) => {
     for (const ref of refs) {
-      const subtree = detectOutOfScopeSubtree(ref.ref_value, ref.ref_value);
+      const docSlug = ref.ref_value.split('#')[0];
+      const subtree = detectOutOfScopeSubtree(ref.ref_value, docSlug);
       if (subtree.excluded) {
         blockers.push({
           code: 'SECTION_17_EXCLUSION_VIOLATION',

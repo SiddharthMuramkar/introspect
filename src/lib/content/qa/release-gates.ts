@@ -125,6 +125,14 @@ export interface EvaluateReleaseGatesOptions {
   missingItemKeys?: ReadonlyArray<string>;
   /** Detected mismatch between stored `content_releases.manifest_hash` and DB-recomputed manifest hash. */
   manifestHashMismatch?: { stored: string; recomputed: string } | null;
+  /**
+   * Narrow canonical hash candidates for legacy pre-0016 persisted items whose
+   * `items.hash_fidelity_json` is NULL. Post-0016 rows and YAML releases NEVER
+   * appear in this map and always use strict single-hash verification.
+   */
+  legacyPre0016ItemHashCandidates?: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Legacy pre-0016 superseded items with `supersedes_notes IS NULL` (diagnostic hint only). */
+  legacyPre0016SupersededWithoutNotesItemIds?: ReadonlySet<string>;
   pineconeAdapter?: PineconeTestAdapter;
   pineconeSearchTransport?: PineconeSearchTransport;
   goldenQueries?: ReadonlyArray<GoldenRetrievalQuery>;
@@ -565,6 +573,8 @@ function evaluateGate2ApprovalsAndAdjudications(
   gate2Opts?: {
     missingItemKeys?: ReadonlyArray<string>;
     manifestHashMismatch?: { stored: string; recomputed: string } | null;
+    legacyPre0016ItemHashCandidates?: ReadonlyMap<string, ReadonlySet<string>>;
+    legacyPre0016SupersededWithoutNotesItemIds?: ReadonlySet<string>;
   }
 ): QaFinding[] {
   const blockers: QaFinding[] = [];
@@ -675,18 +685,32 @@ function evaluateGate2ApprovalsAndAdjudications(
         targetId: itemId,
         message: `Missing exact-revision content_sha256 approval for ${key} (expected ${recomputedHash})`,
       });
-    } else if (
-      approval.content_sha256 !== recomputedHash ||
-      (storedHash !== undefined && storedHash !== recomputedHash)
-    ) {
-      blockers.push({
-        code: 'GATE2_APPROVAL_HASH_MISMATCH',
-        severity: 'blocker',
-        category: 'approvals',
-        targetType: 'item',
-        targetId: itemId,
-        message: `Stale or tampered Item approval for ${key}: approval=${approval.content_sha256}, stored=${storedHash ?? 'none'}, computed=${recomputedHash}`,
-      });
+    } else {
+      const legacyCandidates = gate2Opts?.legacyPre0016ItemHashCandidates?.get(itemId);
+      // Strict single-hash check for all YAML releases and post-0016 DB rows (`hash_fidelity_json !== null`).
+      // For legacy pre-0016 DB rows (`hash_fidelity_json === null`), accept ONLY the narrow pre-0016
+      // representation variants computed from live DB rows while requiring approval === stored hash.
+      const hashVerified = legacyCandidates
+        ? legacyCandidates.has(approval.content_sha256) &&
+          (storedHash === undefined || storedHash === approval.content_sha256)
+        : approval.content_sha256 === recomputedHash &&
+          (storedHash === undefined || storedHash === recomputedHash);
+
+      if (!hashVerified) {
+        const legacyNotesHint =
+          gate2Opts?.legacyPre0016SupersededWithoutNotesItemIds?.has(itemId) &&
+          storedHash === approval.content_sha256
+            ? ' (legacy pre-0016 superseded item has supersedes_notes=NULL; if original YAML included supersedes.notes, backfill items.supersedes_notes or re-publish under migration 0016)'
+            : '';
+        blockers.push({
+          code: 'GATE2_APPROVAL_HASH_MISMATCH',
+          severity: 'blocker',
+          category: 'approvals',
+          targetType: 'item',
+          targetId: itemId,
+          message: `Stale or tampered Item approval for ${key}: approval=${approval.content_sha256}, stored=${storedHash ?? 'none'}, computed=${recomputedHash}${legacyNotesHint}`,
+        });
+      }
     }
   }
 
@@ -809,8 +833,15 @@ function evaluateGate2ApprovalsAndAdjudications(
   for (const review of loaded.blindSolveReviews) {
     const expectedHash =
       recomputedItemHashes.get(review.item_id) ?? loaded.itemHashes.get(review.item_id);
+    const storedHash = loaded.itemHashes.get(review.item_id);
+    const legacyCandidates = gate2Opts?.legacyPre0016ItemHashCandidates?.get(review.item_id);
     const hasHash = review.content_sha256 !== undefined;
-    const hashMatches = Boolean(expectedHash) && hasHash && review.content_sha256 === expectedHash;
+    const hashMatches =
+      hasHash &&
+      (legacyCandidates
+        ? legacyCandidates.has(review.content_sha256!) &&
+          (storedHash === undefined || storedHash === review.content_sha256)
+        : Boolean(expectedHash) && review.content_sha256 === expectedHash);
 
     if (hasHash && !hashMatches) {
       blockers.push({
@@ -1097,7 +1128,8 @@ async function evaluateGate3PineconeAnchorsAndEval(
         ? chunksBySectionKey.get(ref.ref_value) ?? []
         : chunksByDocSlug.get(ref.ref_value) ?? [];
 
-    const subtreeCheck = detectOutOfScopeSubtree(ref.ref_value, ref.ref_value);
+    const docSlug = ref.ref_value.split('#')[0];
+    const subtreeCheck = detectOutOfScopeSubtree(ref.ref_value, docSlug);
     if (subtreeCheck.excluded) {
       const dedupKey = `oos_subtree:${ownerType}:${ownerId}:${ref.ref_value}`;
       if (!reportedScopeViolations.has(dedupKey)) {
@@ -1335,6 +1367,9 @@ export async function evaluateReleaseGates(
       {
         missingItemKeys: options.missingItemKeys,
         manifestHashMismatch: options.manifestHashMismatch,
+        legacyPre0016ItemHashCandidates: options.legacyPre0016ItemHashCandidates,
+        legacyPre0016SupersededWithoutNotesItemIds:
+          options.legacyPre0016SupersededWithoutNotesItemIds,
       }
     );
     const allBlockers = [...draftQa.blockers, ...gate2FixtureBlockers];
@@ -1380,6 +1415,9 @@ export async function evaluateReleaseGates(
     {
       missingItemKeys: options.missingItemKeys,
       manifestHashMismatch: options.manifestHashMismatch,
+      legacyPre0016ItemHashCandidates: options.legacyPre0016ItemHashCandidates,
+      legacyPre0016SupersededWithoutNotesItemIds:
+        options.legacyPre0016SupersededWithoutNotesItemIds,
     }
   );
   const gate3 = await evaluateGate3PineconeAnchorsAndEval(loaded, namespace, {
@@ -1473,6 +1511,8 @@ export async function loadPersistedReleaseForGates(
   missingItemKeys: string[];
   persistedSampleFingerprints: PersistedSampleFingerprintsBinding;
   manifestHashMismatch: { stored: string; recomputed: string } | null;
+  legacyPre0016ItemHashCandidates: Map<string, Set<string>>;
+  legacyPre0016SupersededWithoutNotesItemIds: Set<string>;
 }> {
   // Query 1: Release control + Course metadata
   const headerRes = await client.query<{
@@ -1814,7 +1854,10 @@ export async function loadPersistedReleaseForGates(
     assetsByLesson.set(row.lesson_id, list);
   }
 
-  const qaMeta = (headerRow.manifest_json?.qa_metadata ?? {}) as {
+  const rawQaMeta = headerRow.manifest_json?.qa_metadata;
+  const qaMeta = (
+    rawQaMeta && typeof rawQaMeta === 'object' && !Array.isArray(rawQaMeta) ? rawQaMeta : {}
+  ) as {
     canonical_manifest_check_v1?: boolean;
     blind_solve_reviews?: BlindSolveRecordDocument[];
     sample_fingerprints_checked?: number;
@@ -1879,80 +1922,163 @@ export async function loadPersistedReleaseForGates(
   const itemRowById = new Map(itemsRows.map((i) => [i.item_id, i]));
   const itemHashes = new Map(itemsRows.map((i) => [i.item_id, i.content_sha256]));
   const missingItemKeys: string[] = [];
+  const legacyPre0016ItemHashCandidates = new Map<string, Set<string>>();
+  const legacyPre0016SupersededWithoutNotesItemIds = new Set<string>();
 
   const buildItemDoc = (itemId: string): TopicTestItemDocument | MockExamItemDocument => {
     const row = itemRowById.get(itemId)!;
     const keyRow = keyByItem.get(itemId);
     const rawOpts = rawOptionsByItem.get(itemId) ?? [];
     const fidelity = row.hash_fidelity_json ?? null;
-    const omittedFlawSet = new Set(fidelity?.omitted_flaw_option_ids ?? []);
-
-    const opts = rawOpts.map((opt) => ({
-      option_id: opt.option_id,
-      text_markdown: opt.text_markdown,
-      ...(opt.distractor_flaw_type !== null && opt.distractor_flaw_type !== undefined
-        ? { distractor_flaw_type: opt.distractor_flaw_type }
-        : omittedFlawSet.has(opt.option_id)
-          ? {}
-          : { distractor_flaw_type: null }),
-    }));
 
     if (!keyRow) {
       missingItemKeys.push(itemId);
     }
 
     const boundaryNote = qaMeta.section_17_boundary_notes?.items?.[itemId];
-    const supersedesConfirmedAt =
-      row.supersedes_confirmed_at !== null && row.supersedes_confirmed_at !== undefined
-        ? resolveRawOrNormalizedIso(
-            row.supersedes_confirmed_at,
-            fidelity?.supersedes_confirmed_at_raw
-          )
-        : undefined;
+    const answerKey = keyRow
+      ? {
+          correct_option_id: keyRow.correct_option_id,
+          per_option_rationales: keyRow.per_option_rationales_json,
+          explanation_summary: keyRow.explanation_summary,
+          grading_source_refs: keyRow.grading_source_refs_json,
+        }
+      : {
+          correct_option_id: rawOpts[0]?.option_id ?? 'opt_missingkey',
+          per_option_rationales: {},
+          explanation_summary: 'Missing server-only item_keys record.',
+          grading_source_refs: [],
+        };
 
-    return {
-      item_id: row.item_id,
-      content_version: row.content_version,
-      ...(row.supersedes_item_id && row.supersedes_reason
-        ? {
-            supersedes: {
-              item_id: row.supersedes_item_id,
-              reason: row.supersedes_reason,
-              ...(row.supersedes_confirmed_by ? { confirmed_by: row.supersedes_confirmed_by } : {}),
-              ...(supersedesConfirmedAt ? { confirmed_at: supersedesConfirmedAt } : {}),
-              ...(row.supersedes_notes !== null && row.supersedes_notes !== undefined
-                ? { notes: row.supersedes_notes }
-                : {}),
-            },
-          }
-        : {}),
-      primary_task_statement_id: row.primary_task_statement_id,
-      secondary_task_statement_ids: row.secondary_task_statement_ids ?? [],
-      difficulty: row.difficulty,
-      stem_markdown: row.stem_markdown,
-      source_refs: row.source_refs_json ?? [],
-      status: row.status,
-      ...(boundaryNote ? { section_17_boundary_note: boundaryNote } : {}),
-      ...(row.slot_id !== null && row.slot_id !== undefined
-        ? { slot_id: row.slot_id }
-        : fidelity?.slot_id_explicit_null === true
-          ? { slot_id: null }
+    const assembleItemDoc = (opts: {
+      slotIdMode: 'value' | 'null' | 'omitted';
+      omitFlawOptionIds: ReadonlySet<string>;
+      supersedesConfirmedAt: string | undefined;
+    }): TopicTestItemDocument | MockExamItemDocument =>
+      ({
+        item_id: row.item_id,
+        content_version: row.content_version,
+        ...(row.supersedes_item_id && row.supersedes_reason
+          ? {
+              supersedes: {
+                item_id: row.supersedes_item_id,
+                reason: row.supersedes_reason,
+                ...(row.supersedes_confirmed_by
+                  ? { confirmed_by: row.supersedes_confirmed_by }
+                  : {}),
+                ...(opts.supersedesConfirmedAt
+                  ? { confirmed_at: opts.supersedesConfirmedAt }
+                  : {}),
+                ...(row.supersedes_notes !== null && row.supersedes_notes !== undefined
+                  ? { notes: row.supersedes_notes }
+                  : {}),
+              },
+            }
           : {}),
-      options: opts,
-      answer_key: keyRow
-        ? {
-            correct_option_id: keyRow.correct_option_id,
-            per_option_rationales: keyRow.per_option_rationales_json,
-            explanation_summary: keyRow.explanation_summary,
-            grading_source_refs: keyRow.grading_source_refs_json,
+        primary_task_statement_id: row.primary_task_statement_id,
+        secondary_task_statement_ids: row.secondary_task_statement_ids ?? [],
+        difficulty: row.difficulty,
+        stem_markdown: row.stem_markdown,
+        source_refs: row.source_refs_json ?? [],
+        status: row.status,
+        ...(boundaryNote ? { section_17_boundary_note: boundaryNote } : {}),
+        ...(opts.slotIdMode === 'value'
+          ? { slot_id: row.slot_id }
+          : opts.slotIdMode === 'null'
+            ? { slot_id: null }
+            : {}),
+        options: rawOpts.map((opt) => ({
+          option_id: opt.option_id,
+          text_markdown: opt.text_markdown,
+          ...(opt.distractor_flaw_type !== null && opt.distractor_flaw_type !== undefined
+            ? { distractor_flaw_type: opt.distractor_flaw_type }
+            : opts.omitFlawOptionIds.has(opt.option_id)
+              ? {}
+              : { distractor_flaw_type: null }),
+        })),
+        answer_key: answerKey,
+      }) as TopicTestItemDocument | MockExamItemDocument;
+
+    // Post-0016 rows (`hash_fidelity_json !== null`): exact single canonical reconstruction & strict single-hash verification
+    if (fidelity !== null) {
+      const omittedFlawSet = new Set(fidelity.omitted_flaw_option_ids ?? []);
+      const supersedesConfirmedAt =
+        row.supersedes_confirmed_at !== null && row.supersedes_confirmed_at !== undefined
+          ? resolveRawOrNormalizedIso(
+              row.supersedes_confirmed_at,
+              fidelity.supersedes_confirmed_at_raw
+            )
+          : undefined;
+      return assembleItemDoc({
+        slotIdMode:
+          row.slot_id !== null && row.slot_id !== undefined
+            ? 'value'
+            : fidelity.slot_id_explicit_null === true
+              ? 'null'
+              : 'omitted',
+        omitFlawOptionIds: omittedFlawSet,
+        supersedesConfirmedAt,
+      });
+    }
+
+    // Legacy pre-0016 rows (`hash_fidelity_json === null`): enumerate ONLY the narrow pre-0016
+    // lossless representation variants so existing Production releases pass Gate 2 without
+    // weakening live DB tamper detection on stem, options, distractor flaws, keys, or explanations.
+    const slotModes: Array<'value' | 'null' | 'omitted'> =
+      row.slot_id !== null && row.slot_id !== undefined ? ['value'] : ['omitted', 'null'];
+
+    const correctOptWithNullFlaw = keyRow
+      ? rawOpts.find(
+          (o) =>
+            o.option_id === keyRow.correct_option_id &&
+            (o.distractor_flaw_type === null || o.distractor_flaw_type === undefined)
+        )
+      : undefined;
+    const flawOptionSets: Array<ReadonlySet<string>> = correctOptWithNullFlaw
+      ? [new Set<string>(), new Set<string>([correctOptWithNullFlaw.option_id])]
+      : [new Set<string>()];
+
+    let confirmedAtVariants: Array<string | undefined> = [undefined];
+    if (
+      row.supersedes_item_id &&
+      row.supersedes_reason &&
+      row.supersedes_confirmed_at !== null &&
+      row.supersedes_confirmed_at !== undefined
+    ) {
+      const iso = normalizeTimestamptzDate(row.supersedes_confirmed_at).toISOString();
+      confirmedAtVariants = iso.endsWith('.000Z') ? [iso, `${iso.slice(0, -5)}Z`] : [iso];
+    }
+
+    if (row.supersedes_item_id && row.supersedes_reason && row.supersedes_notes === null) {
+      legacyPre0016SupersededWithoutNotesItemIds.add(itemId);
+    }
+
+    const candidateHashes = new Set<string>();
+    let matchedDoc: TopicTestItemDocument | MockExamItemDocument | null = null;
+    let defaultDoc: TopicTestItemDocument | MockExamItemDocument | null = null;
+
+    for (const slotIdMode of slotModes) {
+      for (const omitFlawOptionIds of flawOptionSets) {
+        for (const supersedesConfirmedAt of confirmedAtVariants) {
+          const candidateDoc = assembleItemDoc({
+            slotIdMode,
+            omitFlawOptionIds,
+            supersedesConfirmedAt,
+          });
+          const candidateHash = computeItemContentSha256(candidateDoc as Record<string, unknown>);
+          candidateHashes.add(candidateHash);
+          if (!defaultDoc) {
+            defaultDoc = candidateDoc;
           }
-        : {
-            correct_option_id: opts[0]?.option_id ?? 'opt_missingkey',
-            per_option_rationales: {},
-            explanation_summary: 'Missing server-only item_keys record.',
-            grading_source_refs: [],
-          },
-    } as TopicTestItemDocument | MockExamItemDocument;
+          if (!matchedDoc && candidateHash === row.content_sha256) {
+            matchedDoc = candidateDoc;
+          }
+        }
+      }
+    }
+
+    legacyPre0016ItemHashCandidates.set(itemId, candidateHashes);
+    return matchedDoc ?? defaultDoc!;
   };
 
   const scenarioRefsById = new Map<string, SourceRefInput[]>();
@@ -2140,5 +2266,7 @@ export async function loadPersistedReleaseForGates(
     missingItemKeys,
     persistedSampleFingerprints,
     manifestHashMismatch,
+    legacyPre0016ItemHashCandidates,
+    legacyPre0016SupersededWithoutNotesItemIds,
   };
 }

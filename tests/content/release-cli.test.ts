@@ -567,6 +567,31 @@ describe('Additive 0003_content_releases schema & idempotent Release CLI (real P
       await expect(rollbackRelease({ databaseUrl: rbDb.connectionString })).rejects.toThrow(
         /no prior non-rolled-back release pair/i
       );
+
+      // 4. Stack-based rollback history: activate(v1) -> activate(v2) -> activate(v3) -> rollback(--to v1) -> rollback()
+      //    MUST refuse rather than rolling forward onto skipped v2!
+      await activateRelease({
+        releaseId: 'rel-rb-v2',
+        namespace: 'ns-rb-v2',
+        databaseUrl: rbDb.connectionString,
+      });
+      await activateRelease({
+        releaseId: 'rel-rb-v3',
+        namespace: 'ns-rb-v3',
+        databaseUrl: rbDb.connectionString,
+      });
+      const skipToV1 = await rollbackRelease({
+        toReleaseId: 'rel-rb-v1',
+        namespace: 'ns-rb-v1',
+        databaseUrl: rbDb.connectionString,
+      });
+      expect(skipToV1.active).toEqual({
+        contentReleaseId: 'rel-rb-v1',
+        pineconeNamespace: 'ns-rb-v1',
+      });
+      await expect(rollbackRelease({ databaseUrl: rbDb.connectionString })).rejects.toThrow(
+        /no prior non-rolled-back release pair/i
+      );
     } finally {
       await v2.cleanup();
       await v3.cleanup();

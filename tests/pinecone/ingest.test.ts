@@ -333,4 +333,100 @@ describe('Pinecone Corpus Ingestion Pipeline & CLI (deterministic transport seam
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('validates and clamps programmatic upsertRetry options and reports actionable poppler-utils error when pdftotext is missing (ENOENT)', async () => {
+    // 1. Rejects non-finite maxAttempts / baseDelayMs
+    for (const badRetry of [
+      { maxAttempts: Number.NaN },
+      { maxAttempts: Number.POSITIVE_INFINITY },
+      { baseDelayMs: Number.NaN },
+      { baseDelayMs: Number.POSITIVE_INFINITY },
+    ]) {
+      await expect(
+        ingestCorpus({
+          namespace: 'cca-f-bad-retry',
+          manifest: createMockManifestSlice(),
+          batchSize: 50,
+          fetcher: createMockFetcher(),
+          upsertRetry: badRetry,
+          transport: {
+            async upsertDocuments(docs) {
+              return { upsertedCount: docs.length };
+            },
+          },
+        })
+      ).rejects.toThrow(/finite|maxAttempts|baseDelayMs/i);
+    }
+
+    // 2. Clamps maxAttempts to [1, 10] and baseDelayMs to [0, 30000]
+    const recordedDelays: number[] = [];
+    const origSetTimeout = globalThis.setTimeout;
+    const setTimeoutSpy = vi
+      .spyOn(globalThis, 'setTimeout')
+      .mockImplementation(((fn: (...args: unknown[]) => void, ms?: number) => {
+        recordedDelays.push(ms ?? 0);
+        fn();
+        return 0 as unknown as ReturnType<typeof origSetTimeout>;
+      }) as typeof globalThis.setTimeout);
+    try {
+      let attemptsHigh = 0;
+      await expect(
+        ingestCorpus({
+          namespace: 'cca-f-clamp-high',
+          manifest: createMockManifestSlice(),
+          batchSize: 50,
+          fetcher: createMockFetcher(),
+          logger: { log: vi.fn(), warn: vi.fn() },
+          upsertRetry: { maxAttempts: 50, baseDelayMs: 999_999 },
+          transport: {
+            async upsertDocuments() {
+              attemptsHigh += 1;
+              throw new Error('HTTP 503 Service Unavailable');
+            },
+          },
+        })
+      ).rejects.toThrow(/503/);
+      expect(attemptsHigh).toBe(10);
+      expect(recordedDelays[0]).toBe(30_000);
+
+      let attemptsLow = 0;
+      await expect(
+        ingestCorpus({
+          namespace: 'cca-f-clamp-low',
+          manifest: createMockManifestSlice(),
+          batchSize: 50,
+          fetcher: createMockFetcher(),
+          logger: { log: vi.fn(), warn: vi.fn() },
+          upsertRetry: { maxAttempts: 0, baseDelayMs: -50 },
+          transport: {
+            async upsertDocuments() {
+              attemptsLow += 1;
+              throw new Error('HTTP 503 Service Unavailable');
+            },
+          },
+        })
+      ).rejects.toThrow(/503/);
+      expect(attemptsLow).toBe(1);
+    } finally {
+      setTimeoutSpy.mockRestore();
+    }
+
+    // 3. dependencies-F5: Missing `pdftotext` binary (ENOENT) throws actionable error naming `poppler-utils` and `pdftotext`
+    const examGuideEntry = CURATED_CORPUS_MANIFEST.find(
+      (doc) => doc.docSlug === 'exam-guide/ccar-f-v1.2'
+    )!;
+    const prevPath = process.env.PATH;
+    try {
+      process.env.PATH = '';
+      const fetcher = createHttpCorpusFetcher(
+        async () => new Response(Buffer.from('%PDF-1.4\n%fake\n'), { status: 200 })
+      );
+      await expect(fetcher.fetchExamGuidePdfText(examGuideEntry)).rejects.toThrow(
+        /pdftotext[\s\S]*poppler-utils|poppler-utils[\s\S]*pdftotext/i
+      );
+    } finally {
+      if (prevPath !== undefined) process.env.PATH = prevPath;
+      else delete process.env.PATH;
+    }
+  });
 });

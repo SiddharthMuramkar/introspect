@@ -1739,7 +1739,13 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     const outMd = path.join(tmpDir, 'gate-fail.md');
     try {
       // 1. Subprocess with --safe-aggregate-only=true on failing publish -> prints safe-aggregate JSON (NOT raw stderr!)
-      const subEnv: NodeJS.ProcessEnv = { ...process.env };
+      const subEnv: NodeJS.ProcessEnv = {
+        ...process.env,
+        PINECONE_API_KEY: '',
+        PINECONE_INDEX_HOST: '',
+        DATABASE_URL: '',
+        DATABASE_URL_UNPOOLED: '',
+      };
       delete subEnv.VITEST;
       delete subEnv.VITEST_POOL_ID;
       delete subEnv.VITEST_WORKER_ID;
@@ -1784,20 +1790,23 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       expect(await fs.readFile(outMd, 'utf8')).toContain('Safe Aggregate');
 
       // 2. runContentCliDetailed on publish with --markdown & --private-dir catches ReleaseGateError and returns safe-aggregate Markdown
-      const resMd = await runContentCliDetailed([
-        'publish',
-        '--public-dir',
-        MILESTONE_1_DIR,
-        '--private-dir',
-        MILESTONE_1_DIR,
-        '--release-id',
-        'rel-f8-md',
-        '--namespace',
-        'ns-f8-md',
-        '--release-profile',
-        'full_course',
-        '--markdown',
-      ]);
+      const resMd = await runContentCliDetailed(
+        [
+          'publish',
+          '--public-dir',
+          MILESTONE_1_DIR,
+          '--private-dir',
+          MILESTONE_1_DIR,
+          '--release-id',
+          'rel-f8-md',
+          '--namespace',
+          'ns-f8-md',
+          '--release-profile',
+          'full_course',
+          '--markdown',
+        ],
+        { pineconeAdapter: full.pineconeAdapter }
+      );
       expect(resMd.exitCode).toBe(1);
       expect(resMd.format).toBe('markdown');
       expect(resMd.output).toContain('# ');
@@ -1925,6 +1934,196 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       else delete process.env.PINECONE_INDEX_HOST;
       await ruPool.end();
       await ruDb.drop();
+    }
+  });
+
+  it('pre-0016 release compatibility: activates legacy releases (hash_fidelity_json=NULL, slot_id: null, omitted distractor_flaw_type, Z confirmed_at) while catching real stem/option/key tampering and safely upgrading non-object qa_metadata', async () => {
+    const legacyDb = await createIsolatedTestDatabase('pre_0016_compat');
+    const legacyPool = new Pool({ connectionString: legacyDb.connectionString });
+    const legacyDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-pre0016-'));
+    try {
+      await runMigrations({ connectionString: legacyDb.connectionString });
+      await fs.cp(MILESTONE_1_DIR, legacyDir, { recursive: true });
+
+      // Customize fixture so it exercises ALL narrow pre-0016 representation cases:
+      // - Mock Exam items with explicit `slot_id: null` (already in s1.yaml!)
+      // - Correct option omitting `distractor_flaw_type` (instead of explicit `null`)
+      // - Superseded item with `confirmed_at` ending in `Z` (not `.000Z`)
+      const ttPath = path.join(legacyDir, 'topic-tests/tt-1-3-end.yaml');
+      const ttDoc = parseYaml(await fs.readFile(ttPath, 'utf8')) as {
+        items: Array<{
+          item_id: string;
+          supersedes?: Record<string, unknown>;
+          options: Array<{ option_id: string; distractor_flaw_type?: string | null }>;
+          answer_key: { correct_option_id: string };
+        }>;
+      };
+      const firstTtItem = ttDoc.items[0];
+      const correctOpt = firstTtItem.options.find(
+        (o) => o.option_id === firstTtItem.answer_key.correct_option_id
+      )!;
+      delete correctOpt.distractor_flaw_type;
+      firstTtItem.supersedes = {
+        item_id: 'item_tt_d1_t3_01_v0',
+        reason: 'equivalent_refresh',
+        confirmed_by: 'reviewer@introspect.test',
+        confirmed_at: '2026-12-23T12:00:00Z',
+      };
+      await fs.writeFile(ttPath, stringifyYaml(ttDoc), 'utf8');
+
+      // Recompute approval hash + add equivalent_refresh adjudication for the modified item
+      const loadedPre = await loadContentRelease({ dir: legacyDir, requireApprovals: false });
+      const appPath = path.join(legacyDir, 'approvals.yaml');
+      const ledger = parseYaml(await fs.readFile(appPath, 'utf8')) as {
+        schema_version: 1;
+        approvals: Array<Record<string, unknown>>;
+      };
+      const ttApp = ledger.approvals.find(
+        (a) => a.target_type === 'item' && a.target_id === firstTtItem.item_id
+      )!;
+      ttApp.content_sha256 = loadedPre.itemHashes.get(firstTtItem.item_id)!;
+      ttApp.adjudications = [
+        ...((ttApp.adjudications as Array<Record<string, unknown>>) ?? []),
+        {
+          category: 'equivalent_refresh',
+          reviewer: 'reviewer@introspect.test',
+          adjudicated_at: '2026-12-23T12:00:00Z',
+          resolution: 'confirmed',
+          rationale: 'Equivalent wording refresh preserving task statement psychometric target.',
+        },
+      ];
+      await fs.writeFile(appPath, stringifyYaml(ledger), 'utf8');
+
+      await publishRelease({
+        dir: legacyDir,
+        releaseId: 'rel-pre-0016',
+        namespace: 'ns-pre-0016',
+        databaseUrl: legacyDb.connectionString,
+        releaseProfile: 'fixture_slice',
+      });
+
+      // Simulate a pre-0016 persisted DB release after applying additive migration 0016:
+      // - hash_fidelity_json = NULL, supersedes_notes = NULL
+      // - legacy qa_metadata without canonical_manifest_check_v1 or approval_approved_at_raw
+      await legacyPool.query(
+        `UPDATE items
+            SET hash_fidelity_json = NULL,
+                supersedes_notes = NULL
+          WHERE content_release_id = 'rel-pre-0016'`
+      );
+      await legacyPool.query(
+        `UPDATE content_releases
+            SET manifest_json = jsonb_set(
+                  manifest_json,
+                  '{qa_metadata}',
+                  (manifest_json->'qa_metadata') - 'canonical_manifest_check_v1' - 'approval_approved_at_raw',
+                  true
+                )
+          WHERE id = 'rel-pre-0016'`
+      );
+
+      // 1. Clean pre-0016 persisted release MUST activate and pass Gate 2!
+      const actOk = await activateRelease({
+        releaseId: 'rel-pre-0016',
+        namespace: 'ns-pre-0016',
+        databaseUrl: legacyDb.connectionString,
+        releaseProfile: 'fixture_slice',
+      });
+      expect(actOk.ok).toBe(true);
+
+      // 2. Real stem tampering on a pre-0016 Mock Exam item (slot_id: null) MUST fail Gate 2!
+      const mockItemId = 'item_mk1_s1_01_v1';
+      const origStem = (
+        await legacyPool.query<{ stem_markdown: string }>(
+          `SELECT stem_markdown FROM items WHERE content_release_id = 'rel-pre-0016' AND item_id = $1`,
+          [mockItemId]
+        )
+      ).rows[0].stem_markdown;
+      await legacyPool.query(
+        `UPDATE items SET stem_markdown = $1 WHERE content_release_id = 'rel-pre-0016' AND item_id = $2`,
+        [`${origStem} (PRE-0016 TAMPERED STEM)`, mockItemId]
+      );
+      await expect(
+        activateRelease({
+          releaseId: 'rel-pre-0016',
+          namespace: 'ns-pre-0016',
+          databaseUrl: legacyDb.connectionString,
+          releaseProfile: 'fixture_slice',
+        })
+      ).rejects.toThrow(/GATE2_APPROVAL_HASH_MISMATCH/);
+      await legacyPool.query(
+        `UPDATE items SET stem_markdown = $1 WHERE content_release_id = 'rel-pre-0016' AND item_id = $2`,
+        [origStem, mockItemId]
+      );
+
+      // 3. Real option tampering on a pre-0016 item MUST fail Gate 2!
+      const origOpt = (
+        await legacyPool.query<{ option_id: string; text_markdown: string }>(
+          `SELECT option_id, text_markdown
+             FROM item_options
+            WHERE content_release_id = 'rel-pre-0016' AND item_id = $1
+            ORDER BY display_order ASC
+            LIMIT 1`,
+          [firstTtItem.item_id]
+        )
+      ).rows[0];
+      await legacyPool.query(
+        `UPDATE item_options
+            SET text_markdown = $1
+          WHERE content_release_id = 'rel-pre-0016' AND item_id = $2 AND option_id = $3`,
+        [`${origOpt.text_markdown} (TAMPERED OPTION)`, firstTtItem.item_id, origOpt.option_id]
+      );
+      await expect(
+        activateRelease({
+          releaseId: 'rel-pre-0016',
+          namespace: 'ns-pre-0016',
+          databaseUrl: legacyDb.connectionString,
+          releaseProfile: 'fixture_slice',
+        })
+      ).rejects.toThrow(/GATE2_APPROVAL_HASH_MISMATCH/);
+      await legacyPool.query(
+        `UPDATE item_options
+            SET text_markdown = $1
+          WHERE content_release_id = 'rel-pre-0016' AND item_id = $2 AND option_id = $3`,
+        [origOpt.text_markdown, firstTtItem.item_id, origOpt.option_id]
+      );
+
+      // 4. Guard against JSON null manifest_json->'qa_metadata' during idempotent full_course replay!
+      await publishRelease({
+        dir: full.dir,
+        releaseId: 'rel-null-qameta',
+        namespace: full.namespace,
+        databaseUrl: legacyDb.connectionString,
+        releaseProfile: 'fixture_slice',
+        sampleFingerprints: [],
+        pineconeAdapter: full.pineconeAdapter,
+      });
+      await legacyPool.query(
+        `UPDATE content_releases
+            SET manifest_json = jsonb_set(manifest_json, '{qa_metadata}', 'null'::jsonb, true)
+          WHERE id = 'rel-null-qameta'`
+      );
+      const replayRes = await publishRelease({
+        dir: full.dir,
+        releaseId: 'rel-null-qameta',
+        namespace: full.namespace,
+        databaseUrl: legacyDb.connectionString,
+        releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
+        pineconeAdapter: full.pineconeAdapter,
+      });
+      expect(replayRes.idempotentReplay).toBe(true);
+      const qaMetaTypeRes = await legacyPool.query<{ t: string; has_binding: boolean }>(
+        `SELECT jsonb_typeof(manifest_json->'qa_metadata') AS t,
+                (manifest_json->'qa_metadata'->>'sample_fingerprints_binding_sha256') IS NOT NULL AS has_binding
+           FROM content_releases
+          WHERE id = 'rel-null-qameta'`
+      );
+      expect(qaMetaTypeRes.rows[0]).toEqual({ t: 'object', has_binding: true });
+    } finally {
+      await fs.rm(legacyDir, { recursive: true, force: true });
+      await legacyPool.end();
+      await legacyDb.drop();
     }
   });
 });

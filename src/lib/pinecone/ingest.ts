@@ -107,14 +107,47 @@ function isTransientUpsertError(err: unknown): boolean {
   return TRANSIENT_UPSERT_ERROR_RE.test(msg);
 }
 
+const MIN_UPSERT_RETRY_ATTEMPTS = 1;
+const MAX_UPSERT_RETRY_ATTEMPTS = 10;
+const DEFAULT_UPSERT_RETRY_ATTEMPTS = 4;
+const MIN_UPSERT_RETRY_BASE_DELAY_MS = 0;
+const MAX_UPSERT_RETRY_BASE_DELAY_MS = 30_000;
+const DEFAULT_UPSERT_RETRY_BASE_DELAY_MS = 250;
+
+function normalizeUpsertRetryOptions(
+  retryOptions: { maxAttempts?: number; baseDelayMs?: number } | undefined
+): { maxAttempts: number; baseDelayMs: number } {
+  const rawMaxAttempts = retryOptions?.maxAttempts ?? DEFAULT_UPSERT_RETRY_ATTEMPTS;
+  if (typeof rawMaxAttempts !== 'number' || !Number.isFinite(rawMaxAttempts)) {
+    throw new Error(
+      `Invalid upsertRetry.maxAttempts (${String(rawMaxAttempts)}): expected a finite number`
+    );
+  }
+  const rawBaseDelayMs = retryOptions?.baseDelayMs ?? DEFAULT_UPSERT_RETRY_BASE_DELAY_MS;
+  if (typeof rawBaseDelayMs !== 'number' || !Number.isFinite(rawBaseDelayMs)) {
+    throw new Error(
+      `Invalid upsertRetry.baseDelayMs (${String(rawBaseDelayMs)}): expected a finite number`
+    );
+  }
+  return {
+    maxAttempts: Math.min(
+      MAX_UPSERT_RETRY_ATTEMPTS,
+      Math.max(MIN_UPSERT_RETRY_ATTEMPTS, Math.floor(rawMaxAttempts))
+    ),
+    baseDelayMs: Math.min(
+      MAX_UPSERT_RETRY_BASE_DELAY_MS,
+      Math.max(MIN_UPSERT_RETRY_BASE_DELAY_MS, rawBaseDelayMs)
+    ),
+  };
+}
+
 async function upsertBatchWithRetry(
   transport: PineconeIngestTransport,
   batch: ChunkDocument[],
   retryOptions: { maxAttempts?: number; baseDelayMs?: number } | undefined,
   logger: Pick<Console, 'log' | 'warn'>
 ): Promise<{ upsertedCount?: number; embedTotalTokens?: number }> {
-  const maxAttempts = Math.max(1, retryOptions?.maxAttempts ?? 4);
-  const baseDelayMs = Math.max(0, retryOptions?.baseDelayMs ?? 250);
+  const { maxAttempts, baseDelayMs } = normalizeUpsertRetryOptions(retryOptions);
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -165,6 +198,23 @@ function extractArticleMarkdown(html: string, sourceUrl: string): string {
   return markdown;
 }
 
+export function extractExamGuideTextFromPdf(pdfPath: string): string {
+  try {
+    return execFileSync('pdftotext', ['-layout', pdfPath, '-'], {
+      encoding: 'utf8',
+      maxBuffer: 25 * 1024 * 1024,
+    });
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | null)?.code;
+    if (code === 'ENOENT') {
+      throw new Error(
+        'Missing required external binary "pdftotext" (install `poppler-utils`, e.g. `apt-get install poppler-utils` or `brew install poppler`, to extract Exam Guide PDF text)'
+      );
+    }
+    throw err;
+  }
+}
+
 /**
  * Default HTTP corpus fetcher for live ingestion against official Anthropic/MCP portals.
  */
@@ -191,10 +241,7 @@ export function createHttpCorpusFetcher(fetchImpl: typeof fetch = fetch): Corpus
       const tmpPdf = path.join(os.tmpdir(), `ccar-f-exam-guide-${Date.now()}.pdf`);
       await fs.writeFile(tmpPdf, buf);
       try {
-        return execFileSync('pdftotext', ['-layout', tmpPdf, '-'], {
-          encoding: 'utf8',
-          maxBuffer: 25 * 1024 * 1024,
-        });
+        return extractExamGuideTextFromPdf(tmpPdf);
       } finally {
         await fs.rm(tmpPdf, { force: true });
       }
@@ -291,6 +338,7 @@ export async function ingestCorpus(options: IngestCorpusOptions): Promise<Corpus
       `Invalid batchSize ${batchSize}: Pinecone integrated-embedding upserts require 1..${PINECONE_MAX_UPSERT_BATCH_SIZE} documents per batch`
     );
   }
+  const normalizedRetry = normalizeUpsertRetryOptions(options.upsertRetry);
 
   const manifest = options.manifest ?? CURATED_CORPUS_MANIFEST;
   const manifestValidation = validateCorpusManifest(manifest);
@@ -364,7 +412,7 @@ export async function ingestCorpus(options: IngestCorpusOptions): Promise<Corpus
 
     for (let i = 0; i < allChunks.length; i += batchSize) {
       const batch = allChunks.slice(i, i + batchSize);
-      const res = await upsertBatchWithRetry(transport, batch, options.upsertRetry, logger);
+      const res = await upsertBatchWithRetry(transport, batch, normalizedRetry, logger);
       totalUpserted += res.upsertedCount ?? batch.length;
       totalEmbedTokens += res.embedTotalTokens ?? 0;
       batchCount += 1;

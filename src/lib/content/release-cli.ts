@@ -1129,10 +1129,14 @@ export async function publishRelease(
 
       // F10: Atomically upgrade missing sample-fingerprint binding on full_course replay,
       // and reject conflicting non-null bindings!
-      const existingQaMeta = (existingRes.rows[0].manifest_json?.qa_metadata ?? {}) as Record<
-        string,
-        unknown
-      >;
+      const rawExistingQaMeta = existingRes.rows[0].manifest_json?.qa_metadata;
+      const existingQaMeta = (
+        rawExistingQaMeta &&
+        typeof rawExistingQaMeta === 'object' &&
+        !Array.isArray(rawExistingQaMeta)
+          ? rawExistingQaMeta
+          : {}
+      ) as Record<string, unknown>;
       const existingBinding =
         typeof existingQaMeta.sample_fingerprints_binding_sha256 === 'string'
           ? existingQaMeta.sample_fingerprints_binding_sha256
@@ -1145,7 +1149,11 @@ export async function publishRelease(
               SET manifest_json = jsonb_set(
                     manifest_json,
                     '{qa_metadata}',
-                    COALESCE(manifest_json->'qa_metadata', '{}'::jsonb) || $2::jsonb,
+                    (CASE
+                       WHEN jsonb_typeof(manifest_json->'qa_metadata') = 'object'
+                       THEN manifest_json->'qa_metadata'
+                       ELSE '{}'::jsonb
+                     END) || $2::jsonb,
                     true
                   )
             WHERE id = $1`,
@@ -1470,6 +1478,8 @@ export async function activateRelease(
     let missingItemKeys: string[];
     let persistedSampleFingerprints: PersistedSampleFingerprintsBinding;
     let manifestHashMismatch: { stored: string; recomputed: string } | null;
+    let legacyPre0016ItemHashCandidates: Map<string, Set<string>>;
+    let legacyPre0016SupersededWithoutNotesItemIds: Set<string>;
 
     const readClient = await pool.connect();
     try {
@@ -1493,6 +1503,9 @@ export async function activateRelease(
       missingItemKeys = persisted.missingItemKeys;
       persistedSampleFingerprints = persisted.persistedSampleFingerprints;
       manifestHashMismatch = persisted.manifestHashMismatch;
+      legacyPre0016ItemHashCandidates = persisted.legacyPre0016ItemHashCandidates;
+      legacyPre0016SupersededWithoutNotesItemIds =
+        persisted.legacyPre0016SupersededWithoutNotesItemIds;
     } finally {
       readClient.release();
     }
@@ -1533,6 +1546,8 @@ export async function activateRelease(
       persistedSampleFingerprints,
       missingItemKeys,
       manifestHashMismatch,
+      legacyPre0016ItemHashCandidates,
+      legacyPre0016SupersededWithoutNotesItemIds,
       pineconeAdapter: options.pineconeAdapter,
       goldenQueries: options.goldenQueries,
       enforceLatencyGate: options.enforceLatencyGate,
@@ -1710,39 +1725,58 @@ export async function rollbackRelease(
           ORDER BY h.id ASC`
       );
 
-      // Walk chronologically to identify every pair that was rolled back FROM without a subsequent explicit 'activate'
-      // (prevents oscillation across multi-release rollbacks AND same-release namespace rollbacks).
-      const rolledBackPairs = new Set<string>();
-      let currentKey: string | null = null;
+      // Walk chronologically maintaining an active-history stack so rolling back to an earlier
+      // pair K already in the stack pops and excludes all intermediate pairs above K (e.g.
+      // activate(v1)->activate(v2)->activate(v3)->rollback(--to v1) excludes both v3 and v2 so
+      // a subsequent implicit rollback never rolls forward onto skipped v2 or oscillates).
+      const activeStack: Array<{
+        key: string;
+        contentReleaseId: string;
+        pineconeNamespace: string;
+        status: string;
+      }> = [];
       for (const row of histRes.rows) {
         const key = `${row.content_release_id}\0${row.pinecone_namespace}`;
         if (row.action === 'activate') {
-          rolledBackPairs.delete(key);
-          currentKey = key;
-        } else {
-          if (currentKey && currentKey !== key) {
-            rolledBackPairs.add(currentKey);
+          const existingIdx = activeStack.findIndex((entry) => entry.key === key);
+          if (existingIdx !== -1) {
+            activeStack.splice(existingIdx, 1);
           }
-          currentKey = key;
+          activeStack.push({
+            key,
+            contentReleaseId: row.content_release_id,
+            pineconeNamespace: row.pinecone_namespace,
+            status: row.status,
+          });
+        } else {
+          const existingIdx = activeStack.findIndex((entry) => entry.key === key);
+          if (existingIdx !== -1) {
+            activeStack.splice(existingIdx + 1);
+          } else {
+            activeStack.pop();
+            activeStack.push({
+              key,
+              contentReleaseId: row.content_release_id,
+              pineconeNamespace: row.pinecone_namespace,
+              status: row.status,
+            });
+          }
         }
       }
 
       let candidate: ReleasePairPointer | null = null;
-      for (let i = histRes.rows.length - 1; i >= 0; i--) {
-        const row = histRes.rows[i];
-        if (row.action !== 'activate') continue;
+      for (let i = activeStack.length - 1; i >= 0; i--) {
+        const entry = activeStack[i];
         if (
-          row.content_release_id === previous.contentReleaseId &&
-          row.pinecone_namespace === previous.pineconeNamespace
+          entry.contentReleaseId === previous.contentReleaseId &&
+          entry.pineconeNamespace === previous.pineconeNamespace
         ) {
           continue;
         }
-        if (row.status === 'rolled_back') continue;
-        const key = `${row.content_release_id}\0${row.pinecone_namespace}`;
-        if (rolledBackPairs.has(key)) continue;
+        if (entry.status === 'rolled_back') continue;
         candidate = {
-          contentReleaseId: row.content_release_id,
-          pineconeNamespace: row.pinecone_namespace,
+          contentReleaseId: entry.contentReleaseId,
+          pineconeNamespace: entry.pineconeNamespace,
         };
         break;
       }

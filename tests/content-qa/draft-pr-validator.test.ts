@@ -378,6 +378,53 @@ describe('Draft PR Deterministic QA Validator (validateContentRelease)', () => {
     } finally {
       await assetLeak.cleanup();
     }
+
+    // 3. Out-of-scope section_key WITH #anchor (e.g. platform/amazon-bedrock#overview, claude-code/sso#saml) must NOT bypass §17 subtree rules
+    const anchoredRefLeak = await copyDir(MILESTONE_1_DIR);
+    try {
+      const lessonPath = path.join(anchoredRefLeak.dir, 'lessons/topic-1-3-lesson-3.yaml');
+      const lesson = parseYaml(await fs.readFile(lessonPath, 'utf8')) as {
+        core_source_refs: Array<{ ref_type: string; ref_value: string; scope_constraint: string }>;
+      };
+      lesson.core_source_refs.push({
+        ref_type: 'section_key',
+        ref_value: 'platform/amazon-bedrock#overview',
+        scope_constraint: 'standard',
+      });
+      await fs.writeFile(lessonPath, stringifyYaml(lesson), 'utf8');
+
+      const ccPath = path.join(anchoredRefLeak.dir, 'assets/asset_ex1_hooks_concept_check.yaml');
+      const cc = parseYaml(await fs.readFile(ccPath, 'utf8')) as {
+        source_refs: Array<{ ref_type: string; ref_value: string; scope_constraint: string }>;
+      };
+      cc.source_refs.push({
+        ref_type: 'section_key',
+        ref_value: 'claude-code/sso#saml',
+        scope_constraint: 'standard',
+      });
+      await fs.writeFile(ccPath, stringifyYaml(cc), 'utf8');
+
+      const report = await validateContentRelease({ publicDir: anchoredRefLeak.dir });
+      expect(report.ok).toBe(false);
+      expect(
+        report.blockers.some(
+          (b) =>
+            b.code === 'SECTION_17_EXCLUSION_VIOLATION' &&
+            b.targetType === 'lesson' &&
+            b.message.includes('core_source_refs')
+        )
+      ).toBe(true);
+      expect(
+        report.blockers.some(
+          (b) =>
+            b.code === 'SECTION_17_EXCLUSION_VIOLATION' &&
+            b.targetType === 'lesson_asset' &&
+            b.message.includes('source_refs')
+        )
+      ).toBe(true);
+    } finally {
+      await anchoredRefLeak.cleanup();
+    }
   });
 
   it('content-cli-qa-gates-F13: scans retired graded items for §17 violations and Exam Guide v1.2 sample fingerprints', async () => {
