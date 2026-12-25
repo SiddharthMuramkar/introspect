@@ -30,20 +30,23 @@ export interface CourseOverviewTopic {
 export interface CourseOverviewPrimaryAction {
   href: string;
   ctaLabel: string;
+  headline?: string | null;
+}
+
+export interface CourseOverviewCounts {
+  lessons: number;
+  topicTests: number;
+  mockExams: number;
 }
 
 export interface CourseOverviewViewProps {
   learnerEmail?: string | null;
   isAuthenticated?: boolean;
   primaryAction?: CourseOverviewPrimaryAction | null;
-  starterLessonHref?: string;
-  starterLessonLabel?: string;
   domains?: readonly CanonicalExamDomainBlueprint[];
   domainObjectives?: Record<string, CourseOverviewObjective[]>;
   domainTopics?: Record<string, CourseOverviewTopic[]>;
-  releaseNumber?: string | null;
-  releasePublishedAt?: string | null;
-  activeAttempt?: unknown;
+  courseCounts?: CourseOverviewCounts;
 }
 
 const EXAM_QA = [
@@ -84,11 +87,30 @@ export function CourseOverviewView({
   domains = CANONICAL_EXAM_DOMAINS,
   domainObjectives,
   domainTopics,
+  courseCounts,
 }: CourseOverviewViewProps) {
   const isSignedIn = isAuthenticated ?? Boolean(learnerEmail);
   const cta: CourseOverviewPrimaryAction = isSignedIn
     ? primaryAction ?? { href: '/course', ctaLabel: 'Go to course' }
     : { href: `/lessons/${GUEST_LESSON_ID}`, ctaLabel: 'Try the first lesson' };
+  const nextStepHeadline = isSignedIn ? primaryAction?.headline?.trim() || null : null;
+
+  const lessonCount =
+    courseCounts && courseCounts.lessons > 0
+      ? courseCounts.lessons
+      : CCAR_F_EXAM_FORMAT.totalLessons;
+  const topicTestCount =
+    courseCounts && courseCounts.topicTests > 0
+      ? courseCounts.topicTests
+      : CCAR_F_EXAM_FORMAT.totalTopicTests;
+  const mockExamCount =
+    courseCounts && courseCounts.mockExams > 0
+      ? courseCounts.mockExams
+      : CCAR_F_EXAM_FORMAT.totalMockExams;
+  const lessonCountLabel = lessonCount === 1 ? '1 lesson' : `${lessonCount} lessons`;
+  const topicTestCountLabel =
+    topicTestCount === 1 ? '1 topic test' : `${topicTestCount} topic tests`;
+  const mockExamCountLabel = mockExamCount === 1 ? '1 mock exam' : `${mockExamCount} mock exams`;
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
@@ -127,10 +149,22 @@ export function CourseOverviewView({
             ))}
           </dl>
 
-          <div className="mt-6">
-            <Link href={cta.href} data-testid="overview-primary-cta" className="btn-primary btn-lg">
+          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Link
+              href={cta.href}
+              data-testid="overview-primary-cta"
+              className="btn-primary btn-lg shrink-0"
+            >
               {cta.ctaLabel}
             </Link>
+            {nextStepHeadline && (
+              <p
+                data-testid="overview-primary-headline"
+                className="min-w-0 text-ui text-ink-muted break-words"
+              >
+                Next: <span className="font-medium text-ink">{nextStepHeadline}</span>
+              </p>
+            )}
           </div>
         </section>
 
@@ -148,6 +182,12 @@ export function CourseOverviewView({
               />
             </summary>
             <div className="pt-1 pb-5" data-testid="overview-exam-format">
+              <p className="mb-3 text-note text-ink-muted">
+                Each exam draws {CCAR_F_EXAM_FORMAT.scenariosPerExam} of{' '}
+                {CCAR_F_EXAM_FORMAT.totalScenarioArchetypes} enterprise scenarios across these five
+                exam areas. This course includes {lessonCountLabel}, {topicTestCountLabel}, and{' '}
+                {mockExamCountLabel}.
+              </p>
               <ul className="divide-y divide-line border-t border-line">
                 {domains.map((domain) => {
                   const topics =

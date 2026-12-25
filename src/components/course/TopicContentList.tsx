@@ -106,9 +106,12 @@ export function TopicContentList({
                   >
                     {isNext && <span className="font-medium text-accent">Next</span>}
                     {isNext && isInProgress && (
-                      <span aria-hidden="true" className="text-ink-faint">
-                        ·
-                      </span>
+                      <>
+                        {' '}
+                        <span aria-hidden="true" className="text-ink-faint">
+                          ·
+                        </span>{' '}
+                      </>
                     )}
                     {isInProgress && <span className="font-medium text-warn">In progress</span>}
                     {isCompleted && (
@@ -169,7 +172,15 @@ export function TopicContentList({
                   >
                     {isActive && <span className="font-medium text-warn">In progress</span>}
                     {isNext && <span className="font-medium text-accent">Next</span>}
-                    {!isActive && !isNext && hasScore && (
+                    {isNext && hasScore && (
+                      <>
+                        {' '}
+                        <span aria-hidden="true" className="text-ink-faint">
+                          ·
+                        </span>{' '}
+                      </>
+                    )}
+                    {!isActive && hasScore && (
                       <span
                         className={`inline-flex items-center font-medium tabular-nums ${getTestScoreClass(
                           test.latestAccuracyPct!

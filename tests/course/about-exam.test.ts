@@ -241,7 +241,12 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
       'Booking, fees and retakes',
     ]);
 
-    // Section 1: 5 domains with plain lines, official names, weights, and all 19 topic titles
+    // Section 1: 4 of 6 enterprise scenarios, course structure counts, 5 domains with plain lines, official names, weights, and all 19 topic titles
+    expect(aboveDetailsText).not.toContain('4 of 6 enterprise scenarios');
+    expect(text).toContain('4 of 6 enterprise scenarios');
+    expect(text).toContain('38 lessons');
+    expect(text).toContain('22 topic tests');
+    expect(text).toContain('4 mock exams');
     for (const domain of CANONICAL_EXAM_DOMAINS) {
       expect(text).toContain(domain.plainLine);
       expect(text).toContain(domain.title);
@@ -330,7 +335,7 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
     expect(html).not.toMatch(/introspect/i);
   });
 
-  it('renders signed-in view with TopNav, learner email, single next-step primary CTA, and linked topics', () => {
+  it('renders signed-in view with TopNav, learner email, single next-step primary CTA with next-step headline beside it, dynamic course counts, and linked topics', () => {
     const html = renderToStaticMarkup(
       React.createElement(CourseOverviewView, {
         isAuthenticated: true,
@@ -338,9 +343,15 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
         primaryAction: {
           href: '/attempts/att_mock_1',
           ctaLabel: 'Resume mock exam',
+          headline: 'Mock exam 1',
         },
         domainObjectives,
         domainTopics,
+        courseCounts: {
+          lessons: 12,
+          topicTests: 5,
+          mockExams: 2,
+        },
       })
     );
     const text = stripHtml(html);
@@ -353,18 +364,28 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
     const primaryButtons = html.match(/class="[^"]*\bbtn-primary\b[^"]*"/g) ?? [];
     expect(primaryButtons).toHaveLength(1);
     expect(html).toContain('href="/attempts/att_mock_1"');
-    expect(text).toContain('Resume mock exam');
+    expect(html).toMatch(/data-testid="overview-primary-cta"[^>]*>Resume mock exam<\/a>/);
+    expect(html).toMatch(
+      /data-testid="overview-primary-headline"[^>]*>Next: <span[^>]*>Mock exam 1<\/span><\/p>/
+    );
+    expect(text).toContain('Next: Mock exam 1');
     expect(text).not.toContain('Try the first lesson');
+    expect(text).toContain('12 lessons, 5 topic tests, and 2 mock exams');
 
     // Signed-in learners get topic links inside Area 1
     expect(html).toContain('href="/topics/topic-1-1"');
   });
 
-  it('keeps signed-in chrome and fallback CTA when learner email is null or primaryAction is omitted', () => {
+  it('keeps signed-in chrome, canonical count fallbacks, and fallback CTA when learner email is null or primaryAction is omitted', () => {
     const html = renderToStaticMarkup(
       React.createElement(CourseOverviewView, {
         isAuthenticated: true,
         learnerEmail: null,
+        courseCounts: {
+          lessons: 0,
+          topicTests: 0,
+          mockExams: 0,
+        },
       })
     );
     const text = stripHtml(html);
@@ -373,6 +394,8 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
     expect(html).not.toContain('href="/sign-in"');
     expect(html).toContain('href="/course"');
     expect(text).toContain('Go to course');
+    expect(html).not.toContain('data-testid="overview-primary-headline"');
+    expect(text).toContain('38 lessons, 22 topic tests, and 4 mock exams');
   });
 });
 
@@ -409,8 +432,9 @@ describe('Issue #85 — CourseOverviewPage server loader, sitemap, and robots', 
     expect(text).toContain('How agents loop');
   });
 
-  it('fetches getCourseHomeForLearner for signed-in learners and renders their next step', async () => {
+  it('awaits getCourseOutline before getCourseHomeForLearner for signed-in learners and renders their next-step CTA + headline', async () => {
     const fakePool = { query: vi.fn() };
+    const callOrder: string[] = [];
     mockedAuth.getCurrentLearner.mockResolvedValue({
       learnerId: 'lrn_42',
       workosUserId: 'wos_42',
@@ -420,53 +444,62 @@ describe('Issue #85 — CourseOverviewPage server loader, sitemap, and robots', 
       sessionId: 'sess_42',
     });
     mockedDb.getDbPool.mockResolvedValue(fakePool);
-    mockedContent.getCourseOutline.mockResolvedValue({
-      contentReleaseId: 'rel_1',
-      course: {
-        courseId: 'ccar-f-v1.2',
-        title: 'Claude Certified Architect – Foundations',
-        examCode: 'CCA-F',
-        examGuideVersion: '1.2',
-        summary: 'Course',
-        outOfScopeRules: [],
-      },
-      examDomains: [
-        {
-          domainId: 'd1',
-          title: 'Agentic Architecture & Orchestration',
-          weightPercent: 27,
-          displayOrder: 1,
-          taskStatements: [
-            {
-              taskStatementId: '1.1',
-              title: 'Design and implement agentic loops for autonomous task execution',
-              description: '',
-              examGuideVersion: '1.2',
-              isV12Addition: false,
-              displayOrder: 1,
-            },
-          ],
-          topics: [
-            {
-              topicId: 'topic-1-1',
-              title: 'Topic 1.1: Agentic Loop Mechanics',
-              learnerTitle: 'How agents loop',
-              summary: '',
-              displayOrder: 1,
-              taskStatementIds: ['1.1'],
-              lessons: [],
-              topicTests: [],
-            },
-          ],
+    mockedContent.getCourseOutline.mockImplementation(async () => {
+      callOrder.push('outline:start');
+      await Promise.resolve();
+      callOrder.push('outline:done');
+      return {
+        contentReleaseId: 'rel_1',
+        course: {
+          courseId: 'ccar-f-v1.2',
+          title: 'Claude Certified Architect – Foundations',
+          examCode: 'CCA-F',
+          examGuideVersion: '1.2',
+          summary: 'Course',
+          outOfScopeRules: [],
         },
-      ],
-      mockExams: [],
+        examDomains: [
+          {
+            domainId: 'd1',
+            title: 'Agentic Architecture & Orchestration',
+            weightPercent: 27,
+            displayOrder: 1,
+            taskStatements: [
+              {
+                taskStatementId: '1.1',
+                title: 'Design and implement agentic loops for autonomous task execution',
+                description: '',
+                examGuideVersion: '1.2',
+                isV12Addition: false,
+                displayOrder: 1,
+              },
+            ],
+            topics: [
+              {
+                topicId: 'topic-1-1',
+                title: 'Topic 1.1: Agentic Loop Mechanics',
+                learnerTitle: 'How agents loop',
+                summary: '',
+                displayOrder: 1,
+                taskStatementIds: ['1.1'],
+                lessons: [],
+                topicTests: [],
+              },
+            ],
+          },
+        ],
+        mockExams: [],
+      };
     });
-    mockedCourseHome.getCourseHomeForLearner.mockResolvedValue({
-      primaryAction: {
-        ctaHref: '/lessons/topic-1-2-lesson-1',
-        ctaLabel: 'Continue lesson',
-      },
+    mockedCourseHome.getCourseHomeForLearner.mockImplementation(async () => {
+      callOrder.push('home:start');
+      return {
+        primaryAction: {
+          ctaHref: '/lessons/topic-1-2-lesson-1',
+          ctaLabel: 'Continue lesson',
+          headline: 'Splitting work across subagents',
+        },
+      };
     });
 
     const element = await CourseOverviewPage();
@@ -474,13 +507,17 @@ describe('Issue #85 — CourseOverviewPage server loader, sitemap, and robots', 
     const text = stripHtml(html);
 
     expect(mockedRedirect).not.toHaveBeenCalled();
+    expect(callOrder).toEqual(['outline:start', 'outline:done', 'home:start']);
     expect(mockedCourseHome.getCourseHomeForLearner).toHaveBeenCalledWith(fakePool, 'lrn_42');
     expect(html).toContain('id="account-menu"');
     expect(text).toContain('dev@partner.example');
     expect(html).toContain('href="/lessons/topic-1-2-lesson-1"');
-    expect(text).toContain('Continue lesson');
+    expect(html).toMatch(/data-testid="overview-primary-cta"[^>]*>Continue lesson<\/a>/);
+    expect(text).toContain('Next: Splitting work across subagents');
     expect(text).toContain('Exam objective 1.1');
     expect(html).toContain('href="/topics/topic-1-1"');
+    expect(text).toContain('4 of 6 enterprise scenarios');
+    expect(text).toContain('38 lessons, 22 topic tests, and 4 mock exams');
   });
 
   it('includes /course/overview in sitemap() and explicitly allows it in robots() while disallowing /course and /topics/', () => {

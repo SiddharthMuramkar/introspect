@@ -476,8 +476,6 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
         renderToStaticMarkup(
           React.createElement(CourseOverviewView, {
             learnerEmail: 'a@b.com',
-            starterLessonHref: '/lessons/topic-1-1-lesson-1',
-            starterLessonLabel: 'Start lesson 1',
           })
         ),
       ],

@@ -319,6 +319,7 @@ export function LessonQuizPanel({
           {renderConflictBanner(currentSurface.surfaceId)}
           <DynamicA2uiSurface
             surface={currentSurface}
+            hideHeader
             simulateRenderError={Boolean(faultedSurfaceIds[currentSurface.surfaceId])}
             onContinueInChat={onContinueInChat}
           />

@@ -53,6 +53,18 @@ import { TopNav } from '@/components/chrome/TopNav';
 import { CourseHomeView } from '@/components/course/CourseHomeView';
 import { CourseOverviewView } from '@/components/course/CourseOverviewView';
 import { LandingPage } from '@/components/landing/LandingPage';
+import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
+import { LessonEndScreen, LessonQuizPanel } from '@/components/lesson/LessonQuizPanel';
+import {
+  LessonPersistentBottomBar,
+  LessonStepContent,
+  LessonWorkspaceHeader,
+} from '@/components/lesson/ProductionLessonWorkspace';
+import type {
+  LessonQuizQuestionMetaDTO,
+  PersistedSurfaceDTO,
+  TeachingBeatDTO,
+} from '@/lib/contracts';
 import { CCAF_CATALOG_ID as SHARED_CATALOG_ID } from '@/lib/a2ui/ccaf-catalog-shared';
 import { ACTIVE_LEARNER_STORAGE_KEY, BROWSER_DRAFT_PREFIX } from '@/lib/a2ui/draft-sync';
 import { CCAF_CATALOG_ID as SURFACE_CATALOG_ID } from '@/lib/a2ui/surface-ids';
@@ -302,8 +314,6 @@ describe('Ticket #79 — Introclaude learner-facing brand name & preserved inter
         html: renderToStaticMarkup(
           React.createElement(CourseOverviewView, {
             learnerEmail: 'learner@example.com',
-            starterLessonHref: '/lessons/topic-1-1-lesson-1',
-            starterLessonLabel: 'Start lesson 1',
           })
         ),
         expectedSnippets: [
@@ -339,6 +349,282 @@ describe('Ticket #79 — Introclaude learner-facing brand name & preserved inter
       expect(stripHtml(surface.html), `${surface.name} text must not mention introspect`).not.toMatch(
         /introspect/i
       );
+    }
+  });
+
+  it('renders zero /introspect/i across Lesson workspace components (header, step content, persistent bottom bar, quiz panel, end screen, and assessment lock banner)', () => {
+    const sampleBeat: TeachingBeatDTO = {
+      beatIndex: 0,
+      beatId: 'beat_1_loop',
+      title: 'Loop Structure',
+      targetConcept: 'Model-driven loop.',
+      examTraps: [],
+      checkGoal: 'Trace the loop.',
+      assetIds: ['asset_step_1'],
+      learner: {
+        title: 'An agent is a loop',
+        explain: 'Inspect `stop_reason` on every reply before running tools.',
+        tryIt: 'Trace the loop from user request to final response.',
+        opener: 'Which box sends you back around the loop?',
+        starters: ['What runs the loop?'],
+      },
+    };
+
+    const stepSurface: PersistedSurfaceDTO = {
+      surfaceId: 'stage_step_1',
+      placement: 'stage',
+      widgetKind: 'architecture_diagram',
+      catalogId: 'https://introspect.app/catalogs/ccaf/v1/catalog.json',
+      title: 'Agent Loop Flow',
+      revision: 1,
+      state: {},
+      createSurfaceMessage: {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 'stage_step_1',
+          catalogId: 'https://introspect.app/catalogs/ccaf/v1/catalog.json',
+          components: [],
+          dataModel: {},
+        },
+      },
+    };
+
+    const quizQuestions: LessonQuizQuestionMetaDTO[] = [
+      {
+        questionIndex: 0,
+        assetId: 'q1',
+        surfaceId: 'inline_q1',
+        coversBeatId: 'beat_1_loop',
+        coversBeatIndex: 0,
+        coversStepTitle: 'An agent is a loop',
+      },
+    ];
+
+    const quizSurface: PersistedSurfaceDTO = {
+      surfaceId: 'inline_q1',
+      placement: 'inline',
+      widgetKind: 'concept_check',
+      catalogId: 'https://introspect.app/catalogs/ccaf/v1/catalog.json',
+      title: 'Quick check 1',
+      revision: 1,
+      state: {
+        grading: {
+          submissionId: 'sub_1',
+          isCorrect: true,
+          rationale: 'Inspect stop_reason before stopping the loop.',
+          selectedOptionId: 'a',
+          correctOptionId: 'a',
+        },
+      },
+      createSurfaceMessage: {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 'inline_q1',
+          catalogId: 'https://introspect.app/catalogs/ccaf/v1/catalog.json',
+          components: [{ id: 'root', type: 'ConceptCheck', prompt: 'What signals tool execution?' }],
+          dataModel: {},
+        },
+      },
+    };
+
+    const lessonSurfaces: Array<{ name: string; html: string }> = [
+      {
+        name: 'LessonWorkspaceHeader (signed-in)',
+        html: renderToStaticMarkup(
+          React.createElement(LessonWorkspaceHeader, {
+            topicId: 'topic-1-1',
+            topicTitle: 'How agents loop',
+            lessonPositionInTopic: 1,
+            topicLessonCount: 2,
+            displayLessonTitle: 'How an agent knows when to stop',
+            isGuest: false,
+            beats: [sampleBeat],
+            totalBeats: 2,
+            currentBeatIndex: 0,
+            completedBeats: [],
+            lessonView: 'step',
+            progressBusy: false,
+            onGoToStep: () => {},
+          })
+        ),
+      },
+      {
+        name: 'LessonWorkspaceHeader (guest)',
+        html: renderToStaticMarkup(
+          React.createElement(LessonWorkspaceHeader, {
+            topicId: 'topic-1-1',
+            topicTitle: 'How agents loop',
+            lessonPositionInTopic: 1,
+            topicLessonCount: 2,
+            displayLessonTitle: 'How an agent knows when to stop',
+            isGuest: true,
+            beats: [sampleBeat],
+            totalBeats: 2,
+            currentBeatIndex: 0,
+            completedBeats: [],
+            lessonView: 'step',
+            progressBusy: false,
+            onGoToStep: () => {},
+          })
+        ),
+      },
+      {
+        name: 'LessonStepContent',
+        html: renderToStaticMarkup(
+          React.createElement(LessonStepContent, {
+            currentBeat: sampleBeat,
+            citations: [],
+            stepSurfaces: [stepSurface],
+            extraSurfaces: [],
+            widgetErrors: [],
+            faultedSurfaceIds: {},
+            namedStepSources: [],
+            draftSyncNotice: null,
+            onOpenCitation: () => {},
+            onRetryLoad: () => {},
+            onContinueInChat: () => {},
+            renderConflictBanner: () => null,
+          })
+        ),
+      },
+      {
+        name: 'LessonPersistentBottomBar (step)',
+        html: renderToStaticMarkup(
+          React.createElement(LessonPersistentBottomBar, {
+            lessonView: 'step',
+            quizQuestions,
+            quizQuestionIndex: 0,
+            surfaces: [quizSurface],
+            currentBeatIndex: 0,
+            totalBeats: 2,
+            progressBusy: false,
+            progressError: null,
+            onOpenTutorSheet: () => {},
+            onGoToStep: () => {},
+            onAdvanceStep: () => {},
+            onStartQuiz: () => {},
+            onSelectQuizQuestion: () => {},
+            onCompleteLesson: () => {},
+          })
+        ),
+      },
+      {
+        name: 'LessonPersistentBottomBar (quiz)',
+        html: renderToStaticMarkup(
+          React.createElement(LessonPersistentBottomBar, {
+            lessonView: 'quiz',
+            quizQuestions,
+            quizQuestionIndex: 0,
+            surfaces: [quizSurface],
+            currentBeatIndex: 1,
+            totalBeats: 2,
+            progressBusy: false,
+            progressError: null,
+            onOpenTutorSheet: () => {},
+            onGoToStep: () => {},
+            onAdvanceStep: () => {},
+            onStartQuiz: () => {},
+            onSelectQuizQuestion: () => {},
+            onCompleteLesson: () => {},
+          })
+        ),
+      },
+      {
+        name: 'LessonQuizPanel',
+        html: renderToStaticMarkup(
+          React.createElement(LessonQuizPanel, {
+            quizQuestions,
+            questionIndex: 0,
+            surfaces: [quizSurface],
+            retakeEpoch: 0,
+            busy: false,
+            widgetErrors: [],
+            faultedSurfaceIds: {},
+            onSelectQuestion: () => {},
+            onGoToStep: () => {},
+            onRetryLoad: () => {},
+            onContinueInChat: () => {},
+            renderConflictBanner: () => null,
+          })
+        ),
+      },
+      {
+        name: 'LessonEndScreen (signed-in)',
+        html: renderToStaticMarkup(
+          React.createElement(LessonEndScreen, {
+            quizQuestions,
+            surfaces: [quizSurface],
+            nextStep: {
+              kind: 'next_lesson',
+              href: '/lessons/topic-1-1-lesson-2',
+              label: 'Next lesson',
+              title: 'Debugging a stuck agent loop',
+            },
+            busy: false,
+            isGuest: false,
+            onGoToStep: () => {},
+            onRetakeQuiz: () => {},
+          })
+        ),
+      },
+      {
+        name: 'LessonEndScreen (guest)',
+        html: renderToStaticMarkup(
+          React.createElement(LessonEndScreen, {
+            quizQuestions,
+            surfaces: [quizSurface],
+            nextStep: {
+              kind: 'next_lesson',
+              href: '/lessons/topic-1-1-lesson-2',
+              label: 'Next lesson',
+              title: 'Debugging a stuck agent loop',
+            },
+            busy: false,
+            isGuest: true,
+            onGoToStep: () => {},
+            onRetakeQuiz: () => {},
+          })
+        ),
+      },
+      {
+        name: 'AssessmentLockBanner',
+        html: renderToStaticMarkup(
+          React.createElement(AssessmentLockBanner, {
+            lock: {
+              attemptId: 'att_1',
+              formId: 'tt-1-1-end',
+              formKind: 'topic_test',
+              topicId: 'topic-1-1',
+              title: 'Topic test',
+              resumeUrl: '/attempts/att_1',
+              startedAt: '2026-12-25T14:00:00.000Z',
+              expiresAt: null,
+              remainingSeconds: null,
+            },
+            checking: false,
+            onCheckAgain: () => {},
+          })
+        ),
+      },
+    ];
+
+    for (const surface of lessonSurfaces) {
+      expect(surface.html.length, `${surface.name} should render non-empty HTML`).toBeGreaterThan(0);
+      expect(surface.html, `${surface.name} HTML must not mention introspect`).not.toMatch(
+        /introspect/i
+      );
+      expect(stripHtml(surface.html), `${surface.name} text must not mention introspect`).not.toMatch(
+        /introspect/i
+      );
+      const accessibleAttrs = Array.from(
+        surface.html.matchAll(/\b(?:aria-label|title)="([^"]*)"/gi),
+        (m) => m[1]
+      );
+      for (const attr of accessibleAttrs) {
+        expect(attr, `${surface.name} accessible name must not mention introspect`).not.toMatch(
+          /introspect/i
+        );
+      }
     }
   });
 

@@ -482,8 +482,6 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
     const html = renderToStaticMarkup(
       React.createElement(CourseOverviewView, {
         learnerEmail: 'learner@example.com',
-        starterLessonHref: '/lessons/topic-1-1-lesson-1',
-        starterLessonLabel: 'Start How an agent knows when to stop',
         primaryAction: {
           href: '/lessons/topic-1-1-lesson-1',
           ctaLabel: 'Continue lesson',
