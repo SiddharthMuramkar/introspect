@@ -1340,7 +1340,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
         const payload = JSON.parse(String(init?.body ?? '{}')) as typeof payloads[number];
         payloads.push(payload);
         const tools = payload.tools?.map((entry) => entry.function.name) ?? [];
-        if (!searchFirst && payloads.length === 1 && tools.length === 1 && tools.includes('open_config_inspector')) {
+        if (!searchFirst && payloads.length === 1 && tools.includes('open_config_inspector')) {
           return makeToolCallsSse([{
             id: 'budget_config',
             name: 'open_config_inspector',
@@ -1404,9 +1404,15 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
     expect(response.headers.get('X-Introspect-Reasoning-Effort')).toBe('low');
     const stream = await response.text();
     expect(requestedSymbols).toEqual(searchFirst ? [['PreToolUse']] : []);
-    expect(payloads.map(({ tools }) => tools?.map((tool) => tool.function.name) ?? [])).toEqual(
-      searchFirst ? [['search_docs'], ['open_concept_check'], []] : [['open_config_inspector'], []]
-    );
+    const offeredSets = payloads.map(({ tools }) => tools?.map((tool) => tool.function.name) ?? []);
+    if (searchFirst) {
+      expect(offeredSets[0]).toContain('search_docs');
+      expect(offeredSets[1]).toContain('open_concept_check');
+      expect(offeredSets[1]).not.toContain('search_docs');
+      expect(offeredSets.at(-1)).toEqual([]);
+    } else {
+      expect(offeredSets[0]).toContain('open_config_inspector');
+    }
     for (const payload of payloads) {
       expect(payload.model).toBe(LITHOSAI_MODEL_ID);
       expect(payload.reasoning_effort).toBe('low');

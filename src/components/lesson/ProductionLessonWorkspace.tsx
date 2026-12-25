@@ -13,7 +13,6 @@ import type {
   CitationRecord,
   DataA2uiPayload,
   DataTurnStatusPayload,
-  DataWidgetFallbackPayload,
   LessonNextStepDTO,
   LessonProgressDTO,
   LessonQuizQuestionMetaDTO,
@@ -120,18 +119,6 @@ function getMessagePlainText(msg: UIMessage): string {
     .filter((p): p is Extract<typeof p, { type: 'text' }> => p?.type === 'text')
     .map((p) => p.text)
     .join('\n');
-}
-
-function getMessageFallbacks(msg: UIMessage): DataWidgetFallbackPayload[] {
-  if (!Array.isArray(msg.parts)) return [];
-  const list: DataWidgetFallbackPayload[] = [];
-  for (const part of msg.parts) {
-    if (!isRecord(part)) continue;
-    if (part.type === 'data-widget-fallback' && isRecord(part.data)) {
-      list.push(part.data as unknown as DataWidgetFallbackPayload);
-    }
-  }
-  return list;
 }
 
 function mergeCitations(
@@ -277,6 +264,16 @@ function applyDataA2uiToSurfaces(
     isActiveStageTab: payload.placement === 'stage',
     displayOrder: existing?.displayOrder ?? prev.length,
     assetId: existing?.assetId ?? null,
+    ...(payload.beatIndex !== undefined
+      ? { beatIndex: payload.beatIndex }
+      : existing?.beatIndex !== undefined
+        ? { beatIndex: existing.beatIndex }
+        : {}),
+    ...(payload.beatId !== undefined
+      ? { beatId: payload.beatId }
+      : existing?.beatId !== undefined
+        ? { beatId: existing.beatId }
+        : {}),
     state,
     createSurfaceMessage: nextCreateSurfaceMessage,
   };
@@ -369,6 +366,7 @@ export function ProductionLessonWorkspace({
   const [incompleteTurn, setIncompleteTurn] = useState<{
     logicalTurnId: string;
     submissionId?: string;
+    showAnotherWay?: boolean;
     status: 'incomplete_length' | 'incomplete_empty';
   } | null>(null);
 
@@ -396,7 +394,6 @@ export function ProductionLessonWorkspace({
   const [isStreaming, setIsStreaming] = useState(false);
   const [stillWorking, setStillWorking] = useState(false);
   const [streamingAssistantText, setStreamingAssistantText] = useState('');
-  const [liveFallbacks, setLiveFallbacks] = useState<DataWidgetFallbackPayload[]>([]);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [turnError, setTurnError] = useState<string | null>(null);
 
@@ -1123,6 +1120,7 @@ export function ProductionLessonWorkspace({
       userText?: string;
       logicalTurnId: string;
       retry: boolean;
+      showAnotherWay?: boolean;
       submissionId?: string;
       widgetEvent?: WidgetActionEvent;
     }) => {
@@ -1130,7 +1128,6 @@ export function ProductionLessonWorkspace({
 
       setTurnError(null);
       setStatusNotice(null);
-      setLiveFallbacks([]);
       setStreamingAssistantText('');
       setIsStreaming(true);
 
@@ -1175,6 +1172,7 @@ export function ProductionLessonWorkspace({
             sessionId,
             logicalTurnId: params.logicalTurnId,
             retry: params.retry,
+            ...(params.showAnotherWay ? { showAnotherWay: true } : {}),
             ...(params.submissionId ? { submissionId: params.submissionId } : {}),
             ...(params.widgetEvent ? { widgetEvent: params.widgetEvent } : {}),
             ...(projections.length > 0 ? { surfaceProjections: projections } : {}),
@@ -1269,9 +1267,8 @@ export function ProductionLessonWorkspace({
                   } else if (parsed.type === 'data-a2ui' && parsed.data) {
                     const a2uiPayload = parsed.data as DataA2uiPayload;
                     setSurfaces((prev) => applyDataA2uiToSurfaces(prev, a2uiPayload));
-                  } else if (parsed.type === 'data-widget-fallback' && parsed.data) {
-                    const fb = parsed.data as DataWidgetFallbackPayload;
-                    setLiveFallbacks((prev) => [...prev, fb]);
+                  } else if (parsed.type === 'data-widget-fallback') {
+                    // Per #66: if a Tutor widget can't be built, show only the Tutor's plain explanation (never an error panel).
                   } else if (parsed.type === 'data-turn-status' && parsed.data) {
                     receivedTurnStatus = parsed.data as DataTurnStatusPayload;
                   } else if (parsed.type === 'error' && typeof parsed.errorText === 'string') {
@@ -1295,6 +1292,7 @@ export function ProductionLessonWorkspace({
           setIncompleteTurn({
             logicalTurnId: receivedTurnStatus.logicalTurnId,
             submissionId: params.submissionId,
+            showAnotherWay: params.showAnotherWay,
             status: receivedTurnStatus.status,
           });
         } else {
@@ -1315,7 +1313,6 @@ export function ProductionLessonWorkspace({
         activeAbortRef.current = null;
         activeTurnRef.current = null;
         setStreamingAssistantText('');
-        setLiveFallbacks([]);
         setIsStreaming(false);
       }
     },
@@ -1344,6 +1341,16 @@ export function ProductionLessonWorkspace({
     },
     [composerInput, isStreaming, sessionId, assessmentLock, executeTutorTurn]
   );
+
+  const handleShowAnotherWay = useCallback(() => {
+    if (isStreaming || !sessionId || assessmentLock) return;
+    void executeTutorTurn({
+      userText: 'Show me another way',
+      logicalTurnId: makeClientId('lt'),
+      retry: false,
+      showAnotherWay: true,
+    });
+  }, [isStreaming, sessionId, assessmentLock, executeTutorTurn]);
 
   const handleAskTutorAboutElement = useCallback(
     (prompt: string, context: Record<string, unknown>) => {
@@ -1414,6 +1421,7 @@ export function ProductionLessonWorkspace({
     void executeTutorTurn({
       logicalTurnId: incompleteTurn.logicalTurnId,
       submissionId: incompleteTurn.submissionId,
+      showAnotherWay: incompleteTurn.showAnotherWay,
       retry: true,
     });
   };
@@ -1689,12 +1697,20 @@ export function ProductionLessonWorkspace({
         }
       }
       if (!belongsToAnyAuthoredBeat) {
-        extra.push(s);
+        const belongsToCurrentStep =
+          s.beatId != null
+            ? s.beatId === currentBeat?.beatId
+            : s.beatIndex != null
+              ? s.beatIndex === currentBeatIndex
+              : true;
+        if (belongsToCurrentStep) {
+          extra.push(s);
+        }
       }
     }
 
     return { stepSurfaces: matchedStep, extraSurfaces: extra };
-  }, [beats, currentBeat, surfaces, quizQuestions]);
+  }, [beats, currentBeat, currentBeatIndex, surfaces, quizQuestions]);
 
   // Deduplicated named official documents shown under the step's widget
   const namedStepSources = useMemo(() => {
@@ -1781,38 +1797,6 @@ export function ProductionLessonWorkspace({
       </div>
     );
   };
-
-  const renderFallbackBanner = (fb: DataWidgetFallbackPayload, key: string) => (
-    <div
-      key={key}
-      role="status"
-      data-testid="widget-fallback-banner"
-      className="panel border-warn p-4 text-ui"
-    >
-      <p className="font-medium text-ink">
-        Exercise could not open ({fb.widgetKind.replace(/_/g, ' ')})
-      </p>
-      <p className="mt-1 text-ink-muted">
-        The exercise could not load after {fb.retriesAttempted} retry attempt. Your saved edits
-        were preserved.
-      </p>
-      {fb.canRetry && (
-        <button
-          type="button"
-          disabled={isStreaming}
-          onClick={() =>
-            handleSendMessage(
-              `Please retry opening the ${fb.widgetKind.replace(/_/g, ' ')} exercise.`
-            )
-          }
-          data-testid="widget-fallback-retry"
-          className="btn-secondary mt-3"
-        >
-          Try again
-        </button>
-      )}
-    </div>
-  );
 
   // LEFT COLUMN: Lesson title -> progress segments -> step explanation -> widget -> named sources -> Back / Next step
   const lessonColumn = (
@@ -1997,9 +1981,17 @@ export function ProductionLessonWorkspace({
 
           {extraSurfaces.length > 0 && (
             <div
+              aria-labelledby="another-way-heading"
               data-testid="extra-widgets-region"
-              className="flex flex-col gap-5"
+              className="flex flex-col gap-5 border-t border-line pt-5"
             >
+              <h3
+                id="another-way-heading"
+                data-testid="another-way-heading"
+                className="text-lead font-semibold text-ink"
+              >
+                Another way to see it
+              </h3>
               {extraSurfaces.map((surface) => (
                 <div
                   key={surface.surfaceId}
@@ -2163,8 +2155,7 @@ export function ProductionLessonWorkspace({
           {messages.map((msg) => {
             const isUser = msg.role === 'user';
             const text = getMessagePlainText(msg);
-            const fallbacks = getMessageFallbacks(msg);
-            if (!text && fallbacks.length === 0) return null;
+            if (!text) return null;
             const opener = !isUser && isOpenerMessage(msg);
 
             return (
@@ -2180,22 +2171,15 @@ export function ProductionLessonWorkspace({
                     {text}
                   </p>
                 ) : (
-                  <>
-                    {text && (
-                      <CitationText
-                        text={text}
-                        citations={citations}
-                        onOpenCitation={handleOpenCitation}
-                      />
-                    )}
-                    {fallbacks.map((fb, i) => renderFallbackBanner(fb, `${msg.id}-fb-${i}`))}
-                  </>
+                  <CitationText
+                    text={text}
+                    citations={citations}
+                    onOpenCitation={handleOpenCitation}
+                  />
                 )}
               </div>
             );
           })}
-
-          {isStreaming && liveFallbacks.map((fb, i) => renderFallbackBanner(fb, `live-fb-${i}`))}
 
           {isStreaming && streamingAssistantText && (
             <div data-testid="message-assistant-streaming" className="flex flex-col gap-2">
@@ -2271,28 +2255,40 @@ export function ProductionLessonWorkspace({
         </div>
       </div>
 
-      {/* Per-Step Suggested Questions + Composer */}
+      {/* Per-Step Suggested Questions + "Show me another way" + Composer */}
       <div className="shrink-0 border-t border-line bg-canvas px-4 py-3">
-        {stepStarters.length > 0 && (
-          <div
-            aria-label="Suggested questions"
-            data-testid="tutor-starters"
-            className="mb-3 flex flex-wrap gap-2"
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          {stepStarters.length > 0 && (
+            <div
+              aria-label="Suggested questions"
+              data-testid="tutor-starters"
+              className="inline-flex flex-wrap gap-2"
+            >
+              {stepStarters.map((prompt, idx) => (
+                <button
+                  key={`${currentBeat?.beatId ?? currentBeatIndex}-${idx}`}
+                  type="button"
+                  disabled={Boolean(assessmentLock) || isStreaming}
+                  onClick={() => handleSendMessage(prompt)}
+                  data-testid={`tutor-starter-${idx}`}
+                  className="rounded-2xl border border-line bg-surface px-3 py-1.5 text-left text-note text-ink-muted hover:border-ink-faint hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={Boolean(assessmentLock) || isStreaming || !sessionId}
+            onClick={handleShowAnotherWay}
+            data-testid="show-another-way-button"
+            className="rounded-2xl border border-line bg-surface px-3 py-1.5 text-left text-note text-ink-muted hover:border-ink-faint hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {stepStarters.map((prompt, idx) => (
-              <button
-                key={`${currentBeat?.beatId ?? currentBeatIndex}-${idx}`}
-                type="button"
-                disabled={Boolean(assessmentLock) || isStreaming}
-                onClick={() => handleSendMessage(prompt)}
-                data-testid={`tutor-starter-${idx}`}
-                className="rounded-2xl border border-line bg-surface px-3 py-1.5 text-left text-note text-ink-muted hover:border-ink-faint hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {prompt}
-              </button>
-            ))}
-          </div>
-        )}
+            Show me another way
+          </button>
+        </div>
 
         <form
           onSubmit={(e) => {

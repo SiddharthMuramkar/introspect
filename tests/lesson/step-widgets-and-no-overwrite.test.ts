@@ -22,6 +22,7 @@ import {
   setLithosAdapter,
   setPineconeAdapter,
 } from '@/lib/testing/adapters';
+import { setTutorQuotaConfigOverrideForTests } from '@/lib/limits/quotas';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
 const APP_ORIGIN = 'http://127.0.0.1:3199';
@@ -159,6 +160,7 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
   });
 
   afterEach(() => {
+    setTutorQuotaConfigOverrideForTests(null);
     resetAllTestAdapters();
   });
 
@@ -172,6 +174,7 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
   });
 
   it('regression: reopening already-open widgets via Tutor turns, reload, or second device preserves learner files, notes, selections & results unchanged', async () => {
+    setTutorQuotaConfigOverrideForTests({ maxStartsPerMinute: 20 });
     setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS, { namespace: 'ns-t60-v1' }));
 
     const tokenDevice1 = mintTestSessionToken({
@@ -281,43 +284,57 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
       },
     ];
 
-    setLithosAdapter({
-      apiKey: 'test-key',
-      baseUrl: 'https://lithosai.test/v1',
-      fetch: async () =>
-        openStep++ === 0
-          ? makeToolCallSse(openWidgetCalls)
-          : makeTextSse('Opened your widgets [1].'),
-    });
-
-    const firstTurn = await tutorPost(
-      new Request(`${APP_ORIGIN}/api/tutor`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: APP_ORIGIN,
-          Cookie: cookieHeader(tokenDevice1),
-        },
-        body: JSON.stringify({
-          sessionId,
-          logicalTurnId: 'lt_t60_open_initial',
-          messages: [
-            {
-              id: 'u_open_initial',
-              role: 'user',
-              parts: [
-                {
-                  type: 'text',
-                  text: 'Open the simulation lab, config inspector, walkthrough, and concept check widgets.',
-                },
-              ],
+    // 1. Open one bespoke widget on each of beats 0..3 (ConfigInspector, SimulationLab,
+    //    ScenarioWalkthrough, ConceptCheck) so each step stays under the #66 cap of 2 extra widgets
+    for (const [beatIdx, call] of openWidgetCalls.entries()) {
+      if (beatIdx > 0) {
+        const moveRes = await progressPost(
+          new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Origin: APP_ORIGIN,
+              Cookie: cookieHeader(tokenDevice1),
             },
-          ],
-        }),
-      })
-    );
-    expect(firstTurn.status).toBe(200);
-    await firstTurn.text();
+            body: JSON.stringify({ sessionId, action: 'go_to_beat', beatIndex: beatIdx }),
+          })
+        );
+        expect(moveRes.status).toBe(200);
+      }
+      let openStep = 0;
+      setLithosAdapter({
+        apiKey: 'test-key',
+        baseUrl: 'https://lithosai.test/v1',
+        fetch: async () =>
+          openStep++ === 0
+            ? makeToolCallSse([call])
+            : makeTextSse('Opened your widget [1].'),
+      });
+      const turnRes = await tutorPost(
+        new Request(`${APP_ORIGIN}/api/tutor`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(tokenDevice1),
+          },
+          body: JSON.stringify({
+            sessionId,
+            logicalTurnId: `lt_t60_open_initial_${beatIdx}`,
+            showAnotherWay: true,
+            messages: [
+              {
+                id: `u_open_initial_${beatIdx}`,
+                role: 'user',
+                parts: [{ type: 'text', text: 'Show me another way' }],
+              },
+            ],
+          }),
+        })
+      );
+      expect(turnRes.status).toBe(200);
+      await turnRes.text();
+    }
 
     // 2. Learner edits files & notes on ConfigInspector and runs validateConfig RPC
     const editedMcp = '{"mcpServers":{"billing":{"command":"npx","args":["-y","@acme/edited"]}}}';
@@ -462,92 +479,108 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
     expect(beforeRows.rows).toHaveLength(4);
     const revBeforeById = new Map(beforeRows.rows.map((r) => [r.surface_id, r.revision]));
 
-    // 3. REGRESSION PATH: Tutor turn tries to re-open ALL FOUR already-open widgets with fresh/blank data!
-    let reopenStep = 0;
-    setLithosAdapter({
-      apiKey: 'test-key',
-      baseUrl: 'https://lithosai.test/v1',
-      fetch: async () =>
-        reopenStep++ === 0
-          ? makeToolCallSse([
-              {
-                ...openWidgetCalls[0],
-                id: 'c_cfg_reopen',
-                args: {
-                  ...openWidgetCalls[0].args,
-                  title: 'OVERWRITTEN TITLE',
-                  tabs: [
-                    {
-                      id: 'mcp',
-                      label: '.mcp.json',
-                      fileKind: 'mcp_json',
-                      language: 'json',
-                      content: '{"mcpServers":{"wiped":true}}',
-                    },
-                  ],
-                },
-              },
-              {
-                ...openWidgetCalls[1],
-                id: 'c_sim_reopen',
-                args: {
-                  ...openWidgetCalls[1].args,
-                  title: 'OVERWRITTEN SIM',
-                },
-              },
-              {
-                ...openWidgetCalls[2],
-                id: 'c_scn_reopen',
-                args: {
-                  ...openWidgetCalls[2].args,
-                  title: 'OVERWRITTEN WALKTHROUGH',
-                },
-              },
-              {
-                ...openWidgetCalls[3],
-                id: 'c_cc_reopen',
-                args: {
-                  ...openWidgetCalls[3].args,
-                  prompt: 'OVERWRITTEN PROMPT?',
-                },
-              },
-            ])
-          : makeTextSse('Your existing widgets are ready to inspect [1].'),
-    });
-
-    const reopenTurn = await tutorPost(
-      new Request(`${APP_ORIGIN}/api/tutor`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: APP_ORIGIN,
-          Cookie: cookieHeader(tokenDevice1),
-        },
-        body: JSON.stringify({
-          sessionId,
-          logicalTurnId: 'lt_t60_reopen_same_widgets',
-          messages: [
+    // 3. REGRESSION PATH: Tutor turns try to re-open ALL FOUR already-open widgets on their owning steps with fresh/blank data!
+    const reopenCalls = [
+      {
+        ...openWidgetCalls[0],
+        id: 'c_cfg_reopen',
+        args: {
+          ...openWidgetCalls[0].args,
+          title: 'OVERWRITTEN TITLE',
+          tabs: [
             {
-              id: 'u_reopen_1',
-              role: 'user',
-              parts: [
-                {
-                  type: 'text',
-                  text: 'Open the simulation lab, config inspector, walkthrough, and concept check widgets again.',
-                },
-              ],
+              id: 'mcp',
+              label: '.mcp.json',
+              fileKind: 'mcp_json',
+              language: 'json',
+              content: '{"mcpServers":{"wiped":true}}',
             },
           ],
-        }),
-      })
-    );
-    expect(reopenTurn.status).toBe(200);
-    const reopenSse = await reopenTurn.text();
+        },
+      },
+      {
+        ...openWidgetCalls[1],
+        id: 'c_sim_reopen',
+        args: {
+          ...openWidgetCalls[1].args,
+          title: 'OVERWRITTEN SIM',
+        },
+      },
+      {
+        ...openWidgetCalls[2],
+        id: 'c_scn_reopen',
+        args: {
+          ...openWidgetCalls[2].args,
+          title: 'OVERWRITTEN WALKTHROUGH',
+        },
+      },
+      {
+        ...openWidgetCalls[3],
+        id: 'c_cc_reopen',
+        args: {
+          ...openWidgetCalls[3].args,
+          prompt: 'OVERWRITTEN PROMPT?',
+        },
+      },
+    ];
+
+    const a2uiLines: string[] = [];
+    for (const [beatIdx, call] of reopenCalls.entries()) {
+      const moveRes = await progressPost(
+        new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(tokenDevice1),
+          },
+          body: JSON.stringify({ sessionId, action: 'go_to_beat', beatIndex: beatIdx }),
+        })
+      );
+      expect(moveRes.status).toBe(200);
+
+      let reopenStep = 0;
+      setLithosAdapter({
+        apiKey: 'test-key',
+        baseUrl: 'https://lithosai.test/v1',
+        fetch: async () =>
+          reopenStep++ === 0
+            ? makeToolCallSse([call])
+            : makeTextSse('Your existing widget is ready to inspect [1].'),
+      });
+
+      const reopenTurn = await tutorPost(
+        new Request(`${APP_ORIGIN}/api/tutor`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(tokenDevice1),
+          },
+          body: JSON.stringify({
+            sessionId,
+            logicalTurnId: `lt_t60_reopen_same_widget_${beatIdx}`,
+            showAnotherWay: true,
+            messages: [
+              {
+                id: `u_reopen_${beatIdx}`,
+                role: 'user',
+                parts: [{ type: 'text', text: 'Show me another way' }],
+              },
+            ],
+          }),
+        })
+      );
+      expect(reopenTurn.status).toBe(200);
+      const reopenSse = await reopenTurn.text();
+      a2uiLines.push(
+        ...reopenSse
+          .split('\n')
+          .filter((line) => line.startsWith('data:') && line.includes('"type":"data-a2ui"'))
+      );
+    }
 
     // Live SSE data-a2ui events MUST preserve existing titles & learner state (zero overwrites)!
-    const a2uiLines = reopenSse
-      .split('\n')
-      .filter((line) => line.startsWith('data:') && line.includes('"type":"data-a2ui"'));
     expect(a2uiLines).toHaveLength(4);
     const a2uiPayloadText = a2uiLines.join('\n');
     expect(a2uiPayloadText).not.toContain('OVERWRITTEN TITLE');
@@ -1102,11 +1135,12 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
     expect(normalRes.status).toBe(200);
     await normalRes.text();
     expect(normalTurnTools).toHaveLength(1);
-    expect([...normalTurnTools[0]].sort()).toEqual(['patch_widget', 'search_docs']);
+    expect([...normalTurnTools[0]].sort()).toEqual(['patch_widget', 'search_docs', 'show_another_way']);
     expect(normalTurnTools[0]).not.toContain('open_lesson_widget');
     expect(normalTurnTools[0]).not.toContain('advance_beat');
+    expect(normalTurnTools[0]).not.toContain('open_simulation_lab');
 
-    // 2. Explicit widget request turn -> typed widget-building tools enabled, still NEVER open_lesson_widget or advance_beat!
+    // 2. Explicit Show me another way turn -> typed widget-building tools enabled, still NEVER open_lesson_widget or advance_beat!
     const widgetTurnTools: string[][] = [];
     setLithosAdapter({
       apiKey: 'test-key',
@@ -1131,11 +1165,12 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_t60_widget_scope',
+          showAnotherWay: true,
           messages: [
             {
               id: 'u_widget_1',
               role: 'user',
-              parts: [{ type: 'text', text: 'Open my interactive lab widgets' }],
+              parts: [{ type: 'text', text: 'Show me another way' }],
             },
           ],
         }),
@@ -1146,17 +1181,13 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
     expect(widgetTurnTools).toHaveLength(1);
     expect(widgetTurnTools[0]).not.toContain('open_lesson_widget');
     expect(widgetTurnTools[0]).not.toContain('advance_beat');
-    expect(widgetTurnTools[0]).toEqual(
-      expect.arrayContaining([
-        'search_docs',
-        'patch_widget',
-        'open_config_inspector',
-        'open_architecture_diagram',
-        'open_simulation_lab',
-        'open_scenario_walkthrough',
-        'open_concept_check',
-      ])
-    );
+    expect([...widgetTurnTools[0]].sort()).toEqual([
+      'open_architecture_diagram',
+      'open_concept_check',
+      'open_config_inspector',
+      'open_scenario_walkthrough',
+      'open_simulation_lab',
+    ]);
   });
 
   it('compiles all 78 published authored widget assets across all 38 Lessons deterministically with zero Concept Check secret leakage', async () => {

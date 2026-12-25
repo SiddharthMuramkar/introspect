@@ -292,6 +292,8 @@ export interface PersistedSurfaceDTO {
   isActiveStageTab?: boolean;
   displayOrder?: number;
   assetId?: string | null;
+  beatIndex?: number | null;
+  beatId?: string | null;
   state?: Record<string, unknown>;
   /** Compact canonical A2UI v1.0 createSurface message (never contains server_secrets) */
   createSurfaceMessage: Record<string, unknown>;
@@ -535,6 +537,7 @@ export interface TutorRequestBody {
   messages: UIMessage[];
   logicalTurnId?: string;
   retry?: boolean;
+  showAnotherWay?: boolean;
   submissionId?: string;
   widgetEvent?: WidgetActionEvent;
   surfaceProjections?: SurfaceProjection[];
@@ -548,6 +551,8 @@ export interface DataA2uiPayload {
   widgetKind: WidgetKind;
   title: string;
   revision: number;
+  beatIndex?: number | null;
+  beatId?: string | null;
   messages: Array<Record<string, unknown>>;
 }
 
