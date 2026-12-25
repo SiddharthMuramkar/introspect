@@ -46,7 +46,7 @@ function getNoticeCopy(
         title: 'Live Tutor temporarily unavailable',
         body:
           customMessage ||
-          `The Tutor inference service is temporarily unreachable.${retrySuffix} Deterministic widget checks, Topic Tests, Mock Exams, saved work, and $0 Results remain fully available.`,
+          `The Tutor service is temporarily unreachable.${retrySuffix} Interactive exercises, Topic Tests, Mock Exams, saved work, and Results remain fully available.`,
         borderClass: 'border-warn',
         role: 'status',
         ariaLive: 'polite',
@@ -56,7 +56,7 @@ function getNoticeCopy(
         title: 'Tutor usage limit reached',
         body:
           customMessage ||
-          `You have reached your current Tutor quota.${retrySuffix} Deterministic widget checks, Topic Tests, Mock Exams, saved work, and $0 Results remain fully available.`,
+          `You have reached your current Tutor quota.${retrySuffix} Interactive exercises, Topic Tests, Mock Exams, saved work, and Results remain fully available.`,
         borderClass: 'border-warn',
         role: 'status',
         ariaLive: 'polite',
@@ -66,7 +66,7 @@ function getNoticeCopy(
         title: 'Live Tutor paused for daily or monthly budget cap',
         body:
           customMessage ||
-          `Platform Tutor capacity is temporarily paused.${retrySuffix} Deterministic widget checks, Topic Tests, Mock Exams, saved work, and $0 Results remain fully available.`,
+          `Platform Tutor capacity is temporarily paused.${retrySuffix} Interactive exercises, Topic Tests, Mock Exams, saved work, and Results remain fully available.`,
         borderClass: 'border-warn',
         role: 'status',
         ariaLive: 'polite',
@@ -76,7 +76,7 @@ function getNoticeCopy(
         title: 'Live Tutor temporarily paused for integrity verification',
         body:
           customMessage ||
-          'Tutor replies are paused pending verification and will resume once recovery is confirmed. Deterministic widget checks, Topic Tests, Mock Exams, and saved work remain available.',
+          'Tutor replies are paused pending verification and will resume once recovery is confirmed. Interactive exercises, Topic Tests, Mock Exams, and saved work remain available.',
         borderClass: 'border-bad',
         role: 'alert',
         ariaLive: 'assertive',

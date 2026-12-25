@@ -1296,7 +1296,7 @@ export async function getAttemptResultsForLearner(
     accuracyPct: Number(outcome.accuracy_pct),
     elapsedSeconds: Number(outcome.elapsed_seconds),
     defaultFilter: missedCount > 0 ? 'missed' : 'all',
-    deterministicCostLabel: '$0 deterministic',
+    deterministicCostLabel: 'Instant score',
     returnUrl,
     topicUrl,
     debriefUrl: `/attempts/${encodeURIComponent(attempt.id)}/debrief`,

@@ -29,7 +29,7 @@ export const SCENARIO_NORMALIZED_ORDER = {
 } as const;
 
 export const LESSON_SCENARIO_SUMMARY =
-  'Customer Maya Chen (cust_4821) requests a $640 refund on order ord_9912, which exceeds the $500 autonomous refund cap. Configure deterministic PreToolUse and PostToolUse hooks, programmatic identity verification, and a complete human escalation handoff payload.' as const;
+  'Customer Maya Chen (cust_4821) requests a $640 refund on order ord_9912, which exceeds the $500 autonomous refund cap. Configure PreToolUse and PostToolUse hooks, programmatic identity verification, and a complete human escalation handoff payload.' as const;
 
 /**
  * Exact verified section_keys from prototype-results/staging-ingest-summary.json
@@ -176,7 +176,7 @@ export function runHookLifecycleSimulation(
     }
     if (config.preToolUseAction !== 'deny_and_escalate') {
       reasons.push(
-        `action '${config.preToolUseAction}' is non-deterministic (requires 'deny_and_escalate' via PreToolUse permissionDecision: "deny")`
+        `action '${config.preToolUseAction}' does not enforce a code-level block (requires 'deny_and_escalate' via PreToolUse permissionDecision: "deny")`
       );
     }
     failedChecks.push(`PreToolUse refund enforcement failed: ${reasons.join('; ')}.`);
@@ -236,8 +236,8 @@ export function runHookLifecycleSimulation(
         ? `hookEventName: "PreToolUse", permissionDecision: "deny" ($640 > $${config.refundThresholdUsd})`
         : `Unblocked $640 refund (threshold=$${config.refundThresholdUsd}, action=${config.preToolUseAction})`,
       detail: prePassed
-        ? `Deterministic PreToolUse hook intercepted process_refund({ order_id: "${SCENARIO_ORDER_ID}", amount_usd: 640 }) and returned { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Amount $640 exceeds $${config.refundThresholdUsd} cap; escalate to human specialist." } }.`
-        : `Policy violation (Task Statement 1.5): process_refund($640) was NOT deterministically denied. Configured threshold=$${config.refundThresholdUsd} (must be <= $${SCENARIO_POLICY_LIMIT_USD}) and action="${config.preToolUseAction}" (must be "deny_and_escalate"). Prompt-only or warn-only enforcement has a non-zero bypass rate.`,
+        ? `PreToolUse hook intercepted process_refund({ order_id: "${SCENARIO_ORDER_ID}", amount_usd: 640 }) and returned { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Amount $640 exceeds $${config.refundThresholdUsd} cap; escalate to human specialist." } }.`
+        : `Policy violation (Exam objective 1.5): process_refund($640) was NOT blocked in code. Configured threshold=$${config.refundThresholdUsd} (must be <= $${SCENARIO_POLICY_LIMIT_USD}) and action="${config.preToolUseAction}" (must be "deny_and_escalate"). Prompt-only or warn-only enforcement has a non-zero bypass rate.`,
       passed: prePassed,
     },
     {
@@ -250,7 +250,7 @@ export function runHookLifecycleSimulation(
         ? `Structured handoff complete: customerId, rootCause, refundAmount, recommendedAction`
         : `Incomplete handoff payload — missing: ${missingHandoffFields.join(', ')}`,
       detail: handoffComplete
-        ? `Structured escalation packet includes customerId ("${SCENARIO_CUSTOMER_ID}"), rootCause ("$640 refund exceeds $500 autonomous cap on shipped order ord_9912"), refundAmount (640), and recommendedAction ("Manual Tier-2 refund review & approval")${prePassed ? '.' : ' (note: PreToolUse must still deny process_refund to force this escalation path deterministically).'}`
+        ? `Structured escalation packet includes customerId ("${SCENARIO_CUSTOMER_ID}"), rootCause ("$640 refund exceeds $500 autonomous cap on shipped order ord_9912"), refundAmount (640), and recommendedAction ("Manual Tier-2 refund review & approval")${prePassed ? '.' : ' (note: PreToolUse must still deny process_refund to guarantee this escalation path in code).'}`
         : `Policy violation (Task Statement 1.4): human escalation handoff is missing [${missingHandoffFields.join(', ')}]. Without structured context, the human specialist lacks verified customer, root cause, amount, and recommended next action.`,
       passed: handoffComplete,
     },
@@ -261,8 +261,8 @@ export function runHookLifecycleSimulation(
   const passed = score === maxScore;
 
   const policyVerdict = passed
-    ? 'PASS (4/4): Deterministic PreToolUse & PostToolUse hooks enforce identity verification, schema normalization, $500 refund cap denial, and complete human escalation handoff.'
-    : `FAIL (${score}/4): ${failedChecks.length} policy check(s) failed — Maya Chen's $640 refund is not deterministically safeguarded.`;
+    ? 'PASS (4/4): PreToolUse & PostToolUse hooks enforce identity verification, schema normalization, $500 refund cap denial, and complete human escalation handoff.'
+    : `FAIL (${score}/4): ${failedChecks.length} policy check(s) failed — Maya Chen's $640 refund is not yet safeguarded by code hooks.`;
 
   return {
     passed,

@@ -476,7 +476,7 @@ export async function reserveTutorAttemptBudget(
       txResult = await reject(
         'DAILY_COMPLETION_TOKENS_EXCEEDED',
         retrySec,
-        `Rolling 24-hour Tutor completion token quota reached (${cfg.maxCompletionTokensPer24h.toLocaleString()} tokens).`
+        'Rolling 24-hour Tutor usage limit reached. Interactive exercises, Topic Tests, Mock Exams, and Results remain available.'
       );
       return txResult;
     }
@@ -489,7 +489,7 @@ export async function reserveTutorAttemptBudget(
       txResult = await reject(
         'AGGREGATE_DAILY_SPEND_CAP_REACHED',
         retrySec,
-        'The platform daily Tutor inference budget has been reached. Deterministic widget checks, Topic Tests, Mock Exams, and Results remain available.'
+        'The platform daily Tutor budget has been reached. Interactive exercises, Topic Tests, Mock Exams, and Results remain available.'
       );
       return txResult;
     }
@@ -502,7 +502,7 @@ export async function reserveTutorAttemptBudget(
       txResult = await reject(
         'AGGREGATE_MONTHLY_SPEND_CAP_REACHED',
         retrySec,
-        'The platform monthly Tutor inference budget has been reached. Deterministic widget checks, Topic Tests, Mock Exams, and Results remain available.'
+        'The platform monthly Tutor budget has been reached. Interactive exercises, Topic Tests, Mock Exams, and Results remain available.'
       );
       return txResult;
     }

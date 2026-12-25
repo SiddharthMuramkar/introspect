@@ -226,7 +226,7 @@ export interface AttemptResultsDTO {
   accuracyPct: number;
   elapsedSeconds: number;
   defaultFilter: 'missed' | 'all';
-  deterministicCostLabel: '$0 deterministic';
+  deterministicCostLabel: 'Instant score';
   returnUrl: string;
   topicUrl: string | null;
   debriefUrl: string;

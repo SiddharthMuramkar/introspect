@@ -948,7 +948,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         >
           {expirySyncing
             ? 'Time expired (0:00:00). Locking inputs and finalizing your server-confirmed answers…'
-            : 'Time expired (0:00:00). Redirecting to deterministic $0 Results…'}
+            : 'Time expired (0:00:00). Redirecting to your results…'}
         </div>
       )}
 
@@ -1005,11 +1005,6 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               <span className="text-note font-semibold text-accent">
                 Scenario {currentScenarioGroup?.scenarioNumber ?? 1} of {scenarioGroups.length}
               </span>
-              {currentScenarioGroup?.archetype && (
-                <span className="tag">
-                  Archetype {currentScenarioGroup.archetype}
-                </span>
-              )}
             </div>
 
             <h2
