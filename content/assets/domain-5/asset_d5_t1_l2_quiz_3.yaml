@@ -1,49 +1,53 @@
 asset_id: asset_d5_t1_l2_quiz_3
 lesson_id: topic-5-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Using a Scratchpad After Long Exploration"
+title: "Quiz 3: Prompt-Only Compaction and Prefix Stability"
 check_id: chk_d5_t1_l2_quiz_3
 check_kind: single_choice
-covers_beat_id: beat_4_exploration_scratchpads
+covers_beat_id: beat_3_prompt_only_and_prefix_safety
 task_statement_ids:
+  - "5.1"
   - "5.4"
 source_refs:
   - ref_type: doc_slug
-    ref_value: "claude-code/best-practices"
+    ref_value: "platform/compaction"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "anthropic-articles/effective-context-engineering"
-    scope_constraint: standard
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: conceptual_only
 tutor_notes: >
-  Reinforce saving verified file paths, confirmed findings, and next steps to an outside scratchpad
-  file before clearing or compacting a cluttered exploration session.
+  Verify prompt-only compaction: shorten only the active prompt sent to Claude, leave the
+  durable database audit transcript untouched, and keep the unchanging opening system rules
+  and tools intact so conceptual prompt caching continues to reuse them.
 prompt_markdown: >-
-  After an hour of tracing a payment bug across thirty files, your session is cluttered with old
-  search output and you are ready to write the fix. What is the cleanest way to continue?
+  An insurance claims assistant reaches forty turns and needs to compact its active prompt
+  to stay focused while meeting compliance audit rules. How should your application perform
+  compaction?
 options:
-  - option_id: opt_e5tf5pwd
-    label: "Save the verified root cause, exact file paths, and fix plan to an outside scratchpad file, then reset the chat and build from it"
   - option_id: opt_4p65ehe7
-    label: "Clear the chat right away without writing anything down so Claude can search from scratch"
+    label: "Overwrite the saved database transcript with the shortened summary so storage and the active prompt stay identical"
+  - option_id: opt_e5tf5pwd
+    label: "Compact only the active prompt while keeping the full saved database log and opening system rules untouched"
   - option_id: opt_qk8df43s
-    label: "Keep writing code inside the same crowded session until the window runs completely out of room"
+    label: "Add a live compaction timestamp on line 1 of the system prompt so every turn tracks when compaction ran"
   - option_id: opt_6w54w9ar
-    label: "Overwrite your permanent database audit log with a short recap so saved history stays brief"
+    label: "Delete the opening system rules and tool list during compaction to free extra room for the conversation summary"
 server_only:
   correct_option_ids:
     - opt_e5tf5pwd
   per_option_rationales:
-    opt_e5tf5pwd: "Writing verified paths, confirmed rules, and next steps to an outside scratchpad lets you start a clean window without losing your investigation."
-    opt_4p65ehe7: "Clearing the session before saving notes throws away an hour of verified file paths and root-cause findings."
-    opt_qk8df43s: "Continuing in a cluttered session increases confusion as dead-end search output crowds out the actual fix."
-    opt_6w54w9ar: "Compaction should never overwrite permanent saved logs, and altering audit storage does not clean up the working prompt."
+    opt_4p65ehe7: "Overwriting persisted conversation records destroys the verbatim audit trail required for compliance, disputes, and replay."
+    opt_e5tf5pwd: "Prompt-only compaction shrinks only the active prompt sent to Claude while preserving durable database history verbatim and leaving the unchanging opening prefix intact for prompt caching."
+    opt_qk8df43s: "Writing a changing timestamp on line 1 alters the leading prefix and keeps prompt caching from reusing the static opening on subsequent turns."
+    opt_6w54w9ar: "Removing opening rules and tool definitions drops required policy instructions and breaks tool usage on later turns."
   explanation_summary: >
-    Write verified file paths, confirmed findings, and next steps into an outside scratchpad file
-    like NOTES.md before clearing or compacting noisy search history, then resume cleanly from it.
+    Apply prompt-only compaction by reshaping only the active prompt sent to Claude. Keep the
+    full verbatim conversation stored in your database for audits and leave the unchanging
+    opening system rules and tool definitions untouched so prompt caching can continue reusing them.
   grading_source_refs:
     - ref_type: doc_slug
-      ref_value: "claude-code/best-practices"
+      ref_value: "platform/compaction"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "anthropic-articles/effective-context-engineering"
-      scope_constraint: standard
+      ref_value: "platform/prompt-caching-overview"
+      scope_constraint: conceptual_only

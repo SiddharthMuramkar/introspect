@@ -6,8 +6,20 @@ subtitle: "Decide when to clarify directly, pause via canUseTool, or escalate wi
 task_statement_ids:
   - "5.2"
 source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "platform/reduce-hallucinations"
@@ -18,7 +30,7 @@ tutor_notes: >
   escalation packet when a customer demands a policy exception beyond delegated authority.
 stages:
   - stage_id: stage_ambiguous_target
-    title: "Stage 1: Ambiguous Cancellation Request"
+    title: "Decision 1: Ambiguous Cancellation Request"
     prompt_markdown: >
       An enterprise buyer messages: "Please cancel our plan right away." Tool lookup shows
       three active subscriptions under their organization: `sub_prod_core` ($4,200/mo),
@@ -57,7 +69,7 @@ stages:
         next_stage_id: stage_can_use_tool_gate
 
   - stage_id: stage_can_use_tool_gate
-    title: "Stage 2: High-Impact Tool Approval Gate"
+    title: "Decision 2: High-Impact Tool Approval Gate"
     prompt_markdown: >
       The buyer confirmed `sub_staging_addon` cancellation and requested a $1,050 retroactive
       credit covering 90 days (policy allows autonomous credits up to 30 days / $350). The
@@ -69,10 +81,12 @@ stages:
         label: "Intercept via `canUseTool`, block autonomous credit above 30 days, and return a structured denial reason"
         summary: "Enforce code-level approval gating at the SDK tool boundary."
         consequence_markdown: >
-          `canUseTool` halts the over-policy credit before execution and feeds back the exact
-          30-day authority ceiling, prompting the agent to separate the allowed cancellation from
-          the policy-exception credit escalation.
-        tradeoff_note: "Code-enforced gates stop unapproved policy exceptions before the tool ever runs."
+          `canUseTool` halts the unapproved over-policy credit before execution and feeds back
+          the exact 30-day authority ceiling, prompting the agent to separate the allowed
+          cancellation from the policy-exception credit escalation. When a tool may be
+          auto-approved via `allowedTools` or `bypassPermissions` or run in headless `dontAsk`
+          mode, enforce the same hard ceiling in a `PreToolUse` hook so it cannot be skipped.
+        tradeoff_note: "Code-enforced interactive gates stop unapproved policy exceptions before execution; pair with a PreToolUse hook for unconditional or headless hard ceilings."
         risk_level: low
         next_stage_id: stage_handoff_packet
       - choice_id: prompt_only_warning
@@ -86,7 +100,7 @@ stages:
         next_stage_id: stage_handoff_packet
 
   - stage_id: stage_handoff_packet
-    title: "Stage 3: Assembling the Escalation Handoff"
+    title: "Decision 3: Assembling the Escalation Handoff"
     prompt_markdown: >
       The agent must now escalate the 90-day retroactive credit exception to a billing manager.
       Which handoff payload gives the manager everything needed to decide quickly?

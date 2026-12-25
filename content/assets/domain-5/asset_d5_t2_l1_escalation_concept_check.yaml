@@ -1,12 +1,15 @@
 asset_id: asset_d5_t2_l1_escalation_concept_check
 lesson_id: topic-5-2-lesson-1
 widget_kind: concept_check
-title: "Quick check: Escalation Criteria & canUseTool"
+title: "Quick check: Escalation Criteria vs. Customer Tone"
 check_id: chk_d5_t2_l1_escalation
 check_kind: single_choice
 task_statement_ids:
   - "5.2"
 source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+    scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "agent-sdk/user-input"
     scope_constraint: standard
@@ -14,8 +17,8 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check distinguishing deterministic authority triggers and canUseTool
-  approval gates from sentiment-based heuristics or silent guessing.
+  Ungraded comprehension check distinguishing explicit written authority limits and
+  policy-exception escalation criteria from unreliable customer-tone or sentiment cues.
 prompt_markdown: >
   A polite VIP customer asks a support agent to waive an early-termination fee that policy
   explicitly restricts to finance managers. Minutes later, a frustrated customer asks for a
@@ -55,6 +58,9 @@ server_only:
     Trigger human escalation using explicit policy boundaries, irreversible risk, or direct
     user requests for a human—not subjective tone or sentiment scores.
   grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+      scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "agent-sdk/user-input"
       scope_constraint: standard

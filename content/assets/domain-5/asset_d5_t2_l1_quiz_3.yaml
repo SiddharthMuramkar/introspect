@@ -12,6 +12,9 @@ source_refs:
     ref_value: "agent-sdk/user-input"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
@@ -44,6 +47,9 @@ server_only:
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/user-input"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/permissions"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "anthropic-research/building-effective-agents"
