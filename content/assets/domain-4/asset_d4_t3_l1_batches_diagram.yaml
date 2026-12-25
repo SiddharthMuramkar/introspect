@@ -28,11 +28,11 @@ nodes:
     detail: "Assigns a unique, repeatable custom_id per source record (e.g., doc_004821)."
   - id: batches_api
     label: "Message Batches API"
-    role: agent
-    detail: "Processes independent requests asynchronously within a 24-hour SLA window."
+    role: tool
+    detail: "Processes independent requests asynchronously in up to a 24-hour processing window (no guaranteed latency SLA; unfinished requests expire at 24 hours)."
   - id: result_partitioner
     label: "JSONL Result Partitioner"
-    role: hook
+    role: tool
     detail: "Correlates unordered outputs via custom_id and splits succeeded vs. errored/expired."
   - id: persisted_store
     label: "Persisted Results Store"
@@ -46,7 +46,7 @@ edges:
   - from: sync_pilot
     to: batch_builder
     label: "1. Rubric & schema verified"
-    kind: allow
+    kind: data
   - from: batch_builder
     to: batches_api
     label: "2. Submit requests w/ custom_id"
@@ -58,12 +58,12 @@ edges:
   - from: result_partitioner
     to: persisted_store
     label: "4a. result.type === succeeded"
-    kind: allow
+    kind: data
   - from: result_partitioner
     to: failed_resubmitter
     label: "4b. errored / expired rows"
-    kind: deny
+    kind: data
   - from: failed_resubmitter
     to: batches_api
     label: "5. Targeted follow-up batch"
-    kind: normalize
+    kind: data
