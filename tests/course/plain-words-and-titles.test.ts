@@ -544,7 +544,12 @@ describe('Ticket #65 — learner_title publish, projection, and Course Home / To
     const homeTopic = home.examDomains[0].topics.find((t) => t.topicId === 'topic-1-3');
     expect(homeTopic?.title).toBe('Keeping agents within your rules');
     expect(homeTopic?.lessons[0].title).toBe('Stopping risky tool calls with hooks');
-    expect(home.primaryAction.ctaLabel).toContain('Stopping risky tool calls with hooks');
+    expect(home.primaryAction.label).toBe('Start here');
+    expect(home.primaryAction.headline).toBe('Stopping risky tool calls with hooks');
+    expect(home.primaryAction.description).toBe(
+      'Lesson 1 of 1 · Keeping agents within your rules'
+    );
+    expect(home.primaryAction.ctaLabel).toBe('Start lesson');
 
     const topicDetail = await getTopicDetailForLearner(pool, learner.id, 'topic-1-3');
     expect(topicDetail?.topic.title).toBe('Keeping agents within your rules');

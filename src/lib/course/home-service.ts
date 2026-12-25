@@ -52,6 +52,7 @@ export interface ActiveAttemptInput {
   attemptId: string;
   formId: string;
   formKind: 'topic_test' | 'mock_exam';
+  topicId?: string | null;
   title: string;
   expiresAt?: string | null;
   remainingSeconds?: number | null;
@@ -82,6 +83,7 @@ export interface CourseHomePrimaryActionDTO {
     | 'post_mocks_polish'
     | 'all_lessons_completed';
   isBrandNewLearner: boolean;
+  label?: string;
   headline: string;
   description: string;
   ctaLabel: string;
@@ -323,43 +325,65 @@ function toIsoString(value: Date | string | null | undefined): string | null {
   return value instanceof Date ? value.toISOString() : String(value);
 }
 
-function formatDurationShort(totalSeconds: number): string {
+const RAW_SLUG_ID_RE = /^[a-z0-9]+(?:[-_][a-z0-9]+)+$/;
+
+function isRawIdentifier(
+  value: string,
+  forbiddenIds: ReadonlyArray<string | null | undefined>
+): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  const lower = trimmed.toLowerCase();
+  for (const id of forbiddenIds) {
+    if (id && id.trim().toLowerCase() === lower) {
+      return true;
+    }
+  }
+  return RAW_SLUG_ID_RE.test(trimmed);
+}
+
+function sanitizeHumanTitle(
+  candidate: string | null | undefined,
+  forbiddenIds: ReadonlyArray<string | null | undefined>,
+  fallback: string
+): string {
+  const cleaned = formatLearnerTitle(candidate ?? '').trim();
+  if (!cleaned || isRawIdentifier(cleaned, forbiddenIds)) {
+    return fallback;
+  }
+  return cleaned;
+}
+
+function formatCountdownText(totalSeconds: number): string {
   const clamped = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(clamped / 3600);
   const minutes = Math.floor((clamped % 3600) / 60);
   const seconds = clamped % 60;
   if (hours > 0) {
-    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')} remaining`;
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')} left`;
   }
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')} remaining`;
+  return `${minutes}:${String(seconds).padStart(2, '0')} left`;
 }
 
-function resolveBaselineMock(mockExams: readonly CourseHomeMockExamDTO[]): {
-  title: string;
-  href: string;
-} {
-  const canonicalMock1 =
-    mockExams.find(
-      (m) =>
-        m.formId === 'mock-exam-1' ||
-        m.stableFormId === 'mock-exam-1' ||
-        m.displayOrder === 1
-    ) ?? mockExams[0];
-  if (canonicalMock1) {
-    return {
-      title: formatMockExamName({
-        displayOrder: canonicalMock1.displayOrder,
-        stableFormId: canonicalMock1.stableFormId,
-        formId: canonicalMock1.formId,
-        rawTitle: canonicalMock1.title,
-      }),
-      href: canonicalMock1.href,
-    };
+function resolveActiveAttemptTopicId(
+  activeAttempt: ActiveAttemptInput,
+  examDomains: readonly CourseHomeExamDomainDTO[]
+): string | null {
+  if (activeAttempt.formKind !== 'topic_test') return null;
+  if (activeAttempt.topicId) return activeAttempt.topicId;
+
+  for (const domain of examDomains) {
+    for (const topic of domain.topics) {
+      if (
+        topic.topicTests.some(
+          (tt) => tt.formId === activeAttempt.formId || tt.stableFormId === activeAttempt.formId
+        )
+      ) {
+        return topic.topicId;
+      }
+    }
   }
-  return {
-    title: formatMockExamName({ displayOrder: 1, formId: 'mock-exam-1' }),
-    href: '/mocks/mock-exam-1',
-  };
+  return null;
 }
 
 function formatActiveAttemptTitle(
@@ -387,10 +411,11 @@ function formatActiveAttemptTitle(
       );
       if (idx !== -1) {
         const matchedTest = topic.topicTests[idx];
+        const safeTopicTitle = sanitizeHumanTitle(topic.title, [topic.topicId], '');
         return formatAssessmentName({
           formKind: 'topic_test',
           scope: 'global',
-          topicTitle: topic.title,
+          topicTitle: safeTopicTitle || null,
           formRole: matchedTest.formRole,
           testNumber: idx + 1,
           totalTestsInTopic: topic.topicTests.length,
@@ -399,70 +424,84 @@ function formatActiveAttemptTitle(
     }
   }
 
-  const trimmed = activeAttempt.title.trim();
-  if (/^Topic test(?:\s+\d+\s+of\s+\d+)?(?::\s+.+)?$/.test(trimmed)) {
-    return trimmed;
-  }
-
-  return formatAssessmentName({
-    formKind: 'topic_test',
-    scope: 'global',
-    formId: activeAttempt.formId,
-    rawTitle: activeAttempt.title,
-  });
-}
-
-function findLesson11OrFirstAvailable(
-  examDomains: readonly CourseHomeExamDomainDTO[]
-): { lessonId: string; topicId: string | null; title: string; href: string } {
-  const orderedLessons: Array<{
-    domainId: string;
-    topicId: string;
-    lessonId: string;
-    title: string;
-    href: string;
-  }> = [];
-
-  for (const domain of examDomains) {
-    for (const topic of domain.topics) {
-      for (const lesson of topic.lessons) {
-        orderedLessons.push({
-          domainId: domain.domainId,
-          topicId: topic.topicId,
-          lessonId: lesson.lessonId,
-          title: lesson.title,
-          href: lesson.href,
+  if (activeAttempt.topicId) {
+    for (const domain of examDomains) {
+      const matchedTopic = domain.topics.find((t) => t.topicId === activeAttempt.topicId);
+      if (matchedTopic) {
+        const safeTopicTitle = sanitizeHumanTitle(matchedTopic.title, [matchedTopic.topicId], '');
+        return formatAssessmentName({
+          formKind: 'topic_test',
+          scope: 'global',
+          topicTitle: safeTopicTitle || null,
         });
       }
     }
   }
 
-  const exactLesson11 =
+  const trimmed = activeAttempt.title.trim();
+  const formattedMatch = /^(Topic test(?:\s+\d+\s+of\s+\d+)?)(?::\s*(.+))?$/.exec(trimmed);
+  if (formattedMatch) {
+    const prefix = formattedMatch[1];
+    const suffix = formattedMatch[2]?.trim() ?? '';
+    if (!suffix) return prefix;
+    const safeSuffix = sanitizeHumanTitle(
+      suffix,
+      [activeAttempt.formId, activeAttempt.topicId],
+      ''
+    );
+    return safeSuffix ? `${prefix}: ${safeSuffix}` : prefix;
+  }
+
+  return 'Topic test';
+}
+
+interface OrderedCourseLesson {
+  globalIndex: number;
+  domainId: string;
+  topicId: string;
+  topicTitle: string;
+  topicMastered: boolean;
+  lesson: CourseHomeTopicLessonSummaryDTO;
+}
+
+function collectOrderedCourseLessons(
+  examDomains: readonly CourseHomeExamDomainDTO[]
+): OrderedCourseLesson[] {
+  const ordered: OrderedCourseLesson[] = [];
+  for (const domain of examDomains) {
+    for (const topic of domain.topics) {
+      const safeTopicTitle = sanitizeHumanTitle(topic.title, [topic.topicId], 'Topic');
+      const topicMastered = topic.mastery?.band === 'mastered';
+      for (const lesson of topic.lessons) {
+        ordered.push({
+          globalIndex: ordered.length + 1,
+          domainId: domain.domainId,
+          topicId: topic.topicId,
+          topicTitle: safeTopicTitle,
+          topicMastered,
+          lesson,
+        });
+      }
+    }
+  }
+  return ordered;
+}
+
+function findLesson11OrFirstAvailable(
+  orderedLessons: readonly OrderedCourseLesson[]
+): OrderedCourseLesson | null {
+  return (
     orderedLessons.find(
       (l) =>
-        l.lessonId === 'topic-1-1-lesson-1' ||
-        l.lessonId === 'lesson-1-1' ||
-        l.lessonId === '1.1'
+        l.lesson.lessonId === 'topic-1-1-lesson-1' ||
+        l.lesson.lessonId === 'lesson-1-1' ||
+        l.lesson.lessonId === '1.1'
     ) ??
     orderedLessons.find((l) => l.topicId === 'topic-1-1') ??
     orderedLessons.find((l) => l.domainId === 'd1') ??
-    orderedLessons[0];
-
-  if (exactLesson11) {
-    return {
-      lessonId: exactLesson11.lessonId,
-      topicId: exactLesson11.topicId,
-      title: exactLesson11.title,
-      href: exactLesson11.href,
-    };
-  }
-
-  return {
-    lessonId: 'topic-1-1-lesson-1',
-    topicId: 'topic-1-1',
-    title: 'first lesson',
-    href: '/lessons/topic-1-1-lesson-1',
-  };
+    orderedLessons[0] ??
+    null
+  );
 }
 
 function pickWeakestExamDomainForPolish(
@@ -578,64 +617,63 @@ function buildPostMocksPolishAction(
       })[0]
     : null;
 
-  const secondaryActions: CourseHomeSecondaryActionDTO[] = [];
-  if (practiceTarget && practiceTargetTitle) {
-    secondaryActions.push({
-      kind: 'practice_retake',
-      label: `Practice ${practiceTargetTitle}`,
-      href: practiceTarget.href,
-    });
-  }
-  secondaryActions.push({
-    kind: 'all_mocks',
-    label: 'All mock exams',
-    href: '/mocks',
-  });
-  secondaryActions.push({
-    kind: 'course_overview',
-    label: 'About the exam',
-    href: '/course/overview',
-  });
-
-  if (weakest) {
-    const ctaHref = weakestTopic ? weakestTopic.href : '/mocks';
-    const ctaLabel = weakestTopic
-      ? `Review ${weakestTopic.title}`
-      : `Review ${weakest.domain.title}`;
+  if (weakest && weakestTopic) {
+    const weakestTopicTitle = sanitizeHumanTitle(
+      weakestTopic.title,
+      [weakestTopic.topicId],
+      'Topic'
+    );
     return {
       kind: 'post_mocks_polish',
       isBrandNewLearner: false,
-      headline: 'All four mock exams completed.',
-      description: `Your lowest-scoring area is ${weakest.domain.title} (${weakest.sourceLabel}). Review that topic or take a timed practice retake before exam day.`,
-      ctaLabel,
-      ctaHref,
+      label: 'Worth another look',
+      headline: weakestTopicTitle,
+      description: 'Your lowest score so far',
+      ctaLabel: 'Review topic',
+      ctaHref: weakestTopic.href,
       lessonId: null,
-      topicId: weakestTopic?.topicId ?? null,
+      topicId: weakestTopic.topicId,
       attemptId: null,
       mockFormId: practiceTarget?.formId ?? null,
-      secondaryActions,
+      secondaryActions: [],
+    };
+  }
+
+  if (weakest) {
+    const weakestDomainTitle = sanitizeHumanTitle(
+      weakest.domain.plainLine || weakest.domain.title,
+      [weakest.domain.domainId],
+      'Mock exams'
+    );
+    return {
+      kind: 'post_mocks_polish',
+      isBrandNewLearner: false,
+      label: 'Worth another look',
+      headline: weakestDomainTitle,
+      description: 'Your lowest score so far',
+      ctaLabel: 'Open mock exams',
+      ctaHref: '/mocks',
+      lessonId: null,
+      topicId: null,
+      attemptId: null,
+      mockFormId: practiceTarget?.formId ?? null,
+      secondaryActions: [],
     };
   }
 
   return {
     kind: 'post_mocks_polish',
     isBrandNewLearner: false,
-    headline: 'All four mock exams completed.',
-    description:
-      'Review your mock exam results or take a timed practice retake to stay sharp before exam day.',
-    ctaLabel: practiceTargetTitle ? `Practice ${practiceTargetTitle}` : 'Review mock exams',
+    label: 'Worth another look',
+    headline: practiceTargetTitle ?? 'Mock exams',
+    description: 'Your lowest score so far',
+    ctaLabel: 'Open mock exams',
     ctaHref: practiceTarget ? practiceTarget.href : '/mocks',
     lessonId: null,
     topicId: null,
     attemptId: null,
     mockFormId: practiceTarget?.formId ?? null,
-    secondaryActions: [
-      {
-        kind: 'course_overview',
-        label: 'About the exam',
-        href: '/course/overview',
-      },
-    ],
+    secondaryActions: [],
   };
 }
 
@@ -644,15 +682,15 @@ function buildPostMocksPolishAction(
  *
  * Exact Priority Cascade (Spec + ADR-0003 + Ticket #35):
  * 0. Active `in_progress` assessment attempt -> Resume (+ live remaining time + quiet Abandon)
- * 1. Most recently updated `in_progress` Lesson -> "Continue <Lesson Title>"
+ * 1. Most recently updated `in_progress` Lesson -> Continue lesson
  * 2. `Needs Review` Topics (< 65% Topic Test Mastery) -> lowest accuracy first,
  *    then Exam Domain display order, then Topic display order within Domain
  * 3. Open Task Statement review suggestions (`review_flags`) -> most recently raised first,
  *    tie-broken by lowest `correct/total` accuracy
- * 4. Next incomplete Topic / Lesson (or Lesson 1.1 for brand-new learner with quiet Mock 1
- *    baseline & Course overview links) when NOT all five Exam Domains are Mastered
+ * 4. Next incomplete Topic / Lesson (or Lesson 1.1 for brand-new learner) when NOT all five
+ *    Exam Domains are Mastered
  * 5. Next untouched Mock Exam (`Mock Exam 1..4`) once ALL FIVE Exam Domains are `Mastered`
- * 6. Weakest Exam Domain / Practice retake guidance after all 4 Mock Exams have first attempts
+ * 6. Weakest Topic after all 4 Mock Exams have first attempts
  */
 export function resolveCourseHomePrimaryAction(
   input: ResolvePrimaryActionInput
@@ -667,7 +705,6 @@ export function resolveCourseHomePrimaryAction(
     hasAnyMockResults: explicitHasAnyMockResults,
   } = input;
 
-  const baselineMock = resolveBaselineMock(mockExams);
   const orderedMocks = [...mockExams].sort((a, b) => a.displayOrder - b.displayOrder);
   const hasAnyMockResults =
     explicitHasAnyMockResults ??
@@ -675,64 +712,74 @@ export function resolveCourseHomePrimaryAction(
       (m) => m.firstAttemptScore !== null || (m.practiceCount ?? 0) > 0
     );
 
+  const orderedLessons = collectOrderedCourseLessons(examDomains);
+  const totalLessons = orderedLessons.length;
+  const orderedLessonById = new Map(
+    orderedLessons.map((entry) => [entry.lesson.lessonId, entry])
+  );
+  const topicTitleById = new Map<string, string>();
+  for (const domain of examDomains) {
+    for (const topic of domain.topics) {
+      topicTitleById.set(
+        topic.topicId,
+        sanitizeHumanTitle(topic.title, [topic.topicId], 'Topic')
+      );
+    }
+  }
+
   // Priority 0 (#32/#35): active unassisted Topic Test or Mock Exam attempt
   if (activeAttempt) {
     const isMock = activeAttempt.formKind === 'mock_exam';
     const formattedTitle = formatActiveAttemptTitle(activeAttempt, examDomains, orderedMocks);
-    const timeNote =
-      isMock && typeof activeAttempt.remainingSeconds === 'number'
-        ? ` (${formatDurationShort(activeAttempt.remainingSeconds)})`
-        : '';
+    const resolvedTopicId = resolveActiveAttemptTopicId(activeAttempt, examDomains);
+    const description = isMock
+      ? typeof activeAttempt.remainingSeconds === 'number' &&
+        Number.isFinite(activeAttempt.remainingSeconds)
+        ? formatCountdownText(activeAttempt.remainingSeconds)
+        : 'Time left'
+      : 'Finish it to get the Tutor back';
     return {
       kind: 'resume_attempt',
       isBrandNewLearner: false,
-      headline: isMock ? 'Resume your timed mock exam.' : 'Resume your topic test.',
-      description: `${formattedTitle} is currently in progress${timeNote}. Resume to finish or abandon it before returning to lessons with the Tutor.`,
-      ctaLabel: isMock ? `Resume ${formattedTitle}` : 'Resume topic test',
+      label: 'In progress',
+      headline: formattedTitle,
+      description,
+      ctaLabel: isMock ? 'Resume mock exam' : 'Resume topic test',
       ctaHref: `/attempts/${encodeURIComponent(activeAttempt.attemptId)}`,
       lessonId: null,
-      topicId: null,
+      topicId: resolvedTopicId,
       attemptId: activeAttempt.attemptId,
       mockFormId: isMock ? activeAttempt.formId : null,
-      secondaryActions: [
-        {
-          kind: 'course_overview',
-          label: 'About the exam',
-          href: '/course/overview',
-        },
-      ],
+      secondaryActions: [],
     };
   }
 
   // Priority 1: most recently updated in_progress Lesson
   if (inProgressLessonsByRecency.length > 0) {
     const latest = inProgressLessonsByRecency[0];
-    const latestTitle = formatLearnerTitle(latest.title);
-    const secondaryActions: CourseHomeSecondaryActionDTO[] = [];
-    if (latest.topicId) {
-      secondaryActions.push({
-        kind: 'topic_detail',
-        label: 'View topic',
-        href: `/topics/${encodeURIComponent(latest.topicId)}`,
-      });
-    }
-    secondaryActions.push({
-      kind: 'course_overview',
-      label: 'About the exam',
-      href: '/course/overview',
-    });
+    const matched = orderedLessonById.get(latest.lessonId);
+    const lessonTitle = matched
+      ? sanitizeHumanTitle(matched.lesson.title, [matched.lesson.lessonId], 'Previous lesson')
+      : sanitizeHumanTitle(latest.title, [latest.lessonId, latest.topicId], 'Previous lesson');
+    const resolvedTopicId = matched?.topicId ?? latest.topicId;
+    const description = matched
+      ? `Lesson ${matched.globalIndex} of ${totalLessons} · ${matched.topicTitle}`
+      : resolvedTopicId && topicTitleById.has(resolvedTopicId)
+        ? topicTitleById.get(resolvedTopicId)!
+        : 'Pick up where you left off';
 
     return {
       kind: 'continue_lesson',
       isBrandNewLearner: false,
-      headline: 'Pick up where you left off.',
-      description: `Continue ${latestTitle} with the Tutor, or pick any topic or lesson below.`,
-      ctaLabel: `Continue ${latestTitle}`,
+      label: 'Continue',
+      headline: lessonTitle,
+      description,
+      ctaLabel: 'Continue lesson',
       ctaHref: `/lessons/${encodeURIComponent(latest.lessonId)}`,
       lessonId: latest.lessonId,
-      topicId: latest.topicId,
+      topicId: resolvedTopicId,
       attemptId: null,
-      secondaryActions,
+      secondaryActions: [],
     };
   }
 
@@ -769,41 +816,25 @@ export function resolveCourseHomePrimaryAction(
 
   if (needsReviewTopics.length > 0) {
     const top = needsReviewTopics[0].topic;
-    const secondaryActions: CourseHomeSecondaryActionDTO[] = [];
-    if (top.topicTests.length > 0) {
-      const firstTest = top.topicTests[0];
-      const globalTestName = formatTopicTestName({
-        scope: 'global',
-        topicTitle: top.title,
-        formRole: firstTest.formRole,
-        testNumber: 1,
-        totalTestsInTopic: top.topicTests.length,
-      });
-      secondaryActions.push({
-        kind: 'topic_test',
-        label: `Retake ${globalTestName}`,
-        href: firstTest.href,
-      });
-    }
-    secondaryActions.push({
-      kind: 'course_overview',
-      label: 'About the exam',
-      href: '/course/overview',
-    });
+    const topicTitle = sanitizeHumanTitle(top.title, [top.topicId], 'Topic');
+    const accuracyPct = top.mastery?.accuracyPct;
+    const description =
+      typeof accuracyPct === 'number' && Number.isFinite(accuracyPct)
+        ? `You got ${formatAccuracyPct(accuracyPct)} on the topic test`
+        : 'Review this topic before moving on';
 
     return {
       kind: 'review_topic',
       isBrandNewLearner: false,
-      headline: 'Strengthen your weakest topic.',
-      description: `${top.title} is marked Needs review (${formatAccuracyPct(
-        top.mastery?.accuracyPct
-      )} on topic tests). Revisit its lessons or retake the topic test without the Tutor.`,
-      ctaLabel: `Review ${top.title}`,
+      label: 'Worth another look',
+      headline: topicTitle,
+      description,
+      ctaLabel: 'Review topic',
       ctaHref: top.href,
       lessonId: null,
       topicId: top.topicId,
       attemptId: null,
-      secondaryActions,
+      secondaryActions: [],
     };
   }
 
@@ -812,34 +843,32 @@ export function resolveCourseHomePrimaryAction(
   if (openReviewFlags.length > 0) {
     const sortedFlags = sortOpenReviewFlags(openReviewFlags);
     const topFlag = sortedFlags[0];
-    const flagTopicTitle = formatLearnerTitle(topFlag.topicTitle);
-    const secondaryActions: CourseHomeSecondaryActionDTO[] = [
-      {
-        kind: 'all_mocks',
-        label: 'View mock exams',
-        href: '/mocks',
-      },
-      {
-        kind: 'course_overview',
-        label: 'About the exam',
-        href: '/course/overview',
-      },
-    ];
+    const flagTopicTitle =
+      topicTitleById.get(topFlag.topicId) ??
+      sanitizeHumanTitle(topFlag.topicTitle, [topFlag.topicId, topFlag.domainId], 'Topic');
+    const hasCounts =
+      Number.isFinite(topFlag.lastCorrect) &&
+      Number.isFinite(topFlag.lastTotal) &&
+      topFlag.lastTotal > 0;
+    const description = hasCounts
+      ? `You got ${topFlag.lastCorrect} of ${topFlag.lastTotal} right on this in a mock exam`
+      : Number.isFinite(topFlag.lastAccuracyPct)
+        ? `You got ${formatAccuracyPct(topFlag.lastAccuracyPct)} on this in a mock exam`
+        : 'Flagged for review in a mock exam';
 
     return {
       kind: 'review_suggestion',
       isBrandNewLearner: false,
-      headline: `Review exam objective ${topFlag.taskStatementId}.`,
-      description: `Your first mock exam scored ${topFlag.lastCorrect}/${topFlag.lastTotal} (${formatAccuracyPct(
-        topFlag.lastAccuracyPct
-      )}) on Exam objective ${topFlag.taskStatementId} (${topFlag.taskStatementTitle}) in ${flagTopicTitle}. Score at least 80% on a topic test or another first mock exam to clear this suggestion.`,
-      ctaLabel: `Review ${flagTopicTitle}`,
+      label: 'Worth another look',
+      headline: flagTopicTitle,
+      description,
+      ctaLabel: 'Review topic',
       ctaHref: topFlag.topicHref,
       lessonId: null,
       topicId: topFlag.topicId,
       attemptId: null,
       taskStatementId: topFlag.taskStatementId,
-      secondaryActions,
+      secondaryActions: [],
     };
   }
 
@@ -863,108 +892,101 @@ export function resolveCourseHomePrimaryAction(
         formId: nextMock.formId,
         rawTitle: nextMock.title,
       });
+      const questionCount =
+        nextMock.itemCount > 0 ? nextMock.itemCount : CCAR_F_EXAM_FORMAT.scoredQuestions;
+      const minutes =
+        nextMock.timeLimitSeconds > 0
+          ? Math.round(nextMock.timeLimitSeconds / 60)
+          : CCAR_F_EXAM_FORMAT.timeLimitMinutes;
       return {
         kind: 'take_mock_exam',
         isBrandNewLearner: false,
-        headline: `Ready for ${nextMockTitle}.`,
-        description: `All five exam areas are mastered with no open review suggestions. Test yourself under the 120-minute timer with ${nextMockTitle}.`,
-        ctaLabel: `Take ${nextMockTitle}`,
+        label: "You're ready",
+        headline: nextMockTitle,
+        description: `${questionCount} questions in ${minutes} minutes`,
+        ctaLabel: 'Open mock exam',
         ctaHref: nextMock.href,
         lessonId: null,
         topicId: null,
         attemptId: null,
         mockFormId: nextMock.formId,
-        secondaryActions: [
-          {
-            kind: 'all_mocks',
-            label: 'All mock exams',
-            href: '/mocks',
-          },
-          {
-            kind: 'course_overview',
-            label: 'About the exam',
-            href: '/course/overview',
-          },
-        ],
+        secondaryActions: [],
       };
     }
 
-    // Priority 6: Weakest Exam Domain / Practice retake after all 4 Mock Exams
+    // Priority 6: Weakest Topic after all 4 Mock Exams
     return buildPostMocksPolishAction(examDomains, orderedMocks);
   }
 
-  const allLessons = examDomains.flatMap((domain) =>
-    domain.topics.flatMap((topic) =>
-      topic.lessons.map((lesson) => ({
-        domainId: domain.domainId,
-        topicId: topic.topicId,
-        topicMastered: topic.mastery?.band === 'mastered',
-        lesson,
-      }))
-    )
-  );
-  const completedCount = allLessons.filter((entry) => entry.lesson.status === 'completed').length;
+  const completedCount = orderedLessons.filter(
+    (entry) => entry.lesson.status === 'completed'
+  ).length;
   const hasAnyMasteryEvidence = examDomains.some((d) =>
     d.topics.some((t) => t.mastery && t.mastery.coveredSlots > 0)
   );
 
   // Priority 4a: brand-new learner with zero completed Lessons, zero Mastery evidence & zero Mock results
   if (completedCount === 0 && !hasAnyMasteryEvidence && !hasAnyMockResults) {
-    const starter = findLesson11OrFirstAvailable(examDomains);
+    const starter = findLesson11OrFirstAvailable(orderedLessons);
+    if (!starter) {
+      return {
+        kind: 'start_lesson',
+        isBrandNewLearner: true,
+        label: 'Start here',
+        headline: 'Your course',
+        description: 'Lessons will appear here once published',
+        ctaLabel: 'Open course',
+        ctaHref: '/course',
+        lessonId: null,
+        topicId: null,
+        attemptId: null,
+        secondaryActions: [],
+      };
+    }
+    const starterTitle = sanitizeHumanTitle(
+      starter.lesson.title,
+      [starter.lesson.lessonId],
+      'First lesson'
+    );
     return {
       kind: 'start_lesson',
       isBrandNewLearner: true,
-      headline: 'Start the course.',
-      description: `Begin with the first lesson alongside the Tutor, or try ${baselineMock.title} as an optional baseline.`,
-      ctaLabel: `Start ${starter.title}`,
-      ctaHref: starter.href,
-      lessonId: starter.lessonId,
+      label: 'Start here',
+      headline: starterTitle,
+      description: `Lesson ${starter.globalIndex} of ${totalLessons} · ${starter.topicTitle}`,
+      ctaLabel: 'Start lesson',
+      ctaHref: starter.lesson.href,
+      lessonId: starter.lesson.lessonId,
       topicId: starter.topicId,
       attemptId: null,
-      secondaryActions: [
-        {
-          kind: 'baseline_mock',
-          label: `Take ${baselineMock.title}`,
-          href: baselineMock.href,
-        },
-        {
-          kind: 'course_overview',
-          label: 'About the exam',
-          href: '/course/overview',
-        },
-      ],
+      secondaryActions: [],
     };
   }
 
   // Priority 4b: next incomplete Topic / Lesson (preferring unmastered Topics first)
   const firstIncompleteUnmastered =
-    allLessons.find((entry) => entry.lesson.status !== 'completed' && !entry.topicMastered) ??
-    allLessons.find((entry) => entry.lesson.status !== 'completed') ??
+    orderedLessons.find((entry) => entry.lesson.status !== 'completed' && !entry.topicMastered) ??
+    orderedLessons.find((entry) => entry.lesson.status !== 'completed') ??
     null;
 
   if (firstIncompleteUnmastered) {
+    const nextTitle = sanitizeHumanTitle(
+      firstIncompleteUnmastered.lesson.title,
+      [firstIncompleteUnmastered.lesson.lessonId],
+      'Next lesson'
+    );
     return {
       kind: 'next_lesson',
       isBrandNewLearner: false,
-      headline: 'Continue through the course.',
-      description: `Start your next lesson (${firstIncompleteUnmastered.lesson.title}) or pick any topic or topic test below.`,
-      ctaLabel: `Start ${firstIncompleteUnmastered.lesson.title}`,
+      label: 'Next lesson',
+      headline: nextTitle,
+      description: `Lesson ${firstIncompleteUnmastered.globalIndex} of ${totalLessons} · ${firstIncompleteUnmastered.topicTitle}`,
+      ctaLabel: 'Start lesson',
       ctaHref: firstIncompleteUnmastered.lesson.href,
       lessonId: firstIncompleteUnmastered.lesson.lessonId,
       topicId: firstIncompleteUnmastered.topicId,
       attemptId: null,
-      secondaryActions: [
-        {
-          kind: 'baseline_mock',
-          label: `Take ${baselineMock.title}`,
-          href: baselineMock.href,
-        },
-        {
-          kind: 'course_overview',
-          label: 'About the exam',
-          href: '/course/overview',
-        },
-      ],
+      secondaryActions: [],
     };
   }
 
@@ -976,12 +998,12 @@ export function resolveCourseHomePrimaryAction(
   // All active Lessons completed (while NOT all 5 Exam Domains are Mastered yet).
   // Per Priority 4 vs Priority 5: NEVER promote Mock Exam as the primary CTA until all
   // five Exam Domains are Mastered; guide the learner to the next unattempted/unmastered
-  // Topic Test (or unmastered Topic) while keeping Mock Exam 1 as an optional secondary CTA.
+  // Topic Test (or unmastered Topic).
   const allTopicTests = examDomains.flatMap((domain) =>
     domain.topics.flatMap((topic) =>
       topic.topicTests.map((test, idx) => ({
         topicId: topic.topicId,
-        topicTitle: topic.title,
+        topicTitle: sanitizeHumanTitle(topic.title, [topic.topicId], ''),
         topicMastered: topic.mastery?.band === 'mastered',
         testNumber: idx + 1,
         totalTestsInTopic: topic.topicTests.length,
@@ -1003,64 +1025,97 @@ export function resolveCourseHomePrimaryAction(
   if (nextPriorityTopicTest) {
     const globalTestName = formatTopicTestName({
       scope: 'global',
-      topicTitle: nextPriorityTopicTest.topicTitle,
+      topicTitle: nextPriorityTopicTest.topicTitle || null,
       formRole: nextPriorityTopicTest.test.formRole,
       testNumber: nextPriorityTopicTest.testNumber,
       totalTestsInTopic: nextPriorityTopicTest.totalTestsInTopic,
     });
+    const description =
+      totalLessons === 1
+        ? "You've finished the lesson"
+        : totalLessons > 1
+          ? `You've finished all ${totalLessons} lessons`
+          : 'Ready for your next topic test';
     return {
       kind: 'all_lessons_completed',
       isBrandNewLearner: false,
-      headline: 'Check what stuck with a topic test.',
-      description: `You have finished all lessons. Take ${globalTestName} without the Tutor.`,
-      ctaLabel: `Take ${globalTestName}`,
+      label: 'Next',
+      headline: globalTestName,
+      description,
+      ctaLabel: 'Open topic test',
       ctaHref: nextPriorityTopicTest.test.href,
       lessonId: null,
       topicId: nextPriorityTopicTest.topicId,
       attemptId: null,
-      secondaryActions: [
-        {
-          kind: 'baseline_mock',
-          label: `Take ${baselineMock.title}`,
-          href: baselineMock.href,
-        },
-        {
-          kind: 'course_overview',
-          label: 'About the exam',
-          href: '/course/overview',
-        },
-      ],
+      secondaryActions: [],
     };
   }
 
   // Fallback only when no Topic Tests exist in the active release
   const firstUnmasteredTopic =
     examDomains.flatMap((d) => d.topics).find((t) => t.mastery?.band !== 'mastered') ?? null;
+  if (firstUnmasteredTopic) {
+    const topicTitle = sanitizeHumanTitle(
+      firstUnmasteredTopic.title,
+      [firstUnmasteredTopic.topicId],
+      'Topic'
+    );
+    return {
+      kind: 'all_lessons_completed',
+      isBrandNewLearner: false,
+      label: 'Worth another look',
+      headline: topicTitle,
+      description:
+        totalLessons === 1
+          ? "You've finished the lesson"
+          : totalLessons > 1
+            ? `You've finished all ${totalLessons} lessons`
+            : 'Pick any topic to review',
+      ctaLabel: 'Review topic',
+      ctaHref: firstUnmasteredTopic.href,
+      lessonId: null,
+      topicId: firstUnmasteredTopic.topicId,
+      attemptId: null,
+      secondaryActions: [],
+    };
+  }
+
+  const firstLesson = orderedLessons[0] ?? null;
+  if (firstLesson) {
+    return {
+      kind: 'all_lessons_completed',
+      isBrandNewLearner: false,
+      label: 'Worth another look',
+      headline: sanitizeHumanTitle(
+        firstLesson.lesson.title,
+        [firstLesson.lesson.lessonId],
+        'Previous lesson'
+      ),
+      description:
+        totalLessons === 1
+          ? "You've finished the lesson"
+          : `You've finished all ${totalLessons} lessons`,
+      ctaLabel: 'Review lesson',
+      ctaHref: firstLesson.lesson.href,
+      lessonId: firstLesson.lesson.lessonId,
+      topicId: firstLesson.topicId,
+      attemptId: null,
+      secondaryActions: [],
+    };
+  }
 
   return {
     kind: 'all_lessons_completed',
     isBrandNewLearner: false,
-    headline: 'All lessons completed.',
-    description: firstUnmasteredTopic
-      ? `Review ${firstUnmasteredTopic.title} to reach 80% across all five exam areas, or try a timed mock exam.`
-      : 'Review any topic below or try a timed mock exam.',
-    ctaLabel: firstUnmasteredTopic ? `Review ${firstUnmasteredTopic.title}` : 'About the exam',
-    ctaHref: firstUnmasteredTopic ? firstUnmasteredTopic.href : '/course/overview',
+    label: 'Next',
+    headline: 'Your course',
+    description: 'Open the course to see what is available',
+    ctaLabel: 'Open course',
+    ctaHref: '/course',
     lessonId: null,
-    topicId: firstUnmasteredTopic?.topicId ?? null,
+    topicId: null,
     attemptId: null,
-    secondaryActions: [
-      {
-        kind: 'baseline_mock',
-        label: `Take ${baselineMock.title}`,
-        href: baselineMock.href,
-      },
-      {
-        kind: 'course_overview',
-        label: 'About the exam',
-        href: '/course/overview',
-      },
-    ],
+    secondaryActions: [],
   };
 }
 
@@ -1111,7 +1166,11 @@ function buildMergedExamDomains(
         const status: LessonCompletionStatus = row?.status ?? 'not_started';
         return {
           lessonId: lesson.lessonId,
-          title: formatLearnerTitle(lesson.title, lesson.learnerTitle),
+          title: sanitizeHumanTitle(
+            formatLearnerTitle(lesson.title, lesson.learnerTitle),
+            [lesson.lessonId],
+            'Lesson'
+          ),
           slug: lesson.slug,
           displayOrder: lesson.displayOrder,
           isLab: lesson.isLab,
@@ -1148,7 +1207,11 @@ function buildMergedExamDomains(
       return {
         topicId: topic.topicId,
         domainId: canonical.domainId,
-        title: formatLearnerTitle(topic.title, topic.learnerTitle),
+        title: sanitizeHumanTitle(
+          formatLearnerTitle(topic.title, topic.learnerTitle),
+          [topic.topicId],
+          'Topic'
+        ),
         summary: topic.summary,
         displayOrder: topic.displayOrder,
         taskStatementIds: topic.taskStatementIds,
@@ -1472,11 +1535,15 @@ export async function getCourseHomeForLearner(
   const formattedActiveAttemptTitle = liveActiveAttempt
     ? formatActiveAttemptTitle(liveActiveAttempt, examDomains, mockExams)
     : null;
+  const resolvedActiveAttemptTopicId = liveActiveAttempt
+    ? resolveActiveAttemptTopicId(liveActiveAttempt, examDomains)
+    : null;
 
   const fullActiveAttempt: ActiveAssessmentAttemptSummary | null =
     liveActiveAttempt && 'resumeUrl' in liveActiveAttempt
       ? {
           ...(liveActiveAttempt as ActiveAssessmentAttemptSummary),
+          topicId: resolvedActiveAttemptTopicId,
           title: formattedActiveAttemptTitle ?? liveActiveAttempt.title,
         }
       : liveActiveAttempt
@@ -1484,7 +1551,7 @@ export async function getCourseHomeForLearner(
             attemptId: liveActiveAttempt.attemptId,
             formId: liveActiveAttempt.formId,
             formKind: liveActiveAttempt.formKind,
-            topicId: null,
+            topicId: resolvedActiveAttemptTopicId,
             title: formattedActiveAttemptTitle ?? liveActiveAttempt.title,
             resumeUrl: `/attempts/${encodeURIComponent(liveActiveAttempt.attemptId)}`,
             startedAt: now.toISOString(),

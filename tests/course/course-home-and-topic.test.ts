@@ -85,7 +85,7 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     expect(invalidBearerWithCookie.status).toBe(401);
   });
 
-  it('serves brand-new learner Course Home with all 5 weighted Exam Domains (27/18/20/20/15%), Lesson 1.1 CTA, quiet baseline Mock Exam 1 & Course overview links, zero hard locks, and zero secrets', async () => {
+  it('serves brand-new learner Course Home with all 5 weighted Exam Domains (27/18/20/20/15%), Lesson 1.1 single next step, zero quiet links under CTA, zero hard locks, and zero secrets', async () => {
     const token = mintTestSessionToken({
       workosUserId: 'wos_t29_brand_new',
       email: 'new-learner@example.com',
@@ -125,21 +125,17 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     expect(JSON.stringify(body)).not.toContain('Mid-Topic Test');
     expect(JSON.stringify(body)).not.toContain('End-of-Topic Test');
 
-    // Brand-new learner primary action points to Lesson 1.1 + quiet Mock exam 1 & About the exam links
+    // Brand-new learner primary action points to Lesson 1.1 with short label/headline/line/button and zero secondary links
     expect(body.primaryAction.kind).toBe('start_lesson');
     expect(body.primaryAction.isBrandNewLearner).toBe(true);
+    expect(body.primaryAction.label).toBe('Start here');
+    expect(body.primaryAction.headline).toBe('Agentic Loop Architecture');
+    expect(body.primaryAction.description).toBe('Lesson 1 of 9 · Agentic Loops & Stop Reasons');
     expect(body.primaryAction.lessonId).toBe('topic-1-1-lesson-1');
+    expect(body.primaryAction.topicId).toBe('topic-1-1');
     expect(body.primaryAction.ctaHref).toBe('/lessons/topic-1-1-lesson-1');
-    expect(body.primaryAction.ctaLabel).toBe('Start Agentic Loop Architecture');
-    expect(body.primaryAction.description).toContain('Mock exam 1');
-    expect(body.primaryAction.description).not.toContain('Mock Exam 1');
-
-    const secondaryHrefs = body.primaryAction.secondaryActions.map((a) => a.href);
-    expect(secondaryHrefs).toContain('/mocks/mock-exam-1');
-    expect(secondaryHrefs).toContain('/course/overview');
-    expect(
-      body.primaryAction.secondaryActions.find((a) => a.kind === 'baseline_mock')?.label
-    ).toBe('Take Mock exam 1');
+    expect(body.primaryAction.ctaLabel).toBe('Start lesson');
+    expect(body.primaryAction.secondaryActions).toEqual([]);
 
     // Topic test titles use plain topic-scoped labels ("Topic test" vs "Topic test 1 of 2" / "2 of 2")
     const topic11 = body.examDomains[0].topics.find((t) => t.topicId === 'topic-1-1');
@@ -210,11 +206,15 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
 
     // Priority 1: most recently updated in_progress Lesson is topic-3-1-lesson-2
     expect(homeA.primaryAction.kind).toBe('continue_lesson');
+    expect(homeA.primaryAction.label).toBe('Continue');
     expect(homeA.primaryAction.lessonId).toBe('topic-3-1-lesson-2');
-    expect(homeA.primaryAction.ctaLabel).toBe(
-      'Continue Path-Scoped Rules & Settings Inspection'
+    expect(homeA.primaryAction.headline).toBe('Path-Scoped Rules & Settings Inspection');
+    expect(homeA.primaryAction.description).toBe(
+      'Lesson 6 of 9 · CLAUDE.md Hierarchy, Settings & Path Rules'
     );
+    expect(homeA.primaryAction.ctaLabel).toBe('Continue lesson');
     expect(homeA.primaryAction.ctaHref).toBe('/lessons/topic-3-1-lesson-2');
+    expect(homeA.primaryAction.secondaryActions).toEqual([]);
 
     // Live per-Topic Lesson counts for Learner A
     const topicsA = new Map(homeA.examDomains.flatMap((d) => d.topics).map((t) => [t.topicId, t]));
@@ -251,10 +251,13 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
       )
     ).json()) as CourseHomeDTO;
     expect(homeA2.primaryAction.kind).toBe('continue_lesson');
+    expect(homeA2.primaryAction.label).toBe('Continue');
     expect(homeA2.primaryAction.lessonId).toBe('topic-1-2-lesson-1');
-    expect(homeA2.primaryAction.ctaLabel).toBe(
-      'Continue Coordinator & Subagent Topologies'
+    expect(homeA2.primaryAction.headline).toBe('Coordinator & Subagent Topologies');
+    expect(homeA2.primaryAction.description).toBe(
+      'Lesson 2 of 9 · Multi-Agent Orchestration & Subagents'
     );
+    expect(homeA2.primaryAction.ctaLabel).toBe('Continue lesson');
     expect(homeA2.primaryAction.ctaHref).toBe('/lessons/topic-1-2-lesson-1');
 
     // Strict multi-learner isolation: Learner B sees ZERO of Learner A's progress & gets Lesson 1.1!
@@ -299,12 +302,16 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
       },
     });
     expect(resumePrimary.kind).toBe('resume_attempt');
+    expect(resumePrimary.label).toBe('In progress');
+    expect(resumePrimary.headline).toBe('Mock exam 1');
+    expect(resumePrimary.description).toBe('1:30:00 left');
     expect(resumePrimary.ctaHref).toBe('/attempts/att_mock_active_1');
-    expect(resumePrimary.ctaLabel).toBe('Resume Mock exam 1');
-    expect(resumePrimary.description).toContain('Mock exam 1 is currently in progress');
-    expect(resumePrimary.description).not.toContain('Customer Support Automation');
+    expect(resumePrimary.ctaLabel).toBe('Resume mock exam');
+    expect(resumePrimary.topicId).toBeNull();
+    expect(resumePrimary.headline).not.toContain('Customer Support Automation');
+    expect(resumePrimary.secondaryActions).toEqual([]);
 
-    // Active Topic Test formats with global scope ("Topic test 1 of 2: <Topic>")
+    // Active Topic Test formats with global scope ("Topic test 1 of 2: <Topic>") and populates topicId
     const resumeTopicTest = resolveCourseHomePrimaryAction({
       examDomains: homeA2.examDomains,
       mockExams: homeA2.mockExams,
@@ -317,11 +324,15 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
       },
     });
     expect(resumeTopicTest.kind).toBe('resume_attempt');
-    expect(resumeTopicTest.ctaLabel).toBe('Resume topic test');
-    expect(resumeTopicTest.description).toContain(
-      'Topic test 1 of 2: Multi-Agent Orchestration & Subagents is currently in progress'
+    expect(resumeTopicTest.label).toBe('In progress');
+    expect(resumeTopicTest.headline).toBe(
+      'Topic test 1 of 2: Multi-Agent Orchestration & Subagents'
     );
-    expect(resumeTopicTest.description).not.toContain('Mid-Topic Test');
+    expect(resumeTopicTest.description).toBe('Finish it to get the Tutor back');
+    expect(resumeTopicTest.ctaLabel).toBe('Resume topic test');
+    expect(resumeTopicTest.topicId).toBe('topic-1-2');
+    expect(resumeTopicTest.headline).not.toContain('Mid-Topic Test');
+    expect(resumeTopicTest.secondaryActions).toEqual([]);
 
     // Priority 4: complete ALL lessons (without mastering all 5 Exam Domains) ->
     // primary CTA points to next unattempted Topic Test (NOT Mock exam 1, which is Priority 5),
@@ -347,14 +358,13 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
       )
     ).json()) as CourseHomeDTO;
     expect(homeAComplete.primaryAction.kind).toBe('all_lessons_completed');
+    expect(homeAComplete.primaryAction.label).toBe('Next');
+    expect(homeAComplete.primaryAction.headline).toBe('Topic test: Agentic Loops & Stop Reasons');
+    expect(homeAComplete.primaryAction.description).toBe("You've finished all 9 lessons");
     expect(homeAComplete.primaryAction.ctaHref).toMatch(/^\/topics\/[^/]+\/tests\//);
-    expect(homeAComplete.primaryAction.ctaLabel).toBe(
-      'Take Topic test: Agentic Loops & Stop Reasons'
-    );
-    expect(homeAComplete.primaryAction.description).not.toContain('Topic 1.1 Test');
-    expect(homeAComplete.primaryAction.secondaryActions.map((a) => a.href)).toContain(
-      '/mocks/mock-exam-1'
-    );
+    expect(homeAComplete.primaryAction.ctaLabel).toBe('Open topic test');
+    expect(homeAComplete.primaryAction.headline).not.toContain('Topic 1.1 Test');
+    expect(homeAComplete.primaryAction.secondaryActions).toEqual([]);
   });
 
   it('serves Topic detail with live learner statuses, Mid/End split Topic Tests on Topics 1.2, 3.1, and 4.2, zero hard locks, zero secrets, and 404 for unknown topicId', async () => {
@@ -629,13 +639,13 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
     expect(body.examDomains[1].hasPublishedContent).toBe(false);
     expect(body.examDomains[1].topics).toEqual([]);
 
-    // Brand-new learner falls back to first available Domain 1 Lesson + quiet Mock Exam 1 & overview links
+    // Brand-new learner falls back to first available Domain 1 Lesson with zero secondary links
     expect(body.primaryAction.kind).toBe('start_lesson');
+    expect(body.primaryAction.label).toBe('Start here');
     expect(body.primaryAction.lessonId).toBe('topic-1-3-lesson-3');
     expect(body.primaryAction.ctaHref).toBe('/lessons/topic-1-3-lesson-3');
-    expect(body.primaryAction.secondaryActions.map((a) => a.href)).toEqual([
-      '/mocks/mock-1-fixture',
-      '/course/overview',
-    ]);
+    expect(body.primaryAction.ctaLabel).toBe('Start lesson');
+    expect(body.primaryAction.description).toMatch(/^Lesson 1 of 1 · /);
+    expect(body.primaryAction.secondaryActions).toEqual([]);
   });
 });

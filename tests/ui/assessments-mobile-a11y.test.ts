@@ -304,9 +304,10 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
       primaryAction: {
         kind: 'start_lesson',
         isBrandNewLearner: true,
-        headline: 'Start Lesson 1',
-        description: 'Begin your study.',
-        ctaLabel: 'Start Lesson 1',
+        label: 'Start here',
+        headline: 'How an agent knows when to stop',
+        description: 'Lesson 1 of 1 · Agentic Loops',
+        ctaLabel: 'Start lesson',
         ctaHref: '/lessons/topic-1-1-lesson-1',
         lessonId: 'topic-1-1-lesson-1',
         topicId: 'topic-1-1',
@@ -508,11 +509,14 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
       );
     }
 
-    // CourseHomeView lesson link touch target (>= 40px on mobile)
+    // CourseHomeView lesson link touch target (>= 40px on mobile), wrapping hero headline, and zero quiet secondary links
     const courseHtml = views[1][1];
     expect(courseHtml).toMatch(
       /data-testid="course-lesson-link-topic-1-1-lesson-1"[^>]*class="[^"]*min-h-10|class="[^"]*min-h-10[^"]*"[^>]*data-testid="course-lesson-link-topic-1-1-lesson-1"/
     );
+    expect(courseHtml).toContain('data-testid="course-home-primary-label"');
+    expect(courseHtml).toMatch(/<h1[^>]*id="course-home-headline"[^>]*class="[^"]*\bbreak-words\b/);
+    expect(courseHtml).not.toContain('data-testid="secondary-action-');
   });
 
   it('loading-error-states-F1 & F6: Briefing views and CourseHomeAbandonControl sanitize server errors and preserve busy state while navigating/refreshing', async () => {
