@@ -42,8 +42,9 @@ import {
 import {
   ExtraWidgetStepCapReachedError,
   getProductionSurfaceInternal,
-  updateProductionSurfaceTutorPatch,
+  patchProductionSurfaceByTutorFenced,
   upsertProductionSurface,
+  type ProductionSurfaceRowInternal,
 } from '@/lib/a2ui/surface-store';
 import {
   getActiveReleasePair,
@@ -526,10 +527,17 @@ async function runProductionTutorTurnRegistered(
     }
     const stillActive = await verifyTurnActiveInDb(turn.id, sessionId, turn.generation);
     if (!stillActive) {
-      if (!turnAbort.signal.aborted) {
-        turnAbort.abort(makeAbortError('Turn fenced in database'));
-      }
+      abortFencedTurn();
       throw new TutorTurnFencedError();
+    }
+  };
+
+  // Checked again by the database inside every surface and citation write, so a stop that lands
+  // between the check above and the write still blocks the write.
+  const fencedTurn = { turnId: turn.id, expectedGeneration: turn.generation, learnerId };
+  const abortFencedTurn = (): void => {
+    if (!turnAbort.signal.aborted) {
+      turnAbort.abort(makeAbortError('Turn fenced in database'));
     }
   };
 
@@ -876,13 +884,14 @@ async function runProductionTutorTurnRegistered(
 
   const allocatedExtraSurfaceIdsThisTurn = new Set<string>();
   let extraSurfaceAllocSeq = 0;
-  const resolveLessonExtraSurfaceId = (
+  // Opening an existing surface id keeps the old surface, so every new Drill needs an unused id.
+  const openDebriefSurfaceIds = new Set(isDebrief ? initialSurfaces.map((s) => s.surfaceId) : []);
+  const resolveNewSurfaceId = (
     requestedSurfaceId: string | undefined,
     kindShort: string,
     placement: 'stage' | 'inline',
     widgetKind: WidgetKind
-  ): string | undefined => {
-    if (isDebrief) return requestedSurfaceId;
+  ): string => {
     const toCanonical = (raw: string) =>
       placement === 'inline' ? makeInlineSurfaceId(raw) : makeStageSurfaceId(raw);
     const isTakenForNewSurface = (candidate: string) => {
@@ -891,6 +900,7 @@ async function runProductionTutorTurnRegistered(
         authoredSurfaceIdsAll.has(canonical) ||
         otherStepExtraSurfaceIds.has(canonical) ||
         currentStepExtraSurfaceIds.has(canonical) ||
+        openDebriefSurfaceIds.has(canonical) ||
         allocatedExtraSurfaceIdsThisTurn.has(canonical)
       );
     };
@@ -920,7 +930,9 @@ async function runProductionTutorTurnRegistered(
 
     const base = trimmed
       ? trimmed.slice(0, 34)
-      : `extra_s${currentBeatIndex + 1}_${kindShort.slice(0, 12)}`;
+      : isDebrief
+        ? `drill_${kindShort.slice(0, 12)}`
+        : `extra_s${currentBeatIndex + 1}_${kindShort.slice(0, 12)}`;
 
     let chosen = trimmed && !isTakenForNewSurface(trimmed) ? trimmed : `${base}_${turn.id.slice(-6)}`;
     while (isTakenForNewSurface(chosen)) {
@@ -1326,9 +1338,7 @@ async function runProductionTutorTurnRegistered(
           return await runFn();
         } catch (err) {
           if (isTurnFencedError(err)) {
-            if (!turnAbort.signal.aborted) {
-              turnAbort.abort(makeAbortError('Turn fenced in database'));
-            }
+            abortFencedTurn();
             return { ok: false, aborted: true };
           }
           if (err instanceof ExtraWidgetStepCapReachedError) {
@@ -1684,7 +1694,8 @@ async function runProductionTutorTurnRegistered(
                   sessionId,
                   searchRes.chunks,
                   'search_docs',
-                  resolvedCorpusVersion
+                  resolvedCorpusVersion,
+                  { fencedTurn }
                 );
                 currentCitations = upserted.allCitations;
 
@@ -1732,6 +1743,7 @@ async function runProductionTutorTurnRegistered(
                 };
               } catch (err) {
                 if (isTurnFencedError(err)) {
+                  abortFencedTurn();
                   return { ok: false as const, aborted: true, results: [] };
                 }
                 searchDegraded = true;
@@ -1869,7 +1881,7 @@ async function runProductionTutorTurnRegistered(
           execute: async (input) => {
             const slot = claimWidgetCreationSlotSync();
             if (!slot.ok) return slot.response;
-            const targetSurfaceId = resolveLessonExtraSurfaceId(
+            const targetSurfaceId = resolveNewSurfaceId(
               input.surfaceId,
               'cfg',
               'stage',
@@ -1909,6 +1921,7 @@ async function runProductionTutorTurnRegistered(
                 await assertTurnNotFenced();
                 const persisted = await upsertProductionSurface({
                   sessionId,
+                  fencedTurn,
                   surfaceId: compiled.surfaceId,
                   placement: 'stage',
                   widgetKind: 'config_inspector',
@@ -2015,7 +2028,7 @@ async function runProductionTutorTurnRegistered(
           execute: async (input) => {
             const slot = claimWidgetCreationSlotSync();
             if (!slot.ok) return slot.response;
-            const targetSurfaceId = resolveLessonExtraSurfaceId(
+            const targetSurfaceId = resolveNewSurfaceId(
               input.surfaceId,
               'arch',
               'stage',
@@ -2052,6 +2065,7 @@ async function runProductionTutorTurnRegistered(
                 await assertTurnNotFenced();
                 const persisted = await upsertProductionSurface({
                   sessionId,
+                  fencedTurn,
                   surfaceId: compiled.surfaceId,
                   placement: 'stage',
                   widgetKind: 'architecture_diagram',
@@ -2115,7 +2129,7 @@ async function runProductionTutorTurnRegistered(
           execute: async (input) => {
             const slot = claimWidgetCreationSlotSync();
             if (!slot.ok) return slot.response;
-            const targetSurfaceId = resolveLessonExtraSurfaceId(
+            const targetSurfaceId = resolveNewSurfaceId(
               input.surfaceId,
               `sim_${input.archetype.slice(0, 6)}`,
               'stage',
@@ -2148,6 +2162,7 @@ async function runProductionTutorTurnRegistered(
                 await assertTurnNotFenced();
                 const persisted = await upsertProductionSurface({
                   sessionId,
+                  fencedTurn,
                   surfaceId: compiled.surfaceId,
                   placement: 'stage',
                   widgetKind: 'simulation_lab',
@@ -2245,7 +2260,7 @@ async function runProductionTutorTurnRegistered(
           execute: async (input) => {
             const slot = claimWidgetCreationSlotSync();
             if (!slot.ok) return slot.response;
-            const targetSurfaceId = resolveLessonExtraSurfaceId(
+            const targetSurfaceId = resolveNewSurfaceId(
               input.surfaceId,
               'scn',
               'stage',
@@ -2279,6 +2294,7 @@ async function runProductionTutorTurnRegistered(
                 await assertTurnNotFenced();
                 const persisted = await upsertProductionSurface({
                   sessionId,
+                  fencedTurn,
                   surfaceId: compiled.surfaceId,
                   placement: 'stage',
                   widgetKind: 'scenario_walkthrough',
@@ -2379,7 +2395,7 @@ async function runProductionTutorTurnRegistered(
             if (!slot.ok) return slot.response;
 
             inlineConceptChecksThisTurn += 1;
-            const targetSurfaceId = resolveLessonExtraSurfaceId(
+            const targetSurfaceId = resolveNewSurfaceId(
               input.surfaceId ?? checkId,
               'chk',
               'inline',
@@ -2423,6 +2439,7 @@ async function runProductionTutorTurnRegistered(
                 await assertTurnNotFenced();
                 const persisted = await upsertProductionSurface({
                   sessionId,
+                  fencedTurn,
                   surfaceId: compiled.surfaceId,
                   placement: 'inline',
                   widgetKind: 'concept_check',
@@ -2521,97 +2538,108 @@ async function runProductionTutorTurnRegistered(
             const existing = await getProductionSurfaceInternal(sessionId, surfaceId);
             const targetKind: WidgetKind = existing?.widgetKind ?? 'simulation_lab';
 
-            // Lesson mode target isolation: reject Lesson Quiz surfaces and other-beat surfaces
-            if (!isDebrief && existing) {
-              const isQuizTarget = quizSurfaceIds.has(existing.surfaceId);
-              const isOtherBeatAuthored =
-                otherBeatAuthoredSurfaceIds.has(existing.surfaceId) &&
-                !currentStepAuthoredSurfaceIds.has(existing.surfaceId);
-              const isOtherBeatExtra =
-                !existing.assetId &&
-                (existing.beatId != null
-                  ? existing.beatId !== currentBeat?.beatId
-                  : existing.beatIndex != null
-                    ? existing.beatIndex !== currentBeatIndex
-                    : false);
-              if (isQuizTarget || isOtherBeatAuthored || isOtherBeatExtra) {
+            // Evaluated before the write for a clean policy answer, and again on the locked row.
+            const checkPatchPolicy = (target: ProductionSurfaceRowInternal | null) => {
+              // Lesson mode target isolation: reject Lesson Quiz surfaces and other-beat surfaces
+              if (!isDebrief && target) {
+                const isQuizTarget = quizSurfaceIds.has(target.surfaceId);
+                const isOtherBeatAuthored =
+                  otherBeatAuthoredSurfaceIds.has(target.surfaceId) &&
+                  !currentStepAuthoredSurfaceIds.has(target.surfaceId);
+                const isOtherBeatExtra =
+                  !target.assetId &&
+                  (target.beatId != null
+                    ? target.beatId !== currentBeat?.beatId
+                    : target.beatIndex != null
+                      ? target.beatIndex !== currentBeatIndex
+                      : false);
+                if (isQuizTarget || isOtherBeatAuthored || isOtherBeatExtra) {
+                  return {
+                    ok: false as const,
+                    policyRejected: true,
+                    error: 'patch_widget may only target widgets on the learner’s current Lesson step.',
+                  };
+                }
+              }
+
+              const { allowed, rejectedLearnerFields, rejectedUnknownOrSecretFields } =
+                partitionTutorPatchFields(candidatePatch, target?.widgetKind);
+              const allRejected = [...rejectedLearnerFields, ...rejectedUnknownOrSecretFields];
+
+              // Policy rejection when caller attempts to mutate ONLY learner-owned / forbidden fields
+              if (allRejected.length > 0 && Object.keys(allowed).length === 0) {
                 return {
-                  ok: false,
+                  ok: false as const,
                   policyRejected: true,
-                  error: 'patch_widget may only target widgets on the learner’s current Lesson step.',
+                  rejectedFields: allRejected,
+                  error: `patch_widget cannot overwrite learner-owned or forbidden field(s): ${allRejected.join(', ')}`,
                 };
               }
-            }
+              return { ok: true as const, allowed, allRejected };
+            };
 
-            const { allowed, rejectedLearnerFields, rejectedUnknownOrSecretFields } =
-              partitionTutorPatchFields(candidatePatch, existing?.widgetKind);
-            const allRejected = [...rejectedLearnerFields, ...rejectedUnknownOrSecretFields];
-
-            // Policy rejection when caller attempts to mutate ONLY learner-owned / forbidden fields
-            if (allRejected.length > 0 && Object.keys(allowed).length === 0) {
-              return {
-                ok: false,
-                policyRejected: true,
-                rejectedFields: allRejected,
-                error: `patch_widget cannot overwrite learner-owned or forbidden field(s): ${allRejected.join(', ')}`,
-              };
-            }
+            const precheck = checkPatchPolicy(existing);
+            if (!precheck.ok) return precheck;
 
             return executeWidgetWithSelfRepair(targetKind, surfaceId, async () => {
-              if (!existing) {
+              await assertTurnNotFenced();
+              const patchRes = await patchProductionSurfaceByTutorFenced({
+                sessionId,
+                surfaceId,
+                fencedTurn,
+                computePatch: (current) => {
+                  const policy = checkPatchPolicy(current);
+                  if (!policy.ok) throw new Error(policy.error);
+
+                  // Strictly validate merged allowlisted patch values (closes `patch: {...}` schema bypass)
+                  const validatedPatch = AllowlistedTutorPatchValuesSchema.safeParse(policy.allowed);
+                  if (!validatedPatch.success) {
+                    throw new Error(
+                      `Invalid patch_widget field values: ${validatedPatch.error.issues
+                        .map((i) => `${i.path.join('.') || 'patch'}: ${i.message}`)
+                        .join('; ')}`
+                    );
+                  }
+
+                  const scrubbedAllowed = redactSecretsDeep(validatedPatch.data, {
+                    scrubStrings: true,
+                    knownSecretLiterals: redactionState.knownSecretLiterals,
+                  });
+
+                  const { updateMessages, nextCreateSurfaceMessage, nextState, patchedFields } =
+                    applyAllowlistedPatch(current.publicSnapshot, scrubbedAllowed, {
+                      ignoreForbidden: false,
+                      widgetKind: current.widgetKind,
+                    });
+
+                  const secretOptions = {
+                    allowGradedFeedbackSlice: current.widgetKind === 'concept_check',
+                    knownSecretLiterals: redactionState.knownSecretLiterals,
+                  };
+                  const finalMessage = redactSecretsDeep(nextCreateSurfaceMessage, {
+                    ...secretOptions,
+                    scrubStrings: true,
+                  });
+                  const finalState = redactSecretsDeep(nextState, {
+                    ...secretOptions,
+                    scrubStrings: true,
+                  });
+                  assertZeroSecretsSerialized(finalState, 'patchWidgetState', secretOptions);
+                  assertZeroSecretsSerialized(finalMessage, 'patchWidgetMessage', secretOptions);
+
+                  return {
+                    nextCreateSurfaceMessage: finalMessage,
+                    nextState: finalState,
+                    extra: { updateMessages, patchedFields, allRejected: policy.allRejected },
+                  };
+                },
+              });
+              if (!patchRes.ok) {
+                if (patchRes.fenced) throw new TutorTurnFencedError();
                 throw new Error(`Surface "${surfaceId}" does not exist in this session.`);
               }
-
-              // Strictly validate merged allowlisted patch values (closes `patch: {...}` schema bypass)
-              const validatedPatch = AllowlistedTutorPatchValuesSchema.safeParse(allowed);
-              if (!validatedPatch.success) {
-                throw new Error(
-                  `Invalid patch_widget field values: ${validatedPatch.error.issues
-                    .map((i) => `${i.path.join('.') || 'patch'}: ${i.message}`)
-                    .join('; ')}`
-                );
-              }
-
-              const scrubbedAllowed = redactSecretsDeep(validatedPatch.data, {
-                scrubStrings: true,
-                knownSecretLiterals: redactionState.knownSecretLiterals,
-              });
-
-              const { updateMessages, nextCreateSurfaceMessage, nextState, patchedFields } =
-                applyAllowlistedPatch(existing.publicSnapshot, scrubbedAllowed, {
-                  ignoreForbidden: false,
-                  widgetKind: existing.widgetKind,
-                });
-
-              const finalMessage = redactSecretsDeep(nextCreateSurfaceMessage, {
-                allowGradedFeedbackSlice: existing.widgetKind === 'concept_check',
-                scrubStrings: true,
-                knownSecretLiterals: redactionState.knownSecretLiterals,
-              });
-              const finalState = redactSecretsDeep(nextState, {
-                allowGradedFeedbackSlice: existing.widgetKind === 'concept_check',
-                scrubStrings: true,
-                knownSecretLiterals: redactionState.knownSecretLiterals,
-              });
-              assertZeroSecretsSerialized(finalState, 'patchWidgetState', {
-                allowGradedFeedbackSlice: existing.widgetKind === 'concept_check',
-                knownSecretLiterals: redactionState.knownSecretLiterals,
-              });
-              assertZeroSecretsSerialized(finalMessage, 'patchWidgetMessage', {
-                allowGradedFeedbackSlice: existing.widgetKind === 'concept_check',
-                knownSecretLiterals: redactionState.knownSecretLiterals,
-              });
-
-              await assertTurnNotFenced();
-              const persisted = await updateProductionSurfaceTutorPatch({
-                sessionId,
-                surfaceId: existing.surfaceId,
-                nextCreateSurfaceMessage: finalMessage,
-                nextState: finalState,
-              });
-              if (!persisted) {
-                throw new Error(`Failed to persist patch for surface "${existing.surfaceId}".`);
-              }
+              const persisted = patchRes.surface;
+              const { updateMessages, patchedFields, allRejected } = patchRes.extra!;
 
               emitValidatedA2ui({
                 surfaceId: persisted.surfaceId,
@@ -2647,6 +2675,8 @@ async function runProductionTutorTurnRegistered(
                 resolvedNamespace,
                 resolvedCorpusVersion,
                 abortSignal: turnAbort.signal,
+                fencedTurn,
+                onTurnFenced: abortFencedTurn,
                 onCitationsUpdated: (updatedCitations) => {
                   currentCitations = updatedCitations;
                   if (!turnAbort.signal.aborted) {

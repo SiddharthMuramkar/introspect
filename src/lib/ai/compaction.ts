@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
 import type { UIMessage } from 'ai';
 import {
+  hasServerOnlyToolInput,
   isForbiddenSecretKey,
   redactSecretsDeep,
   scrubSecretText,
+  stripServerOnlyToolInput,
 } from '@/lib/a2ui/redaction';
 import type { PublicLessonDTO } from '@/lib/content/projections';
 import type {
@@ -205,7 +207,15 @@ export function sanitizeMessageForPersistence(
     if (type.startsWith('tool-') || type === 'dynamic-tool') {
       const state = p.state;
       if (state === 'output-available' || state === 'output-error' || state === 'output-denied') {
-        const sanitizedToolPart = stripSecretsAndReasoningDeep(p, knownSecretLiterals);
+        const toolName =
+          type === 'dynamic-tool' ? String(p.toolName ?? '') : type.slice('tool-'.length);
+        const visiblePart: Record<string, unknown> = { ...p };
+        if (hasServerOnlyToolInput(toolName)) {
+          delete visiblePart.rawInput;
+          if ('input' in p) visiblePart.input = stripServerOnlyToolInput(toolName, p.input);
+          if ('errorText' in p) visiblePart.errorText = 'Tool call failed.';
+        }
+        const sanitizedToolPart = stripSecretsAndReasoningDeep(visiblePart, knownSecretLiterals);
         cleanParts.push(sanitizedToolPart as unknown as UIMessage['parts'][number]);
       }
       continue;

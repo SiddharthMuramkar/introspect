@@ -1043,6 +1043,79 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
     expect(Number(outcomeCount.rows[0].count)).toBe(1);
   });
 
+  it('opens every new Drill as its own widget, even when the Tutor omits or reuses the surface id', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter(V1_OFFICIAL_CHUNKS, { namespace: NAMESPACE_V1 }));
+    const learner = await upsertLearnerByWorkOsUserId('wos_drill_ids', 'drill-ids@example.com');
+    const token = mintTestSessionToken({ workosUserId: learner.workosUserId, email: learner.email });
+    const attempt = await startAttempt(token, 'tt-1-3-end');
+    await submitAttempt(token, attempt.attemptId);
+    const headers = {
+      Cookie: cookieHeader(token),
+      Origin: APP_ORIGIN,
+      'Content-Type': 'application/json',
+    };
+    const openRes = await debriefPost(
+      new Request(`${APP_ORIGIN}/api/debrief`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ attemptId: attempt.attemptId }),
+      })
+    );
+    const { session } = (await openRes.json()) as DebriefSessionApiResponse;
+
+    const drills = [
+      { title: 'Omitted one' },
+      { title: 'Omitted two' },
+      { title: 'Named one', surfaceId: 'my_drill' },
+      { title: 'Named two', surfaceId: 'my_drill' },
+    ];
+    for (const [index, drill] of drills.entries()) {
+      let calls = 0;
+      setLithosAdapter({
+        apiKey: 'test-key',
+        baseUrl: 'https://lithosai.test/v1',
+        fetch: async () => {
+          calls += 1;
+          return calls === 1
+            ? makeToolCallsSse([
+                {
+                  id: `call_drill_${index}`,
+                  name: 'open_architecture_diagram',
+                  args: {
+                    ...drill,
+                    nodes: [
+                      { id: 'a', label: 'Agent', role: 'agent' },
+                      { id: 'b', label: 'Hook', role: 'hook' },
+                    ],
+                    edges: [{ from: 'a', to: 'b', label: 'calls', kind: 'data' }],
+                  },
+                },
+              ])
+            : makeTextSse('Try this Drill.');
+        },
+      });
+      const res = await tutorPost(
+        new Request(`${APP_ORIGIN}/api/tutor`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            sessionId: session.id,
+            logicalTurnId: `lt_drill_ids_${index}`,
+            messages: [{ id: `u${index}`, role: 'user', parts: [{ type: 'text', text: 'Another Drill' }] }],
+          }),
+        })
+      );
+      expect(await res.text()).toContain(drill.title);
+    }
+
+    const saved = await dbQuery<{ title: string }>(
+      `SELECT title FROM surfaces
+        WHERE session_id = $1 AND widget_kind = 'architecture_diagram' ORDER BY display_order`,
+      [session.id]
+    );
+    expect(saved.rows.map((r) => r.title)).toEqual(drills.map((d) => d.title));
+  });
+
   it('enforces Wait/Stop assessment start gate, generation fencing, and cross-tab 403 assessment lock identically on Debrief sessions', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter(V1_OFFICIAL_CHUNKS, { namespace: NAMESPACE_V1 }));
 
