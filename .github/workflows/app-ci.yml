@@ -6,7 +6,7 @@ on:
   merge_group:
     types: [checks_requested]
   push:
-    branches: [main, staging, feat/introspect-v1-spec-23]
+    branches: [main, staging]
   workflow_dispatch:
 
 permissions:

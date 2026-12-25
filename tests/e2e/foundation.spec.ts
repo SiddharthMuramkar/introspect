@@ -161,22 +161,27 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
 
   test('signed-in chrome renders slim h-14 TopNav with zero sidebars/bottom-bars, zero model toggles, and sign-out invalidates session & purges browser drafts', async ({
     page,
-  }) => {
+  }, testInfo) => {
+    const uid = `wos_e2e_foundation_${testInfo.project.name}_${Date.now()}`;
+    const email = `${uid}@example.com`;
     await page.goto('/');
 
     // Authenticate via non-production test adapter endpoint (sets HttpOnly signed cookie + upserts learners row)
-    const signInResult = await page.evaluate(async () => {
-      const res = await fetch('/auth/test-session', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          workosUserId: 'wos_e2e_learner_1',
-          email: 'e2e-learner@example.com',
-        }),
-      });
-      return { status: res.status, body: await res.json() };
-    });
+    const signInResult = await page.evaluate(
+      async ({ workosUserId, userEmail }) => {
+        const res = await fetch('/auth/test-session', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            workosUserId,
+            email: userEmail,
+          }),
+        });
+        return { status: res.status, body: await res.json() };
+      },
+      { workosUserId: uid, userEmail: email }
+    );
     expect(signInResult.status).toBe(200);
     expect(signInResult.body.ok).toBe(true);
 
@@ -245,6 +250,10 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
       4.5
     );
 
+    await expect(
+      page.locator('footer a[href="mailto:support@introclaude.online"]')
+    ).toBeVisible();
+
     // Verify authenticated API works before sign-out
     const beforeSignOutStatus = await page.evaluate(async () => {
       const res = await fetch('/api/lesson/drafts', { credentials: 'same-origin' });
@@ -258,7 +267,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     await accountBtn.focus();
     await page.keyboard.press('Enter');
     await expect(accountMenu).toBeVisible();
-    await expect(accountMenu).toContainText('e2e-learner@example.com');
+    await expect(accountMenu).toContainText(email);
     const menuOverview = accountMenu.getByRole('link', { name: 'About the exam' });
     if (isPhone) {
       await expect(menuOverview).toHaveAttribute('href', '/course/overview');

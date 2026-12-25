@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  LEARNER_FACING_LIB_FILES,
   checkLearnerStringForBannedTerms,
+  extractLearnerStringsFromSyllabusYaml,
   scanAllLearnerVisibleStrings,
 } from '../helpers/learner-copy-scanner';
 
@@ -9,9 +11,11 @@ import {
  *
  * Exact scan scope (implemented in `tests/helpers/learner-copy-scanner.ts`):
  *   - 100% of UI source files in `src/components/**` and `src/app/**`
- *     (excluding server route handlers and server auth actions; zero prototype exclusions).
- *   - All learner-facing DTO / copy modules in `src/lib/**` that produce text
- *     rendered directly inside Interactive Widgets or learner pages.
+ *     (excluding server route handlers; zero prototype exclusions).
+ *   - All learner-facing DTO / copy modules in `src/lib/**` and `src/app/(auth)/actions.ts`
+ *     that produce text rendered directly inside Interactive Widgets or learner pages.
+ *   - Authored learner-facing fields in `content/lessons/**`, `content/assets/**`,
+ *     and `content/syllabus.yaml` (`exam_domains[].title` and `topics[].learner_title`).
  */
 describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
   it('flags every required banned pattern (including dynamic TS and version interpolations) while allowing exam curriculum terms', () => {
@@ -108,7 +112,44 @@ describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
     ).toEqual([]);
   });
 
-  it('finds zero banned strings across 100% of UI components, pages, and learner-facing DTO copy with zero prototype exclusions', () => {
+  it('covers all learner-facing lib modules, auth actions, and learner-visible syllabus.yaml fields', () => {
+    expect(LEARNER_FACING_LIB_FILES).toEqual(
+      expect.arrayContaining([
+        'src/lib/course/learner-copy.ts',
+        'src/lib/course/blueprint.ts',
+        'src/lib/auth/form-state.ts',
+        'src/lib/auth/guest.ts',
+        'src/lib/lesson/step-openers.ts',
+        'src/lib/lesson/step-widgets.ts',
+        'src/lib/lesson/quiz.ts',
+        'src/lib/limits/quotas.ts',
+        'src/app/(auth)/actions.ts',
+      ])
+    );
+
+    const extracted = extractLearnerStringsFromSyllabusYaml(
+      'content/syllabus.yaml',
+      `
+exam_domains:
+  - domain_id: d1
+    title: "Agentic Architecture & Orchestration"
+task_statements:
+  - task_statement_id: "1.1"
+    description: "Internal exam guide summary with deterministic and brittle terms."
+topics:
+  - topic_id: topic-1-1
+    title: "Internal Topic Title"
+    learner_title: "How agents loop"
+    summary: "Internal topic summary mentioning deterministic loop guards."
+`
+    );
+    expect(extracted.map((e) => e.text)).toEqual([
+      'Agentic Architecture & Orchestration',
+      'How agents loop',
+    ]);
+  });
+
+  it('finds zero banned strings across 100% of UI components, pages, learner-facing DTO copy, and syllabus/lesson/asset YAML with zero prototype exclusions', () => {
     const result = scanAllLearnerVisibleStrings();
     expect(result.filesScanned).toBeGreaterThan(30);
     expect(result.stringsScanned).toBeGreaterThan(200);

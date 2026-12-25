@@ -364,6 +364,21 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
       'sk-ant-hardcoded-key-do-not-ship',
       'sk-ant-still-editing-draft-777'
     );
+    const cfgDraftSaved = page.waitForResponse((r) => {
+      if (
+        !r.url().includes('/api/a2ui/surfaces/stage_cfg_ccaf_e2e/state') ||
+        r.request().method() !== 'PATCH' ||
+        r.status() !== 200
+      ) {
+        return false;
+      }
+      try {
+        const body = r.request().postDataJSON() as { patch?: { activeFileId?: string } } | null;
+        return body?.patch?.activeFileId === 'rules';
+      } catch {
+        return false;
+      }
+    });
     const editor = cfgPanel.getByTestId('config-inspector-editor');
     await editor.fill(editedMcp);
 
@@ -382,11 +397,17 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     expect(savedEditorScroll).toBeGreaterThan(50);
 
     // Wait for debounced PATCH to persist both draftFiles.mcp and activeFileId='rules'
-    await page.waitForTimeout(750);
+    await cfgDraftSaved;
 
     // Select an unsaved draft choice in ScenarioWalkthrough BEFORE reload to verify draft persistence across reload!
+    const scnDraftSaved = page.waitForResponse(
+      (r) =>
+        r.url().includes('/api/a2ui/surfaces/stage_scn_refund_e2e/state') &&
+        r.request().method() === 'PATCH' &&
+        r.status() === 200
+    );
     await scnPanelEarly.getByTestId('scenario-choice-pre_tool_deny').click();
-    await page.waitForTimeout(700);
+    await scnDraftSaved;
     if (isMobileProject) {
       await page.getByTestId('open-tutor-sheet-button').click();
       await expect(page.getByTestId('tutor-sheet')).toBeVisible();
@@ -421,8 +442,23 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     await expect(cfgPanel.getByTestId('config-inspector-editor')).toHaveValue(editedMcp);
 
     // Switch back to `rules` tab and wait for PATCH so activeFileId='rules' is committed before patch_widget test
+    const rulesTabSaved = page.waitForResponse((r) => {
+      if (
+        !r.url().includes('/api/a2ui/surfaces/stage_cfg_ccaf_e2e/state') ||
+        r.request().method() !== 'PATCH' ||
+        r.status() !== 200
+      ) {
+        return false;
+      }
+      try {
+        const body = r.request().postDataJSON() as { patch?: { activeFileId?: string } } | null;
+        return body?.patch?.activeFileId === 'rules';
+      } catch {
+        return false;
+      }
+    });
     await cfgPanel.getByTestId('config-file-tab-rules').click();
-    await page.waitForTimeout(700);
+    await rulesTabSaved;
 
     // 8. Click targeted "Ask Tutor about this file" -> Tutor calls patch_widget with feedback + forbidden overwrites!
     await cfgPanel.getByTestId('config-inspector-ask-tutor').click();

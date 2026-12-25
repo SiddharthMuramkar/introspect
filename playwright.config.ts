@@ -10,6 +10,9 @@ const TEST_DB_URL =
 export default defineConfig({
   testDir: './tests/e2e',
   outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR || '/tmp/introspect-playwright-results',
+  // Serial execution (fullyParallel: false, workers: 1) is required because E2E specs share
+  // a single TEST_DATABASE_URL (mutating global active_release and clearing guest_ip_creations)
+  // plus global in-process test adapters (LithosAI / Pinecone mocks) inside the single dev server.
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

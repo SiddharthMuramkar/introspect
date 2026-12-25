@@ -33,13 +33,22 @@ export const LEARNER_FACING_LIB_FILES = [
   'src/lib/assessments/grading.ts',
   'src/lib/assessments/types.ts',
   'src/lib/assessments/service.ts',
+  'src/lib/auth/form-state.ts',
+  'src/lib/auth/guest.ts',
+  'src/lib/course/blueprint.ts',
   'src/lib/course/home-service.ts',
+  'src/lib/course/learner-copy.ts',
   'src/lib/debrief/types.ts',
   'src/lib/debrief/mock-triage.ts',
+  'src/lib/lesson/quiz.ts',
+  'src/lib/lesson/step-openers.ts',
+  'src/lib/lesson/step-widgets.ts',
   'src/lib/limits/degradation.ts',
+  'src/lib/limits/quotas.ts',
   'src/lib/limits/spend.ts',
   'src/lib/mastery/types.ts',
   'src/lib/mocks/service.ts',
+  'src/app/(auth)/actions.ts',
 ];
 
 const IGNORED_JSX_ATTRS = new Set([
@@ -106,10 +115,12 @@ const LEARNER_VISIBLE_LIB_PROPERTY_NAMES = new Set([
 ]);
 
 const LEARNER_VISIBLE_LIB_CONST_PREFIXES = [
+  'AUTH_MESSAGES',
   'DEBRIEF_',
   'MOCK_DEBRIEF_',
   'LESSON_SCENARIO_',
   'MASTERY_BAND_LABELS',
+  'STEP_WIDGET_LOAD_ERROR_MESSAGE',
 ];
 
 export interface ExtractedString {
@@ -684,6 +695,32 @@ function extractLearnerStringsFromLessonYaml(file: string, rawYaml: string): Ext
   return out;
 }
 
+export function extractLearnerStringsFromSyllabusYaml(
+  file: string,
+  rawYaml: string
+): ExtractedString[] {
+  const parsed = parseYaml(rawYaml) as
+    | {
+        exam_domains?: Array<{ title?: unknown }>;
+        topics?: Array<{ learner_title?: unknown }>;
+      }
+    | null;
+  if (!parsed || typeof parsed !== 'object') return [];
+  const out: ExtractedString[] = [];
+  const pushStr = (val: unknown) => {
+    if (typeof val === 'string' && val.trim()) {
+      out.push({ file, line: 1, text: val.trim(), followedByInterpolation: false });
+    }
+  };
+  for (const domain of parsed.exam_domains ?? []) {
+    pushStr(domain?.title);
+  }
+  for (const topic of parsed.topics ?? []) {
+    pushStr(topic?.learner_title);
+  }
+  return out;
+}
+
 export function scanAllLearnerVisibleStrings(): {
   filesScanned: number;
   stringsScanned: number;
@@ -692,6 +729,9 @@ export function scanAllLearnerVisibleStrings(): {
   const uiFiles = [...collectUiFiles('src/components'), ...collectUiFiles('src/app')];
   const assetFiles = collectYamlFiles('content/assets');
   const lessonFiles = collectYamlFiles('content/lessons');
+  const syllabusRel = 'content/syllabus.yaml';
+  const syllabusAbs = path.join(REPO_ROOT, syllabusRel);
+  const hasSyllabus = fs.existsSync(syllabusAbs);
   const violations: BannedViolation[] = [];
   let stringsScanned = 0;
 
@@ -741,9 +781,24 @@ export function scanAllLearnerVisibleStrings(): {
     }
   }
 
+  if (hasSyllabus) {
+    const raw = fs.readFileSync(syllabusAbs, 'utf8');
+    const extracted = extractLearnerStringsFromSyllabusYaml(syllabusRel, raw);
+    stringsScanned += extracted.length;
+    for (const item of extracted) {
+      for (const rule of checkLearnerStringForBannedTerms(item)) {
+        violations.push({ file: item.file, line: item.line, rule, text: item.text });
+      }
+    }
+  }
+
   return {
     filesScanned:
-      uiFiles.length + LEARNER_FACING_LIB_FILES.length + assetFiles.length + lessonFiles.length,
+      uiFiles.length +
+      LEARNER_FACING_LIB_FILES.length +
+      assetFiles.length +
+      lessonFiles.length +
+      (hasSyllabus ? 1 : 0),
     stringsScanned,
     violations,
   };

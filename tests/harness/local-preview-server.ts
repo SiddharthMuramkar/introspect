@@ -446,7 +446,6 @@ export async function startLocalPreviewServer(
       messages: session.messages,
       surfaces: Array.from(session.surfaces.values()).map((s) => s.dto),
       citations: session.citations,
-      telemetry: [],
       region: 'iad1',
       pinnedContentReleaseId: 'rel_v1_0_0',
       pinnedCorpusNamespace: 'cca-f-knowledge-staging',
@@ -1920,26 +1919,6 @@ export async function startLocalPreviewServer(
 
         session.completedLogicalTurns.add(logicalTurnId);
         session.runningTurnId = null;
-
-        sendSse({
-          type: 'data-telemetry',
-          data: {
-            eventType: 'tutor_turn',
-            turnId,
-            phase: 'simulation',
-            modelId: reportedModel,
-            serverOverheadMs: overheadMs,
-            promptTokens: 1200,
-            completionTokens: 220,
-            cachedTokens: 960,
-            prefixCacheRatio: 0.8,
-            meta: {
-              reasoningEffort: benchmarkFault === 'missing_policy' ? undefined : reportedEffort,
-              toolChoice: LITHOSAI_TOOL_CHOICE,
-              mode: session.kind,
-            },
-          },
-        });
 
         const turnStatus: DataTurnStatusPayload = {
           turnId,
