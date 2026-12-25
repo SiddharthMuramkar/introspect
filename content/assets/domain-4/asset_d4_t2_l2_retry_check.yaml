@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l2_retry_check
 lesson_id: topic-4-2-lesson-2
 widget_kind: concept_check
-title: "Quick check: Targeted Retry Diagnostics vs. Non-Retryable Gaps"
+title: "Quick check: Targeted Retry Diagnostics"
 check_id: chk_d4_t2_l2_retry
 check_kind: single_choice
 task_statement_ids:
@@ -15,24 +15,20 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Assess whether the learner pairs bounded retries with specific field-level error
-  diagnostics instead of blind retries or retrying unfixable missing source data.
+  diagnostics instead of blind retries, silent code mutation, or invented JSON Schema keywords.
 prompt_markdown: >
   An invoice extractor produces schema-valid JSON, but an application-code validator finds
   that `line_items` sum to `$4,820.00` while `declared_subtotal_usd` is `$4,280.00`
   (a digit transposition). Which retry strategy is most effective?
 options:
   - option_id: opt_twf6gbng
-    label: "Send a bounded repair turn (max 1–2 attempts) citing the prior JSON, the exact `$4,820.00 != $4,280.00` mismatch, and the source invoice text"
-    detail: "Gives Claude precise diagnostic context to correct the transposed line item cleanly."
+    label: "Send a bounded repair turn (1–2 tries) citing the prior JSON, the `$4,820.00 != $4,280.00` mismatch, and the source invoice"
   - option_id: opt_pn7rvbz6
     label: "Re-send the exact original extraction prompt up to ten times until the sums happen to match"
-    detail: "Blindly repeats the same call without identifying the discrepancy or capping attempts tightly."
   - option_id: opt_6jgxmcgf
     label: "Overwrite `declared_subtotal_usd` in code with the line-item sum without checking which figure matches the source invoice"
-    detail: "Silently mutates extracted values even if a line item itself was misread."
   - option_id: opt_8m6zg3fb
     label: "Add a `\"strict_math\": true` property to the JSON Schema definition so the API blocks arithmetic mismatches"
-    detail: "Relies on a non-existent JSON Schema feature for cross-field arithmetic."
 server_only:
   correct_option_ids:
     - opt_twf6gbng
@@ -43,7 +39,7 @@ server_only:
       the digit transposition reliably, escalating if retries are exhausted.
     opt_pn7rvbz6: >
       Blind retries without specific validator diagnostics often repeat the identical mistake
-      while wasting latency and tokens across excessive attempts.
+      while wasting time and extra model calls across excessive attempts.
     opt_6jgxmcgf: >
       Blindly overwriting the subtotal assumes the line items are always right; if a single
       line item was misread, silently rewriting the total commits corrupted financial data.

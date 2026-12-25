@@ -22,17 +22,13 @@ prompt_markdown: >
   Claude repeatedly outputs `0` or invents a plausible dollar figure. What is the cleanest fix?
 options:
   - option_id: opt_2xnkcdbj
-    label: "Change the field type to `[\"number\", \"null\"]` and document that `null` must be emitted whenever no fee clause appears"
-    detail: "Gives the schema a first-class representation for absent source values."
+    label: "Change the field type to `[\"number\", \"null\"]` and document returning `null` when no fee appears"
   - option_id: opt_n25rgm58
     label: "Switch the field to `\"type\": \"string\"` so Claude can write prose explanations like 'not mentioned'"
-    detail: "Breaks numeric typing for valid fees and pushes ad-hoc string parsing downstream."
   - option_id: opt_nw4tckj5
     label: "Drop JSON Schema enforcement entirely and instruct Claude in prose to reply with valid JSON"
-    detail: "Trades away syntactic guarantees instead of modeling optionality in the schema."
   - option_id: opt_dk2hks9m
     label: "Instruct Claude to output `-999` whenever a termination fee is absent"
-    detail: "Introduces a magic sentinel number that silently corrupts downstream sums and analytics."
 server_only:
   correct_option_ids:
     - opt_2xnkcdbj

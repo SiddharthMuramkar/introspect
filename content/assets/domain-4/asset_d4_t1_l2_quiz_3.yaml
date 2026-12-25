@@ -12,7 +12,7 @@ source_refs:
     ref_value: "platform/multishot-prompting"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/reduce-hallucinations"
+    ref_value: "platform/structured-outputs"
     scope_constraint: standard
 tutor_notes: >
   Reinforce that few-shot examples improve borderline judgment and consistency, while
@@ -48,5 +48,5 @@ server_only:
       ref_value: "platform/multishot-prompting"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "platform/reduce-hallucinations"
+      ref_value: "platform/structured-outputs"
       scope_constraint: standard

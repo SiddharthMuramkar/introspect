@@ -28,7 +28,7 @@ nodes:
     detail: "Verifies JSON syntax, required keys, types, enums, and nullable contracts."
   - id: semantic_checker
     label: "Semantic Invariant Gate"
-    role: hook
+    role: policy
     detail: "Application code checks cross-field math, date order, and verbatim source quotes."
   - id: repair_router
     label: "Bounded Repair Router"
@@ -66,7 +66,7 @@ edges:
   - from: repair_router
     to: extractor_agent
     label: "4a. Retry <= cap w/ diagnostic feedback"
-    kind: normalize
+    kind: data
   - from: repair_router
     to: review_quarantine
     label: "4b. Budget exhausted or source absent"
