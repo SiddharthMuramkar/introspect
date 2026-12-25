@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { Pool } from 'pg';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 
@@ -338,10 +338,43 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
       page.getByTestId('debrief-recommended-lesson-topic-1-3-lesson-3')
     ).toBeVisible();
 
-    // Switch back to Tutor on mobile and send the focused Question 3 turn
+    // On phones the off-screen Tutor pane cannot be reached; arrow keys switch panes
+    const tutorPane = page.getByTestId('workspace-tutor-pane');
     if (isMobile) {
-      await page.getByTestId('mobile-tab-tutor').click();
+      await expect(tutorPane).toHaveAttribute('inert', '');
+      await expect(page.locator('#debrief-tutor-composer')).toBeHidden();
+      await page.getByTestId('mobile-tab-stage').press('ArrowLeft');
+      await expect(page.getByTestId('mobile-tab-tutor')).toBeFocused();
+      await expect(page.getByTestId('workspace-stage-pane')).toHaveAttribute('inert', '');
     }
+    await expect(tutorPane).not.toHaveAttribute('inert', '');
+
+    // A lost connection and a reply that ends without being saved both give the message back
+    const composer = page.locator('#debrief-tutor-composer');
+    const focusedPrompt = await composer.inputValue();
+    const failures = [
+      (route: Route) => route.abort('connectionreset'),
+      (route: Route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'text/event-stream',
+          body: 'data: {"type":"text-delta","id":"t","delta":"Half a rep"}\n\n',
+        }),
+      (route: Route) => route.fulfill({ status: 204 }),
+      (route: Route) =>
+        route.fulfill({ status: 409, json: { error: 'Stopped.', code: 'TURN_FENCED' } }),
+    ];
+    for (const [index, fail] of failures.entries()) {
+      await page.route('**/api/tutor', fail, { times: 1 });
+      await page.getByTestId('tutor-send-button').click();
+      await expect(
+        page.getByText(index < 2 ? /Your message wasn't sent/ : 'Reply stopped.')
+      ).toBeVisible();
+      await expect(composer).toHaveValue(focusedPrompt);
+      await expect(page.getByTestId('message-user')).toHaveCount(0);
+    }
+
+    // Send the focused Question 3 turn
     await page.getByTestId('tutor-send-button').click();
 
     await expect(page.getByTestId('message-assistant')).toContainText(
@@ -370,9 +403,13 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     await expect(ccCard).not.toContainText('intercepts the tool call before execution');
 
     await page.getByTestId('concept-check-option-A').click();
+    const rpcRequest = page.waitForRequest('**/api/a2ui/rpc');
     await page.getByTestId('concept-check-submit').click();
     await expect(page.getByTestId('concept-check-feedback')).toContainText('Correct.', {
       timeout: 10_000,
+    });
+    expect((await rpcRequest).postDataJSON()).toMatchObject({
+      expectedContentReleaseId: E2E_RELEASE_ID,
     });
     await expect(page.getByTestId('concept-check-feedback')).toContainText(
       "Practice only — doesn't count towards your score."
