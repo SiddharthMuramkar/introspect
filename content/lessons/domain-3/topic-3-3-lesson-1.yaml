@@ -148,7 +148,7 @@ teaching_beats:
 
         A common mistake is approving an incomplete plan and hoping to patch missed callers later—often forcing a second rewrite of shared types once those callers break.
       try_it: "In the Northstar Logistics walkthrough below, review Claude's draft plan to catch the missed services/webhooks/retry-policy.ts caller, then advance to the execution handoff for the refactor and unrelated typo. If you took the direct-edit dead end earlier, click Start over to try Plan Mode."
-      opener: "In the plan-review step of the walkthrough, compare Claude's draft plan with the list of callers. What would you do before approving it? (If you took the direct-edit dead end earlier, click Start over to reach the draft plan.)"
+      opener: "In the plan-review step of the walkthrough, look at what Claude's draft plan covers and what it leaves out. What would you do next? (If you took the direct-edit dead end earlier, click Start over to reach the draft plan.)"
       starters:
         - "What should I check in a draft plan?"
         - "How do I recover if edits already broke files?"
