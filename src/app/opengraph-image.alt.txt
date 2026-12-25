@@ -1,1 +1,1 @@
-Introspect: practice for the Claude Certified Architect exam
+Introclaude: practice for the Claude Certified Architect exam
