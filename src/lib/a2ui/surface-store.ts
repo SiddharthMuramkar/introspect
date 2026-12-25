@@ -18,6 +18,19 @@ import {
 } from './redaction';
 import { extractSurfaceState, validateA2uiMessages } from './server-compiler';
 
+export class ExtraWidgetStepCapReachedError extends Error {
+  readonly code = 'EXTRA_WIDGET_STEP_CAP_REACHED' as const;
+  readonly limit: number;
+  readonly currentCount: number;
+
+  constructor(limit: number, currentCount: number) {
+    super(`Step already has ${currentCount} extra widget(s) (limit ${limit}).`);
+    this.name = 'ExtraWidgetStepCapReachedError';
+    this.limit = limit;
+    this.currentCount = currentCount;
+  }
+}
+
 export interface ProductionSurfaceRowInternal {
   sessionId: string;
   surfaceId: string;
@@ -32,6 +45,8 @@ export interface ProductionSurfaceRowInternal {
   serverSecrets: Record<string, unknown> | null;
   assetId?: string | null;
   authoredContentSha256?: string | null;
+  beatIndex?: number | null;
+  beatId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -62,6 +77,8 @@ interface RawSurfaceRow {
   server_secrets_json?: string | null;
   asset_id?: string | null;
   authored_content_sha256?: string | null;
+  beat_index?: number | null;
+  beat_id?: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -112,6 +129,9 @@ function mapInternalRow(row: RawSurfaceRow): ProductionSurfaceRowInternal {
     serverSecrets: row.server_secrets_json ? safeParseObject(row.server_secrets_json) : null,
     assetId: row.asset_id ?? null,
     authoredContentSha256: row.authored_content_sha256 ?? null,
+    beatIndex:
+      row.beat_index !== undefined && row.beat_index !== null ? Number(row.beat_index) : null,
+    beatId: row.beat_id ?? null,
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   };
@@ -150,6 +170,10 @@ export function toPublicProductionSurfaceDto(
     isActiveStageTab: internal.isActiveStageTab,
     displayOrder: internal.displayOrder,
     ...(internal.assetId ? { assetId: internal.assetId } : {}),
+    ...(internal.beatIndex !== undefined && internal.beatIndex !== null
+      ? { beatIndex: internal.beatIndex }
+      : {}),
+    ...(internal.beatId ? { beatId: internal.beatId } : {}),
     state: safeState,
     createSurfaceMessage: safeSnapshot,
   };
@@ -206,6 +230,7 @@ export async function listProductionSurfaces(sessionId: string): Promise<Persist
     `SELECT session_id, surface_id, placement, widget_kind, title,
             public_snapshot_json, state_json, revision,
             is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+            beat_index, beat_id,
             created_at, updated_at
        FROM surfaces
       WHERE session_id = $1
@@ -227,7 +252,7 @@ export async function listProductionSurfacesInternalInTx(
     `SELECT session_id, surface_id, placement, widget_kind, title,
             public_snapshot_json, state_json, revision,
             is_active_stage_tab, display_order, server_secrets_json,
-            asset_id, authored_content_sha256,
+            asset_id, authored_content_sha256, beat_index, beat_id,
             created_at, updated_at
        FROM surfaces
       WHERE session_id = $1
@@ -407,7 +432,7 @@ export async function getProductionSurfaceInternal(
     SELECT session_id, surface_id, placement, widget_kind, title,
            public_snapshot_json, state_json, revision,
            is_active_stage_tab, display_order, server_secrets_json,
-           asset_id, authored_content_sha256,
+           asset_id, authored_content_sha256, beat_index, beat_id,
            created_at, updated_at
       FROM surfaces
      WHERE session_id = $1 AND surface_id = $2
@@ -438,6 +463,9 @@ export async function upsertProductionSurface(params: {
   activateStageTab?: boolean;
   assetId?: string | null;
   authoredContentSha256?: string | null;
+  beatIndex?: number | null;
+  beatId?: string | null;
+  maxExtraPerStep?: number;
 }): Promise<PersistedSurfaceDTO> {
   const allowGradedFeedbackSlice = params.widgetKind === 'concept_check';
   assertZeroSecretsSerialized(params.createSurfaceMessage, 'upsertProductionSurface.snapshot', {
@@ -455,6 +483,7 @@ export async function upsertProductionSurface(params: {
     `SELECT session_id, surface_id, placement, widget_kind, title,
             public_snapshot_json, state_json, revision,
             is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+            beat_index, beat_id,
             created_at, updated_at
        FROM surfaces
       WHERE session_id = $1 AND surface_id = $2
@@ -479,6 +508,7 @@ export async function upsertProductionSurface(params: {
       `SELECT session_id, surface_id, placement, widget_kind, title,
               public_snapshot_json, state_json, revision,
               is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+              beat_index, beat_id,
               created_at, updated_at
          FROM surfaces
         WHERE session_id = $1 AND surface_id = $2
@@ -488,6 +518,29 @@ export async function upsertProductionSurface(params: {
 
     if (existingRes.rows.length > 0) {
       return toPublicProductionSurfaceDto(existingRes.rows[0]);
+    }
+
+    if (
+      params.maxExtraPerStep !== undefined &&
+      !params.assetId &&
+      (params.beatId != null || params.beatIndex != null)
+    ) {
+      const countRes = await client.query<{ cnt: number }>(
+        `SELECT COUNT(*)::int AS cnt
+           FROM surfaces
+          WHERE session_id = $1
+            AND asset_id IS NULL
+            AND (
+              ($2::text IS NOT NULL AND beat_id = $2)
+              OR ($2::text IS NULL AND $3::int IS NOT NULL AND beat_index = $3)
+              OR (beat_id IS NULL AND $3::int IS NOT NULL AND beat_index = $3)
+            )`,
+        [params.sessionId, params.beatId ?? null, params.beatIndex ?? null]
+      );
+      const currentCount = Number(countRes.rows[0]?.cnt ?? 0);
+      if (currentCount >= params.maxExtraPerStep) {
+        throw new ExtraWidgetStepCapReachedError(params.maxExtraPerStep, currentCount);
+      }
     }
 
     const maxRes = await client.query<{ max_order: number | null }>(
@@ -521,14 +574,15 @@ export async function upsertProductionSurface(params: {
          session_id, surface_id, placement, widget_kind, title,
          public_snapshot_json, state_json, revision,
          is_active_stage_tab, display_order, server_secrets_json,
-         asset_id, authored_content_sha256,
+         asset_id, authored_content_sha256, beat_index, beat_id,
          created_at, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10, $11, $12, $13, $13)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10, $11, $12, $13, $14, $15, $15)
        ON CONFLICT (session_id, surface_id) DO NOTHING
        RETURNING session_id, surface_id, placement, widget_kind, title,
                  public_snapshot_json, state_json, revision,
                  is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+                 beat_index, beat_id,
                  created_at, updated_at`,
       [
         params.sessionId,
@@ -543,6 +597,8 @@ export async function upsertProductionSurface(params: {
         secretsJson,
         params.assetId ?? null,
         params.authoredContentSha256 ?? null,
+        params.beatIndex ?? null,
+        params.beatId ?? null,
         now,
       ]
     );
@@ -555,6 +611,7 @@ export async function upsertProductionSurface(params: {
       `SELECT session_id, surface_id, placement, widget_kind, title,
               public_snapshot_json, state_json, revision,
               is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+              beat_index, beat_id,
               created_at, updated_at
          FROM surfaces
         WHERE session_id = $1 AND surface_id = $2
@@ -588,6 +645,7 @@ export async function updateProductionSurfaceTutorPatch(params: {
       RETURNING session_id, surface_id, placement, widget_kind, title,
                 public_snapshot_json, state_json, revision,
                 is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+                beat_index, beat_id,
                 created_at, updated_at`,
     [
       params.sessionId,
@@ -637,6 +695,7 @@ export async function patchProductionSurfaceWithRevision(params: {
       `SELECT session_id, surface_id, placement, widget_kind, title,
               public_snapshot_json, state_json, revision,
               is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+              beat_index, beat_id,
               created_at, updated_at
          FROM surfaces
         WHERE session_id = $1 AND surface_id = $2
@@ -699,6 +758,7 @@ export async function patchProductionSurfaceWithRevision(params: {
         RETURNING session_id, surface_id, placement, widget_kind, title,
                   public_snapshot_json, state_json, revision,
                   is_active_stage_tab, display_order, asset_id, authored_content_sha256,
+                  beat_index, beat_id,
                   created_at, updated_at`,
       [
         params.sessionId,
@@ -759,6 +819,8 @@ interface RawOptimisticSurfaceRpcRow {
   server_secrets_json: string | null;
   asset_id: string | null;
   authored_content_sha256: string | null;
+  beat_index: number | null;
+  beat_id: string | null;
   created_at: Date | string | null;
   updated_at: Date | string | null;
   sub_request_hash: string | null;
@@ -782,6 +844,8 @@ interface RawLockedSurfaceRpcRow {
   server_secrets_json: string | null;
   asset_id: string | null;
   authored_content_sha256: string | null;
+  beat_index: number | null;
+  beat_id: string | null;
   created_at: Date | string | null;
   updated_at: Date | string | null;
 }
@@ -899,6 +963,7 @@ async function executeSerializedSurfaceRpcFallback(params: {
   requestHash: string;
   startedAtMs: number;
   now: Date;
+  allowedLessonId?: string;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
@@ -932,6 +997,8 @@ async function executeSerializedSurfaceRpcFallback(params: {
            locked_surface.server_secrets_json,
            locked_surface.asset_id,
            locked_surface.authored_content_sha256,
+           locked_surface.beat_index,
+           locked_surface.beat_id,
            locked_surface.created_at,
            locked_surface.updated_at
          FROM active_lock
@@ -939,18 +1006,19 @@ async function executeSerializedSurfaceRpcFallback(params: {
            ON NOT active_lock.has_active_attempt
           AND owned_session.id = $1
           AND owned_session.learner_id = $2
+          AND ($4::text IS NULL OR (owned_session.session_kind = 'lesson' AND owned_session.lesson_id = $4))
          LEFT JOIN LATERAL (
            SELECT session_id, surface_id, placement, widget_kind, title,
                   public_snapshot_json, state_json, revision,
                   is_active_stage_tab, display_order, server_secrets_json,
-                  asset_id, authored_content_sha256,
+                  asset_id, authored_content_sha256, beat_index, beat_id,
                   created_at, updated_at
              FROM surfaces
             WHERE session_id = owned_session.id
               AND surface_id = $3
             FOR UPDATE
          ) AS locked_surface ON TRUE`,
-        [params.sessionId, params.learnerId, params.surfaceId]
+        [params.sessionId, params.learnerId, params.surfaceId, params.allowedLessonId ?? null]
       );
 
       const [surfaceRow] = surfaceRes.rows;
@@ -1104,6 +1172,7 @@ export async function executeAtomicSurfaceRpc(params: {
   fn: RpcFn;
   args: Record<string, unknown>;
   startedAtMs: number;
+  allowedLessonId?: string;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
@@ -1142,6 +1211,8 @@ export async function executeAtomicSurfaceRpc(params: {
          s.server_secrets_json,
          s.asset_id,
          s.authored_content_sha256,
+         s.beat_index,
+         s.beat_id,
          s.created_at,
          s.updated_at,
          sub.request_hash AS sub_request_hash,
@@ -1152,13 +1223,20 @@ export async function executeAtomicSurfaceRpc(params: {
          ON NOT active_lock.has_active_attempt
         AND owned_session.id = $1
         AND owned_session.learner_id = $2
+        AND ($5::text IS NULL OR (owned_session.session_kind = 'lesson' AND owned_session.lesson_id = $5))
        LEFT JOIN surfaces AS s
          ON s.session_id = owned_session.id
         AND s.surface_id = $3
        LEFT JOIN submissions AS sub
          ON sub.session_id = owned_session.id
         AND sub.submission_id = $4`,
-      [params.sessionId, params.learnerId, params.surfaceId, params.submissionId]
+      [
+        params.sessionId,
+        params.learnerId,
+        params.surfaceId,
+        params.submissionId,
+        params.allowedLessonId ?? null,
+      ]
     );
     ownershipChecked = true;
 

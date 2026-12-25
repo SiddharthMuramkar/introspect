@@ -676,4 +676,284 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     );
     expect(overflowAfter).toBeLessThanOrEqual(1);
   });
+
+  test('Show me another way button & typed requests build extra per-step widgets under "Another way to see it", survive reload, cap at 2 per step, and never show an error panel on widget failure (#66)', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    const learnerKey = `wos_e2e_t66_${testInfo.project.name}_${Date.now()}`;
+    await authenticateLearner(page, learnerKey);
+
+    const adapterStatus = await page.evaluate(async (namespace) => {
+      const res = await fetch('/api/tutor/test-adapter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reset: true,
+          namespace,
+          chunks: [
+            {
+              id: 'agent-sdk/agent-loop#overview#000',
+              chunkText:
+                'An agentic loop sends messages and tool schemas to Claude until stop_reason is end_turn.',
+              headingPath: 'Agent SDK > The Agent Loop',
+              sectionKey: 'agent-sdk/agent-loop#overview',
+              docSlug: 'agent-sdk/agent-loop',
+              docTitle: 'Agent loop',
+              citationUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop#overview',
+              docVersion: '2026-12-23',
+            },
+          ],
+          replies: [
+            // Turn 1 (Button press before any learner chat on Step 1): opens SimulationLab (different from authored ArchitectureDiagram!)
+            {
+              matchUserText: 'Show me another way',
+              steps: [
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_t66_sim_1',
+                      name: 'open_simulation_lab',
+                      args: {
+                        surfaceId: 'alt_loop_sim_1',
+                        archetype: 'agentic_loop',
+                        title: 'Try stepping through the loop',
+                        scenarioSummary:
+                          'Step through tool_use and end_turn transitions to see when the loop repeats.',
+                        citations: [1],
+                      },
+                    },
+                  ],
+                  finishReason: 'tool_calls',
+                },
+                {
+                  content:
+                    'Here is an interactive loop simulator for the same idea [1]. Press Next to watch how tool_use sends you back round the loop.',
+                  finishReason: 'stop',
+                },
+              ],
+            },
+            // Turn 2 (Typed request "draw this for me" on Step 1): calls show_another_way -> opens ScenarioWalkthrough (2nd extra widget on Step 1)
+            {
+              matchUserText: 'draw this for me',
+              steps: [
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_t66_saw_typed',
+                      name: 'show_another_way',
+                      args: { learnerGoal: 'draw this for me' },
+                    },
+                  ],
+                  finishReason: 'tool_calls',
+                },
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_t66_scn_2',
+                      name: 'open_scenario_walkthrough',
+                      args: {
+                        surfaceId: 'alt_loop_walk_2',
+                        title: 'Walk through one agent turn',
+                        stages: [
+                          {
+                            stageId: 's1',
+                            promptMarkdown: 'Claude replies with stop_reason="tool_use". What should your harness do next?',
+                            choices: [
+                              {
+                                choiceId: 'run_tool',
+                                label: 'Run the requested tool and send the result back',
+                                consequenceMarkdown: 'Claude now has the real tool output to finish the task.',
+                                nextStageId: null,
+                              },
+                              {
+                                choiceId: 'stop_now',
+                                label: 'Stop the loop immediately',
+                                consequenceMarkdown: 'The task stops half-finished before the tool ever runs.',
+                                nextStageId: null,
+                              },
+                            ],
+                          },
+                        ],
+                        citations: [1],
+                      },
+                    },
+                  ],
+                  finishReason: 'tool_calls',
+                },
+                {
+                  content:
+                    'Here is a quick decision walkthrough of one turn [1]. Pick what the harness should do when Claude asks for a tool.',
+                  finishReason: 'stop',
+                },
+              ],
+            },
+            // Turn 3 (3rd press of "Show me another way" on Step 1 -> cap reached -> plain words only!)
+            {
+              matchUserText: 'Show me another way',
+              content:
+                'Think of the loop like texting a colleague who asks you to check a spreadsheet [1]. You look up the number and text it back until they say they have everything they need.',
+              finishReason: 'stop',
+            },
+            // Turn 4 (Step 2 widget build failure -> 2 bad attempts -> plain explanation, ZERO error panel!)
+            {
+              matchUserText: 'Show me another way',
+              steps: [
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_t66_bad_1',
+                      name: 'open_architecture_diagram',
+                      args: {
+                        title: 'Broken Attempt 1',
+                        layout: 'dag_tb',
+                        nodes: [
+                          { id: 'a', label: 'A', role: 'agent' },
+                          { id: 'b', label: 'B', role: 'tool' },
+                        ],
+                        edges: [{ from: 'a', to: 'ghost', label: 'bad', kind: 'data' }],
+                      },
+                    },
+                  ],
+                  finishReason: 'tool_calls',
+                },
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_t66_bad_2',
+                      name: 'open_architecture_diagram',
+                      args: {
+                        title: 'Broken Attempt 2',
+                        layout: 'dag_tb',
+                        nodes: [
+                          { id: 'a', label: 'A', role: 'agent' },
+                          { id: 'b', label: 'B', role: 'tool' },
+                        ],
+                        edges: [{ from: 'a', to: 'still_ghost', label: 'bad', kind: 'data' }],
+                      },
+                    },
+                  ],
+                  finishReason: 'tool_calls',
+                },
+                {
+                  content:
+                    'Each reply carries stop_reason so your code never has to guess [1]: tool_use means keep going, while end_turn means Claude is done.',
+                  finishReason: 'stop',
+                },
+              ],
+            },
+          ],
+        }),
+      });
+      return res.status;
+    }, E2E_NAMESPACE);
+    expect(adapterStatus).toBe(200);
+
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+
+    // 1. Button is present beside suggested questions BEFORE any learner message has been sent
+    await openTutorIfMobile(page, isMobile);
+    const showAnotherBtn = page.getByTestId('show-another-way-button');
+    await expect(showAnotherBtn).toBeVisible();
+    await expect(showAnotherBtn).toHaveText('Show me another way');
+    await expect(page.getByTestId('message-user')).toHaveCount(0);
+
+    // Click "Show me another way" -> verify showAnotherWay: true & X-Introspect-Reasoning-Effort: low!
+    const [turn1Req, turn1Res] = await Promise.all([
+      page.waitForRequest((req) => new URL(req.url()).pathname === '/api/tutor'),
+      page.waitForResponse((res) => new URL(res.url()).pathname === '/api/tutor'),
+      showAnotherBtn.click(),
+    ]);
+    expect(turn1Req.postDataJSON().showAnotherWay).toBe(true);
+    expect(turn1Res.headers()['x-introspect-reasoning-effort']).toBe('low');
+
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'Here is an interactive loop simulator',
+      { timeout: 10_000 }
+    );
+    await closeTutorIfMobile(page, isMobile);
+
+    // Extra widget renders beneath the authored widget under heading "Another way to see it", NEVER replacing authored widget!
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
+    await expect(page.getByTestId('lesson-surface-stage_alt_loop_sim_1')).toBeVisible();
+
+    // Verify DOM order: authored widget appears BEFORE "Another way to see it" extra widget
+    const extraAfterAuthored = await page.evaluate(() => {
+      const authored = document.querySelector(
+        '[data-testid="lesson-surface-stage_asset_d1_t1_l1_loop_arch"]'
+      );
+      const extra = document.querySelector('[data-testid="extra-widgets-region"]');
+      if (!authored || !extra) return false;
+      return Boolean(authored.compareDocumentPosition(extra) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(extraAfterAuthored).toBe(true);
+
+    // Reload -> authored widget AND "Another way to see it" widget persist!
+    await page.reload();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
+    await expect(page.getByTestId('lesson-surface-stage_alt_loop_sim_1')).toBeVisible();
+
+    // 2. Typed request "draw this for me" follows the same path -> adds 2nd extra widget on Step 1
+    await openTutorIfMobile(page, isMobile);
+    await page.locator('#lesson-tutor-composer').fill('draw this for me');
+    const [typedRes] = await Promise.all([
+      page.waitForResponse((res) => new URL(res.url()).pathname === '/api/tutor'),
+      page.getByTestId('tutor-send-button').click(),
+    ]);
+    expect(typedRes.headers()['x-introspect-reasoning-effort']).toBe('low');
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'quick decision walkthrough',
+      { timeout: 10_000 }
+    );
+    await closeTutorIfMobile(page, isMobile);
+    await expect(page.getByTestId('lesson-surface-stage_alt_loop_walk_2')).toBeVisible();
+
+    // 3. 3rd press of "Show me another way" on Step 1 -> explains in words instead, NO 3rd extra widget!
+    await openTutorIfMobile(page, isMobile);
+    await page.getByTestId('show-another-way-button').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'texting a colleague who asks you to check a spreadsheet',
+      { timeout: 10_000 }
+    );
+    await closeTutorIfMobile(page, isMobile);
+    await expect(
+      page.locator('[data-testid="extra-widgets-region"] > [data-surface-id]')
+    ).toHaveCount(2);
+
+    // 4. Move to Step 2 -> Step 1 extra widgets do NOT bleed in; button still present; widget failure gives plain explanation & ZERO error panel!
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+    await expect(page.getByTestId('extra-widgets-region')).toHaveCount(0);
+
+    await openTutorIfMobile(page, isMobile);
+    await expect(page.getByTestId('show-another-way-button')).toBeVisible();
+    await page.getByTestId('show-another-way-button').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'Each reply carries stop_reason so your code never has to guess',
+      { timeout: 10_000 }
+    );
+    // NEVER show an error panel when a Tutor widget fails to build!
+    await expect(page.getByTestId('widget-fallback-banner')).toHaveCount(0);
+    await expect(page.getByTestId('tutor-turn-error')).toHaveCount(0);
+    await closeTutorIfMobile(page, isMobile);
+    await expect(page.getByTestId('extra-widgets-region')).toHaveCount(0);
+
+    // 5. Move back to Step 1 -> Step 1's 2 extra widgets under "Another way to see it" are still preserved!
+    await page.getByTestId('step-back-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
+    await expect(
+      page.locator('[data-testid="extra-widgets-region"] > [data-surface-id]')
+    ).toHaveCount(2);
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
 });

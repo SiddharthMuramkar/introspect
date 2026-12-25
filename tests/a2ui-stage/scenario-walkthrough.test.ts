@@ -437,6 +437,7 @@ describe('ScenarioWalkthrough: branching decision engine, RendererState.commit, 
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_t31_open_scn',
+          showAnotherWay: true,
           messages: [
             {
               id: 'u_open_scn',

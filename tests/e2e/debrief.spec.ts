@@ -121,10 +121,22 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
             },
           ],
           replies: [
-            // Lesson turn: opens ArchitectureDiagram Stage widget
+            // Lesson turn: typed diagram request triggers show_another_way -> opens ArchitectureDiagram
             {
               matchUserText: 'Open the hook lifecycle architecture diagram',
               steps: [
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_lesson_saw_1',
+                      name: 'show_another_way',
+                      args: {
+                        preferredWidgetKind: 'architecture_diagram',
+                        learnerGoal: 'Open the hook lifecycle architecture diagram widget.',
+                      },
+                    },
+                  ],
+                },
                 {
                   toolCalls: [
                     {
