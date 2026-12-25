@@ -28,7 +28,7 @@ import {
 } from '@/lib/assessments/offline-buffer';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import { LandingPage } from '@/components/landing/LandingPage';
-import { LandingPreviewQuestion } from '@/components/landing/LandingPreviewQuestion';
+import { LandingLessonPreview } from '@/components/landing/LandingLessonPreview';
 import { CourseHomeView } from '@/components/course/CourseHomeView';
 import { CourseOverviewView } from '@/components/course/CourseOverviewView';
 import { TopicDetailView } from '@/components/course/TopicDetailView';
@@ -206,13 +206,12 @@ function makeMinimalMastery() {
 }
 
 describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Briefing views', () => {
-  it('mobile-390px-F7 & accessibility-F5: LandingPreviewQuestion has keyboard-scrollable wrapping code block and always-mounted live status region', () => {
-    const html = renderToStaticMarkup(React.createElement(LandingPreviewQuestion));
+  it('mobile-390px-F7 & accessibility-F5: LandingLessonPreview has mobile touch targets and always-mounted polite live status region', () => {
+    const html = renderToStaticMarkup(React.createElement(LandingLessonPreview));
 
-    expect(html).toMatch(/<pre[^>]*tabindex="0"[^>]*>/i);
-    expect(html).toContain('max-sm:whitespace-pre-wrap');
-    expect(html).toContain('max-sm:wrap-anywhere');
-    // Live status region must exist in initial render BEFORE any option is picked
+    expect(html).toContain('data-testid="landing-lesson-preview"');
+    expect(html).toContain('min-h-11');
+    // Live status region must exist in initial render BEFORE any question is clicked
     expect(html).toMatch(/role="status"[^>]*aria-live="polite"|aria-live="polite"[^>]*role="status"/);
   });
 

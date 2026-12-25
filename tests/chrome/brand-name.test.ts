@@ -233,7 +233,6 @@ describe('Ticket #79 — Introclaude learner-facing brand name & preserved inter
         expectedSnippets: [
           'aria-label="Introclaude home"',
           'Introclaude',
-          "Introclaude&#x27;s mock exams",
           'Independent study course. Not made or endorsed by Anthropic.',
         ],
       },
