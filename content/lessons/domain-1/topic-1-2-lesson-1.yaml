@@ -17,8 +17,8 @@ task_statement_ids:
 v1_2_flags: []
 
 core_source_refs:
-  - ref_type: doc_slug
-    ref_value: "exam-guide/ccar-f-v1.2"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "agent-sdk/subagents"

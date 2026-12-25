@@ -8,8 +8,8 @@ covers_beat_id: beat_4_kestrel_tier2_handoff
 task_statement_ids:
   - "1.4"
 source_refs:
-  - ref_type: doc_slug
-    ref_value: "exam-guide/ccar-f-v1.2"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
     scope_constraint: standard
   - ref_type: section_key
     ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
@@ -40,8 +40,8 @@ server_only:
     Include all four structured fields—Customer ID, Root cause, Refund amount, and Recommended
     action—so Tier-2 specialists resolve escalated claims on first touch.
   grading_source_refs:
-    - ref_type: doc_slug
-      ref_value: "exam-guide/ccar-f-v1.2"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"

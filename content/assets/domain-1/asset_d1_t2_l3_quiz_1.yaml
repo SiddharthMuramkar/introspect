@@ -9,8 +9,8 @@ task_statement_ids:
   - "1.2"
   - "1.3"
 source_refs:
-  - ref_type: doc_slug
-    ref_value: "exam-guide/ccar-f-v1.2"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "agent-sdk/agent-loop"
@@ -41,8 +41,8 @@ server_only:
     When one parallel subagent returns a failure, preserve valid results from sibling workers,
     target recovery only to the failed scope, and disclose any unresolved coverage gap explicitly.
   grading_source_refs:
-    - ref_type: doc_slug
-      ref_value: "exam-guide/ccar-f-v1.2"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "agent-sdk/agent-loop"

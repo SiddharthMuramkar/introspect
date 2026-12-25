@@ -8,8 +8,8 @@ covers_beat_id: beat_1_kestrel_prereq_gate
 task_statement_ids:
   - "1.4"
 source_refs:
-  - ref_type: doc_slug
-    ref_value: "exam-guide/ccar-f-v1.2"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "agent-sdk/hooks"
@@ -40,8 +40,8 @@ server_only:
     Keep the programmatic identity gate enabled so `lookup_order` and `process_refund` are blocked
     in code until `get_customer` verifies the caller in session state.
   grading_source_refs:
-    - ref_type: doc_slug
-      ref_value: "exam-guide/ccar-f-v1.2"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

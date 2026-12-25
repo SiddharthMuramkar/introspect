@@ -11,8 +11,8 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "agent-sdk/sessions"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "exam-guide/ccar-f-v1.2"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
     scope_constraint: standard
 tutor_notes: >
   Reinforce what fork_session does (copies conversation history into a new session_id without
@@ -44,6 +44,6 @@ server_only:
     - ref_type: doc_slug
       ref_value: "agent-sdk/sessions"
       scope_constraint: standard
-    - ref_type: doc_slug
-      ref_value: "exam-guide/ccar-f-v1.2"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
       scope_constraint: standard
