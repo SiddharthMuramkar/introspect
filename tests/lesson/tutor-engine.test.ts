@@ -898,7 +898,8 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     );
     expect(turnRow.rows[0].resolved_namespace).toBe('ns-eng-v2');
 
-    // Verify resumed session STILL has pinned rel-eng-v1 blueprint + 3 citations ([1] reused, [2] original v1 intact, [3] new v2)
+    // Verify reopening the unfinished session moves it to active rel-eng-v2 while preserving
+    // all 3 citations ([1] reused, [2] original v1 intact, [3] new v2) (ADR-0005 v2, #62)
     const resumeRes = await sessionGet(
       new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
         headers: { Cookie: cookieHeader(token) },
@@ -909,8 +910,8 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       lessonTitle: string;
       citations: Array<{ index: number; chunkId: string; excerpt: string; citationUrl: string }>;
     };
-    expect(resumed.pinnedContentReleaseId).toBe('rel-eng-v1');
-    expect(resumed.lessonTitle).not.toContain('(V2)');
+    expect(resumed.pinnedContentReleaseId).toBe('rel-eng-v2');
+    expect(resumed.lessonTitle).toContain('(V2)');
     expect(resumed.citations).toHaveLength(3);
     expect(resumed.citations.map((c) => c.index)).toEqual([1, 2, 3]);
     expect(resumed.citations[1].excerpt).toBe(originalCitation2Excerpt);
