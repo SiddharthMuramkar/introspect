@@ -63,7 +63,7 @@ teaching_beats:
 
         The common mistake is trying to fix self-review inside the same session by writing "pretend you are a strict senior engineer" or turning on **extended thinking**. Neither role-play wording nor extra reasoning erases retained conversation turns—only a fresh-context independent reviewer removes that anchoring bias.
       try_it: "Read Decision 1 below, pick the change that fixes Beacon Commerce's blind self-reviews, and click Choose."
-      opener: "Beacon Commerce's coding agent keeps missing bugs it introduced two turns earlier. Try Decision 1 on the left — why don't role-playing as a strict engineer or enabling extended thinking fix it?"
+      opener: "Beacon Commerce's coding agent keeps missing bugs it introduced two turns earlier. Try Decision 1 in the walkthrough — why don't role-playing as a strict engineer or enabling extended thinking fix it?"
       starters:
         - "Why does earlier chat history bias a review?"
         - "Does self-review bias happen in writing too?"
@@ -143,8 +143,8 @@ teaching_beats:
         Add a final **synthesis pass** before posting comments. It merges duplicates, verifies concrete `file:line` diff evidence, and enforces your `REVIEW.md` rules and nit caps—mirroring Claude Code Review's finding, verifying, and summary steps. Verification passes can also report confidence beside each finding to support **calibrated review routing**, tuning thresholds against real review outcomes alongside explicit rules rather than replacing criteria with confidence alone.
 
         The common mistake is posting raw unmerged findings straight onto the pull request, triggering alert fatigue until engineers mute automated reviews.
-      try_it: "In Decision 3 below (complete Decision 2 first if shown), choose the final synthesis step that merges duplicates and filters unproven alerts."
-      opener: "In Decision 3 on the left, 36 review passes produce 24 raw comments—over half duplicates or guesses. What should happen to those findings before posting them?"
+      try_it: "In Decision 2 below, choose the final synthesis step that merges duplicates and filters unproven alerts."
+      opener: "In Decision 2 of the walkthrough, 36 review passes produce 24 raw comments—over half duplicates or guesses. What should happen to those findings before posting them?"
       starters:
         - "How does a verifier check each claim?"
         - "Can code help remove duplicate findings?"
