@@ -24,17 +24,13 @@ prompt_markdown: >
   and how should it be fixed?
 options:
   - option_id: opt_vqy32kf6
-    label: "It disguises an outage as a clean recall check; return `isError: true` with `errorCategory: \"transient\"` and `isRetryable: true` on timeouts, reserving empty arrays with `isError: false` strictly for verified zero-match queries"
-    detail: "Separates unknown failure state from confirmed absence of recalls."
+    label: "It disguises an outage as zero active recalls; return `isError: true` with `errorCategory: \"transient\"` and `isRetryable: true` on timeouts, reserving `isError: false` empty arrays for verified zero matches"
   - option_id: opt_vdmydrr7
-    label: "Empty arrays are forbidden in MCP responses; return `isError: true` for both timeouts and zero-match queries"
-    detail: "Treats any zero-length result set as an execution failure."
+    label: "Empty arrays are ambiguous in MCP tool responses; return `isError: true` with `errorCategory: \"transient\"` for both database timeouts and verified zero-match recall queries so Claude always double-checks"
   - option_id: opt_mmwbvgty
-    label: "Keep `isError: false` on timeouts but add a note in the system prompt telling Claude to assume empty arrays might mean a database crash"
-    detail: "Relies on model guesswork to reinterpret normal tool outputs."
+    label: "The empty payload shape is fine on timeouts, but Claude needs guidance; keep `isError: false` with an empty array and add a system-prompt rule telling Claude that empty results might indicate an outage"
   - option_id: opt_22rbr4mx
-    label: "Close the MCP server process immediately whenever a database query times out so the host disconnects"
-    detail: "Crashes the transport on transient backend glitches."
+    label: "Returning any result during a database drop hides server health; exit the MCP server process immediately on query timeouts so the host drops the session and starts a fresh connection before retrying"
 server_only:
   correct_option_ids:
     - opt_vqy32kf6
@@ -47,10 +43,10 @@ server_only:
       Valid queries that find zero matching recalls are normal domain data and should return
       `isError: false` with an empty array so the agent does not waste retries or raise false outages.
     opt_mmwbvgty: >
-      Prompt hints cannot let Claude distinguish a real empty query from a silent timeout when
-      both return the identical payload shape.
+      Prompt rules cannot let Claude distinguish a verified empty query from a silent timeout
+      when both return the exact same `isError: false` empty payload shape.
     opt_22rbr4mx: >
-      Killing the MCP server process turns a recoverable transient query failure into a full
+      Exiting the MCP server process turns a recoverable transient query timeout into a full
       session outage across every tool on that server.
   explanation_summary: >
     Always distinguish verified zero-match results (`isError: false` with empty records) from
