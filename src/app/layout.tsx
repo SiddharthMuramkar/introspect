@@ -15,14 +15,20 @@ const TITLE = 'Introspect · Claude Certified Architect exam prep';
 const DESCRIPTION =
   'Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.';
 
-export const metadata: Metadata = {
-  metadataBase: getSiteUrl(),
-  title: { default: TITLE, template: '%s · Introspect' },
-  description: DESCRIPTION,
-  applicationName: 'Introspect',
-  openGraph: { type: 'website', siteName: 'Introspect', title: TITLE, description: DESCRIPTION },
-  twitter: { card: 'summary_large_image' },
-};
+export function generateMetadata(): Metadata {
+  const isNonProdVercel = Boolean(
+    process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production'
+  );
+  return {
+    metadataBase: getSiteUrl(),
+    title: { default: TITLE, template: '%s · Introspect' },
+    description: DESCRIPTION,
+    applicationName: 'Introspect',
+    openGraph: { type: 'website', siteName: 'Introspect', title: TITLE, description: DESCRIPTION },
+    twitter: { card: 'summary_large_image' },
+    ...(isNonProdVercel ? { robots: { index: false, follow: false } } : {}),
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: '#0c0f14',
@@ -39,7 +45,15 @@ export default function RootLayout({
       lang="en"
       className={`${hankenGrotesk.variable} ${jetbrainsMono.variable} dark a2ui-dark`}
     >
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="min-h-dvh antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-ui focus:font-semibold focus:text-canvas"
+        >
+          Skip to main content
+        </a>
+        {children}
+      </body>
     </html>
   );
 }

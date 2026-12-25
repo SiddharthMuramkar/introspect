@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useSyncExternalStore } from 'react';
+import { useActionState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { IDLE_AUTH_STATE } from '@/lib/auth/form-state';
 import {
   requestPasswordResetAction,
@@ -110,38 +110,49 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const [state, action, pending] = useActionState(resetPasswordAction, IDLE_AUTH_STATE);
   // With `no-referrer`, a native submit before hydration sends `Origin: null` and is refused.
   const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
+  const statusRef = useRef<HTMLParagraphElement | null>(null);
 
-  if (state.status === 'sent') {
-    return (
-      <div className={FORM}>
-        <p role="status" className="text-ui">
-          {state.message}
-        </p>
+  useEffect(() => {
+    if (state.status === 'sent') {
+      statusRef.current?.focus();
+    }
+  }, [state.status]);
+
+  return (
+    <div className={FORM}>
+      <p
+        ref={statusRef}
+        role="status"
+        tabIndex={-1}
+        className="text-ui text-ink outline-none empty:hidden"
+      >
+        {state.status === 'sent' ? state.message : null}
+      </p>
+      {state.status === 'sent' ? (
         <Link href="/sign-in" className="btn-primary w-full">
           Sign in
         </Link>
-      </div>
-    );
-  }
-  return (
-    <form action={action} className={FORM}>
-      <input type="hidden" name="token" value={token} />
-      <Alert message={state.status === 'error' ? state.message : null} />
-      <PasswordField
-        label="New password"
-        autoComplete="new-password"
-        {...invalidProps(state, 'weak_password', 'invalid_input')}
-      />
-      <SubmitButton pending={pending} disabled={!hydrated} busy="Saving…">
-        Set new password
-      </SubmitButton>
-      {state.code === 'invalid_token' && (
-        <p className="text-ui">
-          <Link href="/forgot-password" className={LINK}>
-            Request a new link
-          </Link>
-        </p>
+      ) : (
+        <form action={action} className={FORM}>
+          <input type="hidden" name="token" value={token} />
+          <Alert message={state.status === 'error' ? state.message : null} />
+          <PasswordField
+            label="New password"
+            autoComplete="new-password"
+            {...invalidProps(state, 'weak_password', 'invalid_input')}
+          />
+          <SubmitButton pending={pending} disabled={!hydrated} busy="Saving…">
+            Set new password
+          </SubmitButton>
+          {state.code === 'invalid_token' && (
+            <p className="text-ui">
+              <Link href="/forgot-password" className={LINK}>
+                Request a new link
+              </Link>
+            </p>
+          )}
+        </form>
       )}
-    </form>
+    </div>
   );
 }

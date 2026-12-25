@@ -1,6 +1,6 @@
 'use server';
 
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getWorkOS, saveSession } from '@workos-inc/authkit-nextjs';
 import { isRefusedNewLearner } from '@/lib/auth/admission';
@@ -86,6 +86,7 @@ async function providerFailure(
 
 /** WorkOS rejected what the Learner sent, as opposed to our configuration or an unknown fault. */
 function isRejection(error: unknown): boolean {
+  if (isWorkOsOutageError(error)) return false;
   const status = getWorkOsErrorStatus(error);
   return status !== undefined && status < 500 && status !== 401;
 }
@@ -113,6 +114,26 @@ const needsUnsupportedStep = (error: unknown) =>
     /^(mfa_|sso_required|organization_selection_required|radar_)/.test(code)
   );
 
+async function clearWorkOsSessionCookie(origin: string): Promise<void> {
+  const cookieName = process.env.WORKOS_COOKIE_NAME || 'wos-session';
+  const rawSameSite = process.env.WORKOS_COOKIE_SAMESITE?.toLowerCase();
+  const sameSite: 'lax' | 'strict' | 'none' =
+    rawSameSite === 'strict' || rawSameSite === 'none' ? rawSameSite : 'lax';
+  const secure =
+    sameSite === 'none' ||
+    origin.startsWith('https://') ||
+    (process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI?.startsWith('https://') ?? false);
+  const domain = process.env.WORKOS_COOKIE_DOMAIN;
+  (await cookies()).set(cookieName, '', {
+    httpOnly: true,
+    sameSite,
+    secure,
+    path: '/',
+    maxAge: 0,
+    ...(domain ? { domain } : {}),
+  });
+}
+
 /** Saves the Learner row before the session, so a failed write leaves nobody signed in. */
 async function completeSignIn(
   context: ActionContext,
@@ -120,15 +141,10 @@ async function completeSignIn(
   { checkAge = false }: { checkAge?: boolean } = {}
 ): Promise<AuthErrorCode | null> {
   const guestCookie = await readGuestCookiePayload().catch(() => null);
+  let learner: Awaited<ReturnType<typeof upsertLearnerByWorkOsUserId>>;
   try {
     if (await isRefusedNewLearner(auth.user, { checkAge })) return 'sign_up_closed';
-    const learner = await upsertLearnerByWorkOsUserId(auth.user.id, auth.user.email ?? null);
-    if (guestCookie) {
-      await transferGuestProgressToLearner({
-        guestLearnerId: guestCookie.guestLearnerId,
-        targetLearnerId: learner.id,
-      });
-    }
+    learner = await upsertLearnerByWorkOsUserId(auth.user.id, auth.user.email ?? null);
     await saveSession(auth, context.origin);
   } catch (error) {
     logFailure('saving the session', error);
@@ -136,6 +152,16 @@ async function completeSignIn(
   }
   await setPendingVerification(null, context.origin);
   if (guestCookie) {
+    try {
+      await transferGuestProgressToLearner({
+        guestLearnerId: guestCookie.guestLearnerId,
+        targetLearnerId: learner.id,
+      });
+    } catch (error) {
+      logFailure('transferring guest progress', error);
+      await clearWorkOsSessionCookie(context.origin);
+      return 'service_unavailable';
+    }
     await clearGuestSessionCookie(context.origin);
   }
   return null;

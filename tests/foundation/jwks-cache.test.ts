@@ -1,6 +1,31 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+const waitUntilHarness = vi.hoisted(() => {
+  const pending: Promise<unknown>[] = [];
+  return {
+    track(promise: Promise<unknown>) {
+      const wrapped = Promise.resolve(promise).finally(() => {
+        const idx = pending.indexOf(wrapped);
+        if (idx !== -1) pending.splice(idx, 1);
+      });
+      pending.push(wrapped);
+    },
+    async flush() {
+      while (pending.length > 0) {
+        await Promise.allSettled([...pending]);
+      }
+    },
+    clear() {
+      pending.length = 0;
+    },
+  };
+});
+
+vi.mock('@vercel/functions', () => ({
+  waitUntil: (promise: Promise<unknown>) => waitUntilHarness.track(promise),
+}));
 import { POST as assessmentStartPost } from '@/app/api/assessments/[formId]/start/route';
 import { POST as attemptAbandonPost } from '@/app/api/attempts/[attemptId]/abandon/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
@@ -53,16 +78,23 @@ function signBearerJwt(params: {
   sub: string;
   email: string;
   nowMs: number;
+  claimOverrides?: Record<string, unknown>;
 }): string {
   const header = { alg: 'RS256', typ: 'JWT', kid: params.kid };
-  const payload = {
+  const nowSec = Math.floor(params.nowMs / 1000);
+  const payload: Record<string, unknown> = {
     sub: params.sub,
     email: params.email,
     iss: `https://api.workos.com/user_management/${TEST_CLIENT_ID}`,
-    exp: Math.floor(params.nowMs / 1000) + 3600,
-    iat: Math.floor(params.nowMs / 1000) - 5,
+    exp: nowSec + 3600,
+    iat: nowSec - 5,
+    auth_time: nowSec - 5,
     sid: `sid_${params.sub}`,
+    ...(params.claimOverrides ?? {}),
   };
+  for (const [k, v] of Object.entries(payload)) {
+    if (v === undefined) delete payload[k];
+  }
   const h = Buffer.from(JSON.stringify(header), 'utf8').toString('base64url');
   const p = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
@@ -134,6 +166,7 @@ describe('Root Cause A: WorkOS JWKS SWR cache, /api/tutor preflight precedence, 
   afterEach(() => {
     globalThis.fetch = origFetch;
     vi.restoreAllMocks();
+    waitUntilHarness.clear();
     clearJwksCacheForTests();
     resetAllTestAdapters();
   });
@@ -234,7 +267,7 @@ describe('Root Cause A: WorkOS JWKS SWR cache, /api/tutor preflight precedence, 
         headers: { 'content-type': 'application/json' },
       })
     );
-    await new Promise((r) => setTimeout(r, 10));
+    await waitUntilHarness.flush();
 
     // Request signed with newly background-refreshed key2 succeeds immediately with 0 extra fetches
     const jwt2 = signBearerJwt({
@@ -323,7 +356,7 @@ describe('Root Cause A: WorkOS JWKS SWR cache, /api/tutor preflight precedence, 
 
     const duringOutage1 = await resolveAuthenticatedLearner(makeAuthReq(jwt1));
     expect(duringOutage1?.workosUserId).toBe('wos_hardened_user');
-    await new Promise((r) => setTimeout(r, 10));
+    await waitUntilHarness.flush();
     expect(fetchCount).toBe(2);
 
     // Immediate follow-up requests within 10s cooldown must NOT trigger extra fetches
@@ -332,7 +365,7 @@ describe('Root Cause A: WorkOS JWKS SWR cache, /api/tutor preflight precedence, 
     const duringOutage3 = await resolveAuthenticatedLearner(makeAuthReq(jwt1));
     expect(duringOutage2?.workosUserId).toBe('wos_hardened_user');
     expect(duringOutage3?.workosUserId).toBe('wos_hardened_user');
-    await new Promise((r) => setTimeout(r, 10));
+    await waitUntilHarness.flush();
     expect(fetchCount).toBe(2);
 
     // (b) HTTP 200 with `{ keys: [] }` or `{}` MUST NOT wipe warm keys
@@ -344,7 +377,7 @@ describe('Root Cause A: WorkOS JWKS SWR cache, /api/tutor preflight precedence, 
       });
     const afterEmptyKeys = await resolveAuthenticatedLearner(makeAuthReq(jwt1));
     expect(afterEmptyKeys?.workosUserId).toBe('wos_hardened_user');
-    await new Promise((r) => setTimeout(r, 10));
+    await waitUntilHarness.flush();
     expect(fetchCount).toBe(3);
 
     clock.advanceMs(12_000);
@@ -355,7 +388,7 @@ describe('Root Cause A: WorkOS JWKS SWR cache, /api/tutor preflight precedence, 
       });
     const afterMalformedObj = await resolveAuthenticatedLearner(makeAuthReq(jwt1));
     expect(afterMalformedObj?.workosUserId).toBe('wos_hardened_user');
-    await new Promise((r) => setTimeout(r, 10));
+    await waitUntilHarness.flush();
     expect(fetchCount).toBe(4);
 
     // Warm key1 is still intact after both bad 200 responses
@@ -366,10 +399,16 @@ describe('Root Cause A: WorkOS JWKS SWR cache, /api/tutor preflight precedence, 
     // (c) Concurrent unknown-kid thundering herd deduplicates to 1 single refresh and ALL succeed
     clock.advanceMs(12_000);
     let resolveHerd!: (res: Response) => void;
-    nextHandler = () =>
-      new Promise<Response>((resolve) => {
+    let markHerdStarted!: () => void;
+    const herdStarted = new Promise<void>((resolve) => {
+      markHerdStarted = resolve;
+    });
+    nextHandler = () => {
+      markHerdStarted();
+      return new Promise<Response>((resolve) => {
         resolveHerd = resolve;
       });
+    };
 
     const jwt2 = signBearerJwt({
       privateKey: key2.privateKey,
@@ -382,7 +421,8 @@ describe('Root Cause A: WorkOS JWKS SWR cache, /api/tutor preflight precedence, 
     const herdPromises = Array.from({ length: 5 }, () =>
       resolveAuthenticatedLearner(makeAuthReq(jwt2))
     );
-    await new Promise((r) => setTimeout(r, 10));
+    await herdStarted;
+    await Promise.resolve();
     expect(fetchCount).toBe(5); // Exactly 1 fetch across 5 concurrent unknown-kid callers!
 
     resolveHerd(
@@ -413,6 +453,46 @@ describe('Root Cause A: WorkOS JWKS SWR cache, /api/tutor preflight precedence, 
     // Old warm key1 MUST NOT verify when adapter injects a different key under the same kid
     const oldKeyRejected = await resolveAuthenticatedLearner(makeAuthReq(jwt1));
     expect(oldKeyRejected).toBeNull();
+  });
+
+  it('auth-csrf-F2: enforces user-access-token claims (sid, auth_time, sub_profile, sub_type) on Bearer JWTs while allowing auto-upsert when sign-up is closed', async () => {
+    const key = makeRsaKey('kid_f2_claims');
+    setWorkOsTestAdapter({
+      async jwksFetcher() {
+        return new Map([[key.kid, key.jwk]]);
+      },
+    });
+    const nowMs = Date.now();
+    const makeReq = (overrides: Record<string, unknown>) =>
+      new Request(`${APP_ORIGIN}/api/lesson/drafts`, {
+        headers: {
+          Authorization: `Bearer ${signBearerJwt({
+            privateKey: key.privateKey,
+            kid: key.kid,
+            sub: 'wos_f2_user_claims',
+            email: 'f2@example.com',
+            nowMs,
+            claimOverrides: overrides,
+          })}`,
+        },
+      });
+
+    // Reject missing sid, blank sid, missing auth_time, sub_type: 'agent', sub_profile: 'widget'
+    expect(await resolveAuthenticatedLearner(makeReq({ sid: undefined }))).toBeNull();
+    expect(await resolveAuthenticatedLearner(makeReq({ sid: '   ' }))).toBeNull();
+    expect(await resolveAuthenticatedLearner(makeReq({ auth_time: undefined }))).toBeNull();
+    expect(await resolveAuthenticatedLearner(makeReq({ sub_type: 'agent' }))).toBeNull();
+    expect(await resolveAuthenticatedLearner(makeReq({ sub_profile: 'widget' }))).toBeNull();
+
+    // Accept valid user access token with sub_profile: 'user', even when AUTH_SIGN_UP_ENABLED is unset (Guardrail #2)
+    vi.stubEnv('AUTH_SIGN_UP_ENABLED', '');
+    try {
+      const valid = await resolveAuthenticatedLearner(makeReq({ sub_profile: 'user' }));
+      expect(valid?.workosUserId).toBe('wos_f2_user_claims');
+      expect(valid?.sessionId).toBe('sid_wos_f2_user_claims');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('preserves exact HTTP status precedence (503 pause -> 403 assessment lock -> 400 invalid JSON -> 404 session not found) under parallel /api/tutor preflight', async () => {

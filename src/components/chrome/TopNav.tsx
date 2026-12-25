@@ -20,13 +20,25 @@ const LINKS = [
 export function TopNav({ learnerEmail }: TopNavProps) {
   const pathname = usePathname();
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
+    setSignOutError(null);
+    const result = await signOutAndPurgeDrafts({ redirectTo: '/' });
+    if (!result.ok) {
+      setSigningOut(false);
+      setSignOutError(result.error ?? 'Could not sign out. Please try again.');
+      try {
+        menuRef.current?.showPopover();
+      } catch {
+        // Ignore if popover is already open or unsupported
+      }
+      return;
+    }
     menuRef.current?.hidePopover();
-    await signOutAndPurgeDrafts({ redirectTo: '/' });
   };
 
   return (
@@ -87,6 +99,9 @@ export function TopNav({ learnerEmail }: TopNavProps) {
           >
             {signingOut ? 'Signing out…' : 'Sign out'}
           </button>
+          <p role="alert" className="px-3 py-1.5 text-note text-bad empty:hidden">
+            {signOutError}
+          </p>
         </div>
       </div>
     </header>
