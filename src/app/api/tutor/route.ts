@@ -100,6 +100,7 @@ const TutorRequestSchema = z.object({
   messages: z.array(z.any()).default([]),
   logicalTurnId: z.string().min(1).max(120).optional(),
   retry: z.boolean().optional(),
+  showAnotherWay: z.boolean().optional(),
   submissionId: z.string().min(1).max(120).optional(),
   widgetEvent: WidgetActionEventSchema.optional(),
   surfaceProjections: z.array(SurfaceProjectionSchema).optional(),
@@ -130,7 +131,7 @@ function buildDegradationJsonResponse(
 
 function isPreOutputControlChunk(chunk: UIMessageChunk): boolean {
   const type = (chunk as { type?: string }).type ?? '';
-  return type === 'start' || type === 'start-step';
+  return type === 'start' || type === 'start-step' || type === 'finish-step';
 }
 
 function isErrorChunk(chunk: UIMessageChunk): boolean {
@@ -325,8 +326,11 @@ export async function POST(request: Request) {
     const mode: TutorQuotaMode =
       prodSession.sessionKind === 'debrief' ? 'debrief' : 'lesson';
     const turnKind: TutorTurnKind =
-      prodSession.sessionKind === 'debrief' ? 'debrief' : 'lesson_chat';
-    const reasoningEffort = resolveTutorReasoningEffort(turnKind);
+      prodSession.sessionKind === 'debrief'
+        ? 'debrief'
+        : body.showAnotherWay
+          ? 'show_another_way'
+          : 'lesson_chat';
 
     if (activePairResult.status === 'rejected') {
       const err = activePairResult.reason;
@@ -887,6 +891,10 @@ export async function POST(request: Request) {
         Math.round(serverOverheadEndMs - requestStartMs)
       );
 
+      const resolvedEffortHeader = resolveTutorReasoningEffort(
+        turnCtx.effectiveTurnKind ?? turnKind
+      );
+
       return createUIMessageStreamResponse({
         stream: wrappedStream,
         headers: {
@@ -895,7 +903,7 @@ export async function POST(request: Request) {
           'X-Introspect-Logical-Turn-Id': turn.logicalTurnId,
           'X-Introspect-Turn-Generation': String(turn.generation),
           'X-Introspect-Model': LITHOSAI_MODEL_ID,
-          'X-Introspect-Reasoning-Effort': reasoningEffort,
+          'X-Introspect-Reasoning-Effort': resolvedEffortHeader,
           'X-Introspect-Tool-Choice': LITHOSAI_TOOL_CHOICE,
           'X-Introspect-Server-Overhead-Ms': String(serverOverheadMs),
           'X-Introspect-Region': process.env.VERCEL_REGION || 'local',

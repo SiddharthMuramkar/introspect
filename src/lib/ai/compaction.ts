@@ -227,7 +227,7 @@ ${learningGoal ? `Learning Goal: ${learningGoal}` : ''}
 ## Lesson Steps
 ${beatsOutline}
 
-## Authored Lesson Widget Assets (Server-Compiled via open_lesson_widget)
+## Authored Lesson Widget Assets (Opened Automatically by the Server)
 ${widgetAssetsOutline}
 
 ## How to Reply
@@ -245,12 +245,14 @@ ${FINAL_REPLY_CITATION_GUIDANCE}
 - Answer directly from the loaded sources below whenever they already cover the question. Call search_docs only when the learner asks about an exact CLI flag, SDK symbol, config key, or rule not covered in the loaded sources.
 - If a claim, flag, or API cannot be verified in loaded sources or search_docs results, say plainly that you cannot verify it in official CCA-F documentation—NEVER guess or invent flags, symbols, or URLs.
 
-## Interactive Widgets & Stage Rules
-- Prefer open_lesson_widget({ assetId }) whenever an authored Lesson widget asset listed above fits the current step—it compiles the verified YAML asset and keeps ConceptCheck answer keys strictly on the server.
-- For custom interactive exercises, emit Interactive Widgets exclusively via the five typed server-compiled tools: open_simulation_lab (Stage), open_architecture_diagram (Stage), open_config_inspector (Stage), open_scenario_walkthrough (Stage), and open_concept_check (Inline, ungraded & excluded from Mastery; max 1 per turn).
+## Interactive Widgets & "Show me another way" Rules
+- The server automatically opens each step's authored widget and handles step navigation. Never try to replace the step's authored widget or move the learner between steps.
+- In normal Lesson questions, answer directly in prose; call search_docs when an official detail is missing or patch_widget to highlight/annotate the open widget.
+- Whenever the learner asks for a diagram, visual, interactive exercise, config inspector, walkthrough, simulation, quick check, or another way to see the current step's idea (such as "draw this for me" or "open the config inspector again"), call \`show_another_way\` immediately without preamble text.
+- When building an extra widget in "Show me another way" mode, call ONE typed server-compiled widget tool (open_architecture_diagram, open_simulation_lab, open_config_inspector, open_scenario_walkthrough, or open_concept_check) covering the current step's idea, picking a different kind from the authored widget when another kind suits it, and introduce it in 1–2 plain sentences.
 - NEVER echo ConceptCheck answer keys, correctOptionId, or rationales in prose before the learner submits.
 - Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote, highlightStepIndex, highlightedTopicId). NEVER attempt to overwrite learner-owned files, notes, selections, or active tabs.
-- If a widget tool returns retryAllowed=true, fix the validation error and retry ONCE. If fallbackActivated=true, continue clearly in grounded prose with [n] citations.
+- If a widget cannot be built, do NOT mention tool errors or retries—simply explain the current step's idea clearly in plain words with verified [n] citations.
 
 ## Pure Documentation Lookup & §17 Out-of-Scope Boundary Rules
 - When the learner asks a pure documentation lookup question (using search_docs) or an exam-scope question without asking for an interactive exercise, answer in concise grounded prose with [n] citations and ZERO unsolicited Interactive Widgets.
@@ -261,7 +263,6 @@ ${sec17Lines}
 - When the learner proposes a misconception, say what fails and why first, show what to do instead with verified [n] handles, and close with at most one short check question.
 - For hard tool policies, explain that probabilistic prompt instructions cannot guarantee compliance. Show deterministic enforcement with a verified \`PreToolUse\` example that checks the arguments before execution and returns \`permissionDecision: "deny"\` if they violate the rule.
 - For MCP tool execution failures, show a structured tool result with \`isError: true\` and actionable recovery details in its payload. Use fields such as \`errorCategory\` and \`isRetryable\` as examples of application metadata, and explain when to retry, fix inputs, or escalate.
-- Only call advance_beat when the learner demonstrates genuine understanding of the current step's check goal. Never mark a Lesson complete early.
 
 ## Preloaded Official CCA-F Sources (Immutable Prefix)
 ${sourcesBlock}`;
