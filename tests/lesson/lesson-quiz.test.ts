@@ -344,11 +344,11 @@ describe('Ticket #63 Slice 1 — Lesson quiz schema, loader/QA validation & Less
         'Two results in one message, with the second marked `is_error: true`'
       );
 
-      expect(q3.covers_beat_id).toBe('beat_2_stop_reason_branching');
-      expect(q3.prompt_markdown).toContain('FINISHED');
+      expect(q3.covers_beat_id).toBe('beat_1_loop_structure');
+      expect(q3.prompt_markdown).toContain('decide which tools to run');
       const q3Correct = q3.options.find((o) => o.option_id === q3.server_only.correct_option_ids[0]);
       expect(q3Correct?.label).toBe(
-        'Claude can write that word while describing its plan, so the loop can end early'
+        'Send each tool result back to Claude so it chooses the next tool or finishes the reply'
       );
     }
 
@@ -720,7 +720,7 @@ describe('Ticket #63 Slice 2 — Real-Postgres HTTP seam for quiz lifecycle, sec
     expect(opened.quizQuestions?.map((q) => [q.assetId, q.coversBeatIndex])).toEqual([
       ['asset_d1_t1_l1_quiz_1', 1],
       ['asset_d1_t1_l1_quiz_2', 2],
-      ['asset_d1_t1_l1_quiz_3', 1],
+      ['asset_d1_t1_l1_quiz_3', 0],
     ]);
     expect(opened.quizQuestions?.[0].coversStepTitle).toBe('One field says what to do next');
     expect(opened.quizQuestions?.[1].coversStepTitle).toBe('Match every answer to its request');

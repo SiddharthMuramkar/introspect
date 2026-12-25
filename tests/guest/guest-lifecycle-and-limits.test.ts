@@ -582,6 +582,27 @@ describe('Ticket #67 — Guest learner cookies, salted IP creation cap & 7-day r
     if (!guest.ok) throw new Error('expected guest');
     const guestId = guest.learner.learnerId;
 
+    // Budget is only reserved for a turn that is really running, as the Tutor route guarantees.
+    await dbQuery(
+      `INSERT INTO content_releases (id, version_label, manifest_hash, manifest_json, status)
+       VALUES ('rel_usage_test', 'v1', 'hash_usage_test', '{}'::jsonb, 'published')
+       ON CONFLICT (id) DO NOTHING`
+    );
+    await dbQuery(
+      `INSERT INTO tutor_sessions (id, learner_id, session_kind, lesson_id, pinned_content_release_id, pinned_corpus_namespace)
+       VALUES ('sess_usage_test', $1, 'lesson', $2, 'rel_usage_test', 'ns-usage')`,
+      [guestId, GUEST_LESSON_ID]
+    );
+    const startTurn = (turnId: string, logicalTurnId: string, generation = 1) =>
+      dbQuery(
+        `INSERT INTO turns (id, session_id, learner_id, logical_turn_id, generation, status, lease_expires_at, created_at, updated_at)
+         VALUES ($1, 'sess_usage_test', $2, $3, $6, 'running', $4, $5, $5)`,
+        [turnId, guestId, logicalTurnId, new Date(clock.nowMs() + 150_000), clock.now(), generation]
+      );
+    const endTurn = (turnId: string, status: 'completed' | 'failed') =>
+      dbQuery(`UPDATE turns SET status = $2 WHERE id = $1`, [turnId, status]);
+
+    await startTurn('turn_g_retry_1', 'lt_g_shared');
     const r1 = await reserveTutorAttemptBudget({
       learnerId: guestId,
       mode: 'lesson',
@@ -600,6 +621,9 @@ describe('Ticket #67 — Guest learner cookies, salted IP creation cap & 7-day r
       });
     }
 
+    await endTurn('turn_g_retry_1', 'failed');
+
+    await startTurn('turn_g_retry_2', 'lt_g_shared', 2);
     const r2 = await reserveTutorAttemptBudget({
       learnerId: guestId,
       mode: 'lesson',
@@ -618,7 +642,10 @@ describe('Ticket #67 — Guest learner cookies, salted IP creation cap & 7-day r
       });
     }
 
+    await endTurn('turn_g_retry_2', 'completed');
+
     for (let i = 3; i <= 5; i += 1) {
+      await startTurn(`turn_g_norm_${i}`, `lt_g_norm_${i}`);
       const r = await reserveTutorAttemptBudget({
         learnerId: guestId,
         mode: 'lesson',
@@ -636,8 +663,10 @@ describe('Ticket #67 — Guest learner cookies, salted IP creation cap & 7-day r
           pool,
         });
       }
+      await endTurn(`turn_g_norm_${i}`, 'completed');
     }
 
+    await startTurn('turn_g_6', 'lt_g_6');
     const r6 = await reserveTutorAttemptBudget({
       learnerId: guestId,
       mode: 'lesson',
@@ -647,7 +676,7 @@ describe('Ticket #67 — Guest learner cookies, salted IP creation cap & 7-day r
       reservedCompletionTokens: 200,
       pool,
     });
-    expect(r6.allowed).toBe(false);
+    expect(r6).toMatchObject({ allowed: false, reason: 'GUEST_MESSAGE_LIMIT_REACHED' });
 
     const usage = await getGuestTutorUsage(guestId, { pool });
     expect(usage).toEqual({ used: 5, limit: GUEST_MAX_TUTOR_MESSAGES });
