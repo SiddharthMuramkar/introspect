@@ -31,19 +31,19 @@ options:
   - option_id: opt_b9t5m3k7
     label: "A fresh instance inspects the diff without inheriting the authoring thread's assumptions and shortcuts"
   - option_id: opt_r2n6w8p4
-    label: "The authoring session loses read access to files after it finishes writing code"
+    label: "A fresh instance automatically uses a stronger review-only model that interactive sessions cannot access"
   - option_id: opt_c7v4x2j8
-    label: "Only a fresh instance is allowed to run ESLint and Prettier on TypeScript files"
+    label: "The authoring session can only inspect lines it edited, while a fresh instance can read callers and tests"
   - option_id: opt_f3h9q5d2
-    label: "The authoring session cannot read `REVIEW.md` even if you paste it into chat"
+    label: "Only a headless CI instance can load `REVIEW.md` and compare the patch against the base branch with `git diff`"
 server_only:
   correct_option_ids:
     - opt_b9t5m3k7
   per_option_rationales:
     opt_b9t5m3k7: "Prompting the authoring session to pretend doesn't erase its prior conversation history; a fresh instance reviews the diff and `REVIEW.md` independently without self-review bias."
-    opt_r2n6w8p4: "The authoring session can still read files—the issue is confirmation bias from its prior reasoning history."
-    opt_c7v4x2j8: "Running linters doesn't depend on fresh review context; fresh context removes the author's assumptions."
-    opt_f3h9q5d2: "An authoring session can read `REVIEW.md`, yet its prior coding assumptions still bias what it notices."
+    opt_r2n6w8p4: "The advantage comes from context isolation, not a special model tier—the same model catches more defects when it reviews without prior authoring assumptions."
+    opt_c7v4x2j8: "The authoring session can still read surrounding callers and tests; the problem is confirmation bias from the implementation rationale still sitting in its context window."
+    opt_f3h9q5d2: "Both local sessions and CI jobs can read `REVIEW.md` and run `git diff`; fresh context matters because it removes the author thread's unexamined assumptions."
   explanation_summary: >
     Run automated PR reviews in a separate, fresh-context Claude Code instance reading only the
     diff, codebase, and `REVIEW.md` so prior authoring assumptions don't blind the reviewer.

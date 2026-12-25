@@ -65,7 +65,7 @@ teaching_beats:
       explain: |
         `CLAUDE.md` holds everyday project rules that apply to every task, like test commands for a booking service. **`REVIEW.md`** at the repository root is for code-review rules alone: it tells Code Review what to flag, at what severity, and what to skip.
 
-        Code Review reads `REVIEW.md` from your default or base branch—never from the pull request's own unmerged changes—so merge updates to `REVIEW.md` first. Protect your default branch so Code Review honors exclusions, nit caps, and severity overrides.
+        Code Review reads `REVIEW.md` from your default or base branch—never from the pull request's own unmerged changes—so merge updates to `REVIEW.md` first. Protect your default branch so Code Review honors lowering a finding's severity, excluding paths or issue classes, and capping nit comments.
 
         A common mistake is expecting review tools to guess merge-blocking criteria from generic build commands in `CLAUDE.md`, or writing vague rules like "flag every possible issue."
       try_it: "Read the starter REVIEW.md below and click Check my work to see which errors and warnings it triggers."
@@ -92,7 +92,7 @@ teaching_beats:
       explain: |
         Without clear boundaries, automated review treats minor refactor ideas like emergencies and wastes attention on generated files. In `REVIEW.md`, define two clear things:
 
-        - **Severity criteria**: state what is **blocking** (security flaws, data loss, broken checkout migrations, unhandled errors) versus **advisory** (readability suggestions), and cap minor nit comments if needed.
+        - **Severity criteria**: state what is **blocking (Important)** (security flaws, data loss, broken checkout migrations, unhandled errors) versus **advisory (Nit)** (readability suggestions), and cap minor nit comments if needed.
         - **Scope boundaries**: list critical folders to always check (like `services/billing/` and `db/migrations/`) and list paths to skip (generated clients, `pnpm-lock.yaml`, and vendored code).
 
         A common mistake is leaving severity undefined or forgetting skip lists, burying real bugs under noisy comments on lockfiles.
@@ -106,9 +106,11 @@ teaching_beats:
   - beat_id: beat_3_false_positive_guardrails
     title: "False-Positive Guardrails & Delegating Style to Linters"
     target_concept: >
-      Instruct automated reviewers to report only high-confidence defects backed by concrete code
-      evidence and explicitly exclude formatting, whitespace, and naming nits already enforced by
-      deterministic linters and formatters, preserving engineer trust in PR comments.
+      Instruct automated reviewers with explicit categorical criteria—requiring concrete code
+      evidence such as a specific `file:line` citation in the diff and referenced callers rather
+      than vague confidence-based filtering—and explicitly exclude formatting, whitespace, and
+      naming nits already enforced by deterministic linters and formatters, preserving engineer
+      trust in PR comments.
     exam_traps:
       - "Asking Claude Code review to comment on every possible style preference or whitespace detail"
     check_goal: "Learner removes noisy style directives and adds evidence-based false-positive guardrails."
