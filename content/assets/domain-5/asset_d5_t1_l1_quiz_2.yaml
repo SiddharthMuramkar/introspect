@@ -1,0 +1,49 @@
+asset_id: asset_d5_t1_l1_quiz_2
+lesson_id: topic-5-1-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Loading Policy Manuals on Demand"
+check_id: chk_d5_t1_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_progressive_disclosure
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+tutor_notes: >
+  Confirm that progressive disclosure keeps core rules and a compact index loaded up front while
+  loading specialized manuals only when a task calls for them.
+prompt_markdown: >-
+  A retail support agent handles returns, gift cards, and loyalty points, backed by twelve long
+  policy manuals. How should you make those manuals available?
+options:
+  - option_id: opt_9ngkurkb
+    label: "Paste all twelve full manuals into the opening prompt so nothing ever needs to be fetched"
+  - option_id: opt_h3jah6dg
+    label: "Remove all policy manuals and let the agent answer questions from general memory"
+  - option_id: opt_392xde7x
+    label: "Keep core rules and a short index loaded up front, then fetch a specific manual only when needed"
+  - option_id: opt_cg8ef42g
+    label: "Drop even the core rules at startup and load them only if the customer mentions a policy"
+server_only:
+  correct_option_ids:
+    - opt_392xde7x
+  per_option_rationales:
+    opt_9ngkurkb: "Stuffing every manual into turn one wastes working space on eleven unrelated guides and crowds out the active request."
+    opt_h3jah6dg: "Dropping policy manuals removes the exact store rules the agent needs for accurate answers."
+    opt_392xde7x: "Progressive disclosure keeps core rules and a short directory loaded while pulling in a full manual only when the task requires it."
+    opt_cg8ef42g: "Progressive disclosure applies to specialized guides, not to dropping required core rules from the opening setup."
+  explanation_summary: >
+    Progressive disclosure keeps core rules and a lightweight directory of guides loaded up front,
+    fetching a detailed manual only when the customer's question actually calls for it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/context-window"
+      scope_constraint: standard

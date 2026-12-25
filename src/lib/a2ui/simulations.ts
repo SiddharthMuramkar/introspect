@@ -537,15 +537,15 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
     tableVersion: SIMULATION_TABLE_VERSION,
     defaultTitle: 'Context Compaction & Prefix Cache Preservation',
     defaultSummary:
-      'Step through long-session prompt compaction (Task Statements 5.1, 5.2, 5.4): keep the immutable system prefix byte-identical for cache hits while preserving exact numbers and decisions in a structured summary.',
-    taskStatements: ['5.1', '5.2', '5.4'],
+      'Step through long-session prompt compaction (Exam objectives 5.1, 5.4): keep the immutable system prefix identical for prefix reuse while preserving exact numbers and decisions in a structured summary.',
+    taskStatements: ['5.1', '5.4'],
     initialState: 'healthy_window',
     initialVariables: {
       promptTokens: 6_400,
       budgetTokens: 32_768,
       prefixCacheHit: true,
       exactNumbersPreserved: true,
-      neonHistoryIntact: true,
+      savedHistoryIntact: true,
     },
     states: {
       healthy_window: {
@@ -574,18 +574,18 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             label: 'Compact prompt only (keep immutable prefix + exact figures)',
             kind: 'normal',
             description:
-              'Keep system prefix byte-identical, summarize older turns with exact numeric facts, retain recent complete turns, and never mutate Neon history.',
+              'Keep system prefix identical, summarize older turns with exact numeric facts, retain recent complete turns, and never mutate saved database history.',
             toState: 'compacted_cleanly',
             outcome: 'compact',
-            summary: 'Compacted prompt to 11,200 tokens with byte-identical prefix cache hit.',
+            summary: 'Compacted prompt to 11,200 tokens with identical prefix cache hit.',
             detail:
-              'Prompt-only compaction preserves Neon history, keeps the static system + preloaded source prefix byte-identical for prefix caching, and places dynamic state at the tail.',
+              'Prompt-only compaction preserves saved conversation history, keeps the static opening prefix identical for prefix reuse, and places changing state at the end.',
             passed: true,
             variablePatch: {
               promptTokens: 11_200,
               prefixCacheHit: true,
               exactNumbersPreserved: true,
-              neonHistoryIntact: true,
+              savedHistoryIntact: true,
             },
           },
           {
@@ -597,7 +597,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'violation',
             summary: 'Cache miss: mutating system prefix invalidated prefix caching.',
             detail:
-              'Inserting timestamps or live progress inside the initial system prefix busts 256-token auto prefix caching on every turn.',
+              'Inserting changing timestamps or live progress at the start of the system prompt breaks prefix reuse on every turn.',
             passed: false,
             variablePatch: { prefixCacheHit: false },
           },
@@ -610,7 +610,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'violation',
             summary: 'Reliability failure: lost exact $640 / $500 and order ID facts during compaction.',
             detail:
-              'Task Statement 5.1/5.2: compaction summaries must preserve exact identifiers, numeric thresholds, and unresolved decisions (case facts block).',
+              'Compaction summaries must preserve exact identifiers, numeric thresholds, and unresolved decisions in a structured case facts block.',
             passed: false,
             variablePatch: { exactNumbersPreserved: false },
           },
@@ -628,7 +628,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'complete',
             summary: 'Resumed turn within 32,768 budget with prefix cache hit and exact facts.',
             detail:
-              'Learner conversation history in Neon remains 100% intact while the model sees a fast, cache-friendly, fact-preserving prompt.',
+              'Full saved conversation history in your database remains 100% intact while the model sees a fast, cache-friendly, fact-preserving prompt.',
             passed: true,
             variablePatch: { promptTokens: 12_100 },
           },

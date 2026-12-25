@@ -1,6 +1,7 @@
 lesson_id: topic-5-3-lesson-1
 topic_id: topic-5-3
 title: "Topic 5.3 · Lesson 1: Confidence Calibration & Stratified Human Review"
+learner_title: "Why \"90% sure\" means little until you test it"
 slug: topic-5-3-lesson-1-confidence-calibration-human-review
 display_order: 1
 is_lab: false
@@ -37,6 +38,11 @@ widget_asset_ids:
   - asset_d5_t3_l1_calibration_walkthrough
   - asset_d5_t3_l1_calibration_concept_check
 
+quiz_asset_ids:
+  - asset_d5_t3_l1_quiz_1
+  - asset_d5_t3_l1_quiz_2
+  - asset_d5_t3_l1_quiz_3
+
 teaching_beats:
   - beat_id: beat_1_uncalibrated_confidence_trap
     title: "Why Self-Reported Confidence Scores Are Uncalibrated"
@@ -51,7 +57,20 @@ teaching_beats:
     check_goal: "Learner diagnoses why self-reported confidence fails as an operational quality threshold."
     asset_ids:
       - asset_d5_t3_l1_calibration_walkthrough
-      - asset_d5_t3_l1_calibration_concept_check
+    learner:
+      title: "Self-reported scores are often overconfident"
+      explain: |
+        Asking Claude to print a number like "95% sure" next to an extracted value sounds reassuring, yet those self-reported numbers are rarely **calibrated** — meaning "95% sure" does not mean the answer is right 95% of the time. Even when a model misreads a clause or hallucinates a date, it often prints 90% or higher.
+
+        Suppose a lease extractor auto-approves every field rated above 90%, and wrong renewal dates still reach legal review.
+
+        The common mistakes are trusting raw self-reported scores as an auto-approval gate or asking the same chat to verify its own score. Only testing against human-checked examples reveals real accuracy.
+      try_it: "In **Stage 1: Investigating a 95% Aggregate Score** below, compare raising the self-reported confidence cutoff to 98 against checking real human-labeled accuracy."
+      opener: "Read Stage 1 on the left. If the model already outputs 95% confidence on wrong lease clauses, what happens if you simply raise the cutoff from 92 to 98?"
+      starters:
+        - "What does calibrated mean here?"
+        - "Why can't Claude check its own score?"
+        - "How do you measure real accuracy?"
 
   - beat_id: beat_2_per_field_and_category_metrics
     title: "Per-Field & Per-Category Accuracy Tracking"
@@ -66,6 +85,20 @@ teaching_beats:
     check_goal: "Learner disaggregates accuracy metrics by field and document class to spot hidden error pockets."
     asset_ids:
       - asset_d5_t3_l1_calibration_walkthrough
+    learner:
+      title: "One overall average hides broken fields"
+      explain: |
+        A high overall accuracy score can disguise serious errors on the fields that matter most. Imagine extracting twelve fields from commercial leases: ten are simple basics like tenant name and street address (99.6% right), while two are tricky clauses like renewal deadlines and escalation caps (around 65% right).
+
+        Blended together, the headline still looks like a strong 94%, even though more than one in three tricky clauses is wrong.
+
+        The common mistake is certifying an entire pipeline for automation from one combined average. Measure accuracy separately for each field and each document type so weak spots show up right away.
+      try_it: "In **Stage 1** below (choose the per-field breakdown option if you haven't yet), compare the 95.4% overall headline against the separate scores for renewal windows and escalation caps."
+      opener: "Look at the Stage 1 numbers on the left. How can a pipeline score 95.4% overall while getting almost four in ten escalation caps wrong?"
+      starters:
+        - "How should I slice accuracy metrics?"
+        - "Why do easy fields skew the headline?"
+        - "Why split by document type too?"
 
   - beat_id: beat_3_stratified_human_sampling
     title: "Stratified Human-Review Sampling Across Risk Tiers"
@@ -80,7 +113,20 @@ teaching_beats:
     check_goal: "Learner constructs a stratified audit allocation covering both high-risk and routine strata."
     asset_ids:
       - asset_d5_t3_l1_calibration_walkthrough
-      - asset_d5_t3_l1_calibration_concept_check
+    learner:
+      title: "Spread audits across risk tiers and routine work"
+      explain: |
+        Reviewers can rarely inspect every document, so how you choose their sample matters. Dividing your review budget across distinct groups — called **stratified sampling** — weights attention toward high-dollar contracts, rare layouts, and error-prone fields while still keeping a steady baseline slice of routine forms.
+
+        Suppose legal analysts can check 400 of 8,000 quarterly leases. Heavy coverage on custom addenda catches costly mistakes, while a routine baseline slice catches silent bugs when a landlord changes a standard form template.
+
+        The common mistakes are reviewing only items the model flagged as unsure, which misses confident mistakes, or pure random sampling, which under-checks rare high-value files.
+      try_it: "Complete **Stage 2: Allocating a 400-Lease Quarterly Human Audit Budget** below, then continue into **Stage 3** to see how ongoing audits catch template changes."
+      opener: "Work through Stage 2 on the left. If you spend all 400 reviews only on leases the model flagged as low confidence, what kind of mistake stays invisible?"
+      starters:
+        - "Why audit routine standard forms?"
+        - "Why isn't pure random sampling enough?"
+        - "How do I choose the review groups?"
 
   - beat_id: beat_4_targeted_audit_queues
     title: "Targeted Audit Queues & Ongoing Recalibration"
@@ -93,4 +139,18 @@ teaching_beats:
       - "Routing every document to manual review instead of focusing reviewer capacity on calibrated risk signals"
     check_goal: "Learner combines deterministic risk triggers with continuous empirical recalibration."
     asset_ids:
-      - asset_d5_t3_l1_calibration_walkthrough
+      - asset_d5_t3_l1_calibration_concept_check
+    learner:
+      title: "Route risky fields to review and recalibrate often"
+      explain: |
+        Turn your per-field measurements into **targeted audit queues**: automatically send high-stakes items, fields with weak measured accuracy, conflicting values, and unfamiliar layouts to human reviewers, while routine verified fields flow straight through.
+
+        Documents also change over time — a supplier updates an invoice layout or you revise a prompt — so a one-time pre-launch check goes stale. Keep rolling per-field human audits active and update routing rules whenever measured accuracy shifts.
+
+        The common mistakes are freezing launch thresholds forever, which lets accuracy quietly slide, or routing every document to manual review and wasting your automation.
+      try_it: "Read the insurance claims scenario below and pick the tracking and review setup that fixes the hidden 28% exclusion-date error rate."
+      opener: "Look at the insurance intake check on the left. Even after you fix the prompt for exclusion dates, why shouldn't you turn off baseline human audits?"
+      starters:
+        - "What should trigger a targeted queue?"
+        - "When do routing rules need recalibrating?"
+        - "Why not manually review every claim?"

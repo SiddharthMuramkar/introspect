@@ -1,0 +1,50 @@
+asset_id: asset_d4_t2_l3_quiz_3
+lesson_id: topic-4-2-lesson-3
+widget_kind: concept_check
+title: "Quiz 3: Safe Fallback When Retries Run Out"
+check_id: chk_d4_t2_l3_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_bounded_repair_and_fallback
+task_statement_ids:
+  - "4.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce bounded retries (1–2 attempts), safe fallback to human quarantine when retries
+  are exhausted, and preserving previously committed state untouched.
+prompt_markdown: >-
+  You replace an unbounded `while (true)` manifest extractor with a bounded loop that allows
+  one diagnostic retry. If that single retry still fails validation, what should your code do
+  next?
+options:
+  - option_id: opt_v2n7k4m9
+    label: "Overwrite the saved billing record with whichever fields passed so partial data is stored."
+  - option_id: opt_c8r3w6p2
+    label: "Raise the retry limit to twenty attempts so Claude eventually fixes the manifest."
+  - option_id: opt_t5x9q3h6
+    label: "Skip the math validator for that shipment and commit the schema-valid JSON."
+  - option_id: opt_m4b8f2z7
+    label: "Stop retrying, leave previously saved records untouched, and route the manifest with its exact error diagnostics to human quarantine."
+server_only:
+  correct_option_ids:
+    - opt_m4b8f2z7
+  per_option_rationales:
+    opt_v2n7k4m9: "Writing partial unvalidated retry output corrupts live billing records."
+    opt_c8r3w6p2: "Raising retries to twenty wastes money and stalls the queue on damaged or incomplete manifests."
+    opt_t5x9q3h6: "Bypassing the math check commits broken billing numbers straight into production."
+    opt_m4b8f2z7: "Stopping at the retry cap, keeping saved state intact, and quarantining the record with diagnostics ensures safe recovery."
+  explanation_summary: >
+    When a bounded repair loop exhausts its retry cap, stop retrying, preserve all previously
+    committed records untouched, and send the failed item with diagnostics to human quarantine.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/chain-prompts"
+      scope_constraint: standard

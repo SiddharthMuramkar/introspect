@@ -1,0 +1,52 @@
+asset_id: asset_d4_t1_l2_quiz_3
+lesson_id: topic-4-1-lesson-2
+widget_kind: concept_check
+title: "Quiz 3: When Examples Are Not Enough"
+check_id: chk_d4_t1_l2_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_few_shot_scope_fit
+task_statement_ids:
+  - "4.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/multishot-prompting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that few-shot examples improve borderline judgment and consistency, while
+  structured outputs or typed tool schemas lock down exact JSON syntax and program code
+  enforces hard safety rules.
+prompt_markdown: >-
+  Your order-triage prompt includes four helpful examples, yet Claude still occasionally emits
+  an extra key or a missing comma in JSON that crashes your downstream service. What should
+  you change?
+options:
+  - option_id: opt_h6k2v4m9
+    label: "Add fifteen more JSON examples to the prompt until every reply parses without syntax errors."
+  - option_id: opt_r3n8p5w2
+    label: "Ask Claude to double-check every bracket, key name, and comma before sending its final reply."
+  - option_id: opt_z7t4q9x5
+    label: "Remove the examples completely and ask Claude to return shorter plain-text summaries instead."
+  - option_id: opt_b2c9f6j4
+    label: "Keep the examples for gray-area judgment and enforce the JSON shape with structured outputs or strict tool use (`strict: true`)."
+server_only:
+  correct_option_ids:
+    - opt_b2c9f6j4
+  per_option_rationales:
+    opt_h6k2v4m9: "More examples still act as guidance rather than a hard lock, so occasional broken JSON can still slip through."
+    opt_r3n8p5w2: "Prose reminders cannot enforce strict JSON syntax and key constraints reliably."
+    opt_z7t4q9x5: "Dropping JSON breaks downstream automation and discards the edge-case guidance your examples gave."
+    opt_b2c9f6j4: "Pairing targeted examples (for judgment) with structured outputs or strict tool use (`strict: true`) solves both problems cleanly."
+  explanation_summary: >
+    Use few-shot examples to teach judgment on gray areas, and use structured outputs, strict tool
+    use (`strict: true`), or checks in your program code to enforce exact JSON shapes and hard
+    policy rules.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/multishot-prompting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

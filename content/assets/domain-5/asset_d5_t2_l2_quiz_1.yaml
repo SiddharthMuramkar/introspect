@@ -1,0 +1,49 @@
+asset_id: asset_d5_t2_l2_quiz_1
+lesson_id: topic-5-2-lesson-2
+widget_kind: concept_check
+title: "Quiz 1: Returning Partial Findings on Subagent Failure"
+check_id: chk_d5_t2_l2_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_typed_failure_envelopes
+task_statement_ids:
+  - "5.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that a failing subagent must return a structured error envelope carrying status,
+  error category, retryability, attempted scope, and any partial findings already collected.
+prompt_markdown: >-
+  A customs-check subagent gathers duty rates for 6 products, then the external customs API times
+  out on the remaining 4 products. What should the subagent return to the coordinator?
+options:
+  - option_id: opt_btftgg4h
+    label: "A structured error report with the 6 rates, failure category, retry flag, and the 4 unchecked products"
+  - option_id: opt_pmk64fb7
+    label: "An empty list marked `status: \"ok\"` so the coordinator finishes without handling errors"
+  - option_id: opt_6tc7amjz
+    label: "A short sentence saying 'customs lookup had trouble' with no partial rates or item list"
+  - option_id: opt_c3mcgwzg
+    label: "Only the 6 completed rates with no mention that the other 4 lookups timed out"
+server_only:
+  correct_option_ids:
+    - opt_btftgg4h
+  per_option_rationales:
+    opt_btftgg4h: "A structured status envelope keeps the 6 verified rates while telling the coordinator exactly what failed, why, and whether retrying makes sense."
+    opt_pmk64fb7: "Returning an empty list with `ok` hides the timeout and throws away the 6 rates already retrieved."
+    opt_6tc7amjz: "Unstructured prose gives the coordinator no reliable fields to act on and loses the partial work already completed."
+    opt_c3mcgwzg: "Omitting the 4 timed-out items makes the coordinator believe the entire 10-product check succeeded."
+  explanation_summary: >
+    When a subagent hits an error partway through its work, return a structured failure envelope
+    carrying `status: "error"`, failure category, retry flag, attempted scope, and partial results.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

@@ -1,0 +1,50 @@
+asset_id: asset_d5_t3_l2_quiz_3
+lesson_id: topic-5-3-lesson-2
+widget_kind: concept_check
+title: "Quiz 3: Presenting Conflicting Current Sources"
+check_id: chk_d5_t3_l2_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_surfacing_conflicts
+task_statement_ids:
+  - "5.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >
+  Confirm that genuine conflicts between current reliable sources must be presented side by side
+  with each source's attribution, date, and scope rather than averaged or silently dropped.
+prompt_markdown: >-
+  Two current industry reports give different average delivery times: Report X (urban routes only)
+  states 1.4 days, while Report Y (including rural routes) states 2.6 days. How should the agent
+  report this?
+options:
+  - option_id: opt_h93uh552
+    label: "Present both 1.4 days (Report X, urban routes) and 2.6 days (Report Y, including rural routes) with dates and scope"
+  - option_id: opt_tzf2xng2
+    label: "Report the midpoint of 2.0 days citing both reports together as one blended figure"
+  - option_id: opt_efx3wqae
+    label: "Report only 2.6 days because it appeared later in the prompt and covers more routes"
+  - option_id: opt_cgkgk5dn
+    label: "Omit exact delivery times altogether and place both report links in a footer list"
+server_only:
+  correct_option_ids:
+    - opt_h93uh552
+  per_option_rationales:
+    opt_h93uh552: "Showing both figures side by side with dates and scope preserves accuracy and explains why the two reports differ."
+    opt_tzf2xng2: "Averaging 1.4 and 2.6 invents a 2.0-day figure that appears in neither report and hides the urban-versus-rural scope gap."
+    opt_efx3wqae: "Silently dropping Report X hides a legitimate scope difference and misleads anyone benchmarking urban deliveries."
+    opt_cgkgk5dn: "Dropping the numbers and using a footer bibliography removes both decision value and claim-level provenance."
+  explanation_summary: >
+    When two current reliable sources disagree, present both positions side by side with each
+    source's name, date, and scope instead of averaging them or quietly discarding one.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/citations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

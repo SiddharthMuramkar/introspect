@@ -1,0 +1,52 @@
+asset_id: asset_d4_t1_l2_scope_check
+lesson_id: topic-4-1-lesson-2
+widget_kind: concept_check
+title: "Quick Check: Examples vs. Hard Locks"
+check_id: chk_d4_t1_l2_scope
+check_kind: single_choice
+covers_beat_id: beat_4_few_shot_scope_fit
+task_statement_ids:
+  - "4.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/multishot-prompting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Confirm the learner knows few-shot examples guide judgment on borderline cases, while
+  hard JSON syntax guarantees belong in structured outputs or typed tool schemas and
+  mandatory safety checks belong in program code.
+prompt_markdown: >-
+  A returns assistant has two issues: it classifies borderline damaged-parcel claims
+  inconsistently, and once in fifty replies it outputs broken JSON that crashes your
+  service. What is the right combination of fixes?
+options:
+  - option_id: opt_w5q8n3k7
+    label: "Add twenty more JSON examples to the prompt and remove the written policy rules."
+  - option_id: opt_p2v7m4r9
+    label: "Delete all examples and rely only on a JSON Schema to resolve every borderline policy call."
+  - option_id: opt_x9h3c6t2
+    label: "Use targeted borderline examples for judgment calls, and enforce JSON with structured outputs or strict tool use (`strict: true`)."
+  - option_id: opt_f4b8j2z6
+    label: "Tell Claude in capital letters never to forget a closing brace or mislabel a damaged parcel."
+server_only:
+  correct_option_ids:
+    - opt_x9h3c6t2
+  per_option_rationales:
+    opt_w5q8n3k7: "Adding more examples still cannot guarantee valid JSON syntax on every reply, and dropping clear rules weakens guidance."
+    opt_p2v7m4r9: "A JSON Schema enforces output shape and types, but cannot teach subtle judgment boundaries on borderline damage claims."
+    opt_x9h3c6t2: "Examples excel at clarifying gray-area judgment, while structured outputs or strict tool use (`strict: true`) lock down the exact JSON shape."
+    opt_f4b8j2z6: "Emphatic prose neither clarifies borderline policy calls nor gives a hard syntax lock on JSON output."
+  explanation_summary: >
+    Match the tool to the failure: use targeted few-shot examples for tricky judgment calls and
+    use structured outputs, strict tool use (`strict: true`), or code checks for hard format and
+    policy guarantees.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/multishot-prompting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard
