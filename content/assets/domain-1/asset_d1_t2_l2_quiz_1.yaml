@@ -18,27 +18,27 @@ tutor_notes: >
   Reinforce that non-fork subagents start with a fresh isolated context and do not inherit the
   coordinator's earlier conversation turns automatically.
 prompt_markdown: >-
-  In turn one, a buyer tells your coordinator to ignore expired supplier contracts. The coordinator spawns a contract subagent with only "Summarize supplier contracts", and expired deals show up in the reply. Why?
+  In turn one, a hospital compliance lead asks your coordinator to review only outpatient clinic audits from 2025 onward and omit inpatient files. The coordinator launches `audit_reviewer` with only "Summarize clinic audit findings", and inpatient records from 2022 appear in the reply. Why did that happen?
 options:
   - option_id: opt_m7b3v9q2
-    label: "Subagents start with an isolated context window and don't automatically see earlier coordinator turns"
+    label: "Spawned subagents start with an isolated context window and do not automatically inherit prior coordinator turns"
   - option_id: opt_n4c8w6p5
-    label: "Subagents ignore any exclusion written in the coordinator's prompt unless it is in uppercase"
+    label: "The coordinator forgot to copy the turn-one scope rule into `CLAUDE.md`, which is required for dynamic user filters"
   - option_id: opt_p2d6x9r8
-    label: "Expired contracts can only be filtered out after the coordinator finishes its final answer"
+    label: "The coordinator's system prompt automatically forwards prior turns only after a subagent requests them explicitly"
   - option_id: opt_q8f5z2h4
-    label: "Subagents always pull every contract from sibling subagents' private memory automatically"
+    label: "The subagent read older inpatient summaries from sibling subagents' shared memory instead of the current request"
 server_only:
   correct_option_ids:
     - opt_m7b3v9q2
   per_option_rationales:
-    opt_m7b3v9q2: "Each spawned subagent begins with a clean context and only knows the rules and exclusions you explicitly put in its task brief."
-    opt_n4c8w6p5: "Subagents follow constraints included in their task prompt regardless of capitalization; here the constraint was left out."
-    opt_p2d6x9r8: "Passing the active-only rule in the subagent's brief lets it filter properly on its first pass."
-    opt_q8f5z2h4: "Subagents do not read sibling memory automatically; each one runs in its own isolated window."
+    opt_m7b3v9q2: "Each spawned subagent starts in an isolated context window without automatic access to earlier coordinator turns, so the date cutoff and inpatient exclusion had to be passed explicitly in its prompt."
+    opt_n4c8w6p5: "`CLAUDE.md` holds shared project instructions, not dynamic per-turn user constraints; per-request filters belong directly in the subagent's task brief."
+    opt_p2d6x9r8: "A coordinator's system prompt never auto-forwards prior chat history on demand; the coordinator must curate and include required rules in the invocation prompt."
+    opt_q8f5z2h4: "Subagents do not share a live memory buffer with sibling subagents; each worker runs in its own isolated context."
   explanation_summary: >
     Subagents begin in an isolated context without automatic access to parent conversation history,
-    so every required filter, scope limit, and exclusion must be passed explicitly in the task prompt.
+    so every required filter, date cutoff, and exclusion must be passed explicitly in the task prompt.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

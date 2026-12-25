@@ -58,9 +58,10 @@ teaching_beats:
   - beat_id: beat_1_coordinator_contract
     title: "Meridian Coordinator & Specialist Contracts"
     target_concept: >
-      Structuring Meridian Grid Analytics' coordinator with the Task tool only while scoping
-      web_analyst, filing_extractor, and coverage_verifier subagents to read-only domain tools
-      and mutually distinct AgentDefinition descriptions.
+      Structuring Meridian Grid Analytics' coordinator to dispatch via Task (with scraping
+      and docket tools withheld via disallowedTools) while scoping benchmark_analyst,
+      filing_extractor, and coverage_verifier subagents to read-only domain tools and
+      mutually distinct AgentDefinition descriptions.
     exam_traps:
       - "Giving the coordinator raw scraping tools and bypassing subagent context isolation"
     check_goal: "Learner inspects the hub-and-spoke research topology and tool boundaries."
@@ -71,13 +72,13 @@ teaching_beats:
       explain: |
         In this lab, a policy analyst wants a battery-incentive brief covering three power-grid regions: ERCOT, CAISO, and PJM.
 
-        `Research Coordinator` only receives `Task`, so it focuses on planning, dispatching, and combining reports. Each specialist gets narrow read-only tools for one distinct lane: `filing_extractor` reads tariff dockets, `benchmark_analyst` checks storage cost bulletins, and `coverage_verifier` audits citations and gaps. None of the workers hold `Task`.
+        `Research Coordinator` enables `Task` and explicitly withholds raw scraping and docket tools via `disallowedTools`, keeping its focus on planning, dispatching, and combining reports. Each specialist gets narrow read-only tools for one distinct lane: `filing_extractor` reads tariff dockets, `benchmark_analyst` checks storage cost bulletins, and `coverage_verifier` audits citations and gaps. None of the workers hold `Task`.
 
-        The common mistake is giving the coordinator raw web-scraping tools too. It then fetches pages directly into its own window, losing context isolation and cluttering synthesis.
+        The common mistake is leaving web-scraping tools available to the coordinator. It then fetches pages directly into its own window, losing context isolation and cluttering synthesis.
       try_it: "Select Research Coordinator, filing_extractor, and benchmark_analyst in the diagram below to compare their tool lists."
       opener: "Inspect Research Coordinator and filing_extractor in the diagram. Why keep docket-fetching tools off the coordinator and Task off the specialists?"
       starters:
-        - "Why does the coordinator only hold Task?"
+        - "Why withhold docket tools from the coordinator?"
         - "What does coverage_verifier do?"
         - "How are specialist descriptions kept distinct?"
 
@@ -89,7 +90,7 @@ teaching_beats:
       without discarding sibling results.
     exam_traps:
       - "Aborting the entire research brief when one subagent hits a retryable lookup timeout"
-    check_goal: "Learner steps through the coordinator loop simulation including tool error recovery."
+    check_goal: "Learner walks through Meridian Grid's 3-decision coordinator loop: single-turn parallel fan-out, PJM is_error: true recovery preserving ERCOT/CAISO, and gap-annotated end_turn synthesis."
     asset_ids:
       - asset_d1_t2_l3_ex4_loop_sim
     learner:
@@ -100,8 +101,8 @@ teaching_beats:
         Return a structured error with `is_error: true` naming what failed and what already worked. The coordinator keeps the finished ERCOT and CAISO findings, runs a focused retry for PJM, and marks any remaining gap clearly in the brief.
 
         The common mistake is crashing the whole job on one timeout, discarding healthy findings—or guessing missing regional numbers.
-      try_it: "Step through Send user request -> Model returns stop_reason: \"tool_use\" -> Inject tool error (is_error: true) -> Model adjusts arguments & finishes."
-      opener: "Run the tool-error recovery path in the simulator on the left. When one region times out, what should happen to the other two regions' results?"
+      try_it: "Work through all three coordinator loop decisions below—parallel regional dispatch, PJM error recovery, and end_turn synthesis—clicking Choose on each step."
+      opener: "Walk through Meridian Grid's three coordinator loop decisions. When PJM times out with `is_error: true`, what should happen to ERCOT and CAISO's finished results?"
       starters:
         - "What details belong in a subagent error?"
         - "When should the coordinator note a coverage gap?"
@@ -115,7 +116,7 @@ teaching_beats:
       tariff filing was missing.
     exam_traps:
       - "Assuming the synthesis worker can see raw search URLs gathered by earlier subagents"
-    check_goal: "Learner resolves the missing exclusion & attribution bug in the concept check."
+    check_goal: "Learner resolves the missing provenance and citation-passing bug in the concept check."
     asset_ids:
       - asset_d1_t2_l3_ex4_check
     learner:
@@ -127,7 +128,7 @@ teaching_beats:
 
         The common mistake is forwarding plain prose without links or dates, leaving the verifier unable to confirm any claim.
       try_it: "Read why coverage_verifier flagged every claim as unverified below, choose the cleanest fix, and click Check answer."
-      opener: "In the quick check below, `filing_extractor` found valid docket links, yet `coverage_verifier` sees zero citations. How did those links get lost?"
+      opener: "In this step's quick check, `filing_extractor` found valid docket links, yet `coverage_verifier` sees zero citations. How did those links get lost?"
       starters:
         - "Which metadata fields keep provenance intact?"
         - "Why not let coverage_verifier re-scrape everything?"
