@@ -1,0 +1,49 @@
+asset_id: asset_d5_t2_l1_quiz_2
+lesson_id: topic-5-2-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Clarifying Multiple Matches Before Acting"
+check_id: chk_d5_t2_l1_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_resolving_ambiguity
+task_statement_ids:
+  - "5.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce listing matched records and asking one targeted clarifying question before running a
+  state-changing tool, rather than guessing or prematurely escalating to human support.
+prompt_markdown: >-
+  A customer writes, "Please cancel my order," and your lookup finds two open orders placed this
+  week: Order 401 ($45) and Order 402 ($890). What should the agent do next?
+options:
+  - option_id: opt_wvzmdpsj
+    label: "Cancel the most recent order automatically to save the customer an extra reply"
+  - option_id: opt_a7st7h3b
+    label: "Transfer the chat straight to a human manager without asking which order they meant"
+  - option_id: opt_h9fm3mdq
+    label: "List Order 401 ($45) and Order 402 ($890) and ask which specific order to cancel"
+  - option_id: opt_9akqmm72
+    label: "Cancel both orders right away so neither package ships before the customer replies"
+server_only:
+  correct_option_ids:
+    - opt_h9fm3mdq
+  per_option_rationales:
+    opt_wvzmdpsj: "Guessing among multiple matching records risks canceling the wrong order before confirming."
+    opt_a7st7h3b: "A human manager would still have to ask the same question, adding unnecessary delay for a simple clarification."
+    opt_h9fm3mdq: "Presenting the concrete matched orders and asking one targeted clarifying question resolves ambiguity safely before changing data."
+    opt_9akqmm72: "Canceling both orders destroys an order the customer still wanted."
+  explanation_summary: >
+    When a user request matches multiple records, list the concrete options and ask one targeted
+    clarifying question before invoking any tool that changes state.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/user-input"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard
