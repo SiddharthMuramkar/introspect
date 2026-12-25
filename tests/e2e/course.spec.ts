@@ -472,9 +472,15 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     await auditPageChromeLayoutAndContrast(page);
     await assertKeyboardFocusVisible(page);
 
-    await expect(page.getByTestId('topic-lesson-status-topic-1-2-lesson-1')).toHaveText('Completed');
-    await expect(page.getByTestId('topic-lesson-status-topic-1-2-lesson-2')).toHaveText(
-      'In progress'
+    await expect(page.getByTestId('topic-detail-summary')).toHaveText('1 of 2 lessons done');
+    await expect(page.getByTestId('topic-primary-cta')).toHaveText('Continue lesson');
+    await expect(page.getByTestId('topic-primary-cta')).toHaveAttribute(
+      'href',
+      '/lessons/topic-1-2-lesson-2'
+    );
+    await expect(page.getByTestId('lesson-status-topic-1-2-lesson-1')).toContainText('Completed');
+    await expect(page.getByTestId('lesson-status-topic-1-2-lesson-2')).toHaveText(
+      'Next · In progress'
     );
     await expect(page.getByTestId('topic-lesson-link-topic-1-2-lesson-1')).toHaveAttribute(
       'href',
@@ -487,8 +493,12 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
 
     await expect(page.getByTestId('topic-test-split-badge-tt-1-2-mid')).toHaveCount(0);
     await expect(page.getByTestId('topic-test-split-badge-tt-1-2-end')).toHaveCount(0);
-    await expect(page.getByTestId('topic-test-tt-1-2-mid')).toContainText('Topic test 1 of 2');
-    await expect(page.getByTestId('topic-test-tt-1-2-end')).toContainText('Topic test 2 of 2');
+    await expect(page.getByTestId('topic-content-test-tt-1-2-mid')).toContainText(
+      'Topic test 1 of 2'
+    );
+    await expect(page.getByTestId('topic-content-test-tt-1-2-end')).toContainText(
+      'Topic test 2 of 2'
+    );
     await expect(page.getByTestId('topic-test-link-tt-1-2-mid')).toHaveAttribute(
       'href',
       '/topics/topic-1-2/tests/tt-1-2-mid'
@@ -497,30 +507,45 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
       'href',
       '/topics/topic-1-2/tests/tt-1-2-end'
     );
+    await expect(page.getByTestId('topic-past-attempts-section')).toHaveCount(0);
+    await expect(page.getByTestId('topic-exam-expects')).toHaveJSProperty('open', false);
+    await page.getByTestId('topic-exam-expects-summary').click();
+    await expect(page.getByTestId('topic-exam-expects')).toHaveJSProperty('open', true);
+    await expect(page.getByTestId('topic-exam-expects')).toContainText(
+      'Orchestrate multi-agent systems with coordinator-subagent patterns'
+    );
 
-    // 5. Verify numbered two-test Topics render cleanly on Topic 3.1 and Topic 4.2 without Mid/End badges
+    // 5. Verify numbered two-test Topics render cleanly on Topic 3.1 and Topic 4.2 without Mid/End badges or "Not started"
     await page.goto('/topics/topic-3-1');
     await auditPageChromeLayoutAndContrast(page);
-    await expect(page.getByTestId('topic-lesson-status-topic-3-1-lesson-1')).toHaveText(
-      'Not started'
-    );
-    await expect(page.getByTestId('topic-lesson-status-topic-3-1-lesson-2')).toHaveText(
-      'In progress'
+    await expect(page.getByTestId('topic-primary-cta')).toHaveText('Continue lesson');
+    await expect(page.getByTestId('lesson-status-topic-3-1-lesson-1')).toHaveCount(0);
+    await expect(page.getByTestId('lesson-status-topic-3-1-lesson-2')).toHaveText(
+      'Next · In progress'
     );
     await expect(page.getByTestId('topic-test-split-badge-tt-3-1-mid')).toHaveCount(0);
     await expect(page.getByTestId('topic-test-split-badge-tt-3-1-end')).toHaveCount(0);
-    await expect(page.getByTestId('topic-test-tt-3-1-mid')).toContainText('Topic test 1 of 2');
-    await expect(page.getByTestId('topic-test-tt-3-1-end')).toContainText('Topic test 2 of 2');
+    await expect(page.getByTestId('topic-content-test-tt-3-1-mid')).toContainText(
+      'Topic test 1 of 2'
+    );
+    await expect(page.getByTestId('topic-content-test-tt-3-1-end')).toContainText(
+      'Topic test 2 of 2'
+    );
 
     await page.goto('/topics/topic-4-2');
     await auditPageChromeLayoutAndContrast(page);
-    await expect(page.getByTestId('topic-lesson-status-topic-4-2-lesson-1')).toHaveText(
-      'Not started'
-    );
+    await expect(page.getByTestId('topic-detail-summary')).toHaveText('2 lessons and 2 tests');
+    await expect(page.getByTestId('topic-primary-cta')).toHaveText('Start lesson');
+    await expect(page.getByTestId('lesson-status-topic-4-2-lesson-1')).toHaveText('Next');
+    await expect(page.getByTestId('lesson-status-topic-4-2-lesson-2')).toHaveCount(0);
     await expect(page.getByTestId('topic-test-split-badge-tt-4-2-mid')).toHaveCount(0);
     await expect(page.getByTestId('topic-test-split-badge-tt-4-2-end')).toHaveCount(0);
-    await expect(page.getByTestId('topic-test-tt-4-2-mid')).toContainText('Topic test 1 of 2');
-    await expect(page.getByTestId('topic-test-tt-4-2-end')).toContainText('Topic test 2 of 2');
+    await expect(page.getByTestId('topic-content-test-tt-4-2-mid')).toContainText(
+      'Topic test 1 of 2'
+    );
+    await expect(page.getByTestId('topic-content-test-tt-4-2-end')).toContainText(
+      'Topic test 2 of 2'
+    );
     await expect(page.getByTestId('topic-test-link-tt-4-2-mid')).toHaveAttribute(
       'href',
       '/topics/topic-4-2/tests/tt-4-2-mid'
@@ -783,5 +808,44 @@ test.describe('Issue #82 — Full 38-lesson / 22-topic-test release folded Cours
     await expect(page.getByTestId('exam-domain-d2')).toHaveJSProperty('open', false);
     page.off('request', onRequest);
     expect(toggleRequests).toEqual([]);
+
+    // 6. Issue #83 AC #1: New learner on a 3-lesson, 2-test Topic (/topics/topic-1-2) fits in <= 1 screen at 1280x800 (excluding footer)
+    await page.getByTestId('topic-link-topic-1-2').click();
+    await expect(page).toHaveURL(/\/topics\/topic-1-2$/);
+    await auditPageChromeLayoutAndContrast(page);
+
+    await expect(page.getByTestId('topic-detail-summary')).toHaveText('3 lessons and 2 tests');
+    await expect(page.getByTestId('topic-primary-cta')).toHaveText('Start lesson');
+    await expect(page.getByTestId('topic-primary-cta')).toHaveAttribute(
+      'href',
+      '/lessons/topic-1-2-lesson-1'
+    );
+    await expect(page.getByTestId('lesson-status-topic-1-2-lesson-1')).toHaveText('Next');
+    await expect(page.getByTestId('topic-past-attempts-section')).toHaveCount(0);
+    await expect(page.getByTestId('topic-exam-expects')).toHaveJSProperty('open', false);
+
+    const topicMainText = (await page.locator('main').textContent()) ?? '';
+    expect(topicMainText).not.toMatch(/not started/i);
+    expect(topicMainText).not.toContain('AgentDefinition');
+    expect(topicMainText).not.toContain('About the exam');
+
+    const topicMetrics = await page.evaluate(() => {
+      const main = document.querySelector('main');
+      const mainBottom = main
+        ? Math.ceil(main.getBoundingClientRect().bottom + window.scrollY)
+        : Number.POSITIVE_INFINITY;
+      return {
+        mainBottom,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+      };
+    });
+    if (topicMetrics.viewportWidth >= 1024) {
+      expect(topicMetrics.mainBottom).toBeLessThanOrEqual(topicMetrics.viewportHeight);
+    }
+
+    // Unknown Topic still renders not-found page (404)
+    const missingTopicRes = await page.goto('/topics/topic-does-not-exist');
+    expect(missingTopicRes?.status()).toBe(404);
   });
 });

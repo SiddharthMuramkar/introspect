@@ -443,15 +443,26 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     );
     await expect(page.getByTestId('concept-check-feedback')).toContainText('Correct.');
 
-    // 9. Navigate to Course Home (/course) -> Mastery reflects ONLY the Topic Test (33.3% Needs Review) and NOT the passed Drill!
+    // 9. Navigate to Course (/course) -> Mastery reflects ONLY the Topic Test (33.3% Needs review) and NOT the passed Drill!
     await page.goto('/course');
     await assertCleanChromeAndNoOverflow(page);
     await expect(page.getByTestId('topic-mastery-topic-1-3')).toHaveAttribute(
       'data-mastery-band',
       'needs_review'
     );
-    await expect(page.getByTestId('topic-mastery-topic-1-3')).toContainText(
-      'Needs review · 33.3%'
+    await expect(page.getByTestId('topic-mastery-topic-1-3')).toHaveText('Needs review');
+    await expect(page.getByTestId('topic-test-status-tt-1-3-end')).toContainText('33.3%');
+
+    // Verify Topic Detail (/topics/topic-1-3) shows Mastery label, score, and Debrief resume link
+    await page.goto('/topics/topic-1-3');
+    await assertCleanChromeAndNoOverflow(page);
+    await expect(page.getByTestId('topic-detail-mastery')).toHaveAttribute(
+      'data-mastery-band',
+      'needs_review'
+    );
+    await expect(page.getByTestId('topic-detail-mastery')).toHaveText('Needs review');
+    await expect(page.getByTestId(`topic-past-attempt-debrief-${attemptId}`)).toHaveText(
+      'Continue going over mistakes'
     );
   });
 });

@@ -607,8 +607,17 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
       ['topic-1-2-lesson-1', 'completed', true, '/lessons/topic-1-2-lesson-1'],
       ['topic-1-2-lesson-2', 'in_progress', true, '/lessons/topic-1-2-lesson-2'],
     ]);
-    expect(detailA.primaryAction.ctaHref).toBe('/lessons/topic-1-2-lesson-2');
-    expect(detailA.primaryAction.ctaLabel).toContain('Continue');
+    expect(detailA.topicTests.map((t) => [t.formId, t.completed, t.latestAccuracyPct])).toEqual([
+      ['tt-1-2-mid', true, 66.67],
+      ['tt-1-2-end', true, 87.5],
+    ]);
+    expect(detailA.primaryAction).toMatchObject({
+      kind: 'continue_lesson',
+      ctaLabel: 'Continue lesson',
+      ctaHref: '/lessons/topic-1-2-lesson-2',
+      lessonId: 'topic-1-2-lesson-2',
+      formId: null,
+    });
 
     const detailB = (await (
       await topicDetailGet(
@@ -622,7 +631,17 @@ describe('Ticket #29 — Course Home, Primary Action Resolver, Topic Detail & Mu
       ['topic-1-2-lesson-1', 'not_started', true],
       ['topic-1-2-lesson-2', 'not_started', true],
     ]);
-    expect(detailB.primaryAction.ctaHref).toBe('/lessons/topic-1-2-lesson-1');
+    expect(detailB.topicTests.map((t) => [t.formId, t.completed, t.latestAccuracyPct])).toEqual([
+      ['tt-1-2-mid', false, null],
+      ['tt-1-2-end', false, null],
+    ]);
+    expect(detailB.primaryAction).toMatchObject({
+      kind: 'start_lesson',
+      ctaLabel: 'Start lesson',
+      ctaHref: '/lessons/topic-1-2-lesson-1',
+      lessonId: 'topic-1-2-lesson-1',
+      formId: null,
+    });
   });
 
   it('keeps all 5 weighted Exam Domains visible cleanly when active Content Release is a partial Milestone 1 slice', async () => {
