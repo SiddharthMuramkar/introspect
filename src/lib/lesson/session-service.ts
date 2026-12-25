@@ -1,6 +1,15 @@
+import crypto from 'node:crypto';
 import type { AuthenticatedLearner } from '@/lib/auth/session';
 import { redactSecretsDeep } from '@/lib/a2ui/redaction';
-import { listProductionSurfaces } from '@/lib/a2ui/surface-store';
+import {
+  backfillSurfaceAuthoredMetadataInTx,
+  deleteProductionSurfaceInTx,
+  ensureActiveStageTabInTx,
+  insertFreshSurfaceInTx,
+  listProductionSurfaces,
+  listProductionSurfacesInternalInTx,
+  type ProductionSurfaceRowInternal,
+} from '@/lib/a2ui/surface-store';
 import {
   getActiveReleasePair,
   getPublicLesson,
@@ -9,6 +18,7 @@ import {
   type DbQueryable,
   type PublicLessonDTO,
 } from '@/lib/content/projections';
+import { WidgetAssetSchema } from '@/lib/content/schemas';
 import type {
   CitationRecord,
   LessonPhase,
@@ -30,23 +40,38 @@ import {
   getRunningTurnForSession,
   getTutorSessionForLearner,
   listTutorSessionCitations,
+  listTutorSessionCitationsInTx,
   listTutorSessionMessages,
   markTutorSessionPreloaded,
+  migrateUnfinishedLessonSession,
   refreshTutorSessionPreloadCitations,
+  refreshTutorSessionPreloadCitationsInTx,
   type LessonProgressAction,
   type StoredMessageRow,
   type TutorSessionRow,
 } from '@/lib/db/tutor-sessions';
+import { isNeonOutageError } from '@/lib/limits/degradation';
 import {
   DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
+  type RetrievedChunk,
   type SourceRef,
 } from '@/lib/pinecone/client';
+import { recordOperationalTelemetry } from '@/lib/telemetry/logger';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 import { fetchLessonSources } from '@/lib/testing/adapters';
 import {
   appendStepOpenerMessage,
   ensureInitialStepOpenerMessage,
 } from './step-openers';
-import { ensureStepWidgetsOpened } from './step-widgets';
+import {
+  STEP_WIDGET_LOAD_ERROR_MESSAGE,
+  canonicalSurfaceIdForAuthoredAsset,
+  compileAuthoredWidgetAsset,
+  ensureStepWidgetsOpened,
+  loadLessonAssetsForRelease,
+  resolveAssetCitationIndices,
+  type RawLessonAssetRow,
+} from './step-widgets';
 
 export interface OutOfScopeRuleSummary {
   ruleId: string;
@@ -241,9 +266,444 @@ function buildLessonProgress(params: {
   );
 }
 
+function shouldAttemptReleaseMigration(
+  session: TutorSessionRow,
+  activePair: ActiveReleasePairDTO | null,
+  progress: LessonProgressDTO | null
+): activePair is ActiveReleasePairDTO {
+  if (session.sessionKind !== 'lesson' || !session.lessonId) return false;
+  if (progress?.status === 'completed') return false;
+  if (!activePair) return false;
+  return (
+    activePair.contentReleaseId !== session.pinnedContentReleaseId ||
+    activePair.pineconeNamespace !== session.pinnedCorpusNamespace
+  );
+}
+
 /**
- * Starts or resumes the learner's single current Lesson session pinned to its
- * starting (content_release_id, pinecone_namespace).
+ * Resolves the target 0-based Teaching beat index when migrating an unfinished Lesson
+ * from `oldBeats` to `newBeats`:
+ * - Matches exact `beatId` if still present in `newBeats` (stays on the same step even
+ *   when earlier steps were inserted or removed).
+ * - If the step no longer exists (out of range, or explicitly removed while later beats
+ *   shifted left), returns the nearest earlier surviving step.
+ * - If `beatId` was rewritten in-place at the same index, stays at that index.
+ */
+export function resolveMigratedBeatIndex(
+  currentBeatIndex: number,
+  oldBeats: ReadonlyArray<TeachingBeatDTO> | null,
+  newBeats: ReadonlyArray<TeachingBeatDTO>
+): number {
+  if (newBeats.length === 0) return 0;
+  const clamped = Math.max(0, Math.min(currentBeatIndex, newBeats.length - 1));
+  if (!oldBeats || currentBeatIndex < 0 || currentBeatIndex >= oldBeats.length) {
+    return clamped;
+  }
+
+  const oldBeat = oldBeats[currentBeatIndex];
+  const exactIdx = newBeats.findIndex((b) => b.beatId === oldBeat.beatId);
+  if (exactIdx >= 0) {
+    return exactIdx;
+  }
+
+  if (currentBeatIndex >= newBeats.length) {
+    return newBeats.length - 1;
+  }
+
+  const occupantOldIdx = oldBeats.findIndex(
+    (b) => b.beatId === newBeats[currentBeatIndex].beatId
+  );
+  if (occupantOldIdx > currentBeatIndex) {
+    for (let i = currentBeatIndex - 1; i >= 0; i--) {
+      const earlierIdx = newBeats.findIndex((b) => b.beatId === oldBeats[i].beatId);
+      if (earlierIdx >= 0) return earlierIdx;
+    }
+    return Math.max(0, currentBeatIndex - 1);
+  }
+
+  return currentBeatIndex;
+}
+
+function collectLessonReferencedAssetIds(
+  blueprint: Record<string, unknown>,
+  beats: ReadonlyArray<TeachingBeatDTO>
+): Set<string> {
+  const ids = new Set<string>();
+  for (const beat of beats) {
+    for (const rawId of beat.assetIds) {
+      const id = rawId.trim();
+      if (id) ids.add(id);
+    }
+  }
+  if (Array.isArray(blueprint.quiz_asset_ids)) {
+    for (const rawId of blueprint.quiz_asset_ids) {
+      const id = String(rawId).trim();
+      if (id) ids.add(id);
+    }
+  }
+  return ids;
+}
+
+function resolveAuthoredAssetIdForSurface(
+  surface: ProductionSurfaceRowInternal,
+  oldAssetsById: ReadonlyMap<string, RawLessonAssetRow>,
+  newAssetsById: ReadonlyMap<string, RawLessonAssetRow>
+): string | null {
+  if (surface.assetId && surface.assetId.trim().length > 0) {
+    return surface.assetId.trim();
+  }
+  for (const asset of oldAssetsById.values()) {
+    if (
+      canonicalSurfaceIdForAuthoredAsset(asset.asset_id, asset.widget_kind) ===
+      surface.surfaceId
+    ) {
+      return asset.asset_id;
+    }
+  }
+  for (const asset of newAssetsById.values()) {
+    if (
+      canonicalSurfaceIdForAuthoredAsset(asset.asset_id, asset.widget_kind) ===
+      surface.surfaceId
+    ) {
+      return asset.asset_id;
+    }
+  }
+  return null;
+}
+
+async function migrateAndLoadUnfinishedLessonContext(params: {
+  session: TutorSessionRow;
+  oldLesson: PublicLessonDTO | null;
+  activePair: ActiveReleasePairDTO;
+  learnerId: string;
+  pool: Awaited<ReturnType<typeof getDbPool>>;
+}): Promise<LoadedTutorSessionContext | null> {
+  const { session, activePair, learnerId, pool } = params;
+  const lessonId = session.lessonId;
+  if (!lessonId) return null;
+
+  const newLesson = await getPublicLesson(pool, lessonId, activePair.contentReleaseId);
+  if (!newLesson) {
+    return null;
+  }
+
+  const oldBeats = params.oldLesson ? parseTeachingBeats(params.oldLesson.blueprint) : null;
+  const newBeats = parseTeachingBeats(newLesson.blueprint);
+  const newReferencedAssetIds = collectLessonReferencedAssetIds(newLesson.blueprint, newBeats);
+  const newTaskStatementIds = Array.isArray(newLesson.blueprint.task_statement_ids)
+    ? newLesson.blueprint.task_statement_ids.map(String)
+    : [];
+
+  // Load authored asset rows and fetch new-release Pinecone preload chunks OUTSIDE the DB lock
+  // (ADR-0005: never hold Postgres locks across network/Pinecone calls).
+  const newSourceRefs = mapPublicSourceRefsToPinecone(newLesson);
+  const preloadPromise: Promise<{ chunks: RetrievedChunk[]; pineconeMs: number } | null> =
+    newSourceRefs.length === 0
+      ? Promise.resolve({ chunks: [], pineconeMs: 0 })
+      : fetchLessonSources(newSourceRefs, {
+          namespace: activePair.pineconeNamespace,
+          maxChunks: DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
+          taskStatementIds: newTaskStatementIds,
+        })
+          .then((res) => ({ chunks: res.chunks, pineconeMs: res.pineconeMs }))
+          .catch((err) => {
+            console.warn(
+              '[lesson/session-service] migration preload fetch failed (degrading honestly):',
+              err instanceof Error ? err.message : String(err)
+            );
+            return null;
+          });
+
+  const sameRelease = session.pinnedContentReleaseId === activePair.contentReleaseId;
+  const [newAssetsById, fetchedOldAssetsById, fetchedPreload] = await Promise.all([
+    loadLessonAssetsForRelease(pool, activePair.contentReleaseId, lessonId),
+    sameRelease
+      ? Promise.resolve(null)
+      : loadLessonAssetsForRelease(pool, session.pinnedContentReleaseId, lessonId),
+    preloadPromise,
+  ]);
+  const oldAssetsById = fetchedOldAssetsById ?? newAssetsById;
+
+  const migrationWidgetErrors: StepWidgetLoadErrorDTO[] = [];
+  const deferredTelemetryErrors: Array<{
+    assetId: string;
+    beatIndex: number;
+    errorClass: string;
+    latencyMs: number;
+  }> = [];
+
+  const migrated = await migrateUnfinishedLessonSession({
+    sessionId: session.id,
+    learnerId,
+    targetContentReleaseId: activePair.contentReleaseId,
+    targetCorpusNamespace: activePair.pineconeNamespace,
+    newTotalBeats: newBeats.length,
+    resolveBeatIndex: (currentIdx) => resolveMigratedBeatIndex(currentIdx, oldBeats, newBeats),
+    markPreloadPending: fetchedPreload === null,
+    onMigratedInTx: async (client, txState) => {
+      const existingSurfaces = await listProductionSurfacesInternalInTx(
+        client,
+        txState.session.id
+      );
+
+      const changedToReopen: Array<{
+        assetRow: RawLessonAssetRow;
+        displayOrder: number;
+        wasActiveStageTab: boolean;
+      }> = [];
+
+      for (const surface of existingSurfaces) {
+        const authoredAssetId = resolveAuthoredAssetIdForSurface(
+          surface,
+          oldAssetsById,
+          newAssetsById
+        );
+        if (!authoredAssetId) {
+          // Dynamic / Tutor-created widget: preserve untouched across release migration
+          continue;
+        }
+
+        const newAssetRow = newAssetsById.get(authoredAssetId);
+        if (!newAssetRow || !newReferencedAssetIds.has(authoredAssetId)) {
+          // Widget removed from the new Lesson: clean up surface (and stale submissions)
+          await deleteProductionSurfaceInTx(client, txState.session.id, surface.surfaceId);
+          continue;
+        }
+
+        const priorSha =
+          surface.authoredContentSha256 ??
+          oldAssetsById.get(authoredAssetId)?.content_sha256 ??
+          null;
+
+        if (priorSha !== null && priorSha === newAssetRow.content_sha256) {
+          // Unchanged authored widget: keep ALL learner edits/files/notes/selections/results!
+          if (
+            surface.assetId !== authoredAssetId ||
+            surface.authoredContentSha256 !== newAssetRow.content_sha256
+          ) {
+            await backfillSurfaceAuthoredMetadataInTx(client, {
+              sessionId: txState.session.id,
+              surfaceId: surface.surfaceId,
+              assetId: authoredAssetId,
+              authoredContentSha256: newAssetRow.content_sha256,
+            });
+          }
+          continue;
+        }
+
+        // Changed authored widget: remove stale surface (+ old submissions) and reopen fresh
+        await deleteProductionSurfaceInTx(client, txState.session.id, surface.surfaceId);
+        changedToReopen.push({
+          assetRow: newAssetRow,
+          displayOrder: surface.displayOrder,
+          wasActiveStageTab: surface.isActiveStageTab,
+        });
+      }
+
+      // Refresh preload citations for the new release while strictly preserving ALL citations
+      // referenced by historical chat messages, search_docs, and kept surfaces (#59, #62).
+      const txCitations =
+        fetchedPreload !== null
+          ? (
+              await refreshTutorSessionPreloadCitationsInTx(client, {
+                sessionId: txState.session.id,
+                chunks: fetchedPreload.chunks,
+                defaultCorpusVersion: activePair.corpusVersion || activePair.pineconeNamespace,
+                targetPreloadVersion: CURRENT_LESSON_PRELOAD_VERSION,
+                forceRefresh: true,
+                skipLock: true,
+              })
+            ).allCitations
+          : await listTutorSessionCitationsInTx(client, txState.session.id);
+
+      const insertedSurfaceIds = new Set<string>();
+      for (const item of changedToReopen) {
+        const buildStartMs = performance.now();
+        try {
+          const parsed = WidgetAssetSchema.safeParse(item.assetRow.asset_json);
+          if (!parsed.success) {
+            const invalidErr = new Error(
+              `Lesson widget asset "${item.assetRow.asset_id}" failed schema validation`
+            ) as Error & { errorClass?: string };
+            invalidErr.errorClass = 'widget_schema_invalid';
+            throw invalidErr;
+          }
+
+          const asset = parsed.data;
+          const citationIndices = resolveAssetCitationIndices(asset, txCitations);
+          const compiled = compileAuthoredWidgetAsset({
+            asset,
+            sessionId: txState.session.id,
+            citationIndices,
+            fallbackTaskStatement: newTaskStatementIds[0],
+          });
+
+          if (insertedSurfaceIds.has(compiled.surfaceId)) continue;
+          insertedSurfaceIds.add(compiled.surfaceId);
+
+          await insertFreshSurfaceInTx(client, {
+            sessionId: txState.session.id,
+            surfaceId: compiled.surfaceId,
+            placement: compiled.placement,
+            widgetKind: compiled.widgetKind,
+            title: compiled.title,
+            createSurfaceMessage: compiled.createSurfaceMessage,
+            state: compiled.state,
+            serverSecrets: compiled.serverSecrets,
+            displayOrder: item.displayOrder,
+            isActiveStageTab: compiled.placement === 'stage' && item.wasActiveStageTab,
+            assetId: asset.asset_id,
+            authoredContentSha256: item.assetRow.content_sha256,
+            now: txState.now,
+          });
+        } catch (err) {
+          if (isNeonOutageError(err)) {
+            throw err;
+          }
+          const errorClass = normalizeRedactedErrorClass(err) ?? 'widget_build_error';
+          console.error('[lesson/session-service] failed to rebuild migrated widget:', {
+            sessionId: txState.session.id,
+            lessonId,
+            releaseId: activePair.contentReleaseId,
+            beatIndex: txState.migratedBeatIndex,
+            assetId: item.assetRow.asset_id,
+            errorClass,
+          });
+          deferredTelemetryErrors.push({
+            assetId: item.assetRow.asset_id,
+            beatIndex: txState.migratedBeatIndex,
+            errorClass,
+            latencyMs: Math.round(performance.now() - buildStartMs),
+          });
+          migrationWidgetErrors.push({
+            assetId: item.assetRow.asset_id,
+            beatIndex: txState.migratedBeatIndex,
+            message: STEP_WIDGET_LOAD_ERROR_MESSAGE,
+          });
+        }
+      }
+
+      const targetBeat = newBeats[txState.migratedBeatIndex] ?? newBeats[0];
+      await ensureActiveStageTabInTx(client, {
+        sessionId: txState.session.id,
+        preferredAssetIds: targetBeat?.assetIds ?? [],
+        preferCurrentBeat: txState.migratedBeatIndex !== txState.previousBeatIndex,
+      });
+    },
+  });
+
+  if (deferredTelemetryErrors.length > 0) {
+    await Promise.all(
+      deferredTelemetryErrors.map((entry) =>
+        recordOperationalTelemetry({
+          requestId: `mig_widget_${session.id}_${crypto.randomUUID().slice(0, 8)}`,
+          traceId: session.id,
+          learnerId,
+          mode: 'lesson',
+          provider: 'widget_compiler',
+          providerStatus: 'build_failed',
+          latencyMs: entry.latencyMs,
+          redactedErrorClass: entry.errorClass,
+        }).catch(() => {})
+      )
+    );
+  }
+
+  if (migrated.outcome === 'not_found' || !migrated.session) {
+    return null;
+  }
+
+  const finalSession = migrated.session;
+  const effectiveLesson =
+    finalSession.pinnedContentReleaseId === activePair.contentReleaseId
+      ? newLesson
+      : finalSession.pinnedContentReleaseId === params.oldLesson?.contentReleaseId
+        ? params.oldLesson
+        : ((await getPublicLesson(pool, lessonId, finalSession.pinnedContentReleaseId)) ??
+          newLesson);
+  const effectiveBeats = parseTeachingBeats(effectiveLesson.blueprint);
+
+  const [
+    messages,
+    surfaces,
+    citations,
+    existingProgress,
+    runningTurn,
+    latestIncompleteTurn,
+    outOfScopeRules,
+  ] = await Promise.all([
+    listTutorSessionMessages(finalSession.id),
+    listProductionSurfaces(finalSession.id),
+    listTutorSessionCitations(finalSession.id),
+    migrated.progress
+      ? Promise.resolve(migrated.progress)
+      : getLessonProgress(learnerId, effectiveLesson.lessonId),
+    getRunningTurnForSession(finalSession.id),
+    getLatestIncompleteTurnForSession(finalSession.id),
+    loadOutOfScopeRulesForRelease(finalSession.pinnedContentReleaseId, pool),
+  ]);
+
+  const progress = buildLessonProgress({
+    learnerId,
+    lessonId: effectiveLesson.lessonId,
+    session: finalSession,
+    totalBeats: effectiveBeats.length,
+    existingProgress,
+  });
+
+  const lessonTaskStatementIds = Array.isArray(effectiveLesson.blueprint.task_statement_ids)
+    ? effectiveLesson.blueprint.task_statement_ids.map(String)
+    : [];
+
+  const currentBeat = effectiveBeats[progress.currentBeatIndex] ?? effectiveBeats[0];
+  const [opened, seededMessages] = await Promise.all([
+    ensureStepWidgetsOpened({
+      sessionId: finalSession.id,
+      learnerId,
+      lessonId: effectiveLesson.lessonId,
+      pinnedContentReleaseId: finalSession.pinnedContentReleaseId,
+      beat: currentBeat,
+      existingSurfaces: surfaces,
+      citations,
+      lessonTaskStatementIds,
+      pool,
+    }),
+    ensureInitialStepOpenerMessage({
+      sessionId: finalSession.id,
+      beat: currentBeat,
+      existingMessages: messages,
+    }),
+  ]);
+
+  const widgetErrors = [...migrationWidgetErrors];
+  for (const err of opened.widgetErrors) {
+    if (!widgetErrors.some((w) => w.assetId === err.assetId)) {
+      widgetErrors.push(err);
+    }
+  }
+
+  return {
+    session: finalSession,
+    lesson: effectiveLesson,
+    beats: effectiveBeats,
+    progress,
+    messages: seededMessages,
+    surfaces: opened.surfaces,
+    citations,
+    activeReleasePair: activePair,
+    outOfScopeRules,
+    runningTurn,
+    latestIncompleteTurn,
+    widgetErrors,
+    preloadPineconeMs:
+      migrated.outcome === 'migrated' ? fetchedPreload?.pineconeMs : undefined,
+  };
+}
+
+/**
+ * Starts or resumes the learner's single current Lesson session.
+ * Unfinished Lessons move to the active (content_release_id, pinecone_namespace) on reopen
+ * (ADR-0005 v2, #62); completed Lessons stay pinned to their original release.
  */
 export async function startOrResumeLessonSession(params: {
   learnerId: string;
@@ -298,6 +758,19 @@ export async function startOrResumeLessonSession(params: {
           ? Promise.resolve(params.activeReleasePair)
           : getActiveReleasePair(pool),
       ]);
+
+      if (!forTutorTurn && shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress)) {
+        const migratedContext = await migrateAndLoadUnfinishedLessonContext({
+          session,
+          oldLesson: fetchedLesson,
+          activePair: resolvedActivePair,
+          learnerId: params.learnerId,
+          pool,
+        });
+        if (migratedContext) {
+          return { ok: true, context: migratedContext };
+        }
+      }
 
       if (!fetchedLesson) {
         return {
@@ -364,7 +837,32 @@ export async function startOrResumeLessonSession(params: {
       };
     }
 
-    lesson = await getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId);
+    if (!forTutorTurn) {
+      const [resolvedActivePair, existingProgress, oldLesson] = await Promise.all([
+        params.activeReleasePair !== undefined
+          ? Promise.resolve(params.activeReleasePair)
+          : getActiveReleasePair(pool),
+        getLessonProgress(params.learnerId, session.lessonId),
+        getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId),
+      ]);
+      activePair = resolvedActivePair;
+      if (shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress)) {
+        const migratedContext = await migrateAndLoadUnfinishedLessonContext({
+          session,
+          oldLesson,
+          activePair: resolvedActivePair,
+          learnerId: params.learnerId,
+          pool,
+        });
+        if (migratedContext) {
+          return { ok: true, context: migratedContext };
+        }
+      }
+      lesson = oldLesson;
+    } else {
+      lesson = await getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId);
+    }
+
     if (!lesson) {
       return { ok: false, code: 'LESSON_NOT_FOUND', error: 'Pinned lesson blueprint not found' };
     }
@@ -375,7 +873,7 @@ export async function startOrResumeLessonSession(params: {
       return { ok: false, code: 'LESSON_NOT_FOUND', error: 'lessonId is required' };
     }
 
-    // 1. Resume existing pinned session FIRST (even across Course release switches!)
+    // 1. Resume existing Lesson session (migrating unfinished Lessons to the active release)
     session = await findLessonSessionByLearnerAndLesson(params.learnerId, targetLessonId);
     if (session) {
       if (!lessonNeedsPreload(session)) {
@@ -402,6 +900,19 @@ export async function startOrResumeLessonSession(params: {
             ? Promise.resolve(params.activeReleasePair)
             : getActiveReleasePair(pool),
         ]);
+
+        if (!forTutorTurn && shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress)) {
+          const migratedContext = await migrateAndLoadUnfinishedLessonContext({
+            session,
+            oldLesson: fetchedLesson,
+            activePair: resolvedActivePair,
+            learnerId: params.learnerId,
+            pool,
+          });
+          if (migratedContext) {
+            return { ok: true, context: migratedContext };
+          }
+        }
 
         if (!fetchedLesson) {
           return {
@@ -468,7 +979,32 @@ export async function startOrResumeLessonSession(params: {
         };
       }
 
-      lesson = await getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId);
+      if (!forTutorTurn) {
+        const [resolvedActivePair, existingProgress, oldLesson] = await Promise.all([
+          params.activeReleasePair !== undefined
+            ? Promise.resolve(params.activeReleasePair)
+            : getActiveReleasePair(pool),
+          getLessonProgress(params.learnerId, targetLessonId),
+          getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId),
+        ]);
+        activePair = resolvedActivePair;
+        if (shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress)) {
+          const migratedContext = await migrateAndLoadUnfinishedLessonContext({
+            session,
+            oldLesson,
+            activePair: resolvedActivePair,
+            learnerId: params.learnerId,
+            pool,
+          });
+          if (migratedContext) {
+            return { ok: true, context: migratedContext };
+          }
+        }
+        lesson = oldLesson;
+      } else {
+        lesson = await getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId);
+      }
+
       if (!lesson) {
         return {
           ok: false,
@@ -509,7 +1045,30 @@ export async function startOrResumeLessonSession(params: {
       });
       session = created.session;
 
-      // Re-fetch pinned lesson if a concurrent request pinned an earlier release
+      // If a concurrent request had just created or held an earlier-release unfinished session,
+      // migrate it to the active release instead of falling back to the stale release.
+      if (
+        !forTutorTurn &&
+        shouldAttemptReleaseMigration(session, activePair, created.progress)
+      ) {
+        const oldLesson = await getPublicLesson(
+          pool,
+          targetLessonId,
+          session.pinnedContentReleaseId
+        );
+        const migratedContext = await migrateAndLoadUnfinishedLessonContext({
+          session,
+          oldLesson,
+          activePair,
+          learnerId: params.learnerId,
+          pool,
+        });
+        if (migratedContext) {
+          return { ok: true, context: migratedContext };
+        }
+      }
+
+      // Re-fetch pinned lesson if a concurrent request held a completed earlier release
       if (session.pinnedContentReleaseId !== activePair.contentReleaseId) {
         lesson =
           (await getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId)) ?? lesson;
