@@ -27,6 +27,9 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
 
 out_of_scope_guardrails:
   - rule_id: sec17_embeddings_vectordb
@@ -64,8 +67,8 @@ teaching_beats:
         Pick three to five realistic borderline examples that match the tricky cases failing in practice. For an airline refund desk, skip twenty obvious full-refund requests and show the gray areas instead: a weather delay versus an airline cancellation, or a booking split between a voucher and a credit card.
 
         The common mistake is adding twenty obvious easy examples. They crowd your prompt without ever teaching Claude how to judge a close call.
-      try_it: "Read Stage 1 below, pick the example set that fixes Verve Insurance's mixed-cause water claims, and click Choose."
-      opener: "Verve Insurance already has clear written rules, yet mixed-cause water claims keep drifting. Pick your example set in Stage 1 — why won't twenty easy examples fix it?"
+      try_it: "Read Decision 1 below, pick the example set that fixes Verve Insurance's mixed-cause water claims, and click Choose."
+      opener: "Verve Insurance already has clear written rules, yet mixed-cause water claims keep drifting. Pick your example set in Decision 1 — why won't twenty easy examples fix it?"
       starters:
         - "How many examples should I include?"
         - "How do I pick good edge cases?"
@@ -116,8 +119,8 @@ teaching_beats:
         Nest demonstrations inside **XML tags** like `<examples><example><input>...</input><output>...</output></example></examples>`, and place the live case in its own tag like `<order_input>`. Inside examples, use unmistakable fake placeholders such as `EXAMPLE-ORDER-001`, and show `null` when a field is missing.
 
         The common mistake is pasting real past customer records into examples. When a live booking omits its reference number, Claude can accidentally copy the realistic example ID instead of outputting `null`.
-      try_it: "Finish Stage 2 and Stage 3 in the walkthrough below to stop example policy numbers from leaking into live claims."
-      opener: "In Stage 3 on the left, an example policy number starts showing up in real claim reports. What two changes stop demonstrations from bleeding into live answers?"
+      try_it: "In Decision 2 below, add an abstention example for incomplete claims, then complete Decision 3 to isolate examples with XML tags and fake policy IDs."
+      opener: "Work through Decision 2 (incomplete claims) and Decision 3 (leaking example policy numbers) on the left. Once you reach Decision 3, what two changes stop example values from bleeding into live reports?"
       starters:
         - "Why not just delete the examples?"
         - "What makes a placeholder clearly fake?"

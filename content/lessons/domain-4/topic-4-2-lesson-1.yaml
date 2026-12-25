@@ -79,7 +79,7 @@ teaching_beats:
       strict schemas from pressuring Claude into hallucinating missing attributes.
     exam_traps:
       - "Marking every extracted attribute as a required non-nullable string even when source contracts frequently omit clauses"
-    check_goal: "Learner repairs a vendor-contract schema so optional clauses accept null cleanly."
+    check_goal: "Learner selects nullable JSON Schema fields so optional clauses accept null cleanly instead of triggering fabricated defaults."
     asset_ids:
       - asset_d4_t2_l1_schema_check
     learner:
@@ -116,7 +116,7 @@ teaching_beats:
         Every field in `required` must be declared under `properties`, every array needs an `items` schema saying what each element holds, and every property should explain its meaning—for example, stating that `renewal_notice_days` is calendar days or `null` when absent.
 
         The common mistake is copying `parameters` or camelCase `inputSchema` from another platform, or listing an undeclared field in `required`. Anthropic expects snake_case `input_schema` with matching property declarations.
-      try_it: "Edit the schema below: change parameters to input_schema, fix required fields, add array items and descriptions, make optional clauses nullable, and click Check my work."
+      try_it: "Edit the schema below: change parameters to input_schema, fix required fields, add array items and descriptions, and make optional clauses nullable. Click Check my work for structural rules, then open Reference diff to compare strict, nullable, and enum design."
       opener: "Try repairing extract_vendor_contract.schema.json on the left and clicking Check my work. After checking, open Reference diff if you want to compare — which bug was easiest to miss?"
       starters:
         - "Why does Anthropic expect input_schema?"

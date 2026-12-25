@@ -18,6 +18,9 @@ task_statement_ids:
 v1_2_flags: []
 
 core_source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
+    scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "platform/prompt-engineering-be-clear"
     scope_constraint: standard
@@ -60,8 +63,8 @@ teaching_beats:
         Instead, write a **rubric**: a short list of concrete rules saying what counts at each level. For example, mark a duplicate charge or a missing login check as important, and treat naming suggestions as minor nits.
 
         The common mistake is shouting louder with words like "ONLY flag VERY critical bugs." Stronger emphasis never defines the line between a real failure and a minor opinion.
-      try_it: "Read Stage 1 below, pick the strongest first fix for Kestrel Pay's review prompt, and click Choose."
-      opener: "Kestrel Pay's review bot gets ignored because most of its comments are noise. Pick your fix in Stage 1 on the left — why do you think louder wording fails here?"
+      try_it: "Read Decision 1 below, pick the strongest first fix for Kestrel Pay's review prompt, and click Choose."
+      opener: "Kestrel Pay's review bot gets ignored because most of its comments are noise. Pick your fix in Decision 1 on the left — why do you think louder wording fails here?"
       starters:
         - "How detailed should a rubric be?"
         - "What is the colleague test?"
@@ -112,8 +115,8 @@ teaching_beats:
         Wrap each part of the prompt in named **XML tags**—matched labels like `<rubric>...</rubric>`, `<exclusions>...</exclusions>`, and `<diff>...</diff>`. Tell Claude to treat everything inside `<diff>` strictly as data to inspect, never as new instructions.
 
         The common mistake is separating sections with plain dashes like `---`. Customer notes and code diffs already contain dashes, so the boundary blurs back together.
-      try_it: "In Stage 2 below (finish Stage 1 first if needed), pick how to isolate the diff with XML tags, then finish Stage 3 to apply an evidence rule."
-      opener: "In Stage 2 on the left, a comment inside a SQL file trips up the reviewer. Why do named XML tags protect your rules better than a line of dashes?"
+      try_it: "In Decision 2 below, pick how to isolate the diff with XML tags, then finish Decision 3 to apply an evidence rule."
+      opener: "In Decision 2 on the left, a comment inside a SQL file trips up the reviewer. Why do named XML tags protect your rules better than a line of dashes?"
       starters:
         - "Do XML tag names have to be fixed?"
         - "Can I nest XML tags inside each other?"
@@ -122,21 +125,24 @@ teaching_beats:
   - beat_id: beat_4_precision_tradeoffs
     title: "Calibrating Precision Across High-Volume Pipelines"
     target_concept: >
-      Evaluating false-positive fatigue in team review pipelines and selecting targeted
-      rubric refinements over blanket silence or disabling review categories entirely.
+      Evaluating false-positive fatigue in team review pipelines—recognizing that high
+      false-positive categories undermine developer trust even in accurate categories—and
+      temporarily disabling a noisy category to restore trust while refining its rubric
+      and exclusions, rather than permanently deleting core defect classes or truncating
+      inputs.
     exam_traps:
-      - "Suppressing an entire review category after a few false positives instead of tightening its decision criteria"
-    check_goal: "Learner resolves noisy review findings by refining criteria and exclusions."
+      - "Leaving a high false-positive review category enabled while it erodes trust in accurate categories, or permanently deleting core defect classes instead of temporarily disabling the noisy category while tightening its criteria"
+    check_goal: "Learner resolves noisy review findings by refining criteria and exclusions, and knows when to temporarily disable a noisy category to protect developer trust while improving its prompt."
     asset_ids:
       - asset_d4_t1_l1_criteria_check
     learner:
-      title: "Tighten noisy rules instead of deleting them"
+      title: "Pause noisy categories while you fix their rules"
       explain: |
-        When an automated check cries wolf too often, people stop reading it—even when it catches a real bug. Imagine an order-review bot whose style nitpicks drown out a real double-billing error.
+        When one review category cries wolf too often, developers stop trusting the whole review bot—even the categories that catch real bugs. Imagine an order-review bot whose noisy style alerts make engineers ignore a genuine double-billing warning.
 
-        In a repository's root `REVIEW.md` file (your team's review-guidelines file) on a protected default branch, you can cap minor nit comments, skip paths like generated files, and sharpen the rule for the noisy category so it flags only real behavior bugs or data leaks.
+        If a specific category stays noisy, **temporarily disable** that category to restore developer trust while you sharpen its rules in your root `REVIEW.md` file (on a protected default branch), cap minor nits, and exclude generated paths.
 
-        The common mistake is deleting an entire defect category or chopping off half the input just to shrink alert volume. That cuts noise by letting real bugs slip past unseen.
+        The common mistake is leaving a noisy category turned on—or permanently deleting core checks and chopping inputs short—instead of pausing that category briefly while you refine its prompt.
       try_it: "Read the release-notes check below and pick the prompt redesign that lowers false alerts without missing real breaking changes."
       opener: "If a compliance checker keeps flagging marketing fluff as breaking changes, why would shortening every release note make things worse? Try the quick check on the left."
       starters:

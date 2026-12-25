@@ -12,7 +12,7 @@ source_refs:
     ref_value: "platform/multishot-prompting"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/reduce-hallucinations"
+    ref_value: "platform/structured-outputs"
     scope_constraint: standard
 tutor_notes: >
   Confirm the learner knows few-shot examples guide judgment on borderline cases, while
@@ -28,7 +28,7 @@ options:
   - option_id: opt_p2v7m4r9
     label: "Delete all examples and rely only on a JSON Schema to resolve every borderline policy call."
   - option_id: opt_x9h3c6t2
-    label: "Use targeted borderline examples for judgment calls, and enforce JSON with structured outputs or strict tool use (`strict: true`)."
+    label: "Use borderline examples for judgment calls and enforce JSON with structured outputs or strict tool use (`strict: true`)."
   - option_id: opt_f4b8j2z6
     label: "Tell Claude in capital letters never to forget a closing brace or mislabel a damaged parcel."
 server_only:
@@ -48,5 +48,5 @@ server_only:
       ref_value: "platform/multishot-prompting"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "platform/reduce-hallucinations"
+      ref_value: "platform/structured-outputs"
       scope_constraint: standard
