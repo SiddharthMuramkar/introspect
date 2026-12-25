@@ -235,7 +235,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                                 data-testid={`topic-review-flag-${topic.topicId}`}
                                 className="tag border-warn text-warn"
                               >
-                                Review TS {topic.openReviewFlags[0].taskStatementId} (
+                                Review Exam objective {topic.openReviewFlags[0].taskStatementId} (
                                 {topic.openReviewFlags[0].lastCorrect}/
                                 {topic.openReviewFlags[0].lastTotal})
                                 {topic.openReviewFlags.length > 1

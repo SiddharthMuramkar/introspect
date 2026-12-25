@@ -42,7 +42,7 @@ export function MockTriagePanel({
   const cluster = mockSummary.topGapCluster;
 
   return (
-    <div data-testid="debrief-mock-triage-panel" className="space-y-6">
+    <div data-testid="debrief-mock-triage-panel" className="min-w-0 space-y-6">
       {/* Attempt Kind + Expiry Status Strip */}
       <div className="flex flex-wrap items-center gap-2 text-note">
         <span
@@ -105,7 +105,7 @@ export function MockTriagePanel({
               >
                 <div className="min-w-0">
                   <span className="text-note font-medium text-accent tabular-nums">
-                    TS {ts.taskStatementId}
+                    Exam objective {ts.taskStatementId}
                   </span>{' '}
                   <span className="text-note text-ink break-words">{ts.title}</span>
                 </div>
@@ -228,7 +228,7 @@ export function MockTriagePanel({
               >
                 <div className="min-w-0">
                   <p className="text-note text-accent tabular-nums">
-                    Scenario {sc.scenarioNumber} · {sc.archetype}
+                    Scenario {sc.scenarioNumber}
                   </p>
                   <p className="text-note font-medium text-ink break-words">{sc.title}</p>
                 </div>
@@ -292,8 +292,10 @@ export function MockTriagePanel({
                     >
                       <div className="min-w-0">
                         <p className="text-note font-medium text-ink break-words">
-                          <span className="text-accent tabular-nums">TS {ev.taskStatementId}</span> ·{' '}
-                          {ev.title}
+                          <span className="text-accent tabular-nums">
+                            Exam objective {ev.taskStatementId}
+                          </span>{' '}
+                          · {ev.title}
                         </p>
                         <p className="text-note text-ink-faint">{ev.topicTitle}</p>
                       </div>
@@ -331,8 +333,10 @@ export function MockTriagePanel({
                       className="flex flex-wrap items-center justify-between gap-2 text-note"
                     >
                       <span className="text-ink break-words">
-                        <span className="text-accent tabular-nums">TS {ev.taskStatementId}</span> ·{' '}
-                        {ev.title}
+                        <span className="text-accent tabular-nums">
+                          Exam objective {ev.taskStatementId}
+                        </span>{' '}
+                        · {ev.title}
                       </span>
                       <span className="font-semibold text-ok tabular-nums">
                         {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})

@@ -326,7 +326,7 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
       timeout: 15_000,
     });
     await expect(testPage.getByTestId('attempt-results-view')).toBeVisible();
-    await expect(testPage.getByTestId('results-deterministic-badge')).toContainText('$0');
+    await expect(testPage.getByTestId('results-deterministic-badge')).toContainText('Instant score');
     await expect(testPage.getByTestId('results-answered-summary')).toHaveText('2 / 6');
     const resultsText = (await testPage.locator('main').textContent()) ?? '';
     expect(resultsText).not.toContain('correct_option_id');

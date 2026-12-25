@@ -355,7 +355,7 @@ describe('Ticket #33 — Atomic $0 Grading, Immutable Outcomes, Tutor Unlock & R
     expect(resultsRes.status).toBe(200);
     const results = (await resultsRes.json()) as AttemptResultsDTO;
 
-    expect(results.deterministicCostLabel).toBe('$0 deterministic');
+    expect(results.deterministicCostLabel).toBe('Instant score');
     expect(results.totalItems).toBe(6);
     expect(results.correctCount).toBe(4);
     expect(results.missedCount).toBe(2);

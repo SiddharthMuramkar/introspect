@@ -204,7 +204,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
     <article
       data-testid="debrief-summary-widget"
       data-surface-id={surfaceId}
-      className="panel space-y-6 p-5 sm:p-6"
+      className="panel min-w-0 space-y-6 p-4 sm:p-6"
     >
       {/* Header & Server-Built Provenance */}
       <header className="space-y-2 border-b border-line pb-4">
@@ -383,7 +383,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                 >
                   <div className="min-w-0">
                     <span className="text-note font-medium text-accent tabular-nums">
-                      TS {row.taskStatementId}
+                      Exam objective {row.taskStatementId}
                     </span>{' '}
                     <span className="text-note text-ink break-words">{row.title}</span>
                   </div>
@@ -496,7 +496,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                       <span className="tabular-nums text-ink-faint">S{chip.scenarioNumber}</span>
                     ) : null}
                     <span className="tabular-nums text-ink-faint">
-                      TS {chip.primaryTaskStatementId}
+                      Obj {chip.primaryTaskStatementId}
                     </span>
                     <span className="tabular-nums text-ink-muted">
                       {chip.isCorrect
@@ -565,7 +565,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         <Sources indices={summaryState?.citations} />
       </div>
 
-      {/* Quiet link back to deterministic $0 Results */}
+      {/* Quiet link back to Results */}
       {resultsUrl && (
         <div className="border-t border-line pt-3">
           <Link
@@ -573,7 +573,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
             data-testid="debrief-summary-results-link"
             className="btn-quiet text-note"
           >
-            Back to $0 Results
+            Back to results
           </Link>
         </div>
       )}
