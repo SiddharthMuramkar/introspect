@@ -603,6 +603,16 @@ export type WidgetAssetDocument = z.infer<typeof WidgetAssetSchema>;
 // Lesson Blueprint Schema
 // ============================================================================
 
+export const TeachingBeatLearnerSchema = z
+  .object({
+    title: z.string().trim().min(1).max(60),
+    explain: z.string().trim().min(1),
+    try_it: z.string().trim().min(1),
+    opener: z.string().trim().min(1),
+    starters: z.array(z.string().trim().min(1)).length(3),
+  })
+  .strict();
+
 export const TeachingBeatSchema = z
   .object({
     beat_id: z.string().trim().min(1),
@@ -611,6 +621,7 @@ export const TeachingBeatSchema = z
     exam_traps: z.array(z.string().trim().min(1)).default([]),
     check_goal: z.string().trim().min(1),
     asset_ids: z.array(z.string().trim().min(1)).default([]),
+    learner: TeachingBeatLearnerSchema.optional(),
   })
   .strict();
 

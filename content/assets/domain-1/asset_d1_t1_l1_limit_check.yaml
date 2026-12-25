@@ -1,0 +1,49 @@
+asset_id: asset_d1_t1_l1_limit_check
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: "Safety Limit vs. Finish Line"
+check_id: chk_d1_t1_l1_limit
+check_kind: single_choice
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that an iteration cap is a runaway safety net, not a normal exit signal;
+  stopping early on a low cap silently returns unfinished work without telling the customer.
+prompt_markdown: >
+  An agent checks stock in eight warehouses, one lookup per round. Its loop runs at most
+  three rounds, then returns whatever Claude wrote last. What does the customer see?
+options:
+  - option_id: opt_k4m9w2p7
+    label: "The right answer, because Claude works faster when it has fewer rounds."
+  - option_id: opt_v6n3x8b5
+    label: "A half-finished answer, with no sign that five warehouses were never checked."
+  - option_id: opt_r7j2q5t9
+    label: "An error message, because the API ends every loop after three rounds."
+  - option_id: opt_h8d4c6f3
+    label: "Nothing yet, because the agent keeps waiting until all eight are checked."
+server_only:
+  correct_option_ids:
+    - opt_v6n3x8b5
+  per_option_rationales:
+    opt_k4m9w2p7: "Claude doesn't know about your counter, so it can't plan around it."
+    opt_v6n3x8b5: "The loop ended because the counter ran out. Claude wasn't finished, and nothing told the customer."
+    opt_r7j2q5t9: "The API has no such limit. The three-round limit is in your own code."
+    opt_h8d4c6f3: "The loop has already ended, so nobody is waiting."
+  explanation_summary: >
+    A low round cap cuts off multi-step work early and leaves the customer with an incomplete
+    answer. Use stop_reason === 'end_turn' as the normal finish line, and keep a higher round
+    limit purely to catch runaway loops.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard

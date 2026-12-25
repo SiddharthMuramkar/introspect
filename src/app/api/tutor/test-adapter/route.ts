@@ -216,7 +216,17 @@ export async function POST(request: Request) {
             messages?: Array<{ role?: string; content?: unknown }>;
           };
           const msgs = parsedBody.messages ?? [];
-          if (msgs.length > 0 && msgs[msgs.length - 1]?.role === 'tool') {
+          const lastMsg = msgs[msgs.length - 1];
+          const lastMsgText =
+            typeof lastMsg?.content === 'string'
+              ? lastMsg.content
+              : JSON.stringify(lastMsg?.content ?? '');
+          if (
+            lastMsg?.role === 'tool' ||
+            (pendingSteps.length > 0 &&
+              (lastMsgText.includes('[FINAL_RESPONSE_ONLY]') ||
+                lastMsgText.includes('[VERIFIED_CURRENT_TURN_TOOL_CONTEXT]')))
+          ) {
             hasTrailingToolResult = true;
           }
           const userMsgs = msgs.filter((m) => m.role === 'user');

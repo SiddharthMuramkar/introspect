@@ -37,6 +37,8 @@ export interface WidgetCallbacksValue {
   citations?: CitationRecord[];
   onOpenCitation?: (index: number, pill: HTMLElement) => void;
   dirtyDraftOverlay?: Record<string, Record<string, unknown>>;
+  /** When true, the surrounding workspace renders named document sources under the widget. */
+  hideInlineSources?: boolean;
 }
 
 const noopCallbacks: WidgetCallbacksValue = {
@@ -120,32 +122,39 @@ export function InlineText({ text }: { text: string }) {
   );
 }
 
-function CitationPill({ index, title }: { index: number; title: string }) {
-  const { onOpenCitation } = useWidgetCallbacks();
-  return (
-    <button
-      type="button"
-      className="citation-pill"
-      popoverTarget={SOURCE_CARD_ID}
-      aria-label={`Source ${index}: ${title}`}
-      onClick={(e) => onOpenCitation?.(index, e.currentTarget)}
-    >
-      {index}
-    </button>
-  );
-}
-
-/** Pills for the citations a widget was given. Unknown numbers are left out: they have nothing to open. */
+/** Named links for the verified official documents a widget references. */
 export function Sources({ indices }: { indices: unknown }) {
-  const { citations = [] } = useWidgetCallbacks();
+  const { citations = [], onOpenCitation, hideInlineSources } = useWidgetCallbacks();
+  if (hideInlineSources) return null;
   const wanted = Array.isArray(indices) ? indices : [];
-  const known = citations.filter((c) => wanted.includes(c.index));
+  const seenDocs = new Set<string>();
+  const known: CitationRecord[] = [];
+  for (const c of citations) {
+    if (!wanted.includes(c.index)) continue;
+    const key = (c.docSlug || c.docTitle).trim().toLowerCase();
+    if (seenDocs.has(key)) continue;
+    seenDocs.add(key);
+    known.push(c);
+  }
   if (known.length === 0) return null;
   return (
-    <p className="flex flex-wrap items-center gap-1 text-note text-ink-faint">
-      <span className="mr-1">{known.length === 1 ? 'Source' : 'Sources'}</span>
-      {known.map((c) => (
-        <CitationPill key={c.index} index={c.index} title={c.docTitle} />
+    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-note text-ink-faint">
+      <span className="font-medium text-ink-faint">
+        {known.length === 1 ? 'Source:' : 'Sources:'}
+      </span>
+      {known.map((c, idx) => (
+        <span key={c.index} className="inline-flex items-baseline gap-2">
+          {idx > 0 && <span aria-hidden="true">·</span>}
+          <button
+            type="button"
+            popoverTarget={SOURCE_CARD_ID}
+            data-citation-index={c.index}
+            onClick={(e) => onOpenCitation?.(c.index, e.currentTarget)}
+            className="text-left text-ink-muted underline decoration-line underline-offset-4 hover:text-ink"
+          >
+            {c.docTitle}
+          </button>
+        </span>
       ))}
     </p>
   );

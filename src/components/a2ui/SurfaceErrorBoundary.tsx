@@ -30,7 +30,7 @@ export function SurfaceErrorFallback({
           : "This widget couldn't render."}
       </p>
       <p className="mt-1 text-ink-muted">
-        Your saved drafts, conversation, and other Stage tabs remain intact.
+        Your saved edits and conversation remain intact.
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button

@@ -204,6 +204,10 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     await page.getByTestId('topic-lesson-link-topic-1-3-lesson-3').click();
     await expect(page).toHaveURL(/\/lessons\/topic-1-3-lesson-3$/);
 
+    if (isMobile) {
+      await page.getByTestId('open-tutor-sheet-button').click();
+      await expect(page.getByTestId('tutor-sheet')).toBeVisible();
+    }
     await page
       .locator('#lesson-tutor-composer')
       .fill('Open the hook lifecycle architecture diagram widget.');
@@ -213,9 +217,10 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
       { timeout: 15_000 }
     );
     if (isMobile) {
-      await page.getByTestId('mobile-tab-stage').click();
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
     }
-    await expect(page.getByTestId('stage-tab-stage_e2e_lesson_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_e2e_lesson_arch')).toBeVisible();
 
     // 3. Topic 1.3 -> Unassisted Topic Test (2 right, 2 wrong w/ Q3 flagged, 2 blank -> 33.3% Needs Review)
     await page.goto('/topics/topic-1-3/tests/tt-1-3-end');

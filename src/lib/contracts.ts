@@ -420,6 +420,7 @@ export interface SessionStateResponse {
   sessionId: string;
   lessonId: string;
   lessonTitle: string;
+  lessonLearnerTitle?: string | null;
   learnerId: string;
   workosUserId: string;
   userEmail: string | null;

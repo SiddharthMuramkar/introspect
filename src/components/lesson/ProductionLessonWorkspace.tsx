@@ -27,7 +27,11 @@ import type {
   TurnSummaryDTO,
   WidgetActionEvent,
 } from '@/lib/contracts';
-import { CCAF_CATALOG_ID } from '@/lib/a2ui/ccaf-catalog-shared';
+import {
+  CCAF_CATALOG_ID,
+  makeInlineSurfaceId,
+  makeStageSurfaceId,
+} from '@/lib/a2ui/ccaf-catalog-shared';
 import {
   applyNestedDraftPatch,
   clearLocalSurfaceDraft,
@@ -47,6 +51,8 @@ import type {
   ActiveAssessmentAttemptSummary,
   AssessmentGateStatusDTO,
 } from '@/lib/assessments/types';
+import { formatLearnerTitle } from '@/lib/course/learner-copy';
+import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
 import { TopNav } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from './AssessmentLockBanner';
@@ -93,6 +99,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isOpenerMessage(msg: UIMessage): boolean {
+  return typeof msg.id === 'string' && msg.id.startsWith('step_opener_');
+}
+
 function makeClientId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
@@ -106,21 +116,6 @@ function getMessagePlainText(msg: UIMessage): string {
     .filter((p): p is Extract<typeof p, { type: 'text' }> => p?.type === 'text')
     .map((p) => p.text)
     .join('\n');
-}
-
-function getMessageInlineSurfaceIds(msg: UIMessage): string[] {
-  if (!Array.isArray(msg.parts)) return [];
-  const ids: string[] = [];
-  for (const part of msg.parts) {
-    if (!isRecord(part)) continue;
-    if (part.type === 'data-a2ui' && isRecord(part.data)) {
-      const data = part.data as unknown as DataA2uiPayload;
-      if (data.placement === 'inline' && typeof data.surfaceId === 'string') {
-        ids.push(data.surfaceId);
-      }
-    }
-  }
-  return ids;
 }
 
 function getMessageFallbacks(msg: UIMessage): DataWidgetFallbackPayload[] {
@@ -156,6 +151,18 @@ function extractClientSurfaceState(surface: PersistedSurfaceDTO): Record<string,
     return dm[firstKey] as Record<string, unknown>;
   }
   return {};
+}
+
+function extractSurfaceCitationIndices(surface: PersistedSurfaceDTO): number[] {
+  const state = extractClientSurfaceState(surface);
+  const raw = Array.isArray(state.citations)
+    ? state.citations
+    : Array.isArray(state.citationIndices)
+      ? state.citationIndices
+      : [];
+  return raw
+    .map((v) => Number(v))
+    .filter((n) => Number.isInteger(n) && n > 0);
 }
 
 function setAtJsonPointer(
@@ -263,8 +270,9 @@ function applyDataA2uiToSurfaces(
     catalogId,
     title: payload.title,
     revision: payload.revision,
-    isActiveStageTab: payload.placement === 'stage' ? true : false,
+    isActiveStageTab: payload.placement === 'stage',
     displayOrder: existing?.displayOrder ?? prev.length,
+    assetId: existing?.assetId ?? null,
     state,
     createSurfaceMessage: nextCreateSurfaceMessage,
   };
@@ -300,6 +308,14 @@ function formatConflictValue(value: unknown): string {
   return JSON.stringify(value);
 }
 
+function matchesAuthoredAsset(surface: PersistedSurfaceDTO, assetId: string): boolean {
+  return (
+    surface.assetId === assetId ||
+    surface.surfaceId === makeStageSurfaceId(assetId) ||
+    surface.surfaceId === makeInlineSurfaceId(assetId)
+  );
+}
+
 interface DraftConflictState {
   surfaceId: string;
   currentRevision: number;
@@ -308,12 +324,6 @@ interface DraftConflictState {
   localPatch: Record<string, unknown>;
   conflicts: DraftFieldConflict[];
 }
-
-const DEFAULT_STARTERS = [
-  'Walk me through this beat and check my understanding.',
-  'Why do hook rules enforce limits more reliably than prompt instructions?',
-  'Look up official PreToolUse hook decision rules.',
-] as const;
 
 declare global {
   interface Window {
@@ -338,6 +348,7 @@ export function ProductionLessonWorkspace({
   const [sessionId, setSessionId] = useState<string>('');
   const [learnerId, setLearnerId] = useState<string>('');
   const [lessonTitle, setLessonTitle] = useState<string>(lessonId);
+  const [lessonLearnerTitle, setLessonLearnerTitle] = useState<string | null>(null);
   const [lessonSummary, setLessonSummary] = useState<string>('');
   const [pinnedReleaseId, setPinnedReleaseId] = useState<string>('');
   const [beats, setBeats] = useState<TeachingBeatDTO[]>([]);
@@ -352,11 +363,14 @@ export function ProductionLessonWorkspace({
     status: 'incomplete_length' | 'incomplete_empty';
   } | null>(null);
 
-  // Stage & Mobile Pane state (Stage stays completely hidden until first stage surface exists)
-  const [activeStageSurfaceId, setActiveStageSurfaceId] = useState<string>('');
-  const [mobilePane, setMobilePane] = useState<'tutor' | 'stage'>('tutor');
+  // Responsive mobile sheet state (< 1024px)
+  const [isDesktop, setIsDesktop] = useState(true);
+  const [tutorSheetOpen, setTutorSheetOpen] = useState(false);
 
-  // Optimistic Draft sync state ($0 local edits + 409 merge/conflict UI)
+  // Screen-reader announcement for newly arriving Tutor messages
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
+
+  // Optimistic Draft sync state (local edits + 409 merge/conflict UI)
   const [dirtyDraftOverlay, setDirtyDraftOverlay] = useState<
     Record<string, Record<string, unknown>>
   >({});
@@ -377,11 +391,9 @@ export function ProductionLessonWorkspace({
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [turnError, setTurnError] = useState<string | null>(null);
 
-  // Beat progress controls
+  // Step navigation busy & error states
   const [progressBusy, setProgressBusy] = useState(false);
   const [progressError, setProgressError] = useState<string | null>(null);
-  const [followupOpen, setFollowupOpen] = useState(false);
-  const [followupDraft, setFollowupDraft] = useState('');
 
   // Citation popover
   const [activeCitationIndex, setActiveCitationIndex] = useState<number | null>(null);
@@ -389,18 +401,24 @@ export function ProductionLessonWorkspace({
   // Per-surface fault isolation state (supports deterministic E2E testing of SurfaceErrorBoundary)
   const [faultedSurfaceIds, setFaultedSurfaceIds] = useState<Record<string, boolean>>({});
 
-  // Refs for scroll preservation, timers, and latest state
+  // Refs for scroll preservation, focus return, timers, and latest state
   const activeAbortRef = useRef<AbortController | null>(null);
   const activeTurnRef = useRef<{ logicalTurnId: string; turnId?: string } | null>(null);
   const stillWorkingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const citationPillRef = useRef<HTMLElement | null>(null);
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const lessonScrollRef = useRef<HTMLDivElement | null>(null);
   const tutorScrollRef = useRef<HTMLDivElement | null>(null);
-  const tutorScrollTopRef = useRef<number>(0);
-  const stagePanelRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  const stageScrollTopsRef = useRef<Map<string, number>>(new Map());
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const openTutorSheetBtnRef = useRef<HTMLButtonElement | null>(null);
+  const savedLessonScrollTopRef = useRef<number>(0);
+  const savedFocusBeforeSheetRef = useRef<HTMLElement | null>(null);
+  const hasHydratedRef = useRef<boolean>(false);
+  const lastAnnouncedMessageIdRef = useRef<string | null>(null);
 
-  const draftBaseStateRef = useRef<Record<string, { revision: number; state: Record<string, unknown> }>>({});
+  const draftBaseStateRef = useRef<
+    Record<string, { revision: number; state: Record<string, unknown> }>
+  >({});
   const draftDebounceTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const draftVersionCounterRef = useRef<Record<string, number>>({});
   const stateRef = useRef({
@@ -408,18 +426,24 @@ export function ProductionLessonWorkspace({
     learnerId,
     surfaces,
     dirtyDraftOverlay,
+    isDesktop,
   });
-  stateRef.current = { sessionId, learnerId, surfaces, dirtyDraftOverlay };
+  stateRef.current = { sessionId, learnerId, surfaces, dirtyDraftOverlay, isDesktop };
 
-  const stageSurfaces = useMemo(
-    () => surfaces.filter((s) => s.placement === 'stage'),
-    [surfaces]
-  );
-  const inlineSurfaces = useMemo(
-    () => surfaces.filter((s) => s.placement === 'inline'),
-    [surfaces]
-  );
-  const hasStage = stageSurfaces.length > 0;
+  // Track 1024px desktop vs mobile breakpoint cleanly
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => {
+      setIsDesktop(mq.matches);
+      if (mq.matches) {
+        setTutorSheetOpen(false);
+      }
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   // Register non-production fault-isolation hook on window for E2E verification
   useEffect(() => {
@@ -448,6 +472,46 @@ export function ProductionLessonWorkspace({
     setStillWorking(false);
   }, []);
 
+  const openTutorSheet = useCallback(() => {
+    if (stateRef.current.isDesktop) return;
+    savedLessonScrollTopRef.current = lessonScrollRef.current?.scrollTop ?? 0;
+    savedFocusBeforeSheetRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setTutorSheetOpen(true);
+    requestAnimationFrame(() => {
+      composerRef.current?.focus({ preventScroll: true });
+      chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+    });
+  }, []);
+
+  const closeTutorSheet = useCallback(() => {
+    setTutorSheetOpen(false);
+    const savedScroll = savedLessonScrollTopRef.current;
+    const returnFocusEl = savedFocusBeforeSheetRef.current ?? openTutorSheetBtnRef.current;
+    requestAnimationFrame(() => {
+      if (lessonScrollRef.current) {
+        lessonScrollRef.current.scrollTop = savedScroll;
+      }
+      if (returnFocusEl && document.contains(returnFocusEl)) {
+        returnFocusEl.focus({ preventScroll: true });
+      }
+    });
+  }, []);
+
+  // Escape closes mobile Tutor sheet (unless the source-card popover is open on top)
+  useEffect(() => {
+    if (!tutorSheetOpen || isDesktop) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const card = document.getElementById(SOURCE_CARD_ID);
+      if (card?.matches(':popover-open')) return;
+      e.preventDefault();
+      closeTutorSheet();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [tutorSheetOpen, isDesktop, closeTutorSheet]);
+
   const hydrateFromSession = useCallback((data: SessionStateResponse) => {
     if (data.learnerId) {
       ensureBrowserDraftScopeForLearner(data.learnerId);
@@ -456,11 +520,21 @@ export function ProductionLessonWorkspace({
     setSessionId(data.sessionId);
     setLearnerId(data.learnerId);
     setLessonTitle(data.lessonTitle);
+    setLessonLearnerTitle(data.lessonLearnerTitle ?? null);
     setLessonSummary(data.lessonSummary ?? '');
     setPinnedReleaseId(data.pinnedContentReleaseId ?? '');
     setBeats(data.beats ?? []);
     setProgress(data.progress ?? null);
-    setMessages(data.messages ?? []);
+
+    const hydratedMessages = data.messages ?? [];
+    if (!hasHydratedRef.current) {
+      hasHydratedRef.current = true;
+      const lastAssistant = [...hydratedMessages]
+        .reverse()
+        .find((m) => m.role === 'assistant');
+      lastAnnouncedMessageIdRef.current = lastAssistant?.id ?? null;
+    }
+    setMessages(hydratedMessages);
     setCitations(data.citations ?? []);
 
     const restoredSurfaces = data.surfaces ?? [];
@@ -489,19 +563,6 @@ export function ProductionLessonWorkspace({
       setDirtyDraftOverlay((prev) => ({ ...restoredOverlay, ...prev }));
     }
 
-    // Select active Stage tab if Stage surfaces exist
-    const restoredStage = restoredSurfaces.filter((s) => s.placement === 'stage');
-    if (restoredStage.length > 0) {
-      setActiveStageSurfaceId((prev) => {
-        if (prev && restoredStage.some((s) => s.surfaceId === prev)) return prev;
-        const serverActive = restoredStage.find((s) => s.isActiveStageTab);
-        return serverActive?.surfaceId ?? restoredStage[0].surfaceId;
-      });
-    } else {
-      setActiveStageSurfaceId('');
-      setMobilePane('tutor');
-    }
-
     const inc: TurnSummaryDTO | null | undefined = data.latestIncompleteTurn;
     if (inc && (inc.status === 'incomplete_length' || inc.status === 'incomplete_empty')) {
       setIncompleteTurn({
@@ -513,6 +574,21 @@ export function ProductionLessonWorkspace({
       setIncompleteTurn(null);
     }
   }, []);
+
+  // Announce newly committed Tutor messages (replies or step openers) politely to screen readers
+  useEffect(() => {
+    if (!hasHydratedRef.current || messages.length === 0) return;
+    const latestAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+    if (!latestAssistant || latestAssistant.id === lastAnnouncedMessageIdRef.current) return;
+    lastAnnouncedMessageIdRef.current = latestAssistant.id;
+    const text = getMessagePlainText(latestAssistant).trim();
+    if (text) {
+      setLiveAnnouncement((prev) => {
+        const next = `Tutor: ${text}`;
+        return prev === next ? `${next}\u200B` : next;
+      });
+    }
+  }, [messages]);
 
   const fetchSession = useCallback(
     async (silent = false) => {
@@ -580,8 +656,6 @@ export function ProductionLessonWorkspace({
     }
   }, []);
 
-  // Re-check assessment lock on mount, window focus, and tab visibility return so the banner
-  // clears automatically once an attempt closes in another tab!
   useEffect(() => {
     void checkAssessmentLockStatus();
 
@@ -613,27 +687,14 @@ export function ProductionLessonWorkspace({
     };
   }, [fetchSession, clearStillWorkingTimer]);
 
-  // Restore scroll positions cleanly when switching Stage tabs or mobile Tutor | Stage panes
-  useLayoutEffect(() => {
-    if (activeStageSurfaceId) {
-      const panel = stagePanelRefs.current.get(activeStageSurfaceId);
-      const savedTop = stageScrollTopsRef.current.get(activeStageSurfaceId);
-      if (panel && typeof savedTop === 'number') {
-        panel.scrollTop = savedTop;
-      }
-    }
-    if (mobilePane === 'tutor' && tutorScrollRef.current) {
-      tutorScrollRef.current.scrollTop = tutorScrollTopRef.current;
-    }
-  }, [activeStageSurfaceId, mobilePane]);
-
+  // Keep latest Tutor message scrolled into view inside the Tutor pane
   useEffect(() => {
-    if (!hasStage || mobilePane === 'tutor') {
+    if (isDesktop || tutorSheetOpen) {
       chatEndRef.current?.scrollIntoView({ block: 'nearest' });
     }
-  }, [messages.length, streamingAssistantText, isStreaming, hasStage, mobilePane]);
+  }, [messages.length, streamingAssistantText, isStreaming, isDesktop, tutorSheetOpen]);
 
-  // Optimistic Draft Synchronization ($0 PATCH + 409 deterministic 3-way merge / conflict UI)
+  // Optimistic Draft Synchronization (PATCH + 409 3-way merge / conflict UI)
   const syncSurfaceDraft = useCallback(
     async (
       surfaceId: string,
@@ -702,7 +763,6 @@ export function ProductionLessonWorkspace({
             return next;
           });
 
-          // Only clear dirty overlay if learner hasn't typed newer edits while PATCH was in flight
           if ((draftVersionCounterRef.current[surfaceId] ?? 0) === versionAtStart) {
             setDirtyDraftOverlay((prev) => {
               if (!prev[surfaceId]) return prev;
@@ -721,7 +781,6 @@ export function ProductionLessonWorkspace({
           if (lockInfo) {
             setAssessmentLock(lockInfo);
           }
-          // Preserve dirtyDraftOverlay and localStorage draft completely intact!
           return;
         }
 
@@ -731,7 +790,6 @@ export function ProductionLessonWorkspace({
           if (notice) {
             setDegradationNotice(notice);
           }
-          // Preserve dirtyDraftOverlay and localStorage draft completely intact!
           return;
         }
 
@@ -749,7 +807,6 @@ export function ProductionLessonWorkspace({
           });
 
           if (!merge.hasConflicts) {
-            // Disjoint field edits -> auto-merge cleanly & resubmit against currentRevision!
             setSurfaces((prev) =>
               prev.map((s) => (s.surfaceId === surfaceId ? conflictBody.surface : s))
             );
@@ -772,7 +829,6 @@ export function ProductionLessonWorkspace({
               if (lid) clearLocalSurfaceDraft(lid, sid, surfaceId);
             }
           } else {
-            // Same-field conflict -> surface calm non-destructive conflict choice UI!
             setDraftConflicts((prev) => ({
               ...prev,
               [surfaceId]: {
@@ -921,36 +977,7 @@ export function ProductionLessonWorkspace({
     [draftConflicts, learnerId, sessionId]
   );
 
-  const handleSwitchStageTab = useCallback(
-    (nextSurfaceId: string) => {
-      if (activeStageSurfaceId) {
-        const currentEl = stagePanelRefs.current.get(activeStageSurfaceId);
-        if (currentEl) {
-          stageScrollTopsRef.current.set(activeStageSurfaceId, currentEl.scrollTop);
-        }
-      }
-      setActiveStageSurfaceId(nextSurfaceId);
-    },
-    [activeStageSurfaceId]
-  );
-
-  const handleSwitchMobilePane = useCallback(
-    (nextPane: 'tutor' | 'stage') => {
-      if (mobilePane === 'tutor' && tutorScrollRef.current) {
-        tutorScrollTopRef.current = tutorScrollRef.current.scrollTop;
-      }
-      if (mobilePane === 'stage' && activeStageSurfaceId) {
-        const panel = stagePanelRefs.current.get(activeStageSurfaceId);
-        if (panel) {
-          stageScrollTopsRef.current.set(activeStageSurfaceId, panel.scrollTop);
-        }
-      }
-      setMobilePane(nextPane);
-    },
-    [mobilePane, activeStageSurfaceId]
-  );
-
-  // Deterministic $0 RPC caller (`POST /api/a2ui/rpc`)
+  // Server-evaluated interactive widget RPC caller (`POST /api/a2ui/rpc`)
   const invokeSurfaceRpc = useCallback(
     async (req: Omit<RpcRequest, 'sessionId'>): Promise<RpcResponse> => {
       const sid = stateRef.current.sessionId;
@@ -984,7 +1011,6 @@ export function ProductionLessonWorkspace({
       if (!res.ok || !body?.ok) {
         throw new Error(body?.error || `RPC failed (${res.status})`);
       }
-      setDegradationNotice(null);
 
       setSurfaces((prev) =>
         prev.map((s) => (s.surfaceId === req.surfaceId ? body.surface : s))
@@ -1040,7 +1066,6 @@ export function ProductionLessonWorkspace({
         fn: 'checkConceptAnswer',
         args,
       });
-      // Clear local draft overlay for this graded check
       setDirtyDraftOverlay((prev) => {
         if (!prev[surfaceId]) return prev;
         const next = { ...prev };
@@ -1098,7 +1123,9 @@ export function ProductionLessonWorkspace({
 
       const controller = new AbortController();
       activeAbortRef.current = controller;
-      const activeTurn: { logicalTurnId: string; turnId?: string } = { logicalTurnId: params.logicalTurnId };
+      const activeTurn: { logicalTurnId: string; turnId?: string } = {
+        logicalTurnId: params.logicalTurnId,
+      };
       activeTurnRef.current = activeTurn;
 
       let optimisticUserMsg: UIMessage | null = null;
@@ -1150,7 +1177,6 @@ export function ProductionLessonWorkspace({
             const lockInfo = extractAssessmentLockFrom403(errJson);
             if (lockInfo) {
               setAssessmentLock(lockInfo);
-              // Preserve unsaved local draft cleanly without showing a destructive error
               if (optimisticUserMsg) {
                 setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg!.id));
                 if (params.userText) {
@@ -1172,6 +1198,9 @@ export function ProductionLessonWorkspace({
               }
               return;
             }
+          }
+          if (optimisticUserMsg) {
+            setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg!.id));
           }
           throw new Error(errJson?.error || `Tutor request failed (${res.status})`);
         }
@@ -1222,9 +1251,6 @@ export function ProductionLessonWorkspace({
                   } else if (parsed.type === 'data-a2ui' && parsed.data) {
                     const a2uiPayload = parsed.data as DataA2uiPayload;
                     setSurfaces((prev) => applyDataA2uiToSurfaces(prev, a2uiPayload));
-                    if (a2uiPayload.placement === 'stage') {
-                      setActiveStageSurfaceId(a2uiPayload.surfaceId);
-                    }
                   } else if (parsed.type === 'data-widget-fallback' && parsed.data) {
                     const fb = parsed.data as DataWidgetFallbackPayload;
                     setLiveFallbacks((prev) => [...prev, fb]);
@@ -1304,8 +1330,11 @@ export function ProductionLessonWorkspace({
   const handleAskTutorAboutElement = useCallback(
     (prompt: string, context: Record<string, unknown>) => {
       if (isStreaming || !sessionId) return;
-      setMobilePane('tutor');
-      const surfaceId = typeof context.surfaceId === 'string' ? context.surfaceId : 'stage_diagram';
+      if (!stateRef.current.isDesktop) {
+        openTutorSheet();
+      }
+      const surfaceId =
+        typeof context.surfaceId === 'string' ? context.surfaceId : 'lesson_diagram';
       handleSendMessage(prompt, {
         widgetEvent: {
           name: 'ask_tutor_element',
@@ -1316,25 +1345,28 @@ export function ProductionLessonWorkspace({
         },
       });
     },
-    [isStreaming, sessionId, handleSendMessage]
+    [isStreaming, sessionId, openTutorSheet, handleSendMessage]
   );
 
   const handleTriggerCheckpoint = useCallback(
     (event: WidgetActionEvent) => {
       if (isStreaming || !sessionId) return;
-      setMobilePane('tutor');
+      if (!stateRef.current.isDesktop) {
+        openTutorSheet();
+      }
       const promptText =
         typeof event.context.prompt === 'string'
           ? event.context.prompt
           : `Review my progress on ${event.surfaceId} (${event.name}).`;
       handleSendMessage(promptText, {
-        submissionId: event.submissionId.startsWith('sim_sub_') || event.submissionId.startsWith('cc_sub_')
-          ? event.submissionId
-          : undefined,
+        submissionId:
+          event.submissionId.startsWith('sim_sub_') || event.submissionId.startsWith('cc_sub_')
+            ? event.submissionId
+            : undefined,
         widgetEvent: event,
       });
     },
-    [isStreaming, sessionId, handleSendMessage]
+    [isStreaming, sessionId, openTutorSheet, handleSendMessage]
   );
 
   const handleStopTurn = async () => {
@@ -1368,79 +1400,75 @@ export function ProductionLessonWorkspace({
     });
   };
 
-  const handleProgressMutation = async (payload: Record<string, unknown>) => {
-    if (!sessionId || progressBusy) return;
-    setProgressBusy(true);
-    setProgressError(null);
-    try {
-      const res = await fetch('/api/lesson/progress', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, ...payload }),
-      });
-      const body = (await res.json().catch(() => null)) as {
-        progress?: LessonProgressDTO;
-        surfaces?: PersistedSurfaceDTO[];
-        widgetErrors?: StepWidgetLoadErrorDTO[];
-        error?: string;
-      } | null;
-      if (!res.ok) {
-        throw new Error(body?.error || `Progress update failed (${res.status})`);
-      }
-      if (body?.progress) {
-        setProgress(body.progress);
-      }
-      if (Array.isArray(body?.surfaces)) {
-        const nextSurfaces = body.surfaces;
-        setSurfaces(nextSurfaces);
-        for (const s of nextSurfaces) {
-          if (!draftBaseStateRef.current[s.surfaceId]) {
-            draftBaseStateRef.current[s.surfaceId] = {
-              revision: s.revision,
-              state: extractClientSurfaceState(s),
-            };
+  const handleGoToStep = useCallback(
+    async (targetBeatIndex: number) => {
+      if (!sessionId || progressBusy) return;
+      if (targetBeatIndex < 0 || targetBeatIndex >= Math.max(1, beats.length)) return;
+      setProgressBusy(true);
+      setProgressError(null);
+      try {
+        const res = await fetch('/api/lesson/progress', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId,
+            action: 'go_to_beat',
+            beatIndex: targetBeatIndex,
+          }),
+        });
+        const body = (await res.json().catch(() => null)) as
+          | ({
+              progress?: LessonProgressDTO;
+              surfaces?: PersistedSurfaceDTO[];
+              messages?: UIMessage[];
+              widgetErrors?: StepWidgetLoadErrorDTO[];
+              error?: string;
+            } & Record<string, unknown>)
+          | null;
+        if (res.status === 403) {
+          const lockInfo = extractAssessmentLockFrom403(body);
+          if (lockInfo) {
+            setAssessmentLock(lockInfo);
+            return;
           }
         }
-        const nextStageSurfaces = nextSurfaces.filter((s) => s.placement === 'stage');
-        if (nextStageSurfaces.length > 0) {
-          const nextBeat =
-            body.progress !== undefined
-              ? beats[body.progress.currentBeatIndex]
-              : undefined;
-          const stepStageSurface = nextBeat
-            ? nextStageSurfaces.find(
-                (s) => s.assetId && nextBeat.assetIds.includes(s.assetId)
-              )
-            : undefined;
-          setActiveStageSurfaceId((prev) => {
-            if (stepStageSurface) return stepStageSurface.surfaceId;
-            if (prev && nextStageSurfaces.some((s) => s.surfaceId === prev)) return prev;
-            const serverActive = nextStageSurfaces.find((s) => s.isActiveStageTab);
-            return serverActive?.surfaceId ?? nextStageSurfaces[0].surfaceId;
-          });
+        if (!res.ok) {
+          throw new Error(body?.error || `Step change failed (${res.status})`);
         }
+        if (body?.progress) {
+          setProgress(body.progress);
+        }
+        if (Array.isArray(body?.surfaces)) {
+          setSurfaces(body.surfaces);
+          for (const s of body.surfaces) {
+            if (!draftBaseStateRef.current[s.surfaceId]) {
+              draftBaseStateRef.current[s.surfaceId] = {
+                revision: s.revision,
+                state: extractClientSurfaceState(s),
+              };
+            }
+          }
+        }
+        if (Array.isArray(body?.messages)) {
+          setMessages(body.messages);
+        }
+        if (body?.widgetErrors !== undefined) {
+          setWidgetErrors(body.widgetErrors);
+        } else if (Array.isArray(body?.surfaces)) {
+          setWidgetErrors([]);
+        }
+        if (lessonScrollRef.current) {
+          lessonScrollRef.current.scrollTop = 0;
+        }
+      } catch (err) {
+        setProgressError(err instanceof Error ? err.message : 'Unable to change step');
+      } finally {
+        setProgressBusy(false);
       }
-      if (body?.widgetErrors !== undefined) {
-        setWidgetErrors(body.widgetErrors);
-      } else if (Array.isArray(body?.surfaces)) {
-        setWidgetErrors([]);
-      }
-    } catch (err) {
-      setProgressError(err instanceof Error ? err.message : 'Unable to update progress');
-    } finally {
-      setProgressBusy(false);
-    }
-  };
-
-  const handleAddFollowup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const note = followupDraft.trim();
-    if (!note) return;
-    await handleProgressMutation({ action: 'add_followup', note });
-    setFollowupDraft('');
-    setFollowupOpen(false);
-  };
+    },
+    [sessionId, progressBusy, beats.length, extractAssessmentLockFrom403]
+  );
 
   const widgetCallbacks = useMemo<WidgetCallbacksValue>(
     () => ({
@@ -1455,6 +1483,7 @@ export function ProductionLessonWorkspace({
       citations,
       onOpenCitation: handleOpenCitation,
       dirtyDraftOverlay,
+      hideInlineSources: true,
     }),
     [
       handleDraftChange,
@@ -1471,27 +1500,83 @@ export function ProductionLessonWorkspace({
     ]
   );
 
-  // Track inline surfaces referenced in message parts vs orphaned inline surfaces
-  const referencedInlineIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const msg of messages) {
-      for (const id of getMessageInlineSurfaceIds(msg)) {
-        set.add(id);
-      }
-    }
-    return set;
-  }, [messages]);
-
-  const unreferencedInlineSurfaces = useMemo(
-    () => inlineSurfaces.filter((s) => !referencedInlineIds.has(s.surfaceId)),
-    [inlineSurfaces, referencedInlineIds]
-  );
-
   const currentBeatIndex = progress?.currentBeatIndex ?? 0;
   const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
   const currentBeat = beats[currentBeatIndex] ?? beats[0];
-  const isClosingBeat = currentBeatIndex >= totalBeats - 1;
-  const isCompleted = progress?.status === 'completed';
+  const displayLessonTitle = useMemo(
+    () => formatLearnerTitle(lessonTitle, lessonLearnerTitle),
+    [lessonTitle, lessonLearnerTitle]
+  );
+
+  // Partition persisted surfaces into:
+  // 1) Current step's authored widget(s)
+  // 2) Extra dynamic Tutor-created widgets (not authored assets of any step)
+  const { stepSurfaces, extraSurfaces } = useMemo(() => {
+    const allAuthoredIds = new Set<string>();
+    for (const beat of beats) {
+      for (const aid of beat.assetIds) {
+        allAuthoredIds.add(aid);
+      }
+    }
+
+    const activeStepAssetIds = currentBeat?.assetIds ?? [];
+    const matchedStep: PersistedSurfaceDTO[] = [];
+    const matchedStepIds = new Set<string>();
+    for (const aid of activeStepAssetIds) {
+      const found = surfaces.find((s) => matchesAuthoredAsset(s, aid));
+      if (found && !matchedStepIds.has(found.surfaceId)) {
+        matchedStepIds.add(found.surfaceId);
+        matchedStep.push(found);
+      }
+    }
+
+    const extra: PersistedSurfaceDTO[] = [];
+    for (const s of surfaces) {
+      if (matchedStepIds.has(s.surfaceId)) continue;
+      let belongsToAnyAuthoredBeat = false;
+      for (const aid of allAuthoredIds) {
+        if (matchesAuthoredAsset(s, aid)) {
+          belongsToAnyAuthoredBeat = true;
+          break;
+        }
+      }
+      if (!belongsToAnyAuthoredBeat) {
+        extra.push(s);
+      }
+    }
+
+    return { stepSurfaces: matchedStep, extraSurfaces: extra };
+  }, [beats, currentBeat, surfaces]);
+
+  // Deduplicated named official documents shown under the step's widget
+  const namedStepSources = useMemo(() => {
+    const verified = citations.filter((c) => isAllowedOfficialUrl(c.citationUrl));
+    if (verified.length === 0) return [];
+
+    const byIndex = new Map(verified.map((c) => [c.index, c]));
+    const prioritized: CitationRecord[] = [];
+    const seenDocs = new Set<string>();
+
+    const addUnique = (c: CitationRecord) => {
+      const key = (c.docSlug || c.docTitle).trim().toLowerCase();
+      if (!key || seenDocs.has(key)) return;
+      seenDocs.add(key);
+      prioritized.push(c);
+    };
+
+    for (const s of stepSurfaces) {
+      for (const idx of extractSurfaceCitationIndices(s)) {
+        const cit = byIndex.get(idx);
+        if (cit) addUnique(cit);
+      }
+    }
+    for (const c of verified) {
+      addUnique(c);
+    }
+    return prioritized;
+  }, [citations, stepSurfaces]);
+
+  const stepStarters = currentBeat?.learner?.starters ?? [];
 
   const activeCitation = useMemo(
     () => citations.find((c) => c.index === activeCitationIndex),
@@ -1510,7 +1595,8 @@ export function ProductionLessonWorkspace({
       >
         <p className="font-medium text-ink">Draft conflict detected</p>
         <p className="mt-1 text-ink-muted">
-          Another tab or device updated the same field while you were editing. Choose which version to keep:
+          Another tab or device updated the same field while you were editing. Choose which version
+          to keep:
         </p>
         <ul className="mt-2 space-y-1 text-note text-ink-muted">
           {conflict.conflicts.map((c) => (
@@ -1556,174 +1642,130 @@ export function ProductionLessonWorkspace({
       className="panel border-warn p-4 text-ui"
     >
       <p className="font-medium text-ink">
-        Interactive widget fallback ({fb.widgetKind.replace(/_/g, ' ')})
+        Exercise could not open ({fb.widgetKind.replace(/_/g, ' ')})
       </p>
       <p className="mt-1 text-ink-muted">
-        The widget could not be validated after {fb.retriesAttempted} self-repair attempt. Your
-        existing Stage tabs and drafts were preserved intact.
+        The exercise could not load after {fb.retriesAttempted} retry attempt. Your saved edits
+        were preserved.
       </p>
       {fb.canRetry && (
         <button
           type="button"
           disabled={isStreaming}
           onClick={() =>
-            handleSendMessage(`Please retry opening the ${fb.widgetKind.replace(/_/g, ' ')} widget.`)
+            handleSendMessage(
+              `Please retry opening the ${fb.widgetKind.replace(/_/g, ' ')} exercise.`
+            )
           }
           data-testid="widget-fallback-retry"
           className="btn-secondary mt-3"
         >
-          Retry widget
+          Try again
         </button>
       )}
     </div>
   );
 
-  // Tutor pane content (used standalone when !hasStage, or as left/mobile-tab pane when hasStage)
-  const tutorColumn = (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div
-        ref={tutorScrollRef}
-        onScroll={(e) => {
-          tutorScrollTopRef.current = e.currentTarget.scrollTop;
-        }}
-        data-testid="tutor-scroll-container"
-        className="min-h-0 flex-1 overflow-y-auto"
-      >
-        <div
-          className={`mx-auto flex w-full flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8 ${
-            hasStage ? 'max-w-2xl' : 'max-w-4xl'
-          }`}
-        >
-          <header className="space-y-2" data-release-id={pinnedReleaseId || undefined}>
-            <h1 className="font-display text-display text-balance text-ink">{lessonTitle}</h1>
-            {lessonSummary && (
-              <p className="max-w-[65ch] text-lead text-ink-muted">{lessonSummary}</p>
-            )}
-          </header>
+  // LEFT COLUMN: Lesson title -> progress segments -> step explanation -> widget -> named sources -> Back / Next step
+  const lessonColumn = (
+    <div
+      ref={lessonScrollRef}
+      data-testid="lesson-teaching-pane"
+      className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+    >
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8">
+        {/* Lesson Title + Segmented Progress Bar + Step N of M */}
+        <header className="space-y-4" data-release-id={pinnedReleaseId || undefined}>
+          <h1 className="font-display text-display text-balance text-ink">{displayLessonTitle}</h1>
 
-          {/* Beat Progression & Explicit Controls */}
-          <section aria-label="Lesson beat progress" className="panel p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-note text-ink-faint tabular-nums" data-testid="beat-indicator">
-                  Beat {currentBeatIndex + 1} of {totalBeats}
-                  {' · '}
-                  <span className={isCompleted ? 'text-ok' : 'text-accent'}>
-                    {isCompleted ? 'Completed' : 'In progress'}
-                  </span>
-                </p>
-                {currentBeat && (
-                  <h2 className="mt-1 text-body font-medium text-ink">{currentBeat.title}</h2>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-4 text-note text-ink-faint tabular-nums">
-                <span data-testid="completed-beats-count">
-                  Completed: {progress?.completedBeats.length ?? 0}
-                </span>
-                <span data-testid="skipped-beats-count">
-                  Skipped: {progress?.skippedBeats.length ?? 0}
-                </span>
-                <span data-testid="followups-count">
-                  Follow-ups: {progress?.followups.length ?? 0}
-                </span>
-              </div>
-            </div>
-
-            {currentBeat?.targetConcept && (
-              <p className="mt-2 text-ui text-ink-muted">{currentBeat.targetConcept}</p>
-            )}
-
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              {!isClosingBeat && !isCompleted && (
-                <>
+          <div className="flex items-center gap-4">
+            <div
+              role="group"
+              aria-label="Lesson steps"
+              data-testid="step-progress-segments"
+              className="flex min-w-0 flex-1 items-center gap-2"
+            >
+              {Array.from({ length: totalBeats }, (_, idx) => {
+                const beat = beats[idx];
+                const isCurrent = idx === currentBeatIndex;
+                const isVisited = idx < currentBeatIndex;
+                const labelText = beat?.learner?.title || beat?.title || `Step ${idx + 1}`;
+                return (
                   <button
+                    key={beat?.beatId ?? idx}
                     type="button"
                     disabled={progressBusy}
-                    onClick={() => void handleProgressMutation({ action: 'advance_beat' })}
-                    className="btn-secondary"
-                    data-testid="advance-beat-button"
+                    aria-current={isCurrent ? 'step' : undefined}
+                    aria-label={`Step ${idx + 1} of ${totalBeats}: ${labelText}`}
+                    data-testid={`step-segment-${idx}`}
+                    data-active={isCurrent ? 'true' : 'false'}
+                    onClick={() => void handleGoToStep(idx)}
+                    className="group flex min-w-0 flex-1 items-center py-2"
                   >
-                    Next beat
+                    <span
+                      className={`block h-1.5 w-full rounded-full transition-colors ${
+                        isCurrent
+                          ? 'bg-accent'
+                          : isVisited
+                            ? 'bg-accent/60 group-hover:bg-accent'
+                            : 'bg-line group-hover:bg-ink-faint'
+                      }`}
+                    />
                   </button>
-                  <button
-                    type="button"
-                    disabled={progressBusy}
-                    onClick={() =>
-                      void handleProgressMutation({
-                        action: 'skip_beat',
-                        reason: 'Skipped by learner',
-                      })
-                    }
-                    className="btn-quiet"
-                    data-testid="skip-beat-button"
-                  >
-                    Skip beat
-                  </button>
-                </>
-              )}
-
-              <button
-                type="button"
-                disabled={progressBusy}
-                onClick={() => setFollowupOpen((v) => !v)}
-                className="btn-quiet"
-                data-testid="toggle-followup-button"
-              >
-                Save follow-up
-              </button>
-
-              <button
-                type="button"
-                disabled={progressBusy || !isClosingBeat || isCompleted}
-                onClick={() => void handleProgressMutation({ action: 'complete_lesson' })}
-                className="btn-secondary ml-auto"
-                data-testid="complete-lesson-button"
-              >
-                {isCompleted ? 'Lesson completed' : 'Complete lesson'}
-              </button>
+                );
+              })}
             </div>
 
-            {!isClosingBeat && !isCompleted && (
-              <p className="mt-2 text-note text-ink-faint">
-                Lesson completion unlocks at the closing beat ({totalBeats} of {totalBeats}).
-              </p>
-            )}
+            <p
+              className="shrink-0 text-note text-ink-faint tabular-nums"
+              data-testid="step-indicator"
+            >
+              Step {currentBeatIndex + 1} of {totalBeats}
+            </p>
+          </div>
+        </header>
 
-            {followupOpen && (
-              <form onSubmit={handleAddFollowup} className="mt-3 flex flex-wrap gap-2">
-                <label htmlFor="followup-note-input" className="sr-only">
-                  Follow-up note
-                </label>
-                <input
-                  id="followup-note-input"
-                  type="text"
-                  value={followupDraft}
-                  onChange={(e) => setFollowupDraft(e.target.value)}
-                  placeholder="Add a follow-up topic to revisit later"
-                  className="field min-w-0 flex-1"
+        {/* Step Teaching Text (or fallback step title + concept for unwritten Lessons) */}
+        <section aria-label="Step explanation" className="space-y-3">
+          {currentBeat?.learner ? (
+            <>
+              <h2 className="text-title text-ink" data-testid="step-title">
+                {currentBeat.learner.title}
+              </h2>
+              <div data-testid="step-explanation">
+                <CitationText
+                  text={currentBeat.learner.explain}
+                  citations={citations}
+                  onOpenCitation={handleOpenCitation}
                 />
-                <button
-                  type="submit"
-                  disabled={progressBusy || !followupDraft.trim()}
-                  className="btn-secondary"
-                  data-testid="save-followup-submit"
-                >
-                  Save note
-                </button>
-              </form>
-            )}
+              </div>
+              {currentBeat.learner.tryIt && (
+                <p className="pt-1 text-body text-ink-muted" data-testid="step-try-it">
+                  <strong className="font-semibold text-ink">Try it.</strong>{' '}
+                  {currentBeat.learner.tryIt}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <h2 className="text-title text-ink" data-testid="step-title">
+                {currentBeat?.title || displayLessonTitle}
+              </h2>
+              <div className="prose-tutor" data-testid="step-explanation">
+                <p>{currentBeat?.targetConcept || lessonSummary}</p>
+              </div>
+            </>
+          )}
+        </section>
 
-            {progressError && (
-              <p role="alert" className="mt-2 text-note text-bad">
-                {progressError}
-              </p>
-            )}
-          </section>
-
-          {/* Explicit widget build failure state (step text stays readable; learner can retry) */}
+        {/* Step Interactive Widget (rendered directly inline, zero Stage tab bar) */}
+        <section
+          aria-label="Step activity"
+          data-testid="step-widget-region"
+          className="flex flex-col gap-5"
+        >
           {widgetErrors.length > 0 && (
-            <section
+            <div
               role="alert"
               data-testid="step-widget-error"
               className="panel border-bad p-5 text-ui"
@@ -1737,339 +1779,351 @@ export function ProductionLessonWorkspace({
               >
                 Try again
               </button>
-            </section>
+            </div>
           )}
 
-          {/* Verified Official Sources Bar */}
-          {citations.length > 0 && (
-            <section
-              aria-label="Verified official sources"
-              className="flex flex-wrap items-center gap-2"
-            >
-              <span className="text-note text-ink-faint">Verified sources:</span>
-              {citations.map((c) => (
-                <button
-                  key={c.index}
-                  type="button"
-                  popoverTarget={SOURCE_CARD_ID}
-                  data-citation-index={c.index}
-                  onClick={(e) => handleOpenCitation(c.index, e.currentTarget)}
-                  className="citation-pill"
-                  aria-label={`Source ${c.index}: ${c.docTitle}`}
-                >
-                  {c.index}
-                </button>
-              ))}
-            </section>
-          )}
-
-          {/* Live Tutor Conversation + Inline ConceptCheck Widgets */}
-          <section aria-label="Tutor conversation" className="flex flex-col gap-6 pb-4">
-            {messages.length === 0 && !isStreaming && (
-              <div className="panel p-5">
-                <p className="text-ui text-ink-muted">
-                  Ask a question or pick a prompt to begin Beat {currentBeatIndex + 1}.
-                </p>
-                <div className="mt-4 flex flex-wrap gap-3">
-                  {DEFAULT_STARTERS.map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      disabled={Boolean(assessmentLock) || isStreaming}
-                      onClick={() => handleSendMessage(prompt)}
-                      className="btn-secondary max-w-full shrink whitespace-normal text-left"
-                    >
-                      {prompt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {messages.map((msg) => {
-              const isUser = msg.role === 'user';
-              const text = getMessagePlainText(msg);
-              const inlineIds = getMessageInlineSurfaceIds(msg);
-              const fallbacks = getMessageFallbacks(msg);
-              if (!text && inlineIds.length === 0 && fallbacks.length === 0) return null;
-
-              return (
-                <div
-                  key={msg.id}
-                  data-testid={isUser ? 'message-user' : 'message-assistant'}
-                  className={isUser ? 'flex justify-end' : 'flex flex-col gap-4'}
-                >
-                  <span className="sr-only">{isUser ? 'You said' : 'Tutor said'}</span>
-                  {isUser ? (
-                    <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-body leading-normal break-words whitespace-pre-wrap text-ink">
-                      {text}
-                    </p>
-                  ) : (
-                    <>
-                      {text && (
-                        <CitationText
-                          text={text}
-                          citations={citations}
-                          onOpenCitation={handleOpenCitation}
-                        />
-                      )}
-                      {fallbacks.map((fb, i) => renderFallbackBanner(fb, `${msg.id}-fb-${i}`))}
-                      {inlineIds.map((id) => {
-                        const liveSurface = inlineSurfaces.find((s) => s.surfaceId === id);
-                        if (!liveSurface) return null;
-                        return (
-                          <div key={id} data-testid={`inline-surface-${id}`}>
-                            {renderConflictBanner(id)}
-                            <DynamicA2uiSurface
-                              surface={liveSurface}
-                              simulateRenderError={Boolean(faultedSurfaceIds[id])}
-                              onContinueInChat={() => setMobilePane('tutor')}
-                            />
-                          </div>
-                        );
-                      })}
-                    </>
-                  )}
-                </div>
-              );
-            })}
-
-            {/* Render any persisted inline surfaces not explicitly attached to a message part */}
-            {unreferencedInlineSurfaces.map((s) => (
-              <div key={s.surfaceId} data-testid={`inline-surface-${s.surfaceId}`}>
-                {renderConflictBanner(s.surfaceId)}
-                <DynamicA2uiSurface
-                  surface={s}
-                  simulateRenderError={Boolean(faultedSurfaceIds[s.surfaceId])}
-                  onContinueInChat={() => setMobilePane('tutor')}
-                />
-              </div>
-            ))}
-
-            {isStreaming && liveFallbacks.map((fb, i) => renderFallbackBanner(fb, `live-fb-${i}`))}
-
-            {isStreaming && streamingAssistantText && (
-              <div data-testid="message-assistant-streaming" className="flex flex-col gap-2">
-                <CitationText
-                  text={streamingAssistantText}
-                  citations={citations}
-                  onOpenCitation={handleOpenCitation}
-                />
-              </div>
-            )}
-
-            {isStreaming && (
-              <div className="flex flex-col gap-1.5">
-                <p
-                  role="status"
-                  data-testid="tutor-reasoning-status"
-                  className="text-ui text-ink-muted"
-                >
-                  Tutor is reasoning…
-                </p>
-                {stillWorking && (
-                  <p
-                    role="status"
-                    data-testid="tutor-still-working"
-                    className="text-note text-warn"
-                  >
-                    Still working on a grounded reply… You can stop anytime.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {statusNotice && !isStreaming && (
-              <p
-                role="status"
-                data-testid="tutor-status-notice"
-                className="text-note text-ink-faint"
-              >
-                {statusNotice}
-              </p>
-            )}
-
-            {draftSyncNotice && (
-              <p role="status" data-testid="draft-sync-notice" className="text-note text-ok">
-                {draftSyncNotice}
-              </p>
-            )}
-
-            {incompleteTurn && !isStreaming && (
-              <div
-                role="alert"
-                data-testid="incomplete-reply-banner"
-                className="panel border-warn p-4 text-ui"
-              >
-                <p className="text-ink">
-                  {incompleteTurn.status === 'incomplete_length'
-                    ? 'The Tutor reply hit its length ceiling before finishing. Your message is saved safely.'
-                    : 'The Tutor returned an empty reply. Your message is saved safely.'}
-                </p>
-                <button
-                  type="button"
-                  disabled={Boolean(assessmentLock) || isStreaming}
-                  onClick={handleRetryIncomplete}
-                  className="btn-secondary mt-3"
-                  data-testid="retry-reply-button"
-                >
-                  Retry reply
-                </button>
-              </div>
-            )}
-
-            {turnError && !isStreaming && (
-              <div role="alert" className="panel border-bad p-4 text-ui text-bad">
-                {turnError}
-              </div>
-            )}
-
-            <div ref={chatEndRef} />
-          </section>
-        </div>
-      </div>
-
-      {/* Dedicated non-overlapping bottom composer bar with always-available Stop */}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleSendMessage();
-        }}
-        className="shrink-0 border-t border-line bg-canvas px-4 py-3 sm:px-6"
-      >
-        <div
-          className={`mx-auto flex w-full items-end gap-2 rounded-3xl border border-line bg-surface p-1.5 focus-within:border-ink-faint ${
-            hasStage ? 'max-w-2xl' : 'max-w-4xl'
-          }`}
-        >
-          <label htmlFor="lesson-tutor-composer" className="sr-only">
-            Message the tutor
-          </label>
-          <textarea
-            id="lesson-tutor-composer"
-            rows={1}
-            value={composerInput}
-            onChange={(e) => setComposerInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                e.preventDefault();
-                handleSendMessage();
-              }
-            }}
-            placeholder="Ask the Tutor"
-            className="max-h-36 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3.5 py-2 text-body leading-normal text-ink outline-none placeholder:text-ink-faint"
-          />
-          {isStreaming ? (
-            <button
-              type="button"
-              onClick={() => void handleStopTurn()}
-              className="btn-secondary"
-              data-testid="tutor-stop-button"
-            >
-              Stop
-            </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={!composerInput.trim() || !sessionId || Boolean(assessmentLock)}
-              className="btn-primary"
-              data-testid="tutor-send-button"
-            >
-              Send
-            </button>
-          )}
-        </div>
-      </form>
-    </div>
-  );
-
-  // Persistent Stage Panel (ONLY rendered once at least one placement==='stage' surface exists)
-  const stageColumn = hasStage ? (
-    <section
-      aria-label="Stage workspace"
-      data-testid="stage-panel"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas lg:border-l lg:border-line"
-    >
-      {/* Persistent Stage Tab Bar */}
-      <div
-        role="tablist"
-        aria-label="Open Stage widgets"
-        data-testid="stage-tab-list"
-        className="flex shrink-0 items-center gap-5 overflow-x-auto border-b border-line bg-surface px-4 sm:px-6"
-      >
-        {stageSurfaces.map((surface) => {
-          const isActive = surface.surfaceId === activeStageSurfaceId;
-          const isDirty = Boolean(dirtyDraftOverlay[surface.surfaceId]);
-          const hasConflict = Boolean(draftConflicts[surface.surfaceId]);
-          return (
-            <button
-              key={surface.surfaceId}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              aria-pressed={isActive}
-              aria-controls={`stage-tabpanel-${surface.surfaceId}`}
-              data-testid={`stage-tab-${surface.surfaceId}`}
-              onClick={() => handleSwitchStageTab(surface.surfaceId)}
-              className="tab inline-flex items-center gap-2 whitespace-nowrap"
-            >
-              <span>{surface.title}</span>
-              {hasConflict ? (
-                <span
-                  aria-label="Conflict"
-                  className="size-2 rounded-full bg-warn"
-                />
-              ) : isDirty ? (
-                <span
-                  aria-label="Unsaved edits"
-                  className="size-2 rounded-full bg-accent"
-                />
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Persistent Mounted Tab Panels — NEVER unmounted on tab switch or mobile toggle! */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        {stageSurfaces.map((surface) => {
-          const isActive = surface.surfaceId === activeStageSurfaceId;
-          return (
+          {stepSurfaces.map((surface) => (
             <div
               key={surface.surfaceId}
-              id={`stage-tabpanel-${surface.surfaceId}`}
-              role="tabpanel"
-              aria-hidden={!isActive}
-              inert={!isActive}
-              data-testid={`stage-tabpanel-${surface.surfaceId}`}
-              data-active={isActive ? 'true' : 'false'}
-              ref={(el) => {
-                if (el) {
-                  stagePanelRefs.current.set(surface.surfaceId, el);
-                } else {
-                  stagePanelRefs.current.delete(surface.surfaceId);
-                }
-              }}
-              onScroll={(e) => {
-                stageScrollTopsRef.current.set(surface.surfaceId, e.currentTarget.scrollTop);
-              }}
-              className={`absolute inset-0 overflow-y-auto px-5 py-6 sm:px-6 ${
-                isActive ? 'z-10 opacity-100' : 'pointer-events-none z-0 opacity-0'
-              }`}
+              data-testid={`lesson-surface-${surface.surfaceId}`}
+              data-surface-id={surface.surfaceId}
             >
               {renderConflictBanner(surface.surfaceId)}
               <DynamicA2uiSurface
                 surface={surface}
                 simulateRenderError={Boolean(faultedSurfaceIds[surface.surfaceId])}
-                onContinueInChat={() => handleSwitchMobilePane('tutor')}
+                onContinueInChat={() => {
+                  if (!isDesktop) openTutorSheet();
+                }}
               />
             </div>
-          );
-        })}
+          ))}
+
+          {extraSurfaces.length > 0 && (
+            <div
+              data-testid="extra-widgets-region"
+              className="flex flex-col gap-5"
+            >
+              {extraSurfaces.map((surface) => (
+                <div
+                  key={surface.surfaceId}
+                  data-testid={`lesson-surface-${surface.surfaceId}`}
+                  data-surface-id={surface.surfaceId}
+                >
+                  {renderConflictBanner(surface.surfaceId)}
+                  <DynamicA2uiSurface
+                    surface={surface}
+                    simulateRenderError={Boolean(faultedSurfaceIds[surface.surfaceId])}
+                    onContinueInChat={() => {
+                      if (!isDesktop) openTutorSheet();
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Named Official Document Sources directly below the widget */}
+        {namedStepSources.length > 0 && (
+          <section
+            aria-label="Step sources"
+            data-testid="lesson-sources"
+            className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-note text-ink-faint"
+          >
+            <span className="shrink-0 font-medium text-ink-faint">Sources:</span>
+            {namedStepSources.map((source, idx) => (
+              <React.Fragment key={`${source.docSlug}-${source.index}`}>
+                {idx > 0 && <span aria-hidden="true">·</span>}
+                <button
+                  type="button"
+                  popoverTarget={SOURCE_CARD_ID}
+                  data-testid="lesson-source-link"
+                  data-citation-index={source.index}
+                  data-doc-slug={source.docSlug}
+                  onClick={(e) => handleOpenCitation(source.index, e.currentTarget)}
+                  className="text-left text-ink-muted underline decoration-line underline-offset-4 hover:text-ink"
+                >
+                  {source.docTitle}
+                </button>
+              </React.Fragment>
+            ))}
+          </section>
+        )}
+
+        {draftSyncNotice && (
+          <p role="status" data-testid="draft-sync-notice" className="text-note text-ok">
+            {draftSyncNotice}
+          </p>
+        )}
+
+        {progressError && (
+          <p role="alert" className="text-note text-bad">
+            {progressError}
+          </p>
+        )}
+
+        {/* Step Navigation: Back / Next step */}
+        <nav
+          aria-label="Step navigation"
+          data-testid="step-navigation"
+          className="flex items-center justify-between gap-4 border-t border-line pt-5"
+        >
+          <button
+            type="button"
+            disabled={progressBusy || currentBeatIndex <= 0}
+            onClick={() => void handleGoToStep(currentBeatIndex - 1)}
+            data-testid="step-back-button"
+            className="btn-quiet"
+          >
+            Back
+          </button>
+
+          <button
+            type="button"
+            disabled={progressBusy || currentBeatIndex >= totalBeats - 1}
+            onClick={() => void handleGoToStep(currentBeatIndex + 1)}
+            data-testid="step-next-button"
+            className="btn-primary"
+          >
+            Next step
+          </button>
+        </nav>
       </div>
-    </section>
-  ) : null;
+    </div>
+  );
+
+  // RIGHT COLUMN (>= 1024px, ~400px) / MODAL SHEET (< 1024px): Tutor
+  const tutorInner = (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
+      <div className="flex shrink-0 items-center justify-between border-b border-line px-4 py-3">
+        <h2 className="text-body font-semibold text-ink">Tutor</h2>
+        {!isDesktop && (
+          <button
+            type="button"
+            onClick={closeTutorSheet}
+            data-testid="tutor-sheet-close"
+            className="btn-quiet"
+          >
+            Close
+          </button>
+        )}
+      </div>
+
+      {!isDesktop && tutorSheetOpen && assessmentLock && (
+        <AssessmentLockBanner
+          lock={assessmentLock}
+          checking={checkingLock}
+          onCheckAgain={() => void checkAssessmentLockStatus()}
+        />
+      )}
+
+      {!isDesktop && tutorSheetOpen && degradationNotice && (
+        <DegradationNotice
+          mode={degradationNotice.mode}
+          message={degradationNotice.message}
+          retryAfterSeconds={degradationNotice.retryAfterSeconds}
+          onDismiss={() => setDegradationNotice(null)}
+        />
+      )}
+
+      {/* Chat Transcript */}
+      <div
+        ref={tutorScrollRef}
+        data-testid="tutor-scroll-container"
+        className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+      >
+        <div aria-label="Tutor conversation" className="flex flex-col gap-5">
+          {messages.length === 0 && !isStreaming && (
+            <p className="text-ui text-ink-muted" data-testid="tutor-empty-fallback">
+              Ask anything about this step.
+            </p>
+          )}
+
+          {messages.map((msg) => {
+            const isUser = msg.role === 'user';
+            const text = getMessagePlainText(msg);
+            const fallbacks = getMessageFallbacks(msg);
+            if (!text && fallbacks.length === 0) return null;
+            const opener = !isUser && isOpenerMessage(msg);
+
+            return (
+              <div
+                key={msg.id}
+                data-testid={isUser ? 'message-user' : 'message-assistant'}
+                data-message-kind={isUser ? 'user' : opener ? 'opener' : 'reply'}
+                className={isUser ? 'flex justify-end' : 'flex flex-col gap-3'}
+              >
+                <span className="sr-only">{isUser ? 'You said' : 'Tutor said'}</span>
+                {isUser ? (
+                  <p className="max-w-[85%] rounded-2xl bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                    {text}
+                  </p>
+                ) : (
+                  <>
+                    {text && (
+                      <CitationText
+                        text={text}
+                        citations={citations}
+                        onOpenCitation={handleOpenCitation}
+                      />
+                    )}
+                    {fallbacks.map((fb, i) => renderFallbackBanner(fb, `${msg.id}-fb-${i}`))}
+                  </>
+                )}
+              </div>
+            );
+          })}
+
+          {isStreaming && liveFallbacks.map((fb, i) => renderFallbackBanner(fb, `live-fb-${i}`))}
+
+          {isStreaming && streamingAssistantText && (
+            <div data-testid="message-assistant-streaming" className="flex flex-col gap-2">
+              <CitationText
+                text={streamingAssistantText}
+                citations={citations}
+                onOpenCitation={handleOpenCitation}
+              />
+            </div>
+          )}
+
+          {isStreaming && (
+            <div className="flex flex-col gap-1.5">
+              <p
+                role="status"
+                data-testid="tutor-reasoning-status"
+                className="text-ui text-ink-muted"
+              >
+                Tutor is thinking…
+              </p>
+              {stillWorking && (
+                <p
+                  role="status"
+                  data-testid="tutor-still-working"
+                  className="text-note text-warn"
+                >
+                  Still working on a grounded reply… You can stop anytime.
+                </p>
+              )}
+            </div>
+          )}
+
+          {statusNotice && !isStreaming && (
+            <p
+              role="status"
+              data-testid="tutor-status-notice"
+              className="text-note text-ink-faint"
+            >
+              {statusNotice}
+            </p>
+          )}
+
+          {incompleteTurn && !isStreaming && (
+            <div
+              role="alert"
+              data-testid="incomplete-reply-banner"
+              className="panel border-warn p-4 text-ui"
+            >
+              <p className="text-ink">
+                {incompleteTurn.status === 'incomplete_length'
+                  ? 'The Tutor reply hit its length limit before finishing. Your message is saved safely.'
+                  : 'The Tutor returned an empty reply. Your message is saved safely.'}
+              </p>
+              <button
+                type="button"
+                disabled={Boolean(assessmentLock) || isStreaming}
+                onClick={handleRetryIncomplete}
+                className="btn-secondary mt-3"
+                data-testid="retry-reply-button"
+              >
+                Retry reply
+              </button>
+            </div>
+          )}
+
+          {turnError && !isStreaming && (
+            <div role="alert" data-testid="tutor-turn-error" className="panel border-bad p-4 text-ui text-bad">
+              {turnError}
+            </div>
+          )}
+
+          <div ref={chatEndRef} />
+        </div>
+      </div>
+
+      {/* Per-Step Suggested Questions + Composer */}
+      <div className="shrink-0 border-t border-line bg-canvas px-4 py-3">
+        {stepStarters.length > 0 && (
+          <div
+            aria-label="Suggested questions"
+            data-testid="tutor-starters"
+            className="mb-3 flex flex-wrap gap-2"
+          >
+            {stepStarters.map((prompt, idx) => (
+              <button
+                key={`${currentBeat?.beatId ?? currentBeatIndex}-${idx}`}
+                type="button"
+                disabled={Boolean(assessmentLock) || isStreaming}
+                onClick={() => handleSendMessage(prompt)}
+                data-testid={`tutor-starter-${idx}`}
+                className="rounded-2xl border border-line bg-surface px-3 py-1.5 text-left text-note text-ink-muted hover:border-ink-faint hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSendMessage();
+          }}
+        >
+          <div className="flex items-end gap-2 rounded-3xl border border-line bg-surface p-1.5 focus-within:border-ink-faint">
+            <label htmlFor="lesson-tutor-composer" className="sr-only">
+              Ask about this step
+            </label>
+            <textarea
+              ref={composerRef}
+              id="lesson-tutor-composer"
+              rows={1}
+              value={composerInput}
+              onChange={(e) => setComposerInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  e.preventDefault();
+                  handleSendMessage();
+                }
+              }}
+              placeholder="Ask about this step"
+              className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-ui leading-normal text-ink outline-none placeholder:text-ink-faint"
+            />
+            {isStreaming ? (
+              <button
+                type="button"
+                onClick={() => void handleStopTurn()}
+                className="btn-secondary"
+                data-testid="tutor-stop-button"
+              >
+                Stop
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!composerInput.trim() || !sessionId || Boolean(assessmentLock)}
+                className="btn-secondary"
+                data-testid="tutor-send-button"
+              >
+                Send
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
+    </div>
+  );
 
   return (
     <WidgetCallbacksContext.Provider value={widgetCallbacks}>
@@ -2078,8 +2132,7 @@ export function ProductionLessonWorkspace({
           <TopNav learnerEmail={learnerEmail} />
         </div>
 
-        {/* Calm Cross-Tab Assessment Lock Banner (auto-clears on focus when attempt ends) */}
-        {assessmentLock && (
+        {assessmentLock && (isDesktop || !tutorSheetOpen) && (
           <AssessmentLockBanner
             lock={assessmentLock}
             checking={checkingLock}
@@ -2087,60 +2140,35 @@ export function ProductionLessonWorkspace({
           />
         )}
 
-        {/* Calm Dependency Degradation / Quota / Outage Notice */}
-        {degradationNotice && (
-          <div className="shrink-0 border-b border-line bg-surface px-5 py-3">
-            <DegradationNotice
-              mode={degradationNotice.mode}
-              message={degradationNotice.message}
-              retryAfterSeconds={degradationNotice.retryAfterSeconds}
-              onDismiss={() => setDegradationNotice(null)}
-            />
-          </div>
+        {degradationNotice && (isDesktop || !tutorSheetOpen) && (
+          <DegradationNotice
+            mode={degradationNotice.mode}
+            message={degradationNotice.message}
+            retryAfterSeconds={degradationNotice.retryAfterSeconds}
+            onDismiss={() => setDegradationNotice(null)}
+          />
         )}
 
-        {/* Mobile Tutor | Stage Switcher (ONLY rendered once Stage opens, strictly < lg) */}
-        {!loading && !sessionError && hasStage && (
-          <div
-            role="tablist"
-            aria-label="Workspace view"
-            data-testid="mobile-pane-switcher"
-            className="flex shrink-0 items-center gap-6 border-b border-line bg-surface px-5 lg:hidden"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mobilePane === 'tutor'}
-              aria-pressed={mobilePane === 'tutor'}
-              data-testid="mobile-tab-tutor"
-              onClick={() => handleSwitchMobilePane('tutor')}
-              className="tab"
-            >
-              Tutor
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mobilePane === 'stage'}
-              aria-pressed={mobilePane === 'stage'}
-              data-testid="mobile-tab-stage"
-              onClick={() => handleSwitchMobilePane('stage')}
-              className="tab"
-            >
-              Stage ({stageSurfaces.length})
-            </button>
-          </div>
-        )}
+        {/* Screen-reader live region announcing new Tutor messages */}
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="sr-only"
+          data-testid="tutor-live-announcement"
+        >
+          {liveAnnouncement}
+        </div>
 
         <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           {loading ? (
-            <div className="mx-auto w-full max-w-4xl px-5 py-12 sm:px-8">
+            <div className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8">
               <p role="status" className="text-ui text-ink-muted">
                 Opening your lesson…
               </p>
             </div>
           ) : sessionError ? (
-            <div className="mx-auto w-full max-w-4xl px-5 py-8 sm:px-8">
+            <div className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
               <div role="alert" className="panel p-6">
                 <p className="text-ui text-bad">{sessionError}</p>
                 <button
@@ -2152,33 +2180,54 @@ export function ProductionLessonWorkspace({
                 </button>
               </div>
             </div>
-          ) : !hasStage ? (
-            tutorColumn
           ) : (
-            /* Split on desktop (>= 1024px); persistent mounted panes toggled on mobile (< 1024px) */
-            <div className="relative flex min-h-0 flex-1 overflow-hidden lg:flex-row">
-              <div
-                aria-hidden={mobilePane !== 'tutor' ? undefined : false}
-                data-testid="workspace-tutor-pane"
-                className={`flex min-h-0 min-w-0 flex-col lg:static lg:z-auto lg:w-[46%] lg:shrink-0 lg:opacity-100 lg:pointer-events-auto ${
-                  mobilePane === 'tutor'
-                    ? 'absolute inset-0 z-10 opacity-100'
-                    : 'pointer-events-none absolute inset-0 z-0 opacity-0'
-                }`}
-              >
-                {tutorColumn}
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+              {/* 1. Lesson Teaching Column (full width on < 1024px, flex-1 left column on >= 1024px) */}
+              {lessonColumn}
+
+              {/* 2. Mobile-only bottom "Ask the Tutor" trigger (< 1024px) */}
+              <div className="shrink-0 border-t border-line bg-surface px-4 py-3 lg:hidden">
+                <button
+                  ref={openTutorSheetBtnRef}
+                  type="button"
+                  onClick={openTutorSheet}
+                  data-testid="open-tutor-sheet-button"
+                  className="btn-secondary w-full"
+                >
+                  Ask the Tutor
+                </button>
               </div>
 
-              <div
-                data-testid="workspace-stage-pane"
-                className={`flex min-h-0 min-w-0 flex-1 flex-col lg:static lg:z-auto lg:opacity-100 lg:pointer-events-auto ${
-                  mobilePane === 'stage'
-                    ? 'absolute inset-0 z-10 opacity-100'
-                    : 'pointer-events-none absolute inset-0 z-0 opacity-0'
-                }`}
-              >
-                {stageColumn}
-              </div>
+              {/* 3. Tutor Column (>= 1024px, ~400px right side) OR Mobile Sheet (< 1024px when open) */}
+              {isDesktop ? (
+                <section
+                  aria-label="Tutor"
+                  data-testid="workspace-tutor-pane"
+                  className="hidden min-h-0 lg:flex lg:w-[400px] lg:shrink-0 lg:flex-col lg:border-l lg:border-line"
+                >
+                  {tutorInner}
+                </section>
+              ) : tutorSheetOpen ? (
+                <div
+                  data-testid="tutor-sheet-backdrop"
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) {
+                      closeTutorSheet();
+                    }
+                  }}
+                  className="fixed inset-0 z-50 flex flex-col justify-end bg-canvas/75"
+                >
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Tutor"
+                    data-testid="tutor-sheet"
+                    className="flex h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line bg-canvas"
+                  >
+                    {tutorInner}
+                  </div>
+                </div>
+              ) : null}
             </div>
           )}
         </main>
