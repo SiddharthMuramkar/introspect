@@ -1,0 +1,49 @@
+asset_id: asset_d5_t2_l1_quiz_1
+lesson_id: topic-5-2-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Escalating on Policy Rules vs. Tone"
+check_id: chk_d5_t2_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_deterministic_escalation_triggers
+task_statement_ids:
+  - "5.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Confirm that escalation follows explicit written authority rules and policy limits rather than
+  whether the customer sounds polite or frustrated.
+prompt_markdown: >-
+  A calm, polite customer asks your support agent for a 90-day refund, while written company
+  policy limits agent-approved refunds to 30 days. What should the agent do?
+options:
+  - option_id: opt_a3sx2zmn
+    label: "Approve the 90-day refund directly because the customer is polite and reasonable"
+  - option_id: opt_m9bpbdb4
+    label: "Hand the request to a person because it exceeds the written 30-day policy limit"
+  - option_id: opt_3qv43g3g
+    label: "Wait to escalate unless the customer sounds angry or explicitly asks for a manager"
+  - option_id: opt_9htks6ya
+    label: "Send every refund under 30 days to a manager too so no rule is ever tested"
+server_only:
+  correct_option_ids:
+    - opt_m9bpbdb4
+  per_option_rationales:
+    opt_a3sx2zmn: "Politeness never overrides written authority limits; granting a 90-day refund breaks company policy."
+    opt_m9bpbdb4: "Escalation triggers must follow clear written rules, so any request outside the 30-day cap goes to a person regardless of tone."
+    opt_3qv43g3g: "Waiting for negative mood lets polite callers bypass policy boundaries."
+    opt_9htks6ya: "Escalating routine requests that fall inside the 30-day limit wastes reviewer time and slows customers down."
+  explanation_summary: >
+    Trigger human handoffs from explicit written rules — such as policy exceptions, high-risk
+    actions, missing evidence, or direct human requests — never from customer politeness or anger.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/user-input"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

@@ -549,6 +549,7 @@ topics:
   - topic_id: topic-5-1
     domain_id: d5
     title: "Context Budgets, Sliding Windows & Exploration"
+    learner_title: "Managing context"
     summary: >
       Manage context window budgets, tool-definition overhead, conceptual prefix-caching
       stability, compaction fidelity, and externalized exploration scratchpads.
@@ -560,6 +561,7 @@ topics:
   - topic_id: topic-5-2
     domain_id: d5
     title: "Escalation, Ambiguity & Error Propagation"
+    learner_title: "Asking for help and handling failure"
     summary: >
       Trigger deterministic human escalation via policy gates and canUseTool, and
       propagate structured multi-agent errors without masking partial failures.
@@ -571,6 +573,7 @@ topics:
   - topic_id: topic-5-3
     domain_id: d5
     title: "Confidence Calibration & Information Provenance"
+    learner_title: "Confidence and sources"
     summary: >
       Calibrate extraction reliability through stratified human sampling and per-field
       metrics, and preserve claim-level provenance while surfacing source conflicts.
