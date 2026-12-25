@@ -4,7 +4,10 @@ import { requireCanonicalHost } from '../_components/guard';
 import { FooterLink, Heading } from '../_components/parts';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Forgot password' };
+export const metadata: Metadata = {
+  title: 'Forgot password',
+  robots: { index: false, follow: false },
+};
 
 export default async function ForgotPasswordPage() {
   await requireCanonicalHost('/forgot-password');

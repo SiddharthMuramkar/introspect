@@ -86,6 +86,7 @@ async function providerFailure(
 
 /** WorkOS rejected what the Learner sent, as opposed to our configuration or an unknown fault. */
 function isRejection(error: unknown): boolean {
+  if (isWorkOsOutageError(error)) return false;
   const status = getWorkOsErrorStatus(error);
   return status !== undefined && status < 500 && status !== 401;
 }
@@ -120,15 +121,10 @@ async function completeSignIn(
   { checkAge = false }: { checkAge?: boolean } = {}
 ): Promise<AuthErrorCode | null> {
   const guestCookie = await readGuestCookiePayload().catch(() => null);
+  let learner: Awaited<ReturnType<typeof upsertLearnerByWorkOsUserId>>;
   try {
     if (await isRefusedNewLearner(auth.user, { checkAge })) return 'sign_up_closed';
-    const learner = await upsertLearnerByWorkOsUserId(auth.user.id, auth.user.email ?? null);
-    if (guestCookie) {
-      await transferGuestProgressToLearner({
-        guestLearnerId: guestCookie.guestLearnerId,
-        targetLearnerId: learner.id,
-      });
-    }
+    learner = await upsertLearnerByWorkOsUserId(auth.user.id, auth.user.email ?? null);
     await saveSession(auth, context.origin);
   } catch (error) {
     logFailure('saving the session', error);
@@ -136,7 +132,16 @@ async function completeSignIn(
   }
   await setPendingVerification(null, context.origin);
   if (guestCookie) {
-    await clearGuestSessionCookie(context.origin);
+    try {
+      await transferGuestProgressToLearner({
+        guestLearnerId: guestCookie.guestLearnerId,
+        targetLearnerId: learner.id,
+      });
+    } catch (error) {
+      logFailure('transferring guest progress', error);
+    } finally {
+      await clearGuestSessionCookie(context.origin);
+    }
   }
   return null;
 }

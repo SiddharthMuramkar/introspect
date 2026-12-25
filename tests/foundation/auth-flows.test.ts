@@ -12,6 +12,14 @@ import {
 import { GET as googleSignIn } from '@/app/(auth)/sign-in/google/route';
 import { GET as callback } from '@/app/callback/route';
 import type { AuthFormState } from '@/lib/auth/form-state';
+import {
+  GUEST_SESSION_COOKIE_NAME,
+  signGuestCookieToken,
+} from '@/lib/auth/guest';
+import {
+  pendingVerificationCookie,
+  readPendingVerification,
+} from '@/lib/auth/pending-verification';
 import { isSignUpEnabled } from '@/lib/auth/sign-up-policy';
 import { closeDbPools, dbQuery } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
@@ -583,6 +591,134 @@ describe('first-party auth', () => {
       expect(other.headers.get('location')).toBeNull();
       expect(await other.json()).toBeTruthy();
       expect(sessionWasWritten()).toBe(false);
+    });
+  });
+
+  describe('pending verification cookie hardening (auth-csrf-F5)', () => {
+    it('fails closed when WORKOS_COOKIE_PASSWORD is unset or blank', async () => {
+      const validCookie = pendingVerificationCookie(
+        { token: PENDING_TOKEN, email: EMAIL, returnTo: '/course' },
+        ORIGIN
+      );
+      server.cookies.set(validCookie.name, validCookie.value, validCookie.options);
+
+      const prevSecret = process.env.WORKOS_COOKIE_PASSWORD;
+      vi.stubEnv('WORKOS_COOKIE_PASSWORD', '');
+      try {
+        expect(() =>
+          pendingVerificationCookie(
+            { token: PENDING_TOKEN, email: EMAIL, returnTo: '/course' },
+            ORIGIN
+          )
+        ).toThrow();
+        expect(await readPendingVerification()).toBeNull();
+
+        // Clearing (null payload) still works without secret
+        expect(pendingVerificationCookie(null, ORIGIN).value).toBe('');
+      } finally {
+        vi.stubEnv('WORKOS_COOKIE_PASSWORD', prevSecret);
+      }
+    });
+
+    it('rejects expired pending verification payloads and extra dot segments', async () => {
+      const validCookie = pendingVerificationCookie(
+        { token: PENDING_TOKEN, email: EMAIL, returnTo: '/course' },
+        ORIGIN
+      );
+      // Extra dot segment must be rejected
+      server.cookies.set(validCookie.name, `${validCookie.value}.extra`, validCookie.options);
+      expect(await readPendingVerification()).toBeNull();
+
+      // Valid cookie works before expiry
+      server.cookies.set(validCookie.name, validCookie.value, validCookie.options);
+      expect(await readPendingVerification()).toMatchObject({
+        token: PENDING_TOKEN,
+        email: EMAIL,
+        returnTo: '/course',
+      });
+
+      // Expired payload (past 10m TTL) must be rejected server-side even if browser keeps sending cookie
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.advanceTimersByTime(11 * 60 * 1000);
+        expect(await readPendingVerification()).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe('WorkOS WAF 403 and HTML ParseError outage classification (flaky-missing-tests-F1)', () => {
+    it.each([
+      [
+        'JSON WAF 403',
+        () => json({ error: { code: 1020, title: 'WAF blocked' } }, 403),
+      ],
+      [
+        'HTML 403 ParseError',
+        () =>
+          new Response('<html><body>Access Denied</body></html>', {
+            status: 403,
+            headers: { 'content-type': 'text/html' },
+          }),
+      ],
+    ])(
+      'classifies %s as service_unavailable (never invalid_credentials/invalid_code/invalid_token) and records outage telemetry',
+      async (_label, makeReply) => {
+        stubWorkOs(() => makeReply());
+        const signInRes = await run(signInAction, credentials());
+        expect(signInRes.state).toMatchObject({ status: 'error', code: 'service_unavailable' });
+
+        const pendingCookie = pendingVerificationCookie(
+          { token: PENDING_TOKEN, email: EMAIL, returnTo: '/course' },
+          ORIGIN
+        );
+        server.cookies.set(pendingCookie.name, pendingCookie.value, pendingCookie.options);
+        const verifyRes = await run(verifyEmailAction, form({ code: '123456' }));
+        expect(verifyRes.state).toMatchObject({ status: 'error', code: 'service_unavailable' });
+
+        const resetRes = await run(
+          resetPasswordAction,
+          form({ token: RESET_TOKEN, password: PASSWORD })
+        );
+        expect(resetRes.state).toMatchObject({ status: 'error', code: 'service_unavailable' });
+
+        const { rows } = await dbQuery<{ count: string }>(
+          `SELECT COUNT(*)::text AS count FROM operational_telemetry
+           WHERE provider = 'workos' AND provider_status = 'unavailable'`
+        );
+        expect(Number(rows[0]?.count ?? 0)).toBeGreaterThanOrEqual(3);
+      }
+    );
+  });
+
+  describe('completeSignIn guest transfer ordering (Guardrail #3)', () => {
+    it('saves session before transferring guest progress and clears the guest cookie even if transfer fails', async () => {
+      const fakeGuestId = '00000000-0000-4000-8000-000000000099';
+      const guestToken = signGuestCookieToken({
+        guestLearnerId: fakeGuestId,
+        expMs: Date.now() + 60 * 60 * 1000,
+      });
+      server.cookies.set(GUEST_SESSION_COOKIE_NAME, guestToken);
+
+      // Force transferGuestProgressToLearner query on tutor_sessions to fail while learner upsert succeeds
+      await dbQuery(`CREATE FUNCTION fail_guest_transfer() RETURNS trigger LANGUAGE plpgsql AS
+        $$ BEGIN RAISE EXCEPTION 'transfer fixture error'; END $$`);
+      await dbQuery(`INSERT INTO learners (id, workos_user_id, email)
+        VALUES ($1, $2, NULL)`, [fakeGuestId, `guest:${fakeGuestId}`]);
+      await dbQuery(`CREATE TRIGGER fail_guest_transfer BEFORE DELETE ON learners
+        FOR EACH ROW EXECUTE FUNCTION fail_guest_transfer()`);
+      try {
+        stubWorkOs(() => authenticated(workOsUser('user_signin_transfer_fail')));
+        const result = await run(signInAction, credentials());
+        expect(result.redirect?.pathname).toBe('/course');
+        expect(session()?.value).toBeTruthy();
+        expect(server.cookies.get(GUEST_SESSION_COOKIE_NAME)).toBeUndefined();
+      } finally {
+        await dbQuery('DROP TRIGGER fail_guest_transfer ON learners');
+        await dbQuery('DROP FUNCTION fail_guest_transfer()');
+        await dbQuery('DELETE FROM learners WHERE id = $1', [fakeGuestId]);
+      }
     });
   });
 });

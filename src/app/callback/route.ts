@@ -156,20 +156,36 @@ export async function GET(request: NextRequest) {
   }
 
   // Defense-in-depth: ensure any Location redirect stays on the trusted app origin
+  const clampRedirect = () => {
+    const clamped = NextResponse.redirect(`${origin}/`, { status: 302 });
+    clamped.headers.set('Cache-Control', 'private, no-cache, no-store, must-revalidate, max-age=0');
+    clamped.headers.set('Vary', 'Cookie');
+    for (const setCookie of response.headers.getSetCookie()) {
+      clamped.headers.append('Set-Cookie', setCookie);
+    }
+    return clamped;
+  };
+
   const location = response.headers.get('location');
   if (location) {
     try {
       const parsed = new URL(location, origin);
       if (parsed.origin !== origin) {
-        const clamped = NextResponse.redirect(`${origin}/`, { status: 302 });
-        for (const setCookie of response.headers.getSetCookie()) {
-          clamped.headers.append('Set-Cookie', setCookie);
-        }
-        return clamped;
+        return clampRedirect();
       }
     } catch {
-      return NextResponse.redirect(`${origin}/`, { status: 302 });
+      return clampRedirect();
     }
+  }
+
+  if (!response.headers.has('cache-control')) {
+    response.headers.set(
+      'Cache-Control',
+      'private, no-cache, no-store, must-revalidate, max-age=0'
+    );
+  }
+  if (!response.headers.has('vary')) {
+    response.headers.set('Vary', 'Cookie');
   }
 
   return response;

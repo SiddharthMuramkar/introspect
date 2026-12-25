@@ -180,6 +180,8 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
       payload: {
         sub: 'wos_bearer_user_1',
         email: 'bearer1@example.com',
+        sid: 'sid_bearer_user_1',
+        auth_time: nowSec - 10,
         iss: `https://api.workos.com/user_management/${process.env.WORKOS_CLIENT_ID}`,
         exp: nowSec + 300,
         nbf: nowSec - 10,
@@ -232,6 +234,8 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
       payload: {
         sub: 'wos_bearer_user_1',
         email: 'bearer1@example.com',
+        sid: 'sid_bearer_user_1',
+        auth_time: nowSec - 300,
         iss: `https://api.workos.com/user_management/${process.env.WORKOS_CLIENT_ID}`,
         exp: nowSec - 120,
       },
@@ -245,6 +249,34 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
       })
     );
     expect(expiredRes.status).toBe(401);
+
+    // auth-csrf-F2: non-user access tokens (missing sid/auth_time, agent sub_type, widget sub_profile) MUST return 401
+    for (const badClaims of [
+      { sid: undefined },
+      { auth_time: undefined },
+      { sub_type: 'agent' },
+      { sub_profile: 'widget' },
+    ]) {
+      const payload: Record<string, unknown> = {
+        sub: 'wos_bearer_user_1',
+        email: 'bearer1@example.com',
+        sid: 'sid_bearer_user_1',
+        auth_time: nowSec - 10,
+        iss: `https://api.workos.com/user_management/${process.env.WORKOS_CLIENT_ID}`,
+        exp: nowSec + 300,
+        ...badClaims,
+      };
+      for (const [k, v] of Object.entries(payload)) {
+        if (v === undefined) delete payload[k];
+      }
+      const badJwt = signRs256Jwt({ privateKey, kid: 'kid_test_rsa_1', payload });
+      const badRes = await draftsGet(
+        new Request(`${APP_ORIGIN}/api/lesson/drafts`, {
+          headers: { Authorization: `Bearer ${badJwt}` },
+        })
+      );
+      expect(badRes.status).toBe(401);
+    }
   });
 
   it('preserves learner data across email changes, strictly isolates a second WorkOS identity sharing that email, and revokes server sessions on origin-verified sign-out', async () => {

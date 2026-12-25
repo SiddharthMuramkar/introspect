@@ -44,13 +44,79 @@ export function clientDetails(headers: Headers): { ipAddress?: string; userAgent
   };
 }
 
+const INVALID_HOST_CHARS_RE = /[\s/\\@?#\u0000-\u001F\u007F]/;
+
+export function getConfiguredAppOriginUrl(): URL | null {
+  const configured = process.env.APP_ORIGIN?.trim();
+  if (!configured) return null;
+  try {
+    const parsed = new URL(configured);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed;
+    }
+  } catch {
+    // Ignore invalid APP_ORIGIN
+  }
+  return null;
+}
+
+/**
+ * Normalizes a raw HTTP Host/X-Forwarded-Host header against an origin's protocol:
+ * lowercases hostname, preserves IPv6 brackets, and strips default ports (:443/:80).
+ * Returns null if the host value is empty or malformed.
+ */
+export function normalizeHostForOrigin(rawHost: string, originUrl: URL): string | null {
+  const trimmed = rawHost.trim();
+  if (!trimmed || INVALID_HOST_CHARS_RE.test(trimmed)) return null;
+  try {
+    const parsed = new URL(`${originUrl.protocol}//${trimmed}`);
+    if (
+      parsed.pathname !== '/' ||
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash
+    ) {
+      return null;
+    }
+    return parsed.host;
+  } catch {
+    return null;
+  }
+}
+
+export function isPreviewVercelHost(normalizedHost: string): boolean {
+  if (process.env.VERCEL_ENV !== 'preview') return false;
+  try {
+    return new URL(`https://${normalizedHost}`).hostname.endsWith('.vercel.app');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The APP_ORIGIN URL for this path when the request arrived on another host, else null.
  * Sign-in cookies are host-only and the callback always lands on APP_ORIGIN.
  */
-export function canonicalUrl(headers: Headers, path: string): string | null {
-  const host = headers.get('host');
-  if (!host) return null;
-  const origin = getTrustedAppOrigin(requestFromHeaders(headers));
-  return host.toLowerCase() === new URL(origin).host ? null : new URL(path, origin).toString();
+export function canonicalUrl(
+  headers: Headers,
+  path: string,
+  options?: { skipPreviewVercelHost?: boolean }
+): string | null {
+  const originUrl = getConfiguredAppOriginUrl();
+  if (!originUrl) return null;
+
+  const rawHost =
+    headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
+    headers.get('host')?.trim();
+  if (!rawHost) return null;
+
+  const normalizedHost = normalizeHostForOrigin(rawHost, originUrl);
+  if (normalizedHost === originUrl.host) return null;
+  if (options?.skipPreviewVercelHost && normalizedHost && isPreviewVercelHost(normalizedHost)) {
+    return null;
+  }
+
+  const safePath = sanitizeReturnTo(path, '/');
+  return new URL(safePath, originUrl.origin).toString();
 }
