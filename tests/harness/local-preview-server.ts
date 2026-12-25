@@ -564,7 +564,10 @@ export async function startLocalPreviewServer(
         state: compiled.state,
         createSurfaceMessage: compiled.createSurfaceMessage,
       };
-      session.surfaces.set(dto.surfaceId, { dto });
+      session.surfaces.set(dto.surfaceId, {
+        dto,
+        serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+      });
       const messages: Array<Record<string, unknown>> = forceInvalidA2ui
         ? [{ version: 'v1.0', createSurface: { surfaceId: 'invalid-hyphen-id', components: [] } }]
         : [compiled.createSurfaceMessage];
@@ -619,7 +622,10 @@ export async function startLocalPreviewServer(
         state: compiled.state,
         createSurfaceMessage: compiled.createSurfaceMessage,
       };
-      session.surfaces.set(dto.surfaceId, { dto });
+      session.surfaces.set(dto.surfaceId, {
+        dto,
+        serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+      });
       return {
         payload: {
           surfaceId: dto.surfaceId,

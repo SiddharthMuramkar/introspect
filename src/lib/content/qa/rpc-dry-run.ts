@@ -22,6 +22,7 @@ import { SIMULATION_ARCHETYPE_TABLES } from '@/lib/a2ui/simulations';
 import type { ProductionSurfaceRowInternal } from '@/lib/a2ui/surface-store';
 import { assertNoSecretFields, stripConceptCheckSecrets } from '@/lib/content/projections';
 import type { WidgetAssetDocument } from '@/lib/content/schemas';
+import { extractInitialSimulationVariables } from '@/lib/lesson/step-widgets';
 
 export interface WidgetQaDryRunResult {
   ok: boolean;
@@ -93,6 +94,7 @@ function dryRunConfigInspector(
     widgetKind: 'config_inspector',
     title: compiled.title,
     createSurfaceMessage: compiled.createSurfaceMessage,
+    serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown> | null,
   });
 
   // Dry-run validateConfig RPC on starter files
@@ -210,6 +212,7 @@ function dryRunSimulationLab(
     !Array.isArray(asset.initial_state.config)
       ? (asset.initial_state.config as SimulationConfigDraft)
       : undefined;
+  const initialVariables = extractInitialSimulationVariables(asset.initial_state);
 
   const compiled = compileSimulationLabSurface({
     surfaceId: asset.asset_id,
@@ -217,6 +220,7 @@ function dryRunSimulationLab(
     archetype: asset.archetype,
     title: asset.title,
     scenarioSummary: asset.scenario_summary,
+    ...(Object.keys(initialVariables).length > 0 ? { initialVariables } : {}),
     ...(initialConfig ? { config: initialConfig } : {}),
   });
 
@@ -468,6 +472,7 @@ function dryRunScenarioWalkthrough(
     widgetKind: 'scenario_walkthrough',
     title: compiled.title,
     createSurfaceMessage: compiled.createSurfaceMessage,
+    serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
   });
 
   for (let i = 0; i < terminatingPath.length; i++) {
