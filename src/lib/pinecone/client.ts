@@ -62,6 +62,184 @@ export type SourceRef =
   | { type: 'section'; sectionKey: string }
   | { type: 'page'; docSlug: string };
 
+export const DEFAULT_LESSON_PRELOAD_MAX_CHUNKS = 16 as const;
+
+export interface SelectPreloadChunksOptions {
+  maxChunks?: number;
+  taskStatementIds?: ReadonlyArray<string>;
+}
+
+export function getSourceRefDocSlug(ref: SourceRef): string {
+  if (ref.type === 'page') return ref.docSlug;
+  const hashIdx = ref.sectionKey.indexOf('#');
+  return hashIdx >= 0 ? ref.sectionKey.slice(0, hashIdx) : ref.sectionKey;
+}
+
+export function getListedDocumentSlugs(refs: ReadonlyArray<SourceRef>): string[] {
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  for (const ref of refs) {
+    const docSlug = getSourceRefDocSlug(ref);
+    if (!docSlug || seen.has(docSlug)) continue;
+    seen.add(docSlug);
+    ordered.push(docSlug);
+  }
+  return ordered;
+}
+
+function getChunkDocSlug(chunk: RetrievedChunk): string {
+  if (chunk.docSlug) return chunk.docSlug;
+  const hashIdx = chunk.sectionKey.indexOf('#');
+  return hashIdx >= 0 ? chunk.sectionKey.slice(0, hashIdx) : chunk.sectionKey;
+}
+
+function hasMatchingTaskStatement(
+  chunk: RetrievedChunk,
+  lessonTaskStatements: ReadonlySet<string>
+): boolean {
+  if (lessonTaskStatements.size === 0) return false;
+  return chunk.taskStatements.some((ts) => lessonTaskStatements.has(ts));
+}
+
+function compareChunksWithinDocument(
+  a: RetrievedChunk,
+  b: RetrievedChunk,
+  lessonTaskStatements: ReadonlySet<string>,
+  sectionOrder: ReadonlyMap<string, number>
+): number {
+  const aTs = hasMatchingTaskStatement(a, lessonTaskStatements) ? 0 : 1;
+  const bTs = hasMatchingTaskStatement(b, lessonTaskStatements) ? 0 : 1;
+  if (aTs !== bTs) return aTs - bTs;
+
+  const aPage = a.pdfPage ?? Number.POSITIVE_INFINITY;
+  const bPage = b.pdfPage ?? Number.POSITIVE_INFINITY;
+  if (aPage !== bPage) return aPage - bPage;
+
+  const aSecOrd = sectionOrder.get(a.sectionKey) ?? Number.POSITIVE_INFINITY;
+  const bSecOrd = sectionOrder.get(b.sectionKey) ?? Number.POSITIVE_INFINITY;
+  if (aSecOrd !== bSecOrd) return aSecOrd - bSecOrd;
+
+  const secCmp = a.sectionKey.localeCompare(b.sectionKey);
+  if (secCmp !== 0) return secCmp;
+
+  if (a.chunkIndex !== b.chunkIndex) return a.chunkIndex - b.chunkIndex;
+
+  return a.id.localeCompare(b.id);
+}
+
+/**
+ * Shared deterministic preload selector used by both production Pinecone preloads
+ * (`fetchCoreLessonSources`) and the in-memory test adapter (`createInMemoryPineconeAdapter`).
+ *
+ * - Groups matching chunks by document in the exact order `refs` lists them.
+ * - Within each document, chunks tagged with the Lesson's Task Statements come first,
+ *   followed by document order (PDF page -> listed section order -> section_key -> chunk_index).
+ * - Documents take turns round-robin until `maxChunks` (default 16) slots are full so
+ *   every listed document is represented.
+ */
+export function selectPreloadChunks(
+  chunks: ReadonlyArray<RetrievedChunk>,
+  refs: ReadonlyArray<SourceRef>,
+  options?: SelectPreloadChunksOptions
+): RetrievedChunk[] {
+  const maxChunks = options?.maxChunks ?? DEFAULT_LESSON_PRELOAD_MAX_CHUNKS;
+  if (refs.length === 0 || maxChunks <= 0) return [];
+
+  interface DocumentBucket {
+    docSlug: string;
+    matchAllInDoc: boolean;
+    sectionKeys: Set<string>;
+    sectionOrder: Map<string, number>;
+    chunks: RetrievedChunk[];
+    seenIds: Set<string>;
+  }
+
+  const buckets: DocumentBucket[] = [];
+  const bucketByDoc = new Map<string, DocumentBucket>();
+
+  for (const ref of refs) {
+    const docSlug = getSourceRefDocSlug(ref);
+    if (!docSlug) continue;
+    let bucket = bucketByDoc.get(docSlug);
+    if (!bucket) {
+      bucket = {
+        docSlug,
+        matchAllInDoc: false,
+        sectionKeys: new Set(),
+        sectionOrder: new Map(),
+        chunks: [],
+        seenIds: new Set(),
+      };
+      bucketByDoc.set(docSlug, bucket);
+      buckets.push(bucket);
+    }
+    if (ref.type === 'page') {
+      bucket.matchAllInDoc = true;
+    } else {
+      bucket.sectionKeys.add(ref.sectionKey);
+      if (!bucket.sectionOrder.has(ref.sectionKey)) {
+        bucket.sectionOrder.set(ref.sectionKey, bucket.sectionOrder.size);
+      }
+    }
+  }
+
+  if (buckets.length === 0) return [];
+
+  const uniqueChunks: RetrievedChunk[] = [];
+  const seenGlobalIds = new Set<string>();
+  for (const chunk of chunks) {
+    if (seenGlobalIds.has(chunk.id)) continue;
+    seenGlobalIds.add(chunk.id);
+    uniqueChunks.push(chunk);
+  }
+
+  for (const chunk of uniqueChunks) {
+    const chunkDocSlug = getChunkDocSlug(chunk);
+    for (const bucket of buckets) {
+      const matches =
+        (bucket.matchAllInDoc && chunkDocSlug === bucket.docSlug) ||
+        bucket.sectionKeys.has(chunk.sectionKey);
+      if (matches && !bucket.seenIds.has(chunk.id)) {
+        bucket.seenIds.add(chunk.id);
+        bucket.chunks.push(chunk);
+      }
+    }
+  }
+
+  const lessonTaskStatements = new Set(
+    (options?.taskStatementIds ?? []).map((ts) => ts.trim()).filter(Boolean)
+  );
+
+  for (const bucket of buckets) {
+    bucket.chunks.sort((a, b) =>
+      compareChunksWithinDocument(a, b, lessonTaskStatements, bucket.sectionOrder)
+    );
+  }
+
+  const selected: RetrievedChunk[] = [];
+  const selectedIds = new Set<string>();
+  const cursors = buckets.map(() => 0);
+
+  while (selected.length < maxChunks) {
+    let pickedInRound = false;
+    for (let bIdx = 0; bIdx < buckets.length && selected.length < maxChunks; bIdx++) {
+      const bucket = buckets[bIdx];
+      while (cursors[bIdx] < bucket.chunks.length) {
+        const candidate = bucket.chunks[cursors[bIdx]];
+        cursors[bIdx] += 1;
+        if (selectedIds.has(candidate.id)) continue;
+        selectedIds.add(candidate.id);
+        selected.push(candidate);
+        pickedInRound = true;
+        break;
+      }
+    }
+    if (!pickedInRound) break;
+  }
+
+  return selected;
+}
+
 export interface SearchDocsParams {
   query: string;
   examDomain?: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
@@ -275,7 +453,8 @@ function shouldRunRuTracking(tracking?: PineconeRuTrackingOptions): {
 /**
  * Deterministic Lesson-start / Debrief preload via paginated `documents.fetch({ filter })`,
  * explicitly handling both section refs (`section_key`) and page refs (`doc_slug`),
- * sorted deterministically by `(section_key, chunk_index)`.
+ * selecting passages round-robin across listed documents with Task Statement priority
+ * via `selectPreloadChunks`.
  *
  * Deterministic preloads (`discretionary: false`) are NEVER blocked by the 95%
  * discretionary Pinecone RU cap, while still recording RU usage for 70%/90% alerts.
@@ -285,6 +464,7 @@ export async function fetchCoreLessonSources(
   options?: {
     namespace?: string;
     maxChunks?: number;
+    taskStatementIds?: ReadonlyArray<string>;
     transport?: PineconeSearchTransport;
     ruTracking?: PineconeRuTrackingOptions;
   }
@@ -343,10 +523,10 @@ export async function fetchCoreLessonSources(
   }
   await Promise.all(tasks);
 
-  const ordered = Array.from(byId.values()).sort((a, b) => {
-    const cmp = a.sectionKey.localeCompare(b.sectionKey);
-    if (cmp !== 0) return cmp;
-    return a.chunkIndex - b.chunkIndex;
+  const maxChunks = options?.maxChunks ?? DEFAULT_LESSON_PRELOAD_MAX_CHUNKS;
+  const selected = selectPreloadChunks(Array.from(byId.values()), refs, {
+    maxChunks,
+    taskStatementIds: options?.taskStatementIds,
   });
 
   const ruUnits =
@@ -369,9 +549,8 @@ export async function fetchCoreLessonSources(
     }
   }
 
-  const maxChunks = options?.maxChunks ?? 16;
   return {
-    chunks: ordered.slice(0, maxChunks),
+    chunks: selected,
     pineconeMs: Math.round(performance.now() - start),
     resolvedNamespace,
     ...(trackingState.active ? { ruUnitsConsumed: ruUnits } : {}),
