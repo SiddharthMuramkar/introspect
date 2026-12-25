@@ -71,8 +71,8 @@ teaching_beats:
         Suppose a buyer tells your coordinator to ignore expired supplier contracts, and the coordinator sends a worker only "Summarize supplier contracts." The worker returns expired contracts because it never saw that rule.
 
         Always write a self-contained brief with every filter, scope limit, and output format. Common mistakes are assuming parent turns carry over, or dumping an entire noisy chat log into every worker.
-      try_it: "Read Decision 1 (Missing Scope Exclusion) below, pick the fix for Solara Energy's missing 50 kW rule, and click Choose."
-      opener: "In the first decision below, the analyst excluded small rooftop solar plans in turn 1, yet `tariff_researcher` returned them anyway. Why didn't it see that rule?"
+      try_it: "In Decision 1 (Missing Scope Exclusion in Subagent Output) below, pick the fix for Solara Energy's missing 50 kW rule and click Choose—you'll tackle Decision 2 in step 3."
+      opener: "In Decision 1 of the walkthrough, the analyst excluded small rooftop solar plans in turn 1, yet `tariff_researcher` returned them anyway. Why didn't it see that rule?"
       starters:
         - "What does a newly spawned subagent receive?"
         - "Why not paste the entire chat history?"
@@ -99,7 +99,7 @@ teaching_beats:
 
         The common mistakes are leaving `"Agent"` / `"Task"` off the coordinator's `allowedTools`, writing overlapping descriptions, or giving subagent-spawning tools to leaf workers so they spawn runaway nested agents.
       try_it: "Check the two accurate statements about `AgentDefinition` and subagent rules below, then click Check answer."
-      opener: "Before you check two boxes on the left, think about both halves of subagent setup: what lets the coordinator spawn workers, and what context do workers start with?"
+      opener: "Before you pick two statements in the Quick check, think about both halves of subagent setup: what lets the coordinator spawn workers, and what context do workers start with?"
       starters:
         - "Why omit Task from leaf subagents?"
         - "How does the coordinator pick which specialist to call?"
@@ -124,7 +124,7 @@ teaching_beats:
         Have the coordinator emit all the independent `Task` tool calls inside a **single** reply, each carrying its own explicit brief. The workers run at the same time in separate context windows, so total wait time drops to the slowest single worker instead of the sum of all of them.
 
         The common mistake is launching one worker per turn sequentially, multiplying wait time with zero accuracy gain.
-      try_it: "Now complete Decision 2 (Cutting Latency Across Independent Regional Queries) below and click Choose."
+      try_it: "Continue the walkthrough below to Decision 2 (Cutting Latency Across Independent Regional Queries), pick how to dispatch Oregon, Nevada, and Arizona, and click Choose—or review your Decision 2 entry in the timeline if you already completed it."
       opener: "In the second decision, Oregon, Nevada, and Arizona have no dependencies between them. How does the coordinator run all three at once?"
       starters:
         - "When must subagents run one after another?"
@@ -145,13 +145,13 @@ teaching_beats:
     learner:
       title: "Fill only the gap on a follow-up pass"
       explain: |
-        After parallel workers report back, the coordinator checks whether every requested piece arrived before writing the final answer.
+        After parallel workers report back, the coordinator audits every reply for missing pieces before writing the final summary.
 
-        Suppose Oregon and Nevada returned full commercial rate tables, while Arizona missed rates above 50 kW. Keep the valid Oregon and Nevada work and send **one** narrow follow-up subagent brief scoped strictly to Arizona's missing table.
+        Suppose three subagents review a codebase's catalog, checkout, and notifications modules in parallel. Catalog and checkout return complete findings, while notifications omits retry-limit checks. Keep the finished catalog and checkout results and launch **one** narrow follow-up brief scoped strictly to that missing notifications check.
 
-        The common mistake is throwing away every finished result and restarting all three regional workers from scratch—or silently publishing a report with an undisclosed hole. Targeted follow-ups save time and keep good findings intact.
+        Targeted follow-up passes preserve valid completed work, avoid repeating finished branches, and keep any unresolved gaps visible instead of quietly slipping past the reader.
       try_it: "Read the partial-results scenario below, pick the coordinator's best next move, and click Check answer."
-      opener: "Oregon and Nevada succeeded, and only Arizona left a gap. Why is restarting all three regional workers the wrong response?"
+      opener: "When two parallel workers finish cleanly and a third leaves a gap, how should the coordinator decide what to keep and what to re-dispatch?"
       starters:
         - "What should go in a follow-up brief?"
         - "What if the follow-up still can't find the data?"

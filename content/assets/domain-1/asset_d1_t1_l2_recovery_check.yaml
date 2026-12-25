@@ -8,6 +8,9 @@ task_statement_ids:
   - "1.1"
 source_refs:
   - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -28,7 +31,7 @@ options:
     label: "Delete the assistant's tool_use message from history and resend the original user prompt"
     detail: "Hides the failed attempt so Claude starts over with zero error context."
   - option_id: opt_6zxmbnr9
-    label: "Return an empty JSON object '{}' with is_error: false so the model assumes zero stock"
+    label: "Return an empty JSON object '{}' with is_error: false so the loop continues without raising an error"
     detail: "Avoids error handling by disguising the invalid code as a successful empty query."
   - option_id: opt_bjdw7wk9
     label: "Immediately terminate the agent process and discard all earlier tool outputs"
@@ -53,6 +56,9 @@ server_only:
     When a tool call fails inside an agentic loop, return a matched tool_result with
     is_error: true and concise diagnostic context so the model can recover cleanly.
   grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "agent-sdk/agent-loop"
       scope_constraint: standard

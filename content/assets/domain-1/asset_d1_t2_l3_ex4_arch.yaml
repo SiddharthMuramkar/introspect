@@ -25,23 +25,23 @@ nodes:
   - id: research_coord
     label: "Research Coordinator"
     role: agent
-    detail: "allowedTools: ['Task']; decomposes regions, tracks gaps, synthesizes final brief."
+    detail: "Enables 'Task' ('Agent' in current SDK) in allowedTools while withholding scraping/docket tools via disallowedTools; decomposes regions, tracks gaps, and synthesizes the final brief."
   - id: filing_sub
     label: "filing_extractor"
-    role: tool
+    role: agent
     detail: "Scoped tools: fetch_tariff_filing, search_dockets (read-only, no Task)."
   - id: bench_sub
     label: "benchmark_analyst"
-    role: tool
-    detail: "Scoped tools: query_storage_benchmarks, read_public_bulletin (read-only)."
+    role: agent
+    detail: "Scoped tools: query_storage_benchmarks, read_public_bulletin (read-only, no Task)."
   - id: verify_sub
     label: "coverage_verifier"
-    role: policy
-    detail: "Checks explicit citation map, date windows, and conflicting numeric claims."
+    role: agent
+    detail: "Fresh-context verification subagent (no Task); checks explicit citation map, date windows, and conflicting numeric claims."
   - id: exec_brief
-    label: "Attributed Executive Brief"
-    role: human
-    detail: "Preserves claim-level source URLs, effective dates, and open regulatory gaps."
+    label: "Policy Analyst (Attributed Brief)"
+    role: user
+    detail: "Policy Analyst receiving the final attributed executive brief: preserves claim-level source URLs, effective dates, conflicting figures with attribution (never averaged), and open regulatory gaps."
 edges:
   - from: analyst
     to: research_coord
@@ -50,28 +50,28 @@ edges:
   - from: research_coord
     to: filing_sub
     label: "Parallel Task: ERCOT/CAISO/PJM filings"
-    kind: allow
+    kind: data
   - from: research_coord
     to: bench_sub
     label: "Parallel Task: utility cost benchmarks"
-    kind: allow
+    kind: data
   - from: filing_sub
     to: research_coord
     label: "Structured filing extracts + URLs"
-    kind: normalize
+    kind: data
   - from: bench_sub
     to: research_coord
     label: "Structured benchmark tables + dates"
-    kind: normalize
+    kind: data
   - from: research_coord
     to: verify_sub
     label: "Explicit findings packet for gap check"
-    kind: allow
+    kind: data
   - from: verify_sub
     to: research_coord
     label: "Gap flags or verified pass"
-    kind: escalate
+    kind: data
   - from: research_coord
     to: exec_brief
     label: "Grounded brief (conflicts preserved)"
-    kind: allow
+    kind: data

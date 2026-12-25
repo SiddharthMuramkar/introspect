@@ -10,28 +10,31 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "agent-sdk/subagents"
     scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
+    scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
   Multi-select check (2 correct answers). Confirm the learner recognizes BOTH that the
-  coordinator needs 'Task' in allowedTools AND that subagents have isolated context windows
-  requiring explicit context passing.
+  coordinator needs the subagent-spawning tool ('Task' / 'Agent') in allowedTools AND that
+  subagents have isolated context windows requiring explicit context passing.
 prompt_markdown: >
   Select the **two** accurate statements about configuring and invoking subagents with
   `AgentDefinition` in the Claude Agent SDK.
 options:
   - option_id: opt_wcctcntg
-    label: "The coordinator must include 'Task' in its allowedTools to invoke declared subagents"
-    detail: "Subagent dispatch flows through the built-in Task tool."
+    label: "The coordinator must include the subagent-spawning tool ('Task' / 'Agent') in its allowedTools to invoke declared subagents"
+    detail: "Dispatch flows through the built-in tool ('Task' in the exam guide / 'Agent' in current SDK releases)."
   - option_id: opt_y3wcvf95
-    label: "Subagents start with isolated context and need explicit curated inputs in the Task prompt"
+    label: "Subagents start with isolated context and need explicit curated inputs in the invocation prompt"
     detail: "Parent conversation turns are not implicitly inherited by spawned subagents."
   - option_id: opt_hdrgr9cb
     label: "Every spawned subagent automatically reads sibling subagents' tool results in real time"
     detail: "Subagents share a live mutable scratch memory buffer automatically."
   - option_id: opt_2w79cs9f
-    label: "Leaf subagents should always include 'Task' in their tools list so they can recurse freely"
+    label: "Leaf subagents should always include 'Task' / 'Agent' in their tools list so they can recurse freely"
     detail: "Unbounded nesting is required for subagent results to reach the coordinator."
 server_only:
   correct_option_ids:
@@ -39,8 +42,9 @@ server_only:
     - opt_y3wcvf95
   per_option_rationales:
     opt_wcctcntg: >
-      Correct: the coordinator invokes AgentDefinition subagents via the Task tool, so 'Task'
-      must be enabled in the coordinator's allowedTools configuration.
+      Correct: the coordinator invokes AgentDefinition subagents via the subagent-spawning tool
+      ('Task' in the exam guide / 'Agent' in current SDK releases), so it must be enabled in the
+      coordinator's allowedTools configuration.
     opt_y3wcvf95: >
       Correct: each subagent executes in an isolated context window without implicit access to
       the coordinator's history, so required facts and constraints must be passed explicitly.
@@ -48,15 +52,19 @@ server_only:
       Incorrect: subagents do not share live conversation state with sibling subagents; results
       are coordinated and synthesized through the parent coordinator.
     opt_2w79cs9f: >
-      Incorrect: leaf subagents typically omit 'Task' to prevent uncontrolled recursive spawning
-      and preserve hub-and-spoke governance.
+      Incorrect: leaf subagents typically omit the subagent-spawning tool ('Task' / 'Agent') to
+      prevent uncontrolled recursive spawning and preserve hub-and-spoke governance.
   explanation_summary: >
-    In the Claude Agent SDK, the coordinator enables the 'Task' tool to spawn AgentDefinition
+    In the Claude Agent SDK, the coordinator enables the subagent-spawning tool ('Task' in the
+    exam guide / 'Agent' in current SDK releases) in allowedTools to spawn AgentDefinition
     subagents, and each subagent runs with an isolated context window requiring explicit input
     context rather than implicit parent or sibling history.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "claude-code/sub-agents"
