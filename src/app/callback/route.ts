@@ -2,6 +2,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { CallbackError, handleAuth } from '@workos-inc/authkit-nextjs';
 import { isRefusedNewLearner } from '@/lib/auth/admission';
 import type { AuthErrorCode } from '@/lib/auth/form-state';
+import {
+  buildClearedGuestCookieHeader,
+  readGuestCookiePayload,
+  transferGuestProgressToLearner,
+} from '@/lib/auth/guest';
 import { pendingVerificationCookie } from '@/lib/auth/pending-verification';
 import { DEFAULT_RETURN_TO } from '@/lib/auth/request-context';
 import {
@@ -42,7 +47,9 @@ export async function GET(request: NextRequest) {
   const toSignIn = (code: AuthErrorCode) =>
     NextResponse.redirect(`${origin}/sign-in?error=${code}`, { status: 302 });
 
+  const guestCookie = await readGuestCookiePayload(request).catch(() => null);
   let refused = false;
+  let transferredGuest = false;
   const handler = handleAuth({
     returnPathname: safeReturnTo,
     baseURL: origin,
@@ -50,7 +57,14 @@ export async function GET(request: NextRequest) {
       // AuthKit has already set the session here; throwing makes it expire that cookie.
       try {
         if (await isRefusedNewLearner(user, { checkAge: true })) throw new SignUpClosed();
-        await upsertLearnerByWorkOsUserId(user.id, user.email ?? null);
+        const learner = await upsertLearnerByWorkOsUserId(user.id, user.email ?? null);
+        if (guestCookie) {
+          await transferGuestProgressToLearner({
+            guestLearnerId: guestCookie.guestLearnerId,
+            targetLearnerId: learner.id,
+          });
+          transferredGuest = true;
+        }
       } catch (error) {
         if (isNeonOutageError(error)) throw new SaveLearnerUnavailable();
         throw error;
@@ -84,7 +98,7 @@ export async function GET(request: NextRequest) {
           {
             token,
             email: typeof rawData?.email === 'string' ? rawData.email : '',
-            returnTo: DEFAULT_RETURN_TO,
+            returnTo: safeReturnTo,
             google: true,
           },
           origin
@@ -133,6 +147,11 @@ export async function GET(request: NextRequest) {
       buildClearedCookieHeader(process.env.WORKOS_COOKIE_NAME || 'wos-session', {
         secure: origin.startsWith('https://'),
       })
+    );
+  } else if (transferredGuest) {
+    response.headers.append(
+      'Set-Cookie',
+      buildClearedGuestCookieHeader({ secure: origin.startsWith('https://') })
     );
   }
 

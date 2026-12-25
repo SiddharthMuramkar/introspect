@@ -18,8 +18,9 @@ import {
 } from '@/lib/ai/lithosai';
 import { runTutorTurn } from '@/lib/ai/tutor-agent';
 import { runProductionTutorTurn } from '@/lib/ai/tutor-turn-engine';
+import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
-import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { getActiveReleasePair } from '@/lib/content/projections';
 import type { DataTurnStatusPayload, TutorRequestBody } from '@/lib/contracts';
 import {
@@ -183,9 +184,9 @@ export async function POST(request: Request) {
     );
   }
 
-  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  let learner: Awaited<ReturnType<typeof resolveLearnerOrGuest>>;
   try {
-    learner = await resolveAuthenticatedLearner(request);
+    learner = await resolveLearnerOrGuest(request);
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
@@ -321,6 +322,15 @@ export async function POST(request: Request) {
     throw err;
   }
   const prodSession = prodSessionResult.value;
+
+  if (
+    learner.isGuest &&
+    (!prodSession ||
+      prodSession.sessionKind !== 'lesson' ||
+      !isGuestAllowedLessonId(prodSession.lessonId))
+  ) {
+    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+  }
 
   if (prodSession) {
     const mode: TutorQuotaMode =

@@ -963,6 +963,7 @@ async function executeSerializedSurfaceRpcFallback(params: {
   requestHash: string;
   startedAtMs: number;
   now: Date;
+  allowedLessonId?: string;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
@@ -1005,6 +1006,7 @@ async function executeSerializedSurfaceRpcFallback(params: {
            ON NOT active_lock.has_active_attempt
           AND owned_session.id = $1
           AND owned_session.learner_id = $2
+          AND ($4::text IS NULL OR (owned_session.session_kind = 'lesson' AND owned_session.lesson_id = $4))
          LEFT JOIN LATERAL (
            SELECT session_id, surface_id, placement, widget_kind, title,
                   public_snapshot_json, state_json, revision,
@@ -1016,7 +1018,7 @@ async function executeSerializedSurfaceRpcFallback(params: {
               AND surface_id = $3
             FOR UPDATE
          ) AS locked_surface ON TRUE`,
-        [params.sessionId, params.learnerId, params.surfaceId]
+        [params.sessionId, params.learnerId, params.surfaceId, params.allowedLessonId ?? null]
       );
 
       const [surfaceRow] = surfaceRes.rows;
@@ -1170,6 +1172,7 @@ export async function executeAtomicSurfaceRpc(params: {
   fn: RpcFn;
   args: Record<string, unknown>;
   startedAtMs: number;
+  allowedLessonId?: string;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
@@ -1220,13 +1223,20 @@ export async function executeAtomicSurfaceRpc(params: {
          ON NOT active_lock.has_active_attempt
         AND owned_session.id = $1
         AND owned_session.learner_id = $2
+        AND ($5::text IS NULL OR (owned_session.session_kind = 'lesson' AND owned_session.lesson_id = $5))
        LEFT JOIN surfaces AS s
          ON s.session_id = owned_session.id
         AND s.surface_id = $3
        LEFT JOIN submissions AS sub
          ON sub.session_id = owned_session.id
         AND sub.submission_id = $4`,
-      [params.sessionId, params.learnerId, params.surfaceId, params.submissionId]
+      [
+        params.sessionId,
+        params.learnerId,
+        params.surfaceId,
+        params.submissionId,
+        params.allowedLessonId ?? null,
+      ]
     );
     ownershipChecked = true;
 

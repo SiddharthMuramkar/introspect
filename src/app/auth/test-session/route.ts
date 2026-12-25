@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import {
+  buildClearedGuestCookieHeader,
+  readGuestCookiePayload,
+  transferGuestProgressToLearner,
+} from '@/lib/auth/guest';
 import { getTrustedAppOrigin, verifySameOrigin } from '@/lib/auth/security';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import {
@@ -52,6 +57,15 @@ export async function POST(request: Request) {
 
   const { workosUserId, email = null, sessionId } = parsed.data;
   const learner = await upsertLearnerByWorkOsUserId(workosUserId, email);
+  const guestCookie = await readGuestCookiePayload(request).catch(() => null);
+  let transferOutcome: string | null = null;
+  if (guestCookie) {
+    const transfer = await transferGuestProgressToLearner({
+      guestLearnerId: guestCookie.guestLearnerId,
+      targetLearnerId: learner.id,
+    });
+    transferOutcome = transfer.outcome;
+  }
   const token = mintTestSessionToken({
     workosUserId: learner.workosUserId,
     email: learner.email,
@@ -66,6 +80,7 @@ export async function POST(request: Request) {
     workosUserId: learner.workosUserId,
     email: learner.email,
     sessionId: decoded?.sessionId ?? null,
+    ...(transferOutcome ? { guestTransferOutcome: transferOutcome } : {}),
   });
 
   response.cookies.set(TEST_SESSION_COOKIE_NAME, token, {
@@ -75,6 +90,13 @@ export async function POST(request: Request) {
     path: '/',
     maxAge: 60 * 60,
   });
+
+  if (guestCookie) {
+    response.headers.append(
+      'Set-Cookie',
+      buildClearedGuestCookieHeader({ secure: isSecure })
+    );
+  }
 
   return response;
 }
