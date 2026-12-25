@@ -24,16 +24,12 @@ prompt_markdown: >
 options:
   - option_id: opt_7cmqz3zn
     label: "Run PR review in a fresh, independent headless Claude instance guided by a repo `REVIEW.md` defining blocking severity, skipped generated paths, and linter delegation"
-    detail: "Eliminates self-review confirmation bias while filtering out generated-file and formatting noise."
   - option_id: opt_wt2m28pb
     label: "Keep reviewing inside the original authoring session, but add a closing prompt asking Claude to pretend it has never seen the code before"
-    detail: "Leaves all prior authoring rationalizations inside the active conversation context."
   - option_id: opt_vrt98gp8
     label: "Delete ESLint and Prettier from CI so Claude Code review is the single place that reports formatting and logic issues together"
-    detail: "Replaces rule-based linters with open-ended model review and worsens comment noise."
   - option_id: opt_zqw5y67j
     label: "Move all review criteria into each developer's `~/.claude/CLAUDE.md` and ask authors to self-approve before pushing"
-    detail: "Removes shared repo review standards and retains self-review bias."
 server_only:
   correct_option_ids:
     - opt_7cmqz3zn
