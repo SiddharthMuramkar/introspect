@@ -16,7 +16,7 @@ tutor_notes: >
   `Bash` is reserved for running targeted verification tests.
 stages:
   - stage_id: stage_1_locate_symbol
-    title: "Stage 1: Locate `calculateProratedSeatDelta` and Its Callers"
+    title: "Decision 1: Locate `calculateProratedSeatDelta` and Its Callers"
     prompt_markdown: >
       A bug report states that mid-cycle seat downgrades in a 900-file TypeScript monorepo
       over-credit annual plans inside `calculateProratedSeatDelta`. You do not yet know which
@@ -52,7 +52,7 @@ stages:
         next_stage_id: stage_2_inspect_context
 
   - stage_id: stage_2_inspect_context
-    title: "Stage 2: Inspect the Buggy Logic Inside a 1,400-Line File"
+    title: "Decision 2: Inspect the Buggy Logic Inside a 1,400-Line File"
     prompt_markdown: >
       `Grep` shows `calculateProratedSeatDelta` starts at line 184 of `packages/billing/src/proration.ts`
       (1,400 lines total) and references helper `computeRemainingCycleRatio` at line 212.
@@ -79,7 +79,7 @@ stages:
         next_stage_id: stage_3_apply_and_verify
 
   - stage_id: stage_3_apply_and_verify
-    title: "Stage 3: Apply the 3-Line Fix and Verify Regression Tests"
+    title: "Decision 3: Apply the 3-Line Fix and Verify Regression Tests"
     prompt_markdown: >
       You have identified the exact 3-line bug in `packages/billing/src/proration.ts` (lines
       203–205). A short 1-line replacement anchor appears twice in the file, but including 4

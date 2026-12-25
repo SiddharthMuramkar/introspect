@@ -8,6 +8,9 @@ task_statement_ids:
   - "2.3"
 source_refs:
   - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/how-tool-use-works"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -18,23 +21,19 @@ tutor_notes: >
   on the opening turn from `any` or permanently pinning a forced tool across every iteration.
 prompt_markdown: >
   An insurance intake agent has 4 scoped tools: `extract_claim_fields`, `lookup_policy`,
-  `check_deductible`, and `flag_adjuster_review`. Every intake session (running without
-  extended thinking) MUST execute `extract_claim_fields` on the very first model turn,
-  after which Claude should decide freely which follow-up tools to call before finishing.
-  How should you configure `tool_choice`?
+  `check_deductible`, and `flag_adjuster_review`. Every intake session (on a model that
+  supports forced tool use, without manual extended thinking) MUST execute
+  `extract_claim_fields` on the very first model turn, after which Claude should decide
+  freely which follow-up tools to call before finishing. How should you configure `tool_choice`?
 options:
   - option_id: opt_fnqw322c
     label: "Set `tool_choice: { type: \"any\" }` on every turn of the agent loop"
-    detail: "Guarantees a tool is invoked on each turn without restricting tool order."
   - option_id: opt_6x2qqpb2
     label: "Pin `tool_choice: { type: \"tool\", name: \"extract_claim_fields\" }` on every iteration until max turns"
-    detail: "Keeps the forced extraction tool active for the entire session."
   - option_id: opt_z3pjqnq4
     label: "Set `tool_choice: { type: \"tool\", name: \"extract_claim_fields\" }` on turn 1, then switch to `tool_choice: { type: \"auto\" }` on subsequent turns"
-    detail: "Guarantees the opening extraction step while allowing autonomous follow-ups and clean end_turn exit."
   - option_id: opt_x3gnr4p5
     label: "Pass `tool_choice: { type: \"sequence\", order: [\"extract_claim_fields\"] }` on turn 1"
-    detail: "Declares an ordered execution queue inside the Messages API router."
 server_only:
   correct_option_ids:
     - opt_z3pjqnq4
@@ -55,6 +54,9 @@ server_only:
     Use `{ type: "tool", name: "<tool>" }` on the turn that must invoke a specific tool,
     then restore `{ type: "auto" }` on subsequent turns so the loop can branch and finish normally.
   grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "platform/how-tool-use-works"
       scope_constraint: standard
