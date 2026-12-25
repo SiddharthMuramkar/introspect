@@ -56,8 +56,13 @@ export function writeAttemptOfflineEntry(
   const key = String(entry.itemPosition);
   const existing = current[key];
 
-  // Maintain strict monotonicity locally too
-  if (existing && entry.sequenceRev < existing.sequenceRev) {
+  // Maintain strict monotonicity locally and never let an unconfirmed local write
+  // clobber a server-confirmed entry at the same revision.
+  if (
+    existing &&
+    (entry.sequenceRev < existing.sequenceRev ||
+      (entry.sequenceRev === existing.sequenceRev && existing.confirmed && !entry.confirmed))
+  ) {
     return current;
   }
 

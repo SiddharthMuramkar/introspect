@@ -1,21 +1,32 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Ellipsis, Flag } from 'lucide-react';
 import {
   clearAttemptOfflineBuffer,
+  getAttemptBufferStorageKey,
   getUnconfirmedOfflineEntries,
-  markAttemptOfflineEntryConfirmed,
   readAttemptOfflineBuffer,
   writeAttemptOfflineEntry,
+  type AttemptOfflineBuffer,
 } from '@/lib/assessments/offline-buffer';
 import type {
   ActiveAttemptDetailDTO,
   AttemptResponseStateDTO,
   SaveResponseResultDTO,
 } from '@/lib/assessments/types';
+import { extractClientErrorMessage } from '@/lib/http/client-error';
 import { PlainMarkdown } from './PlainMarkdown';
+import {
+  mergeServerItemsIntoResponses,
+  mergeStorageBufferIntoResponses,
+  reconcileSavedResponse,
+  resolveBaseResponseForMutation,
+  trapDialogTabKey,
+  type LocalResponseMap,
+} from './runner-sync';
 
 export interface TopicTestRunnerProps {
   initialAttempt: ActiveAttemptDetailDTO;
@@ -23,10 +34,6 @@ export interface TopicTestRunnerProps {
 
 type NavFilter = 'all' | 'unanswered' | 'flagged';
 type RunnerMode = 'question' | 'review';
-
-interface LocalResponseMap {
-  [itemPosition: number]: AttemptResponseStateDTO;
-}
 
 function buildInitialResponses(attempt: ActiveAttemptDetailDTO): LocalResponseMap {
   const map: LocalResponseMap = {};
@@ -58,6 +65,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
   const [inFlightCount, setInFlightCount] = useState<number>(0);
   const [unconfirmedPositions, setUnconfirmedPositions] = useState<number[]>([]);
+  const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   const [flushBusy, setFlushBusy] = useState<boolean>(false);
   const [flushGuardHighlighted, setFlushGuardHighlighted] = useState<boolean>(false);
   const [submitBusy, setSubmitBusy] = useState<boolean>(false);
@@ -70,8 +78,70 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const abandonDialogRef = useRef<HTMLDivElement | null>(null);
+  const abandonCancelButtonRef = useRef<HTMLButtonElement | null>(null);
   const responsesRef = useRef<LocalResponseMap>(responses);
   responsesRef.current = responses;
+  const redirectedRef = useRef<boolean>(false);
+
+  const navigateToResults = useCallback(
+    (resultsUrl?: string) => {
+      if (redirectedRef.current) return;
+      redirectedRef.current = true;
+      clearAttemptOfflineBuffer(learnerId, attemptId);
+      router.push(resultsUrl || `/attempts/${encodeURIComponent(attemptId)}/results`);
+    },
+    [attemptId, learnerId, router]
+  );
+
+  const syncAttemptWithServer = useCallback(async () => {
+    if (redirectedRef.current) return;
+    try {
+      const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}`, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      if (res.status === 401) {
+        setSessionExpired(true);
+        return;
+      }
+      if (!res.ok) return;
+
+      setSessionExpired(false);
+      const fresh = (await res.json()) as ActiveAttemptDetailDTO;
+
+      if (fresh.status === 'submitted' || fresh.status === 'expired') {
+        navigateToResults(fresh.resultsUrl);
+        return;
+      }
+
+      if (fresh.status === 'abandoned') {
+        if (!redirectedRef.current) {
+          redirectedRef.current = true;
+          clearAttemptOfflineBuffer(learnerId, attemptId);
+          router.push(fresh.returnUrl || initialAttempt.returnUrl || '/course');
+        }
+        return;
+      }
+
+      const merged = mergeServerItemsIntoResponses(
+        responsesRef.current,
+        fresh.items,
+        learnerId,
+        attemptId
+      );
+      if (merged.changed) {
+        responsesRef.current = merged.next;
+        setResponses(merged.next);
+      }
+      if (merged.confirmedPositions.length > 0) {
+        const confirmedSet = new Set(merged.confirmedPositions);
+        setUnconfirmedPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
+      }
+    } catch {
+      // Transient offline/network error: keep working against local state
+    }
+  }, [attemptId, initialAttempt.returnUrl, learnerId, navigateToResults, router]);
 
   const persistSingleResponse = useCallback(
     async (
@@ -90,6 +160,26 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           }
         );
 
+        if (res.status === 401) {
+          setSessionExpired(true);
+          setUnconfirmedPositions((prev) =>
+            prev.includes(itemPosition) ? prev : [...prev, itemPosition].sort((a, b) => a - b)
+          );
+          return false;
+        }
+
+        if (res.status === 409) {
+          const errBody = (await res.json().catch(() => null)) as { error?: unknown } | null;
+          if (
+            errBody?.error === 'attempt_not_in_progress' ||
+            errBody?.error === 'attempt_expired'
+          ) {
+            setUnconfirmedPositions((prev) => prev.filter((pos) => pos !== itemPosition));
+            void syncAttemptWithServer();
+            return false;
+          }
+        }
+
         if (!res.ok) {
           setUnconfirmedPositions((prev) =>
             prev.includes(itemPosition) ? prev : [...prev, itemPosition].sort((a, b) => a - b)
@@ -97,27 +187,32 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           return false;
         }
 
+        setSessionExpired(false);
         const saved = (await res.json()) as SaveResponseResultDTO;
-        markAttemptOfflineEntryConfirmed(learnerId, attemptId, itemPosition, payload.sequenceRev);
+        const reconciled = reconcileSavedResponse({
+          learnerId,
+          attemptId,
+          itemPosition,
+          payloadSequenceRev: payload.sequenceRev,
+          saved,
+          latestLocal: responsesRef.current[itemPosition],
+        });
 
-        // If a newer local edit already occurred while this PUT was in flight, keep it pending
-        const latestLocal = responsesRef.current[itemPosition];
-        if (!latestLocal || latestLocal.sequenceRev <= payload.sequenceRev) {
+        if (reconciled.shouldUpdateState) {
           setResponses((prev) => {
             const cur = prev[itemPosition];
-            if (cur && cur.sequenceRev > saved.sequenceRev) {
+            if (cur && cur.sequenceRev > reconciled.nextEntry.sequenceRev) {
               return prev;
             }
-            return {
+            const nextMap = {
               ...prev,
-              [itemPosition]: {
-                selectedOptionId: saved.selectedOptionId,
-                flagged: saved.flagged,
-                sequenceRev: saved.sequenceRev,
-                updatedAt: saved.savedAt,
-              },
+              [itemPosition]: reconciled.nextEntry,
             };
+            responsesRef.current = nextMap;
+            return nextMap;
           });
+        }
+        if (reconciled.shouldClearUnconfirmed) {
           setUnconfirmedPositions((prev) => prev.filter((pos) => pos !== itemPosition));
         }
 
@@ -131,7 +226,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         setInFlightCount((c) => Math.max(0, c - 1));
       }
     },
-    [attemptId, learnerId]
+    [attemptId, learnerId, syncAttemptWithServer]
   );
 
   const flushAllUnconfirmed = useCallback(async (): Promise<boolean> => {
@@ -196,7 +291,11 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     }
 
     if (pendingPositions.length > 0) {
-      setResponses((prev) => ({ ...prev, ...mergedOverlay }));
+      setResponses((prev) => {
+        const nextMap = { ...prev, ...mergedOverlay };
+        responsesRef.current = nextMap;
+        return nextMap;
+      });
       setUnconfirmedPositions(pendingPositions.sort((a, b) => a - b));
       if (typeof navigator === 'undefined' || navigator.onLine !== false) {
         void flushAllUnconfirmed();
@@ -204,18 +303,65 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     }
   }, [attemptId, learnerId, items, flushAllUnconfirmed]);
 
-  // Auto-flush buffered local edits when browser connectivity returns
+  // Auto-flush buffered local edits & resync when browser connectivity returns
   useEffect(() => {
     const handleOnline = () => {
       if (getUnconfirmedOfflineEntries(learnerId, attemptId).length > 0) {
         void flushAllUnconfirmed();
       }
+      void syncAttemptWithServer();
     };
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
-  }, [learnerId, attemptId, flushAllUnconfirmed]);
+  }, [learnerId, attemptId, flushAllUnconfirmed, syncAttemptWithServer]);
 
-  // Close overflow menu on Escape or outside click
+  // Sync attempt state & responses on focus and visibilitychange (multi-tab convergence)
+  useEffect(() => {
+    const onFocus = () => {
+      void syncAttemptWithServer();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void syncAttemptWithServer();
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [syncAttemptWithServer]);
+
+  // Adopt cross-tab updates immediately via localStorage storage events
+  useEffect(() => {
+    const storageKey = getAttemptBufferStorageKey(learnerId, attemptId);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== storageKey || !e.newValue) return;
+      try {
+        const parsed = JSON.parse(e.newValue) as unknown;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+        const merged = mergeStorageBufferIntoResponses(
+          responsesRef.current,
+          parsed as AttemptOfflineBuffer
+        );
+        if (merged.changed) {
+          responsesRef.current = merged.next;
+          setResponses(merged.next);
+        }
+        if (merged.confirmedPositions.length > 0) {
+          const confirmedSet = new Set(merged.confirmedPositions);
+          setUnconfirmedPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
+        }
+      } catch {
+        // Ignore malformed storage values
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [attemptId, learnerId]);
+
+  // Close overflow popover on Escape or outside click
   useEffect(() => {
     if (!menuOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -237,15 +383,47 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     };
   }, [menuOpen]);
 
+  const closeAbandonDialog = useCallback(() => {
+    setAbandonDialogOpen(false);
+    setAbandonError(null);
+    requestAnimationFrame(() => {
+      menuTriggerRef.current?.focus();
+    });
+  }, []);
+
+  // Manage focus, Escape dismissal, and Tab trap inside abandon confirmation modal
+  useEffect(() => {
+    if (!abandonDialogOpen) return;
+    abandonCancelButtonRef.current?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (!abandonBusy) {
+          e.preventDefault();
+          closeAbandonDialog();
+        }
+        return;
+      }
+      trapDialogTabKey(e, abandonDialogRef.current);
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [abandonBusy, abandonDialogOpen, closeAbandonDialog]);
+
   const applyLocalResponseMutation = useCallback(
-    (itemPosition: number, nextSelectedOptionId: string | null, nextFlagged: boolean) => {
-      const current = responsesRef.current[itemPosition] ?? {
-        selectedOptionId: null,
-        flagged: false,
-        sequenceRev: 0,
-        updatedAt: null,
-      };
-      const nextRev = current.sequenceRev + 1;
+    (
+      itemPosition: number,
+      mutation:
+        | { kind: 'select_option'; optionId: string }
+        | { kind: 'toggle_flag' }
+    ) => {
+      const buffered = readAttemptOfflineBuffer(learnerId, attemptId)[String(itemPosition)];
+      const base = resolveBaseResponseForMutation(responsesRef.current[itemPosition], buffered);
+      const nextSelectedOptionId =
+        mutation.kind === 'select_option' ? mutation.optionId : base.selectedOptionId;
+      const nextFlagged = mutation.kind === 'toggle_flag' ? !base.flagged : base.flagged;
+      const nextRev = base.sequenceRev + 1;
       const nowIso = new Date().toISOString();
 
       const updated: AttemptResponseStateDTO = {
@@ -287,31 +465,41 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     if (submitBusy) return;
     setSubmitBusy(true);
     setSubmitError(null);
+    let didNavigate = false;
     try {
       const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}/submit`, {
         method: 'POST',
         credentials: 'same-origin',
       });
+      if (res.status === 401) {
+        setSessionExpired(true);
+        setSubmitError('Your session expired. Sign in to submit your answers.');
+        return;
+      }
       const body = (await res.json().catch(() => null)) as {
         ok?: boolean;
         resultsUrl?: string;
-        error?: string;
-        message?: string;
+        error?: unknown;
+        message?: unknown;
       } | null;
 
       if (!res.ok || !body?.ok) {
-        setSubmitError(body?.message || body?.error || `Submission failed (${res.status})`);
+        setSubmitError(
+          extractClientErrorMessage(body, `Submission failed (${res.status})`, res.status)
+        );
         return;
       }
 
-      clearAttemptOfflineBuffer(learnerId, attemptId);
-      router.push(body.resultsUrl || `/attempts/${encodeURIComponent(attemptId)}/results`);
+      didNavigate = true;
+      navigateToResults(body.resultsUrl);
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Unable to submit Topic Test');
+      setSubmitError(err instanceof Error ? err.message : 'Unable to submit topic test');
     } finally {
-      setSubmitBusy(false);
+      if (!didNavigate) {
+        setSubmitBusy(false);
+      }
     }
-  }, [attemptId, learnerId, router, submitBusy]);
+  }, [attemptId, navigateToResults, submitBusy]);
 
   const handleRequestSubmit = async () => {
     if (submitBusy || flushBusy) return;
@@ -335,6 +523,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     if (abandonBusy) return;
     setAbandonBusy(true);
     setAbandonError(null);
+    let didNavigate = false;
     try {
       const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}/abandon`, {
         method: 'POST',
@@ -345,21 +534,33 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       const body = (await res.json().catch(() => null)) as {
         ok?: boolean;
         returnUrl?: string;
-        error?: string;
-        message?: string;
+        error?: unknown;
+        message?: unknown;
       } | null;
 
-      if (!res.ok || !body?.ok) {
-        setAbandonError(body?.message || body?.error || 'Could not abandon attempt');
+      if (res.status === 409 && body?.error === 'attempt_already_finalized') {
+        setAbandonDialogOpen(false);
+        void syncAttemptWithServer();
         return;
       }
 
+      if (!res.ok || !body?.ok) {
+        setAbandonError(
+          extractClientErrorMessage(body, 'Could not abandon attempt', res.status)
+        );
+        return;
+      }
+
+      didNavigate = true;
+      redirectedRef.current = true;
       clearAttemptOfflineBuffer(learnerId, attemptId);
       router.push(body.returnUrl || initialAttempt.returnUrl || '/course');
     } catch (err) {
       setAbandonError(err instanceof Error ? err.message : 'Unable to abandon attempt');
     } finally {
-      setAbandonBusy(false);
+      if (!didNavigate) {
+        setAbandonBusy(false);
+      }
     }
   };
 
@@ -405,473 +606,513 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       ? `Submit with ${unansweredCount} unanswered`
       : 'Submit topic test';
 
+  const signInHref = `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}`)}`;
+
   return (
     <div
       data-testid="topic-test-runner"
       className="min-h-dvh bg-canvas text-ink"
     >
-      {/* Distraction-free Runner Bar — strictly NO TopNav or Course links */}
-      <header className="sticky top-0 z-30 h-14 border-b border-line bg-canvas">
-        <div className="mx-auto flex h-full w-full max-w-3xl items-center justify-between gap-3 px-5 sm:px-8">
-          <div className="min-w-0">
-            <p className="truncate text-ui font-medium text-ink">{title}</p>
-            <p className="text-note text-ink-faint">No time limit · Without the Tutor</p>
-          </div>
+      <div inert={abandonDialogOpen} aria-hidden={abandonDialogOpen || undefined}>
+        {/* Distraction-free Runner Bar — strictly NO TopNav or Course links */}
+        <header className="sticky top-0 z-30 min-h-14 border-b border-line bg-canvas py-1.5">
+          <div className="mx-auto flex min-h-11 w-full max-w-3xl items-center justify-between gap-3 px-5 sm:px-8">
+            <div className="min-w-0">
+              <p className="truncate text-ui font-medium text-ink">{title}</p>
+              <p className="truncate text-note text-ink-faint">No time limit · Without the Tutor</p>
+            </div>
 
-          <div className="flex shrink-0 items-center gap-3">
-            {saveStatusState === 'local_pending' ? (
-              <button
-                type="button"
-                onClick={() => void flushAllUnconfirmed()}
-                data-testid="save-status"
-                className="text-note text-warn underline underline-offset-4"
-              >
-                Saved locally — retry
-              </button>
-            ) : (
-              <span
-                role="status"
-                aria-live="polite"
-                data-testid="save-status"
-                className={`text-note ${
-                  saveStatusState === 'saving' ? 'text-ink-muted' : 'text-ok'
-                }`}
-              >
-                {saveStatusState === 'saving' ? 'Saving…' : 'Saved'}
-              </span>
-            )}
-
-            <div ref={menuContainerRef} className="relative">
-              <button
-                ref={menuTriggerRef}
-                type="button"
-                aria-label="Attempt options"
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                data-testid="runner-menu-trigger"
-                onClick={() => setMenuOpen((v) => !v)}
-                className="grid size-10 place-items-center rounded-full text-ink-muted hover:bg-raised hover:text-ink"
-              >
-                <Ellipsis aria-hidden="true" className="size-5" />
-              </button>
-
-              {menuOpen && (
-                <div
-                  role="menu"
-                  aria-label="Attempt options"
-                  className="absolute right-0 mt-1.5 w-56 rounded-xl border border-line bg-surface p-1.5 text-ui text-ink"
+            <div className="flex shrink-0 items-center gap-3">
+              {saveStatusState === 'local_pending' ? (
+                <button
+                  type="button"
+                  onClick={() => void flushAllUnconfirmed()}
+                  data-testid="save-status"
+                  className="inline-flex min-h-11 items-center text-note text-warn underline underline-offset-4 sm:min-h-0"
                 >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setMode('review');
-                    }}
-                    className="lesson-menu-item"
-                  >
-                    Review before submitting
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    data-testid="runner-abandon-trigger"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setAbandonDialogOpen(true);
-                    }}
-                    className="lesson-menu-item text-bad"
-                  >
-                    Abandon attempt
-                  </button>
-                </div>
+                  {sessionExpired ? 'Sign in required' : 'Saved locally — retry'}
+                </button>
+              ) : (
+                <span
+                  role="status"
+                  aria-live="polite"
+                  data-testid="save-status"
+                  className={`text-note ${
+                    saveStatusState === 'saving' ? 'text-ink-muted' : 'text-ok'
+                  }`}
+                >
+                  {saveStatusState === 'saving' ? 'Saving…' : 'Saved'}
+                </span>
               )}
-            </div>
-          </div>
-        </div>
-      </header>
 
-      <main className="mx-auto w-full max-w-3xl px-5 py-6 sm:px-8 sm:py-10">
-        {/* Question Navigator */}
-        <section
-          aria-label="Question navigator"
-          data-testid="question-navigator"
-          className="panel p-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-            <div className="flex flex-wrap items-center gap-4" role="tablist" aria-label="Filter questions">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={navFilter === 'all'}
-                aria-pressed={navFilter === 'all'}
-                data-testid="nav-filter-all"
-                onClick={() => setNavFilter('all')}
-                className="tab py-1"
-              >
-                All ({totalQuestions})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={navFilter === 'unanswered'}
-                aria-pressed={navFilter === 'unanswered'}
-                data-testid="nav-filter-unanswered"
-                onClick={() => setNavFilter('unanswered')}
-                className="tab py-1"
-              >
-                Unanswered ({unansweredCount})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={navFilter === 'flagged'}
-                aria-pressed={navFilter === 'flagged'}
-                data-testid="nav-filter-flagged"
-                onClick={() => setNavFilter('flagged')}
-                className="tab py-1"
-              >
-                Flagged ({flaggedCount})
-              </button>
-            </div>
-
-            <span className="text-note text-ink-faint tabular-nums">
-              {answeredCount}/{totalQuestions} answered
-            </span>
-          </div>
-
-          {filteredItems.length === 0 ? (
-            <p data-testid="nav-filter-empty" className="mt-3 text-note text-ink-faint">
-              No questions match this filter.
-            </p>
-          ) : (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {filteredItems.map((item) => {
-                const resp = responses[item.itemPosition];
-                const isAnswered = Boolean(resp?.selectedOptionId);
-                const isFlagged = Boolean(resp?.flagged);
-                const isCurrent = mode === 'question' && item.itemPosition === currentPosition;
-                return (
-                  <button
-                    key={item.itemPosition}
-                    type="button"
-                    data-testid={`nav-item-${item.itemPosition}`}
-                    data-answered={isAnswered ? 'true' : 'false'}
-                    data-flagged={isFlagged ? 'true' : 'false'}
-                    aria-current={isCurrent ? 'step' : undefined}
-                    onClick={() => {
-                      setCurrentPosition(item.itemPosition);
-                      setMode('question');
-                    }}
-                    className={`inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg border px-2.5 text-note font-medium tabular-nums transition-colors ${
-                      isCurrent
-                        ? 'border-accent bg-raised text-accent'
-                        : isAnswered
-                          ? 'border-line bg-raised text-ink hover:border-ink-faint'
-                          : 'border-line bg-canvas text-ink-muted hover:border-ink-faint hover:text-ink'
-                    }`}
-                  >
-                    <span>{item.itemPosition + 1}</span>
-                    {isFlagged && (
-                      <Flag
-                        aria-label="Flagged"
-                        className="size-3.5 text-warn"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Active Question View */}
-        {mode === 'question' && currentItem && (
-          <section
-            aria-labelledby="question-heading"
-            data-testid="active-question-panel"
-            className="mt-8"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h1
-                id="question-heading"
-                data-testid="question-counter"
-                className="font-display text-display text-ink tabular-nums"
-              >
-                Question {currentItem.itemPosition + 1} of {totalQuestions}
-              </h1>
-
-              <button
-                type="button"
-                aria-pressed={currentResponse.flagged}
-                data-testid="flag-toggle-button"
-                onClick={() =>
-                  applyLocalResponseMutation(
-                    currentItem.itemPosition,
-                    currentResponse.selectedOptionId,
-                    !currentResponse.flagged
-                  )
-                }
-                className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-1.5 text-ui font-medium transition-colors ${
-                  currentResponse.flagged
-                    ? 'border-warn bg-raised text-warn'
-                    : 'border-line text-ink-muted hover:border-ink-faint hover:text-ink'
-                }`}
-              >
-                <Flag aria-hidden="true" className="size-4" />
-                <span>{currentResponse.flagged ? 'Flagged for review' : 'Flag for review'}</span>
-              </button>
-            </div>
-
-            <div
-              data-testid="question-stem"
-              className="mt-6 text-body text-ink"
-            >
-              <PlainMarkdown text={currentItem.stemMarkdown} />
-            </div>
-
-            <fieldset className="mt-6">
-              <legend className="sr-only">
-                Select one best answer for Question {currentItem.itemPosition + 1}
-              </legend>
-              <div className="space-y-3" role="radiogroup">
-                {currentItem.options.map((opt) => {
-                  const isSelected = currentResponse.selectedOptionId === opt.optionId;
-                  return (
-                    <label
-                      key={opt.optionId}
-                      data-testid={`option-${opt.displayLetter}`}
-                      data-option-id={opt.optionId}
-                      className="choice"
-                    >
-                      <input
-                        type="radio"
-                        name={`question-${currentItem.itemPosition}`}
-                        value={opt.optionId}
-                        checked={isSelected}
-                        onChange={() =>
-                          applyLocalResponseMutation(
-                            currentItem.itemPosition,
-                            opt.optionId,
-                            currentResponse.flagged
-                          )
-                        }
-                      />
-                      <span className="text-ui font-semibold text-accent">
-                        {opt.displayLetter}.
-                      </span>
-                      <span className="min-w-0 flex-1 text-ui text-ink">
-                        <PlainMarkdown text={opt.textMarkdown} />
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            {/* Footer Controls */}
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  disabled={currentPosition === 0}
-                  data-testid="prev-question-button"
-                  onClick={() => setCurrentPosition((p) => Math.max(0, p - 1))}
-                  className="btn-secondary"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={currentPosition >= totalQuestions - 1}
-                  data-testid="next-question-button"
-                  onClick={() =>
-                    setCurrentPosition((p) => Math.min(totalQuestions - 1, p + 1))
-                  }
-                  className="btn-secondary"
-                >
-                  Next
-                </button>
-              </div>
-
-              <button
-                type="button"
-                data-testid="review-submit-button"
-                onClick={() => setMode('review')}
-                className="btn-primary"
-              >
-                Review &amp; submit
-              </button>
-            </div>
-          </section>
-        )}
-
-        {/* Review Before Submitting Screen */}
-        {mode === 'review' && (
-          <section
-            aria-labelledby="review-heading"
-            data-testid="review-before-submit"
-            className="mt-8"
-          >
-            <h1 id="review-heading" className="font-display text-display text-ink">
-              Review before submitting
-            </h1>
-            <p className="mt-3 text-lead text-ink-muted">
-              Confirm your picks below. You can jump back to any question before submitting.
-            </p>
-
-            {/* Summary counts */}
-            <dl className="panel mt-6 grid grid-cols-3 gap-4 p-5">
-              <div>
-                <dt className="text-note text-ink-faint">Answered</dt>
-                <dd
-                  data-testid="review-answered-count"
-                  className="mt-1 text-lead font-medium text-ok tabular-nums"
-                >
-                  {answeredCount}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-note text-ink-faint">Unanswered</dt>
-                <dd
-                  data-testid="review-unanswered-count"
-                  className={`mt-1 text-lead font-medium tabular-nums ${
-                    unansweredCount > 0 ? 'text-warn' : 'text-ink'
-                  }`}
-                >
-                  {unansweredCount}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-note text-ink-faint">Flagged</dt>
-                <dd
-                  data-testid="review-flagged-count"
-                  className={`mt-1 text-lead font-medium tabular-nums ${
-                    flaggedCount > 0 ? 'text-warn' : 'text-ink'
-                  }`}
-                >
-                  {flaggedCount}
-                </dd>
-              </div>
-            </dl>
-
-            {/* Pre-Submit Flush Guard when unconfirmed local edits exist */}
-            {(hasUnconfirmedLocal || flushGuardHighlighted) && (
               <div
-                role="alert"
-                data-testid="pre-submit-flush-guard"
-                className="panel mt-6 border-warn p-5"
+                ref={menuContainerRef}
+                className="relative"
+                onBlur={(e) => {
+                  if (
+                    menuOpen &&
+                    !menuContainerRef.current?.contains(e.relatedTarget as Node | null)
+                  ) {
+                    setMenuOpen(false);
+                  }
+                }}
               >
-                <h2 className="text-body font-medium text-ink">
-                  Some answers are saved on this device only
-                </h2>
-                <p className="mt-1.5 text-ui text-ink-muted">
-                  {unconfirmedPositions.length}{' '}
-                  {unconfirmedPositions.length === 1 ? 'question has' : 'questions have'} answers
-                  saved in this browser that have not reached the server yet. Retry saving once you
-                  are online, or submit using only server-saved answers.
-                </p>
-                <div className="action-row mt-4">
-                  <button
-                    type="button"
-                    disabled={flushBusy || submitBusy}
-                    data-testid="flush-retry-save"
-                    onClick={() => void flushAllUnconfirmed()}
-                    className="btn-secondary"
+                <button
+                  ref={menuTriggerRef}
+                  type="button"
+                  aria-label="Attempt options"
+                  aria-expanded={menuOpen}
+                  data-testid="runner-menu-trigger"
+                  onClick={() => setMenuOpen((v) => !v)}
+                  className="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-raised hover:text-ink"
+                >
+                  <Ellipsis aria-hidden="true" className="size-5" />
+                </button>
+
+                {menuOpen && (
+                  <div
+                    aria-label="Attempt options"
+                    className="absolute right-0 mt-1.5 w-56 rounded-xl border border-line bg-surface p-1.5 text-ui text-ink"
                   >
-                    {flushBusy ? 'Retrying save…' : 'Retry save'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={flushBusy || submitBusy}
-                    data-testid="flush-submit-server-saved"
-                    onClick={() => void handleSubmitServerSavedOnly()}
-                    className="btn-quiet"
-                  >
-                    Submit with server-saved answers
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {submitError && (
-              <div role="alert" data-testid="submit-error" className="panel mt-6 border-bad p-4 text-ui text-bad">
-                {submitError}
-              </div>
-            )}
-
-            {/* Question Review List */}
-            <ul className="mt-6 divide-y divide-line border-y border-line">
-              {items.map((item) => {
-                const resp = responses[item.itemPosition];
-                const chosenOption = resp?.selectedOptionId
-                  ? item.options.find((o) => o.optionId === resp.selectedOptionId)
-                  : null;
-                const isFlagged = Boolean(resp?.flagged);
-                const isPendingLocal = unconfirmedPositions.includes(item.itemPosition);
-
-                return (
-                  <li key={item.itemPosition}>
                     <button
                       type="button"
-                      data-testid={`review-jump-${item.itemPosition}`}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setMode('review');
+                      }}
+                      className="lesson-menu-item"
+                    >
+                      Review before submitting
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="runner-abandon-trigger"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setAbandonDialogOpen(true);
+                      }}
+                      className="lesson-menu-item text-bad"
+                    >
+                      Abandon attempt
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {sessionExpired && (
+          <div
+            role="alert"
+            data-testid="session-expired-banner"
+            className="border-b border-warn bg-raised px-5 py-3 text-ui text-ink"
+          >
+            <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3">
+              <p className="text-warn">
+                Your session expired. Your answers are saved in this browser.
+              </p>
+              <Link href={signInHref} className="btn-quiet text-accent">
+                Sign in to save your answers
+              </Link>
+            </div>
+          </div>
+        )}
+
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-3xl px-5 py-6 sm:px-8 sm:py-10 focus:outline-none"
+        >
+          {/* Question Navigator */}
+          <section
+            aria-label="Question navigator"
+            data-testid="question-navigator"
+            className="panel p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+              <div
+                className="flex flex-wrap items-center gap-4"
+                role="group"
+                aria-label="Filter questions"
+              >
+                <button
+                  type="button"
+                  aria-pressed={navFilter === 'all'}
+                  data-testid="nav-filter-all"
+                  onClick={() => setNavFilter('all')}
+                  className="tab"
+                >
+                  All ({totalQuestions})
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={navFilter === 'unanswered'}
+                  data-testid="nav-filter-unanswered"
+                  onClick={() => setNavFilter('unanswered')}
+                  className="tab"
+                >
+                  Unanswered ({unansweredCount})
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={navFilter === 'flagged'}
+                  data-testid="nav-filter-flagged"
+                  onClick={() => setNavFilter('flagged')}
+                  className="tab"
+                >
+                  Flagged ({flaggedCount})
+                </button>
+              </div>
+
+              <span className="text-note text-ink-faint tabular-nums">
+                {answeredCount}/{totalQuestions} answered
+              </span>
+            </div>
+
+            {filteredItems.length === 0 ? (
+              <p data-testid="nav-filter-empty" className="mt-3 text-note text-ink-faint">
+                No questions match this filter.
+              </p>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {filteredItems.map((item) => {
+                  const resp = responses[item.itemPosition];
+                  const isAnswered = Boolean(resp?.selectedOptionId);
+                  const isFlagged = Boolean(resp?.flagged);
+                  const isCurrent = mode === 'question' && item.itemPosition === currentPosition;
+                  const itemAriaLabel = `Question ${item.itemPosition + 1}, ${
+                    isAnswered ? 'answered' : 'unanswered'
+                  }${isFlagged ? ', flagged' : ''}`;
+                  return (
+                    <button
+                      key={item.itemPosition}
+                      type="button"
+                      data-testid={`nav-item-${item.itemPosition}`}
+                      data-answered={isAnswered ? 'true' : 'false'}
+                      data-flagged={isFlagged ? 'true' : 'false'}
+                      aria-label={itemAriaLabel}
+                      aria-current={isCurrent ? 'step' : undefined}
                       onClick={() => {
                         setCurrentPosition(item.itemPosition);
                         setMode('question');
                       }}
-                      className="flex w-full flex-wrap items-center justify-between gap-3 py-3.5 text-left transition-colors hover:bg-raised px-3 -mx-3 rounded-lg"
+                      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-2.5 text-note font-medium tabular-nums transition-colors ${
+                        isCurrent
+                          ? 'border-accent bg-raised text-accent'
+                          : isAnswered
+                            ? 'border-ink-faint/60 bg-raised text-ink hover:border-ink-faint'
+                            : 'border-dashed border-line bg-canvas text-ink-muted hover:border-ink-faint hover:text-ink'
+                      }`}
                     >
-                      <span className="text-ui font-medium text-ink tabular-nums">
-                        Question {item.itemPosition + 1}
-                      </span>
-
-                      <div className="flex flex-wrap items-center gap-3 text-note tabular-nums">
-                        {chosenOption ? (
-                          <span className="text-ok">Selected {chosenOption.displayLetter}</span>
-                        ) : (
-                          <span className="text-warn">Unanswered</span>
-                        )}
-                        {isFlagged && <span className="text-warn">Flagged</span>}
-                        {isPendingLocal && <span className="text-warn">Saved locally</span>}
-                      </div>
+                      <span>{item.itemPosition + 1}</span>
+                      {isAnswered && (
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 rounded-full bg-ok"
+                        />
+                      )}
+                      {isFlagged && (
+                        <Flag
+                          aria-hidden="true"
+                          className="size-3.5 text-warn"
+                        />
+                      )}
                     </button>
-                  </li>
-                );
-              })}
-            </ul>
-
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-              <button
-                type="button"
-                disabled={submitBusy || flushBusy}
-                data-testid="review-back-button"
-                onClick={() => setMode('question')}
-                className="btn-secondary"
-              >
-                Back to questions
-              </button>
-
-              <button
-                type="button"
-                disabled={submitBusy || flushBusy}
-                data-testid="confirm-submit-button"
-                onClick={() => void handleRequestSubmit()}
-                className="btn-primary btn-lg"
-              >
-                {submitBusy
-                  ? 'Submitting…'
-                  : flushBusy
-                    ? 'Saving answers…'
-                    : submitButtonLabel}
-              </button>
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
-        )}
-      </main>
+
+          {/* Active Question View */}
+          {mode === 'question' && currentItem && (
+            <section
+              aria-labelledby="question-heading"
+              data-testid="active-question-panel"
+              className="mt-8"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1
+                  id="question-heading"
+                  data-testid="question-counter"
+                  className="font-display text-display text-ink tabular-nums"
+                >
+                  Question {currentItem.itemPosition + 1} of {totalQuestions}
+                </h1>
+
+                <button
+                  type="button"
+                  aria-pressed={currentResponse.flagged}
+                  data-testid="flag-toggle-button"
+                  onClick={() =>
+                    applyLocalResponseMutation(currentItem.itemPosition, { kind: 'toggle_flag' })
+                  }
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-1.5 text-ui font-medium transition-colors ${
+                    currentResponse.flagged
+                      ? 'border-warn bg-raised text-warn'
+                      : 'border-line text-ink-muted hover:border-ink-faint hover:text-ink'
+                  }`}
+                >
+                  <Flag aria-hidden="true" className="size-4" />
+                  <span>{currentResponse.flagged ? 'Flagged for review' : 'Flag for review'}</span>
+                </button>
+              </div>
+
+              <div
+                data-testid="question-stem"
+                className="mt-6 text-body text-ink"
+              >
+                <PlainMarkdown text={currentItem.stemMarkdown} />
+              </div>
+
+              <fieldset className="mt-6">
+                <legend className="sr-only">
+                  Select one best answer for Question {currentItem.itemPosition + 1}
+                </legend>
+                <div className="space-y-3">
+                  {currentItem.options.map((opt) => {
+                    const isSelected = currentResponse.selectedOptionId === opt.optionId;
+                    return (
+                      <label
+                        key={opt.optionId}
+                        data-testid={`option-${opt.displayLetter}`}
+                        data-option-id={opt.optionId}
+                        className="choice"
+                      >
+                        <input
+                          type="radio"
+                          name={`question-${currentItem.itemPosition}`}
+                          value={opt.optionId}
+                          checked={isSelected}
+                          onChange={() =>
+                            applyLocalResponseMutation(currentItem.itemPosition, {
+                              kind: 'select_option',
+                              optionId: opt.optionId,
+                            })
+                          }
+                        />
+                        <span className="text-ui font-semibold text-accent">
+                          {opt.displayLetter}.
+                        </span>
+                        <span className="min-w-0 flex-1 text-ui text-ink">
+                          <PlainMarkdown text={opt.textMarkdown} />
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              {/* Footer Controls */}
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={currentPosition === 0}
+                    data-testid="prev-question-button"
+                    onClick={() => setCurrentPosition((p) => Math.max(0, p - 1))}
+                    className="btn-secondary"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={currentPosition >= totalQuestions - 1}
+                    data-testid="next-question-button"
+                    onClick={() =>
+                      setCurrentPosition((p) => Math.min(totalQuestions - 1, p + 1))
+                    }
+                    className="btn-secondary"
+                  >
+                    Next
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="review-submit-button"
+                  onClick={() => setMode('review')}
+                  className="btn-primary"
+                >
+                  Review &amp; submit
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* Review Before Submitting Screen */}
+          {mode === 'review' && (
+            <section
+              aria-labelledby="review-heading"
+              data-testid="review-before-submit"
+              className="mt-8"
+            >
+              <h1 id="review-heading" className="font-display text-display text-ink">
+                Review before submitting
+              </h1>
+              <p className="mt-3 text-lead text-ink-muted">
+                Confirm your picks below. You can jump back to any question before submitting.
+              </p>
+
+              {/* Summary counts */}
+              <dl className="panel mt-6 grid grid-cols-3 gap-4 p-5">
+                <div>
+                  <dt className="text-note text-ink-faint">Answered</dt>
+                  <dd
+                    data-testid="review-answered-count"
+                    className="mt-1 text-lead font-medium text-ok tabular-nums"
+                  >
+                    {answeredCount}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-note text-ink-faint">Unanswered</dt>
+                  <dd
+                    data-testid="review-unanswered-count"
+                    className={`mt-1 text-lead font-medium tabular-nums ${
+                      unansweredCount > 0 ? 'text-warn' : 'text-ink'
+                    }`}
+                  >
+                    {unansweredCount}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-note text-ink-faint">Flagged</dt>
+                  <dd
+                    data-testid="review-flagged-count"
+                    className={`mt-1 text-lead font-medium tabular-nums ${
+                      flaggedCount > 0 ? 'text-warn' : 'text-ink'
+                    }`}
+                  >
+                    {flaggedCount}
+                  </dd>
+                </div>
+              </dl>
+
+              {/* Pre-Submit Flush Guard when unconfirmed local edits exist */}
+              {(hasUnconfirmedLocal || flushGuardHighlighted) && (
+                <div
+                  role="alert"
+                  data-testid="pre-submit-flush-guard"
+                  className="panel mt-6 border-warn p-5"
+                >
+                  <h2 className="text-body font-medium text-ink">
+                    Some answers are saved on this device only
+                  </h2>
+                  <p className="mt-1.5 text-ui text-ink-muted">
+                    {unconfirmedPositions.length}{' '}
+                    {unconfirmedPositions.length === 1 ? 'question has' : 'questions have'} answers
+                    saved in this browser that have not reached the server yet. Retry saving once you
+                    are online, or submit using only server-saved answers.
+                  </p>
+                  <div className="action-row mt-4">
+                    <button
+                      type="button"
+                      disabled={flushBusy || submitBusy}
+                      data-testid="flush-retry-save"
+                      onClick={() => void flushAllUnconfirmed()}
+                      className="btn-secondary"
+                    >
+                      {flushBusy ? 'Retrying save…' : 'Retry save'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={flushBusy || submitBusy}
+                      data-testid="flush-submit-server-saved"
+                      onClick={() => void handleSubmitServerSavedOnly()}
+                      className="btn-quiet"
+                    >
+                      Submit with server-saved answers
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {submitError && (
+                <div
+                  role="alert"
+                  data-testid="submit-error"
+                  className="panel mt-6 border-bad p-4 text-ui text-bad"
+                >
+                  {submitError}
+                </div>
+              )}
+
+              {/* Question Review List */}
+              <ul className="mt-6 divide-y divide-line border-y border-line">
+                {items.map((item) => {
+                  const resp = responses[item.itemPosition];
+                  const chosenOption = resp?.selectedOptionId
+                    ? item.options.find((o) => o.optionId === resp.selectedOptionId)
+                    : null;
+                  const isFlagged = Boolean(resp?.flagged);
+                  const isPendingLocal = unconfirmedPositions.includes(item.itemPosition);
+
+                  return (
+                    <li key={item.itemPosition}>
+                      <button
+                        type="button"
+                        data-testid={`review-jump-${item.itemPosition}`}
+                        onClick={() => {
+                          setCurrentPosition(item.itemPosition);
+                          setMode('question');
+                        }}
+                        className="flex w-full flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-3.5 text-left transition-colors hover:bg-raised"
+                      >
+                        <span className="text-ui font-medium text-ink tabular-nums">
+                          Question {item.itemPosition + 1}
+                        </span>
+
+                        <div className="flex flex-wrap items-center gap-3 text-note tabular-nums">
+                          {chosenOption ? (
+                            <span className="text-ok">Selected {chosenOption.displayLetter}</span>
+                          ) : (
+                            <span className="text-warn">Unanswered</span>
+                          )}
+                          {isFlagged && <span className="text-warn">Flagged</span>}
+                          {isPendingLocal && <span className="text-warn">Saved locally</span>}
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+                <button
+                  type="button"
+                  disabled={submitBusy || flushBusy}
+                  data-testid="review-back-button"
+                  onClick={() => setMode('question')}
+                  className="btn-secondary"
+                >
+                  Back to questions
+                </button>
+
+                <button
+                  type="button"
+                  disabled={submitBusy || flushBusy}
+                  data-testid="confirm-submit-button"
+                  onClick={() => void handleRequestSubmit()}
+                  className="btn-primary btn-lg"
+                >
+                  {submitBusy
+                    ? 'Submitting…'
+                    : flushBusy
+                      ? 'Saving answers…'
+                      : submitButtonLabel}
+                </button>
+              </div>
+            </section>
+          )}
+        </main>
+      </div>
 
       {/* Explicitly Confirmed Abandonment Dialog */}
       {abandonDialogOpen && (
         <div
+          ref={abandonDialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="abandon-dialog-title"
@@ -893,13 +1134,11 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
             )}
             <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
               <button
+                ref={abandonCancelButtonRef}
                 type="button"
                 disabled={abandonBusy}
                 data-testid="abandon-cancel"
-                onClick={() => {
-                  setAbandonDialogOpen(false);
-                  setAbandonError(null);
-                }}
+                onClick={closeAbandonDialog}
                 className="btn-secondary"
               >
                 Keep taking test

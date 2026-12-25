@@ -26,7 +26,7 @@ export interface PlainMarkdownProps {
  * Deterministic, XSS-safe plain text + inline/fenced code renderer for
  * unassisted Topic Test stems and options. Zero A2UI runtime dependencies.
  */
-export function PlainMarkdown({ text, className = '' }: PlainMarkdownProps) {
+function PlainMarkdownImpl({ text, className = '' }: PlainMarkdownProps) {
   const normalized = text.replace(/\r\n/g, '\n').trim();
   if (!normalized) return null;
 
@@ -38,7 +38,7 @@ export function PlainMarkdown({ text, className = '' }: PlainMarkdownProps) {
         if (block.startsWith('```') && block.endsWith('```')) {
           const inner = block.slice(3, -3).replace(/^[a-zA-Z0-9_-]+\n/, '');
           return (
-            <pre key={blockIdx} className="code-block">
+            <pre key={blockIdx} tabIndex={0} className="code-block">
               <code>{inner.trimEnd()}</code>
             </pre>
           );
@@ -56,3 +56,5 @@ export function PlainMarkdown({ text, className = '' }: PlainMarkdownProps) {
     </div>
   );
 }
+
+export const PlainMarkdown = React.memo(PlainMarkdownImpl);

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { extractClientErrorMessage } from '@/lib/http/client-error';
 import type {
   ActiveAssessmentAttemptSummary,
   ActiveTutorTurnHint,
@@ -114,6 +115,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
     if (startBusy || !initialBriefing.isPublished) return;
     setStartBusy(true);
     setErrorMessage(null);
+    let didNavigate = false;
     try {
       const res = await fetch(
         `/api/assessments/${encodeURIComponent(initialBriefing.formId)}/start`,
@@ -130,8 +132,8 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             ok?: boolean;
             attemptId?: string;
             resumeUrl?: string;
-            error?: string;
-            message?: string;
+            error?: unknown;
+            message?: unknown;
             activeAttempt?: ActiveAssessmentAttemptSummary;
             activeTurn?: ActiveTutorTurnHint;
           }
@@ -139,6 +141,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
 
       if (res.ok && body?.resumeUrl) {
         stopPolling();
+        didNavigate = true;
         router.push(body.resumeUrl);
         return;
       }
@@ -157,12 +160,14 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
       }
 
       setErrorMessage(
-        body?.message || body?.error || `Could not start Mock Exam (${res.status})`
+        extractClientErrorMessage(body, `Could not start mock exam (${res.status})`, res.status)
       );
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to start Mock Exam');
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to start mock exam');
     } finally {
-      setStartBusy(false);
+      if (!didNavigate) {
+        setStartBusy(false);
+      }
     }
   };
 
@@ -182,12 +187,14 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
       );
       const body = (await res.json().catch(() => null)) as {
         ok?: boolean;
-        error?: string;
-        message?: string;
+        error?: unknown;
+        message?: unknown;
       } | null;
 
       if (!res.ok || !body?.ok) {
-        setErrorMessage(body?.message || body?.error || 'Could not abandon active attempt');
+        setErrorMessage(
+          extractClientErrorMessage(body, 'Could not abandon active attempt', res.status)
+        );
         return;
       }
 
@@ -208,9 +215,11 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
 
   return (
     <main
+      id="main-content"
+      tabIndex={-1}
       data-testid="mock-briefing-view"
       data-attempt-kind={initialBriefing.nextAttemptKind}
-      className="page py-10 sm:py-14"
+      className="page py-10 sm:py-14 focus:outline-none"
     >
       <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
         <ol className="flex flex-wrap items-center gap-2">

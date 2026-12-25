@@ -10,6 +10,7 @@ import { getAttemptForLearner } from '@/lib/assessments/service';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
+import { findDebriefSessionForLearnerAndAttempt } from '@/lib/debrief';
 import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
 
 export const dynamic = 'force-dynamic';
@@ -35,7 +36,11 @@ export default async function AttemptResultsPage(props: {
 
   await ensureOverdueAttemptsFinalized(learner.learnerId);
 
-  const outcome = await getAttemptResultsForLearner(learner.learnerId, attemptId);
+  const [outcome, existingDebrief] = await Promise.all([
+    getAttemptResultsForLearner(learner.learnerId, attemptId),
+    findDebriefSessionForLearnerAndAttempt(learner.learnerId, attemptId),
+  ]);
+  const hasExistingDebrief = existingDebrief !== null;
 
   if (outcome.ok) {
     if (outcome.results.formKind === 'mock_exam') {
@@ -54,6 +59,7 @@ export default async function AttemptResultsPage(props: {
             results={{ ...outcome.results, mockMeta }}
             mockMeta={mockMeta}
             learnerEmail={learner.email}
+            hasExistingDebrief={hasExistingDebrief}
           />
         );
       }
@@ -63,6 +69,7 @@ export default async function AttemptResultsPage(props: {
       <TopicTestResultsView
         results={outcome.results}
         learnerEmail={learner.email}
+        hasExistingDebrief={hasExistingDebrief}
       />
     );
   }
@@ -78,7 +85,7 @@ export default async function AttemptResultsPage(props: {
     return (
       <div className="min-h-dvh bg-canvas text-ink">
         <TopNav learnerEmail={learner.email} />
-        <main className="page py-12 *:max-w-2xl sm:py-16">
+        <main id="main-content" tabIndex={-1} className="page py-12 *:max-w-2xl sm:py-16 focus:outline-none">
           <p className="text-note text-ink-faint">Abandoned attempt</p>
           <h1 className="mt-3 font-display text-display text-ink">No results recorded</h1>
           <p className="mt-4 text-lead text-ink-muted">
