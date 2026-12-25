@@ -83,6 +83,24 @@ export function parseTeachingBeats(blueprint: Record<string, unknown>): Teaching
 
   return rawBeats.map((raw, idx) => {
     const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const rawLearner =
+      obj.learner && typeof obj.learner === 'object' && !Array.isArray(obj.learner)
+        ? (obj.learner as Record<string, unknown>)
+        : null;
+    const learnerTitle = typeof rawLearner?.title === 'string' ? rawLearner.title.trim() : '';
+    const learnerExplain = typeof rawLearner?.explain === 'string' ? rawLearner.explain.trim() : '';
+    const learnerTryIt =
+      typeof rawLearner?.try_it === 'string'
+        ? rawLearner.try_it.trim()
+        : typeof rawLearner?.tryIt === 'string'
+          ? rawLearner.tryIt.trim()
+          : '';
+    const learnerOpener = typeof rawLearner?.opener === 'string' ? rawLearner.opener.trim() : '';
+    const learnerStarters = Array.isArray(rawLearner?.starters)
+      ? rawLearner.starters.map((s) => String(s).trim()).filter(Boolean)
+      : [];
+    const hasLearnerText = Boolean(learnerTitle || learnerExplain || learnerTryIt || learnerOpener);
+
     return {
       beatIndex: idx,
       beatId: typeof obj.beat_id === 'string' && obj.beat_id ? obj.beat_id : `beat_${idx + 1}`,
@@ -91,6 +109,17 @@ export function parseTeachingBeats(blueprint: Record<string, unknown>): Teaching
       examTraps: Array.isArray(obj.exam_traps) ? obj.exam_traps.map(String) : [],
       checkGoal: typeof obj.check_goal === 'string' ? obj.check_goal : '',
       assetIds: Array.isArray(obj.asset_ids) ? obj.asset_ids.map(String) : [],
+      ...(hasLearnerText
+        ? {
+            learner: {
+              title: learnerTitle,
+              explain: learnerExplain,
+              tryIt: learnerTryIt,
+              opener: learnerOpener,
+              starters: learnerStarters,
+            },
+          }
+        : {}),
     };
   });
 }

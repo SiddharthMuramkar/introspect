@@ -8,8 +8,8 @@ import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import {
   LITHOSAI_MODEL_ID,
-  LITHOSAI_REASONING_EFFORT,
   LITHOSAI_TOOL_CHOICE,
+  resolveTutorReasoningEffort,
   setTutorRetryTestOverrides,
 } from '@/lib/ai/lithosai';
 import {
@@ -491,10 +491,10 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     expect(sse).toContain('Recovered on pre-output retry [1].');
     expect(capturedBodies).toHaveLength(2);
 
-    // BOTH attempts kept locked Base 1214 / max / auto (ZERO downgrade on retry!)
+    // BOTH attempts kept turn-scoped Base 1214 / none / auto (ZERO change on retry!)
     for (const body of capturedBodies) {
       expect(body.model).toBe(LITHOSAI_MODEL_ID);
-      expect(body.reasoning_effort).toBe('max');
+      expect(body.reasoning_effort).toBe('none');
       expect(body.tool_choice).toBe('auto');
     }
 
@@ -828,7 +828,9 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
 
       expect(res.status).toBe(200);
       expect(res.headers.get('X-Introspect-Model')).toBe(LITHOSAI_MODEL_ID);
-      expect(res.headers.get('X-Introspect-Reasoning-Effort')).toBe(LITHOSAI_REASONING_EFFORT);
+      expect(res.headers.get('X-Introspect-Reasoning-Effort')).toBe(
+        resolveTutorReasoningEffort('lesson_chat')
+      );
       expect(res.headers.get('X-Introspect-Tool-Choice')).toBe(LITHOSAI_TOOL_CHOICE);
 
       const overheadRaw = res.headers.get('X-Introspect-Server-Overhead-Ms');

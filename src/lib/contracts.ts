@@ -152,6 +152,14 @@ export type TurnStatus =
 
 export type LessonProgressStatus = 'not_started' | 'in_progress' | 'completed';
 
+export interface TeachingBeatLearnerTextDTO {
+  title: string;
+  explain: string;
+  tryIt: string;
+  opener: string;
+  starters: string[];
+}
+
 export interface TeachingBeatDTO {
   beatIndex: number;
   beatId: string;
@@ -160,6 +168,7 @@ export interface TeachingBeatDTO {
   examTraps: string[];
   checkGoal: string;
   assetIds: string[];
+  learner?: TeachingBeatLearnerTextDTO;
 }
 
 export interface SkippedBeatRecord {
@@ -222,6 +231,8 @@ export interface DataTurnStatusPayload {
   compactionVersion: number;
   resolvedNamespace: string;
   stepCount: number;
+  ttftMs?: number | null;
+  durationMs?: number | null;
 }
 
 export interface CompactionSummary {

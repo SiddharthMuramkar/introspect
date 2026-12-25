@@ -567,7 +567,8 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
         },
         body: JSON.stringify({
           sessionId,
-          reasoningEffort: 'none',
+          reasoningEffort: 'max',
+          reasoning_effort: 'max',
           modelVariant: 'fast',
           messages: [
             {
@@ -585,7 +586,7 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
 
     expect(capturedBodies).toHaveLength(1);
     expect(capturedBodies[0].model).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
-    expect(capturedBodies[0].reasoning_effort).toBe('max');
+    expect(capturedBodies[0].reasoning_effort).toBe('none');
     expect(capturedBodies[0].tool_choice).toBe('auto');
     expect(capturedBodies[0].stream_options).toEqual({ include_usage: true });
     expect(capturedBodies[0].reasoningEffort).toBeUndefined();
