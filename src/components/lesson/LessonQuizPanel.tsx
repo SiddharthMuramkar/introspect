@@ -283,6 +283,7 @@ export interface LessonEndScreenProps {
   surfaces: PersistedSurfaceDTO[];
   nextStep: LessonNextStepDTO | null;
   busy: boolean;
+  isGuest?: boolean;
   onGoToStep: (beatIndex: number) => void;
   onRetakeQuiz: () => void;
 }
@@ -292,6 +293,7 @@ export function LessonEndScreen({
   surfaces,
   nextStep,
   busy,
+  isGuest = false,
   onGoToStep,
   onRetakeQuiz,
 }: LessonEndScreenProps) {
@@ -410,18 +412,47 @@ export function LessonEndScreen({
         </ul>
       )}
 
+      {isGuest && (
+        <p
+          data-testid="lesson-end-guest-note"
+          className="max-w-[60ch] text-ui text-ink-muted"
+        >
+          Create a free account to keep your progress and continue to the next lesson.
+        </p>
+      )}
+
       <div
         data-testid="lesson-end-actions"
         className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-1"
       >
-        <Link
-          href={effectiveNextStep.href}
-          data-testid="lesson-end-next-cta"
-          className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
-        >
-          <span>{effectiveNextStep.label}</span>
-          <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-        </Link>
+        {isGuest ? (
+          <>
+            <Link
+              href={`/sign-up?returnTo=${encodeURIComponent(effectiveNextStep.href)}`}
+              data-testid="lesson-end-next-cta"
+              className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
+            >
+              <span>Create a free account</span>
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+            </Link>
+            <Link
+              href={`/sign-in?returnTo=${encodeURIComponent(effectiveNextStep.href)}`}
+              data-testid="lesson-end-signin-link"
+              className="btn-quiet"
+            >
+              Sign in
+            </Link>
+          </>
+        ) : (
+          <Link
+            href={effectiveNextStep.href}
+            data-testid="lesson-end-next-cta"
+            className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
+          >
+            <span>{effectiveNextStep.label}</span>
+            <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+          </Link>
+        )}
 
         {hasQuiz && (
           <button

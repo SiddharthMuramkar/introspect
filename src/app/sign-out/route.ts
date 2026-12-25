@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getWorkOS } from '@workos-inc/authkit-nextjs';
+import { buildClearedGuestCookieHeader } from '@/lib/auth/guest';
 import {
   buildClearedCookieHeader,
   getTrustedAppOrigin,
@@ -77,6 +78,10 @@ export async function POST(request: Request) {
   response.headers.append(
     'Set-Cookie',
     buildClearedCookieHeader(TEST_SESSION_COOKIE_NAME, { secure: isSecure, httpOnly: true })
+  );
+  response.headers.append(
+    'Set-Cookie',
+    buildClearedGuestCookieHeader({ secure: isSecure })
   );
 
   return response;

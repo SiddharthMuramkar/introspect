@@ -21,11 +21,12 @@ export type SpendReservationStatus =
 
 export interface SpendReservationRecord {
   id: string;
-  learnerId: string;
+  learnerId: string | null;
   sessionId: string | null;
   turnId: string | null;
   logicalTurnId: string;
   mode: TutorQuotaMode;
+  isGuest: boolean;
   attemptNumber: number;
   reservedCompletionTokens: number;
   actualCompletionTokens: number | null;
@@ -41,6 +42,8 @@ export interface QuotaUsageSnapshot {
   learnerStartsInMinute: number;
   learnerLogicalTurnsIn24h: number;
   learnerCompletionTokensIn24h: number;
+  guestLifetimeMessages?: number;
+  guestAggregateDailyMicrousd?: number;
   aggregateDailyMicrousd: number;
   aggregateMonthlyMicrousd: number;
 }
@@ -62,11 +65,12 @@ export type ReserveTutorAttemptBudgetResult =
 
 interface RawSpendReservationRow {
   id: string;
-  learner_id: string;
+  learner_id: string | null;
   session_id: string | null;
   turn_id: string | null;
   logical_turn_id: string | null;
   mode: TutorQuotaMode;
+  is_guest?: boolean;
   attempt_number: number;
   reserved_completion_tokens: number;
   actual_completion_tokens: number | null;
@@ -90,6 +94,7 @@ function mapReservationRow(row: RawSpendReservationRow): SpendReservationRecord 
     turnId: row.turn_id,
     logicalTurnId: row.logical_turn_id ?? row.id,
     mode: row.mode,
+    isGuest: Boolean(row.is_guest),
     attemptNumber: Number(row.attempt_number),
     reservedCompletionTokens: Number(row.reserved_completion_tokens),
     actualCompletionTokens:
@@ -137,15 +142,15 @@ function computeWindowRetryAfterSeconds(
 async function acquireDeadlockFreeSpendLocks(
   client: PoolClient,
   learnerId: string
-): Promise<boolean> {
+): Promise<{ exists: boolean; isGuest: boolean }> {
   // LOCK ORDER INVARIANT (strictly acyclic across the entire app):
   // 1. Lock learner row first (compatible with learner-lock.ts `learners FOR UPDATE`)
-  const learnerRes = await client.query<{ id: string }>(
-    `SELECT id FROM learners WHERE id = $1 FOR UPDATE`,
+  const learnerRes = await client.query<{ id: string; is_guest: boolean }>(
+    `SELECT id, is_guest FROM learners WHERE id = $1 FOR UPDATE`,
     [learnerId]
   );
   if (learnerRes.rows.length === 0) {
-    return false;
+    return { exists: false, isGuest: false };
   }
 
   // 2. Lock global single-row spend mutex second for zero-overshoot aggregate caps.
@@ -159,7 +164,7 @@ async function acquireDeadlockFreeSpendLocks(
     );
     await client.query(`SELECT id FROM spend_ledger_locks WHERE id = 1 FOR UPDATE`);
   }
-  return true;
+  return { exists: true, isGuest: Boolean(learnerRes.rows[0].is_guest) };
 }
 
 export interface ReserveTutorAttemptBudgetParams {
@@ -236,10 +241,11 @@ export async function reserveTutorAttemptBudget(
   try {
     await client.query('BEGIN');
 
-    const learnerExists = await acquireDeadlockFreeSpendLocks(client, params.learnerId);
-    if (!learnerExists) {
+    const learnerLock = await acquireDeadlockFreeSpendLocks(client, params.learnerId);
+    if (!learnerLock.exists) {
       throw new Error(`Learner ${params.learnerId} not found`);
     }
+    const isGuestLearner = learnerLock.isGuest;
 
     // If reserving a pre-output retry and caller passed the previous attempt's reservation,
     // settle/release it atomically inside this same transaction before checking in-flight & caps.
@@ -271,7 +277,7 @@ export async function reserveTutorAttemptBudget(
       }
     }
 
-    // Collapse all 6 rolling quota & aggregate cash-cap reads into ONE round trip
+    // Collapse all rolling quota, guest lifetime limit, & aggregate cash-cap reads into ONE round trip
     // inside the serialized lock (fresh post-lock READ COMMITTED snapshot).
     const quotaRes = await client.query<{
       active_turns_cnt: number;
@@ -284,6 +290,8 @@ export async function reserveTutorAttemptBudget(
       turns_24h_oldest: Date | string | null;
       tokens_24h_used: string;
       tokens_24h_oldest: Date | string | null;
+      guest_lifetime_turns_cnt: number;
+      guest_daily_microusd: string;
       daily_microusd: string;
       monthly_microusd: string;
     }>(
@@ -336,8 +344,28 @@ export async function reserveTutorAttemptBudget(
             AND created_at > LEAST($6::timestamptz, $7::timestamptz)
             AND created_at <= $2
        ),
+       guest_lifetime AS (
+         SELECT
+           COUNT(DISTINCT COALESCE(logical_turn_id, id))
+             FILTER (WHERE COALESCE(logical_turn_id, id) <> $4)::int AS total_turns_cnt
+           FROM spend_reservations
+          WHERE $10::boolean = TRUE
+            AND learner_id = $1
+            AND status IN ('reserved', 'settled', 'ceiling_retained')
+            AND created_at <= $2
+       ),
        agg_spend AS (
          SELECT
+           COALESCE(
+             SUM(
+               CASE
+                 WHEN created_at >= $8 AND is_guest = TRUE
+                   THEN COALESCE(actual_cost_microusd, reserved_cost_microusd)
+                 ELSE 0
+               END
+             ),
+             0
+           )::text AS guest_daily_microusd,
            COALESCE(
              SUM(
                CASE
@@ -364,9 +392,11 @@ export async function reserveTutorAttemptBudget(
          lw.turns_24h_oldest,
          lw.tokens_24h_used,
          lw.tokens_24h_oldest,
+         gl.total_turns_cnt AS guest_lifetime_turns_cnt,
+         ag.guest_daily_microusd,
          ag.daily_microusd,
          ag.monthly_microusd
-         FROM active_turns at, active_resv ar, learner_window lw, agg_spend ag`,
+         FROM active_turns at, active_resv ar, learner_window lw, guest_lifetime gl, agg_spend ag`,
       [
         params.learnerId,
         now,
@@ -377,6 +407,7 @@ export async function reserveTutorAttemptBudget(
         day24hCutoff,
         utcDayStart,
         utcMonthStart,
+        isGuestLearner,
       ]
     );
 
@@ -386,6 +417,8 @@ export async function reserveTutorAttemptBudget(
     const learnerStartsInMinute = Number(quotaRow?.starts_min_cnt ?? 0);
     const learnerLogicalTurnsIn24h = Number(quotaRow?.turns_24h_cnt ?? 0);
     const learnerCompletionTokensIn24h = Number(quotaRow?.tokens_24h_used ?? 0);
+    const guestLifetimeMessages = Number(quotaRow?.guest_lifetime_turns_cnt ?? 0);
+    const guestAggregateDailyMicrousd = Number(quotaRow?.guest_daily_microusd ?? 0);
     const aggregateDailyMicrousd = Number(quotaRow?.daily_microusd ?? 0);
     const aggregateMonthlyMicrousd = Number(quotaRow?.monthly_microusd ?? 0);
 
@@ -394,6 +427,8 @@ export async function reserveTutorAttemptBudget(
       learnerStartsInMinute,
       learnerLogicalTurnsIn24h,
       learnerCompletionTokensIn24h,
+      ...(isGuestLearner ? { guestLifetimeMessages } : {}),
+      guestAggregateDailyMicrousd,
       aggregateDailyMicrousd,
       aggregateMonthlyMicrousd,
     };
@@ -432,6 +467,15 @@ export async function reserveTutorAttemptBudget(
         'IN_FLIGHT_TURN_EXCEEDED',
         retrySec,
         'A Tutor turn is already in progress. Wait for it to finish or stop it before starting another.'
+      );
+      return txResult;
+    }
+
+    if (isGuestLearner && guestLifetimeMessages >= cfg.guestMaxMessages) {
+      txResult = await reject(
+        'GUEST_MESSAGE_LIMIT_REACHED',
+        1,
+        `You've used all ${cfg.guestMaxMessages} free Tutor messages. Create a free account to keep asking the Tutor and save your progress.`
       );
       return txResult;
     }
@@ -481,6 +525,22 @@ export async function reserveTutorAttemptBudget(
       return txResult;
     }
 
+    if (
+      isGuestLearner &&
+      guestAggregateDailyMicrousd + reservedCostMicrousd > cfg.guestAggregateDailyCapMicrousd
+    ) {
+      const retrySec = Math.max(
+        1,
+        Math.ceil((getNextUtcDayStart(now).getTime() - nowMs) / 1000)
+      );
+      txResult = await reject(
+        'GUEST_DAILY_SPEND_CAP_REACHED',
+        retrySec,
+        'Guest Tutor capacity for today has been reached. Create a free account to continue with the Tutor, or keep working through the lesson and quiz.'
+      );
+      return txResult;
+    }
+
     if (aggregateDailyMicrousd + reservedCostMicrousd > cfg.aggregateDailyCapMicrousd) {
       const retrySec = Math.max(
         1,
@@ -519,6 +579,7 @@ export async function reserveTutorAttemptBudget(
          turn_id,
          logical_turn_id,
          mode,
+         is_guest,
          attempt_number,
          reserved_completion_tokens,
          actual_completion_tokens,
@@ -528,8 +589,8 @@ export async function reserveTutorAttemptBudget(
          created_at,
          settled_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, $9, NULL, 'reserved', $10, NULL)
-       RETURNING id, learner_id, session_id, turn_id, logical_turn_id, mode, attempt_number,
+       VALUES ($1, $2, $3, $4, $5, $6, $11, $7, $8, NULL, $9, NULL, 'reserved', $10, NULL)
+       RETURNING id, learner_id, session_id, turn_id, logical_turn_id, mode, is_guest, attempt_number,
                  reserved_completion_tokens, actual_completion_tokens, reserved_cost_microusd,
                  actual_cost_microusd, status, created_at, settled_at`,
       [
@@ -543,6 +604,7 @@ export async function reserveTutorAttemptBudget(
         reservedCompletionTokens,
         reservedCostMicrousd,
         now,
+        isGuestLearner,
       ]
     );
 
@@ -557,6 +619,9 @@ export async function reserveTutorAttemptBudget(
         learnerStartsInMinute: learnerStartsInMinute + 1,
         learnerLogicalTurnsIn24h: learnerLogicalTurnsIn24h + 1,
         learnerCompletionTokensIn24h: learnerCompletionTokensIn24h + reservedCompletionTokens,
+        ...(isGuestLearner ? { guestLifetimeMessages: guestLifetimeMessages + 1 } : {}),
+        guestAggregateDailyMicrousd:
+          guestAggregateDailyMicrousd + (isGuestLearner ? reservedCostMicrousd : 0),
         aggregateDailyMicrousd: aggregateDailyMicrousd + reservedCostMicrousd,
         aggregateMonthlyMicrousd: aggregateMonthlyMicrousd + reservedCostMicrousd,
       },
@@ -767,6 +832,8 @@ export async function getAggregateSpendSummary(options?: {
   now?: Date;
   config?: Partial<TutorQuotaConfig>;
 }): Promise<{
+  guestDailyMicrousd: number;
+  guestDailyCapMicrousd: number;
   dailyMicrousd: number;
   monthlyMicrousd: number;
   dailyCapMicrousd: number;
@@ -780,8 +847,22 @@ export async function getAggregateSpendSummary(options?: {
   const utcDayStart = getUtcDayStart(now);
   const utcMonthStart = getUtcMonthStart(now);
 
-  const res = await pool.query<{ daily_microusd: string; monthly_microusd: string }>(
+  const res = await pool.query<{
+    guest_daily_microusd: string;
+    daily_microusd: string;
+    monthly_microusd: string;
+  }>(
     `SELECT
+       COALESCE(
+         SUM(
+           CASE
+             WHEN created_at >= $1 AND is_guest = TRUE
+               THEN COALESCE(actual_cost_microusd, reserved_cost_microusd)
+             ELSE 0
+           END
+         ),
+         0
+       )::text AS guest_daily_microusd,
        COALESCE(
          SUM(
            CASE
@@ -799,9 +880,12 @@ export async function getAggregateSpendSummary(options?: {
     [utcDayStart, utcMonthStart, now]
   );
 
+  const guestDailyMicrousd = Number(res.rows[0]?.guest_daily_microusd ?? 0);
   const dailyMicrousd = Number(res.rows[0]?.daily_microusd ?? 0);
   const monthlyMicrousd = Number(res.rows[0]?.monthly_microusd ?? 0);
   return {
+    guestDailyMicrousd,
+    guestDailyCapMicrousd: cfg.guestAggregateDailyCapMicrousd,
     dailyMicrousd,
     monthlyMicrousd,
     dailyCapMicrousd: cfg.aggregateDailyCapMicrousd,

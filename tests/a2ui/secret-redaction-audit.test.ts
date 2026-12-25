@@ -317,6 +317,7 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_sec_1',
+          showAnotherWay: true,
           messages: [
             { id: 'u_sec1', role: 'user', parts: [{ type: 'text', text: 'Give me a concept check.' }] },
           ],
@@ -429,6 +430,7 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_sec_2_malformed',
+          showAnotherWay: true,
           messages: [
             { id: 'u_sec2', role: 'user', parts: [{ type: 'text', text: 'Another concept check please.' }] },
           ],

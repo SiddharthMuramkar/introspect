@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
-import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { abortActiveTurnInProcess } from '@/lib/ai/tutor-turn-engine';
 import {
   getTutorSessionForLearner,
@@ -37,9 +38,9 @@ export async function POST(request: Request) {
     );
   }
 
-  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  let learner: Awaited<ReturnType<typeof resolveLearnerOrGuest>>;
   try {
-    learner = await resolveAuthenticatedLearner(request);
+    learner = await resolveLearnerOrGuest(request);
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
@@ -71,7 +72,11 @@ export async function POST(request: Request) {
   const { sessionId, turnId, logicalTurnId } = parsed.data;
   try {
     const session = await getTutorSessionForLearner(sessionId, learner.learnerId);
-    if (!session) {
+    if (
+      !session ||
+      (learner.isGuest &&
+        (session.sessionKind !== 'lesson' || !isGuestAllowedLessonId(session.lessonId)))
+    ) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
 

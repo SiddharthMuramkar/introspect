@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { GUEST_LESSON_ID } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
-import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { getServerClock, isTestAdaptersEnabled } from '@/lib/testing/adapters';
 import {
   buildNeonOutagePayload,
@@ -66,9 +67,9 @@ export async function POST(request: Request) {
     );
   }
 
-  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  let learner: Awaited<ReturnType<typeof resolveLearnerOrGuest>>;
   try {
-    learner = await resolveAuthenticatedLearner(request);
+    learner = await resolveLearnerOrGuest(request);
     if (!learner) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -113,6 +114,7 @@ export async function POST(request: Request) {
         fn,
         args,
         startedAtMs: t0,
+        ...(learner.isGuest ? { allowedLessonId: GUEST_LESSON_ID } : {}),
         execute: (surfaceRow) =>
           executeDeterministicRpcHandler({
             fn,
@@ -196,8 +198,8 @@ export async function POST(request: Request) {
     );
   }
 
-  // 2. Legacy prototype `lesson_workspace_sessions` fallback (test/dev adapters only)
-  if (!isTestAdaptersEnabled()) {
+  // 2. Legacy prototype `lesson_workspace_sessions` fallback (test/dev adapters only; never for guests)
+  if (learner.isGuest || !isTestAdaptersEnabled()) {
     return NextResponse.json({ error: 'Session not found' }, { status: 404 });
   }
   const region = process.env.VERCEL_REGION || 'local';
