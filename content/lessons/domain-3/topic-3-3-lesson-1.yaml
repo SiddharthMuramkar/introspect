@@ -147,8 +147,8 @@ teaching_beats:
         Updating a draft plan in Plan Mode takes seconds and requires zero file rollbacks. Once every caller and test is accounted for, approve the plan and execute it step by step.
 
         A common mistake is approving an incomplete plan and hoping to patch missed callers later—often forcing a second rewrite of shared types once those callers break.
-      try_it: "Finish Decisions 2 and 3 of the Northstar Logistics walkthrough below: catch the missing webhook caller before editing, then decide how to handle both the refactor and the unrelated typo."
-      opener: "In Decision 2 on the left, Claude's plan missed `services/webhooks/retry-policy.ts`. Why fix that in the plan now instead of after the first three services compile?"
+      try_it: "In the Northstar Logistics walkthrough below, review Claude's draft plan to catch the missed `services/webhooks/retry-policy.ts` caller, then advance to the execution handoff for the refactor and unrelated typo. If you took the direct-edit dead end earlier, replay the walkthrough to try Plan Mode."
+      opener: "In the plan-review step of the walkthrough, Claude's draft plan missed `services/webhooks/retry-policy.ts`. Why revise the plan before advancing to the execution handoff instead of patching webhooks after the first three services compile? (If you took the direct-edit dead end earlier, replay the walkthrough to reach the draft plan.)"
       starters:
         - "What should I check in a draft plan?"
         - "How do I recover if edits already broke files?"

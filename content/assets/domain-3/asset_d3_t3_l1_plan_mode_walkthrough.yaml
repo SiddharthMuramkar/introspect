@@ -80,25 +80,27 @@ stages:
   - stage_id: stage_2_recovery_review
     title: "Decision 2 (Recovery): Stabilize After Premature Edits"
     prompt_markdown: >
-      Your working tree now has partial edits across two packages and failing webhook tests because
+      Your working tree now has partial edits across four packages and failing webhook tests because
       the refactor began without mapping every consumer. How do you regain control?
     context_note: "Resetting cleanly beats layering patches onto speculative edits."
     choices:
       - choice_id: choice_rewind_and_plan
-        label: "Rewind the partial edits, switch into Plan Mode, and map all consumers including `services/webhooks` before editing again"
-        summary: "Restore clean baseline and establish an explicit plan."
+        label: "Rewind the partial edits, switch into Plan Mode, and draft a full migration plan before editing again"
+        summary: "Restore clean baseline and inspect callers read-only first."
         consequence_markdown: >
-          Reverting the speculative edits removes broken state, and Plan Mode cleanly identifies all
-          four consumers plus the `X-Quota-Reset` header requirement before a single line is changed.
+          Reverting the speculative edits removes broken state, and Plan Mode inspects callers
+          read-only to produce Claude's initial draft migration plan for your review next—before a
+          single line is changed.
         tradeoff_note: "Fastest path back to a verified, coherent design."
         risk_level: low
-        next_stage_id: stage_3_execute_handoff
+        next_stage_id: stage_2_plan_review
       - choice_id: choice_keep_patching_blind
         label: "Keep applying ad-hoc patches in edit mode until TypeScript stops reporting errors"
         summary: "Chase compiler errors without verifying runtime contracts."
         consequence_markdown: >
           TypeScript compiles after adding type casts, but runtime webhook header semantics silently
-          diverge because no architectural plan verified behavioral compatibility.
+          diverge because no architectural plan verified behavioral compatibility. Reset and replay
+          the walkthrough to try starting in Plan Mode and auditing the draft plan instead.
         tradeoff_note: "Compiler green does not guarantee contract safety."
         risk_level: high
         next_stage_id: null

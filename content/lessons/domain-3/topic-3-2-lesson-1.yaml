@@ -133,7 +133,8 @@ teaching_beats:
     target_concept: >
       Distinguish `allowed-tools` (pre-approves listed tools without prompts while active,
       without blocking unlisted tools) from `disallowed-tools` (blocks mutating tools such as
-      Edit, Write, and Bash while active, or use `agent: Explore` on forked skills) and set
+      Edit, Write, and Bash while active, while pairing `context: fork` with `agent: Explore`
+      restricts file-editing tools—Edit, Write, and NotebookEdit—without blocking Bash) and set
       `disable-model-invocation: true` on side-effecting deployment or database workflows so
       only explicit user `/skill-name` invocation can trigger them.
     exam_traps:
@@ -148,7 +149,7 @@ teaching_beats:
 
         - `disable-model-invocation: true`: stops Claude from auto-starting the skill—only you typing `/deploy` triggers it. (`user-invocable: false` hides a background guide from `/` so only Claude loads it.)
         - `allowed-tools`: pre-approves listed tools (`Read, Grep, Glob`) without prompting; unlisted tools still follow your permission settings.
-        - `disallowed-tools`: blocks mutating tools (`Edit`, `Write`, `Bash`) while active (or pair `context: fork` with `agent: Explore`).
+        - `disallowed-tools`: blocks mutating tools (`Edit`, `Write`, `Bash`) while active; pairing `context: fork` with `agent: Explore` restricts file-editing tools (`Edit`, `Write`, `NotebookEdit`) while still allowing `Bash`.
 
         A common mistake is omitting `disable-model-invocation: true` on a deploy skill, letting Claude trigger it from casual chat.
       try_it: "Read the VerveHealth `/audit-migrations` scenario below and pick the configuration that meets every requirement, then click Check answer."
