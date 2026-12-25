@@ -66,8 +66,8 @@ teaching_beats:
         Use **role-scoped tool sets** instead: give each agent only the small set—typically around four or five tools—it truly needs. For example, a billing intake agent gets invoice and policy tools, not warehouse shipping tools.
 
         The common mistake is handing every agent the full shared catalog and writing a prompt rule telling it to ignore half of them. Prompt notes don't clear the clutter or block out-of-role calls.
-      try_it: "Read the multi-agent support scenario in the quick check below and choose how to divide the 20 shared tools."
-      opener: "Think about a customer-support agent that can also see HR and DevOps tools. Why isn't a system-prompt warning enough?"
+      try_it: "Read the multi-agent support scenario in the quick check below, pick the best fix, and click Check answer."
+      opener: "Think about a customer-support agent that can also see HR and DevOps tools. How does Claude decide which one to call?"
       starters:
         - "How many tools per agent works best?"
         - "Why do extra tools hurt accuracy?"
@@ -124,11 +124,11 @@ teaching_beats:
         On models that support forced tool use (when manual thinking is off), set `tool_choice: {"type": "tool", "name": "extract_claim_fields"}` on **turn 1 only**. After returning that tool's result, switch `tool_choice` back to `{"type": "auto"}` on later turns so Claude can pick follow-up tools and finish with a normal final answer (`stop_reason: "end_turn"`).
 
         The common mistake is leaving `{"type": "tool", "name": "..."}` pinned on every loop turn. That traps Claude into calling the same tool endlessly, blocking follow-ups and any final reply.
-      try_it: "Read the insurance intake question below and pick the tool_choice setup that guarantees the opening extraction without trapping the loop."
-      opener: "If you leave tool_choice pinned to extract_claim_fields on every turn, what happens on turn 2?"
+      try_it: "Read the insurance intake question below, pick the tool_choice setup that meets every requirement, and click Check answer."
+      opener: "The intake agent must extract claim fields first, then choose its own next steps. What should tool_choice do on each turn?"
       starters:
-        - "Why not use type: any on turn 1?"
-        - "When do I switch back to auto?"
+        - "What does type: any guarantee?"
+        - "Can tool_choice change between turns?"
         - "What if my model rejects forced tools?"
 
   - beat_id: beat_4_thinking_compatibility

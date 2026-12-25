@@ -71,7 +71,7 @@ teaching_beats:
 
         A common mistake is coding from vague prose without pinning down edge cases, then fixing wrong guesses.
       try_it: "Read Stage 1 of the Bramble Commerce walkthrough below, choose how to frame the first prompt, and click Choose to see the result. Save Stages 2 and 3 for Step 4."
-      opener: "Look at Stage 1 in this step. Why does pairing an upfront interview with 3 concrete CSV input/output examples beat a general prose prompt here?"
+      opener: "Look at Stage 1 in this step. What does Claude still not know about these invoice files?"
       starters:
         - "When should I use the interview pattern?"
         - "How many I/O examples are enough?"
@@ -98,7 +98,7 @@ teaching_beats:
 
         A common mistake is writing code and mock-heavy tests together without ever seeing the tests fail first.
       try_it: "Read the refund-window helper scenario below and pick the verification loop that catches edge-case bugs reliably, then click Check answer."
-      opener: "Why does confirming a test fails *before* implementing save you from false confidence?"
+      opener: "How would you know that a passing test really checks the midnight cutoff?"
       starters:
         - "What kinds of checks can Claude run?"
         - "Why ask for real command output?"
@@ -126,7 +126,7 @@ teaching_beats:
 
         A common mistake is trickling interacting bugs piecemeal, or bundling unrelated changes into one uncheckpointed diff.
       try_it: "Read the three-bug rollout scenario below, choose how to group the interacting and independent issues, and click Check answer."
-      opener: "In the quick check in this step, two bugs share the invoice schema contract while the third lives in an unrelated sales script. Why put the first two in one detailed message and fix the third sequentially?"
+      opener: "In the quick check in this step, you have three bugs left to fix. Which ones affect each other?"
       starters:
         - "How do I tell if two issues interact?"
         - "How big should one checkpointed increment be?"
@@ -153,7 +153,7 @@ teaching_beats:
 
         A common mistake is stacking more patches onto failed diffs, where Claude keeps re-reading its own bad assumptions.
       try_it: "Finish Stages 2 and 3 of the Bramble Commerce walkthrough below to practice recovering from mid-stream regex drift and sequencing the remaining interacting and independent tasks. If you already finished them, click Start over."
-      opener: "Look at Stage 2 in this step. Claude has spent two failed runs patching a 140-character regex for escaped quotes—why interrupt and rewind now instead of asking for one more regex patch?"
+      opener: "Look at Stage 2 in this step. Claude has spent two failed runs patching a 140-character regex for escaped quotes. What would you do next?"
       starters:
         - "Does /rewind undo Bash file changes?"
         - "When should I press Esc vs run /clear?"

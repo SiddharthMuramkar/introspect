@@ -131,7 +131,7 @@ describe('topic-3-4-lesson-2 content hardening', () => {
     expect(beat1Explain).toMatch(/nit/i);
 
     const beat2Explain = beat2!.learner!.explain;
-    expect(beat2Explain).toMatch(/blocking \(Important\)/);
+    expect(beat2Explain).toMatch(/\*\*Important\*\*/);
     expect(beat2Explain).toMatch(/advisory \(Nit\)/);
   });
 

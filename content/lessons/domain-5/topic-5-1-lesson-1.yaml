@@ -154,8 +154,8 @@ teaching_beats:
         Put unchanging pieces first — tool definitions, fixed system rules, and stable references — and put anything that changes each turn at the end, like the current clock time, live queue count, or the user's latest message.
 
         The common mistake is placing a live timestamp at line one of the system prompt, or shuffling tool order between turns. One changing line at the start breaks reuse for everything after it.
-      try_it: "Read the billing assistant question below and pick the change that keeps the opening steady and trims tool clutter."
-      opener: "Read the billing assistant check in this step. Why does putting the current server time on line 1 hurt every turn that follows?"
+      try_it: "Read the billing assistant question below, pick the best adjustment, and click Check answer."
+      opener: "Read the billing assistant check in this step. Which parts of its prompt change from one turn to the next?"
       starters:
         - "What belongs at the start of a prompt?"
         - "Where should live timestamps go?"

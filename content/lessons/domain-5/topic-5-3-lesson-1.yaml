@@ -70,7 +70,7 @@ teaching_beats:
 
         The common mistakes are trusting raw uncalibrated cutoffs or asking the same chat to verify its own score.
       try_it: "In **Decision 1: Calibrating Field-Level Confidence** below, compare calibrating field-level scores on a labeled validation set against raising a raw cutoff from 92 to 98."
-      opener: "Read Decision 1 in this step. The model already reports confidence >= 92 on almost every lease, including wrong clauses. Why doesn't simply raising an uncalibrated cutoff from 92 to 98 solve the errors?"
+      opener: "Read Decision 1 in this step. The model already reports confidence >= 92 on almost every lease, including wrong clauses. What would you need to know before trusting that number?"
       starters:
         - "How do labeled validation sets calibrate scores?"
         - "Why can't Claude check its own score?"

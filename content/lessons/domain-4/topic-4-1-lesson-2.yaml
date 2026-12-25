@@ -68,7 +68,7 @@ teaching_beats:
 
         The common mistake is adding twenty obvious easy examples. They crowd your prompt without ever teaching Claude how to judge a close call.
       try_it: "Read Decision 1 below, pick the example set that fixes Verve Insurance's mixed-cause water claims, and click Choose."
-      opener: "Verve Insurance already has clear written rules, yet mixed-cause water claims keep drifting. Pick your example set in Decision 1 — why won't twenty easy examples fix it?"
+      opener: "Verve Insurance already has clear written rules, yet mixed-cause water claims keep drifting. Pick your example set in Decision 1 — which claims does Claude find hard?"
       starters:
         - "How many examples should I include?"
         - "How do I pick good edge cases?"
@@ -96,7 +96,7 @@ teaching_beats:
       try_it: "Read the security-triage check below and pick the example fix that stops Claude from flagging benign test keys."
       opener: "Every example in this security prompt catches a real leaked key. Try the quick check in this step — what happens when Claude inspects dummy keys in a clean repo?"
       starters:
-        - "How many negative examples do I need?"
+        - "How does Claude learn from an example?"
         - "What should an empty output look like?"
         - "Why didn't prose instructions stop the bias?"
 
@@ -119,10 +119,10 @@ teaching_beats:
         Nest demonstrations inside **XML tags** like `<examples><example><input>...</input><output>...</output></example></examples>`, and place the live case in its own tag like `<order_input>`. Inside examples, use unmistakable fake placeholders such as `EXAMPLE-ORDER-001`, and show `null` when a field is missing.
 
         The common mistake is pasting real past customer records into examples. When a live booking omits its reference number, Claude can accidentally copy the realistic example ID instead of outputting `null`.
-      try_it: "Continue the walkthrough below to Decision 2 and add an abstention example for incomplete claims, then complete Decision 3 to isolate examples with XML tags and fake policy IDs."
+      try_it: "Continue the walkthrough below to Decision 2 and pick how to handle incomplete claims, then complete Decision 3 to stop example policy numbers from leaking."
       opener: "Work through Decision 2 (incomplete claims) and Decision 3 (leaking example policy numbers) in this step. Once you reach Decision 3, what two changes stop example values from bleeding into live reports?"
       starters:
-        - "Why not just delete the examples?"
+        - "Why would an example value leak into a reply?"
         - "What makes a placeholder clearly fake?"
         - "Should example outputs match my real format?"
 
@@ -149,5 +149,5 @@ teaching_beats:
       opener: "Examples help so much that teams try to solve every bug with them. Try the quick check in this step — where do examples stop being enough?"
       starters:
         - "When are examples better than a schema?"
-        - "Can I combine examples with structured outputs?"
+        - "What do structured outputs guarantee?"
         - "What rules belong in program code?"

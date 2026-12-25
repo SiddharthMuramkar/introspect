@@ -89,8 +89,8 @@ teaching_beats:
         Call **`Read`** with `offset` (starting line) and `limit` (line count) to inspect only lines 170 to 260. `Read` works on files (not directories) and returns line numbers. When tracing usage across a wrapper module, read the wrapper first to list all exported or re-exported names, then `Grep` for each exported name across the codebase.
 
         The common mistake is dumping a huge file or reading every file in a folder upfront, crowding context with unrelated code and hitting read-size limits.
-      try_it: "In Decision 2 of the walkthrough below, pick how to inspect line 184 of proration.ts without loading all 1,400 lines, and click Choose."
-      opener: "You know the bug is around line 184 in a 1,400-line file. How do you inspect it without pulling in 1,000 unrelated lines?"
+      try_it: "In Decision 2 of the walkthrough below, pick how to inspect line 184 of proration.ts, and click Choose."
+      opener: "You know the bug is around line 184 in a 1,400-line file. What would you ask Claude to look at first?"
       starters:
         - "What do offset and limit control?"
         - "What happens if a file is too large?"
@@ -119,7 +119,7 @@ teaching_beats:
 
         The common mistake is calling `Write` from partial context—erasing unread sections—or enabling `replace_all: true` when only one occurrence should change.
       try_it: "Read the duplicate-snippet Edit error in the quick check below and choose the safest recovery step."
-      opener: "In the quick check, Edit failed because the 2-line snippet appeared three times. Why is calling Write from partial context or running sed -i so risky here?"
+      opener: "In the quick check, Edit failed because the 2-line snippet appeared three times. What does Edit need before it can change just one of them?"
       starters:
         - "When is Write the right choice?"
         - "When should I use replace_all: true?"
@@ -146,7 +146,7 @@ teaching_beats:
 
         The common mistake is using `Bash` with `cat` to print whole files or `sed -i` to patch code, skipping `Edit`'s uniqueness check and risking unintended edits.
       try_it: "Complete Decision 3 in the walkthrough below to apply the 3-line proration fix safely and run its regression tests."
-      opener: "Why should you reserve Bash for targeted test, build, or git runs and rely on Read(...) and Edit(...) permission boundaries instead of shell text pipelines?"
+      opener: "In Decision 3, you have a 3-line fix and a test file. Which tool fits each part of the job?"
       starters:
         - "Why not use Bash with cat to read files?"
         - "How do Read and Edit permission rules work?"

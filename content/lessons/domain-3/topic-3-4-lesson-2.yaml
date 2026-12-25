@@ -152,7 +152,7 @@ teaching_beats:
 
         A common mistake is asking the authoring thread to "pretend you've never seen this code." Those earlier assumptions are still sitting right there in its history.
       try_it: "Read the LoomWorks scenario below and pick the workflow that fixes both self-review bias and noisy generated-file comments, then click Check answer."
-      opener: "Why does telling the session that just wrote the code to \"pretend you're a new reviewer\" still miss bugs that a fresh CI instance catches?"
+      opener: "A session just wrote a feature, and now you want it reviewed. What does that session already believe about the code?"
       starters:
         - "How does GitHub Actions run a fresh review?"
         - "What does the fresh reviewer need to see?"

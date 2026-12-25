@@ -145,5 +145,5 @@ teaching_beats:
       opener: "Look at the two JSON tools in this step. Why does Claude keep calling the wrong one for invoice balances?"
       starters:
         - "When should I merge two tools?"
-        - "Why is a catch-all tool risky?"
+        - "What makes two tools overlap?"
         - "How should I name sibling tools?"

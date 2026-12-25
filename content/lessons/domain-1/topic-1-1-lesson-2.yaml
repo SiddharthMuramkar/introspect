@@ -90,7 +90,7 @@ teaching_beats:
 
         The common mistake is crashing on one bad call, deleting the failed turn, or sending `{}` with `is_error: false`. Sending an empty non-error object tricks Claude into thinking stock is zero instead of spotting the failure.
       try_it: "Read the warehouse error below, pick what your loop should send back to Claude, and click Check answer."
-      opener: "Suppose a stock lookup fails with an invalid warehouse code. Why is sending back `{}` with `is_error: false` worse than sending `is_error: true`?"
+      opener: "Suppose a stock lookup fails with an invalid warehouse code. What does Claude need to hear back to recover?"
       starters:
         - "What makes a good tool error message?"
         - "How do I avoid endless retry loops?"

@@ -121,12 +121,12 @@ teaching_beats:
         Keep the timing straight: `PreToolUse` runs **before** the tool to block or adjust calls; `PostToolUse` runs **after** to inspect or clean up outputs.
 
         The common mistake is swapping them—trying to clean up outputs before the tool runs, or trying to block a wire transfer over $1,000 after the money already left.
-      try_it: "Read the TypeScript hook registration below, spot what is wired backwards, and click Check answer."
-      opener: "Check which event wraps `submit_wire_transfer` in the code below. What happens to the money if the $1,000 check only runs in `PostToolUse`?"
+      try_it: "Read the TypeScript hook registration below, pick the defect, and click Check answer."
+      opener: "Trace one `submit_wire_transfer` call through the code below. When does each hook run?"
       starters:
         - "Can PostToolUse undo a wire transfer?"
         - "What is updatedToolOutput used for?"
-        - "Why not wait until the Stop hook to clean up data?"
+        - "When does a Stop hook run?"
 
   - beat_id: beat_4_hook_config_audit
     title: "Validating Hook Configuration Deterministically"

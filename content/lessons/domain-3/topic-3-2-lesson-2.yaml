@@ -155,8 +155,8 @@ teaching_beats:
 
         A common mistake is putting an on-demand 50-file audit into `.claude/rules/` or relying on `CLAUDE.md` to block `.env.production` reads.
       try_it: "Read the four Meridian Ledger artifacts below and pick the mapping that assigns each one to its right file, then click Check answer."
-      opener: "Now that all four pieces fit together, look at the four Meridian Ledger needs in this step. Which one needs `context: fork` instead of `.claude/rules/`?"
+      opener: "Now that all four pieces fit together, look at the four Meridian Ledger needs in this step. When does Claude need each one?"
       starters:
-        - "Why not put the audit in .claude/rules/?"
+        - "When does a path-scoped rule load?"
         - "How do all four files work together?"
         - "Which file enforces hard security bans?"

@@ -66,7 +66,7 @@ teaching_beats:
 
         A common mistake is thinking Plan Mode is just asking Claude for a summary in normal edit mode, where Claude can still jump ahead and rewrite files prematurely.
       try_it: "Read Decision 1 of the Northstar Logistics walkthrough below, pick how you want to start, and click Choose to see the consequence."
-      opener: "Look at Decision 1 in this step. Why is starting in Plan Mode safer here than jumping straight into editing the rate limiter?"
+      opener: "Look at Decision 1 in this step. What do you need to know about the rate limiter before anyone edits it?"
       starters:
         - "How do I enter Plan Mode?"
         - "Can Claude edit files in Plan Mode?"
@@ -122,7 +122,7 @@ teaching_beats:
 
         A common mistake is putting a trivial one-line fix through a full Plan Mode review cycle, wasting turns without lowering real risk.
       try_it: "Read the CLI typo scenario below, pick the right workflow choice, and click Check answer."
-      opener: "Suppose a teammate reports a confirmed one-line typo in an order summary label. Why skip Plan Mode here?"
+      opener: "Suppose a teammate reports a confirmed one-line typo in an order summary label. How much planning does that fix need?"
       starters:
         - "What makes a task safe for direct edits?"
         - "Should I mix a quick typo fix into a big session?"
@@ -148,7 +148,7 @@ teaching_beats:
 
         A common mistake is approving an incomplete plan and hoping to patch missed callers later—often forcing a second rewrite of shared types once those callers break.
       try_it: "In the Northstar Logistics walkthrough below, review Claude's draft plan to catch the missed services/webhooks/retry-policy.ts caller, then advance to the execution handoff for the refactor and unrelated typo. If you took the direct-edit dead end earlier, click Start over to try Plan Mode."
-      opener: "In the plan-review step of the walkthrough, Claude's draft plan missed `services/webhooks/retry-policy.ts`. Why revise the plan before advancing to the execution handoff instead of patching webhooks after the first three services compile? (If you took the direct-edit dead end earlier, click Start over to reach the draft plan.)"
+      opener: "In the plan-review step of the walkthrough, compare Claude's draft plan with the list of callers. What would you do before approving it? (If you took the direct-edit dead end earlier, click Start over to reach the draft plan.)"
       starters:
         - "What should I check in a draft plan?"
         - "How do I recover if edits already broke files?"
