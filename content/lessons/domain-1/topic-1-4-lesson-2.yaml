@@ -6,14 +6,17 @@ slug: topic-1-4-lesson-2-session-resume-fork-recovery
 display_order: 2
 is_lab: false
 learning_goal: >
-  Manage persistent Claude Agent SDK sessions using session_id resumption, branch safely
-  across competing exploration paths via fork_session, recognize when stale context calls
-  for a fresh summarized session, and design crash-safe durable checkpoints.
+  Manage persistent Claude Code and Claude Agent SDK sessions using named CLI resumption
+  (--resume <session-name>, /resume, /rename) and SDK session_id resumption with
+  rename_session()/renameSession(), branch safely across competing exploration paths via
+  fork_session=True / forkSession: true, recognize when stale context calls for a fresh
+  summarized session, and design crash-safe durable checkpoints.
 summary: >
-  Covers Task Statement 1.7: capturing session_id on init, resuming interrupted work cleanly,
-  forking from shared checkpoints without corrupting the primary transcript, replacing stale
-  sessions with concise structured summaries, and pairing session IDs with idempotent external
-  checkpoint records for crash recovery.
+  Covers Task Statement 1.7: resuming named Claude Code investigations with --resume
+  <session-name>, /resume, and /rename, capturing SDK session_id and naming sessions with
+  rename_session()/renameSession(), forking from shared checkpoints without corrupting the
+  primary transcript, replacing stale sessions with concise structured summaries, and pairing
+  session IDs with idempotent external checkpoint records for crash recovery.
 task_statement_ids:
   - "1.7"
 v1_2_flags: []
@@ -26,6 +29,12 @@ core_source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "agent-sdk/overview"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -35,8 +44,10 @@ core_source_refs:
 out_of_scope_guardrails:
   - rule_id: sec17_oauth_billing_cloud
     guidance: >
-      Keep session persistence anchored to Claude Agent SDK session_id, resume, fork_session,
-      and application-level checkpoint state rather than enterprise session IAM or SSO tokens.
+      Keep session persistence anchored to Claude Code --resume <session-name>, /resume,
+      /rename, Claude Agent SDK session_id, resume, rename_session/renameSession,
+      fork_session=True / forkSession: true, and application-level checkpoint state rather
+      than enterprise session IAM or SSO tokens.
 
 widget_asset_ids:
   - asset_d1_t4_l2_session_arch
@@ -52,8 +63,10 @@ teaching_beats:
   - beat_id: beat_1_session_id_persistence
     title: "Capturing session_id & Linear Resumption"
     target_concept: >
-      Capturing the SDK session_id emitted at session initialization and passing resume: sessionId
-      to continue an interrupted multi-step workflow without losing prior context or re-running
+      Resuming named Claude Code sessions with claude --resume <session-name> (after naming
+      with /rename <name>) or /resume, and capturing the SDK session_id emitted at session
+      initialization (naming sessions with rename_session() in Python or renameSession() in
+      TypeScript) to pass resume: sessionId without losing prior context or re-running
       completed discovery work.
     exam_traps:
       - "Manually re-concatenating old prose into a brand-new session when native resume applies"
@@ -63,11 +76,11 @@ teaching_beats:
     learner:
       title: "Save session_id to pick up where you left off"
       explain: |
-        In the Claude Agent SDK, a **session** saves the full conversation—prompts, tool calls, tool outputs, and replies—to disk under a unique `session_id` returned on the result (and init) message.
+        Claude saves prompts, tool calls, and replies so multi-day work can resume cleanly. In Claude Code, name an investigation with `/rename <name>`, then reopen it from your shell with `claude --resume <session-name>` (or run `/resume` inside a running session).
 
-        When files haven't changed and you want to continue a specific user's run (say, after a process restart or hitting `maxTurns`), pass that captured ID to `resume`. In a multi-user web app, `continue` (`continue: true` in TypeScript / `continue_conversation=True` in Python) only grabs the single most recent session in the folder, so always track `session_id` and use `resume`.
+        In the Agent SDK, capture `session_id` from the init or result message—labeling it with `rename_session()` (Python) or `renameSession()` (TypeScript) when helpful—and pass it to `resume`. In multi-user apps, `continue` only picks the latest local session, so always track and pass `session_id`.
 
-        The common mistake is manually pasting old prose into a blank session when native `resume` restores exact context cleanly.
+        The common mistake is manually pasting old prose into a blank session when native resumption restores exact context.
       try_it: "Select Session Init (session_id), Shared Discovery Checkpoint, and resume: sessionId in the diagram below to trace a linear resume."
       opener: "Trace from Session Init to `resume: sessionId` in the diagram. Why does a multi-user web app need `resume` with a saved `session_id` instead of `continue: true`?"
       starters:
@@ -89,13 +102,13 @@ teaching_beats:
     learner:
       title: "Start fresh with a summary when files go stale"
       explain: |
-        Sessions save the **conversation**, not live files on disk. Every file Claude read on Monday stays frozen inside that transcript as it looked on Monday.
+        Sessions save the **conversation**, not live files on disk. Every file Claude read during an earlier sitting stays frozen inside that transcript exactly as it looked back then.
 
-        Suppose teammates merge 35 pull requests refactoring the checkout or pricing folder by Wednesday. Resuming Monday's session replays outdated code snapshots into Claude's context and leads to broken patches.
+        Suppose teammates merge dozens of commits restructuring a search-indexing service before your next sitting. Resuming the old session replays outdated function signatures and file snapshots into context, causing edits against code that no longer exists.
 
-        Instead, start a **fresh session** seeded with a short, structured summary of the agreed design, then let Claude read the current files cleanly. (If only one small file changed, you can resume and tell Claude which file to re-read.)
+        When underlying code drifts heavily, start a **fresh session** seeded with a concise structured summary of verified decisions, then read the current files cleanly. If only one small file changed, you can resume and tell Claude which file to re-read.
       try_it: "Read the Wednesday checkout-refactor scenario below, pick the safest continuation strategy, and click Check answer."
-      opener: "Thirty-five pull requests landed between Monday and Wednesday. Why is starting fresh with a design summary safer than resuming Monday's session?"
+      opener: "Between Monday and Wednesday, 35 pull requests reshaped the checkout modules. Which continuation strategy on the left avoids editing against stale reads, and why?"
       starters:
         - "Does fork_session refresh old file reads?"
         - "What should go in a handoff summary?"
@@ -104,9 +117,10 @@ teaching_beats:
   - beat_id: beat_3_fork_session_branching
     title: "Parallel Exploration With fork_session"
     target_concept: >
-      Setting fork_session: true alongside resume: sessionId to spawn an isolated branch with
-      a new session ID from a shared analysis checkpoint—allowing two competing architecture
-      or refactor designs to be explored without mutating the original session history.
+      Setting fork_session=True (Python) or forkSession: true (TypeScript) alongside resume to
+      spawn an isolated branch with a new session ID from a shared analysis checkpoint—allowing
+      two competing architecture or refactor designs to be explored without mutating the
+      original session history.
     exam_traps:
       - "Running two speculative refactor attempts sequentially in the same un-forked session"
     check_goal: "Learner distinguishes resume (in-place continuation) from fork_session (isolated branch)."
@@ -120,7 +134,7 @@ teaching_beats:
         Pass `fork_session=True` (Python) or `forkSession: true` (TypeScript) together with `resume`. The SDK creates a **new** independent session with its own `session_id` starting from a copy of the audit history, leaving the original session untouched. Note that forking branches only the conversation, not files on disk.
 
         The common mistake is trying both approaches sequentially inside one unforked session, tangling dead-end attempts into your baseline.
-      try_it: "Click fork_session: true (Branch A) and fork_session: true (Branch B) in the diagram below, then click Ask about this on either branch."
+      try_it: "Click forkSession: true (Branch A) and forkSession: true (Branch B) in the diagram below, then click Ask about this on either branch."
       opener: "Look at Branch A and Branch B in the diagram. How is session forking different from plain `resume`, and what does it NOT isolate on disk?"
       starters:
         - "Does forking roll back file edits on disk?"
@@ -141,13 +155,13 @@ teaching_beats:
     learner:
       title: "Pair session_id with external checkpoints"
       explain: |
-        Capture `session_id` early from the initial system message (a mid-run crash yields no final result message). Resuming restores the conversation, yet the transcript alone cannot prove whether an external API write committed right before the server went down.
+        Capture `session_id` early from the initial system message, because a sudden crash yields no final result message. Even with that ID saved, a conversation transcript cannot prove whether an external API call committed right before the worker exited.
 
-        Imagine a billing agent crashing mid-request on invoice 42. Alongside `session_id`, save application-level **external checkpoints** in your database—completed invoice IDs, remaining work, and **idempotency keys** (unique request IDs preventing duplicate charges).
+        Imagine a fulfillment worker crashing mid-batch while generating warehouse dispatch requests. Alongside `session_id`, persist application-level **external checkpoints** in your database—completed shipment IDs, pending items, and **idempotency keys** (unique request IDs that prevent duplicate side effects on retry).
 
-        The common mistake is trusting transcript memory alone or restarting from invoice 1, risking double charges.
+        Relying on transcript memory alone or restarting the whole batch from item 1 risks duplicating already-sent requests or skipping unfinished work.
       try_it: "Read the billing-agent crash scenario below, pick how to restart without double-charging invoice 42, and click Check answer."
-      opener: "If a billing worker crashes while posting invoice 42 to an external API, why isn't the saved `session_id` transcript enough on its own?"
+      opener: "A billing worker crashed mid-request on invoice 42 with its session_id saved. Look at the recovery options on the left—which one prevents both duplicate charges and skipped invoices?"
       starters:
         - "What does an idempotency key do?"
         - "What should an external checkpoint record store?"

@@ -20,7 +20,7 @@ tutor_notes: >
 nodes:
   - id: init_sess
     label: "Session Init (session_id)"
-    role: user
+    role: agent
     detail: "Capture session_id from init message and store with durable task checkpoint."
   - id: checkpoint
     label: "Shared Discovery Checkpoint"
@@ -28,19 +28,19 @@ nodes:
     detail: "Codebase analyzed; architectural requirements verified."
   - id: linear_resume
     label: "resume: sessionId"
-    role: tool
+    role: agent
     detail: "Continues exact transcript when repo files remain current."
   - id: fork_a
-    label: "fork_session: true (Branch A)"
-    role: hook
+    label: "forkSession: true (Branch A)"
+    role: agent
     detail: "New session_id testing Design A without mutating primary transcript."
   - id: fork_b
-    label: "fork_session: true (Branch B)"
-    role: hook
+    label: "forkSession: true (Branch B)"
+    role: agent
     detail: "New session_id testing Design B cleanly from same checkpoint."
   - id: fresh_reset
     label: "Fresh Session + Handoff Summary"
-    role: policy
+    role: agent
     detail: "Used when upstream files drifted heavily, dropping stale tool snapshots."
 edges:
   - from: init_sess
@@ -50,16 +50,16 @@ edges:
   - from: checkpoint
     to: linear_resume
     label: "Files current -> resume in place"
-    kind: allow
+    kind: data
   - from: checkpoint
     to: fork_a
     label: "Compare approach A (isolated)"
-    kind: normalize
+    kind: data
   - from: checkpoint
     to: fork_b
     label: "Compare approach B (isolated)"
-    kind: normalize
+    kind: data
   - from: checkpoint
     to: fresh_reset
     label: "Repo drifted -> reset + summary"
-    kind: escalate
+    kind: data

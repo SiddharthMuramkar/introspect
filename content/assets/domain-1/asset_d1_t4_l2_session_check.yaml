@@ -10,8 +10,8 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "agent-sdk/sessions"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "agent-sdk/overview"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
     scope_constraint: standard
 tutor_notes: >
   Make sure the learner catches the external repo drift cue: resuming stale file reads from
@@ -25,16 +25,16 @@ prompt_markdown: >
   the most reliable session strategy?
 options:
   - option_id: opt_6qyb48z7
-    label: "Pass resume: 'sess_882' directly so Claude skips reading files and edits based on Monday's cached reads"
+    label: "Pass `resume: 'sess_882'` directly so Claude skips reading files and edits based on Monday's cached reads"
     detail: "Reuses Monday's full tool history to avoid re-reading updated modules."
   - option_id: opt_zp8wvtnq
-    label: "Pass fork_session: true on 'sess_882' because forking automatically refreshes every historical file read in the transcript"
+    label: "Pass `forkSession: true` (or `fork_session=True`) on `'sess_882'` because forking automatically refreshes every historical file read in the transcript"
     detail: "Assumes session forking re-executes prior read tools against the latest branch."
   - option_id: opt_j3r25vvk
     label: "Start a fresh session seeded with a concise structured summary of Monday's agreed design, then read current files on main"
     detail: "Preserves verified decisions while discarding stale file snapshots from prior commits."
   - option_id: opt_2thkzgg9
-    label: "Delete the git commits from Tuesday and Wednesday before calling resume: 'sess_882' so the transcript matches disk"
+    label: "Delete the git commits from Tuesday and Wednesday before calling `resume: 'sess_882'` so the transcript matches disk"
     detail: "Reverts teammate changes to keep historical session context aligned."
 server_only:
   correct_option_ids:
@@ -60,6 +60,6 @@ server_only:
     - ref_type: doc_slug
       ref_value: "agent-sdk/sessions"
       scope_constraint: standard
-    - ref_type: doc_slug
-      ref_value: "agent-sdk/overview"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
       scope_constraint: standard
