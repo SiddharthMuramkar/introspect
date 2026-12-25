@@ -18,7 +18,7 @@ export const SampleQuestionFingerprintSchema = z
     full_text_sha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     shingle_size: z.number().int().min(2).max(6).default(DEFAULT_SHINGLE_SIZE),
     shingle_hashes: z.array(z.string().trim().min(8)).default([]),
-    overlap_threshold: z.number().min(0.2).max(1.0).optional(),
+    overlap_threshold: z.number().min(0.2).max(DEFAULT_SAMPLE_JACCARD_THRESHOLD).optional(),
   })
   .strict();
 
@@ -127,6 +127,9 @@ export function computeCanonicalSampleFingerprintsDigest(
       full_text_sha256: fp.full_text_sha256 ?? null,
       shingle_size: fp.shingle_size ?? DEFAULT_SHINGLE_SIZE,
       shingle_hashes: [...new Set(fp.shingle_hashes)].sort(),
+      ...(fp.overlap_threshold !== undefined
+        ? { overlap_threshold: fp.overlap_threshold }
+        : {}),
     }))
     .sort((a, b) => (a.sample_id < b.sample_id ? -1 : a.sample_id > b.sample_id ? 1 : 0));
   return computeCanonicalSha256({
@@ -232,6 +235,7 @@ export interface FingerprintCandidateItem {
   bank: 'topic_test' | 'mock_exam' | 'concept_check';
   stem: string;
   options?: string[];
+  retired?: boolean;
 }
 
 export interface ExactDuplicateMatch {
@@ -296,8 +300,9 @@ export function detectDuplicateAndSampleMatches(
 
   // Precompute normalized hashes & default 3-gram shingle sets
   const byStemHash = new Map<string, Array<{ itemId: string; bank: string }>>();
-  const gradedItems: Array<{
+  const nearCandidateItems: Array<{
     itemId: string;
+    bank: FingerprintCandidateItem['bank'];
     stemHash: string;
     shingles: Set<string>;
   }> = [];
@@ -331,14 +336,16 @@ export function detectDuplicateAndSampleMatches(
       }
     }
 
-    // 2. Track exact duplicates across graded banks (Topic Tests + Mock Exams)
-    if (item.bank === 'topic_test' || item.bank === 'mock_exam') {
+    // 2. Track exact duplicates and near-duplicate candidates across all ACTIVE items
+    //    (including concept_check; retired items are still checked against sample fingerprints below)
+    if (!item.retired) {
       const bucket = byStemHash.get(stemHash) ?? [];
       bucket.push({ itemId: item.itemId, bank: item.bank });
       byStemHash.set(stemHash, bucket);
 
-      gradedItems.push({
+      nearCandidateItems.push({
         itemId: item.itemId,
+        bank: item.bank,
         stemHash,
         shingles: new Set(computeShingleHashes(item.stem, DEFAULT_SHINGLE_SIZE)),
       });
@@ -402,8 +409,8 @@ export function detectDuplicateAndSampleMatches(
 
   // 4. Fast inverted-index candidate generation + exact Jaccard near-duplicate check
   const invertedIndex = new Map<string, number[]>();
-  for (let i = 0; i < gradedItems.length; i++) {
-    for (const sh of gradedItems[i].shingles) {
+  for (let i = 0; i < nearCandidateItems.length; i++) {
+    for (const sh of nearCandidateItems[i].shingles) {
       const list = invertedIndex.get(sh);
       if (list) list.push(i);
       else invertedIndex.set(sh, [i]);
@@ -412,7 +419,7 @@ export function detectDuplicateAndSampleMatches(
 
   // Generate candidate pairs using selective shingles (skipping ubiquitous boilerplate shingles),
   // then evaluate EXACT Jaccard similarity over full shingle sets so common words never under-count.
-  const maxPostingSize = Math.max(40, Math.floor(gradedItems.length * 0.25));
+  const maxPostingSize = Math.max(40, Math.floor(nearCandidateItems.length * 0.25));
   const candidatePairs = new Set<string>();
   for (const indices of invertedIndex.values()) {
     if (indices.length < 2 || indices.length > maxPostingSize) continue;
@@ -425,9 +432,11 @@ export function detectDuplicateAndSampleMatches(
 
   for (const key of candidatePairs) {
     const [iStr, jStr] = key.split(':');
-    const itemA = gradedItems[Number(iStr)];
-    const itemB = gradedItems[Number(jStr)];
+    const itemA = nearCandidateItems[Number(iStr)];
+    const itemB = nearCandidateItems[Number(jStr)];
     if (itemA.stemHash === itemB.stemHash) continue; // already reported as exact duplicate
+    // Skip (concept_check, concept_check) near-duplicates; check (graded, graded) and cross-bank (concept_check, graded)
+    if (itemA.bank === 'concept_check' && itemB.bank === 'concept_check') continue;
 
     const { jaccard } = computeSetOverlap(itemA.shingles, itemB.shingles);
     if (jaccard >= nearThreshold) {

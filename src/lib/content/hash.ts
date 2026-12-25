@@ -78,6 +78,12 @@ export interface ReleaseHashInput {
   topic_tests: ReadonlyArray<{ form_id: string; data: unknown }>;
   mock_exams: ReadonlyArray<{ form_id: string; data: unknown }>;
   approvals: ReadonlyArray<{ target_type: string; target_id: string; data: unknown }>;
+  blind_solve_reviews?: ReadonlyArray<{
+    item_id: string;
+    reviewer: string;
+    solved_at: string;
+    [key: string]: unknown;
+  }>;
 }
 
 /**
@@ -111,6 +117,15 @@ export function computeReleaseManifestHash(input: ReleaseHashInput): string {
     return ka < kb ? -1 : ka > kb ? 1 : 0;
   });
 
+  const sortedBlindSolveReviews = [...(input.blind_solve_reviews ?? [])].sort((a, b) => {
+    const ka = `${a.item_id}:${a.reviewer}:${a.solved_at}`;
+    const kb = `${b.item_id}:${b.reviewer}:${b.solved_at}`;
+    if (ka !== kb) return ka < kb ? -1 : 1;
+    const sa = canonicalStringify(a);
+    const sb = canonicalStringify(b);
+    return sa < sb ? -1 : sa > sb ? 1 : 0;
+  });
+
   return computeCanonicalSha256({
     version_label: input.version_label,
     syllabus: input.syllabus,
@@ -118,5 +133,8 @@ export function computeReleaseManifestHash(input: ReleaseHashInput): string {
     topic_tests: sortedTopicTests,
     mock_exams: sortedMockExams,
     approvals: sortedApprovals,
+    ...(sortedBlindSolveReviews.length > 0
+      ? { blind_solve_reviews: sortedBlindSolveReviews }
+      : {}),
   });
 }

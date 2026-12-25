@@ -364,6 +364,7 @@ const WidgetAssetBaseFields = {
   task_statement_ids: z.array(TaskStatementIdSchema).min(1),
   source_refs: z.array(SourceRefSchema).min(1),
   tutor_notes: z.string().trim().min(1).optional(),
+  section_17_boundary_note: z.string().trim().min(1).optional(),
 };
 
 export const ConfigInspectorAssetSchema = z
@@ -563,11 +564,24 @@ export const ConceptCheckAssetSchema = z
         message: 'ConceptCheck options must have unique option_ids',
       });
     }
-    if (val.check_kind === 'single_choice' && val.server_only.correct_option_ids.length !== 1) {
+    if (
+      (val.check_kind === 'single_choice' || val.check_kind === 'spot_the_bug') &&
+      val.server_only.correct_option_ids.length !== 1
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['server_only', 'correct_option_ids'],
-        message: 'single_choice ConceptCheck must have exactly 1 correct_option_id',
+        message: `${val.check_kind} ConceptCheck must have exactly 1 correct_option_id`,
+      });
+    }
+    if (
+      val.check_kind === 'spot_the_bug' &&
+      (!val.code_snippet || val.code_snippet.trim().length < 4)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['code_snippet'],
+        message: 'spot_the_bug ConceptCheck requires a non-empty code_snippet (at least 4 characters)',
       });
     }
     for (const cid of val.server_only.correct_option_ids) {
@@ -1016,6 +1030,85 @@ export interface ResolvedMockExamDocument
 // Exact-Revision Approvals Ledger & Release Manifest Schemas
 // ============================================================================
 
+export const ACCEPTED_ADJUDICATION_RESOLUTIONS = [
+  'resolved',
+  'accepted',
+  'confirmed',
+  'kept_distinct',
+  'scope_boundary_approved',
+  'approved',
+  'key_confirmed',
+] as const;
+
+export type AcceptedAdjudicationResolution = (typeof ACCEPTED_ADJUDICATION_RESOLUTIONS)[number];
+
+export const AcceptedAdjudicationResolutionSchema = z.enum(ACCEPTED_ADJUDICATION_RESOLUTIONS);
+
+const ACCEPTED_ADJUDICATION_RESOLUTION_SET = new Set<string>(ACCEPTED_ADJUDICATION_RESOLUTIONS);
+
+export function isAcceptedAdjudicationResolution(value: string | undefined): boolean {
+  if (typeof value !== 'string') return false;
+  return ACCEPTED_ADJUDICATION_RESOLUTION_SET.has(value.trim());
+}
+
+export interface AdjudicationMatchOptions {
+  relatedTargetId?: string;
+  requireRelatedTargetId?: boolean;
+  ruleId?: string;
+  requireRuleId?: boolean;
+  rejectUnrelatedTargetId?: string;
+}
+
+/**
+ * Shared fail-closed adjudication verifier used by both Draft PR QA (`validator.ts`)
+ * and Release-Blocking Gate 2 (`release-gates.ts`).
+ */
+export function hasValidAdjudication(
+  approval: ContentApprovalDocument | undefined,
+  category: AdjudicationRecordDocument['category'],
+  match?: AdjudicationMatchOptions
+): boolean {
+  if (!approval) return false;
+  return approval.adjudications.some((adj) => {
+    if (adj.category !== category) return false;
+    const hasReviewer = Boolean(adj.reviewer?.trim());
+    const hasTimestamp = Boolean((adj.adjudicated_at ?? adj.reviewed_at)?.trim());
+    const hasRationale = Boolean((adj.rationale ?? adj.notes)?.trim());
+    if (!hasReviewer || !hasTimestamp || !hasRationale) return false;
+
+    const hasStatus = adj.status !== undefined && adj.status.trim().length > 0;
+    const hasResolution = adj.resolution !== undefined && adj.resolution.trim().length > 0;
+    if (!hasStatus && !hasResolution) return false;
+    if (hasStatus && !isAcceptedAdjudicationResolution(adj.status)) return false;
+    if (hasResolution && !isAcceptedAdjudicationResolution(adj.resolution)) return false;
+
+    if (match?.requireRelatedTargetId) {
+      if (!match.relatedTargetId || adj.related_target_id?.trim() !== match.relatedTargetId) {
+        return false;
+      }
+    } else if (match?.rejectUnrelatedTargetId) {
+      if (
+        adj.related_target_id?.trim() &&
+        adj.related_target_id.trim() !== match.rejectUnrelatedTargetId
+      ) {
+        return false;
+      }
+    }
+
+    if (match?.requireRuleId) {
+      if (!match.ruleId || adj.rule_id?.trim() !== match.ruleId) {
+        return false;
+      }
+    } else if (match?.ruleId && adj.rule_id?.trim()) {
+      if (adj.rule_id.trim() !== match.ruleId) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+}
+
 export const AdjudicationRecordSchema = z
   .object({
     category: z.enum([
@@ -1026,13 +1119,14 @@ export const AdjudicationRecordSchema = z
       'editorial',
     ]),
     status: z.enum(['resolved', 'accepted', 'confirmed']).optional(),
-    resolution: z.string().trim().min(1).optional(),
+    resolution: AcceptedAdjudicationResolutionSchema.optional(),
     reviewer: z.string().trim().min(1),
     reviewed_at: IsoTimestampSchema.optional(),
     adjudicated_at: IsoTimestampSchema.optional(),
     notes: z.string().trim().min(1).optional(),
     rationale: z.string().trim().min(1).optional(),
     related_target_id: z.string().trim().min(1).optional(),
+    rule_id: z.string().trim().min(1).optional(),
   })
   .strict()
   .superRefine((val, ctx) => {

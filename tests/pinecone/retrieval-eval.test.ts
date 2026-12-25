@@ -1,7 +1,11 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { Pool } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
+import { closeDbPools } from '@/lib/db/pool';
+import { runMigrations } from '@/lib/db/migrate';
+import { createIsolatedTestDatabase } from '../helpers/pg-test-db';
 import {
   CURATED_CORPUS_MANIFEST,
   EXAM_GUIDE_V1_2_PDF_URL,
@@ -1023,6 +1027,155 @@ describe('25-30 Labeled Golden Retrieval Evaluation & Release Gates', () => {
       expect(writtenMd).toContain('FAIL');
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('content-publish-perf-F3: checkRequiredAnchors batches > 40 requiredAnchors into <= 40-element fetchRefsFn calls', async () => {
+    const fixtures = buildCorpusFixtureChunks();
+    const adapter = createInMemoryPineconeAdapter(fixtures, { namespace: 'cca-f-batch-40' });
+
+    // Create 85 unique required anchors (> 2 batches of 40)
+    const manyAnchors = Array.from({ length: 85 }, (_, i) => ({
+      type: 'section' as const,
+      sectionKey: `agent-sdk/hooks#sec-batch-${i}`,
+    }));
+    const manyChunks: RetrievedChunk[] = manyAnchors.map((a) => ({
+      ...fixtures[0],
+      id: `${a.sectionKey}#000`,
+      sectionKey: a.sectionKey,
+      docSlug: 'agent-sdk/hooks',
+      citationUrl: `https://code.claude.com/docs/en/agent-sdk/hooks#${a.sectionKey.split('#')[1]}`,
+    }));
+
+    const callSizes: number[] = [];
+    const report = await runRetrievalEval({
+      namespace: 'cca-f-batch-40',
+      modes: ['rrf2'],
+      queries: GOLDEN_RETRIEVAL_QUERIES.slice(0, 2),
+      requiredAnchors: manyAnchors,
+      warmupCount: 0,
+      searchFn: (params) => adapter.searchDocs(params),
+      fetchRefsFn: async (refs) => {
+        callSizes.push(refs.length);
+        const wanted = new Set(
+          refs.map((r) => (r.type === 'section' ? r.sectionKey : r.docSlug))
+        );
+        return {
+          chunks: manyChunks.filter((c) => wanted.has(c.sectionKey)),
+          pineconeMs: 1,
+          resolvedNamespace: 'cca-f-batch-40',
+        };
+      },
+    });
+
+    expect(callSizes).toEqual([40, 40, 5]);
+    expect(report.modes[0].anchorRegressions).toEqual([]);
+  });
+
+  it('content-publish-perf-F2: default runRetrievalEval disables RU tracking (0 DB queries, 0 pinecone_ru_usage rows, passes even at >= 95% RU cap)', async () => {
+    const db = await createIsolatedTestDatabase('eval_no_ru');
+    const pool = new Pool({ connectionString: db.connectionString });
+    const prevDatabaseUrl = process.env.DATABASE_URL;
+    const prevPineconeKey = process.env.PINECONE_API_KEY;
+    const prevPineconeHost = process.env.PINECONE_INDEX_HOST;
+    try {
+      delete process.env.PINECONE_API_KEY;
+      delete process.env.PINECONE_INDEX_HOST;
+      await runMigrations({ connectionString: db.connectionString });
+      // Seed >= 95% of default 20,000,000 monthly RU budget into pinecone_ru_usage!
+      await pool.query(
+        `INSERT INTO pinecone_ru_usage (operation, discretionary, ru_units, learner_id)
+         VALUES ('search_docs', true, 19500000, NULL)`
+      );
+
+      await closeDbPools();
+      process.env.DATABASE_URL = db.connectionString;
+
+      const fixtures = buildCorpusFixtureChunks();
+      const firstFixture = fixtures[0];
+      const transport: PineconeSearchTransport = {
+        async search() {
+          return {
+            namespace: 'cca-f-eval-no-ru',
+            matches: [
+              {
+                _id: firstFixture.id,
+                _score: 0.99,
+                chunk_text: firstFixture.chunkText,
+                heading_path: firstFixture.headingPath,
+                section_key: firstFixture.sectionKey,
+                doc_slug: firstFixture.docSlug,
+                source_portal: firstFixture.sourcePortal,
+                exam_domains: firstFixture.examDomains,
+                task_statements: firstFixture.taskStatements,
+                product_area: firstFixture.productArea,
+                scope_status: firstFixture.scopeStatus,
+                symbols: firstFixture.symbols,
+                citation_url: firstFixture.citationUrl,
+                doc_title: firstFixture.docTitle,
+                doc_version: firstFixture.docVersion,
+                chunk_index: firstFixture.chunkIndex,
+                chunk_count: firstFixture.chunkCount,
+              },
+            ],
+          };
+        },
+        async fetch() {
+          return {
+            namespace: 'cca-f-eval-no-ru',
+            documents: {
+              [firstFixture.id]: {
+                chunk_text: firstFixture.chunkText,
+                heading_path: firstFixture.headingPath,
+                section_key: firstFixture.sectionKey,
+                doc_slug: firstFixture.docSlug,
+                source_portal: firstFixture.sourcePortal,
+                exam_domains: firstFixture.examDomains,
+                task_statements: firstFixture.taskStatements,
+                product_area: firstFixture.productArea,
+                scope_status: firstFixture.scopeStatus,
+                symbols: firstFixture.symbols,
+                citation_url: firstFixture.citationUrl,
+                doc_title: firstFixture.docTitle,
+                doc_version: firstFixture.docVersion,
+                chunk_index: firstFixture.chunkIndex,
+                chunk_count: firstFixture.chunkCount,
+              },
+            },
+          };
+        },
+      };
+
+      // Exercise the REAL default searchDocs / fetchCoreLessonSources code path inside runRetrievalEval
+      // by injecting transport via default wrapper (testing default ruTracking: { enabled: false })
+      const report = await runRetrievalEval({
+        namespace: 'cca-f-eval-no-ru',
+        modes: ['rrf2'],
+        queries: [GOLDEN_RETRIEVAL_QUERIES[0]],
+        requiredAnchors: [{ type: 'section', sectionKey: firstFixture.sectionKey }],
+        warmupCount: 0,
+        // Use searchTransport so runRetrievalEval's default searchDocs/fetchCoreLessonSources path runs!
+        searchTransport: transport,
+      });
+
+      expect(report.gatePassed).toBe(true);
+      expect(report.modes[0].recallAt5).toBe(1);
+      expect(globalThis.__introspectRuntimePool).toBeUndefined();
+
+      const ruCountRes = await pool.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM pinecone_ru_usage`
+      );
+      expect(Number(ruCountRes.rows[0].count)).toBe(1); // only our seeded row; 0 added!
+    } finally {
+      await closeDbPools();
+      if (prevDatabaseUrl !== undefined) process.env.DATABASE_URL = prevDatabaseUrl;
+      else delete process.env.DATABASE_URL;
+      if (prevPineconeKey !== undefined) process.env.PINECONE_API_KEY = prevPineconeKey;
+      else delete process.env.PINECONE_API_KEY;
+      if (prevPineconeHost !== undefined) process.env.PINECONE_INDEX_HOST = prevPineconeHost;
+      else delete process.env.PINECONE_INDEX_HOST;
+      await pool.end();
+      await db.drop();
     }
   });
 });

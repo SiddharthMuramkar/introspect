@@ -6,8 +6,10 @@ import {
   computeCanonicalSha256,
   computeItemContentSha256,
   computeLessonBundleSha256,
+  computeReleaseManifestHash,
 } from '@/lib/content/hash';
 import {
+  AdjudicationRecordSchema,
   CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS,
   DISTRACTOR_FLAW_TYPES,
   MockExamManifestSchema,
@@ -484,6 +486,163 @@ describe('Canonical hashing & typed YAML content schemas', () => {
       expect(splitLoaded.mockExams[0].scenarios).toHaveLength(1);
     } finally {
       await fs.rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('widgets-runtime-F9: enforces single correct_option_id and required code_snippet on spot_the_bug ConceptCheckAssetSchema', () => {
+    const baseSpot = {
+      asset_id: 'asset_spot_bug_check',
+      lesson_id: 'topic-1-1-lesson-1',
+      widget_kind: 'concept_check' as const,
+      title: 'Spot the Bug Check',
+      check_id: 'chk_spot_bug_01',
+      check_kind: 'spot_the_bug' as const,
+      task_statement_ids: ['1.1'],
+      source_refs: [
+        { ref_type: 'section_key' as const, ref_value: 'agent-sdk/hooks#outputs', scope_constraint: 'standard' as const },
+      ],
+      prompt_markdown: 'Find the bug in the PreToolUse hook snippet below.',
+      code_snippet: 'export function hook() { return { allow: true }; }',
+      options: [
+        { option_id: 'opt_k7m2p9x4', label: 'Option one' },
+        { option_id: 'opt_r3v8n5q2', label: 'Option two' },
+      ],
+      server_only: {
+        correct_option_ids: ['opt_k7m2p9x4'],
+        per_option_rationales: {
+          opt_k7m2p9x4: 'This identifies the exact bug in the hook return payload.',
+          opt_r3v8n5q2: 'This does not address the invalid return schema.',
+        },
+        explanation_summary: 'PreToolUse hooks must return hookSpecificOutput with permissionDecision.',
+        grading_source_refs: [
+          { ref_type: 'section_key' as const, ref_value: 'agent-sdk/hooks#outputs', scope_constraint: 'standard' as const },
+        ],
+      },
+    };
+
+    expect(WidgetAssetSchema.safeParse(baseSpot).success).toBe(true);
+
+    // Missing code_snippet on spot_the_bug MUST fail schema validation
+    const withoutSnippet = { ...baseSpot, code_snippet: undefined };
+    expect(WidgetAssetSchema.safeParse(withoutSnippet).success).toBe(false);
+
+    // Multiple correct_option_ids on spot_the_bug MUST fail schema validation
+    const multiCorrect = {
+      ...baseSpot,
+      server_only: {
+        ...baseSpot.server_only,
+        correct_option_ids: ['opt_k7m2p9x4', 'opt_r3v8n5q2'],
+      },
+    };
+    expect(WidgetAssetSchema.safeParse(multiCorrect).success).toBe(false);
+  });
+
+  it('content-cli-qa-gates-F3: enforces accepted adjudication resolutions allowlist, rule_id, and asset section_17_boundary_note', () => {
+    for (const badRes of ['rejected', 'needs_rewrite', 'blocked', 'pending']) {
+      const parsed = AdjudicationRecordSchema.safeParse({
+        category: 'near_duplicate',
+        resolution: badRes,
+        reviewer: 'lead@introspect.test',
+        adjudicated_at: '2026-12-23T12:00:00Z',
+        rationale: 'Not ready yet.',
+      });
+      expect(parsed.success, `expected resolution="${badRes}" to be rejected`).toBe(false);
+    }
+
+    for (const goodRes of [
+      'resolved',
+      'accepted',
+      'confirmed',
+      'kept_distinct',
+      'scope_boundary_approved',
+      'approved',
+      'key_confirmed',
+    ]) {
+      const parsed = AdjudicationRecordSchema.safeParse({
+        category: 'section_17_scope',
+        resolution: goodRes,
+        reviewer: 'lead@introspect.test',
+        adjudicated_at: '2026-12-23T12:00:00Z',
+        rationale: 'Reviewed and confirmed boundary note.',
+        rule_id: 'sec17_third_party_cloud_providers',
+        related_target_id: 'asset_demo_1',
+      });
+      expect(parsed.success, `expected resolution="${goodRes}" to be accepted`).toBe(true);
+    }
+
+    // Widget asset accepts optional section_17_boundary_note
+    const assetWithNote = WidgetAssetSchema.safeParse({
+      asset_id: 'a_diag_boundary',
+      lesson_id: 'topic-1-3-lesson-3',
+      widget_kind: 'architecture_diagram',
+      title: 'Diagram',
+      task_statement_ids: ['1.5'],
+      source_refs: [
+        { ref_type: 'section_key', ref_value: 'agent-sdk/hooks#outputs', scope_constraint: 'standard' },
+      ],
+      section_17_boundary_note: 'Explicit boundary contrast note.',
+      layout: 'dag_lr',
+      nodes: [
+        { id: 'a', label: 'A', role: 'agent' },
+        { id: 'b', label: 'B', role: 'hook' },
+      ],
+      edges: [{ from: 'a', to: 'b', label: 'call', kind: 'data' }],
+    });
+    expect(assetWithNote.success).toBe(true);
+  });
+
+  it('content-cli-qa-gates-F2: includes non-empty blind_solve_reviews in manifestHash while preserving byte-identical hashes when empty/omitted', () => {
+    const baseInput = {
+      version_label: 'v1',
+      syllabus: { course_id: 'c1' },
+      lessons: [],
+      topic_tests: [],
+      mock_exams: [],
+      approvals: [],
+    };
+    const withoutReviews = computeReleaseManifestHash(baseInput);
+    const withEmptyReviews = computeReleaseManifestHash({
+      ...baseInput,
+      blind_solve_reviews: [],
+    });
+    expect(withEmptyReviews).toBe(withoutReviews);
+
+    const reviewA = {
+      item_id: 'item_1',
+      content_sha256: 'a'.repeat(64),
+      reviewer: 'solver@introspect.test',
+      solved_at: '2026-12-23T12:00:00Z',
+      selected_option_id: 'opt_k7m2p9x4',
+      blind_solve_status: 'agreed',
+    };
+    const withReviewA = computeReleaseManifestHash({
+      ...baseInput,
+      blind_solve_reviews: [reviewA],
+    });
+    const withReviewB = computeReleaseManifestHash({
+      ...baseInput,
+      blind_solve_reviews: [{ ...reviewA, blind_solve_status: 'disagreement' }],
+    });
+    expect(withReviewA).not.toBe(withoutReviews);
+    expect(withReviewB).not.toBe(withReviewA);
+  });
+
+  it('content-cli-qa-gates-F13: rejects duplicate active slot_id declared on Mock Exam items colliding with Topic Test or another Mock Exam item', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-f13-slot-'));
+    try {
+      await fs.cp(MILESTONE_1_DIR, tmpDir, { recursive: true });
+      const scenPath = path.join(tmpDir, 'mock-exams/mock-1-fixture/scenarios/s1.yaml');
+      const raw = await fs.readFile(scenPath, 'utf8');
+      // Replace first mock item's slot_id: null with Topic Test's active slot_id
+      const mutated = raw.replace('    slot_id: null', '    slot_id: slot_tt_d1_t3_01');
+      expect(mutated).not.toBe(raw);
+      await fs.writeFile(scenPath, mutated, 'utf8');
+
+      await expect(loadContentRelease({ dir: tmpDir, requireApprovals: false })).rejects.toThrow(
+        /duplicate active slot_id/i
+      );
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
     }
   });
 });

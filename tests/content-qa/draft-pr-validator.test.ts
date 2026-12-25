@@ -141,7 +141,7 @@ describe('Draft PR Deterministic QA Validator (validateContentRelease)', () => {
       await leakyCc.cleanup();
     }
 
-    // 3. Invalid spot_the_bug ConceptCheck missing code_snippet (fails compileConceptCheckSurface / RendererState.commit)
+    // 3. Invalid spot_the_bug ConceptCheck missing code_snippet (hard-blocked at schema level per widgets-runtime-F9)
     const badA2ui = await copyDir(MILESTONE_1_DIR);
     try {
       const ccPath = path.join(badA2ui.dir, 'assets/asset_ex1_hooks_concept_check.yaml');
@@ -151,7 +151,13 @@ describe('Draft PR Deterministic QA Validator (validateContentRelease)', () => {
       const report = await validateContentRelease({ publicDir: badA2ui.dir });
       expect(report.ok).toBe(false);
       expect(
-        report.blockers.some((b) => b.category === 'a2ui_compilation' || b.category === 'rpc_dry_run')
+        report.blockers.some(
+          (b) =>
+            (b.category === 'schema' ||
+              b.category === 'a2ui_compilation' ||
+              b.category === 'rpc_dry_run') &&
+            /code_snippet/i.test(b.message)
+        )
       ).toBe(true);
     } finally {
       await badA2ui.cleanup();
@@ -304,6 +310,158 @@ describe('Draft PR Deterministic QA Validator (validateContentRelease)', () => {
       expect(md).toContain('EDITORIAL_OPTION_LENGTH_IMBALANCE');
     } finally {
       await full.cleanup();
+    }
+  });
+
+  it('content-cli-qa-gates-F5: scans learner-facing beat/lesson fields, widget fields, and out-of-scope source_refs for §17 exclusions', async () => {
+    // 1. §17 text inside beat.learner.explain + out-of-scope doc_slug in core_source_refs
+    const learnerLeak = await copyDir(MILESTONE_1_DIR);
+    try {
+      const lessonPath = path.join(learnerLeak.dir, 'lessons/topic-1-3-lesson-3.yaml');
+      const lesson = parseYaml(await fs.readFile(lessonPath, 'utf8')) as {
+        core_source_refs: Array<{ ref_type: string; ref_value: string; scope_constraint: string }>;
+        teaching_beats: Array<{ learner: { explain: string } }>;
+      };
+      lesson.teaching_beats[0].learner.explain +=
+        '\n\nDeploy on Amazon Bedrock with SAML SSO and Computer Use tool.';
+      lesson.core_source_refs.push({
+        ref_type: 'doc_slug',
+        ref_value: 'platform/amazon-bedrock',
+        scope_constraint: 'standard',
+      });
+      await fs.writeFile(lessonPath, stringifyYaml(lesson), 'utf8');
+
+      const report = await validateContentRelease({ publicDir: learnerLeak.dir });
+      expect(report.ok).toBe(false);
+      expect(
+        report.blockers.some(
+          (b) =>
+            b.code === 'SECTION_17_EXCLUSION_VIOLATION' &&
+            b.message.includes('teaching_beats[0].learner.explain')
+        )
+      ).toBe(true);
+      expect(
+        report.blockers.some(
+          (b) =>
+            b.code === 'SECTION_17_EXCLUSION_VIOLATION' &&
+            b.message.includes('core_source_refs')
+        )
+      ).toBe(true);
+    } finally {
+      await learnerLeak.cleanup();
+    }
+
+    // 2. §17 text inside concept_check.code_snippet & lesson_asset without asset-level boundary note
+    const assetLeak = await copyDir(MILESTONE_1_DIR);
+    try {
+      const lessonPath = path.join(assetLeak.dir, 'lessons/topic-1-3-lesson-3.yaml');
+      const lesson = parseYaml(await fs.readFile(lessonPath, 'utf8')) as Record<string, unknown>;
+      // F3: Lesson-level section_17_boundary_note MUST NOT waive asset-level §17 hits!
+      lesson.section_17_boundary_note = 'Lesson boundary note only.';
+      await fs.writeFile(lessonPath, stringifyYaml(lesson), 'utf8');
+
+      const ccPath = path.join(assetLeak.dir, 'assets/asset_ex1_hooks_concept_check.yaml');
+      const cc = parseYaml(await fs.readFile(ccPath, 'utf8')) as Record<string, unknown>;
+      cc.code_snippet = '// Deploy on Amazon Bedrock with AWS Bedrock runtime';
+      await fs.writeFile(ccPath, stringifyYaml(cc), 'utf8');
+
+      const report = await validateContentRelease({ publicDir: assetLeak.dir });
+      expect(report.ok).toBe(false);
+      expect(
+        report.blockers.some(
+          (b) =>
+            b.code === 'SECTION_17_EXCLUSION_VIOLATION' &&
+            b.targetType === 'lesson_asset' &&
+            b.targetId === 'asset_ex1_hooks_concept_check'
+        )
+      ).toBe(true);
+    } finally {
+      await assetLeak.cleanup();
+    }
+
+    // 3. Out-of-scope section_key WITH #anchor (e.g. platform/amazon-bedrock#overview, claude-code/sso#saml) must NOT bypass §17 subtree rules
+    const anchoredRefLeak = await copyDir(MILESTONE_1_DIR);
+    try {
+      const lessonPath = path.join(anchoredRefLeak.dir, 'lessons/topic-1-3-lesson-3.yaml');
+      const lesson = parseYaml(await fs.readFile(lessonPath, 'utf8')) as {
+        core_source_refs: Array<{ ref_type: string; ref_value: string; scope_constraint: string }>;
+      };
+      lesson.core_source_refs.push({
+        ref_type: 'section_key',
+        ref_value: 'platform/amazon-bedrock#overview',
+        scope_constraint: 'standard',
+      });
+      await fs.writeFile(lessonPath, stringifyYaml(lesson), 'utf8');
+
+      const ccPath = path.join(anchoredRefLeak.dir, 'assets/asset_ex1_hooks_concept_check.yaml');
+      const cc = parseYaml(await fs.readFile(ccPath, 'utf8')) as {
+        source_refs: Array<{ ref_type: string; ref_value: string; scope_constraint: string }>;
+      };
+      cc.source_refs.push({
+        ref_type: 'section_key',
+        ref_value: 'claude-code/sso#saml',
+        scope_constraint: 'standard',
+      });
+      await fs.writeFile(ccPath, stringifyYaml(cc), 'utf8');
+
+      const report = await validateContentRelease({ publicDir: anchoredRefLeak.dir });
+      expect(report.ok).toBe(false);
+      expect(
+        report.blockers.some(
+          (b) =>
+            b.code === 'SECTION_17_EXCLUSION_VIOLATION' &&
+            b.targetType === 'lesson' &&
+            b.message.includes('core_source_refs')
+        )
+      ).toBe(true);
+      expect(
+        report.blockers.some(
+          (b) =>
+            b.code === 'SECTION_17_EXCLUSION_VIOLATION' &&
+            b.targetType === 'lesson_asset' &&
+            b.message.includes('source_refs')
+        )
+      ).toBe(true);
+    } finally {
+      await anchoredRefLeak.cleanup();
+    }
+  });
+
+  it('content-cli-qa-gates-F13: scans retired graded items for §17 violations and Exam Guide v1.2 sample fingerprints', async () => {
+    const retiredDir = await copyDir(MILESTONE_1_DIR);
+    try {
+      const ttPath = path.join(retiredDir.dir, 'topic-tests/tt-1-3-end.yaml');
+      const tt = parseYaml(await fs.readFile(ttPath, 'utf8')) as {
+        items: Array<Record<string, unknown>>;
+      };
+      const sampleStem =
+        'Retired question leaking an excluded Exam Guide v1.2 sample stem about Amazon Bedrock SAML SSO deployment.';
+      const retiredItem = structuredClone(tt.items[0]);
+      retiredItem.item_id = 'item_tt_d1_t3_01_v0';
+      retiredItem.status = 'retired';
+      retiredItem.stem_markdown = sampleStem;
+      tt.items.push(retiredItem);
+      await fs.writeFile(ttPath, stringifyYaml(tt), 'utf8');
+
+      const fp = createSampleFingerprint('eg_v1_2_retired_q1', sampleStem);
+      const report = await validateContentRelease({
+        publicDir: retiredDir.dir,
+        sampleFingerprints: [fp],
+      });
+      expect(report.ok).toBe(false);
+      expect(
+        report.blockers.some(
+          (b) =>
+            b.code === 'SECTION_17_EXCLUSION_VIOLATION' && b.targetId === 'item_tt_d1_t3_01_v0'
+        )
+      ).toBe(true);
+      expect(
+        report.blockers.some(
+          (b) => b.code === 'EXAM_GUIDE_SAMPLE_MATCH' && b.targetId === 'item_tt_d1_t3_01_v0'
+        )
+      ).toBe(true);
+    } finally {
+      await retiredDir.cleanup();
     }
   });
 });
