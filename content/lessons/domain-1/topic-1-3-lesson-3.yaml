@@ -133,11 +133,11 @@ teaching_beats:
 
         The common mistakes are picking `Allow with warning` (which lets the `$680` refund execute and only writes a warning log) or `Prompt only`—both break the `$500` cap—or returning `"deny"` with no reason, which leaves Claude retrying `process_refund` in circles.
       try_it: "Read why the agent kept retrying process_refund below, pick the hook fix that guides clean escalation, and click Check answer."
-      opener: "In the quick check below, `PreToolUse` already returned `permissionDecision: \"deny\"`, yet the agent retried twice. What missing detail stops those retries?"
+      opener: "In the quick check below, `PreToolUse` already returned `permissionDecision: \"deny\"`, yet the agent retried twice. What did Claude learn from that denial?"
       starters:
         - "Why does Allow with warning break the $500 cap?"
         - "What should permissionDecisionReason say?"
-        - "Why can't PostToolUse stop an over-cap refund?"
+        - "What does Claude see after a deny?"
 
   - beat_id: beat_4_kestrel_tier2_handoff
     title: "Completing the Four-Field Tier-2 Escalation Packet"

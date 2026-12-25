@@ -91,9 +91,9 @@ teaching_beats:
 
         The common mistake is marking every attribute non-nullable or using fake numbers like `-999`, which corrupt downstream totals.
       try_it: "Read the legal-intake check below and pick the schema update that stops Claude from inventing fees."
-      opener: "Look at the quick check in this step. Why are returning 0 or -999 both dangerous when a contract omits a termination fee?"
+      opener: "Look at the quick check in this step. What can Claude return today when a contract omits a termination fee?"
       starters:
-        - "Why not use a string like 'not mentioned'?"
+        - "What does a required field force Claude to do?"
         - "How does the 'other' plus detail pattern work?"
         - "Can a required field still accept null?"
 
@@ -142,7 +142,7 @@ teaching_beats:
         What a schema cannot check is meaning or unenforced rules like string lengths. On a catering invoice, Claude can return clean JSON where three items sum to `$850` while `grand_total` says `$580`.
 
         The common mistake is trusting data the moment JSON parses cleanly. Always verify cross-field arithmetic, dates, and source accuracy in your own program code after parsing.
-      try_it: "Read the quick check below and decide what a strict JSON Schema guarantees—and what your own code still must verify."
+      try_it: "Read the quick check below, pick what should catch the mismatched total, and click Check answer."
       opener: "If Claude returns valid JSON matching every type in your schema, can the numbers still disagree? Try the quick check in this step."
       starters:
         - "What does JSON Schema guarantee?"

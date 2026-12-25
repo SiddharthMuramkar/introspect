@@ -65,7 +65,7 @@ teaching_beats:
 
         Avoid protocol errors for routine failures, or `isError: false` when a tool fails.
       try_it: "In Decision 1 of the warehouse walkthrough below, compare how each option reports the inventory database timeout, pick the response that signals a recoverable tool execution error, and click Choose."
-      opener: "In Decision 1 of the walkthrough, the inventory database timed out. Why shouldn't check_warehouse_stock mask that timeout as an empty list with isError: false—or return an opaque 'Error 500' string instead of structured isError: true guidance?"
+      opener: "In Decision 1 of the walkthrough, the inventory database timed out. What does Claude need to know from check_warehouse_stock to decide its next move?"
       starters:
         - "When should I use a protocol error?"
         - "How does isError map to Messages API?"
@@ -94,7 +94,7 @@ teaching_beats:
 
         Avoid generic `"Request failed"` strings, and never attach an error category to a healthy query that simply found zero matches.
       try_it: "Move to Decision 2 in the warehouse walkthrough below, decide whether a healthy zero-match lot query belongs in a transient error category or an isError: false result, and click Choose."
-      opener: "In Decision 2 of the walkthrough, list_cold_chain_lots ran cleanly in 35ms and found zero matching lots. What goes wrong if you return isError: true with errorCategory: 'transient' here?"
+      opener: "In Decision 2 of the walkthrough, list_cold_chain_lots ran cleanly in 35ms and found zero matching lots. What should Claude conclude from that result?"
       starters:
         - "What are the four error categories?"
         - "Should my loop limit retries?"
@@ -126,7 +126,7 @@ teaching_beats:
       opener: "In the recall check, the database timed out and returned an empty list with isError: false. What will the agent tell the user?"
       starters:
         - "How should I format zero matches?"
-        - "Why not mark empty results as errors?"
+        - "What does Claude do after isError: true?"
         - "What if a tool partially succeeds?"
 
   - beat_id: beat_4_actionable_recovery_and_escalation
@@ -154,4 +154,4 @@ teaching_beats:
       starters:
         - "How should validation errors help Claude?"
         - "When should an agent escalate instead?"
-        - "Why avoid JSON-RPC -32603 for policy rules?"
+        - "What does isRetryable: false tell Claude?"

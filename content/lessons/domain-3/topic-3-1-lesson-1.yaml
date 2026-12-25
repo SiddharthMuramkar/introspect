@@ -93,7 +93,7 @@ teaching_beats:
 
         A common mistake is expecting a child folder's notes to apply from turn one. Until Claude touches a file there, those notes stay unloaded.
       try_it: "Read the folder layout below and pick which files load right at startup, then click Check answer."
-      opener: "You launch Claude Code in a middle folder of a repo. Which `CLAUDE.md` files load immediately, and which ones wait?"
+      opener: "You launch Claude Code in a middle folder of a repo. What decides when each `CLAUDE.md` file loads?"
       starters:
         - "What triggers a subfolder CLAUDE.md?"
         - "Does a local file override a parent file?"

@@ -96,11 +96,11 @@ teaching_beats:
 
         The common mistake is saving `let serialVerified = true` in a shared global (module-level) variable or shared file. The moment Customer A verifies, Customer B on the same server can trigger shipments without ever verifying.
       try_it: "Read Decision 1 (Enforcing Serial Verification Across Concurrent Claims) below, pick the safest design for Harborline Appliances, and click Choose."
-      opener: "In the first decision, 200 customers share one server process. What goes wrong the second you store `serialVerified` in a module-level variable?"
+      opener: "In the first decision, 200 customers share one server process. What must the gate know before it lets a replacement ship?"
       starters:
         - "Where does a hook get the session_id?"
         - "How should state survive a server restart?"
-        - "Why is a prompt checklist still risky here?"
+        - "What does a PreToolUse gate check first?"
 
   - beat_id: beat_3_approval_boundaries
     title: "Interactive Approvals with canUseTool"
@@ -121,7 +121,7 @@ teaching_beats:
 
         The common mistakes are turning on `bypassPermissions` or adding the sensitive tool to `allowedTools`. Auto-approved tools skip `canUseTool` entirely, silently bypassing your human check.
       try_it: "Read the feature-flag deletion question below, choose the right SDK pattern for live engineer approval, and click Check answer."
-      opener: "If you put the flag-deletion tool into `allowedTools`, does it still pause at `canUseTool` for an engineer's approval?"
+      opener: "An engineer must approve every flag deletion while the agent is running. At what point should your app ask?"
       starters:
         - "What can a canUseTool callback return?"
         - "When do PreToolUse hooks still run?"
@@ -151,4 +151,4 @@ teaching_beats:
       starters:
         - "Can we still link the raw transcript for audits?"
         - "What makes a recommended action useful?"
-        - "Why does `{ escalated: true }` hurt resolution time?"
+        - "What does a specialist check first?"

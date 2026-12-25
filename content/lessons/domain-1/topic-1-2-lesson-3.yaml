@@ -101,12 +101,12 @@ teaching_beats:
         The failed docket call reaches its worker as a `tool_result` with `is_error: true`. Have that worker report a structured error naming its failed endpoint and whether it can be retried. The coordinator observes the sibling results, keeps completed ERCOT, CAISO, and benchmark findings, runs a focused retry for PJM's docket, and flags any remaining gap clearly in the brief.
 
         The common mistake is crashing the whole job on one timeout, discarding healthy findings—or guessing missing regional numbers.
-      try_it: "Work through all three coordinator loop decisions below—parallel regional dispatch, PJM error recovery, and end_turn synthesis—clicking Choose on each decision."
+      try_it: "Work through all three coordinator loop decisions below—regional dispatch, PJM's timeout, and the final brief—clicking Choose on each decision."
       opener: "Walk through Meridian Grid's three coordinator loop decisions. When PJM times out with `is_error: true`, what should happen to ERCOT and CAISO's finished results?"
       starters:
         - "What details belong in a subagent error?"
         - "When should the coordinator note a coverage gap?"
-        - "Why shouldn't one timeout restart all three regions?"
+        - "How does the coordinator know which results are complete?"
 
   - beat_id: beat_3_explicit_payload_and_gaps
     title: "Explicit Context Passing & Coverage-Gap Re-Dispatch"
@@ -131,8 +131,8 @@ teaching_beats:
       opener: "In this step's quick check, `filing_extractor` found valid docket links, yet `coverage_verifier` sees zero citations. How did those links get lost?"
       starters:
         - "Which metadata fields keep provenance intact?"
-        - "Why not let coverage_verifier re-scrape everything?"
-        - "Why shouldn't filing_extractor call coverage_verifier directly?"
+        - "What can a subagent see when it starts?"
+        - "How do findings move from one subagent to another?"
 
   - beat_id: beat_4_synthesis_verification
     title: "Provenance-Preserving Synthesis Over Conflicting Sources"

@@ -87,9 +87,9 @@ teaching_beats:
 
         The common mistake is sending a vague retry like "Your answer was invalid, try again." Without exact details, Claude often repeats the same slip or breaks fields that were already right.
       try_it: "Read the invoice question below and pick the repair strategy that helps Claude fix the swapped digits."
-      opener: "Look at the quick check in this step. Why is silently overwriting the subtotal in code risky even though it makes the numbers match?"
+      opener: "Look at the quick check in this step. Two totals disagree. What would Claude need to work out which one is wrong?"
       starters:
-        - "Why send Claude's previous JSON back?"
+        - "What makes an error message useful to Claude?"
         - "Should I re-run all checks after a retry?"
         - "What if a retry fixes one field and breaks another?"
 

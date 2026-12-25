@@ -75,7 +75,7 @@ teaching_beats:
       opener: "In Decision 1 of the walkthrough, the analyst excluded small rooftop solar plans in turn 1, yet `tariff_researcher` returned them anyway. Why didn't it see that rule?"
       starters:
         - "What does a newly spawned subagent receive?"
-        - "Why not paste the entire chat history?"
+        - "How much context does a subagent brief need?"
         - "Can two subagents read each other's outputs live?"
 
   - beat_id: beat_2_agent_definition_contract
@@ -101,7 +101,7 @@ teaching_beats:
       try_it: "Check the two accurate statements about AgentDefinition and subagent rules below, then click Check answer."
       opener: "Before you pick two statements in the Quick check, think about both halves of subagent setup: what lets the coordinator spawn workers, and what context do workers start with?"
       starters:
-        - "Why omit Task from leaf subagents?"
+        - "How do I choose a subagent's tools?"
         - "How does the coordinator pick which specialist to call?"
         - "When should a subagent use a smaller model?"
 
@@ -125,7 +125,7 @@ teaching_beats:
 
         The common mistake is launching one worker per turn sequentially, multiplying wait time with zero accuracy gain.
       try_it: "Continue the walkthrough below to Decision 2 (Cutting Latency Across Independent Regional Queries), pick how to dispatch Oregon, Nevada, and Arizona, and click Choose—or review your Decision 2 entry in the timeline if you already completed it."
-      opener: "In the second decision, Oregon, Nevada, and Arizona have no dependencies between them. How does the coordinator run all three at once?"
+      opener: "In the second decision, Oregon, Nevada, and Arizona have no dependencies between them. What does that tell you about how to dispatch them?"
       starters:
         - "When must subagents run one after another?"
         - "Does running in parallel mix their contexts?"

@@ -147,7 +147,7 @@ teaching_beats:
 
         Store API keys in CI secrets, never in repo files. A common mistake is granting `Edit,Write,Bash(*)` to a read-only PR job, exposing the runner to unwanted writes or shell commands.
       try_it: "Read the Cinder CI security-check scenario below, pick the CLI pattern that satisfies every requirement, and click Check answer."
-      opener: "Before you check your answer in this step, which capabilities does Cinder CI's read-only SQL diff check actually need—and what risk do you introduce if a PR job can edit files or run arbitrary shell commands?"
+      opener: "Before you check your answer in this step, list what Cinder CI's SQL diff check has to do. Which tools does each part need?"
       starters:
         - "Why does the space before * matter?"
         - "What does --permission-mode dontAsk do?"

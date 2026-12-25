@@ -63,7 +63,7 @@ teaching_beats:
 
         The common mistake is trying to fix self-review inside the same session by writing "pretend you are a strict senior engineer" or turning on **extended thinking**. Neither role-play wording nor extra reasoning erases retained conversation turns—only a fresh-context independent reviewer removes that anchoring bias.
       try_it: "Read Decision 1 below, pick the change that fixes Beacon Commerce's blind self-reviews, and click Choose."
-      opener: "Beacon Commerce's coding agent keeps missing bugs it introduced two turns earlier. Try Decision 1 in the walkthrough — why don't role-playing as a strict engineer or enabling extended thinking fix it?"
+      opener: "Beacon Commerce's coding agent keeps missing bugs it introduced two turns earlier. Look at Decision 1 in the walkthrough. What does that agent already believe about its own code?"
       starters:
         - "Why does earlier chat history bias a review?"
         - "Does self-review bias happen in writing too?"

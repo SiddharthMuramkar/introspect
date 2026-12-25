@@ -78,7 +78,7 @@ teaching_beats:
 
         The common mistake is escalating on negative mood. That lets polite callers slip past policy limits while forcing frustrated callers to wait for routine help the agent could finish immediately.
       try_it: "Read the two billing requests below and pick how the escalation policy should handle the polite VIP and the frustrated customer."
-      opener: "Look at the two billing requests in this step. Why does escalating based on customer mood fail in both directions?"
+      opener: "Look at the two billing requests in this step. What decides whether the agent may handle each one alone?"
       starters:
         - "Which situations always need a person?"
         - "What if someone asks directly for a human?"
@@ -106,7 +106,7 @@ teaching_beats:
 
         The common mistake is guessing the newest or cheapest plan to save a reply — one wrong guess can shut down a live production service.
       try_it: "Work through Decision 1: Ambiguous Cancellation Request below and compare listing the three plans against guessing or escalating immediately."
-      opener: "Try Decision 1 in this step. When an account has three active plans, why shouldn't the agent either guess one or send the ticket straight to human support?"
+      opener: "Try Decision 1 in this step. The account has three active plans. What does the agent still not know?"
       starters:
         - "When should the agent ask vs escalate?"
         - "How should I format clarifying options?"
@@ -134,11 +134,11 @@ teaching_beats:
 
         The common mistakes are relying on prompt warnings alone or denying calls without a reason, leaving Claude retrying in circles.
       try_it: "Continue the walkthrough below to Decision 2: High-Impact Tool Approval Gate, then compare blocking the $1,050 credit in canUseTool against relying on a prompt reminder."
-      opener: "Continue to Decision 2 in this step. When `canUseTool` denies an over-limit credit, why should your callback include a clear reason?"
+      opener: "Continue to Decision 2 in this step. What must happen before a credit above the limit can go through?"
       starters:
         - "What does canUseTool receive?"
         - "Can canUseTool edit tool inputs?"
-        - "Why isn't a prompt warning enough?"
+        - "When does canUseTool run?"
 
   - beat_id: beat_4_structured_escalation_packets
     title: "Structured Handoff Packets for Unresolvable Exceptions"
@@ -164,5 +164,5 @@ teaching_beats:
       opener: "Continue to Decision 3 in this step. Which details in the handoff packet save the billing manager from repeating work?"
       starters:
         - "What fields belong in a handoff packet?"
-        - "Why not forward only the raw chat?"
+        - "What does the manager need to decide?"
         - "Should completed actions be included?"

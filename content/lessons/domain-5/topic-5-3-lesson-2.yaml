@@ -68,7 +68,7 @@ teaching_beats:
 
         Suppose a safety brief lists a dosage warning: a reviewer should jump straight to the exact clause, not search fifteen unlinked URLs. The common mistake is settling for a report-level link list.
       try_it: "Start **Decision 1: Preserving Citations Across Subagent Synthesis** below and compare per-claim source objects against grouping 15 URLs in a footer."
-      opener: "Try Decision 1 in this step. Why isn't a neatly grouped list of fifteen URLs at the bottom of a report enough for a compliance reviewer?"
+      opener: "Try Decision 1 in this step. What does a compliance reviewer need in order to check a single claim in a report?"
       starters:
         - "What does a good citation include?"
         - "How do API citations work?"
@@ -96,7 +96,7 @@ teaching_beats:
 
         The common mistakes are stripping dates when splitting text into chunks or averaging old and new figures together.
       try_it: "Work through **Decision 2: Handling Superseded Regulatory Guidance** below and compare preserving both dates against averaging 25°C and 20°C."
-      opener: "Try Decision 2 in this step. Why is stating 20°C and noting the replaced 2022 rule better than blending them into 22.5°C?"
+      opener: "Try Decision 2 in this step. Two official sources give different temperatures. What would you check before writing one down?"
       starters:
         - "What counts as temporal metadata?"
         - "How should a superseded rule appear?"

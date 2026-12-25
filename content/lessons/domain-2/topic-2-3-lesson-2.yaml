@@ -150,9 +150,9 @@ teaching_beats:
         For example, an analytics server exposes warehouse table schemas as Resources and provides one `run_report` Tool for parameterized queries.
 
         The common mistake is forcing Claude to spend three or four exploratory tool turns listing databases, schemas, and columns before it can run a single query. Resources eliminate those wasted discovery loops.
-      try_it: "Read the 320-table analytics warehouse question below and choose the split between MCP Resources and MCP Tools."
-      opener: "In the quick check, agents waste four turns just discovering table columns. How do Resources and Tools split the job cleanly?"
+      try_it: "Read the 320-table analytics warehouse question below, pick the best MCP design, and click Check answer."
+      opener: "In the quick check, agents waste four turns just discovering table columns. What would let them see those columns sooner?"
       starters:
-        - "Why keep SQL queries as a Tool?"
+        - "What can resources/read return?"
         - "Can a Tool return a link to a Resource?"
         - "Give me another hybrid example"
