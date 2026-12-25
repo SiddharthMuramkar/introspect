@@ -310,7 +310,7 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
     const ccCard = page.getByTestId('concept-check-card');
     await expect(ccCard).toBeVisible();
     await expect(page.getByTestId('concept-check-ungraded-badge')).toContainText(
-      'Excluded from Mastery'
+      "Doesn't count towards your score"
     );
     await expect(ccCard).not.toContainText('preserve verified identifiers without bloating');
 
@@ -320,7 +320,7 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
       timeout: 10_000,
     });
     await expect(page.getByTestId('concept-check-feedback')).toContainText(
-      'Practice check only — excluded from Mastery.'
+      "Practice only — doesn't count towards your score."
     );
 
     // 8. Return to $0 Mock Exam Results -> CTA says "Resume Debrief" -> click resumes EXACT SAME Debrief!

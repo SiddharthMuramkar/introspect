@@ -296,6 +296,18 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     }
     const summaryWidget = page.getByTestId('debrief-summary-widget');
     await expect(summaryWidget).toBeVisible();
+    await expect(page.getByTestId('debrief-summary-results-link')).toHaveText('Back to results');
+    // Verify DebriefSummary fits 700px column & 390px viewport with zero horizontal scroll
+    const summaryOverflow = await summaryWidget.evaluate((el) => {
+      const prevMax = (el as HTMLElement).style.maxWidth;
+      if (window.innerWidth >= 1024) {
+        (el as HTMLElement).style.maxWidth = '700px';
+      }
+      const diff = el.scrollWidth - el.clientWidth;
+      (el as HTMLElement).style.maxWidth = prevMax;
+      return diff;
+    });
+    expect(summaryOverflow).toBeLessThanOrEqual(1);
     await expect(page.getByTestId('debrief-summary-server-built')).toContainText(
       'Server-built Debrief Summary'
     );
@@ -335,7 +347,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     const ccCard = page.getByTestId('concept-check-card');
     await expect(ccCard).toBeVisible();
     await expect(page.getByTestId('concept-check-ungraded-badge')).toContainText(
-      'Excluded from Mastery'
+      "Doesn't count towards your score"
     );
     // Secret rationale must NOT be present before submit
     await expect(ccCard).not.toContainText('intercepts the tool call before execution');
@@ -346,7 +358,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
       timeout: 10_000,
     });
     await expect(page.getByTestId('concept-check-feedback')).toContainText(
-      'Practice check only — excluded from Mastery.'
+      "Practice only — doesn't count towards your score."
     );
 
     // 7. Click recommended Lesson link inside DebriefSummary -> navigates cleanly while preserving Debrief!

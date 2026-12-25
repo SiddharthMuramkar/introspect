@@ -328,12 +328,16 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     const cfgPanel = page.getByTestId('stage-tabpanel-stage_cfg_ccaf_e2e');
     await expect(cfgPanel.getByTestId('config-inspector-widget')).toBeVisible();
 
-    // 5. Run $0 deterministic Validate config BEFORE fixing -> line diagnostics + Reference diff appear!
+    // 5. Run Check my work BEFORE fixing -> line diagnostics + Reference diff appear!
+    await expect(cfgPanel.getByTestId('config-inspector-validate-btn')).toContainText(
+      'Check my work'
+    );
     await cfgPanel.getByTestId('config-inspector-validate-btn').click();
     await expect(cfgPanel.getByTestId('config-inspector-diagnostics')).toBeVisible({
       timeout: 5_000,
     });
-    await expect(cfgPanel.getByTestId('config-diagnostic-0')).toContainText(
+    await expect(cfgPanel.getByTestId('config-diagnostic-0')).toHaveAttribute(
+      'data-code',
       'MCP_JSON_HARDCODED_SECRET'
     );
 
@@ -447,7 +451,8 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
       'Stage 1: Over-Cap Enforcement'
     );
 
-    // Verify unsaved ScenarioWalkthrough choice draft persisted across reload, then commit at $0 tokens!
+    // Verify unsaved ScenarioWalkthrough choice draft persisted across reload, then Choose!
+    await expect(scnPanel.getByTestId('scenario-commit-choice')).toHaveText('Choose');
     await expect(
       scnPanel.getByTestId('scenario-choice-pre_tool_deny').locator('input[type="radio"]')
     ).toBeChecked();

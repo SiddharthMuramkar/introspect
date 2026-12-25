@@ -234,7 +234,6 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   const [copied, setCopied] = useState(false);
   const [validating, setValidating] = useState(false);
   const [rpcError, setRpcError] = useState<string | null>(null);
-  const [lastRpcMs, setLastRpcMs] = useState<number | null>(null);
   const [showDiff, setShowDiff] = useState(false);
   const [focusedLine, setFocusedLine] = useState<number | null>(null);
 
@@ -539,7 +538,6 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       }
 
       const result = body.result as ConfigValidationResult;
-      setLastRpcMs(body.rpcMs);
 
       const safeDiags = sanitizeForA2uiDataModel<ConfigDiagnostic[]>(result.diagnostics ?? []);
       const safeDiff = sanitizeForA2uiDataModel<ConfigFileDiff[]>(result.referenceDiff ?? []);
@@ -639,36 +637,28 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   const warningCount = diagnostics.filter((d) => d.severity === 'warning').length;
 
   return (
-    <div className="space-y-5" data-testid="config-inspector-widget" data-surface-id={surfaceId}>
+    <div className="min-w-0 space-y-5" data-testid="config-inspector-widget" data-surface-id={surfaceId}>
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 max-w-[68ch] break-words">
-          <h3 className="text-lead leading-snug font-medium text-ink">{title}</h3>
-          {subtitle && (
-            <p className="mt-1 text-ui text-ink-muted">
-              <InlineText text={subtitle} />
-            </p>
-          )}
-        </div>
-        <span
-          data-testid="config-inspector-zero-cost-badge"
-          className="tag shrink-0"
-        >
-          $0 deterministic validator
-        </span>
+      <div className="min-w-0 max-w-[68ch] break-words">
+        <h3 className="text-lead leading-snug font-medium text-ink">{title}</h3>
+        {subtitle && (
+          <p className="mt-1 text-ui text-ink-muted">
+            <InlineText text={subtitle} />
+          </p>
+        )}
       </div>
 
       {/* Calm Tutor feedback block (patched via patch_widget allowlist) */}
       <TutorNote state={tutorNoteState} />
 
-      {/* Multi-file Tab Bar across all 7 CCA-F formats */}
+      {/* Multi-file Tab Bar (wraps cleanly so widget never scrolls sideways) */}
       {tabs.length > 0 ? (
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <div
             role="tablist"
             aria-label={`${title} configuration files`}
             data-testid="config-inspector-file-tabs"
-            className="flex gap-4 overflow-x-auto border-b border-line pb-0.5"
+            className="flex flex-wrap gap-x-4 gap-y-1 border-b border-line pb-0.5"
           >
             {tabs.map((tab) => {
               const isSelected = activeTab?.id === tab.id;
@@ -688,10 +678,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                   data-testid={`config-file-tab-${tab.id}`}
                   data-format={tab.format}
                   onClick={() => handleSelectTab(tab.id)}
-                  className="tab inline-flex items-center gap-2 whitespace-nowrap -outline-offset-2"
+                  className="tab inline-flex max-w-full min-w-0 items-center gap-2 -outline-offset-2"
                 >
-                  <span className="font-mono text-[0.875rem]">{tab.label}</span>
-                  <span className="tag font-normal text-ink-faint">
+                  <span className="truncate font-mono text-[0.875rem]">{tab.label}</span>
+                  <span className="tag shrink-0 font-normal text-ink-faint">
                     {formatLabel}
                   </span>
                   {tabErrors > 0 ? (
@@ -773,7 +763,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               </div>
 
               {/* Line-numbered Scrollable Code Editor */}
-              <div className="relative flex max-h-80 min-h-52 bg-canvas">
+              <div className="relative flex max-h-80 min-h-52 bg-canvas" data-code-block="true">
                 <div
                   ref={gutterRef}
                   aria-hidden="true"
@@ -821,8 +811,8 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
             </div>
           )}
 
-          {/* Action Row: Validate config ($0), Reference diff toggle, Ask Tutor */}
-          <div className="flex flex-wrap items-center gap-3">
+          {/* Action Row: Check my work + quiet actions */}
+          <div className="action-row">
             <button
               type="button"
               disabled={validating || tabs.length === 0}
@@ -831,7 +821,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               className="btn-primary inline-flex items-center gap-2"
             >
               <Play className="size-4" aria-hidden="true" />
-              {validating ? 'Validating…' : 'Validate config ($0)'}
+              {validating ? 'Checking…' : 'Check my work'}
             </button>
 
             {hasAnyDiff && (
@@ -840,7 +830,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                 aria-expanded={showDiff}
                 onClick={() => setShowDiff((prev) => !prev)}
                 data-testid="config-inspector-diff-toggle"
-                className="btn-secondary inline-flex items-center gap-2"
+                className="btn-quiet inline-flex items-center gap-2"
               >
                 <FileDiff className="size-4" aria-hidden="true" />
                 {showDiff ? 'Hide reference diff' : 'Reference diff'}
@@ -852,7 +842,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               disabled={callbacks.isTutorStreaming}
               onClick={() => handleAskTutor()}
               data-testid="config-inspector-ask-tutor"
-              className="btn-secondary inline-flex items-center gap-2"
+              className="btn-quiet inline-flex items-center gap-2"
             >
               <MessageSquare className="size-4" aria-hidden="true" />
               Ask Tutor about this file
@@ -896,14 +886,9 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                 }
               >
                 {validationSummary ??
-                  `${errorCount} error(s), ${warningCount} warning(s) reported`}
+                  `${errorCount} ${errorCount === 1 ? 'error' : 'errors'}, ${warningCount} ${warningCount === 1 ? 'warning' : 'warnings'}`}
               </span>
             </div>
-            {lastRpcMs !== null && (
-              <span className="text-note text-ink-faint tabular-nums">
-                $0 tokens · {lastRpcMs}ms
-              </span>
-            )}
           </div>
 
           {diagnostics.length > 0 && (
@@ -912,6 +897,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                 <li
                   key={`${diag.fileId}-${diag.line}-${diag.code}-${idx}`}
                   data-testid={`config-diagnostic-${idx}`}
+                  data-code={diag.code}
                   data-severity={diag.severity}
                   data-line={diag.line}
                   className="flex flex-col gap-2 px-4 py-3 text-ui sm:flex-row sm:items-start sm:justify-between"
@@ -928,13 +914,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                       <button
                         type="button"
                         onClick={() => handleJumpToDiagnostic(diag)}
-                        className="font-mono text-note text-accent underline-offset-2 hover:underline"
+                        className="font-mono text-note break-all text-accent underline-offset-2 hover:underline"
                       >
                         {diag.filePath}:{diag.line}
                       </button>
-                      <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[0.72rem] text-ink-faint">
-                        {diag.code}
-                      </span>
                     </div>
                     <p className="text-ui break-words text-ink">
                       <InlineText text={diag.message} />
@@ -989,7 +972,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
           </div>
 
           {activeStructuredDiff && activeStructuredDiff.hunks.length > 0 ? (
-            <div className="max-h-72 overflow-auto bg-canvas py-2 font-mono text-[0.8125rem] leading-6">
+            <div
+              data-code-block="true"
+              className="max-h-72 overflow-auto bg-canvas py-2 font-mono text-[0.8125rem] leading-6"
+            >
               {activeStructuredDiff.hunks.map((hunk, i) => (
                 <div
                   key={i}
@@ -1016,17 +1002,20 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               ))}
             </div>
           ) : parsedDiff.rawText ? (
-            <pre className="max-h-64 overflow-auto bg-canvas p-4 font-mono text-[0.8125rem] leading-6 text-ink-muted">
+            <pre
+              data-code-block="true"
+              className="max-h-64 overflow-auto bg-canvas p-4 font-mono text-[0.8125rem] leading-6 text-ink-muted"
+            >
               <code>{parsedDiff.rawText}</code>
             </pre>
           ) : null}
         </section>
       )}
 
-      {/* Learner Config Notes */}
-      <div>
+      {/* Learner Notes */}
+      <div className="min-w-0">
         <label htmlFor={`${surfaceId}-notes`} className="text-ui font-medium text-ink">
-          Config notes
+          Notes
         </label>
         <textarea
           id={`${surfaceId}-notes`}
