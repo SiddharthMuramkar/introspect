@@ -1,6 +1,6 @@
 import type { Pool, QueryResult, QueryResultRow } from 'pg';
 import type { LessonNextStepDTO } from '@/lib/contracts';
-import { formatLearnerTitle } from '@/lib/course/learner-copy';
+import { formatLearnerTitle, formatTopicTestName } from '@/lib/course/learner-copy';
 import type {
   ContentWidgetKind,
   ItemDifficulty,
@@ -760,7 +760,11 @@ export async function getPublicLesson(
   } | null;
   type RawTopicTestJson = {
     form_id: string;
-    title: string;
+    form_role: string | null;
+    test_number: number | null;
+    total_tests_in_topic: number | null;
+    topic_title: string | null;
+    topic_learner_title: string | null;
   } | null;
 
   const lessonRes = await db.query<{
@@ -860,9 +864,32 @@ export async function getPublicLesson(
        (
          SELECT json_build_object(
            'form_id', af.form_id,
-           'title', af.title
+           'form_role', af.form_role,
+           'test_number', ROW_NUMBER() OVER (
+             ORDER BY
+               CASE
+                 WHEN af.form_role = 'mid_topic' THEN 0
+                 WHEN af.form_role = 'end_of_topic' THEN 1
+                 ELSE 2
+               END ASC,
+               af.display_order ASC,
+               af.stable_form_id ASC,
+               af.form_id ASC
+           )::int,
+           'total_tests_in_topic', COUNT(*) OVER ()::int,
+           'topic_title', t.title,
+           'topic_learner_title', NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '')
          )
          FROM assessment_forms af
+         JOIN topics t
+           ON t.content_release_id = af.content_release_id
+          AND t.topic_id = af.topic_id
+         LEFT JOIN exam_domains ed
+           ON ed.content_release_id = t.content_release_id
+          AND ed.domain_id = t.domain_id
+         LEFT JOIN courses c
+           ON c.content_release_id = ed.content_release_id
+          AND c.course_id = ed.course_id
          WHERE af.content_release_id = l.content_release_id
            AND af.form_kind = 'topic_test'
            AND af.topic_id = l.topic_id
@@ -904,20 +931,28 @@ export async function getPublicLesson(
       lessonId: lessonRow.next_lesson_json.lesson_id,
     };
   } else if (lessonRow.topic_test_json && lessonRow.topic_test_json.form_id) {
-    const cleanTitle = formatLearnerTitle(lessonRow.topic_test_json.title);
+    const tt = lessonRow.topic_test_json;
+    const cleanTitle = formatTopicTestName({
+      scope: 'global',
+      topicTitle: tt.topic_title,
+      topicLearnerTitle: tt.topic_learner_title,
+      formRole: tt.form_role,
+      testNumber: tt.test_number,
+      totalTestsInTopic: tt.total_tests_in_topic,
+    });
     nextStep = {
       kind: 'topic_test',
-      href: `/topics/${encodeURIComponent(lessonRow.topic_id)}/tests/${encodeURIComponent(lessonRow.topic_test_json.form_id)}`,
+      href: `/topics/${encodeURIComponent(lessonRow.topic_id)}/tests/${encodeURIComponent(tt.form_id)}`,
       label: 'Take the topic test',
       title: cleanTitle,
-      formId: lessonRow.topic_test_json.form_id,
+      formId: tt.form_id,
     };
   } else {
     nextStep = {
       kind: 'course_home',
       href: '/course',
-      label: 'Back to Course Home',
-      title: 'Course Home',
+      label: 'Back to course',
+      title: 'Course',
     };
   }
 

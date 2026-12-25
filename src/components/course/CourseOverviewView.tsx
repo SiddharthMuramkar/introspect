@@ -37,7 +37,7 @@ export function CourseOverviewView({
           <ol className="flex flex-wrap items-center gap-2">
             <li>
               <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
-                Course Home
+                Course
               </Link>
             </li>
             <li aria-hidden="true">/</li>
@@ -70,13 +70,13 @@ export function CourseOverviewView({
 
           <div className="action-row mt-8">
             <Link href="/course" data-testid="overview-primary-cta" className="btn-primary btn-lg">
-              Back to Course Home
+              Back to course
             </Link>
             <Link href={starterLessonHref} className="btn-quiet">
               {starterLessonLabel}
             </Link>
             <Link href="/mocks/mock-exam-1" className="btn-quiet">
-              Take Mock Exam 1
+              Take Mock exam 1
             </Link>
           </div>
         </section>

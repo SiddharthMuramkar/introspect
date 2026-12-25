@@ -87,7 +87,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
           <ol className="flex flex-wrap items-center gap-2">
             <li>
               <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
-                Course Home
+                Course
               </Link>
             </li>
             <li aria-hidden="true">/</li>
@@ -155,7 +155,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
           </div>
           <div className="action-row mt-5">
             <Link href="/course" className="btn-quiet">
-              Back to Course Home
+              Back to course
             </Link>
             <Link href="/course/overview" className="btn-quiet">
               About the exam
@@ -344,17 +344,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                   className="panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
                 >
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                      {test.splitLabel && (
-                        <span
-                          data-testid={`topic-test-split-badge-${test.formId}`}
-                          className="tag text-accent"
-                        >
-                          {test.splitLabel}
-                        </span>
-                      )}
-                      <h3 className="text-ui font-medium text-ink">{test.title}</h3>
-                    </div>
+                    <h3 className="text-ui font-medium text-ink">{test.title}</h3>
 
                     <p className="mt-2 text-note text-ink-faint tabular-nums">
                       {test.itemCount} {test.itemCount === 1 ? 'question' : 'questions'} · No time

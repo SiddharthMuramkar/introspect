@@ -273,13 +273,29 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
       '/course/overview'
     );
 
-    // Course Home shows plain list of Topics and direct Lessons, with zero banned v1 strings
+    // Course Home shows plain list of Topics and direct Lessons, with Exam Domain plain lines
+    // above official names and zero banned v1 strings or "Course Home" / "Mock Exam N" / "(Mid · End)"
     const courseHomeText = (await page.locator('body').textContent()) ?? '';
+    expect(courseHomeText).not.toContain('Course Home');
     expect(courseHomeText).not.toContain('Task Statements 1.1–1.7');
     expect(courseHomeText).not.toContain('Topic Test slots covered');
     expect(courseHomeText).not.toContain('Every Topic, Lesson, and Topic Test is unlocked');
+    expect(courseHomeText).not.toContain('(Mid · End)');
+    expect(courseHomeText).not.toContain('Mock Exam 1');
+    expect(courseHomeText).not.toContain('Customer Support Automation');
     expect(courseHomeText).not.toMatch(/\bD[1-5]\b/);
     expect((courseHomeText.match(/CCAR-F v1\.2/gi) ?? []).length).toBeLessThanOrEqual(1);
+
+    await expect(page.getByTestId('exam-domain-plain-line-d1')).toHaveText(
+      'How agents work, alone and in teams'
+    );
+    await expect(page.getByTestId('exam-domain-official-title-d1')).toHaveText(
+      'Agentic Architecture & Orchestration'
+    );
+    await expect(page.getByTestId('mock-exam-link-mock-exam-1')).toContainText('Mock exam 1');
+    await expect(page.getByTestId('secondary-action-baseline_mock')).toContainText(
+      'Take Mock exam 1'
+    );
 
     await expect(page.getByTestId('course-lesson-link-topic-1-1-lesson-1')).toHaveText(
       'Agentic Loop Architecture'
@@ -387,8 +403,10 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
       '/lessons/topic-1-2-lesson-2'
     );
 
-    await expect(page.getByTestId('topic-test-split-badge-tt-1-2-mid')).toHaveText('Mid');
-    await expect(page.getByTestId('topic-test-split-badge-tt-1-2-end')).toHaveText('End');
+    await expect(page.getByTestId('topic-test-split-badge-tt-1-2-mid')).toHaveCount(0);
+    await expect(page.getByTestId('topic-test-split-badge-tt-1-2-end')).toHaveCount(0);
+    await expect(page.getByTestId('topic-test-tt-1-2-mid')).toContainText('Topic test 1 of 2');
+    await expect(page.getByTestId('topic-test-tt-1-2-end')).toContainText('Topic test 2 of 2');
     await expect(page.getByTestId('topic-test-link-tt-1-2-mid')).toHaveAttribute(
       'href',
       '/topics/topic-1-2/tests/tt-1-2-mid'
@@ -398,7 +416,7 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
       '/topics/topic-1-2/tests/tt-1-2-end'
     );
 
-    // 5. Verify Mid/End split Topic Tests also render cleanly on Topic 3.1 and Topic 4.2 (with Not started lessons unlocked)
+    // 5. Verify numbered two-test Topics render cleanly on Topic 3.1 and Topic 4.2 without Mid/End badges
     await page.goto('/topics/topic-3-1');
     await auditPageChromeLayoutAndContrast(page);
     await expect(page.getByTestId('topic-lesson-status-topic-3-1-lesson-1')).toHaveText(
@@ -407,16 +425,20 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     await expect(page.getByTestId('topic-lesson-status-topic-3-1-lesson-2')).toHaveText(
       'In progress'
     );
-    await expect(page.getByTestId('topic-test-split-badge-tt-3-1-mid')).toHaveText('Mid');
-    await expect(page.getByTestId('topic-test-split-badge-tt-3-1-end')).toHaveText('End');
+    await expect(page.getByTestId('topic-test-split-badge-tt-3-1-mid')).toHaveCount(0);
+    await expect(page.getByTestId('topic-test-split-badge-tt-3-1-end')).toHaveCount(0);
+    await expect(page.getByTestId('topic-test-tt-3-1-mid')).toContainText('Topic test 1 of 2');
+    await expect(page.getByTestId('topic-test-tt-3-1-end')).toContainText('Topic test 2 of 2');
 
     await page.goto('/topics/topic-4-2');
     await auditPageChromeLayoutAndContrast(page);
     await expect(page.getByTestId('topic-lesson-status-topic-4-2-lesson-1')).toHaveText(
       'Not started'
     );
-    await expect(page.getByTestId('topic-test-split-badge-tt-4-2-mid')).toHaveText('Mid');
-    await expect(page.getByTestId('topic-test-split-badge-tt-4-2-end')).toHaveText('End');
+    await expect(page.getByTestId('topic-test-split-badge-tt-4-2-mid')).toHaveCount(0);
+    await expect(page.getByTestId('topic-test-split-badge-tt-4-2-end')).toHaveCount(0);
+    await expect(page.getByTestId('topic-test-tt-4-2-mid')).toContainText('Topic test 1 of 2');
+    await expect(page.getByTestId('topic-test-tt-4-2-end')).toContainText('Topic test 2 of 2');
     await expect(page.getByTestId('topic-test-link-tt-4-2-mid')).toHaveAttribute(
       'href',
       '/topics/topic-4-2/tests/tt-4-2-mid'

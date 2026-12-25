@@ -27,7 +27,7 @@ export async function GET(request: Request) {
       normalizeRedactedErrorClass(err) ?? 'unknown_error'
     );
     return NextResponse.json(
-      { error: 'Failed to load Course Home' },
+      { error: 'Failed to load course' },
       { status: 500 }
     );
   }
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
       normalizeRedactedErrorClass(err) ?? 'unknown_error'
     );
     return NextResponse.json(
-      { error: 'Failed to load Course Home' },
+      { error: 'Failed to load course' },
       { status: 500 }
     );
   }

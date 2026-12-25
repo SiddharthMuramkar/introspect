@@ -33,9 +33,15 @@ import {
   CANONICAL_EXAM_DOMAINS,
   CANONICAL_MOCK_EXAMS,
   CCAR_F_EXAM_FORMAT,
-  getTopicTestSplitLabel,
 } from './blueprint';
-import { formatLearnerTitle } from './learner-copy';
+import {
+  compareTopicTestsForDisplay,
+  formatAssessmentName,
+  formatLearnerTitle,
+  formatMockExamName,
+  formatTopicTestName,
+  getExamDomainPlainLine,
+} from './learner-copy';
 
 export type LessonCompletionStatus = 'not_started' | 'in_progress' | 'completed';
 
@@ -104,7 +110,6 @@ export interface CourseHomeTopicTestSummaryDTO {
   stableFormId: string;
   title: string;
   formRole: 'mid_topic' | 'end_of_topic';
-  splitLabel: 'Mid' | 'End' | null;
   displayOrder: number;
   itemCount: number;
   href: string;
@@ -136,6 +141,7 @@ export interface CourseHomeExamDomainDTO {
   domainId: string;
   code: string;
   title: string;
+  plainLine: string;
   weightPercent: number;
   displayOrder: number;
   taskStatementRange: string;
@@ -221,7 +227,6 @@ export interface TopicDetailTopicTestDTO {
   title: string;
   slug: string;
   formRole: 'mid_topic' | 'end_of_topic';
-  splitLabel: 'Mid' | 'End' | null;
   displayOrder: number;
   itemCount: number;
   description: string;
@@ -329,7 +334,10 @@ function formatDurationShort(totalSeconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')} remaining`;
 }
 
-function resolveBaselineMockHref(mockExams: readonly CourseHomeMockExamDTO[]): string {
+function resolveBaselineMock(mockExams: readonly CourseHomeMockExamDTO[]): {
+  title: string;
+  href: string;
+} {
   const canonicalMock1 =
     mockExams.find(
       (m) =>
@@ -337,7 +345,71 @@ function resolveBaselineMockHref(mockExams: readonly CourseHomeMockExamDTO[]): s
         m.stableFormId === 'mock-exam-1' ||
         m.displayOrder === 1
     ) ?? mockExams[0];
-  return canonicalMock1 ? canonicalMock1.href : '/mocks/mock-exam-1';
+  if (canonicalMock1) {
+    return {
+      title: formatMockExamName({
+        displayOrder: canonicalMock1.displayOrder,
+        stableFormId: canonicalMock1.stableFormId,
+        formId: canonicalMock1.formId,
+        rawTitle: canonicalMock1.title,
+      }),
+      href: canonicalMock1.href,
+    };
+  }
+  return {
+    title: formatMockExamName({ displayOrder: 1, formId: 'mock-exam-1' }),
+    href: '/mocks/mock-exam-1',
+  };
+}
+
+function formatActiveAttemptTitle(
+  activeAttempt: ActiveAttemptInput,
+  examDomains: readonly CourseHomeExamDomainDTO[],
+  mockExams: readonly CourseHomeMockExamDTO[]
+): string {
+  if (activeAttempt.formKind === 'mock_exam') {
+    const matchedMock = mockExams.find(
+      (m) => m.formId === activeAttempt.formId || m.stableFormId === activeAttempt.formId
+    );
+    return formatAssessmentName({
+      formKind: 'mock_exam',
+      displayOrder: matchedMock?.displayOrder,
+      stableFormId: matchedMock?.stableFormId,
+      formId: activeAttempt.formId,
+      rawTitle: activeAttempt.title,
+    });
+  }
+
+  for (const domain of examDomains) {
+    for (const topic of domain.topics) {
+      const idx = topic.topicTests.findIndex(
+        (tt) => tt.formId === activeAttempt.formId || tt.stableFormId === activeAttempt.formId
+      );
+      if (idx !== -1) {
+        const matchedTest = topic.topicTests[idx];
+        return formatAssessmentName({
+          formKind: 'topic_test',
+          scope: 'global',
+          topicTitle: topic.title,
+          formRole: matchedTest.formRole,
+          testNumber: idx + 1,
+          totalTestsInTopic: topic.topicTests.length,
+        });
+      }
+    }
+  }
+
+  const trimmed = activeAttempt.title.trim();
+  if (/^Topic test(?:\s+\d+\s+of\s+\d+)?(?::\s+.+)?$/.test(trimmed)) {
+    return trimmed;
+  }
+
+  return formatAssessmentName({
+    formKind: 'topic_test',
+    scope: 'global',
+    formId: activeAttempt.formId,
+    rawTitle: activeAttempt.title,
+  });
 }
 
 function findLesson11OrFirstAvailable(
@@ -485,6 +557,14 @@ function buildPostMocksPolishAction(
       return a.displayOrder - b.displayOrder;
     });
   const practiceTarget = completedMocks[0] ?? mockExams[0] ?? null;
+  const practiceTargetTitle = practiceTarget
+    ? formatMockExamName({
+        displayOrder: practiceTarget.displayOrder,
+        stableFormId: practiceTarget.stableFormId,
+        formId: practiceTarget.formId,
+        rawTitle: practiceTarget.title,
+      })
+    : null;
 
   const weakestTopic = weakest?.domain.topics.length
     ? [...weakest.domain.topics].sort((a, b) => {
@@ -499,10 +579,10 @@ function buildPostMocksPolishAction(
     : null;
 
   const secondaryActions: CourseHomeSecondaryActionDTO[] = [];
-  if (practiceTarget) {
+  if (practiceTarget && practiceTargetTitle) {
     secondaryActions.push({
       kind: 'practice_retake',
-      label: `Practice ${practiceTarget.title}`,
+      label: `Practice ${practiceTargetTitle}`,
       href: practiceTarget.href,
     });
   }
@@ -543,7 +623,7 @@ function buildPostMocksPolishAction(
     headline: 'All four mock exams completed.',
     description:
       'Review your mock exam results or take a timed practice retake to stay sharp before exam day.',
-    ctaLabel: practiceTarget ? `Practice ${practiceTarget.title}` : 'Review mock exams',
+    ctaLabel: practiceTargetTitle ? `Practice ${practiceTargetTitle}` : 'Review mock exams',
     ctaHref: practiceTarget ? practiceTarget.href : '/mocks',
     lessonId: null,
     topicId: null,
@@ -587,7 +667,7 @@ export function resolveCourseHomePrimaryAction(
     hasAnyMockResults: explicitHasAnyMockResults,
   } = input;
 
-  const baselineMockHref = resolveBaselineMockHref(mockExams);
+  const baselineMock = resolveBaselineMock(mockExams);
   const orderedMocks = [...mockExams].sort((a, b) => a.displayOrder - b.displayOrder);
   const hasAnyMockResults =
     explicitHasAnyMockResults ??
@@ -598,6 +678,7 @@ export function resolveCourseHomePrimaryAction(
   // Priority 0 (#32/#35): active unassisted Topic Test or Mock Exam attempt
   if (activeAttempt) {
     const isMock = activeAttempt.formKind === 'mock_exam';
+    const formattedTitle = formatActiveAttemptTitle(activeAttempt, examDomains, orderedMocks);
     const timeNote =
       isMock && typeof activeAttempt.remainingSeconds === 'number'
         ? ` (${formatDurationShort(activeAttempt.remainingSeconds)})`
@@ -606,8 +687,8 @@ export function resolveCourseHomePrimaryAction(
       kind: 'resume_attempt',
       isBrandNewLearner: false,
       headline: isMock ? 'Resume your timed mock exam.' : 'Resume your topic test.',
-      description: `${activeAttempt.title} is currently in progress${timeNote}. Resume to finish or abandon it before returning to lessons with the Tutor.`,
-      ctaLabel: isMock ? `Resume ${activeAttempt.title}` : 'Resume topic test',
+      description: `${formattedTitle} is currently in progress${timeNote}. Resume to finish or abandon it before returning to lessons with the Tutor.`,
+      ctaLabel: isMock ? `Resume ${formattedTitle}` : 'Resume topic test',
       ctaHref: `/attempts/${encodeURIComponent(activeAttempt.attemptId)}`,
       lessonId: null,
       topicId: null,
@@ -690,10 +771,18 @@ export function resolveCourseHomePrimaryAction(
     const top = needsReviewTopics[0].topic;
     const secondaryActions: CourseHomeSecondaryActionDTO[] = [];
     if (top.topicTests.length > 0) {
+      const firstTest = top.topicTests[0];
+      const globalTestName = formatTopicTestName({
+        scope: 'global',
+        topicTitle: top.title,
+        formRole: firstTest.formRole,
+        testNumber: 1,
+        totalTestsInTopic: top.topicTests.length,
+      });
       secondaryActions.push({
         kind: 'topic_test',
-        label: `Retake ${top.topicTests[0].title}`,
-        href: top.topicTests[0].href,
+        label: `Retake ${globalTestName}`,
+        href: firstTest.href,
       });
     }
     secondaryActions.push({
@@ -768,12 +857,18 @@ export function resolveCourseHomePrimaryAction(
     // Priority 5: Next untouched Mock Exam (1..4)
     if (untouchedMocks.length > 0) {
       const nextMock = untouchedMocks[0];
+      const nextMockTitle = formatMockExamName({
+        displayOrder: nextMock.displayOrder,
+        stableFormId: nextMock.stableFormId,
+        formId: nextMock.formId,
+        rawTitle: nextMock.title,
+      });
       return {
         kind: 'take_mock_exam',
         isBrandNewLearner: false,
-        headline: `Ready for ${nextMock.title}.`,
-        description: `All five exam areas are mastered with no open review suggestions. Test yourself under the 120-minute timer with ${nextMock.title}.`,
-        ctaLabel: `Take ${nextMock.title}`,
+        headline: `Ready for ${nextMockTitle}.`,
+        description: `All five exam areas are mastered with no open review suggestions. Test yourself under the 120-minute timer with ${nextMockTitle}.`,
+        ctaLabel: `Take ${nextMockTitle}`,
         ctaHref: nextMock.href,
         lessonId: null,
         topicId: null,
@@ -820,8 +915,7 @@ export function resolveCourseHomePrimaryAction(
       kind: 'start_lesson',
       isBrandNewLearner: true,
       headline: 'Start the course.',
-      description:
-        'Begin with the first lesson alongside the Tutor, or try Mock Exam 1 as an optional baseline.',
+      description: `Begin with the first lesson alongside the Tutor, or try ${baselineMock.title} as an optional baseline.`,
       ctaLabel: `Start ${starter.title}`,
       ctaHref: starter.href,
       lessonId: starter.lessonId,
@@ -830,8 +924,8 @@ export function resolveCourseHomePrimaryAction(
       secondaryActions: [
         {
           kind: 'baseline_mock',
-          label: 'Take Mock Exam 1',
-          href: baselineMockHref,
+          label: `Take ${baselineMock.title}`,
+          href: baselineMock.href,
         },
         {
           kind: 'course_overview',
@@ -862,8 +956,8 @@ export function resolveCourseHomePrimaryAction(
       secondaryActions: [
         {
           kind: 'baseline_mock',
-          label: 'Take Mock Exam 1',
-          href: baselineMockHref,
+          label: `Take ${baselineMock.title}`,
+          href: baselineMock.href,
         },
         {
           kind: 'course_overview',
@@ -885,10 +979,12 @@ export function resolveCourseHomePrimaryAction(
   // Topic Test (or unmastered Topic) while keeping Mock Exam 1 as an optional secondary CTA.
   const allTopicTests = examDomains.flatMap((domain) =>
     domain.topics.flatMap((topic) =>
-      topic.topicTests.map((test) => ({
+      topic.topicTests.map((test, idx) => ({
         topicId: topic.topicId,
         topicTitle: topic.title,
         topicMastered: topic.mastery?.band === 'mastered',
+        testNumber: idx + 1,
+        totalTestsInTopic: topic.topicTests.length,
         test,
       }))
     )
@@ -905,12 +1001,19 @@ export function resolveCourseHomePrimaryAction(
     null;
 
   if (nextPriorityTopicTest) {
+    const globalTestName = formatTopicTestName({
+      scope: 'global',
+      topicTitle: nextPriorityTopicTest.topicTitle,
+      formRole: nextPriorityTopicTest.test.formRole,
+      testNumber: nextPriorityTopicTest.testNumber,
+      totalTestsInTopic: nextPriorityTopicTest.totalTestsInTopic,
+    });
     return {
       kind: 'all_lessons_completed',
       isBrandNewLearner: false,
       headline: 'Check what stuck with a topic test.',
-      description: `You have finished all lessons. Take ${nextPriorityTopicTest.test.title} without the Tutor to check ${nextPriorityTopicTest.topicTitle}.`,
-      ctaLabel: `Take ${nextPriorityTopicTest.test.title}`,
+      description: `You have finished all lessons. Take ${globalTestName} without the Tutor.`,
+      ctaLabel: `Take ${globalTestName}`,
       ctaHref: nextPriorityTopicTest.test.href,
       lessonId: null,
       topicId: nextPriorityTopicTest.topicId,
@@ -918,8 +1021,8 @@ export function resolveCourseHomePrimaryAction(
       secondaryActions: [
         {
           kind: 'baseline_mock',
-          label: 'Take Mock Exam 1',
-          href: baselineMockHref,
+          label: `Take ${baselineMock.title}`,
+          href: baselineMock.href,
         },
         {
           kind: 'course_overview',
@@ -949,8 +1052,8 @@ export function resolveCourseHomePrimaryAction(
     secondaryActions: [
       {
         kind: 'baseline_mock',
-        label: 'Take Mock Exam 1',
-        href: baselineMockHref,
+        label: `Take ${baselineMock.title}`,
+        href: baselineMock.href,
       },
       {
         kind: 'course_overview',
@@ -1018,20 +1121,19 @@ function buildMergedExamDomains(
         };
       });
 
-      const sortedTopicTests = [...topic.topicTests].sort((a, b) => {
-        if (a.displayOrder !== b.displayOrder) return a.displayOrder - b.displayOrder;
-        const roleRankA = a.formRole === 'mid_topic' ? 0 : 1;
-        const roleRankB = b.formRole === 'mid_topic' ? 0 : 1;
-        if (roleRankA !== roleRankB) return roleRankA - roleRankB;
-        return a.formId.localeCompare(b.formId);
-      });
+      const sortedTopicTests = [...topic.topicTests].sort(compareTopicTestsForDisplay);
+      const totalTestsInTopic = sortedTopicTests.length;
 
-      const topicTests: CourseHomeTopicTestSummaryDTO[] = sortedTopicTests.map((tt) => ({
+      const topicTests: CourseHomeTopicTestSummaryDTO[] = sortedTopicTests.map((tt, idx) => ({
         formId: tt.formId,
         stableFormId: tt.stableFormId,
-        title: tt.title,
+        title: formatTopicTestName({
+          scope: 'topic',
+          formRole: tt.formRole,
+          testNumber: idx + 1,
+          totalTestsInTopic,
+        }),
         formRole: tt.formRole,
-        splitLabel: getTopicTestSplitLabel(tt.formRole, sortedTopicTests.length),
         displayOrder: tt.displayOrder,
         itemCount: tt.itemCount,
         href: `/topics/${encodeURIComponent(topic.topicId)}/tests/${encodeURIComponent(tt.formId)}`,
@@ -1072,10 +1174,12 @@ function buildMergedExamDomains(
     const domainFallbackRequired = topics.reduce((sum, t) => sum + t.mastery.requiredSlots, 0);
     const domainOpenFlags = flagsByDomainId.get(canonical.domainId) ?? [];
 
+    const domainTitle = live?.title ?? canonical.title;
     merged.push({
       domainId: canonical.domainId,
       code: canonical.code,
-      title: live?.title ?? canonical.title,
+      title: domainTitle,
+      plainLine: getExamDomainPlainLine(canonical.domainId) ?? domainTitle,
       weightPercent: live?.weightPercent ?? canonical.weightPercent,
       displayOrder: live?.displayOrder ?? canonical.displayOrder,
       taskStatementRange: canonical.taskStatementRange,
@@ -1110,6 +1214,9 @@ function buildMockExamSummaries(
   const liveByFormId = new Map(liveMocks.map((m) => [m.formId, m]));
   const liveByDisplayOrder = new Map(liveMocks.map((m) => [m.displayOrder, m]));
 
+  const canonicalByStableId = new Map(CANONICAL_MOCK_EXAMS.map((m) => [m.stableFormId, m]));
+  const canonicalByDisplayOrder = new Map(CANONICAL_MOCK_EXAMS.map((m) => [m.displayOrder, m]));
+
   const enrich = (base: {
     formId: string;
     stableFormId: string;
@@ -1125,8 +1232,20 @@ function buildMockExamSummaries(
       activeAttempt !== null &&
       activeAttempt.formKind === 'mock_exam' &&
       activeAttempt.formId === base.formId;
+    const canonicalMatch =
+      canonicalByStableId.get(base.stableFormId) ??
+      canonicalByDisplayOrder.get(base.displayOrder);
     return {
       ...base,
+      title: formatMockExamName({
+        displayOrder: base.displayOrder,
+        stableFormId: base.stableFormId,
+        formId: base.formId,
+        rawTitle: base.title,
+      }),
+      description:
+        canonicalMatch?.description ??
+        'Full-length timed mock exam without the Tutor across 4 enterprise scenarios.',
       href: `/mocks/${encodeURIComponent(base.formId)}`,
       unlocked: true,
       firstAttemptScore:
@@ -1350,16 +1469,23 @@ export async function getCourseHomeForLearner(
   const completedLessons = examDomains.reduce((sum, d) => sum + d.completedLessons, 0);
   const inProgressLessons = examDomains.reduce((sum, d) => sum + d.inProgressLessons, 0);
 
+  const formattedActiveAttemptTitle = liveActiveAttempt
+    ? formatActiveAttemptTitle(liveActiveAttempt, examDomains, mockExams)
+    : null;
+
   const fullActiveAttempt: ActiveAssessmentAttemptSummary | null =
     liveActiveAttempt && 'resumeUrl' in liveActiveAttempt
-      ? (liveActiveAttempt as ActiveAssessmentAttemptSummary)
+      ? {
+          ...(liveActiveAttempt as ActiveAssessmentAttemptSummary),
+          title: formattedActiveAttemptTitle ?? liveActiveAttempt.title,
+        }
       : liveActiveAttempt
         ? {
             attemptId: liveActiveAttempt.attemptId,
             formId: liveActiveAttempt.formId,
             formKind: liveActiveAttempt.formKind,
             topicId: null,
-            title: liveActiveAttempt.title,
+            title: formattedActiveAttemptTitle ?? liveActiveAttempt.title,
             resumeUrl: `/attempts/${encodeURIComponent(liveActiveAttempt.attemptId)}`,
             startedAt: now.toISOString(),
             expiresAt: liveActiveAttempt.expiresAt ?? null,
@@ -1474,8 +1600,12 @@ export async function getTopicDetailForLearner(
       WHERE af.content_release_id = $1
         AND af.form_kind = 'topic_test'
         AND af.topic_id = $2
-      ORDER BY af.display_order ASC,
-               CASE WHEN af.form_role = 'mid_topic' THEN 0 ELSE 1 END ASC,
+      ORDER BY CASE
+                 WHEN af.form_role = 'mid_topic' THEN 0
+                 WHEN af.form_role = 'end_of_topic' THEN 1
+                 ELSE 2
+               END ASC,
+               af.display_order ASC,
                af.form_id ASC`,
       [outline.contentReleaseId, matchedTopic.topicId]
     );
@@ -1503,7 +1633,9 @@ export async function getTopicDetailForLearner(
   const pastAttemptsRes = await db.query<{
     attempt_id: string;
     form_id: string;
-    form_title: string;
+    form_role: string | null;
+    test_number: number | null;
+    total_tests_in_topic: number | null;
     status: 'submitted' | 'expired';
     submitted_at: Date | string | null;
     graded_at: Date | string;
@@ -1514,10 +1646,36 @@ export async function getTopicDetailForLearner(
     elapsed_seconds: number;
     debrief_session_id: string | null;
   }>(
-    `SELECT
+    `WITH sibling_ranks AS (
+       SELECT
+         content_release_id,
+         topic_id,
+         form_id,
+         ROW_NUMBER() OVER (
+           PARTITION BY content_release_id, topic_id
+           ORDER BY
+             CASE
+               WHEN form_role = 'mid_topic' THEN 0
+               WHEN form_role = 'end_of_topic' THEN 1
+               ELSE 2
+             END ASC,
+             display_order ASC,
+             stable_form_id ASC,
+             form_id ASC
+         )::int AS test_number,
+         COUNT(*) OVER (
+           PARTITION BY content_release_id, topic_id
+         )::int AS total_tests_in_topic
+       FROM assessment_forms
+      WHERE form_kind = 'topic_test'
+        AND topic_id = $2
+     )
+     SELECT
        a.id AS attempt_id,
        a.form_id,
-       COALESCE(af.title, a.form_id) AS form_title,
+       af.form_role,
+       sr.test_number,
+       sr.total_tests_in_topic,
        a.status,
        a.submitted_at,
        ao.graded_at,
@@ -1532,6 +1690,10 @@ export async function getTopicDetailForLearner(
      LEFT JOIN assessment_forms af
        ON af.content_release_id = a.pinned_content_release_id
       AND af.form_id = a.form_id
+     LEFT JOIN sibling_ranks sr
+       ON sr.content_release_id = a.pinned_content_release_id
+      AND sr.topic_id = a.topic_id
+      AND sr.form_id = a.form_id
      LEFT JOIN tutor_sessions ts
        ON ts.learner_id = a.learner_id
       AND ts.session_kind = 'debrief'
@@ -1569,14 +1731,24 @@ export async function getTopicDetailForLearner(
     };
   });
 
-  const totalTests = topicTestFormsRes.rows.length;
-  const topicTests: TopicDetailTopicTestDTO[] = topicTestFormsRes.rows.map((row) => ({
+  const sortedTopicTestRows = [...topicTestFormsRes.rows].sort((a, b) =>
+    compareTopicTestsForDisplay(
+      { formRole: a.form_role, displayOrder: a.display_order, formId: a.form_id },
+      { formRole: b.form_role, displayOrder: b.display_order, formId: b.form_id }
+    )
+  );
+  const totalTests = sortedTopicTestRows.length;
+  const topicTests: TopicDetailTopicTestDTO[] = sortedTopicTestRows.map((row, idx) => ({
     formId: row.form_id,
     stableFormId: row.stable_form_id,
-    title: row.title,
+    title: formatTopicTestName({
+      scope: 'topic',
+      formRole: row.form_role,
+      testNumber: idx + 1,
+      totalTestsInTopic: totalTests,
+    }),
     slug: row.slug,
     formRole: row.form_role,
-    splitLabel: getTopicTestSplitLabel(row.form_role, totalTests),
     displayOrder: row.display_order,
     itemCount: Number(row.item_count),
     description: row.description,
@@ -1640,7 +1812,7 @@ export async function getTopicDetailForLearner(
     const firstLesson = lessons[0];
     primaryAction = {
       kind: 'review_lesson',
-      ctaLabel: firstLesson ? `Review ${firstLesson.title}` : 'Back to Course Home',
+      ctaLabel: firstLesson ? `Review ${firstLesson.title}` : 'Back to course',
       ctaHref: firstLesson ? firstLesson.href : '/course',
       description: 'Revisit any lesson in this topic whenever you like.',
     };
@@ -1649,7 +1821,13 @@ export async function getTopicDetailForLearner(
   const pastAttempts: TopicDetailPastAttemptDTO[] = pastAttemptsRes.rows.map((row) => ({
     attemptId: row.attempt_id,
     formId: row.form_id,
-    formTitle: row.form_title,
+    formTitle: formatTopicTestName({
+      scope: 'topic',
+      formRole: row.form_role,
+      testNumber: row.test_number !== null ? Number(row.test_number) : null,
+      totalTestsInTopic:
+        row.total_tests_in_topic !== null ? Number(row.total_tests_in_topic) : null,
+    }),
     status: row.status,
     submittedAt: toIsoString(row.submitted_at ?? row.graded_at) ?? new Date().toISOString(),
     correctCount: Number(row.correct_count),

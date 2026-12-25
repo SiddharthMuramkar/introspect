@@ -126,6 +126,7 @@ const sampleCourseHome: CourseHomeDTO = {
       domainId: 'd1',
       code: 'D1',
       title: 'Agentic Architecture & Orchestration',
+      plainLine: 'How agents work, alone and in teams',
       weightPercent: 27,
       displayOrder: 1,
       taskStatementRange: '1.1–1.7',
@@ -190,7 +191,7 @@ const sampleCourseHome: CourseHomeDTO = {
     {
       formId: 'mock-exam-1',
       stableFormId: 'mock-exam-1',
-      title: 'Mock Exam 1',
+      title: 'Mock exam 1',
       timeLimitSeconds: 7200,
       scenarioCount: 4,
       itemCount: 60,

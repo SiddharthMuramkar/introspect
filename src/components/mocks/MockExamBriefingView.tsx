@@ -225,7 +225,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
         <ol className="flex flex-wrap items-center gap-2">
           <li>
             <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
-              Course Home
+              Course
             </Link>
           </li>
           <li aria-hidden="true">/</li>
@@ -348,13 +348,13 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           </section>
         )}
 
-        {/* Cold Baseline Note on Mock Exam 1 (zero readiness warning!) */}
+        {/* Cold Baseline Note on Mock exam 1 (zero readiness warning!) */}
         {initialBriefing.isColdBaselineForm && !isPracticeRetake && (
           <p
             data-testid="mock-cold-baseline-note"
             className="mt-6 text-ui text-ink-muted"
           >
-            Mock Exam 1 is available anytime as an optional baseline. Your score is tracked
+            Mock exam 1 is available anytime as an optional baseline. Your score is tracked
             separately and will never lower your topic test progress.
           </p>
         )}
@@ -374,7 +374,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             data-testid="mock-not-published-notice"
             className="panel mt-6 border-line p-5 text-ui text-ink-muted"
           >
-            This Mock Exam is not available yet.
+            This mock exam is not available yet.
           </div>
         )}
 
@@ -391,7 +391,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             <p className="mt-2 text-ui text-ink-muted">
               Only one active assessment can run at a time. Resume{' '}
               <span className="font-medium text-ink">{activeAttempt.title}</span> or explicitly
-              abandon it before starting a new timed Mock Exam.
+              abandon it before starting a new timed mock exam.
             </p>
 
             <div className="action-row mt-5">
@@ -528,7 +528,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             <h2 className="text-title text-ink">Tutor reply finished</h2>
             <p className="mt-2 text-ui text-ink-muted">
               No Tutor reply is running. Click Start now whenever you are ready to begin your
-              120-minute Mock Exam.
+              120-minute mock exam.
             </p>
             <div className="action-row mt-5">
               <button

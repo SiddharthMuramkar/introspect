@@ -43,9 +43,6 @@ function formatLessonCount(topic: CourseHomeTopicSummaryDTO): string {
 
 function formatTopicTestSummary(topic: CourseHomeTopicSummaryDTO): string {
   if (topic.topicTestCount === 0) return 'No topic test';
-  if (topic.hasSplitTopicTests && topic.topicTestCount > 1) {
-    return `${topic.topicTestCount} topic tests (Mid · End)`;
-  }
   return topic.topicTestCount === 1
     ? '1 topic test'
     : `${topic.topicTestCount} topic tests`;
@@ -166,10 +163,19 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                   <div className="min-w-0">
                     <h3
                       id={`domain-heading-${domain.domainId}`}
+                      data-testid={`exam-domain-plain-line-${domain.domainId}`}
                       className="text-body font-medium text-ink"
                     >
-                      {domain.title}
+                      {domain.plainLine}
                     </h3>
+                    {domain.title !== domain.plainLine && (
+                      <p
+                        data-testid={`exam-domain-official-title-${domain.domainId}`}
+                        className="mt-0.5 text-note text-ink-faint"
+                      >
+                        {domain.title}
+                      </p>
+                    )}
                     <p className="mt-1 text-note text-ink-faint tabular-nums">
                       {domain.hasPublishedContent
                         ? `${domain.completedLessons} / ${domain.totalLessons} ${
