@@ -11,6 +11,7 @@ import {
   isApprovedCitationUrl,
 } from '@/lib/pinecone/corpus-manifest';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import { resolveVerifiedGradingSourceRefs } from '@/lib/assessments/grading';
 import {
   fetchCoreLessonSources,
   searchDocs,
@@ -1050,6 +1051,58 @@ describe('25-30 Labeled Golden Retrieval Evaluation & Release Gates', () => {
     const outOfScopeUrl = 'https://code.claude.com/docs/en/amazon-bedrock';
     expect(isAllowedOfficialUrl(outOfScopeUrl)).toBe(false);
     expect(isApprovedCitationUrl(outOfScopeUrl)).toBe(false);
+  });
+
+  it('rejects official-host URLs whose path cannot be fully percent-decoded', () => {
+    for (const path of [
+      '%62edrock/%ZZ', // malformed escape beside an encoded §17 segment
+      'hooks/%ZZ',
+      'hooks/%E0%A4%A',
+      'hooks%', // bare percent sign
+      '%2562edrock/%25ZZ', // malformed only after the first decode
+      '%25252562edrock/overview', // encoded four times over
+      `${'%25'.repeat(200)}62edrock/overview`,
+    ]) {
+      const url = `https://platform.claude.com/docs/en/${path}`;
+      expect(isAllowedOfficialUrl(url), url).toBe(false);
+      expect(isApprovedCitationUrl(url), url).toBe(false);
+    }
+
+    // Well-formed escapes outside §17 stay allowed
+    expect(isAllowedOfficialUrl('https://code.claude.com/docs/en/agent%2Dsdk/hooks')).toBe(true);
+    expect(isAllowedOfficialUrl('https://code.claude.com/docs/en/caf%C3%A9#50%25')).toBe(true);
+  });
+
+  it('keeps every corpus manifest URL and every citation resolved from content/ allowed', async () => {
+    for (const entry of CURATED_CORPUS_MANIFEST) {
+      expect(isAllowedOfficialUrl(entry.sourceUrl), entry.sourceUrl).toBe(true);
+      expect(isAllowedOfficialUrl(entry.canonicalUrl), entry.canonicalUrl).toBe(true);
+    }
+
+    const contentDir = path.join(process.cwd(), 'content');
+    const files = await fs.readdir(contentDir, { recursive: true });
+    const refs = new Map<string, { ref_type: string; ref_value: string }>();
+    let authoredRefCount = 0;
+    let parsedRefCount = 0;
+    for (const file of files) {
+      if (!file.endsWith('.yaml')) continue;
+      const text = await fs.readFile(path.join(contentDir, file), 'utf8');
+      authoredRefCount += text.match(/\bref_value:/g)?.length ?? 0;
+      for (const [, refType, refValue] of text.matchAll(
+        /ref_type:\s*["']?([a-z_]+)["']?\s*\n\s*ref_value:\s*["']?([^"'\n]+?)["']?\s*\n/g
+      )) {
+        parsedRefCount += 1;
+        refs.set(`${refType}:${refValue}`, { ref_type: refType, ref_value: refValue });
+      }
+    }
+    expect(authoredRefCount).toBeGreaterThan(0);
+    expect(parsedRefCount).toBe(authoredRefCount);
+
+    for (const ref of refs.values()) {
+      const resolved = resolveVerifiedGradingSourceRefs([ref]);
+      expect(resolved, `No allowed citation URL for ${ref.ref_type} "${ref.ref_value}"`).toHaveLength(1);
+      expect(isAllowedOfficialUrl(resolved[0].url), resolved[0].url).toBe(true);
+    }
   });
 
   it('redacts raw upstream error details in rerankFallbackReason while preserving 429_rate_limit:/rerank_error: prefixes', async () => {

@@ -1284,5 +1284,8 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
     expect(isAllowedOfficialUrl('https://code.claude.com/docs/en/%2562edrock/overview')).toBe(false);
     expect(detectOutOfScopeSubtree('https://code.claude.com/docs/en/%62illing/overview').excluded).toBe(true);
     expect(detectOutOfScopeSubtree('https://code.claude.com/docs/en/%E0%A4%A/hooks').excluded).toBe(false);
+    // A path that never fully decodes could hide a §17 subtree, so the allowlist fails closed
+    expect(isAllowedOfficialUrl('https://code.claude.com/docs/en/%E0%A4%A/hooks')).toBe(false);
+    expect(isAllowedOfficialUrl('https://platform.claude.com/docs/en/%62edrock/%ZZ')).toBe(false);
   });
 });

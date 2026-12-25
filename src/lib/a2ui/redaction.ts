@@ -69,76 +69,66 @@ const STRUCTURAL_ID_KEYS = new Set([
   'activeFileId',
 ]);
 
+const REDACTION_MARK = '[redacted]';
+
 /**
- * Regex scrubbing raw JSON-style or key=value echoes of forbidden secret fields inside
- * strings (e.g., malformed tool-input error messages or accidental prose echoes).
+ * Words of every secret field key that raw JSON-style or key=value echoes may carry inside
+ * strings (e.g., malformed tool-input error messages or accidental prose echoes). Words may
+ * be joined by `_`, `-` or nothing (`answer_key`, `answer-key`, `answerKey`).
  */
-const SECRET_STRING_FIELD_RE =
-  /["']?(?:answer[_-]?key|correct[_-]?option[_-]?ids?|per[_-]?option[_-]?rationales(?:_json)?|rationales?|explanation[_-]?summary|(?:distractor[_-]?)?flaw[_-]?types?|server[_-]?secrets(?:_json)?|server[_-]?only|item[_-]?keys|grading[_-]?source[_-]?refs(?:_json)?)["']?\s*[:=]\s*(?:\[[^\]]*\]|\{[^}]*\}|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s,;}\]]+)/gi;
-
-const INCOMPLETE_SECRET_FIELD_TAIL_RE =
-  /["']?(?:answer[_-]?key|correct[_-]?option[_-]?ids?|per[_-]?option[_-]?rationales(?:_json)?|rationales?|explanation[_-]?summary|(?:distractor[_-]?)?flaw[_-]?types?|server[_-]?secrets(?:_json)?|server[_-]?only|item[_-]?keys|grading[_-]?source[_-]?refs(?:_json)?)["']?(?:\s*[:=]\s*(?:"(?:[^"\\]|\\.)*\\?|'(?:[^'\\]|\\.)*\\?|\[[^\]]*|\{[^}]*|[^\s,;}\]"']*)?|\s*)$/i;
-
-const UNCLOSED_SECRET_FIELD_ASSIGNMENT_TAIL_RE =
-  /["']?(?:answer[_-]?key|correct[_-]?option[_-]?ids?|per[_-]?option[_-]?rationales(?:_json)?|rationales?|explanation[_-]?summary|(?:distractor[_-]?)?flaw[_-]?types?|server[_-]?secrets(?:_json)?|server[_-]?only|item[_-]?keys|grading[_-]?source[_-]?refs(?:_json)?)["']?\s*[:=]\s*(?:"(?:[^"\\]|\\.)*\\?|'(?:[^'\\]|\\.)*\\?|\[[^\]]*|\{[^}]*|[^\s,;}\]"']*)$/i;
-
-const SECRET_FIELD_KEY_NAMES: readonly string[] = [
-  'answerkey',
-  'answer_key',
-  'answer-key',
-  'correctoptionid',
-  'correct_option_id',
-  'correct-option-id',
-  'correctoptionids',
-  'correct_option_ids',
-  'correct-option-ids',
-  'peroptionrationale',
-  'per_option_rationale',
-  'per-option-rationale',
-  'peroptionrationales',
-  'per_option_rationales',
-  'per-option-rationales',
-  'per_option_rationales_json',
-  'per-option-rationales_json',
-  'rationale',
-  'rationales',
-  'explanationsummary',
-  'explanation_summary',
-  'explanation-summary',
-  'flawtype',
-  'flaw_type',
-  'flaw-type',
-  'flawtypes',
-  'flaw_types',
-  'flaw-types',
-  'distractorflawtype',
-  'distractor_flaw_type',
-  'distractor-flaw-type',
-  'distractorflawtypes',
-  'distractor_flaw_types',
-  'distractor-flaw-types',
-  'serversecrets',
-  'server_secrets',
-  'server-secrets',
-  'server_secrets_json',
-  'server-secrets_json',
-  'serveronly',
-  'server_only',
-  'server-only',
-  'itemkeys',
-  'item_keys',
-  'item-keys',
-  'gradingsourcerefs',
-  'grading_source_refs',
-  'grading-source-refs',
-  'grading_source_refs_json',
-  'grading-source-refs_json',
+const SECRET_FIELD_KEY_WORDS: ReadonlyArray<readonly string[]> = [
+  ['answer', 'key'],
+  ['correct', 'option', 'id'],
+  ['correct', 'option', 'ids'],
+  ['per', 'option', 'rationales'],
+  ['per', 'option', 'rationales', 'json'],
+  ['rationale'],
+  ['rationales'],
+  ['explanation', 'summary'],
+  ['flaw', 'type'],
+  ['flaw', 'types'],
+  ['distractor', 'flaw', 'type'],
+  ['distractor', 'flaw', 'types'],
+  ['server', 'secrets'],
+  ['server', 'secrets', 'json'],
+  ['server', 'only'],
+  ['item', 'keys'],
+  ['grading', 'source', 'refs'],
+  ['grading', 'source', 'refs', 'json'],
 ];
 
-const MAX_SECRET_FIELD_KEY_LEN = SECRET_FIELD_KEY_NAMES.reduce(
-  (max, key) => Math.max(max, key.length),
-  0
+const SECRET_FIELD_KEY_SOURCE = SECRET_FIELD_KEY_WORDS.map((words) => words.join('[_-]?')).join('|');
+
+/** Matches every prefix of a key, including the empty one: `answ`, `answer_`, `answer_k`. */
+const SECRET_FIELD_KEY_PREFIX_SOURCE = SECRET_FIELD_KEY_WORDS.map((words) =>
+  words.reduceRight((rest, word, index) => {
+    const wordPrefix = [...word].reduceRight((tail, char) => `(?:${char}${tail})?`, rest);
+    return index > 0 ? `[_-]?${wordPrefix}` : wordPrefix;
+  }, '')
+).join('|');
+
+/** A secret field key and its separator, up to where the value starts. */
+const SECRET_FIELD_HEAD_RE = new RegExp(
+  `["']?(?:${SECRET_FIELD_KEY_SOURCE})["']?\\s*[:=]\\s*`,
+  'gi'
 );
+
+/**
+ * A text tail that later text could still turn into a secret field with a value. Always
+ * matches (the empty tail qualifies), so `search` returns the text length when nothing is held.
+ */
+const PARTIAL_SECRET_FIELD_HEAD_RE = new RegExp(
+  `["']?(?:(?:${SECRET_FIELD_KEY_SOURCE})["']?\\s*(?:[:=]\\s*)?|${SECRET_FIELD_KEY_PREFIX_SOURCE})$`,
+  'i'
+);
+
+const BARE_FIELD_VALUE_END_RE = /[\s,;}\]]/g;
+
+/** Longest text the streaming filter holds back when no registered literal is longer. */
+const MIN_STREAM_HOLDBACK_CAP = 1024;
+
+/** Upper bound on scrub passes when a literal can match text that contains a redaction. */
+const MAX_CHAINED_SCRUB_PASSES = 16;
 
 export class SecretLeakError extends Error {
   readonly kind: 'forbidden_key_path' | 'secret_literal';
@@ -164,7 +154,7 @@ function prepareKnownSecretLiterals(
   for (const raw of knownSecretLiterals) {
     const trimmed = raw.trim();
     if (trimmed.length < minLen) continue;
-    if (trimmed.toLowerCase() === '[redacted]') continue;
+    if (trimmed.toLowerCase() === REDACTION_MARK) continue;
     unique.add(trimmed);
   }
   return [...unique].sort((a, b) => b.length - a.length);
@@ -222,24 +212,206 @@ export function findForbiddenSecretKeyPath(
   return walk(value, '$', false);
 }
 
+interface SecretSpan {
+  start: number;
+  end: number;
+}
+
+type FieldValueCloser = ']' | '}' | '"' | "'" | 'bare';
+
+/** A secret field value whose end is not in the text yet; scanning continues at `resumeAt`. */
+interface OpenFieldValue {
+  closer: FieldValueCloser;
+  resumeAt: number;
+}
+
+function fieldValueCloser(firstChar: string): FieldValueCloser | null {
+  if (firstChar === '[') return ']';
+  if (firstChar === '{') return '}';
+  if (firstChar === '"' || firstChar === "'") return firstChar;
+  return ',;}]'.includes(firstChar) ? null : 'bare';
+}
+
+/** Finds where a secret field value ends, scanning from `from` (inside the value). */
+function scanFieldValue(
+  text: string,
+  from: number,
+  closer: FieldValueCloser
+): { end: number; open: OpenFieldValue | null } {
+  const stillOpen = (resumeAt: number) => ({ end: text.length, open: { closer, resumeAt } });
+
+  if (closer === 'bare') {
+    BARE_FIELD_VALUE_END_RE.lastIndex = from;
+    const delimiter = BARE_FIELD_VALUE_END_RE.exec(text);
+    return delimiter ? { end: delimiter.index, open: null } : stillOpen(text.length);
+  }
+  if (closer === ']' || closer === '}') {
+    const closeAt = text.indexOf(closer, from);
+    return closeAt === -1 ? stillOpen(text.length) : { end: closeAt + 1, open: null };
+  }
+  for (let i = from; i < text.length; i++) {
+    if (text[i] === closer) return { end: i + 1, open: null };
+    if (text[i] === '\\') {
+      // Re-read an escape whose second half has not arrived yet.
+      if (i + 1 === text.length) return stillOpen(i);
+      i += 1;
+    }
+  }
+  return stillOpen(text.length);
+}
+
+function collectLiteralSpans(
+  text: string,
+  literals: readonly string[],
+  spans: SecretSpan[]
+): void {
+  for (const literal of literals) {
+    // Step by one so self-overlapping occurrences are all covered.
+    for (let at = text.indexOf(literal); at !== -1; at = text.indexOf(literal, at + 1)) {
+      spans.push({ start: at, end: at + literal.length });
+    }
+  }
+}
+
+/** Collects the span of every secret field, plus the values that are still open at the end. */
+function collectFieldSpans(text: string, spans: SecretSpan[], stillOpen: OpenFieldValue[]): void {
+  for (const head of text.matchAll(SECRET_FIELD_HEAD_RE)) {
+    const valueStart = head.index + head[0].length;
+    if (valueStart === text.length) continue;
+    const closer = fieldValueCloser(text[valueStart]);
+    if (!closer) continue;
+    const value = scanFieldValue(text, closer === 'bare' ? valueStart : valueStart + 1, closer);
+    spans.push({ start: head.index, end: value.end });
+    if (value.open) stillOpen.push(value.open);
+  }
+}
+
+/** Joins spans that overlap; spans that only touch stay separate redactions. */
+function mergeOverlappingSpans(spans: SecretSpan[]): SecretSpan[] {
+  const merged: SecretSpan[] = [];
+  for (const span of spans.sort((a, b) => a.start - b.start)) {
+    const last = merged.at(-1);
+    if (last && span.start < last.end) {
+      last.end = Math.max(last.end, span.end);
+    } else {
+      merged.push({ ...span });
+    }
+  }
+  return merged;
+}
+
 /**
- * Scrubs secret field JSON/key-value substrings AND any known literal secret values
- * (such as unsubmitted ConceptCheck rationales) from untrusted text or error strings.
- * Runs longest-first to a bounded fixed point so chained `[redacted]` compositions
- * cannot survive single-pass ordering.
+ * One left-to-right redaction pass over text that may arrive in chunks. Known literals and
+ * secret field assignments are both located in the unmodified text and their union is
+ * redacted, so neither can hide part of the other. `advance` only releases text that no
+ * later chunk can change, which makes the joined output independent of the chunking.
+ */
+function createScrubPass(): {
+  advance(delta: string, literals: readonly string[], isLast: boolean): string;
+} {
+  /** Unreleased text, preceded by `redactedLength` chars an emitted redaction already covers. */
+  let buffer = '';
+  let redactedLength = 0;
+  let openValues: OpenFieldValue[] = [];
+
+  return {
+    advance(delta, literals, isLast) {
+      buffer += delta;
+
+      // Spans continuing an emitted redaction start before the buffer and add no new mark.
+      const spans: SecretSpan[] = redactedLength > 0 ? [{ start: -1, end: redactedLength }] : [];
+      const stillOpen: OpenFieldValue[] = [];
+      for (const { closer, resumeAt } of openValues) {
+        const value = scanFieldValue(buffer, resumeAt, closer);
+        spans.push({ start: -1, end: value.end });
+        if (value.open) stillOpen.push(value.open);
+      }
+      collectFieldSpans(buffer, spans, stillOpen);
+      collectLiteralSpans(buffer, literals, spans);
+
+      // Nothing at or after `holdStart` is final: a literal or field may still begin there.
+      const holdStart = isLast
+        ? buffer.length
+        : Math.min(
+            findStrictLiteralPrefixStart(buffer, literals),
+            buffer.search(PARTIAL_SECRET_FIELD_HEAD_RE)
+          );
+
+      // Literal and key prefixes are shorter than the cap, so only whitespace around a field
+      // separator can exceed it. Redact that field now instead of buffering without limit.
+      const holdbackCap = Math.max(MIN_STREAM_HOLDBACK_CAP, (literals[0]?.length ?? 0) + 64);
+      const exceedsCap = buffer.length - holdStart > holdbackCap;
+      if (exceedsCap) spans.push({ start: holdStart, end: buffer.length });
+
+      let released = '';
+      let settled = 0;
+      for (const span of mergeOverlappingSpans(spans)) {
+        if (span.start > holdStart) break;
+        if (span.start >= 0) released += buffer.slice(settled, span.start) + REDACTION_MARK;
+        settled = span.end;
+      }
+      if (settled < holdStart) {
+        released += buffer.slice(settled, holdStart);
+        settled = holdStart;
+      }
+
+      if (exceedsCap) {
+        buffer = buffer.slice(holdStart).replace(/\s+/g, ' ');
+        redactedLength = buffer.length;
+        openValues = stillOpen.map(({ closer }) => ({ closer, resumeAt: redactedLength }));
+        return released;
+      }
+
+      // Open values always reach the buffer end; if that is not settled yet, their field is
+      // still in the retained text and will be found again.
+      openValues = [];
+      if (settled === buffer.length) {
+        for (const value of stillOpen) {
+          if (!openValues.some(({ closer }) => closer === value.closer)) openValues.push(value);
+        }
+      }
+      const keepFrom = Math.min(holdStart, settled, ...openValues.map((v) => v.resumeAt));
+      buffer = buffer.slice(keepFrom);
+      redactedLength = settled - keepFrom;
+      openValues = openValues.map((v) => ({ ...v, resumeAt: v.resumeAt - keepFrom }));
+      return released;
+    },
+  };
+}
+
+/**
+ * A further pass can only find something new where a match touches an inserted redaction:
+ * a literal that contains, starts with the end of, or ends with the start of the mark, or
+ * one whose first char could not start a field value until the mark replaced it.
+ */
+function scrubPassCount(literals: readonly string[]): number {
+  const isChained = literals.some(
+    (literal) =>
+      literal.includes(REDACTION_MARK) ||
+      /^[,;}\]]/.test(literal) ||
+      [...REDACTION_MARK].some(
+        (_, i) =>
+          i > 0 &&
+          (literal.startsWith(REDACTION_MARK.slice(i)) ||
+            literal.endsWith(REDACTION_MARK.slice(0, i)))
+      )
+  );
+  return isChained ? MAX_CHAINED_SCRUB_PASSES : 1;
+}
+
+/**
+ * Scrubs known literal secret values (such as unsubmitted ConceptCheck rationales) AND secret
+ * field JSON/key-value substrings from untrusted text or error strings. A quoted or bracketed
+ * field value that never closes is redacted to the end of the text. Runs to a bounded fixed
+ * point so chained `[redacted]` compositions cannot survive single-pass ordering.
  */
 export function scrubSecretText(text: string, knownSecretLiterals: readonly string[] = []): string {
   if (!text) return text;
-  const sortedKnown = prepareKnownSecretLiterals(knownSecretLiterals, 10);
-  const maxPasses = Math.min(sortedKnown.length + 2, 16);
+  const literals = prepareKnownSecretLiterals(knownSecretLiterals, 10);
+  const passCount = scrubPassCount(literals);
   let cleaned = text;
-  for (let pass = 0; pass < maxPasses; pass++) {
-    let next = cleaned.replace(SECRET_STRING_FIELD_RE, '[redacted]');
-    for (const literal of sortedKnown) {
-      if (next.includes(literal)) {
-        next = next.split(literal).join('[redacted]');
-      }
-    }
+  for (let pass = 0; pass < passCount; pass++) {
+    const next = createScrubPass().advance(cleaned, literals, true);
     if (next === cleaned) break;
     cleaned = next;
   }
@@ -418,7 +590,7 @@ export function registerTurnSecrets(
   const addLiteral = (lit: string) => {
     const trimmed = lit.trim();
     if (trimmed.length < 10) return;
-    if (trimmed.toLowerCase() === '[redacted]') return;
+    if (trimmed.toLowerCase() === REDACTION_MARK) return;
     if (excluded.has(trimmed)) return;
     if (!existing.has(trimmed)) {
       existing.add(trimmed);
@@ -451,57 +623,7 @@ export function registerTurnSecrets(
   }
 }
 
-function isIndexInsideCompleteLiteralMatch(
-  buffer: string,
-  idx: number,
-  sortedKnown: readonly string[],
-  maxEnd: number
-): boolean {
-  for (const literal of sortedKnown) {
-    const searchFrom = Math.max(0, idx - literal.length + 1);
-    const hit = buffer.indexOf(literal, searchFrom);
-    if (hit !== -1 && hit < idx && idx < hit + literal.length && hit + literal.length <= maxEnd) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Finds the earliest index `idx < maxEnd` where `buffer.slice(idx)` is a strict prefix of
- * a literal in `sortedKnown`, WITHOUT cutting strictly inside any complete match
- * `[mStart, mEnd)` (where `mStart < idx < mEnd <= maxEnd`) of any literal in `sortedKnown`.
- * If a complete match `L_short` starts at `idx` (`mStart === idx`) AND `buffer.slice(idx)`
- * is a strict prefix of a longer literal `L_long`, `idx` is NOT strictly inside `L_short`,
- * so we hold from `idx` (keeping the entire `L_short` buffered with 0 leaked chars).
- */
-function findUnblockedStrictLiteralPrefixStart(
-  buffer: string,
-  sortedKnown: readonly string[],
-  maxEnd: number
-): number {
-  let earliest = maxEnd;
-  for (const literal of sortedKnown) {
-    const maxLen = Math.min(buffer.length, literal.length - 1);
-    if (maxLen <= 0) continue;
-    const minSearchStart = buffer.length - maxLen;
-    const firstChar = literal[0];
-    let idx = buffer.indexOf(firstChar, minSearchStart);
-    while (idx !== -1 && idx < earliest) {
-      const tail = buffer.slice(idx);
-      if (
-        literal.startsWith(tail) &&
-        !isIndexInsideCompleteLiteralMatch(buffer, idx, sortedKnown, maxEnd)
-      ) {
-        earliest = idx;
-        break;
-      }
-      idx = buffer.indexOf(firstChar, idx + 1);
-    }
-  }
-  return earliest;
-}
-
+/** Finds the earliest index whose tail is a strict prefix of a literal in `sortedKnown`. */
 function findStrictLiteralPrefixStart(buffer: string, sortedKnown: readonly string[]): number {
   let earliest = buffer.length;
   for (const literal of sortedKnown) {
@@ -522,127 +644,32 @@ function findStrictLiteralPrefixStart(buffer: string, sortedKnown: readonly stri
   return earliest;
 }
 
-function findSecretFieldKeyPrefixStart(buffer: string): number {
-  let earliest = buffer.length;
-  const maxCheck = Math.min(buffer.length, MAX_SECRET_FIELD_KEY_LEN + 2);
-  for (let len = maxCheck; len >= 1; len--) {
-    const start = buffer.length - len;
-    if (start >= earliest) break;
-    // Key prefix must begin at a boundary (start of buffer or non-identifier char)
-    if (start > 0 && /[A-Za-z0-9_]/.test(buffer[start - 1])) {
-      continue;
-    }
-    const rawSuffix = buffer.slice(start);
-    const hasLeadingQuote = rawSuffix[0] === '"' || rawSuffix[0] === "'";
-    const keyPart = (hasLeadingQuote ? rawSuffix.slice(1) : rawSuffix).toLowerCase();
-    if (hasLeadingQuote && keyPart.length === 0) {
-      earliest = start;
-      continue;
-    }
-    if (keyPart.length === 0 || !/^[a-z][a-z0-9_-]*$/.test(keyPart)) {
-      continue;
-    }
-    for (const keyName of SECRET_FIELD_KEY_NAMES) {
-      if (keyName.startsWith(keyPart)) {
-        earliest = start;
-        break;
-      }
-    }
-  }
-  return earliest;
-}
-
-function findIncompleteSecretFieldTailStart(buffer: string): number {
-  const match = INCOMPLETE_SECRET_FIELD_TAIL_RE.exec(buffer);
-  return match ? match.index : buffer.length;
-}
-
 /**
  * Stateful, prefix-aware cross-chunk SSE secret filter for Tutor `text-delta` streams.
- * Dynamically inspects `state.knownSecretLiterals` and `SECRET_STRING_FIELD_RE`, holding
- * back ONLY suffixes that could complete a secret field assignment or known literal so
- * normal prose streams with zero TTFT buffering delay while split secrets never leak.
+ * Runs the same passes as `scrubSecretText`, reading `state.knownSecretLiterals` on every
+ * write, so the joined output equals the whole-text result for any chunking. Holds back ONLY
+ * suffixes that could still become part of a known literal or secret field, capped per pass
+ * at 1024 chars or just above the longest literal.
  */
 export function createStreamingSecretFilter(state: SseRedactionState): {
   write(delta: string): string;
   finish(): string;
 } {
-  let pending = '';
+  let passes: Array<ReturnType<typeof createScrubPass>> = [];
+
+  const advance = (delta: string, isLast: boolean): string => {
+    const literals = prepareKnownSecretLiterals(state.knownSecretLiterals, 10);
+    while (passes.length < scrubPassCount(literals)) passes.push(createScrubPass());
+    return passes.reduce((text, pass) => pass.advance(text, literals, isLast), delta);
+  };
 
   return {
     write(delta: string): string {
-      if (!delta) return '';
-      pending += delta;
-      const sortedKnown = prepareKnownSecretLiterals(state.knownSecretLiterals, 10);
-
-      // Step 1: Scrub complete matches up to `incompleteFieldStart`, NEVER letting a
-      // trailing literal prefix cut strictly across a complete match of any literal in
-      // `sortedKnown`. Only hold back a complete match `L_short` starting at `idx` when
-      // `pending.slice(idx)` is itself a strict prefix of a longer literal `L_long`.
-      const incompleteFieldStart = findIncompleteSecretFieldTailStart(pending);
-      const scrubBoundary = findUnblockedStrictLiteralPrefixStart(
-        pending,
-        sortedKnown,
-        incompleteFieldStart
-      );
-
-      if (scrubBoundary > 0) {
-        const scrubbedHead = scrubSecretText(pending.slice(0, scrubBoundary), sortedKnown);
-        pending = scrubbedHead + pending.slice(scrubBoundary);
-      }
-
-      // Step 2: Re-evaluate holdback (including partial field-key prefixes) on scrubbed pending
-      const holdStart = Math.min(
-        findIncompleteSecretFieldTailStart(pending),
-        findStrictLiteralPrefixStart(pending, sortedKnown),
-        findSecretFieldKeyPrefixStart(pending)
-      );
-
-      // Cap maximum holdback to prevent unbounded buffering on malformed unclosed quotes/brackets
-      const maxHoldback = Math.max(
-        1024,
-        sortedKnown.length > 0 ? sortedKnown[0].length + 64 : 1024
-      );
-      if (pending.length - holdStart > maxHoldback) {
-        const unclosedMatch = UNCLOSED_SECRET_FIELD_ASSIGNMENT_TAIL_RE.exec(pending);
-        if (unclosedMatch && pending.length - unclosedMatch.index > maxHoldback) {
-          const prefixEmit = scrubSecretText(pending.slice(0, unclosedMatch.index), sortedKnown);
-          const tail = pending.slice(unclosedMatch.index);
-          const delimMatch = /^["']?[a-z_-]+["']?\s*[:=]\s*(["'\[{])/i.exec(tail);
-          if (delimMatch) {
-            const delim = delimMatch[1];
-            const trailingBackslashes = tail.match(/\\+$/)?.[0].length ?? 0;
-            const trailingEscape =
-              (delim === '"' || delim === "'") && trailingBackslashes % 2 === 1 ? '\\' : '';
-            pending = `rationale: ${delim}${trailingEscape}`;
-          } else {
-            pending = 'rationale: x';
-          }
-          return prefixEmit;
-        }
-        const overflowCut = pending.length - maxHoldback;
-        const overflowHead = pending
-          .slice(0, overflowCut)
-          .replace(UNCLOSED_SECRET_FIELD_ASSIGNMENT_TAIL_RE, '[redacted]');
-        const scrubbedOverflow = scrubSecretText(overflowHead, sortedKnown);
-        pending = pending.slice(overflowCut);
-        return scrubbedOverflow;
-      }
-
-      if (holdStart <= 0) return '';
-      const emit = pending.slice(0, holdStart);
-      pending = pending.slice(holdStart);
-      return emit;
+      return delta ? advance(delta, false) : '';
     },
     finish(): string {
-      if (!pending) return '';
-      const sortedKnown = prepareKnownSecretLiterals(state.knownSecretLiterals, 10);
-      const tailWithoutUnclosedField = pending.replace(
-        UNCLOSED_SECRET_FIELD_ASSIGNMENT_TAIL_RE,
-        '[redacted]'
-      );
-      const tail = scrubSecretText(tailWithoutUnclosedField, sortedKnown);
-      pending = '';
+      const tail = advance('', true);
+      passes = [];
       return tail;
     },
   };

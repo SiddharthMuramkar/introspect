@@ -78,19 +78,25 @@ function isExactExamGuidePdfUrl(parsed: URL): boolean {
   );
 }
 
-function safeDecodeUriComponent(input: string): string {
-  let current = input;
-  // Decode up to 2 passes to neutralize single/double percent-encoded §17 bypasses safely
-  for (let i = 0; i < 2; i += 1) {
-    try {
-      const decoded = decodeURIComponent(current);
-      if (decoded === current) break;
-      current = decoded;
-    } catch {
-      break;
+const MAX_PERCENT_DECODE_PASSES = 4;
+
+/**
+ * Percent-decodes repeatedly to neutralize single- and multi-encoded §17 bypasses.
+ * `complete` is false when a malformed escape or too many encoding layers stop the decoding
+ * early, in which case `decoded` may still hide an excluded path segment.
+ */
+function decodePercentEncoding(input: string): { decoded: string; complete: boolean } {
+  let decoded = input;
+  try {
+    for (let pass = 0; pass < MAX_PERCENT_DECODE_PASSES; pass += 1) {
+      const next = decodeURIComponent(decoded);
+      if (next === decoded) return { decoded, complete: true };
+      decoded = next;
     }
+  } catch {
+    return { decoded, complete: false };
   }
-  return current;
+  return { decoded, complete: !decoded.includes('%') };
 }
 
 /**
@@ -113,8 +119,8 @@ export function detectOutOfScopeSubtree(
     pathToInspect = rawUrl;
   }
 
-  const decodedPath = safeDecodeUriComponent(pathToInspect);
-  const decodedSlug = docSlug ? safeDecodeUriComponent(docSlug) : undefined;
+  const decodedPath = decodePercentEncoding(pathToInspect).decoded;
+  const decodedSlug = docSlug ? decodePercentEncoding(docSlug).decoded : undefined;
 
   for (const rule of OUT_OF_SCOPE_SUBTREE_RULES) {
     if (rule.pattern.test(pathToInspect) || rule.pattern.test(decodedPath)) {
@@ -184,9 +190,11 @@ export function isAllowedOfficialHostUrl(rawUrl: string | null | undefined): boo
 /**
  * Client- and server-safe strict official CCA-F citation URL allowlist (ADR-0002 & Issue #28).
  * Enforces BOTH the strict official host/path/PDF allowlist AND exclusion of all §17
- * out-of-scope doc subtrees and authored-content paths.
+ * out-of-scope doc subtrees and authored-content paths. Fails closed: a path that cannot be
+ * fully percent-decoded is never allowed, because the subtree rules cannot inspect it.
  */
 export function isAllowedOfficialUrl(rawUrl: string | null | undefined): boolean {
-  if (!isAllowedOfficialHostUrl(rawUrl)) return false;
-  return !detectOutOfScopeSubtree(rawUrl as string).excluded;
+  if (typeof rawUrl !== 'string' || !isAllowedOfficialHostUrl(rawUrl)) return false;
+  if (!decodePercentEncoding(new URL(rawUrl.trim()).pathname).complete) return false;
+  return !detectOutOfScopeSubtree(rawUrl).excluded;
 }

@@ -1047,3 +1047,224 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
     expect(overflowOut).toContain('After.');
   });
 });
+
+describe('Streaming secret filter equals whole-text scrubSecretText for every chunking', () => {
+  /** Fixed seeds keep every random chunking and generated text reproducible. */
+  const CHUNKING_SEEDS = [1, 7, 42, 1337, 20_260, 65_537, 987_654, 4_294_967];
+
+  function seededRandom(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+    };
+  }
+
+  function streamChunks(literals: readonly string[], chunks: readonly string[]): string {
+    const state = createSseRedactionState();
+    state.knownSecretLiterals.push(...literals);
+    const filter = createStreamingSecretFilter(state);
+    return chunks.map((chunk) => filter.write(chunk)).join('') + filter.finish();
+  }
+
+  function randomChunks(text: string, random: () => number): string[] {
+    const maxChunk = 1 + Math.floor(random() * 16);
+    const chunks: string[] = [];
+    for (let i = 0; i < text.length; ) {
+      const size = 1 + Math.floor(random() * maxChunk);
+      chunks.push(text.slice(i, i + size));
+      i += size;
+    }
+    return chunks;
+  }
+
+  function expectStreamMatchesWholeText(text: string, literals: readonly string[]): string {
+    const whole = scrubSecretText(text, literals);
+    const chunkings: Array<[string, string[]]> = [
+      ['single chunk', [text]],
+      ['token by token', text.match(/\s*\S+|\s+$/g) ?? []],
+      ['one character at a time', text.split('')],
+      ...CHUNKING_SEEDS.map((seed): [string, string[]] => [
+        `random chunking seed ${seed}`,
+        randomChunks(text, seededRandom(seed)),
+      ]),
+    ];
+    for (const [label, chunks] of chunkings) {
+      expect(
+        streamChunks(literals, chunks),
+        `${label} of ${JSON.stringify(text)} with literals ${JSON.stringify(literals)}`
+      ).toBe(whole);
+    }
+    return whole;
+  }
+
+  it('never releases a secret field key apart from a value that also starts a registered literal', () => {
+    const literals = ['B is correct because PreToolUse hooks run before the tool'];
+
+    expect(
+      streamChunks(literals, ['answer_key: B', ' is', ' the', ' right answer.'])
+    ).toBe('[redacted] is the right answer.');
+
+    expect(expectStreamMatchesWholeText('answer_key: B is the right answer.', literals)).toBe(
+      '[redacted] is the right answer.'
+    );
+    expect(
+      expectStreamMatchesWholeText(
+        'So answer_key: B is correct because PreToolUse hooks run before the tool, ok?',
+        literals
+      )
+    ).toBe('So [redacted], ok?');
+  });
+
+  it('redacts a registered literal completely when a secret field assignment overlaps it', () => {
+    const literal = 'Because hooks run before tools execute';
+    expect(scrubSecretText(`rationale: ${literal}`, [literal])).toBe('[redacted]');
+    expect(scrubSecretText(`Note rationale: ${literal}. Next.`, [literal])).toBe(
+      'Note [redacted]. Next.'
+    );
+
+    // A literal that ends inside the field key or value must not expose the rest of the value.
+    expect(scrubSecretText('check the answer_key: opt_b now', ['check the answer_key'])).toBe(
+      '[redacted] now'
+    );
+    expect(
+      scrubSecretText('correct_option_ids: [opt_a, SECRET_TOKEN_1234, opt_c] done', [
+        'SECRET_TOKEN_1234',
+      ])
+    ).toBe('[redacted] done');
+
+    for (const text of [
+      `rationale: ${literal}`,
+      `Note rationale: ${literal}. Next.`,
+      `"rationale": "${literal}", "label": "Hooks"`,
+    ]) {
+      expectStreamMatchesWholeText(text, [literal]);
+    }
+  });
+
+  it('redacts a secret field key that follows an identifier character, like the whole-text pattern', () => {
+    expect(streamChunks([], ['my_answer_', 'key: B', ' ok'])).toBe('my_[redacted] ok');
+    expect(expectStreamMatchesWholeText('my_answer_key: B ok', [])).toBe('my_[redacted] ok');
+    expect(streamChunks([], ['PreToolUse', 'rver_secrets: opt_b', ' ok'])).toBe(
+      'PreToolU[redacted] ok'
+    );
+    expect(streamChunks([], ['PreToolUse', ' hooks run first'])).toBe('PreToolUse hooks run first');
+    expect(expectStreamMatchesWholeText('xcorrectOptionId="opt_b" ok', [])).toBe(
+      'x[redacted] ok'
+    );
+    expect(expectStreamMatchesWholeText("answer_key: don'tknow ok", [])).toBe('[redacted] ok');
+  });
+
+  it('matches whole-text output for overlapping, self-overlapping, nested and chained literals', () => {
+    const cases: Array<{ text: string; literals: string[]; expected: string }> = [
+      {
+        text: 'x abcabcabcabcabc y',
+        literals: ['abcabcabcabc'],
+        expected: 'x [redacted] y',
+      },
+      {
+        text: 'x secret_key_alpha_rationale_99 y',
+        literals: ['secret_key_alpha', 'alpha_rationale_99'],
+        expected: 'x [redacted] y',
+      },
+      {
+        text: 'x secret_key_alphaalpha_rationale_99 y',
+        literals: ['secret_key_alpha', 'alpha_rationale_99'],
+        expected: 'x [redacted][redacted] y',
+      },
+      {
+        text: 'secret_token_one explains hooks. secret_token_one explains tools.',
+        literals: ['secret_token_one', 'secret_token_one explains hooks'],
+        expected: '[redacted]. [redacted] explains tools.',
+      },
+      {
+        text: 'AA_BB_SECRET_TOKEN_123456_YY_ZZ!',
+        literals: ['AA_[redacted]_ZZ', 'BB_[redacted]_YY', 'SECRET_TOKEN_123456'],
+        expected: '[redacted]!',
+      },
+      {
+        text: 'Debug: "rationale": "PreToolUse blocks refunds',
+        literals: [],
+        expected: 'Debug: [redacted]',
+      },
+      { text: 'Explain your rationale:', literals: [], expected: 'Explain your rationale:' },
+    ];
+    for (const { text, literals, expected } of cases) {
+      expect(expectStreamMatchesWholeText(text, literals), text).toBe(expected);
+    }
+  });
+
+  it('holds the property for generated text built from field keys, delimiters and literal fragments', () => {
+    const literalPool = [
+      'B is correct because hooks run first',
+      'because hooks run first and block',
+      'is correct because hooks',
+      'abababababab',
+      'babababababa',
+      'answer_key: B is correct',
+      'the rationale: hooks',
+      '"B" is the correct one',
+      ', because hooks run first',
+      'AA_[redacted]_ZZ',
+      'SECRET_TOKEN_1234',
+    ];
+    const fragments = [
+      'answer_key', 'answerKey', 'my_answer_', 'key', 'rationale', 's', 'distractor_', 'flaw-type',
+      'per_option_', 'server_secrets', '_json', ':', ': ', '=', ' = ', '"', "'", '[', ']', '{', '}',
+      ',', ', ', ';', ' ', '\n', '\\', 'B', ' is', ' correct', ' because', ' hooks', 'ab', 'AA_', '_ZZ',
+      '[redacted]', 'plain words ', '.',
+    ];
+
+    for (let seed = 1; seed <= 150; seed++) {
+      const random = seededRandom(seed);
+      const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)];
+      const literals = literalPool.filter(() => random() < 0.35);
+      let text = '';
+      for (let part = 0; part < 14; part++) {
+        if (random() < 0.35) {
+          const literal = pick(literalPool);
+          const start = random() < 0.6 ? 0 : Math.floor(random() * literal.length);
+          const end = random() < 0.5 ? literal.length : start + Math.floor(random() * literal.length);
+          text += literal.slice(start, end);
+        } else {
+          text += pick(fragments);
+        }
+      }
+
+      const whole = expectStreamMatchesWholeText(text, literals);
+      for (const literal of literals) {
+        expect(whole, `literal survived in ${JSON.stringify(text)}`).not.toContain(literal);
+      }
+      expect(scrubSecretText(whole, literals), 'scrubbing is idempotent').toBe(whole);
+    }
+  });
+
+  it('keeps hold-back bounded without leaking when a field value, literal run or gap never ends', () => {
+    const emittedBeforeFinish = (literals: string[], text: string): string => {
+      const state = createSseRedactionState();
+      state.knownSecretLiterals.push(...literals);
+      const filter = createStreamingSecretFilter(state);
+      let out = '';
+      for (let i = 0; i < text.length; i += 7) out += filter.write(text.slice(i, i + 7));
+      return out;
+    };
+
+    expect(
+      emittedBeforeFinish([], `Intro rationale: "${'HIDDEN words '.repeat(400)}" After that. `)
+    ).toBe('Intro [redacted] After that. ');
+    expect(emittedBeforeFinish(['ababababab'], `Intro ${'ab'.repeat(3000)} After that. `)).toBe(
+      'Intro [redacted] After that. '
+    );
+
+    // A gap longer than the cap is released as a redaction; the late value stays hidden.
+    const gap = ' '.repeat(5000);
+    for (const text of [`Intro answer_key${gap}: B After. `, `Intro answer_key:${gap}B After. `]) {
+      expect(emittedBeforeFinish([], text)).toBe('Intro [redacted] After. ');
+      expect(scrubSecretText(text)).toBe('Intro [redacted] After. ');
+    }
+    expect(emittedBeforeFinish([], `Intro answer_key${gap}`)).toBe('Intro [redacted]');
+  });
+});
