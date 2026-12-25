@@ -444,6 +444,9 @@ export interface SessionStateResponse {
   learnerId: string;
   workosUserId: string;
   userEmail: string | null;
+  isGuest?: boolean;
+  guestTutorMessagesUsed?: number;
+  guestTutorMessageLimit?: number;
   phase: LessonPhase;
   activeTurnId: string | null;
   messages: UIMessage[];

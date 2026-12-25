@@ -8,6 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import Link from 'next/link';
 import type { UIMessage } from 'ai';
 import type {
   CitationRecord,
@@ -57,6 +58,7 @@ import type {
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
+import { Logo } from '@/components/chrome/Logo';
 import { TopNav } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from './AssessmentLockBanner';
 import { CitationText } from './CitationText';
@@ -67,6 +69,7 @@ import { SOURCE_CARD_ID, SourceCard } from './SourceCard';
 const VALID_DEGRADATION_MODES = new Set<DependencyDegradationMode>([
   'lithosai_unavailable',
   'quota_exceeded',
+  'guest_limit_reached',
   'spend_cap_reached',
   'answer_disclosure_paused',
   'pinecone_unavailable',
@@ -74,6 +77,32 @@ const VALID_DEGRADATION_MODES = new Set<DependencyDegradationMode>([
   'neon_unavailable',
   'auth_provider_unavailable',
 ]);
+
+// Deduplicate concurrent initial GET /api/lesson/session calls per lessonId (e.g. React
+// StrictMode dev-mode double mount) so a brand-new visitor only mints one guest cookie.
+type SessionFetchOutcome = {
+  status: number;
+  body: unknown;
+};
+const inflightInitialSessionFetches = new Map<string, Promise<SessionFetchOutcome>>();
+
+function fetchLessonSessionOnce(lessonId: string): Promise<SessionFetchOutcome> {
+  const existing = inflightInitialSessionFetches.get(lessonId);
+  if (existing) return existing;
+  const promise = fetch(`/api/lesson/session?lessonId=${encodeURIComponent(lessonId)}`, {
+    cache: 'no-store',
+    credentials: 'same-origin',
+  })
+    .then(async (res) => ({
+      status: res.status,
+      body: await res.json().catch(() => null),
+    }))
+    .finally(() => {
+      inflightInitialSessionFetches.delete(lessonId);
+    });
+  inflightInitialSessionFetches.set(lessonId, promise);
+  return promise;
+}
 
 interface DegradationNoticeState {
   mode: DependencyDegradationMode;
@@ -339,16 +368,21 @@ declare global {
 export interface ProductionLessonWorkspaceProps {
   lessonId: string;
   learnerEmail: string | null;
+  isGuest?: boolean;
   stillWorkingDelayMs?: number;
 }
 
 export function ProductionLessonWorkspace({
   lessonId,
   learnerEmail,
+  isGuest = false,
   stillWorkingDelayMs = 10_000,
 }: ProductionLessonWorkspaceProps) {
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
+  const [guestMode, setGuestMode] = useState<boolean>(isGuest);
+  const [guestMessagesUsed, setGuestMessagesUsed] = useState<number>(0);
+  const [guestMessageLimit, setGuestMessageLimit] = useState<number>(5);
   const [sessionId, setSessionId] = useState<string>('');
   const [learnerId, setLearnerId] = useState<string>('');
   const [lessonTitle, setLessonTitle] = useState<string>(lessonId);
@@ -528,6 +562,15 @@ export function ProductionLessonWorkspace({
 
     setSessionId(data.sessionId);
     setLearnerId(data.learnerId);
+    if (typeof data.isGuest === 'boolean') {
+      setGuestMode(data.isGuest);
+    }
+    if (typeof data.guestTutorMessagesUsed === 'number') {
+      setGuestMessagesUsed(data.guestTutorMessagesUsed);
+    }
+    if (typeof data.guestTutorMessageLimit === 'number') {
+      setGuestMessageLimit(data.guestTutorMessageLimit);
+    }
     setLessonTitle(data.lessonTitle);
     setLessonLearnerTitle(data.lessonLearnerTitle ?? null);
     setLessonSummary(data.lessonSummary ?? '');
@@ -610,20 +653,29 @@ export function ProductionLessonWorkspace({
         setSessionError(null);
       }
       try {
-        const res = await fetch(
-          `/api/lesson/session?lessonId=${encodeURIComponent(lessonId)}`,
-          { cache: 'no-store', credentials: 'same-origin' }
-        );
-        if (res.status === 401) {
+        let status: number;
+        let body: unknown;
+        if (!silent) {
+          const outcome = await fetchLessonSessionOnce(lessonId);
+          status = outcome.status;
+          body = outcome.body;
+        } else {
+          const res = await fetch(
+            `/api/lesson/session?lessonId=${encodeURIComponent(lessonId)}`,
+            { cache: 'no-store', credentials: 'same-origin' }
+          );
+          status = res.status;
+          body = await res.json().catch(() => null);
+        }
+        if (status === 401) {
           window.location.href = `/sign-in?returnTo=${encodeURIComponent(`/lessons/${lessonId}`)}`;
           return;
         }
-        if (!res.ok) {
-          const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(errBody?.error || `Failed to load lesson (${res.status})`);
+        if (status < 200 || status >= 300 || !body) {
+          const errBody = body as { error?: string } | null;
+          throw new Error(errBody?.error || `Failed to load lesson (${status})`);
         }
-        const data = (await res.json()) as SessionStateResponse;
-        hydrateFromSession(data);
+        hydrateFromSession(body as SessionStateResponse);
       } catch (err) {
         setSessionError(err instanceof Error ? err.message : 'Unable to load lesson');
       } finally {
@@ -670,6 +722,7 @@ export function ProductionLessonWorkspace({
   }, []);
 
   useEffect(() => {
+    if (guestMode) return;
     void checkAssessmentLockStatus();
 
     const onFocus = () => {
@@ -687,7 +740,7 @@ export function ProductionLessonWorkspace({
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [checkAssessmentLockStatus]);
+  }, [guestMode, checkAssessmentLockStatus]);
 
   useEffect(() => {
     void fetchSession(false);
@@ -1205,6 +1258,14 @@ export function ProductionLessonWorkspace({
             }
           }
           if (res.status === 429 || res.status === 503) {
+            if (errJson?.code === 'GUEST_MESSAGE_LIMIT_REACHED') {
+              setGuestMode(true);
+              setGuestMessagesUsed((prev) => Math.max(prev, guestMessageLimit));
+              if (optimisticUserMsg) {
+                setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg!.id));
+              }
+              return;
+            }
             const notice = extractDegradationNotice(errJson);
             if (notice) {
               setDegradationNotice(notice);
@@ -1323,16 +1384,21 @@ export function ProductionLessonWorkspace({
       sessionId,
       isStreaming,
       stillWorkingDelayMs,
+      guestMessageLimit,
       clearStillWorkingTimer,
       fetchSession,
       extractAssessmentLockFrom403,
     ]
   );
 
+  const guestTutorLimitReached = guestMode && guestMessagesUsed >= guestMessageLimit;
+  const guestReturnTo =
+    lessonView === 'complete' && nextStep?.href ? nextStep.href : `/lessons/${lessonId}`;
+
   const handleSendMessage = useCallback(
     (overrideText?: string, extra?: { submissionId?: string; widgetEvent?: WidgetActionEvent }) => {
       const trimmed = (overrideText ?? composerInput).trim();
-      if (!trimmed || isStreaming || !sessionId || assessmentLock) return;
+      if (!trimmed || isStreaming || !sessionId || assessmentLock || guestTutorLimitReached) return;
       if (!overrideText) setComposerInput('');
       void executeTutorTurn({
         userText: trimmed,
@@ -1342,7 +1408,7 @@ export function ProductionLessonWorkspace({
         widgetEvent: extra?.widgetEvent,
       });
     },
-    [composerInput, isStreaming, sessionId, assessmentLock, executeTutorTurn]
+    [composerInput, isStreaming, sessionId, assessmentLock, guestTutorLimitReached, executeTutorTurn]
   );
 
   const handleAskTutorAboutElement = useCallback(
@@ -1915,6 +1981,7 @@ export function ProductionLessonWorkspace({
               surfaces={surfaces}
               nextStep={nextStep}
               busy={progressBusy}
+              isGuest={guestMode}
               onGoToStep={(beatIndex) => void handleGoToStep(beatIndex)}
               onRetakeQuiz={handleRetakeQuiz}
             />
@@ -2116,8 +2183,18 @@ export function ProductionLessonWorkspace({
   // RIGHT COLUMN (>= 1024px, ~400px) / MODAL SHEET (< 1024px): Tutor
   const tutorInner = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
-      <div className="flex shrink-0 items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="text-body font-semibold text-ink">Tutor</h2>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-body font-semibold text-ink">Tutor</h2>
+          {guestMode && (
+            <span
+              data-testid="guest-tutor-remaining"
+              className="text-note text-ink-faint tabular-nums"
+            >
+              {Math.max(0, guestMessageLimit - guestMessagesUsed)} of {guestMessageLimit} free left
+            </span>
+          )}
+        </div>
         {!isDesktop && (
           <button
             type="button"
@@ -2271,76 +2348,110 @@ export function ProductionLessonWorkspace({
         </div>
       </div>
 
-      {/* Per-Step Suggested Questions + Composer */}
+      {/* Per-Step Suggested Questions + Composer (or Guest Free-Account Prompt after 5 messages) */}
       <div className="shrink-0 border-t border-line bg-canvas px-4 py-3">
-        {stepStarters.length > 0 && (
+        {guestTutorLimitReached ? (
           <div
-            aria-label="Suggested questions"
-            data-testid="tutor-starters"
-            className="mb-3 flex flex-wrap gap-2"
+            role="status"
+            data-testid="guest-tutor-limit-prompt"
+            className="panel space-y-3 border-line p-4 text-ui"
           >
-            {stepStarters.map((prompt, idx) => (
-              <button
-                key={`${currentBeat?.beatId ?? currentBeatIndex}-${idx}`}
-                type="button"
-                disabled={Boolean(assessmentLock) || isStreaming}
-                onClick={() => handleSendMessage(prompt)}
-                data-testid={`tutor-starter-${idx}`}
-                className="rounded-2xl border border-line bg-surface px-3 py-1.5 text-left text-note text-ink-muted hover:border-ink-faint hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+            <p className="font-medium text-ink">
+              You&apos;ve used your {guestMessageLimit} free Tutor messages.
+            </p>
+            <p className="text-note text-ink-muted">
+              Create a free account to keep asking the Tutor and save your progress. You can still
+              finish this lesson, its activities, and the quiz right here.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                data-testid="guest-tutor-signup-link"
+                className="btn-primary"
               >
-                {prompt}
-              </button>
-            ))}
+                Create a free account
+              </Link>
+              <Link
+                href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                data-testid="guest-tutor-signin-link"
+                className="btn-quiet"
+              >
+                Sign in
+              </Link>
+            </div>
           </div>
-        )}
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleSendMessage();
-          }}
-        >
-          <div className="flex items-end gap-2 rounded-3xl border border-line bg-surface p-1.5 focus-within:border-ink-faint">
-            <label htmlFor="lesson-tutor-composer" className="sr-only">
-              Ask about this step
-            </label>
-            <textarea
-              ref={composerRef}
-              id="lesson-tutor-composer"
-              rows={1}
-              value={composerInput}
-              onChange={(e) => setComposerInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                  e.preventDefault();
-                  handleSendMessage();
-                }
-              }}
-              placeholder="Ask about this step"
-              className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-ui leading-normal text-ink outline-none placeholder:text-ink-faint"
-            />
-            {isStreaming ? (
-              <button
-                type="button"
-                onClick={() => void handleStopTurn()}
-                className="btn-secondary"
-                data-testid="tutor-stop-button"
+        ) : (
+          <>
+            {stepStarters.length > 0 && (
+              <div
+                aria-label="Suggested questions"
+                data-testid="tutor-starters"
+                className="mb-3 flex flex-wrap gap-2"
               >
-                Stop
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!composerInput.trim() || !sessionId || Boolean(assessmentLock)}
-                className="btn-secondary"
-                data-testid="tutor-send-button"
-              >
-                Send
-              </button>
+                {stepStarters.map((prompt, idx) => (
+                  <button
+                    key={`${currentBeat?.beatId ?? currentBeatIndex}-${idx}`}
+                    type="button"
+                    disabled={Boolean(assessmentLock) || isStreaming}
+                    onClick={() => handleSendMessage(prompt)}
+                    data-testid={`tutor-starter-${idx}`}
+                    className="rounded-2xl border border-line bg-surface px-3 py-1.5 text-left text-note text-ink-muted hover:border-ink-faint hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
             )}
-          </div>
-        </form>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSendMessage();
+              }}
+            >
+              <div className="flex items-end gap-2 rounded-3xl border border-line bg-surface p-1.5 focus-within:border-ink-faint">
+                <label htmlFor="lesson-tutor-composer" className="sr-only">
+                  Ask about this step
+                </label>
+                <textarea
+                  ref={composerRef}
+                  id="lesson-tutor-composer"
+                  rows={1}
+                  value={composerInput}
+                  onChange={(e) => setComposerInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                      e.preventDefault();
+                      handleSendMessage();
+                    }
+                  }}
+                  placeholder="Ask about this step"
+                  className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-ui leading-normal text-ink outline-none placeholder:text-ink-faint"
+                />
+                {isStreaming ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleStopTurn()}
+                    className="btn-secondary"
+                    data-testid="tutor-stop-button"
+                  >
+                    Stop
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={!composerInput.trim() || !sessionId || Boolean(assessmentLock)}
+                    className="btn-secondary"
+                    data-testid="tutor-send-button"
+                  >
+                    Send
+                  </button>
+                )}
+              </div>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );
@@ -2349,7 +2460,33 @@ export function ProductionLessonWorkspace({
     <WidgetCallbacksContext.Provider value={widgetCallbacks}>
       <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
         <div className="shrink-0">
-          <TopNav learnerEmail={learnerEmail} />
+          {guestMode ? (
+            <header
+              data-testid="guest-lesson-header"
+              className="sticky top-0 z-30 h-14 border-b border-line bg-canvas"
+            >
+              <div className="page flex h-full items-center gap-3 sm:gap-6">
+                <Logo />
+                <div className="ml-auto flex items-center gap-3 sm:gap-4">
+                  <Link
+                    href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                    className="btn-quiet whitespace-nowrap"
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                    data-testid="guest-header-signup-link"
+                    className="btn-secondary px-3 text-note whitespace-nowrap sm:px-4 sm:text-ui"
+                  >
+                    Create a free account
+                  </Link>
+                </div>
+              </div>
+            </header>
+          ) : (
+            <TopNav learnerEmail={learnerEmail} />
+          )}
         </div>
 
         {assessmentLock && (isDesktop || !tutorSheetOpen) && (
@@ -2391,13 +2528,23 @@ export function ProductionLessonWorkspace({
             <div className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
               <div role="alert" className="panel p-6">
                 <p className="text-ui text-bad">{sessionError}</p>
-                <button
-                  type="button"
-                  onClick={() => void fetchSession(false)}
-                  className="btn-secondary mt-4"
-                >
-                  Try again
-                </button>
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void fetchSession(false)}
+                    className="btn-secondary"
+                  >
+                    Try again
+                  </button>
+                  {guestMode && (
+                    <Link
+                      href={`/sign-up?returnTo=${encodeURIComponent(`/lessons/${lessonId}`)}`}
+                      className="btn-primary"
+                    >
+                      Create a free account
+                    </Link>
+                  )}
+                </div>
               </div>
             </div>
           ) : (

@@ -287,7 +287,11 @@ describe('Ticket #37 — 30-Day Redacted Operational Telemetry, Automated Alerti
       const permitted = await invoke(`Bearer ${secret}`);
       expect(permitted.status).toBe(200);
       expect(permitted.headers.get('cache-control')).toBe('no-store');
-      expect(await permitted.json()).toEqual({ deletedCount: 1 });
+      expect(await permitted.json()).toEqual({
+        deletedCount: 1,
+        deletedGuestCount: 0,
+        deletedIpBucketCount: 0,
+      });
       expect(getPool).toHaveBeenCalled();
       const after = await dbQuery<{ request_id: string }>('SELECT request_id FROM operational_telemetry');
       expect(after.rows.map((row) => row.request_id)).toEqual(['req_cron_fresh']);
