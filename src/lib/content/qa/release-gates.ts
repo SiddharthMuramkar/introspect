@@ -24,9 +24,14 @@ import {
   type TopicTestItemDocument,
   type WidgetAssetDocument,
 } from '@/lib/content/schemas';
+import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import {
+  DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
   fetchCoreLessonSources,
+  getListedDocumentSlugs,
+  getSourceRefDocSlug,
   searchDocs,
+  selectPreloadChunks,
   type RetrievedChunk,
   type SourceRef,
 } from '@/lib/pinecone/client';
@@ -831,6 +836,8 @@ async function evaluateGate3PineconeAnchorsAndEval(
   blockers: QaFinding[];
   checkedSourceRefs: number;
   unresolvedRefs: number;
+  checkedLessonsPreload: number;
+  lessonPreloadGaps: number;
   retrievalEvalReport?: ReleaseGatesReport['retrievalEvalReport'];
   retrievalEvalSummary?: ReleaseGatesReport['gates']['pineconeAnchorsAndEval']['retrievalEval'];
 }> {
@@ -838,10 +845,14 @@ async function evaluateGate3PineconeAnchorsAndEval(
   const adapter = options.pineconeAdapter ?? getPineconeAdapter();
 
   const fetchRefsFn = adapter
-    ? (refs: SourceRef[], opts?: { namespace?: string; maxChunks?: number }) =>
-        adapter.fetchCoreLessonSources(refs, opts)
-    : (refs: SourceRef[], opts?: { namespace?: string; maxChunks?: number }) =>
-        fetchCoreLessonSources(refs, opts);
+    ? (
+        refs: SourceRef[],
+        opts?: { namespace?: string; maxChunks?: number; taskStatementIds?: ReadonlyArray<string> }
+      ) => adapter.fetchCoreLessonSources(refs, opts)
+    : (
+        refs: SourceRef[],
+        opts?: { namespace?: string; maxChunks?: number; taskStatementIds?: ReadonlyArray<string> }
+      ) => fetchCoreLessonSources(refs, opts);
 
   const searchFn = adapter
     ? (params: Parameters<typeof searchDocs>[0]) => adapter.searchDocs(params)
@@ -867,6 +878,7 @@ async function evaluateGate3PineconeAnchorsAndEval(
   // Batch references while keeping every matching chunk for resolution and scope checks.
   const chunksBySectionKey = new Map<string, RetrievedChunk[]>();
   const chunksByDocSlug = new Map<string, RetrievedChunk[]>();
+  const allFetchedChunksById = new Map<string, RetrievedChunk>();
 
   try {
     const BATCH_SIZE = 40;
@@ -877,6 +889,9 @@ async function evaluateGate3PineconeAnchorsAndEval(
         maxChunks: Number.POSITIVE_INFINITY,
       });
       for (const chunk of res.chunks) {
+        if (!allFetchedChunksById.has(chunk.id)) {
+          allFetchedChunksById.set(chunk.id, chunk);
+        }
         if (chunk.sectionKey) {
           const list = chunksBySectionKey.get(chunk.sectionKey) ?? [];
           list.push(chunk);
@@ -904,6 +919,8 @@ async function evaluateGate3PineconeAnchorsAndEval(
       blockers,
       checkedSourceRefs: uniqueSourceRefs.length,
       unresolvedRefs: uniqueSourceRefs.length,
+      checkedLessonsPreload: loaded.lessons.length,
+      lessonPreloadGaps: loaded.lessons.length,
     };
   }
 
@@ -1004,6 +1021,57 @@ async function evaluateGate3PineconeAnchorsAndEval(
     }
   }
 
+  // Verify every Lesson's bounded preload (max 16 passages) covers EVERY document it lists
+  // against the candidate/active corpus using the shared round-robin selection function.
+  const validPreloadCandidates = Array.from(allFetchedChunksById.values()).filter((chunk) =>
+    isAllowedOfficialUrl(chunk.citationUrl)
+  );
+  let lessonPreloadGaps = 0;
+
+  for (const bundle of loaded.lessons) {
+    const lessonRefs: SourceRef[] = [];
+    const seenLessonRefKeys = new Set<string>();
+    for (const ref of bundle.lesson.core_source_refs) {
+      const key = `${ref.ref_type}:${ref.ref_value}`;
+      if (seenLessonRefKeys.has(key)) continue;
+      seenLessonRefKeys.add(key);
+      lessonRefs.push(
+        ref.ref_type === 'section_key'
+          ? { type: 'section', sectionKey: ref.ref_value }
+          : { type: 'page', docSlug: ref.ref_value }
+      );
+    }
+
+    const listedDocs = getListedDocumentSlugs(lessonRefs);
+    const preloaded = selectPreloadChunks(validPreloadCandidates, lessonRefs, {
+      maxChunks: DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
+      taskStatementIds: bundle.lesson.task_statement_ids,
+    });
+    const coveredDocs = new Set(
+      preloaded.map(
+        (chunk) =>
+          chunk.docSlug || getSourceRefDocSlug({ type: 'section', sectionKey: chunk.sectionKey })
+      )
+    );
+    const missingDocs = listedDocs.filter((docSlug) => !coveredDocs.has(docSlug));
+    if (missingDocs.length > 0) {
+      lessonPreloadGaps += 1;
+      blockers.push({
+        code: 'GATE3_LESSON_PRELOAD_MISSING_DOCUMENT',
+        severity: 'blocker',
+        category: 'pinecone_anchors',
+        targetType: 'lesson',
+        targetId: bundle.lesson.lesson_id,
+        message: `Lesson "${bundle.lesson.lesson_id}" preloaded passages (max ${DEFAULT_LESSON_PRELOAD_MAX_CHUNKS}) are missing listed document(s): [${missingDocs.join(', ')}] in namespace "${namespace}"`,
+        detail: {
+          missingDocuments: missingDocs,
+          listedDocuments: listedDocs,
+          preloadedCount: preloaded.length,
+        },
+      });
+    }
+  }
+
   // Run full Golden Retrieval Evaluation against the candidate namespace
   let retrievalEvalReport: ReleaseGatesReport['retrievalEvalReport'];
   let retrievalEvalSummary: ReleaseGatesReport['gates']['pineconeAnchorsAndEval']['retrievalEval'];
@@ -1066,6 +1134,8 @@ async function evaluateGate3PineconeAnchorsAndEval(
     blockers,
     checkedSourceRefs: uniqueSourceRefs.length,
     unresolvedRefs,
+    checkedLessonsPreload: loaded.lessons.length,
+    lessonPreloadGaps,
     retrievalEvalReport,
     retrievalEvalSummary,
   };
@@ -1178,6 +1248,8 @@ export async function evaluateReleaseGates(
         blockerCount: gate3.blockers.length,
         checkedSourceRefs: gate3.checkedSourceRefs,
         unresolvedRefs: gate3.unresolvedRefs,
+        checkedLessonsPreload: gate3.checkedLessonsPreload,
+        lessonPreloadGaps: gate3.lessonPreloadGaps,
         ...(gate3.retrievalEvalSummary ? { retrievalEval: gate3.retrievalEvalSummary } : {}),
       },
     },
