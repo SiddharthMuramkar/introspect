@@ -36,10 +36,16 @@ const ROLE_NAMES: Record<string, string> = {
   user: 'User',
   customer: 'User',
   agent: 'Agent',
+  subagent: 'Subagent',
   hook: 'Hook',
   tool: 'Tool',
   human: 'Human reviewer',
   policy: 'Policy',
+  output: 'Output',
+  artifact: 'Artifact',
+  service: 'Service',
+  pipeline: 'Pipeline',
+  session: 'Session',
 };
 
 const OUTCOMES: Record<string, { word: string; said: RegExp; className: string }> = {
@@ -97,7 +103,7 @@ export function orderFlow(ids: string[], edges: { from: string; to: string }[]):
   return placed;
 }
 
-function computeDagLayers(nodes: FlowNode[], edges: FlowEdge[]): FlowNode[][] {
+export function computeDagLayers(nodes: FlowNode[], edges: FlowEdge[]): FlowNode[][] {
   if (nodes.length === 0) return [];
   const orderedIndices = orderFlow(
     nodes.map((n) => n.id),
@@ -116,6 +122,55 @@ function computeDagLayers(nodes: FlowNode[], edges: FlowEdge[]): FlowNode[][] {
     }
     depthById.set(node.id, depth);
   }
+
+  // Post-loop synthesis / output depth adjustment:
+  // If a hub node receives back-edge(s) from deeper workers BEFORE a forward edge to a
+  // downstream node that does NOT return to that hub, place the downstream node below
+  // the returning workers so outputs don't collide in the same peer layer as workers.
+  const backEdgesByTarget = new Map<string, Array<{ from: string; fromDepth: number; edgeIdx: number }>>();
+  const backEdgePairs = new Set<string>();
+  edges.forEach((e, edgeIdx) => {
+    if (e.from === e.to) return;
+    const fromD = depthById.get(e.from);
+    const toD = depthById.get(e.to);
+    if (fromD !== undefined && toD !== undefined && fromD >= toD) {
+      backEdgePairs.add(`${e.from}->${e.to}`);
+      const list = backEdgesByTarget.get(e.to) ?? [];
+      list.push({ from: e.from, fromDepth: fromD, edgeIdx });
+      backEdgesByTarget.set(e.to, list);
+    }
+  });
+
+  if (backEdgesByTarget.size > 0) {
+    let changed = true;
+    let passes = 0;
+    while (changed && passes < nodes.length + 2) {
+      changed = false;
+      passes += 1;
+      edges.forEach((e, edgeIdx) => {
+        if (e.from === e.to) return;
+        const fromD = depthById.get(e.from);
+        const toD = depthById.get(e.to);
+        if (fromD === undefined || toD === undefined || fromD >= toD) return;
+
+        let minNextDepth = fromD + 1;
+        const hubReturns = backEdgesByTarget.get(e.from);
+        if (hubReturns && !backEdgePairs.has(`${e.to}->${e.from}`)) {
+          for (const ret of hubReturns) {
+            if (ret.edgeIdx < edgeIdx) {
+              const currentRetDepth = depthById.get(ret.from) ?? ret.fromDepth;
+              minNextDepth = Math.max(minNextDepth, currentRetDepth + 1);
+            }
+          }
+        }
+        if (minNextDepth > toD) {
+          depthById.set(e.to, minNextDepth);
+          changed = true;
+        }
+      });
+    }
+  }
+
   const layers: FlowNode[][] = [];
   for (const idx of orderedIndices) {
     const node = nodes[idx];
@@ -422,12 +477,16 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                     </span>
                     <span className="min-w-0 flex-1 space-y-0.5 break-words">
                       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                        <span className="font-medium text-ink">{fromNode?.label ?? msg.from}</span>
+                        <span className="font-medium text-ink">
+                          <InlineText text={fromNode?.label ?? msg.from} />
+                        </span>
                         <ArrowRight
                           aria-hidden="true"
                           className="size-3.5 shrink-0 text-ink-faint"
                         />
-                        <span className="font-medium text-ink">{toNode?.label ?? msg.to}</span>
+                        <span className="font-medium text-ink">
+                          <InlineText text={toNode?.label ?? msg.to} />
+                        </span>
                         {isBackEdge && (
                           <span className="text-note font-medium text-accent">
                             (returns earlier)
@@ -545,7 +604,9 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                                     />
                                     <span className="min-w-0 break-words">
                                       {(isMultiSource || isSkip) && (
-                                        <span className="text-ink-faint">From {fromLabel}: </span>
+                                        <span className="text-ink-faint">
+                                          From <InlineText text={fromLabel} />:{' '}
+                                        </span>
                                       )}
                                       <EdgeLabel edge={edge} />
                                     </span>
@@ -615,7 +676,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                                     />
                                     <span className="min-w-0 flex-1 break-words">
                                       <span className="font-medium text-accent">
-                                        Returns to {targetLabel}
+                                        Returns to <InlineText text={targetLabel} />
                                       </span>
                                       {edge.label && (
                                         <span className="block text-ink-muted">
@@ -700,14 +761,17 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
             <div className="min-w-0 space-y-1">
               <p className="text-note text-ink-faint">Selected step</p>
               <p className="font-medium break-words text-ink">
-                {nodeById.get(selectedMessage.from)?.label ?? selectedMessage.from} →{' '}
-                {nodeById.get(selectedMessage.to)?.label ?? selectedMessage.to}
+                <InlineText text={nodeById.get(selectedMessage.from)?.label ?? selectedMessage.from} />{' '}
+                →{' '}
+                <InlineText text={nodeById.get(selectedMessage.to)?.label ?? selectedMessage.to} />
               </p>
               <p className="break-words text-ink-muted">
                 <EdgeLabel edge={selectedMessage} />
               </p>
               {selectedMessage.detail && (
-                <p className="text-note break-words text-ink-muted">{selectedMessage.detail}</p>
+                <p className="text-note break-words text-ink-muted">
+                  <InlineText text={selectedMessage.detail} />
+                </p>
               )}
             </div>
           ) : null}

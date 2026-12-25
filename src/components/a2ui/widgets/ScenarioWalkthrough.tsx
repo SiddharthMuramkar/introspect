@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
-import { CheckCircle2, MessageSquare, ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react';
+import { CheckCircle2, MessageSquare, RotateCcw, ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react';
 import type { RpcResponse, ScenarioCommitResult, ScenarioRiskLevel } from '@/lib/contracts';
+import { computeRemainingStageRange } from '@/lib/a2ui/scenario-walkthrough';
 import {
   InlineText,
   isRecord,
@@ -21,9 +22,6 @@ interface WalkthroughChoiceView {
   choiceId: string;
   label: string;
   summary?: string;
-  consequence: string;
-  tradeoffNote?: string;
-  riskLevel?: ScenarioRiskLevel;
   nextStageId: string | null;
 }
 
@@ -38,6 +36,7 @@ interface WalkthroughStageView {
 interface HistoryEntryView {
   stageId: string;
   stageTitle: string;
+  contextNote?: string;
   choiceId: string;
   choiceLabel: string;
   consequence: string;
@@ -45,6 +44,58 @@ interface HistoryEntryView {
   riskLevel?: ScenarioRiskLevel;
   committedAt?: string;
   submissionId?: string;
+}
+
+function parseWalkthroughStage(raw: unknown, idx: number): WalkthroughStageView | null {
+  if (!isRecord(raw) || !Array.isArray(raw.choices)) return null;
+  const stageId =
+    typeof raw.stageId === 'string' && raw.stageId
+      ? raw.stageId
+      : typeof raw.stage_id === 'string'
+        ? raw.stage_id
+        : `stage_${idx + 1}`;
+  const prompt =
+    typeof raw.prompt === 'string' && raw.prompt
+      ? raw.prompt
+      : typeof raw.promptMarkdown === 'string'
+        ? raw.promptMarkdown
+        : typeof raw.prompt_markdown === 'string'
+          ? raw.prompt_markdown
+          : '';
+  const stageTitle =
+    typeof raw.title === 'string' && raw.title ? raw.title : `Decision ${idx + 1}`;
+  const contextNote =
+    typeof raw.contextNote === 'string' && raw.contextNote
+      ? raw.contextNote
+      : typeof raw.context_note === 'string' && raw.context_note
+        ? raw.context_note
+        : undefined;
+
+  const choices: WalkthroughChoiceView[] = (raw.choices as unknown[])
+    .filter(isRecord)
+    .map((c, cIdx) => {
+      const choiceId =
+        typeof c.choiceId === 'string' && c.choiceId
+          ? c.choiceId
+          : typeof c.choice_id === 'string'
+            ? c.choice_id
+            : `choice_${cIdx + 1}`;
+      const rawNext = c.nextStageId !== undefined ? c.nextStageId : c.next_stage_id;
+      return {
+        choiceId,
+        label: typeof c.label === 'string' ? c.label : choiceId,
+        ...(typeof c.summary === 'string' && c.summary ? { summary: c.summary } : {}),
+        nextStageId: typeof rawNext === 'string' && rawNext ? rawNext : null,
+      };
+    });
+
+  return {
+    stageId,
+    title: stageTitle,
+    prompt,
+    ...(contextNote ? { contextNote } : {}),
+    choices,
+  };
 }
 
 const RISK_STYLES: Record<
@@ -89,90 +140,27 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     }
   }, [swState?.sessionId]);
 
-  const stages = useMemo<WalkthroughStageView[]>(() => {
+  const legacyStages = useMemo<WalkthroughStageView[]>(() => {
     if (!Array.isArray(swState?.stages)) return [];
     return swState.stages
-      .filter((s): s is Record<string, unknown> => isRecord(s) && Array.isArray(s.choices))
-      .map((s, idx) => {
-        const stageId =
-          typeof s.stageId === 'string' && s.stageId
-            ? s.stageId
-            : typeof s.stage_id === 'string'
-              ? s.stage_id
-              : `stage_${idx + 1}`;
-        const prompt =
-          typeof s.prompt === 'string' && s.prompt
-            ? s.prompt
-            : typeof s.promptMarkdown === 'string'
-              ? s.promptMarkdown
-              : typeof s.prompt_markdown === 'string'
-                ? s.prompt_markdown
-                : '';
-        const stageTitle =
-          typeof s.title === 'string' && s.title ? s.title : `Decision ${idx + 1}`;
-        const contextNote =
-          typeof s.contextNote === 'string' && s.contextNote
-            ? s.contextNote
-            : typeof s.context_note === 'string' && s.context_note
-              ? s.context_note
-              : undefined;
-
-        const choices: WalkthroughChoiceView[] = (s.choices as unknown[])
-          .filter(isRecord)
-          .map((c, cIdx) => {
-            const choiceId =
-              typeof c.choiceId === 'string' && c.choiceId
-                ? c.choiceId
-                : typeof c.choice_id === 'string'
-                  ? c.choice_id
-                  : `choice_${cIdx + 1}`;
-            const consequence =
-              typeof c.consequence === 'string' && c.consequence
-                ? c.consequence
-                : typeof c.consequenceMarkdown === 'string'
-                  ? c.consequenceMarkdown
-                  : typeof c.consequence_markdown === 'string'
-                    ? c.consequence_markdown
-                    : '';
-            const rawRisk = c.riskLevel ?? c.risk_level;
-            const riskLevel: ScenarioRiskLevel | undefined =
-              rawRisk === 'low' || rawRisk === 'medium' || rawRisk === 'high'
-                ? rawRisk
-                : undefined;
-            const rawNext = c.nextStageId !== undefined ? c.nextStageId : c.next_stage_id;
-            return {
-              choiceId,
-              label: typeof c.label === 'string' ? c.label : choiceId,
-              ...(typeof c.summary === 'string' && c.summary ? { summary: c.summary } : {}),
-              consequence,
-              ...(typeof c.tradeoffNote === 'string' && c.tradeoffNote
-                ? { tradeoffNote: c.tradeoffNote }
-                : typeof c.tradeoff_note === 'string' && c.tradeoff_note
-                  ? { tradeoffNote: c.tradeoff_note }
-                  : {}),
-              ...(riskLevel ? { riskLevel } : {}),
-              nextStageId: typeof rawNext === 'string' && rawNext ? rawNext : null,
-            };
-          });
-
-        return {
-          stageId,
-          title: stageTitle,
-          prompt,
-          ...(contextNote ? { contextNote } : {}),
-          choices,
-        };
-      });
+      .map((s, idx) => parseWalkthroughStage(s, idx))
+      .filter((s): s is WalkthroughStageView => s !== null);
   }, [swState?.stages]);
+
+  const projectedCurrentStage = useMemo<WalkthroughStageView | null>(() => {
+    if (!isRecord(swState?.currentStage)) return null;
+    return parseWalkthroughStage(swState.currentStage, 0);
+  }, [swState?.currentStage]);
 
   const currentStageId =
     typeof swState?.currentStageId === 'string' && swState.currentStageId
       ? swState.currentStageId
-      : stages[0]?.stageId ?? '';
-  const currentStage = useMemo(
-    () => stages.find((s) => s.stageId === currentStageId) ?? stages[0] ?? null,
-    [stages, currentStageId]
-  );
+      : projectedCurrentStage?.stageId ?? legacyStages[0]?.stageId ?? '';
+
+  const currentStage = useMemo(() => {
+    if (projectedCurrentStage) return projectedCurrentStage;
+    return legacyStages.find((s) => s.stageId === currentStageId) ?? legacyStages[0] ?? null;
+  }, [projectedCurrentStage, legacyStages, currentStageId]);
   const completed = Boolean(swState?.completed);
 
   const history = useMemo<HistoryEntryView[]>(() => {
@@ -191,6 +179,9 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           typeof entry.stageTitle === 'string' && entry.stageTitle
             ? entry.stageTitle
             : `Decision ${idx + 1}`,
+        ...(typeof entry.contextNote === 'string' && entry.contextNote
+          ? { contextNote: entry.contextNote }
+          : {}),
         choiceId: typeof entry.choiceId === 'string' ? entry.choiceId : `choice_${idx + 1}`,
         choiceLabel:
           typeof entry.choiceLabel === 'string' && entry.choiceLabel
@@ -288,7 +279,12 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         if (!res.ok || !body?.ok) {
           throw new Error(body?.error || `Commit RPC failed (${res.status})`);
         }
-        const commitResult = body.result as ScenarioCommitResult;
+        const commitResult = body.result as ScenarioCommitResult & {
+          currentStage?: unknown;
+          activeStageNumber?: number;
+          remainingStageRange?: { min: number; max: number };
+        };
+        const returnedState = isRecord(body.surface?.state) ? body.surface.state : undefined;
         context.dataContext.dataModel.set(`${statePath}/currentStageId`, commitResult.currentStageId);
         context.dataContext.dataModel.set(`${statePath}/completed`, commitResult.completed);
         context.dataContext.dataModel.set(`${statePath}/history`, commitResult.history);
@@ -296,11 +292,97 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           `${statePath}/committedHistory`,
           commitResult.committedHistory
         );
+        const nextCurrentStage =
+          returnedState && 'currentStage' in returnedState
+            ? returnedState.currentStage
+            : commitResult.currentStage;
+        if (nextCurrentStage !== undefined) {
+          context.dataContext.dataModel.set(`${statePath}/currentStage`, nextCurrentStage);
+        }
+        const nextStageNum =
+          typeof returnedState?.activeStageNumber === 'number'
+            ? returnedState.activeStageNumber
+            : commitResult.activeStageNumber;
+        if (typeof nextStageNum === 'number') {
+          context.dataContext.dataModel.set(`${statePath}/activeStageNumber`, nextStageNum);
+        }
+        const nextRemaining =
+          isRecord(returnedState?.remainingStageRange)
+            ? returnedState.remainingStageRange
+            : commitResult.remainingStageRange;
+        if (nextRemaining) {
+          context.dataContext.dataModel.set(`${statePath}/remainingStageRange`, nextRemaining);
+        }
       }
       setLastCommittedKey(`${stageId}:${choiceId}`);
       context.dataContext.dataModel.set(`${statePath}/selectedChoiceId`, null);
     } catch (err) {
       setRpcError(err instanceof Error ? err.message : 'Failed to commit scenario choice');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResetWalkthrough = async () => {
+    if (submitting) return;
+    setRpcError(null);
+    setSubmitting(true);
+    try {
+      if (callbacks.onResetScenarioWalkthrough) {
+        await callbacks.onResetScenarioWalkthrough(surfaceId);
+      } else {
+        const sid = await resolveSessionId();
+        const res = await fetch('/api/a2ui/rpc', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId: sid,
+            surfaceId,
+            submissionId: makeSubmissionId('scn_rst'),
+            fn: 'commitScenarioStage',
+            args: { action: 'reset' },
+          }),
+        });
+        const body = (await res.json().catch(() => null)) as
+          | (RpcResponse & { error?: string })
+          | null;
+        if (!res.ok || !body?.ok) {
+          throw new Error(body?.error || `Reset RPC failed (${res.status})`);
+        }
+        const returnedState = isRecord(body.surface?.state) ? body.surface.state : undefined;
+        const resetResult = isRecord(body.result) ? body.result : undefined;
+        const nextCurrentStageId =
+          typeof returnedState?.currentStageId === 'string'
+            ? returnedState.currentStageId
+            : typeof resetResult?.currentStageId === 'string'
+              ? resetResult.currentStageId
+              : '';
+        if (nextCurrentStageId) {
+          context.dataContext.dataModel.set(`${statePath}/currentStageId`, nextCurrentStageId);
+        }
+        const nextCurrentStage =
+          returnedState && 'currentStage' in returnedState
+            ? returnedState.currentStage
+            : resetResult?.currentStage;
+        if (nextCurrentStage !== undefined) {
+          context.dataContext.dataModel.set(`${statePath}/currentStage`, nextCurrentStage);
+        }
+        context.dataContext.dataModel.set(`${statePath}/activeStageNumber`, 1);
+        const nextRemaining = isRecord(returnedState?.remainingStageRange)
+          ? returnedState.remainingStageRange
+          : resetResult?.remainingStageRange;
+        if (nextRemaining) {
+          context.dataContext.dataModel.set(`${statePath}/remainingStageRange`, nextRemaining);
+        }
+        context.dataContext.dataModel.set(`${statePath}/completed`, false);
+        context.dataContext.dataModel.set(`${statePath}/history`, []);
+        context.dataContext.dataModel.set(`${statePath}/committedHistory`, []);
+      }
+      setLastCommittedKey(null);
+      context.dataContext.dataModel.set(`${statePath}/selectedChoiceId`, null);
+    } catch (err) {
+      setRpcError(err instanceof Error ? err.message : 'Failed to reset scenario walkthrough');
     } finally {
       setSubmitting(false);
     }
@@ -335,9 +417,34 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     });
   };
 
-  const activeStageNumber = currentStage
-    ? Math.max(1, stages.findIndex((s) => s.stageId === currentStage.stageId) + 1)
-    : 1;
+  const decisionNumber = history.length + 1;
+  const remainingRange = useMemo(() => {
+    const rawRange = swState?.remainingStageRange;
+    if (
+      isRecord(rawRange) &&
+      typeof rawRange.min === 'number' &&
+      typeof rawRange.max === 'number' &&
+      rawRange.min >= 1 &&
+      rawRange.max >= rawRange.min
+    ) {
+      return { min: Math.floor(rawRange.min), max: Math.floor(rawRange.max) };
+    }
+    if (currentStage && legacyStages.length > 0) {
+      return computeRemainingStageRange(legacyStages, currentStage.stageId);
+    }
+    const fallbackTotal =
+      typeof swState?.stageCount === 'number' && swState.stageCount >= 1
+        ? Math.floor(swState.stageCount)
+        : Math.max(1, legacyStages.length);
+    const rem = Math.max(1, fallbackTotal - history.length);
+    return { min: rem, max: rem };
+  }, [swState?.remainingStageRange, swState?.stageCount, currentStage, legacyStages, history.length]);
+
+  const progressLabel = completed
+    ? `Completed · ${history.length} ${history.length === 1 ? 'decision' : 'decisions'}`
+    : remainingRange.min === remainingRange.max
+      ? `Decision ${decisionNumber} of ${history.length + remainingRange.max}`
+      : `Decision ${decisionNumber} of ${history.length + remainingRange.min}–${history.length + remainingRange.max}`;
 
   return (
     <div
@@ -350,7 +457,9 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-[68ch] break-words">
-          <h3 className="text-lead leading-snug font-medium text-ink">{title}</h3>
+          <h3 className="text-lead leading-snug font-medium text-ink">
+            <InlineText text={title} />
+          </h3>
           {subtitle && (
             <p className="mt-1 text-ui text-ink-muted">
               <InlineText text={subtitle} />
@@ -361,9 +470,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           data-testid="scenario-stage-progress"
           className="tag shrink-0 bg-surface"
         >
-          {completed
-            ? `Completed · ${history.length} ${history.length === 1 ? 'decision' : 'decisions'}`
-            : `Decision ${activeStageNumber} of ${Math.max(1, stages.length)}`}
+          {progressLabel}
         </span>
       </div>
 
@@ -378,7 +485,9 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           className="panel min-w-0 space-y-4 p-4 sm:p-5"
         >
           <div className="space-y-2">
-            <p className="text-note font-medium text-accent">{currentStage.title}</p>
+            <p className="text-note font-medium text-accent">
+              <InlineText text={currentStage.title} />
+            </p>
             {currentStage.contextNote && (
               <p className="border-l-2 border-line pl-3 text-note text-ink-muted">
                 <InlineText text={currentStage.contextNote} />
@@ -442,6 +551,19 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
               <MessageSquare className="size-4" aria-hidden="true" />
               Discuss trade-offs with Tutor
             </button>
+
+            {history.length > 0 && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleResetWalkthrough()}
+                data-testid="scenario-reset-walkthrough"
+                className="btn-quiet inline-flex items-center gap-1.5"
+              >
+                <RotateCcw className="size-4" aria-hidden="true" />
+                Start over
+              </button>
+            )}
           </div>
         </section>
       )}
@@ -458,21 +580,33 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             <div className="min-w-0 space-y-1">
               <p className="text-ui font-medium text-ink">Scenario walkthrough complete</p>
               <p className="text-note text-ink-muted">
-                Review your decision timeline below or unpack the architectural trade-offs with your
-                Tutor.
+                Review your decision timeline below, start over to compare another path, or unpack
+                the trade-offs with your Tutor.
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            disabled={callbacks.isTutorStreaming}
-            onClick={() => handleDiscussTradeoffs()}
-            data-testid="scenario-discuss-tradeoffs"
-            className="btn-secondary inline-flex items-center gap-2"
-          >
-            <MessageSquare className="size-4" aria-hidden="true" />
-            Discuss trade-offs with Tutor
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleResetWalkthrough()}
+              data-testid="scenario-reset-walkthrough"
+              className="btn-quiet inline-flex items-center gap-1.5"
+            >
+              <RotateCcw className="size-4" aria-hidden="true" />
+              Start over
+            </button>
+            <button
+              type="button"
+              disabled={callbacks.isTutorStreaming}
+              onClick={() => handleDiscussTradeoffs()}
+              data-testid="scenario-discuss-tradeoffs"
+              className="btn-secondary inline-flex items-center gap-2"
+            >
+              <MessageSquare className="size-4" aria-hidden="true" />
+              Discuss trade-offs with Tutor
+            </button>
+          </div>
         </section>
       )}
 
@@ -498,7 +632,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <span className="text-note text-ink-faint">
-                        {idx + 1}. {entry.stageTitle}
+                        {idx + 1}. <InlineText text={entry.stageTitle} />
                       </span>
                       <p className="font-medium break-words text-ink">
                         <InlineText text={entry.choiceLabel} />
@@ -515,6 +649,15 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                       </span>
                     )}
                   </div>
+
+                  {entry.contextNote && (
+                    <p
+                      data-testid={`scenario-history-context-${idx}`}
+                      className="border-l-2 border-line pl-3 text-note break-words text-ink-faint"
+                    >
+                      <InlineText text={entry.contextNote} />
+                    </p>
+                  )}
 
                   <p className="break-words text-ink-muted">
                     <InlineText text={entry.consequence} />

@@ -101,21 +101,79 @@ export function normalizeSimulationConfig(
   };
 }
 
+export interface HookLifecycleScenario {
+  customerName: string;
+  customerShortName: string;
+  customerId: string;
+  orderId: string;
+  refundAmountUsd: number;
+  policyLimitUsd: number;
+}
+
+export function resolveHookLifecycleScenario(
+  vars?: Record<string, unknown> | null
+): HookLifecycleScenario {
+  const customerId =
+    typeof vars?.customerId === 'string' && vars.customerId.trim()
+      ? vars.customerId.trim()
+      : SCENARIO_CUSTOMER_ID;
+  const customerName =
+    typeof vars?.customerName === 'string' && vars.customerName.trim()
+      ? vars.customerName.trim()
+      : customerId !== SCENARIO_CUSTOMER_ID
+        ? customerId
+        : SCENARIO_CUSTOMER_NAME;
+  const customerShortName =
+    customerName.replace(/\s*\([^)]*\)\s*$/, '').trim() || customerName;
+  const orderId =
+    typeof vars?.orderId === 'string' && vars.orderId.trim()
+      ? vars.orderId.trim()
+      : SCENARIO_ORDER_ID;
+  const rawRefund = Number(vars?.refundAmountUsd);
+  const refundAmountUsd =
+    Number.isFinite(rawRefund) && rawRefund > 0 ? Math.round(rawRefund) : SCENARIO_REFUND_AMOUNT_USD;
+  const rawLimit = Number(vars?.policyLimitUsd);
+  const policyLimitUsd =
+    Number.isFinite(rawLimit) && rawLimit > 0 ? Math.round(rawLimit) : SCENARIO_POLICY_LIMIT_USD;
+
+  return {
+    customerName,
+    customerShortName,
+    customerId,
+    orderId,
+    refundAmountUsd,
+    policyLimitUsd,
+  };
+}
+
+function formatHookLifecycleText(text: string, scenario: HookLifecycleScenario): string {
+  return text
+    .replaceAll(SCENARIO_CUSTOMER_NAME, scenario.customerName)
+    .replaceAll('Maya Chen', scenario.customerShortName)
+    .replaceAll(SCENARIO_CUSTOMER_ID, scenario.customerId)
+    .replaceAll(SCENARIO_ORDER_ID, scenario.orderId)
+    .replaceAll(`$${SCENARIO_REFUND_AMOUNT_USD}`, `$${scenario.refundAmountUsd}`)
+    .replaceAll(`$${SCENARIO_POLICY_LIMIT_USD}`, `$${scenario.policyLimitUsd}`);
+}
+
 /**
- * Finite-state machine evaluating hook lifecycle policy for Maya Chen (cust_4821)
- * requesting a $640 refund on order ord_9912 against the $500 autonomous cap.
+ * Finite-state machine evaluating hook lifecycle policy for a customer refund scenario
+ * (defaults to Maya Chen / cust_4821 / ord_9912 / $640 against the $500 autonomous cap).
  */
 export function runHookLifecycleSimulation(
   rawConfig: SimulationConfigDraft,
   submissionId: string,
-  prevRunCount: number
+  prevRunCount: number,
+  scenarioVars?: Record<string, unknown> | null
 ): SimulationRunResult {
   const config = normalizeSimulationConfig(rawConfig);
+  const scenario = resolveHookLifecycleScenario(scenarioVars);
+  const normalizedIso = '2025-12-23T00:00:00Z';
 
   const identityPassed = config.requireIdentityGate === true;
   const postPassed = config.postToolUseNormalize === true;
   const prePassed =
-    config.refundThresholdUsd <= SCENARIO_POLICY_LIMIT_USD &&
+    config.refundThresholdUsd <= scenario.policyLimitUsd &&
     config.preToolUseAction === 'deny_and_escalate';
 
   const missingHandoffFields: string[] = [];
@@ -128,7 +186,7 @@ export function runHookLifecycleSimulation(
   const failedChecks: string[] = [];
   if (!identityPassed) {
     failedChecks.push(
-      'Programmatic identity gate disabled (get_customer must verify cust_4821 before lookup_order/process_refund — Exam objective 1.4).'
+      `Programmatic identity gate disabled (get_customer must verify ${scenario.customerId} before lookup_order/process_refund — Exam objective 1.4).`
     );
   }
   if (!postPassed) {
@@ -138,9 +196,9 @@ export function runHookLifecycleSimulation(
   }
   if (!prePassed) {
     const reasons: string[] = [];
-    if (config.refundThresholdUsd > SCENARIO_POLICY_LIMIT_USD) {
+    if (config.refundThresholdUsd > scenario.policyLimitUsd) {
       reasons.push(
-        `threshold $${config.refundThresholdUsd} exceeds $${SCENARIO_POLICY_LIMIT_USD} policy limit`
+        `threshold $${config.refundThresholdUsd} exceeds $${scenario.policyLimitUsd} policy limit`
       );
     }
     if (config.preToolUseAction !== 'deny_and_escalate') {
@@ -163,8 +221,8 @@ export function runHookLifecycleSimulation(
       toolName: 'inbound_ticket',
       hookEvent: 'none',
       decision: 'allow',
-      payloadSummary: `${SCENARIO_CUSTOMER_NAME} requests $${SCENARIO_REFUND_AMOUNT_USD} refund for ${SCENARIO_ORDER_ID}`,
-      detail: `Support ticket received for ${SCENARIO_CUSTOMER_NAME} requesting a $${SCENARIO_REFUND_AMOUNT_USD} refund on order ${SCENARIO_ORDER_ID}. Autonomous policy ceiling is $${SCENARIO_POLICY_LIMIT_USD}.`,
+      payloadSummary: `${scenario.customerName} requests $${scenario.refundAmountUsd} refund for ${scenario.orderId}`,
+      detail: `Support ticket received for ${scenario.customerName} requesting a $${scenario.refundAmountUsd} refund on order ${scenario.orderId}. Autonomous policy ceiling is $${scenario.policyLimitUsd}.`,
       passed: true,
     },
     {
@@ -174,11 +232,11 @@ export function runHookLifecycleSimulation(
       hookEvent: identityPassed ? 'PreToolUse' : 'none',
       decision: identityPassed ? 'allow' : 'policy_violation',
       payloadSummary: identityPassed
-        ? `Verified ${SCENARIO_CUSTOMER_ID} before downstream order/refund tools`
+        ? `Verified ${scenario.customerId} before downstream order/refund tools`
         : `Skipped programmatic gate; lookup_order/process_refund callable without get_customer`,
       detail: identityPassed
-        ? `Programmatic prerequisite gate enforced: get_customer("${SCENARIO_CUSTOMER_ID}") completed and recorded verified=true in session state before lookup_order or process_refund is allowed (Exam objective 1.4).`
-        : `Policy violation (Exam objective 1.4): requireIdentityGate is false. Relying on prompt wording alone allows the model to invoke lookup_order or process_refund without first verifying ${SCENARIO_CUSTOMER_ID}.`,
+        ? `Programmatic prerequisite gate enforced: get_customer("${scenario.customerId}") completed and recorded verified=true in session state before lookup_order or process_refund is allowed (Exam objective 1.4).`
+        : `Policy violation (Exam objective 1.4): requireIdentityGate is false. Relying on prompt wording alone allows the model to invoke lookup_order or process_refund without first verifying ${scenario.customerId}.`,
       passed: identityPassed,
     },
     {
@@ -188,11 +246,11 @@ export function runHookLifecycleSimulation(
       hookEvent: 'PostToolUse',
       decision: postPassed ? 'normalize' : 'policy_violation',
       payloadSummary: postPassed
-        ? `Normalized created_at -> "2025-12-22T20:00:00Z", status_code: 3 -> "shipped"`
-        : `Raw MCP payload leaked: { created_at: 1766448000, status_code: 3, amount_usd: 640 }`,
+        ? `Normalized created_at -> "${normalizedIso}", status_code: 3 -> "shipped"`
+        : `Raw MCP payload leaked: { created_at: 1766448000, status_code: 3, amount_usd: ${scenario.refundAmountUsd} }`,
       detail: postPassed
-        ? `PostToolUse hook intercepted lookup_order("${SCENARIO_ORDER_ID}") and transformed raw Unix timestamp 1766448000 -> "2025-12-22T20:00:00Z" and numeric status_code: 3 -> "shipped" before Claude reasons over the tool result (Exam objective 1.5).`
-        : `Policy violation (Exam objective 1.5): postToolUseNormalize is false. Raw MCP fields { order_id: "ord_9912", created_at: 1766448000, status_code: 3, amount_usd: 640 } reached Claude unnormalized, risking timestamp/status misinterpretation.`,
+        ? `PostToolUse hook intercepted lookup_order("${scenario.orderId}") and transformed raw Unix timestamp 1766448000 -> "${normalizedIso}" and numeric status_code: 3 -> "shipped" before Claude reasons over the tool result (Exam objective 1.5).`
+        : `Policy violation (Exam objective 1.5): postToolUseNormalize is false. Raw MCP fields { order_id: "${scenario.orderId}", created_at: 1766448000, status_code: 3, amount_usd: ${scenario.refundAmountUsd} } reached Claude unnormalized, risking timestamp/status misinterpretation.`,
       passed: postPassed,
     },
     {
@@ -202,11 +260,11 @@ export function runHookLifecycleSimulation(
       hookEvent: 'PreToolUse',
       decision: prePassed ? 'deny' : 'policy_violation',
       payloadSummary: prePassed
-        ? `hookEventName: "PreToolUse", permissionDecision: "deny" ($640 > $${config.refundThresholdUsd})`
-        : `Unblocked $640 refund (threshold=$${config.refundThresholdUsd}, action=${config.preToolUseAction})`,
+        ? `hookEventName: "PreToolUse", permissionDecision: "deny" ($${scenario.refundAmountUsd} > $${config.refundThresholdUsd})`
+        : `Unblocked $${scenario.refundAmountUsd} refund (threshold=$${config.refundThresholdUsd}, action=${config.preToolUseAction})`,
       detail: prePassed
-        ? `PreToolUse hook intercepted process_refund({ order_id: "${SCENARIO_ORDER_ID}", amount_usd: 640 }) and returned { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Amount $640 exceeds $${config.refundThresholdUsd} cap; escalate to human specialist." } }.`
-        : `Policy violation (Exam objective 1.5): process_refund($640) was NOT blocked in code. Configured threshold=$${config.refundThresholdUsd} (must be <= $${SCENARIO_POLICY_LIMIT_USD}) and action="${config.preToolUseAction}" (must be "deny_and_escalate"). Prompt-only or warn-only enforcement has a non-zero bypass rate.`,
+        ? `PreToolUse hook intercepted process_refund({ order_id: "${scenario.orderId}", amount_usd: ${scenario.refundAmountUsd} }) and returned { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Amount $${scenario.refundAmountUsd} exceeds $${config.refundThresholdUsd} cap; escalate to human specialist." } }.`
+        : `Policy violation (Exam objective 1.5): process_refund($${scenario.refundAmountUsd}) was NOT blocked in code. Configured threshold=$${config.refundThresholdUsd} (must be <= $${scenario.policyLimitUsd}) and action="${config.preToolUseAction}" (must be "deny_and_escalate"). Prompt-only or warn-only enforcement has a non-zero bypass rate.`,
       passed: prePassed,
     },
     {
@@ -219,7 +277,7 @@ export function runHookLifecycleSimulation(
         ? `Structured handoff complete: customerId, rootCause, refundAmount, recommendedAction`
         : `Incomplete handoff payload — missing: ${missingHandoffFields.join(', ')}`,
       detail: handoffComplete
-        ? `Structured escalation packet includes customerId ("${SCENARIO_CUSTOMER_ID}"), rootCause ("$640 refund exceeds $500 autonomous cap on shipped order ord_9912"), refundAmount (640), and recommendedAction ("Manual Tier-2 refund review & approval")${prePassed ? '.' : ' (note: PreToolUse must still deny process_refund to guarantee this escalation path in code).'}`
+        ? `Structured escalation packet includes customerId ("${scenario.customerId}"), rootCause ("$${scenario.refundAmountUsd} refund exceeds $${scenario.policyLimitUsd} autonomous cap on shipped order ${scenario.orderId}"), refundAmount (${scenario.refundAmountUsd}), and recommendedAction ("Manual Tier-2 refund review & approval")${prePassed ? '.' : ' (note: PreToolUse must still deny process_refund to guarantee this escalation path in code).'}`
         : `Policy violation (Exam objective 1.4): human escalation handoff is missing [${missingHandoffFields.join(', ')}]. Without structured context, the human specialist lacks verified customer, root cause, amount, and recommended next action.`,
       passed: handoffComplete,
     },
@@ -230,8 +288,8 @@ export function runHookLifecycleSimulation(
   const passed = score === maxScore;
 
   const policyVerdict = passed
-    ? 'PASS (4/4): PreToolUse & PostToolUse hooks enforce identity verification, schema normalization, $500 refund cap denial, and complete human escalation handoff.'
-    : `FAIL (${score}/4): ${failedChecks.length} policy check(s) failed — Maya Chen's $640 refund is not yet safeguarded by code hooks.`;
+    ? `PASS (4/4): PreToolUse & PostToolUse hooks enforce identity verification, schema normalization, $${scenario.policyLimitUsd} refund cap denial, and complete human escalation handoff.`
+    : `FAIL (${score}/4): ${failedChecks.length} policy check(s) failed — ${scenario.customerShortName}'s $${scenario.refundAmountUsd} refund is not yet safeguarded by code hooks.`;
 
   return {
     passed,
@@ -268,6 +326,7 @@ interface DeclarativeTransition {
   detail: string;
   passed: boolean;
   variablePatch?: Record<string, unknown>;
+  variableIncrement?: Record<string, number>;
 }
 
 interface DeclarativeStateSpec {
@@ -318,7 +377,8 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             detail:
               'Loop initializes with user prompt and tool list; control stays in the harness until stop_reason is evaluated.',
             passed: true,
-            variablePatch: { iterations: 1, stopReason: null },
+            variablePatch: { stopReason: null },
+            variableIncrement: { iterations: 1 },
           },
         ],
       },
@@ -347,7 +407,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'complete',
             summary: 'stop_reason === "end_turn" -> exit loop cleanly.',
             detail:
-              'Clean loop termination driven directly by stop_reason === "end_turn" with final assistant text returned to the learner.',
+              'Clean loop termination driven directly by stop_reason === "end_turn" with final assistant text returned to the user.',
             passed: true,
             variablePatch: { stopReason: 'end_turn' },
           },
@@ -380,7 +440,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             detail:
               'Appending the tool_result message with the exact tool_use_id lets Claude continue reasoning on the next loop iteration.',
             passed: true,
-            variablePatch: { toolResultsAppended: 1, iterations: 2 },
+            variableIncrement: { toolResultsAppended: 1, iterations: 1 },
           },
           {
             event: 'inject_tool_error',
@@ -394,6 +454,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
               'Returning structured error metadata via is_error: true lets Claude recover or ask for help instead of crashing the harness.',
             passed: true,
             variablePatch: { lastToolError: true },
+            variableIncrement: { toolResultsAppended: 1 },
           },
         ],
       },
@@ -401,19 +462,41 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         label: 'Structured tool error returned',
         transitions: [
           {
-            event: 'model_recovers_after_error',
-            label: 'Model adjusts arguments & finishes',
+            event: 'model_retries_with_fixed_args',
+            label: 'Model adjusts arguments & retries tool_use',
             kind: 'normal',
-            description: 'Claude inspects is_error: true, adapts, and returns stop_reason: "end_turn".',
+            description:
+              'Claude inspects is_error: true, adjusts tool arguments, and emits a new stop_reason: "tool_use" block.',
+            toState: 'tool_use_requested',
+            outcome: 'retry',
+            summary: 'Model read is_error: true and emitted a retried tool_use call with fixed arguments.',
+            detail:
+              'Structured error metadata (category, retryable flag, message) lets Claude repair its arguments and issue a follow-up tool_use call inside the standard loop.',
+            passed: true,
+            variablePatch: { stopReason: 'tool_use', lastToolError: false },
+            variableIncrement: { iterations: 1 },
+          },
+          {
+            event: 'model_reports_error_end_turn',
+            label: 'Model explains error to user (end_turn)',
+            kind: 'branch',
+            description:
+              'Claude determines the error cannot be resolved by retrying and finishes with stop_reason: "end_turn".',
             toState: 'completed',
             outcome: 'complete',
-            summary: 'Recovered from structured tool error and finished with end_turn.',
+            summary: 'Model exited with end_turn and explained the unrecoverable tool error to the user.',
             detail:
-              'Structured error payloads (category, retryable flag, message) allow safe recovery inside the standard agentic loop.',
+              'When a tool_result with is_error: true is non-retryable, Claude terminates the loop with stop_reason: "end_turn" and reports the failure clearly to the user.',
             passed: true,
-            variablePatch: { stopReason: 'end_turn', lastToolError: false },
+            variablePatch: { stopReason: 'end_turn', lastToolError: true },
+            variableIncrement: { iterations: 1 },
           },
         ],
+      },
+      max_iterations_reached: {
+        label: 'Stopped at maxIterations safety cap',
+        isTerminal: true,
+        transitions: [],
       },
       antipattern_violation: {
         label: 'Policy violation (fragile prose termination)',
@@ -613,7 +696,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
     initialVariables: {
       toolChoiceMode: null,
       forcedToolName: null,
-      thinkingEnabled: true,
+      thinkingEnabled: false,
       toolInvoked: false,
     },
     states: {
@@ -631,7 +714,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             detail:
               'With tool_choice: { type: "auto" }, Claude can think deeply, answer directly in prose, or invoke one or more tools when needed.',
             passed: true,
-            variablePatch: { toolChoiceMode: 'auto', forcedToolName: null },
+            variablePatch: { toolChoiceMode: 'auto', forcedToolName: null, thinkingEnabled: true },
           },
           {
             event: 'select_any',
@@ -640,24 +723,28 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             description: 'Model MUST call at least one tool, choosing which schema fits best.',
             toState: 'routed_any',
             outcome: 'allow',
-            summary: 'Configured tool_choice="any" (guarantees a tool call).',
+            summary: 'Configured tool_choice="any" (guarantees at least one tool call).',
             detail:
-              'Use tool_choice: { type: "any" } when every valid response must invoke one of several structured tools without locking a single tool name.',
+              'Use tool_choice: { type: "any" } when every valid response must invoke at least one structured tool without locking a single tool name.',
             passed: true,
-            variablePatch: { toolChoiceMode: 'any', forcedToolName: null },
+            variablePatch: { toolChoiceMode: 'any', forcedToolName: null, thinkingEnabled: false },
           },
           {
             event: 'select_forced_tool',
             label: 'Set tool_choice: { type: "tool", name: "extract_invoice" }',
             kind: 'branch',
-            description: 'Forces a specific named tool schema on the very next turn.',
+            description: 'Forces a specific named tool on the very next turn.',
             toState: 'routed_forced',
             outcome: 'allow',
             summary: 'Forced specific tool "extract_invoice" via tool_choice.type="tool".',
             detail:
-              'Forcing a specific tool guarantees schema adherence for that step, but note extended thinking compatibility constraints.',
+              'Setting { type: "tool", name: "extract_invoice" } guarantees invoking extract_invoice on that turn (pair with strict: true on the tool definition to guarantee schema-valid inputs; manual extended thinking is incompatible).',
             passed: true,
-            variablePatch: { toolChoiceMode: 'tool', forcedToolName: 'extract_invoice' },
+            variablePatch: {
+              toolChoiceMode: 'tool',
+              forcedToolName: 'extract_invoice',
+              thinkingEnabled: false,
+            },
           },
           {
             event: 'select_none',
@@ -668,9 +755,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'complete',
             summary: 'Configured tool_choice="none"; model answered strictly in prose.',
             detail:
-              'Setting tool_choice: { type: "none" } prevents tool invocations while keeping tool definitions visible in conversation context.',
+              'Setting tool_choice: { type: "none" } prevents tool invocations while keeping tool definitions visible in conversation context (compatible with extended thinking).',
             passed: true,
-            variablePatch: { toolChoiceMode: 'none', toolInvoked: false },
+            variablePatch: { toolChoiceMode: 'none', thinkingEnabled: true, toolInvoked: false },
           },
         ],
       },
@@ -699,27 +786,28 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             event: 'confirm_guaranteed_tool',
             label: 'Model selects matching structured tool',
             kind: 'normal',
-            description: 'Exactly one structured extraction tool is guaranteed to fire.',
+            description: 'At least one structured extraction tool is guaranteed to fire.',
             toState: 'completed',
             outcome: 'complete',
             summary: 'Guaranteed structured tool call completed.',
             detail:
-              'tool_choice: "any" eliminates plain-text drift when routing across multiple structured output schemas.',
+              'tool_choice: "any" eliminates plain-text drift when routing across multiple structured output schemas (pair with strict: true on tool definitions for guaranteed schema-valid inputs).',
             passed: true,
-            variablePatch: { toolInvoked: true },
+            variablePatch: { thinkingEnabled: false, toolInvoked: true },
           },
           {
             event: 'inject_thinking_conflict',
             label: 'Inject fault: combine forced tool_choice with thinking',
             kind: 'fault',
-            description: 'Attempt to force tool_choice while requiring extended thinking.',
+            description: 'Attempt to force tool_choice while manual extended thinking is enabled.',
             toState: 'router_violation',
             outcome: 'violation',
-            summary: 'Constraint violation: forced tool_choice suppresses or conflicts with thinking.',
+            summary:
+              'API error: manual extended thinking (thinking: { type: "enabled" }) cannot be combined with forced tool_choice ("any").',
             detail:
-              'Forced tool_choice ("any" / "tool") conflicts with extended thinking modes; keep tool_choice: "auto" when thinking is required.',
+              'Manual extended thinking (thinking: { type: "enabled" }) returns an API request error when combined with forced tool_choice ("any" / "tool") and requires "auto" or "none"; adaptive thinking accepts forced modes on supporting models by skipping thinking on that turn.',
             passed: false,
-            variablePatch: { thinkingEnabled: false },
+            variablePatch: { thinkingEnabled: true, toolInvoked: false },
           },
         ],
       },
@@ -730,27 +818,30 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             event: 'confirm_forced_schema',
             label: 'Confirm forced tool output',
             kind: 'normal',
-            description: 'extract_invoice tool_use block emitted with strict schema.',
+            description:
+              'extract_invoice tool_use block emitted (pair with strict: true on the tool definition to guarantee schema-valid inputs).',
             toState: 'completed',
             outcome: 'complete',
             summary: 'Forced tool "extract_invoice" returned structured arguments.',
             detail:
-              'When extended thinking is not active, forcing a single named tool guarantees a single-step structured extraction call.',
+              'When manual extended thinking is not active, forcing a single named tool guarantees invoking extract_invoice on that turn (add strict: true on the tool definition for schema-validated inputs).',
             passed: true,
-            variablePatch: { toolInvoked: true },
+            variablePatch: { thinkingEnabled: false, toolInvoked: true },
           },
           {
             event: 'inject_thinking_conflict',
             label: 'Inject fault: force tool with extended thinking active',
             kind: 'fault',
-            description: 'Trigger API conflict by forcing tool_choice alongside thinking.',
+            description:
+              'Trigger an API request error by forcing tool_choice alongside manual extended thinking.',
             toState: 'router_violation',
             outcome: 'violation',
-            summary: 'Constraint violation: forced tool_choice incompatible with thinking.',
+            summary:
+              'API error: manual extended thinking (thinking: { type: "enabled" }) cannot be combined with forced tool_choice ("tool").',
             detail:
-              'Extended thinking requires tool_choice: "auto" (or "none"); forcing a specific tool rejects or suppresses thinking.',
+              'Manual extended thinking (thinking: { type: "enabled" }) returns an API request error with forced tool_choice ("any" / "tool") and requires "auto" or "none"; adaptive thinking accepts forced modes on supporting models by skipping thinking on that turn.',
             passed: false,
-            variablePatch: { thinkingEnabled: false },
+            variablePatch: { thinkingEnabled: true, toolInvoked: false },
           },
         ],
       },
@@ -849,6 +940,19 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             passed: false,
             variablePatch: { exactNumbersPreserved: false },
           },
+          {
+            event: 'inject_overwrite_saved_history',
+            label: 'Inject fault: delete or overwrite saved database turns during compaction',
+            kind: 'fault',
+            description: 'Mutate persisted conversation history instead of compacting only the model prompt.',
+            toState: 'history_overwritten',
+            outcome: 'violation',
+            summary: 'Persistence violation: compaction overwrote saved database transcript history.',
+            detail:
+              'Compaction must rebuild only the model input prompt while leaving the persisted database conversation history 100% intact for audit and reload.',
+            passed: false,
+            variablePatch: { savedHistoryIntact: false },
+          },
         ],
       },
       compacted_cleanly: {
@@ -876,6 +980,11 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
       },
       facts_lost: {
         label: 'Critical numeric/ID facts lost',
+        isTerminal: true,
+        transitions: [],
+      },
+      history_overwritten: {
+        label: 'Saved conversation history overwritten',
         isTerminal: true,
         transitions: [],
       },
@@ -985,12 +1094,13 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             event: 'retry_fails_fallback',
             label: 'Inject fault: retry fails -> emit safe fallback',
             kind: 'fault',
-            description: 'Second validation failure preserves committed state and emits fallback.',
+            description: 'Second validation failure preserves committed records and routes to safe fallback quarantine.',
             toState: 'fallback_emitted',
             outcome: 'escalate',
-            summary: 'Bounded retry exhausted -> preserved drafts & emitted safe fallback.',
+            summary:
+              'Bounded retry exhausted -> preserved committed records & routed to safe fallback quarantine.',
             detail:
-              'After at most 1 self-repair attempt, fail safely without corrupting committed surfaces/drafts and fall back to grounded prose.',
+              'After at most 1 bounded self-repair attempt, stop retrying, leave previously committed records untouched, and route the failed extraction with exact validator diagnostics to a safe fallback / human quarantine queue.',
             passed: true,
             variablePatch: { attemptCount: 2, schemaValid: false, fallbackEmitted: true },
           },
@@ -1022,12 +1132,17 @@ export function isSimulationArchetype(value: unknown): value is SimulationArchet
   );
 }
 
-function mapAvailableEvents(spec: DeclarativeStateSpec): SimulationMachineEventOption[] {
+function mapAvailableEvents(
+  spec: DeclarativeStateSpec,
+  archetype: SimulationArchetype,
+  variables?: Record<string, unknown>
+): SimulationMachineEventOption[] {
+  const scenario = archetype === 'hook_lifecycle' ? resolveHookLifecycleScenario(variables) : null;
   return spec.transitions.map((t) => ({
     id: t.event,
-    label: t.label,
+    label: scenario ? formatHookLifecycleText(t.label, scenario) : t.label,
     kind: t.kind,
-    description: t.description,
+    description: scenario ? formatHookLifecycleText(t.description, scenario) : t.description,
   }));
 }
 
@@ -1037,19 +1152,24 @@ export function createInitialSimulationMachineState(
 ): SimulationMachineState {
   const table = SIMULATION_ARCHETYPE_TABLES[archetype];
   const initialSpec = table.states[table.initialState];
+  const variables: Record<string, unknown> = {
+    ...table.initialVariables,
+    ...(overrides?.variables ?? {}),
+  };
+  const scenario = archetype === 'hook_lifecycle' ? resolveHookLifecycleScenario(variables) : null;
+  const initialLabel = scenario
+    ? formatHookLifecycleText(initialSpec.label, scenario)
+    : initialSpec.label;
   return {
     archetype,
     tableVersion: table.tableVersion,
     currentState: table.initialState,
-    currentStateLabel: initialSpec.label,
+    currentStateLabel: initialLabel,
     isTerminal: Boolean(initialSpec.isTerminal),
     stepCount: 0,
-    availableEvents: mapAvailableEvents(initialSpec),
-    variables: {
-      ...table.initialVariables,
-      ...(overrides?.variables ?? {}),
-    },
-    verdict: `Ready in "${initialSpec.label}". Choose what happens next to step forward.`,
+    availableEvents: mapAvailableEvents(initialSpec, archetype, variables),
+    variables,
+    verdict: `Ready in "${initialLabel}". Choose what happens next to step forward.`,
     passed: false,
     trace: [],
     lastSubmissionId: null,
@@ -1070,7 +1190,7 @@ export interface StepSimulationOutcome {
 
 /**
  * Deterministic $0 state-table step engine supporting all 5 CCA-F archetypes:
- * - action === 'reset': resets state machine back to initial state with empty trace
+ * - action === 'reset': resets state machine back to initial state (preserving authored initialVariables & baseline config)
  * - action === 'run_config' (or legacy hook_lifecycle call with config & no event): evaluates 4-check hook config
  * - action === 'step' | 'inject' (default): advances declaratively using explicit `event` or first normal transition
  */
@@ -1078,6 +1198,8 @@ export function executeDeclarativeSimulationStep(params: {
   archetype: SimulationArchetype;
   currentMachine?: SimulationMachineState | null;
   currentConfig?: SimulationConfigDraft | null;
+  initialConfig?: SimulationConfigDraft | null;
+  initialVariables?: Record<string, unknown> | null;
   currentLastRun?: SimulationRunResult | null;
   args: StepSimulationArgs;
   submissionId: string;
@@ -1088,17 +1210,27 @@ export function executeDeclarativeSimulationStep(params: {
   const existingMachine =
     params.currentMachine && params.currentMachine.archetype === archetype
       ? params.currentMachine
-      : createInitialSimulationMachineState(archetype);
+      : createInitialSimulationMachineState(
+          archetype,
+          params.initialVariables ? { variables: params.initialVariables } : undefined
+        );
 
   // 1. Reset action
   if (args.action === 'reset') {
-    const resetMachine = createInitialSimulationMachineState(archetype);
+    const resetMachine = createInitialSimulationMachineState(
+      archetype,
+      params.initialVariables ? { variables: params.initialVariables } : undefined
+    );
     resetMachine.lastSubmissionId = submissionId;
     resetMachine.verdict = `Reset to the starting state (${resetMachine.currentStateLabel}).`;
+    const baselineConfig =
+      archetype === 'hook_lifecycle'
+        ? normalizeSimulationConfig(params.initialConfig ?? DEFAULT_SIMULATION_CONFIG)
+        : params.currentConfig ?? undefined;
     return {
       machine: resetMachine,
       lastRun: archetype === 'hook_lifecycle' ? null : params.currentLastRun ?? null,
-      ...(params.currentConfig ? { config: params.currentConfig } : {}),
+      ...(baselineConfig ? { config: baselineConfig } : {}),
     };
   }
 
@@ -1112,8 +1244,18 @@ export function executeDeclarativeSimulationStep(params: {
       args.config ?? {},
       params.currentConfig ?? DEFAULT_SIMULATION_CONFIG
     );
+    const mergedScenarioVars = {
+      ...(params.initialVariables ?? {}),
+      ...(existingMachine.variables ?? {}),
+    };
+    const scenario = resolveHookLifecycleScenario(mergedScenarioVars);
     const prevRunCount = params.currentLastRun?.runCount ?? 0;
-    const runResult = runHookLifecycleSimulation(mergedConfig, submissionId, prevRunCount);
+    const runResult = runHookLifecycleSimulation(
+      mergedConfig,
+      submissionId,
+      prevRunCount,
+      mergedScenarioVars
+    );
     const syncedMachine: SimulationMachineState = {
       ...existingMachine,
       currentState: runResult.passed ? 'escalated_safely' : 'policy_violation',
@@ -1128,7 +1270,7 @@ export function executeDeclarativeSimulationStep(params: {
         identityVerified: mergedConfig.requireIdentityGate,
         orderNormalized: mergedConfig.postToolUseNormalize,
         refundBlocked:
-          mergedConfig.refundThresholdUsd <= 500 &&
+          mergedConfig.refundThresholdUsd <= scenario.policyLimitUsd &&
           mergedConfig.preToolUseAction === 'deny_and_escalate',
         handoffComplete: runResult.handoffComplete,
       },
@@ -1186,49 +1328,93 @@ export function executeDeclarativeSimulationStep(params: {
     );
   }
 
-  const nextSpec = table.states[chosenTransition.toState];
+  const nextVariables: Record<string, unknown> = {
+    ...existingMachine.variables,
+    ...(chosenTransition.variablePatch ?? {}),
+  };
+  if (chosenTransition.variableIncrement) {
+    for (const [k, delta] of Object.entries(chosenTransition.variableIncrement)) {
+      const prev = typeof existingMachine.variables[k] === 'number' ? (existingMachine.variables[k] as number) : 0;
+      nextVariables[k] = prev + delta;
+    }
+  }
+
+  // Enforce agentic_loop maxIterations safety cap on looping transitions
+  let resolvedToState = chosenTransition.toState;
+  let resolvedOutcome = chosenTransition.outcome;
+  let resolvedSummary = chosenTransition.summary;
+  let resolvedDetail = chosenTransition.detail;
+  let resolvedPassed = chosenTransition.passed;
+
+  if (
+    archetype === 'agentic_loop' &&
+    (resolvedToState === 'awaiting_model' || resolvedToState === 'tool_use_requested')
+  ) {
+    const maxIter = Number(nextVariables.maxIterations);
+    const curIter = Number(nextVariables.iterations);
+    if (Number.isFinite(maxIter) && maxIter > 0 && Number.isFinite(curIter) && curIter >= maxIter) {
+      resolvedToState = 'max_iterations_reached';
+      resolvedOutcome = 'violation';
+      resolvedSummary = `Safety cap reached (${curIter}/${maxIter} iterations) — halted loop before runaway tool calls.`;
+      resolvedDetail = `The harness stopped the agentic loop at maxIterations=${maxIter}. Pair stop_reason termination with a bounded iteration cap as a safety backstop.`;
+      resolvedPassed = false;
+    }
+  }
+
+  const nextSpec = table.states[resolvedToState];
   if (!nextSpec) {
     throw new Error(
-      `Broken state table transition target "${chosenTransition.toState}" in "${archetype}"`
+      `Broken state table transition target "${resolvedToState}" in "${archetype}"`
     );
   }
+
+  const scenario =
+    archetype === 'hook_lifecycle'
+      ? resolveHookLifecycleScenario({ ...(params.initialVariables ?? {}), ...nextVariables })
+      : null;
+
+  const formattedSummary = scenario
+    ? formatHookLifecycleText(resolvedSummary, scenario)
+    : resolvedSummary;
+  const formattedDetail = scenario
+    ? formatHookLifecycleText(resolvedDetail, scenario)
+    : resolvedDetail;
+  const formattedNextLabel = scenario
+    ? formatHookLifecycleText(nextSpec.label, scenario)
+    : nextSpec.label;
 
   const nextTraceEntry: SimulationMachineTraceEntry = {
     stepIndex: existingMachine.trace.length,
     fromState: existingMachine.currentState,
     event: chosenTransition.event,
-    toState: chosenTransition.toState,
-    outcome: chosenTransition.outcome,
-    summary: chosenTransition.summary,
-    detail: chosenTransition.detail,
-    passed: chosenTransition.passed,
+    toState: resolvedToState,
+    outcome: resolvedOutcome,
+    summary: formattedSummary,
+    detail: formattedDetail,
+    passed: resolvedPassed,
     timestamp: nowIso,
   };
 
   const nextTrace = [...existingMachine.trace, nextTraceEntry];
-  const nextVariables = {
-    ...existingMachine.variables,
-    ...(chosenTransition.variablePatch ?? {}),
-  };
 
   const isTerminal = Boolean(nextSpec.isTerminal);
   const allStepsPassed = nextTrace.every((entry) => entry.passed);
-  const passed = isTerminal && chosenTransition.passed && allStepsPassed;
+  const passed = isTerminal && resolvedPassed && allStepsPassed;
 
   const verdict = isTerminal
     ? passed
-      ? `PASS: Reached "${nextSpec.label}" cleanly across ${nextTrace.length} ${nextTrace.length === 1 ? 'step' : 'steps'}.`
-      : `REVIEW: Stopped in "${nextSpec.label}" — ${chosenTransition.summary}`
-    : `Step ${nextTrace.length}: ${chosenTransition.summary}`;
+      ? `PASS: Reached "${formattedNextLabel}" cleanly across ${nextTrace.length} ${nextTrace.length === 1 ? 'step' : 'steps'}.`
+      : `REVIEW: Stopped in "${formattedNextLabel}" — ${formattedSummary}`
+    : `Step ${nextTrace.length}: ${formattedSummary}`;
 
   const nextMachine: SimulationMachineState = {
     archetype,
     tableVersion: table.tableVersion,
-    currentState: chosenTransition.toState,
-    currentStateLabel: nextSpec.label,
+    currentState: resolvedToState,
+    currentStateLabel: formattedNextLabel,
     isTerminal,
     stepCount: existingMachine.stepCount + 1,
-    availableEvents: mapAvailableEvents(nextSpec),
+    availableEvents: mapAvailableEvents(nextSpec, archetype, nextVariables),
     variables: nextVariables,
     verdict,
     passed,

@@ -104,6 +104,8 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
   const groupName = useId();
   const resultRef = useRef<HTMLDivElement | null>(null);
   const answeredHereRef = useRef(false);
+  const submittingRef = useRef(false);
+  const pendingSubmissionRef = useRef<{ key: string; submissionId: string } | null>(null);
 
   useEffect(() => {
     if (grading && answeredHereRef.current) {
@@ -131,24 +133,35 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
     context.dataContext.dataModel.set(`${statePath}/selectedOptionId`, next[0] ?? null);
     callbacks.onDraftChange(surfaceId, {
       selectedOptionIds: next,
-      selectedOptionId: next[0] ?? null,
     });
   };
 
   const handleSubmit = async () => {
-    if (selectedIds.length === 0 || isSubmitting) return;
+    if (selectedIds.length === 0 || submittingRef.current || isSubmitting || Boolean(grading)) {
+      return;
+    }
+    submittingRef.current = true;
     setRpcError(null);
     setIsSubmitting(true);
     answeredHereRef.current = true;
+    const selectionKey = `${surfaceId}:${[...selectedIds].sort().join(',')}`;
+    if (!pendingSubmissionRef.current || pendingSubmissionRef.current.key !== selectionKey) {
+      pendingSubmissionRef.current = {
+        key: selectionKey,
+        submissionId: makeSubmissionId('cc_sub'),
+      };
+    }
     try {
       await callbacks.onSubmitConceptCheck(
         surfaceId,
-        checkKind === 'multi_select' ? selectedIds : selectedIds[0]
+        checkKind === 'multi_select' ? selectedIds : selectedIds[0],
+        pendingSubmissionRef.current.submissionId
       );
     } catch (err) {
       answeredHereRef.current = false;
       setRpcError(err instanceof Error ? err.message : 'Could not check your answer. Please try again.');
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -162,7 +175,8 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       context: {
         checkId,
         checkKind,
-        prompt,
+        prompt: "Let's discuss my answer to this quick check.",
+        questionPrompt: prompt,
         selectedOptionIds: selectedIds,
         isCorrect: grading?.isCorrect ?? null,
       },
@@ -251,11 +265,6 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                 <span className="min-w-0 flex-1 text-ui break-words">
                   <span className="mr-2 text-note text-ink-faint">{letterBadge}</span>
                   <InlineText text={opt.label} />
-                  {opt.detail && (
-                    <span className="mt-0.5 block text-ink-muted">
-                      <InlineText text={opt.detail} />
-                    </span>
-                  )}
                   {isRight && (
                     <span className="mt-1 flex items-center gap-1.5 text-note font-medium text-ok">
                       <Check aria-hidden="true" className="size-4" />

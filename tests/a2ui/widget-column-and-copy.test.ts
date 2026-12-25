@@ -141,46 +141,99 @@ function assertNoBannedText(label: string, html: string): void {
 }
 
 describe('Ticket #64 — Every Interactive Widget fits the column and speaks to learners', () => {
-  it('SimulationLab uses plain labels (Next, What happens next?, Notes), removes archetype/version/$0 badges, and has 1 main button', () => {
-    const compiled = compileSimulationLabSurface({
+  it('SimulationLab renders config-only lab for hook_lifecycle ("Check rules") and declarative stepper ("What happens next?" / "Next") for agentic_loop, with 1 main button and clean learner copy', () => {
+    const compiledHook = compileSimulationLabSurface({
       surfaceId: 'sim_hook_copy',
       archetype: 'hook_lifecycle',
       title: 'Support Agent Refund Guardrails',
     });
 
-    const html = renderCompiledSurfaceHtml(compiled);
-    const text = stripTagsToVisibleText(html);
+    const hookHtml = renderCompiledSurfaceHtml(compiledHook);
+    const hookText = stripTagsToVisibleText(hookHtml);
 
-    assertNoBannedText('SimulationLab (initial)', html);
-    expect(text).toContain('What happens next?');
-    expect(text).toContain('Next');
-    expect(text).toContain('Notes');
-    expect(text).not.toContain('Step simulation');
-    expect(text).not.toContain('Next transition event');
-    expect(text).not.toContain('Your lab notes');
-    expect(text).not.toContain('Evaluate hook rules ($0)');
-    expect(html).not.toContain('data-testid="simulation-archetype-badge"');
-    expect(html).not.toContain('data-testid="deterministic-zero-cost-badge"');
-    expect(countPrimaryButtons(html)).toBe(1);
+    assertNoBannedText('SimulationLab hook_lifecycle (initial)', hookHtml);
+    expect(hookText).toContain('Configure hook policy rules');
+    expect(hookText).toContain('Check rules');
+    expect(hookText).toContain('Notes');
+    expect(hookHtml).not.toContain('data-testid="simulation-machine-panel"');
+    expect(hookText).not.toContain('What happens next?');
+    expect(hookText).not.toContain('Evaluate hook rules ($0)');
+    expect(hookHtml).not.toContain('data-testid="simulation-archetype-badge"');
+    expect(hookHtml).not.toContain('data-testid="deterministic-zero-cost-badge"');
+    expect(countPrimaryButtons(hookHtml)).toBe(1);
 
-    // After stepping through the real RPC handler, rendered trace & verdict remain clean
-    const rpcOut = executeDeterministicRpcHandler({
+    // Running hook_lifecycle config evaluation via real RPC handler keeps copy clean & 1 primary button
+    const hookRpcOut = executeDeterministicRpcHandler({
       fn: 'stepSimulation',
-      submissionId: 'sub_sim_copy_1',
+      submissionId: 'sub_sim_hook_copy_1',
       surface: makeInternalSurface({
-        surfaceId: compiled.surfaceId,
+        surfaceId: compiledHook.surfaceId,
         widgetKind: 'simulation_lab',
-        title: compiled.title,
-        createSurfaceMessage: compiled.createSurfaceMessage,
-        state: compiled.state,
+        title: compiledHook.title,
+        createSurfaceMessage: compiledHook.createSurfaceMessage,
+        state: compiledHook.state,
       }),
-      args: { action: 'step', event: 'verify_customer_identity' },
+      args: {
+        action: 'run_config',
+        config: {
+          requireIdentityGate: true,
+          normalizeOrderPayload: true,
+          refundThresholdUsd: 500,
+          overLimitAction: 'deny_and_escalate',
+          handoffFields: {
+            customerId: true,
+            rootCause: true,
+            refundAmount: true,
+            recommendedAction: true,
+          },
+          learnerNotes: '',
+        },
+      },
+    });
+    const hookEvaluatedHtml = renderCompiledSurfaceHtml({
+      surfaceId: compiledHook.surfaceId,
+      createSurfaceMessage: hookRpcOut.nextCreateSurfaceMessage,
+    });
+    assertNoBannedText('SimulationLab hook_lifecycle (evaluated)', hookEvaluatedHtml);
+    expect(countPrimaryButtons(hookEvaluatedHtml)).toBe(1);
+
+    // Declarative step-through archetype (agentic_loop) uses plain labels: "What happens next?", "Next", "Notes"
+    const compiledLoop = compileSimulationLabSurface({
+      surfaceId: 'sim_loop_copy',
+      archetype: 'agentic_loop',
+      title: 'Agentic Loop Stop-Reason Explorer',
+    });
+    const loopHtml = renderCompiledSurfaceHtml(compiledLoop);
+    const loopText = stripTagsToVisibleText(loopHtml);
+
+    assertNoBannedText('SimulationLab agentic_loop (initial)', loopHtml);
+    expect(loopText).toContain('What happens next?');
+    expect(loopText).toContain('Next');
+    expect(loopText).toContain('Notes');
+    expect(loopText).not.toContain('Step simulation');
+    expect(loopText).not.toContain('Next transition event');
+    expect(loopText).not.toContain('Your lab notes');
+    expect(loopHtml).not.toContain('data-testid="simulation-archetype-badge"');
+    expect(loopHtml).not.toContain('data-testid="deterministic-zero-cost-badge"');
+    expect(countPrimaryButtons(loopHtml)).toBe(1);
+
+    const loopRpcOut = executeDeterministicRpcHandler({
+      fn: 'stepSimulation',
+      submissionId: 'sub_sim_loop_copy_1',
+      surface: makeInternalSurface({
+        surfaceId: compiledLoop.surfaceId,
+        widgetKind: 'simulation_lab',
+        title: compiledLoop.title,
+        createSurfaceMessage: compiledLoop.createSurfaceMessage,
+        state: compiledLoop.state,
+      }),
+      args: { action: 'step', event: 'send_user_request' },
     });
     const steppedHtml = renderCompiledSurfaceHtml({
-      surfaceId: compiled.surfaceId,
-      createSurfaceMessage: rpcOut.nextCreateSurfaceMessage,
+      surfaceId: compiledLoop.surfaceId,
+      createSurfaceMessage: loopRpcOut.nextCreateSurfaceMessage,
     });
-    assertNoBannedText('SimulationLab (after step)', steppedHtml);
+    assertNoBannedText('SimulationLab agentic_loop (after step)', steppedHtml);
     expect(countPrimaryButtons(steppedHtml)).toBe(1);
   });
 
@@ -194,8 +247,8 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
       taskStatement: '1.1',
       codeSnippet: 'if (response.stop_reason === "tool_use") { /* run tools */ }',
       options: [
-        { id: 'opt_alpha1', label: 'response.stop_reason' },
-        { id: 'opt_beta22', label: 'response.usage.output_tokens' },
+        { id: 'opt_alpha1', label: 'response.stop_reason', detail: 'HIDDEN_PRE_SUBMIT_DETAIL_ALPHA' },
+        { id: 'opt_beta22', label: 'response.usage.output_tokens', detail: 'HIDDEN_PRE_SUBMIT_DETAIL_BETA' },
       ],
       answerKey: 'opt_alpha1',
       rationale: 'Inspecting stop_reason tells your code when Claude expects tool results versus finishing.',
@@ -209,6 +262,8 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
     expect(text).toContain('Quick check');
     expect(text).toContain("Doesn't count towards your score");
     expect(text).toContain('Check answer');
+    expect(text).not.toContain('HIDDEN_PRE_SUBMIT_DETAIL_ALPHA');
+    expect(text).not.toContain('HIDDEN_PRE_SUBMIT_DETAIL_BETA');
     expect(text).not.toContain('Excluded from Mastery');
     expect(text).not.toContain('Check answer ($0)');
     expect(countPrimaryButtons(html)).toBe(1);
@@ -298,6 +353,11 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
     expect(tabListMatch?.[1]).toContain('flex-wrap');
     expect(tabListMatch?.[1]).not.toContain('overflow-x-auto');
 
+    // Reference solutions stay strictly in serverSecrets, never in public state/HTML
+    expect(compiled.state.referenceFiles).toBeUndefined();
+    expect(compiled.serverSecrets?.referenceFiles?.mcp).toContain('${API_KEY}');
+    expect(html).not.toContain('${API_KEY}');
+
     // Run real validateConfig RPC (including HOOKS_NON_DETERMINISTIC_PRETOOL!) and verify zero banned text rendered
     const rpcOut = executeDeterministicRpcHandler({
       fn: 'validateConfig',
@@ -308,6 +368,7 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
         title: compiled.title,
         createSurfaceMessage: compiled.createSurfaceMessage,
         state: compiled.state,
+        serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
       }),
       args: {
         files: {
@@ -324,6 +385,7 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
     });
     assertNoBannedText('ConfigInspector (with diagnostics)', validatedHtml);
     expect(validatedHtml).toContain('data-code="HOOKS_NON_DETERMINISTIC_PRETOOL"');
+    expect((rpcOut.result as { referenceDiff?: unknown[] }).referenceDiff?.length).toBeGreaterThan(0);
   });
 
   it('ScenarioWalkthrough shows "Choose", removes $0/deterministic badge and "Stage" label, and has 1 main button', () => {
@@ -359,6 +421,10 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
     const text = stripTagsToVisibleText(html);
 
     assertNoBannedText('ScenarioWalkthrough', html);
+    expect(compiled.state.stages).toBeUndefined();
+    expect(compiled.state.currentStage).toBeDefined();
+    expect(compiled.serverSecrets.stages).toHaveLength(1);
+    expect(html).not.toContain('The payout is stopped before it runs.');
     expect(text).toContain('Choose');
     expect(text).not.toContain('Commit choice');
     expect(text).not.toMatch(/\bStage 1 of 1\b/);

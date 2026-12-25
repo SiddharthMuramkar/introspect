@@ -149,7 +149,7 @@ export function compileAuthoredWidgetAsset(params: {
       title: compiled.title,
       createSurfaceMessage: compiled.createSurfaceMessage,
       state: compiled.state,
-      serverSecrets: null,
+      serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown> | null,
     };
   }
 
@@ -182,12 +182,25 @@ export function compileAuthoredWidgetAsset(params: {
       !Array.isArray(asset.initial_state.config)
         ? (asset.initial_state.config as SimulationConfigDraft)
         : undefined;
+    const initialVariables: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(asset.initial_state)) {
+      if (k === 'config' || k === 'currentState') continue;
+      if (
+        v === null ||
+        typeof v === 'string' ||
+        typeof v === 'number' ||
+        typeof v === 'boolean'
+      ) {
+        initialVariables[k] = v;
+      }
+    }
     const compiled = compileSimulationLabSurface({
       surfaceId: asset.asset_id,
       useStagePrefix: true,
       archetype: asset.archetype,
       title: asset.title,
       scenarioSummary: asset.scenario_summary,
+      ...(Object.keys(initialVariables).length > 0 ? { initialVariables } : {}),
       ...(initialConfig ? { config: initialConfig } : {}),
       citations: citationIndices,
     });
@@ -219,7 +232,7 @@ export function compileAuthoredWidgetAsset(params: {
       title: compiled.title,
       createSurfaceMessage: compiled.createSurfaceMessage,
       state: compiled.state,
-      serverSecrets: null,
+      serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
     };
   }
 
@@ -239,7 +252,6 @@ export function compileAuthoredWidgetAsset(params: {
     options: asset.options.map((o) => ({
       id: o.option_id,
       label: o.label,
-      ...(o.detail ? { detail: o.detail } : {}),
     })),
     correctOptionIds: asset.server_only.correct_option_ids,
     rationale: asset.server_only.explanation_summary,

@@ -19,6 +19,7 @@ import type {
   ConfigValidationResult,
   RpcResponse,
 } from '@/lib/contracts';
+import { sanitizeForA2uiDataModel } from '@/lib/a2ui/client-surface-utils';
 import {
   InlineText,
   isRecord,
@@ -81,23 +82,6 @@ interface NormalizedFileDiff {
     newLineNumber: number | null;
   }>;
   unifiedDiff: string;
-}
-
-function sanitizeForA2uiDataModel<T>(value: T): T {
-  if (value === null || value === undefined || typeof value !== 'object') return value;
-  if (Array.isArray(value)) {
-    return value.map((item) => sanitizeForA2uiDataModel(item)) as unknown as T;
-  }
-  const obj = value as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(obj)) {
-    if (k === 'path' && typeof v === 'string') {
-      if (!('filePath' in obj)) out.filePath = v;
-      continue;
-    }
-    out[k] = sanitizeForA2uiDataModel(v);
-  }
-  return out as T;
 }
 
 function readEditorScrollStorage(surfaceId: string, tabId: string): number | null {
@@ -240,6 +224,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   const cachedSessionIdRef = useRef<string>('');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
+  const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const prevActiveTabIdRef = useRef<string>('');
   const editorScrollMapRef = useRef<
     Map<string, { scrollTop: number; selectionStart: number; selectionEnd: number }>
@@ -515,40 +500,48 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     setRpcError(null);
     setValidating(true);
     try {
-      const sid = await resolveSessionId();
-      const submissionId = makeSubmissionId('cfg_val');
-      const res = await fetch('/api/a2ui/rpc', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sessionId: sid,
-          surfaceId,
-          submissionId,
-          fn: 'validateConfig',
-          args: {
-            files: fileContents,
-            activeFileId: activeTab?.id ?? null,
-          },
-        }),
-      });
-      const body = (await res.json().catch(() => null)) as
-        | (RpcResponse & { error?: string })
-        | null;
-      if (!res.ok || !body?.ok) {
-        throw new Error(body?.error || `Validation RPC failed (${res.status})`);
+      const validateArgs = {
+        files: fileContents,
+        activeFileId: activeTab?.id ?? null,
+      };
+      let body: (RpcResponse & { error?: string }) | null = null;
+      if (callbacks.onValidateConfig) {
+        const res = await callbacks.onValidateConfig(surfaceId, validateArgs);
+        if (res && typeof res === 'object') {
+          body = res as RpcResponse & { error?: string };
+        }
+      } else {
+        const sid = await resolveSessionId();
+        const submissionId = makeSubmissionId('cfg_val');
+        const res = await fetch('/api/a2ui/rpc', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId: sid,
+            surfaceId,
+            submissionId,
+            fn: 'validateConfig',
+            args: validateArgs,
+          }),
+        });
+        body = (await res.json().catch(() => null)) as (RpcResponse & { error?: string }) | null;
+        if (!res.ok || !body?.ok) {
+          throw new Error(body?.error || `Validation RPC failed (${res.status})`);
+        }
       }
 
-      const result = body.result as ConfigValidationResult;
+      if (body?.ok && body.result) {
+        const result = body.result as ConfigValidationResult;
+        const safeDiags = sanitizeForA2uiDataModel<ConfigDiagnostic[]>(result.diagnostics ?? []);
+        const safeDiff = sanitizeForA2uiDataModel<ConfigFileDiff[]>(result.referenceDiff ?? []);
+        const safeValidation = sanitizeForA2uiDataModel(result);
 
-      const safeDiags = sanitizeForA2uiDataModel<ConfigDiagnostic[]>(result.diagnostics ?? []);
-      const safeDiff = sanitizeForA2uiDataModel<ConfigFileDiff[]>(result.referenceDiff ?? []);
-      const safeValidation = sanitizeForA2uiDataModel(result);
-
-      context.dataContext.dataModel.set(`${statePath}/diagnostics`, safeDiags);
-      context.dataContext.dataModel.set(`${statePath}/highlightLines`, result.highlightLines ?? {});
-      context.dataContext.dataModel.set(`${statePath}/referenceDiff`, safeDiff);
-      context.dataContext.dataModel.set(`${statePath}/lastValidation`, safeValidation);
+        context.dataContext.dataModel.set(`${statePath}/diagnostics`, safeDiags);
+        context.dataContext.dataModel.set(`${statePath}/highlightLines`, result.highlightLines ?? {});
+        context.dataContext.dataModel.set(`${statePath}/referenceDiff`, safeDiff);
+        context.dataContext.dataModel.set(`${statePath}/lastValidation`, safeValidation);
+      }
     } catch (err) {
       setRpcError(err instanceof Error ? err.message : 'Config validation failed');
     } finally {
@@ -662,24 +655,54 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
             data-testid="config-inspector-file-tabs"
             className="flex flex-wrap gap-x-4 gap-y-1 border-b border-line pb-0.5"
           >
-            {tabs.map((tab) => {
+            {tabs.map((tab, tabIdx) => {
               const isSelected = activeTab?.id === tab.id;
               const tabDiags = diagnostics.filter((d) => d.fileId === tab.id);
               const tabErrors = tabDiags.filter((d) => d.severity === 'error').length;
               const tabWarnings = tabDiags.filter((d) => d.severity === 'warning').length;
               const tabDirty = (fileContents[tab.id] ?? tab.originalContent) !== tab.originalContent;
               const formatLabel = FORMAT_BADGES[tab.format] ?? tab.format;
+              const tabDomId = `${surfaceId}-tab-${tab.id}`;
+              const panelDomId = `${surfaceId}-panel-${tab.id}`;
+
+              const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+                if (tabs.length < 2) return;
+                let targetIdx: number | null = null;
+                if (e.key === 'ArrowRight') {
+                  targetIdx = (tabIdx + 1) % tabs.length;
+                } else if (e.key === 'ArrowLeft') {
+                  targetIdx = (tabIdx - 1 + tabs.length) % tabs.length;
+                } else if (e.key === 'Home') {
+                  targetIdx = 0;
+                } else if (e.key === 'End') {
+                  targetIdx = tabs.length - 1;
+                }
+                if (targetIdx !== null) {
+                  e.preventDefault();
+                  const nextTab = tabs[targetIdx];
+                  if (nextTab) {
+                    handleSelectTab(nextTab.id);
+                    tabButtonRefs.current[nextTab.id]?.focus();
+                  }
+                }
+              };
 
               return (
                 <button
                   key={tab.id}
+                  ref={(el) => {
+                    tabButtonRefs.current[tab.id] = el;
+                  }}
+                  id={tabDomId}
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
-                  aria-pressed={isSelected}
+                  aria-controls={panelDomId}
+                  tabIndex={isSelected ? 0 : -1}
                   data-testid={`config-file-tab-${tab.id}`}
                   data-format={tab.format}
                   onClick={() => handleSelectTab(tab.id)}
+                  onKeyDown={handleTabKeyDown}
                   className="tab inline-flex max-w-full min-w-0 items-center gap-2 -outline-offset-2"
                 >
                   <span className="truncate font-mono text-[0.875rem]">{tab.label}</span>
@@ -719,7 +742,12 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
 
           {/* Editor Toolbar */}
           {activeTab && (
-            <div className="panel overflow-hidden">
+            <div
+              role="tabpanel"
+              id={`${surfaceId}-panel-${activeTab.id}`}
+              aria-labelledby={`${surfaceId}-tab-${activeTab.id}`}
+              className="panel overflow-hidden"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-3.5 py-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <span
@@ -870,7 +898,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         >
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
             <div className="flex items-center gap-2 text-ui">
-              {validationValid === true ? (
+              {validationValid === true && warningCount === 0 ? (
                 <CheckCircle2 className="size-4 shrink-0 text-ok" aria-hidden="true" />
               ) : errorCount > 0 ? (
                 <AlertCircle className="size-4 shrink-0 text-bad" aria-hidden="true" />
@@ -880,7 +908,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               <span
                 data-testid="config-validation-summary"
                 className={
-                  validationValid === true
+                  validationValid === true && warningCount === 0
                     ? 'font-medium text-ok'
                     : errorCount > 0
                       ? 'font-medium text-bad'
