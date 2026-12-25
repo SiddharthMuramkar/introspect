@@ -26,6 +26,13 @@ export interface CanonicalMockExamBlueprint {
   description: string;
 }
 
+export interface CanonicalExamTopicBlueprint {
+  topicId: string;
+  domainId: ExamDomainId;
+  title: string;
+  displayOrder: number;
+}
+
 export interface CourseExclusionItem {
   id: string;
   category: 'exam_guide_sec17' | 'app_v1_scope';
@@ -44,6 +51,9 @@ export const CCAR_F_EXAM_FORMAT = {
   totalScenarioArchetypes: 6,
   questionsPerScenario: 15,
   timeLimitMinutes: 120,
+  seatTimeMinutes: 135,
+  feeUsd: 125,
+  validityMonths: 12,
   totalDomains: 5,
   totalTaskStatements: 30,
   totalTopics: 19,
@@ -171,12 +181,59 @@ export function getTopicTestSplitLabel(
   return null;
 }
 
+export const CANONICAL_EXAM_TOPICS: readonly CanonicalExamTopicBlueprint[] = [
+  { topicId: 'topic-1-1', domainId: 'd1', title: 'How agents loop', displayOrder: 1 },
+  { topicId: 'topic-1-2', domainId: 'd1', title: 'Teams of agents', displayOrder: 2 },
+  { topicId: 'topic-1-3', domainId: 'd1', title: "Rules an agent can't skip", displayOrder: 3 },
+  {
+    topicId: 'topic-1-4',
+    domainId: 'd1',
+    title: 'Splitting up work and picking it up later',
+    displayOrder: 4,
+  },
+  { topicId: 'topic-2-1', domainId: 'd2', title: 'Designing tools', displayOrder: 5 },
+  { topicId: 'topic-2-2', domainId: 'd2', title: 'Tool errors', displayOrder: 6 },
+  { topicId: 'topic-2-3', domainId: 'd2', title: 'Connecting MCP servers', displayOrder: 7 },
+  {
+    topicId: 'topic-2-4',
+    domainId: 'd2',
+    title: "Claude Code's built-in tools",
+    displayOrder: 8,
+  },
+  {
+    topicId: 'topic-3-1',
+    domainId: 'd3',
+    title: 'CLAUDE.md, rules and settings',
+    displayOrder: 9,
+  },
+  { topicId: 'topic-3-2', domainId: 'd3', title: 'Slash commands and skills', displayOrder: 10 },
+  { topicId: 'topic-3-3', domainId: 'd3', title: 'Planning and refining', displayOrder: 11 },
+  { topicId: 'topic-3-4', domainId: 'd3', title: 'Claude Code in CI', displayOrder: 12 },
+  {
+    topicId: 'topic-4-1',
+    domainId: 'd4',
+    title: 'Clear instructions and examples',
+    displayOrder: 13,
+  },
+  { topicId: 'topic-4-2', domainId: 'd4', title: 'Reliable structured output', displayOrder: 14 },
+  { topicId: 'topic-4-3', domainId: 'd4', title: 'Batch processing', displayOrder: 15 },
+  { topicId: 'topic-4-4', domainId: 'd4', title: 'Independent review', displayOrder: 16 },
+  { topicId: 'topic-5-1', domainId: 'd5', title: 'Managing context', displayOrder: 17 },
+  {
+    topicId: 'topic-5-2',
+    domainId: 'd5',
+    title: 'Asking for help and handling failure',
+    displayOrder: 18,
+  },
+  { topicId: 'topic-5-3', domainId: 'd5', title: 'Confidence and sources', displayOrder: 19 },
+] as const;
+
 export const CCAR_F_SECTION_17_EXCLUSIONS: readonly CourseExclusionItem[] = [
   {
     id: 'sec17_third_party_cloud_hosts',
     category: 'exam_guide_sec17',
     title: 'Third-party cloud hosts (Amazon Bedrock, Google Vertex AI, Microsoft Foundry)',
-    reference: 'Exam guide §17',
+    reference: 'Not on the exam',
     summary:
       'Cloud-provider IAM, VPC networking, region quotas, and deployment configuration for Bedrock, Vertex AI, and Microsoft Foundry / Azure are excluded from the exam.',
   },
@@ -184,7 +241,7 @@ export const CCAR_F_SECTION_17_EXCLUSIONS: readonly CourseExclusionItem[] = [
     id: 'sec17_enterprise_admin_sso_oauth',
     category: 'exam_guide_sec17',
     title: 'Enterprise administration, SSO/SAML/SCIM & OAuth server implementation',
-    reference: 'Exam guide §17',
+    reference: 'Not on the exam',
     summary:
       'Organization RBAC, SAML/SSO, SCIM directory sync, OAuth server flows, and billing or rate-limit arithmetic are out of scope for both the exam and this course.',
   },
@@ -192,7 +249,7 @@ export const CCAR_F_SECTION_17_EXCLUSIONS: readonly CourseExclusionItem[] = [
     id: 'sec17_voice_vision_computer_use',
     category: 'exam_guide_sec17',
     title: 'Voice features, vision/multimodal uploads & GUI computer use',
-    reference: 'Exam guide §17',
+    reference: 'Not on the exam',
     summary:
       'Voice dictation/real-time audio tutoring, image or PDF pixel vision pipelines, Files API multimodal uploads, and GUI computer-use coordinates are excluded.',
   },
@@ -200,7 +257,7 @@ export const CCAR_F_SECTION_17_EXCLUSIONS: readonly CourseExclusionItem[] = [
     id: 'sec17_streaming_embeddings_finetuning_mcp_hosting',
     category: 'exam_guide_sec17',
     title: 'Streaming/SSE protocols, embeddings, vector databases, fine-tuning & remote MCP hosting',
-    reference: 'Exam guide §17',
+    reference: 'Not on the exam',
     summary:
       'Low-level Messages API SSE chunk framing, custom embedding models, vector database tuning, model fine-tuning, and production remote MCP server hosting infrastructure are excluded.',
   },
@@ -208,7 +265,7 @@ export const CCAR_F_SECTION_17_EXCLUSIONS: readonly CourseExclusionItem[] = [
     id: 'scope_ccar_p_and_non_v1',
     category: 'app_v1_scope',
     title: 'CCAR-P certification, billing/subscriptions & live container sandboxes',
-    reference: 'Out of scope',
+    reference: 'Not in this course',
     summary:
       'Claude Certified Architect – Professional (CCAR-P), paid subscriptions, live CLI/container execution sandboxes, and invasive webcam proctoring are excluded from this course.',
   },
@@ -216,18 +273,43 @@ export const CCAR_F_SECTION_17_EXCLUSIONS: readonly CourseExclusionItem[] = [
 
 export const CPN_AND_PEARSON_VUE_LOGISTICS = {
   cpnEligibility: {
-    heading: 'Claude Partner Network (CPN) eligibility',
+    heading: 'Claude Partner Network eligibility',
     details:
-      'Official CCAR-F exam access and certification vouchers are governed by Anthropic’s Claude Partner Network (CPN) eligibility program for participating partner engineers and architects. Verify your organization’s active CPN standing and voucher eligibility before scheduling.',
+      'Exam registration is open to people who work at an organization in the Claude Partner Network, using a work email on a recognized partner domain. Personal email addresses do not work; unrecognized partner domains take 7–10 business days via partner-support@anthropic.com. Candidates must be 18 or older with valid government-issued photo ID. Anyone can take this course, and non-partners can also study on public Claude Academy.',
+  },
+  registrationAndSso: {
+    heading: 'Registration and Partner Academy SSO',
+    details:
+      'Effective November 12, 2026, sign in to Anthropic Partner Academy with your company email, choose Register, confirm your exam profile name (it must match your government-issued photo ID and can be edited once per year), and continue via SSO directly into Pearson VUE—no separate Pearson VUE username or password is needed—to schedule and pay at Pearson checkout.',
+  },
+  feesAndDiscounts: {
+    heading: 'Exam fee and partner discounts',
+    details:
+      'Claude Certified Architect – Foundations costs $125 USD before partner-tier discounts. Select, Preferred, and Global Premier tiers receive 50% off (Global Premier receives 100% off through December 31, 2026). Registered and Certified tiers pay full price.',
   },
   pearsonVueDelivery: {
-    heading: 'Pearson VUE delivery options',
+    heading: 'Pearson VUE delivery, score and validity',
     details:
-      'Anthropic administers the 120-minute CCAR-F exam through Pearson VUE via either online proctoring (OnVUE, requiring a private workspace, webcam, microphone, and pre-exam system test) or an authorized in-person Pearson VUE test center. Valid government-issued photo ID is required at check-in.',
+      'Anthropic delivers the exam through Pearson VUE via either online proctoring (OnVUE, requiring a private workspace, webcam, microphone, and pre-exam system test) or an authorized in-person test center. It has 60 multiple-choice questions across 4 scenarios in 120 minutes (plan about 135 minutes total seat time). Scores use a 100–1,000 scale with 720 out of 1000 to pass. Passing issues a Credly digital badge valid for 12 months.',
   },
   registrationAndRetakes: {
-    heading: 'Registration, fees & retake basics',
+    heading: 'Rescheduling, cancellations and retakes',
     details:
-      'Exam registration fees are non-refundable once an appointment is taken, missed, or canceled inside Pearson VUE’s cutoff window. If you do not pass, retake attempts require observing Anthropic’s retake waiting period and paying a separate registration fee per sitting.',
+      'You can reschedule or cancel an in-person test center appointment up to 48 hours before it starts, or an online proctored (OnVUE) appointment up to 1 hour before it starts. Late cancellations or no-shows forfeit the non-refundable exam fee. Retake waiting periods are 14 days after the 1st failed attempt, 30 days after the 2nd, and 90 days after the 3rd, with a maximum of 4 attempts in any rolling 12-month period and a separate exam fee per attempt.',
   },
 } as const;
+
+export const ANTHROPIC_CERTIFICATION_LINKS = [
+  {
+    label: 'Eligibility',
+    href: 'https://anthropic-partners.skilljar.com/page/certification-eligibility',
+  },
+  {
+    label: 'Certification FAQ',
+    href: 'https://anthropic-partners.skilljar.com/page/faq-certifications',
+  },
+  {
+    label: 'Pearson VUE',
+    href: 'https://www.pearsonvue.com/anthropic',
+  },
+] as const;

@@ -252,6 +252,8 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
     const prodRobots = robots();
     expect(prodRobots.sitemap).toBe('https://introspect.example/sitemap.xml');
     const rule = Array.isArray(prodRobots.rules) ? prodRobots.rules[0] : prodRobots.rules;
+    const allowed = Array.isArray(rule.allow) ? rule.allow : [rule.allow];
+    expect(allowed).toEqual(['/', '/course/overview']);
     const disallowed = Array.isArray(rule.disallow) ? rule.disallow : [rule.disallow];
     for (const p of [
       '/api/',
@@ -272,12 +274,14 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
 
     expect(sitemap().map((e) => e.url)).toEqual([
       'https://introspect.example/',
+      'https://introspect.example/course/overview',
       'https://introspect.example/sign-in',
     ]);
 
     vi.stubEnv('AUTH_SIGN_UP_ENABLED', 'true');
     expect(sitemap().map((e) => e.url)).toEqual([
       'https://introspect.example/',
+      'https://introspect.example/course/overview',
       'https://introspect.example/sign-in',
       'https://introspect.example/sign-up',
     ]);

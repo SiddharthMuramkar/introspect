@@ -477,6 +477,10 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
         learnerEmail: 'learner@example.com',
         starterLessonHref: '/lessons/topic-1-1-lesson-1',
         starterLessonLabel: 'Start How an agent knows when to stop',
+        primaryAction: {
+          href: '/lessons/topic-1-1-lesson-1',
+          ctaLabel: 'Continue lesson',
+        },
         domainObjectives: {
           d1: [
             {
@@ -488,6 +492,9 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
       })
     );
 
+    const primaryMatches = html.match(/class="[^"]*\bbtn-primary\b[^"]*"/g) ?? [];
+    expect(primaryMatches).toHaveLength(1);
+
     const text = stripHtml(html);
     expect(text).toContain('About the exam');
     expect(text).toContain('27% of the exam');
@@ -496,8 +503,9 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
     expect(text).toContain('15% of the exam');
     expect(text).toContain('Exam objective 1.1');
     expect(text).toContain('Design and implement agentic loops for autonomous task execution');
-    expect(text).toContain('Back to course');
-    expect(text).toContain('Take Mock exam 1');
+    expect(text).toContain('Continue lesson');
+    expect(text).not.toContain('§');
+    expect(text).not.toMatch(/\bCPN\b/);
     expect(countOccurrences(text, 'CCAR-F v1.2')).toBe(1);
 
     assertNoCourseHome('About the exam', html);
