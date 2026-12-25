@@ -2,12 +2,9 @@ import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { Pool } from 'pg';
 import { z } from 'zod';
 import type { DbQueryable } from '@/lib/content/projections';
-
-const execFileAsync = promisify(execFile);
 
 export const DEFAULT_DRIFT_BASELINES_PATH = path.resolve(
   process.cwd(),
@@ -282,9 +279,6 @@ export const createGithubIssueViaGhCli: DriftIssueCreator = async (payload) => {
     child.stdin?.end(payload.body, 'utf8');
   });
 };
-
-// Keep execFileAsync referenced cleanly if needed for future diagnostics
-void execFileAsync;
 
 function refMatchesDriftedSlugs(
   refType: string,

@@ -8,10 +8,13 @@ import {
   type LoadedContentRelease,
 } from '@/lib/content/loader';
 import {
+  hasValidAdjudication,
   validateOpaqueOptionId,
   type MockExamItemDocument,
+  type SourceRefInput,
   type TopicTestItemDocument,
 } from '@/lib/content/schemas';
+import { detectOutOfScopeSubtree } from '@/lib/pinecone/corpus-manifest';
 import {
   detectDuplicateAndSampleMatches,
   loadSampleFingerprintsFile,
@@ -176,8 +179,8 @@ export function runDraftPrQaOnLoadedRelease(
     loaded.approvals.map((a) => [`${a.target_type}:${a.target_id}`, a])
   );
 
-  // Collect all active graded items across Topic Tests & Mock Exams
-  const activeGradedItems: Array<{
+  // Collect ALL persisted graded items (active + retired) and active-only subset
+  const allGradedItems: Array<{
     item: TopicTestItemDocument | MockExamItemDocument;
     bank: 'topic_test' | 'mock_exam';
     formId: string;
@@ -186,29 +189,27 @@ export function runDraftPrQaOnLoadedRelease(
 
   for (const tt of loaded.topicTests) {
     for (const item of tt.items) {
-      if (item.status === 'active') {
-        activeGradedItems.push({
-          item,
-          bank: 'topic_test',
-          formId: tt.form_id,
-          topicId: tt.topic_id,
-        });
-      }
+      allGradedItems.push({
+        item,
+        bank: 'topic_test',
+        formId: tt.form_id,
+        topicId: tt.topic_id,
+      });
     }
   }
   for (const mock of loaded.mockExams) {
     for (const scen of mock.scenarios) {
       for (const item of scen.items) {
-        if (item.status === 'active') {
-          activeGradedItems.push({
-            item,
-            bank: 'mock_exam',
-            formId: mock.form_id,
-          });
-        }
+        allGradedItems.push({
+          item,
+          bank: 'mock_exam',
+          formId: mock.form_id,
+        });
       }
     }
   }
+
+  const activeGradedItems = allGradedItems.filter((entry) => entry.item.status === 'active');
 
   // ============================================================================
   // 1. Structural & ID Integrity (defense-in-depth on top of Zod loader)
@@ -457,18 +458,44 @@ export function runDraftPrQaOnLoadedRelease(
   }
 
   // ============================================================================
-  // 3. Explicit §17 Exclusion Scanner (Lessons, Assets, Scenarios, Items)
+  // 3. Explicit §17 Exclusion Scanner (Lessons, Assets, Scenarios, Items + source_refs)
   // ============================================================================
   const sec17Inputs: Section17ScanInput[] = [];
   const boundaryNoteTargets = new Set<string>();
+
+  const checkOutOfScopeSourceRefs = (
+    targetType: 'lesson' | 'lesson_asset' | 'scenario' | 'item',
+    targetId: string,
+    field: string,
+    refs: ReadonlyArray<SourceRefInput>
+  ) => {
+    for (const ref of refs) {
+      const subtree = detectOutOfScopeSubtree(ref.ref_value, ref.ref_value);
+      if (subtree.excluded) {
+        blockers.push({
+          code: 'SECTION_17_EXCLUSION_VIOLATION',
+          severity: 'blocker',
+          category: 'section_17',
+          targetType,
+          targetId,
+          message: `Excluded §17 source_ref subtree on ${targetType}:${targetId} (${field}, rule=${subtree.ruleId ?? 'sec17_excluded_subtree'}): ${subtree.reason ?? 'out-of-scope documentation subtree'}`,
+          detail: { ruleId: subtree.ruleId ?? 'sec17_excluded_subtree', field },
+        });
+      }
+    }
+  };
 
   for (const bundle of loaded.lessons) {
     const lesson = bundle.lesson;
     if (lesson.section_17_boundary_note) {
       boundaryNoteTargets.add(`lesson:${lesson.lesson_id}`);
     }
+    checkOutOfScopeSourceRefs('lesson', lesson.lesson_id, 'core_source_refs', lesson.core_source_refs);
     sec17Inputs.push(
       { targetType: 'lesson', targetId: lesson.lesson_id, field: 'title', text: lesson.title },
+      ...(lesson.learner_title
+        ? [{ targetType: 'lesson' as const, targetId: lesson.lesson_id, field: 'learner_title', text: lesson.learner_title }]
+        : []),
       { targetType: 'lesson', targetId: lesson.lesson_id, field: 'learning_goal', text: lesson.learning_goal },
       { targetType: 'lesson', targetId: lesson.lesson_id, field: 'summary', text: lesson.summary }
     );
@@ -487,13 +514,32 @@ export function runDraftPrQaOnLoadedRelease(
           text: beat.exam_traps[t],
         });
       }
+      if (beat.learner) {
+        sec17Inputs.push(
+          { targetType: 'lesson', targetId: lesson.lesson_id, field: `teaching_beats[${i}].learner.title`, text: beat.learner.title },
+          { targetType: 'lesson', targetId: lesson.lesson_id, field: `teaching_beats[${i}].learner.explain`, text: beat.learner.explain },
+          { targetType: 'lesson', targetId: lesson.lesson_id, field: `teaching_beats[${i}].learner.try_it`, text: beat.learner.try_it },
+          { targetType: 'lesson', targetId: lesson.lesson_id, field: `teaching_beats[${i}].learner.opener`, text: beat.learner.opener }
+        );
+        if (Array.isArray(beat.learner.starters)) {
+          for (let s = 0; s < beat.learner.starters.length; s++) {
+            sec17Inputs.push({
+              targetType: 'lesson',
+              targetId: lesson.lesson_id,
+              field: `teaching_beats[${i}].learner.starters[${s}]`,
+              text: beat.learner.starters[s],
+            });
+          }
+        }
+      }
     }
 
     for (const loadedAsset of bundle.assets) {
       const asset = loadedAsset.asset;
-      if (lesson.section_17_boundary_note) {
+      if (asset.section_17_boundary_note) {
         boundaryNoteTargets.add(`lesson_asset:${asset.asset_id}`);
       }
+      checkOutOfScopeSourceRefs('lesson_asset', asset.asset_id, 'source_refs', asset.source_refs);
       sec17Inputs.push({
         targetType: 'lesson_asset',
         targetId: asset.asset_id,
@@ -516,8 +562,17 @@ export function runDraftPrQaOnLoadedRelease(
           text: asset.scenario_summary,
         });
       } else if (asset.widget_kind === 'concept_check') {
+        checkOutOfScopeSourceRefs(
+          'lesson_asset',
+          asset.asset_id,
+          'server_only.grading_source_refs',
+          asset.server_only.grading_source_refs
+        );
         sec17Inputs.push(
           { targetType: 'lesson_asset', targetId: asset.asset_id, field: 'prompt_markdown', text: asset.prompt_markdown },
+          ...(asset.code_snippet
+            ? [{ targetType: 'lesson_asset' as const, targetId: asset.asset_id, field: 'code_snippet', text: asset.code_snippet }]
+            : []),
           { targetType: 'lesson_asset', targetId: asset.asset_id, field: 'server_only.explanation_summary', text: asset.server_only.explanation_summary }
         );
         for (const opt of asset.options) {
@@ -537,13 +592,37 @@ export function runDraftPrQaOnLoadedRelease(
           });
         }
       } else if (asset.widget_kind === 'scenario_walkthrough') {
+        if (asset.subtitle) {
+          sec17Inputs.push({
+            targetType: 'lesson_asset',
+            targetId: asset.asset_id,
+            field: 'subtitle',
+            text: asset.subtitle,
+          });
+        }
         for (const st of asset.stages) {
+          if (st.title) {
+            sec17Inputs.push({
+              targetType: 'lesson_asset',
+              targetId: asset.asset_id,
+              field: `stages.${st.stage_id}.title`,
+              text: st.title,
+            });
+          }
           sec17Inputs.push({
             targetType: 'lesson_asset',
             targetId: asset.asset_id,
             field: `stages.${st.stage_id}.prompt_markdown`,
             text: st.prompt_markdown,
           });
+          if (st.context_note) {
+            sec17Inputs.push({
+              targetType: 'lesson_asset',
+              targetId: asset.asset_id,
+              field: `stages.${st.stage_id}.context_note`,
+              text: st.context_note,
+            });
+          }
           for (const ch of st.choices) {
             sec17Inputs.push({
               targetType: 'lesson_asset',
@@ -551,24 +630,90 @@ export function runDraftPrQaOnLoadedRelease(
               field: `stages.${st.stage_id}.choices.${ch.choice_id}`,
               text: `${ch.label} ${ch.consequence_markdown}`,
             });
+            if (ch.summary) {
+              sec17Inputs.push({
+                targetType: 'lesson_asset',
+                targetId: asset.asset_id,
+                field: `stages.${st.stage_id}.choices.${ch.choice_id}.summary`,
+                text: ch.summary,
+              });
+            }
+            if (ch.tradeoff_note) {
+              sec17Inputs.push({
+                targetType: 'lesson_asset',
+                targetId: asset.asset_id,
+                field: `stages.${st.stage_id}.choices.${ch.choice_id}.tradeoff_note`,
+                text: ch.tradeoff_note,
+              });
+            }
           }
         }
       } else if (asset.widget_kind === 'config_inspector') {
-        for (const tab of asset.tabs) {
+        if (asset.subtitle) {
           sec17Inputs.push({
             targetType: 'lesson_asset',
             targetId: asset.asset_id,
-            field: `tabs.${tab.id}.content`,
-            text: `${tab.content} ${tab.summary ?? ''}`,
+            field: 'subtitle',
+            text: asset.subtitle,
           });
         }
+        for (const tab of asset.tabs) {
+          sec17Inputs.push(
+            {
+              targetType: 'lesson_asset',
+              targetId: asset.asset_id,
+              field: `tabs.${tab.id}.label`,
+              text: tab.label,
+            },
+            {
+              targetType: 'lesson_asset',
+              targetId: asset.asset_id,
+              field: `tabs.${tab.id}.content`,
+              text: `${tab.content} ${tab.summary ?? ''}`,
+            }
+          );
+          if (tab.reference_content) {
+            sec17Inputs.push({
+              targetType: 'lesson_asset',
+              targetId: asset.asset_id,
+              field: `tabs.${tab.id}.reference_content`,
+              text: tab.reference_content,
+            });
+          }
+        }
+        if (asset.reference_solution) {
+          for (const [tabId, refContent] of Object.entries(asset.reference_solution)) {
+            sec17Inputs.push({
+              targetType: 'lesson_asset',
+              targetId: asset.asset_id,
+              field: `reference_solution.${tabId}`,
+              text: refContent,
+            });
+          }
+        }
       } else if (asset.widget_kind === 'architecture_diagram') {
+        if (asset.subtitle) {
+          sec17Inputs.push({
+            targetType: 'lesson_asset',
+            targetId: asset.asset_id,
+            field: 'subtitle',
+            text: asset.subtitle,
+          });
+        }
         for (const node of asset.nodes) {
           sec17Inputs.push({
             targetType: 'lesson_asset',
             targetId: asset.asset_id,
             field: `nodes.${node.id}`,
             text: `${node.label} ${node.detail ?? ''}`,
+          });
+        }
+        for (let e = 0; e < asset.edges.length; e++) {
+          sec17Inputs.push({
+            targetType: 'lesson_asset',
+            targetId: asset.asset_id,
+            field: `edges[${e}].label`,
+            text: asset.edges[e].label,
           });
         }
       }
@@ -580,6 +725,7 @@ export function runDraftPrQaOnLoadedRelease(
       if (scen.section_17_boundary_note) {
         boundaryNoteTargets.add(`scenario:${scen.scenario_id}`);
       }
+      checkOutOfScopeSourceRefs('scenario', scen.scenario_id, 'source_refs', scen.source_refs);
       sec17Inputs.push(
         { targetType: 'scenario', targetId: scen.scenario_id, field: 'title', text: scen.title },
         { targetType: 'scenario', targetId: scen.scenario_id, field: 'body_markdown', text: scen.body_markdown }
@@ -595,10 +741,18 @@ export function runDraftPrQaOnLoadedRelease(
     }
   }
 
-  for (const { item } of activeGradedItems) {
+  // Scan ALL persisted graded items (active + retired) for §17 exclusions and out-of-scope source_refs
+  for (const { item } of allGradedItems) {
     if (item.section_17_boundary_note) {
       boundaryNoteTargets.add(`item:${item.item_id}`);
     }
+    checkOutOfScopeSourceRefs('item', item.item_id, 'source_refs', item.source_refs);
+    checkOutOfScopeSourceRefs(
+      'item',
+      item.item_id,
+      'answer_key.grading_source_refs',
+      item.answer_key.grading_source_refs
+    );
     sec17Inputs.push({
       targetType: 'item',
       targetId: item.item_id,
@@ -633,17 +787,26 @@ export function runDraftPrQaOnLoadedRelease(
   for (const v of sec17Matches) {
     const key = `${v.targetType}:${v.targetId}`;
     const hasBoundaryNote = boundaryNoteTargets.has(key);
-    const parentApproval =
-      approvalByKey.get(key) ??
-      (v.targetType === 'lesson_asset'
+    const directApproval = approvalByKey.get(key);
+    const parentLessonApproval =
+      !directApproval && v.targetType === 'lesson_asset'
         ? loaded.lessons
             .filter((l) => l.assets.some((a) => a.asset.asset_id === v.targetId))
             .map((l) => approvalByKey.get(`lesson:${l.lesson.lesson_id}`))
             .find(Boolean)
-        : undefined);
-    const hasSection17Adjudication = Boolean(
-      parentApproval?.adjudications.some((adj) => adj.category === 'section_17_scope')
-    );
+        : undefined;
+    const hasSection17Adjudication = directApproval
+      ? hasValidAdjudication(directApproval, 'section_17_scope', {
+          ruleId: v.ruleId,
+          requireRuleId: true,
+          rejectUnrelatedTargetId: v.targetId,
+        })
+      : hasValidAdjudication(parentLessonApproval, 'section_17_scope', {
+          relatedTargetId: v.targetId,
+          requireRelatedTargetId: true,
+          ruleId: v.ruleId,
+          requireRuleId: true,
+        });
 
     if (hasBoundaryNote || hasSection17Adjudication) {
       section17BoundaryFlags.push({
@@ -694,11 +857,12 @@ export function runDraftPrQaOnLoadedRelease(
   // ============================================================================
   // 4. Exact Duplicate, Duplicate Options, Exam Guide v1.2 Sample Fingerprints & Near-Duplicates
   // ============================================================================
-  const fpCandidates: FingerprintCandidateItem[] = activeGradedItems.map((entry) => ({
+  const fpCandidates: FingerprintCandidateItem[] = allGradedItems.map((entry) => ({
     itemId: entry.item.item_id,
     bank: entry.bank,
     stem: entry.item.stem_markdown,
     options: entry.item.options.map((o) => o.text_markdown),
+    ...(entry.item.status === 'retired' ? { retired: true } : {}),
   }));
 
   for (const bundle of loaded.lessons) {
@@ -994,11 +1158,6 @@ export async function resolveSampleFingerprints(options: {
     );
   };
 
-  const allowedRoots = [
-    ...(options.privateDir ? [options.privateDir] : []),
-    options.publicDir,
-  ];
-
   if (options.fingerprintsFile) {
     // Allow explicit CLI --fingerprints-file strictly inside privateDir or publicDir
     // (or cwd when a relative path inside cwd is provided and no privateDir restricts it)
@@ -1070,7 +1229,6 @@ export async function resolveSampleFingerprints(options: {
     }
   }
 
-  void allowedRoots;
   return combined;
 }
 

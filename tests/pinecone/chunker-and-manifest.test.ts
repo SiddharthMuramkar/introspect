@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS } from '@/lib/content/schemas';
+import { createSampleFingerprint } from '@/lib/content/qa/fingerprints';
 import {
   CURATED_CORPUS_MANIFEST,
   EXAM_GUIDE_V1_2_PDF_URL,
@@ -427,5 +428,61 @@ describe('Markdown-AST Heading Chunker & Content Guard', () => {
     expect(ex1?.pdf_page).toBe(3);
     expect(ex1?.citation_url).toBe(`${EXAM_GUIDE_V1_2_PDF_URL}#page=3`);
     expect(ex1?.scope_status).toBe('core');
+  });
+
+  it('content-cli-qa-gates-F6: keeps §9/§10 numbered sample questions (1..12) excluded, preserves §17 on numbered bullets, and rejects canonical SampleQuestionFingerprint matches', () => {
+    const examEntry = CURATED_CORPUS_MANIFEST.find((e) => e.kind === 'exam_guide_pdf')!;
+    const mockPdfText = [
+      '4. Exam Content Outline\nDomain 1: Agentic Architecture & Orchestration (27%)\nTask Statement 1.5: Apply Agent SDK hooks.\nUse PreToolUse hooks for deterministic tool interception and PostToolUse hooks for payload normalization across multi-step agent workflows.',
+      [
+        '9. Sample Questions',
+        '1. First sample question stem about coordinator delegation and subagent context isolation.',
+        '3. A multi-agent coordinator delegates tasks to scoped subagents.',
+        'Which configuration prevents unverified refunds from executing across multi-step tools?',
+        '10. A developer deploys a customer support agent with multiple MCP servers.',
+        'Which approach prevents over-cap refunds deterministically?',
+        '12. Which scenario best applies Domain 1 hook enforcement for order lookups?',
+        'A) System prompt only',
+        'B) PreToolUse hook returning permissionDecision deny',
+      ].join('\n'),
+      [
+        '10. Sample Question Answer Key',
+        '3. B — PreToolUse executes deterministically before tool side effects.',
+        '11. C — Scoped subagent handoffs prevent context pollution.',
+      ].join('\n'),
+      [
+        '17. In-Scope and Out-of-Scope Topics',
+        '1. Streaming and SSE transport formats are explicitly excluded.',
+        '2. Amazon Bedrock and Google Vertex AI deployment configurations are excluded from CCA-F v1.2.',
+      ].join('\n'),
+    ].join('\f');
+
+    const chunks = chunkExamGuidePdfText(examEntry, mockPdfText);
+    const allText = chunks.map((c) => c.chunk_text).join('\n');
+
+    // Zero §9 / §10 sample question or answer-key leakage
+    expect(allText).not.toContain('First sample question stem');
+    expect(allText).not.toContain('A multi-agent coordinator delegates tasks to scoped subagents');
+    expect(allText).not.toContain('A developer deploys a customer support agent with multiple MCP');
+    expect(allText).not.toContain('Which scenario best applies Domain 1 hook enforcement');
+    expect(allText).not.toContain('Scoped subagent handoffs prevent context pollution');
+
+    // §17 content preserved strictly with scope_status: 'out_of_scope_rule' (numbered bullets didn't flip scope to core!)
+    const sec17Chunks = chunks.filter((c) => c.chunk_text.includes('Amazon Bedrock'));
+    expect(sec17Chunks.length).toBeGreaterThanOrEqual(1);
+    expect(sec17Chunks.every((c) => c.scope_status === 'out_of_scope_rule')).toBe(true);
+
+    // Canonical SampleQuestionFingerprint (SHA-256 + shingle overlap) rejects matching markdown chunks
+    const canonicalFp = createSampleFingerprint(
+      'eg_v1_2_q07',
+      'A financial compliance coordinator delegates transaction auditing to scoped subagents while blocking payouts over policy limits.'
+    );
+    expect(() =>
+      chunkMarkdownDocument(
+        makeValidEntry(),
+        '## Policy Guidance\n\nA financial compliance coordinator delegates transaction auditing to scoped subagents while blocking payouts over policy limits cleanly.',
+        { extraSampleQuestionFingerprints: [canonicalFp] }
+      )
+    ).toThrow(CorpusRejectionError);
   });
 });

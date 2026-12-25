@@ -107,10 +107,19 @@ function dryRunConfigInspector(
 
   const starterResult = starterOut.result as unknown as ConfigValidationResult;
 
-  // Build combined reference solution map (reference_solution + per-tab reference_content)
+  // Build combined reference solution map matching production compileConfigInspectorSurface precedence
+  // (per-tab reference_content wins over reference_solution[tab.id]); also flag divergent definitions.
   const referenceMap: Record<string, string> = { ...(asset.reference_solution ?? {}) };
   for (const tab of asset.tabs) {
-    if (typeof tab.reference_content === 'string' && !(tab.id in referenceMap)) {
+    if (typeof tab.reference_content === 'string') {
+      if (
+        tab.id in referenceMap &&
+        referenceMap[tab.id].trim() !== tab.reference_content.trim()
+      ) {
+        errors.push(
+          `ConfigInspector "${asset.asset_id}" tab "${tab.id}" has conflicting reference_solution and reference_content`
+        );
+      }
       referenceMap[tab.id] = tab.reference_content;
     }
   }
@@ -374,6 +383,43 @@ function dryRunScenarioWalkthrough(
     if (!reachable.has(stage.stage_id)) {
       errors.push(
         `ScenarioWalkthrough "${asset.asset_id}" has unreachable orphan stage "${stage.stage_id}"`
+      );
+    }
+  }
+
+  // Backward reachability from all stages with a terminal choice (catches trapped sub-cycles)
+  const revAdj = new Map<string, string[]>();
+  const canTerminate = new Set<string>();
+  const backQueue: string[] = [];
+  for (const stage of asset.stages) {
+    let hasTerminalChoice = false;
+    for (const ch of stage.choices) {
+      if (!ch.next_stage_id) {
+        hasTerminalChoice = true;
+      } else {
+        const preds = revAdj.get(ch.next_stage_id) ?? [];
+        preds.push(stage.stage_id);
+        revAdj.set(ch.next_stage_id, preds);
+      }
+    }
+    if (hasTerminalChoice) {
+      canTerminate.add(stage.stage_id);
+      backQueue.push(stage.stage_id);
+    }
+  }
+  while (backQueue.length > 0) {
+    const curr = backQueue.shift()!;
+    for (const pred of revAdj.get(curr) ?? []) {
+      if (!canTerminate.has(pred)) {
+        canTerminate.add(pred);
+        backQueue.push(pred);
+      }
+    }
+  }
+  for (const stageId of reachable) {
+    if (!canTerminate.has(stageId)) {
+      errors.push(
+        `ScenarioWalkthrough "${asset.asset_id}" reachable stage "${stageId}" cannot reach any terminating choice (trapped cycle detected)`
       );
     }
   }

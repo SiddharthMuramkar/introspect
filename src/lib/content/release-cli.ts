@@ -13,6 +13,7 @@ import {
   ReleaseGateError,
   evaluateReleaseGates,
   loadPersistedReleaseForGates,
+  type ItemHashFidelity,
   type PersistedSampleFingerprintsBinding,
 } from './qa/release-gates';
 import {
@@ -190,12 +191,40 @@ function resolveUnpooledConnectionString(override?: string): string {
   return url;
 }
 
-async function withUnpooledTransaction<T>(
-  databaseUrl: string | undefined,
+const MAX_COMPACT_ROWS = 1000;
+const MAX_JSONB_ROWS = 250;
+
+function chunkRows<T>(rows: ReadonlyArray<T>, chunkSize: number): Array<ReadonlyArray<T>> {
+  const chunks: Array<ReadonlyArray<T>> = [];
+  for (let i = 0; i < rows.length; i += chunkSize) {
+    chunks.push(rows.slice(i, i + chunkSize));
+  }
+  return chunks;
+}
+
+function buildItemHashFidelity(
+  item: TopicTestItemDocument | MockExamItemDocument
+): ItemHashFidelity {
+  const fidelity: ItemHashFidelity = {};
+  if (item.slot_id === null) {
+    fidelity.slot_id_explicit_null = true;
+  }
+  if (item.supersedes?.confirmed_at !== undefined) {
+    fidelity.supersedes_confirmed_at_raw = item.supersedes.confirmed_at;
+  }
+  const omittedFlawOptionIds = item.options
+    .filter((o) => o.distractor_flaw_type === undefined)
+    .map((o) => o.option_id);
+  if (omittedFlawOptionIds.length > 0) {
+    fidelity.omitted_flaw_option_ids = omittedFlawOptionIds;
+  }
+  return fidelity;
+}
+
+async function runPoolTransaction<T>(
+  pool: Pool,
   fn: (client: PoolClient) => Promise<T>
 ): Promise<T> {
-  const conn = resolveUnpooledConnectionString(databaseUrl);
-  const pool: Pool = await createUnpooledPool(conn);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -211,124 +240,581 @@ async function withUnpooledTransaction<T>(
     throw err;
   } finally {
     client.release();
+  }
+}
+
+async function withUnpooledTransaction<T>(
+  databaseUrl: string | undefined,
+  fn: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  const conn = resolveUnpooledConnectionString(databaseUrl);
+  const pool: Pool = await createUnpooledPool(conn);
+  try {
+    return await runPoolTransaction(pool, fn);
+  } finally {
     await pool.end();
   }
 }
 
-async function insertSourceRefs(
+interface SourceRefRow {
+  ownerType: 'lesson' | 'lesson_asset' | 'scenario';
+  ownerId: string;
+  refType: SourceRefInput['ref_type'];
+  refValue: string;
+  scopeConstraint: SourceRefInput['scope_constraint'];
+  displayOrder: number;
+}
+
+interface AssessmentFormRow {
+  formId: string;
+  formKind: 'topic_test' | 'mock_exam';
+  stableFormId: string;
+  topicId: string | null;
+  title: string;
+  slug: string;
+  timeLimitSeconds: number | null;
+  displayOrder: number;
+  formRole: 'end_of_topic' | 'mid_topic' | 'mock';
+  description: string;
+}
+
+interface ScenarioRow {
+  scenarioId: string;
+  formId: string;
+  archetype: string;
+  title: string;
+  bodyMarkdown: string;
+  artifactsJson: string;
+  displayOrder: number;
+}
+
+interface GradedItemBatchRow {
+  itemKind: 'topic_test' | 'mock_exam';
+  item: TopicTestItemDocument | MockExamItemDocument;
+  itemHash: string;
+  formId: string;
+  scenarioId: string | null;
+  formDisplayOrder: number;
+}
+
+async function batchInsertExamDomains(
   client: PoolClient,
   releaseId: string,
-  ownerType: 'lesson' | 'lesson_asset' | 'scenario',
-  ownerId: string,
-  refs: ReadonlyArray<SourceRefInput>
+  courseId: string,
+  rows: ReadonlyArray<{
+    domain_id: string;
+    title: string;
+    weight_percent: number;
+    display_order: number;
+  }>
 ): Promise<void> {
-  for (let i = 0; i < refs.length; i++) {
-    const ref = refs[i];
+  for (const chunk of chunkRows(rows, MAX_COMPACT_ROWS)) {
     await client.query(
-      `INSERT INTO source_refs (
-         content_release_id, owner_type, owner_id, ref_type, ref_value, scope_constraint, display_order
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (content_release_id, owner_type, owner_id, ref_type, ref_value) DO NOTHING`,
-      [releaseId, ownerType, ownerId, ref.ref_type, ref.ref_value, ref.scope_constraint, i + 1]
+      `INSERT INTO exam_domains (
+         content_release_id, domain_id, course_id, title, weight_percent, display_order
+       )
+       SELECT $1::text, u.domain_id, $2::text, u.title, u.weight_percent, u.display_order
+         FROM unnest($3::text[], $4::text[], $5::int4[], $6::int4[])
+           AS u(domain_id, title, weight_percent, display_order)`,
+      [
+        releaseId,
+        courseId,
+        chunk.map((r) => r.domain_id),
+        chunk.map((r) => r.title),
+        chunk.map((r) => r.weight_percent),
+        chunk.map((r) => r.display_order),
+      ]
     );
   }
 }
 
-async function insertGradedItem(
+async function batchInsertTaskStatements(
   client: PoolClient,
   releaseId: string,
-  itemKind: 'topic_test' | 'mock_exam',
-  item: TopicTestItemDocument | MockExamItemDocument,
-  itemHash: string,
-  formId: string,
-  scenarioId: string | null,
-  formDisplayOrder: number
+  rows: ReadonlyArray<{
+    task_statement_id: string;
+    domain_id: string;
+    title: string;
+    description: string;
+    exam_guide_version: string;
+    is_v1_2_addition: boolean;
+    display_order: number;
+  }>
 ): Promise<void> {
-  await client.query(
-    `INSERT INTO items (
-       content_release_id,
-       item_id,
-       content_version,
-       content_sha256,
-       item_kind,
-       slot_id,
-       supersedes_item_id,
-       supersedes_reason,
-       supersedes_confirmed_by,
-       supersedes_confirmed_at,
-       primary_task_statement_id,
-       secondary_task_statement_ids,
-       difficulty,
-       stem_markdown,
-       source_refs_json,
-       status
-     ) VALUES (
-       $1, $2, $3, $4, $5, $6,
-       $7, $8, $9, $10,
-       $11, $12, $13, $14, $15::jsonb, $16
-     )`,
-    [
-      releaseId,
-      item.item_id,
-      item.content_version,
-      itemHash,
-      itemKind,
-      item.slot_id ?? null,
-      item.supersedes?.item_id ?? null,
-      item.supersedes?.reason ?? null,
-      item.supersedes?.confirmed_by ?? null,
-      item.supersedes?.confirmed_at ?? null,
-      item.primary_task_statement_id,
-      item.secondary_task_statement_ids,
-      item.difficulty,
-      item.stem_markdown,
-      JSON.stringify(item.source_refs),
-      item.status,
-    ]
-  );
-
-  await client.query(
-    `INSERT INTO form_items (
-       content_release_id, form_id, scenario_id, item_id, display_order
-     ) VALUES ($1, $2, $3, $4, $5)`,
-    [releaseId, formId, scenarioId, item.item_id, formDisplayOrder]
-  );
-
-  for (let i = 0; i < item.options.length; i++) {
-    const opt = item.options[i];
+  for (const chunk of chunkRows(rows, MAX_COMPACT_ROWS)) {
     await client.query(
-      `INSERT INTO item_options (
-         content_release_id, item_id, option_id, text_markdown, distractor_flaw_type, display_order
-       ) VALUES ($1, $2, $3, $4, $5, $6)`,
+      `INSERT INTO task_statements (
+         content_release_id, task_statement_id, domain_id, title, description,
+         exam_guide_version, is_v1_2_addition, display_order
+       )
+       SELECT $1::text, u.task_statement_id, u.domain_id, u.title, u.description,
+              u.exam_guide_version, u.is_v1_2_addition, u.display_order
+         FROM unnest(
+           $2::text[], $3::text[], $4::text[], $5::text[],
+           $6::text[], $7::bool[], $8::int4[]
+         ) AS u(
+           task_statement_id, domain_id, title, description,
+           exam_guide_version, is_v1_2_addition, display_order
+         )`,
       [
         releaseId,
-        item.item_id,
-        opt.option_id,
-        opt.text_markdown,
-        opt.distractor_flaw_type ?? null,
-        i + 1,
+        chunk.map((r) => r.task_statement_id),
+        chunk.map((r) => r.domain_id),
+        chunk.map((r) => r.title),
+        chunk.map((r) => r.description),
+        chunk.map((r) => r.exam_guide_version),
+        chunk.map((r) => r.is_v1_2_addition),
+        chunk.map((r) => r.display_order),
+      ]
+    );
+  }
+}
+
+async function batchInsertTopics(
+  client: PoolClient,
+  releaseId: string,
+  rows: ReadonlyArray<{
+    topic_id: string;
+    domain_id: string;
+    title: string;
+    summary: string;
+    display_order: number;
+  }>
+): Promise<void> {
+  for (const chunk of chunkRows(rows, MAX_COMPACT_ROWS)) {
+    await client.query(
+      `INSERT INTO topics (
+         content_release_id, topic_id, domain_id, title, summary, display_order
+       )
+       SELECT $1::text, u.topic_id, u.domain_id, u.title, u.summary, u.display_order
+         FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::int4[])
+           AS u(topic_id, domain_id, title, summary, display_order)`,
+      [
+        releaseId,
+        chunk.map((r) => r.topic_id),
+        chunk.map((r) => r.domain_id),
+        chunk.map((r) => r.title),
+        chunk.map((r) => r.summary),
+        chunk.map((r) => r.display_order),
+      ]
+    );
+  }
+}
+
+async function batchInsertTopicTaskStatements(
+  client: PoolClient,
+  releaseId: string,
+  rows: ReadonlyArray<{ topicId: string; taskStatementId: string; displayOrder: number }>
+): Promise<void> {
+  for (const chunk of chunkRows(rows, MAX_COMPACT_ROWS)) {
+    await client.query(
+      `INSERT INTO topic_task_statements (
+         content_release_id, topic_id, task_statement_id, display_order
+       )
+       SELECT $1::text, u.topic_id, u.task_statement_id, u.display_order
+         FROM unnest($2::text[], $3::text[], $4::int4[])
+           AS u(topic_id, task_statement_id, display_order)`,
+      [
+        releaseId,
+        chunk.map((r) => r.topicId),
+        chunk.map((r) => r.taskStatementId),
+        chunk.map((r) => r.displayOrder),
+      ]
+    );
+  }
+}
+
+async function batchInsertLessons(
+  client: PoolClient,
+  releaseId: string,
+  rows: ReadonlyArray<{
+    lessonId: string;
+    topicId: string;
+    title: string;
+    slug: string;
+    displayOrder: number;
+    isLab: boolean;
+    blueprintJson: string;
+    contentSha256: string;
+  }>
+): Promise<void> {
+  for (const chunk of chunkRows(rows, MAX_JSONB_ROWS)) {
+    await client.query(
+      `INSERT INTO lessons (
+         content_release_id, lesson_id, topic_id, title, slug,
+         display_order, is_lab, blueprint_json, content_sha256
+       )
+       SELECT $1::text, u.lesson_id, u.topic_id, u.title, u.slug,
+              u.display_order, u.is_lab, u.blueprint_json::jsonb, u.content_sha256
+         FROM unnest(
+           $2::text[], $3::text[], $4::text[], $5::text[],
+           $6::int4[], $7::bool[], $8::text[], $9::text[]
+         ) AS u(
+           lesson_id, topic_id, title, slug,
+           display_order, is_lab, blueprint_json, content_sha256
+         )`,
+      [
+        releaseId,
+        chunk.map((r) => r.lessonId),
+        chunk.map((r) => r.topicId),
+        chunk.map((r) => r.title),
+        chunk.map((r) => r.slug),
+        chunk.map((r) => r.displayOrder),
+        chunk.map((r) => r.isLab),
+        chunk.map((r) => r.blueprintJson),
+        chunk.map((r) => r.contentSha256),
+      ]
+    );
+  }
+}
+
+async function batchInsertLessonAssets(
+  client: PoolClient,
+  releaseId: string,
+  rows: ReadonlyArray<{
+    assetId: string;
+    lessonId: string;
+    widgetKind: string;
+    title: string;
+    assetJson: string;
+    contentSha256: string;
+    displayOrder: number;
+  }>
+): Promise<void> {
+  for (const chunk of chunkRows(rows, MAX_JSONB_ROWS)) {
+    await client.query(
+      `INSERT INTO lesson_assets (
+         content_release_id, asset_id, lesson_id, widget_kind, title,
+         asset_json, content_sha256, display_order
+       )
+       SELECT $1::text, u.asset_id, u.lesson_id, u.widget_kind, u.title,
+              u.asset_json::jsonb, u.content_sha256, u.display_order
+         FROM unnest(
+           $2::text[], $3::text[], $4::text[], $5::text[],
+           $6::text[], $7::text[], $8::int4[]
+         ) AS u(
+           asset_id, lesson_id, widget_kind, title,
+           asset_json, content_sha256, display_order
+         )`,
+      [
+        releaseId,
+        chunk.map((r) => r.assetId),
+        chunk.map((r) => r.lessonId),
+        chunk.map((r) => r.widgetKind),
+        chunk.map((r) => r.title),
+        chunk.map((r) => r.assetJson),
+        chunk.map((r) => r.contentSha256),
+        chunk.map((r) => r.displayOrder),
+      ]
+    );
+  }
+}
+
+async function batchInsertAssessmentForms(
+  client: PoolClient,
+  releaseId: string,
+  rows: ReadonlyArray<AssessmentFormRow>
+): Promise<void> {
+  for (const chunk of chunkRows(rows, MAX_COMPACT_ROWS)) {
+    await client.query(
+      `INSERT INTO assessment_forms (
+         content_release_id, form_id, form_kind, stable_form_id, topic_id,
+         title, slug, time_limit_seconds, display_order, form_role, description
+       )
+       SELECT $1::text, u.form_id, u.form_kind, u.stable_form_id, u.topic_id,
+              u.title, u.slug, u.time_limit_seconds, u.display_order, u.form_role, u.description
+         FROM unnest(
+           $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
+           $7::text[], $8::int4[], $9::int4[], $10::text[], $11::text[]
+         ) AS u(
+           form_id, form_kind, stable_form_id, topic_id, title,
+           slug, time_limit_seconds, display_order, form_role, description
+         )`,
+      [
+        releaseId,
+        chunk.map((r) => r.formId),
+        chunk.map((r) => r.formKind),
+        chunk.map((r) => r.stableFormId),
+        chunk.map((r) => r.topicId ?? null),
+        chunk.map((r) => r.title),
+        chunk.map((r) => r.slug),
+        chunk.map((r) => r.timeLimitSeconds ?? null),
+        chunk.map((r) => r.displayOrder),
+        chunk.map((r) => r.formRole),
+        chunk.map((r) => r.description),
+      ]
+    );
+  }
+}
+
+async function batchInsertScenarios(
+  client: PoolClient,
+  releaseId: string,
+  rows: ReadonlyArray<ScenarioRow>
+): Promise<void> {
+  for (const chunk of chunkRows(rows, MAX_JSONB_ROWS)) {
+    await client.query(
+      `INSERT INTO scenarios (
+         content_release_id, scenario_id, form_id, archetype, title,
+         body_markdown, artifacts_json, display_order
+       )
+       SELECT $1::text, u.scenario_id, u.form_id, u.archetype, u.title,
+              u.body_markdown, u.artifacts_json::jsonb, u.display_order
+         FROM unnest(
+           $2::text[], $3::text[], $4::text[], $5::text[],
+           $6::text[], $7::text[], $8::int4[]
+         ) AS u(
+           scenario_id, form_id, archetype, title,
+           body_markdown, artifacts_json, display_order
+         )`,
+      [
+        releaseId,
+        chunk.map((r) => r.scenarioId),
+        chunk.map((r) => r.formId),
+        chunk.map((r) => r.archetype),
+        chunk.map((r) => r.title),
+        chunk.map((r) => r.bodyMarkdown),
+        chunk.map((r) => r.artifactsJson),
+        chunk.map((r) => r.displayOrder),
+      ]
+    );
+  }
+}
+
+async function batchInsertSourceRefs(
+  client: PoolClient,
+  releaseId: string,
+  rows: ReadonlyArray<SourceRefRow>
+): Promise<void> {
+  for (const chunk of chunkRows(rows, MAX_COMPACT_ROWS)) {
+    await client.query(
+      `INSERT INTO source_refs (
+         content_release_id, owner_type, owner_id, ref_type, ref_value, scope_constraint, display_order
+       )
+       SELECT $1::text, u.owner_type, u.owner_id, u.ref_type, u.ref_value, u.scope_constraint, u.display_order
+         FROM unnest(
+           $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::int4[]
+         ) AS u(owner_type, owner_id, ref_type, ref_value, scope_constraint, display_order)
+       ON CONFLICT (content_release_id, owner_type, owner_id, ref_type, ref_value) DO NOTHING`,
+      [
+        releaseId,
+        chunk.map((r) => r.ownerType),
+        chunk.map((r) => r.ownerId),
+        chunk.map((r) => r.refType),
+        chunk.map((r) => r.refValue),
+        chunk.map((r) => r.scopeConstraint),
+        chunk.map((r) => r.displayOrder),
+      ]
+    );
+  }
+}
+
+async function batchInsertGradedItems(
+  client: PoolClient,
+  releaseId: string,
+  rows: ReadonlyArray<GradedItemBatchRow>
+): Promise<void> {
+  // 1. items (all JSONB columns + secondary_task_statement_ids passed as $n::text[] of JSON.stringify)
+  for (const chunk of chunkRows(rows, MAX_JSONB_ROWS)) {
+    await client.query(
+      `INSERT INTO items (
+         content_release_id,
+         item_id,
+         content_version,
+         content_sha256,
+         item_kind,
+         slot_id,
+         supersedes_item_id,
+         supersedes_reason,
+         supersedes_confirmed_by,
+         supersedes_confirmed_at,
+         supersedes_notes,
+         primary_task_statement_id,
+         secondary_task_statement_ids,
+         difficulty,
+         stem_markdown,
+         source_refs_json,
+         status,
+         hash_fidelity_json
+       )
+       SELECT $1::text,
+              u.item_id,
+              u.content_version,
+              u.content_sha256,
+              u.item_kind,
+              u.slot_id,
+              u.supersedes_item_id,
+              u.supersedes_reason,
+              u.supersedes_confirmed_by,
+              u.supersedes_confirmed_at,
+              u.supersedes_notes,
+              u.primary_task_statement_id,
+              COALESCE(ARRAY(SELECT jsonb_array_elements_text(u.secondary_task_statement_ids_json::jsonb)), '{}'::text[]),
+              u.difficulty,
+              u.stem_markdown,
+              u.source_refs_json::jsonb,
+              u.status,
+              u.hash_fidelity_json::jsonb
+         FROM unnest(
+           $2::text[], $3::int4[], $4::text[], $5::text[], $6::text[],
+           $7::text[], $8::text[], $9::text[], $10::timestamptz[], $11::text[],
+           $12::text[], $13::text[], $14::text[], $15::text[], $16::text[],
+           $17::text[], $18::text[]
+         ) AS u(
+           item_id, content_version, content_sha256, item_kind, slot_id,
+           supersedes_item_id, supersedes_reason, supersedes_confirmed_by,
+           supersedes_confirmed_at, supersedes_notes,
+           primary_task_statement_id, secondary_task_statement_ids_json,
+           difficulty, stem_markdown, source_refs_json, status, hash_fidelity_json
+         )`,
+      [
+        releaseId,
+        chunk.map((r) => r.item.item_id),
+        chunk.map((r) => r.item.content_version),
+        chunk.map((r) => r.itemHash),
+        chunk.map((r) => r.itemKind),
+        chunk.map((r) => r.item.slot_id ?? null),
+        chunk.map((r) => r.item.supersedes?.item_id ?? null),
+        chunk.map((r) => r.item.supersedes?.reason ?? null),
+        chunk.map((r) => r.item.supersedes?.confirmed_by ?? null),
+        chunk.map((r) => r.item.supersedes?.confirmed_at ?? null),
+        chunk.map((r) => r.item.supersedes?.notes ?? null),
+        chunk.map((r) => r.item.primary_task_statement_id),
+        chunk.map((r) => JSON.stringify(r.item.secondary_task_statement_ids)),
+        chunk.map((r) => r.item.difficulty),
+        chunk.map((r) => r.item.stem_markdown),
+        chunk.map((r) => JSON.stringify(r.item.source_refs)),
+        chunk.map((r) => r.item.status),
+        chunk.map((r) => JSON.stringify(buildItemHashFidelity(r.item))),
       ]
     );
   }
 
-  await client.query(
-    `INSERT INTO item_keys (
-       content_release_id,
-       item_id,
-       correct_option_id,
-       per_option_rationales_json,
-       explanation_summary,
-       grading_source_refs_json
-     ) VALUES ($1, $2, $3, $4::jsonb, $5, $6::jsonb)`,
-    [
-      releaseId,
-      item.item_id,
-      item.answer_key.correct_option_id,
-      JSON.stringify(item.answer_key.per_option_rationales),
-      item.answer_key.explanation_summary,
-      JSON.stringify(item.answer_key.grading_source_refs),
-    ]
-  );
+  // 2. form_items
+  for (const chunk of chunkRows(rows, MAX_COMPACT_ROWS)) {
+    await client.query(
+      `INSERT INTO form_items (
+         content_release_id, form_id, scenario_id, item_id, display_order
+       )
+       SELECT $1::text, u.form_id, u.scenario_id, u.item_id, u.display_order
+         FROM unnest($2::text[], $3::text[], $4::text[], $5::int4[])
+           AS u(form_id, scenario_id, item_id, display_order)`,
+      [
+        releaseId,
+        chunk.map((r) => r.formId),
+        chunk.map((r) => r.scenarioId ?? null),
+        chunk.map((r) => r.item.item_id),
+        chunk.map((r) => r.formDisplayOrder),
+      ]
+    );
+  }
+
+  // 3. item_options (ALL chunks MUST finish BEFORE item_keys due to composite FK!)
+  const optionRows: Array<{
+    itemId: string;
+    optionId: string;
+    textMarkdown: string;
+    distractorFlawType: string | null;
+    displayOrder: number;
+  }> = [];
+  for (const r of rows) {
+    for (let i = 0; i < r.item.options.length; i++) {
+      const opt = r.item.options[i];
+      optionRows.push({
+        itemId: r.item.item_id,
+        optionId: opt.option_id,
+        textMarkdown: opt.text_markdown,
+        distractorFlawType: opt.distractor_flaw_type ?? null,
+        displayOrder: i + 1,
+      });
+    }
+  }
+  for (const chunk of chunkRows(optionRows, MAX_COMPACT_ROWS)) {
+    await client.query(
+      `INSERT INTO item_options (
+         content_release_id, item_id, option_id, text_markdown, distractor_flaw_type, display_order
+       )
+       SELECT $1::text, u.item_id, u.option_id, u.text_markdown, u.distractor_flaw_type, u.display_order
+         FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::int4[])
+           AS u(item_id, option_id, text_markdown, distractor_flaw_type, display_order)`,
+      [
+        releaseId,
+        chunk.map((o) => o.itemId),
+        chunk.map((o) => o.optionId),
+        chunk.map((o) => o.textMarkdown),
+        chunk.map((o) => o.distractorFlawType),
+        chunk.map((o) => o.displayOrder),
+      ]
+    );
+  }
+
+  // 4. item_keys (strictly AFTER all item_options chunks complete)
+  for (const chunk of chunkRows(rows, MAX_JSONB_ROWS)) {
+    await client.query(
+      `INSERT INTO item_keys (
+         content_release_id,
+         item_id,
+         correct_option_id,
+         per_option_rationales_json,
+         explanation_summary,
+         grading_source_refs_json
+       )
+       SELECT $1::text,
+              u.item_id,
+              u.correct_option_id,
+              u.per_option_rationales_json::jsonb,
+              u.explanation_summary,
+              u.grading_source_refs_json::jsonb
+         FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
+           AS u(
+             item_id, correct_option_id, per_option_rationales_json,
+             explanation_summary, grading_source_refs_json
+           )`,
+      [
+        releaseId,
+        chunk.map((r) => r.item.item_id),
+        chunk.map((r) => r.item.answer_key.correct_option_id),
+        chunk.map((r) => JSON.stringify(r.item.answer_key.per_option_rationales)),
+        chunk.map((r) => r.item.answer_key.explanation_summary),
+        chunk.map((r) => JSON.stringify(r.item.answer_key.grading_source_refs)),
+      ]
+    );
+  }
+}
+
+async function batchInsertContentApprovals(
+  client: PoolClient,
+  releaseId: string,
+  rows: ReadonlyArray<{
+    target_type: string;
+    target_id: string;
+    content_sha256: string;
+    approved_by: string;
+    approved_at: string;
+    adjudications: unknown[];
+  }>
+): Promise<void> {
+  for (const chunk of chunkRows(rows, MAX_JSONB_ROWS)) {
+    await client.query(
+      `INSERT INTO content_approvals (
+         content_release_id, target_type, target_id, content_sha256,
+         approved_by, approved_at, adjudications_json
+       )
+       SELECT $1::text, u.target_type, u.target_id, u.content_sha256,
+              u.approved_by, u.approved_at, u.adjudications_json::jsonb
+         FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::timestamptz[], $7::text[])
+           AS u(target_type, target_id, content_sha256, approved_by, approved_at, adjudications_json)`,
+      [
+        releaseId,
+        chunk.map((a) => a.target_type),
+        chunk.map((a) => a.target_id),
+        chunk.map((a) => a.content_sha256),
+        chunk.map((a) => a.approved_by),
+        chunk.map((a) => a.approved_at),
+        chunk.map((a) => JSON.stringify(a.adjudications)),
+      ]
+    );
+  }
 }
 
 function isProductionEnvironment(): boolean {
@@ -597,14 +1083,17 @@ export async function publishRelease(
     }
   }
   const approvalBlindSolve: Record<string, Record<string, unknown>> = {};
+  const approvalApprovedAtRaw: Record<string, string> = {};
   for (const app of loaded.approvals) {
+    const key = `${app.target_type}:${app.target_id}`;
+    approvalApprovedAtRaw[key] = app.approved_at;
     if (
       app.blind_solve_status !== undefined ||
       app.blind_solver !== undefined ||
       app.blind_solved_at !== undefined ||
       app.blind_solve_selected_option_id !== undefined
     ) {
-      approvalBlindSolve[`${app.target_type}:${app.target_id}`] = {
+      approvalBlindSolve[key] = {
         ...(app.blind_solve_status ? { blind_solve_status: app.blind_solve_status } : {}),
         ...(app.blind_solver ? { blind_solver: app.blind_solver } : {}),
         ...(app.blind_solved_at ? { blind_solved_at: app.blind_solved_at } : {}),
@@ -621,8 +1110,12 @@ export async function publishRelease(
       releaseId,
     ]);
 
-    const existingRes = await client.query<{ id: string; manifest_hash: string }>(
-      `SELECT id, manifest_hash FROM content_releases WHERE id = $1 FOR UPDATE`,
+    const existingRes = await client.query<{
+      id: string;
+      manifest_hash: string;
+      manifest_json: Record<string, unknown>;
+    }>(
+      `SELECT id, manifest_hash, manifest_json FROM content_releases WHERE id = $1 FOR UPDATE`,
       [releaseId]
     );
 
@@ -631,6 +1124,40 @@ export async function publishRelease(
       if (existingHash !== loaded.manifestHash) {
         throw new ReleaseConflictError(
           `Content release "${releaseId}" already exists with a different manifest_hash (existing=${existingHash}, attempted=${loaded.manifestHash}). Releases are append-only; publish under a new --release-id.`
+        );
+      }
+
+      // F10: Atomically upgrade missing sample-fingerprint binding on full_course replay,
+      // and reject conflicting non-null bindings!
+      const existingQaMeta = (existingRes.rows[0].manifest_json?.qa_metadata ?? {}) as Record<
+        string,
+        unknown
+      >;
+      const existingBinding =
+        typeof existingQaMeta.sample_fingerprints_binding_sha256 === 'string'
+          ? existingQaMeta.sample_fingerprints_binding_sha256
+          : null;
+      const newBinding = sampleFingerprintsBinding.sample_fingerprints_binding_sha256;
+
+      if (existingBinding === null && newBinding !== null) {
+        await client.query(
+          `UPDATE content_releases
+              SET manifest_json = jsonb_set(
+                    manifest_json,
+                    '{qa_metadata}',
+                    COALESCE(manifest_json->'qa_metadata', '{}'::jsonb) || $2::jsonb,
+                    true
+                  )
+            WHERE id = $1`,
+          [releaseId, JSON.stringify(sampleFingerprintsBinding)]
+        );
+      } else if (
+        existingBinding !== null &&
+        newBinding !== null &&
+        existingBinding !== newBinding
+      ) {
+        throw new ReleaseConflictError(
+          `Content release "${releaseId}" already has an immutable sample_fingerprints_binding_sha256 (${existingBinding}) that conflicts with replay binding (${newBinding}).`
         );
       }
 
@@ -669,8 +1196,10 @@ export async function publishRelease(
           published_namespace: namespace,
           counts,
           qa_metadata: {
+            canonical_manifest_check_v1: true,
             ...sampleFingerprintsBinding,
             blind_solve_reviews: loaded.blindSolveReviews,
+            approval_approved_at_raw: approvalApprovedAtRaw,
             approval_blind_solve: approvalBlindSolve,
             section_17_boundary_notes: {
               scenarios: scenarioBoundaryNotes,
@@ -695,7 +1224,7 @@ export async function publishRelease(
       }
     }
 
-    // 2. Course + Exam Domains + Task Statements + Topics
+    // 2. Course + Exam Domains + Task Statements + Topics (chunked UNNEST in strict FK order)
     await client.query(
       `INSERT INTO courses (
          content_release_id, course_id, title, exam_code, exam_guide_version, summary,
@@ -718,220 +1247,185 @@ export async function publishRelease(
       ]
     );
 
-    for (const domain of loaded.syllabus.exam_domains) {
-      await client.query(
-        `INSERT INTO exam_domains (
-           content_release_id, domain_id, course_id, title, weight_percent, display_order
-         ) VALUES ($1, $2, $3, $4, $5, $6)`,
-        [
-          releaseId,
-          domain.domain_id,
-          loaded.syllabus.course_id,
-          domain.title,
-          domain.weight_percent,
-          domain.display_order,
-        ]
-      );
-    }
+    await batchInsertExamDomains(
+      client,
+      releaseId,
+      loaded.syllabus.course_id,
+      loaded.syllabus.exam_domains
+    );
+    await batchInsertTaskStatements(client, releaseId, loaded.syllabus.task_statements);
+    await batchInsertTopics(client, releaseId, loaded.syllabus.topics);
 
-    for (const ts of loaded.syllabus.task_statements) {
-      await client.query(
-        `INSERT INTO task_statements (
-           content_release_id, task_statement_id, domain_id, title, description,
-           exam_guide_version, is_v1_2_addition, display_order
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [
-          releaseId,
-          ts.task_statement_id,
-          ts.domain_id,
-          ts.title,
-          ts.description,
-          ts.exam_guide_version,
-          ts.is_v1_2_addition,
-          ts.display_order,
-        ]
-      );
-    }
-
+    const topicTaskRows: Array<{
+      topicId: string;
+      taskStatementId: string;
+      displayOrder: number;
+    }> = [];
     for (const topic of loaded.syllabus.topics) {
-      await client.query(
-        `INSERT INTO topics (
-           content_release_id, topic_id, domain_id, title, summary, display_order
-         ) VALUES ($1, $2, $3, $4, $5, $6)`,
-        [releaseId, topic.topic_id, topic.domain_id, topic.title, topic.summary, topic.display_order]
-      );
-
       for (let i = 0; i < topic.task_statement_ids.length; i++) {
-        await client.query(
-          `INSERT INTO topic_task_statements (
-             content_release_id, topic_id, task_statement_id, display_order
-           ) VALUES ($1, $2, $3, $4)`,
-          [releaseId, topic.topic_id, topic.task_statement_ids[i], i + 1]
-        );
+        topicTaskRows.push({
+          topicId: topic.topic_id,
+          taskStatementId: topic.task_statement_ids[i],
+          displayOrder: i + 1,
+        });
       }
     }
+    await batchInsertTopicTaskStatements(client, releaseId, topicTaskRows);
 
-    // 3. Lessons + Interactive Widget Assets + Source Refs
+    // 3. Collect Lessons, Widget Assets, Assessment Forms, Scenarios, Source Refs, and Graded Items
+    const lessonRows: Array<{
+      lessonId: string;
+      topicId: string;
+      title: string;
+      slug: string;
+      displayOrder: number;
+      isLab: boolean;
+      blueprintJson: string;
+      contentSha256: string;
+    }> = [];
+    const lessonAssetRows: Array<{
+      assetId: string;
+      lessonId: string;
+      widgetKind: string;
+      title: string;
+      assetJson: string;
+      contentSha256: string;
+      displayOrder: number;
+    }> = [];
+    const sourceRefRows: SourceRefRow[] = [];
+    const seenSourceRefKeys = new Set<string>();
+
+    const collectSourceRefs = (
+      ownerType: SourceRefRow['ownerType'],
+      ownerId: string,
+      refs: ReadonlyArray<SourceRefInput>
+    ) => {
+      for (let i = 0; i < refs.length; i++) {
+        const ref = refs[i];
+        const dedupKey = `${ownerType}\0${ownerId}\0${ref.ref_type}\0${ref.ref_value}`;
+        if (seenSourceRefKeys.has(dedupKey)) continue;
+        seenSourceRefKeys.add(dedupKey);
+        sourceRefRows.push({
+          ownerType,
+          ownerId,
+          refType: ref.ref_type,
+          refValue: ref.ref_value,
+          scopeConstraint: ref.scope_constraint,
+          displayOrder: i + 1,
+        });
+      }
+    };
+
     for (const lessonBundle of loaded.lessons) {
       const { lesson, assets, contentSha256 } = lessonBundle;
-      await client.query(
-        `INSERT INTO lessons (
-           content_release_id, lesson_id, topic_id, title, slug,
-           display_order, is_lab, blueprint_json, content_sha256
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)`,
-        [
-          releaseId,
-          lesson.lesson_id,
-          lesson.topic_id,
-          lesson.title,
-          lesson.slug,
-          lesson.display_order,
-          lesson.is_lab,
-          JSON.stringify(lesson),
-          contentSha256,
-        ]
-      );
-
-      await insertSourceRefs(client, releaseId, 'lesson', lesson.lesson_id, lesson.core_source_refs);
+      lessonRows.push({
+        lessonId: lesson.lesson_id,
+        topicId: lesson.topic_id,
+        title: lesson.title,
+        slug: lesson.slug,
+        displayOrder: lesson.display_order,
+        isLab: lesson.is_lab,
+        blueprintJson: JSON.stringify(lesson),
+        contentSha256,
+      });
+      collectSourceRefs('lesson', lesson.lesson_id, lesson.core_source_refs);
 
       for (let i = 0; i < assets.length; i++) {
         const loadedAsset = assets[i];
-        await client.query(
-          `INSERT INTO lesson_assets (
-             content_release_id, asset_id, lesson_id, widget_kind, title,
-             asset_json, content_sha256, display_order
-           ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)`,
-          [
-            releaseId,
-            loadedAsset.asset.asset_id,
-            lesson.lesson_id,
-            loadedAsset.asset.widget_kind,
-            loadedAsset.asset.title,
-            JSON.stringify(loadedAsset.asset),
-            loadedAsset.contentSha256,
-            i + 1,
-          ]
-        );
-
-        await insertSourceRefs(
-          client,
-          releaseId,
-          'lesson_asset',
-          loadedAsset.asset.asset_id,
-          loadedAsset.asset.source_refs
-        );
+        lessonAssetRows.push({
+          assetId: loadedAsset.asset.asset_id,
+          lessonId: lesson.lesson_id,
+          widgetKind: loadedAsset.asset.widget_kind,
+          title: loadedAsset.asset.title,
+          assetJson: JSON.stringify(loadedAsset.asset),
+          contentSha256: loadedAsset.contentSha256,
+          displayOrder: i + 1,
+        });
+        collectSourceRefs('lesson_asset', loadedAsset.asset.asset_id, loadedAsset.asset.source_refs);
       }
     }
 
-    // 4. Topic Tests
+    const formRows: AssessmentFormRow[] = [];
+    const scenarioRows: ScenarioRow[] = [];
+    const gradedItemRows: GradedItemBatchRow[] = [];
+
     for (const tt of loaded.topicTests) {
-      await client.query(
-        `INSERT INTO assessment_forms (
-           content_release_id, form_id, form_kind, stable_form_id, topic_id,
-           title, slug, time_limit_seconds, display_order, form_role, description
-         ) VALUES ($1, $2, 'topic_test', $3, $4, $5, $6, NULL, $7, $8, $9)`,
-        [
-          releaseId,
-          tt.form_id,
-          tt.stable_form_id,
-          tt.topic_id,
-          tt.title,
-          tt.slug,
-          tt.display_order,
-          tt.form_role,
-          tt.description,
-        ]
-      );
+      formRows.push({
+        formId: tt.form_id,
+        formKind: 'topic_test',
+        stableFormId: tt.stable_form_id,
+        topicId: tt.topic_id,
+        title: tt.title,
+        slug: tt.slug,
+        timeLimitSeconds: null,
+        displayOrder: tt.display_order,
+        formRole: tt.form_role,
+        description: tt.description,
+      });
 
       for (let i = 0; i < tt.items.length; i++) {
         const item = tt.items[i];
-        const hash = loaded.itemHashes.get(item.item_id)!;
-        await insertGradedItem(client, releaseId, 'topic_test', item, hash, tt.form_id, null, i + 1);
+        gradedItemRows.push({
+          itemKind: 'topic_test',
+          item,
+          itemHash: loaded.itemHashes.get(item.item_id)!,
+          formId: tt.form_id,
+          scenarioId: null,
+          formDisplayOrder: i + 1,
+        });
       }
     }
 
-    // 5. Mock Exams + Scenarios
     for (const mock of loaded.mockExams) {
-      await client.query(
-        `INSERT INTO assessment_forms (
-           content_release_id, form_id, form_kind, stable_form_id, topic_id,
-           title, slug, time_limit_seconds, display_order, form_role, description
-         ) VALUES ($1, $2, 'mock_exam', $3, NULL, $4, $5, $6, $7, 'mock', $8)`,
-        [
-          releaseId,
-          mock.form_id,
-          mock.stable_form_id,
-          mock.title,
-          mock.slug,
-          mock.time_limit_seconds,
-          mock.display_order,
-          mock.description,
-        ]
-      );
+      formRows.push({
+        formId: mock.form_id,
+        formKind: 'mock_exam',
+        stableFormId: mock.stable_form_id,
+        topicId: null,
+        title: mock.title,
+        slug: mock.slug,
+        timeLimitSeconds: mock.time_limit_seconds,
+        displayOrder: mock.display_order,
+        formRole: 'mock',
+        description: mock.description,
+      });
 
       let formOrder = 0;
       const orderedScenarios = [...mock.scenarios].sort((a, b) => a.display_order - b.display_order);
       for (const scenario of orderedScenarios) {
-        await client.query(
-          `INSERT INTO scenarios (
-             content_release_id, scenario_id, form_id, archetype, title,
-             body_markdown, artifacts_json, display_order
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
-          [
-            releaseId,
-            scenario.scenario_id,
-            mock.form_id,
-            scenario.archetype,
-            scenario.title,
-            scenario.body_markdown,
-            JSON.stringify(scenario.artifacts),
-            scenario.display_order,
-          ]
-        );
-
-        await insertSourceRefs(
-          client,
-          releaseId,
-          'scenario',
-          scenario.scenario_id,
-          scenario.source_refs
-        );
+        scenarioRows.push({
+          scenarioId: scenario.scenario_id,
+          formId: mock.form_id,
+          archetype: scenario.archetype,
+          title: scenario.title,
+          bodyMarkdown: scenario.body_markdown,
+          artifactsJson: JSON.stringify(scenario.artifacts),
+          displayOrder: scenario.display_order,
+        });
+        collectSourceRefs('scenario', scenario.scenario_id, scenario.source_refs);
 
         for (const item of scenario.items) {
           formOrder += 1;
-          const hash = loaded.itemHashes.get(item.item_id)!;
-          await insertGradedItem(
-            client,
-            releaseId,
-            'mock_exam',
+          gradedItemRows.push({
+            itemKind: 'mock_exam',
             item,
-            hash,
-            mock.form_id,
-            scenario.scenario_id,
-            formOrder
-          );
+            itemHash: loaded.itemHashes.get(item.item_id)!,
+            formId: mock.form_id,
+            scenarioId: scenario.scenario_id,
+            formDisplayOrder: formOrder,
+          });
         }
       }
     }
 
-    // 6. Exact-Revision Approvals Ledger
-    for (const approval of loaded.approvals) {
-      await client.query(
-        `INSERT INTO content_approvals (
-           content_release_id, target_type, target_id, content_sha256,
-           approved_by, approved_at, adjudications_json
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
-        [
-          releaseId,
-          approval.target_type,
-          approval.target_id,
-          approval.content_sha256,
-          approval.approved_by,
-          approval.approved_at,
-          JSON.stringify(approval.adjudications),
-        ]
-      );
-    }
+    // Execute batched inserts in strict FK topological order
+    await batchInsertLessons(client, releaseId, lessonRows);
+    await batchInsertLessonAssets(client, releaseId, lessonAssetRows);
+    await batchInsertAssessmentForms(client, releaseId, formRows);
+    await batchInsertScenarios(client, releaseId, scenarioRows);
+    await batchInsertSourceRefs(client, releaseId, sourceRefRows);
+    await batchInsertGradedItems(client, releaseId, gradedItemRows);
+    await batchInsertContentApprovals(client, releaseId, loaded.approvals);
 
     return {
       ok: true,
@@ -965,15 +1459,19 @@ export async function activateRelease(
     assertFixtureProfileAllowedInEnv(options.releaseProfile);
   }
 
-  // Step 1: Verify pair registration & read persisted release snapshot WITHOUT holding active_release lock
+  // Reuse ONE unpooled Pool across Step 1 (read snapshot) and Step 3 (atomic swap),
+  // releasing the client completely BEFORE Step 2 (Pinecone Gate 3) so no DB connection/lock is held during Pinecone I/O.
   const conn = resolveUnpooledConnectionString(options.databaseUrl);
-  const readPool: Pool = await createUnpooledPool(conn);
-  let persistedLoaded: Awaited<ReturnType<typeof loadPersistedReleaseForGates>>['loaded'];
-  let syllabusScope: 'full' | 'subset';
-  let missingItemKeys: string[];
-  let persistedSampleFingerprints: PersistedSampleFingerprintsBinding;
+  const pool: Pool = await createUnpooledPool(conn);
   try {
-    const readClient = await readPool.connect();
+    // Step 1: Verify pair registration & read persisted release snapshot WITHOUT holding active_release lock
+    let persistedLoaded: Awaited<ReturnType<typeof loadPersistedReleaseForGates>>['loaded'];
+    let syllabusScope: 'full' | 'subset';
+    let missingItemKeys: string[];
+    let persistedSampleFingerprints: PersistedSampleFingerprintsBinding;
+    let manifestHashMismatch: { stored: string; recomputed: string } | null;
+
+    const readClient = await pool.connect();
     try {
       const pairRes = await readClient.query<{
         content_release_id: string;
@@ -994,135 +1492,137 @@ export async function activateRelease(
       syllabusScope = persisted.syllabusScope;
       missingItemKeys = persisted.missingItemKeys;
       persistedSampleFingerprints = persisted.persistedSampleFingerprints;
+      manifestHashMismatch = persisted.manifestHashMismatch;
     } finally {
       readClient.release();
     }
-  } finally {
-    await readPool.end();
-  }
 
-  const effectiveProfile: 'full_course' | 'fixture_slice' =
-    options.releaseProfile ?? (syllabusScope === 'full' ? 'full_course' : 'fixture_slice');
+    const effectiveProfile: 'full_course' | 'fixture_slice' =
+      options.releaseProfile ?? (syllabusScope === 'full' ? 'full_course' : 'fixture_slice');
 
-  assertFixtureProfileAllowedInEnv(effectiveProfile);
+    assertFixtureProfileAllowedInEnv(effectiveProfile);
 
-  // Optional file-backed --fingerprints-file verification on activate (bound to immutable release)
-  let explicitSampleFingerprints: ReadonlyArray<SampleQuestionFingerprint> | undefined =
-    options.sampleFingerprints;
-  if (options.fingerprintsFile) {
-    try {
-      const loadedFps = await resolveContainedActivateFingerprintsFile(
-        options.fingerprintsFile,
-        options.privateDir
-      );
-      explicitSampleFingerprints = [...(explicitSampleFingerprints ?? []), ...loadedFps];
-    } catch (err) {
-      throw new ReleaseGateError(
-        makePrerequisiteFailureReport({
-          namespace,
-          releaseProfile: effectiveProfile,
-          code: 'GATE0_MISSING_SAMPLE_FINGERPRINTS',
-          message: err instanceof Error ? err.message : String(err),
-        })
-      );
-    }
-  }
-
-  // Step 2: Evaluate ALL release gates (including Gate 0 private prerequisites + Pinecone anchors & golden eval) BEFORE acquiring DB lock
-  const gateReport = await evaluateReleaseGates({
-    loaded: persistedLoaded,
-    namespace,
-    releaseProfile: effectiveProfile,
-    sampleFingerprints: explicitSampleFingerprints,
-    persistedSampleFingerprints,
-    missingItemKeys,
-    pineconeAdapter: options.pineconeAdapter,
-    goldenQueries: options.goldenQueries,
-    enforceLatencyGate: options.enforceLatencyGate,
-  });
-
-  if (!gateReport.ok) {
-    throw new ReleaseGateError(gateReport);
-  }
-
-  // Step 3: Atomically switch active_release inside a short single Postgres transaction
-  return withUnpooledTransaction(options.databaseUrl, async (client) => {
-    const pairRes = await client.query<{
-      content_release_id: string;
-      pinecone_namespace: string;
-    }>(
-      `SELECT content_release_id, pinecone_namespace
-         FROM release_pairs
-        WHERE content_release_id = $1 AND pinecone_namespace = $2
-          FOR SHARE`,
-      [releaseId, namespace]
-    );
-
-    if (pairRes.rows.length === 0) {
-      throw new UnregisteredReleasePairError(
-        `Release pair (${releaseId}, ${namespace}) is not registered in release_pairs. Publish it first.`
-      );
+    // Optional file-backed --fingerprints-file verification on activate (bound to immutable release)
+    let explicitSampleFingerprints: ReadonlyArray<SampleQuestionFingerprint> | undefined =
+      options.sampleFingerprints;
+    if (options.fingerprintsFile) {
+      try {
+        const loadedFps = await resolveContainedActivateFingerprintsFile(
+          options.fingerprintsFile,
+          options.privateDir
+        );
+        explicitSampleFingerprints = [...(explicitSampleFingerprints ?? []), ...loadedFps];
+      } catch (err) {
+        throw new ReleaseGateError(
+          makePrerequisiteFailureReport({
+            namespace,
+            releaseProfile: effectiveProfile,
+            code: 'GATE0_MISSING_SAMPLE_FINGERPRINTS',
+            message: err instanceof Error ? err.message : String(err),
+          })
+        );
+      }
     }
 
-    const prevRes = await client.query<{
-      content_release_id: string;
-      pinecone_namespace: string;
-    }>(
-      `SELECT content_release_id, pinecone_namespace
-         FROM active_release
-        WHERE singleton_id = 1
-          FOR UPDATE`
-    );
-
-    const previous: ReleasePairPointer | null =
-      prevRes.rows.length > 0
-        ? {
-            contentReleaseId: prevRes.rows[0].content_release_id,
-            pineconeNamespace: prevRes.rows[0].pinecone_namespace,
-          }
-        : null;
-
-    if (previous && previous.contentReleaseId !== releaseId) {
-      await client.query(
-        `UPDATE content_releases SET status = 'superseded'
-          WHERE id = $1 AND status = 'published'`,
-        [previous.contentReleaseId]
-      );
-    }
-
-    await client.query(
-      `UPDATE content_releases SET status = 'published' WHERE id = $1`,
-      [releaseId]
-    );
-
-    await client.query(
-      `INSERT INTO active_release (
-         singleton_id, content_release_id, pinecone_namespace, activated_by, activated_at
-       ) VALUES (1, $1, $2, $3, now())
-       ON CONFLICT (singleton_id) DO UPDATE
-         SET content_release_id = EXCLUDED.content_release_id,
-             pinecone_namespace = EXCLUDED.pinecone_namespace,
-             activated_by = EXCLUDED.activated_by,
-             activated_at = now()`,
-      [releaseId, namespace, options.actor ?? null]
-    );
-
-    await client.query(
-      `INSERT INTO release_activation_history (
-         action, content_release_id, pinecone_namespace, actor, reason
-       ) VALUES ('activate', $1, $2, $3, $4)`,
-      [releaseId, namespace, options.actor ?? null, options.reason ?? null]
-    );
-
-    return {
-      ok: true,
-      action: 'activate',
-      active: { contentReleaseId: releaseId, pineconeNamespace: namespace },
-      previous,
+    // Step 2: Evaluate ALL release gates (including Gate 0 private prerequisites + Pinecone anchors & golden eval) BEFORE acquiring DB lock
+    const gateReport = await evaluateReleaseGates({
+      loaded: persistedLoaded,
+      namespace,
       releaseProfile: effectiveProfile,
-      gateReport,
-    };
-  });
+      sampleFingerprints: explicitSampleFingerprints,
+      persistedSampleFingerprints,
+      missingItemKeys,
+      manifestHashMismatch,
+      pineconeAdapter: options.pineconeAdapter,
+      goldenQueries: options.goldenQueries,
+      enforceLatencyGate: options.enforceLatencyGate,
+    });
+
+    if (!gateReport.ok) {
+      throw new ReleaseGateError(gateReport);
+    }
+
+    // Step 3: Atomically switch active_release inside a short single Postgres transaction reusing the same Pool
+    return await runPoolTransaction(pool, async (client) => {
+      const pairRes = await client.query<{
+        content_release_id: string;
+        pinecone_namespace: string;
+      }>(
+        `SELECT content_release_id, pinecone_namespace
+           FROM release_pairs
+          WHERE content_release_id = $1 AND pinecone_namespace = $2
+            FOR SHARE`,
+        [releaseId, namespace]
+      );
+
+      if (pairRes.rows.length === 0) {
+        throw new UnregisteredReleasePairError(
+          `Release pair (${releaseId}, ${namespace}) is not registered in release_pairs. Publish it first.`
+        );
+      }
+
+      const prevRes = await client.query<{
+        content_release_id: string;
+        pinecone_namespace: string;
+      }>(
+        `SELECT content_release_id, pinecone_namespace
+           FROM active_release
+          WHERE singleton_id = 1
+            FOR UPDATE`
+      );
+
+      const previous: ReleasePairPointer | null =
+        prevRes.rows.length > 0
+          ? {
+              contentReleaseId: prevRes.rows[0].content_release_id,
+              pineconeNamespace: prevRes.rows[0].pinecone_namespace,
+            }
+          : null;
+
+      if (previous && previous.contentReleaseId !== releaseId) {
+        await client.query(
+          `UPDATE content_releases SET status = 'superseded'
+            WHERE id = $1 AND status = 'published'`,
+          [previous.contentReleaseId]
+        );
+      }
+
+      await client.query(
+        `UPDATE content_releases SET status = 'published' WHERE id = $1`,
+        [releaseId]
+      );
+
+      await client.query(
+        `INSERT INTO active_release (
+           singleton_id, content_release_id, pinecone_namespace, activated_by, activated_at
+         ) VALUES (1, $1, $2, $3, now())
+         ON CONFLICT (singleton_id) DO UPDATE
+           SET content_release_id = EXCLUDED.content_release_id,
+               pinecone_namespace = EXCLUDED.pinecone_namespace,
+               activated_by = EXCLUDED.activated_by,
+               activated_at = now()`,
+        [releaseId, namespace, options.actor ?? null]
+      );
+
+      await client.query(
+        `INSERT INTO release_activation_history (
+           action, content_release_id, pinecone_namespace, actor, reason
+         ) VALUES ('activate', $1, $2, $3, $4)`,
+        [releaseId, namespace, options.actor ?? null, options.reason ?? null]
+      );
+
+      return {
+        ok: true,
+        action: 'activate',
+        active: { contentReleaseId: releaseId, pineconeNamespace: namespace },
+        previous,
+        releaseProfile: effectiveProfile,
+        gateReport,
+      };
+    });
+  } finally {
+    await pool.end();
+  }
 }
 
 /**
@@ -1163,6 +1663,14 @@ export async function rollbackRelease(
     if (hasReleaseId && hasNamespace) {
       const targetReleaseId = options.toReleaseId!.trim();
       const targetNamespace = options.namespace!.trim();
+      if (
+        targetReleaseId === previous.contentReleaseId &&
+        targetNamespace === previous.pineconeNamespace
+      ) {
+        throw new Error(
+          `Cannot rollback: target pair (${targetReleaseId}, ${targetNamespace}) is already the active release`
+        );
+      }
       const pairRes = await client.query(
         `SELECT 1 FROM release_pairs
           WHERE content_release_id = $1 AND pinecone_namespace = $2
@@ -1174,26 +1682,77 @@ export async function rollbackRelease(
           `Cannot rollback: target pair (${targetReleaseId}, ${targetNamespace}) is not registered in release_pairs`
         );
       }
+      const priorActivateRes = await client.query(
+        `SELECT 1 FROM release_activation_history
+          WHERE content_release_id = $1
+            AND pinecone_namespace = $2
+            AND action = 'activate'
+          LIMIT 1`,
+        [targetReleaseId, targetNamespace]
+      );
+      if (priorActivateRes.rows.length === 0) {
+        throw new Error(
+          `Cannot rollback: target pair (${targetReleaseId}, ${targetNamespace}) has never been gate-verified and activated`
+        );
+      }
       target = { contentReleaseId: targetReleaseId, pineconeNamespace: targetNamespace };
     } else {
       const histRes = await client.query<{
+        id: string;
+        action: 'activate' | 'rollback';
         content_release_id: string;
         pinecone_namespace: string;
+        status: string;
       }>(
-        `SELECT content_release_id, pinecone_namespace
-           FROM release_activation_history
-          WHERE NOT (content_release_id = $1 AND pinecone_namespace = $2)
-          ORDER BY id DESC
-          LIMIT 1`,
-        [previous.contentReleaseId, previous.pineconeNamespace]
+        `SELECT h.id::text, h.action, h.content_release_id, h.pinecone_namespace, cr.status
+           FROM release_activation_history h
+           JOIN content_releases cr ON cr.id = h.content_release_id
+          ORDER BY h.id ASC`
       );
-      if (histRes.rows.length === 0) {
-        throw new Error('Cannot rollback: no prior release pair exists in activation history');
+
+      // Walk chronologically to identify every pair that was rolled back FROM without a subsequent explicit 'activate'
+      // (prevents oscillation across multi-release rollbacks AND same-release namespace rollbacks).
+      const rolledBackPairs = new Set<string>();
+      let currentKey: string | null = null;
+      for (const row of histRes.rows) {
+        const key = `${row.content_release_id}\0${row.pinecone_namespace}`;
+        if (row.action === 'activate') {
+          rolledBackPairs.delete(key);
+          currentKey = key;
+        } else {
+          if (currentKey && currentKey !== key) {
+            rolledBackPairs.add(currentKey);
+          }
+          currentKey = key;
+        }
       }
-      target = {
-        contentReleaseId: histRes.rows[0].content_release_id,
-        pineconeNamespace: histRes.rows[0].pinecone_namespace,
-      };
+
+      let candidate: ReleasePairPointer | null = null;
+      for (let i = histRes.rows.length - 1; i >= 0; i--) {
+        const row = histRes.rows[i];
+        if (row.action !== 'activate') continue;
+        if (
+          row.content_release_id === previous.contentReleaseId &&
+          row.pinecone_namespace === previous.pineconeNamespace
+        ) {
+          continue;
+        }
+        if (row.status === 'rolled_back') continue;
+        const key = `${row.content_release_id}\0${row.pinecone_namespace}`;
+        if (rolledBackPairs.has(key)) continue;
+        candidate = {
+          contentReleaseId: row.content_release_id,
+          pineconeNamespace: row.pinecone_namespace,
+        };
+        break;
+      }
+
+      if (!candidate) {
+        throw new Error(
+          'Cannot rollback: no prior non-rolled-back release pair exists in activation history'
+        );
+      }
+      target = candidate;
     }
 
     if (previous.contentReleaseId !== target.contentReleaseId) {
@@ -1341,6 +1900,23 @@ const BOOLEAN_FLAGS = new Set([
   'help',
 ]);
 
+const VALUE_FLAGS = new Set([
+  'public-dir',
+  'dir',
+  'private-dir',
+  'fingerprints-file',
+  'private-diagnostics-out',
+  'release-id',
+  'to-release-id',
+  'namespace',
+  'release-profile',
+  'actor',
+  'reason',
+  'database-url',
+  'out-json',
+  'out-md',
+]);
+
 export const CONTENT_CLI_HELP_TEXT = `Introspect Content QA & Release CLI (ADR-0002, ADR-0004)
 
 Usage:
@@ -1404,15 +1980,23 @@ function parseFlags(args: string[]): {
       const key = token.slice(2, eqIndex);
       const val = token.slice(eqIndex + 1);
       if (BOOLEAN_FLAGS.has(key)) {
-        if (val !== 'false' && val !== '0') booleans.add(key);
-      } else {
+        const normalized = val.trim().toLowerCase();
+        if (normalized !== 'false' && normalized !== '0' && normalized !== '') {
+          booleans.add(key);
+        }
+      } else if (VALUE_FLAGS.has(key)) {
         values[key] = val;
+      } else {
+        throw new Error(`Unknown flag "--${key}". Run "pnpm content:cli --help" for supported options.`);
       }
     } else {
       const key = token.slice(2);
       if (BOOLEAN_FLAGS.has(key)) {
         booleans.add(key);
         continue;
+      }
+      if (!VALUE_FLAGS.has(key)) {
+        throw new Error(`Unknown flag "--${key}". Run "pnpm content:cli --help" for supported options.`);
       }
       const next = args[i + 1];
       if (next === undefined || next.startsWith('--')) {
@@ -1501,6 +2085,36 @@ export async function runContentCliDetailed(
 
   const wantsMarkdown = booleans.has('markdown');
   const safeAggregateOnly = booleans.has('safe-aggregate-only');
+  const effectiveSafeAggregate = safeAggregateOnly || Boolean(flags['private-dir']);
+
+  const formatReleaseGateFailureResult = async (
+    report: ReleaseGatesReport
+  ): Promise<ContentCliExecutionResult> => {
+    if (effectiveSafeAggregate) {
+      const safeGate = toSafeAggregateReleaseGatesReport(report);
+      const safeJson = JSON.stringify(safeGate, null, 2);
+      const safeMd = formatSafeAggregateReleaseGatesMarkdown(safeGate);
+      await writeArtifactIfRequested(flags['out-json'], safeJson, '--out-json');
+      await writeArtifactIfRequested(flags['out-md'], safeMd, '--out-md');
+      return {
+        exitCode: 1,
+        format: wantsMarkdown ? 'markdown' : 'json',
+        output: wantsMarkdown ? safeMd : safeJson,
+        data: safeGate,
+      };
+    }
+
+    const rawJson = JSON.stringify(report, null, 2);
+    const rawMd = formatReleaseGatesMarkdown(report);
+    await writeArtifactIfRequested(flags['out-json'], rawJson, '--out-json');
+    await writeArtifactIfRequested(flags['out-md'], rawMd, '--out-md');
+    return {
+      exitCode: 1,
+      format: wantsMarkdown ? 'markdown' : 'json',
+      output: wantsMarkdown ? rawMd : rawJson,
+      data: report,
+    };
+  };
 
   switch (command) {
     case 'validate': {
@@ -1526,7 +2140,7 @@ export async function runContentCliDetailed(
         );
       }
 
-      if (safeAggregateOnly || Boolean(flags['private-dir'])) {
+      if (effectiveSafeAggregate) {
         const safeAgg = toSafeAggregateDraftPrReport(report);
         const jsonText = JSON.stringify(safeAgg, null, 2);
         const mdText = formatSafeAggregateDraftPrMarkdown(safeAgg);
@@ -1560,22 +2174,30 @@ export async function runContentCliDetailed(
       if (!flags.namespace) throw new Error('publish requires --namespace <ns>');
 
       const releaseProfile = resolveCliReleaseProfile(flags, booleans);
-      const res = await publishRelease({
-        dir,
-        privateDir: flags['private-dir'],
-        fingerprintsFile: flags['fingerprints-file'],
-        releaseId: flags['release-id'],
-        namespace: flags.namespace,
-        actor: flags.actor,
-        databaseUrl: flags['database-url'],
-        releaseProfile,
-        pineconeAdapter: deps?.pineconeAdapter,
-        sampleFingerprints: deps?.sampleFingerprints,
-        goldenQueries: deps?.goldenQueries,
-        enforceLatencyGate: !booleans.has('skip-latency-gate'),
-      });
+      let res: PublishReleaseResult;
+      try {
+        res = await publishRelease({
+          dir,
+          privateDir: flags['private-dir'],
+          fingerprintsFile: flags['fingerprints-file'],
+          releaseId: flags['release-id'],
+          namespace: flags.namespace,
+          actor: flags.actor,
+          databaseUrl: flags['database-url'],
+          releaseProfile,
+          pineconeAdapter: deps?.pineconeAdapter,
+          sampleFingerprints: deps?.sampleFingerprints,
+          goldenQueries: deps?.goldenQueries,
+          enforceLatencyGate: !booleans.has('skip-latency-gate'),
+        });
+      } catch (err) {
+        if (err instanceof ReleaseGateError) {
+          return formatReleaseGateFailureResult(err.report);
+        }
+        throw err;
+      }
 
-      if (safeAggregateOnly && res.gateReport) {
+      if (effectiveSafeAggregate && res.gateReport) {
         const safeGate = toSafeAggregateReleaseGatesReport(res.gateReport, {
           manifestHash: res.manifestHash,
         });
@@ -1614,22 +2236,30 @@ export async function runContentCliDetailed(
       if (!flags.namespace) throw new Error('activate requires --namespace <ns>');
 
       const releaseProfile = resolveCliReleaseProfile(flags, booleans);
-      const res = await activateRelease({
-        releaseId: flags['release-id'],
-        namespace: flags.namespace,
-        actor: flags.actor,
-        reason: flags.reason,
-        databaseUrl: flags['database-url'],
-        releaseProfile,
-        fingerprintsFile: flags['fingerprints-file'],
-        privateDir: flags['private-dir'],
-        pineconeAdapter: deps?.pineconeAdapter,
-        sampleFingerprints: deps?.sampleFingerprints,
-        goldenQueries: deps?.goldenQueries,
-        enforceLatencyGate: !booleans.has('skip-latency-gate'),
-      });
+      let res: ActivateReleaseResult;
+      try {
+        res = await activateRelease({
+          releaseId: flags['release-id'],
+          namespace: flags.namespace,
+          actor: flags.actor,
+          reason: flags.reason,
+          databaseUrl: flags['database-url'],
+          releaseProfile,
+          fingerprintsFile: flags['fingerprints-file'],
+          privateDir: flags['private-dir'],
+          pineconeAdapter: deps?.pineconeAdapter,
+          sampleFingerprints: deps?.sampleFingerprints,
+          goldenQueries: deps?.goldenQueries,
+          enforceLatencyGate: !booleans.has('skip-latency-gate'),
+        });
+      } catch (err) {
+        if (err instanceof ReleaseGateError) {
+          return formatReleaseGateFailureResult(err.report);
+        }
+        throw err;
+      }
 
-      if (safeAggregateOnly && res.gateReport) {
+      if (effectiveSafeAggregate && res.gateReport) {
         const safeGate = toSafeAggregateReleaseGatesReport(res.gateReport);
         const safeJson = JSON.stringify(safeGate, null, 2);
         const safeMd = formatSafeAggregateReleaseGatesMarkdown(safeGate);

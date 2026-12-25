@@ -2,6 +2,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { stringify as stringifyYaml } from 'yaml';
+import { createSampleFingerprint } from '@/lib/content/qa/fingerprints';
 import {
   CURATED_CORPUS_MANIFEST,
   type CuratedDocEntry,
@@ -248,6 +250,85 @@ describe('Pinecone Corpus Ingestion Pipeline & CLI (deterministic transport seam
           }),
         })
       ).rejects.toThrow(/96/);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('content-cli-qa-gates-F6: wires --fingerprints-file in runCorpusIngestCli, retries transient 429/503 upserts, and logs a warning on --reset', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-f6-ingest-'));
+    try {
+      const sampleText =
+        'A multi-agent support orchestrator validates refund thresholds using deterministic PreToolUse hooks prior to invoking payout tools.';
+      const fp = createSampleFingerprint('eg_v1_2_q09', sampleText);
+      const fpPath = path.join(tmpDir, 'samples.yaml');
+      await fs.writeFile(fpPath, stringifyYaml({ schema_version: 1, samples: [fp] }), 'utf8');
+
+      // 1. --fingerprints-file rejects leaked canonical sample fingerprint BEFORE any upsert
+      const upsertBlockedSpy = vi.fn();
+      await expect(
+        runCorpusIngestCli(
+          ['--namespace', 'cca-f-fp-cli', '--fingerprints-file', fpPath],
+          {
+            manifestOverride: createMockManifestSlice(),
+            fetcher: createMockFetcher({
+              'agent-sdk/hooks': `# Hooks\n\n## Overview\n\n${sampleText}\n`,
+            }),
+            transportFactory: () => ({
+              async upsertDocuments(docs) {
+                upsertBlockedSpy(docs);
+                return { upsertedCount: docs.length };
+              },
+            }),
+          }
+        )
+      ).rejects.toThrow(CorpusRejectionError);
+      expect(upsertBlockedSpy).not.toHaveBeenCalled();
+
+      // 2. Retries transient 429 and 503 errors on upsertDocuments and logs a warning on --reset
+      let attempts = 0;
+      const warnSpy = vi.fn();
+      const report = await ingestCorpus({
+        namespace: 'cca-f-retry-test',
+        manifest: createMockManifestSlice(),
+        reset: true,
+        batchSize: 50,
+        fetcher: createMockFetcher(),
+        logger: { log: vi.fn(), warn: warnSpy },
+        upsertRetry: { maxAttempts: 4, baseDelayMs: 1 },
+        transport: {
+          async ensureNamespace() {},
+          async deleteAll() {},
+          async upsertDocuments(docs) {
+            attempts += 1;
+            if (attempts === 1) throw new Error('HTTP 429 Too Many Requests');
+            if (attempts === 2) throw new Error('HTTP 503 Service Unavailable');
+            return { upsertedCount: docs.length, embedTotalTokens: 100 };
+          },
+        },
+      });
+      expect(attempts).toBe(3);
+      expect(report.totalUpserted).toBe(report.totalChunks);
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringMatching(/reset|deleteAll/i));
+
+      // 3. Does NOT retry permanent 400 validation errors
+      let permAttempts = 0;
+      await expect(
+        ingestCorpus({
+          namespace: 'cca-f-perm-err',
+          manifest: createMockManifestSlice(),
+          batchSize: 50,
+          fetcher: createMockFetcher(),
+          upsertRetry: { maxAttempts: 4, baseDelayMs: 1 },
+          transport: {
+            async upsertDocuments() {
+              permAttempts += 1;
+              throw new Error('HTTP 400 Bad Request: invalid metadata');
+            },
+          },
+        })
+      ).rejects.toThrow(/400/);
+      expect(permAttempts).toBe(1);
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }

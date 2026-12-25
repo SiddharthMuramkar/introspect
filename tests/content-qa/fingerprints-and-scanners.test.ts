@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SampleQuestionFingerprintSchema,
+  computeCanonicalSampleFingerprintsDigest,
   computeTextFingerprint,
   createSampleFingerprint,
   detectDuplicateAndSampleMatches,
@@ -346,6 +348,190 @@ describe('QA fingerprints, §17 scanner, and production A2UI + 4-RPC dry-runs', 
         },
       };
       expect(runWidgetAssetQaDryRun(leakyCc, 'd1').ok).toBe(false);
+    });
+
+    it('content-cli-qa-gates-F9: caps overlap_threshold at 0.5 and binds explicit overlap_threshold into canonical digest', () => {
+      const baseFp = createSampleFingerprint(
+        'eg_v1_2_q01',
+        'An agentic workflow uses PreToolUse hooks to block refunds above the policy limit deterministically.'
+      );
+      expect(SampleQuestionFingerprintSchema.safeParse({ ...baseFp, overlap_threshold: 0.4 }).success).toBe(
+        true
+      );
+      expect(SampleQuestionFingerprintSchema.safeParse({ ...baseFp, overlap_threshold: 0.5 }).success).toBe(
+        true
+      );
+      expect(SampleQuestionFingerprintSchema.safeParse({ ...baseFp, overlap_threshold: 0.51 }).success).toBe(
+        false
+      );
+      expect(SampleQuestionFingerprintSchema.safeParse({ ...baseFp, overlap_threshold: 1.0 }).success).toBe(
+        false
+      );
+
+      const digestDefault = computeCanonicalSampleFingerprintsDigest([baseFp]);
+      const digestTight = computeCanonicalSampleFingerprintsDigest([
+        { ...baseFp, overlap_threshold: 0.35 },
+      ]);
+      expect(digestTight).not.toBe(digestDefault);
+    });
+
+    it('content-cli-qa-gates-F11 & F13: detects concept_check exact/cross-bank duplicates and scans retired items against sample fingerprints without false duplicate collisions', () => {
+      const stem =
+        'Your customer support orchestrator intercepts process_refund tool calls exceeding five hundred dollars with a PreToolUse hook before any backend payout runs.';
+      const nearStem =
+        'Your customer support orchestrator intercepts process_refund tool calls exceeding five hundred dollars with a PreToolUse hook before any backend payout executes.';
+      const retiredSampleStem =
+        'A retired assessment stem matching the excluded Exam Guide sample question about deterministic multi-agent coordination.';
+      const sampleFp = createSampleFingerprint('eg_v1_2_retired', retiredSampleStem);
+
+      const res = detectDuplicateAndSampleMatches(
+        [
+          { itemId: 'cc_exact', bank: 'concept_check', stem },
+          { itemId: 'tt_exact', bank: 'topic_test', stem },
+          { itemId: 'cc_near', bank: 'concept_check', stem: nearStem },
+          {
+            itemId: 'cc_peer_near',
+            bank: 'concept_check',
+            stem: `${nearStem} carefully`,
+          },
+          {
+            itemId: 'tt_retired_copy',
+            bank: 'topic_test',
+            stem,
+            retired: true,
+          },
+          {
+            itemId: 'tt_retired_sample',
+            bank: 'topic_test',
+            stem: retiredSampleStem,
+            retired: true,
+          },
+        ],
+        { sampleFingerprints: [sampleFp] }
+      );
+
+      // Exact duplicate catches concept_check <-> topic_test, but NOT retired item!
+      const exactGroup = res.exactDuplicates.find((d) => d.itemIds.includes('cc_exact'));
+      expect(exactGroup?.itemIds).toEqual(['cc_exact', 'tt_exact']);
+
+      // Cross-bank (concept_check, topic_test) near-duplicate detected
+      expect(
+        res.nearDuplicates.some(
+          (p) =>
+            (p.itemA === 'cc_near' && p.itemB === 'tt_exact') ||
+            (p.itemA === 'tt_exact' && p.itemB === 'cc_near')
+        )
+      ).toBe(true);
+
+      // (concept_check, concept_check) near-duplicate skipped
+      expect(
+        res.nearDuplicates.some(
+          (p) =>
+            (p.itemA === 'cc_near' && p.itemB === 'cc_peer_near') ||
+            (p.itemA === 'cc_peer_near' && p.itemB === 'cc_near')
+        )
+      ).toBe(false);
+
+      // Retired item still caught against Exam Guide sample fingerprints!
+      expect(
+        res.sampleMatches.some(
+          (m) => m.itemId === 'tt_retired_sample' && m.sampleId === 'eg_v1_2_retired'
+        )
+      ).toBe(true);
+    });
+
+    it('content-cli-qa-gates-F12: catches trapped sub-cycles in ScenarioWalkthrough and reference_content precedence/divergence in ConfigInspector', () => {
+      // 1. Trapped reachable sub-cycle even though choice c1 terminates immediately!
+      const trappedWalk: WidgetAssetDocument = {
+        asset_id: 'asset_walk_trapped_subcycle',
+        lesson_id: 'lesson_1',
+        widget_kind: 'scenario_walkthrough',
+        title: 'Trapped Subcycle Walkthrough',
+        task_statement_ids: ['1.4'],
+        source_refs: [
+          { ref_type: 'section_key', ref_value: 'agent-sdk/hooks#outputs', scope_constraint: 'standard' },
+        ],
+        stages: [
+          {
+            stage_id: 's1',
+            prompt_markdown: 'Start stage',
+            choices: [
+              { choice_id: 'c_exit', label: 'Exit cleanly', consequence_markdown: 'Done.', next_stage_id: null },
+              { choice_id: 'c_trap', label: 'Enter sub-cycle', consequence_markdown: 'Trapped.', next_stage_id: 's2' },
+            ],
+          },
+          {
+            stage_id: 's2',
+            prompt_markdown: 'Trap A',
+            choices: [
+              { choice_id: 'c_2a', label: 'Go to s3', consequence_markdown: 'Loop.', next_stage_id: 's3' },
+              { choice_id: 'c_2b', label: 'Stay s2', consequence_markdown: 'Loop.', next_stage_id: 's2' },
+            ],
+          },
+          {
+            stage_id: 's3',
+            prompt_markdown: 'Trap B',
+            choices: [
+              { choice_id: 'c_3a', label: 'Back to s2', consequence_markdown: 'Loop.', next_stage_id: 's2' },
+              { choice_id: 'c_3b', label: 'Stay s3', consequence_markdown: 'Loop.', next_stage_id: 's3' },
+            ],
+          },
+        ],
+      };
+      const walkRes = runWidgetAssetQaDryRun(trappedWalk, 'd1');
+      expect(walkRes.ok).toBe(false);
+      expect(walkRes.errors.some((e) => /s2|s3|cycle|terminat/i.test(e))).toBe(true);
+
+      // 2. ConfigInspector: tab.reference_content invalid JSON overrides valid reference_solution (production precedence!)
+      const validMcp = JSON.stringify({
+        mcpServers: {
+          orders: { command: 'node', args: ['server.js'], env: { API_KEY: '${ORDERS_API_KEY}' } },
+        },
+      });
+      const brokenTabRef: WidgetAssetDocument = {
+        asset_id: 'asset_cfg_tab_ref_broken',
+        lesson_id: 'lesson_1',
+        widget_kind: 'config_inspector',
+        title: 'Broken Tab Ref',
+        task_statement_ids: ['2.4'],
+        source_refs: [
+          { ref_type: 'section_key', ref_value: 'claude-code/mcp#project-scope', scope_constraint: 'standard' },
+        ],
+        config_format: 'json',
+        tabs: [
+          {
+            id: 'mcp',
+            label: '.mcp.json',
+            file_kind: 'mcp_json',
+            language: 'json',
+            content: validMcp,
+            reference_content: '{ broken json',
+          },
+        ],
+        validation_rules: [],
+        reference_solution: { mcp: validMcp },
+      };
+      const cfgRes = runWidgetAssetQaDryRun(brokenTabRef, 'd2');
+      expect(cfgRes.ok).toBe(false);
+      expect(cfgRes.errors.some((e) => /validateConfig|conflict|diverg/i.test(e))).toBe(true);
+
+      // 3. ConfigInspector: divergent valid reference_solution vs tab.reference_content fails QA
+      const divergentValidMcp = JSON.stringify({
+        mcpServers: {
+          billing: { command: 'node', args: ['billing.js'], env: { API_KEY: '${BILLING_API_KEY}' } },
+        },
+      });
+      const divergentCfg: WidgetAssetDocument = {
+        ...brokenTabRef,
+        asset_id: 'asset_cfg_divergent',
+        tabs: [{ ...brokenTabRef.tabs[0], reference_content: divergentValidMcp }],
+        reference_solution: { mcp: validMcp },
+      };
+      const divRes = runWidgetAssetQaDryRun(divergentCfg, 'd2');
+      expect(divRes.ok).toBe(false);
+      expect(divRes.errors.some((e) => /conflict|reference_content|reference_solution/i.test(e))).toBe(
+        true
+      );
     });
   });
 });
