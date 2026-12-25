@@ -241,7 +241,7 @@ const NAMED_WIDGET_TARGETS = [
 ] as const;
 
 const WIDGET_REQUEST_TARGET = String.raw`(?:widgets?|simulation(?: ?labs?)?|labs?|config ?inspectors?|inspectors?|architecture ?diagrams?|sequence ?diagrams?|diagrams?|scenario ?walkthroughs?|walkthroughs?|concept ?checks?|(?:interactive )?exercises?|quiz(?:zes)?|drills?|practice (?:checks?|questions?)|stage)`;
-const WIDGET_REQUEST_MODIFIER = '(?:me|us|my|our|an?|the|one|another|this|that|inline|interactive|ungraded|remedial|final|short|brief|new|quick|simple|sample|practice|focused|small|stage)';
+const WIDGET_REQUEST_MODIFIER = '(?:me|us|my|our|an?|the|all|both|some|several|one|two|three|four|five|another|different|other|alternate|alternative|this|that|lesson|inline|interactive|visual|ungraded|remedial|final|short|brief|new|quick|simple|sample|practice|focused|small|stage)';
 const AFFIRMATIVE_WIDGET_REQUEST = new RegExp(
   String.raw`\b(?:open|show|create|build|render|display|draw|start|give|launch|make|generate|add|use|want|need)(?:\s+${WIDGET_REQUEST_MODIFIER}){0,8}\s+(${WIDGET_REQUEST_TARGET})\b|\b(?:quiz me|test me|spot the bug)\b|^\s*(?:please )?(${WIDGET_REQUEST_TARGET})(?: please)?[.!]?\s*$`
 );
