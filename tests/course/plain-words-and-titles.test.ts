@@ -100,12 +100,22 @@ describe('Ticket #65 — Learner titles and plain-word helpers', () => {
       summary: 'Learn when an agent keeps calling tools and when it stops.',
       task_statement_ids: ['1.1'],
       core_source_refs: [{ ref_type: 'doc_slug', ref_value: 'platform/handling-stop-reasons' }],
+      widget_asset_ids: ['asset_step_1'],
+      quiz_asset_ids: ['asset_q1', 'asset_q2', 'asset_q3'],
       teaching_beats: [
         {
           beat_id: 'beat_1',
           title: 'Stop reason',
           target_concept: 'Inspect stop_reason on every response.',
           check_goal: 'Identify end_turn vs tool_use.',
+          asset_ids: ['asset_step_1'],
+          learner: {
+            title: 'One field says what to do next',
+            explain: 'Check stop_reason on every reply from Claude before deciding whether to loop.',
+            try_it: 'Inspect the widget below and pick the right branch.',
+            opener: 'Which field tells your loop when to stop?',
+            starters: ['What is tool_use?', 'What is end_turn?', 'What is max_tokens?'],
+          },
         },
       ],
     };
@@ -163,8 +173,8 @@ describe('Ticket #65 — learner_title publish, projection, and Course Home / To
     await fs.writeFile(
       lessonPath,
       lessonText.replace(
-        'lesson_id: topic-1-3-lesson-3\n',
-        'lesson_id: topic-1-3-lesson-3\nlearner_title: "Stopping risky tool calls with hooks"\n'
+        /^learner_title:.*$/m,
+        'learner_title: "Stopping risky tool calls with hooks"'
       ),
       'utf8'
     );

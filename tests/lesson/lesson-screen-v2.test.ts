@@ -204,7 +204,7 @@ const LESSON_111_CHUNKS: RetrievedChunk[] = [
 ];
 
 describe('Ticket #61 Slice 1 — TeachingBeat learner schema & Lesson 1.1.1 authored content', () => {
-  it('validates optional learner block shape on TeachingBeatSchema and rejects invalid shapes', () => {
+  it('requires learner block shape on TeachingBeatSchema and rejects missing or invalid shapes', () => {
     const baseBeat = {
       beat_id: 'beat_1_loop_structure',
       title: 'The Model-Driven While Loop',
@@ -213,7 +213,8 @@ describe('Ticket #61 Slice 1 — TeachingBeat learner schema & Lesson 1.1.1 auth
       asset_ids: ['asset_d1_t1_l1_loop_arch'],
     };
 
-    expect(TeachingBeatSchema.safeParse(baseBeat).success).toBe(true);
+    // Strict v2 gate (#73): learner block is required on every step
+    expect(TeachingBeatSchema.safeParse(baseBeat).success).toBe(false);
 
     const validLearner = {
       title: 'An agent is a loop',
@@ -278,6 +279,7 @@ describe('Ticket #61 Slice 1 — TeachingBeat learner schema & Lesson 1.1.1 auth
       task_statement_ids: ['1.1'],
       core_source_refs: [{ ref_type: 'doc_slug', ref_value: 'agent-sdk/agent-loop' }],
       widget_asset_ids: ['asset_d1_t1_l1_loop_arch'],
+      quiz_asset_ids: ['asset_q1', 'asset_q2', 'asset_q3'],
       teaching_beats: [{ ...baseBeat, learner: validLearner }],
     });
     expect(lessonParsed.success).toBe(true);
@@ -604,14 +606,14 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     expect(reloaded4.messages).toHaveLength(5);
   });
 
-  it('opens a Lesson without learner text with empty messages and current step title & concept (zero synthetic openers)', async () => {
+  it('opens topic-1-3-lesson-3 with its authored learner title, learner text on every step, and seeded Step 1 opener', async () => {
     setPineconeAdapter(
       createInMemoryPineconeAdapter(LESSON_111_CHUNKS, { namespace: 'ns-t61-v1' })
     );
 
     const token = mintTestSessionToken({
-      workosUserId: 'wos_t61_no_learner_text',
-      email: 'fallback@example.com',
+      workosUserId: 'wos_t61_lesson_133',
+      email: 'lesson133@example.com',
     });
 
     const openRes = await sessionGet(
@@ -621,10 +623,9 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     );
     expect(openRes.status).toBe(200);
     const opened = (await openRes.json()) as SessionStateResponse;
-    expect(opened.lessonLearnerTitle).toBeNull();
-    expect(opened.messages).toEqual([]);
-    expect(opened.beats![0].learner).toBeUndefined();
-    expect(opened.beats![0].title.length).toBeGreaterThan(0);
-    expect(opened.beats![0].targetConcept.length).toBeGreaterThan(0);
+    expect(opened.lessonLearnerTitle).toBe("Lab: stop a refund your agent shouldn't make");
+    expect(opened.messages).toHaveLength(1);
+    expect(opened.beats!.every((b) => Boolean(b.learner?.title && b.learner?.explain && b.learner?.opener))).toBe(true);
+    expect(JSON.stringify(opened.messages[0].parts)).toContain(opened.beats![0].learner!.opener);
   });
 });

@@ -4,11 +4,9 @@ import type { UIMessage } from 'ai';
 import type {
   CitationRecord,
   CompactionSummary,
-  LessonFollowupRecord,
   LessonProgressDTO,
   LessonProgressStatus,
   LessonViewMode,
-  SkippedBeatRecord,
   TeachingBeatDTO,
   TurnStatus,
   TurnSummaryDTO,
@@ -254,8 +252,6 @@ function mapLessonProgressRow(row: RawLessonProgressRow): LessonProgressDTO {
     .map(Number)
     .filter((n) => Number.isInteger(n) && n >= 0)
     .sort((a, b) => a - b);
-  const skippedBeats = safeParseJson<SkippedBeatRecord[]>(row.skipped_beats_json, []);
-  const followups = safeParseJson<LessonFollowupRecord[]>(row.followups_json, []);
 
   return {
     learnerId: row.learner_id,
@@ -264,8 +260,6 @@ function mapLessonProgressRow(row: RawLessonProgressRow): LessonProgressDTO {
     currentBeatIndex: Number(row.current_beat_index),
     totalBeats: Number(row.total_beats),
     completedBeats,
-    skippedBeats,
-    followups,
     completedAt: toIso(row.completed_at),
     updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
   };
@@ -1052,10 +1046,6 @@ export async function migrateUnfinishedLessonSession(params: {
     const filteredCompletedBeats = (lockedProgress?.completedBeats ?? [])
       .filter((idx) => idx >= 0 && idx < safeTotalBeats)
       .sort((a, b) => a - b);
-    const filteredSkippedBeats = (lockedProgress?.skippedBeats ?? []).filter(
-      (s) => s.beatIndex >= 0 && s.beatIndex < safeTotalBeats
-    );
-    const preservedFollowups = lockedProgress?.followups ?? [];
     const nextStatus: LessonProgressStatus =
       lockedProgress && lockedProgress.status !== 'not_started'
         ? lockedProgress.status
@@ -1090,14 +1080,12 @@ export async function migrateUnfinishedLessonSession(params: {
          learner_id, lesson_id, status, current_beat_index, total_beats,
          completed_beats_json, skipped_beats_json, followups_json, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       VALUES ($1, $2, $3, $4, $5, $6, '[]', '[]', $7)
        ON CONFLICT (learner_id, lesson_id) DO UPDATE
           SET status = EXCLUDED.status,
               current_beat_index = EXCLUDED.current_beat_index,
               total_beats = EXCLUDED.total_beats,
               completed_beats_json = EXCLUDED.completed_beats_json,
-              skipped_beats_json = EXCLUDED.skipped_beats_json,
-              followups_json = EXCLUDED.followups_json,
               updated_at = EXCLUDED.updated_at
        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
                  completed_beats_json, skipped_beats_json, followups_json,
@@ -1109,8 +1097,6 @@ export async function migrateUnfinishedLessonSession(params: {
         migratedBeatIndex,
         safeTotalBeats,
         JSON.stringify(filteredCompletedBeats),
-        JSON.stringify(filteredSkippedBeats),
-        JSON.stringify(preservedFollowups),
         now,
       ]
     );
@@ -1155,9 +1141,7 @@ export async function migrateUnfinishedLessonSession(params: {
 
 export type LessonProgressAction =
   | { action: 'advance_beat'; beatIndex?: number }
-  | { action: 'skip_beat'; beatIndex?: number; reason?: string }
   | { action: 'go_to_beat'; beatIndex: number }
-  | { action: 'add_followup'; beatIndex?: number; note: string }
   | { action: 'complete_lesson' }
   | { action: 'start_quiz'; questionIndex?: number }
   | { action: 'go_to_quiz_question'; questionIndex: number }
@@ -1174,7 +1158,6 @@ export type UpdateLessonProgressResult =
       ok: false;
       code:
         | 'SESSION_NOT_FOUND'
-        | 'PREMATURE_COMPLETION'
         | 'INVALID_BEAT'
         | 'NO_QUIZ'
         | 'QUIZ_INCOMPLETE'
@@ -1247,8 +1230,6 @@ export async function applyLessonProgressMutation(params: {
 
     const current = mapLessonProgressRow(progRes.rows[0]);
     const completedSet = new Set<number>(current.completedBeats);
-    const skippedList = [...current.skippedBeats];
-    const followupsList = [...current.followups];
     let nextBeatIndex = current.currentBeatIndex;
     let nextStatus: LessonProgressStatus =
       current.status === 'not_started' ? 'in_progress' : current.status;
@@ -1269,29 +1250,6 @@ export async function applyLessonProgressMutation(params: {
         nextBeatIndex = current.currentBeatIndex + 1;
       }
       nextLessonView = 'step';
-    } else if (mutation.action === 'skip_beat') {
-      const targetIdx = mutation.beatIndex ?? current.currentBeatIndex;
-      if (targetIdx < 0 || targetIdx >= totalBeats) {
-        return { ok: false, code: 'INVALID_BEAT', error: `Invalid beat index ${targetIdx}` };
-      }
-      const beatMeta = params.beats[targetIdx];
-      const alreadySkippedIdx = skippedList.findIndex((s) => s.beatIndex === targetIdx);
-      const record: SkippedBeatRecord = {
-        beatIndex: targetIdx,
-        beatId: beatMeta?.beatId ?? `beat_${targetIdx + 1}`,
-        title: beatMeta?.title ?? `Beat ${targetIdx + 1}`,
-        ...(mutation.reason?.trim() ? { reason: mutation.reason.trim() } : {}),
-        skippedAt: now.toISOString(),
-      };
-      if (alreadySkippedIdx >= 0) {
-        skippedList[alreadySkippedIdx] = record;
-      } else {
-        skippedList.push(record);
-      }
-      if (targetIdx === current.currentBeatIndex && current.currentBeatIndex < closingBeatIndex) {
-        nextBeatIndex = current.currentBeatIndex + 1;
-      }
-      nextLessonView = 'step';
     } else if (mutation.action === 'go_to_beat') {
       const targetIdx = mutation.beatIndex;
       if (targetIdx < 0 || targetIdx >= totalBeats) {
@@ -1299,25 +1257,12 @@ export async function applyLessonProgressMutation(params: {
       }
       nextBeatIndex = targetIdx;
       nextLessonView = 'step';
-    } else if (mutation.action === 'add_followup') {
-      const targetIdx = mutation.beatIndex ?? current.currentBeatIndex;
-      if (targetIdx < 0 || targetIdx >= totalBeats) {
-        return { ok: false, code: 'INVALID_BEAT', error: `Invalid beat index ${targetIdx}` };
-      }
-      const beatMeta = params.beats[targetIdx];
-      followupsList.push({
-        id: `fu_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
-        beatIndex: targetIdx,
-        beatId: beatMeta?.beatId ?? `beat_${targetIdx + 1}`,
-        note: mutation.note.trim(),
-        createdAt: now.toISOString(),
-      });
     } else if (mutation.action === 'start_quiz') {
       if (!hasQuiz) {
         return {
           ok: false,
           code: 'NO_QUIZ',
-          error: 'This lesson does not have a quiz yet.',
+          error: 'This lesson is missing its required quiz questions.',
         };
       }
       nextLessonView = 'quiz';
@@ -1330,7 +1275,7 @@ export async function applyLessonProgressMutation(params: {
         return {
           ok: false,
           code: 'NO_QUIZ',
-          error: 'This lesson does not have a quiz yet.',
+          error: 'This lesson is missing its required quiz questions.',
         };
       }
       if (mutation.questionIndex < 0 || mutation.questionIndex >= quizCount) {
@@ -1347,31 +1292,27 @@ export async function applyLessonProgressMutation(params: {
         return {
           ok: false,
           code: 'NO_QUIZ',
-          error: 'This lesson does not have a quiz yet.',
+          error: 'This lesson is missing its required quiz questions.',
         };
       }
       nextLessonView = 'quiz';
       nextQuizQuestionIndex = 0;
     } else if (mutation.action === 'complete_lesson') {
-      if (hasQuiz) {
-        if (!params.allQuizQuestionsGraded) {
-          return {
-            ok: false,
-            code: 'QUIZ_INCOMPLETE',
-            error: `Answer all ${quizCount} quiz questions before finishing the lesson.`,
-          };
-        }
-      } else if (current.currentBeatIndex < closingBeatIndex) {
+      if (!hasQuiz) {
         return {
           ok: false,
-          code: 'PREMATURE_COMPLETION',
-          error: `Lesson can only be completed at the closing beat (beat ${totalBeats} of ${totalBeats}; currently on beat ${current.currentBeatIndex + 1}).`,
+          code: 'NO_QUIZ',
+          error: 'This lesson is missing its required quiz questions.',
         };
       }
-      const closingSkipped = skippedList.some((s) => s.beatIndex === closingBeatIndex);
-      if (!closingSkipped) {
-        completedSet.add(closingBeatIndex);
+      if (!params.allQuizQuestionsGraded) {
+        return {
+          ok: false,
+          code: 'QUIZ_INCOMPLETE',
+          error: `Answer all ${quizCount} quiz questions before finishing the lesson.`,
+        };
       }
+      completedSet.add(closingBeatIndex);
       nextStatus = 'completed';
       completedAt = completedAt ?? now;
       nextLessonView = 'complete';
@@ -1385,10 +1326,8 @@ export async function applyLessonProgressMutation(params: {
               current_beat_index = $4,
               total_beats = $5,
               completed_beats_json = $6,
-              skipped_beats_json = $7,
-              followups_json = $8,
-              completed_at = $9,
-              updated_at = $10
+              completed_at = $7,
+              updated_at = $8
         WHERE learner_id = $1 AND lesson_id = $2
         RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
                   completed_beats_json, skipped_beats_json, followups_json,
@@ -1400,8 +1339,6 @@ export async function applyLessonProgressMutation(params: {
         nextBeatIndex,
         totalBeats,
         JSON.stringify(sortedCompleted),
-        JSON.stringify(skippedList),
-        JSON.stringify(followupsList),
         completedAt,
         now,
       ]

@@ -255,13 +255,70 @@ export function runDraftPrQaOnLoadedRelease(
   }
 
   // ============================================================================
-  // 1b. Lesson Quiz structural integrity (defense-in-depth for both YAML & DB loads)
+  // 1b. Lesson v2 Teaching Step & Quiz structural integrity (defense-in-depth for both YAML & DB loads)
   // ============================================================================
   for (const bundle of loaded.lessons) {
     const lesson = bundle.lesson;
     const beatIds = new Set(lesson.teaching_beats.map((b) => b.beat_id));
     const stepAssetIds = new Set(lesson.teaching_beats.flatMap((b) => b.asset_ids));
     const assetById = new Map(bundle.assets.map((a) => [a.asset.asset_id, a.asset]));
+
+    const seenStepConceptCheckIds = new Set<string>();
+    for (const beat of lesson.teaching_beats) {
+      const learner = beat.learner;
+      const hasValidLearner =
+        Boolean(learner) &&
+        typeof learner.title === 'string' &&
+        learner.title.trim().length > 0 &&
+        learner.title.trim().length <= 60 &&
+        typeof learner.explain === 'string' &&
+        learner.explain.trim().length > 0 &&
+        typeof learner.try_it === 'string' &&
+        learner.try_it.trim().length > 0 &&
+        typeof learner.opener === 'string' &&
+        learner.opener.trim().length > 0 &&
+        Array.isArray(learner.starters) &&
+        learner.starters.length === 3 &&
+        learner.starters.every((s) => typeof s === 'string' && s.trim().length > 0);
+      if (!hasValidLearner) {
+        blockers.push({
+          code: 'MISSING_LEARNER_TEXT',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson',
+          targetId: lesson.lesson_id,
+          message: `Lesson "${lesson.lesson_id}" step "${beat.beat_id}" is missing required learner text (title <= 60 chars, explain, try_it, opener, and 3 starters)`,
+        });
+      }
+
+      if (!Array.isArray(beat.asset_ids) || beat.asset_ids.length !== 1) {
+        blockers.push({
+          code: 'INVALID_STEP_WIDGET_COUNT',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson',
+          targetId: lesson.lesson_id,
+          message: `Lesson "${lesson.lesson_id}" step "${beat.beat_id}" must show exactly 1 widget (found ${beat.asset_ids?.length ?? 0})`,
+        });
+      }
+
+      for (const aid of beat.asset_ids ?? []) {
+        const asset = assetById.get(aid);
+        if (asset?.widget_kind === 'concept_check') {
+          if (seenStepConceptCheckIds.has(aid)) {
+            blockers.push({
+              code: 'REPEATED_STEP_CONCEPT_CHECK',
+              severity: 'blocker',
+              category: 'structural_integrity',
+              targetType: 'lesson_asset',
+              targetId: aid,
+              message: `ConceptCheck widget "${aid}" is repeated across steps in Lesson "${lesson.lesson_id}" (each Concept Check may appear in one step only)`,
+            });
+          }
+          seenStepConceptCheckIds.add(aid);
+        }
+      }
+    }
 
     for (const loadedAsset of bundle.assets) {
       if (
@@ -280,17 +337,16 @@ export function runDraftPrQaOnLoadedRelease(
       }
     }
 
-    if (lesson.quiz_asset_ids !== undefined) {
-      if (lesson.quiz_asset_ids.length !== 3) {
-        blockers.push({
-          code: 'INVALID_LESSON_QUIZ',
-          severity: 'blocker',
-          category: 'structural_integrity',
-          targetType: 'lesson',
-          targetId: lesson.lesson_id,
-          message: `Lesson "${lesson.lesson_id}" quiz_asset_ids must contain exactly 3 Concept Checks (found ${lesson.quiz_asset_ids.length})`,
-        });
-      }
+    if (!Array.isArray(lesson.quiz_asset_ids) || lesson.quiz_asset_ids.length !== 3) {
+      blockers.push({
+        code: 'INVALID_LESSON_QUIZ',
+        severity: 'blocker',
+        category: 'structural_integrity',
+        targetType: 'lesson',
+        targetId: lesson.lesson_id,
+        message: `Lesson "${lesson.lesson_id}" quiz_asset_ids must contain exactly 3 Concept Checks (found ${lesson.quiz_asset_ids?.length ?? 0})`,
+      });
+    } else {
       const seenQuizIds = new Set<string>();
       for (const qid of lesson.quiz_asset_ids) {
         if (seenQuizIds.has(qid)) {

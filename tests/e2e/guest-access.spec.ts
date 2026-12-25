@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { Pool } from 'pg';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { expect, test, type Page } from '@playwright/test';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
@@ -160,6 +161,12 @@ test.describe('Ticket #67 — Guest access to Lesson 1.1.1, 5-message Tutor limi
       actor: 'e2e-guest',
       databaseUrl: TEST_DB_URL,
     });
+    const pool = new Pool({ connectionString: TEST_DB_URL });
+    try {
+      await pool.query('DELETE FROM guest_ip_creations');
+    } finally {
+      await pool.end();
+    }
   });
 
   test.afterAll(async () => {

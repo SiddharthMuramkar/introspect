@@ -184,7 +184,7 @@ describe('Explicit public read projections & secret-leakage defense-in-depth (re
     expect(lesson?.lessonId).toBe('topic-1-3-lesson-3');
     expect(lesson?.isLab).toBe(true);
     expect(lesson?.sourceRefs.length).toBeGreaterThanOrEqual(10);
-    expect(lesson?.widgetAssets).toHaveLength(2);
+    expect(lesson?.widgetAssets).toHaveLength(5);
 
     const simAsset = lesson?.widgetAssets.find((a) => a.assetId === 'asset_ex1_hook_lifecycle_sim');
     expect(simAsset?.widgetKind).toBe('simulation_lab');

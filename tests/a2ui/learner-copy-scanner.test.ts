@@ -8,11 +8,8 @@ import {
  * Ticket #64 AC 1 — App-wide learner-visible banned-string scanner.
  *
  * Exact scan scope (implemented in `tests/helpers/learner-copy-scanner.ts`):
- *   - All non-prototype UI source files in `src/components/**` and `src/app/**`
- *     (excluding server route handlers and the 3 v1 prototype files slated for
- *     deletion in #73: `src/app/prototype/lesson-1-3/page.tsx`,
- *     `src/components/lesson/LessonWorkspace.tsx`, and
- *     `src/components/lesson/TelemetryDrawer.tsx`).
+ *   - 100% of UI source files in `src/components/**` and `src/app/**`
+ *     (excluding server route handlers and server auth actions; zero prototype exclusions).
  *   - All learner-facing DTO / copy modules in `src/lib/**` that produce text
  *     rendered directly inside Interactive Widgets or learner pages.
  */
@@ -81,7 +78,7 @@ describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
     ).toEqual([]);
   });
 
-  it('finds zero banned strings across all non-prototype UI components, pages, and learner-facing DTO copy', () => {
+  it('finds zero banned strings across 100% of UI components, pages, and learner-facing DTO copy with zero prototype exclusions', () => {
     const result = scanAllLearnerVisibleStrings();
     expect(result.filesScanned).toBeGreaterThan(30);
     expect(result.stringsScanned).toBeGreaterThan(200);

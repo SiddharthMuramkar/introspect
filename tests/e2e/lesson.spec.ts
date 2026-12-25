@@ -489,7 +489,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
 
-  test('Lesson without learner text opens in the same layout with its step title & concept, and preserves streaming, Stop fencing, safe retry & XSS-safe [1] citations', async ({
+  test('topic-1-3-lesson-3 opens with learner text, seeded opener & starters, and preserves streaming, Stop fencing, safe retry & XSS-safe [1] citations', async ({
     page,
   }, testInfo) => {
     const isMobile = testInfo.project.name.includes('mobile');
@@ -556,7 +556,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     }, E2E_NAMESPACE);
     expect(adapterStatus).toBe(200);
 
-    // AC 9: Open topic-1-3-lesson-3 (no learner block) in the same v2 layout
+    // Open topic-1-3-lesson-3 in the v2 layout
     await page.goto('/lessons/topic-1-3-lesson-3?stillWorkingMs=250');
 
     const header = page.locator('header').first();
@@ -567,11 +567,11 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.locator('select')).toHaveCount(0);
 
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
-      'Multi-Tool Support Agent'
+      "Lab: stop a refund your agent shouldn't make"
     );
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
     await expect(page.getByTestId('step-title')).toContainText(
-      'Programmatic Prerequisite Verification Gate'
+      'Block order tools until the customer is verified'
     );
     await expect(page.getByTestId('step-explanation')).not.toBeEmpty();
     await expect(
@@ -580,8 +580,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     await openTutorIfMobile(page, isMobile);
 
-    // Hard-coded starters are gone even on fallback lessons
-    await expect(page.getByTestId('tutor-starters')).toHaveCount(0);
+    // Step 1 opens with 3 authored starters, Show me another way button, and its seeded Tutor opener
+    await expect(page.getByTestId('tutor-starters').locator('button')).toHaveCount(3);
+    await expect(page.getByTestId('show-another-way-button')).toBeVisible();
+    await expect(page.getByTestId('message-assistant').first()).toContainText(
+      'Run the rules once to see what fails first'
+    );
 
     // Turn 1 (slow) -> thinking status -> still-working notice -> Stop!
     const composer = page.locator('#lesson-tutor-composer');
@@ -615,7 +619,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('incomplete-reply-banner')).toBeVisible({ timeout: 5_000 });
     await page.getByTestId('retry-reply-button').click();
 
-    await expect(page.getByTestId('message-assistant')).toContainText(
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
       'PreToolUse hooks return',
       { timeout: 5_000 }
     );
@@ -626,6 +630,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     // Click inline [1] citation -> official source card & XSS-safe untrusted rendering!
     const citationPill = page
       .getByTestId('message-assistant')
+      .last()
       .locator('button.citation-pill[data-citation-index="1"]');
     await expect(citationPill).toBeVisible();
     await citationPill.click();

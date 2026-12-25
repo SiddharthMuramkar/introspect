@@ -10,10 +10,6 @@ import type {
 } from '@/lib/contracts';
 import { getServerClock } from '@/lib/testing/adapters';
 import {
-  DEFAULT_SIMULATION_CONFIG,
-  normalizeSimulationConfig,
-} from '@/lib/lesson/lesson-1-3-blueprint';
-import {
   validateConfigFiles,
   type ConfigFileTabMeta,
 } from './config-inspector';
@@ -29,8 +25,10 @@ import {
 } from './server-compiler';
 import type { ScenarioHistoryEntry } from '@/lib/contracts';
 import {
+  DEFAULT_SIMULATION_CONFIG,
   executeDeclarativeSimulationStep,
   isSimulationArchetype,
+  normalizeSimulationConfig,
   type StepSimulationArgs,
 } from './simulations';
 import type { ProductionSurfaceRowInternal } from './surface-store';

@@ -280,8 +280,6 @@ function buildDynamicContextTail(params: {
     `lesson_status: ${params.progress.status}`,
     `current_beat: ${params.progress.currentBeatIndex + 1}/${params.progress.totalBeats} (${currentBeat?.beatId ?? 'beat_1'}: ${currentBeat?.title ?? ''})`,
     `completed_beats: [${params.progress.completedBeats.join(', ')}]`,
-    `skipped_beats: [${params.progress.skippedBeats.map((s) => s.beatIndex).join(', ')}]`,
-    `followups_count: ${params.progress.followups.length}`,
   ];
 
   if (currentBeat?.learner) {
@@ -397,8 +395,6 @@ function summarizeDroppedMessages(params: {
       currentBeatIndex: progress.currentBeatIndex,
       totalBeats: progress.totalBeats,
       completedBeats: [...progress.completedBeats],
-      skippedBeats: progress.skippedBeats.map((s) => s.beatIndex),
-      followupsCount: progress.followups.length,
     },
     updatedAt: nowIso,
   };
@@ -407,7 +403,7 @@ function summarizeDroppedMessages(params: {
 function formatCompactionSummaryBlock(summary: CompactionSummary): string {
   const parts: string[] = [
     `[COMPACTION_SUMMARY v${summary.version} | compacted_up_to_seq=${summary.compactedUpToSeq}]`,
-    `Beat Progress: beat ${summary.beatProgress.currentBeatIndex + 1}/${summary.beatProgress.totalBeats}, completed=[${summary.beatProgress.completedBeats.join(',')}], skipped=[${summary.beatProgress.skippedBeats.join(',')}], followups=${summary.beatProgress.followupsCount}`,
+    `Beat Progress: beat ${summary.beatProgress.currentBeatIndex + 1}/${summary.beatProgress.totalBeats}, completed=[${summary.beatProgress.completedBeats.join(',')}]`,
   ];
   if (summary.learnerGoals.length > 0) {
     parts.push(`Learner Goals & Questions:\n- ${summary.learnerGoals.join('\n- ')}`);
@@ -902,8 +898,6 @@ function summarizeDroppedDebriefMessages(params: {
       currentBeatIndex: 0,
       totalBeats: Math.max(1, debriefSummary.overallScore.totalItems),
       completedBeats: [],
-      skippedBeats: [],
-      followupsCount: 0,
     },
     updatedAt: nowIso,
   };

@@ -1,0 +1,55 @@
+asset_id: asset_ex1_quiz_q1
+lesson_id: topic-1-3-lesson-3
+widget_kind: concept_check
+title: "Quiz Q1: Enforcing Customer Identity Verification"
+check_id: chk_ex1_quiz_q1
+check_kind: single_choice
+covers_beat_id: beat_1_identity_gate
+task_statement_ids:
+  - "1.4"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "agent-sdk/hooks#add-context-and-block-a-tool"
+    scope_constraint: standard
+prompt_markdown: >
+  A customer opens a support chat and immediately quotes an order ID requesting a refund.
+  How should your workflow guarantee `lookup_order` cannot run before `get_customer` verifies the caller?
+options:
+  - option_id: opt_m2k8p4v7
+    label: "Check session verification state in code and reject lookup_order until get_customer succeeds"
+    detail: "Tracks verified=true in session state and enforces the prerequisite programmatically."
+  - option_id: opt_r6n3x9c2
+    label: "Repeat the rule three times in bold uppercase letters inside the system prompt"
+    detail: "Relies on stronger prompt wording without changing tool execution."
+  - option_id: opt_w5b7t2q8
+    label: "Run a PostToolUse hook after lookup_order to ask the user for their customer ID"
+    detail: "Checks verification only after the order details have already been fetched."
+  - option_id: opt_f4j9h6d3
+    label: "Set temperature to zero so the model always follows tool ordering rules"
+    detail: "Attempts to enforce workflow sequencing through sampling settings alone."
+server_only:
+  correct_option_ids:
+    - opt_m2k8p4v7
+  per_option_rationales:
+    opt_m2k8p4v7: >
+      Enforcing verification in code or a PreToolUse gate guarantees lookup_order is blocked
+      until get_customer records verified session state.
+    opt_r6n3x9c2: >
+      Prompt reminders remain probabilistic and still allow occasional prerequisite skips.
+    opt_w5b7t2q8: >
+      PostToolUse runs too late—the unverified caller's order record has already been read.
+    opt_f4j9h6d3: >
+      Lower sampling temperature does not turn prompt instructions into a hard prerequisite gate.
+  explanation_summary: >
+    Mandatory tool prerequisites belong in programmatic state gates before downstream tools run,
+    never in prompt wording or post-execution hooks.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/hooks#add-context-and-block-a-tool"
+      scope_constraint: standard

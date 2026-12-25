@@ -616,20 +616,120 @@ export async function createFullCourseFixture(options?: {
             grading_source_refs: [domainRef],
           },
         });
+      } else {
+        lessonAssets.push({
+          asset_id: `asset_arch_l${lessonIndex}`,
+          lesson_id: lessonId,
+          widget_kind: 'architecture_diagram',
+          title: `${topic.title} Flow ${lNum}`,
+          task_statement_ids: [topic.taskStatements[0]],
+          source_refs: [domainRef],
+          layout: 'dag_tb',
+          nodes: [
+            { id: 'input_node', label: 'Request', role: 'user' },
+            { id: 'guard_node', label: 'Policy Guard', role: 'hook' },
+          ],
+          edges: [{ from: 'input_node', to: 'guard_node', label: 'check', kind: 'data' }],
+        });
       }
 
-      for (const asset of lessonAssets) {
+      const stepBeatId = `beat_${lessonIndex}_1`;
+      const stepAssetIds = lessonAssets.map((a) => a.asset_id);
+      const quizAssetIds: string[] = [];
+      const quizContextPool = [
+        'ledger audit',
+        'cargo manifest',
+        'triage queue',
+        'customs broker',
+        'wafer scanner',
+        'dock crane',
+        'relay switch',
+        'substation grid',
+        'hangar logbook',
+        'rail depot',
+        'coldchain vault',
+        'claims desk',
+        'payroll batch',
+        'parcel sorter',
+        'greenhouse probe',
+        'orbital groundstation',
+        'spillway sensor',
+        'gantry controller',
+        'signal box',
+        'actuary docket',
+        'clearing house',
+        'ferry terminal',
+        'lab centrifuge',
+        'ceramic kiln',
+        'pipeline valve',
+        'harbor buoy',
+        'radar beacon',
+        'weather mast',
+        'fleet dispatch',
+        'quarry hoist',
+        'brewery vat',
+        'textile loom',
+        'solar inverter',
+        'wind nacelle',
+        'tunnel vent',
+        'bridge strain',
+        'lock gate',
+        'silo auger',
+      ];
+      const quizAnglePool = [
+        'handling unexpected upstream rejections without silent retries',
+        'separating runtime policy gates from advisory wording',
+        'recording structured handoff metadata for specialist review',
+      ];
+      const quizSeed = quizContextPool[(lessonIndex - 1) % quizContextPool.length];
+      const quizAssets: WidgetAssetDocument[] = [];
+      for (let qIdx = 0; qIdx < 3; qIdx++) {
+        const qAssetId = `asset_quiz_l${lessonIndex}_q${qIdx + 1}`;
+        quizAssetIds.push(qAssetId);
+        const qOpt0 = makeOpaqueOptionId(`${qAssetId}:0`);
+        const qOpt1 = makeOpaqueOptionId(`${qAssetId}:1`);
+        const uniqTag = `${quizSeed} unit ${lessonIndex * 7 + qIdx * 13} checkpoint ${qIdx + 1}`;
+        quizAssets.push({
+          asset_id: qAssetId,
+          lesson_id: lessonId,
+          widget_kind: 'concept_check',
+          title: `Quiz Q${qIdx + 1}: ${topic.title} (${lNum})`,
+          check_id: `chk_quiz_l${lessonIndex}_q${qIdx + 1}`,
+          check_kind: 'single_choice',
+          covers_beat_id: stepBeatId,
+          task_statement_ids: [topic.taskStatements[0]],
+          source_refs: [domainRef],
+          prompt_markdown: `In ${uniqTag} (${topic.topicId} objective ${topic.taskStatements[0]}), which approach properly covers ${quizAnglePool[qIdx]}?`,
+          options: [
+            { option_id: qOpt0, label: `Apply documented ${topic.topicId} control for ${uniqTag}` },
+            { option_id: qOpt1, label: `Bypass structured verification during ${uniqTag}` },
+          ],
+          server_only: {
+            correct_option_ids: [qOpt0],
+            per_option_rationales: {
+              [qOpt0]: `Applies the official ${topic.topicId} control cleanly for ${uniqTag}.`,
+              [qOpt1]: `Skipping structured verification breaks reliability for ${uniqTag}.`,
+            },
+            explanation_summary: `Use the documented ${topic.topicId} control when ${quizAnglePool[qIdx]} in ${uniqTag}.`,
+            grading_source_refs: [domainRef],
+          },
+        });
+      }
+
+      const allLessonAssets = [...lessonAssets, ...quizAssets];
+      for (const asset of allLessonAssets) {
         assets.push(asset);
         const rel = `assets/${asset.asset_id}.yaml`;
         assetRelPaths.push(rel);
         await fs.writeFile(path.join(dir, rel), stringifyYaml(asset), 'utf8');
       }
-      assetsByLesson.set(lessonId, lessonAssets);
+      assetsByLesson.set(lessonId, allLessonAssets);
 
       const lesson: LessonDocument = {
         lesson_id: lessonId,
         topic_id: topic.topicId,
         title: `${topic.title} — Lesson ${lNum}`,
+        learner_title: `${topic.title.slice(0, 48)} (${lNum})`,
         slug: `${topic.topicId}-lesson-${lNum}`,
         display_order: lNum,
         is_lab: lessonIndex <= 4,
@@ -639,15 +739,27 @@ export async function createFullCourseFixture(options?: {
         v1_2_flags: topic.taskStatements.filter((ts) => ts === '3.1' || ts === '3.6' || ts === '5.1'),
         core_source_refs: [domainRef],
         out_of_scope_guardrails: [],
-        widget_asset_ids: lessonAssets.map((a) => a.asset_id),
+        widget_asset_ids: stepAssetIds,
+        quiz_asset_ids: quizAssetIds,
         teaching_beats: [
           {
-            beat_id: `beat_${lessonIndex}_1`,
+            beat_id: stepBeatId,
             title: `Core Concepts for ${topic.title}`,
             target_concept: `Apply canonical CCA-F v1.2 architecture patterns for Task Statements ${topic.taskStatements.join(', ')}.`,
             exam_traps: ['Confusing probabilistic prompt hints with deterministic programmatic controls'],
             check_goal: 'Learner identifies the authoritative mechanism and explains why alternatives fail.',
-            asset_ids: lessonAssets.map((a) => a.asset_id),
+            asset_ids: stepAssetIds,
+            learner: {
+              title: `Core rule for ${topic.title.slice(0, 40)}`,
+              explain: `This step introduces the core architecture rule for ${topic.title} using a concrete ${quizSeed} workflow so you can see where code enforcement beats prompt reminders.`,
+              try_it: 'Inspect the widget below and test the primary control.',
+              opener: `Look at the ${quizSeed} setup on the left. What keeps the rule reliable here?`,
+              starters: [
+                'Why is code enforcement safer here?',
+                'What breaks if we skip this check?',
+                'How does this show up on the exam?',
+              ],
+            },
           },
         ],
       };

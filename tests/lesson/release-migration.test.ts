@@ -217,6 +217,25 @@ async function createModifiedFixtureRelease(params: {
 
   await params.mutate(tmpDir);
 
+  // If the mutation removed beats, keep quiz ConceptCheck covers_beat_id pointing to surviving beats
+  const mutatedLessonPath = path.join(tmpDir, 'lessons/topic-1-3-lesson-3.yaml');
+  const mutatedLesson = parseYaml(await fs.readFile(mutatedLessonPath, 'utf8')) as {
+    teaching_beats: Array<{ beat_id: string }>;
+    quiz_asset_ids?: string[];
+  };
+  const validBeatIds = new Set(mutatedLesson.teaching_beats.map((b) => b.beat_id));
+  const fallbackBeatId = mutatedLesson.teaching_beats[0]?.beat_id;
+  if (fallbackBeatId) {
+    for (const qid of mutatedLesson.quiz_asset_ids ?? []) {
+      const qPath = path.join(tmpDir, `assets/${qid}.yaml`);
+      const qDoc = parseYaml(await fs.readFile(qPath, 'utf8')) as Record<string, unknown>;
+      if (typeof qDoc.covers_beat_id === 'string' && !validBeatIds.has(qDoc.covers_beat_id)) {
+        qDoc.covers_beat_id = fallbackBeatId;
+        await fs.writeFile(qPath, stringifyYaml(qDoc), 'utf8');
+      }
+    }
+  }
+
   const loaded = await loadContentRelease({ dir: tmpDir, requireApprovals: false });
   const newLessonHash = computeLessonBundleSha256(
     loaded.lessons[0].lesson as Record<string, unknown>,
@@ -1343,14 +1362,15 @@ describe('Ticket #62: Move unfinished Lessons to the newest content release (rea
     expect(reopened.pinnedCorpusNamespace).toBe('ns-t62-v2');
     expect(requestedNamespaces).toEqual(['ns-t62-v2']);
 
-    // Chat history preserved verbatim!
-    expect(reopened.messages).toHaveLength(2);
-    expect(reopened.messages[0].role).toBe('user');
-    expect(reopened.messages[0].parts[0].text).toContain(
+    // Chat history preserved verbatim (Step 1 opener + user + assistant)!
+    expect(reopened.messages).toHaveLength(3);
+    expect(reopened.messages[0].role).toBe('assistant');
+    expect(reopened.messages[1].role).toBe('user');
+    expect(reopened.messages[1].parts[0].text).toContain(
       'How do PreToolUse, PostToolUse, and permissions work?'
     );
-    expect(reopened.messages[1].role).toBe('assistant');
-    const assistantText = reopened.messages[1].parts
+    expect(reopened.messages[2].role).toBe('assistant');
+    const assistantText = reopened.messages[2].parts
       .filter((p) => p.type === 'text')
       .map((p) => p.text ?? '')
       .join('');
@@ -1450,7 +1470,7 @@ describe('Ticket #62: Move unfinished Lessons to the newest content release (rea
       citations: Array<{ index: number; excerpt: string }>;
     };
     expect(outReopened.pinnedContentReleaseId).toBe('rel-t62-v2');
-    expect(outReopened.messages).toHaveLength(2);
+    expect(outReopened.messages).toHaveLength(3);
     expect(outReopened.citations.map((c) => c.index)).toEqual([1, 2]);
     expect(outReopened.citations[1].excerpt).toContain('v1 corpus text');
 
@@ -1538,7 +1558,8 @@ describe('Ticket #62: Move unfinished Lessons to the newest content release (rea
     );
     expect(gradeRes.status).toBe(200);
 
-    await progressPost(
+    // Grade all 3 quiz questions before completing the Lesson
+    const startQuizRes = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
         method: 'POST',
         headers: {
@@ -1546,13 +1567,34 @@ describe('Ticket #62: Move unfinished Lessons to the newest content release (rea
           Origin: APP_ORIGIN,
           Cookie: cookieHeader(tokenCompleted),
         },
-        body: JSON.stringify({
-          sessionId: completedSessionId,
-          action: 'go_to_beat',
-          beatIndex: 3,
-        }),
+        body: JSON.stringify({ sessionId: completedSessionId, action: 'start_quiz' }),
       })
     );
+    expect(startQuizRes.status).toBe(200);
+    const quizMeta = ((await startQuizRes.json()) as {
+      quizQuestions: Array<{ surfaceId: string }>;
+    }).quizQuestions;
+    const quizChoiceIds = ['opt_m2k8p4v7', 'opt_v8d2n6m4', 'opt_g4y8k2n6'];
+    for (let qi = 0; qi < quizMeta.length; qi++) {
+      const qr = await rpcPost(
+        new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(tokenCompleted),
+          },
+          body: JSON.stringify({
+            sessionId: completedSessionId,
+            surfaceId: quizMeta[qi].surfaceId,
+            submissionId: `sub_t62_ac5_q${qi + 1}`,
+            fn: 'checkConceptAnswer',
+            args: { selectedOptionId: quizChoiceIds[qi] },
+          }),
+        })
+      );
+      expect(qr.status).toBe(200);
+    }
     const completeRes = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
         method: 'POST',
@@ -1913,7 +1955,8 @@ describe('Ticket #62: Move unfinished Lessons to the newest content release (rea
       expect(body.pinnedContentReleaseId).toBe('rel-t62-v2');
       expect(body.pinnedCorpusNamespace).toBe('ns-t62-v2');
       expect(body.lessonTitle).toContain('(Updated v2)');
-      expect(body.messages).toHaveLength(2);
+      // Step 1 opener + Step 3 opener + user + assistant = 4 messages preserved intact
+      expect(body.messages).toHaveLength(4);
       expect(body.citations.find((c) => c.index === 2)?.excerpt).toContain('v1 corpus text');
       expect(body.citations.some((c) => c.index > 2 && c.excerpt.includes('v2 corpus text'))).toBe(
         true
@@ -2026,7 +2069,7 @@ describe('Ticket #62: Move unfinished Lessons to the newest content release (rea
       )
     ).json()) as { sessionId: string };
 
-    await progressPost(
+    const raceStartQuiz = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
         method: 'POST',
         headers: {
@@ -2036,11 +2079,35 @@ describe('Ticket #62: Move unfinished Lessons to the newest content release (rea
         },
         body: JSON.stringify({
           sessionId: crStart.sessionId,
-          action: 'go_to_beat',
-          beatIndex: 3,
+          action: 'start_quiz',
         }),
       })
     );
+    expect(raceStartQuiz.status).toBe(200);
+    const raceQuizMeta = ((await raceStartQuiz.json()) as {
+      quizQuestions: Array<{ surfaceId: string }>;
+    }).quizQuestions;
+    const raceChoiceIds = ['opt_m2k8p4v7', 'opt_v8d2n6m4', 'opt_g4y8k2n6'];
+    for (let qi = 0; qi < raceQuizMeta.length; qi++) {
+      const qr = await rpcPost(
+        new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(tokenCompleteRace),
+          },
+          body: JSON.stringify({
+            sessionId: crStart.sessionId,
+            surfaceId: raceQuizMeta[qi].surfaceId,
+            submissionId: `sub_t62_race_q${qi + 1}`,
+            fn: 'checkConceptAnswer',
+            args: { selectedOptionId: raceChoiceIds[qi] },
+          }),
+        })
+      );
+      expect(qr.status).toBe(200);
+    }
 
     await activateRelease({
       releaseId: 'rel-t62-v2',

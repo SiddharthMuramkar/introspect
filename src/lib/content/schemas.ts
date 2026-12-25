@@ -621,8 +621,10 @@ export const TeachingBeatSchema = z
     target_concept: z.string().trim().min(1),
     exam_traps: z.array(z.string().trim().min(1)).default([]),
     check_goal: z.string().trim().min(1),
-    asset_ids: z.array(z.string().trim().min(1)).default([]),
-    learner: TeachingBeatLearnerSchema.optional(),
+    asset_ids: z
+      .array(z.string().trim().min(1))
+      .length(1, 'Each step must show exactly 1 widget'),
+    learner: TeachingBeatLearnerSchema,
   })
   .strict();
 
@@ -655,7 +657,9 @@ export const LessonSchema = z
       .default([]),
     teaching_beats: z.array(TeachingBeatSchema).min(1),
     widget_asset_ids: z.array(z.string().trim().min(1)).default([]),
-    quiz_asset_ids: z.array(z.string().trim().min(1)).length(3).optional(),
+    quiz_asset_ids: z
+      .array(z.string().trim().min(1))
+      .length(3, 'Each Lesson must have exactly 3 quiz questions'),
     section_17_boundary_note: z.string().trim().min(1).optional(),
   })
   .strict()
@@ -684,25 +688,23 @@ export const LessonSchema = z
         }
       }
     }
-    if (val.quiz_asset_ids) {
-      const seenQuizIds = new Set<string>();
-      for (let i = 0; i < val.quiz_asset_ids.length; i++) {
-        const qid = val.quiz_asset_ids[i];
-        if (seenQuizIds.has(qid)) {
-          ctx.addIssue({
-            code: 'custom',
-            path: ['quiz_asset_ids', i],
-            message: `Duplicate quiz asset_id "${qid}" in quiz_asset_ids`,
-          });
-        }
-        seenQuizIds.add(qid);
-        if (stepAssetIds.has(qid)) {
-          ctx.addIssue({
-            code: 'custom',
-            path: ['quiz_asset_ids', i],
-            message: `Quiz asset_id "${qid}" must not also appear in any teaching beat asset_ids`,
-          });
-        }
+    const seenQuizIds = new Set<string>();
+    for (let i = 0; i < val.quiz_asset_ids.length; i++) {
+      const qid = val.quiz_asset_ids[i];
+      if (seenQuizIds.has(qid)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['quiz_asset_ids', i],
+          message: `Duplicate quiz asset_id "${qid}" in quiz_asset_ids`,
+        });
+      }
+      seenQuizIds.add(qid);
+      if (stepAssetIds.has(qid)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['quiz_asset_ids', i],
+          message: `Quiz asset_id "${qid}" must not also appear in any teaching beat asset_ids`,
+        });
       }
     }
   });

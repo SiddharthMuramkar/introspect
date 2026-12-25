@@ -161,8 +161,6 @@ describe('grounded Tutor final replies', () => {
       currentBeatIndex: 0,
       totalBeats: 2,
       completedBeats: [],
-      skippedBeats: [],
-      followups: [],
       completedAt: null,
       updatedAt: '2026-12-25T00:00:00.000Z',
     };

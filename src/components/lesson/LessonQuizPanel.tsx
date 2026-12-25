@@ -297,7 +297,6 @@ export function LessonEndScreen({
   onGoToStep,
   onRetakeQuiz,
 }: LessonEndScreenProps) {
-  const hasQuiz = quizQuestions.length > 0;
   const surfaceById = new Map(surfaces.map((s) => [s.surfaceId, s]));
 
   const reviewItems = quizQuestions.map((q) => {
@@ -335,82 +334,66 @@ export function LessonEndScreen({
     >
       <div className="space-y-3">
         <p className="text-note font-medium text-ok">Lesson complete</p>
-
-        {hasQuiz ? (
-          <>
-            <h2
-              data-testid="lesson-quiz-score"
-              className="font-display text-title text-ink tabular-nums"
-            >
-              You got {correctCount} out of {totalQuestions}
-            </h2>
-            <p className="max-w-[60ch] text-body text-ink-muted">{scoreSummaryText}</p>
-          </>
-        ) : (
-          <>
-            <h2 className="font-display text-title text-ink">
-              You finished all the steps in this lesson
-            </h2>
-            <p className="max-w-[60ch] text-body text-ink-muted">
-              Ready for what comes next? Continue below or jump back to any step above.
-            </p>
-          </>
-        )}
+        <h2
+          data-testid="lesson-quiz-score"
+          className="font-display text-title text-ink tabular-nums"
+        >
+          You got {correctCount} out of {totalQuestions}
+        </h2>
+        <p className="max-w-[60ch] text-body text-ink-muted">{scoreSummaryText}</p>
       </div>
 
-      {hasQuiz && (
-        <ul
-          data-testid="lesson-end-quiz-review"
-          className="divide-y divide-line border-y border-line"
-        >
-          {reviewItems.map(({ meta, prompt, grading }) => {
-            const isCorrect = Boolean(grading?.isCorrect);
-            return (
-              <li
-                key={meta.assetId}
-                data-testid={`end-quiz-item-${meta.questionIndex}`}
-                className="flex flex-col gap-2 py-4"
-              >
-                <div className="flex items-start gap-2.5">
-                  <span
-                    aria-hidden="true"
-                    className={`mt-0.5 shrink-0 ${isCorrect ? 'text-ok' : 'text-warn'}`}
-                  >
-                    {isCorrect ? <Check className="size-4" /> : <X className="size-4" />}
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <p className="text-ui font-medium break-words text-ink">
-                      <span className="mr-2 text-note text-ink-faint tabular-nums">
-                        Q{meta.questionIndex + 1}
-                      </span>
-                      {prompt || `Question ${meta.questionIndex + 1}`}
-                    </p>
-                    <p className={`text-note font-medium ${isCorrect ? 'text-ok' : 'text-warn'}`}>
-                      {isCorrect ? 'Correct' : 'Missed'}
-                    </p>
-                    {!isCorrect && grading?.rationale && (
-                      <p className="text-note break-words text-ink-muted">{grading.rationale}</p>
-                    )}
-                    {!isCorrect && (
-                      <div className="pt-1">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => onGoToStep(meta.coversBeatIndex)}
-                          data-testid={`end-missed-step-link-${meta.questionIndex}`}
-                          className="btn-quiet text-accent"
-                        >
-                          Review Step {meta.coversBeatIndex + 1}: {meta.coversStepTitle}
-                        </button>
-                      </div>
-                    )}
-                  </div>
+      <ul
+        data-testid="lesson-end-quiz-review"
+        className="divide-y divide-line border-y border-line"
+      >
+        {reviewItems.map(({ meta, prompt, grading }) => {
+          const isCorrect = Boolean(grading?.isCorrect);
+          return (
+            <li
+              key={meta.assetId}
+              data-testid={`end-quiz-item-${meta.questionIndex}`}
+              className="flex flex-col gap-2 py-4"
+            >
+              <div className="flex items-start gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className={`mt-0.5 shrink-0 ${isCorrect ? 'text-ok' : 'text-warn'}`}
+                >
+                  {isCorrect ? <Check className="size-4" /> : <X className="size-4" />}
+                </span>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <p className="text-ui font-medium break-words text-ink">
+                    <span className="mr-2 text-note text-ink-faint tabular-nums">
+                      Q{meta.questionIndex + 1}
+                    </span>
+                    {prompt || `Question ${meta.questionIndex + 1}`}
+                  </p>
+                  <p className={`text-note font-medium ${isCorrect ? 'text-ok' : 'text-warn'}`}>
+                    {isCorrect ? 'Correct' : 'Missed'}
+                  </p>
+                  {!isCorrect && grading?.rationale && (
+                    <p className="text-note break-words text-ink-muted">{grading.rationale}</p>
+                  )}
+                  {!isCorrect && (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onGoToStep(meta.coversBeatIndex)}
+                        data-testid={`end-missed-step-link-${meta.questionIndex}`}
+                        className="btn-quiet text-accent"
+                      >
+                        Review Step {meta.coversBeatIndex + 1}: {meta.coversStepTitle}
+                      </button>
+                    </div>
+                  )}
                 </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
 
       {isGuest && (
         <p
@@ -454,17 +437,15 @@ export function LessonEndScreen({
           </Link>
         )}
 
-        {hasQuiz && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onRetakeQuiz}
-            data-testid="lesson-quiz-retake-button"
-            className="btn-quiet"
-          >
-            Take the quiz again
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onRetakeQuiz}
+          data-testid="lesson-quiz-retake-button"
+          className="btn-quiet"
+        >
+          Take the quiz again
+        </button>
       </div>
     </section>
   );

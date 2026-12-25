@@ -224,7 +224,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
       .locator('#lesson-tutor-composer')
       .fill('Open the hook lifecycle architecture diagram widget.');
     await page.getByTestId('tutor-send-button').click();
-    await expect(page.getByTestId('message-assistant')).toContainText(
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
       'Opened the PreToolUse enforcement diagram',
       { timeout: 15_000 }
     );

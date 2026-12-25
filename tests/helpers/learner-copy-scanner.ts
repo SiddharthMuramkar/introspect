@@ -17,12 +17,6 @@ import ts from 'typescript';
 
 export const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
-export const EXCLUDED_PROTOTYPE_FILES = new Set([
-  'src/app/prototype/lesson-1-3/page.tsx',
-  'src/components/lesson/LessonWorkspace.tsx',
-  'src/components/lesson/TelemetryDrawer.tsx',
-]);
-
 export const LEARNER_FACING_LIB_FILES = [
   'src/lib/a2ui/simulations.ts',
   'src/lib/a2ui/config-inspector.ts',
@@ -33,7 +27,6 @@ export const LEARNER_FACING_LIB_FILES = [
   'src/lib/course/home-service.ts',
   'src/lib/debrief/types.ts',
   'src/lib/debrief/mock-triage.ts',
-  'src/lib/lesson/lesson-1-3-blueprint.ts',
   'src/lib/limits/degradation.ts',
   'src/lib/limits/spend.ts',
   'src/lib/mastery/types.ts',
@@ -526,7 +519,6 @@ function collectUiFiles(dirRel: string): string[] {
         }
         walk(full);
       } else if (entry.isFile() && (rel.endsWith('.tsx') || rel.endsWith('.ts'))) {
-        if (EXCLUDED_PROTOTYPE_FILES.has(rel)) continue;
         if (rel === 'src/app/(auth)/actions.ts') continue;
         if (rel.endsWith('/route.ts')) continue;
         results.push(rel);

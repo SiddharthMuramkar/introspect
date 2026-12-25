@@ -25,24 +25,8 @@ const ProgressActionSchema = z.discriminatedUnion('action', [
   z
     .object({
       sessionId: z.string().min(1).max(120),
-      action: z.literal('skip_beat'),
-      beatIndex: z.number().int().min(0).max(50).optional(),
-      reason: z.string().max(400).optional(),
-    })
-    .strict(),
-  z
-    .object({
-      sessionId: z.string().min(1).max(120),
       action: z.literal('go_to_beat'),
       beatIndex: z.number().int().min(0).max(50),
-    })
-    .strict(),
-  z
-    .object({
-      sessionId: z.string().min(1).max(120),
-      action: z.literal('add_followup'),
-      beatIndex: z.number().int().min(0).max(50).optional(),
-      note: z.string().trim().min(1).max(600),
     })
     .strict(),
   z
@@ -180,19 +164,15 @@ export async function POST(request: Request) {
   const mutation =
     data.action === 'advance_beat'
       ? { action: 'advance_beat' as const, beatIndex: data.beatIndex }
-      : data.action === 'skip_beat'
-        ? { action: 'skip_beat' as const, beatIndex: data.beatIndex, reason: data.reason }
-        : data.action === 'go_to_beat'
-          ? { action: 'go_to_beat' as const, beatIndex: data.beatIndex }
-          : data.action === 'add_followup'
-            ? { action: 'add_followup' as const, beatIndex: data.beatIndex, note: data.note }
-            : data.action === 'start_quiz'
-              ? { action: 'start_quiz' as const, questionIndex: data.questionIndex }
-              : data.action === 'go_to_quiz_question'
-                ? { action: 'go_to_quiz_question' as const, questionIndex: data.questionIndex }
-                : data.action === 'retake_quiz'
-                  ? { action: 'retake_quiz' as const }
-                  : { action: 'complete_lesson' as const };
+      : data.action === 'go_to_beat'
+        ? { action: 'go_to_beat' as const, beatIndex: data.beatIndex }
+        : data.action === 'start_quiz'
+          ? { action: 'start_quiz' as const, questionIndex: data.questionIndex }
+          : data.action === 'go_to_quiz_question'
+            ? { action: 'go_to_quiz_question' as const, questionIndex: data.questionIndex }
+            : data.action === 'retake_quiz'
+              ? { action: 'retake_quiz' as const }
+              : { action: 'complete_lesson' as const };
 
   try {
     if (learner.isGuest) {

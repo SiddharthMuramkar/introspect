@@ -47,11 +47,7 @@ import {
   setServerClock,
 } from '@/lib/testing/adapters';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
-import {
-  DELETE as sessionDelete,
-  GET as sessionGet,
-  POST as sessionPost,
-} from '@/app/api/lesson/session/route';
+import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import { POST as tutorStopPost } from '@/app/api/tutor/stop/route';
 import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
@@ -1288,23 +1284,18 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     }
   });
 
-  it.each([
-    ['GET', sessionGet],
-    ['POST', sessionPost],
-    ['DELETE', sessionDelete],
-  ] as const)('returns a fail-closed Lesson session response when Neon identity lookup fails (%s)', async (method, handler) => {
+  it('returns a fail-closed Lesson session response when Neon identity lookup fails (GET)', async () => {
     const pool = await getDbPool();
     const token = mintTestSessionToken({ workosUserId: 'wos_t37_lesson_neon' });
-    const error = method === 'GET'
-      ? new Error('timeout exceeded when trying to connect')
-      : Object.assign(new Error('private Neon connection detail'), { code: '57P01' });
+    const error = new Error('timeout exceeded when trying to connect');
     const spy = vi.spyOn(pool, 'query').mockRejectedValueOnce(error);
     try {
-      const response = await handler(new Request(`${APP_ORIGIN}/api/lesson/session`, {
-        method,
-        headers: { Cookie: cookieHeader(token), Origin: APP_ORIGIN },
-        ...(method === 'POST' ? { body: JSON.stringify({ action: 'reset' }) } : {}),
-      }));
+      const response = await sessionGet(
+        new Request(`${APP_ORIGIN}/api/lesson/session`, {
+          method: 'GET',
+          headers: { Cookie: cookieHeader(token), Origin: APP_ORIGIN },
+        })
+      );
       expect(response.status).toBe(503);
       expect(await response.json()).toMatchObject({
         code: 'NEON_UNAVAILABLE',

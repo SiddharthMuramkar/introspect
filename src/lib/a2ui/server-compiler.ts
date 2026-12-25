@@ -22,9 +22,16 @@ import {
   type ScenarioStageInput,
 } from './scenario-walkthrough';
 import {
+  DEFAULT_SIMULATION_CONFIG,
+  LESSON_SCENARIO_SUMMARY,
+  SCENARIO_CUSTOMER_NAME,
+  SCENARIO_ORDER_ID,
+  SCENARIO_POLICY_LIMIT_USD,
+  SCENARIO_REFUND_AMOUNT_USD,
   SIMULATION_ARCHETYPE_TABLES,
   SIMULATION_TABLE_VERSION,
   createInitialSimulationMachineState,
+  normalizeSimulationConfig,
 } from './simulations';
 import type {
   ArchitectureLayout,
@@ -45,15 +52,6 @@ import {
   DEBRIEF_SUMMARY_SURFACE_ID,
   type DebriefSummaryDTO,
 } from '@/lib/debrief/types';
-import {
-  DEFAULT_SIMULATION_CONFIG,
-  LESSON_SCENARIO_SUMMARY,
-  SCENARIO_CUSTOMER_NAME,
-  SCENARIO_ORDER_ID,
-  SCENARIO_POLICY_LIMIT_USD,
-  SCENARIO_REFUND_AMOUNT_USD,
-  normalizeSimulationConfig,
-} from '@/lib/lesson/lesson-1-3-blueprint';
 
 export interface ConceptCheckServerSecrets {
   checkKind: ConceptCheckKind;

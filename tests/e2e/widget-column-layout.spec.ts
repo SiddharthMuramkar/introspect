@@ -153,9 +153,20 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
               },
             ],
             replies: [
+              // Step 1: authored SimulationLab is already open; Show me another way opens 6-box ArchitectureDiagram + wide-code ConceptCheck (2 extra widgets)
               {
-                matchUserText: 'Open all five lesson widgets',
+                matchUserText: 'Open diagram and check widgets',
                 steps: [
+                  {
+                    toolCalls: [
+                      {
+                        id: 'call_t64_saw_1',
+                        name: 'show_another_way',
+                        args: { reason: 'Show a flow diagram and a quick check for this step' },
+                      },
+                    ],
+                    finishReason: 'tool_calls',
+                  },
                   {
                     toolCalls: [
                       {
@@ -185,14 +196,56 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
                         },
                       },
                       {
-                        id: 'call_t64_sim',
-                        name: 'open_simulation_lab',
+                        id: 'call_t64_cc',
+                        name: 'open_concept_check',
                         args: {
-                          surfaceId: 'sim_hook_t64',
-                          archetype: 'hook_lifecycle',
-                          title: 'Support Agent Refund Guardrails',
+                          surfaceId: 'cc_code_t64',
+                          checkId: 'chk_code_t64',
+                          checkKind: 'spot_the_bug',
+                          prompt: 'Which field tells the loop whether Claude wants a tool call?',
+                          examDomain: 'D1',
+                          taskStatement: '1.1',
+                          codeSnippet: wideCode,
+                          options: [
+                            { id: 'A', label: 'result.stop_reason' },
+                            { id: 'B', label: 'result.content[0].text.includes("DONE")' },
+                          ],
+                          answerKey: 'A',
+                          rationale: 'Checking stop_reason tells your code reliably when tools are needed [1].',
+                          citationIndices: [1],
                         },
                       },
+                    ],
+                    finishReason: 'tool_calls',
+                  },
+                  {
+                    content: 'Opened the diagram and quick check below [1].',
+                    finishReason: 'stop',
+                  },
+                ],
+              },
+              {
+                matchUserText: 'Tool Executor',
+                content:
+                  'Tool Executor runs every requested tool call and sends back a tool_result with the matching tool_use_id [1].',
+                finishReason: 'stop',
+              },
+              // Step 2: Show me another way opens 4-tab ConfigInspector + ScenarioWalkthrough (2 extra widgets)
+              {
+                matchUserText: 'Open config and walkthrough widgets',
+                steps: [
+                  {
+                    toolCalls: [
+                      {
+                        id: 'call_t64_saw_2',
+                        name: 'show_another_way',
+                        args: { reason: 'Show config files and an escalation walkthrough for this step' },
+                      },
+                    ],
+                    finishReason: 'tool_calls',
+                  },
+                  {
+                    toolCalls: [
                       {
                         id: 'call_t64_cfg',
                         name: 'open_config_inspector',
@@ -274,40 +327,48 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
                           ],
                         },
                       },
+                    ],
+                    finishReason: 'tool_calls',
+                  },
+                  {
+                    content: 'Opened the config inspector and walkthrough below [1].',
+                    finishReason: 'stop',
+                  },
+                ],
+              },
+              // Step 3: Show me another way opens SimulationLab (1 extra widget)
+              {
+                matchUserText: 'Open simulation lab widget',
+                steps: [
+                  {
+                    toolCalls: [
                       {
-                        id: 'call_t64_cc',
-                        name: 'open_concept_check',
+                        id: 'call_t64_saw_3',
+                        name: 'show_another_way',
+                        args: { reason: 'Show a simulation lab for refund guardrails' },
+                      },
+                    ],
+                    finishReason: 'tool_calls',
+                  },
+                  {
+                    toolCalls: [
+                      {
+                        id: 'call_t64_sim',
+                        name: 'open_simulation_lab',
                         args: {
-                          surfaceId: 'cc_code_t64',
-                          checkId: 'chk_code_t64',
-                          checkKind: 'spot_the_bug',
-                          prompt: 'Which field tells the loop whether Claude wants a tool call?',
-                          examDomain: 'D1',
-                          taskStatement: '1.1',
-                          codeSnippet: wideCode,
-                          options: [
-                            { id: 'A', label: 'result.stop_reason' },
-                            { id: 'B', label: 'result.content[0].text.includes("DONE")' },
-                          ],
-                          answerKey: 'A',
-                          rationale: 'Checking stop_reason tells your code reliably when tools are needed [1].',
-                          citationIndices: [1],
+                          surfaceId: 'sim_hook_t64',
+                          archetype: 'hook_lifecycle',
+                          title: 'Support Agent Refund Guardrails',
                         },
                       },
                     ],
                     finishReason: 'tool_calls',
                   },
                   {
-                    content: 'Opened all five widgets so we can test each one cleanly [1].',
+                    content: 'Opened the refund guardrails simulation below [1].',
                     finishReason: 'stop',
                   },
                 ],
-              },
-              {
-                matchUserText: 'Tool Executor',
-                content:
-                  'Tool Executor runs every requested tool call and sends back a tool_result with the matching tool_use_id [1].',
-                finishReason: 'stop',
               },
             ],
           }),
@@ -323,10 +384,10 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
       await page.getByTestId('open-tutor-sheet-button').click();
       await expect(page.getByTestId('tutor-sheet')).toBeVisible();
     }
-    await page.locator('#lesson-tutor-composer').fill('Open all five lesson widgets');
+    await page.locator('#lesson-tutor-composer').fill('Open diagram and check widgets');
     await page.getByTestId('tutor-send-button').click();
-    await expect(page.getByTestId('message-assistant').first()).toContainText(
-      'Opened all five widgets',
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'Opened the diagram and quick check below',
       { timeout: 10_000 }
     );
     if (isMobile) {
@@ -406,21 +467,29 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
       { timeout: 10_000 }
     );
 
-    // 3. Check SimulationLab
+    // Move to Step 2 and open ConfigInspector + ScenarioWalkthrough via Show me another way
     if (isMobile) {
       await page.getByTestId('tutor-sheet-close').click();
       await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
     }
-    const simWidget = page
-      .getByTestId('lesson-surface-stage_sim_hook_t64')
-      .getByTestId('simulation-lab-widget');
-    await expect(simWidget).toBeVisible();
-    await expect(simWidget.locator('.btn-primary')).toHaveCount(1);
-    await expect(simWidget.getByTestId('sim-step-button')).toHaveText('Next');
-    await assertNoSidewaysScrollOutsideCodeBlocks(simWidget, 'SimulationLab');
-    await assertNoBannedVisibleText(simWidget, 'SimulationLab');
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+    if (isMobile) {
+      await page.getByTestId('open-tutor-sheet-button').click();
+      await expect(page.getByTestId('tutor-sheet')).toBeVisible();
+    }
+    await page.locator('#lesson-tutor-composer').fill('Open config and walkthrough widgets');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'Opened the config inspector and walkthrough below',
+      { timeout: 10_000 }
+    );
+    if (isMobile) {
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
+    }
 
-    // 4. Check ConfigInspector (4 file tabs + wide JSON + reference diff!)
+    // 3. Check ConfigInspector (4 file tabs + wide JSON + reference diff!)
     const cfgWidget = page
       .getByTestId('lesson-surface-stage_cfg_multi_t64')
       .getByTestId('config-inspector-widget');
@@ -447,6 +516,32 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
     await expect(scnWidget.getByTestId('scenario-commit-choice')).toHaveText('Choose');
     await assertNoSidewaysScrollOutsideCodeBlocks(scnWidget, 'ScenarioWalkthrough');
     await assertNoBannedVisibleText(scnWidget, 'ScenarioWalkthrough');
+
+    // Move to Step 3 and open SimulationLab via Show me another way
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
+    if (isMobile) {
+      await page.getByTestId('open-tutor-sheet-button').click();
+      await expect(page.getByTestId('tutor-sheet')).toBeVisible();
+    }
+    await page.locator('#lesson-tutor-composer').fill('Open simulation lab widget');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'Opened the refund guardrails simulation below',
+      { timeout: 10_000 }
+    );
+    if (isMobile) {
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
+    }
+    const simWidget = page
+      .getByTestId('lesson-surface-stage_sim_hook_t64')
+      .getByTestId('simulation-lab-widget');
+    await expect(simWidget).toBeVisible();
+    await expect(simWidget.locator('.btn-primary')).toHaveCount(1);
+    await expect(simWidget.getByTestId('sim-step-button')).toHaveText('Next');
+    await assertNoSidewaysScrollOutsideCodeBlocks(simWidget, 'SimulationLab');
+    await assertNoBannedVisibleText(simWidget, 'SimulationLab');
 
     // Page-level zero horizontal overflow check
     const pageOverflow = await page.evaluate(
