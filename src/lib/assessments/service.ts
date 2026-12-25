@@ -7,6 +7,7 @@ import {
   getPublicAssessmentForm,
   type DbQueryable,
 } from '@/lib/content/projections';
+import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import {
   ensureOverdueAttemptsFinalized,
   expireStaleTutorTurnsInTx,
@@ -129,15 +130,22 @@ export async function getAssessmentBriefing(
 
   const [topicRes, historyRes, activeAttempt, activeTutorTurn] = await Promise.all([
     form.topicId
-      ? pool.query<{ title: string }>(
-          `SELECT title
-             FROM topics
-            WHERE content_release_id = $1
-              AND topic_id = $2
+      ? pool.query<{ title: string; learner_title: string | null }>(
+          `SELECT t.title,
+                  NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS learner_title
+             FROM topics t
+             LEFT JOIN exam_domains ed
+               ON ed.content_release_id = t.content_release_id
+              AND ed.domain_id = t.domain_id
+             LEFT JOIN courses c
+               ON c.content_release_id = ed.content_release_id
+              AND c.course_id = ed.course_id
+            WHERE t.content_release_id = $1
+              AND t.topic_id = $2
             LIMIT 1`,
           [form.contentReleaseId, form.topicId]
         )
-      : Promise.resolve({ rows: [] as Array<{ title: string }> }),
+      : Promise.resolve({ rows: [] as Array<{ title: string; learner_title: string | null }> }),
     // Explicitly ONLY submitted/expired attempts appear in history — abandoned attempts NEVER appear!
     pool.query<{
       id: string;
@@ -192,20 +200,25 @@ export async function getAssessmentBriefing(
       ? Math.round(form.timeLimitSeconds / 60)
       : null;
 
+  const topicRow = topicRes.rows[0];
+  const questionCount = form.items.length;
+  const questionWord = questionCount === 1 ? 'question' : 'questions';
+
   const dto: AssessmentBriefingDTO = {
     formId: form.formId,
     stableFormId: form.stableFormId,
     formKind: form.formKind,
     formRole: form.formRole,
     topicId: form.topicId,
-    topicTitle: topicRes.rows[0]?.title ?? null,
+    topicTitle: topicRow ? formatLearnerTitle(topicRow.title, topicRow.learner_title) : null,
     title: form.title,
     description: form.description,
-    questionCount: form.items.length,
+    questionCount,
     timeLimitMinutes,
     timingPolicy: isMock ? 'timed' : 'untimed',
-    unassistedPolicySummary:
-      'Unassisted assessment: Tutor replies, widget actions, and Lesson draft saves pause across all tabs until you submit or abandon this attempt. Answer keys and rationales stay withheld until submission.',
+    unassistedPolicySummary: isMock
+      ? `This mock exam has ${questionCount} ${questionWord} and a strict ${timeLimitMinutes ?? 120}-minute timer with no pause. The Tutor is off until you finish.`
+      : `This topic test has ${questionCount} multiple-choice ${questionWord} with no time limit. The Tutor is off until you finish.`,
     pastAttempts,
     activeAttempt,
     activeTutorTurn,

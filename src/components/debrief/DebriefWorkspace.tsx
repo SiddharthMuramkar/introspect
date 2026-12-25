@@ -36,6 +36,7 @@ import {
   type DebriefSessionApiResponse,
   type DebriefSummaryDTO,
 } from '@/lib/debrief/types';
+import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { CCAF_CATALOG_ID } from '@/lib/a2ui/ccaf-catalog-shared';
 import {
@@ -312,9 +313,9 @@ function buildFocusedPrompt(item: DebriefPreloadedItemDTO): string {
     const pickText = item.selectedDisplayLetter
       ? `option ${item.selectedDisplayLetter}`
       : 'leaving it unanswered';
-    return `Walk me through Question ${item.questionNumber}${scenarioPart} (Task Statement ${item.primaryTaskStatementId}): why did ${pickText} miss the official rule, and can we run a quick remedial drill?`;
+    return `Walk me through Question ${item.questionNumber}${scenarioPart} (${formatExamObjectiveLabel(item.primaryTaskStatementId)}): why did ${pickText} miss the official rule, and can we do some extra practice?`;
   }
-  return `Walk me through Question ${item.questionNumber}${scenarioPart} (Task Statement ${item.primaryTaskStatementId}) to confirm my reasoning and offer an enrichment drill if useful.`;
+  return `Walk me through Question ${item.questionNumber}${scenarioPart} (${formatExamObjectiveLabel(item.primaryTaskStatementId)}) to confirm my reasoning and offer extra practice if useful.`;
 }
 
 interface DraftConflictState {
@@ -602,7 +603,7 @@ export function DebriefWorkspace({
           throw new Error(
             typeof errBody?.message === 'string'
               ? errBody.message
-              : 'Debrief is unavailable for this attempt.'
+              : 'Review is unavailable for this attempt.'
           );
         }
 
@@ -612,14 +613,14 @@ export function DebriefWorkspace({
             error?: string;
           } | null;
           throw new Error(
-            errBody?.message || errBody?.error || `Failed to open debrief (${res.status})`
+            errBody?.message || errBody?.error || `Failed to open review (${res.status})`
           );
         }
 
         const data = (await res.json()) as DebriefSessionApiResponse;
         hydrateFromDebriefResponse(data, true);
       } catch (err) {
-        setSessionError(err instanceof Error ? err.message : 'Unable to open debrief');
+        setSessionError(err instanceof Error ? err.message : 'Unable to open review');
       } finally {
         if (!silent) setLoading(false);
       }
@@ -1216,7 +1217,7 @@ export function DebriefWorkspace({
               return;
             }
           }
-          throw new Error(errJson?.error || `Debrief tutor request failed (${res.status})`);
+          throw new Error(errJson?.error || `Tutor request failed (${res.status})`);
         }
         setDegradationNotice(null);
 
@@ -1306,7 +1307,7 @@ export function DebriefWorkspace({
           setStatusNotice('Reply stopped.');
           await refreshExistingDebrief(sid);
         } else {
-          setTurnError(err instanceof Error ? err.message : 'Debrief tutor reply failed');
+          setTurnError(err instanceof Error ? err.message : 'Tutor reply failed');
           await refreshExistingDebrief(sid);
         }
       } finally {
@@ -1486,21 +1487,21 @@ export function DebriefWorkspace({
   const starterPrompts = useMemo(() => {
     if (debriefSummary?.overallScore.isPerfectScore) {
       return [
-        'Run an ungraded enrichment Concept Check drill to test edge cases on this topic.',
+        'Give me an extra practice quick check to test edge cases on this topic.',
         'Walk me through any subtle exam traps I should still watch for.',
       ];
     }
     if (isMockExamDebrief) {
       return [
-        'Walk me through my top recurring gap cluster using the pinned rationales and official rules.',
-        'Load my missed questions in Scenario 1 and explain the key architectural patterns.',
-        'Give me an ungraded remedial Concept Check drill on my weakest Task Statement.',
+        'Walk me through my top recurring mistakes using the explanations and official rules.',
+        'Load my missed questions in Scenario 1 and explain the key patterns.',
+        'Give me an extra practice quick check on my weakest exam objective.',
       ];
     }
     return [
-      'Unpack my missed questions using the pinned rationales and official rules.',
-      'Give me an ungraded remedial Concept Check drill on my weakest Task Statement.',
-      'Open a Config Inspector drill to practice the exact hook configuration pattern.',
+      'Unpack my missed questions using the explanations and official rules.',
+      'Give me an extra practice quick check on my weakest exam objective.',
+      'Open an interactive practice activity on the hook configuration pattern.',
     ];
   }, [debriefSummary?.overallScore.isPerfectScore, isMockExamDebrief]);
 
@@ -1561,26 +1562,22 @@ export function DebriefWorkspace({
       data-testid="widget-fallback-banner"
       className="panel border-warn p-4 text-ui"
     >
-      <p className="font-medium text-ink">
-        Remedial drill fallback ({fb.widgetKind.replace(/_/g, ' ')})
-      </p>
+      <p className="font-medium text-ink">Extra practice unavailable</p>
       <p className="mt-1 text-ink-muted">
-        The drill widget could not be validated after {fb.retriesAttempted} self-repair attempt. Your
-        Debrief Summary and open tabs were preserved intact.
+        This practice activity could not load right now. Your summary and open tabs were kept
+        intact.
       </p>
       {fb.canRetry && (
         <button
           type="button"
           disabled={isStreaming}
           onClick={() =>
-            handleSendMessage(
-              `Please retry opening the ${fb.widgetKind.replace(/_/g, ' ')} remedial drill.`
-            )
+            handleSendMessage('Please try opening that extra practice activity again.')
           }
           data-testid="widget-fallback-retry"
           className="btn-secondary mt-3"
         >
-          Retry drill
+          Try again
         </button>
       )}
     </div>
@@ -1617,7 +1614,7 @@ export function DebriefWorkspace({
                         href="/mocks"
                         className="hover:text-ink hover:underline underline-offset-4"
                       >
-                        Mock Exams
+                        Mock exams
                       </Link>
                     </li>
                   </>
@@ -1648,29 +1645,29 @@ export function DebriefWorkspace({
                 </li>
                 <li aria-hidden="true">/</li>
                 <li aria-current="page" className="text-ink">
-                  Debrief
+                  Go over your mistakes
                 </li>
               </ol>
             </nav>
 
             <p className="text-note text-ink-faint">
-              Debrief
+              Go over your mistakes
               {' · '}
               <span
                 data-testid="debrief-workspace-ungraded-note"
                 className="text-accent"
               >
-                {debriefSummary?.ungradedDrillsNote ?? 'Ungraded Drills'}
+                {debriefSummary?.ungradedDrillsNote ?? 'Extra practice'}
               </span>
             </p>
             <h1 className="font-display text-display text-balance text-ink">
               {debriefSummary?.formTitle ||
-                (isMockExamDebrief ? 'Mock Exam Debrief' : 'Topic Test Debrief')}
+                (isMockExamDebrief ? 'Mock exam review' : 'Topic test review')}
             </h1>
             <p className="max-w-[62ch] text-ui text-ink-muted">
               {isMockExamDebrief
-                ? "Based on the questions, Scenarios and rationales from this attempt, plus official sources. Remedial Drills never alter Mastery or clear review suggestions."
-                : "Based on the questions and rationales from this attempt, plus official sources. Remedial Drills never alter Mastery."}
+                ? 'Based on the questions, scenarios, and explanations from this attempt, plus official sources. Extra practice here never changes your progress or review suggestions.'
+                : 'Based on the questions and explanations from this attempt, plus official sources. Extra practice here never changes your progress.'}
             </p>
           </header>
 
@@ -1698,12 +1695,12 @@ export function DebriefWorkspace({
             </section>
           )}
 
-          {/* Conversation & Inline Remedial ConceptCheck Drills */}
-          <section aria-label="Debrief conversation" className="flex flex-col gap-6 pb-4">
+          {/* Conversation & Inline Extra Practice */}
+          <section aria-label="Tutor conversation" className="flex flex-col gap-6 pb-4">
             {messages.length === 0 && !isStreaming && (
               <div className="panel p-5">
                 <p className="text-ui text-ink-muted">
-                  Ask about any missed or flagged question, or start an ungraded remedial Drill.
+                  Ask about any missed or flagged question, or ask for extra practice.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2.5">
                   {starterPrompts.map((prompt) => (
@@ -1874,8 +1871,8 @@ export function DebriefWorkspace({
                 <div className="min-w-0 space-y-1">
                   <p className="text-accent tabular-nums">
                     Focused · Question {focusedItem.questionNumber}
-                    {focusedItem.scenarioNumber ? ` · Scenario ${focusedItem.scenarioNumber}` : ''} ·
-                    Task Statement {focusedItem.primaryTaskStatementId}
+                    {focusedItem.scenarioNumber ? ` · Scenario ${focusedItem.scenarioNumber}` : ''} ·{' '}
+                    {formatExamObjectiveLabel(focusedItem.primaryTaskStatementId)}
                   </p>
                   <p className="text-ink break-words line-clamp-2">
                     {focusedItem.stemMarkdown}
@@ -1893,7 +1890,7 @@ export function DebriefWorkspace({
                       data-testid="debrief-focused-item-rationale"
                       className="text-ink-muted break-words line-clamp-2"
                     >
-                      <span className="text-ink-faint">Pinned rationale: </span>
+                      <span className="text-ink-faint">Explanation: </span>
                       {focusedItem.explanationSummary}
                     </p>
                   )}
@@ -1904,8 +1901,7 @@ export function DebriefWorkspace({
                       className="rounded-lg border border-line bg-raised px-2.5 py-1.5"
                     >
                       <summary className="text-note text-accent">
-                        Scenario {focusedScenario.scenarioNumber} ({focusedScenario.archetype}):{' '}
-                        {focusedScenario.title}
+                        Scenario {focusedScenario.scenarioNumber}: {focusedScenario.title}
                       </summary>
                       <p className="mt-1.5 max-h-28 overflow-y-auto whitespace-pre-wrap text-note text-ink-muted break-words">
                         {focusedScenario.bodyMarkdown}
@@ -1965,7 +1961,7 @@ export function DebriefWorkspace({
             className="flex w-full items-end gap-2 rounded-3xl border border-line bg-surface p-1.5 focus-within:border-ink-faint"
           >
             <label htmlFor="debrief-tutor-composer" className="sr-only">
-              Message the debrief tutor
+              Message the Tutor
             </label>
             <textarea
               ref={composerRef}
@@ -2011,13 +2007,13 @@ export function DebriefWorkspace({
   // Persistent Stage Panel anchored by server-built DebriefSummary + any remedial Drills
   const stageColumn = hasStage ? (
     <section
-      aria-label="Debrief Stage workspace"
+      aria-label="Summary and practice workspace"
       data-testid="stage-panel"
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas lg:border-l lg:border-line"
     >
       <div
         role="tablist"
-        aria-label="Open Debrief Stage widgets"
+        aria-label="Open tabs"
         data-testid="stage-tab-list"
         className="flex shrink-0 items-center gap-5 overflow-x-auto border-b border-line bg-surface px-4 sm:px-6"
       >
@@ -2118,11 +2114,11 @@ export function DebriefWorkspace({
           </div>
         )}
 
-        {/* Mobile Tutor | Stage Switcher (sticky under TopNav on < lg) */}
+        {/* Mobile Tutor | Summary Switcher (sticky under TopNav on < lg) */}
         {!loading && !sessionError && hasStage && (
           <div
             role="tablist"
-            aria-label="Debrief workspace view"
+            aria-label="Workspace view"
             data-testid="mobile-pane-switcher"
             className="flex shrink-0 items-center gap-6 border-b border-line bg-surface px-5 lg:hidden"
           >
@@ -2146,7 +2142,7 @@ export function DebriefWorkspace({
               onClick={() => handleSwitchMobilePane('stage')}
               className="tab"
             >
-              Stage ({stageSurfaces.length})
+              Summary ({stageSurfaces.length})
             </button>
           </div>
         )}
@@ -2155,7 +2151,7 @@ export function DebriefWorkspace({
           {loading ? (
             <div className="mx-auto w-full max-w-4xl px-5 py-12 sm:px-8">
               <p role="status" className="text-ui text-ink-muted">
-                Opening your debrief…
+                Opening your review…
               </p>
             </div>
           ) : sessionError ? (
@@ -2174,17 +2170,16 @@ export function DebriefWorkspace({
                     href={`/attempts/${encodeURIComponent(attemptId)}/results`}
                     className="btn-quiet"
                   >
-                    Back to Results
+                    Back to results
                   </Link>
                 </div>
               </div>
             </div>
           ) : !sessionId && assessmentLock ? (
             <div className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8">
-              <h1 className="font-display text-display text-ink">Debrief paused during active exam</h1>
+              <h1 className="font-display text-display text-ink">Paused during your active test</h1>
               <p className="mt-4 text-lead text-ink-muted">
-                Finish or abandon your active unassisted assessment to open a Tutor Debrief for this
-                submitted attempt.
+                Finish or abandon your active test to go over your mistakes with the Tutor.
               </p>
               <div className="action-row mt-8">
                 <Link href={assessmentLock.resumeUrl} className="btn-primary">
@@ -2194,7 +2189,7 @@ export function DebriefWorkspace({
                   href={`/attempts/${encodeURIComponent(attemptId)}/results`}
                   className="btn-quiet"
                 >
-                  Back to Results
+                  Back to results
                 </Link>
               </div>
             </div>

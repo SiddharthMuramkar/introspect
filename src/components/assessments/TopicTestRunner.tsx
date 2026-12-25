@@ -403,7 +403,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   const submitButtonLabel =
     unansweredCount > 0
       ? `Submit with ${unansweredCount} unanswered`
-      : 'Submit Topic Test';
+      : 'Submit topic test';
 
   return (
     <div
@@ -415,7 +415,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         <div className="mx-auto flex h-full w-full max-w-3xl items-center justify-between gap-3 px-5 sm:px-8">
           <div className="min-w-0">
             <p className="truncate text-ui font-medium text-ink">{title}</p>
-            <p className="text-note text-ink-faint">Untimed · Unassisted</p>
+            <p className="text-note text-ink-faint">No time limit · Without the Tutor</p>
           </div>
 
           <div className="flex shrink-0 items-center gap-3">
@@ -763,13 +763,13 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 className="panel mt-6 border-warn p-5"
               >
                 <h2 className="text-body font-medium text-ink">
-                  Unsaved local changes pending sync
+                  Some answers are saved on this device only
                 </h2>
                 <p className="mt-1.5 text-ui text-ink-muted">
                   {unconfirmedPositions.length}{' '}
-                  {unconfirmedPositions.length === 1 ? 'question has' : 'questions have'} local
-                  changes saved in this browser that have not reached the server yet. Retry saving
-                  once you are online, or explicitly submit using only server-saved answers.
+                  {unconfirmedPositions.length === 1 ? 'question has' : 'questions have'} answers
+                  saved in this browser that have not reached the server yet. Retry saving once you
+                  are online, or submit using only server-saved answers.
                 </p>
                 <div className="action-row mt-4">
                   <button
@@ -832,7 +832,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                           <span className="text-warn">Unanswered</span>
                         )}
                         {isFlagged && <span className="text-warn">Flagged</span>}
-                        {isPendingLocal && <span className="text-warn">Unsynced local</span>}
+                        {isPendingLocal && <span className="text-warn">Saved locally</span>}
                       </div>
                     </button>
                   </li>
@@ -861,7 +861,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 {submitBusy
                   ? 'Submitting…'
                   : flushBusy
-                    ? 'Syncing answers…'
+                    ? 'Saving answers…'
                     : submitButtonLabel}
               </button>
             </div>
@@ -880,12 +880,11 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         >
           <div className="panel w-full max-w-md border-warn p-6">
             <h2 id="abandon-dialog-title" className="text-body font-medium text-ink">
-              Abandon this Topic Test?
+              Abandon this topic test?
             </h2>
             <p className="mt-2 text-ui text-ink-muted">
-              Abandoning ends this attempt immediately and releases the Tutor lock across all
-              tabs. No answer keys, rationales, grading evidence, history entries, or Mastery
-              changes will be recorded.
+              Abandoning ends this attempt now and unlocks the Tutor across all tabs. No answers,
+              explanations, history, or progress will be saved.
             </p>
             {abandonError && (
               <p role="alert" className="mt-3 text-note text-bad">

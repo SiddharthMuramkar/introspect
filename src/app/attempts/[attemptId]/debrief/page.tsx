@@ -9,7 +9,7 @@ import { getCurrentLearner } from '@/lib/auth/session';
 import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 
-export const metadata: Metadata = { title: 'Debrief' };
+export const metadata: Metadata = { title: 'Go over your mistakes' };
 export const dynamic = 'force-dynamic';
 
 const PRODUCTION_STILL_WORKING_DELAY_MS = 10_000;
@@ -59,15 +59,15 @@ export default async function AttemptDebriefPage(props: {
           <TopNav learnerEmail={learner.email} />
           <main className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
             <p className="text-note text-ink-faint">Abandoned attempt</p>
-            <h1 className="mt-3 font-display text-display text-ink">No debrief available</h1>
+            <h1 className="mt-3 font-display text-display text-ink">No review available</h1>
             <p className="mt-4 text-lead text-ink-muted">
-              Abandoned attempts do not produce Results, answer keys, or a Tutor Debrief.
+              Abandoned attempts do not produce results, answers, or a Tutor review.
             </p>
             <div className="action-row mt-8">
               <Link href={returnUrl} className="btn-primary">
                 {abandoned?.formKind === 'mock_exam'
-                  ? 'Back to Mock Exams'
-                  : 'Back to Topic Test'}
+                  ? 'Back to mock exams'
+                  : 'Back to topic test'}
               </Link>
               <Link href="/course" className="btn-quiet">
                 Course Home

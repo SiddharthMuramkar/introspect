@@ -16,6 +16,7 @@ export interface ReleaseLessonSummaryRow {
   lesson_id: string;
   topic_id: string;
   title: string;
+  learner_title?: string | null;
   is_lab: boolean;
   display_order: number;
 }
@@ -200,12 +201,14 @@ export interface CourseOutlineDTO {
     topics: Array<{
       topicId: string;
       title: string;
+      learnerTitle?: string | null;
       summary: string;
       displayOrder: number;
       taskStatementIds: string[];
       lessons: Array<{
         lessonId: string;
         title: string;
+        learnerTitle?: string | null;
         slug: string;
         displayOrder: number;
         isLab: boolean;
@@ -240,6 +243,7 @@ export interface PublicLessonDTO {
   lessonId: string;
   topicId: string;
   title: string;
+  learnerTitle?: string | null;
   slug: string;
   displayOrder: number;
   isLab: boolean;
@@ -383,8 +387,10 @@ export async function getCourseOutline(
     exam_guide_version: string;
     summary: string;
     out_of_scope_rules_json: Array<Record<string, unknown>>;
+    metadata_json: Record<string, unknown> | null;
   }>(
-    `SELECT course_id, title, exam_code, exam_guide_version, summary, out_of_scope_rules_json
+    `SELECT course_id, title, exam_code, exam_guide_version, summary,
+            out_of_scope_rules_json, metadata_json
        FROM courses
       WHERE content_release_id = $1
       ORDER BY course_id ASC
@@ -393,6 +399,15 @@ export async function getCourseOutline(
   );
   const courseRow = courseRes.rows[0];
   if (!courseRow) return null;
+
+  const rawTopicLearnerTitles =
+    courseRow.metadata_json &&
+    typeof courseRow.metadata_json === 'object' &&
+    typeof courseRow.metadata_json.topic_learner_titles === 'object' &&
+    courseRow.metadata_json.topic_learner_titles !== null &&
+    !Array.isArray(courseRow.metadata_json.topic_learner_titles)
+      ? (courseRow.metadata_json.topic_learner_titles as Record<string, unknown>)
+      : null;
 
   const [domainsRes, tsRes, topicsRes, topicTsRes, lessonsRes, formsRes] = await Promise.all([
     db.query<{
@@ -447,12 +462,15 @@ export async function getCourseOutline(
       lesson_id: string;
       topic_id: string;
       title: string;
+      learner_title: string | null;
       slug: string;
       display_order: number;
       is_lab: boolean;
       content_sha256: string;
     }>(
-      `SELECT lesson_id, topic_id, title, slug, display_order, is_lab, content_sha256
+      `SELECT lesson_id, topic_id, title,
+              NULLIF(BTRIM(blueprint_json->>'learner_title'), '') AS learner_title,
+              slug, display_order, is_lab, content_sha256
          FROM lessons
         WHERE content_release_id = $1
         ORDER BY display_order ASC, lesson_id ASC`,
@@ -524,6 +542,7 @@ export async function getCourseOutline(
     list.push({
       lessonId: row.lesson_id,
       title: row.title,
+      learnerTitle: typeof row.learner_title === 'string' && row.learner_title.trim() ? row.learner_title.trim() : null,
       slug: row.slug,
       displayOrder: row.display_order,
       isLab: row.is_lab,
@@ -569,9 +588,15 @@ export async function getCourseOutline(
   const topicsByDomain = new Map<string, CourseOutlineDTO['examDomains'][number]['topics']>();
   for (const row of topicsRes.rows) {
     const list = topicsByDomain.get(row.domain_id) ?? [];
+    const rawLearnerTitle = rawTopicLearnerTitles?.[row.topic_id];
+    const learnerTitle =
+      typeof rawLearnerTitle === 'string' && rawLearnerTitle.trim()
+        ? rawLearnerTitle.trim()
+        : null;
     list.push({
       topicId: row.topic_id,
       title: row.title,
+      learnerTitle,
       summary: row.summary,
       displayOrder: row.display_order,
       taskStatementIds: tsByTopic.get(row.topic_id) ?? [],
@@ -742,11 +767,18 @@ export async function getPublicLesson(
     : [];
   const rawAssets = Array.isArray(lessonRow.assets_json) ? lessonRow.assets_json : [];
 
+  const rawLessonLearnerTitle = lessonRow.blueprint_json?.learner_title;
+  const lessonLearnerTitle =
+    typeof rawLessonLearnerTitle === 'string' && rawLessonLearnerTitle.trim()
+      ? rawLessonLearnerTitle.trim()
+      : null;
+
   const dto: PublicLessonDTO = {
     contentReleaseId: targetReleaseId,
     lessonId: lessonRow.lesson_id,
     topicId: lessonRow.topic_id,
     title: lessonRow.title,
+    learnerTitle: lessonLearnerTitle,
     slug: lessonRow.slug,
     displayOrder: lessonRow.display_order,
     isLab: lessonRow.is_lab,
@@ -851,7 +883,9 @@ export async function getReleaseLessonsSummary(
   }
 
   const res = await db.query<ReleaseLessonSummaryRow>(
-    `SELECT l.lesson_id, l.topic_id, l.title, l.is_lab, l.display_order
+    `SELECT l.lesson_id, l.topic_id, l.title,
+            NULLIF(BTRIM(l.blueprint_json->>'learner_title'), '') AS learner_title,
+            l.is_lab, l.display_order
        FROM lessons l
        JOIN topics t
          ON t.content_release_id = l.content_release_id

@@ -400,7 +400,7 @@ describe('Ticket #33 — Atomic $0 Grading, Immutable Outcomes, Tutor Unlock & R
     expect(results.masteryDelta.topic?.before.band).toBe('not_started');
     expect(results.masteryDelta.topic?.after).toMatchObject({
       band: 'developing',
-      bandLabel: 'Developing',
+      bandLabel: 'Almost there',
       accuracyPct: 66.67,
       coveredSlots: 6,
       requiredSlots: 6,

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import type { LessonCompletionStatus, TopicDetailDTO } from '@/lib/course/home-service';
+import { formatExamDomainWeight, formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { formatAccuracyPct, type MasteryBand } from '@/lib/mastery/types';
 
 export interface TopicDetailViewProps {
@@ -90,9 +91,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
               </Link>
             </li>
             <li aria-hidden="true">/</li>
-            <li className="text-ink-muted">
-              {examDomain.code} · {examDomain.weightPercent}%
-            </li>
+            <li className="text-ink-muted">{examDomain.title}</li>
             <li aria-hidden="true">/</li>
             <li aria-current="page" className="text-ink">
               {topic.title}
@@ -106,10 +105,10 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
           className="mt-6 max-w-3xl"
         >
           <p className="text-note text-ink-faint">
+            {examDomain.title} ·{' '}
             <span className="text-accent tabular-nums">
-              {examDomain.code} · {examDomain.weightPercent}% exam weight
-            </span>{' '}
-            · {examDomain.title}
+              {formatExamDomainWeight(examDomain.weightPercent)}
+            </span>
           </p>
 
           <h1
@@ -127,23 +126,22 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
             <span
               data-testid="topic-detail-mastery"
               data-mastery-band={mastery.band}
-              className={`tag ${getMasteryBadgeClass(
-                mastery.band
-              )}`}
+              className={`tag ${getMasteryBadgeClass(mastery.band)}`}
             >
               {mastery.band === 'not_started' || mastery.accuracyPct === null
-                ? `Mastery: ${mastery.bandLabel}`
-                : `Mastery: ${mastery.bandLabel} · ${formatAccuracyPct(mastery.accuracyPct)}`}
+                ? mastery.bandLabel
+                : `${mastery.bandLabel} · ${formatAccuracyPct(mastery.accuracyPct)}`}
             </span>
-            <span data-testid="topic-detail-slot-coverage" className="text-ink-muted">
-              {mastery.coveredSlots} / {mastery.requiredSlots} Topic Test slots covered
-            </span>
+            {mastery.coveredSlots > 0 && mastery.requiredSlots > 0 && (
+              <span data-testid="topic-detail-slot-coverage" className="text-ink-muted">
+                {mastery.coveredSlots} / {mastery.requiredSlots} topic test questions answered
+              </span>
+            )}
           </div>
 
           <p className="mt-3 text-note tabular-nums text-ink-muted">
             {progressSummary.completedLessons} / {progressSummary.totalLessons}{' '}
-            {progressSummary.totalLessons === 1 ? 'lesson' : 'lessons'} completed · All Lessons and
-            Topic Tests unlocked
+            {progressSummary.totalLessons === 1 ? 'lesson' : 'lessons'} completed
           </p>
 
           <div className="mt-8">
@@ -160,7 +158,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
               Back to Course Home
             </Link>
             <Link href="/course/overview" className="btn-quiet">
-              Course overview
+              About the exam
             </Link>
           </div>
         </section>
@@ -177,16 +175,16 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                 id="topic-review-suggestions-heading"
                 className="text-title text-warn"
               >
-                Open Mock Exam review{' '}
-                {openReviewFlags.length === 1 ? 'suggestion' : 'suggestions'}
+                Review{' '}
+                {openReviewFlags.length === 1 ? 'suggestion' : 'suggestions'} from your mock exam
               </h2>
               <span className="text-note tabular-nums text-ink-muted">
-                Cleared at ≥ 80% unassisted
+                Cleared at ≥ 80% without the Tutor
               </span>
             </div>
             <p className="mt-1.5 text-note text-ink-muted">
-              Raised by a first Mock Exam attempt below 80%. Score ≥ 80% on this Task Statement in
-              a Topic Test or a first attempt on a different Mock Exam form to clear it.
+              Flagged by a first mock exam attempt below 80%. Score at least 80% on this exam
+              objective in a topic test or a first attempt on another mock exam to clear it.
             </p>
             <ul className="mt-4 divide-y divide-line border-t border-line">
               {openReviewFlags.map((flag) => (
@@ -198,7 +196,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                   <div className="min-w-0">
                     <p className="text-ui font-medium text-ink break-words">
                       <span className="text-accent tabular-nums">
-                        Task Statement {flag.taskStatementId}
+                        {formatExamObjectiveLabel(flag.taskStatementId)}
                       </span>{' '}
                       · {flag.taskStatementTitle}
                     </p>
@@ -211,7 +209,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                       href={`/attempts/${encodeURIComponent(flag.sourceAttemptId)}/results`}
                       className="btn-quiet"
                     >
-                      Source Mock Results
+                      Mock exam results
                     </Link>
                   </div>
                 </li>
@@ -227,20 +225,15 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
             className="mt-14 border-t border-line pt-10"
           >
             <h2 id="topic-task-statements-heading" className="text-title text-ink">
-              Task Statements covered
+              Exam objectives covered
             </h2>
             <ul className="mt-4 space-y-3">
               {taskStatements.map((ts) => (
                 <li key={ts.taskStatementId} className="panel px-5 py-3.5">
                   <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                     <span className="text-note tabular-nums font-medium text-accent">
-                      Task Statement {ts.taskStatementId}
+                      {formatExamObjectiveLabel(ts.taskStatementId)}
                     </span>
-                    {ts.isV12Addition && (
-                      <span className="tag">
-                        v1.2 addition
-                      </span>
-                    )}
                     <span className="text-ui font-medium text-ink">{ts.title}</span>
                   </div>
                   {ts.description && (
@@ -263,11 +256,11 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                 Lessons
               </h2>
               <p className="mt-1 text-note text-ink-faint">
-                Tutor-led interactive instruction with verified official citations and Stage labs.
+                Interactive lessons with the Tutor alongside and verified official sources.
               </p>
             </div>
             <span className="text-note text-ink-faint tabular-nums">
-              {lessons.length} {lessons.length === 1 ? 'Lesson' : 'Lessons'} · Unlocked
+              {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'}
             </span>
           </div>
 
@@ -276,10 +269,10 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
               const statusMeta = getLessonStatusPresentation(lesson.status);
               const actionLabel =
                 lesson.status === 'in_progress'
-                  ? 'Continue Lesson'
+                  ? 'Continue lesson'
                   : lesson.status === 'completed'
-                    ? 'Review Lesson'
-                    : 'Open Lesson';
+                    ? 'Review lesson'
+                    : 'Open lesson';
 
               return (
                 <li
@@ -298,11 +291,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                       >
                         {lesson.title}
                       </Link>
-                      {lesson.isLab && (
-                        <span className="tag">
-                          Interactive Lab
-                        </span>
-                      )}
+                      {lesson.isLab && <span className="tag">Hands-on</span>}
                     </div>
                   </div>
 
@@ -335,16 +324,14 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
           <div className="flex flex-wrap items-baseline justify-between gap-4">
             <div>
               <h2 id="topic-tests-heading" className="text-title text-ink">
-                Topic Tests
+                Topic tests
               </h2>
               <p className="mt-1 text-note text-ink-faint">
-                Unassisted, untimed assessments that compute Topic Mastery (80% threshold). Always
-                unlocked—no prerequisite Lesson locks.
+                Multiple-choice questions taken without the Tutor and no time limit (80% target).
               </p>
             </div>
             <span className="text-note text-ink-faint tabular-nums">
-              {topicTests.length} {topicTests.length === 1 ? 'Topic Test' : 'Topic Tests'} ·
-              Unlocked
+              {topicTests.length} {topicTests.length === 1 ? 'topic test' : 'topic tests'}
             </span>
           </div>
 
@@ -369,13 +356,9 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                       <h3 className="text-ui font-medium text-ink">{test.title}</h3>
                     </div>
 
-                    {test.description && (
-                      <p className="mt-1.5 text-note text-ink-muted">{test.description}</p>
-                    )}
-
                     <p className="mt-2 text-note text-ink-faint tabular-nums">
-                      {test.itemCount} {test.itemCount === 1 ? 'question' : 'questions'} · Untimed ·
-                      Unassisted
+                      {test.itemCount} {test.itemCount === 1 ? 'question' : 'questions'} · No time
+                      limit · Without the Tutor
                     </p>
                   </div>
 
@@ -385,7 +368,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                       data-testid={`topic-test-link-${test.formId}`}
                       className="inline-flex min-h-10 items-center rounded-full border border-line px-4 py-1.5 text-ui font-medium text-ink hover:bg-raised"
                     >
-                      Open Topic Test
+                      Open topic test
                     </Link>
                   </div>
                 </li>
@@ -393,7 +376,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
             </ul>
           ) : (
             <p className="mt-5 text-ui text-ink-muted">
-              No Topic Tests are available for this Topic yet.
+              No topic tests are available for this topic yet.
             </p>
           )}
         </section>
@@ -406,10 +389,10 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
           <div className="flex flex-wrap items-baseline justify-between gap-4">
             <div>
               <h2 id="topic-past-attempts-heading" className="text-title text-ink">
-                Past submitted attempts
+                Past attempts
               </h2>
               <p className="mt-1 text-note text-ink-faint">
-                Results for every Topic Test you have submitted in this Topic. Abandoned attempts
+                Results for every topic test you have submitted in this topic. Abandoned attempts
                 are not listed.
               </p>
             </div>
@@ -458,7 +441,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                           data-testid={`topic-past-attempt-debrief-${attempt.attemptId}`}
                           className="btn-quiet"
                         >
-                          Resume Debrief
+                          Continue going over mistakes
                         </Link>
                       )}
                       <Link
@@ -466,7 +449,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                         data-testid={`topic-past-attempt-link-${attempt.attemptId}`}
                         className="inline-flex min-h-10 items-center rounded-full border border-line px-4 py-1.5 text-ui font-medium text-ink hover:bg-raised"
                       >
-                        View Results
+                        View results
                       </Link>
                     </div>
                   </li>
@@ -478,7 +461,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
               data-testid="topic-past-attempts-empty"
               className="mt-5 text-ui text-ink-muted"
             >
-              No submitted Topic Test attempts yet.
+              No submitted topic test attempts yet.
             </p>
           )}
         </section>

@@ -3,9 +3,9 @@ export type MasteryBand = 'not_started' | 'needs_review' | 'developing' | 'maste
 export type SupersedesReason = 'equivalent_refresh' | 'objective_changed' | 'invalid_key';
 
 export const MASTERY_BAND_LABELS: Record<MasteryBand, string> = {
-  not_started: 'Not Started',
-  needs_review: 'Needs Review',
-  developing: 'Developing',
+  not_started: 'Not started',
+  needs_review: 'Needs review',
+  developing: 'Almost there',
   mastered: 'Mastered',
 };
 

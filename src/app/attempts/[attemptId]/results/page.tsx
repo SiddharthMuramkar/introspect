@@ -82,12 +82,11 @@ export default async function AttemptResultsPage(props: {
           <p className="text-note text-ink-faint">Abandoned attempt</p>
           <h1 className="mt-3 font-display text-display text-ink">No results recorded</h1>
           <p className="mt-4 text-lead text-ink-muted">
-            Abandoned attempts do not produce Results, answer keys, Mastery changes, or review
-            suggestions.
+            Abandoned attempts do not produce results, answers, or progress updates.
           </p>
           <div className="action-row mt-8">
             <Link href={returnUrl} className="btn-primary">
-              {isMock ? 'Back to Mock Exam' : 'Back to Topic Test'}
+              {isMock ? 'Back to mock exam' : 'Back to topic test'}
             </Link>
             <Link href="/course" className="btn-quiet">
               Course Home
