@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
-import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import {
   buildNeonOutagePayload,
   isNeonOutageError,
@@ -71,9 +72,9 @@ export async function PATCH(
     );
   }
 
-  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  let learner: Awaited<ReturnType<typeof resolveLearnerOrGuest>>;
   try {
-    learner = await resolveAuthenticatedLearner(request);
+    learner = await resolveLearnerOrGuest(request);
     if (!learner) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -139,6 +140,15 @@ export async function PATCH(
     }
     throw err;
   }
+  if (
+    learner.isGuest &&
+    (!prodSession ||
+      prodSession.sessionKind !== 'lesson' ||
+      !isGuestAllowedLessonId(prodSession.lessonId))
+  ) {
+    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+  }
+
   if (prodSession) {
     try {
       const patchRes = await patchProductionSurfaceWithRevision({
@@ -196,8 +206,8 @@ export async function PATCH(
     }
   }
 
-  // 2. Legacy prototype `lesson_workspace_sessions` fallback (test/dev adapters only)
-  if (!isTestAdaptersEnabled()) {
+  // 2. Legacy prototype `lesson_workspace_sessions` fallback (test/dev adapters only; never for guests)
+  if (learner.isGuest || !isTestAdaptersEnabled()) {
     return NextResponse.json({ error: 'Session not found' }, { status: 404 });
   }
   const session = await getSessionForUser(sessionId, learner.learnerId);

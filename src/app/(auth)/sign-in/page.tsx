@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Sign in' };
 
 export default async function SignInPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const returnTo = authReturnTo(first(params.returnTo));
+  const returnTo = authReturnTo(first(params.returnTo) ?? first(params.next));
   const query = `?returnTo=${encodeURIComponent(returnTo)}`;
   if (first(params.mode) === 'sign-up') redirect(`/sign-up${query}`);
 

@@ -77,10 +77,20 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
               },
             ],
             replies: [
-              // Turn 1: Open SimulationLab (agentic_loop) + ArchitectureDiagram (dag_lr) + inline ConceptCheck
+              // Turn 1 (Step 1): Typed request triggers show_another_way -> opens SimulationLab + ArchitectureDiagram (2 extra widgets)
               {
                 matchUserText: 'Open my interactive lab',
                 steps: [
+                  {
+                    toolCalls: [
+                      {
+                        id: 'call_saw_a2ui_1',
+                        name: 'show_another_way',
+                        args: { learnerGoal: 'Open my interactive lab widgets' },
+                      },
+                    ],
+                    finishReason: 'tool_calls',
+                  },
                   {
                     toolCalls: [
                       {
@@ -91,7 +101,7 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
                           archetype: 'agentic_loop',
                           title: 'Agentic Loop Lab',
                           scenarioSummary:
-                            'Step through Messages API stop_reason transitions at $0 token cost.',
+                            'Step through Messages API stop_reason transitions.',
                         },
                       },
                       {
@@ -100,7 +110,7 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
                         args: {
                           surfaceId: 'arch_hooks_e2e',
                           title: 'Refund Hook Architecture',
-                          subtitle: 'Deterministic PreToolUse refund gate',
+                          subtitle: 'PreToolUse refund gate',
                           layout: 'dag_lr',
                           nodes: [
                             {
@@ -113,7 +123,7 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
                               id: 'pre_hook',
                               label: 'PreToolUse Gate',
                               role: 'hook',
-                              detail: 'Deterministically denies refunds above $500.',
+                              detail: 'Blocks refunds above $500.',
                             },
                             {
                               id: 'refund_tool',
@@ -142,6 +152,22 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
                           activeTraceEdgeIds: ['e2'],
                         },
                       },
+                    ],
+                    finishReason: 'tool_calls',
+                  },
+                  {
+                    content:
+                      'Opened the Agentic Loop SimulationLab and Refund Hook Architecture below [1].',
+                    finishReason: 'stop',
+                  },
+                ],
+              },
+              // Turn 2 (Step 2): Pressing "Show me another way" opens an inline ConceptCheck
+              {
+                matchUserText: 'Show me another way',
+                steps: [
+                  {
+                    toolCalls: [
                       {
                         id: 'call_cc_1',
                         name: 'open_concept_check',
@@ -149,7 +175,7 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
                           surfaceId: 'cc_e2e_1',
                           checkId: 'chk_e2e_1',
                           checkKind: 'single_choice',
-                          prompt: 'Which hook deterministically prevents process_refund over $500?',
+                          prompt: 'Which hook prevents process_refund over $500?',
                           examDomain: 'D1',
                           taskStatement: '1.5',
                           options: [
@@ -165,13 +191,12 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
                     finishReason: 'tool_calls',
                   },
                   {
-                    content:
-                      'Opened the Agentic Loop SimulationLab and Refund Hook Architecture on Stage, plus an inline Concept Check [1].',
+                    content: 'Try this quick check below to confirm which hook blocks the refund [1].',
                     finishReason: 'stop',
                   },
                 ],
               },
-              // Turn 2: Triggered by ArchitectureDiagram element-scoped "Ask Tutor" button on PreToolUse Gate
+              // Turn 3: Triggered by ArchitectureDiagram element-scoped "Ask about this" button on PreToolUse Gate
               {
                 matchUserText: 'PreToolUse Gate',
                 content:
@@ -208,7 +233,7 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     expect(tutorRequestCountOnLoad).toBe(0);
     page.off('request', onRequest);
 
-    // 4. Ask Tutor to open SimulationLab, ArchitectureDiagram & ConceptCheck (open Tutor sheet on mobile)
+    // 4. Ask Tutor to open SimulationLab & ArchitectureDiagram on Step 1 (open Tutor sheet on mobile)
     if (isMobileProject) {
       await page.getByTestId('open-tutor-sheet-button').click();
       await expect(page.getByTestId('tutor-sheet')).toBeVisible();
@@ -225,13 +250,30 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
       await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
     }
 
+    // 4b. Move to Step 2 and press "Show me another way" to open an inline ConceptCheck, verify secret withholding, then return to Step 1
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+    if (isMobileProject) {
+      await page.getByTestId('open-tutor-sheet-button').click();
+      await expect(page.getByTestId('tutor-sheet')).toBeVisible();
+    }
+    await page.getByTestId('show-another-way-button').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'Try this quick check below',
+      { timeout: 10_000 }
+    );
+    if (isMobileProject) {
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
+    }
+
     // Verify ZERO secrets exist anywhere in the DOM BEFORE submitting the ConceptCheck!
     const domBeforeSubmit = await page.evaluate(() => document.body.innerText);
     expect(domBeforeSubmit).not.toContain(SECRET_RATIONALE_E2E);
     expect(domBeforeSubmit).not.toContain('answerKey');
     expect(domBeforeSubmit).not.toContain('correctOptionId');
 
-    // Verify ConceptCheck rendered inline in the Lesson column with plain learner label, then submit!
+    // Verify ConceptCheck rendered inline in the Lesson column under "Another way to see it", then submit!
     const ccCard = page
       .getByTestId('lesson-surface-inline_cc_e2e_1')
       .getByTestId('concept-check-card');
@@ -244,6 +286,10 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     await ccCard.getByTestId('concept-check-submit').click();
     await expect(ccCard.getByTestId('concept-check-feedback')).toContainText('Correct.');
     await expect(ccCard.getByTestId('concept-check-feedback')).toContainText(SECRET_RATIONALE_E2E);
+
+    // Return to Step 1 where SimulationLab and ArchitectureDiagram live under "Another way to see it"
+    await page.getByTestId('step-back-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
 
     // 5. Verify SimulationLab and ArchitectureDiagram are rendered inline without any Stage tab bar!
     const simPanel = page.getByTestId('lesson-surface-stage_sim_loop_e2e');

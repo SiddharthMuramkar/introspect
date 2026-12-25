@@ -9,9 +9,11 @@ export type TutorQuotaMode = 'lesson' | 'debrief' | 'drill';
 
 export type QuotaRejectionReason =
   | 'IN_FLIGHT_TURN_EXCEEDED'
+  | 'GUEST_MESSAGE_LIMIT_REACHED'
   | 'STARTS_PER_MINUTE_EXCEEDED'
   | 'DAILY_LOGICAL_TURNS_EXCEEDED'
   | 'DAILY_COMPLETION_TOKENS_EXCEEDED'
+  | 'GUEST_DAILY_SPEND_CAP_REACHED'
   | 'AGGREGATE_DAILY_SPEND_CAP_REACHED'
   | 'AGGREGATE_MONTHLY_SPEND_CAP_REACHED';
 
@@ -20,6 +22,8 @@ export interface TutorQuotaConfig {
   maxInFlightPerLearner: number;
   /** Active reservation / turn lease expiry window in ms (spec: 150s). */
   inFlightLeaseMs: number;
+  /** Max lifetime Tutor messages per guest visitor (spec: 5). */
+  guestMaxMessages: number;
   /** Max new logical Tutor turn starts per rolling 60s per learner (spec: 5). */
   maxStartsPerMinute: number;
   /** Rolling starts rate-limit window in ms (spec: 60,000ms). */
@@ -30,6 +34,8 @@ export interface TutorQuotaConfig {
   maxCompletionTokensPer24h: number;
   /** Rolling 24h window in ms. */
   rolling24hWindowMs: number;
+  /** Aggregate inference cap per UTC day across ALL guests in micro-USD (spec: $1/day within $10/day cap). */
+  guestAggregateDailyCapMicrousd: number;
   /** Aggregate inference cap per UTC day across ALL learners in micro-USD (spec: $10/day). */
   aggregateDailyCapMicrousd: number;
   /** Aggregate inference cap per UTC calendar month across ALL learners in micro-USD (spec: $200/month). */
@@ -49,11 +55,13 @@ const DEFAULT_WORST_CASE = computeWorstCaseAttemptReservation(LITHOSAI_BASE_PRIC
 export const DEFAULT_TUTOR_QUOTA_CONFIG: Readonly<TutorQuotaConfig> = Object.freeze({
   maxInFlightPerLearner: 1,
   inFlightLeaseMs: 150_000,
+  guestMaxMessages: 5,
   maxStartsPerMinute: 5,
   startsWindowMs: 60_000,
   maxLogicalTurnsPer24h: 30,
   maxCompletionTokensPer24h: 250_000,
   rolling24hWindowMs: 24 * 60 * 60 * 1000,
+  guestAggregateDailyCapMicrousd: 1 * MICROUSD_PER_USD, // $1.00/day guest pool
   aggregateDailyCapMicrousd: 10 * MICROUSD_PER_USD, // $10.00/day
   aggregateMonthlyCapMicrousd: 200 * MICROUSD_PER_USD, // $200.00/month
   spendAlert70Ratio: 0.7,
@@ -94,6 +102,7 @@ export function resolveTutorQuotaConfig(
 
 export function isAggregateSpendCapReason(reason: QuotaRejectionReason): boolean {
   return (
+    reason === 'GUEST_DAILY_SPEND_CAP_REACHED' ||
     reason === 'AGGREGATE_DAILY_SPEND_CAP_REACHED' ||
     reason === 'AGGREGATE_MONTHLY_SPEND_CAP_REACHED'
   );

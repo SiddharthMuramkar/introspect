@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { verifyCookieCsrf } from '@/lib/auth/security';
+import {
+  createGuestLearnerWithIpLimit,
+  getGuestTutorUsage,
+  isGuestAllowedLessonId,
+  resolveGuestLearner,
+} from '@/lib/auth/guest';
+import { hasBearerAuth, verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner, type AuthenticatedLearner } from '@/lib/auth/session';
+import { resolveTutorQuotaConfig } from '@/lib/limits/quotas';
 import {
   LESSON_ID,
   LESSON_TITLE,
@@ -100,14 +107,75 @@ async function buildLegacySessionStateResponse(
 
 export async function GET(request: Request) {
   try {
-    const learner = await resolveAuthenticatedLearner(request);
-    if (!learner) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const url = new URL(request.url);
     const requestedSessionId = url.searchParams.get('sessionId')?.trim() || null;
     const requestedLessonId = url.searchParams.get('lessonId')?.trim() || null;
+
+    let learner = await resolveAuthenticatedLearner(request);
+    let newlyMintedGuestCookie: string | null = null;
+    const pool = await getDbPool();
+
+    if (!learner) {
+      if (hasBearerAuth(request)) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+
+      if (requestedSessionId) {
+        learner = await resolveGuestLearner(request, pool);
+        if (!learner) {
+          return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+      } else if (isGuestAllowedLessonId(requestedLessonId)) {
+        learner = await resolveGuestLearner(request, pool);
+        if (!learner) {
+          const secFetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase();
+          if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+            return NextResponse.json(
+              { error: 'Cross-origin request forbidden' },
+              { status: 403 }
+            );
+          }
+          const created = await createGuestLearnerWithIpLimit({ request, pool });
+          if (!created.ok) {
+            return NextResponse.json(
+              {
+                error:
+                  'Too many guest sessions were started from this network today. Create a free account or sign in to continue.',
+                code: 'GUEST_IP_LIMIT_REACHED',
+                retryAfterSeconds: created.retryAfterSeconds,
+              },
+              {
+                status: 429,
+                headers: {
+                  'Retry-After': String(created.retryAfterSeconds),
+                  'Cache-Control': 'no-store',
+                },
+              }
+            );
+          }
+          learner = created.learner;
+          newlyMintedGuestCookie = created.setCookieHeader;
+        }
+      } else {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+    }
+
+    const withGuestCookie = (res: NextResponse) => {
+      if (newlyMintedGuestCookie) {
+        res.headers.append('Set-Cookie', newlyMintedGuestCookie);
+        res.headers.set('Cache-Control', 'no-store');
+      }
+      return res;
+    };
+
+    const loadGuestUsage = async () =>
+      learner?.isGuest
+        ? getGuestTutorUsage(learner.learnerId, {
+            pool,
+            limit: resolveTutorQuotaConfig().guestMaxMessages,
+          })
+        : undefined;
 
     // 1. Direct lookup by sessionId: check production tutor_sessions first, then legacy fallback
     if (requestedSessionId) {
@@ -116,17 +184,28 @@ export async function GET(request: Request) {
         learner.learnerId
       );
       if (prodSession) {
-        const res = await startOrResumeLessonSession({
-          learnerId: learner.learnerId,
-          sessionId: requestedSessionId,
-        });
+        if (
+          learner.isGuest &&
+          (prodSession.sessionKind !== 'lesson' || !isGuestAllowedLessonId(prodSession.lessonId))
+        ) {
+          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+        const [res, guestUsage] = await Promise.all([
+          startOrResumeLessonSession({
+            learnerId: learner.learnerId,
+            sessionId: requestedSessionId,
+          }),
+          loadGuestUsage(),
+        ]);
         if (!res.ok) {
           return NextResponse.json({ error: res.error, code: res.code }, { status: 404 });
         }
-        return NextResponse.json(buildProductionSessionStateResponse(res.context, learner));
+        return withGuestCookie(
+          NextResponse.json(buildProductionSessionStateResponse(res.context, learner, guestUsage))
+        );
       }
 
-      if (!isTestAdaptersEnabled()) {
+      if (learner.isGuest || !isTestAdaptersEnabled()) {
         return NextResponse.json({ error: 'Session not found' }, { status: 404 });
       }
 
@@ -147,25 +226,34 @@ export async function GET(request: Request) {
     }
 
     // 2. Explicit lessonId OR active published release -> production pinned tutor_sessions flow
-    const pool = await getDbPool();
     const activePair = await getActiveReleasePair(pool);
     if (requestedLessonId || activePair) {
       const targetLessonId = requestedLessonId || LESSON_ID;
-      const res = await startOrResumeLessonSession({
-        learnerId: learner.learnerId,
-        lessonId: targetLessonId,
-        activeReleasePair: activePair,
-      });
+      if (learner.isGuest && !isGuestAllowedLessonId(targetLessonId)) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      const [res, guestUsage] = await Promise.all([
+        startOrResumeLessonSession({
+          learnerId: learner.learnerId,
+          lessonId: targetLessonId,
+          activeReleasePair: activePair,
+        }),
+        loadGuestUsage(),
+      ]);
       if (!res.ok) {
         const status = res.code === 'NO_ACTIVE_RELEASE' ? 503 : 404;
-        return NextResponse.json({ error: res.error, code: res.code }, { status });
+        return withGuestCookie(
+          NextResponse.json({ error: res.error, code: res.code }, { status })
+        );
       }
-      return NextResponse.json(buildProductionSessionStateResponse(res.context, learner));
+      return withGuestCookie(
+        NextResponse.json(buildProductionSessionStateResponse(res.context, learner, guestUsage))
+      );
     }
 
     // 3. Fallback when no content release is published yet & no lessonId specified
-    //    (test/dev prototype adapters only; never exposed in production/preview)
-    if (!isTestAdaptersEnabled()) {
+    //    (test/dev prototype adapters only; never exposed in production/preview or for guests)
+    if (learner.isGuest || !isTestAdaptersEnabled()) {
       return NextResponse.json(
         { error: 'No active published content release.', code: 'NO_ACTIVE_RELEASE' },
         { status: 503 }

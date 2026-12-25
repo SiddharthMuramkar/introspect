@@ -5,6 +5,11 @@ import { redirect } from 'next/navigation';
 import { getWorkOS, saveSession } from '@workos-inc/authkit-nextjs';
 import { isRefusedNewLearner } from '@/lib/auth/admission';
 import { authError, type AuthErrorCode, type AuthFormState } from '@/lib/auth/form-state';
+import {
+  clearGuestSessionCookie,
+  readGuestCookiePayload,
+  transferGuestProgressToLearner,
+} from '@/lib/auth/guest';
 import { readPendingVerification, setPendingVerification } from '@/lib/auth/pending-verification';
 import {
   authReturnTo,
@@ -114,15 +119,25 @@ async function completeSignIn(
   auth: AuthResponse,
   { checkAge = false }: { checkAge?: boolean } = {}
 ): Promise<AuthErrorCode | null> {
+  const guestCookie = await readGuestCookiePayload().catch(() => null);
   try {
     if (await isRefusedNewLearner(auth.user, { checkAge })) return 'sign_up_closed';
-    await upsertLearnerByWorkOsUserId(auth.user.id, auth.user.email ?? null);
+    const learner = await upsertLearnerByWorkOsUserId(auth.user.id, auth.user.email ?? null);
+    if (guestCookie) {
+      await transferGuestProgressToLearner({
+        guestLearnerId: guestCookie.guestLearnerId,
+        targetLearnerId: learner.id,
+      });
+    }
     await saveSession(auth, context.origin);
   } catch (error) {
     logFailure('saving the session', error);
     return 'service_unavailable';
   }
   await setPendingVerification(null, context.origin);
+  if (guestCookie) {
+    await clearGuestSessionCookie(context.origin);
+  }
   return null;
 }
 
