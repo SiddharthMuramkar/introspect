@@ -436,7 +436,7 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     expect(opened.messages).toHaveLength(1);
     expect(opened.messages[0].role).toBe('assistant');
     expect(JSON.stringify(opened.messages[0].parts)).toContain(
-      'Follow the arrows on the left and tell me which box sends you back round the loop.'
+      'Follow the arrows in the diagram and tell me which box sends you back round the loop. If a word is new, ask me.'
     );
 
     // Reloading on Step 1 does NOT duplicate the opener and makes 0 LithosAI calls
@@ -487,7 +487,7 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     );
     expect(step2Body.messages).toHaveLength(2);
     expect(JSON.stringify(step2Body.messages[1].parts)).toContain(
-      'The code on the left has a bug that makes the agent quit early.'
+      'The code in this step has a bug that makes the agent quit early.'
     );
 
     // Calling go_to_beat for the SAME step (1) is idempotent and does NOT duplicate the opener
@@ -549,7 +549,7 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
         : JSON.stringify(sentMsgs[1].content);
     expect(userPayloadText).toContain('One field says what to do next');
     expect(userPayloadText).toContain(
-      'The code on the left has a bug that makes the agent quit early.'
+      'The code in this step has a bug that makes the agent quit early.'
     );
 
     // 4. Jump to Step 4 -> appends Step 4 opener AFTER the Q&A, opens asset_d1_t1_l1_limit_check, persists on reload!

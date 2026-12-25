@@ -290,7 +290,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
       // Step 1 opener & 3 step-specific suggested questions visible immediately with 0 model calls
       await expect(page.getByTestId('message-assistant').first()).toContainText(
-        'Follow the arrows on the left and tell me which box sends you back round the loop.'
+        'Follow the arrows in the diagram and tell me which box sends you back round the loop.'
       );
       await expect(page.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
       await expect(page.getByTestId('tutor-starter-1')).toHaveText('Show me a real example');
@@ -348,7 +348,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       const sheet = page.getByTestId('tutor-sheet');
       await expect(sheet).toBeVisible();
       await expect(sheet.getByTestId('message-assistant').first()).toContainText(
-        'Follow the arrows on the left and tell me which box sends you back round the loop.'
+        'Follow the arrows in the diagram and tell me which box sends you back round the loop.'
       );
       await expect(sheet.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
 
@@ -406,12 +406,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     // AC 7: Screen-reader aria-live announces the newly appended Step 2 opener
     await expect(page.getByTestId('tutor-live-announcement')).toContainText(
-      'The code on the left has a bug that makes the agent quit early.'
+      'The code in this step has a bug that makes the agent quit early.'
     );
 
     await openTutorIfMobile(page, isMobile);
     await expect(page.getByTestId('message-assistant').last()).toContainText(
-      'The code on the left has a bug that makes the agent quit early.'
+      'The code in this step has a bug that makes the agent quit early.'
     );
     await expect(page.getByTestId('tutor-starter-0')).toHaveText('What is max_tokens for?');
     await expect(page.getByTestId('tutor-starter-1')).toHaveText(
@@ -983,5 +983,122 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test('keeps the learner\'s work and place through a dropped connection, a failed refresh, a step change during a reply, and replaced content', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    await authenticateLearner(page, `wos_e2e_resilience_${testInfo.project.name}_${Date.now()}`);
+    const adapterStatus = await page.evaluate(async (namespace) => {
+      const res = await fetch('/api/tutor/test-adapter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reset: true,
+          namespace,
+          replies: [
+            { matchUserText: 'slow question', content: 'TOO_LATE', finishReason: 'stop', delayMs: 8_000 },
+          ],
+        }),
+      });
+      return res.status;
+    }, E2E_NAMESPACE);
+    expect(adapterStatus).toBe(200);
+    await page.goto('/lessons/topic-1-3-lesson-3');
+    const sim = page.getByTestId('lesson-surface-stage_asset_ex1_hook_lifecycle_sim');
+    await expect(sim).toBeVisible();
+    const composer = page.locator('#lesson-tutor-composer');
+
+    // Dropped connection + failed refresh: the message goes back in the composer, the Lesson stays
+    let offline = true;
+    await page.route('**/api/tutor', (route) => (offline ? route.abort() : route.fallback()));
+    await page.route('**/api/lesson/session*', (route) =>
+      offline
+        ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+        : route.fallback()
+    );
+    await openTutorIfMobile(page, isMobile);
+    await composer.fill('My long question');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('tutor-turn-error')).toContainText('try again');
+    await expect(composer).toHaveValue('My long question');
+    await expect(page.getByTestId('message-user')).toHaveCount(0);
+    await closeTutorIfMobile(page, isMobile);
+    await expect(sim).toBeVisible();
+    const refreshNotice = page.getByTestId('lesson-refresh-notice');
+    await expect(refreshNotice).toBeVisible();
+    offline = false;
+    await refreshNotice.getByRole('button', { name: 'Try again' }).click();
+    await expect(refreshNotice).toHaveCount(0);
+
+    // A draft save names the content the edit was made against
+    const patchSaved = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.ok());
+    await sim.getByTestId('learner-notes').fill('Gate first');
+    expect((await patchSaved).request().postDataJSON().expectedAuthoredContentSha256).toMatch(
+      /^[0-9a-f]{64}$/
+    );
+
+    // Changing step during a reply stops it first, and its late refresh does not undo the change
+    await openTutorIfMobile(page, isMobile);
+    await composer.fill('A slow question');
+    const [slowRequest] = await Promise.all([
+      page.waitForRequest((r) => new URL(r.url()).pathname === '/api/tutor'),
+      page.getByTestId('tutor-send-button').click(),
+    ]);
+    // Saved surfaces are not sent: the Tutor reads them from the database
+    expect(slowRequest.postDataJSON().surfaceProjections).toBeUndefined();
+    await expect(page.getByTestId('tutor-stop-button')).toBeVisible();
+    await closeTutorIfMobile(page, isMobile);
+    const order: string[] = [];
+    page.on('request', (r) => {
+      const { pathname } = new URL(r.url());
+      if (pathname === '/api/tutor/stop' || pathname === '/api/lesson/progress') order.push(pathname);
+    });
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+    expect(order).toEqual(['/api/tutor/stop', '/api/lesson/progress']);
+    await openTutorIfMobile(page, isMobile);
+    await expect(composer).toHaveValue('A slow question');
+    await expect(page.getByTestId('tutor-send-button')).toBeEnabled();
+    await closeTutorIfMobile(page, isMobile);
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+    await page.getByTestId('step-back-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(sim.getByTestId('learner-notes')).toHaveValue('Gate first');
+
+    // Replaced content: the request names hash and release, and a 409 shows the server's activity
+    await page.route('**/api/a2ui/surfaces/**', (route) => route.abort());
+    await page.route('**/api/a2ui/rpc', async (route) => {
+      const sent = route.request().postDataJSON();
+      expect(sent.expectedAuthoredContentSha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(sent.expectedContentReleaseId).toContain(E2E_RELEASE_ID);
+      const session = await page.evaluate(async () => {
+        const res = await fetch('/api/lesson/session?lessonId=topic-1-3-lesson-3');
+        return res.json();
+      });
+      const current = session.surfaces.find(
+        (s: { surfaceId: string }) => s.surfaceId === sent.surfaceId
+      );
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'surface_stale_conflict',
+          surfaceId: sent.surfaceId,
+          surface: { ...current, authoredContentSha256: 'f'.repeat(64) },
+        }),
+      });
+    });
+    await sim.getByTestId('learner-notes').fill('Edit to the old version');
+    await sim.getByTestId('sim-step-button').or(sim.getByTestId('sim-run-config-button')).first().click();
+    await expect(sim).toContainText('This activity changed since you opened it');
+    await expect(sim.getByTestId('learner-notes')).toHaveValue('Gate first');
+    expect(
+      await page.evaluate(() =>
+        Object.keys(localStorage).filter((k) => k.startsWith('introspect:draft:'))
+      )
+    ).toEqual([]);
   });
 });
