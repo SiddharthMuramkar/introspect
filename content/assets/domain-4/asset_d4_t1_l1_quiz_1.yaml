@@ -1,0 +1,50 @@
+asset_id: asset_d4_t1_l1_quiz_1
+lesson_id: topic-4-1-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Concrete Rules Over Vague Urgency"
+check_id: chk_d4_t1_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_explicit_rubrics
+task_statement_ids:
+  - "4.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-engineering-be-clear"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that observable rubric criteria defining each tier outperform stronger adverbs
+  or vague urgency phrasing.
+prompt_markdown: >-
+  A billing-ticket triager uses the prompt "Only flag very urgent billing problems."
+  It still flags routine receipt requests alongside real double charges. What is the
+  strongest first fix?
+options:
+  - option_id: opt_m2k7r4v9
+    label: "Rewrite the prompt in capital letters saying 'ONLY flag EXTREMELY urgent billing problems'."
+  - option_id: opt_q8n3w6p5
+    label: "Replace vague urgency words with a rubric listing observable billing failures and routine cases to skip."
+  - option_id: opt_h5t9c2b8
+    label: "Add a closing sentence asking Claude to think carefully and double-check every ticket."
+  - option_id: opt_z4x6j8d3
+    label: "Stop checking billing tickets completely and route all support triage to login tickets only."
+server_only:
+  correct_option_ids:
+    - opt_q8n3w6p5
+  per_option_rationales:
+    opt_m2k7r4v9: "Louder emphasis never defines what separates a routine receipt request from a real double charge."
+    opt_q8n3w6p5: "Explicit rules define observable criteria for each level so Claude knows exactly what counts as urgent and what counts as routine."
+    opt_h5t9c2b8: "General reminders to be careful leave the exact same ambiguity in what counts as urgent."
+    opt_z4x6j8d3: "Turning off billing checks stops noise only by letting real double charges go unnoticed."
+  explanation_summary: >
+    Replace subjective adjectives with a clear rubric that states observable criteria for what
+    counts at each level instead of relying on stronger emphasis words.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-engineering-be-clear"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard

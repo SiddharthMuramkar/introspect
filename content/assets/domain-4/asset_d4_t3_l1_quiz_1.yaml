@@ -1,0 +1,44 @@
+asset_id: asset_d4_t3_l1_quiz_1
+lesson_id: topic-4-3-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Synchronous vs. Batch Workloads"
+check_id: chk_d4_t3_l1_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_sla_workload_matching
+task_statement_ids:
+  - "4.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce pairing synchronous Messages API calls with blocking pre-merge gates and the
+  asynchronous 24-hour Message Batches API with overnight non-blocking bulk workloads.
+prompt_markdown: >-
+  Your team builds two jobs: a pre-merge check that blocks a developer's pull request until
+  review finishes, and a weekly job that tags 30,000 archived support tickets overnight.
+  Which API setup matches each deadline?
+options:
+  - option_id: opt_p4m8r3v7
+    label: "Send both jobs through the Message Batches API to cut processing costs in half."
+  - option_id: opt_k6n2w9q4
+    label: "Use the standard synchronous Messages API for the blocking pull-request check, and the Message Batches API for the overnight 30,000-ticket job."
+  - option_id: opt_x3t7c5h2
+    label: "Use the Message Batches API for the pull-request check and synchronous calls for the 30,000 overnight tickets."
+  - option_id: opt_z8b5j2f9
+    label: "Combine both jobs inside one Message Batch so the API prioritizes the pull-request check first."
+server_only:
+  correct_option_ids:
+    - opt_k6n2w9q4
+  per_option_rationales:
+    opt_p4m8r3v7: "Routing a blocking merge check through an asynchronous 24-hour batch stalls developers waiting to merge."
+    opt_k6n2w9q4: "Blocking interactive workflows need immediate synchronous replies, while latency-tolerant overnight tagging fits the 24-hour half-price Message Batches API."
+    opt_x3t7c5h2: "That reverses both choices: developers would wait on an asynchronous batch while overnight tickets pay full synchronous prices."
+    opt_z8b5j2f9: "Message Batches processes requests asynchronously in any order with no guaranteed finish time, so it cannot prioritize a blocking merge check."
+  explanation_summary: >
+    Keep blocking workflows on the standard synchronous Messages API, and use the asynchronous
+    24-hour Message Batches API for independent, latency-tolerant bulk jobs.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/batch-processing"
+      scope_constraint: standard

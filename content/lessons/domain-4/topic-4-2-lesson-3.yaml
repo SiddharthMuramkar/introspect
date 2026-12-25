@@ -1,6 +1,7 @@
 lesson_id: topic-4-2-lesson-3
 topic_id: topic-4-2
 title: "Topic 4.2 · Lesson 3: [Ex 3 A2UI Lab] Structured Extraction Schema & Validation-Retry Pipeline"
+learner_title: "Lab: pull clean data out of messy documents"
 slug: topic-4-2-lesson-3-ex3-extraction-lab
 display_order: 3
 is_lab: true
@@ -43,6 +44,11 @@ widget_asset_ids:
   - asset_d4_t2_l3_ex3_schema_inspector
   - asset_d4_t2_l3_ex3_check
 
+quiz_asset_ids:
+  - asset_d4_t2_l3_quiz_1
+  - asset_d4_t2_l3_quiz_2
+  - asset_d4_t2_l3_quiz_3
+
 teaching_beats:
   - beat_id: beat_1_audit_extraction_schema
     title: "Auditing the Broken Shipment Manifest Schema"
@@ -55,6 +61,20 @@ teaching_beats:
     check_goal: "Learner runs validateConfig and lists every schema error and nullable gap."
     asset_ids:
       - asset_d4_t2_l3_ex3_schema_inspector
+    learner:
+      title: "Audit a broken shipping schema"
+      explain: |
+        In this hands-on lab, Helios Freight Logistics pulls billing data out of messy shipping manifests. Their starter tool file `extract_shipment_manifest.schema.json` parses as valid JSON, yet it fails in practice.
+
+        Audit it for two kinds of flaws: **structure bugs** (a wrong top-level key the API rejects, an undeclared field in `required`, and an array missing an `items` schema) and **design bugs** that nudge Claude to guess (a required non-nullable `customs_broker_id` when domestic shipments have no customs broker).
+
+        The common mistake is assuming valid JSON syntax means a schema is ready to ship. Always audit both API rules and missing-data safety before running extraction.
+      try_it: "Click Check my work on extract_shipment_manifest.schema.json below to see the first error and warning, then scan properties and required to spot the remaining schema bugs."
+      opener: "Welcome to the Helios Freight lab! Click Check my work on the left — what top-level error blocks the schema first, what else looks broken inside required and line_items, and which field could trick Claude into inventing a fake broker ID?"
+      starters:
+        - "Why is inputSchema flagged as an error?"
+        - "What is wrong with port_of_entry?"
+        - "Which fields need nullable types here?"
 
   - beat_id: beat_2_schema_repair_verification
     title: "Repairing Schema Contracts & Nullable Escape Hatches"
@@ -67,6 +87,20 @@ teaching_beats:
     check_goal: "Learner updates the schema to clear validateConfig with zero errors."
     asset_ids:
       - asset_d4_t2_l3_ex3_schema_inspector
+    learner:
+      title: "Repair the schema and escape hatches"
+      explain: |
+        Now fix every flaw in the Helios Freight tool schema. Rename camelCase `inputSchema` to Anthropic's snake_case `input_schema`, remove undeclared `port_of_entry` from `required`, add an `items` schema to `line_items`, and write clear descriptions for each field.
+
+        Next, make missing or unusual terms safe: change `customs_broker_id` to `["string", "null"]` so domestic shipments cleanly output `null`, and add `"other"` to `incoterm` paired with a nullable detail field.
+
+        The common mistake is leaving `customs_broker_id` as a required string and telling Claude to type `"N/A"`. Fake strings look like real IDs and break downstream lookups, whereas `null` cleanly signals absent data.
+      try_it: "Edit extract_shipment_manifest.schema.json below and click Check my work until all errors clear (after checking once, toggle Reference diff if you want to compare)."
+      opener: "Fix the schema on the left and click Check my work until it passes cleanly. Why is outputting null cleaner than 'N/A' when a domestic shipment has no customs broker?"
+      starters:
+        - "What should line_items.items contain?"
+        - "Should I add additionalProperties: false?"
+        - "Check my repaired schema"
 
   - beat_id: beat_3_semantic_vs_syntactic_faults
     title: "Stepping Through Schema Errors vs. Semantic Mismatches"
@@ -79,6 +113,20 @@ teaching_beats:
     check_goal: "Learner injects both schema and semantic faults in the simulation and explains the difference."
     asset_ids:
       - asset_d4_t2_l3_ex3_validation_sim
+    learner:
+      title: "Test schema faults and wrong math"
+      explain: |
+        Even with a fixed schema, Helios Freight manifest `mfst_7419` can fail in two distinct ways. A **schema fault**—such as a missing required field or invalid choice—triggers one bounded self-repair attempt with the validator's exact error message. If that retry also fails, the system emits a safe fallback without touching saved records.
+
+        A **meaning fault** is sneakier: the JSON passes every schema rule, yet the line items sum to `$17,950` while `declared_total_usd` is `$18,450`.
+
+        The common mistake is treating a green schema check as proof that extracted totals match. Only a post-schema check in your own code catches the `$500` gap.
+      try_it: "Select Generate structured JSON candidate and click Next. Try the wrong-math fault first, then click Reset and trace the schema-error fault through retry and safe fallback."
+      opener: "Run the wrong-math fault in the simulator on the left, then click Reset and test the schema-error retry path. How do those two failures differ?"
+      starters:
+        - "Why did the wrong-math payload pass the schema?"
+        - "What happens when retry 1 of 1 fails?"
+        - "How should code feed the $500 gap back to Claude?"
 
   - beat_id: beat_4_bounded_repair_and_fallback
     title: "Bounded Self-Repair & Safe Fallback Verification"
@@ -90,5 +138,18 @@ teaching_beats:
       - "Retrying indefinitely without passing validator diagnostics or mutating committed records on failure"
     check_goal: "Learner completes both recovery and fallback traces and solves the spot_the_bug concept check."
     asset_ids:
-      - asset_d4_t2_l3_ex3_validation_sim
       - asset_d4_t2_l3_ex3_check
+    learner:
+      title: "Spot the runaway retry bug"
+      explain: |
+        A reliable extraction loop combines three safeguards in code: a strict retry cap (one or two attempts), specific field-level validator errors passed back on each repair turn, and a safe fallback to human quarantine when retries run out while leaving previously saved records untouched.
+
+        When code skips those guardrails—such as wrapping a manifest extractor in `while (true)` and resending the exact same prompt every time—one damaged shipping bill can loop forever and stall the queue.
+
+        The common mistake is assuming "keep retrying until `check.ok` is true" will eventually succeed. Without a cap, exact error feedback, and quarantine, bad manifests spin endlessly.
+      try_it: "Inspect the extractManifest code below and choose the primary bug in how it handles failed checks."
+      opener: "Read the TypeScript function on the left carefully. What happens to that loop if a shipping manifest has a damaged total that never reconciles?"
+      starters:
+        - "How would you rewrite extractManifest safely?"
+        - "What should go into the retry message?"
+        - "What happens to committed data on fallback?"

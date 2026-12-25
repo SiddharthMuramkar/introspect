@@ -1,0 +1,50 @@
+asset_id: asset_d4_t2_l1_semantics_check
+lesson_id: topic-4-2-lesson-1
+widget_kind: concept_check
+title: "Quick Check: Valid Shape vs. True Facts"
+check_id: chk_d4_t2_l1_semantics
+check_kind: single_choice
+covers_beat_id: beat_4_syntax_vs_semantics
+task_statement_ids:
+  - "4.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that strict JSON Schema guarantees valid JSON keys and value types, not
+  cross-field arithmetic or factual accuracy against the source document.
+prompt_markdown: >-
+  Your catering-invoice extractor uses structured outputs with a strict JSON Schema.
+  The JSON parses with zero errors, yet the three line items sum to $850 while
+  `grand_total` is $580. What should your system do to prevent this from reaching billing?
+options:
+  - option_id: opt_t6m2p9w4
+    label: "Add `additionalProperties: false` to the schema so the API recalculates `grand_total` automatically."
+  - option_id: opt_n8r5k3v7
+    label: "Switch from structured outputs to prose JSON instructions so Claude checks its own arithmetic."
+  - option_id: opt_q3z7b2h9
+    label: "Run a post-parse check in your own program code that sums the line items and compares them to `grand_total`."
+  - option_id: opt_v4c9x6j2
+    label: "Change `grand_total` from a number to a string so mismatched totals do not raise alerts."
+server_only:
+  correct_option_ids:
+    - opt_q3z7b2h9
+  per_option_rationales:
+    opt_t6m2p9w4: "`additionalProperties: false` blocks extra keys, but JSON Schema cannot check cross-field arithmetic."
+    opt_n8r5k3v7: "Dropping structured outputs gives up reliable JSON formatting without guaranteeing accurate math."
+    opt_q3z7b2h9: "Strict schemas guarantee valid structure and types, so your own program code must verify cross-field totals and source accuracy after parsing."
+    opt_v4c9x6j2: "Converting a dollar amount into a string hides numeric bugs instead of catching the $270 error."
+  explanation_summary: >
+    A strict JSON Schema ensures the keys and value types match your blueprint, but checking
+    whether numbers reconcile or match the source document belongs in your own program code.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard
