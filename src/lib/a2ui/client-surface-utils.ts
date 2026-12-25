@@ -4,8 +4,8 @@ import type {
   PersistedSurfaceDTO,
   SurfaceProjection,
 } from '@/lib/contracts';
-import { CCAF_CATALOG_ID } from './ccaf-catalog-shared';
 import { applyNestedDraftPatch, type DraftFieldConflict } from './draft-sync';
+import { CCAF_CATALOG_ID } from './surface-ids';
 
 const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -189,27 +189,85 @@ export function applyDataA2uiToSurfaces(
   return [...prev, updatedDto];
 }
 
+/** `POST /api/tutor` rejects the whole message when a projection breaks any of these limits. */
+const MAX_SURFACE_PROJECTIONS = 12;
+const MAX_PROJECTION_SUMMARY_BYTES = 8_192;
+const PROJECTION_SURFACE_ID_RE = /^[A-Za-z_][A-Za-z0-9_]{0,79}$/;
+/**
+ * Share of the route's 65,536-byte body that projections may use. The rest is reserved for the
+ * largest message (26,000 bytes), the largest widget event (8,192 bytes), and the ids around them.
+ */
+const MAX_PROJECTIONS_TOTAL_BYTES = 28_672;
+
+const utf8Encoder = new TextEncoder();
+
+function utf8JsonBytes(value: unknown): number {
+  return utf8Encoder.encode(JSON.stringify(value)).length;
+}
+
+/**
+ * Builds `surfaceProjections` for `POST /api/tutor`: the learner's unsaved edits, and nothing the
+ * server already has.
+ *
+ * - Clean surfaces are left out. The Tutor reads their saved state from the database.
+ * - `summary` holds only the edited top-level keys. Each one carries its full merged value (every
+ *   draft file, not just the edited one) because the Tutor replaces whole top-level keys.
+ * - A projection that would break a route limit is dropped, so the message still goes through and
+ *   the Tutor sees the last saved state of that one surface.
+ *
+ * Returns `[]` when nothing is unsaved.
+ */
 export function buildSurfaceProjections(
   surfaces: PersistedSurfaceDTO[],
   dirtyOverlay: Record<string, Record<string, unknown>>
 ): SurfaceProjection[] {
-  return surfaces.map((s) => {
-    const baseState = extractClientSurfaceState(s);
+  // The Tutor prompt lists surfaces in this order and stops early, so the last ones matter least.
+  const ordered = [...surfaces].sort(
+    (a, b) =>
+      Number(Boolean(b.isActiveStageTab)) - Number(Boolean(a.isActiveStageTab)) ||
+      (a.displayOrder ?? 0) - (b.displayOrder ?? 0)
+  );
+
+  const projections: SurfaceProjection[] = [];
+  let totalBytes = 0;
+  for (const s of ordered) {
+    if (projections.length === MAX_SURFACE_PROJECTIONS) break;
     const overlay = dirtyOverlay[s.surfaceId];
-    return {
+    if (!overlay || !PROJECTION_SURFACE_ID_RE.test(s.surfaceId)) continue;
+
+    const merged = applyNestedDraftPatch(extractClientSurfaceState(s), overlay);
+    const summary: Record<string, unknown> = {};
+    for (const key of Object.keys(overlay)) {
+      if (UNSAFE_OBJECT_KEYS.has(key) || merged[key] === undefined) continue;
+      summary[key] = merged[key];
+    }
+    if (Object.keys(summary).length === 0) continue;
+    if (utf8JsonBytes(summary) > MAX_PROJECTION_SUMMARY_BYTES) continue;
+
+    const projection: SurfaceProjection = {
       surfaceId: s.surfaceId,
       widgetKind: s.widgetKind,
       placement: s.placement,
       revision: s.revision,
-      summary: overlay ? applyNestedDraftPatch(baseState, overlay) : baseState,
+      summary,
     };
-  });
+    const bytes = utf8JsonBytes(projection);
+    if (totalBytes + bytes > MAX_PROJECTIONS_TOTAL_BYTES) continue;
+    totalBytes += bytes;
+    projections.push(projection);
+  }
+  return projections;
 }
 
+const MAX_CONFLICT_PREVIEW_CHARS = 160;
+
+/** One-line preview of a conflicting value for the conflict banner. Long values end in "…". */
 export function formatConflictValue(value: unknown): string {
   if (value === undefined || value === null || value === '') return '(empty)';
-  if (typeof value === 'string') return value;
-  return JSON.stringify(value);
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  if (text.length <= MAX_CONFLICT_PREVIEW_CHARS) return text;
+  // Drop a trailing high surrogate so an emoji is never cut in half.
+  return `${text.slice(0, MAX_CONFLICT_PREVIEW_CHARS).replace(/[\uD800-\uDBFF]$/, '')}…`;
 }
 
 /**

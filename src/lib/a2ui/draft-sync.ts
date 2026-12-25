@@ -237,6 +237,11 @@ export interface StoredSurfaceDraft {
   patch: Record<string, unknown>;
   dirty: boolean;
   updatedAt: string;
+  /**
+   * `authoredContentSha256` of the surface the learner was editing. Absent on Tutor-made surfaces
+   * and on drafts saved before this field existed; absent means "unknown", never "changed".
+   */
+  authoredContentSha256?: string | null;
 }
 
 export function makeBrowserDraftKey(
@@ -317,6 +322,9 @@ export function readLocalSurfaceDraft(
       patch: parsed.patch,
       dirty: Boolean(parsed.dirty),
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+      ...(typeof parsed.authoredContentSha256 === 'string'
+        ? { authoredContentSha256: parsed.authoredContentSha256 }
+        : {}),
     };
   } catch {
     return null;
@@ -357,13 +365,59 @@ export function clearLocalSurfaceDraft(
 }
 
 /**
+ * What to do with a draft when a server surface arrives:
+ * - `restore`: it holds unsaved edits that still apply. Put `patch` back in the dirty overlay.
+ * - `purge`: it belongs to content that is gone. Delete it from storage and the overlay, and show
+ *   the server surface if there is one. Never merge it.
+ * - `adopt-server`: nothing is unsaved. Delete it and use the server surface as the new base.
+ */
+export type StoredDraftDecision = 'restore' | 'purge' | 'adopt-server';
+
+/**
+ * Decides whether a draft survives. Call it on hydrate with the stored draft, and after a 409 with
+ * `{ dirty: true, patch, authoredContentSha256 }` for the edits being saved and the surface from
+ * the response. Only `restore` may go on to `threeWayMergeDraftState`.
+ *
+ * Content counts as replaced only when both hashes are known and differ, so drafts saved before
+ * the hash existed are always kept.
+ *
+ * @param serverSurface The surface's hash and its state from `extractClientSurfaceState`, or `null`
+ *   when the session no longer has the surface. A widget that only failed to load is not gone:
+ *   do not pass `null` for one listed in `widgetErrors`.
+ */
+export function decideStoredDraft(
+  draft: Pick<StoredSurfaceDraft, 'patch' | 'dirty' | 'authoredContentSha256'> | null,
+  serverSurface: {
+    state: Record<string, unknown>;
+    authoredContentSha256?: string | null;
+  } | null
+): StoredDraftDecision {
+  if (!draft) return 'adopt-server';
+  if (!serverSurface) return 'purge';
+
+  const draftHash = draft.authoredContentSha256;
+  const serverHash = serverSurface.authoredContentSha256;
+  if (draftHash && serverHash && draftHash !== serverHash) return 'purge';
+
+  if (!draft.dirty) return 'adopt-server';
+  // Also covers a save that reached the server while the page was closing.
+  const withDraft = applyNestedDraftPatch(serverSurface.state, draft.patch);
+  return canonicalDeepEqual(withDraft, serverSurface.state) ? 'adopt-server' : 'restore';
+}
+
+/**
  * Flushes a surface draft patch to `PATCH /api/a2ui/surfaces/[surfaceId]/state`
  * with `keepalive: true` (for `visibilitychange` -> `hidden` and `pagehide`).
+ *
+ * `expectedAuthoredContentSha256` is the hash the edits were made against. The server answers 409
+ * when its surface has another one. Leave it `undefined` when unknown, which skips the check;
+ * `null` means "expect a surface with no authored content".
  */
 export function flushSurfaceDraftKeepalive(params: {
   sessionId: string;
   surfaceId: string;
   expectedRevision: number;
+  expectedAuthoredContentSha256?: string | null;
   patch: Record<string, unknown>;
   baseState?: Record<string, unknown>;
   activeStageTab?: boolean;
@@ -376,6 +430,9 @@ export function flushSurfaceDraftKeepalive(params: {
     body: JSON.stringify({
       sessionId: params.sessionId,
       expectedRevision: params.expectedRevision,
+      ...(params.expectedAuthoredContentSha256 !== undefined
+        ? { expectedAuthoredContentSha256: params.expectedAuthoredContentSha256 }
+        : {}),
       patch: params.patch,
       ...(params.baseState ? { baseState: params.baseState } : {}),
       ...(params.activeStageTab !== undefined ? { activeStageTab: params.activeStageTab } : {}),
