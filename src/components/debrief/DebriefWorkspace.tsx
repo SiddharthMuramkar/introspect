@@ -1605,7 +1605,7 @@ export function DebriefWorkspace({
               <ol className="flex flex-wrap items-center gap-2">
                 <li>
                   <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
-                    Course Home
+                    Course
                   </Link>
                 </li>
                 {isMockExamDebrief ? (

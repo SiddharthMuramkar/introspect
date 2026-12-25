@@ -596,9 +596,7 @@ export async function reserveTutorAttemptBudget(
         txResult = await reject(
           'ASSESSMENT_LOCK_ACTIVE',
           1,
-          `An unassisted ${
-            activeAttempt.formKind === 'mock_exam' ? 'Mock Exam' : 'Topic Test'
-          } (${activeAttempt.title}) is currently in progress.`,
+          `${activeAttempt.title} is currently in progress.`,
           activeAttempt
         );
         return txResult;

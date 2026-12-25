@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { isPoolInstance, type DbQueryable } from '@/lib/content/projections';
+import { formatAssessmentName } from '@/lib/course/learner-copy';
 import { finalizeExpiredMockAttemptsInTx } from '@/lib/assessments/mock-expiry';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -9,19 +10,28 @@ import type {
 import { getServerClock, hasCustomServerClock } from '@/lib/testing/adapters';
 import { getDbPool, withPoolTransaction, withTransaction } from './pool';
 
-interface RawActiveAttemptRow {
+export interface RawActiveAttemptRow {
   id: string;
   form_id: string;
   form_kind: AssessmentFormKind;
   topic_id: string | null;
   title: string | null;
+  stable_form_id?: string | null;
+  display_order?: number | null;
+  form_role?: string | null;
+  topic_title?: string | null;
+  topic_learner_title?: string | null;
+  test_number?: number | null;
+  total_tests_in_topic?: number | null;
   started_at: Date | string;
   expires_at: Date | string | null;
 }
 
 function toIso(val: Date | string | null | undefined): string | null {
   if (!val) return null;
-  return val instanceof Date ? val.toISOString() : String(val);
+  if (val instanceof Date) return val.toISOString();
+  const parsed = new Date(val);
+  return Number.isNaN(parsed.getTime()) ? String(val) : parsed.toISOString();
 }
 
 /**
@@ -155,7 +165,7 @@ export async function runLazyAttemptExpiryHookInTx(
   return 0;
 }
 
-function mapActiveAttemptRow(
+export function mapActiveAttemptRow(
   row: RawActiveAttemptRow,
   nowMs: number
 ): ActiveAssessmentAttemptSummary {
@@ -166,12 +176,27 @@ function mapActiveAttemptRow(
       ? Math.max(0, Math.floor((new Date(expiresAt).getTime() - nowMs) / 1000))
       : null;
 
+  const title = formatAssessmentName({
+    formKind: row.form_kind,
+    scope: 'global',
+    formId: row.form_id,
+    stableFormId: row.stable_form_id ?? null,
+    displayOrder: row.display_order != null ? Number(row.display_order) : null,
+    formRole: row.form_role ?? null,
+    testNumber: row.test_number != null ? Number(row.test_number) : null,
+    totalTestsInTopic:
+      row.total_tests_in_topic != null ? Number(row.total_tests_in_topic) : null,
+    topicTitle: row.topic_title ?? null,
+    topicLearnerTitle: row.topic_learner_title ?? null,
+    rawTitle: row.title ?? null,
+  });
+
   return {
     attemptId: row.id,
     formId: row.form_id,
     formKind: row.form_kind,
     topicId: row.topic_id,
-    title: row.title ?? row.form_id,
+    title,
     resumeUrl: `/attempts/${encodeURIComponent(row.id)}`,
     startedAt,
     expiresAt,
@@ -195,12 +220,53 @@ export async function getActiveAssessmentAttemptInTx(
        a.form_kind,
        a.topic_id,
        af.title,
+       af.stable_form_id,
+       af.display_order,
+       af.form_role,
+       t.title AS topic_title,
+       NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS topic_learner_title,
+       sibling_tests.test_number,
+       sibling_tests.total_tests_in_topic,
        a.started_at,
        a.expires_at
      FROM attempts a
      LEFT JOIN assessment_forms af
        ON af.content_release_id = a.pinned_content_release_id
       AND af.form_id = a.form_id
+     LEFT JOIN topics t
+       ON t.content_release_id = a.pinned_content_release_id
+      AND t.topic_id = a.topic_id
+     LEFT JOIN exam_domains ed
+       ON ed.content_release_id = t.content_release_id
+      AND ed.domain_id = t.domain_id
+     LEFT JOIN courses c
+       ON c.content_release_id = ed.content_release_id
+      AND c.course_id = ed.course_id
+     LEFT JOIN LATERAL (
+       SELECT
+         ranked.test_number,
+         ranked.total_tests_in_topic
+       FROM (
+         SELECT
+           af2.form_id,
+           ROW_NUMBER() OVER (
+             ORDER BY
+               CASE af2.form_role
+                 WHEN 'mid_topic' THEN 0
+                 WHEN 'end_of_topic' THEN 1
+                 ELSE 2
+               END ASC,
+               af2.display_order ASC,
+               af2.form_id ASC
+           )::int AS test_number,
+           COUNT(*) OVER ()::int AS total_tests_in_topic
+         FROM assessment_forms af2
+         WHERE af2.content_release_id = a.pinned_content_release_id
+           AND af2.form_kind = 'topic_test'
+           AND af2.topic_id = a.topic_id
+       ) ranked
+       WHERE ranked.form_id = a.form_id
+     ) sibling_tests ON a.form_kind = 'topic_test' AND a.topic_id IS NOT NULL
     WHERE a.learner_id = $1
       AND a.status = 'in_progress'
     LIMIT 1`,
@@ -291,9 +357,7 @@ export function buildAssessmentLockErrorPayload(
 ): AssessmentLockErrorPayload {
   return {
     error: 'assessment_lock_active',
-    message: `An unassisted ${
-      activeAttempt.formKind === 'mock_exam' ? 'Mock Exam' : 'Topic Test'
-    } (${activeAttempt.title}) is currently in progress. Finish or abandon it before using the Tutor or saving widget state.`,
+    message: `${activeAttempt.title} is currently in progress. Finish or abandon it before using the Tutor or saving changes.`,
     attemptId: activeAttempt.attemptId,
     formId: activeAttempt.formId,
     formKind: activeAttempt.formKind,

@@ -214,7 +214,7 @@ export function TopicTestBriefingView({
         <ol className="flex flex-wrap items-center gap-2">
           <li>
             <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
-              Course Home
+              Course
             </Link>
           </li>
           <li aria-hidden="true">/</li>
@@ -228,7 +228,7 @@ export function TopicTestBriefingView({
           </li>
           <li aria-hidden="true">/</li>
           <li aria-current="page" className="text-ink">
-            Topic test
+            {initialBriefing.title}
           </li>
         </ol>
       </nav>
@@ -238,7 +238,9 @@ export function TopicTestBriefingView({
         data-testid="assessment-briefing-hero"
         className="mt-6 max-w-3xl"
       >
-        <p className="text-note text-accent">Topic test</p>
+        <p className="text-note text-accent">
+          {initialBriefing.topicTitle || topicId}
+        </p>
 
         <h1
           id="briefing-headline"
@@ -422,7 +424,7 @@ export function TopicTestBriefingView({
                 {startBusy ? 'Starting…' : 'Start now'}
               </button>
               <Link href={`/topics/${encodeURIComponent(topicId)}`} className="btn-quiet">
-                Back to Topic
+                Back to topic
               </Link>
             </div>
           </section>
