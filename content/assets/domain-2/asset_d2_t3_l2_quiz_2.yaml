@@ -22,13 +22,13 @@ prompt_markdown: >-
   when a client calls `resources/list`?
 options:
   - option_id: opt_ddqx6fk7
-    label: "The full markdown text of all 40 runbooks packed directly inside `resources/list`"
+    label: "The complete markdown text of all 40 runbooks embedded directly inside the `resources/list` response payload"
   - option_id: opt_2q9qgkv4
-    label: "Lightweight metadata for each runbook (such as `uri`, `name`, `description`, and `mimeType`) so the client fetches full content on demand via `resources/read`"
+    label: "Lightweight metadata (`uri`, `name`, `description`, `mimeType`) so clients fetch full text via `resources/read`"
   - option_id: opt_pfqxmz83
-    label: "Forty separate zero-argument MCP Tools so Claude uses `tools/call` to open each runbook"
+    label: "Forty separate MCP Tools—one per engineering runbook—so Claude invokes `tools/call` to read each document"
   - option_id: opt_8h6kp433
-    label: "Only the first runbook, hiding the other 39 until the user types their URIs from memory"
+    label: "Only the single highest-priority runbook, withholding the other 39 entries until the user enters each URI from memory"
 server_only:
   correct_option_ids:
     - opt_2q9qgkv4

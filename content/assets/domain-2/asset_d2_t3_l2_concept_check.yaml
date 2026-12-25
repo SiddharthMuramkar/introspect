@@ -24,17 +24,17 @@ prompt_markdown: >
   running a report. What is the cleanest MCP primitive architecture?
 options:
   - option_id: opt_bgr6fy3g
-    label: "Expose all 320 schemas and report execution exclusively as 321 individual MCP Tools"
-    detail: "Creates one dedicated zero-argument tool per warehouse table."
+    label: "Expose all 320 table schemas and the parameterized SQL report endpoint exclusively as 321 individual MCP Tools"
+    detail: "Registers every schema lookup and report endpoint in the tool list."
   - option_id: opt_p696zjtz
-    label: "Expose table schemas as read-only MCP Resources via a URI template (`warehouse://tables/{table_name}/schema` + catalog index) and keep parameterized report execution as an MCP Tool"
-    detail: "Separates browsable URI reference context from executable report queries."
+    label: "Expose schemas as read-only MCP Resources via a URI template and index, keeping parameterized reports as an MCP Tool"
+    detail: "Pairs URI-based schema lookups with a dedicated report query tool."
   - option_id: opt_zd7dv75c
-    label: "Expose report execution as an MCP Resource so clients pass SQL mutations inside `resources/read` URIs"
-    detail: "Routes dynamic query execution through the Resource reader."
+    label: "Expose table schemas and report execution as MCP Resources so clients pass parameterized SQL queries inside `resources/read` URIs"
+    detail: "Handles both schema browsing and report queries via resource reads."
   - option_id: opt_rv3wftx3
-    label: "Return all 320 full table DDL definitions inside every `resources/list` response payload"
-    detail: "Embeds complete schema bodies directly in catalog metadata."
+    label: "Return all 320 full table DDL definitions inside every `resources/list` response payload while exposing reports as an MCP Tool"
+    detail: "Embeds complete schema bodies directly inside catalog discovery."
 server_only:
   correct_option_ids:
     - opt_p696zjtz
