@@ -19,6 +19,7 @@ import {
 } from '@/lib/auth/request-context';
 import { getTrustedAppOrigin, verifySameOrigin } from '@/lib/auth/security';
 import { isSignUpEnabled } from '@/lib/auth/sign-up-policy';
+import { stopTransferredGuestTurns } from '@/lib/auth/stop-transferred-turns';
 import { recordWorkOsOutage } from '@/lib/auth/workos-outage-response';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import { getWorkOsErrorStatus, isWorkOsOutageError } from '@/lib/limits/degradation';
@@ -153,10 +154,11 @@ async function completeSignIn(
   await setPendingVerification(null, context.origin);
   if (guestCookie) {
     try {
-      await transferGuestProgressToLearner({
+      const transfer = await transferGuestProgressToLearner({
         guestLearnerId: guestCookie.guestLearnerId,
         targetLearnerId: learner.id,
       });
+      await stopTransferredGuestTurns(transfer.stoppedTurnIds);
     } catch (error) {
       logFailure('transferring guest progress', error);
       await clearWorkOsSessionCookie(context.origin);

@@ -14,8 +14,10 @@ import { POST as tutorPost } from '@/app/api/tutor/route';
 import { POST as testSessionPost } from '@/app/auth/test-session/route';
 import { GET as callbackGet } from '@/app/callback/route';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
+import { registerActiveTurnAbort } from '@/lib/ai/tutor-turn-engine';
 import type { AuthFormState } from '@/lib/auth/form-state';
 import { GUEST_LESSON_ID, GUEST_SESSION_COOKIE_NAME } from '@/lib/auth/guest';
+import { stopTransferredGuestTurns } from '@/lib/auth/stop-transferred-turns';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
@@ -641,6 +643,18 @@ describe('Ticket #67 — Guest -> Account progress transfer on sign-up, sign-in,
       })
     );
 
+    // A guest Tutor turn is still streaming in this process when the guest signs in.
+    await dbQuery(
+      `INSERT INTO turns (id, session_id, learner_id, logical_turn_id, generation, status,
+                          lease_expires_at, resolved_namespace)
+       SELECT 'turn_guest_live', id, learner_id, 'lt_guest_live', 1, 'running',
+              now() + interval '2 minutes', pinned_corpus_namespace
+         FROM tutor_sessions WHERE id = $1`,
+      [guestSession.sessionId]
+    );
+    const guestTurn = new AbortController();
+    registerActiveTurnAbort('turn_guest_live', guestTurn);
+
     const testAuthRes = await testSessionPost(
       new Request(`${ORIGIN}/auth/test-session`, {
         method: 'POST',
@@ -656,6 +670,7 @@ describe('Ticket #67 — Guest -> Account progress transfer on sign-up, sign-in,
       })
     );
     expect(testAuthRes.status).toBe(200);
+    expect(guestTurn.signal.aborted).toBe(true);
     expect(
       testAuthRes.headers
         .getSetCookie()
@@ -675,6 +690,24 @@ describe('Ticket #67 — Guest -> Account progress transfer on sign-up, sign-in,
     const afterSession = (await afterRes.json()) as SessionStateResponse;
     expect(afterSession.sessionId).toBe(guestSession.sessionId);
     expect(afterSession.progress?.currentBeatIndex).toBe(2);
+  });
+
+  it('never fails sign-in when stopping the guest turns goes wrong', async () => {
+    const broken = new AbortController();
+    vi.spyOn(broken, 'abort').mockImplementation(() => {
+      throw new Error('abort failed');
+    });
+    registerActiveTurnAbort('turn_guest_broken', broken);
+    await expect(stopTransferredGuestTurns(['turn_guest_broken', 'turn_gone'])).resolves.toBeUndefined();
+
+    vi.doMock('@/lib/ai/tutor-turn-engine', () => {
+      throw new Error('engine failed to load');
+    });
+    try {
+      await expect(stopTransferredGuestTurns(['turn_any'])).resolves.toBeUndefined();
+    } finally {
+      vi.doUnmock('@/lib/ai/tutor-turn-engine');
+    }
   });
 
   it('transfers guest Lesson 1.1.1 progress during verifyEmailAction and clears the guest cookie (flaky-missing-tests-F5)', async () => {

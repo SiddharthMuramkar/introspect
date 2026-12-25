@@ -6,6 +6,7 @@ import {
   transferGuestProgressToLearner,
 } from '@/lib/auth/guest';
 import { getTrustedAppOrigin, verifySameOrigin } from '@/lib/auth/security';
+import { stopTransferredGuestTurns } from '@/lib/auth/stop-transferred-turns';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import {
   TEST_SESSION_COOKIE_NAME,
@@ -65,6 +66,7 @@ export async function POST(request: Request) {
       targetLearnerId: learner.id,
     });
     transferOutcome = transfer.outcome;
+    await stopTransferredGuestTurns(transfer.stoppedTurnIds);
   }
   const token = mintTestSessionToken({
     workosUserId: learner.workosUserId,

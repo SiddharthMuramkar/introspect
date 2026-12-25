@@ -5,7 +5,7 @@ import {
   getActiveAssessmentAttemptInTx,
   runLazyAttemptExpiryHookInTx,
 } from '@/lib/db/learner-lock';
-import { getDbPool } from '@/lib/db/pool';
+import { TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL, getDbPool } from '@/lib/db/pool';
 import {
   evaluateSpendThresholdAlerts,
   type OperationalAlertRecord,
@@ -275,7 +275,7 @@ export async function reserveTutorAttemptBudget(
       };
 
   try {
-    await client.query('BEGIN');
+    await client.query(TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL);
 
     const learnerLock = await acquireDeadlockFreeSpendLocks(client, params.learnerId);
     if (!learnerLock.exists) {

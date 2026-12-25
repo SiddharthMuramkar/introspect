@@ -190,6 +190,48 @@ describe('Lesson session load while another request moves the session to a new r
     }
   });
 
+  it('moves one step forward and opens its widgets when the release changes mid-navigation', async () => {
+    const opened = (await (
+      await loadSession(`lessonId=${LESSON_ID}`)
+    ).json()) as SessionStateResponse;
+    const { sessionId } = opened;
+    const goForward = () =>
+      progressPost(
+        new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, Cookie: cookie() },
+          body: JSON.stringify({ sessionId, action: 'advance_beat' }),
+        })
+      );
+    // Steps 1 and 2 share a widget; step 3 is the first that has to open a new one.
+    expect((await goForward()).status).toBe(200);
+
+    // Citations are read after the step change commits and before its widgets are opened.
+    await otherTab.query('BEGIN');
+    await otherTab.query('LOCK TABLE citations IN ACCESS EXCLUSIVE MODE');
+    const advance = goForward();
+    await untilWaitingOnLock(1);
+    await otherTab.query(
+      `UPDATE active_release SET content_release_id = $1, pinecone_namespace = $2`,
+      [V2.releaseId, V2.namespace]
+    );
+    await otherTab.query(
+      `UPDATE tutor_sessions
+          SET pinned_content_release_id = $2, pinned_corpus_namespace = $3
+        WHERE id = $1`,
+      [sessionId, V2.releaseId, V2.namespace]
+    );
+    await otherTab.query('COMMIT');
+
+    const res = await advance;
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as SessionStateResponse;
+    expect(body.pinnedContentReleaseId).toBe(V2.releaseId);
+    expect(body.progress?.currentBeatIndex).toBe(2);
+    expect(body.widgetErrors ?? []).toEqual([]);
+    expect(body.surfaces.length).toBeGreaterThan(opened.surfaces.length);
+  });
+
   it('does not start a release migration when a concurrent request created the session with a running Tutor turn', async () => {
     const learner = await upsertLearnerByWorkOsUserId(workosUserId, `${workosUserId}@example.com`);
     const sessionId = `tsess_load_race_${learnerSeq}`;
