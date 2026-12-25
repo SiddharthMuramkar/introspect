@@ -171,8 +171,8 @@ describe('Exam Domains 3 & 4 learner text, quizzes & real-Postgres open verifica
   });
 
   describe('Real-Postgres open & step-through across all 16 Domain 3 & 4 Lessons', () => {
-    let db: IsolatedTestDatabase;
-    let tmpPubDir: string;
+    let db: IsolatedTestDatabase | undefined;
+    let tmpPubDir: string | undefined;
     const prevEnv = {
       DATABASE_URL: process.env.DATABASE_URL,
       DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
@@ -279,12 +279,26 @@ describe('Exam Domains 3 & 4 learner text, quizzes & real-Postgres open verifica
     });
 
     afterAll(async () => {
-      await closeDbPools();
-      process.env.DATABASE_URL = prevEnv.DATABASE_URL;
-      process.env.DATABASE_URL_UNPOOLED = prevEnv.DATABASE_URL_UNPOOLED;
-      process.env.APP_ORIGIN = prevEnv.APP_ORIGIN;
-      await fs.rm(tmpPubDir, { recursive: true, force: true });
-      await db.drop();
+      for (const [key, prev] of Object.entries(prevEnv)) {
+        if (prev === undefined) {
+          delete process.env[key];
+        } else {
+          process.env[key] = prev;
+        }
+      }
+      try {
+        await closeDbPools();
+      } finally {
+        try {
+          if (tmpPubDir) {
+            await fs.rm(tmpPubDir, { recursive: true, force: true });
+          }
+        } finally {
+          if (db) {
+            await db.drop();
+          }
+        }
+      }
     });
 
     it('opens all 16 Domain 3 & 4 Lessons, steps through all 4 steps + 3-question quiz with zero widgetErrors and zero LithosAI calls', async () => {

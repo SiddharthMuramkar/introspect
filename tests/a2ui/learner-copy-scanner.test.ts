@@ -1,7 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   LEARNER_FACING_LIB_FILES,
+  REPO_ROOT,
   checkLearnerStringForBannedTerms,
+  extractLearnerLibStringsFromSource,
   extractLearnerStringsFromSyllabusYaml,
   scanAllLearnerVisibleStrings,
 } from '../helpers/learner-copy-scanner';
@@ -112,21 +116,121 @@ describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
     ).toEqual([]);
   });
 
-  it('covers all learner-facing lib modules, auth actions, and learner-visible syllabus.yaml fields', () => {
-    expect(LEARNER_FACING_LIB_FILES).toEqual(
-      expect.arrayContaining([
-        'src/lib/course/learner-copy.ts',
-        'src/lib/course/blueprint.ts',
-        'src/lib/auth/form-state.ts',
-        'src/lib/auth/guest.ts',
-        'src/lib/lesson/step-openers.ts',
-        'src/lib/lesson/step-widgets.ts',
-        'src/lib/lesson/quiz.ts',
-        'src/lib/limits/quotas.ts',
-        'src/app/(auth)/actions.ts',
-      ])
+  it('extracts and flags banned terms injected into format* helpers, CPN_AND_PEARSON_VUE_LOGISTICS, coversStepTitle, AUTH_MESSAGES, and auth actions', () => {
+    const scanSnippet = (file: string, sourceText: string) => {
+      expect(LEARNER_FACING_LIB_FILES).toContain(file);
+      return extractLearnerLibStringsFromSource(file, sourceText).flatMap((entry) =>
+        checkLearnerStringForBannedTerms(entry).map((rule) => ({ rule, text: entry.text }))
+      );
+    };
+
+    // 1. formatExamDomainWeight & formatExamObjectiveLabel in src/lib/course/learner-copy.ts
+    const learnerCopySrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'src/lib/course/learner-copy.ts'),
+      'utf8'
+    );
+    const learnerCopyStrings = extractLearnerLibStringsFromSource(
+      'src/lib/course/learner-copy.ts',
+      learnerCopySrc
+    ).map((e) => e.text);
+    expect(learnerCopyStrings).toContain('% of the exam');
+    expect(learnerCopyStrings).toContain('Exam objective ');
+
+    const mutatedObjectiveSrc = learnerCopySrc.replace(
+      'return `Exam objective ${taskStatementId}`;',
+      'return `TS ${taskStatementId}`;'
+    );
+    expect(mutatedObjectiveSrc).not.toBe(learnerCopySrc);
+    expect(
+      scanSnippet('src/lib/course/learner-copy.ts', mutatedObjectiveSrc).map((v) => v.rule)
+    ).toContain('TS 1.');
+
+    const mutatedWeightSrc = learnerCopySrc.replace(
+      'return `${weightPercent}% of the exam`;',
+      'return `${weightPercent}% deterministic exam weight`;'
+    );
+    expect(mutatedWeightSrc).not.toBe(learnerCopySrc);
+    expect(
+      scanSnippet('src/lib/course/learner-copy.ts', mutatedWeightSrc).map((v) => v.rule)
+    ).toContain('deterministic');
+
+    // 2. CPN_AND_PEARSON_VUE_LOGISTICS (heading & details) in src/lib/course/blueprint.ts
+    const blueprintSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'src/lib/course/blueprint.ts'),
+      'utf8'
+    );
+    const blueprintStrings = extractLearnerLibStringsFromSource(
+      'src/lib/course/blueprint.ts',
+      blueprintSrc
+    ).map((e) => e.text);
+    expect(blueprintStrings).toContain('Claude Partner Network (CPN) eligibility');
+    expect(blueprintStrings.some((s) => s.includes('Pearson VUE via either online proctoring'))).toBe(
+      true
     );
 
+    const mutatedBlueprintHeading = blueprintSrc.replace(
+      "heading: 'Claude Partner Network (CPN) eligibility',",
+      "heading: 'Deterministic CPN eligibility',"
+    );
+    expect(mutatedBlueprintHeading).not.toBe(blueprintSrc);
+    expect(
+      scanSnippet('src/lib/course/blueprint.ts', mutatedBlueprintHeading).map((v) => v.rule)
+    ).toContain('deterministic');
+
+    const mutatedBlueprintDetails = blueprintSrc.replace(
+      'Exam registration fees are non-refundable',
+      'Topic Tests and Mock Exams fees are non-refundable'
+    );
+    expect(mutatedBlueprintDetails).not.toBe(blueprintSrc);
+    expect(
+      scanSnippet('src/lib/course/blueprint.ts', mutatedBlueprintDetails).map((v) => v.rule)
+    ).toContain('title-cased-assessment-plural');
+
+    // 3. coversStepTitle in src/lib/lesson/quiz.ts
+    const quizSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/lib/lesson/quiz.ts'), 'utf8');
+    const quizStrings = extractLearnerLibStringsFromSource('src/lib/lesson/quiz.ts', quizSrc).map(
+      (e) => e.text
+    );
+    expect(quizStrings).toContain('Step ');
+
+    const mutatedQuizSrc = quizSrc.replace(
+      '`Step ${resolvedIdx + 1}`',
+      '`Concept Check ${resolvedIdx + 1}`'
+    );
+    expect(mutatedQuizSrc).not.toBe(quizSrc);
+    expect(scanSnippet('src/lib/lesson/quiz.ts', mutatedQuizSrc).map((v) => v.rule)).toContain(
+      'Concept Check'
+    );
+
+    // 4. AUTH_MESSAGES in src/lib/auth/form-state.ts
+    const authFormStateSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'src/lib/auth/form-state.ts'),
+      'utf8'
+    );
+    const mutatedAuthMessages = authFormStateSrc.replace(
+      "invalid_credentials: 'Wrong email or password.',",
+      "invalid_credentials: 'Deterministic auth failure.',"
+    );
+    expect(mutatedAuthMessages).not.toBe(authFormStateSrc);
+    expect(
+      scanSnippet('src/lib/auth/form-state.ts', mutatedAuthMessages).map((v) => v.rule)
+    ).toContain('deterministic');
+
+    // 5. src/app/(auth)/actions.ts learner-facing status messages
+    const authActionsSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'src/app/(auth)/actions.ts'),
+      'utf8'
+    );
+    const mutatedAuthActions = authActionsSrc.replace(
+      'Password updated. Sign in with your new password.',
+      'Password updated via A2UI flow.'
+    );
+    expect(mutatedAuthActions).not.toBe(authActionsSrc);
+    expect(
+      scanSnippet('src/app/(auth)/actions.ts', mutatedAuthActions).map((v) => v.rule)
+    ).toContain('A2UI');
+
+    // 6. Learner-visible syllabus.yaml fields only (skips internal task_statements/topic descriptions)
     const extracted = extractLearnerStringsFromSyllabusYaml(
       'content/syllabus.yaml',
       `

@@ -112,10 +112,14 @@ const LEARNER_VISIBLE_LIB_PROPERTY_NAMES = new Set([
   'reason',
   'title',
   'subtitle',
+  'heading',
+  'details',
+  'coversStepTitle',
 ]);
 
 const LEARNER_VISIBLE_LIB_CONST_PREFIXES = [
   'AUTH_MESSAGES',
+  'CPN_AND_PEARSON_VUE_LOGISTICS',
   'DEBRIEF_',
   'MOCK_DEBRIEF_',
   'LESSON_SCENARIO_',
@@ -433,6 +437,8 @@ function extractUiStringsFromSource(file: string, sourceText: string): Extracted
 function isInsideLearnerLibValue(node: ts.Node): boolean {
   let curr: ts.Node | undefined = node.parent;
   let child: ts.Node = node;
+  let insideReturnStatement = false;
+  let crossedInnerFunction = false;
 
   while (curr) {
     if (
@@ -443,6 +449,46 @@ function isInsideLearnerLibValue(node: ts.Node): boolean {
       ts.isTypeAliasDeclaration(curr)
     ) {
       return false;
+    }
+
+    if (
+      ts.isBinaryExpression(curr) &&
+      (curr.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+        curr.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+        curr.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken ||
+        curr.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsToken)
+    ) {
+      return false;
+    }
+
+    if (ts.isReturnStatement(curr) && !crossedInnerFunction) {
+      insideReturnStatement = true;
+    }
+
+    if (
+      ts.isFunctionDeclaration(curr) ||
+      ts.isFunctionExpression(curr) ||
+      ts.isArrowFunction(curr) ||
+      ts.isMethodDeclaration(curr)
+    ) {
+      if (!crossedInnerFunction) {
+        const fnName =
+          (ts.isFunctionDeclaration(curr) ||
+            ts.isFunctionExpression(curr) ||
+            ts.isMethodDeclaration(curr)) &&
+          curr.name &&
+          ts.isIdentifier(curr.name)
+            ? curr.name.text
+            : ts.isVariableDeclaration(curr.parent) && ts.isIdentifier(curr.parent.name)
+              ? curr.parent.name.text
+              : '';
+        const isDirectArrowReturn = ts.isArrowFunction(curr) && !ts.isBlock(curr.body);
+        if ((insideReturnStatement || isDirectArrowReturn) && fnName.startsWith('format')) {
+          return true;
+        }
+      }
+      crossedInnerFunction = true;
+      insideReturnStatement = false;
     }
 
     if (ts.isPropertyAssignment(curr) && curr.initializer === child) {
@@ -476,7 +522,8 @@ function isInsideLearnerLibValue(node: ts.Node): boolean {
         varName === 'label' ||
         varName === 'tsLabels' ||
         varName === 'detailParts' ||
-        varName === 'failedChecks'
+        varName === 'failedChecks' ||
+        varName === 'coversStepTitle'
       ) {
         return true;
       }
@@ -496,7 +543,10 @@ function isInsideLearnerLibValue(node: ts.Node): boolean {
   return false;
 }
 
-function extractLearnerLibStringsFromSource(file: string, sourceText: string): ExtractedString[] {
+export function extractLearnerLibStringsFromSource(
+  file: string,
+  sourceText: string
+): ExtractedString[] {
   const sf = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const out: ExtractedString[] = [];
 
