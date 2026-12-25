@@ -91,7 +91,8 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
         /^postgres:18\.7-trixie@sha256:[a-f0-9]{64}$/
       );
       const pubPnpmStep = publicJob.steps.find((s) => s.uses?.startsWith('pnpm/action-setup@'));
-      expect(String(pubPnpmStep?.with?.version)).toBe('12.21.0');
+      expect(pubPnpmStep?.uses).toMatch(/^pnpm\/action-setup@[a-f0-9]{40}$/);
+      expect(pubPnpmStep?.with?.version).toBeUndefined();
       const pubNodeStep = publicJob.steps.find((s) => s.uses?.startsWith('actions/setup-node@'));
       expect(String(pubNodeStep?.with?.['node-version'])).toBe('26.15.0');
       expect(publicJob.steps.some((s) => (s.run ?? '').includes('pnpm install --frozen-lockfile'))).toBe(
@@ -135,9 +136,10 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
           : privateJob.environment?.name;
       expect(envName).toBe('staging');
 
-      // Pinned versions in private job
+      // Pinned versions in private job (pnpm version comes solely from package.json#packageManager)
       const privPnpmStep = privateJob.steps.find((s) => s.uses?.startsWith('pnpm/action-setup@'));
-      expect(String(privPnpmStep?.with?.version)).toBe('12.21.0');
+      expect(privPnpmStep?.uses).toMatch(/^pnpm\/action-setup@[a-f0-9]{40}$/);
+      expect(privPnpmStep?.with?.version).toBeUndefined();
       const privNodeStep = privateJob.steps.find((s) => s.uses?.startsWith('actions/setup-node@'));
       expect(String(privNodeStep?.with?.['node-version'])).toBe('26.15.0');
 
@@ -273,6 +275,51 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
       expect(scripts).toMatch(/git push --dry-run/);
       expect(scripts).toMatch(/read only/i);
       expect(scripts).toMatch(/rm -rf \.git/);
+    });
+
+    it('pins pnpm once via package.json packageManager and omits conflicting with.version in all pnpm/action-setup workflows', async () => {
+      const pkg = JSON.parse(
+        await fs.readFile(path.resolve(process.cwd(), 'package.json'), 'utf8')
+      ) as { packageManager?: string };
+      expect(pkg.packageManager).toBe('pnpm@12.21.0');
+
+      const workflowsDir = path.resolve(process.cwd(), '.github/workflows');
+      const workflowFiles = (await fs.readdir(workflowsDir))
+        .filter((f) => f.endsWith('.yml') || f.endsWith('.yaml'))
+        .sort();
+
+      const pnpmWorkflowsChecked: string[] = [];
+      for (const file of workflowFiles) {
+        const raw = await fs.readFile(path.join(workflowsDir, file), 'utf8');
+        const doc = parseYaml(raw) as WorkflowDoc;
+        let sawPnpmSetup = false;
+
+        for (const [jobId, job] of Object.entries(doc.jobs ?? {})) {
+          for (const step of job.steps ?? []) {
+            if (step.uses?.startsWith('pnpm/action-setup@')) {
+              sawPnpmSetup = true;
+              expect(
+                step.uses,
+                `${file} job "${jobId}" must pin pnpm/action-setup to a full 40-char commit SHA`
+              ).toMatch(/^pnpm\/action-setup@[a-f0-9]{40}$/);
+              expect(
+                step.with?.version,
+                `${file} job "${jobId}" must not set with.version on pnpm/action-setup when package.json sets packageManager`
+              ).toBeUndefined();
+            }
+          }
+        }
+
+        if (sawPnpmSetup) {
+          pnpmWorkflowsChecked.push(file);
+        }
+      }
+
+      expect(pnpmWorkflowsChecked).toEqual([
+        'app-ci.yml',
+        'content-qa.yml',
+        'weekly-drift-monitor.yml',
+      ]);
     });
   });
 

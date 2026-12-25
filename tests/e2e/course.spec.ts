@@ -63,11 +63,14 @@ async function auditPageChromeLayoutAndContrast(page: Page): Promise<void> {
   });
   expect(hasBottomTabBar).toBe(false);
 
-  // 5. Zero horizontal overflow on both desktop (1280px) and mobile (390px)
+  // 5. Zero horizontal overflow on both desktop (1280px) and mobile (390px) & visible SiteFooter
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth
   );
   expect(overflow).toBeLessThanOrEqual(1);
+  await expect(
+    page.locator('footer a[href="mailto:support@introclaude.online"]')
+  ).toBeVisible();
 
   // 6. Programmatic WCAG AA contrast audit across all visible text nodes
   //    (>= 4.5:1 for normal text, >= 3.0:1 for large text)

@@ -317,11 +317,17 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     await expect(simPanel.getByTestId('simulation-trace-timeline')).toBeVisible();
 
     // Type draft notes (autosaved locally & synced via PATCH)
+    const notesPatchSaved = page.waitForResponse(
+      (r) =>
+        r.url().includes('/api/a2ui/surfaces/stage_sim_loop_e2e/state') &&
+        r.request().method() === 'PATCH' &&
+        r.status() === 200
+    );
     const notesBox = simPanel.getByTestId('learner-notes');
     await notesBox.fill('Keep stop_reason loop invariant intact across tab switches');
 
     // Wait for debounced PATCH to finish saving revision, then scroll Lesson column down
-    await page.waitForTimeout(700);
+    await notesPatchSaved;
     const lessonPane = page.getByTestId('lesson-teaching-pane');
     await lessonPane.evaluate((el) => {
       el.scrollTop = 260;

@@ -33,13 +33,22 @@ export const LEARNER_FACING_LIB_FILES = [
   'src/lib/assessments/grading.ts',
   'src/lib/assessments/types.ts',
   'src/lib/assessments/service.ts',
+  'src/lib/auth/form-state.ts',
+  'src/lib/auth/guest.ts',
+  'src/lib/course/blueprint.ts',
   'src/lib/course/home-service.ts',
+  'src/lib/course/learner-copy.ts',
   'src/lib/debrief/types.ts',
   'src/lib/debrief/mock-triage.ts',
+  'src/lib/lesson/quiz.ts',
+  'src/lib/lesson/step-openers.ts',
+  'src/lib/lesson/step-widgets.ts',
   'src/lib/limits/degradation.ts',
+  'src/lib/limits/quotas.ts',
   'src/lib/limits/spend.ts',
   'src/lib/mastery/types.ts',
   'src/lib/mocks/service.ts',
+  'src/app/(auth)/actions.ts',
 ];
 
 const IGNORED_JSX_ATTRS = new Set([
@@ -103,13 +112,19 @@ const LEARNER_VISIBLE_LIB_PROPERTY_NAMES = new Set([
   'reason',
   'title',
   'subtitle',
+  'heading',
+  'details',
+  'coversStepTitle',
 ]);
 
 const LEARNER_VISIBLE_LIB_CONST_PREFIXES = [
+  'AUTH_MESSAGES',
+  'CPN_AND_PEARSON_VUE_LOGISTICS',
   'DEBRIEF_',
   'MOCK_DEBRIEF_',
   'LESSON_SCENARIO_',
   'MASTERY_BAND_LABELS',
+  'STEP_WIDGET_LOAD_ERROR_MESSAGE',
 ];
 
 export interface ExtractedString {
@@ -422,6 +437,8 @@ function extractUiStringsFromSource(file: string, sourceText: string): Extracted
 function isInsideLearnerLibValue(node: ts.Node): boolean {
   let curr: ts.Node | undefined = node.parent;
   let child: ts.Node = node;
+  let insideReturnStatement = false;
+  let crossedInnerFunction = false;
 
   while (curr) {
     if (
@@ -432,6 +449,46 @@ function isInsideLearnerLibValue(node: ts.Node): boolean {
       ts.isTypeAliasDeclaration(curr)
     ) {
       return false;
+    }
+
+    if (
+      ts.isBinaryExpression(curr) &&
+      (curr.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+        curr.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+        curr.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken ||
+        curr.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsToken)
+    ) {
+      return false;
+    }
+
+    if (ts.isReturnStatement(curr) && !crossedInnerFunction) {
+      insideReturnStatement = true;
+    }
+
+    if (
+      ts.isFunctionDeclaration(curr) ||
+      ts.isFunctionExpression(curr) ||
+      ts.isArrowFunction(curr) ||
+      ts.isMethodDeclaration(curr)
+    ) {
+      if (!crossedInnerFunction) {
+        const fnName =
+          (ts.isFunctionDeclaration(curr) ||
+            ts.isFunctionExpression(curr) ||
+            ts.isMethodDeclaration(curr)) &&
+          curr.name &&
+          ts.isIdentifier(curr.name)
+            ? curr.name.text
+            : ts.isVariableDeclaration(curr.parent) && ts.isIdentifier(curr.parent.name)
+              ? curr.parent.name.text
+              : '';
+        const isDirectArrowReturn = ts.isArrowFunction(curr) && !ts.isBlock(curr.body);
+        if ((insideReturnStatement || isDirectArrowReturn) && fnName.startsWith('format')) {
+          return true;
+        }
+      }
+      crossedInnerFunction = true;
+      insideReturnStatement = false;
     }
 
     if (ts.isPropertyAssignment(curr) && curr.initializer === child) {
@@ -465,7 +522,8 @@ function isInsideLearnerLibValue(node: ts.Node): boolean {
         varName === 'label' ||
         varName === 'tsLabels' ||
         varName === 'detailParts' ||
-        varName === 'failedChecks'
+        varName === 'failedChecks' ||
+        varName === 'coversStepTitle'
       ) {
         return true;
       }
@@ -485,7 +543,10 @@ function isInsideLearnerLibValue(node: ts.Node): boolean {
   return false;
 }
 
-function extractLearnerLibStringsFromSource(file: string, sourceText: string): ExtractedString[] {
+export function extractLearnerLibStringsFromSource(
+  file: string,
+  sourceText: string
+): ExtractedString[] {
   const sf = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const out: ExtractedString[] = [];
 
@@ -684,6 +745,32 @@ function extractLearnerStringsFromLessonYaml(file: string, rawYaml: string): Ext
   return out;
 }
 
+export function extractLearnerStringsFromSyllabusYaml(
+  file: string,
+  rawYaml: string
+): ExtractedString[] {
+  const parsed = parseYaml(rawYaml) as
+    | {
+        exam_domains?: Array<{ title?: unknown }>;
+        topics?: Array<{ learner_title?: unknown }>;
+      }
+    | null;
+  if (!parsed || typeof parsed !== 'object') return [];
+  const out: ExtractedString[] = [];
+  const pushStr = (val: unknown) => {
+    if (typeof val === 'string' && val.trim()) {
+      out.push({ file, line: 1, text: val.trim(), followedByInterpolation: false });
+    }
+  };
+  for (const domain of parsed.exam_domains ?? []) {
+    pushStr(domain?.title);
+  }
+  for (const topic of parsed.topics ?? []) {
+    pushStr(topic?.learner_title);
+  }
+  return out;
+}
+
 export function scanAllLearnerVisibleStrings(): {
   filesScanned: number;
   stringsScanned: number;
@@ -692,6 +779,9 @@ export function scanAllLearnerVisibleStrings(): {
   const uiFiles = [...collectUiFiles('src/components'), ...collectUiFiles('src/app')];
   const assetFiles = collectYamlFiles('content/assets');
   const lessonFiles = collectYamlFiles('content/lessons');
+  const syllabusRel = 'content/syllabus.yaml';
+  const syllabusAbs = path.join(REPO_ROOT, syllabusRel);
+  const hasSyllabus = fs.existsSync(syllabusAbs);
   const violations: BannedViolation[] = [];
   let stringsScanned = 0;
 
@@ -741,9 +831,24 @@ export function scanAllLearnerVisibleStrings(): {
     }
   }
 
+  if (hasSyllabus) {
+    const raw = fs.readFileSync(syllabusAbs, 'utf8');
+    const extracted = extractLearnerStringsFromSyllabusYaml(syllabusRel, raw);
+    stringsScanned += extracted.length;
+    for (const item of extracted) {
+      for (const rule of checkLearnerStringForBannedTerms(item)) {
+        violations.push({ file: item.file, line: item.line, rule, text: item.text });
+      }
+    }
+  }
+
   return {
     filesScanned:
-      uiFiles.length + LEARNER_FACING_LIB_FILES.length + assetFiles.length + lessonFiles.length,
+      uiFiles.length +
+      LEARNER_FACING_LIB_FILES.length +
+      assetFiles.length +
+      lessonFiles.length +
+      (hasSyllabus ? 1 : 0),
     stringsScanned,
     violations,
   };
