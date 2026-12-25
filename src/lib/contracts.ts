@@ -422,6 +422,10 @@ export interface SessionStateResponse {
   lessonId: string;
   lessonTitle: string;
   lessonLearnerTitle?: string | null;
+  topicId?: string;
+  topicTitle?: string;
+  lessonPositionInTopic?: number;
+  topicLessonCount?: number;
   learnerId: string;
   workosUserId: string;
   userEmail: string | null;

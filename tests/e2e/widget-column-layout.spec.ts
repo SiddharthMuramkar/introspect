@@ -397,6 +397,24 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
 
     await constrainStageColumnForDesktop700px(page, isMobile);
 
+    // Authored step widget hides its built-in header (#87), and the persistent bottom bar never overlaps the teaching pane
+    const authoredSimSurface = page.getByTestId('lesson-surface-stage_asset_ex1_hook_lifecycle_sim');
+    await expect(authoredSimSurface.locator('h3')).toHaveCount(0);
+    const barLayout = await page.evaluate(() => {
+      const pane = document.querySelector('[data-testid="lesson-teaching-pane"]');
+      const bar = document.querySelector('[data-testid="lesson-bottom-bar"]');
+      if (!pane || !bar) return null;
+      return {
+        paneBottom: pane.getBoundingClientRect().bottom,
+        barTop: bar.getBoundingClientRect().top,
+        barBottom: bar.getBoundingClientRect().bottom,
+        viewportHeight: window.innerHeight,
+      };
+    });
+    expect(barLayout).not.toBeNull();
+    expect(barLayout!.barTop).toBeGreaterThanOrEqual(barLayout!.paneBottom - 1);
+    expect(barLayout!.barBottom).toBeLessThanOrEqual(barLayout!.viewportHeight + 1);
+
     // 1. Check ConceptCheck (with wide code block)
     const ccCard = page
       .getByTestId('lesson-surface-inline_cc_code_t64')
@@ -415,6 +433,8 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
       .getByTestId('lesson-surface-stage_arch_6box_t64')
       .getByTestId('architecture-diagram-widget');
     await expect(archWidget).toBeVisible();
+    // Tutor-opened extra widgets keep their built-in title header (#87)
+    await expect(archWidget.locator('h3')).toContainText('Model-Driven Agentic Loop Control Flow');
 
     await assertNoSidewaysScrollOutsideCodeBlocks(archWidget, 'ArchitectureDiagram (6-box)');
     await assertNoBannedVisibleText(archWidget, 'ArchitectureDiagram (6-box)');

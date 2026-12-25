@@ -724,11 +724,18 @@ describe('Ticket #63 Slice 2 — Real-Postgres HTTP seam for quiz lifecycle, sec
     ]);
     expect(opened.quizQuestions?.[0].coversStepTitle).toBe('One field says what to do next');
     expect(opened.quizQuestions?.[1].coversStepTitle).toBe('Match every answer to its request');
+    expect(opened.topicId).toBe('topic-1-1');
+    expect(opened.topicTitle).toBe('How agent loops work');
+    expect(opened.lessonPositionInTopic).toBe(1);
+    expect(opened.topicLessonCount).toBe(2);
     expect(opened.nextStep).toMatchObject({
       kind: 'next_lesson',
       href: '/lessons/topic-1-1-lesson-2',
+      label: 'Next lesson',
       lessonId: 'topic-1-1-lesson-2',
     });
+    expect(opened.nextStep?.title).toBeTruthy();
+    expect(opened.nextStep?.title).not.toMatch(/^Next lesson:/);
     expect(lithosCalls).toBe(0);
 
     // 2. Start quiz -> opens 3 ConceptCheck surfaces with zero secrets & zero model calls
@@ -1099,6 +1106,10 @@ describe('Ticket #63 Slice 2 — Real-Postgres HTTP seam for quiz lifecycle, sec
     );
     expect(openRes.status).toBe(200);
     const opened = (await openRes.json()) as SessionStateResponse;
+    expect(opened.topicId).toBe('topic-1-1');
+    expect(opened.topicTitle).toBe('How agent loops work');
+    expect(opened.lessonPositionInTopic).toBe(2);
+    expect(opened.topicLessonCount).toBe(2);
     expect(opened.quizQuestions).toHaveLength(3);
     expect(opened.nextStep).toMatchObject({
       kind: 'topic_test',

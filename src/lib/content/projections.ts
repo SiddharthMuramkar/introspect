@@ -254,6 +254,9 @@ export interface PublicLessonDTO {
   contentReleaseId: string;
   lessonId: string;
   topicId: string;
+  topicTitle?: string;
+  lessonPositionInTopic?: number;
+  topicLessonCount?: number;
   title: string;
   learnerTitle?: string | null;
   slug: string;
@@ -763,13 +766,15 @@ export async function getPublicLesson(
     form_role: string | null;
     test_number: number | null;
     total_tests_in_topic: number | null;
-    topic_title: string | null;
-    topic_learner_title: string | null;
   } | null;
 
   const lessonRes = await db.query<{
     lesson_id: string;
     topic_id: string;
+    topic_title: string | null;
+    topic_learner_title: string | null;
+    lesson_position_in_topic: number | null;
+    topic_lesson_count: number | null;
     title: string;
     slug: string;
     display_order: number;
@@ -784,6 +789,24 @@ export async function getPublicLesson(
     `SELECT
        l.lesson_id,
        l.topic_id,
+       t.title AS topic_title,
+       NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS topic_learner_title,
+       (
+         SELECT COUNT(*)::int
+         FROM lessons tl
+         WHERE tl.content_release_id = l.content_release_id
+           AND tl.topic_id = l.topic_id
+           AND (
+             tl.display_order < l.display_order
+             OR (tl.display_order = l.display_order AND tl.lesson_id <= l.lesson_id)
+           )
+       ) AS lesson_position_in_topic,
+       (
+         SELECT COUNT(*)::int
+         FROM lessons tl
+         WHERE tl.content_release_id = l.content_release_id
+           AND tl.topic_id = l.topic_id
+       ) AS topic_lesson_count,
        l.title,
        l.slug,
        l.display_order,
@@ -876,20 +899,9 @@ export async function getPublicLesson(
                af.stable_form_id ASC,
                af.form_id ASC
            )::int,
-           'total_tests_in_topic', COUNT(*) OVER ()::int,
-           'topic_title', t.title,
-           'topic_learner_title', NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '')
+           'total_tests_in_topic', COUNT(*) OVER ()::int
          )
          FROM assessment_forms af
-         JOIN topics t
-           ON t.content_release_id = af.content_release_id
-          AND t.topic_id = af.topic_id
-         LEFT JOIN exam_domains ed
-           ON ed.content_release_id = t.content_release_id
-          AND ed.domain_id = t.domain_id
-         LEFT JOIN courses c
-           ON c.content_release_id = ed.content_release_id
-          AND c.course_id = ed.course_id
          WHERE af.content_release_id = l.content_release_id
            AND af.form_kind = 'topic_test'
            AND af.topic_id = l.topic_id
@@ -899,6 +911,15 @@ export async function getPublicLesson(
          LIMIT 1
        ) AS topic_test_json
      FROM lessons l
+     LEFT JOIN topics t
+       ON t.content_release_id = l.content_release_id
+      AND t.topic_id = l.topic_id
+     LEFT JOIN exam_domains ed
+       ON ed.content_release_id = t.content_release_id
+      AND ed.domain_id = t.domain_id
+     LEFT JOIN courses c
+       ON c.content_release_id = ed.content_release_id
+      AND c.course_id = ed.course_id
     WHERE l.content_release_id = $1 AND l.lesson_id = $2`,
     [targetReleaseId, lessonId]
   );
@@ -917,6 +938,22 @@ export async function getPublicLesson(
       ? rawLessonLearnerTitle.trim()
       : null;
 
+  const topicTitle = lessonRow.topic_title
+    ? formatLearnerTitle(lessonRow.topic_title, lessonRow.topic_learner_title)
+    : undefined;
+  const lessonPositionInTopic =
+    typeof lessonRow.lesson_position_in_topic === 'number' &&
+    Number.isInteger(lessonRow.lesson_position_in_topic) &&
+    lessonRow.lesson_position_in_topic >= 1
+      ? lessonRow.lesson_position_in_topic
+      : undefined;
+  const topicLessonCount =
+    typeof lessonRow.topic_lesson_count === 'number' &&
+    Number.isInteger(lessonRow.topic_lesson_count) &&
+    lessonRow.topic_lesson_count >= 1
+      ? lessonRow.topic_lesson_count
+      : undefined;
+
   let nextStep: LessonNextStepDTO;
   if (lessonRow.next_lesson_json && lessonRow.next_lesson_json.lesson_id) {
     const cleanTitle = formatLearnerTitle(
@@ -926,7 +963,7 @@ export async function getPublicLesson(
     nextStep = {
       kind: 'next_lesson',
       href: `/lessons/${encodeURIComponent(lessonRow.next_lesson_json.lesson_id)}`,
-      label: `Next lesson: ${cleanTitle}`,
+      label: 'Next lesson',
       title: cleanTitle,
       lessonId: lessonRow.next_lesson_json.lesson_id,
     };
@@ -934,8 +971,8 @@ export async function getPublicLesson(
     const tt = lessonRow.topic_test_json;
     const cleanTitle = formatTopicTestName({
       scope: 'global',
-      topicTitle: tt.topic_title,
-      topicLearnerTitle: tt.topic_learner_title,
+      topicTitle: lessonRow.topic_title,
+      topicLearnerTitle: lessonRow.topic_learner_title,
       formRole: tt.form_role,
       testNumber: tt.test_number,
       totalTestsInTopic: tt.total_tests_in_topic,
@@ -960,6 +997,9 @@ export async function getPublicLesson(
     contentReleaseId: targetReleaseId,
     lessonId: lessonRow.lesson_id,
     topicId: lessonRow.topic_id,
+    ...(topicTitle ? { topicTitle } : {}),
+    ...(lessonPositionInTopic !== undefined ? { lessonPositionInTopic } : {}),
+    ...(topicLessonCount !== undefined ? { topicLessonCount } : {}),
     title: lessonRow.title,
     learnerTitle: lessonLearnerTitle,
     slug: lessonRow.slug,
