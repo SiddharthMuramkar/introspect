@@ -20,7 +20,7 @@ export function AssessmentLockBanner({
   checking,
   onCheckAgain,
 }: AssessmentLockBannerProps) {
-  const kindLabel = lock.formKind === 'mock_exam' ? 'Mock Exam' : 'Topic Test';
+  const kindLabel = lock.formKind === 'mock_exam' ? 'mock exam' : 'topic test';
 
   return (
     <div
@@ -32,11 +32,11 @@ export function AssessmentLockBanner({
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <p className="text-ui font-medium text-ink">
-            Unassisted {kindLabel} in progress: {lock.title}
+            Active {kindLabel} in progress: {lock.title}
           </p>
           <p className="mt-0.5 text-note text-ink-muted">
-            Tutor replies, widget actions, and draft sync are paused until your assessment ends.
-            This Lesson stays readable and your unsaved drafts remain safe locally.
+            Tutor replies and saving are paused until your test ends. This page stays readable and
+            your unsaved edits stay safe on this device.
           </p>
         </div>
 

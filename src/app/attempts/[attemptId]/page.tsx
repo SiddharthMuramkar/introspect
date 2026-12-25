@@ -37,12 +37,12 @@ export default async function AttemptRunnerPage(props: {
           <p className="text-note text-ink-faint">Attempt abandoned</p>
           <h1 className="font-display text-display text-ink">{attempt.title}</h1>
           <p className="text-lead text-ink-muted">
-            This attempt was abandoned. The unassisted lock has been released and no answer keys,
-            rationales, history entries, Mastery changes, or review suggestions were recorded.
+            This attempt was abandoned. The Tutor is unlocked again, and no answers, explanations,
+            history, or progress were saved.
           </p>
           <div className="action-row mt-2">
             <Link href={attempt.returnUrl} className="btn-primary">
-              {isMock ? 'Return to Mock Exam' : 'Return to Topic Test'}
+              {isMock ? 'Return to mock exam' : 'Return to topic test'}
             </Link>
             <Link href="/course" className="btn-quiet">
               Course Home

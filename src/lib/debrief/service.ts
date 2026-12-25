@@ -36,6 +36,7 @@ import {
   type TutorSessionRow,
 } from '@/lib/db/tutor-sessions';
 import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
+import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
@@ -324,27 +325,27 @@ async function loadRecommendedLessonsForAttempt(
     if (clusterTopicIds.has(row.topic_id) && weakTs.length > 0) {
       const tsSummary = weakTs
         .slice(0, 2)
-        .map((ts) => `Task Statement ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
+        .map((ts) => `Exam objective ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
         .join(', ');
-      reason = `Top gap cluster remediation for ${tsSummary}`;
+      reason = `Top gap cluster review for ${tsSummary}`;
     } else if (weakTs.length > 0) {
       const tsSummary = weakTs
         .slice(0, 2)
-        .map((ts) => `Task Statement ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
+        .map((ts) => `Exam objective ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
         .join(', ');
       reason = `Targeted review for ${tsSummary}`;
     } else if (topicRow && topicRow.belowThreshold) {
-      reason = `Targeted review for ${topicRow.title} (${formatAccuracyPct(topicRow.accuracyPct)})`;
+      reason = `Targeted review for ${formatLearnerTitle(topicRow.title)} (${formatAccuracyPct(topicRow.accuracyPct)})`;
     } else if (results.missedCount === 0) {
-      reason = 'Optional enrichment & reference Lesson';
+      reason = 'Optional reference lesson';
     } else {
-      reason = 'Related Topic Lesson (Debrief stays saved)';
+      reason = 'Related lesson (your review stays saved)';
     }
 
     return {
       lessonId: row.lesson_id,
       topicId: row.topic_id,
-      title: row.title,
+      title: formatLearnerTitle(row.title, row.learner_title),
       href: `/lessons/${encodeURIComponent(row.lesson_id)}`,
       isLab: Boolean(row.is_lab),
       reason,

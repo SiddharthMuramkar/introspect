@@ -34,6 +34,7 @@ import {
   CCAR_F_EXAM_FORMAT,
   getTopicTestSplitLabel,
 } from './blueprint';
+import { formatLearnerTitle } from './learner-copy';
 
 export type LessonCompletionStatus = 'not_started' | 'in_progress' | 'completed';
 
@@ -386,7 +387,7 @@ function findLesson11OrFirstAvailable(
   return {
     lessonId: 'topic-1-1-lesson-1',
     topicId: 'topic-1-1',
-    title: 'Lesson 1.1',
+    title: 'first lesson',
     href: '/lessons/topic-1-1-lesson-1',
   };
 }
@@ -423,7 +424,7 @@ function pickWeakestExamDomainForPolish(
         correct: mockAgg.correct,
         total: mockAgg.total,
         accuracyPct: pct,
-        sourceLabel: `${formatAccuracyPct(pct)} across first Mock Exam attempts`,
+        sourceLabel: `${formatAccuracyPct(pct)} across first mock exam attempts`,
       };
     }
     const m = domain.mastery;
@@ -434,7 +435,7 @@ function pickWeakestExamDomainForPolish(
       accuracyPct: m.accuracyPct,
       sourceLabel:
         m.accuracyPct !== null
-          ? `${formatAccuracyPct(m.accuracyPct)} Topic Test Mastery`
+          ? `${formatAccuracyPct(m.accuracyPct)} on topic tests`
           : m.bandLabel,
     };
   });
@@ -506,25 +507,25 @@ function buildPostMocksPolishAction(
   }
   secondaryActions.push({
     kind: 'all_mocks',
-    label: 'All Mock Exams',
+    label: 'All mock exams',
     href: '/mocks',
   });
   secondaryActions.push({
     kind: 'course_overview',
-    label: 'Course overview',
+    label: 'About the exam',
     href: '/course/overview',
   });
 
   if (weakest) {
     const ctaHref = weakestTopic ? weakestTopic.href : '/mocks';
     const ctaLabel = weakestTopic
-      ? `Study ${weakest.domain.code}: ${weakestTopic.title}`
-      : `Review ${weakest.domain.code}: ${weakest.domain.title}`;
+      ? `Review ${weakestTopic.title}`
+      : `Review ${weakest.domain.title}`;
     return {
       kind: 'post_mocks_polish',
       isBrandNewLearner: false,
-      headline: 'All four Mock Exams completed.',
-      description: `Your weakest Exam Domain is ${weakest.domain.code}: ${weakest.domain.title} (${weakest.sourceLabel}). Polish that domain or take a timed Practice retake before exam day.`,
+      headline: 'All four mock exams completed.',
+      description: `Your lowest-scoring area is ${weakest.domain.title} (${weakest.sourceLabel}). Review that topic or take a timed practice retake before exam day.`,
       ctaLabel,
       ctaHref,
       lessonId: null,
@@ -538,10 +539,10 @@ function buildPostMocksPolishAction(
   return {
     kind: 'post_mocks_polish',
     isBrandNewLearner: false,
-    headline: 'All four Mock Exams completed.',
+    headline: 'All four mock exams completed.',
     description:
-      'Review your Mock Exam results or run a timed Practice retake to stay sharp before exam day.',
-    ctaLabel: practiceTarget ? `Practice ${practiceTarget.title}` : 'Review Mock Exams',
+      'Review your mock exam results or take a timed practice retake to stay sharp before exam day.',
+    ctaLabel: practiceTarget ? `Practice ${practiceTarget.title}` : 'Review mock exams',
     ctaHref: practiceTarget ? practiceTarget.href : '/mocks',
     lessonId: null,
     topicId: null,
@@ -550,7 +551,7 @@ function buildPostMocksPolishAction(
     secondaryActions: [
       {
         kind: 'course_overview',
-        label: 'Course overview',
+        label: 'About the exam',
         href: '/course/overview',
       },
     ],
@@ -603,9 +604,9 @@ export function resolveCourseHomePrimaryAction(
     return {
       kind: 'resume_attempt',
       isBrandNewLearner: false,
-      headline: isMock ? 'Resume your timed Mock Exam.' : 'Resume your Topic Test.',
-      description: `${activeAttempt.title} is currently in progress${timeNote}. Resume to finish or abandon it before returning to Tutor-led Lessons.`,
-      ctaLabel: isMock ? `Resume ${activeAttempt.title}` : 'Resume Topic Test',
+      headline: isMock ? 'Resume your timed mock exam.' : 'Resume your topic test.',
+      description: `${activeAttempt.title} is currently in progress${timeNote}. Resume to finish or abandon it before returning to lessons with the Tutor.`,
+      ctaLabel: isMock ? `Resume ${activeAttempt.title}` : 'Resume topic test',
       ctaHref: `/attempts/${encodeURIComponent(activeAttempt.attemptId)}`,
       lessonId: null,
       topicId: null,
@@ -614,7 +615,7 @@ export function resolveCourseHomePrimaryAction(
       secondaryActions: [
         {
           kind: 'course_overview',
-          label: 'Course overview',
+          label: 'About the exam',
           href: '/course/overview',
         },
       ],
@@ -624,17 +625,18 @@ export function resolveCourseHomePrimaryAction(
   // Priority 1: most recently updated in_progress Lesson
   if (inProgressLessonsByRecency.length > 0) {
     const latest = inProgressLessonsByRecency[0];
+    const latestTitle = formatLearnerTitle(latest.title);
     const secondaryActions: CourseHomeSecondaryActionDTO[] = [];
     if (latest.topicId) {
       secondaryActions.push({
         kind: 'topic_detail',
-        label: 'View Topic',
+        label: 'View topic',
         href: `/topics/${encodeURIComponent(latest.topicId)}`,
       });
     }
     secondaryActions.push({
       kind: 'course_overview',
-      label: 'Course overview',
+      label: 'About the exam',
       href: '/course/overview',
     });
 
@@ -642,8 +644,8 @@ export function resolveCourseHomePrimaryAction(
       kind: 'continue_lesson',
       isBrandNewLearner: false,
       headline: 'Pick up where you left off.',
-      description: `Continue your live Tutor session in ${latest.title}, or explore any unlocked Topic below.`,
-      ctaLabel: `Continue ${latest.title}`,
+      description: `Continue ${latestTitle} with the Tutor, or pick any topic or lesson below.`,
+      ctaLabel: `Continue ${latestTitle}`,
       ctaHref: `/lessons/${encodeURIComponent(latest.lessonId)}`,
       lessonId: latest.lessonId,
       topicId: latest.topicId,
@@ -695,17 +697,17 @@ export function resolveCourseHomePrimaryAction(
     }
     secondaryActions.push({
       kind: 'course_overview',
-      label: 'Course overview',
+      label: 'About the exam',
       href: '/course/overview',
     });
 
     return {
       kind: 'review_topic',
       isBrandNewLearner: false,
-      headline: 'Address your lowest-scoring Topic.',
-      description: `${top.title} is currently Needs Review (${formatAccuracyPct(
+      headline: 'Strengthen your weakest topic.',
+      description: `${top.title} is marked Needs review (${formatAccuracyPct(
         top.mastery?.accuracyPct
-      )} on Topic Tests). Revisit its Lessons or retake its unassisted Topic Test to strengthen this gap.`,
+      )} on topic tests). Revisit its lessons or retake the topic test without the Tutor.`,
       ctaLabel: `Review ${top.title}`,
       ctaHref: top.href,
       lessonId: null,
@@ -720,15 +722,16 @@ export function resolveCourseHomePrimaryAction(
   if (openReviewFlags.length > 0) {
     const sortedFlags = sortOpenReviewFlags(openReviewFlags);
     const topFlag = sortedFlags[0];
+    const flagTopicTitle = formatLearnerTitle(topFlag.topicTitle);
     const secondaryActions: CourseHomeSecondaryActionDTO[] = [
       {
         kind: 'all_mocks',
-        label: 'View Mock Exams',
+        label: 'View mock exams',
         href: '/mocks',
       },
       {
         kind: 'course_overview',
-        label: 'Course overview',
+        label: 'About the exam',
         href: '/course/overview',
       },
     ];
@@ -736,11 +739,11 @@ export function resolveCourseHomePrimaryAction(
     return {
       kind: 'review_suggestion',
       isBrandNewLearner: false,
-      headline: `Review Task Statement ${topFlag.taskStatementId}.`,
-      description: `Your first Mock Exam attempt scored ${topFlag.lastCorrect}/${topFlag.lastTotal} (${formatAccuracyPct(
+      headline: `Review exam objective ${topFlag.taskStatementId}.`,
+      description: `Your first mock exam scored ${topFlag.lastCorrect}/${topFlag.lastTotal} (${formatAccuracyPct(
         topFlag.lastAccuracyPct
-      )}) on Task Statement ${topFlag.taskStatementId} (${topFlag.taskStatementTitle}) in ${topFlag.topicTitle}. Score ≥ 80% on a Topic Test or another fresh Mock Exam to clear this review suggestion.`,
-      ctaLabel: `Review ${topFlag.topicTitle}`,
+      )}) on Exam objective ${topFlag.taskStatementId} (${topFlag.taskStatementTitle}) in ${flagTopicTitle}. Score at least 80% on a topic test or another first mock exam to clear this suggestion.`,
+      ctaLabel: `Review ${flagTopicTitle}`,
       ctaHref: topFlag.topicHref,
       lessonId: null,
       topicId: topFlag.topicId,
@@ -768,7 +771,7 @@ export function resolveCourseHomePrimaryAction(
         kind: 'take_mock_exam',
         isBrandNewLearner: false,
         headline: `Ready for ${nextMock.title}.`,
-        description: `All five Exam Domains are Mastered with zero open review suggestions. Put your architecture judgment under strict 120-minute exam timing with ${nextMock.title}.`,
+        description: `All five exam areas are mastered with no open review suggestions. Test yourself under the 120-minute timer with ${nextMock.title}.`,
         ctaLabel: `Take ${nextMock.title}`,
         ctaHref: nextMock.href,
         lessonId: null,
@@ -778,12 +781,12 @@ export function resolveCourseHomePrimaryAction(
         secondaryActions: [
           {
             kind: 'all_mocks',
-            label: 'All Mock Exams',
+            label: 'All mock exams',
             href: '/mocks',
           },
           {
             kind: 'course_overview',
-            label: 'Course overview',
+            label: 'About the exam',
             href: '/course/overview',
           },
         ],
@@ -815,9 +818,9 @@ export function resolveCourseHomePrimaryAction(
     return {
       kind: 'start_lesson',
       isBrandNewLearner: true,
-      headline: 'Ready to start Domain 1.',
+      headline: 'Start the course.',
       description:
-        'Begin with Lesson 1.1 alongside your live Tutor, or benchmark your standing with an optional unassisted Mock Exam 1.',
+        'Begin with the first lesson alongside the Tutor, or try Mock Exam 1 as an optional baseline.',
       ctaLabel: `Start ${starter.title}`,
       ctaHref: starter.href,
       lessonId: starter.lessonId,
@@ -831,7 +834,7 @@ export function resolveCourseHomePrimaryAction(
         },
         {
           kind: 'course_overview',
-          label: 'Course overview',
+          label: 'About the exam',
           href: '/course/overview',
         },
       ],
@@ -848,8 +851,8 @@ export function resolveCourseHomePrimaryAction(
     return {
       kind: 'next_lesson',
       isBrandNewLearner: false,
-      headline: 'Continue through the Course.',
-      description: `Start your next unstarted Lesson (${firstIncompleteUnmastered.lesson.title}) or jump into any unlocked Topic or Topic Test below.`,
+      headline: 'Continue through the course.',
+      description: `Start your next lesson (${firstIncompleteUnmastered.lesson.title}) or pick any topic or topic test below.`,
       ctaLabel: `Start ${firstIncompleteUnmastered.lesson.title}`,
       ctaHref: firstIncompleteUnmastered.lesson.href,
       lessonId: firstIncompleteUnmastered.lesson.lessonId,
@@ -863,7 +866,7 @@ export function resolveCourseHomePrimaryAction(
         },
         {
           kind: 'course_overview',
-          label: 'Course overview',
+          label: 'About the exam',
           href: '/course/overview',
         },
       ],
@@ -901,8 +904,8 @@ export function resolveCourseHomePrimaryAction(
     return {
       kind: 'all_lessons_completed',
       isBrandNewLearner: false,
-      headline: 'Verify Topic Mastery before Mock Exams.',
-      description: `All active Lessons are completed, but not all five Exam Domains are Mastered yet. Take ${nextPriorityTopicTest.test.title} unassisted to establish Mastery in ${nextPriorityTopicTest.topicTitle}.`,
+      headline: 'Check what stuck with a topic test.',
+      description: `You have finished all lessons. Take ${nextPriorityTopicTest.test.title} without the Tutor to check ${nextPriorityTopicTest.topicTitle}.`,
       ctaLabel: `Take ${nextPriorityTopicTest.test.title}`,
       ctaHref: nextPriorityTopicTest.test.href,
       lessonId: null,
@@ -916,7 +919,7 @@ export function resolveCourseHomePrimaryAction(
         },
         {
           kind: 'course_overview',
-          label: 'Course overview',
+          label: 'About the exam',
           href: '/course/overview',
         },
       ],
@@ -930,11 +933,11 @@ export function resolveCourseHomePrimaryAction(
   return {
     kind: 'all_lessons_completed',
     isBrandNewLearner: false,
-    headline: 'All active Lessons completed.',
+    headline: 'All lessons completed.',
     description: firstUnmasteredTopic
-      ? `Review ${firstUnmasteredTopic.title} to complete Mastery across all five Exam Domains, or take an optional baseline Mock Exam.`
-      : 'Review your Exam Domains or benchmark your standing with an optional timed Mock Exam.',
-    ctaLabel: firstUnmasteredTopic ? `Review ${firstUnmasteredTopic.title}` : 'Review Course overview',
+      ? `Review ${firstUnmasteredTopic.title} to reach 80% across all five exam areas, or try a timed mock exam.`
+      : 'Review any topic below or try a timed mock exam.',
+    ctaLabel: firstUnmasteredTopic ? `Review ${firstUnmasteredTopic.title}` : 'About the exam',
     ctaHref: firstUnmasteredTopic ? firstUnmasteredTopic.href : '/course/overview',
     lessonId: null,
     topicId: firstUnmasteredTopic?.topicId ?? null,
@@ -947,7 +950,7 @@ export function resolveCourseHomePrimaryAction(
       },
       {
         kind: 'course_overview',
-        label: 'Course overview',
+        label: 'About the exam',
         href: '/course/overview',
       },
     ],
@@ -1001,7 +1004,7 @@ function buildMergedExamDomains(
         const status: LessonCompletionStatus = row?.status ?? 'not_started';
         return {
           lessonId: lesson.lessonId,
-          title: lesson.title,
+          title: formatLearnerTitle(lesson.title, lesson.learnerTitle),
           slug: lesson.slug,
           displayOrder: lesson.displayOrder,
           isLab: lesson.isLab,
@@ -1039,7 +1042,7 @@ function buildMergedExamDomains(
       return {
         topicId: topic.topicId,
         domainId: canonical.domainId,
-        title: topic.title,
+        title: formatLearnerTitle(topic.title, topic.learnerTitle),
         summary: topic.summary,
         displayOrder: topic.displayOrder,
         taskStatementIds: topic.taskStatementIds,
@@ -1334,7 +1337,7 @@ export async function getCourseHomeForLearner(
       examGuideVersion: outline?.course.examGuideVersion ?? CCAR_F_EXAM_FORMAT.examGuideVersion,
       summary:
         outline?.course.summary ??
-        'Complete interactive preparation Course covering all five weighted CCAR-F v1.2 Exam Domains.',
+        'Interactive preparation course covering all five exam areas.',
     },
     primaryAction,
     openReviewFlags,
@@ -1497,7 +1500,7 @@ export async function getTopicDetailForLearner(
     const status: LessonCompletionStatus = prog?.status ?? 'not_started';
     return {
       lessonId: lesson.lessonId,
-      title: lesson.title,
+      title: formatLearnerTitle(lesson.title, lesson.learnerTitle),
       slug: lesson.slug,
       displayOrder: lesson.displayOrder,
       isLab: lesson.isLab,
@@ -1536,7 +1539,7 @@ export async function getTopicDetailForLearner(
       const found = tsLookup.get(tsId);
       return {
         taskStatementId: tsId,
-        title: found?.title ?? `Task Statement ${tsId}`,
+        title: found?.title ?? `Exam objective ${tsId}`,
         description: found?.description ?? '',
         examGuideVersion: found?.examGuideVersion ?? CCAR_F_EXAM_FORMAT.examGuideVersion,
         isV12Addition: found?.isV12Addition ?? false,
@@ -1560,7 +1563,7 @@ export async function getTopicDetailForLearner(
       ctaLabel: `Continue ${mostRecentInProgress.title}`,
       ctaHref: mostRecentInProgress.href,
       description:
-        'Resume your active Lesson session or jump freely to any other Lesson or Topic Test.',
+        'Pick up your lesson where you left off, or jump to any other lesson or topic test below.',
     };
   } else if (firstNotStarted) {
     primaryAction = {
@@ -1568,7 +1571,7 @@ export async function getTopicDetailForLearner(
       ctaLabel: `Start ${firstNotStarted.title}`,
       ctaHref: firstNotStarted.href,
       description:
-        'Start the next Lesson with your live Tutor, or test out immediately with an unassisted Topic Test.',
+        'Start the next lesson with the Tutor alongside, or go straight to the topic test.',
     };
   } else if (topicTests.length > 0) {
     primaryAction = {
@@ -1576,7 +1579,7 @@ export async function getTopicDetailForLearner(
       ctaLabel: `Take ${topicTests[0].title}`,
       ctaHref: topicTests[0].href,
       description:
-        'All Lessons in this Topic are complete. Verify Mastery with an unassisted Topic Test.',
+        'All lessons in this topic are complete. Check what stuck with the topic test without the Tutor.',
     };
   } else {
     const firstLesson = lessons[0];
@@ -1584,7 +1587,7 @@ export async function getTopicDetailForLearner(
       kind: 'review_lesson',
       ctaLabel: firstLesson ? `Review ${firstLesson.title}` : 'Back to Course Home',
       ctaHref: firstLesson ? firstLesson.href : '/course',
-      description: 'Revisit this Topic anytime with zero prerequisite locks.',
+      description: 'Revisit any lesson in this topic whenever you like.',
     };
   }
 
@@ -1626,7 +1629,7 @@ export async function getTopicDetailForLearner(
     },
     topic: {
       topicId: matchedTopic.topicId,
-      title: matchedTopic.title,
+      title: formatLearnerTitle(matchedTopic.title, matchedTopic.learnerTitle),
       summary: matchedTopic.summary,
       displayOrder: matchedTopic.displayOrder,
       taskStatementIds: matchedTopic.taskStatementIds,

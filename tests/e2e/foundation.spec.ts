@@ -167,12 +167,12 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
       'href',
       '/course'
     );
-    await expect(primaryNav.getByRole('link', { name: 'Mock Exams' })).toHaveAttribute(
+    await expect(primaryNav.getByRole('link', { name: 'Mock exams' })).toHaveAttribute(
       'href',
       '/mocks'
     );
     const isPhone = (page.viewportSize()?.width ?? 0) < 640;
-    await expect(primaryNav.getByRole('link', { name: 'Course overview' })).toHaveCount(
+    await expect(primaryNav.getByRole('link', { name: 'About the exam' })).toHaveCount(
       isPhone ? 0 : 1
     );
 
@@ -216,7 +216,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     await page.keyboard.press('Enter');
     await expect(accountMenu).toBeVisible();
     await expect(accountMenu).toContainText('e2e-learner@example.com');
-    const menuOverview = accountMenu.getByRole('link', { name: 'Course overview' });
+    const menuOverview = accountMenu.getByRole('link', { name: 'About the exam' });
     if (isPhone) {
       await expect(menuOverview).toHaveAttribute('href', '/course/overview');
     } else {

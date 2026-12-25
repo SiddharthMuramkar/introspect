@@ -1,4 +1,5 @@
 import type { DbQueryable } from '@/lib/content/projections';
+import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { resolveEligibleItemIdsForSlot, type ItemLineageRecord } from './supersession';
 import {
   MASTERY_BAND_LABELS,
@@ -162,6 +163,7 @@ interface RawActiveTopicRow {
   topic_id: string;
   domain_id: string;
   title: string;
+  learner_title: string | null;
   display_order: number;
   domain_display_order: number;
 }
@@ -260,12 +262,17 @@ export async function computeLearnerMastery(
   );
 
   const topicsRes = await db.query<RawActiveTopicRow>(
-    `SELECT t.topic_id, t.domain_id, t.title, t.display_order,
+    `SELECT t.topic_id, t.domain_id, t.title,
+            NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS learner_title,
+            t.display_order,
             ed.display_order AS domain_display_order
        FROM topics t
        JOIN exam_domains ed
          ON ed.content_release_id = t.content_release_id
         AND ed.domain_id = t.domain_id
+       LEFT JOIN courses c
+         ON c.content_release_id = ed.content_release_id
+        AND c.course_id = ed.course_id
       WHERE t.content_release_id = $1
       ORDER BY ed.display_order ASC, t.display_order ASC, t.topic_id ASC`,
     [activeReleaseId]
@@ -413,7 +420,7 @@ export async function computeLearnerMastery(
       ...summary,
       topicId: topicRow.topic_id,
       domainId: topicRow.domain_id,
-      title: topicRow.title,
+      title: formatLearnerTitle(topicRow.title, topicRow.learner_title),
       displayOrder: Number(topicRow.display_order),
       domainDisplayOrder: Number(topicRow.domain_display_order),
     };

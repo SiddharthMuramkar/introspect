@@ -194,6 +194,7 @@ export const TopicDefinitionSchema = z
     topic_id: z.string().trim().min(1),
     domain_id: z.string().trim().regex(/^d[1-5]$/),
     title: z.string().trim().min(1),
+    learner_title: z.string().trim().min(1).max(120).optional(),
     summary: z.string().trim().min(1),
     task_statement_ids: z.array(TaskStatementIdSchema).min(1),
     display_order: z.number().int().min(1),
@@ -618,6 +619,7 @@ export const LessonSchema = z
     lesson_id: z.string().trim().min(1),
     topic_id: z.string().trim().min(1),
     title: z.string().trim().min(1),
+    learner_title: z.string().trim().min(1).max(60).optional(),
     slug: z
       .string()
       .trim()

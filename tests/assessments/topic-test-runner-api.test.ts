@@ -473,7 +473,7 @@ describe('Ticket #32 — Plain Topic Test Runner APIs, Shuffle Persistence, Mono
     expect(activeHome.primaryAction.kind).toBe('resume_attempt');
     expect(activeHome.primaryAction.attemptId).toBe(attemptId);
     expect(activeHome.primaryAction.ctaHref).toBe(`/attempts/${attemptId}`);
-    expect(activeHome.primaryAction.ctaLabel).toBe('Resume Topic Test');
+    expect(activeHome.primaryAction.ctaLabel).toBe('Resume topic test');
 
     // Abandon attempt -> Course Home returns immediately to continue_lesson!
     await attemptAbandonPost(

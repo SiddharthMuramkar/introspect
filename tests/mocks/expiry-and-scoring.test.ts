@@ -947,7 +947,9 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
     expect(homePolish.primaryAction.kind).toBe('post_mocks_polish');
     expect(homePolish.primaryAction.topicId).toBe('topic-2-1');
     expect(homePolish.primaryAction.ctaHref).toBe('/topics/topic-2-1');
-    expect(homePolish.primaryAction.ctaLabel).toContain('D2');
+    expect(homePolish.primaryAction.ctaLabel).toBe('Review Tool Design & MCP Server Interfaces');
+    expect(homePolish.primaryAction.description).toContain('Tool Design & MCP Integration');
+    expect(homePolish.primaryAction.ctaLabel).not.toMatch(/\bD[1-5]\b/);
     expect(
       homePolish.primaryAction.secondaryActions.some((a) => a.kind === 'practice_retake')
     ).toBe(true);

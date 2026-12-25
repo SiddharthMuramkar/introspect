@@ -11,6 +11,7 @@ import {
   type DbQueryable,
 } from '@/lib/content/projections';
 import { CANONICAL_EXAM_DOMAINS, CANONICAL_MOCK_EXAMS } from '@/lib/course/blueprint';
+import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import {
   ensureOverdueAttemptsFinalized,
   getActiveAssessmentAttempt,
@@ -201,8 +202,8 @@ export function buildMockReadinessGaps(params: {
     gaps.push({
       kind: 'domain_below_mastered',
       id: canonical.domainId,
-      label: `${canonical.code}: ${liveDomain?.title ?? canonical.title}`,
-      detail: `${domainMastery.bandLabel}${accuracyText} · below 80% Mastered`,
+      label: liveDomain?.title ?? canonical.title,
+      detail: `${domainMastery.bandLabel}${accuracyText} · below 80% target`,
       href: targetTopic ? `/topics/${encodeURIComponent(targetTopic.topicId)}` : '/course',
       domainId: canonical.domainId,
       topicId: targetTopic?.topicId ?? null,
@@ -214,10 +215,10 @@ export function buildMockReadinessGaps(params: {
     gaps.push({
       kind: 'open_review_flag',
       id: `ts:${flag.taskStatementId}`,
-      label: `Task Statement ${flag.taskStatementId}: ${flag.taskStatementTitle}`,
+      label: `Exam objective ${flag.taskStatementId}: ${flag.taskStatementTitle}`,
       detail: `Review suggested (${flag.lastCorrect}/${flag.lastTotal} · ${formatAccuracyPct(
         flag.lastAccuracyPct
-      )}) in ${flag.topicTitle}`,
+      )}) in ${formatLearnerTitle(flag.topicTitle)}`,
       href: flag.topicHref,
       domainId: flag.domainId,
       topicId: flag.topicId,
@@ -503,6 +504,8 @@ export async function getMockExamBriefingForLearner(
     autoSubmittedOnExpiry: Boolean(row.auto_submitted_on_expiry ?? row.status === 'expired'),
   }));
 
+  const timeLimitMinutes = Math.round(timeLimitSeconds / 60);
+
   const dto: MockExamBriefingDTO = {
     formId: resolvedFormId,
     stableFormId: resolvedStableFormId,
@@ -511,11 +514,10 @@ export async function getMockExamBriefingForLearner(
     displayOrder,
     questionCount,
     scenarioCount,
-    timeLimitMinutes: Math.round(timeLimitSeconds / 60),
+    timeLimitMinutes,
     timeLimitSeconds,
     timingPolicy: 'timed',
-    unassistedPolicySummary:
-      'Strict 120-minute unassisted exam: the server wall clock begins when you start with no pause and no grace period. Tutor replies, widget actions, and Lesson draft saves pause across all tabs until submission, expiry, or abandonment. Answer keys remain withheld until finalization.',
+    unassistedPolicySummary: `This mock exam has ${questionCount} questions and a strict ${timeLimitMinutes}-minute timer with no pause. The Tutor is off until you finish, and answers stay hidden until you submit.`,
     isPublished,
     isColdBaselineForm,
     nextAttemptKind,

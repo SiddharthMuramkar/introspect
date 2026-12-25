@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import type { DbQueryable } from '@/lib/content/projections';
 import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
+import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { roundAccuracyPct } from '@/lib/mastery/types';
 import type {
   MockAttemptKind,
@@ -688,6 +689,7 @@ export async function getOpenReviewFlagsForLearner(
     raised_at: Date | string;
     task_statement_title: string | null;
     topic_title: string | null;
+    topic_learner_title: string | null;
     domain_title: string | null;
   }>(
     `SELECT
@@ -702,6 +704,7 @@ export async function getOpenReviewFlagsForLearner(
        rf.raised_at,
        ts.title AS task_statement_title,
        t.title AS topic_title,
+       NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS topic_learner_title,
        ed.title AS domain_title
      FROM review_flags rf
      LEFT JOIN task_statements ts
@@ -713,6 +716,9 @@ export async function getOpenReviewFlagsForLearner(
      LEFT JOIN exam_domains ed
        ON ed.content_release_id = $2
       AND ed.domain_id = rf.domain_id
+     LEFT JOIN courses c
+       ON c.content_release_id = ed.content_release_id
+      AND c.course_id = ed.course_id
     WHERE rf.learner_id = $1
       AND rf.status = 'open'
     ORDER BY rf.raised_at DESC, rf.task_statement_id ASC`,
@@ -724,9 +730,11 @@ export async function getOpenReviewFlagsForLearner(
     return {
       taskStatementId: row.task_statement_id,
       taskStatementTitle:
-        row.task_statement_title ?? `Task Statement ${row.task_statement_id}`,
+        row.task_statement_title ?? `Exam objective ${row.task_statement_id}`,
       topicId: row.topic_id,
-      topicTitle: row.topic_title ?? row.topic_id,
+      topicTitle: row.topic_title
+        ? formatLearnerTitle(row.topic_title, row.topic_learner_title)
+        : row.topic_id,
       domainId: row.domain_id,
       domainCode: canonicalDomain?.code ?? row.domain_id.toUpperCase(),
       domainTitle: row.domain_title ?? canonicalDomain?.title ?? row.domain_id,

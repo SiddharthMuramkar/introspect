@@ -6,7 +6,7 @@ import { getDbPool } from '@/lib/db/pool';
 import { getMockExamsIndexForLearner } from '@/lib/mocks/service';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Mock Exams' };
+export const metadata: Metadata = { title: 'Mock exams' };
 
 export default async function MockExamsIndexPage() {
   const learner = await getCurrentLearner();

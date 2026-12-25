@@ -58,7 +58,7 @@ export function buildTutorDegradationPayload(params: {
     degradationMode: params.degradationMode,
     retryAfterSeconds: params.retryAfterSeconds,
     guidance:
-      'Deterministic widget actions (ConfigInspector, SimulationLab, ScenarioWalkthrough, ConceptCheck), Topic Tests, Mock Exams, saved work, and $0 Results remain fully available.',
+      'Interactive activities, topic tests, mock exams, saved work, and your results remain available.',
     availableFeatures: DETERMINISTIC_AVAILABLE_FEATURES,
     inferenceDowngraded: false,
   };
