@@ -2,6 +2,7 @@ import path from 'node:path';
 import { InvalidToolInputError, tool, type Tool } from 'ai';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { POST as progressPost } from '@/app/api/lesson/progress/route';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import {
@@ -1122,11 +1123,25 @@ describe('POST /api/tutor end-to-end tool-call repair for all 3 captured benchma
     },
   ];
 
-  for (const tc of cases) {
+  for (const [idx, tc] of cases.entries()) {
     it(`streams valid data-a2ui with ZERO tool-input-error chunks for ${tc.name}`, async () => {
       setPineconeAdapter(
         createInMemoryPineconeAdapter(PRELOAD_CHUNKS, { namespace: 'ns-repair-v1' })
       );
+      // Place each captured benchmark payload on its own step to stay within the 2-extra-widgets-per-step cap
+      const navRes = await progressPost(
+        new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+          method: 'POST',
+          headers: {
+            Cookie: `${TEST_SESSION_COOKIE_NAME}=${token}`,
+            Origin: APP_ORIGIN,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ sessionId, action: 'go_to_beat', beatIndex: idx }),
+        })
+      );
+      expect(navRes.status).toBe(200);
+
       let callCount = 0;
       setLithosAdapter({
         apiKey: 'test-lithos-key',
@@ -1154,6 +1169,7 @@ describe('POST /api/tutor end-to-end tool-call repair for all 3 captured benchma
           body: JSON.stringify({
             sessionId,
             logicalTurnId,
+            showAnotherWay: true,
             messages: [
               {
                 id: `msg_${logicalTurnId}`,

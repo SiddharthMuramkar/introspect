@@ -470,28 +470,11 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(modelInstructions).toMatch(guidance);
   });
 
-  it.each([
-    {
-      name: 'keeps a requested ConceptCheck available after documentation search',
-      id: 'requested',
-      userText: 'Look up the official hooks docs, then open an inline ConceptCheck quiz for me.',
-      requested: true,
-    },
-    {
-      name: 'blocks a widget explicitly declined in a documentation lookup',
-      id: 'declined',
-      userText: 'Use search_docs to verify hooks in the official docs without opening a widget.',
-      requested: false,
-    },
-    {
-      name: 'treats a widget mentioned in a documentation question as a topic',
-      id: 'mentioned',
-      userText: 'Show me the official docs for configuring a ConfigInspector.',
-      requested: false,
-    },
-  ])('$name', async ({ id, userText, requested }) => {
+  it('keeps normal Lesson search_docs turns widget-free while show_another_way unlocks typed widget tools cleanly after search_docs', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS_V1, { namespace: 'ns-eng-v1' }));
-    const offeredTools: string[][] = [];
+
+    // 1. Normal Lesson doc lookup -> search_docs closes tools on step 1 with ZERO unsolicited widgets
+    const normalOfferedTools: string[][] = [];
     setLithosAdapter({
       apiKey: 'test-lithos-key',
       baseUrl: 'https://lithosai.test/v1',
@@ -499,17 +482,67 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
         const body = JSON.parse(String(init?.body ?? '{}')) as {
           tools?: Array<{ function: { name: string } }>;
         };
-        offeredTools.push((body.tools ?? []).map((tool) => tool.function.name));
-        if (offeredTools.length === 1) {
+        normalOfferedTools.push((body.tools ?? []).map((tool) => tool.function.name));
+        if (normalOfferedTools.length === 1) {
           return makeToolCallSseResponse({
-            toolCallId: 'call_intent_search',
+            toolCallId: 'call_lookup_only_search',
             toolName: 'search_docs',
             args: { query: 'PreToolUse permissionDecision deny' },
           });
         }
-        if (offeredTools.length === 2) {
+        return makeTextSseResponse({ content: 'PreToolUse checks tool permissions before execution [1].' });
+      },
+    });
+
+    const token = mintTestSessionToken({ workosUserId: 'wos_t28_widget_intent_v2' });
+    const session = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    const { sessionId } = await session.json();
+
+    const normalResponse = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_lookup_no_widget',
+          messages: [
+            {
+              id: 'msg_lookup_1',
+              role: 'user',
+              parts: [{ type: 'text', text: 'Use search_docs to verify hooks in the official docs.' }],
+            },
+          ],
+        }),
+      })
+    );
+    expect(normalResponse.status).toBe(200);
+    const normalStream = await normalResponse.text();
+    expect(normalOfferedTools[0]).toContain('search_docs');
+    expect(normalOfferedTools[0]).not.toContain('open_concept_check');
+    expect(normalOfferedTools[1]).toEqual([]);
+    expect(normalStream).not.toContain('"type":"data-a2ui"');
+
+    // 2. Show me another way turn -> directly builds a valid ConceptCheck from preloaded sources at low effort without wasting a step on search_docs
+    const sawOfferedTools: string[][] = [];
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          tools?: Array<{ function: { name: string } }>;
+        };
+        sawOfferedTools.push((body.tools ?? []).map((tool) => tool.function.name));
+        if (sawOfferedTools.length === 1) {
           return makeToolCallSseResponse({
-            toolCallId: 'call_intent_widget',
+            toolCallId: 'call_saw_cc',
             toolName: 'open_concept_check',
             args: {
               checkId: 'intent_concept_check',
@@ -524,40 +557,38 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
             },
           });
         }
-        return makeTextSseResponse({ content: 'PreToolUse checks tool permissions before execution [1].' });
+        return makeTextSseResponse({ content: 'Try this quick check on PreToolUse hooks [1].' });
       },
     });
 
-    const token = mintTestSessionToken({ workosUserId: 'wos_t28_widget_intent_' + id });
-    const session = await sessionGet(
-      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
-        headers: { Cookie: cookieHeader(token) },
+    const sawResponse = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_saw_after_search',
+          showAnotherWay: true,
+          messages: [
+            {
+              id: 'msg_saw_1',
+              role: 'user',
+              parts: [{ type: 'text', text: 'Show me another way' }],
+            },
+          ],
+        }),
       })
     );
-    const { sessionId } = await session.json();
-    const response = await tutorPost(new Request(`${APP_ORIGIN}/api/tutor`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: APP_ORIGIN,
-        Cookie: cookieHeader(token),
-      },
-      body: JSON.stringify({
-        sessionId,
-        logicalTurnId: 'lt_widget_intent',
-        messages: [{
-          id: 'msg_widget_intent',
-          role: 'user',
-          parts: [{ type: 'text', text: userText }],
-        }],
-      }),
-    }));
-    expect(response.status).toBe(200);
-    const stream = await response.text();
-    expect(offeredTools[0]).toContain('search_docs');
-    expect(offeredTools[0]).not.toContain('open_concept_check');
-    expect(offeredTools[1].includes('open_concept_check')).toBe(requested);
-    expect(stream.includes('"type":"data-a2ui"')).toBe(requested);
+    expect(sawResponse.status).toBe(200);
+    const sawStream = await sawResponse.text();
+    expect(sawOfferedTools[0]).toContain('open_concept_check');
+    expect(sawOfferedTools[0]).not.toContain('search_docs');
+    expect(sawOfferedTools[1]).toEqual([]);
+    expect(sawStream).toContain('"type":"data-a2ui"');
   });
 
   it('reserves cumulative input for grounded final prose after a tool call in a long Lesson', async () => {
@@ -1437,9 +1468,9 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
         if (step === 1) {
           const sys = body.messages.find((m) => m.role === 'system');
           capturedSystem = String(sys?.content ?? '');
-          // Pure lookup query MUST NOT expose beat mutation or widget tools
-          const toolNames = (body.tools ?? []).map((t) => t.function?.name);
-          expect(toolNames).toEqual(['search_docs']);
+          // Normal Lesson turn MUST NOT expose beat mutation or open_* widget creation tools
+          const toolNames = (body.tools ?? []).map((t) => t.function?.name).sort();
+          expect(toolNames).toEqual(['patch_widget', 'search_docs', 'show_another_way']);
           return makeToolCallSseResponse({
             toolCallId: 'call_outage_1',
             toolName: 'search_docs',
@@ -1680,7 +1711,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     );
     expect(res.status).toBe(200);
     const sse = await res.text();
-    expect([...offeredTools[0]].sort()).toEqual(['patch_widget', 'search_docs']);
+    expect([...offeredTools[0]].sort()).toEqual(['patch_widget', 'search_docs', 'show_another_way']);
     expect(sse).toContain("unavailable tool 'open_lesson_widget'");
     expect(sse).toContain("unavailable tool 'advance_beat'");
     // Zero server_only answer keys or rationales may leak into the SSE stream!
@@ -1840,7 +1871,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(resRow.rows[0].actual_completion_tokens).toBeNull();
   });
 
-  it('leaves plural widget requests like "Open my interactive lab widgets" to the multi-widget planner', async () => {
+  it('offers all five typed open_* widget tools on Show me another way without open_lesson_widget or advance_beat', async () => {
     await activateRelease({
       releaseId: 'rel-eng-v1',
       namespace: 'ns-eng-v1',
@@ -1876,7 +1907,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
           });
         }
         return makeTextSseResponse({
-          content: 'Opened your interactive lab widgets [1].',
+          content: 'Try this quick check on PreToolUse hooks [1].',
         });
       },
     });
@@ -1901,11 +1932,12 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_plural_lab_widgets',
+          showAnotherWay: true,
           messages: [
             {
               id: 'msg_plural_1',
               role: 'user',
-              parts: [{ type: 'text', text: 'Open my interactive lab widgets' }],
+              parts: [{ type: 'text', text: 'Show me another way' }],
             },
           ],
         }),
@@ -1913,22 +1945,19 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     );
     expect(res.status).toBe(200);
     const sse = await res.text();
-    expect(offeredTools[0]).toEqual(
-      expect.arrayContaining([
-        'open_simulation_lab',
-        'open_architecture_diagram',
-        'open_concept_check',
-        'open_config_inspector',
-        'open_scenario_walkthrough',
-        'patch_widget',
-      ])
-    );
+    expect([...offeredTools[0]].sort()).toEqual([
+      'open_architecture_diagram',
+      'open_concept_check',
+      'open_config_inspector',
+      'open_scenario_walkthrough',
+      'open_simulation_lab',
+    ]);
     expect(offeredTools[0]).not.toContain('open_lesson_widget');
     expect(offeredTools[0]).not.toContain('advance_beat');
     expect(sse).toContain('"widgetKind":"concept_check"');
   });
 
-  it('unlocks a requested named widget using pinned evidence after search_docs degrades or exhausts empty lookups, without unlocking when zero verified citations exist', async () => {
+  it('offers search_docs inside Show me another way when preload returned zero citations and still degrades cleanly if Pinecone fails', async () => {
     await activateRelease({
       releaseId: 'rel-eng-v1',
       namespace: 'ns-eng-v1',
@@ -1936,10 +1965,9 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       databaseUrl: db.connectionString,
     });
 
-    // Case 1: Preload citations exist, topic does not overlap pinned terms, and Pinecone degrades on search_docs
     setPineconeAdapter({
       async fetchCoreLessonSources() {
-        return { chunks: PRELOAD_CHUNKS_V1, pineconeMs: 1, resolvedNamespace: 'ns-eng-v1' };
+        return { chunks: [], pineconeMs: 1, resolvedNamespace: 'ns-eng-v1' };
       },
       async searchDocs() {
         throw new Error('Pinecone 503 service unavailable');
@@ -1959,7 +1987,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
           return makeToolCallSseResponse({
             toolCallId: 'call_degraded_search',
             toolName: 'search_docs',
-            args: { query: 'subagent compaction handoff' },
+            args: { query: 'PreToolUse refund guard' },
           });
         }
         if (degradedTools.length === 2) {
@@ -2004,11 +2032,12 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
         body: JSON.stringify({
           sessionId: sessionId1,
           logicalTurnId: 'lt_degraded_widget_fallback',
+          showAnotherWay: true,
           messages: [
             {
               id: 'msg_deg_1',
               role: 'user',
-              parts: [{ type: 'text', text: 'Open a ConceptCheck about quantum telemetry.' }],
+              parts: [{ type: 'text', text: 'Show me another way' }],
             },
           ],
         }),
@@ -2016,162 +2045,11 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     );
     expect(res1.status).toBe(200);
     const sse1 = await res1.text();
-    expect(degradedTools[0]).toEqual(['search_docs']);
-    expect(degradedTools[1]).toEqual(expect.arrayContaining(['open_concept_check']));
+    expect(degradedTools[0]).toContain('search_docs');
+    expect(degradedTools[0]).toContain('open_concept_check');
+    expect(degradedTools[1]).toContain('open_concept_check');
     expect(degradedTools[1]).not.toContain('search_docs');
     expect(sse1).toContain('"widgetKind":"concept_check"');
-
-    // Case 2: Preload citations exist, search_docs returns 0 results twice -> unlocks requested widget on step 2
-    setPineconeAdapter({
-      async fetchCoreLessonSources() {
-        return { chunks: PRELOAD_CHUNKS_V1, pineconeMs: 1, resolvedNamespace: 'ns-eng-v1' };
-      },
-      async searchDocs() {
-        return {
-          chunks: [],
-          pineconeMs: 1,
-          rerankMs: 0,
-          rerankFallbackReason: null,
-          unscopedRetryUsed: false,
-          neighborExpansionCount: 0,
-          mode: 'rrf2' as const,
-          resolvedNamespace: 'ns-eng-v1',
-        };
-      },
-    });
-
-    const emptySearchTools: string[][] = [];
-    setLithosAdapter({
-      apiKey: 'test-lithos-key',
-      baseUrl: 'https://lithosai.test/v1',
-      fetch: async (_input, init) => {
-        const body = JSON.parse(String(init?.body ?? '{}')) as {
-          tools?: Array<{ function: { name: string } }>;
-        };
-        emptySearchTools.push((body.tools ?? []).map((tool) => tool.function.name));
-        if (emptySearchTools.length <= 2) {
-          return makeToolCallSseResponse({
-            toolCallId: `call_empty_search_${emptySearchTools.length}`,
-            toolName: 'search_docs',
-            args: { query: `quantum telemetry attempt ${emptySearchTools.length}` },
-          });
-        }
-        if (emptySearchTools.length === 3) {
-          return makeToolCallSseResponse({
-            toolCallId: 'call_empty_cc',
-            toolName: 'open_concept_check',
-            args: {
-              checkId: 'empty_fallback_cc',
-              prompt: 'Which hook runs before tool execution?',
-              options: [
-                { id: 'a', label: 'PreToolUse' },
-                { id: 'b', label: 'PostToolUse' },
-              ],
-              answerKey: 'a',
-              rationale: 'PreToolUse enforces rules before execution.',
-              citationIndices: [1],
-            },
-          });
-        }
-        return makeTextSseResponse({
-          content: 'Lookup returned no matches; using pinned excerpts [1].',
-        });
-      },
-    });
-
-    const res2 = await tutorPost(
-      new Request(`${APP_ORIGIN}/api/tutor`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: APP_ORIGIN,
-          Cookie: cookieHeader(token1),
-        },
-        body: JSON.stringify({
-          sessionId: sessionId1,
-          logicalTurnId: 'lt_empty_search_widget_fallback',
-          messages: [
-            {
-              id: 'msg_empty_1',
-              role: 'user',
-              parts: [{ type: 'text', text: 'Open a ConceptCheck about quantum telemetry.' }],
-            },
-          ],
-        }),
-      })
-    );
-    expect(res2.status).toBe(200);
-    const sse2 = await res2.text();
-    expect(emptySearchTools[0]).toEqual(['search_docs']);
-    expect(emptySearchTools[1]).toEqual(['search_docs']);
-    expect(emptySearchTools[2]).toEqual(expect.arrayContaining(['open_concept_check']));
-    expect(sse2).toContain('"widgetKind":"concept_check"');
-
-    // Case 3: Zero pinned/saved citations AND search_docs degrades -> must NOT unlock widget tools
-    setPineconeAdapter({
-      async fetchCoreLessonSources() {
-        return { chunks: [], pineconeMs: 1, resolvedNamespace: 'ns-eng-v1' };
-      },
-      async searchDocs() {
-        throw new Error('Pinecone 503 service unavailable');
-      },
-    });
-
-    const noEvidenceTools: string[][] = [];
-    setLithosAdapter({
-      apiKey: 'test-lithos-key',
-      baseUrl: 'https://lithosai.test/v1',
-      fetch: async (_input, init) => {
-        const body = JSON.parse(String(init?.body ?? '{}')) as {
-          tools?: Array<{ function: { name: string } }>;
-        };
-        noEvidenceTools.push((body.tools ?? []).map((tool) => tool.function.name));
-        if (noEvidenceTools.length === 1) {
-          return makeToolCallSseResponse({
-            toolCallId: 'call_no_evidence_search',
-            toolName: 'search_docs',
-            args: { query: 'quantum telemetry' },
-          });
-        }
-        return makeTextSseResponse({
-          content: 'No verified evidence is currently available to build this ConceptCheck.',
-        });
-      },
-    });
-
-    const token3 = mintTestSessionToken({ workosUserId: 'wos_t28_no_evidence_widget' });
-    const sess3 = await sessionGet(
-      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
-        headers: { Cookie: cookieHeader(token3) },
-      })
-    );
-    const { sessionId: sessionId3 } = (await sess3.json()) as { sessionId: string };
-
-    const res3 = await tutorPost(
-      new Request(`${APP_ORIGIN}/api/tutor`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: APP_ORIGIN,
-          Cookie: cookieHeader(token3),
-        },
-        body: JSON.stringify({
-          sessionId: sessionId3,
-          logicalTurnId: 'lt_no_evidence_widget',
-          messages: [
-            {
-              id: 'msg_no_ev_1',
-              role: 'user',
-              parts: [{ type: 'text', text: 'Open a ConceptCheck about quantum telemetry.' }],
-            },
-          ],
-        }),
-      })
-    );
-    expect(res3.status).toBe(200);
-    const sse3 = await res3.text();
-    expect(noEvidenceTools).toEqual([['search_docs'], []]);
-    expect(sse3).not.toContain('"type":"data-a2ui"');
   });
 
   it('completes two parallel search_docs calls despite oversized symbols and preserves final prose and direct widget scheduling', async () => {
@@ -2320,10 +2198,10 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       ['PostToolUse normalize contract', ['PostToolUse']],
     ]));
 
-    // Step 0 offered normal Lesson tools (search_docs + patch_widget) despite "Claude Agent SDK"
+    // Step 0 offered normal Lesson tools (search_docs + patch_widget + show_another_way) despite "Claude Agent SDK"
     // and NEVER offers removed open_lesson_widget / advance_beat
     const step0ToolNames = (capturedPayloads[0].tools ?? []).map((t) => t.function.name);
-    expect([...step0ToolNames].sort()).toEqual(['patch_widget', 'search_docs']);
+    expect([...step0ToolNames].sort()).toEqual(['patch_widget', 'search_docs', 'show_another_way']);
     expect(step0ToolNames).not.toContain('open_lesson_widget');
     expect(step0ToolNames).not.toContain('advance_beat');
 
@@ -2376,6 +2254,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_named_widget_with_search_coexist',
+          showAnotherWay: true,
           messages: [
             {
               id: 'msg_sw_1',
@@ -2383,7 +2262,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
               parts: [
                 {
                   type: 'text',
-                  text: 'Open a ScenarioWalkthrough widget for the $750 enterprise refund escalation trade-off.',
+                  text: 'Show me another way for the $750 enterprise refund escalation trade-off.',
                 },
               ],
             },
@@ -2495,6 +2374,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_widget_retry_compact',
+          showAnotherWay: true,
           messages: [
             {
               id: 'msg_retry_cc_1',

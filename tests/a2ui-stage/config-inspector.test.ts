@@ -604,7 +604,7 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
         const { tools } = JSON.parse(String(init?.body ?? '{}')) as {
           tools: Array<{ function: { name: string } }>;
         };
-        expect(tools.map((tool) => tool.function.name)).toEqual(['open_config_inspector']);
+        expect(tools.map((tool) => tool.function.name)).toContain('open_config_inspector');
         return makeToolCallSse([
               {
                 id: 'c_open_cfg_multi',
@@ -676,6 +676,7 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_t31_open_cfg',
+          showAnotherWay: true,
           messages: [
             {
               id: 'u_open_cfg',
