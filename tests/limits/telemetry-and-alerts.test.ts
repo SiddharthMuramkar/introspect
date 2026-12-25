@@ -600,4 +600,59 @@ describe('Ticket #37 — 30-Day Redacted Operational Telemetry, Automated Alerti
     expect(await resumedRes.text()).toContain('Recovered Tutor reply.');
     expect(lithosCalledCount).toBe(1);
   });
+
+  it('persists nullable non-negative ttftMs alongside latencyMs in operational_telemetry', async () => {
+    const clock = createFixedClock('2026-12-25T00:00:00.000Z');
+    setServerClock(clock);
+    const pool = await getDbPool();
+
+    const withTtft = await recordOperationalTelemetry(
+      {
+        requestId: 'req_ttft_1',
+        traceId: 'trace_ttft_1',
+        learnerId: 'learner_ttft_1',
+        mode: 'lesson',
+        provider: 'lithosai',
+        providerStatus: 'ok',
+        httpStatus: 200,
+        ttftMs: 412.6,
+        latencyMs: 1380.4,
+        inputTokens: 900,
+        completionTokens: 110,
+        cachedTokens: 600,
+        costMicrousd: 180,
+      },
+      { pool, now: clock.now(), strictRejectForbiddenKeys: true }
+    );
+
+    expect(withTtft.ttftMs).toBe(413);
+    expect(withTtft.latencyMs).toBe(1380);
+
+    const withoutTtft = await recordOperationalTelemetry(
+      {
+        requestId: 'req_ttft_err',
+        traceId: 'trace_ttft_err',
+        learnerId: 'learner_ttft_1',
+        mode: 'lesson',
+        provider: 'lithosai',
+        providerStatus: 'unavailable',
+        httpStatus: 503,
+        ttftMs: null,
+        latencyMs: 250,
+        redactedErrorClass: 'http_503',
+      },
+      { pool, now: clock.now(), strictRejectForbiddenKeys: true }
+    );
+
+    expect(withoutTtft.ttftMs).toBeNull();
+    expect(withoutTtft.latencyMs).toBe(250);
+
+    const rows = await listOperationalTelemetry({ pool, provider: 'lithosai' });
+    const byReq = new Map(rows.map((r) => [r.requestId, r]));
+    expect(byReq.get('req_ttft_1')?.ttftMs).toBe(413);
+    expect(byReq.get('req_ttft_1')?.latencyMs).toBe(1380);
+    expect(byReq.get('req_ttft_err')?.ttftMs).toBeNull();
+    expect(byReq.get('req_ttft_err')?.latencyMs).toBe(250);
+    assertTelemetryStrictlyRedacted(rows, 'operational_telemetry with ttftMs');
+  });
 });

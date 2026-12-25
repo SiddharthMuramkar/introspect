@@ -306,6 +306,7 @@ export interface OperationalTelemetryInput {
   provider: string;
   providerStatus: string;
   httpStatus?: number | null;
+  ttftMs?: number | null;
   latencyMs: number;
   inputTokens?: number | null;
   completionTokens?: number | null;
@@ -326,6 +327,7 @@ export interface SanitizedOperationalTelemetryRecord {
   provider: string;
   providerStatus: string;
   httpStatus: number | null;
+  ttftMs: number | null;
   latencyMs: number;
   inputTokens: number | null;
   completionTokens: number | null;
@@ -396,6 +398,13 @@ export function sanitizeOperationalTelemetryInput(
     ? Math.max(0, Math.round(input.latencyMs))
     : 0;
 
+  const rawTtft =
+    input.ttftMs === null || input.ttftMs === undefined ? null : Number(input.ttftMs);
+  const ttftMs =
+    rawTtft !== null && Number.isFinite(rawTtft) && rawTtft >= 0
+      ? Math.round(rawTtft)
+      : null;
+
   const retryCount =
     typeof input.retryCount === 'number' && Number.isFinite(input.retryCount)
       ? Math.max(0, Math.floor(input.retryCount))
@@ -414,6 +423,7 @@ export function sanitizeOperationalTelemetryInput(
     provider: toSafeLabel(input.provider, 'unknown', 48),
     providerStatus: toSafeLabel(input.providerStatus, 'unknown', 48),
     httpStatus,
+    ttftMs,
     latencyMs,
     inputTokens: toSafeTokenOrNull(input.inputTokens),
     completionTokens: toSafeTokenOrNull(input.completionTokens),

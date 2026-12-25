@@ -907,6 +907,8 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
         body: JSON.stringify({
           sessionId: debrief.session.id,
           logicalTurnId: 'lt_debrief_drills_1',
+          reasoningEffort: 'max',
+          reasoning_effort: 'none',
           messages: [
             {
               id: 'm_drill_1',
@@ -923,13 +925,14 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
       })
     );
     expect(turnRes.status).toBe(200);
+    expect(turnRes.headers.get('X-Introspect-Reasoning-Effort')).toBe('low');
     const sseText = await turnRes.text();
 
-    // 1. Outbound policy & strict toolset verification
+    // 1. Outbound policy & strict toolset verification (Debrief/Drill uses low, never max)
     expect(capturedBodies.length).toBeGreaterThanOrEqual(2);
     for (const body of capturedBodies) {
       expect(body.model).toBe(LITHOSAI_MODEL_ID);
-      expect(body.reasoning_effort).toBe('max');
+      expect(body.reasoning_effort).toBe('low');
       expect(body.tool_choice).toBe('auto');
     }
     const step1Tools = ((capturedBodies[0].tools ?? []) as Array<{ function?: { name?: string } }>).map(
@@ -1398,6 +1401,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
       }),
     }));
     expect(response.status).toBe(200);
+    expect(response.headers.get('X-Introspect-Reasoning-Effort')).toBe('low');
     const stream = await response.text();
     expect(requestedSymbols).toEqual(searchFirst ? [['PreToolUse']] : []);
     expect(payloads.map(({ tools }) => tools?.map((tool) => tool.function.name) ?? [])).toEqual(
@@ -1405,7 +1409,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
     );
     for (const payload of payloads) {
       expect(payload.model).toBe(LITHOSAI_MODEL_ID);
-      expect(payload.reasoning_effort).toBe('max');
+      expect(payload.reasoning_effort).toBe('low');
       expect(payload.tool_choice).toBe('auto');
       expect(payload.messages[0]).toEqual(payloads[0].messages[0]);
     }

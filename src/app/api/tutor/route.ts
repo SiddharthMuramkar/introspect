@@ -8,11 +8,12 @@ import {
 } from '@/lib/a2ui/surface-store';
 import {
   LITHOSAI_MODEL_ID,
-  LITHOSAI_REASONING_EFFORT,
   LITHOSAI_TOOL_CHOICE,
   createTutorTurnRuntimeContext,
   getVerifiedTutorAttemptUsage,
+  resolveTutorReasoningEffort,
   runWithTutorTurnContext,
+  type TutorTurnKind,
   type TutorTurnRuntimeContext,
 } from '@/lib/ai/lithosai';
 import { runTutorTurn } from '@/lib/ai/tutor-agent';
@@ -90,8 +91,9 @@ const SurfaceProjectionSchema = z.object({
 });
 
 /**
- * Zod strips unknown properties (including any legacy reasoningEffort/modelVariant keys)
- * so Tutor inference remains permanently locked to LithosAI Base 1214 / max / auto (ADR-0006).
+ * Zod strips unknown properties (including any client reasoningEffort/reasoning_effort/
+ * thinking/modelVariant keys) so Tutor inference remains governed strictly by the
+ * server-side turn-kind reasoning policy table (ADR-0007).
  */
 const TutorRequestSchema = z.object({
   sessionId: z.string().min(1).max(120),
@@ -133,6 +135,11 @@ function isPreOutputControlChunk(chunk: UIMessageChunk): boolean {
 
 function isErrorChunk(chunk: UIMessageChunk): boolean {
   return (chunk as { type?: string }).type === 'error';
+}
+
+function isFirstVisibleWordChunk(chunk: UIMessageChunk): boolean {
+  if (chunk.type !== 'text-delta') return false;
+  return typeof chunk.delta === 'string' && /\S/.test(chunk.delta);
 }
 
 function extractTurnStatusChunk(chunk: UIMessageChunk): DataTurnStatusPayload | null {
@@ -317,6 +324,9 @@ export async function POST(request: Request) {
   if (prodSession) {
     const mode: TutorQuotaMode =
       prodSession.sessionKind === 'debrief' ? 'debrief' : 'lesson';
+    const turnKind: TutorTurnKind =
+      prodSession.sessionKind === 'debrief' ? 'debrief' : 'lesson_chat';
+    const reasoningEffort = resolveTutorReasoningEffort(turnKind);
 
     if (activePairResult.status === 'rejected') {
       const err = activePairResult.reason;
@@ -592,6 +602,13 @@ export async function POST(request: Request) {
 
     let settledAndLogged = false;
     let observedTurnStatus: DataTurnStatusPayload | null = null;
+    let firstVisibleWordPerfMs: number | null = null;
+
+    const observeVisibleWord = (chunk: UIMessageChunk) => {
+      if (firstVisibleWordPerfMs === null && isFirstVisibleWordChunk(chunk)) {
+        firstVisibleWordPerfMs = performance.now();
+      }
+    };
 
     const settleAndLogOnce = async (finalState: {
       providerStatus: string;
@@ -646,6 +663,14 @@ export async function POST(request: Request) {
         }
       }
 
+      const latencyMs = Math.max(0, Math.round(performance.now() - requestStartMs));
+      const ttftMs =
+        firstVisibleWordPerfMs !== null
+          ? Math.min(latencyMs, Math.max(0, Math.round(firstVisibleWordPerfMs - requestStartMs)))
+          : observedTurnStatus?.ttftMs !== undefined && observedTurnStatus.ttftMs !== null
+            ? Math.min(latencyMs, Math.max(0, Math.round(observedTurnStatus.ttftMs)))
+            : null;
+
       await safeRecordTelemetry({
         requestId,
         traceId: turnCtx.lastTraceresponse || traceId,
@@ -654,7 +679,8 @@ export async function POST(request: Request) {
         provider: 'lithosai',
         providerStatus: finalState.providerStatus,
         httpStatus: finalState.httpStatus ?? turnCtx.lastHttpStatus,
-        latencyMs: Math.round(performance.now() - requestStartMs),
+        ttftMs,
+        latencyMs,
         inputTokens,
         completionTokens,
         cachedTokens,
@@ -678,6 +704,7 @@ export async function POST(request: Request) {
           sessionId: prodSession.id,
           learnerId: learner.learnerId,
           turn,
+          turnKind,
           requestBody: body,
           abortSignal: request.signal,
           requestStartMs,
@@ -698,6 +725,7 @@ export async function POST(request: Request) {
           streamDone = true;
           break;
         }
+        observeVisibleWord(value);
         const statusChunk = extractTurnStatusChunk(value);
         if (statusChunk) {
           observedTurnStatus = statusChunk;
@@ -820,6 +848,7 @@ export async function POST(request: Request) {
               controller.close();
               return;
             }
+            observeVisibleWord(value);
             const statusChunk = extractTurnStatusChunk(value);
             if (statusChunk) {
               observedTurnStatus = statusChunk;
@@ -866,7 +895,7 @@ export async function POST(request: Request) {
           'X-Introspect-Logical-Turn-Id': turn.logicalTurnId,
           'X-Introspect-Turn-Generation': String(turn.generation),
           'X-Introspect-Model': LITHOSAI_MODEL_ID,
-          'X-Introspect-Reasoning-Effort': LITHOSAI_REASONING_EFFORT,
+          'X-Introspect-Reasoning-Effort': reasoningEffort,
           'X-Introspect-Tool-Choice': LITHOSAI_TOOL_CHOICE,
           'X-Introspect-Server-Overhead-Ms': String(serverOverheadMs),
           'X-Introspect-Region': process.env.VERCEL_REGION || 'local',

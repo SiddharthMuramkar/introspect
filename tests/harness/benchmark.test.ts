@@ -30,7 +30,7 @@ import {
 
 const execFileAsync = promisify(execFile);
 
-describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
+describe('Live Preview 64-turn (40 Lesson + 12 Debrief + 12 Drill) Base-tier benchmark + idle-wake harness', () => {
   const servers: LocalPreviewServerHandle[] = [];
   const tempDirs: string[] = [];
 
@@ -45,7 +45,7 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     }
   });
 
-  it('runs all 48 turns across lesson/debrief/drill + idle wake and passes all release gates with JSON & Markdown reports', async () => {
+  it('runs all 64 turns (40 lesson + 12 debrief + 12 drill) + idle wake and passes all release gates with JSON & Markdown reports', async () => {
     const server = await startLocalPreviewServer();
     servers.push(server);
 
@@ -65,14 +65,23 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
 
     expect(outcome.exitCode).toBe(0);
     expect(outcome.report.passed).toBe(true);
-    expect(outcome.report.summary.totalTurns).toBe(48);
+    expect(outcome.report.summary.totalTurns).toBe(64);
     expect(outcome.report.summary.turnsByMode).toEqual({
-      lesson: 24,
+      lesson: 40,
       debrief: 12,
       drill: 12,
     });
-    expect(server.getStats().tutorTurnsByIdentity).toEqual({ primary: 26, secondary: 24 });
-    expect(outcome.report.gates.completedTurns).toMatchObject({ value: 48, passed: true });
+    expect(server.getStats().tutorTurnsByIdentity).toEqual({ primary: 42, secondary: 24 });
+    expect(outcome.report.gates.completedTurns).toMatchObject({ value: 64, passed: true });
+    expect(outcome.report.gates.answeredTurns).toMatchObject({ value: 64, passed: true });
+    expect(outcome.report.gates.lessonTtfcP95Ms.passed).toBe(true);
+    expect(outcome.report.gates.lessonTtfcP95Ms.value).toBeLessThanOrEqual(
+      BENCHMARK_THRESHOLDS.maxLessonTtfcP95Ms
+    );
+    expect(outcome.report.gates.lessonFullTurnP50Ms.passed).toBe(true);
+    expect(outcome.report.gates.lessonFullTurnP50Ms.value).toBeLessThanOrEqual(
+      BENCHMARK_THRESHOLDS.maxLessonFullTurnP50Ms
+    );
 
     // Verify all required gates pass
     expect(outcome.report.gates.testAdaptersDisabled.passed).toBe(true);
@@ -88,7 +97,7 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     expect(outcome.report.gates.deterministicRpcP95Ms).toMatchObject({ value: 5, passed: true });
     expect(outcome.report.gates.neonPoolErrorCount.value).toBe(0);
 
-    // Representative sanitized outbound policy metadata across all 3 modes
+    // Representative sanitized outbound policy metadata across all 3 modes (ADR-0007: none / low, never max)
     expect(outcome.report.representativeOutboundPolicy).toHaveLength(3);
     expect(outcome.report.representativeOutboundPolicy.map((p) => p.mode)).toEqual([
       'lesson',
@@ -97,20 +106,27 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     ]);
     for (const meta of outcome.report.representativeOutboundPolicy) {
       expect(meta.observedPolicy.modelId).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
-      expect(meta.observedPolicy.reasoningEffort).toBe('max');
+      expect(meta.observedPolicy.reasoningEffort).toBe(
+        meta.mode === 'lesson' ? 'none' : 'low'
+      );
+      expect(meta.observedPolicy.reasoningEffort).not.toBe('max');
       expect(meta.observedPolicy.toolChoice).toBe('auto');
       expect(meta.observedPolicy.adjustersDetected).toBe(false);
     }
 
-    // Calibrated timing percentiles, token splits, finish reasons, idle wake
-    expect(outcome.report.timings.ttftMs.count).toBe(48);
-    expect(outcome.report.timings.ttfcMs.count).toBe(48);
-    expect(outcome.report.timings.fullTurnMs.count).toBe(48);
+    // Calibrated timing percentiles, token splits, cost, finish reasons, idle wake
+    expect(outcome.report.timings.ttftMs.count).toBe(64);
+    expect(outcome.report.timings.ttfcMs.count).toBe(64);
+    expect(outcome.report.timings.lessonTtfcMs.count).toBe(40);
+    expect(outcome.report.timings.lessonFullTurnMs.count).toBe(40);
+    expect(outcome.report.timings.fullTurnMs.count).toBe(64);
     expect(outcome.report.timings.deterministicRpcMs.count).toBeGreaterThanOrEqual(4);
     expect(outcome.report.tokens.totalInputTokens).toBeGreaterThan(0);
     expect(outcome.report.tokens.totalCompletionTokens).toBeGreaterThan(0);
     expect(outcome.report.tokens.totalCachedTokens).toBeGreaterThan(0);
-    expect(outcome.report.finishReasons.stop).toBe(48);
+    expect(outcome.report.tokens.estimatedCostMicrousd).toBeGreaterThan(0);
+    expect(outcome.report.tokens.avgCostPerReplyMicrousd).toBeGreaterThan(0);
+    expect(outcome.report.finishReasons.stop).toBe(64);
     const lookup = outcome.report.trials.find((trial) => trial.isPureSearchDocsLookup);
     expect(lookup?.toolOutcomes).toEqual([
       { toolName: 'search_docs', calls: 1, returned: 1, rejected: 0 },
@@ -127,7 +143,9 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     expect(jsonRaw).not.toContain(SECONDARY_BEARER_TOKEN);
     expect(mdRaw).not.toContain(PRIMARY_BEARER_TOKEN);
     expect(mdRaw).not.toContain(SECONDARY_BEARER_TOKEN);
-    expect(mdRaw).toContain('48-Turn LithosAI Base `max` Benchmark');
+    expect(mdRaw).toContain('LithosAI Base Benchmark');
+    expect(mdRaw).toContain('1500ms');
+    expect(mdRaw).toContain('4000ms');
     expect(mdRaw).toContain('PASS');
   });
 
@@ -194,6 +212,7 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     ['missing_policy', 'zeroModelAdjusters'],
     ['missing_citation', 'groundedCitationRate'],
     ['truncated_stream', 'completedTurns'],
+    ['empty_answer', 'answeredTurns'],
   ] as const)('fails the benchmark on %s in a non-representative turn', async (kind, gate) => {
     const server = await startLocalPreviewServer({
       benchmarkTurnFault: { id: 'lesson-05', kind },
@@ -471,7 +490,7 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     });
 
     expect(outcome.exitCode).toBe(1);
-    expect(outcome.report.gates.completedTurns).toMatchObject({ value: 48, passed: true });
+    expect(outcome.report.gates.completedTurns).toMatchObject({ value: 64, passed: true });
     expect(outcome.report.idleWakeTrial).toMatchObject({
       healthStatus: 200,
       healthDbOk: true,
@@ -512,6 +531,51 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
     });
   });
 
+  it('fails the benchmark when Lesson p95 time to first visible word exceeds 1500ms or median full reply exceeds 4000ms', async () => {
+    const server = await startLocalPreviewServer();
+    servers.push(server);
+
+    // 1. Slow first word (> 1500ms) -> fails lessonTtfcP95Ms gate
+    let slowFirstWordClock = 0;
+    const slowFirstWordOutcome = await runPreviewBenchmark({
+      baseUrl: server.baseUrl,
+      primaryAuthHeader: `Authorization: Bearer ${PRIMARY_BEARER_TOKEN}`,
+      idleWakeSeconds: 0,
+      lessonOnly: true,
+      nowMs: () => {
+        // Each streamTutorTurn reads nowMs at: init, onRequestStart, ttft, ttfc (+2 ticks => 1800ms), fullTurn
+        slowFirstWordClock += 900;
+        return slowFirstWordClock;
+      },
+    });
+    expect(slowFirstWordOutcome.exitCode).toBe(1);
+    expect(slowFirstWordOutcome.report.passed).toBe(false);
+    expect(slowFirstWordOutcome.report.summary.turnsByMode.lesson).toBe(40);
+    expect(slowFirstWordOutcome.report.gates.lessonTtfcP95Ms.passed).toBe(false);
+    expect(slowFirstWordOutcome.report.gates.lessonTtfcP95Ms.value).toBeGreaterThan(1500);
+
+    // 2. Fast first word (< 1500ms), slow full reply (> 4000ms median) -> passes TTFT, fails lessonFullTurnP50Ms
+    let fastFirstSlowTailClock = 0;
+    let callInSequence = 0;
+    const slowReplyOutcome = await runPreviewBenchmark({
+      baseUrl: server.baseUrl,
+      primaryAuthHeader: `Authorization: Bearer ${PRIMARY_BEARER_TOKEN}`,
+      idleWakeSeconds: 0,
+      lessonOnly: true,
+      nowMs: () => {
+        // Each streamTutorTurn calls nowMs() 5 times: init, onRequestStart, ttft, ttfc, fullTurn
+        callInSequence += 1;
+        fastFirstSlowTailClock += callInSequence % 5 === 0 ? 4500 : 100;
+        return fastFirstSlowTailClock;
+      },
+    });
+    expect(slowReplyOutcome.exitCode).toBe(1);
+    expect(slowReplyOutcome.report.passed).toBe(false);
+    expect(slowReplyOutcome.report.gates.lessonTtfcP95Ms.passed).toBe(true);
+    expect(slowReplyOutcome.report.gates.lessonFullTurnP50Ms.passed).toBe(false);
+    expect(slowReplyOutcome.report.gates.lessonFullTurnP50Ms.value).toBeGreaterThan(4000);
+  });
+
   it('executes cleanly as a standalone tsx CLI process with env auth and exits 0 on pass without leaking tokens to stdout/files', async () => {
     const server = await startLocalPreviewServer();
     servers.push(server);
@@ -545,7 +609,7 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
       }
     );
 
-    expect(stdout).toContain('48-Turn LithosAI Base `max` Benchmark');
+    expect(stdout).toContain('LithosAI Base Benchmark');
     expect(stdout).toContain('PASS');
     expect(stdout).not.toContain(PRIMARY_BEARER_TOKEN);
     expect(stderr).not.toContain(PRIMARY_BEARER_TOKEN);
@@ -556,6 +620,6 @@ describe('Live Preview 48-turn Base max benchmark + idle-wake harness', () => {
       summary: { totalTurns: number };
     };
     expect(parsed.passed).toBe(true);
-    expect(parsed.summary.totalTurns).toBe(48);
+    expect(parsed.summary.totalTurns).toBe(64);
   });
 });

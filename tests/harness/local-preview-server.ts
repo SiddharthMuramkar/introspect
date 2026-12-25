@@ -14,7 +14,11 @@ import {
   validateA2uiMessages,
 } from '../../src/lib/a2ui/server-compiler';
 import { CCAF_CATALOG_ID, makeInlineSurfaceId } from '../../src/lib/a2ui/ccaf-catalog-shared';
-import { LITHOSAI_MODEL_ID, LITHOSAI_REASONING_EFFORT, LITHOSAI_TOOL_CHOICE } from '../../src/lib/ai/lithosai';
+import {
+  LITHOSAI_MODEL_ID,
+  LITHOSAI_TOOL_CHOICE,
+  resolveTutorReasoningEffort,
+} from '../../src/lib/ai/lithosai';
 import { EXAM_GUIDE_V1_2_PDF_URL } from '../../src/lib/lesson/official-urls';
 import type {
   CitationRecord,
@@ -50,7 +54,7 @@ export interface LocalPreviewFaults {
   failDebriefSetup?: boolean;
   benchmarkTurnFault?: {
     id: string;
-    kind: 'quota' | 'missing_policy' | 'missing_citation' | 'truncated_stream';
+    kind: 'quota' | 'missing_policy' | 'missing_citation' | 'truncated_stream' | 'empty_answer';
   };
   failTeachingCaseIds?: string[];
   leakTeachingCaseFault?: {
@@ -1670,10 +1674,13 @@ export async function startLocalPreviewServer(
           faults.honorSpoofedReasoningEffort && typeof body.model === 'string'
             ? body.model
             : LITHOSAI_MODEL_ID;
+        const expectedEffort = resolveTutorReasoningEffort(
+          session.kind === 'debrief' ? 'debrief' : 'lesson_chat'
+        );
         const reportedEffort =
           faults.honorSpoofedReasoningEffort && typeof body.reasoningEffort === 'string'
             ? body.reasoningEffort
-            : LITHOSAI_REASONING_EFFORT;
+            : expectedEffort;
 
         const overheadMs = faults.warmServerOverheadMs ?? 28;
 
@@ -1709,9 +1716,12 @@ export async function startLocalPreviewServer(
         }
 
         const proseResult = generateTeachingOrDomainProse(userText, session);
-        let finalText = benchmarkFault === 'missing_citation'
-          ? proseResult.text.replace(/\[\d+\]/g, '')
-          : proseResult.text;
+        let finalText =
+          benchmarkFault === 'empty_answer'
+            ? ''
+            : benchmarkFault === 'missing_citation'
+              ? proseResult.text.replace(/\[\d+\]/g, '')
+              : proseResult.text;
 
         if (faults.emitUngroundedCitation || faults.failCitationCase === 'dangling_citation') {
           finalText += ' See unverified claim [99].';

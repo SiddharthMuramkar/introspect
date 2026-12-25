@@ -15,6 +15,7 @@ export interface OperationalTelemetryRow {
   provider: string;
   providerStatus: string;
   httpStatus: number | null;
+  ttftMs: number | null;
   latencyMs: number;
   inputTokens: number | null;
   completionTokens: number | null;
@@ -36,6 +37,7 @@ interface RawOperationalTelemetryRow {
   provider: string;
   provider_status: string;
   http_status: number | null;
+  ttft_ms: number | null;
   latency_ms: number;
   input_tokens: number | null;
   completion_tokens: number | null;
@@ -62,6 +64,7 @@ function mapTelemetryRow(row: RawOperationalTelemetryRow): OperationalTelemetryR
     provider: row.provider,
     providerStatus: row.provider_status,
     httpStatus: row.http_status === null ? null : Number(row.http_status),
+    ttftMs: row.ttft_ms === null ? null : Number(row.ttft_ms),
     latencyMs: Number(row.latency_ms),
     inputTokens: row.input_tokens === null ? null : Number(row.input_tokens),
     completionTokens: row.completion_tokens === null ? null : Number(row.completion_tokens),
@@ -106,6 +109,7 @@ export async function recordOperationalTelemetry(
        provider,
        provider_status,
        http_status,
+       ttft_ms,
        latency_ms,
        input_tokens,
        completion_tokens,
@@ -117,9 +121,9 @@ export async function recordOperationalTelemetry(
        created_at,
        expires_at
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
      RETURNING id, request_id, trace_id, pseudonymous_learner_id, mode, provider,
-               provider_status, http_status, latency_ms, input_tokens, completion_tokens,
+               provider_status, http_status, ttft_ms, latency_ms, input_tokens, completion_tokens,
                cached_tokens, cost_microusd, redacted_error_class, retry_count,
                lock_outcome, created_at, expires_at`,
     [
@@ -130,6 +134,7 @@ export async function recordOperationalTelemetry(
       sanitized.provider,
       sanitized.providerStatus,
       sanitized.httpStatus,
+      sanitized.ttftMs,
       sanitized.latencyMs,
       sanitized.inputTokens,
       sanitized.completionTokens,
@@ -176,7 +181,7 @@ export async function listOperationalTelemetry(
   const res = options?.provider
     ? await db.query<RawOperationalTelemetryRow>(
         `SELECT id, request_id, trace_id, pseudonymous_learner_id, mode, provider,
-                provider_status, http_status, latency_ms, input_tokens, completion_tokens,
+                provider_status, http_status, ttft_ms, latency_ms, input_tokens, completion_tokens,
                 cached_tokens, cost_microusd, redacted_error_class, retry_count,
                 lock_outcome, created_at, expires_at
            FROM operational_telemetry
@@ -187,7 +192,7 @@ export async function listOperationalTelemetry(
       )
     : await db.query<RawOperationalTelemetryRow>(
         `SELECT id, request_id, trace_id, pseudonymous_learner_id, mode, provider,
-                provider_status, http_status, latency_ms, input_tokens, completion_tokens,
+                provider_status, http_status, ttft_ms, latency_ms, input_tokens, completion_tokens,
                 cached_tokens, cost_microusd, redacted_error_class, retry_count,
                 lock_outcome, created_at, expires_at
            FROM operational_telemetry

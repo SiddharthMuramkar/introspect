@@ -356,7 +356,9 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
         body: JSON.stringify({
           sessionId,
           logicalTurnId: 'lt_budget_1',
-          reasoningEffort: 'none',
+          reasoningEffort: 'max',
+          reasoning_effort: 'low',
+          thinking: { type: 'enabled', effort: 'max' },
           modelVariant: 'fast',
           messages: [
             {
@@ -372,6 +374,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       })
     );
     expect(tutorRes.status).toBe(200);
+    expect(tutorRes.headers.get('X-Introspect-Reasoning-Effort')).toBe('none');
     const sseText = await tutorRes.text();
 
     // Visible prose arrives, ZERO raw reasoning in SSE stream, ZERO unsolicited widgets!
@@ -379,14 +382,15 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect(sseText).not.toContain(SECRET_REASONING);
     expect(sseText).not.toContain('data-a2ui');
 
-    // Exactly 4 steps max; every outbound call enforces Base 1214 / max / auto & decreasing budget cap
+    // Exactly 4 steps max; every outbound Lesson call enforces Base 1214 / none / auto (never max)
     expect(capturedBodies.length).toBeLessThanOrEqual(4);
     expect(capturedBodies.length).toBe(4);
     for (const body of capturedBodies) {
       expect(body.model).toBe(LITHOSAI_MODEL_ID);
-      expect(body.reasoning_effort).toBe('max');
+      expect(body.reasoning_effort).toBe('none');
       expect(body.tool_choice).toBe('auto');
       expect(body.reasoningEffort).toBeUndefined();
+      expect(body.thinking).toBeUndefined();
       expect(body.modelVariant).toBeUndefined();
       const maxTok = Number(body.max_tokens ?? body.max_completion_tokens ?? 0);
       expect(maxTok).toBeGreaterThan(0);
@@ -2478,5 +2482,456 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     expect((stepPayloads[1].tools ?? []).map((t) => t.function.name)).toContain('open_concept_check');
     expect(sse).toContain('"widgetKind":"concept_check"');
     expect(sse).toContain('"status":"completed"');
+  });
+
+  it('records time to first visible word (ttft_ms) and total reply duration (latency_ms) on every Tutor turn', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS_V1, { namespace: 'ns-eng-v1' }));
+
+    const encoder = new TextEncoder();
+    const delayMs = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async () => {
+        const stream = new ReadableStream<Uint8Array>({
+          async start(controller) {
+            const write = (payload: unknown) =>
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+
+            // Leading whitespace-only chunk should NOT count as first visible word
+            write({
+              id: 'chatcmpl_ttft',
+              object: 'chat.completion.chunk',
+              created: 1766448000,
+              model: LITHOSAI_MODEL_ID,
+              choices: [{ index: 0, delta: { role: 'assistant', content: '   ' }, finish_reason: null }],
+            });
+            await delayMs(40);
+            // First visible word
+            write({
+              id: 'chatcmpl_ttft',
+              object: 'chat.completion.chunk',
+              created: 1766448000,
+              model: LITHOSAI_MODEL_ID,
+              choices: [{ index: 0, delta: { content: 'PreToolUse' }, finish_reason: null }],
+            });
+            // Delay before finishing the reply so latency_ms > ttft_ms measurably
+            await delayMs(120);
+            write({
+              id: 'chatcmpl_ttft',
+              object: 'chat.completion.chunk',
+              created: 1766448000,
+              model: LITHOSAI_MODEL_ID,
+              choices: [
+                {
+                  index: 0,
+                  delta: { content: ' checks inputs before a tool runs [1].' },
+                  finish_reason: null,
+                },
+              ],
+            });
+            write({
+              id: 'chatcmpl_ttft',
+              object: 'chat.completion.chunk',
+              created: 1766448000,
+              model: LITHOSAI_MODEL_ID,
+              choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+              usage: { prompt_tokens: 400, completion_tokens: 24, total_tokens: 424 },
+            });
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      },
+    });
+
+    const token = mintTestSessionToken({ workosUserId: 'wos_t58_ttft_record' });
+    const sessRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    expect(sessRes.status).toBe(200);
+    const { sessionId } = (await sessRes.json()) as { sessionId: string };
+
+    const tutorRes = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: APP_ORIGIN,
+          Cookie: cookieHeader(token),
+        },
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_ttft_measure_1',
+          messages: [
+            {
+              id: 'msg_ttft_1',
+              role: 'user',
+              parts: [{ type: 'text', text: 'What does PreToolUse do?' }],
+            },
+          ],
+        }),
+      })
+    );
+    expect(tutorRes.status).toBe(200);
+    const requestId = tutorRes.headers.get('X-Introspect-Request-Id');
+    expect(requestId).toBeTruthy();
+    const sse = await tutorRes.text();
+    expect(sse).toContain('PreToolUse');
+
+    const telem = await dbQuery<{ ttft_ms: number | null; latency_ms: number; provider_status: string }>(
+      `SELECT ttft_ms, latency_ms, provider_status
+         FROM operational_telemetry
+        WHERE request_id = $1`,
+      [requestId]
+    );
+    expect(telem.rows).toHaveLength(1);
+    expect(telem.rows[0].provider_status).toBe('ok');
+    expect(telem.rows[0].ttft_ms).not.toBeNull();
+    expect(telem.rows[0].ttft_ms!).toBeGreaterThanOrEqual(30);
+    expect(telem.rows[0].latency_ms).toBeGreaterThanOrEqual(telem.rows[0].ttft_ms! + 80);
+  });
+
+  it('separates text written before and after a tool call with a paragraph break in both SSE and persisted history', async () => {
+    setPineconeAdapter(
+      createInMemoryPineconeAdapter(
+        [
+          ...PRELOAD_CHUNKS_V1,
+          {
+            id: 'agent-sdk-hooks#matcher#000',
+            score: 0.96,
+            chunkText: 'PreToolUse matcher filters which tool calls trigger the hook.',
+            headingPath: 'Hooks > Matcher',
+            sectionKey: 'agent-sdk-hooks#matcher',
+            docSlug: 'agent-sdk-hooks',
+            sourcePortal: 'platform.claude.com',
+            examDomains: ['d1'],
+            taskStatements: ['1.5'],
+            productArea: 'agent-sdk',
+            scopeStatus: 'in_scope',
+            symbols: ['PreToolUse', 'matcher'],
+            citationUrl: 'https://platform.claude.com/docs/en/agent-sdk/hooks#matcher',
+            docTitle: 'Claude Agent SDK Hooks',
+            docVersion: '2026-12',
+            chunkIndex: 0,
+            chunkCount: 1,
+          },
+        ],
+        { namespace: 'ns-eng-v1' }
+      )
+    );
+
+    const runScenario = async (params: {
+      scenarioId: string;
+      beforeToolText: string;
+      afterToolText: string;
+    }) => {
+      let step = 0;
+      setLithosAdapter({
+        apiKey: 'test-lithos-key',
+        baseUrl: 'https://lithosai.test/v1',
+        fetch: async () => {
+          step += 1;
+          if (step === 1) {
+            const chunks = [
+              {
+                id: `chatcmpl_pbreak_1_${params.scenarioId}`,
+                object: 'chat.completion.chunk',
+                created: 1766448000,
+                model: LITHOSAI_MODEL_ID,
+                choices: [
+                  {
+                    index: 0,
+                    delta: { role: 'assistant', content: params.beforeToolText },
+                    finish_reason: null,
+                  },
+                ],
+              },
+              {
+                id: `chatcmpl_pbreak_1_${params.scenarioId}`,
+                object: 'chat.completion.chunk',
+                created: 1766448000,
+                model: LITHOSAI_MODEL_ID,
+                choices: [
+                  {
+                    index: 0,
+                    delta: {
+                      tool_calls: [
+                        {
+                          index: 0,
+                          id: `call_search_${params.scenarioId}`,
+                          type: 'function',
+                          function: {
+                            name: 'search_docs',
+                            arguments: JSON.stringify({ query: 'PreToolUse matcher' }),
+                          },
+                        },
+                      ],
+                    },
+                    finish_reason: null,
+                  },
+                ],
+              },
+              {
+                id: `chatcmpl_pbreak_1_${params.scenarioId}`,
+                object: 'chat.completion.chunk',
+                created: 1766448000,
+                model: LITHOSAI_MODEL_ID,
+                choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }],
+                usage: { prompt_tokens: 400, completion_tokens: 30, total_tokens: 430 },
+              },
+            ];
+            return new Response(
+              chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n',
+              { status: 200, headers: { 'content-type': 'text/event-stream' } }
+            );
+          }
+
+          return makeTextSseResponse({
+            content: params.afterToolText,
+            promptTokens: 450,
+            completionTokens: 25,
+          });
+        },
+      });
+
+      const token = mintTestSessionToken({ workosUserId: `wos_t58_pbreak_${params.scenarioId}` });
+      const sessRes = await sessionGet(
+        new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+          headers: { Cookie: cookieHeader(token) },
+        })
+      );
+      expect(sessRes.status).toBe(200);
+      const { sessionId } = (await sessRes.json()) as { sessionId: string };
+
+      const res = await tutorPost(
+        new Request(`${APP_ORIGIN}/api/tutor`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(token),
+          },
+          body: JSON.stringify({
+            sessionId,
+            logicalTurnId: `lt_pbreak_${params.scenarioId}`,
+            messages: [
+              {
+                id: `msg_pbreak_${params.scenarioId}`,
+                role: 'user',
+                parts: [{ type: 'text', text: 'Look up the PreToolUse matcher docs.' }],
+              },
+            ],
+          }),
+        })
+      );
+      expect(res.status).toBe(200);
+      const sseRaw = await res.text();
+
+      // Reconstruct live streamed text the exact way the browser workspace concatenates text-delta chunks
+      let streamedText = '';
+      for (const line of sseRaw.split('\n')) {
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+        const parsed = JSON.parse(payload) as { type?: string; delta?: string };
+        if (parsed.type === 'text-delta' && typeof parsed.delta === 'string') {
+          streamedText += parsed.delta;
+        }
+      }
+
+      const dbMsgs = await dbQuery<{ role: string; message_text: string }>(
+        `SELECT role, message_text FROM messages WHERE session_id = $1 AND role = 'assistant' ORDER BY seq DESC LIMIT 1`,
+        [sessionId]
+      );
+      expect(dbMsgs.rows).toHaveLength(1);
+      const parsedMsg = JSON.parse(dbMsgs.rows[0].message_text) as {
+        parts: Array<{ type: string; text?: string }>;
+      };
+      const persistedText = parsedMsg.parts
+        .filter((p) => p.type === 'text')
+        .map((p) => p.text ?? '')
+        .join('');
+
+      return { streamedText, persistedText };
+    };
+
+    // Case 1: Classic "step.Here is" collision -> separated by exactly \n\n
+    const basic = await runScenario({
+      scenarioId: 'basic',
+      beforeToolText: 'Checking that step.',
+      afterToolText: 'Here is how matcher works [1].',
+    });
+    expect(basic.streamedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
+    expect(basic.persistedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
+
+    // Case 2: Leading horizontal space on step 2 token -> clean paragraph break with no leading space
+    const leadingSpace = await runScenario({
+      scenarioId: 'lead_space',
+      beforeToolText: 'Checking that step.',
+      afterToolText: ' Here is how matcher works [1].',
+    });
+    expect(leadingSpace.streamedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
+    expect(leadingSpace.persistedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
+
+    // Case 3: Prior block already ends in \n\n -> no extra blank lines
+    const alreadyBroken = await runScenario({
+      scenarioId: 'already_broken',
+      beforeToolText: 'Checking that step.\n\n',
+      afterToolText: 'Here is how matcher works [1].',
+    });
+    expect(alreadyBroken.streamedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
+    expect(alreadyBroken.persistedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
+  });
+
+  it('delivers the current step learner text (when present) and open widget state to the Tutor while redacting secrets', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS_V1, { namespace: 'ns-eng-v1' }));
+
+    const capturedPayloads: Array<{
+      messages: Array<{ role: string; content: unknown }>;
+    }> = [];
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        capturedPayloads.push(JSON.parse(String(init?.body ?? '{}')));
+        return makeTextSseResponse({
+          content: 'Your refund cap is set to $750, which allows $640 without escalation [1].',
+          promptTokens: 500,
+          completionTokens: 20,
+        });
+      },
+    });
+
+    const token = mintTestSessionToken({ workosUserId: 'wos_t58_learner_widget_ctx' });
+    const sessRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    expect(sessRes.status).toBe(200);
+    const { sessionId, pinnedContentReleaseId } = (await sessRes.json()) as {
+      sessionId: string;
+      pinnedContentReleaseId: string;
+    };
+
+    // Add a learner block to beat 0 in the test DB and clear immutable release cache so it is read fresh
+    const { getDbPool } = await import('@/lib/db/pool');
+    const pool = await getDbPool();
+    const { clearImmutableReleaseCachesForTests } = await import('@/lib/content/projections');
+    const originalBlueprintRow = await dbQuery<{ blueprint_json: Record<string, unknown> }>(
+      `SELECT blueprint_json FROM lessons WHERE content_release_id = $1 AND lesson_id = 'topic-1-3-lesson-3'`,
+      [pinnedContentReleaseId]
+    );
+    const originalBlueprint = originalBlueprintRow.rows[0].blueprint_json;
+    const patchedBlueprint = structuredClone(originalBlueprint);
+    const rawBeats = (patchedBlueprint.teaching_beats as Array<Record<string, unknown>>) ?? [];
+    rawBeats[0] = {
+      ...rawBeats[0],
+      learner: {
+        title: 'Catch risky tool calls before they run',
+        explain:
+          'A PreToolUse hook inspects the refund amount before process_refund runs and blocks anything over $500.',
+        try_it: 'Set the refund limit to $500 and run the check.',
+        opener: 'Look at the refund slider on the left. What happens if you leave it at $750?',
+        starters: ['Why is a prompt rule not enough?'],
+      },
+    };
+    await dbQuery(
+      `UPDATE lessons SET blueprint_json = $1::jsonb WHERE content_release_id = $2 AND lesson_id = 'topic-1-3-lesson-3'`,
+      [JSON.stringify(patchedBlueprint), pinnedContentReleaseId]
+    );
+    clearImmutableReleaseCachesForTests(pool);
+
+    try {
+      // Persist an open Stage widget AND an open inline ConceptCheck (with server-only secret!)
+      await dbQuery(
+        `INSERT INTO surfaces (
+           session_id, surface_id, placement, widget_kind, title,
+           public_snapshot_json, state_json, revision, is_active_stage_tab, display_order, server_secrets_json
+         ) VALUES
+         ($1, 'stage_refund_sim', 'stage', 'simulation_lab', 'Refund Guard Lab',
+          '{}', $2, 2, TRUE, 0, NULL),
+         ($1, 'inline_check_1', 'inline', 'concept_check', 'Quick Check',
+          '{}', $3, 1, FALSE, 1, $4)`,
+        [
+          sessionId,
+          JSON.stringify({
+            config: { refundThresholdUsd: 750, preToolUseAction: 'allow_warn' },
+            learnerNotes: 'Raised refund threshold to 750 to test',
+          }),
+          JSON.stringify({ selectedOptionId: 'opt_a', submitted: false }),
+          JSON.stringify({ answerKey: 'opt_b', rationale: 'TOP_SECRET_CONCEPT_RATIONALE_DO_NOT_SEND' }),
+        ]
+      );
+
+      // Call POST /api/tutor with client projection for ONLY inline_check_1 — server must still include
+      // persisted stage_refund_sim state AND redact any secrets!
+      const tutorRes = await tutorPost(
+        new Request(`${APP_ORIGIN}/api/tutor`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: APP_ORIGIN,
+            Cookie: cookieHeader(token),
+          },
+          body: JSON.stringify({
+            sessionId,
+            logicalTurnId: 'lt_ctx_merge_1',
+            surfaceProjections: [
+              {
+                surfaceId: 'inline_check_1',
+                widgetKind: 'concept_check',
+                placement: 'inline',
+                revision: 1,
+                summary: { selectedOptionId: 'opt_a', submitted: false },
+              },
+            ],
+            messages: [
+              {
+                id: 'msg_ctx_1',
+                role: 'user',
+                parts: [{ type: 'text', text: 'Why did the $640 refund go through?' }],
+              },
+            ],
+          }),
+        })
+      );
+      expect(tutorRes.status).toBe(200);
+      await tutorRes.text();
+
+      expect(capturedPayloads).toHaveLength(1);
+      const systemMsg = String(
+        capturedPayloads[0].messages.find((m) => m.role === 'system')?.content ?? ''
+      );
+      const lastUserContent = JSON.stringify(
+        capturedPayloads[0].messages.findLast((m) => m.role === 'user')?.content ?? ''
+      );
+
+      // System prompt stays cacheable (no dynamic step learner text)
+      expect(systemMsg).not.toContain('current_step_learner_text');
+      // Dynamic tail receives current step's learner text AND BOTH open widgets' states
+      expect(lastUserContent).toContain('Catch risky tool calls before they run');
+      expect(lastUserContent).toContain('Set the refund limit to $500 and run the check.');
+      expect(lastUserContent).toContain('stage_refund_sim');
+      expect(lastUserContent).toContain('750');
+      expect(lastUserContent).toContain('Raised refund threshold to 750 to test');
+      expect(lastUserContent).toContain('inline_check_1');
+      // Secrets are NEVER leaked into the model prompt
+      expect(lastUserContent).not.toContain('TOP_SECRET_CONCEPT_RATIONALE_DO_NOT_SEND');
+    } finally {
+      await dbQuery(
+        `UPDATE lessons SET blueprint_json = $1::jsonb WHERE content_release_id = $2 AND lesson_id = 'topic-1-3-lesson-3'`,
+        [JSON.stringify(originalBlueprint), pinnedContentReleaseId]
+      );
+      clearImmutableReleaseCachesForTests(pool);
+    }
   });
 });
