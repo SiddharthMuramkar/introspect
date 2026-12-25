@@ -651,7 +651,8 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 onBlur={(e) => {
                   if (
                     menuOpen &&
-                    !menuContainerRef.current?.contains(e.relatedTarget as Node | null)
+                    e.relatedTarget instanceof Node &&
+                    !menuContainerRef.current?.contains(e.relatedTarget)
                   ) {
                     setMenuOpen(false);
                   }
@@ -670,10 +671,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 </button>
 
                 {menuOpen && (
-                  <div
-                    aria-label="Attempt options"
-                    className="absolute right-0 mt-1.5 w-56 rounded-xl border border-line bg-surface p-1.5 text-ui text-ink"
-                  >
+                  <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-line bg-surface p-1.5 text-ui text-ink">
                     <button
                       type="button"
                       onClick={() => {

@@ -96,7 +96,15 @@ export function mergeStorageBufferIntoResponses(
   const confirmedPositions: number[] = [];
 
   for (const entry of Object.values(buffer)) {
-    if (!entry || typeof entry.itemPosition !== 'number') continue;
+    if (
+      !entry ||
+      typeof entry.itemPosition !== 'number' ||
+      !Number.isFinite(entry.itemPosition) ||
+      typeof entry.sequenceRev !== 'number' ||
+      !Number.isFinite(entry.sequenceRev)
+    ) {
+      continue;
+    }
     const localResp = prev[entry.itemPosition];
     const localRev = localResp?.sequenceRev ?? 0;
 
@@ -191,7 +199,13 @@ export function resolveBaseResponseForMutation(
     updatedAt: null,
   };
 
-  if (buffered && buffered.sequenceRev > localResp.sequenceRev) {
+  if (
+    buffered &&
+    typeof buffered.sequenceRev === 'number' &&
+    Number.isFinite(buffered.sequenceRev) &&
+    (buffered.sequenceRev > localResp.sequenceRev ||
+      (buffered.sequenceRev === localResp.sequenceRev && buffered.confirmed))
+  ) {
     return {
       selectedOptionId: buffered.selectedOptionId,
       flagged: buffered.flagged,

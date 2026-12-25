@@ -97,6 +97,16 @@ export function resolveTimerThresholdAnnouncement(
   return chosenMessage;
 }
 
+function isAbortError(err: unknown): boolean {
+  return (
+    (err instanceof Error && err.name === 'AbortError') ||
+    (typeof err === 'object' &&
+      err !== null &&
+      'name' in err &&
+      (err as { name?: unknown }).name === 'AbortError')
+  );
+}
+
 function buildInitialResponses(attempt: ActiveAttemptDetailDTO): LocalResponseMap {
   const map: LocalResponseMap = {};
   for (const item of attempt.items) {
@@ -168,19 +178,30 @@ function MockExamTimerImpl({
   expiredLock,
   onExpired,
 }: MockExamTimerProps) {
-  const initialRemaining = computeRemainingFromClock(expiresAtMs, serverOffsetMs);
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(initialRemaining);
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(() =>
+    computeRemainingFromClock(expiresAtMs, serverOffsetMs)
+  );
   const [timerHidden, setTimerHidden] = useState<boolean>(false);
   const [announcement, setAnnouncement] = useState<string>('');
 
-  const notifiedExpiredRef = useRef<boolean>(expiredLock || initialRemaining <= 0);
-  const announcedThresholdsRef = useRef<Set<number>>(
-    new Set(
-      TIMER_ANNOUNCE_THRESHOLDS.filter((t) => initialRemaining <= t.seconds).map((t) => t.seconds)
-    )
+  const notifiedExpiredRef = useRef<boolean>(expiredLock);
+  const [announcedThresholds] = useState<Set<number>>(
+    () =>
+      new Set(
+        TIMER_ANNOUNCE_THRESHOLDS.filter((t) => remainingSeconds <= t.seconds).map(
+          (t) => t.seconds
+        )
+      )
   );
 
   useEffect(() => {
+    if (expiredLock) {
+      notifiedExpiredRef.current = true;
+      setRemainingSeconds(0);
+      setTimerHidden(false);
+      return;
+    }
+
     const tick = () => {
       const rem = computeRemainingFromClock(expiresAtMs, serverOffsetMs);
       setRemainingSeconds(rem);
@@ -190,20 +211,17 @@ function MockExamTimerImpl({
         setTimerHidden(false);
       }
 
-      const nextAnnouncement = resolveTimerThresholdAnnouncement(
-        rem,
-        announcedThresholdsRef.current
-      );
+      const nextAnnouncement = resolveTimerThresholdAnnouncement(rem, announcedThresholds);
       if (nextAnnouncement) {
         setAnnouncement(nextAnnouncement);
       }
 
       if (rem <= 0) {
-        if (!expiredLock && !notifiedExpiredRef.current) {
+        if (!notifiedExpiredRef.current) {
           notifiedExpiredRef.current = true;
           onExpired();
         }
-      } else if (!expiredLock) {
+      } else {
         notifiedExpiredRef.current = false;
       }
     };
@@ -211,7 +229,7 @@ function MockExamTimerImpl({
     tick();
     const intervalId = setInterval(tick, 500);
     return () => clearInterval(intervalId);
-  }, [expiresAtMs, serverOffsetMs, expiredLock, onExpired]);
+  }, [expiresAtMs, serverOffsetMs, expiredLock, onExpired, announcedThresholds]);
 
   const effectiveRemaining = expiredLock ? 0 : remainingSeconds;
   const isUrgent = effectiveRemaining <= 300;
@@ -381,8 +399,10 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
   const responsesRef = useRef<LocalResponseMap>(responses);
   responsesRef.current = responses;
+  const isMountedRef = useRef<boolean>(true);
   const redirectedRef = useRef<boolean>(false);
   const expiryRetryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const expiryAbortRef = useRef<AbortController | null>(null);
   const expirySyncInFlightRef = useRef<boolean>(false);
   const expiryRetryAttemptRef = useRef<number>(0);
 
@@ -536,44 +556,78 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     [totalQuestions]
   );
 
+  const clearExpiryRetryTimer = useCallback(() => {
+    if (expiryRetryTimeoutRef.current !== null) {
+      clearTimeout(expiryRetryTimeoutRef.current);
+      expiryRetryTimeoutRef.current = null;
+    }
+  }, []);
+
   const navigateToResults = useCallback(
     (resultsUrl?: string) => {
       if (redirectedRef.current) return;
       redirectedRef.current = true;
+      clearExpiryRetryTimer();
       clearAttemptOfflineBuffer(learnerId, attemptId);
       router.push(resultsUrl || `/attempts/${encodeURIComponent(attemptId)}/results`);
     },
-    [attemptId, learnerId, router]
+    [attemptId, clearExpiryRetryTimer, learnerId, router]
   );
 
   const resultsPath = `/attempts/${encodeURIComponent(attemptId)}/results`;
   const signInAttemptHref = `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}`)}`;
   const signInResultsHref = `/sign-in?returnTo=${encodeURIComponent(resultsPath)}`;
 
+  const syncAttemptRef = useRef<(triggeredByExpiry?: boolean) => Promise<void>>(async () => {});
+
+  const scheduleExpiryRetry = useCallback(
+    (delayMs: number) => {
+      clearExpiryRetryTimer();
+      if (!isMountedRef.current || redirectedRef.current) return;
+      expiryRetryTimeoutRef.current = setTimeout(() => {
+        expiryRetryTimeoutRef.current = null;
+        if (!isMountedRef.current || redirectedRef.current) return;
+        void syncAttemptRef.current(true);
+      }, delayMs);
+    },
+    [clearExpiryRetryTimer]
+  );
+
   const syncAttemptWithServer = useCallback(
     async (triggeredByExpiry = false) => {
-      if (redirectedRef.current) return;
+      if (!isMountedRef.current || redirectedRef.current) return;
       if (triggeredByExpiry) {
         if (expirySyncInFlightRef.current) return;
         expirySyncInFlightRef.current = true;
-        if (expiryRetryTimeoutRef.current) {
-          clearTimeout(expiryRetryTimeoutRef.current);
-          expiryRetryTimeoutRef.current = null;
-        }
+        clearExpiryRetryTimer();
         setExpirySyncing(true);
       }
+
+      let abortController = expiryAbortRef.current;
+      if (!abortController || abortController.signal.aborted) {
+        abortController = new AbortController();
+        expiryAbortRef.current = abortController;
+      }
+      const { signal } = abortController;
 
       try {
         const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}`, {
           cache: 'no-store',
           credentials: 'same-origin',
+          signal,
         });
+
+        if (!isMountedRef.current || signal.aborted) return;
 
         if (res.status === 401) {
           setSessionExpired(true);
           if (triggeredByExpiry) {
             setExpirySyncError('Your session expired. Sign in to open your results.');
-            router.push(signInResultsHref);
+            if (!redirectedRef.current) {
+              redirectedRef.current = true;
+              clearExpiryRetryTimer();
+              router.push(signInResultsHref);
+            }
           }
           return;
         }
@@ -581,6 +635,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         if (!res.ok) {
           if (triggeredByExpiry) {
             const errBody = await res.json().catch(() => null);
+            if (!isMountedRef.current || signal.aborted) return;
             if (res.status === 429 || res.status >= 500) {
               setExpirySyncError(
                 extractClientErrorMessage(
@@ -594,9 +649,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 res.headers.get('retry-after')
               );
               expiryRetryAttemptRef.current += 1;
-              expiryRetryTimeoutRef.current = setTimeout(() => {
-                void syncAttemptWithServer(true);
-              }, delayMs);
+              scheduleExpiryRetry(delayMs);
             } else {
               setExpirySyncError(
                 extractClientErrorMessage(
@@ -610,11 +663,12 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           return;
         }
 
+        const fresh = (await res.json()) as ActiveAttemptDetailDTO;
+        if (!isMountedRef.current || signal.aborted) return;
+
         setSessionExpired(false);
         setExpirySyncError(null);
         expiryRetryAttemptRef.current = 0;
-
-        const fresh = (await res.json()) as ActiveAttemptDetailDTO;
 
         if (fresh.status === 'expired' || fresh.status === 'submitted') {
           setExpiredLock(true);
@@ -625,6 +679,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         if (fresh.status === 'abandoned') {
           if (!redirectedRef.current) {
             redirectedRef.current = true;
+            clearExpiryRetryTimer();
             clearAttemptOfflineBuffer(learnerId, attemptId);
             router.push(fresh.returnUrl || `/mocks/${encodeURIComponent(initialAttempt.formId)}`);
           }
@@ -663,53 +718,58 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         if (nextRem <= 0) {
           setExpiredLock(true);
           // Server still had a tiny positive clock delta; retry shortly until server expires
-          if (expiryRetryTimeoutRef.current) clearTimeout(expiryRetryTimeoutRef.current);
-          expiryRetryTimeoutRef.current = setTimeout(() => {
-            void syncAttemptWithServer(true);
-          }, 400);
+          scheduleExpiryRetry(400);
         } else if (triggeredByExpiry) {
           // Server had more time remaining than stale local clock; keep unlocked
           setExpiredLock(false);
         }
-      } catch {
+      } catch (err) {
+        if (!isMountedRef.current || signal.aborted || isAbortError(err)) {
+          return;
+        }
         if (triggeredByExpiry) {
           setExpirySyncError(
             'Could not reach the server to open your results yet. Retrying automatically…'
           );
           const delayMs = computeExpiryRetryDelayMs(expiryRetryAttemptRef.current, null);
           expiryRetryAttemptRef.current += 1;
-          if (expiryRetryTimeoutRef.current) clearTimeout(expiryRetryTimeoutRef.current);
-          expiryRetryTimeoutRef.current = setTimeout(() => {
-            void syncAttemptWithServer(true);
-          }, delayMs);
+          scheduleExpiryRetry(delayMs);
         }
       } finally {
-        if (triggeredByExpiry) {
+        if (triggeredByExpiry && !signal.aborted) {
           expirySyncInFlightRef.current = false;
-          setExpirySyncing(false);
+          if (isMountedRef.current) {
+            setExpirySyncing(false);
+          }
         }
       }
     },
     [
       attemptId,
+      clearExpiryRetryTimer,
       computeRemainingSeconds,
       initialAttempt.formId,
       learnerId,
       navigateToResults,
       router,
+      scheduleExpiryRetry,
       signInResultsHref,
     ]
   );
+  syncAttemptRef.current = syncAttemptWithServer;
 
-  // Unmount-only cleanup so state transitions never cancel an active expiry retry timer
+  // StrictMode-safe mount/unmount lifecycle: abort in-flight syncs and clear retry timers on unmount
   useEffect(() => {
+    isMountedRef.current = true;
+    expiryAbortRef.current = new AbortController();
     return () => {
-      if (expiryRetryTimeoutRef.current) {
-        clearTimeout(expiryRetryTimeoutRef.current);
-        expiryRetryTimeoutRef.current = null;
-      }
+      isMountedRef.current = false;
+      expiryAbortRef.current?.abort();
+      expiryAbortRef.current = null;
+      expirySyncInFlightRef.current = false;
+      clearExpiryRetryTimer();
     };
-  }, []);
+  }, [clearExpiryRetryTimer]);
 
   // Single authoritative expiry-sync trigger whenever expiredLock is active
   useEffect(() => {
@@ -1240,7 +1300,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   onBlur={(e) => {
                     if (
                       menuOpen &&
-                      !menuContainerRef.current?.contains(e.relatedTarget as Node | null)
+                      e.relatedTarget instanceof Node &&
+                      !menuContainerRef.current?.contains(e.relatedTarget)
                     ) {
                       setMenuOpen(false);
                     }
@@ -1259,10 +1320,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   </button>
 
                   {menuOpen && (
-                    <div
-                      aria-label="Attempt options"
-                      className="absolute right-0 mt-1.5 w-56 rounded-xl border border-line bg-surface p-1.5 text-ui text-ink"
-                    >
+                    <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-line bg-surface p-1.5 text-ui text-ink">
                       <button
                         type="button"
                         disabled={expiredLock}

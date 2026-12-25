@@ -936,6 +936,98 @@ describe('Slice 4 — Multi-tab runner sync & TopicTestRunner mobile/a11y/error 
     expect(base.sequenceRev).toBe(1);
   });
 
+  it('multi-tab-races-F4 (equal-rev): resolveBaseResponseForMutation adopts confirmed buffered entry at equal sequenceRev over unconfirmed local state', async () => {
+    const { resolveBaseResponseForMutation } = await import('@/components/assessments/runner-sync');
+
+    // Tab 1 confirmed answer 'opt_tab1' at sequenceRev=1 while Tab 2 has unconfirmed flag-only state at sequenceRev=1
+    const adopted = resolveBaseResponseForMutation(
+      {
+        selectedOptionId: null,
+        flagged: true,
+        sequenceRev: 1,
+        updatedAt: '2026-12-25T10:00:01.000Z',
+      },
+      {
+        itemPosition: 0,
+        selectedOptionId: 'opt_tab1',
+        flagged: false,
+        sequenceRev: 1,
+        updatedAt: '2026-12-25T10:00:02.000Z',
+        confirmed: true,
+      }
+    );
+    expect(adopted).toMatchObject({
+      selectedOptionId: 'opt_tab1',
+      flagged: false,
+      sequenceRev: 1,
+    });
+
+    // At equal sequenceRev, an UNCONFIRMED buffered entry must NOT clobber local state
+    const keptLocal = resolveBaseResponseForMutation(
+      {
+        selectedOptionId: 'opt_local',
+        flagged: false,
+        sequenceRev: 1,
+        updatedAt: '2026-12-25T10:00:01.000Z',
+      },
+      {
+        itemPosition: 0,
+        selectedOptionId: null,
+        flagged: true,
+        sequenceRev: 1,
+        updatedAt: '2026-12-25T10:00:02.000Z',
+        confirmed: false,
+      }
+    );
+    expect(keptLocal).toMatchObject({
+      selectedOptionId: 'opt_local',
+      flagged: false,
+      sequenceRev: 1,
+    });
+  });
+
+  it('multi-tab-races-F4 (defensive storage): mergeStorageBufferIntoResponses ignores malformed entries with non-finite sequenceRev', async () => {
+    const { mergeStorageBufferIntoResponses } = await import('@/components/assessments/runner-sync');
+
+    const prev = {
+      0: { selectedOptionId: 'opt_a', flagged: false, sequenceRev: 1, updatedAt: '2026-12-25T10:00:00.000Z' },
+      1: { selectedOptionId: null, flagged: false, sequenceRev: 0, updatedAt: null },
+      2: { selectedOptionId: 'opt_c', flagged: false, sequenceRev: 2, updatedAt: '2026-12-25T10:00:00.000Z' },
+    };
+
+    const malformedBuffer = {
+      '0': {
+        itemPosition: 0,
+        selectedOptionId: 'opt_corrupt_inf',
+        flagged: true,
+        sequenceRev: Number.POSITIVE_INFINITY,
+        updatedAt: '2026-12-25T10:01:00.000Z',
+        confirmed: true,
+      },
+      '1': {
+        itemPosition: 1,
+        selectedOptionId: 'opt_corrupt_nan',
+        flagged: true,
+        sequenceRev: Number.NaN,
+        updatedAt: '2026-12-25T10:01:00.000Z',
+        confirmed: true,
+      },
+      '2': {
+        itemPosition: 2,
+        selectedOptionId: 'opt_corrupt_str',
+        flagged: true,
+        sequenceRev: '999' as unknown as number,
+        updatedAt: '2026-12-25T10:01:00.000Z',
+        confirmed: true,
+      },
+    };
+
+    const result = mergeStorageBufferIntoResponses(prev, malformedBuffer);
+    expect(result.changed).toBe(false);
+    expect(result.confirmedPositions).toEqual([]);
+    expect(result.next).toEqual(prev);
+  });
+
   it('TopicTestRunner satisfies mobile-390px-F6/F8, accessibility-F3/F7/F8/F10/F11/F12/F13, loading-error-states-F1/F6/F10, and multi-tab-races-F4', async () => {
     const html = renderToStaticMarkup(
       React.createElement(TopicTestRunner, { initialAttempt: makeActiveTopicTestAttempt() })
@@ -1220,5 +1312,725 @@ describe('Slice 5 — MockExamRunner mobile, a11y, timer isolation, expiry retry
     expect(src).toContain('reconcileSavedResponse');
     expect(src).not.toContain('role="menu"');
     expect(src).not.toContain('role="menuitem"');
+  });
+});
+
+interface HookEffectRecord {
+  deps: readonly unknown[] | undefined;
+  fn: () => void | (() => void);
+  cleanup: (() => void) | void;
+  layout: boolean;
+}
+
+function depsChanged(
+  prev: readonly unknown[] | undefined,
+  next: readonly unknown[] | undefined
+): boolean {
+  if (prev === undefined || next === undefined) return true;
+  if (prev.length !== next.length) return true;
+  for (let i = 0; i < prev.length; i += 1) {
+    if (!Object.is(prev[i], next[i])) return true;
+  }
+  return false;
+}
+
+function findElements(
+  node: React.ReactNode,
+  predicate: (el: React.ReactElement<Record<string, unknown>>) => boolean,
+  out: Array<React.ReactElement<Record<string, unknown>>> = []
+): Array<React.ReactElement<Record<string, unknown>>> {
+  if (node == null || typeof node === 'boolean' || typeof node === 'string' || typeof node === 'number') {
+    return out;
+  }
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      findElements(child, predicate, out);
+    }
+    return out;
+  }
+  if (React.isValidElement(node)) {
+    const el = node as React.ReactElement<Record<string, unknown>>;
+    if (predicate(el)) {
+      out.push(el);
+    }
+    if (el.props && 'children' in el.props) {
+      findElements(el.props.children as React.ReactNode, predicate, out);
+    }
+  }
+  return out;
+}
+
+function createHookHarness() {
+  let stateSlots: unknown[] = [];
+  let effectSlots: Array<HookEffectRecord | undefined> = [];
+  let pendingEffects: Array<{ index: number; fn: () => void | (() => void); deps: readonly unknown[] | undefined; layout: boolean }> = [];
+  let cursor = 0;
+  let dirty = false;
+  let mounted = false;
+
+  const hooks = {
+    useState<T>(initial: T | (() => T)): [T, React.Dispatch<React.SetStateAction<T>>] {
+      const idx = cursor++;
+      if (!(idx in stateSlots)) {
+        stateSlots[idx] = typeof initial === 'function' ? (initial as () => T)() : initial;
+      }
+      const setState: React.Dispatch<React.SetStateAction<T>> = (update) => {
+        const prev = stateSlots[idx] as T;
+        const next =
+          typeof update === 'function' ? (update as (p: T) => T)(prev) : update;
+        if (!Object.is(prev, next)) {
+          stateSlots[idx] = next;
+          dirty = true;
+        }
+      };
+      return [stateSlots[idx] as T, setState];
+    },
+    useRef<T>(initial: T): React.MutableRefObject<T> {
+      const idx = cursor++;
+      if (!(idx in stateSlots)) {
+        stateSlots[idx] = { current: initial };
+      }
+      return stateSlots[idx] as React.MutableRefObject<T>;
+    },
+    useMemo<T>(factory: () => T, deps?: readonly unknown[]): T {
+      const idx = cursor++;
+      const existing = stateSlots[idx] as { value: T; deps: readonly unknown[] | undefined } | undefined;
+      if (!existing || depsChanged(existing.deps, deps)) {
+        const value = factory();
+        stateSlots[idx] = { value, deps };
+        return value;
+      }
+      return existing.value;
+    },
+    useCallback<T extends (...args: never[]) => unknown>(fn: T, deps?: readonly unknown[]): T {
+      return hooks.useMemo(() => fn, deps);
+    },
+    useEffect(fn: () => void | (() => void), deps?: readonly unknown[]) {
+      const idx = cursor++;
+      pendingEffects.push({ index: idx, fn, deps, layout: false });
+    },
+    useLayoutEffect(fn: () => void | (() => void), deps?: readonly unknown[]) {
+      const idx = cursor++;
+      pendingEffects.push({ index: idx, fn, deps, layout: true });
+    },
+  };
+
+  function runEffects(layoutOnly: boolean) {
+    for (const pending of pendingEffects) {
+      if (pending.layout !== layoutOnly) continue;
+      const prev = effectSlots[pending.index];
+      if (!prev || depsChanged(prev.deps, pending.deps)) {
+        if (prev && typeof prev.cleanup === 'function') {
+          prev.cleanup();
+        }
+        const cleanup = pending.fn();
+        effectSlots[pending.index] = {
+          deps: pending.deps,
+          fn: pending.fn,
+          cleanup,
+          layout: pending.layout,
+        };
+      }
+    }
+  }
+
+  function mount<P>(Component: (props: P) => React.ReactElement | null, initialProps: P) {
+    stateSlots = [];
+    effectSlots = [];
+    mounted = true;
+    let currentProps = initialProps;
+    let currentTree: React.ReactElement | null = null;
+
+    const renderOnce = () => {
+      cursor = 0;
+      dirty = false;
+      pendingEffects = [];
+      currentTree = Component(currentProps);
+      runEffects(true);
+      runEffects(false);
+    };
+
+    const flush = () => {
+      for (let guard = 0; guard < 20 && dirty && mounted; guard += 1) {
+        renderOnce();
+      }
+    };
+
+    renderOnce();
+    flush();
+
+    return {
+      tree: () => currentTree,
+      rerender: (nextProps: P) => {
+        currentProps = nextProps;
+        renderOnce();
+        flush();
+      },
+      flush: () => {
+        if (dirty && mounted) {
+          flush();
+        }
+      },
+      strictRemount: () => {
+        // React 19 StrictMode: run all cleanups, then re-run all active effects preserving state/refs
+        for (const rec of effectSlots) {
+          if (rec && typeof rec.cleanup === 'function') {
+            rec.cleanup();
+            rec.cleanup = undefined;
+          }
+        }
+        for (const rec of effectSlots) {
+          if (rec) {
+            rec.cleanup = rec.fn();
+          }
+        }
+        flush();
+      },
+      unmount: () => {
+        mounted = false;
+        for (const rec of effectSlots) {
+          if (rec && typeof rec.cleanup === 'function') {
+            rec.cleanup();
+            rec.cleanup = undefined;
+          }
+        }
+      },
+    };
+  }
+
+  return { hooks, mount };
+}
+
+async function withBehavioralHarness<T>(
+  run: (ctx: {
+    mount: ReturnType<typeof createHookHarness>['mount'];
+    router: { push: ReturnType<typeof vi.fn>; refresh: ReturnType<typeof vi.fn> };
+    windowListeners: Map<string, Set<EventListener>>;
+    FakeNode: { new (): object };
+  }) => Promise<T>
+): Promise<T> {
+  const { hooks, mount } = createHookHarness();
+  const router = { push: vi.fn(), refresh: vi.fn() };
+  const windowListeners = new Map<string, Set<EventListener>>();
+  const docListeners = new Map<string, Set<EventListener>>();
+  class FakeNode {}
+
+  const { localStorageMock } = installMockLocalStorage();
+  vi.stubGlobal('Node', FakeNode);
+  vi.stubGlobal('window', {
+    localStorage: localStorageMock,
+    addEventListener(type: string, fn: EventListener) {
+      let set = windowListeners.get(type);
+      if (!set) {
+        set = new Set();
+        windowListeners.set(type, set);
+      }
+      set.add(fn);
+    },
+    removeEventListener(type: string, fn: EventListener) {
+      windowListeners.get(type)?.delete(fn);
+    },
+  });
+  vi.stubGlobal('document', {
+    visibilityState: 'visible',
+    addEventListener(type: string, fn: EventListener) {
+      let set = docListeners.get(type);
+      if (!set) {
+        set = new Set();
+        docListeners.set(type, set);
+      }
+      set.add(fn);
+    },
+    removeEventListener(type: string, fn: EventListener) {
+      docListeners.get(type)?.delete(fn);
+    },
+  });
+
+  vi.resetModules();
+  vi.doMock('react', async () => {
+    const actual = await vi.importActual<typeof import('react')>('react');
+    return {
+      ...actual,
+      default: { ...actual, ...hooks },
+      ...hooks,
+    };
+  });
+  vi.doMock('next/navigation', () => ({
+    usePathname: () => '/course',
+    useRouter: () => router,
+  }));
+
+  try {
+    return await run({ mount, router, windowListeners, FakeNode });
+  } finally {
+    vi.doUnmock('react');
+    vi.doUnmock('next/navigation');
+    vi.resetModules();
+    vi.unstubAllGlobals();
+  }
+}
+
+describe('Slice 6 — Review fixes: overflow menu a11y/WebKit blur, MockExamTimerImpl boundary/interval, MockExamRunner unmount/401/retry lifecycle', () => {
+  it('accessibility & WebKit blur: TopicTestRunner and MockExamRunner overflow popover omits aria-label on plain <div> and ignores onBlur when relatedTarget is null (WebKit click)', async () => {
+    await withBehavioralHarness(async ({ mount, FakeNode }) => {
+      const { TopicTestRunner: BehavioralTopicRunner } = await import(
+        '@/components/assessments/TopicTestRunner'
+      );
+      const { MockExamRunner: BehavioralMockRunner } = await import(
+        '@/components/mocks/MockExamRunner'
+      );
+
+      for (const [name, Component, props] of [
+        ['TopicTestRunner', BehavioralTopicRunner, { initialAttempt: makeActiveTopicTestAttempt() }],
+        ['MockExamRunner', BehavioralMockRunner, { initialAttempt: makeActiveMockExamAttempt() }],
+      ] as const) {
+        const inst = mount(
+          Component as (p: { initialAttempt: ActiveAttemptDetailDTO }) => React.ReactElement,
+          props
+        );
+        try {
+          const trigger = findElements(
+            inst.tree(),
+            (el) => el.props['data-testid'] === 'runner-menu-trigger'
+          )[0];
+          expect(trigger, `${name} must render runner-menu-trigger`).toBeDefined();
+          expect(trigger.props['aria-label']).toBe('Attempt options');
+
+          // Open overflow menu
+          (trigger.props.onClick as () => void)();
+          inst.flush();
+
+          const menuContainer = findElements(
+            inst.tree(),
+            (el) => el.type === 'div' && typeof el.props.onBlur === 'function'
+          )[0];
+          expect(menuContainer, `${name} must render menu container with onBlur`).toBeDefined();
+
+          // Find opened plain popover <div> containing the abandon button
+          const popoverDiv = findElements(
+            menuContainer,
+            (el) =>
+              el.type === 'div' &&
+              el !== menuContainer &&
+              findElements(el, (c) => c.props['data-testid'] === 'runner-abandon-trigger').length > 0
+          )[0];
+          expect(popoverDiv, `${name} overflow popover <div> should be open`).toBeDefined();
+          expect(
+            popoverDiv.props['aria-label'],
+            `${name} plain popover <div> must NOT have aria-label (aria-prohibited-attr)`
+          ).toBeUndefined();
+
+          // Attach fake container ref to test WebKit null relatedTarget vs outside Node
+          const insideNode = new FakeNode();
+          const outsideNode = new FakeNode();
+          const containerRef = menuContainer.props.ref as React.MutableRefObject<unknown>;
+          containerRef.current = {
+            contains: (target: unknown) => target === insideNode,
+          };
+
+          // WebKit/Safari click on menu item produces relatedTarget === null -> must NOT unmount popover
+          (menuContainer.props.onBlur as (e: { relatedTarget: unknown }) => void)({
+            relatedTarget: null,
+          });
+          inst.flush();
+          expect(
+            findElements(inst.tree(), (c) => c.props['data-testid'] === 'runner-abandon-trigger')
+              .length,
+            `${name} menu must stay open on onBlur with relatedTarget === null (WebKit/Safari)`
+          ).toBe(1);
+
+          // Keyboard Tab leaving menu container to an outside DOM Node -> must close popover
+          (menuContainer.props.onBlur as (e: { relatedTarget: unknown }) => void)({
+            relatedTarget: outsideNode,
+          });
+          inst.flush();
+          expect(
+            findElements(inst.tree(), (c) => c.props['data-testid'] === 'runner-abandon-trigger')
+              .length,
+            `${name} menu must close on onBlur to an outside Node`
+          ).toBe(0);
+        } finally {
+          inst.unmount();
+        }
+      }
+    });
+  });
+
+  it('MockExamTimerImpl boundary expiry & cleanup: triggers onExpired() when mounted with expiredLock=false and expiresAtMs<=now, skips setInterval when expiredLock=true, and avoids per-render Set allocation', async () => {
+    await withBehavioralHarness(async ({ mount }) => {
+      const { MockExamTimer: BehavioralMockExamTimer } = await import(
+        '@/components/mocks/MockExamRunner'
+      );
+      const MockExamTimerImpl = (
+        BehavioralMockExamTimer as unknown as {
+          type: (props: {
+            expiresAtMs: number;
+            serverOffsetMs: number;
+            expiredLock: boolean;
+            onExpired: () => void;
+          }) => React.ReactElement;
+        }
+      ).type;
+      expect(typeof MockExamTimerImpl).toBe('function');
+
+      const setIntervalSpy = vi.spyOn(globalThis, 'setInterval');
+      const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval');
+
+      try {
+        // 1. Boundary crossing right before mount: expiresAtMs <= now while expiredLock is still false
+        const onExpired = vi.fn();
+        const now = Date.now();
+        const boundaryInst = mount(MockExamTimerImpl, {
+          expiresAtMs: now - 250,
+          serverOffsetMs: 0,
+          expiredLock: false,
+          onExpired,
+        });
+        try {
+          expect(
+            onExpired,
+            'MockExamTimerImpl must fire onExpired() when mounted past deadline with expiredLock=false'
+          ).toHaveBeenCalledTimes(1);
+
+          // Transition to expiredLock=true must clear interval and NOT start another background interval
+          const callsBeforeLock = setIntervalSpy.mock.calls.length;
+          boundaryInst.rerender({
+            expiresAtMs: now - 250,
+            serverOffsetMs: 0,
+            expiredLock: true,
+            onExpired,
+          });
+          expect(clearIntervalSpy).toHaveBeenCalled();
+          expect(setIntervalSpy.mock.calls.length).toBe(callsBeforeLock);
+        } finally {
+          boundaryInst.unmount();
+        }
+
+        // 2. Mounted directly with expiredLock=true must NOT schedule a 500ms interval at all
+        setIntervalSpy.mockClear();
+        const onExpiredLocked = vi.fn();
+        const lockedInst = mount(MockExamTimerImpl, {
+          expiresAtMs: now - 5_000,
+          serverOffsetMs: 0,
+          expiredLock: true,
+          onExpired: onExpiredLocked,
+        });
+        try {
+          expect(setIntervalSpy).not.toHaveBeenCalled();
+          expect(onExpiredLocked).not.toHaveBeenCalled();
+        } finally {
+          lockedInst.unmount();
+        }
+
+        // 3. Re-rendering MockExamTimerImpl must NOT allocate a throwaway new Set(...) per render
+        const OriginalSet = globalThis.Set;
+        let setAllocations = 0;
+        class CountingSet<T> extends OriginalSet<T> {
+          constructor(values?: readonly T[] | Iterable<T> | null) {
+            super(values);
+            setAllocations += 1;
+          }
+        }
+        vi.stubGlobal('Set', CountingSet);
+        const tickInst = mount(MockExamTimerImpl, {
+          expiresAtMs: now + 3_600_000,
+          serverOffsetMs: 0,
+          expiredLock: false,
+          onExpired: vi.fn(),
+        });
+        try {
+          const afterMountAllocations = setAllocations;
+          tickInst.rerender({
+            expiresAtMs: now + 3_599_000,
+            serverOffsetMs: 0,
+            expiredLock: false,
+            onExpired: vi.fn(),
+          });
+          tickInst.rerender({
+            expiresAtMs: now + 3_598_000,
+            serverOffsetMs: 0,
+            expiredLock: false,
+            onExpired: vi.fn(),
+          });
+          expect(
+            setAllocations - afterMountAllocations,
+            'MockExamTimerImpl must not allocate a throwaway Set on subsequent renders'
+          ).toBe(0);
+        } finally {
+          tickInst.unmount();
+          vi.stubGlobal('Set', OriginalSet);
+        }
+      } finally {
+        setIntervalSpy.mockRestore();
+        clearIntervalSpy.mockRestore();
+      }
+    });
+  });
+
+  it('MockExamRunner unmount guard & StrictMode: aborts in-flight expiry fetch on unmount, blocks post-unmount retries/redirects, and survives StrictMode remount', async () => {
+    await withBehavioralHarness(async ({ mount, router }) => {
+      const { MockExamRunner: BehavioralMockRunner } = await import(
+        '@/components/mocks/MockExamRunner'
+      );
+
+      const expiredAttempt = makeActiveMockExamAttempt({
+        serverNow: '2026-12-25T12:00:05.000Z',
+        expiresAt: '2026-12-25T12:00:00.000Z',
+      });
+
+      const flushMicrotasks = async () => {
+        for (let i = 0; i < 6; i += 1) {
+          await Promise.resolve();
+        }
+      };
+
+      // 1. Unmount while expiry fetch is in flight -> aborts signal and ignores late 500 response
+      let resolveFetch1!: (res: Response) => void;
+      let capturedSignal1: AbortSignal | undefined;
+      const fetchMock1 = vi.fn((_url: string, init?: RequestInit) => {
+        capturedSignal1 = init?.signal ?? undefined;
+        return new Promise<Response>((resolve) => {
+          resolveFetch1 = resolve;
+        });
+      });
+      vi.stubGlobal('fetch', fetchMock1);
+
+      const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+      try {
+        const inst1 = mount(BehavioralMockRunner, { initialAttempt: expiredAttempt });
+        expect(fetchMock1).toHaveBeenCalledTimes(1);
+        expect(
+          capturedSignal1,
+          'syncAttemptWithServer must pass an AbortController signal to fetch'
+        ).toBeInstanceOf(AbortSignal);
+        expect(capturedSignal1?.aborted).toBe(false);
+
+        const timeoutsBeforeUnmount = setTimeoutSpy.mock.calls.length;
+        inst1.unmount();
+        expect(capturedSignal1?.aborted).toBe(true);
+
+        // Even if fetch resolves with 500 after unmount, no retry timer or redirect may be scheduled
+        resolveFetch1(
+          new Response(JSON.stringify({ message: 'Server error' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        );
+        await flushMicrotasks();
+
+        expect(
+          setTimeoutSpy.mock.calls.length,
+          'Post-unmount 500 response must NOT schedule a retry setTimeout'
+        ).toBe(timeoutsBeforeUnmount);
+        expect(router.push).not.toHaveBeenCalled();
+
+        // 2. Unmount while res.json() is still pending -> late expired payload must NOT call router.push
+        let resolveJson2!: (data: ActiveAttemptDetailDTO) => void;
+        const fetchMock2 = vi.fn(async () => ({
+          ok: true,
+          status: 200,
+          headers: new Headers(),
+          json: () =>
+            new Promise<ActiveAttemptDetailDTO>((resolve) => {
+              resolveJson2 = resolve;
+            }),
+        }));
+        vi.stubGlobal('fetch', fetchMock2);
+
+        const inst2 = mount(BehavioralMockRunner, { initialAttempt: expiredAttempt });
+        await flushMicrotasks();
+        inst2.unmount();
+        resolveJson2({ ...expiredAttempt, status: 'expired' });
+        await flushMicrotasks();
+        expect(
+          router.push,
+          'Post-unmount res.json() resolution must NOT call router.push'
+        ).not.toHaveBeenCalled();
+
+        // 3. StrictMode double-mount: cleanup aborts first fetch, remount completes second fetch cleanly
+        let rejectStrict1!: (err: unknown) => void;
+        let resolveStrict2!: (res: Response) => void;
+        const signals: Array<AbortSignal | undefined> = [];
+        let strictCall = 0;
+        const fetchMock3 = vi.fn((_url: string, init?: RequestInit) => {
+          strictCall += 1;
+          signals.push(init?.signal ?? undefined);
+          if (strictCall === 1) {
+            return new Promise<Response>((_resolve, reject) => {
+              rejectStrict1 = reject;
+            });
+          }
+          return new Promise<Response>((resolve) => {
+            resolveStrict2 = resolve;
+          });
+        });
+        vi.stubGlobal('fetch', fetchMock3);
+
+        const inst3 = mount(BehavioralMockRunner, { initialAttempt: expiredAttempt });
+        expect(fetchMock3).toHaveBeenCalledTimes(1);
+
+        inst3.strictRemount();
+        expect(signals[0]?.aborted).toBe(true);
+        expect(fetchMock3).toHaveBeenCalledTimes(2);
+        expect(signals[1]?.aborted).toBe(false);
+
+        const abortErr = new Error('Aborted');
+        abortErr.name = 'AbortError';
+        rejectStrict1(abortErr);
+        await flushMicrotasks();
+        expect(router.push).not.toHaveBeenCalled();
+
+        resolveStrict2(
+          new Response(JSON.stringify({ ...expiredAttempt, status: 'expired' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        );
+        await flushMicrotasks();
+        expect(router.push).toHaveBeenCalledTimes(1);
+        expect(router.push).toHaveBeenCalledWith('/attempts/att_mock_1/results');
+        inst3.unmount();
+      } finally {
+        setTimeoutSpy.mockRestore();
+      }
+    });
+  });
+
+  it('MockExamRunner 401 redirect guard & clear-before-schedule: sets redirectedRef before router.push on 401 and routes all expiry retries through scheduleExpiryRetry', async () => {
+    await withBehavioralHarness(async ({ mount, router, windowListeners }) => {
+      const { MockExamRunner: BehavioralMockRunner } = await import(
+        '@/components/mocks/MockExamRunner'
+      );
+
+      const expiredAttempt = makeActiveMockExamAttempt({
+        serverNow: '2026-12-25T12:00:05.000Z',
+        expiresAt: '2026-12-25T12:00:00.000Z',
+      });
+
+      const flushMicrotasks = async () => {
+        for (let i = 0; i < 6; i += 1) {
+          await Promise.resolve();
+        }
+      };
+
+      // 1. On 401, redirectedRef must be set BEFORE router.push(signInResultsHref) so re-entrant/subsequent syncs do not fire
+      const fetch401 = vi.fn(async () => new Response(null, { status: 401 }));
+      vi.stubGlobal('fetch', fetch401);
+
+      let reentrantTriggered = false;
+      router.push.mockImplementation(() => {
+        if (!reentrantTriggered) {
+          reentrantTriggered = true;
+          // Fire window focus synchronously during router.push to verify redirectedRef was set BEFORE push
+          for (const listener of windowListeners.get('focus') ?? []) {
+            listener(new Event('focus'));
+          }
+        }
+      });
+
+      const inst = mount(BehavioralMockRunner, { initialAttempt: expiredAttempt });
+      try {
+        await flushMicrotasks();
+        expect(router.push).toHaveBeenCalledTimes(1);
+        expect(router.push).toHaveBeenCalledWith(
+          '/sign-in?returnTo=%2Fattempts%2Fatt_mock_1%2Fresults'
+        );
+        expect(
+          fetch401,
+          'redirectedRef must be set to true BEFORE router.push on 401 so focus/retry cannot re-fetch'
+        ).toHaveBeenCalledTimes(1);
+
+        // Subsequent manual retry click must also be a no-op
+        const retryBtn = findElements(
+          inst.tree(),
+          (el) => el.props['data-testid'] === 'expiry-retry-button'
+        )[0];
+        if (retryBtn && typeof retryBtn.props.onClick === 'function') {
+          (retryBtn.props.onClick as () => void)();
+          await flushMicrotasks();
+        }
+        expect(fetch401).toHaveBeenCalledTimes(1);
+        expect(router.push).toHaveBeenCalledTimes(1);
+      } finally {
+        inst.unmount();
+      }
+    });
+
+    // 2. Behavioral clear-before-schedule: clicking manual retry while a 500 backoff timer is pending clears the prior timer (no duplicate overlapping retries)
+    vi.useFakeTimers();
+    try {
+      await withBehavioralHarness(async ({ mount }) => {
+        const { MockExamRunner: BehavioralMockRunner } = await import(
+          '@/components/mocks/MockExamRunner'
+        );
+        const expiredAttempt = makeActiveMockExamAttempt({
+          serverNow: '2026-12-25T12:00:05.000Z',
+          expiresAt: '2026-12-25T12:00:00.000Z',
+        });
+
+        const flushMicrotasks = async () => {
+          for (let i = 0; i < 6; i += 1) {
+            await Promise.resolve();
+          }
+        };
+
+        const fetch500 = vi.fn(
+          async () =>
+            new Response(JSON.stringify({ message: 'Transient 500' }), {
+              status: 500,
+              headers: { 'Content-Type': 'application/json' },
+            })
+        );
+        vi.stubGlobal('fetch', fetch500);
+
+        const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+        const inst = mount(BehavioralMockRunner, { initialAttempt: expiredAttempt });
+        try {
+          await flushMicrotasks();
+          inst.flush();
+          expect(fetch500).toHaveBeenCalledTimes(1); // schedules 2000ms timer
+
+          // Advance 1000ms (still before 2000ms timer fires) and click manual retry
+          vi.advanceTimersByTime(1_000);
+          const retryBtn = findElements(
+            inst.tree(),
+            (el) => el.props['data-testid'] === 'expiry-retry-button'
+          )[0];
+          expect(retryBtn).toBeDefined();
+          (retryBtn.props.onClick as () => void)();
+          await flushMicrotasks();
+          inst.flush();
+          expect(fetch500).toHaveBeenCalledTimes(2); // cleared timer 1, scheduled 5000ms timer 2
+          expect(clearTimeoutSpy).toHaveBeenCalled();
+
+          // Advance 2000ms -> old 2000ms timer was cleared so NO extra fetch fires at t=2000ms!
+          vi.advanceTimersByTime(2_000);
+          await flushMicrotasks();
+          expect(fetch500).toHaveBeenCalledTimes(2);
+
+          // Advance remaining 3000ms (t=5000ms after retry 2) -> single scheduled retry fires
+          vi.advanceTimersByTime(3_000);
+          await flushMicrotasks();
+          expect(fetch500).toHaveBeenCalledTimes(3);
+        } finally {
+          inst.unmount();
+          clearTimeoutSpy.mockRestore();
+        }
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // 3. Clear-before-schedule structural invariant: all expiry retry timeouts go through scheduleExpiryRetry (single setTimeout site)
+    const src = await fs.readFile(
+      path.resolve(process.cwd(), 'src/components/mocks/MockExamRunner.tsx'),
+      'utf8'
+    );
+    expect(src).toContain('scheduleExpiryRetry');
+    const rawAssignments = src.match(/expiryRetryTimeoutRef\.current\s*=\s*setTimeout\(/g) ?? [];
+    expect(
+      rawAssignments.length,
+      'Only scheduleExpiryRetry may assign expiryRetryTimeoutRef.current = setTimeout(...)'
+    ).toBe(1);
   });
 });
