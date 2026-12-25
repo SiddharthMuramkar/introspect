@@ -3,6 +3,7 @@ import { Logo } from '@/components/chrome/Logo';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { GUEST_LESSON_ID } from '@/lib/auth/guest';
+import { PRODUCT_NAME } from '@/lib/brand';
 import { CANONICAL_EXAM_DOMAINS, CCAR_F_EXAM_FORMAT } from '@/lib/course/blueprint';
 import { LandingPreviewQuestion } from './LandingPreviewQuestion';
 
@@ -168,7 +169,7 @@ export function LandingPage({ learner }: LandingPageProps) {
               ))}
             </dl>
             <p className="mt-8 max-w-[62ch] text-ui text-ink-muted">
-              Introspect&apos;s mock exams use the same length and time limit, with original
+              {PRODUCT_NAME}&apos;s mock exams use the same length and time limit, with original
               questions.{' '}
               <Link
                 href={learner ? '/course' : '/sign-up'}

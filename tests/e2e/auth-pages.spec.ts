@@ -101,7 +101,7 @@ test.describe('Our own auth pages, home page routing & site metadata files', () 
     await expect(
       page.locator('footer a[href="mailto:support@introclaude.online"]')
     ).toBeVisible();
-    await page.getByRole('link', { name: 'Introspect home' }).first().click();
+    await page.getByRole('link', { name: 'Introclaude home' }).first().click();
     await expect(page).toHaveURL((url) => url.pathname === '/');
     await expectOneHeadingAndNoOverflow(page);
     await expect(page.getByText(/CCAR-F v1\.2/i).first()).toBeVisible();

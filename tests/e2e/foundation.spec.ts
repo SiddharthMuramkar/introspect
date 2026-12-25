@@ -204,7 +204,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     expect(headerBox).not.toBeNull();
     expect(Math.round(headerBox!.height)).toBe(56);
     expect(await header.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
-    await expect(header.getByRole('link', { name: 'Introspect home' })).toHaveAttribute('href', '/');
+    await expect(header.getByRole('link', { name: 'Introclaude home' })).toHaveAttribute('href', '/');
 
     const primaryNav = page.getByRole('navigation', { name: 'Primary' });
     await expect(primaryNav.getByRole('link', { name: 'Course', exact: true })).toHaveAttribute(

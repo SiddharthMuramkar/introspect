@@ -7,6 +7,7 @@ import {
   scrubSecretText,
   stripServerOnlyToolInput,
 } from '@/lib/a2ui/redaction';
+import { PRODUCT_NAME } from '@/lib/brand';
 import type { PublicLessonDTO } from '@/lib/content/projections';
 import type {
   CitationRecord,
@@ -345,7 +346,7 @@ export function buildLessonImmutableSystemPrompt(params: {
           .join('\n\n')
       : '(No preloaded official sources loaded; call search_docs before citing technical claims.)';
 
-  return `You are the Introspect Tutor sitting beside the learner during "${lesson.title}".
+  return `You are the ${PRODUCT_NAME} Tutor sitting beside the learner during "${lesson.title}".
 Pinned Lesson ID: ${lesson.lessonId} | Release: ${lesson.contentReleaseId}${taskStatements ? ` | Task Statements: ${taskStatements}` : ''}.
 ${summary ? `Lesson Summary: ${summary}` : ''}
 ${learningGoal ? `Learning Goal: ${learningGoal}` : ''}
@@ -921,7 +922,7 @@ ${scenarioLines || '(No scenario breakdown recorded.)'}`;
           .join('\n\n')
       : '(No preloaded official sources loaded; call search_docs before citing technical claims.)';
 
-  return `You are the Introspect CCA-F AI Tutor conducting a post-submission Assessment Debrief for "${debriefSummary.formTitle}".
+  return `You are the ${PRODUCT_NAME} CCA-F AI Tutor conducting a post-submission Assessment Debrief for "${debriefSummary.formTitle}".
 Attempt ID: ${debriefSummary.attemptId} | Form: ${debriefSummary.formId} (${debriefSummary.formKind}) | Pinned Content Release: ${debriefSummary.pinnedContentReleaseId}.
 Overall Score: ${score.accuracyPct}% (${score.correctCount}/${score.totalItems} correct, ${score.missedCount} missed, ${score.unansweredCount} unanswered, ${score.flaggedCount} flagged).
 ${mockHeaderSection}

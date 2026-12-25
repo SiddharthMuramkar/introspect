@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
+import { PRODUCT_NAME } from '@/lib/brand';
 import {
   CANONICAL_EXAM_DOMAINS,
   CCAR_F_EXAM_FORMAT,
@@ -194,12 +195,12 @@ export function CourseOverviewView({
           className="mt-14 border-t border-line pt-10"
         >
           <h2 id="scoring-mastery-heading" className="text-title text-ink">
-            Anthropic’s 720/1000 passing score vs. Introspect’s 80% target
+            Anthropic’s 720/1000 passing score vs. {PRODUCT_NAME}’s 80% target
           </h2>
           <p className="mt-2 max-w-[68ch] text-ui text-ink-muted">
-            Introspect’s 80% practice target is separate from Anthropic’s confidential scaled passing
-            score. Never equate raw practice percentages directly with official scaled certification
-            outcomes.
+            {PRODUCT_NAME}’s 80% practice target is separate from Anthropic’s confidential scaled
+            passing score. Never equate raw practice percentages directly with official scaled
+            certification outcomes.
           </p>
 
           <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -216,12 +217,12 @@ export function CourseOverviewView({
             </div>
 
             <div className="panel p-6">
-              <p className="text-note text-ok">Introspect practice bar</p>
+              <p className="text-note text-ok">{PRODUCT_NAME} practice bar</p>
               <h3 className="mt-2 text-body font-medium text-ink">
                 80% on topic tests
               </h3>
               <p className="mt-2.5 text-ui text-ink-muted">
-                Introspect’s 80% target is separate from Anthropic’s confidential scaled passing
+                {PRODUCT_NAME}’s 80% target is separate from Anthropic’s confidential scaled passing
                 score. Your topic status comes only from your latest topic test answers taken
                 without the Tutor (Needs review &lt; 65%, Almost there 65%–79%, Mastered ≥ 80% once
                 all topic test questions are answered). Mock exam scores stay separate and flag weak

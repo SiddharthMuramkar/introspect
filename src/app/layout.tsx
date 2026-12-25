@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Hanken_Grotesk, JetBrains_Mono } from 'next/font/google';
+import { PRODUCT_NAME } from '@/lib/brand';
 import { getSiteUrl } from '@/lib/site-url';
 import './globals.css';
 
@@ -11,7 +12,7 @@ const jetbrainsMono = JetBrains_Mono({
   preload: false,
 });
 
-const TITLE = 'Introspect · Claude Certified Architect exam prep';
+const TITLE = `${PRODUCT_NAME} · Claude Certified Architect exam prep`;
 const DESCRIPTION =
   'Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.';
 
@@ -21,10 +22,15 @@ export function generateMetadata(): Metadata {
   );
   return {
     metadataBase: getSiteUrl(),
-    title: { default: TITLE, template: '%s · Introspect' },
+    title: { default: TITLE, template: `%s · ${PRODUCT_NAME}` },
     description: DESCRIPTION,
-    applicationName: 'Introspect',
-    openGraph: { type: 'website', siteName: 'Introspect', title: TITLE, description: DESCRIPTION },
+    applicationName: PRODUCT_NAME,
+    openGraph: {
+      type: 'website',
+      siteName: PRODUCT_NAME,
+      title: TITLE,
+      description: DESCRIPTION,
+    },
     twitter: { card: 'summary_large_image' },
     ...(isNonProdVercel ? { robots: { index: false, follow: false } } : {}),
   };

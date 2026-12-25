@@ -2,7 +2,7 @@
 
 Production serves `https://introclaude.online` (`https://introspect-psi.vercel.app` is an alias of the same deployment) from `main` in the existing Vercel `introspect` project. It uses Node.js Fluid Compute in `iad1` with a 150-second function ceiling. Leave the project's other domains and [Staging](staging.md) settings alone. [Issue #50](https://github.com/SiddharthMuramkar/introspect/issues/50) defines the launch gates. [Issue #49](https://github.com/SiddharthMuramkar/introspect/issues/49) must be closed with passing Staging evidence before completing them.
 
-Public sign-up and Google sign-in are both **on** in Production, with email/password sign-in and email verification. The callback is `https://introspect-psi.vercel.app/callback`, logout is `https://introspect-psi.vercel.app/`, and the allowed web origin is `https://introspect-psi.vercel.app`. Each list contains exactly that one value. Verify these settings again before deploying. The rest of this runbook describes steps and required evidence.
+Public sign-up and Google sign-in are both **on** in Production, with email/password sign-in and email verification. The callback is `https://introclaude.online/callback`, logout is `https://introclaude.online/`, and the allowed web origin is `https://introclaude.online`. Each list contains exactly that one value. Verify these settings again before deploying. The rest of this runbook describes steps and required evidence.
 
 ## Sign-in
 
@@ -25,7 +25,7 @@ WorkOS stays the account system. The app serves its own pages and calls the Work
 
 ### Password reset URL (required, not set yet)
 
-Before relying on password reset, set the password reset URL in WorkOS Production to `https://introspect-psi.vercel.app/reset-password` and read it back. Until then, reset emails open the WorkOS-hosted page.
+Before relying on password reset, set the password reset URL in WorkOS Production to `https://introclaude.online/reset-password` and read it back. Until then, reset emails open the WorkOS-hosted page.
 
 ## Prepare Production with signup closed
 

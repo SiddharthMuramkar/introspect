@@ -1,6 +1,8 @@
-# Introspect
+# Introclaude
 
-Exam preparation application for the Claude Certified Architect – Foundations (CCA-F / CCAR-F) certification, centered on active AI tutoring, interactive lessons, and scenario-based mock exams.
+**Introclaude** is an independent exam preparation application for the Claude Certified Architect – Foundations (CCA-F / CCAR-F) certification, centered on active AI tutoring, interactive lessons, and scenario-based mock exams.
+
+Learners see **Introclaude** everywhere in the product. Code, cookies, browser storage, headers, database/environment/package names, and infrastructure keep `introspect`.
 
 ## Language
 

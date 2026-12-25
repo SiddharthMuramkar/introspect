@@ -1,11 +1,13 @@
+import { PRODUCT_NAME } from '@/lib/brand';
+
 const SUPPORT_EMAIL = 'support@introclaude.online';
 
 export function SiteFooter() {
   return (
     <footer className="page">
       <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-t border-line py-8 text-note text-ink-faint">
-        <p>Introspect</p>
-        <p>Independent study course for the Claude Certified Architect – Foundations exam.</p>
+        <p>{PRODUCT_NAME}</p>
+        <p>Independent study course. Not made or endorsed by Anthropic.</p>
         <p className="max-w-full">
           Write to us at{' '}
           <a
