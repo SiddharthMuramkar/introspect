@@ -1273,7 +1273,8 @@ export async function startOrResumeLessonSession(params: {
 
 export function buildProductionSessionStateResponse(
   context: LoadedTutorSessionContext,
-  learner: AuthenticatedLearner
+  learner: AuthenticatedLearner,
+  guestUsage?: { used: number; limit: number }
 ): SessionStateResponse {
   const { session, lesson, beats, progress, messages, surfaces, citations, activeReleasePair } =
     context;
@@ -1306,6 +1307,13 @@ export function buildProductionSessionStateResponse(
     learnerId: learner.learnerId,
     workosUserId: learner.workosUserId,
     userEmail: learner.email,
+    ...(learner.isGuest ? { isGuest: true } : {}),
+    ...(learner.isGuest && guestUsage
+      ? {
+          guestTutorMessagesUsed: guestUsage.used,
+          guestTutorMessageLimit: guestUsage.limit,
+        }
+      : {}),
     phase: derivePhaseFromProgress(progress),
     activeTurnId: context.runningTurn?.id ?? null,
     messages: safeMessages,

@@ -119,10 +119,20 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
               },
             ],
             replies: [
-              // Turn 1: Open multi-file ConfigInspector + multi-stage branching ScenarioWalkthrough
+              // Turn 1: Typed request triggers show_another_way -> opens multi-file ConfigInspector + multi-stage branching ScenarioWalkthrough
               {
                 matchUserText: 'Open my Stage widgets',
                 steps: [
+                  {
+                    toolCalls: [
+                      {
+                        id: 'call_saw_t31',
+                        name: 'show_another_way',
+                        args: { learnerGoal: 'Open my Stage widgets now' },
+                      },
+                    ],
+                    finishReason: 'tool_calls',
+                  },
                   {
                     toolCalls: [
                       {

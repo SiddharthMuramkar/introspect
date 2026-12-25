@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
-import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
-import { getLessonProgress } from '@/lib/db/tutor-sessions';
+import { getLessonProgress, getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
 import { applyLessonProgressActionForLearner } from '@/lib/lesson/session-service';
 import {
   buildNeonOutagePayload,
@@ -73,9 +74,9 @@ const ProgressActionSchema = z.discriminatedUnion('action', [
 ]);
 
 export async function GET(request: Request) {
-  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  let learner: Awaited<ReturnType<typeof resolveLearnerOrGuest>>;
   try {
-    learner = await resolveAuthenticatedLearner(request);
+    learner = await resolveLearnerOrGuest(request);
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
@@ -93,6 +94,9 @@ export async function GET(request: Request) {
   const lessonId = url.searchParams.get('lessonId')?.trim();
   if (!lessonId) {
     return NextResponse.json({ error: 'lessonId query parameter is required' }, { status: 400 });
+  }
+  if (learner.isGuest && !isGuestAllowedLessonId(lessonId)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
@@ -126,9 +130,9 @@ export async function POST(request: Request) {
     );
   }
 
-  let learner: Awaited<ReturnType<typeof resolveAuthenticatedLearner>>;
+  let learner: Awaited<ReturnType<typeof resolveLearnerOrGuest>>;
   try {
-    learner = await resolveAuthenticatedLearner(request);
+    learner = await resolveLearnerOrGuest(request);
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
@@ -191,6 +195,20 @@ export async function POST(request: Request) {
                   : { action: 'complete_lesson' as const };
 
   try {
+    if (learner.isGuest) {
+      const guestSession = await getTutorSessionForLearner(data.sessionId, learner.learnerId);
+      if (
+        !guestSession ||
+        guestSession.sessionKind !== 'lesson' ||
+        !isGuestAllowedLessonId(guestSession.lessonId)
+      ) {
+        return NextResponse.json(
+          { error: 'Session not found', code: 'SESSION_NOT_FOUND' },
+          { status: 404 }
+        );
+      }
+    }
+
     const result = await applyLessonProgressActionForLearner({
       sessionId: data.sessionId,
       learnerId: learner.learnerId,
