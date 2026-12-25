@@ -207,11 +207,19 @@ export async function dbQuery<T extends QueryResultRow = QueryResultRow>(
   return pool.query<T>(sql, params);
 }
 
-export async function withTransaction<T>(
+/**
+ * Runs `fn` in one transaction on a client checked out of `pool`.
+ *
+ * If ROLLBACK itself fails or times out, the client is released WITH that error so the pool
+ * destroys the connection. Returning it instead would hand the next caller a session whose
+ * transaction may still be open, and that caller's COMMIT would persist the failed writes.
+ */
+export async function withPoolTransaction<T>(
+  pool: Pool,
   fn: (client: PoolClient) => Promise<T>
 ): Promise<T> {
-  const pool = await getDbPool();
   const client = await pool.connect();
+  let rollbackError: Error | undefined;
   try {
     await client.query(TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL);
     const result = await fn(client);
@@ -220,11 +228,18 @@ export async function withTransaction<T>(
   } catch (err) {
     try {
       await client.query('ROLLBACK');
-    } catch {
-      // ignore rollback failure; surface original error
+    } catch (cause) {
+      rollbackError =
+        cause instanceof Error ? cause : new Error('ROLLBACK failed', { cause });
     }
     throw err;
   } finally {
-    client.release();
+    client.release(rollbackError);
   }
+}
+
+export async function withTransaction<T>(
+  fn: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  return withPoolTransaction(await getDbPool(), fn);
 }

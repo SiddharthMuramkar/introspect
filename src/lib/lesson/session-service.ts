@@ -283,7 +283,7 @@ function shouldAttemptReleaseMigration(
   session: TutorSessionRow,
   activePair: ActiveReleasePairDTO | null,
   progress: LessonProgressDTO | null,
-  runningTurn?: TurnSummaryDTO | null
+  runningTurn: TurnSummaryDTO | null
 ): activePair is ActiveReleasePairDTO {
   if (session.sessionKind !== 'lesson' || !session.lessonId) return false;
   if (progress?.status === 'completed') return false;
@@ -790,12 +790,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
   };
 }
 
-/**
- * Starts or resumes the learner's single current Lesson session.
- * Unfinished Lessons move to the active (content_release_id, pinecone_namespace) on reopen
- * (ADR-0005 v2, #62); completed Lessons stay pinned to their original release.
- */
-export async function startOrResumeLessonSession(params: {
+interface StartOrResumeLessonSessionParams {
   learnerId: string;
   lessonId?: string;
   sessionId?: string;
@@ -803,7 +798,35 @@ export async function startOrResumeLessonSession(params: {
   activeReleasePair?: ActiveReleasePairDTO | null;
   forTutorTurn?: boolean;
   deferPreload?: boolean;
-}): Promise<StartOrResumeResult> {
+}
+
+/**
+ * Starts or resumes the learner's single current Lesson session.
+ * Unfinished Lessons move to the active (content_release_id, pinecone_namespace) on reopen
+ * (ADR-0005 v2, #62); completed Lessons stay pinned to their original release.
+ *
+ * Retries once when another request moves the session to a new release while this one is
+ * opening quiz surfaces. The retry drops the caller's `existingSession` and `activeReleasePair`
+ * snapshots: both predate the move, so reusing them would load (or migrate back to) the old one.
+ */
+export async function startOrResumeLessonSession(
+  params: StartOrResumeLessonSessionParams
+): Promise<StartOrResumeResult> {
+  try {
+    return await loadLessonSession(params);
+  } catch (err) {
+    if (!(err instanceof ReleaseChangedError)) throw err;
+    return loadLessonSession({
+      ...params,
+      existingSession: undefined,
+      activeReleasePair: undefined,
+    });
+  }
+}
+
+async function loadLessonSession(
+  params: StartOrResumeLessonSessionParams
+): Promise<StartOrResumeResult> {
   const pool = await getDbPool();
   const forTutorTurn = Boolean(params.forTutorTurn);
   const deferPreload = Boolean(params.deferPreload) && !forTutorTurn;
@@ -1206,9 +1229,11 @@ export async function startOrResumeLessonSession(params: {
 
       // If a concurrent request had just created or held an earlier-release unfinished session,
       // migrate it to the active release instead of falling back to the stale release.
+      const runningTurn =
+        forTutorTurn || created.isNew ? null : await getRunningTurnForSession(session.id);
       if (
         !forTutorTurn &&
-        shouldAttemptReleaseMigration(session, activePair, created.progress)
+        shouldAttemptReleaseMigration(session, activePair, created.progress, runningTurn)
       ) {
         const oldLesson = await getPublicLesson(
           pool,

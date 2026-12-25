@@ -1,5 +1,5 @@
-import type { Pool, PoolClient } from 'pg';
-import type { DbQueryable } from '@/lib/content/projections';
+import type { PoolClient } from 'pg';
+import { isPoolInstance, type DbQueryable } from '@/lib/content/projections';
 import { finalizeExpiredMockAttemptsInTx } from '@/lib/assessments/mock-expiry';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -7,7 +7,7 @@ import type {
   AssessmentLockErrorPayload,
 } from '@/lib/assessments/types';
 import { getServerClock, hasCustomServerClock } from '@/lib/testing/adapters';
-import { TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL, getDbPool, withTransaction } from './pool';
+import { getDbPool, withPoolTransaction, withTransaction } from './pool';
 
 interface RawActiveAttemptRow {
   id: string;
@@ -22,10 +22,6 @@ interface RawActiveAttemptRow {
 function toIso(val: Date | string | null | undefined): string | null {
   if (!val) return null;
   return val instanceof Date ? val.toISOString() : String(val);
-}
-
-function isPoolWithConnect(db: DbQueryable): db is Pool {
-  return 'connect' in db && typeof (db as Pool).connect === 'function';
 }
 
 /**
@@ -83,20 +79,12 @@ async function withLearnerLockOnDb<T>(
   if (!db) {
     return withLearnerSerializationLock(learnerId, fn);
   }
-  if (isPoolWithConnect(db)) {
-    const client = await db.connect();
-    try {
-      await client.query(TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL);
+  // `isPoolInstance`, not a bare `connect` check: a checked-out PoolClient has `connect` too.
+  if (isPoolInstance(db)) {
+    return withPoolTransaction(db, async (client) => {
       await lockLearnerRow(client, learnerId);
-      const result = await fn(client);
-      await client.query('COMMIT');
-      return result;
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw err;
-    } finally {
-      client.release();
-    }
+      return fn(client);
+    });
   }
   // Caller already provided a transactional PoolClient
   return fn(db as PoolClient);
