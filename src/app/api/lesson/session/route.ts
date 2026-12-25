@@ -8,7 +8,6 @@ import {
 import { hasBearerAuth } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
 import { resolveTutorQuotaConfig } from '@/lib/limits/quotas';
-import { LESSON_ID } from '@/lib/contracts';
 import { getActiveReleasePair } from '@/lib/content/projections';
 import { getDbPool } from '@/lib/db/pool';
 import { getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
@@ -126,7 +125,15 @@ export async function GET(request: Request) {
       );
     }
 
-    // 2. Active published release -> production Lesson session flow
+    // 2. Require an explicit lessonId when sessionId is omitted (no legacy prototype fallback)
+    if (!requestedLessonId) {
+      return NextResponse.json(
+        { error: 'lessonId or sessionId query parameter is required', code: 'MISSING_LESSON_ID' },
+        { status: 400 }
+      );
+    }
+
+    // 3. Active published release -> production Lesson session flow
     const activePair = await getActiveReleasePair(pool);
     if (!activePair) {
       return withGuestCookie(
@@ -137,7 +144,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const targetLessonId = requestedLessonId || LESSON_ID;
+    const targetLessonId = requestedLessonId;
     if (learner.isGuest && !isGuestAllowedLessonId(targetLessonId)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

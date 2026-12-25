@@ -278,27 +278,30 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
       null
     : null;
 
+  const dispatchAskTutor = (prompt: string, eventContext: Record<string, unknown>) => {
+    if (callbacks.onAskTutorAboutElement) {
+      callbacks.onAskTutorAboutElement(prompt, eventContext);
+      return;
+    }
+    callbacks.onTriggerCheckpoint({
+      name: 'ask_tutor_diagram_element',
+      surfaceId,
+      sourceComponentId: context.componentModel.id,
+      submissionId: makeSubmissionId('arch_ask'),
+      context: { ...eventContext, prompt },
+    });
+  };
+
   const askTutorAboutSelected = () => {
     if (callbacks.isTutorStreaming) return;
     if (selectedNode) {
       const prompt = `In "${title}", explain the role of ${selectedNode.label}${selectedNode.role ? ` (${selectedNode.role})` : ''} and how it fits into this flow.`;
-      const eventContext = {
+      dispatchAskTutor(prompt, {
         surfaceId,
         title,
         elementType: layout === 'sequence' ? 'participant' : 'node',
         elementId: selectedNode.id,
         elementLabel: selectedNode.label,
-      };
-      if (callbacks.onAskTutorAboutElement) {
-        callbacks.onAskTutorAboutElement(prompt, eventContext);
-        return;
-      }
-      callbacks.onTriggerCheckpoint({
-        name: 'ask_tutor_diagram_element',
-        surfaceId,
-        sourceComponentId: context.componentModel.id,
-        submissionId: makeSubmissionId('arch_ask'),
-        context: { ...eventContext, prompt },
       });
       return;
     }
@@ -308,23 +311,12 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
       const toLabel = nodeById.get(selectedMessage.to)?.label ?? selectedMessage.to;
       const elementLabel = `${fromLabel} -> ${toLabel}${selectedMessage.label ? `: ${selectedMessage.label}` : ''}`;
       const prompt = `In "${title}", explain the step from ${fromLabel} to ${toLabel}${selectedMessage.label ? ` ("${selectedMessage.label}")` : ''} and why it happens here.`;
-      const eventContext = {
+      dispatchAskTutor(prompt, {
         surfaceId,
         title,
         elementType: 'message',
         elementId: selectedMessage.id,
         elementLabel,
-      };
-      if (callbacks.onAskTutorAboutElement) {
-        callbacks.onAskTutorAboutElement(prompt, eventContext);
-        return;
-      }
-      callbacks.onTriggerCheckpoint({
-        name: 'ask_tutor_diagram_element',
-        surfaceId,
-        sourceComponentId: context.componentModel.id,
-        submissionId: makeSubmissionId('arch_ask'),
-        context: { ...eventContext, prompt },
       });
     }
   };

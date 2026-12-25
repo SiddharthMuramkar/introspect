@@ -302,6 +302,7 @@ describe('Ticket #67 — Guest learner cookies, salted IP creation cap & 7-day r
           mode: 'lesson',
           logicalTurnId,
           attemptNumber: 2,
+          isRetryAttempt: true,
           releasePreviousReservationId: attempt1.reservation.id,
           previousReservationOutcome: 'released',
           reservedCostMicrousd: 10_000,
@@ -337,6 +338,20 @@ describe('Ticket #67 — Guest learner cookies, salted IP creation cap & 7-day r
     if (!sixth.allowed) {
       expect(sixth.reason).toBe('GUEST_MESSAGE_LIMIT_REACHED');
       expect(quotaRejectionToHttpStatus(sixth.reason)).toBe(429);
+    }
+
+    // Reusing an existing logicalTurnId without isRetryAttempt: true MUST NOT bypass the 5-message limit!
+    const sixthReused = await reserveTutorAttemptBudget({
+      learnerId: guestId,
+      mode: 'lesson',
+      logicalTurnId: 'lt_guest_1',
+      reservedCostMicrousd: 10_000,
+      reservedCompletionTokens: 500,
+      pool,
+    });
+    expect(sixthReused.allowed).toBe(false);
+    if (!sixthReused.allowed) {
+      expect(sixthReused.reason).toBe('GUEST_MESSAGE_LIMIT_REACHED');
     }
 
     // Even 48 hours later, a guest's 5-message limit is lifetime (does not reset daily)

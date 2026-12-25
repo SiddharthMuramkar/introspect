@@ -15,7 +15,7 @@ const FIRST_LESSON_HREF = `/lessons/${GUEST_LESSON_ID}`;
 const STEPS = [
   {
     title: 'Lesson',
-    body: `Work through ${CCAR_F_EXAM_FORMAT.totalLessons} Lessons with a Tutor that cites official Anthropic and MCP documentation.`,
+    body: `Work through ${CCAR_F_EXAM_FORMAT.totalLessons} lessons with a Tutor that cites official Anthropic and MCP documentation.`,
   },
   {
     title: 'Topic test',

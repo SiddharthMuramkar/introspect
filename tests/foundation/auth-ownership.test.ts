@@ -301,7 +301,7 @@ describe('WorkOS AuthKit security, RS256 Bearer JWT, immutable learner ownership
     const alphaDraftId = savedDraft.draft.id;
 
     const sessResA = await sessionGet(
-      new Request(`${APP_ORIGIN}/api/lesson/session`, {
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
         headers: { Cookie: cookieHeader(tokenA1) },
       })
     );

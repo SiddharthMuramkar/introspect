@@ -25,7 +25,7 @@ nodes:
   - id: batch_builder
     label: "Batch Request Builder"
     role: tool
-    detail: "Assigns unique deterministic custom_id per source record (e.g., doc_004821)."
+    detail: "Assigns a unique, repeatable custom_id per source record (e.g., doc_004821)."
   - id: batches_api
     label: "Message Batches API"
     role: agent

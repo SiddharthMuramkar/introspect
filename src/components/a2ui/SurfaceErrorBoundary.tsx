@@ -26,8 +26,8 @@ export function SurfaceErrorFallback({
     >
       <p className="font-medium text-ink">
         {surfaceTitle
-          ? `${surfaceTitle} couldn't render.`
-          : "This widget couldn't render."}
+          ? `${surfaceTitle} couldn't load.`
+          : "This activity couldn't load."}
       </p>
       <p className="mt-1 text-ink-muted">
         Your saved edits and conversation remain intact.
@@ -39,7 +39,7 @@ export function SurfaceErrorFallback({
           data-testid="surface-error-reload"
           className="btn-secondary"
         >
-          Reload widget
+          Reload activity
         </button>
         {onContinueInChat && (
           <button

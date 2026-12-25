@@ -340,7 +340,8 @@ export interface RunProductionTutorTurnParams {
 
 /**
  * Executes a single production Tutor turn against a pinned `tutor_sessions` row:
- * - Locked LithosAI Base 1214 / reasoning_effort="max" / tool_choice="auto" (ADR-0006)
+ * - Locked LithosAI Base 1214 / turn-scoped `reasoning_effort` (`"none"` for normal Lesson chat,
+ *   `"low"` for "Show me another way" and Debrief/Drill; never `"max"`, ADR-0007) / `tool_choice="auto"` (ADR-0006)
  * - 32,768 input & 32,768 completion token budgets across <= 4 steps with final-reply reserve
  * - 120s application deadline inside 150s function ceiling
  * - Byte-identical immutable system prefix + prompt-only compaction (never mutating Neon history)

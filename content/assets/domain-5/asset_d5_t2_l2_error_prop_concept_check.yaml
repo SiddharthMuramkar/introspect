@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l2_error_prop_concept_check
 lesson_id: topic-5-2-lesson-2
 widget_kind: concept_check
-title: "Concept Check: Subagent Failure Envelopes & Coverage Gaps"
+title: "Quick check: Subagent Failure Envelopes & Coverage Gaps"
 check_id: chk_d5_t2_l2_error_prop
 check_kind: single_choice
 task_statement_ids:

@@ -92,6 +92,26 @@ describe('Ticket #73 — Legacy Lesson path, prototype, skip/follow-up & fallbac
     }
   });
 
+  it('removes legacy prototype LESSON_ID / LESSON_TITLE constants and returns 400 when GET /api/lesson/session omits lessonId and sessionId', async () => {
+    const contractsModule = (await import('@/lib/contracts')) as Record<string, unknown>;
+    expect(contractsModule.LESSON_ID).toBeUndefined();
+    expect(contractsModule.LESSON_TITLE).toBeUndefined();
+
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_t73_missing_lesson_id',
+      email: 'missing-lesson@example.com',
+    });
+
+    const missingRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    expect(missingRes.status).toBe(400);
+    const missingBody = (await missingRes.json()) as { code?: string };
+    expect(missingBody.code).toBe('MISSING_LESSON_ID');
+  });
+
   it('returns 503 NO_ACTIVE_RELEASE from GET /api/lesson/session when no release is published (no legacy prototype fallback)', async () => {
     const token = mintTestSessionToken({
       workosUserId: 'wos_t73_no_release',
@@ -99,7 +119,7 @@ describe('Ticket #73 — Legacy Lesson path, prototype, skip/follow-up & fallbac
     });
 
     const res = await sessionGet(
-      new Request(`${APP_ORIGIN}/api/lesson/session`, {
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
         headers: { Cookie: cookieHeader(token) },
       })
     );

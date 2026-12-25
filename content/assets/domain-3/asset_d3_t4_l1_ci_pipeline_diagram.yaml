@@ -39,7 +39,7 @@ nodes:
     role: hook
     detail: "Enforces `--output-format json` + `--json-schema` returning typed findings with severity and file:line anchors."
   - id: merge_check
-    label: "Deterministic CI Gate"
+    label: "Automated CI Gate"
     role: human
     detail: "Parses structured JSON cleanly: blocks merge only on verified blocking findings and posts high-signal PR comments."
 edges:

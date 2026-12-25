@@ -26,12 +26,12 @@ stages:
     choices:
       - choice_id: choice_session_gate
         label: "Store verified serial ownership in per-session state keyed by session_id and block ship_replacement in PreToolUse until verified"
-        summary: "Deterministic session-isolated enforcement prior to tool execution."
+        summary: "Session-isolated code enforcement prior to tool execution."
         consequence_markdown: >
-          Every ticket gets isolated verification state, and PreToolUse deterministically
+          Every ticket gets isolated verification state, and PreToolUse reliably
           prevents `ship_replacement` from running until `verify_serial_owner` succeeds for
           that exact session.
-        tradeoff_note: "Zero cross-customer leakage and 100% deterministic ordering."
+        tradeoff_note: "Zero cross-customer leakage and guaranteed step ordering."
         risk_level: low
         next_stage_id: stage_2_escalation_packet
       - choice_id: choice_global_cache
@@ -47,7 +47,7 @@ stages:
         label: "Add a bold numbered checklist in the system prompt instructing Claude never to skip verification"
         summary: "Rely on clear instruction formatting without programmatic state checks."
         consequence_markdown: >
-          Prompt reminders reduce mistakes but remain probabilistic; persuasive user messages
+          Prompt reminders reduce mistakes but are never guaranteed; persuasive user messages
           can still cause the model to jump directly to `ship_replacement`.
         tradeoff_note: "Insufficient for mandatory compliance prerequisites."
         risk_level: high

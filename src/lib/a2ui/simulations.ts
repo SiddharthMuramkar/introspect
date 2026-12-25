@@ -128,12 +128,12 @@ export function runHookLifecycleSimulation(
   const failedChecks: string[] = [];
   if (!identityPassed) {
     failedChecks.push(
-      'Programmatic identity gate disabled (get_customer must verify cust_4821 before lookup_order/process_refund — Task Statement 1.4).'
+      'Programmatic identity gate disabled (get_customer must verify cust_4821 before lookup_order/process_refund — Exam objective 1.4).'
     );
   }
   if (!postPassed) {
     failedChecks.push(
-      'PostToolUse normalization disabled (raw Unix epoch 1766448000 and status_code: 3 leak directly to model context — Task Statement 1.5).'
+      'PostToolUse normalization disabled (raw Unix epoch 1766448000 and status_code: 3 leak directly to model context — Exam objective 1.5).'
     );
   }
   if (!prePassed) {
@@ -177,8 +177,8 @@ export function runHookLifecycleSimulation(
         ? `Verified ${SCENARIO_CUSTOMER_ID} before downstream order/refund tools`
         : `Skipped programmatic gate; lookup_order/process_refund callable without get_customer`,
       detail: identityPassed
-        ? `Programmatic prerequisite gate enforced: get_customer("${SCENARIO_CUSTOMER_ID}") completed and recorded verified=true in session state before lookup_order or process_refund is allowed (Task Statement 1.4).`
-        : `Policy violation (Task Statement 1.4): requireIdentityGate is false. Relying on prompt wording alone allows the model to invoke lookup_order or process_refund without first verifying ${SCENARIO_CUSTOMER_ID}.`,
+        ? `Programmatic prerequisite gate enforced: get_customer("${SCENARIO_CUSTOMER_ID}") completed and recorded verified=true in session state before lookup_order or process_refund is allowed (Exam objective 1.4).`
+        : `Policy violation (Exam objective 1.4): requireIdentityGate is false. Relying on prompt wording alone allows the model to invoke lookup_order or process_refund without first verifying ${SCENARIO_CUSTOMER_ID}.`,
       passed: identityPassed,
     },
     {
@@ -191,8 +191,8 @@ export function runHookLifecycleSimulation(
         ? `Normalized created_at -> "2025-12-22T20:00:00Z", status_code: 3 -> "shipped"`
         : `Raw MCP payload leaked: { created_at: 1766448000, status_code: 3, amount_usd: 640 }`,
       detail: postPassed
-        ? `PostToolUse hook intercepted lookup_order("${SCENARIO_ORDER_ID}") and transformed raw Unix timestamp 1766448000 -> "2025-12-22T20:00:00Z" and numeric status_code: 3 -> "shipped" before Claude reasons over the tool result (Task Statement 1.5).`
-        : `Policy violation (Task Statement 1.5): postToolUseNormalize is false. Raw MCP fields { order_id: "ord_9912", created_at: 1766448000, status_code: 3, amount_usd: 640 } reached Claude unnormalized, risking timestamp/status misinterpretation.`,
+        ? `PostToolUse hook intercepted lookup_order("${SCENARIO_ORDER_ID}") and transformed raw Unix timestamp 1766448000 -> "2025-12-22T20:00:00Z" and numeric status_code: 3 -> "shipped" before Claude reasons over the tool result (Exam objective 1.5).`
+        : `Policy violation (Exam objective 1.5): postToolUseNormalize is false. Raw MCP fields { order_id: "ord_9912", created_at: 1766448000, status_code: 3, amount_usd: 640 } reached Claude unnormalized, risking timestamp/status misinterpretation.`,
       passed: postPassed,
     },
     {
@@ -220,7 +220,7 @@ export function runHookLifecycleSimulation(
         : `Incomplete handoff payload — missing: ${missingHandoffFields.join(', ')}`,
       detail: handoffComplete
         ? `Structured escalation packet includes customerId ("${SCENARIO_CUSTOMER_ID}"), rootCause ("$640 refund exceeds $500 autonomous cap on shipped order ord_9912"), refundAmount (640), and recommendedAction ("Manual Tier-2 refund review & approval")${prePassed ? '.' : ' (note: PreToolUse must still deny process_refund to guarantee this escalation path in code).'}`
-        : `Policy violation (Task Statement 1.4): human escalation handoff is missing [${missingHandoffFields.join(', ')}]. Without structured context, the human specialist lacks verified customer, root cause, amount, and recommended next action.`,
+        : `Policy violation (Exam objective 1.4): human escalation handoff is missing [${missingHandoffFields.join(', ')}]. Without structured context, the human specialist lacks verified customer, root cause, amount, and recommended next action.`,
       passed: handoffComplete,
     },
   ];
@@ -293,7 +293,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
     tableVersion: SIMULATION_TABLE_VERSION,
     defaultTitle: 'Agentic Loop & stop_reason State Machine',
     defaultSummary:
-      'Step through the Claude Messages API agentic loop (Task Statement 1.1): drive termination strictly from response.stop_reason ("tool_use" vs "end_turn") rather than parsing assistant prose.',
+      'Step through the Claude Messages API agentic loop (Exam objective 1.1): drive termination strictly from response.stop_reason ("tool_use" vs "end_turn") rather than parsing assistant prose.',
     taskStatements: ['1.1'],
     initialState: 'idle',
     initialVariables: {
@@ -431,7 +431,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
   hook_lifecycle: {
     archetype: 'hook_lifecycle',
     tableVersion: SIMULATION_TABLE_VERSION,
-    defaultTitle: 'Ex 1 Lab: Multi-Tool Support Agent Hooks & Escalation',
+    defaultTitle: 'Multi-Tool Support Agent Hooks & Escalation',
     defaultSummary:
       'Customer Maya Chen (cust_4821) requests a $640 refund on order ord_9912 against a $500 autonomous cap. Step through PreToolUse, PostToolUse, identity gating, and structured human escalation.',
     taskStatements: ['1.4', '1.5'],
@@ -459,7 +459,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'allow',
             summary: 'Programmatic gate verified cust_4821 via get_customer.',
             detail:
-              'Task Statement 1.4: prerequisite tools must be gated programmatically in code/hooks rather than relying solely on system prompt ordering.',
+              'Exam objective 1.4: prerequisite tools must be gated programmatically in code/hooks rather than relying solely on system prompt ordering.',
             passed: true,
             variablePatch: { identityVerified: true },
           },
@@ -503,7 +503,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'violation',
             summary: 'Raw MCP fields leaked unnormalized into model context.',
             detail:
-              'Skipping PostToolUse normalization forces the model to guess numeric status codes and epoch timestamps probabilistically.',
+              'Skipping PostToolUse normalization forces the model to guess numeric status codes and epoch timestamps on its own.',
             passed: false,
             variablePatch: { orderNormalized: false },
           },
@@ -552,7 +552,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'violation',
             summary: 'Policy violation: $640 refund executed without PreToolUse block.',
             detail:
-              'Prompt instructions are probabilistic and cannot guarantee compliance on financial thresholds.',
+              'Prompt instructions are only guidance and cannot guarantee compliance on financial thresholds.',
             passed: false,
             variablePatch: { refundBlocked: false },
           },
@@ -607,7 +607,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
     tableVersion: SIMULATION_TABLE_VERSION,
     defaultTitle: 'tool_choice Router & Structured Output Control',
     defaultSummary:
-      'Explore how Anthropic API tool_choice modes ("auto", "any", "tool", "none") constrain model dispatch and interact with extended thinking (Task Statements 2.1 & 2.3).',
+      'Explore how Anthropic API tool_choice modes ("auto", "any", "tool", "none") constrain model dispatch and interact with extended thinking (Exam objectives 2.1 & 2.3).',
     taskStatements: ['2.1', '2.3'],
     initialState: 'router_ready',
     initialVariables: {
@@ -892,7 +892,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
     tableVersion: SIMULATION_TABLE_VERSION,
     defaultTitle: 'Structured Output Validation & Bounded Self-Repair',
     defaultSummary:
-      'Step through schema validation, bounded retry-with-error-feedback, and semantic error detection (Task Statements 4.3 & 4.4).',
+      'Step through schema validation, bounded retry-with-error-feedback, and semantic error detection (Exam objectives 4.3 & 4.4).',
     taskStatements: ['4.3', '4.4'],
     initialState: 'schema_ready',
     initialVariables: {

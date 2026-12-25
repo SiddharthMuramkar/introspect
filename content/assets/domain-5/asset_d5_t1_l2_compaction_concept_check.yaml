@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l2_compaction_concept_check
 lesson_id: topic-5-1-lesson-2
 widget_kind: concept_check
-title: "Concept Check: Fact-Preserving Compaction & Exploration Scratchpads"
+title: "Quick check: Fact-Preserving Compaction & Exploration Scratchpads"
 check_id: chk_d5_t1_l2_compaction
 check_kind: single_choice
 task_statement_ids:

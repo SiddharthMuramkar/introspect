@@ -55,7 +55,7 @@ server_only:
       required—nor suited—for immediate interactive repair turns.
     opt_m6ty39rn: >
       Cross-field subtotal arithmetic cannot be expressed in JSON Schema and properly belongs
-      in deterministic post-extraction validation code.
+      in post-extraction application validation code.
     opt_vzgxtymx: >
       Stripping numeric amounts from the raw manifest text would make extracting line charges
       and totals impossible.

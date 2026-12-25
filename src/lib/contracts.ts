@@ -1,9 +1,5 @@
 import type { UIMessage } from 'ai';
 
-export const LESSON_ID = 'topic-1-3-lesson-3' as const;
-export const LESSON_TITLE =
-  'Topic 1.3 · Lesson 3: [Ex 1 A2UI Lab] Multi-Tool Support Agent w/ Hooks & Escalation' as const;
-
 export type LessonPhase =
   | 'intro'
   | 'simulation'

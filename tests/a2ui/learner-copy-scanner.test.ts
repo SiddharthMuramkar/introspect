@@ -59,6 +59,36 @@ describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
         interpolationHint: 'tableVersion',
       })
     ).toContain('widget-version');
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'Task Statement 1.4', followedByInterpolation: false })
+    ).toContain('Task Statement');
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'probabilistic prompt rule', followedByInterpolation: false })
+    ).toContain('probabilistic');
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'Three orthogonal streams', followedByInterpolation: false })
+    ).toContain('orthogonal');
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'Brittle termination loop', followedByInterpolation: false })
+    ).toContain('brittle');
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'Ex 1 Lab: Hooks', followedByInterpolation: false })
+    ).toContain('Ex N Lab');
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'Concept Check: Loops', followedByInterpolation: false })
+    ).toContain('Concept Check');
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'Failed to load A2UI surface', followedByInterpolation: false })
+    ).toContain('A2UI');
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'In ConfigInspector "foo"', followedByInterpolation: false })
+    ).toContain('internal-widget-class');
+    expect(
+      checkLearnerStringForBannedTerms({
+        text: 'Topic Tests, Mock Exams remain available.',
+        followedByInterpolation: false,
+      })
+    ).toContain('title-cased-assessment-plural');
 
     // Allowed curriculum terms (not cost/billing, not widget version numbers)
     expect(

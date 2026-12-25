@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l1_concept_check
 lesson_id: topic-2-3-lesson-1
 widget_kind: concept_check
-title: "Concept Check: Project .mcp.json vs User ~/.claude.json Scoping"
+title: "Quick check: Project .mcp.json vs User ~/.claude.json Scoping"
 check_id: chk_d2_t3_l1_mcp_scoping
 check_kind: single_choice
 task_statement_ids:

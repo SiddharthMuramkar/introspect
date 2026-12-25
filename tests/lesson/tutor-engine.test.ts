@@ -421,7 +421,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     {
       topic: 'hard tool policies',
       learnerQuestion: 'Can I enforce a refund ceiling just by writing it in the system prompt?',
-      guidance: /probabilistic prompt instructions[^\n]*deterministic enforcement[^\n]*PreToolUse[^\n]*permissionDecision[^\n]*deny/i,
+      guidance: /prompt instructions alone cannot guarantee compliance[^\n]*code-level enforcement[^\n]*PreToolUse[^\n]*permissionDecision[^\n]*deny/i,
     },
     {
       topic: 'MCP tool errors',

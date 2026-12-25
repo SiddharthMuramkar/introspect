@@ -235,16 +235,18 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     if (cachedSessionIdRef.current) return cachedSessionIdRef.current;
     if (typeof window !== 'undefined') {
       const match = window.location.pathname.match(/^\/lessons\/([^/]+)/);
-      const query = match ? `?lessonId=${encodeURIComponent(decodeURIComponent(match[1]))}` : '';
-      const res = await fetch(`/api/lesson/session${query}`, {
-        credentials: 'same-origin',
-        cache: 'no-store',
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { sessionId?: string };
-        if (typeof data.sessionId === 'string' && data.sessionId) {
-          cachedSessionIdRef.current = data.sessionId;
-          return data.sessionId;
+      if (match) {
+        const query = `?lessonId=${encodeURIComponent(decodeURIComponent(match[1]))}`;
+        const res = await fetch(`/api/lesson/session${query}`, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { sessionId?: string };
+          if (typeof data.sessionId === 'string' && data.sessionId) {
+            cachedSessionIdRef.current = data.sessionId;
+            return data.sessionId;
+          }
         }
       }
     }
@@ -308,8 +310,8 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     if (callbacks.isTutorStreaming) return;
     const latest = entry ?? history[history.length - 1];
     const prompt = latest
-      ? `In ScenarioWalkthrough "${title}", let's discuss the architectural trade-offs of choosing "${latest.choiceLabel}" during ${latest.stageTitle} (consequence: "${latest.consequence}").`
-      : `In ScenarioWalkthrough "${title}", help me evaluate the trade-offs of the available options in ${currentStage?.title ?? 'this decision'}.`;
+      ? `In "${title}", let's discuss the architectural trade-offs of choosing "${latest.choiceLabel}" during ${latest.stageTitle} (consequence: "${latest.consequence}").`
+      : `In "${title}", help me evaluate the trade-offs of the available options in ${currentStage?.title ?? 'this decision'}.`;
 
     const ctxPayload: Record<string, unknown> = {
       surfaceId,

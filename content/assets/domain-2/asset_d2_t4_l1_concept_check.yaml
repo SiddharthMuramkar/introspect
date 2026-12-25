@@ -1,7 +1,7 @@
 asset_id: asset_d2_t4_l1_concept_check
 lesson_id: topic-2-4-lesson-1
 widget_kind: concept_check
-title: "Concept Check: Built-In Tool Selection for Large Codebases"
+title: "Quick check: Built-In Tool Selection for Large Codebases"
 check_id: chk_d2_t4_l1_builtin_nav
 check_kind: single_choice
 task_statement_ids:

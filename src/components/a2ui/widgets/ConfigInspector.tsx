@@ -435,16 +435,18 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
 
     if (typeof window !== 'undefined') {
       const match = window.location.pathname.match(/^\/lessons\/([^/]+)/);
-      const query = match ? `?lessonId=${encodeURIComponent(decodeURIComponent(match[1]))}` : '';
-      const res = await fetch(`/api/lesson/session${query}`, {
-        credentials: 'same-origin',
-        cache: 'no-store',
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { sessionId?: string };
-        if (typeof data.sessionId === 'string' && data.sessionId) {
-          cachedSessionIdRef.current = data.sessionId;
-          return data.sessionId;
+      if (match) {
+        const query = `?lessonId=${encodeURIComponent(decodeURIComponent(match[1]))}`;
+        const res = await fetch(`/api/lesson/session${query}`, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { sessionId?: string };
+          if (typeof data.sessionId === 'string' && data.sessionId) {
+            cachedSessionIdRef.current = data.sessionId;
+            return data.sessionId;
+          }
         }
       }
     }
@@ -577,8 +579,8 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     const targetFile = diag?.filePath ?? activeTab?.filePath ?? title;
     const targetFormat = diag?.format ?? activeTab?.format ?? configFormat;
     const prompt = diag
-      ? `In ConfigInspector "${title}", help me fix ${diag.severity} ${diag.code} at ${diag.filePath}:${diag.line} ("${diag.message}"). Explain the CCA-F rule without overwriting my file edits.`
-      : `In ConfigInspector "${title}", review ${targetFile} (${FORMAT_BADGES[targetFormat] ?? targetFormat})${
+      ? `In "${title}", help me fix ${diag.severity} ${diag.code} at ${diag.filePath}:${diag.line} ("${diag.message}"). Explain the CCA-F rule without overwriting my file edits.`
+      : `In "${title}", review ${targetFile} (${FORMAT_BADGES[targetFormat] ?? targetFormat})${
           diagnostics.length > 0
             ? ` — I currently see ${diagnostics.length} validation diagnostic(s).`
             : '.'

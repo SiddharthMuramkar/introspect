@@ -1,7 +1,7 @@
 asset_id: asset_d2_t1_l1_concept_check
 lesson_id: topic-2-1-lesson-1
 widget_kind: concept_check
-title: "Concept Check: Diagnosing Overlapping Tool Descriptions"
+title: "Quick check: Diagnosing Overlapping Tool Descriptions"
 check_id: chk_d2_t1_l1_tool_boundary
 check_kind: spot_the_bug
 task_statement_ids:

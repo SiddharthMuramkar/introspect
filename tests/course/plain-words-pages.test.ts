@@ -19,6 +19,25 @@ vi.mock('next/link', () => ({
   }) => React.createElement('a', { href, ...rest }, children),
 }));
 
+import {
+  basicCatalog,
+  Catalog,
+  ComponentContext,
+  MessageProcessor,
+  type ComponentApi,
+  type ProcessableMessage,
+} from '@a2ui/web_core/v1_0';
+import { getCcafReactCatalog, WidgetCallbacksContext } from '@/components/a2ui/ccaf-catalog-react';
+import { DebriefSummaryView } from '@/components/a2ui/widgets/DebriefSummary';
+import { SurfaceErrorFallback } from '@/components/a2ui/SurfaceErrorBoundary';
+import { compileDebriefSummarySurface } from '@/lib/a2ui/server-compiler';
+import {
+  DEBRIEF_SERVER_BUILT_NOTICE,
+  DEBRIEF_UNGRADED_DRILLS_NOTE,
+  MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE,
+  type DebriefMockSummaryDTO,
+  type DebriefSummaryDTO,
+} from '@/lib/debrief/types';
 import { CourseHomeView } from '@/components/course/CourseHomeView';
 import { CourseOverviewView } from '@/components/course/CourseOverviewView';
 import { TopicDetailView } from '@/components/course/TopicDetailView';
@@ -44,7 +63,6 @@ import type {
   MockExamIndexDTO,
   MockResultMetadataDTO,
 } from '@/lib/mocks/types';
-import type { DebriefMockSummaryDTO } from '@/lib/debrief/types';
 
 function stripHtml(html: string): string {
   return html
@@ -82,6 +100,12 @@ const BANNED_UI_PATTERNS: ReadonlyArray<{ name: string; regex: RegExp }> = [
   { name: 'Debrief', regex: /\bDebrief\b/ },
   { name: 'Drill', regex: /\bDrills?\b/ },
   { name: 'Course overview', regex: /\bCourse overview\b/i },
+  { name: 'Server-built', regex: /\bServer-built\b/i },
+  { name: 'Mastery (internal label)', regex: /\bMastery\b/ },
+  { name: 'Topic Test (Title Case)', regex: /\bTopic Tests?\b/ },
+  { name: 'Mock Exam (Title Case)', regex: /\bMock Exams\b|\bMock Exam(?!\s+[1-4]\b)\b/ },
+  { name: 'Obj shorthand', regex: /\bObj\s+[1-5]\./ },
+  { name: 'widget', regex: /\bwidget\b/i },
 ];
 
 function assertPlainLearnerText(pageName: string, html: string): void {
@@ -935,5 +959,224 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
       );
       assertPlainLearnerText(`DegradationNotice(${mode})`, degHtml);
     }
+
+    const renderDebriefSummary = (summaryDto: DebriefSummaryDTO): string => {
+      const compiled = compileDebriefSummarySurface(summaryDto);
+      const processor = new MessageProcessor<ComponentApi>(
+        [basicCatalog as unknown as Catalog<ComponentApi>, getCcafReactCatalog()],
+        () => {},
+        { version: '1.0', reportErrorsOnly: true }
+      );
+      try {
+        processor.processMessages([
+          compiled.createSurfaceMessage as unknown as ProcessableMessage,
+        ]);
+        const model = processor.getSurface(compiled.surfaceId);
+        expect(model).toBeDefined();
+        const ctx = new ComponentContext(model!, 'root');
+        return renderToStaticMarkup(
+          React.createElement(
+            WidgetCallbacksContext.Provider,
+            {
+              value: {
+                onDraftChange: () => {},
+                onRunSimulation: () => {},
+                onSubmitConceptCheck: () => {},
+                onTriggerCheckpoint: () => {},
+                isTutorStreaming: false,
+              },
+            },
+            React.createElement(DebriefSummaryView, { context: ctx })
+          )
+        );
+      } finally {
+        processor.dispose();
+      }
+    };
+
+    const topicDebriefHtml = renderDebriefSummary({
+      attemptId: 'att_topic_plain_1',
+      formId: 'tt-1-1-end',
+      formKind: 'topic_test',
+      formTitle: 'Topic 1.1 test: How agent loops work',
+      topicId: 'topic-1-1',
+      topicTitle: 'How agent loops work',
+      pinnedContentReleaseId: 'rel_1',
+      status: 'submitted',
+      submittedAt: '2026-12-25T00:05:00.000Z',
+      gradedAt: '2026-12-25T00:05:01.000Z',
+      overallScore: {
+        correctCount: 5,
+        totalItems: 6,
+        accuracyPct: 83.3,
+        missedCount: 1,
+        unansweredCount: 0,
+        flaggedCount: 0,
+        elapsedSeconds: 185,
+        isPerfectScore: false,
+      },
+      masteryDelta: {
+        appliesToMastery: true,
+        topic: {
+          id: 'topic-1-1',
+          title: 'How agent loops work',
+          bandChanged: true,
+          accuracyChanged: true,
+          before: {
+            band: 'needs_review',
+            bandLabel: 'Needs review',
+            accuracyPct: 50,
+            coveredSlots: 4,
+            requiredSlots: 6,
+            correctSlots: 2,
+          },
+          after: {
+            band: 'mastered',
+            bandLabel: 'Mastered',
+            accuracyPct: 83.3,
+            coveredSlots: 6,
+            requiredSlots: 6,
+            correctSlots: 5,
+          },
+        },
+        examDomain: {
+          id: 'd1',
+          title: 'Agentic Architecture & Orchestration',
+          bandChanged: true,
+          accuracyChanged: true,
+          before: {
+            band: 'developing',
+            bandLabel: 'Almost there',
+            accuracyPct: 72,
+            coveredSlots: 10,
+            requiredSlots: 14,
+            correctSlots: 7,
+          },
+          after: {
+            band: 'mastered',
+            bandLabel: 'Mastered',
+            accuracyPct: 84,
+            coveredSlots: 14,
+            requiredSlots: 14,
+            correctSlots: 12,
+          },
+        },
+      },
+      topicBreakdown: [
+        {
+          topicId: 'topic-1-1',
+          domainId: 'd1',
+          title: 'How agent loops work',
+          correct: 5,
+          total: 6,
+          accuracyPct: 83.3,
+          belowThreshold: false,
+        },
+      ],
+      taskStatementBreakdown: [
+        {
+          taskStatementId: '1.1',
+          topicId: 'topic-1-1',
+          domainId: 'd1',
+          title: 'Design and implement agentic loops',
+          correct: 2,
+          total: 3,
+          accuracyPct: 66.7,
+          belowThreshold: true,
+        },
+      ],
+      itemChips: [
+        {
+          itemPosition: 0,
+          questionNumber: 1,
+          itemId: 'item_1',
+          primaryTaskStatementId: '1.1',
+          selectedDisplayLetter: 'B',
+          correctDisplayLetter: 'A',
+          isCorrect: false,
+          isUnanswered: false,
+          flagged: true,
+          stemPreview: 'Which field signals tool execution?',
+        },
+      ],
+      recommendedLessons: [
+        {
+          lessonId: 'topic-1-1-lesson-1',
+          topicId: 'topic-1-1',
+          title: 'How an agent knows when to stop',
+          isLab: false,
+          href: '/lessons/topic-1-1-lesson-1',
+          reason: 'Covers Exam objective 1.1',
+        },
+      ],
+      resultsUrl: '/attempts/att_topic_plain_1/results',
+      topicUrl: '/topics/topic-1-1',
+      ungradedDrillsNote: DEBRIEF_UNGRADED_DRILLS_NOTE,
+      serverBuiltNotice: DEBRIEF_SERVER_BUILT_NOTICE,
+      mockSummary: null,
+    });
+    assertPlainLearnerText('DebriefSummaryView (Topic test)', topicDebriefHtml);
+
+    const mockDebriefHtml = renderDebriefSummary({
+      attemptId: 'att_mock_plain_1',
+      formId: 'mock-exam-1',
+      formKind: 'mock_exam',
+      formTitle: 'Mock exam 1',
+      topicId: null,
+      topicTitle: null,
+      pinnedContentReleaseId: 'rel_1',
+      status: 'submitted',
+      submittedAt: '2026-12-25T00:05:00.000Z',
+      gradedAt: '2026-12-25T00:05:01.000Z',
+      overallScore: {
+        correctCount: 60,
+        totalItems: 60,
+        accuracyPct: 100,
+        missedCount: 0,
+        unansweredCount: 0,
+        flaggedCount: 0,
+        elapsedSeconds: 3200,
+        isPerfectScore: true,
+      },
+      masteryDelta: {
+        appliesToMastery: false,
+        topic: null,
+        examDomain: null,
+      },
+      topicBreakdown: [],
+      taskStatementBreakdown: [],
+      itemChips: [
+        {
+          itemPosition: 0,
+          questionNumber: 1,
+          itemId: 'item_m1',
+          primaryTaskStatementId: '1.1',
+          selectedDisplayLetter: 'A',
+          correctDisplayLetter: 'A',
+          isCorrect: true,
+          isUnanswered: false,
+          flagged: false,
+          stemPreview: 'Which field signals tool execution?',
+          scenarioId: 's1',
+          scenarioNumber: 1,
+        },
+      ],
+      recommendedLessons: [],
+      resultsUrl: '/attempts/att_mock_plain_1/results',
+      topicUrl: null,
+      ungradedDrillsNote: MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE,
+      serverBuiltNotice: DEBRIEF_SERVER_BUILT_NOTICE,
+      mockSummary: triageSummary,
+    });
+    assertPlainLearnerText('DebriefSummaryView (Mock exam)', mockDebriefHtml);
+
+    const fallbackHtml = renderToStaticMarkup(
+      React.createElement(SurfaceErrorFallback, {
+        surfaceId: 'stage_test',
+        detail: 'Temporary load issue',
+        onReload: () => {},
+      })
+    );
+    assertPlainLearnerText('SurfaceErrorFallback', fallbackHtml);
   });
 });

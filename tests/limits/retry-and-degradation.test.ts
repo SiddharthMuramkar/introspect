@@ -1291,7 +1291,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     const spy = vi.spyOn(pool, 'query').mockRejectedValueOnce(error);
     try {
       const response = await sessionGet(
-        new Request(`${APP_ORIGIN}/api/lesson/session`, {
+        new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
           method: 'GET',
           headers: { Cookie: cookieHeader(token), Origin: APP_ORIGIN },
         })

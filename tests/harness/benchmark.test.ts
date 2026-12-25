@@ -24,6 +24,7 @@ import {
   PRIMARY_BEARER_TOKEN,
   PRIMARY_COOKIE_HEADER,
   SECONDARY_BEARER_TOKEN,
+  TERTIARY_BEARER_TOKEN,
   startLocalPreviewServer,
   type LocalPreviewServerHandle,
 } from './local-preview-server';
@@ -58,6 +59,7 @@ describe('Live Preview 64-turn (40 Lesson + 12 Debrief + 12 Drill) Base-tier ben
       baseUrl: server.baseUrl,
       primaryAuthHeader: `Authorization: Bearer ${PRIMARY_BEARER_TOKEN}`,
       secondaryAuthHeader: `Authorization: Bearer ${SECONDARY_BEARER_TOKEN}`,
+      tertiaryAuthHeader: `Authorization: Bearer ${TERTIARY_BEARER_TOKEN}`,
       idleWakeSeconds: 0.05,
       outJsonPath: outJson,
       outMdPath: outMd,
@@ -71,7 +73,11 @@ describe('Live Preview 64-turn (40 Lesson + 12 Debrief + 12 Drill) Base-tier ben
       debrief: 12,
       drill: 12,
     });
-    expect(server.getStats().tutorTurnsByIdentity).toEqual({ primary: 42, secondary: 24 });
+    expect(server.getStats().tutorTurnsByIdentity).toEqual({
+      primary: 22,
+      secondary: 24,
+      tertiary: 20,
+    });
     expect(outcome.report.gates.completedTurns).toMatchObject({ value: 64, passed: true });
     expect(outcome.report.gates.answeredTurns).toMatchObject({ value: 64, passed: true });
     expect(outcome.report.gates.lessonTtfcP95Ms.passed).toBe(true);

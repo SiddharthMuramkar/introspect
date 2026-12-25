@@ -82,7 +82,7 @@ tabs:
     file_kind: hooks_json
     path: ".claude/hooks.json"
     language: json
-    summary: "Deterministic PreToolUse guard script for protected release artifacts"
+    summary: "Code-enforced PreToolUse guard script for protected release artifacts"
     content: |
       {
         "hooks": {

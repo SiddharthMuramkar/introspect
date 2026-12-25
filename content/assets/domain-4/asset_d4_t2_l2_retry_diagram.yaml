@@ -29,7 +29,7 @@ nodes:
   - id: semantic_checker
     label: "Semantic Invariant Gate"
     role: hook
-    detail: "Deterministic code checks cross-field math, date order, and verbatim source quotes."
+    detail: "Application code checks cross-field math, date order, and verbatim source quotes."
   - id: repair_router
     label: "Bounded Repair Router"
     role: policy

@@ -19,6 +19,9 @@ export const DETERMINISTIC_AVAILABLE_FEATURES = [
   'zero_dollar_results',
 ] as const;
 
+export const TUTOR_FALLBACK_AVAILABILITY_GUIDANCE =
+  'Interactive activities, topic tests, mock exams, saved work, and your results remain available.' as const;
+
 export interface TutorDegradationPayload {
   error: string;
   code: string;
@@ -61,8 +64,7 @@ export function buildTutorDegradationPayload(params: {
     code: params.code,
     degradationMode: params.degradationMode,
     retryAfterSeconds: params.retryAfterSeconds,
-    guidance:
-      'Interactive activities, topic tests, mock exams, saved work, and your results remain available.',
+    guidance: TUTOR_FALLBACK_AVAILABILITY_GUIDANCE,
     availableFeatures: DETERMINISTIC_AVAILABLE_FEATURES,
     inferenceDowngraded: false,
   };

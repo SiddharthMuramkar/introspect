@@ -39,7 +39,7 @@ stages:
         label: "Add 20 straightforward single-cause claims that clearly match the written definitions"
         summary: "Increase example count using obvious unambiguous cases."
         consequence_markdown: >
-          Prompt token usage triples, yet mixed-cause water-damage accuracy remains stuck at
+          Prompt size triples, yet mixed-cause water-damage accuracy remains stuck at
           73% because none of the demonstrations clarify how to weigh overlapping clauses.
         tradeoff_note: "Trivial examples consume context without resolving gray-area decisions."
         risk_level: medium

@@ -332,6 +332,7 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
       mode: 'lesson',
       logicalTurnId: existingLogicalTurnId,
       attemptNumber: 2,
+      isRetryAttempt: true,
       reservedCompletionTokens: 1_000,
       reservedCostMicrousd: 10_000,
     });
@@ -388,6 +389,7 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
       mode: 'drill',
       logicalTurnId: lastLogicalTurnId,
       attemptNumber: 2,
+      isRetryAttempt: true,
       reservedCompletionTokens: 500,
       reservedCostMicrousd: 5_000,
     });
@@ -567,5 +569,75 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
     expect(persistedKinds.has('pinecone_ru_70')).toBe(true);
     expect(persistedKinds.has('pinecone_ru_90')).toBe(true);
     expect(persistedKinds.has('pinecone_ru_95_cap')).toBe(true);
+  });
+
+  it('rejects logicalTurnId reuse from bypassing 5/min and 30/24h quotas when isRetryAttempt is not explicitly true', async () => {
+    const clock = createFixedClock('2026-12-23T14:00:00.000Z');
+    setServerClock(clock);
+
+    const learner = await upsertLearnerByWorkOsUserId('wos_t37_reuse_bypass', 'reuse-bypass@example.com');
+
+    // Attempt 5 initial calls reusing the EXACT SAME logicalTurnId without isRetryAttempt: true
+    for (let i = 0; i < 5; i += 1) {
+      const res = await reserveTutorAttemptBudget({
+        learnerId: learner.id,
+        mode: 'lesson',
+        logicalTurnId: 'lt_reused_bypass',
+        reservedCompletionTokens: 500,
+        reservedCostMicrousd: 5_000,
+      });
+      expect(res.allowed, `attempt ${i + 1}`).toBe(true);
+      if (res.allowed) {
+        await settleSpendReservation({
+          reservationId: res.reservation.id,
+          outcome: { status: 'ceiling_retained' },
+        });
+      }
+    }
+
+    // 6th call within the same minute reusing 'lt_reused_bypass' MUST hit STARTS_PER_MINUTE_EXCEEDED!
+    const sixthInMinute = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'lesson',
+      logicalTurnId: 'lt_reused_bypass',
+      reservedCompletionTokens: 500,
+      reservedCostMicrousd: 5_000,
+    });
+    expect(sixthInMinute.allowed).toBe(false);
+    if (!sixthInMinute.allowed) {
+      expect(sixthInMinute.reason).toBe('STARTS_PER_MINUTE_EXCEEDED');
+    }
+
+    // Fill the remaining 25 turns across minutes reusing the same logicalTurnId -> hits 30/24h cap!
+    for (let i = 5; i < 30; i += 1) {
+      if (i % 5 === 0) clock.advanceMs(61_000);
+      const res = await reserveTutorAttemptBudget({
+        learnerId: learner.id,
+        mode: 'lesson',
+        logicalTurnId: 'lt_reused_bypass',
+        reservedCompletionTokens: 500,
+        reservedCostMicrousd: 5_000,
+      });
+      expect(res.allowed, `24h attempt ${i + 1}`).toBe(true);
+      if (res.allowed) {
+        await settleSpendReservation({
+          reservationId: res.reservation.id,
+          outcome: { status: 'settled', actualCompletionTokens: 100, actualCostMicrousd: 500 },
+        });
+      }
+    }
+
+    clock.advanceMs(61_000);
+    const thirtyFirst = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'lesson',
+      logicalTurnId: 'lt_reused_bypass',
+      reservedCompletionTokens: 500,
+      reservedCostMicrousd: 5_000,
+    });
+    expect(thirtyFirst.allowed).toBe(false);
+    if (!thirtyFirst.allowed) {
+      expect(thirtyFirst.reason).toBe('DAILY_LOGICAL_TURNS_EXCEEDED');
+    }
   });
 });

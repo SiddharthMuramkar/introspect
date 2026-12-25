@@ -26,6 +26,7 @@ const Q3_WRONG = 'opt_r5t8b4n6';
 
 async function createQuizE2eFixture(): Promise<{
   dir: string;
+  manifestHash: string;
   cleanup: () => Promise<void>;
 }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-e2e-t63-'));
@@ -206,6 +207,7 @@ async function createQuizE2eFixture(): Promise<{
 
   return {
     dir,
+    manifestHash: loaded.manifestHash,
     cleanup: () => fs.rm(dir, { recursive: true, force: true }),
   };
 }
@@ -230,15 +232,16 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
   test.beforeAll(async () => {
     const fixture = await createQuizE2eFixture();
     fixtureCleanup = fixture.cleanup;
+    const releaseId = `${E2E_RELEASE_ID}-${fixture.manifestHash.slice(0, 10)}`;
     await publishRelease({
       dir: fixture.dir,
-      releaseId: E2E_RELEASE_ID,
+      releaseId,
       namespace: E2E_NAMESPACE,
       actor: 'e2e-test',
       databaseUrl: TEST_DB_URL,
     });
     await activateRelease({
-      releaseId: E2E_RELEASE_ID,
+      releaseId,
       namespace: E2E_NAMESPACE,
       actor: 'e2e-test',
       databaseUrl: TEST_DB_URL,

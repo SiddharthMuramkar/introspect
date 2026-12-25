@@ -729,4 +729,167 @@ describe('Ticket #67 — Guest Lesson 1.1.1 HTTP Routes, Scoping, Tenant Isolati
     const body = (await eleventh.json()) as { code: string };
     expect(body.code).toBe('GUEST_IP_LIMIT_REACHED');
   });
+
+  it('prevents guests from bypassing the 5-message Tutor limit by stopping turns and reusing logicalTurnId', async () => {
+    const clock = createFixedClock('2026-12-25T16:00:00.000Z');
+    setServerClock(clock);
+    setPineconeAdapter(createInMemoryPineconeAdapter(makePineconeChunks()));
+
+    const openRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${GUEST_LESSON_ID}`, {
+        headers: { 'x-forwarded-for': '198.51.100.91' },
+      })
+    );
+    expect(openRes.status).toBe(200);
+    const guestCookie = extractGuestCookiePair(openRes);
+    const session = (await openRes.json()) as SessionStateResponse;
+
+    const encoder = new TextEncoder();
+    const makeSlowPartialSse = (signal?: AbortSignal | null) =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            const firstChunk = {
+              id: 'chatcmpl_bypass_probe',
+              object: 'chat.completion.chunk',
+              created: 1735142400,
+              model: LITHOSAI_MODEL_ID,
+              choices: [
+                {
+                  index: 0,
+                  delta: { role: 'assistant', content: 'Here is a partial answer [1] ' },
+                  finish_reason: null,
+                },
+              ],
+            };
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(firstChunk)}\n\n`));
+            signal?.addEventListener(
+              'abort',
+              () => {
+                try {
+                  controller.close();
+                } catch {
+                  // already closed
+                }
+              },
+              { once: true }
+            );
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'text/event-stream' } }
+      );
+
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_url, init) => makeSlowPartialSse(init?.signal),
+    });
+
+    const startAndStop = async (logicalTurnId: string, prompt: string) => {
+      const turnRes = await tutorPost(
+        new Request(`${APP_ORIGIN}/api/tutor`, {
+          method: 'POST',
+          headers: {
+            Origin: APP_ORIGIN,
+            Cookie: guestCookie,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            sessionId: session.sessionId,
+            logicalTurnId,
+            messages: [
+              { id: `u_${logicalTurnId}`, role: 'user', parts: [{ type: 'text', text: prompt }] },
+            ],
+          }),
+        })
+      );
+      expect(turnRes.status).toBe(200);
+      const reader = turnRes.body!.getReader();
+      await reader.read();
+
+      const stopRes = await tutorStopPost(
+        new Request(`${APP_ORIGIN}/api/tutor/stop`, {
+          method: 'POST',
+          headers: {
+            Origin: APP_ORIGIN,
+            Cookie: guestCookie,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ sessionId: session.sessionId, logicalTurnId }),
+        })
+      );
+      expect(stopRes.status).toBe(200);
+      await reader.cancel().catch(() => {});
+    };
+
+    // 1. Start and stop turn 1 with logicalTurnId = 'lt_guest_bypass'
+    await startAndStop('lt_guest_bypass', 'Prompt 1');
+
+    // 2. Attempting to reuse the stopped logicalTurnId MUST be rejected (HTTP 409)
+    const reuseRes = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          Origin: APP_ORIGIN,
+          Cookie: guestCookie,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sessionId: session.sessionId,
+          logicalTurnId: 'lt_guest_bypass',
+          messages: [
+            { id: 'u_reuse_1', role: 'user', parts: [{ type: 'text', text: 'Bypass prompt 2' }] },
+          ],
+        }),
+      })
+    );
+    expect(reuseRes.status).toBe(409);
+    const reuseBody = (await reuseRes.json()) as { code: string };
+    expect(reuseBody.code).toBe('LOGICAL_TURN_ALREADY_USED');
+
+    // Even with retry: true, a stopped logicalTurnId CANNOT be reused
+    const reuseRetryRes = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          Origin: APP_ORIGIN,
+          Cookie: guestCookie,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sessionId: session.sessionId,
+          logicalTurnId: 'lt_guest_bypass',
+          retry: true,
+          messages: [],
+        }),
+      })
+    );
+    expect(reuseRetryRes.status).toBe(409);
+
+    // 3. Even using distinct logicalTurnIds, stopped turns still count against the 5-message guest cap
+    for (let i = 2; i <= 5; i++) {
+      await startAndStop(`lt_guest_stop_${i}`, `Prompt ${i}`);
+    }
+
+    const sixthRes = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: {
+          Origin: APP_ORIGIN,
+          Cookie: guestCookie,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sessionId: session.sessionId,
+          logicalTurnId: 'lt_guest_stop_6',
+          messages: [
+            { id: 'u_stop_6', role: 'user', parts: [{ type: 'text', text: 'Prompt 6' }] },
+          ],
+        }),
+      })
+    );
+    expect(sixthRes.status).toBe(429);
+    const sixthBody = (await sixthRes.json()) as { code: string };
+    expect(sixthBody.code).toBe('GUEST_MESSAGE_LIMIT_REACHED');
+  });
 });

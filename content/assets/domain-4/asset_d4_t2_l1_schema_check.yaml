@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l1_schema_check
 lesson_id: topic-4-2-lesson-1
 widget_kind: concept_check
-title: "Concept Check: Nullable Fields & Schema Fabrication Prevention"
+title: "Quick check: Nullable Fields & Schema Fabrication Prevention"
 check_id: chk_d4_t2_l1_schema
 check_kind: single_choice
 task_statement_ids:
@@ -45,7 +45,7 @@ server_only:
       Converting a numeric field to free-form string sacrifices type safety and forces fragile
       regex/string parsing across every downstream consumer.
     opt_nw4tckj5: >
-      Abandoning strict JSON Schema loses deterministic syntactic conformance when the real
+      Abandoning strict JSON Schema loses guaranteed syntactic conformance when the real
       defect is an overly rigid non-nullable property definition.
     opt_dk2hks9m: >
       Magic sentinel values like -999 behave like real numbers in aggregations unless every

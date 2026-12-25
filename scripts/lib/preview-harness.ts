@@ -361,7 +361,7 @@ class WorkOsTokenExchangeAuthProvider implements AuthProvider {
 }
 
 export function resolveLearnerAuthProvider(
-  role: 'primary' | 'secondary',
+  role: 'primary' | 'secondary' | 'tertiary',
   explicitHeader: string | undefined,
   scrubber: SecretScrubber
 ): AuthProvider | null {
@@ -372,7 +372,9 @@ export function resolveLearnerAuthProvider(
   const headerEnv =
     role === 'primary'
       ? process.env.PREVIEW_PRIMARY_AUTH_HEADER
-      : process.env.PREVIEW_SECONDARY_AUTH_HEADER;
+      : role === 'secondary'
+        ? process.env.PREVIEW_SECONDARY_AUTH_HEADER
+        : process.env.PREVIEW_TERTIARY_AUTH_HEADER;
   if (headerEnv?.trim()) {
     return new StaticHeaderAuthProvider(role, headerEnv.trim(), scrubber);
   }
@@ -380,7 +382,9 @@ export function resolveLearnerAuthProvider(
   const tokenEnv =
     role === 'primary'
       ? process.env.PREVIEW_PRIMARY_BEARER_TOKEN
-      : process.env.PREVIEW_SECONDARY_BEARER_TOKEN;
+      : role === 'secondary'
+        ? process.env.PREVIEW_SECONDARY_BEARER_TOKEN
+        : process.env.PREVIEW_TERTIARY_BEARER_TOKEN;
   if (tokenEnv?.trim()) {
     return new StaticHeaderAuthProvider(role, `Authorization: Bearer ${tokenEnv.trim()}`, scrubber);
   }
@@ -390,11 +394,15 @@ export function resolveLearnerAuthProvider(
   const email =
     role === 'primary'
       ? (process.env.PREVIEW_PRIMARY_EMAIL ?? process.env.TEST_LEARNER_EMAIL)?.trim()
-      : process.env.PREVIEW_SECONDARY_EMAIL?.trim();
+      : role === 'secondary'
+        ? process.env.PREVIEW_SECONDARY_EMAIL?.trim()
+        : process.env.PREVIEW_TERTIARY_EMAIL?.trim();
   const password =
     role === 'primary'
       ? (process.env.PREVIEW_PRIMARY_PASSWORD ?? process.env.TEST_LEARNER_PASSWORD)?.trim()
-      : process.env.PREVIEW_SECONDARY_PASSWORD?.trim();
+      : role === 'secondary'
+        ? process.env.PREVIEW_SECONDARY_PASSWORD?.trim()
+        : process.env.PREVIEW_TERTIARY_PASSWORD?.trim();
 
   if (clientId && clientSecret && email && password) {
     return new WorkOsTokenExchangeAuthProvider(
@@ -1555,7 +1563,7 @@ export class PreviewHttpClient {
 export async function requireDistinctLearners(
   primaryLearnerId: unknown,
   secondaryClient: PreviewHttpClient
-): Promise<void> {
+): Promise<string> {
   const secondaryHome = await secondaryClient.getCourseHome();
   const secondaryLearnerId = secondaryHome.data?.learnerId;
   if (
@@ -1568,6 +1576,7 @@ export async function requireDistinctLearners(
   ) {
     throw new Error('Harness credentials must authenticate as two distinct WorkOS learners.');
   }
+  return secondaryLearnerId;
 }
 
 export function makeUserUiMessage(text: string, id?: string): UIMessage {
@@ -1761,6 +1770,7 @@ export interface MultiLearnerIsolationResources {
   primarySurfaceId: string | null;
   primaryAttemptId: string | null;
   primaryDebriefSessionId: string | null;
+  lessonId?: string;
 }
 
 export interface IsolationProbeResult {
@@ -1798,7 +1808,9 @@ export async function runMultiLearnerIsolationSuite(
   }
 
   // First confirm secondary identity resolves to a DIFFERENT learnerId than primary
-  const secSess = await secondaryClient.getLessonSession();
+  const secSess = await secondaryClient.getLessonSession({
+    lessonId: resources.lessonId ?? 'topic-1-1-lesson-1',
+  });
   const secondaryLearnerId = secSess.data?.learnerId ?? null;
   if (!secSess.ok || !secondaryLearnerId) {
     return {

@@ -592,7 +592,7 @@ export function compileConceptCheckSurface(params: {
   validateA2uiMessages([createSurfaceMessage]);
   return {
     surfaceId,
-    title: `Concept Check (${params.taskStatement})`,
+    title: `Quick check (${params.taskStatement})`,
     state,
     createSurfaceMessage,
     serverSecrets,

@@ -1490,10 +1490,14 @@ export function ProductionLessonWorkspace({
     });
   };
 
-  const handleGoToStep = useCallback(
-    async (targetBeatIndex: number) => {
+  const runStepNavigationAction = useCallback(
+    async (
+      payload:
+        | { action: 'go_to_beat'; beatIndex: number }
+        | { action: 'advance_beat'; beatIndex: number }
+    ) => {
       if (!sessionId || progressBusy) return;
-      if (targetBeatIndex < 0 || targetBeatIndex >= Math.max(1, beats.length)) return;
+      if (payload.beatIndex < 0 || payload.beatIndex >= Math.max(1, beats.length)) return;
       setProgressBusy(true);
       setProgressError(null);
       try {
@@ -1503,8 +1507,7 @@ export function ProductionLessonWorkspace({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             sessionId,
-            action: 'go_to_beat',
-            beatIndex: targetBeatIndex,
+            ...payload,
           }),
         });
         const body = (await res.json().catch(() => null)) as
@@ -1564,6 +1567,18 @@ export function ProductionLessonWorkspace({
       }
     },
     [sessionId, progressBusy, beats.length, extractAssessmentLockFrom403]
+  );
+
+  const handleGoToStep = useCallback(
+    (targetBeatIndex: number) =>
+      runStepNavigationAction({ action: 'go_to_beat', beatIndex: targetBeatIndex }),
+    [runStepNavigationAction]
+  );
+
+  const handleAdvanceStep = useCallback(
+    (fromBeatIndex: number) =>
+      runStepNavigationAction({ action: 'advance_beat', beatIndex: fromBeatIndex }),
+    [runStepNavigationAction]
   );
 
   const runQuizProgressAction = useCallback(
@@ -1884,7 +1899,10 @@ export function ProductionLessonWorkspace({
               {Array.from({ length: totalBeats }, (_, idx) => {
                 const beat = beats[idx];
                 const isCurrent = lessonView === 'step' && idx === currentBeatIndex;
-                const isVisited = lessonView !== 'step' || idx < currentBeatIndex;
+                const isVisited =
+                  lessonView !== 'step' ||
+                  idx < currentBeatIndex ||
+                  (progress?.completedBeats.includes(idx) ?? false);
                 const labelText = beat?.learner?.title || beat?.title || `Step ${idx + 1}`;
                 return (
                   <button
@@ -2125,7 +2143,7 @@ export function ProductionLessonWorkspace({
             <button
               type="button"
               disabled={progressBusy}
-              onClick={() => void handleGoToStep(currentBeatIndex + 1)}
+              onClick={() => void handleAdvanceStep(currentBeatIndex)}
               data-testid="step-next-button"
               className="btn-primary"
             >

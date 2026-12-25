@@ -532,7 +532,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 {startBusy ? 'Starting…' : 'Start now'}
               </button>
               <Link href="/mocks" className="btn-quiet">
-                Back to Mock Exams
+                Back to mock exams
               </Link>
             </div>
           </section>
@@ -589,7 +589,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                   data-testid="mock-start-anyway-button"
                   className="btn-primary btn-lg"
                 >
-                  {startBusy ? 'Starting Mock Exam…' : 'Start anyway'}
+                  {startBusy ? 'Starting mock exam…' : 'Start anyway'}
                 </button>
                 <Link href="/mocks" className="btn-quiet">
                   Back to mock exams
@@ -612,13 +612,13 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 className="btn-primary btn-lg"
               >
                 {startBusy
-                  ? 'Starting Mock Exam…'
+                  ? 'Starting mock exam…'
                   : isPracticeRetake
                     ? `Start Practice retake`
                     : `Start ${initialBriefing.title}`}
               </button>
               <Link href="/mocks" className="btn-quiet">
-                Back to Mock Exams
+                Back to mock exams
               </Link>
             </div>
           )}
