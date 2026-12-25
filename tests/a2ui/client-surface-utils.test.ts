@@ -176,4 +176,49 @@ describe('client-surface-utils (dead-code-F10)', () => {
       nested: { filePath: 'explicit.json' },
     });
   });
+
+  it('guards against __proto__, constructor, and prototype keys in setAtJsonPointer and sanitizeForA2uiDataModel', () => {
+    const base = { safe: 'keep' };
+
+    const viaProto = setAtJsonPointer(base, '/__proto__/polluted', true);
+    const viaCtor = setAtJsonPointer(base, '/constructor/prototype/polluted', true);
+    const viaPrototype = setAtJsonPointer(base, '/nested/prototype/polluted', true);
+    const viaRoot = setAtJsonPointer(
+      base,
+      '/',
+      JSON.parse('{"__proto__":{"polluted":true},"constructor":"bad","prototype":"bad","safe":"ok"}')
+    );
+
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.getPrototypeOf(viaProto)).toBe(Object.prototype);
+    expect('polluted' in viaProto).toBe(false);
+    expect(viaProto).toEqual({ safe: 'keep' });
+
+    expect(Object.prototype.hasOwnProperty.call(viaCtor, 'constructor')).toBe(false);
+    expect(viaCtor).toEqual({ safe: 'keep' });
+
+    expect(Object.prototype.hasOwnProperty.call(viaPrototype, 'nested')).toBe(false);
+    expect(viaPrototype).toEqual({ safe: 'keep' });
+
+    expect(Object.getPrototypeOf(viaRoot)).toBe(Object.prototype);
+    expect(Object.prototype.hasOwnProperty.call(viaRoot, '__proto__')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(viaRoot, 'constructor')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(viaRoot, 'prototype')).toBe(false);
+    expect(viaRoot).toEqual({ safe: 'ok' });
+
+    const malicious = JSON.parse(
+      '{"__proto__":{"polluted":true},"constructor":{"prototype":{"x":1}},"prototype":{"y":2},"nested":{"__proto__":{"z":3},"path":"~/.claude.json"}}'
+    ) as Record<string, unknown>;
+    const sanitized = sanitizeForA2uiDataModel(malicious);
+
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.getPrototypeOf(sanitized)).toBe(Object.prototype);
+    expect('polluted' in sanitized).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(sanitized, 'constructor')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(sanitized, 'prototype')).toBe(false);
+    const nested = sanitized.nested as Record<string, unknown>;
+    expect(Object.getPrototypeOf(nested)).toBe(Object.prototype);
+    expect('z' in nested).toBe(false);
+    expect(nested).toEqual({ filePath: '~/.claude.json' });
+  });
 });

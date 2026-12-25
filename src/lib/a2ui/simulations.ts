@@ -146,14 +146,35 @@ export function resolveHookLifecycleScenario(
   };
 }
 
+function escapeRegExp(literal: string): string {
+  return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const HOOK_LIFECYCLE_TEXT_RE = new RegExp(
+  [
+    SCENARIO_CUSTOMER_NAME,
+    'Maya Chen',
+    SCENARIO_CUSTOMER_ID,
+    SCENARIO_ORDER_ID,
+    `$${SCENARIO_REFUND_AMOUNT_USD}`,
+    `$${SCENARIO_POLICY_LIMIT_USD}`,
+  ]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegExp)
+    .join('|'),
+  'g'
+);
+
 function formatHookLifecycleText(text: string, scenario: HookLifecycleScenario): string {
-  return text
-    .replaceAll(SCENARIO_CUSTOMER_NAME, scenario.customerName)
-    .replaceAll('Maya Chen', scenario.customerShortName)
-    .replaceAll(SCENARIO_CUSTOMER_ID, scenario.customerId)
-    .replaceAll(SCENARIO_ORDER_ID, scenario.orderId)
-    .replaceAll(`$${SCENARIO_REFUND_AMOUNT_USD}`, `$${scenario.refundAmountUsd}`)
-    .replaceAll(`$${SCENARIO_POLICY_LIMIT_USD}`, `$${scenario.policyLimitUsd}`);
+  const replacements: Record<string, string> = {
+    [SCENARIO_CUSTOMER_NAME]: scenario.customerName,
+    'Maya Chen': scenario.customerShortName,
+    [SCENARIO_CUSTOMER_ID]: scenario.customerId,
+    [SCENARIO_ORDER_ID]: scenario.orderId,
+    [`$${SCENARIO_REFUND_AMOUNT_USD}`]: `$${scenario.refundAmountUsd}`,
+    [`$${SCENARIO_POLICY_LIMIT_USD}`]: `$${scenario.policyLimitUsd}`,
+  };
+  return text.replace(HOOK_LIFECYCLE_TEXT_RE, (match) => replacements[match] ?? match);
 }
 
 /**

@@ -133,6 +133,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
   const [rpcError, setRpcError] = useState<string | null>(null);
   const [lastCommittedKey, setLastCommittedKey] = useState<string | null>(null);
   const cachedSessionIdRef = useRef<string>('');
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     if (typeof swState?.sessionId === 'string' && swState.sessionId) {
@@ -251,7 +252,8 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
   };
 
   const handleCommit = async () => {
-    if (!currentStage || !selectedChoiceId || submitting || completed) return;
+    if (!currentStage || !selectedChoiceId || submittingRef.current || submitting || completed) return;
+    submittingRef.current = true;
     setRpcError(null);
     setSubmitting(true);
     const stageId = currentStage.stageId;
@@ -319,12 +321,14 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     } catch (err) {
       setRpcError(err instanceof Error ? err.message : 'Failed to commit scenario choice');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
   const handleResetWalkthrough = async () => {
-    if (submitting) return;
+    if (submittingRef.current || submitting) return;
+    submittingRef.current = true;
     setRpcError(null);
     setSubmitting(true);
     try {
@@ -384,6 +388,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     } catch (err) {
       setRpcError(err instanceof Error ? err.message : 'Failed to reset scenario walkthrough');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };

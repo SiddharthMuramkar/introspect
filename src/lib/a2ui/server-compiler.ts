@@ -1340,9 +1340,7 @@ export function applyLearnerDraftMerge(
       if (!hasSelectedOptionIds) {
         const cleanId = typeof value === 'string' && value.trim() ? value.slice(0, 200) : null;
         stateObj.selectedOptionId = cleanId;
-        if (cleanId) {
-          stateObj.selectedOptionIds = [cleanId];
-        }
+        stateObj.selectedOptionIds = cleanId ? [cleanId] : [];
       }
     } else if (key === 'selectedOptionIds') {
       if (!Array.isArray(value)) {

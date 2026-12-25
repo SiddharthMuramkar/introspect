@@ -204,6 +204,54 @@ function normalizeFileDiffList(rawDiff: unknown): {
   return { structured: [], rawText: null };
 }
 
+type ValidateConfigRpcBody =
+  | (RpcResponse & { error?: string })
+  | { ok: false; error?: string; result?: undefined };
+
+export async function runConfigValidationRpc(params: {
+  surfaceId: string;
+  validateArgs: { files: Record<string, string>; activeFileId: string | null };
+  onValidateConfig?: (
+    surfaceId: string,
+    args: { files: Record<string, string>; activeFileId: string | null }
+  ) => Promise<RpcResponse | { ok: false; error?: string } | null | undefined> | void;
+  resolveSessionId: () => Promise<string>;
+  fetchImpl?: typeof fetch;
+}): Promise<(RpcResponse & { error?: string }) | null> {
+  if (params.onValidateConfig) {
+    const res = await params.onValidateConfig(params.surfaceId, params.validateArgs);
+    if (res && typeof res === 'object') {
+      const body = res as ValidateConfigRpcBody;
+      if (!body.ok) {
+        throw new Error(body.error || 'Config validation failed');
+      }
+      return body;
+    }
+    return null;
+  }
+
+  const sid = await params.resolveSessionId();
+  const submissionId = makeSubmissionId('cfg_val');
+  const fetchFn = params.fetchImpl ?? fetch;
+  const res = await fetchFn('/api/a2ui/rpc', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sessionId: sid,
+      surfaceId: params.surfaceId,
+      submissionId,
+      fn: 'validateConfig',
+      args: params.validateArgs,
+    }),
+  });
+  const body = (await res.json().catch(() => null)) as ValidateConfigRpcBody | null;
+  if (!res.ok || !body?.ok) {
+    throw new Error(body?.error || `Validation RPC failed (${res.status})`);
+  }
+  return body;
+}
+
 export function ConfigInspectorView({ context }: { context: ComponentContext }) {
   const callbacks = useWidgetCallbacks();
   const props = context.componentModel.properties;
@@ -504,32 +552,12 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         files: fileContents,
         activeFileId: activeTab?.id ?? null,
       };
-      let body: (RpcResponse & { error?: string }) | null = null;
-      if (callbacks.onValidateConfig) {
-        const res = await callbacks.onValidateConfig(surfaceId, validateArgs);
-        if (res && typeof res === 'object') {
-          body = res as RpcResponse & { error?: string };
-        }
-      } else {
-        const sid = await resolveSessionId();
-        const submissionId = makeSubmissionId('cfg_val');
-        const res = await fetch('/api/a2ui/rpc', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sessionId: sid,
-            surfaceId,
-            submissionId,
-            fn: 'validateConfig',
-            args: validateArgs,
-          }),
-        });
-        body = (await res.json().catch(() => null)) as (RpcResponse & { error?: string }) | null;
-        if (!res.ok || !body?.ok) {
-          throw new Error(body?.error || `Validation RPC failed (${res.status})`);
-        }
-      }
+      const body = await runConfigValidationRpc({
+        surfaceId,
+        validateArgs,
+        onValidateConfig: callbacks.onValidateConfig,
+        resolveSessionId,
+      });
 
       if (body?.ok && body.result) {
         const result = body.result as ConfigValidationResult;

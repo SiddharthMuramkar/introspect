@@ -7,6 +7,8 @@ import type {
 import { CCAF_CATALOG_ID } from './ccaf-catalog-shared';
 import { applyNestedDraftPatch, type DraftFieldConflict } from './draft-sync';
 
+const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -49,18 +51,28 @@ export function setAtJsonPointer(
   value: unknown
 ): Record<string, unknown> {
   if (!pointer || pointer === '/') {
-    return isRecord(value) ? { ...value } : { ...root };
+    if (!isRecord(value)) return { ...root };
+    const safeRoot: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (UNSAFE_OBJECT_KEYS.has(k)) continue;
+      safeRoot[k] = v;
+    }
+    return safeRoot;
   }
   const segments = pointer
     .replace(/^\//, '')
     .split('/')
     .map((s) => s.replace(/~1/g, '/').replace(/~0/g, '~'));
 
+  if (segments.some((seg) => UNSAFE_OBJECT_KEYS.has(seg))) {
+    return { ...root };
+  }
+
   const cloned: Record<string, unknown> = { ...root };
   let cursor: Record<string, unknown> = cloned;
   for (let i = 0; i < segments.length - 1; i++) {
     const seg = segments[i];
-    const next = cursor[seg];
+    const next = Object.prototype.hasOwnProperty.call(cursor, seg) ? cursor[seg] : undefined;
     const copy = isRecord(next) ? { ...next } : {};
     cursor[seg] = copy;
     cursor = copy;
@@ -216,8 +228,9 @@ export function sanitizeForA2uiDataModel<T>(value: T): T {
   const obj = value as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {
+    if (UNSAFE_OBJECT_KEYS.has(k)) continue;
     if (k === 'path' && typeof v === 'string') {
-      if (!('filePath' in obj)) {
+      if (!Object.prototype.hasOwnProperty.call(obj, 'filePath')) {
         out.filePath = v;
       }
       continue;

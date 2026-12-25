@@ -177,9 +177,9 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
         action: 'run_config',
         config: {
           requireIdentityGate: true,
-          normalizeOrderPayload: true,
+          postToolUseNormalize: true,
           refundThresholdUsd: 500,
-          overLimitAction: 'deny_and_escalate',
+          preToolUseAction: 'deny_and_escalate',
           handoffFields: {
             customerId: true,
             rootCause: true,
@@ -190,6 +190,7 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
         },
       },
     });
+    expect((hookRpcOut.result as { passed?: boolean }).passed).toBe(true);
     const hookEvaluatedHtml = renderCompiledSurfaceHtml({
       surfaceId: compiledHook.surfaceId,
       createSurfaceMessage: hookRpcOut.nextCreateSurfaceMessage,

@@ -15,7 +15,10 @@ import {
   computeDagLayers,
 } from '@/components/a2ui/widgets/ArchitectureDiagram';
 import { ConceptCheckView } from '@/components/a2ui/widgets/ConceptCheck';
-import { ConfigInspectorView } from '@/components/a2ui/widgets/ConfigInspector';
+import {
+  ConfigInspectorView,
+  runConfigValidationRpc,
+} from '@/components/a2ui/widgets/ConfigInspector';
 import { DebriefSummaryView } from '@/components/a2ui/widgets/DebriefSummary';
 import { ScenarioWalkthroughView } from '@/components/a2ui/widgets/ScenarioWalkthrough';
 import { SimulationLabView } from '@/components/a2ui/widgets/SimulationLab';
@@ -24,13 +27,19 @@ import { CitationText } from '@/components/lesson/CitationText';
 import { LessonEndScreen } from '@/components/lesson/LessonQuizPanel';
 import {
   applyAllowlistedPatch,
+  applyLearnerDraftMerge,
   compileArchitectureDiagramSurface,
   compileConceptCheckSurface,
   compileConfigInspectorSurface,
   compileDebriefSummarySurface,
   compileScenarioWalkthroughSurface,
   compileSimulationLabSurface,
+  extractSurfaceState,
 } from '@/lib/a2ui/server-compiler';
+import {
+  createInitialSimulationMachineState,
+  executeDeclarativeSimulationStep,
+} from '@/lib/a2ui/simulations';
 import {
   DEBRIEF_SERVER_BUILT_NOTICE,
   DEBRIEF_UNGRADED_DRILLS_NOTE,
@@ -408,5 +417,157 @@ describe('InlineText, CitationText, and LessonEndScreen inline formatting', () =
     const ccHtml = renderWidgetHtml(compiledCc, ConceptCheckView);
     expect(ccHtml).not.toContain('HIDDEN_DETAIL_A');
     expect(ccHtml).not.toContain('HIDDEN_DETAIL_B');
+  });
+
+  it('applyLearnerDraftMerge clears selectedOptionIds when selectedOptionId is set to null without selectedOptionIds', () => {
+    const cc = compileConceptCheckSurface({
+      surfaceId: 'cc_clear_sel',
+      checkId: 'chk_clear_sel',
+      prompt: 'Pick one.',
+      examDomain: 'D1',
+      taskStatement: '1.1',
+      options: [
+        { id: 'A', label: 'Choice A' },
+        { id: 'B', label: 'Choice B' },
+      ],
+      answerKey: 'A',
+      rationale: 'Choice A is correct.',
+      citationIndices: [],
+    });
+
+    const selectedMsg = applyLearnerDraftMerge(cc.createSurfaceMessage, {
+      selectedOptionId: 'A',
+    });
+    expect(extractSurfaceState(selectedMsg)).toMatchObject({
+      selectedOptionId: 'A',
+      selectedOptionIds: ['A'],
+    });
+
+    const clearedMsg = applyLearnerDraftMerge(selectedMsg, {
+      selectedOptionId: null,
+    });
+    expect(extractSurfaceState(clearedMsg)).toMatchObject({
+      selectedOptionId: null,
+      selectedOptionIds: [],
+    });
+
+    const selectedAgainMsg = applyLearnerDraftMerge(clearedMsg, {
+      selectedOptionId: 'B',
+    });
+    const whitespaceClearedMsg = applyLearnerDraftMerge(selectedAgainMsg, {
+      selectedOptionId: '   ',
+    });
+    expect(extractSurfaceState(whitespaceClearedMsg)).toMatchObject({
+      selectedOptionId: null,
+      selectedOptionIds: [],
+    });
+  });
+
+  it('hook_lifecycle scenario text formatting does not double-substitute $640 -> $500 with $policyLimitUsd', () => {
+    const vars = {
+      refundAmountUsd: 500,
+      policyLimitUsd: 300,
+      customerId: 'cust_7777',
+      orderId: 'ord_1234',
+    };
+    const initial = createInitialSimulationMachineState('hook_lifecycle', { variables: vars });
+    expect(initial.currentStateLabel).toBe('Refund ticket received ($500 > $300 cap)');
+
+    const s1 = executeDeclarativeSimulationStep({
+      archetype: 'hook_lifecycle',
+      currentMachine: initial,
+      initialVariables: vars,
+      args: { action: 'step', event: 'verify_customer_identity' },
+      submissionId: 'sub_fmt_1',
+      nowIso: '2026-12-25T00:00:00Z',
+    }).machine;
+    const s2 = executeDeclarativeSimulationStep({
+      archetype: 'hook_lifecycle',
+      currentMachine: s1,
+      initialVariables: vars,
+      args: { action: 'step', event: 'normalize_order_post_tool_use' },
+      submissionId: 'sub_fmt_2',
+      nowIso: '2026-12-25T00:00:01Z',
+    }).machine;
+
+    const denyEvent = s2.availableEvents.find((e) => e.id === 'enforce_pretooluse_deny');
+    expect(denyEvent?.label).toBe('PreToolUse denies process_refund ($500 > $300)');
+
+    const s3 = executeDeclarativeSimulationStep({
+      archetype: 'hook_lifecycle',
+      currentMachine: s2,
+      initialVariables: vars,
+      args: { action: 'step', event: 'enforce_pretooluse_deny' },
+      submissionId: 'sub_fmt_3',
+      nowIso: '2026-12-25T00:00:02Z',
+    }).machine;
+    expect(s3.trace.at(-1)?.summary).toBe('PreToolUse blocked the $500 refund (> $300 cap).');
+  });
+
+  it('ConfigInspector runConfigValidationRpc surfaces error when custom onValidateConfig resolves to { ok: false, error }', async () => {
+    const baseParams = {
+      surfaceId: 'stage_cfg_err',
+      validateArgs: { files: { f1: '{}' }, activeFileId: 'f1' },
+      resolveSessionId: async () => 'sess_1',
+    };
+
+    await expect(
+      runConfigValidationRpc({
+        ...baseParams,
+        onValidateConfig: async () => ({ ok: false, error: 'Custom validator rejected payload' }),
+      })
+    ).rejects.toThrow('Custom validator rejected payload');
+
+    await expect(
+      runConfigValidationRpc({
+        ...baseParams,
+        onValidateConfig: async () => ({ ok: false }),
+      })
+    ).rejects.toThrow('Config validation failed');
+
+    // Void / null custom callbacks do not throw
+    await expect(
+      runConfigValidationRpc({
+        ...baseParams,
+        onValidateConfig: async () => undefined,
+      })
+    ).resolves.toBeNull();
+
+    // Successful custom callback returns the payload
+    const okRes = {
+      ok: true as const,
+      idempotentReplay: false,
+      rpcMs: 2,
+      revision: 2,
+      result: { valid: true },
+      surface: {
+        surfaceId: 'stage_cfg_err',
+        placement: 'stage' as const,
+        widgetKind: 'config_inspector' as const,
+        catalogId: 'https://introspect.app/catalogs/ccaf/v1/catalog.json',
+        title: 'Config Lab',
+        revision: 2,
+        state: {},
+        createSurfaceMessage: { version: '1.0', createSurface: { surfaceId: 'stage_cfg_err' } },
+      },
+    };
+    await expect(
+      runConfigValidationRpc({
+        ...baseParams,
+        onValidateConfig: async () => okRes,
+      })
+    ).resolves.toEqual(okRes);
+
+    // Fallback fetch branch also rejects on { ok: false, error }
+    await expect(
+      runConfigValidationRpc({
+        ...baseParams,
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ ok: false, error: 'RPC unavailable' }), {
+            status: 503,
+            headers: { 'content-type': 'application/json' },
+          }),
+      })
+    ).rejects.toThrow('RPC unavailable');
   });
 });

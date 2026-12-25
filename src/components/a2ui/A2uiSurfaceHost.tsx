@@ -262,7 +262,7 @@ export function A2uiSurfaceHost({
     >
       <RenderFaultTrigger shouldThrow={simulateRenderError} surfaceId={surface.surfaceId} />
       <div className="a2ui-surface a2ui-dark" data-surface-id={surface.surfaceId}>
-        <A2uiSurface key={reloadEpoch} surface={surfaceModel} />
+        <A2uiSurface key={`${surface.surfaceId}:${reloadEpoch}`} surface={surfaceModel} />
       </div>
     </SurfaceErrorBoundary>
   );
