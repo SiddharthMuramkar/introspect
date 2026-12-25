@@ -27,12 +27,12 @@ stages:
     choices:
       - choice_id: ch_s1_structured_transient
         label: "Return `isError: true` with `errorCategory: \"transient\"`, `isRetryable: true`, and `retryAfterMs: 2000`"
-        summary: "Typed MCP execution error giving Claude clear retry guidance without breaking transport."
+        summary: "Structured MCP tool execution error giving Claude clear retry guidance."
         consequence_markdown: >
           The agent sees `isError: true` alongside `isRetryable: true` and waits cleanly for a
           bounded retry—or informs the user that inventory lookup is temporarily unavailable—without
           claiming zero units exist.
-        tradeoff_note: "Best practice: keeps JSON-RPC healthy while giving the model explicit recovery metadata."
+        tradeoff_note: "Best practice: reports the outage as a tool execution error with explicit recovery metadata so Claude can self-correct."
         risk_level: low
         next_stage_id: stage_2_empty_lookup
       - choice_id: ch_s1_empty_array
@@ -99,12 +99,13 @@ stages:
         risk_level: low
         next_stage_id: null
       - choice_id: ch_s3_throw_jsonrpc
-        label: "Throw an unhandled JSON-RPC internal error (`-32603`) with a raw stack trace"
-        summary: "Escalates a normal business rule rejection into a protocol-level crash."
+        label: "Return a JSON-RPC internal error (`-32603`) with a raw stack trace"
+        summary: "Reports a routine business-rule rejection as a JSON-RPC protocol error instead of an actionable tool result."
         consequence_markdown: >
-          The host treats the tool failure as a broken MCP server connection, drops domain context,
-          and exposes noisy stack traces instead of guiding safe rerouting.
-        tradeoff_note: "Reserve protocol errors for transport/schema faults; domain rejections belong in `isError: true` tool results."
+          Clients are not required to pass JSON-RPC protocol errors to the model, and even when
+          surfaced, a generic `-32603` error with a raw stack trace omits the structured domain
+          context Claude needs to reroute safely.
+        tradeoff_note: "Reserve JSON-RPC protocol errors for unknown tools, malformed requests, or server faults; business rejections belong in `isError: true` tool results."
         risk_level: high
         next_stage_id: null
       - choice_id: ch_s3_retryable_true
