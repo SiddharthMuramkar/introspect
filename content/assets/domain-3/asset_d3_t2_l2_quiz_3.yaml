@@ -24,13 +24,13 @@ prompt_markdown: >-
   when someone runs it, without cluttering their active coding conversation. Where does it belong?
 options:
   - option_id: opt_r4x6k9p2
-    label: "Inside root `./CLAUDE.md` so it is always ready on every turn"
+    label: "Inside root `./CLAUDE.md` so every session loads the full 12-step audit checklist up front"
   - option_id: opt_c8m2v5n7
-    label: "Inside `.claude/rules/audit.md` with `paths: [\"**/*\"]`"
+    label: "Inside `.claude/rules/audit.md` with `paths: [\"**/*\"]` so it applies across all 50 files"
   - option_id: opt_w3t7h4j8
-    label: "Inside `.claude/settings.json` under `permissions.ask`"
+    label: "Inside `.claude/settings.json` under `permissions.ask` so Claude prompts before scanning"
   - option_id: opt_p9b5f2q6
-    label: "Inside `.claude/skills/ledger-audit/SKILL.md` with `context: fork`"
+    label: "Inside `.claude/skills/ledger-audit/SKILL.md` with `context: fork` and `disable-model-invocation: true`"
 server_only:
   correct_option_ids:
     - opt_p9b5f2q6
@@ -38,10 +38,11 @@ server_only:
     opt_r4x6k9p2: "Root `CLAUDE.md` loads on every session and doesn't isolate a 50-file scan from your main chat."
     opt_c8m2v5n7: "Path rules inject coding standards for matching files; they aren't on-demand playbooks and `**/*` loads on every edit."
     opt_w3t7h4j8: "`permissions.ask` prompts before tool calls rather than storing multi-step audit instructions."
-    opt_p9b5f2q6: "A project skill in `.claude/skills/` runs only when requested, and `context: fork` keeps all 50 file reads in an isolated subagent so only a clean summary returns."
+    opt_p9b5f2q6: "A project skill in `.claude/skills/` loads on demand rather than every turn, `context: fork` keeps all 50 file reads in an isolated subagent, and `disable-model-invocation: true` ensures it runs only when someone explicitly invokes `/ledger-audit`."
   explanation_summary: >
     Put heavy on-demand multi-step workflows in `.claude/skills/<name>/SKILL.md` with
-    `context: fork`, keeping root `CLAUDE.md` short and your main conversation uncluttered.
+    `context: fork` (and `disable-model-invocation: true` for strictly manual `/name` runs),
+    keeping root `CLAUDE.md` short and your main conversation uncluttered.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"

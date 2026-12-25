@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l2_ex2_workspace_inspector
 lesson_id: topic-3-2-lesson-2
 widget_kind: config_inspector
-title: "Exercise 2 Lab: Meridian Ledger Modular Workspace"
+title: "Meridian Ledger Modular Workspace"
 subtitle: "Repair CLAUDE.md, .claude/rules/ledger-migrations.md, and .claude/settings.json together"
 config_format: markdown
 task_statement_ids:
@@ -114,14 +114,14 @@ tabs:
             "Read",
             "Grep",
             "Glob",
-            "Bash(pnpm --filter @meridian/ledger test*)",
+            "Bash(pnpm --filter @meridian/ledger test *)",
             "Bash(pnpm typecheck)",
             "Bash(pnpm lint)",
-            "Bash(git diff*)"
+            "Bash(git diff *)"
           ],
           "ask": [
-            "Bash(git commit*)",
-            "Bash(pnpm db:migrate*)"
+            "Bash(git commit *)",
+            "Bash(pnpm db:migrate *)"
           ],
           "deny": [
             "Read(.env*)",
@@ -180,14 +180,14 @@ reference_solution:
           "Read",
           "Grep",
           "Glob",
-          "Bash(pnpm --filter @meridian/ledger test*)",
+          "Bash(pnpm --filter @meridian/ledger test *)",
           "Bash(pnpm typecheck)",
           "Bash(pnpm lint)",
-          "Bash(git diff*)"
+          "Bash(git diff *)"
         ],
         "ask": [
-          "Bash(git commit*)",
-          "Bash(pnpm db:migrate*)"
+          "Bash(git commit *)",
+          "Bash(pnpm db:migrate *)"
         ],
         "deny": [
           "Read(.env*)",
