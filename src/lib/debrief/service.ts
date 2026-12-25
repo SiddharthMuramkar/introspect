@@ -833,6 +833,7 @@ async function hydrateDebriefContext(params: {
   // Anchor server-built DebriefSummary surface in Stage (idempotent; never overwrites active Drill tab).
   // On warm turns with prefetched surfaces, skip DB work completely when already present.
   let surfaces: PersistedSurfaceDTO[];
+  let newlyCreatedAnchor = false;
   if (prefetched) {
     const hasAnchor = prefetched.surfaces.some(
       (s) => s.surfaceId === DEBRIEF_SUMMARY_SURFACE_ID
@@ -846,14 +847,19 @@ async function hydrateDebriefContext(params: {
         prefetched.surfaces
       );
       surfaces = ensured.surfaces;
+      newlyCreatedAnchor = ensured.created;
     }
   } else {
     const ensured = await ensureAnchorDebriefSummarySurface(session.id, debriefSummary);
     surfaces = ensured.surfaces;
+    newlyCreatedAnchor = ensured.created;
   }
 
-  // Tidy pre-#80 persisted DebriefSummary surfaces on read while preserving scores & Tutor patches
-  surfaces = surfaces.map((s) => reprojectDebriefSummarySurface(s, debriefSummary));
+  // Tidy pre-#80 persisted DebriefSummary surfaces once on read while preserving scores & Tutor patches.
+  // Skip reprojection when the anchor surface was freshly compiled & inserted in this call.
+  if (!newlyCreatedAnchor) {
+    surfaces = surfaces.map((s) => reprojectDebriefSummarySurface(s, debriefSummary));
+  }
 
   // Load existing citations upfront so warm focused-item sync only calls Pinecone when
   // at least one sourceRef on the focused item is still missing from persisted citations.
@@ -960,12 +966,13 @@ export function buildDebriefSessionApiResponse(
     latestIncompleteTurn,
   } = context;
 
-  // Defense-in-depth redaction across messages and surfaces (never exposes unsubmitted ConceptCheck keys)
+  // Defense-in-depth redaction across messages and surfaces (never exposes unsubmitted ConceptCheck keys).
+  // Persisted DebriefSummary surfaces are already re-projected once inside `hydrateDebriefContext`.
   const safeMessages = messages.map((m) =>
     redactSecretsDeep(m.message, { scrubStrings: true })
   );
   const safeSurfaces = surfaces.map((s) =>
-    redactSecretsDeep(reprojectDebriefSummarySurface(s, debriefSummary), {
+    redactSecretsDeep(s, {
       allowGradedFeedbackSlice: s.widgetKind === 'concept_check',
     })
   );

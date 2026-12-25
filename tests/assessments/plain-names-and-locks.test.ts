@@ -41,6 +41,7 @@ import type {
   AssessmentBriefingDTO,
   AttemptResultsDTO,
 } from '@/lib/assessments/types';
+import { getCourseHomeForLearner } from '@/lib/course/home-service';
 import {
   buildAssessmentLockErrorPayload,
   getActiveAssessmentAttempt,
@@ -579,6 +580,23 @@ describe('Issue #80 — Plain assessment names across briefings, locks, runners,
     expect(briefingText).not.toContain('Course Home');
     expect(briefingText).not.toMatch(/\bMid\b|\bEnd\b/);
 
+    // Null, empty, or raw-slug topicTitle must NEVER fall back to raw topicId in breadcrumb or eyebrow
+    for (const badTopicTitle of [null, '', '   ', 'topic-1-2']) {
+      const fallbackBriefingText = stripHtml(
+        renderToStaticMarkup(
+          React.createElement(TopicTestBriefingView, {
+            initialBriefing: {
+              ...briefingMulti,
+              topicTitle: badTopicTitle,
+            },
+            topicId: 'topic-1-2',
+          })
+        )
+      );
+      expect(fallbackBriefingText).toContain('Course / Topic / Topic test 1 of 2');
+      expect(fallbackBriefingText).not.toContain('topic-1-2');
+    }
+
     const sampleResults: AttemptResultsDTO = {
       attemptId: 'att_res_1',
       learnerId: 'lrn_1',
@@ -690,5 +708,127 @@ describe('Issue #80 — Plain assessment names across briefings, locks, runners,
       const src = await fs.readFile(path.resolve(process.cwd(), rel), 'utf8');
       expect(src, `${rel} must not contain "Course Home"`).not.toContain('Course Home');
     }
+  });
+
+  it('ADR-0005: startAssessmentAttempt runs read-only topic metadata & sibling queries AFTER releasing the learner lock', async () => {
+    const learner = await upsertLearnerByWorkOsUserId('wos_s80_lock_dur', 's80-lockdur@example.com');
+    const pool = await getDbPool();
+
+    const lockedTxQueries: string[] = [];
+    const postLockQueries: string[] = [];
+    const origConnect = pool.connect.bind(pool);
+    const origPoolQuery = pool.query.bind(pool);
+    const querySpy = vi.spyOn(pool, 'query').mockImplementation(((...args: unknown[]) => {
+      const sql =
+        typeof args[0] === 'string'
+          ? args[0]
+          : typeof (args[0] as { text?: unknown } | null)?.text === 'string'
+            ? String((args[0] as { text: string }).text)
+            : '';
+      if (sql) postLockQueries.push(sql);
+      return (origPoolQuery as (...a: unknown[]) => unknown)(...args);
+    }) as typeof pool.query);
+    const connectSpy = vi.spyOn(pool, 'connect').mockImplementation(((cb?: unknown) => {
+      if (typeof cb === 'function') {
+        return (origConnect as (c: unknown) => unknown)(cb);
+      }
+      return origConnect().then((client) => {
+        const origClientQuery = client.query.bind(client);
+        const origRelease = client.release.bind(client);
+        let insideLearnerLock = false;
+        (client as unknown as { query: typeof client.query }).query = ((...args: unknown[]) => {
+          const sql =
+            typeof args[0] === 'string'
+              ? args[0]
+              : typeof (args[0] as { text?: unknown } | null)?.text === 'string'
+                ? String((args[0] as { text: string }).text)
+                : '';
+          if (/FOR NO KEY UPDATE/i.test(sql)) {
+            insideLearnerLock = true;
+          } else if (/^\s*(?:COMMIT|ROLLBACK)\b/i.test(sql)) {
+            insideLearnerLock = false;
+          } else if (insideLearnerLock && sql) {
+            lockedTxQueries.push(sql);
+          }
+          return (origClientQuery as (...a: unknown[]) => unknown)(...args);
+        }) as typeof client.query;
+        (client as unknown as { release: typeof client.release }).release = ((
+          err?: Error | boolean
+        ) => {
+          (client as unknown as { query: typeof client.query }).query = origClientQuery;
+          (client as unknown as { release: typeof client.release }).release = origRelease;
+          return origRelease(err);
+        }) as typeof client.release;
+        return client;
+      });
+    }) as typeof pool.connect);
+
+    try {
+      const started = await startAssessmentAttempt({
+        learnerId: learner.id,
+        formId: 'tt-1-2-mid',
+      });
+      expect(started.ok).toBe(true);
+      if (!started.ok) throw new Error('expected ok');
+      expect(started.title).toBe('Topic test 1 of 2: Teams of agents');
+
+      // Final query before COMMIT inside the learner lock must be INSERT INTO attempt_options —
+      // zero post-write read-only topic/sibling title queries may hold the learner lock!
+      expect(lockedTxQueries.length).toBeGreaterThan(0);
+      expect(lockedTxQueries[lockedTxQueries.length - 1]).toMatch(/INSERT INTO attempt_options/i);
+      const afterInsertIdx = lockedTxQueries.findIndex((q) => /INSERT INTO attempts\b/i.test(q));
+      expect(afterInsertIdx).toBeGreaterThanOrEqual(0);
+      const postAttemptInsertTxQueries = lockedTxQueries.slice(afterInsertIdx + 1);
+      expect(
+        postAttemptInsertTxQueries.every((q) => /INSERT INTO attempt_(?:items|options)\b/i.test(q))
+      ).toBe(true);
+
+      // The single combined read-only metadata query runs on the pool AFTER lock release
+      expect(
+        postLockQueries.filter(
+          (q) => /topic_learner_titles/i.test(q) && /ROW_NUMBER\(\)/i.test(q)
+        )
+      ).toHaveLength(1);
+
+      await abandonAttempt({
+        learnerId: learner.id,
+        attemptId: started.attemptId,
+        confirmed: true,
+      });
+    } finally {
+      connectSpy.mockRestore();
+      querySpy.mockRestore();
+    }
+  });
+
+  it('getCourseHomeForLearner reads submitted Topic Test accuracy AFTER mastery backfills legacy pre-0007 attempt_outcomes', async () => {
+    const learner = await upsertLearnerByWorkOsUserId('wos_s80_backfill', 's80-backfill@example.com');
+    const pool = await getDbPool();
+
+    const started = await startAssessmentAttempt({
+      learnerId: learner.id,
+      formId: 'tt-1-1-end',
+    });
+    expect(started.ok).toBe(true);
+    if (!started.ok) throw new Error('expected ok');
+
+    const submitted = await submitAttempt({
+      learnerId: learner.id,
+      attemptId: started.attemptId,
+    });
+    expect(submitted.ok).toBe(true);
+
+    // Simulate legacy pre-0007 submitted attempt with missing attempt_outcomes rows
+    await dbQuery(`DELETE FROM attempt_outcome_items WHERE attempt_id = $1`, [started.attemptId]);
+    await dbQuery(`DELETE FROM attempt_outcomes WHERE attempt_id = $1`, [started.attemptId]);
+
+    // First read must immediately observe the backfilled accuracy_pct (no snapshot race!)
+    const home = await getCourseHomeForLearner(pool, learner.id);
+    const topic11 = home.examDomains
+      .flatMap((d) => d.topics)
+      .find((t) => t.topicId === 'topic-1-1');
+    const tt11 = topic11?.topicTests.find((tt) => tt.formId === 'tt-1-1-end');
+    expect(tt11?.completed).toBe(true);
+    expect(tt11?.latestAccuracyPct).toBe(0);
   });
 });

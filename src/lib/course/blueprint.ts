@@ -172,15 +172,6 @@ export const CANONICAL_MOCK_EXAMS: readonly CanonicalMockExamBlueprint[] = [
   },
 ] as const;
 
-export function getTopicTestSplitLabel(
-  formRole: 'mid_topic' | 'end_of_topic',
-  totalTestsInTopic: number
-): 'Mid' | 'End' | null {
-  if (formRole === 'mid_topic') return 'Mid';
-  if (formRole === 'end_of_topic' && totalTestsInTopic > 1) return 'End';
-  return null;
-}
-
 export const CANONICAL_EXAM_TOPICS: readonly CanonicalExamTopicBlueprint[] = [
   { topicId: 'topic-1-1', domainId: 'd1', title: 'How agents loop', displayOrder: 1 },
   { topicId: 'topic-1-2', domainId: 'd1', title: 'Teams of agents', displayOrder: 2 },

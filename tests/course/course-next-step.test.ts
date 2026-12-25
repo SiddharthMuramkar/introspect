@@ -41,7 +41,12 @@ import {
   type CourseHomePrimaryActionDTO,
   type CourseHomeTopicSummaryDTO,
 } from '@/lib/course/home-service';
-import { EXAM_DOMAIN_PLAIN_LINES, formatLearnerTitle } from '@/lib/course/learner-copy';
+import {
+  EXAM_DOMAIN_PLAIN_LINES,
+  formatActiveAttemptPlainTitle,
+  formatLearnerTitle,
+  sanitizeHumanTitle,
+} from '@/lib/course/learner-copy';
 import { createNotStartedMastery, type MasterySummaryDTO } from '@/lib/mastery/types';
 import { getOpenReviewFlagsForLearner } from '@/lib/mocks/review-flags';
 import type { OpenReviewFlagDTO } from '@/lib/mocks/types';
@@ -1100,6 +1105,85 @@ describe('Issue #81 — Fallbacks, legacy DTO compatibility, and zero raw IDs as
     expect(rawFlagAction.headline).toBe('Topic');
     expect(rawFlagAction.headline).not.toContain('removed-topic-42');
     expect(rawFlagAction.description).toBe('You got 1 of 3 right on this in a mock exam');
+  });
+
+  it('ADR-0004: preserves pinned-release plain activeAttempt.title across release cutovers and sanitizes raw slugs on /course', () => {
+    const { examDomains, mockExams } = makeCourseFixture();
+
+    // Mutate active release outline so topic-1-2 has a renamed title and only 1 test
+    examDomains[0].topics[1].title = 'Renamed Active Topic';
+    examDomains[0].topics[1].topicTests = [examDomains[0].topics[1].topicTests[0]];
+
+    // Pinned-release plain Topic Test title must NOT be overwritten by active-release outline
+    const pinnedTopicAction = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [],
+      activeAttempt: {
+        attemptId: 'att_pinned_tt',
+        formId: 'tt-1-2-mid',
+        formKind: 'topic_test',
+        topicId: 'topic-1-2',
+        title: 'Topic test 1 of 2: Original Pinned Topic',
+      },
+    });
+    expect(pinnedTopicAction.headline).toBe('Topic test 1 of 2: Original Pinned Topic');
+
+    // Pinned-release plain Mock Exam title must NOT be overwritten when active mock displayOrder shifts
+    const reorderedMocks = mockExams.map((m) =>
+      m.formId === 'mock-exam-2' ? { ...m, displayOrder: 4 } : m
+    );
+    const pinnedMockAction = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams: reorderedMocks,
+      inProgressLessonsByRecency: [],
+      activeAttempt: {
+        attemptId: 'att_pinned_mock',
+        formId: 'mock-exam-2',
+        formKind: 'mock_exam',
+        title: 'Mock exam 2',
+        remainingSeconds: 3600,
+      },
+    });
+    expect(pinnedMockAction.headline).toBe('Mock exam 2');
+
+    // Raw slug "Topic test: topic-1-1" is NEVER passed through unsanitized:
+    // - resolves against outline when present
+    const rawSlugWithOutline = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [],
+      activeAttempt: {
+        attemptId: 'att_slug_1',
+        formId: 'tt-1-1-end',
+        formKind: 'topic_test',
+        topicId: 'topic-1-1',
+        title: 'Topic test: topic-1-1',
+      },
+    });
+    expect(rawSlugWithOutline.headline).toBe('Topic test: How agents loop');
+    expect(rawSlugWithOutline.headline).not.toContain('topic-1-1');
+
+    // - falls back cleanly to "Topic test" when outline is absent or does not match
+    expect(
+      formatActiveAttemptPlainTitle(
+        {
+          formId: 'tt-1-1-end',
+          formKind: 'topic_test',
+          topicId: 'topic-1-1',
+          title: 'Topic test: topic-1-1',
+        },
+        null
+      )
+    ).toBe('Topic test');
+
+    // Shared raw-slug sanitizer rejects entity slugs & domain codes while keeping human titles
+    expect(sanitizeHumanTitle('topic-1-1', 'Topic')).toBe('Topic');
+    expect(sanitizeHumanTitle('d1', 'Exam area')).toBe('Exam area');
+    expect(sanitizeHumanTitle('ts-1-1', 'Topic')).toBe('Topic');
+    expect(sanitizeHumanTitle('topic-1-1-mid', 'Topic')).toBe('Topic');
+    expect(sanitizeHumanTitle('   ', 'Topic')).toBe('Topic');
+    expect(sanitizeHumanTitle('How agents loop', 'Topic')).toBe('How agents loop');
   });
 });
 

@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import type { DbQueryable } from '@/lib/content/projections';
 import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
-import { formatLearnerTitle } from '@/lib/course/learner-copy';
+import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
 import { roundAccuracyPct } from '@/lib/mastery/types';
 import type {
   MockAttemptKind,
@@ -10,28 +10,6 @@ import type {
   MockScenarioBreakdownRowDTO,
   OpenReviewFlagDTO,
 } from './types';
-
-const RAW_SLUG_ID_RE = /^[a-z0-9]+(?:[-_][a-z0-9]+)+$/;
-
-function sanitizeReviewFlagTitle(
-  rawTitle: string | null | undefined,
-  learnerTitle: string | null | undefined,
-  forbiddenIds: ReadonlyArray<string | null | undefined>,
-  fallback: string
-): string {
-  const formatted = formatLearnerTitle(rawTitle ?? '', learnerTitle).trim();
-  if (!formatted) return fallback;
-  const lower = formatted.toLowerCase();
-  for (const id of forbiddenIds) {
-    if (id && id.trim().toLowerCase() === lower) {
-      return fallback;
-    }
-  }
-  if (RAW_SLUG_ID_RE.test(formatted)) {
-    return fallback;
-  }
-  return formatted;
-}
 
 function toIso(value: Date | string | null | undefined): string {
   if (!value) return new Date(0).toISOString();
@@ -301,11 +279,10 @@ export async function recordMockResultAndReviewFlagsInTx(
       domainAgg.set(row.domain_id, {
         domainId: row.domain_id,
         code: canonicalDomain?.code ?? row.domain_id.toUpperCase(),
-        title: sanitizeReviewFlagTitle(
+        title: sanitizeHumanTitle(
           row.domain_title ?? canonicalDomain?.title,
-          null,
-          [row.domain_id],
-          'Exam area'
+          'Exam area',
+          { forbiddenIds: [row.domain_id] }
         ),
         weightPercent:
           row.domain_weight !== null
@@ -325,7 +302,9 @@ export async function recordMockResultAndReviewFlagsInTx(
       } else {
         scenarioAgg.set(row.scenario_id, {
           scenarioId: row.scenario_id,
-          title: sanitizeReviewFlagTitle(row.scenario_title, null, [row.scenario_id], 'Scenario'),
+          title: sanitizeHumanTitle(row.scenario_title, 'Scenario', {
+            forbiddenIds: [row.scenario_id],
+          }),
           archetype: row.scenario_archetype ?? 'A1',
           displayOrder:
             row.scenario_display_order !== null ? Number(row.scenario_display_order) : 0,
@@ -337,11 +316,10 @@ export async function recordMockResultAndReviewFlagsInTx(
 
     const fallbackTopic = fallbackTopicByTs.get(row.primary_task_statement_id);
     const resolvedTopicId = row.topic_id ?? fallbackTopic?.topicId ?? row.domain_id;
-    const resolvedTopicTitle = sanitizeReviewFlagTitle(
+    const resolvedTopicTitle = sanitizeHumanTitle(
       row.topic_title ?? fallbackTopic?.topicTitle,
-      null,
-      [resolvedTopicId, row.domain_id],
-      'Topic'
+      'Topic',
+      { forbiddenIds: [resolvedTopicId, row.domain_id] }
     );
 
     const existingTs = tsAgg.get(row.primary_task_statement_id);
@@ -850,19 +828,16 @@ export async function getOpenReviewFlagsForLearner(
       taskStatementTitle:
         row.task_statement_title ?? `Exam objective ${row.task_statement_id}`,
       topicId: row.topic_id,
-      topicTitle: sanitizeReviewFlagTitle(
-        row.topic_title,
-        row.topic_learner_title,
-        [row.topic_id, row.domain_id],
-        'Topic'
-      ),
+      topicTitle: sanitizeHumanTitle(row.topic_title, 'Topic', {
+        learnerTitle: row.topic_learner_title,
+        forbiddenIds: [row.topic_id, row.domain_id],
+      }),
       domainId: row.domain_id,
       domainCode: canonicalDomain?.code ?? row.domain_id.toUpperCase(),
-      domainTitle: sanitizeReviewFlagTitle(
+      domainTitle: sanitizeHumanTitle(
         row.domain_title ?? canonicalDomain?.title,
-        null,
-        [row.domain_id],
-        'Exam area'
+        'Exam area',
+        { forbiddenIds: [row.domain_id] }
       ),
       lastCorrect: Number(row.last_correct),
       lastTotal: Number(row.last_total),

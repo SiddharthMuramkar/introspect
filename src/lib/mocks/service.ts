@@ -14,8 +14,7 @@ import {
 } from '@/lib/content/projections';
 import { CANONICAL_EXAM_DOMAINS, CANONICAL_MOCK_EXAMS } from '@/lib/course/blueprint';
 import {
-  compareTopicTestsForDisplay,
-  formatAssessmentName,
+  formatActiveAttemptPlainTitle,
   formatLearnerTitle,
   formatMockExamName,
 } from '@/lib/course/learner-copy';
@@ -278,68 +277,18 @@ function isColdBaselineMockForm(
   );
 }
 
-function formatActiveAttemptForMocks(
+export function formatActiveAttemptForMocks(
   activeAttempt: ActiveAssessmentAttemptSummary | null,
   outline: CourseOutlineDTO | null
 ): ActiveAssessmentAttemptSummary | null {
   if (!activeAttempt) return null;
-
-  if (activeAttempt.formKind === 'mock_exam') {
-    const liveMock = outline?.mockExams.find(
-      (m) => m.formId === activeAttempt.formId || m.stableFormId === activeAttempt.formId
-    );
-    const canonicalMock = CANONICAL_MOCK_EXAMS.find(
-      (m) => m.formId === activeAttempt.formId || m.stableFormId === activeAttempt.formId
-    );
-    return {
-      ...activeAttempt,
-      title: formatMockExamName({
-        displayOrder: liveMock?.displayOrder ?? canonicalMock?.displayOrder,
-        stableFormId: liveMock?.stableFormId ?? canonicalMock?.stableFormId,
-        formId: activeAttempt.formId,
-        rawTitle: activeAttempt.title,
-      }),
-    };
-  }
-
-  if (outline) {
-    for (const domain of outline.examDomains) {
-      for (const topic of domain.topics) {
-        const sortedTests = [...topic.topicTests].sort(compareTopicTestsForDisplay);
-        const idx = sortedTests.findIndex(
-          (tt) => tt.formId === activeAttempt.formId || tt.stableFormId === activeAttempt.formId
-        );
-        if (idx !== -1) {
-          return {
-            ...activeAttempt,
-            title: formatAssessmentName({
-              formKind: 'topic_test',
-              scope: 'global',
-              topicTitle: topic.title,
-              topicLearnerTitle: topic.learnerTitle,
-              formRole: sortedTests[idx].formRole,
-              testNumber: idx + 1,
-              totalTestsInTopic: sortedTests.length,
-            }),
-          };
-        }
-      }
-    }
-  }
-
-  const trimmed = activeAttempt.title.trim();
-  if (/^Topic test(?:\s+\d+\s+of\s+\d+)?(?::\s+.+)?$/.test(trimmed)) {
+  const title = formatActiveAttemptPlainTitle(activeAttempt, outline);
+  if (title === activeAttempt.title) {
     return activeAttempt;
   }
-
   return {
     ...activeAttempt,
-    title: formatAssessmentName({
-      formKind: 'topic_test',
-      scope: 'global',
-      formId: activeAttempt.formId,
-      rawTitle: activeAttempt.title,
-    }),
+    title,
   };
 }
 

@@ -36,12 +36,15 @@ import {
 } from './blueprint';
 import {
   compareTopicTestsForDisplay,
-  formatAssessmentName,
+  formatActiveAttemptPlainTitle,
   formatLearnerTitle,
   formatMockExamName,
   formatTopicTestName,
   getExamDomainPlainLine,
+  sanitizeHumanTitle,
 } from './learner-copy';
+
+export { formatActiveAttemptPlainTitle, sanitizeHumanTitle } from './learner-copy';
 
 export type LessonCompletionStatus = 'not_started' | 'in_progress' | 'completed';
 
@@ -341,35 +344,6 @@ function toIsoString(value: Date | string | null | undefined): string | null {
   return value instanceof Date ? value.toISOString() : String(value);
 }
 
-const RAW_SLUG_ID_RE = /^[a-z0-9]+(?:[-_][a-z0-9]+)+$/;
-
-function isRawIdentifier(
-  value: string,
-  forbiddenIds: ReadonlyArray<string | null | undefined>
-): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) return true;
-  const lower = trimmed.toLowerCase();
-  for (const id of forbiddenIds) {
-    if (id && id.trim().toLowerCase() === lower) {
-      return true;
-    }
-  }
-  return RAW_SLUG_ID_RE.test(trimmed);
-}
-
-function sanitizeHumanTitle(
-  candidate: string | null | undefined,
-  forbiddenIds: ReadonlyArray<string | null | undefined>,
-  fallback: string
-): string {
-  const cleaned = formatLearnerTitle(candidate ?? '').trim();
-  if (!cleaned || isRawIdentifier(cleaned, forbiddenIds)) {
-    return fallback;
-  }
-  return cleaned;
-}
-
 function formatCountdownText(totalSeconds: number): string {
   const clamped = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(clamped / 3600);
@@ -402,75 +376,6 @@ function resolveActiveAttemptTopicId(
   return null;
 }
 
-function formatActiveAttemptTitle(
-  activeAttempt: ActiveAttemptInput,
-  examDomains: readonly CourseHomeExamDomainDTO[],
-  mockExams: readonly CourseHomeMockExamDTO[]
-): string {
-  if (activeAttempt.formKind === 'mock_exam') {
-    const matchedMock = mockExams.find(
-      (m) => m.formId === activeAttempt.formId || m.stableFormId === activeAttempt.formId
-    );
-    return formatAssessmentName({
-      formKind: 'mock_exam',
-      displayOrder: matchedMock?.displayOrder,
-      stableFormId: matchedMock?.stableFormId,
-      formId: activeAttempt.formId,
-      rawTitle: activeAttempt.title,
-    });
-  }
-
-  for (const domain of examDomains) {
-    for (const topic of domain.topics) {
-      const idx = topic.topicTests.findIndex(
-        (tt) => tt.formId === activeAttempt.formId || tt.stableFormId === activeAttempt.formId
-      );
-      if (idx !== -1) {
-        const matchedTest = topic.topicTests[idx];
-        const safeTopicTitle = sanitizeHumanTitle(topic.title, [topic.topicId], '');
-        return formatAssessmentName({
-          formKind: 'topic_test',
-          scope: 'global',
-          topicTitle: safeTopicTitle || null,
-          formRole: matchedTest.formRole,
-          testNumber: idx + 1,
-          totalTestsInTopic: topic.topicTests.length,
-        });
-      }
-    }
-  }
-
-  if (activeAttempt.topicId) {
-    for (const domain of examDomains) {
-      const matchedTopic = domain.topics.find((t) => t.topicId === activeAttempt.topicId);
-      if (matchedTopic) {
-        const safeTopicTitle = sanitizeHumanTitle(matchedTopic.title, [matchedTopic.topicId], '');
-        return formatAssessmentName({
-          formKind: 'topic_test',
-          scope: 'global',
-          topicTitle: safeTopicTitle || null,
-        });
-      }
-    }
-  }
-
-  const trimmed = activeAttempt.title.trim();
-  const formattedMatch = /^(Topic test(?:\s+\d+\s+of\s+\d+)?)(?::\s*(.+))?$/.exec(trimmed);
-  if (formattedMatch) {
-    const prefix = formattedMatch[1];
-    const suffix = formattedMatch[2]?.trim() ?? '';
-    if (!suffix) return prefix;
-    const safeSuffix = sanitizeHumanTitle(
-      suffix,
-      [activeAttempt.formId, activeAttempt.topicId],
-      ''
-    );
-    return safeSuffix ? `${prefix}: ${safeSuffix}` : prefix;
-  }
-
-  return 'Topic test';
-}
-
 interface OrderedCourseLesson {
   globalIndex: number;
   domainId: string;
@@ -486,7 +391,9 @@ function collectOrderedCourseLessons(
   const ordered: OrderedCourseLesson[] = [];
   for (const domain of examDomains) {
     for (const topic of domain.topics) {
-      const safeTopicTitle = sanitizeHumanTitle(topic.title, [topic.topicId], 'Topic');
+      const safeTopicTitle = sanitizeHumanTitle(topic.title, 'Topic', {
+        forbiddenIds: [topic.topicId],
+      });
       const topicMastered = topic.mastery?.band === 'mastered';
       for (const lesson of topic.lessons) {
         ordered.push({
@@ -634,11 +541,9 @@ function buildPostMocksPolishAction(
     : null;
 
   if (weakest && weakestTopic) {
-    const weakestTopicTitle = sanitizeHumanTitle(
-      weakestTopic.title,
-      [weakestTopic.topicId],
-      'Topic'
-    );
+    const weakestTopicTitle = sanitizeHumanTitle(weakestTopic.title, 'Topic', {
+      forbiddenIds: [weakestTopic.topicId],
+    });
     return {
       kind: 'post_mocks_polish',
       isBrandNewLearner: false,
@@ -658,8 +563,8 @@ function buildPostMocksPolishAction(
   if (weakest) {
     const weakestDomainTitle = sanitizeHumanTitle(
       weakest.domain.plainLine || weakest.domain.title,
-      [weakest.domain.domainId],
-      'Mock exams'
+      'Mock exams',
+      { forbiddenIds: [weakest.domain.domainId] }
     );
     return {
       kind: 'post_mocks_polish',
@@ -738,7 +643,7 @@ export function resolveCourseHomePrimaryAction(
     for (const topic of domain.topics) {
       topicTitleById.set(
         topic.topicId,
-        sanitizeHumanTitle(topic.title, [topic.topicId], 'Topic')
+        sanitizeHumanTitle(topic.title, 'Topic', { forbiddenIds: [topic.topicId] })
       );
     }
   }
@@ -746,7 +651,10 @@ export function resolveCourseHomePrimaryAction(
   // Priority 0 (#32/#35): active unassisted Topic Test or Mock Exam attempt
   if (activeAttempt) {
     const isMock = activeAttempt.formKind === 'mock_exam';
-    const formattedTitle = formatActiveAttemptTitle(activeAttempt, examDomains, orderedMocks);
+    const formattedTitle = formatActiveAttemptPlainTitle(activeAttempt, {
+      examDomains,
+      mockExams: orderedMocks,
+    });
     const resolvedTopicId = resolveActiveAttemptTopicId(activeAttempt, examDomains);
     const description = isMock
       ? typeof activeAttempt.remainingSeconds === 'number' &&
@@ -776,8 +684,12 @@ export function resolveCourseHomePrimaryAction(
     const latest = inProgressLessonsByRecency[0];
     const matched = orderedLessonById.get(latest.lessonId);
     const lessonTitle = matched
-      ? sanitizeHumanTitle(matched.lesson.title, [matched.lesson.lessonId], 'Previous lesson')
-      : sanitizeHumanTitle(latest.title, [latest.lessonId, latest.topicId], 'Previous lesson');
+      ? sanitizeHumanTitle(matched.lesson.title, 'Previous lesson', {
+          forbiddenIds: [matched.lesson.lessonId],
+        })
+      : sanitizeHumanTitle(latest.title, 'Previous lesson', {
+          forbiddenIds: [latest.lessonId, latest.topicId],
+        });
     const resolvedTopicId = matched?.topicId ?? latest.topicId;
     const description = matched
       ? `Lesson ${matched.globalIndex} of ${totalLessons} · ${matched.topicTitle}`
@@ -833,7 +745,9 @@ export function resolveCourseHomePrimaryAction(
 
   if (needsReviewTopics.length > 0) {
     const top = needsReviewTopics[0].topic;
-    const topicTitle = sanitizeHumanTitle(top.title, [top.topicId], 'Topic');
+    const topicTitle = sanitizeHumanTitle(top.title, 'Topic', {
+      forbiddenIds: [top.topicId],
+    });
     const accuracyPct = top.mastery?.accuracyPct;
     const description =
       typeof accuracyPct === 'number' && Number.isFinite(accuracyPct)
@@ -862,7 +776,9 @@ export function resolveCourseHomePrimaryAction(
     const topFlag = sortedFlags[0];
     const flagTopicTitle =
       topicTitleById.get(topFlag.topicId) ??
-      sanitizeHumanTitle(topFlag.topicTitle, [topFlag.topicId, topFlag.domainId], 'Topic');
+      sanitizeHumanTitle(topFlag.topicTitle, 'Topic', {
+        forbiddenIds: [topFlag.topicId, topFlag.domainId],
+      });
     const hasCounts =
       Number.isFinite(topFlag.lastCorrect) &&
       Number.isFinite(topFlag.lastTotal) &&
@@ -960,11 +876,9 @@ export function resolveCourseHomePrimaryAction(
         secondaryActions: [],
       };
     }
-    const starterTitle = sanitizeHumanTitle(
-      starter.lesson.title,
-      [starter.lesson.lessonId],
-      'First lesson'
-    );
+    const starterTitle = sanitizeHumanTitle(starter.lesson.title, 'First lesson', {
+      forbiddenIds: [starter.lesson.lessonId],
+    });
     return {
       kind: 'start_lesson',
       isBrandNewLearner: true,
@@ -989,8 +903,8 @@ export function resolveCourseHomePrimaryAction(
   if (firstIncompleteUnmastered) {
     const nextTitle = sanitizeHumanTitle(
       firstIncompleteUnmastered.lesson.title,
-      [firstIncompleteUnmastered.lesson.lessonId],
-      'Next lesson'
+      'Next lesson',
+      { forbiddenIds: [firstIncompleteUnmastered.lesson.lessonId] }
     );
     return {
       kind: 'next_lesson',
@@ -1020,7 +934,7 @@ export function resolveCourseHomePrimaryAction(
     domain.topics.flatMap((topic) =>
       topic.topicTests.map((test, idx) => ({
         topicId: topic.topicId,
-        topicTitle: sanitizeHumanTitle(topic.title, [topic.topicId], ''),
+        topicTitle: sanitizeHumanTitle(topic.title, '', { forbiddenIds: [topic.topicId] }),
         topicMastered: topic.mastery?.band === 'mastered',
         testNumber: idx + 1,
         totalTestsInTopic: topic.topicTests.length,
@@ -1073,11 +987,9 @@ export function resolveCourseHomePrimaryAction(
   const firstUnmasteredTopic =
     examDomains.flatMap((d) => d.topics).find((t) => t.mastery?.band !== 'mastered') ?? null;
   if (firstUnmasteredTopic) {
-    const topicTitle = sanitizeHumanTitle(
-      firstUnmasteredTopic.title,
-      [firstUnmasteredTopic.topicId],
-      'Topic'
-    );
+    const topicTitle = sanitizeHumanTitle(firstUnmasteredTopic.title, 'Topic', {
+      forbiddenIds: [firstUnmasteredTopic.topicId],
+    });
     return {
       kind: 'all_lessons_completed',
       isBrandNewLearner: false,
@@ -1104,11 +1016,9 @@ export function resolveCourseHomePrimaryAction(
       kind: 'all_lessons_completed',
       isBrandNewLearner: false,
       label: 'Worth another look',
-      headline: sanitizeHumanTitle(
-        firstLesson.lesson.title,
-        [firstLesson.lesson.lessonId],
-        'Previous lesson'
-      ),
+      headline: sanitizeHumanTitle(firstLesson.lesson.title, 'Previous lesson', {
+        forbiddenIds: [firstLesson.lesson.lessonId],
+      }),
       description:
         totalLessons === 1
           ? "You've finished the lesson"
@@ -1186,11 +1096,10 @@ function buildMergedExamDomains(
         const status: LessonCompletionStatus = row?.status ?? 'not_started';
         return {
           lessonId: lesson.lessonId,
-          title: sanitizeHumanTitle(
-            formatLearnerTitle(lesson.title, lesson.learnerTitle),
-            [lesson.lessonId],
-            'Lesson'
-          ),
+          title: sanitizeHumanTitle(lesson.title, 'Lesson', {
+            learnerTitle: lesson.learnerTitle,
+            forbiddenIds: [lesson.lessonId],
+          }),
           slug: lesson.slug,
           displayOrder: lesson.displayOrder,
           isLab: lesson.isLab,
@@ -1238,11 +1147,10 @@ function buildMergedExamDomains(
       return {
         topicId: topic.topicId,
         domainId: canonical.domainId,
-        title: sanitizeHumanTitle(
-          formatLearnerTitle(topic.title, topic.learnerTitle),
-          [topic.topicId],
-          'Topic'
-        ),
+        title: sanitizeHumanTitle(topic.title, 'Topic', {
+          learnerTitle: topic.learnerTitle,
+          forbiddenIds: [topic.topicId],
+        }),
         summary: topic.summary,
         displayOrder: topic.displayOrder,
         taskStatementIds: topic.taskStatementIds,
@@ -1481,7 +1389,6 @@ export async function getCourseHomeForLearner(
     outline,
     progressRes,
     liveActiveAttempt,
-    submittedFormsRes,
     masterySnapshot,
     openReviewFlags,
     mockResultsSummary,
@@ -1490,7 +1397,6 @@ export async function getCourseHomeForLearner(
         getCourseOutline(db, releaseId),
         queryProgress(),
         queryActiveAttempt(),
-        querySubmittedForms(),
         queryMastery(),
         getOpenReviewFlagsForLearner(db, learnerId, releaseId),
         getLearnerMockResultsByForm(db, learnerId),
@@ -1499,11 +1405,15 @@ export async function getCourseHomeForLearner(
         await getCourseOutline(db, releaseId),
         await queryProgress(),
         await queryActiveAttempt(),
-        await querySubmittedForms(),
         await queryMastery(),
         await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
         await getLearnerMockResultsByForm(db, learnerId),
       ];
+
+  // Run AFTER computeLearnerMastery completes so any legacy pre-0007 submitted Topic Tests
+  // are backfilled into attempt_outcomes before reading ao.accuracy_pct (matching
+  // getTopicDetailForLearner).
+  const submittedFormsRes = await querySubmittedForms();
 
   let completedTopicTestFormIds: ReadonlySet<string>;
   const latestTopicTestAccuracyByFormId = new Map<string, number | null>();
@@ -1589,7 +1499,7 @@ export async function getCourseHomeForLearner(
   const inProgressLessons = examDomains.reduce((sum, d) => sum + d.inProgressLessons, 0);
 
   const formattedActiveAttemptTitle = liveActiveAttempt
-    ? formatActiveAttemptTitle(liveActiveAttempt, examDomains, mockExams)
+    ? formatActiveAttemptPlainTitle(liveActiveAttempt, { examDomains, mockExams })
     : null;
   const resolvedActiveAttemptTopicId = liveActiveAttempt
     ? resolveActiveAttemptTopicId(liveActiveAttempt, examDomains)

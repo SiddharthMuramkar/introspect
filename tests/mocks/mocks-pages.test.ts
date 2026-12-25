@@ -21,6 +21,8 @@ vi.mock('next/link', () => ({
 
 import { MockExamBriefingView } from '@/components/mocks/MockExamBriefingView';
 import { MockExamsIndexView } from '@/components/mocks/MockExamsIndexView';
+import type { CourseOutlineDTO } from '@/lib/content/projections';
+import { formatActiveAttemptForMocks } from '@/lib/mocks/service';
 import type {
   MockDomainBreakdownRowDTO,
   MockExamBriefingDTO,
@@ -641,5 +643,217 @@ describe('Issue #84 — Mock exam start / briefing page (MockExamBriefingView)',
     expect(html).toContain('data-testid="mock-history-attempt-att_m1_first"');
     expect(text).toContain('75% (45/60)');
     expect(text).toContain('Start Practice retake');
+  });
+});
+
+describe('ADR-0004 & raw-slug sanitization — formatActiveAttemptForMocks', () => {
+  const sampleOutline: CourseOutlineDTO = {
+    contentReleaseId: 'rel_active_v2',
+    course: {
+      courseId: 'ccar-f-v1.2',
+      title: 'CCA-F',
+      examCode: 'CCA-F',
+      examGuideVersion: '1.2',
+      summary: 'Course summary',
+      outOfScopeRules: [],
+    },
+    examDomains: [
+      {
+        domainId: 'd1',
+        title: 'Agentic Architecture & Orchestration',
+        weightPercent: 27,
+        displayOrder: 1,
+        taskStatements: [],
+        topics: [
+          {
+            topicId: 'topic-1-1',
+            title: 'Topic 1.1: Agentic Loop Mechanics',
+            learnerTitle: 'How agents loop',
+            summary: 'Loops',
+            displayOrder: 1,
+            taskStatementIds: ['1.1'],
+            lessons: [],
+            topicTests: [
+              {
+                formId: 'tt-1-1-end',
+                stableFormId: 'tt-1-1-end',
+                title: 'Topic 1.1 Topic Test',
+                slug: 'tt-1-1-end',
+                formRole: 'end_of_topic',
+                displayOrder: 1,
+                itemCount: 6,
+              },
+            ],
+          },
+          {
+            topicId: 'topic-1-2',
+            title: 'Renamed Active Topic',
+            learnerTitle: 'Renamed Active Topic',
+            summary: 'Teams',
+            displayOrder: 2,
+            taskStatementIds: ['1.2'],
+            lessons: [],
+            topicTests: [
+              {
+                formId: 'tt-1-2-mid',
+                stableFormId: 'tt-1-2-mid',
+                title: 'Renamed Single Test',
+                slug: 'tt-1-2-mid',
+                formRole: 'end_of_topic',
+                displayOrder: 1,
+                itemCount: 6,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    mockExams: [
+      {
+        formId: 'mock-exam-1',
+        stableFormId: 'mock-exam-1',
+        title: RAW_TITLES[1],
+        slug: 'mock-exam-1',
+        timeLimitSeconds: 7200,
+        displayOrder: 1,
+        description: RAW_DESCRIPTIONS[1],
+        scenarioCount: 4,
+        itemCount: 60,
+      },
+      {
+        formId: 'mock-exam-2',
+        stableFormId: 'mock-exam-2',
+        title: RAW_TITLES[2],
+        slug: 'mock-exam-2',
+        timeLimitSeconds: 7200,
+        displayOrder: 3, // Intentionally shifted in active release
+        description: RAW_DESCRIPTIONS[2],
+        scenarioCount: 4,
+        itemCount: 60,
+      },
+    ],
+  };
+
+  it('preserves pinned-release plain titles even when the active release renames the topic or changes sibling counts', () => {
+    const pinnedTopicAttempt = formatActiveAttemptForMocks(
+      {
+        attemptId: 'att_pinned_tt_1',
+        formId: 'tt-1-2-mid',
+        formKind: 'topic_test',
+        topicId: 'topic-1-2',
+        title: 'Topic test 1 of 2: Original Pinned Topic',
+        resumeUrl: '/attempts/att_pinned_tt_1',
+        startedAt: '2026-12-25T10:00:00.000Z',
+        expiresAt: null,
+        remainingSeconds: null,
+      },
+      sampleOutline
+    );
+    expect(pinnedTopicAttempt?.title).toBe('Topic test 1 of 2: Original Pinned Topic');
+
+    const pinnedMockAttempt = formatActiveAttemptForMocks(
+      {
+        attemptId: 'att_pinned_mock_2',
+        formId: 'mock-exam-2',
+        formKind: 'mock_exam',
+        topicId: null,
+        title: 'Mock exam 2',
+        resumeUrl: '/attempts/att_pinned_mock_2',
+        startedAt: '2026-12-25T10:00:00.000Z',
+        expiresAt: '2026-12-25T12:00:00.000Z',
+        remainingSeconds: 7200,
+      },
+      sampleOutline
+    );
+    expect(pinnedMockAttempt?.title).toBe('Mock exam 2');
+  });
+
+  it('never passes raw slugs like "Topic test: topic-1-1" through unsanitized and normalizes raw author titles', () => {
+    // Raw slug with null outline -> stripped cleanly to "Topic test"
+    const rawSlugNoOutline = formatActiveAttemptForMocks(
+      {
+        attemptId: 'att_slug_no_outline',
+        formId: 'tt-1-1-end',
+        formKind: 'topic_test',
+        topicId: 'topic-1-1',
+        title: 'Topic test: topic-1-1',
+        resumeUrl: '/attempts/att_slug_no_outline',
+        startedAt: '2026-12-25T10:00:00.000Z',
+        expiresAt: null,
+        remainingSeconds: null,
+      },
+      null
+    );
+    expect(rawSlugNoOutline?.title).toBe('Topic test');
+    expect(rawSlugNoOutline?.title).not.toContain('topic-1-1');
+
+    // Raw slug with active outline -> resolves to clean learner title from outline
+    const rawSlugWithOutline = formatActiveAttemptForMocks(
+      {
+        attemptId: 'att_slug_with_outline',
+        formId: 'tt-1-1-end',
+        formKind: 'topic_test',
+        topicId: 'topic-1-1',
+        title: 'Topic test: topic-1-1',
+        resumeUrl: '/attempts/att_slug_with_outline',
+        startedAt: '2026-12-25T10:00:00.000Z',
+        expiresAt: null,
+        remainingSeconds: null,
+      },
+      sampleOutline
+    );
+    expect(rawSlugWithOutline?.title).toBe('Topic test: How agents loop');
+
+    // Other raw slugs (d1, ts-1-1, topic-1-1-mid) without outline are also stripped
+    for (const slug of ['d1', 'ts-1-1', 'topic-1-1-mid']) {
+      const res = formatActiveAttemptForMocks(
+        {
+          attemptId: `att_${slug}`,
+          formId: 'tt-unknown',
+          formKind: 'topic_test',
+          topicId: null,
+          title: `Topic test: ${slug}`,
+          resumeUrl: `/attempts/att_${slug}`,
+          startedAt: '2026-12-25T10:00:00.000Z',
+          expiresAt: null,
+          remainingSeconds: null,
+        },
+        null
+      );
+      expect(res?.title).toBe('Topic test');
+    }
+
+    // Raw author titles still normalize via outline / plain-name formatter
+    const rawTopicAuthorTitle = formatActiveAttemptForMocks(
+      {
+        attemptId: 'att_raw_tt',
+        formId: 'tt-1-1-end',
+        formKind: 'topic_test',
+        topicId: 'topic-1-1',
+        title: 'TS 1.1 Mid Check',
+        resumeUrl: '/attempts/att_raw_tt',
+        startedAt: '2026-12-25T10:00:00.000Z',
+        expiresAt: null,
+        remainingSeconds: null,
+      },
+      sampleOutline
+    );
+    expect(rawTopicAuthorTitle?.title).toBe('Topic test: How agents loop');
+
+    const rawMockAuthorTitle = formatActiveAttemptForMocks(
+      {
+        attemptId: 'att_raw_mock',
+        formId: 'mock-exam-1',
+        formKind: 'mock_exam',
+        topicId: null,
+        title: 'Mock Exam 1 — Full-Length Baseline',
+        resumeUrl: '/attempts/att_raw_mock',
+        startedAt: '2026-12-25T10:00:00.000Z',
+        expiresAt: '2026-12-25T12:00:00.000Z',
+        remainingSeconds: 7200,
+      },
+      sampleOutline
+    );
+    expect(rawMockAuthorTitle?.title).toBe('Mock exam 1');
   });
 });
