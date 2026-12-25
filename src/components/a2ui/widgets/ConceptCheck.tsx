@@ -189,7 +189,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       data-testid="concept-check-card"
       data-surface-id={surfaceId}
       data-check-kind={checkKind}
-      className="panel p-5"
+      className="panel min-w-0 p-4 sm:p-5"
       onSubmit={(e) => {
         e.preventDefault();
         if (!grading && !isSubmitting) void handleSubmit();
@@ -197,10 +197,12 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
     >
       <p className="flex flex-wrap items-baseline justify-between gap-2 text-ui">
         <span className="font-medium text-accent">
-          Concept Check · {CHECK_KIND_LABELS[checkKind]}
+          {checkKind === 'single_choice'
+            ? 'Quick check'
+            : `Quick check · ${CHECK_KIND_LABELS[checkKind]}`}
         </span>
         <span data-testid="concept-check-ungraded-badge" className="text-note text-ink-faint">
-          Ungraded · Excluded from Mastery
+          Doesn&apos;t count towards your score
         </span>
       </p>
 
@@ -294,7 +296,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
               <InlineText text={grading.rationale} />
             </p>
             <p className="mt-2 text-note text-ink-faint">
-              Practice check only — excluded from Mastery.
+              Practice only — doesn&apos;t count towards your score.
             </p>
           </div>
         )}
@@ -303,7 +305,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       {grading && (
         <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-note text-ink-faint">
           <Sources indices={grading.citationIndices} />
-          {examObjective && <p>Task Statement {examObjective}</p>}
+          {examObjective && <p>Exam objective {examObjective}</p>}
         </div>
       )}
 
@@ -336,7 +338,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
             data-testid="concept-check-submit"
             className="btn-primary"
           >
-            {isSubmitting ? 'Checking…' : 'Check answer ($0)'}
+            {isSubmitting ? 'Checking…' : 'Check answer'}
           </button>
         )}
       </div>

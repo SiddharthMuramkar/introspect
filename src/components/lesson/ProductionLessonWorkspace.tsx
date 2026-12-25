@@ -311,7 +311,7 @@ interface DraftConflictState {
 
 const DEFAULT_STARTERS = [
   'Walk me through this beat and check my understanding.',
-  'Why does deterministic hook enforcement beat prompt instructions?',
+  'Why do hook rules enforce limits more reliably than prompt instructions?',
   'Look up official PreToolUse hook decision rules.',
 ] as const;
 

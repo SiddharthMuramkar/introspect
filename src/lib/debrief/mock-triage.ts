@@ -232,14 +232,15 @@ export function computeTopRecurringGapCluster(
 
   const missedInCluster = selectedTs.reduce((sum, ts) => sum + ts.missed, 0);
   const totalInCluster = selectedTs.reduce((sum, ts) => sum + ts.total, 0);
-  const tsLabels = selectedTs.map((ts) => `TS ${ts.taskStatementId}`);
+  const tsLabels = selectedTs.map((ts) => `Exam objective ${ts.taskStatementId}`);
   const label =
     selectedTs.length === 1
-      ? `${primaryDomainCode} · Task Statement ${primary.taskStatementId}`
+      ? `${primaryDomainCode} · Exam objective ${primary.taskStatementId}`
       : `${primaryDomainCode} · ${tsLabels.join(' & ')}`;
 
   const detailParts = selectedTs.map(
-    (ts) => `TS ${ts.taskStatementId} (${ts.missed}/${ts.total} missed, ${formatAccuracyPct(ts.accuracyPct)})`
+    (ts) =>
+      `Exam objective ${ts.taskStatementId} (${ts.missed}/${ts.total} missed, ${formatAccuracyPct(ts.accuracyPct)})`
   );
   const summary = `${missedInCluster} missed ${
     missedInCluster === 1 ? 'question' : 'questions'

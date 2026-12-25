@@ -109,7 +109,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                 ? s.prompt_markdown
                 : '';
         const stageTitle =
-          typeof s.title === 'string' && s.title ? s.title : `Stage ${idx + 1}`;
+          typeof s.title === 'string' && s.title ? s.title : `Decision ${idx + 1}`;
         const contextNote =
           typeof s.contextNote === 'string' && s.contextNote
             ? s.contextNote
@@ -190,7 +190,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         stageTitle:
           typeof entry.stageTitle === 'string' && entry.stageTitle
             ? entry.stageTitle
-            : `Stage ${idx + 1}`,
+            : `Decision ${idx + 1}`,
         choiceId: typeof entry.choiceId === 'string' ? entry.choiceId : `choice_${idx + 1}`,
         choiceLabel:
           typeof entry.choiceLabel === 'string' && entry.choiceLabel
@@ -309,7 +309,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     const latest = entry ?? history[history.length - 1];
     const prompt = latest
       ? `In ScenarioWalkthrough "${title}", let's discuss the architectural trade-offs of choosing "${latest.choiceLabel}" during ${latest.stageTitle} (consequence: "${latest.consequence}").`
-      : `In ScenarioWalkthrough "${title}", help me evaluate the trade-offs of the available options in ${currentStage?.title ?? 'the current stage'}.`;
+      : `In ScenarioWalkthrough "${title}", help me evaluate the trade-offs of the available options in ${currentStage?.title ?? 'this decision'}.`;
 
     const ctxPayload: Record<string, unknown> = {
       surfaceId,
@@ -339,7 +339,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
 
   return (
     <div
-      className="space-y-5"
+      className="min-w-0 space-y-5"
       data-testid="scenario-walkthrough-widget"
       data-surface-id={surfaceId}
       data-current-stage-id={currentStageId}
@@ -355,30 +355,25 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             </p>
           )}
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <span
-            data-testid="scenario-stage-progress"
-            className="tag bg-surface"
-          >
-            {completed
-              ? `Completed · ${history.length} ${history.length === 1 ? 'decision' : 'decisions'}`
-              : `Stage ${activeStageNumber} of ${Math.max(1, stages.length)}`}
-          </span>
-          <span className="tag">
-            $0 deterministic
-          </span>
-        </div>
+        <span
+          data-testid="scenario-stage-progress"
+          className="tag shrink-0 bg-surface"
+        >
+          {completed
+            ? `Completed · ${history.length} ${history.length === 1 ? 'decision' : 'decisions'}`
+            : `Decision ${activeStageNumber} of ${Math.max(1, stages.length)}`}
+        </span>
       </div>
 
       {/* Calm Tutor Feedback (patched via allowlisted patch_widget fields) */}
       <TutorNote state={swState} />
 
-      {/* Active Branching Decision Stage */}
+      {/* Active Branching Decision */}
       {currentStage && !completed && (
         <section
           aria-label={currentStage.title}
           data-testid="scenario-active-stage"
-          className="panel space-y-4 p-5"
+          className="panel min-w-0 space-y-4 p-4 sm:p-5"
         >
           <div className="space-y-2">
             <p className="text-note font-medium text-accent">{currentStage.title}</p>
@@ -424,7 +419,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="action-row pt-1">
             <button
               type="button"
               disabled={!selectedChoiceId || submitting}
@@ -432,7 +427,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
               data-testid="scenario-commit-choice"
               className="btn-primary"
             >
-              {submitting ? 'Committing…' : 'Commit choice ($0)'}
+              {submitting ? 'Saving…' : 'Choose'}
             </button>
 
             <button
@@ -440,7 +435,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
               disabled={callbacks.isTutorStreaming}
               onClick={() => handleDiscussTradeoffs()}
               data-testid="scenario-discuss-tradeoffs"
-              className="btn-secondary inline-flex items-center gap-2"
+              className="btn-quiet inline-flex items-center gap-2"
             >
               <MessageSquare className="size-4" aria-hidden="true" />
               Discuss trade-offs with Tutor

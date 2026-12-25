@@ -125,7 +125,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'violation',
             summary: 'Violation: stopping via prose string matching instead of stop_reason.',
             detail:
-              'Exam trap (TS 1.1): parsing natural language ("I am done") or relying on arbitrary iteration caps as primary termination breaks when Claude explains a tool call before invoking it.',
+              'Exam objective 1.1 trap: parsing natural language ("I am done") or relying on arbitrary iteration caps as primary termination breaks when Claude explains a tool call before invoking it.',
             passed: false,
             variablePatch: { antiPatternDetected: true },
           },
@@ -255,7 +255,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'normalize',
             summary: 'PostToolUse normalized created_at and status_code before Claude reasoned.',
             detail:
-              'Task Statement 1.5: PostToolUse hooks deterministically transform raw MCP payloads before the model inspects them.',
+              'Exam objective 1.5: PostToolUse hooks reliably transform raw MCP payloads in code before the model inspects them.',
             passed: true,
             variablePatch: { orderNormalized: true },
           },
@@ -286,7 +286,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'deny',
             summary: 'PreToolUse returned permissionDecision: "deny" for $640 refund.',
             detail:
-              'Even when earlier normalization was skipped, PreToolUse deterministically intercepts process_refund before side effects execute.',
+              'Even when earlier normalization was skipped, PreToolUse intercepts process_refund in code before side effects execute.',
             passed: true,
             variablePatch: { refundBlocked: true },
           },
@@ -302,9 +302,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             description: 'Return hookSpecificOutput with permissionDecision: "deny".',
             toState: 'refund_denied',
             outcome: 'deny',
-            summary: 'PreToolUse deterministically denied $640 refund (> $500 cap).',
+            summary: 'PreToolUse blocked the $640 refund (> $500 cap).',
             detail:
-              'hookSpecificOutput { hookEventName: "PreToolUse", permissionDecision: "deny" } prevents the financial side effect deterministically.',
+              'hookSpecificOutput { hookEventName: "PreToolUse", permissionDecision: "deny" } stops the payout in code before the tool runs.',
             passed: true,
             variablePatch: { refundBlocked: true },
           },
@@ -680,7 +680,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'allow',
             summary: 'Candidate payload received (attempt 1); entering validator.',
             detail:
-              'Every generated structured artifact must pass deterministic server-side schema and domain validation before committing.',
+              'Every generated structured artifact must pass server-side schema and domain validation before committing.',
             passed: true,
             variablePatch: { attemptCount: 1 },
           },
@@ -711,7 +711,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'retry',
             summary: 'Schema error detected -> feeding exact error back for 1 bounded retry.',
             detail:
-              'Appending the exact validation error message allows targeted self-repair while capping retries to prevent infinite token burn.',
+              'Appending the exact validation error message allows targeted self-repair while capping retries to prevent endless retry loops.',
             passed: true,
             variablePatch: { schemaValid: false },
           },
@@ -724,7 +724,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'violation',
             summary: 'Semantic error: JSON Schema alone cannot catch cross-field arithmetic mismatch.',
             detail:
-              'Exam concept (TS 4.3): JSON Schema enforces structure/types, NOT semantic truth or cross-field arithmetic; add deterministic post-validation checks.',
+              'Exam objective 4.3: JSON Schema enforces structure and types, not semantic truth or cross-field arithmetic; add post-validation checks in code.',
             passed: false,
             variablePatch: { schemaValid: true, semanticValid: false },
           },
@@ -742,7 +742,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             outcome: 'complete',
             summary: 'Self-repair succeeded on retry 1; payload committed.',
             detail:
-              'Bounded 1-retry self-repair recovered cleanly using deterministic validator error details.',
+              'Bounded 1-retry self-repair recovered cleanly using validator error details.',
             passed: true,
             variablePatch: { attemptCount: 2, schemaValid: true, semanticValid: true },
           },
@@ -814,7 +814,7 @@ export function createInitialSimulationMachineState(
       ...table.initialVariables,
       ...(overrides?.variables ?? {}),
     },
-    verdict: `Ready in "${initialSpec.label}". Choose an event or step forward ($0 deterministic).`,
+    verdict: `Ready in "${initialSpec.label}". Choose what happens next to step forward.`,
     passed: false,
     trace: [],
     lastSubmissionId: null,
@@ -859,7 +859,7 @@ export function executeDeclarativeSimulationStep(params: {
   if (args.action === 'reset') {
     const resetMachine = createInitialSimulationMachineState(archetype);
     resetMachine.lastSubmissionId = submissionId;
-    resetMachine.verdict = `Reset "${archetype}" state machine to initial state (${resetMachine.currentStateLabel}).`;
+    resetMachine.verdict = `Reset to the starting state (${resetMachine.currentStateLabel}).`;
     return {
       machine: resetMachine,
       lastRun: archetype === 'hook_lifecycle' ? null : params.currentLastRun ?? null,
@@ -911,7 +911,7 @@ export function executeDeclarativeSimulationStep(params: {
           detail:
             runResult.failedChecks.length > 0
               ? runResult.failedChecks.join(' ')
-              : 'All 4 deterministic hook and escalation checks passed.',
+              : 'All 4 hook and escalation checks passed.',
           passed: runResult.passed,
           timestamp: nowIso,
         },
@@ -982,7 +982,7 @@ export function executeDeclarativeSimulationStep(params: {
 
   const verdict = isTerminal
     ? passed
-      ? `PASS: Reached "${nextSpec.label}" cleanly across ${nextTrace.length} deterministic step(s).`
+      ? `PASS: Reached "${nextSpec.label}" cleanly across ${nextTrace.length} ${nextTrace.length === 1 ? 'step' : 'steps'}.`
       : `REVIEW: Stopped in "${nextSpec.label}" — ${chosenTransition.summary}`
     : `Step ${nextTrace.length}: ${chosenTransition.summary}`;
 

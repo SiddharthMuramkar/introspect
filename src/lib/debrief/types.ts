@@ -33,7 +33,7 @@ export const MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE =
   'Ungraded Drills — excluded from Mastery and review-suggestion clearing' as const;
 
 export const DEBRIEF_SERVER_BUILT_NOTICE =
-  'Assembled deterministically on the server from your submitted attempt — never AI-generated.' as const;
+  'Built directly on the server from your submitted attempt — never AI-generated.' as const;
 
 export interface DebriefOverallScoreDTO {
   accuracyPct: number;
