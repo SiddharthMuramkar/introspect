@@ -10,6 +10,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     return [];
   }
   const siteUrl = getSiteUrl();
-  const paths = ['/', '/sign-in', ...(isSignUpEnabled() ? ['/sign-up'] : [])];
+  const paths = ['/', '/course/overview', '/sign-in', ...(isSignUpEnabled() ? ['/sign-up'] : [])];
   return paths.map((path) => ({ url: new URL(path, siteUrl).href }));
 }
