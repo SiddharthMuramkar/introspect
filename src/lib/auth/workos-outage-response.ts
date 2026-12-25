@@ -3,14 +3,12 @@ import { NextResponse } from 'next/server';
 import type { WorkOsOutagePayload } from '@/lib/limits/degradation';
 import { evaluateDependencyOutageAlert } from '@/lib/telemetry/alerts';
 import { recordOperationalTelemetry } from '@/lib/telemetry/logger';
+import { sanitizeIncomingTraceId } from '@/lib/telemetry/redaction';
 
 /** Records telemetry and alerting for a WorkOS outage, and returns its request ID. */
 export async function recordWorkOsOutage(request: Request, startedAt: number): Promise<string> {
   const requestId = `req_${crypto.randomUUID().replace(/-/g, '').slice(0, 18)}`;
-  const traceId =
-    request.headers.get('x-trace-id')?.trim() ||
-    request.headers.get('traceparent')?.trim() ||
-    `trace_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
+  const traceId = sanitizeIncomingTraceId(request);
 
   await recordOperationalTelemetry({
     requestId,

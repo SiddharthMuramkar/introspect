@@ -9,7 +9,7 @@ import type {
 } from '@/lib/assessments/types';
 import type { DbQueryable } from '@/lib/content/projections';
 import { getDbPool } from '@/lib/db/pool';
-import { upsertTutorSessionCitations } from '@/lib/db/tutor-sessions';
+import { TurnFencedError, upsertTutorSessionCitations } from '@/lib/db/tutor-sessions';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { roundAccuracyPct } from '@/lib/mastery/types';
 import type { SourceRef } from '@/lib/pinecone/client';
@@ -556,7 +556,8 @@ async function hydrateCitationsForLoadedItems(
       context.session.id,
       fetched.chunks,
       'search_docs',
-      corpusVersion
+      corpusVersion,
+      { fencedTurn: hooks?.fencedTurn }
     );
     hooks?.onCitationsUpdated?.(upserted.allCitations);
 
@@ -567,6 +568,10 @@ async function hydrateCitationsForLoadedItems(
       headingPath: citation.headingPath,
     }));
   } catch (err) {
+    if (err instanceof TurnFencedError) {
+      hooks?.onTurnFenced?.();
+      throw err;
+    }
     console.warn(
       '[debrief/mock-tools] lazy citation hydration failed (degrading honestly):',
       normalizeRedactedErrorClass(err)

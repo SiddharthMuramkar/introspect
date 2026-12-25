@@ -68,6 +68,8 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 150;
 
 const MAX_TUTOR_REQUEST_BODY_BYTES = 65_536;
+/** Longest the end of a Tutor stream waits for its spend reservation to settle. */
+const SETTLE_STREAM_WAIT_MS = 3_000;
 const MAX_SERIALIZED_CONTEXT_BYTES = 8_192;
 const MAX_USER_MESSAGE_CHARS = 24_000;
 const MAX_USER_MESSAGE_UTF8_BYTES = 24_000;
@@ -558,6 +560,7 @@ export async function POST(request: Request) {
         logicalTurnId,
         resolvedNamespace,
         submissionId: body.submissionId ?? null,
+        showAnotherWay: Boolean(body.showAnotherWay),
         allowIncompleteRetry: Boolean(body.retry),
       });
     } catch (err) {
@@ -648,8 +651,49 @@ export async function POST(request: Request) {
     }
 
     const turn = admission.turn;
+
+    // Register turnAbort IMMEDIATELY after admitTutorTurn so /api/tutor/stop and
+    // stop_tutor_and_start can abort this turn even before budget reservation or preloading!
+    const turnAbort = new AbortController();
+    registerActiveTurnAbort(turn.id, turnAbort);
+
+    // Another request may have moved the session to a new release or step before this turn was
+    // admitted. A running turn blocks release migration, so this read stays true for the turn.
+    let turnSession: Awaited<ReturnType<typeof getTutorSessionForLearner>> = null;
+    let turnSessionError: unknown = null;
+    try {
+      turnSession = await getTutorSessionForLearner(prodSession.id, learner.learnerId);
+    } catch (err) {
+      turnSessionError = err;
+    }
+    if (!turnSession) {
+      unregisterActiveTurnAbort(turn.id);
+      await finalizeTutorTurnFenced({
+        turnId: turn.id,
+        sessionId: prodSession.id,
+        learnerId: learner.learnerId,
+        logicalTurnId: turn.logicalTurnId,
+        expectedGeneration: turn.generation,
+        status: 'failed',
+        finishReason: 'session_load_failed',
+        inputTokens: null,
+        completionTokens: null,
+        cachedTokens: null,
+        userMessageText: null,
+        assistantMessageText: null,
+      }).catch(() => {});
+      if (isNeonOutageError(turnSessionError)) {
+        return NextResponse.json(
+          buildNeonOutagePayload({ operation: 'read' }),
+          { status: 503, headers: { 'Retry-After': '15' } }
+        );
+      }
+      if (turnSessionError) throw turnSessionError;
+      return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+    }
+
     const isLessonStepView =
-      prodSession.sessionKind === 'lesson' && (prodSession.lessonView ?? 'step') === 'step';
+      turnSession.sessionKind === 'lesson' && (turnSession.lessonView ?? 'step') === 'step';
     const inheritedShowAnotherWay =
       'showAnotherWay' in turn &&
       Boolean((turn as { showAnotherWay?: unknown }).showAnotherWay);
@@ -665,11 +709,6 @@ export async function POST(request: Request) {
       ...body,
       showAnotherWay: effectiveShowAnotherWay || undefined,
     };
-
-    // Register turnAbort IMMEDIATELY after admitTutorTurn so /api/tutor/stop and
-    // stop_tutor_and_start can abort this turn even before budget reservation or preloading!
-    const turnAbort = new AbortController();
-    registerActiveTurnAbort(turn.id, turnAbort);
 
     // 2. Atomic rolling quota & pre-spend cash/token reservation BEFORE provider attempt
     //    (fail closed on missing tables; verify turn fencing & assessment lock inside the lock!)
@@ -1038,6 +1077,21 @@ export async function POST(request: Request) {
       }
     };
 
+    // A stalled database must not hold the learner's stream open. Settlement keeps running in the
+    // background, and the orphan reconcile covers a reservation that never settles.
+    const settleReservationBounded = async (
+      ...args: Parameters<typeof settleReservationWithRetry>
+    ) => {
+      const settling = settleReservationWithRetry(...args);
+      if (process.env.VERCEL) waitUntil(settling);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timedOut = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, SETTLE_STREAM_WAIT_MS);
+      });
+      await Promise.race([settling, timedOut]);
+      clearTimeout(timer);
+    };
+
     const settleAndLogOnce = async (finalState: {
       providerStatus: string;
       httpStatus: number | null;
@@ -1056,7 +1110,7 @@ export async function POST(request: Request) {
 
       if (activeReservationId) {
         if (usage && costMicrousd !== null) {
-          await settleReservationWithRetry(activeReservationId, {
+          await settleReservationBounded(activeReservationId, {
             status: 'settled',
             actualCompletionTokens: usage.completionTokens,
             actualCostMicrousd: costMicrousd,
@@ -1068,10 +1122,10 @@ export async function POST(request: Request) {
             turnCtx.lastHttpStatus !== null &&
             turnCtx.lastHttpStatus >= 400)
         ) {
-          await settleReservationWithRetry(activeReservationId, { status: 'released' });
+          await settleReservationBounded(activeReservationId, { status: 'released' });
         } else {
           // Provider/stream terminated with UNKNOWN usage -> retain full reservation ceiling!
-          await settleReservationWithRetry(activeReservationId, { status: 'ceiling_retained' });
+          await settleReservationBounded(activeReservationId, { status: 'ceiling_retained' });
         }
       }
 
@@ -1142,7 +1196,7 @@ export async function POST(request: Request) {
           abortSignal: request.signal,
           turnAbort,
           requestStartMs,
-          existingSession: prodSession,
+          existingSession: turnSession,
           activeReleasePair: activePair,
         })
       );

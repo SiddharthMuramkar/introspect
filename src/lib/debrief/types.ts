@@ -15,7 +15,7 @@ import type {
   TurnSummaryDTO,
 } from '@/lib/contracts';
 import type { ActiveReleasePairDTO } from '@/lib/content/projections';
-import type { StoredMessageRow, TutorSessionRow } from '@/lib/db/tutor-sessions';
+import type { StoredMessageRow, TurnFenceSpec, TutorSessionRow } from '@/lib/db/tutor-sessions';
 import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
 import type { AttemptMasteryDeltaDTO } from '@/lib/mastery/types';
 import type {
@@ -317,6 +317,10 @@ export interface DebriefExtraToolHooks {
   resolvedNamespace?: string;
   resolvedCorpusVersion?: string;
   abortSignal?: AbortSignal;
+  /** Citation writes are refused by the database once this turn is stopped or superseded. */
+  fencedTurn?: TurnFenceSpec;
+  /** Called when a write was refused, so the engine can abort the turn. */
+  onTurnFenced?: () => void;
   onCitationsUpdated?: (citations: CitationRecord[]) => void;
 }
 

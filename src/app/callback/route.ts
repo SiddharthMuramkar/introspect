@@ -14,6 +14,7 @@ import {
   getTrustedAppOrigin,
   sanitizeReturnTo,
 } from '@/lib/auth/security';
+import { stopTransferredGuestTurns } from '@/lib/auth/stop-transferred-turns';
 import { recordWorkOsOutage, respondToWorkOsOutage } from '@/lib/auth/workos-outage-response';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import {
@@ -59,11 +60,12 @@ export async function GET(request: NextRequest) {
         if (await isRefusedNewLearner(user, { checkAge: true })) throw new SignUpClosed();
         const learner = await upsertLearnerByWorkOsUserId(user.id, user.email ?? null);
         if (guestCookie) {
-          await transferGuestProgressToLearner({
+          const transfer = await transferGuestProgressToLearner({
             guestLearnerId: guestCookie.guestLearnerId,
             targetLearnerId: learner.id,
           });
           transferredGuest = true;
+          await stopTransferredGuestTurns(transfer.stoppedTurnIds);
         }
       } catch (error) {
         if (isNeonOutageError(error)) throw new SaveLearnerUnavailable();

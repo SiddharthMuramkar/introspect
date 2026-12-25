@@ -12,6 +12,7 @@ import {
   compileSimulationLabSurface,
 } from '@/lib/a2ui/server-compiler';
 import {
+  ReleaseChangedError,
   listProductionSurfaces,
   upsertProductionSurface,
 } from '@/lib/a2ui/surface-store';
@@ -397,11 +398,12 @@ export async function ensureStepWidgetsOpened(params: {
         activateStageTab: compiled.placement === 'stage',
         assetId: asset.asset_id,
         authoredContentSha256: row.content_sha256,
+        expectedContentReleaseId: params.pinnedContentReleaseId,
       });
 
       openedCount += 1;
     } catch (err) {
-      if (isNeonOutageError(err)) {
+      if (isNeonOutageError(err) || err instanceof ReleaseChangedError) {
         throw err;
       }
       const errorClass = normalizeRedactedErrorClass(err) ?? 'widget_build_error';

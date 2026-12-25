@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { getDbPool } from '@/lib/db/pool';
+import { TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL, getDbPool } from '@/lib/db/pool';
 import { getServerClock } from '@/lib/testing/adapters';
 import {
   assertTelemetryStrictlyRedacted,
@@ -188,7 +188,7 @@ export async function emitOperationalAlert(
     // Atomically serialize dedup check + insert per (alertKind, scope) via transaction-scoped advisory lock
     const client = await pool.connect();
     try {
-      await client.query('BEGIN');
+      await client.query(TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL);
       await client.query(
         `SELECT pg_advisory_xact_lock(hashtext('operational_alert'), hashtext($1 || ':' || $2))`,
         [params.alertKind, safeScope]

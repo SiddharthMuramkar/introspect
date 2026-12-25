@@ -1307,6 +1307,15 @@ export function applyLearnerDraftMerge(
   dataModel[rootKey] = stateObj;
   cs.dataModel = dataModel;
 
+  // A draft saved before a content update can name options that no longer exist. Those ids are
+  // ignored instead of rejected, so the rest of the Learner's draft still saves.
+  const knownOptionIds = new Set(
+    (componentName === 'ConceptCheck' && Array.isArray(stateObj.options) ? stateObj.options : [])
+      .map((o) => (o && typeof o === 'object' ? (o as { id?: unknown }).id : undefined))
+      .filter((id): id is string => typeof id === 'string')
+  );
+  const isUnknownOptionId = (id: string) => knownOptionIds.size > 0 && !knownOptionIds.has(id);
+
   const hasSelectedOptionIds =
     'selectedOptionIds' in draftPatch && draftPatch.selectedOptionIds !== undefined;
 
@@ -1339,6 +1348,7 @@ export function applyLearnerDraftMerge(
       }
       if (!hasSelectedOptionIds) {
         const cleanId = typeof value === 'string' && value.trim() ? value.slice(0, 200) : null;
+        if (cleanId && isUnknownOptionId(cleanId)) continue;
         stateObj.selectedOptionId = cleanId;
         stateObj.selectedOptionIds = cleanId ? [cleanId] : [];
       }
@@ -1349,13 +1359,15 @@ export function applyLearnerDraftMerge(
       if (value.length > 32) {
         throw new DraftValidationError('Draft field "selectedOptionIds" exceeds maximum length (32)');
       }
-      const arr = [
+      const requestedIds = [
         ...new Set(
           value
             .filter((v): v is string => typeof v === 'string' && v.length > 0)
             .map((v) => v.slice(0, 200))
         ),
       ];
+      const arr = requestedIds.filter((id) => !isUnknownOptionId(id));
+      if (requestedIds.length > 0 && arr.length === 0) continue;
       stateObj.selectedOptionIds = arr;
       stateObj.selectedOptionId = arr[0] ?? null;
     } else if (key === 'selectedChoiceId') {

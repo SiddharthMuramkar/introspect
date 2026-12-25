@@ -1673,17 +1673,46 @@ export async function applyLessonProgressActionForLearner(params: {
       listTutorSessionMessages(session.id),
     ]);
 
-    const opened = await ensureStepWidgetsOpened({
-      sessionId: session.id,
-      learnerId: params.learnerId,
-      lessonId: lesson.lessonId,
-      pinnedContentReleaseId: res.pinnedContentReleaseId,
-      beat: nextBeat,
-      existingSurfaces,
-      citations,
-      lessonTaskStatementIds,
-      pool,
-    });
+    let opened: Awaited<ReturnType<typeof ensureStepWidgetsOpened>>;
+    try {
+      opened = await ensureStepWidgetsOpened({
+        sessionId: session.id,
+        learnerId: params.learnerId,
+        lessonId: lesson.lessonId,
+        pinnedContentReleaseId: res.pinnedContentReleaseId,
+        beat: nextBeat,
+        existingSurfaces,
+        citations,
+        lessonTaskStatementIds,
+        pool,
+      });
+    } catch (err) {
+      if (!(err instanceof ReleaseChangedError)) throw err;
+      // The step change is already saved, and applying `advance_beat` again would skip a step.
+      // Load the session where it now stands on the new release instead.
+      const reloaded = await startOrResumeLessonSession({
+        learnerId: params.learnerId,
+        sessionId: session.id,
+      });
+      if (!reloaded.ok) {
+        return { ok: false as const, code: 'SESSION_NOT_FOUND' as const, error: reloaded.error };
+      }
+      const { context } = reloaded;
+      return {
+        ok: true as const,
+        progress: context.progress,
+        lessonView: context.session.lessonView,
+        quizQuestionIndex: context.session.quizQuestionIndex,
+        pinnedContentReleaseId: context.session.pinnedContentReleaseId,
+        quizQuestions: context.quizQuestions,
+        nextStep: undefined as LessonNextStepDTO | undefined,
+        surfaces: redactSurfaces(context.surfaces),
+        messages: context.messages.map((m) =>
+          redactSecretsDeep(m.message, { scrubStrings: true })
+        ),
+        widgetErrors: context.widgetErrors ?? ([] as StepWidgetLoadErrorDTO[]),
+      };
+    }
 
     return {
       ok: true as const,

@@ -48,6 +48,73 @@ const CONCEPT_CHECK_TOOL_NAMES = new Set([
   'emit_concept_check',
 ]);
 
+/** Choice fields the server reveals only after the Learner commits to a choice. */
+const HIDDEN_SCENARIO_CHOICE_KEYS = new Set([
+  'consequence',
+  'consequenceMarkdown',
+  'tradeoffNote',
+  'riskLevel',
+  'nextStageId',
+]);
+
+const HIDDEN_CONFIG_REFERENCE_KEYS = new Set([
+  'referenceFiles',
+  'referenceContent',
+  'referenceSolution',
+]);
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const omitKeys = (value: unknown, keys: ReadonlySet<string>): unknown =>
+  isPlainRecord(value)
+    ? Object.fromEntries(Object.entries(value).filter(([key]) => !keys.has(key)))
+    : value;
+
+/** True for tools whose raw input holds content the Learner must not see yet. */
+export function hasServerOnlyToolInput(toolName: string): boolean {
+  return toolName === 'open_scenario_walkthrough' || toolName === 'open_config_inspector';
+}
+
+/**
+ * Removes reference answers and unrevealed ScenarioWalkthrough content from one tool's input.
+ * Scoped to the tool on purpose: these names are valid in public state after a choice is made
+ * and in older saved surfaces, so they must not join the global secret keys.
+ */
+export function stripServerOnlyToolInput(toolName: string, input: unknown): unknown {
+  if (!hasServerOnlyToolInput(toolName)) return input;
+  // A call the model got wrong can carry its whole input as one string.
+  if (!isPlainRecord(input)) return {};
+  if (toolName === 'open_config_inspector') {
+    const visible = omitKeys(input, HIDDEN_CONFIG_REFERENCE_KEYS) as Record<string, unknown>;
+    if (!('tabs' in visible)) return visible;
+    return {
+      ...visible,
+      tabs: Array.isArray(visible.tabs)
+        ? visible.tabs
+            .filter(isPlainRecord)
+            .map((tab) => omitKeys(tab, HIDDEN_CONFIG_REFERENCE_KEYS))
+        : [],
+    };
+  }
+  if (!('stages' in input)) return input;
+  const firstStage = Array.isArray(input.stages) ? input.stages[0] : undefined;
+  if (!isPlainRecord(firstStage)) return { ...input, stages: [] };
+  return {
+    ...input,
+    stages: [
+      {
+        ...firstStage,
+        choices: Array.isArray(firstStage.choices)
+          ? firstStage.choices
+              .filter(isPlainRecord)
+              .map((choice) => omitKeys(choice, HIDDEN_SCENARIO_CHOICE_KEYS))
+          : [],
+      },
+    ],
+  };
+}
+
 /**
  * Structural identifier keys whose values are widget/option/file IDs rather than prose.
  * Skipping literal-prose scrubbing on these prevents model-generated ConceptCheck prose
@@ -712,7 +779,7 @@ export function sanitizeSseChunkForClient(
   }
 
   if (type === 'tool-input-available') {
-    const redactedInput = redactSecretsDeep(raw.input, {
+    const redactedInput = redactSecretsDeep(stripServerOnlyToolInput(toolName, raw.input), {
       scrubStrings: true,
       knownSecretLiterals: state.knownSecretLiterals,
     });
@@ -756,16 +823,19 @@ export function sanitizeSseChunkForClient(
     }
     return {
       ...raw,
-      input: redactSecretsDeep(raw.input, {
+      input: redactSecretsDeep(stripServerOnlyToolInput(toolName, raw.input), {
         scrubStrings: true,
         knownSecretLiterals: state.knownSecretLiterals,
       }),
+      // Validation errors can quote the rejected input, so these tools get a fixed message.
       errorText: isConceptCheck
         ? 'Invalid ConceptCheck parameters (details redacted server-side).'
-        : scrubSecretText(
-            typeof raw.errorText === 'string' ? raw.errorText : 'Invalid tool input.',
-            state.knownSecretLiterals
-          ),
+        : hasServerOnlyToolInput(toolName)
+          ? 'Invalid tool input (details redacted server-side).'
+          : scrubSecretText(
+              typeof raw.errorText === 'string' ? raw.errorText : 'Invalid tool input.',
+              state.knownSecretLiterals
+            ),
     } as unknown as UIMessageChunk;
   }
 
