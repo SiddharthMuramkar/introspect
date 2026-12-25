@@ -195,6 +195,195 @@ export function compareTopicTestsForDisplay(
   return (a.formId ?? '').localeCompare(b.formId ?? '');
 }
 
+export interface SanitizeHumanTitleOptions {
+  learnerTitle?: string | null;
+  forbiddenIds?: ReadonlyArray<string | null | undefined>;
+}
+
+const RAW_SLUG_ID_RE = /^(?:[a-z0-9]+(?:[-_][a-z0-9]+)+|[a-z]{1,2}\d+)$/;
+const PLAIN_MOCK_EXAM_NAME_RE = /^Mock exam [1-9]\d*$/;
+const PLAIN_TOPIC_TEST_NAME_RE =
+  /^(Topic test(?:\s+([1-9]\d*)\s+of\s+([1-9]\d*))?)(?::\s*(.+))?$/;
+
+export function isRawSlugId(
+  value: string | null | undefined,
+  forbiddenIds?: ReadonlyArray<string | null | undefined>
+): boolean {
+  const trimmed = value?.trim() ?? '';
+  if (!trimmed) return true;
+  if (forbiddenIds) {
+    const lower = trimmed.toLowerCase();
+    for (const id of forbiddenIds) {
+      if (id && id.trim().toLowerCase() === lower) {
+        return true;
+      }
+    }
+  }
+  return RAW_SLUG_ID_RE.test(trimmed);
+}
+
+/**
+ * Cleans a candidate human-facing title and rejects raw slug/entity IDs
+ * (such as `topic-1-1`, `d1`, `ts-1-1`, `topic-1-1-mid`) in favor of `fallback`.
+ */
+export function sanitizeHumanTitle(
+  raw: string | null | undefined,
+  fallback: string,
+  options?: SanitizeHumanTitleOptions
+): string {
+  const authored = options?.learnerTitle?.trim();
+  if (authored && !isRawSlugId(authored, options?.forbiddenIds)) {
+    return authored;
+  }
+
+  const cleaned = formatLearnerTitle(raw ?? '').trim();
+  if (!cleaned || isRawSlugId(cleaned, options?.forbiddenIds)) {
+    return fallback;
+  }
+  return cleaned;
+}
+
+export interface ActiveAttemptTitleSource {
+  formId: string;
+  formKind: 'topic_test' | 'mock_exam';
+  topicId?: string | null;
+  title: string;
+}
+
+export interface ActiveAttemptOutlineLike {
+  examDomains?: ReadonlyArray<{
+    topics: ReadonlyArray<{
+      topicId: string;
+      title: string;
+      learnerTitle?: string | null;
+      topicTests: ReadonlyArray<{
+        formId: string;
+        stableFormId: string;
+        formRole: string;
+        displayOrder: number;
+      }>;
+    }>;
+  }>;
+  mockExams?: ReadonlyArray<{
+    formId: string;
+    stableFormId: string;
+    displayOrder: number;
+    title?: string | null;
+  }>;
+}
+
+/**
+ * Formats an active assessment attempt's global display title while preserving ADR-0004
+ * pinned-release titles:
+ * 1. If `activeAttempt.title` is already a valid sanitized plain assessment name
+ *    (e.g. from `getActiveAssessmentAttempt` joined against `pinned_content_release_id`),
+ *    preserve it directly so active-release outline changes never overwrite it.
+ * 2. Otherwise fall back to the active outline / plain-name formatter and sanitize any fallback
+ *    so raw slugs or author titles never reach the learner.
+ */
+export function formatActiveAttemptPlainTitle(
+  activeAttempt: ActiveAttemptTitleSource,
+  outline?: ActiveAttemptOutlineLike | null
+): string {
+  const trimmed = activeAttempt.title.trim();
+
+  if (activeAttempt.formKind === 'mock_exam') {
+    if (PLAIN_MOCK_EXAM_NAME_RE.test(trimmed)) {
+      return trimmed;
+    }
+
+    const matchedMock = outline?.mockExams?.find(
+      (m) => m.formId === activeAttempt.formId || m.stableFormId === activeAttempt.formId
+    );
+    return formatMockExamName({
+      displayOrder: matchedMock?.displayOrder,
+      stableFormId: matchedMock?.stableFormId,
+      formId: activeAttempt.formId,
+      rawTitle: activeAttempt.title,
+    });
+  }
+
+  const plainTopicMatch = PLAIN_TOPIC_TEST_NAME_RE.exec(trimmed);
+  const hasValidTopicTestNumbering =
+    plainTopicMatch !== null &&
+    (plainTopicMatch[2] === undefined ||
+      (Number(plainTopicMatch[3]) > 1 &&
+        Number(plainTopicMatch[2]) <= Number(plainTopicMatch[3])));
+
+  if (plainTopicMatch && hasValidTopicTestNumbering) {
+    const prefix = plainTopicMatch[1];
+    const suffix = plainTopicMatch[4]?.trim() ?? '';
+    if (!suffix) {
+      return prefix;
+    }
+    const safeSuffix = sanitizeHumanTitle(suffix, '', {
+      forbiddenIds: [activeAttempt.formId, activeAttempt.topicId],
+    });
+    if (safeSuffix && safeSuffix === suffix) {
+      return `${prefix}: ${safeSuffix}`;
+    }
+  }
+
+  if (outline?.examDomains) {
+    for (const domain of outline.examDomains) {
+      for (const topic of domain.topics) {
+        const sortedTests = [...topic.topicTests].sort(compareTopicTestsForDisplay);
+        const idx = sortedTests.findIndex(
+          (tt) => tt.formId === activeAttempt.formId || tt.stableFormId === activeAttempt.formId
+        );
+        if (idx !== -1) {
+          const matchedTest = sortedTests[idx];
+          const safeTopicTitle = sanitizeHumanTitle(topic.title, '', {
+            learnerTitle: topic.learnerTitle,
+            forbiddenIds: [topic.topicId],
+          });
+          return formatAssessmentName({
+            formKind: 'topic_test',
+            scope: 'global',
+            topicTitle: safeTopicTitle || null,
+            formRole: matchedTest.formRole,
+            testNumber: idx + 1,
+            totalTestsInTopic: sortedTests.length,
+          });
+        }
+      }
+    }
+
+    if (activeAttempt.topicId) {
+      for (const domain of outline.examDomains) {
+        const matchedTopic = domain.topics.find((t) => t.topicId === activeAttempt.topicId);
+        if (matchedTopic) {
+          const safeTopicTitle = sanitizeHumanTitle(matchedTopic.title, '', {
+            learnerTitle: matchedTopic.learnerTitle,
+            forbiddenIds: [matchedTopic.topicId],
+          });
+          return formatAssessmentName({
+            formKind: 'topic_test',
+            scope: 'global',
+            topicTitle: safeTopicTitle || null,
+          });
+        }
+      }
+    }
+  }
+
+  if (plainTopicMatch && hasValidTopicTestNumbering) {
+    const prefix = plainTopicMatch[1];
+    const suffix = plainTopicMatch[4]?.trim() ?? '';
+    if (suffix) {
+      const safeSuffix = sanitizeHumanTitle(suffix, '', {
+        forbiddenIds: [activeAttempt.formId, activeAttempt.topicId],
+      });
+      if (safeSuffix) {
+        return `${prefix}: ${safeSuffix}`;
+      }
+    }
+    return prefix;
+  }
+
+  return 'Topic test';
+}
+
 export function formatExamDomainWeight(weightPercent: number): string {
   return `${weightPercent}% of the exam`;
 }

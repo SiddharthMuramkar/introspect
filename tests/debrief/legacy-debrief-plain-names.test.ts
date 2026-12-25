@@ -12,6 +12,8 @@ import { runMigrations } from '@/lib/db/migrate';
 import { closeDbPools, dbQuery } from '@/lib/db/pool';
 import {
   DEBRIEF_SUMMARY_SURFACE_ID,
+  buildDebriefSessionApiResponse,
+  loadDebriefSessionById,
   type DebriefSessionApiResponse,
 } from '@/lib/debrief';
 import {
@@ -508,6 +510,28 @@ describe('Issue #80 — Legacy pre-#80 Debrief surface title re-projection prese
       expect(serialized).not.toContain(RAW_TITLES.ttSingle);
       expect(serialized).not.toContain('Agentic Loop Mechanics');
     }
+
+    // Verify direct loadDebriefSessionById (used by tutor-turn-engine) returns already-reprojected
+    // surfaces and buildDebriefSessionApiResponse does not redundantly re-reproject them.
+    const directLoaded = await loadDebriefSessionById({
+      learnerId: learner.id,
+      sessionId: initialBody.session.id,
+    });
+    expect(directLoaded.ok).toBe(true);
+    if (!directLoaded.ok) throw new Error('expected ok');
+    const directSurface = directLoaded.context.surfaces.find(
+      (s) => s.surfaceId === DEBRIEF_SUMMARY_SURFACE_ID
+    )!;
+    expect(directSurface.title).toBe('Summary');
+    expect(directSurface.state?.formTitle).toBe('Topic test: How agents loop');
+    expect(directSurface.state?.tutorAnnotation).toBe(tutorPatches.tutorAnnotation);
+
+    const apiResponse = buildDebriefSessionApiResponse(directLoaded.context, null);
+    const apiSurface = apiResponse.surfaces.find(
+      (s) => s.surfaceId === DEBRIEF_SUMMARY_SURFACE_ID
+    )!;
+    expect(apiSurface.state?.formTitle).toBe('Topic test: How agents loop');
+    expect(apiSurface.state?.tutorAnnotation).toBe(tutorPatches.tutorAnnotation);
 
     // Stored DB title in assessment_forms and attempt_outcomes score remain untouched
     const rawForm = await dbQuery<{ title: string }>(

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -207,6 +208,9 @@ export function TopicTestBriefingView({
   const isActiveAttemptGate = Boolean(activeAttempt);
   const isTutorTurnGate = !isActiveAttemptGate && (Boolean(activeTutorTurn) || waitingForTutor);
   const isReadyManualStart = !isActiveAttemptGate && !isTutorTurnGate && readyAfterWait;
+  const topicLabel = sanitizeHumanTitle(initialBriefing.topicTitle, 'Topic', {
+    forbiddenIds: [topicId],
+  });
 
   return (
     <main id="main-content" tabIndex={-1} className="page py-10 sm:py-14 focus:outline-none">
@@ -223,7 +227,7 @@ export function TopicTestBriefingView({
               href={`/topics/${encodeURIComponent(topicId)}`}
               className="hover:text-ink hover:underline underline-offset-4"
             >
-              {initialBriefing.topicTitle || topicId}
+              {topicLabel}
             </Link>
           </li>
           <li aria-hidden="true">/</li>
@@ -239,7 +243,7 @@ export function TopicTestBriefingView({
         className="mt-6 max-w-3xl"
       >
         <p className="text-note text-accent">
-          {initialBriefing.topicTitle || topicId}
+          {topicLabel}
         </p>
 
         <h1
