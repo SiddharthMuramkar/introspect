@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PRODUCT_NAME } from '@/lib/brand';
 
 /** Same drawing as src/app/icon.svg. */
 export function LogoMark({ className = 'size-7' }: { className?: string }) {
@@ -23,10 +24,10 @@ export function LogoMark({ className = 'size-7' }: { className?: string }) {
 /** Mark and name, linked to the home page. The name drops out on very narrow screens. */
 export function Logo() {
   return (
-    <Link href="/" aria-label="Introspect home" className="flex shrink-0 items-center gap-2.5">
+    <Link href="/" aria-label={`${PRODUCT_NAME} home`} className="flex shrink-0 items-center gap-2.5">
       <LogoMark />
       <span className="text-body font-semibold tracking-[-0.015em] text-accent max-[22.5rem]:hidden">
-        Introspect
+        {PRODUCT_NAME}
       </span>
     </Link>
   );
