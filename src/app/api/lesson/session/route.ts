@@ -154,6 +154,7 @@ export async function GET(request: Request) {
       const res = await startOrResumeLessonSession({
         learnerId: learner.learnerId,
         lessonId: targetLessonId,
+        activeReleasePair: activePair,
       });
       if (!res.ok) {
         const status = res.code === 'NO_ACTIVE_RELEASE' ? 503 : 404;

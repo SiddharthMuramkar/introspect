@@ -216,6 +216,185 @@ export async function listProductionSurfaces(sessionId: string): Promise<Persist
 }
 
 /**
+ * Lists all surface rows (including `asset_id` and `authored_content_sha256`) inside an
+ * existing transaction that already holds `tutor_sessions FOR UPDATE`.
+ */
+export async function listProductionSurfacesInternalInTx(
+  client: PoolClient,
+  sessionId: string
+): Promise<ProductionSurfaceRowInternal[]> {
+  const res = await client.query<RawSurfaceRow>(
+    `SELECT session_id, surface_id, placement, widget_kind, title,
+            public_snapshot_json, state_json, revision,
+            is_active_stage_tab, display_order, server_secrets_json,
+            asset_id, authored_content_sha256,
+            created_at, updated_at
+       FROM surfaces
+      WHERE session_id = $1
+      ORDER BY display_order ASC, created_at ASC, surface_id ASC`,
+    [sessionId]
+  );
+  return res.rows.map(mapInternalRow);
+}
+
+/**
+ * Backfills `asset_id` and `authored_content_sha256` on a legacy pre-0012 surface row
+ * without modifying `state_json`, `public_snapshot_json`, `revision`, or learner edits.
+ */
+export async function backfillSurfaceAuthoredMetadataInTx(
+  client: PoolClient,
+  params: {
+    sessionId: string;
+    surfaceId: string;
+    assetId: string;
+    authoredContentSha256: string;
+  }
+): Promise<void> {
+  await client.query(
+    `UPDATE surfaces
+        SET asset_id = $3,
+            authored_content_sha256 = $4
+      WHERE session_id = $1
+        AND surface_id = $2`,
+    [params.sessionId, params.surfaceId, params.assetId, params.authoredContentSha256]
+  );
+}
+
+/**
+ * Deletes a stale or removed surface inside an active migration transaction.
+ * Cascading FK removes obsolete `submissions` receipts for the replaced/removed surface.
+ */
+export async function deleteProductionSurfaceInTx(
+  client: PoolClient,
+  sessionId: string,
+  surfaceId: string
+): Promise<void> {
+  await client.query(
+    `DELETE FROM surfaces
+      WHERE session_id = $1
+        AND surface_id = $2`,
+    [sessionId, surfaceId]
+  );
+}
+
+/**
+ * Inserts a freshly compiled surface at `revision = 1` inside an active migration transaction,
+ * enforcing zero-secret serialization and A2UI v1.0 catalog validation.
+ */
+export async function insertFreshSurfaceInTx(
+  client: PoolClient,
+  params: {
+    sessionId: string;
+    surfaceId: string;
+    placement: SurfacePlacement;
+    widgetKind: WidgetKind;
+    title: string;
+    createSurfaceMessage: Record<string, unknown>;
+    state: Record<string, unknown>;
+    serverSecrets: Record<string, unknown> | null;
+    displayOrder: number;
+    isActiveStageTab: boolean;
+    assetId: string | null;
+    authoredContentSha256: string | null;
+    now: Date;
+  }
+): Promise<void> {
+  const allowGradedFeedbackSlice = params.widgetKind === 'concept_check';
+  assertZeroSecretsSerialized(params.createSurfaceMessage, 'insertFreshSurfaceInTx.snapshot', {
+    allowGradedFeedbackSlice,
+  });
+  assertZeroSecretsSerialized(params.state, 'insertFreshSurfaceInTx.state', {
+    allowGradedFeedbackSlice,
+  });
+  validateA2uiMessages([params.createSurfaceMessage]);
+
+  const secretsJson =
+    params.serverSecrets !== undefined && params.serverSecrets !== null
+      ? JSON.stringify(params.serverSecrets)
+      : null;
+
+  await client.query(
+    `INSERT INTO surfaces (
+       session_id, surface_id, placement, widget_kind, title,
+       public_snapshot_json, state_json, revision,
+       is_active_stage_tab, display_order, server_secrets_json,
+       asset_id, authored_content_sha256,
+       created_at, updated_at
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10, $11, $12, $13, $13)
+     ON CONFLICT (session_id, surface_id) DO NOTHING`,
+    [
+      params.sessionId,
+      params.surfaceId,
+      params.placement,
+      params.widgetKind,
+      params.title,
+      JSON.stringify(params.createSurfaceMessage),
+      JSON.stringify(params.state),
+      params.placement === 'stage' && params.isActiveStageTab,
+      params.displayOrder,
+      secretsJson,
+      params.assetId,
+      params.authoredContentSha256,
+      params.now,
+    ]
+  );
+}
+
+/**
+ * Ensures at most one (and when any stage surface exists, exactly one) Stage surface is marked
+ * `is_active_stage_tab = TRUE` after surface reconciliation during release migration.
+ */
+export async function ensureActiveStageTabInTx(
+  client: PoolClient,
+  params: {
+    sessionId: string;
+    preferredAssetIds: ReadonlyArray<string>;
+    preferCurrentBeat: boolean;
+  }
+): Promise<void> {
+  const res = await client.query<{
+    surface_id: string;
+    asset_id: string | null;
+    is_active_stage_tab: boolean;
+  }>(
+    `SELECT surface_id, asset_id, is_active_stage_tab
+       FROM surfaces
+      WHERE session_id = $1
+        AND placement = 'stage'
+      ORDER BY display_order ASC, created_at ASC, surface_id ASC`,
+    [params.sessionId]
+  );
+  if (res.rows.length === 0) return;
+
+  const preferredSet = new Set(params.preferredAssetIds);
+  const currentBeatStage = res.rows.find(
+    (r) => r.asset_id !== null && preferredSet.has(r.asset_id)
+  );
+  const activeRows = res.rows.filter((r) => r.is_active_stage_tab);
+
+  let targetSurfaceId: string;
+  if (params.preferCurrentBeat && currentBeatStage) {
+    targetSurfaceId = currentBeatStage.surface_id;
+  } else if (activeRows.length === 1) {
+    return;
+  } else if (currentBeatStage) {
+    targetSurfaceId = currentBeatStage.surface_id;
+  } else {
+    targetSurfaceId = activeRows[0]?.surface_id ?? res.rows[0].surface_id;
+  }
+
+  await client.query(
+    `UPDATE surfaces
+        SET is_active_stage_tab = (surface_id = $2)
+      WHERE session_id = $1
+        AND placement = 'stage'
+        AND is_active_stage_tab IS DISTINCT FROM (surface_id = $2)`,
+    [params.sessionId, targetSurfaceId]
+  );
+}
+
+/**
  * Fetches internal surface row (including server_secrets_json) strictly for server-side
  * RPC execution or Tutor widget patching.
  */

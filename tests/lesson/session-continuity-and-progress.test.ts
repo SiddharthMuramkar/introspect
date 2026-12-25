@@ -174,7 +174,7 @@ describe('Lesson session pinned continuity, official URL filtering, progress & i
     await db.drop();
   });
 
-  it('starts a Lesson pinned to active release, preloads allowlisted official sources only, and resumes pinned blueprint across a release switch', async () => {
+  it('starts a Lesson on active release, preloads allowlisted official sources only, and moves an unfinished Lesson to a newly activated release across devices', async () => {
     const requestedNamespaces: string[] = [];
     const baseAdapter = createInMemoryPineconeAdapter(makeFixtureChunks(), {
       namespace: 'ns-t28-v1',
@@ -241,7 +241,8 @@ describe('Lesson session pinned continuity, official URL filtering, progress & i
       databaseUrl: db.connectionString,
     });
 
-    // Learner A resumes from a second device / fresh token -> MUST restore pinned rel-t28-v1!
+    // Learner A resumes unfinished Lesson from a second device -> moves to active rel-t28-v2
+    // while keeping the same sessionId and step (ADR-0005 v2, #62)!
     const tokenADevice2 = mintTestSessionToken({
       workosUserId: 'wos_t28_pin_alpha',
       email: 'alpha@example.com',
@@ -255,9 +256,9 @@ describe('Lesson session pinned continuity, official URL filtering, progress & i
     expect(resumeRes.status).toBe(200);
     const resumed = (await resumeRes.json()) as Record<string, unknown>;
     expect(resumed.sessionId).toBe(started.sessionId);
-    expect(resumed.pinnedContentReleaseId).toBe('rel-t28-v1');
-    expect(resumed.pinnedCorpusNamespace).toBe('ns-t28-v1');
-    expect(String(resumed.lessonTitle)).not.toContain('(Release V2)');
+    expect(resumed.pinnedContentReleaseId).toBe('rel-t28-v2');
+    expect(resumed.pinnedCorpusNamespace).toBe('ns-t28-v2');
+    expect(String(resumed.lessonTitle)).toContain('(Release V2)');
     expect((resumed.citations as unknown[]).length).toBe(2);
 
     // Meanwhile, Learner B starting the SAME Lesson AFTER release switch pins to rel-t28-v2!

@@ -37,12 +37,28 @@ import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 export const STEP_WIDGET_LOAD_ERROR_MESSAGE =
   "This exercise couldn't load. Try again." as const;
 
-interface RawLessonAssetRow {
+export interface RawLessonAssetRow {
   asset_id: string;
   widget_kind: ContentWidgetKind;
   title: string;
   asset_json: unknown;
   content_sha256: string;
+}
+
+export async function loadLessonAssetsForRelease(
+  pool: Pool,
+  contentReleaseId: string,
+  lessonId: string
+): Promise<Map<string, RawLessonAssetRow>> {
+  const res = await pool.query<RawLessonAssetRow>(
+    `SELECT asset_id, widget_kind, title, asset_json, content_sha256
+       FROM lesson_assets
+      WHERE content_release_id = $1
+        AND lesson_id = $2
+      ORDER BY display_order ASC, asset_id ASC`,
+    [contentReleaseId, lessonId]
+  );
+  return new Map(res.rows.map((row) => [row.asset_id, row]));
 }
 
 export interface CompiledAuthoredWidget {
@@ -69,7 +85,7 @@ function deriveExamDomainLabel(taskStatementId: string | undefined): string {
   return match ? `D${match[1]}` : 'D1';
 }
 
-function resolveAssetCitationIndices(
+export function resolveAssetCitationIndices(
   asset: WidgetAssetDocument,
   citations: CitationRecord[]
 ): number[] {
