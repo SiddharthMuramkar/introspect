@@ -371,7 +371,9 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
     await expect(reviewDetails).toBeVisible();
     await expect(reviewDetails).not.toHaveAttribute('open', '');
     await reviewDetails.locator('summary').click();
-    await expect(reviewDetails.locator('a[href="/topics/topic-1-1"]')).toBeVisible();
+    const topic11Links = reviewDetails.locator('a[href="/topics/topic-1-1"]');
+    expect(await topic11Links.count()).toBeGreaterThanOrEqual(1);
+    await expect(topic11Links.first()).toBeVisible();
 
     // 13. Open Mock Exam 1 briefing -> verify Practice retake label & attempt history now visible
     await page.getByTestId('mock-index-open-mock-exam-1').click();

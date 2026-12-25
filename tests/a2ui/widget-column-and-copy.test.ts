@@ -11,10 +11,46 @@ import {
   type ProcessableMessage,
 } from '@a2ui/web_core/v1_0';
 import yaml from 'yaml';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const capturedDynamicSurfaceProps = vi.hoisted(
+  () =>
+    [] as Array<{
+      surfaceId: string;
+      surfaceTitle: string;
+      hideHeader?: boolean;
+      simulateRenderError?: boolean;
+    }>
+);
+
+vi.mock('@/components/a2ui/DynamicA2uiSurface', () => ({
+  DynamicA2uiSurface: ({
+    surface,
+    hideHeader,
+    simulateRenderError,
+  }: {
+    surface: { surfaceId: string; title: string };
+    hideHeader?: boolean;
+    simulateRenderError?: boolean;
+  }) => {
+    capturedDynamicSurfaceProps.push({
+      surfaceId: surface.surfaceId,
+      surfaceTitle: surface.title,
+      hideHeader,
+      simulateRenderError,
+    });
+    return React.createElement('div', {
+      'data-mock-surface-id': surface.surfaceId,
+      'data-mock-hide-header': hideHeader ? 'true' : 'false',
+    });
+  },
+}));
+
 import { A2uiSurfaceHostView } from '@/components/a2ui/A2uiSurfaceHost';
 import { getCcafReactCatalog, WidgetCallbacksContext } from '@/components/a2ui/ccaf-catalog-react';
 import { SurfaceErrorBoundary } from '@/components/a2ui/SurfaceErrorBoundary';
+import { LessonQuizPanel } from '@/components/lesson/LessonQuizPanel';
+import type { LessonQuizQuestionMetaDTO, PersistedSurfaceDTO } from '@/lib/contracts';
 import {
   ArchitectureDiagramView,
   buildArchitectureAskTutorPrompt,
@@ -675,6 +711,10 @@ describe('Ticket #87 — hideHeader hides authored step widget titles/subtitles 
   const HIDDEN_TITLE = 'SECRET_STEP_WIDGET_TITLE_87';
   const HIDDEN_SUBTITLE = 'SECRET_STEP_WIDGET_SUBTITLE_87';
 
+  afterEach(() => {
+    capturedDynamicSurfaceProps.length = 0;
+  });
+
   it('ArchitectureDiagram hides title/subtitle with scanner-safe region labels and strips hidden title from Ask-Tutor prompts', () => {
     const compiledFlow = compileArchitectureDiagramSurface({
       surfaceId: 'arch_hide_flow',
@@ -1097,5 +1137,117 @@ describe('Ticket #87 — hideHeader hides authored step widget titles/subtitles 
     } finally {
       processor.dispose();
     }
+  });
+
+  it('ConceptCheckView gives concept-check-card an accessible name ("Quick check") without leaking hidden author surface.title', () => {
+    const compiled = compileConceptCheckSurface({
+      surfaceId: 'cc_a11y_87',
+      checkId: 'chk_a11y_87',
+      checkKind: 'single_choice',
+      prompt: 'What happens when stop_reason is max_tokens?',
+      examDomain: 'D1',
+      taskStatement: '1.1',
+      options: [
+        { id: 'a', label: 'The reply hit the output limit.' },
+        { id: 'b', label: 'A tool call succeeded.' },
+      ],
+      answerKey: 'a',
+      rationale: 'max_tokens signals truncation at the output token budget.',
+      citationIndices: [],
+    });
+    const secretQuizTitle = 'Quiz 1: Handling max_tokens';
+    const compiledWithHiddenTitle = {
+      ...compiled,
+      title: secretQuizTitle,
+    };
+
+    const hiddenHtml = renderCompiledSurfaceHtml(compiledWithHiddenTitle, { hideHeader: true });
+    assertNoBannedText('ConceptCheck (hideHeader=true)', hiddenHtml);
+    expect(hiddenHtml).toMatch(
+      /<form[^>]*aria-label="Quick check"[^>]*data-testid="concept-check-card"|<form[^>]*data-testid="concept-check-card"[^>]*aria-label="Quick check"/
+    );
+    expect(hiddenHtml).not.toContain(secretQuizTitle);
+    expect(hiddenHtml).not.toContain(compiled.title);
+
+    const defaultHtml = renderCompiledSurfaceHtml(compiledWithHiddenTitle);
+    expect(defaultHtml).toMatch(
+      /<form[^>]*aria-label="Quick check"[^>]*data-testid="concept-check-card"|<form[^>]*data-testid="concept-check-card"[^>]*aria-label="Quick check"/
+    );
+    expect(defaultHtml).not.toContain(secretQuizTitle);
+  });
+
+  it('LessonQuizPanel passes hideHeader to DynamicA2uiSurface so quiz error fallbacks render "This activity couldn\'t load." without leaking surface.title', () => {
+    const secretQuizTitle = 'Quiz 1: Handling max_tokens';
+    const quizQuestions: LessonQuizQuestionMetaDTO[] = [
+      {
+        questionIndex: 0,
+        assetId: 'asset_quiz_1',
+        surfaceId: 'inline_quiz_1',
+        coversBeatId: 'beat_1',
+        coversBeatIndex: 0,
+        coversStepTitle: 'An agent is a loop',
+      },
+    ];
+    const quizSurface: PersistedSurfaceDTO = {
+      surfaceId: 'inline_quiz_1',
+      placement: 'inline',
+      widgetKind: 'concept_check',
+      catalogId: 'https://introspect.app/catalogs/ccaf/v1/catalog.json',
+      title: secretQuizTitle,
+      revision: 1,
+      state: {},
+      createSurfaceMessage: {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 'inline_quiz_1',
+          catalogId: 'https://introspect.app/catalogs/ccaf/v1/catalog.json',
+          components: [],
+          dataModel: {},
+        },
+      },
+    };
+
+    renderToStaticMarkup(
+      React.createElement(LessonQuizPanel, {
+        quizQuestions,
+        questionIndex: 0,
+        surfaces: [quizSurface],
+        retakeEpoch: 0,
+        busy: false,
+        widgetErrors: [],
+        faultedSurfaceIds: { inline_quiz_1: true },
+        onSelectQuestion: () => {},
+        onGoToStep: () => {},
+        onRetryLoad: () => {},
+        onContinueInChat: () => {},
+        renderConflictBanner: () => null,
+      })
+    );
+
+    expect(capturedDynamicSurfaceProps).toEqual([
+      {
+        surfaceId: 'inline_quiz_1',
+        surfaceTitle: secretQuizTitle,
+        hideHeader: true,
+        simulateRenderError: true,
+      },
+    ]);
+
+    const captured = capturedDynamicSurfaceProps[0];
+    const fallbackHtml = renderToStaticMarkup(
+      React.createElement(A2uiSurfaceHostView, {
+        surfaceId: captured.surfaceId,
+        surfaceTitle: captured.surfaceTitle,
+        hideHeader: captured.hideHeader,
+        surfaceError: 'Quiz render crash',
+        surfaceModel: undefined,
+        reloadEpoch: 0,
+        simulateRenderError: Boolean(captured.simulateRenderError),
+        onReload: () => {},
+      })
+    );
+    expect(fallbackHtml).toContain('data-testid="surface-error-fallback"');
+    expect(fallbackHtml).toContain('This activity couldn&#x27;t load.');
+    expect(fallbackHtml).not.toContain(secretQuizTitle);
   });
 });

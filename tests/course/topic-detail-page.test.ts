@@ -548,12 +548,15 @@ describe('Issue #83 — TopicDetailView summary line, 7-part layout, and pure bu
     expect(mainText).toContain('1 of 3 right');
     expect(mainHtml).toContain('href="/attempts/att_mock_99/results"');
 
-    // Shared list shows completed tick, Next · In progress, and completed test score
+    // Shared list shows completed tick, Next · In progress (with real DOM whitespace around ·), and completed test score
     expect(mainHtml).toMatch(
       /data-testid="lesson-status-topic-1-1-lesson-1"[\s\S]*?<span class="sr-only">Completed<\/span>/
     );
     expect(extractByTestId(mainHtml, 'lesson-status-topic-1-1-lesson-2')).toBe(
       'Next · In progress'
+    );
+    expect(mainHtml).toMatch(
+      /data-testid="lesson-status-topic-1-1-lesson-2"[^>]*><span[^>]*>Next<\/span> <span aria-hidden="true"[^>]*>·<\/span> <span[^>]*>In progress<\/span><\/span>/
     );
     expect(mainHtml).toMatch(
       /data-testid="topic-test-status-tt-1-1-end"[\s\S]*?<span class="sr-only">Completed, <\/span>50%/
@@ -626,6 +629,119 @@ describe('Issue #83 — TopicDetailView summary line, 7-part layout, and pure bu
     expect(mainText).not.toContain('stop_reason');
     expect(mainText).not.toContain('deterministic loop guards');
     expect(mainText).not.toContain('brittle heuristic parsing');
+  });
+
+  it('shows both Next and failing score (Next · 50%) on a retake-target Topic Test while keeping untaken Next tests as Next only', () => {
+    const retakeDetail = makeBaseDetail({
+      progressSummary: {
+        totalLessons: 2,
+        completedLessons: 2,
+        inProgressLessons: 0,
+        notStartedLessons: 0,
+      },
+      mastery: {
+        band: 'needs_review',
+        bandLabel: 'Needs review',
+        accuracyPct: 50,
+        coveredSlots: 6,
+        requiredSlots: 6,
+        correctSlots: 3,
+      },
+      primaryAction: {
+        kind: 'retake_topic_test',
+        ctaLabel: 'Retake topic test',
+        ctaHref: '/topics/topic-1-1/tests/tt-1-1-mid',
+        description: 'Retake the topic test to reach 80%.',
+        lessonId: null,
+        formId: 'tt-1-1-mid',
+        attemptId: null,
+      },
+      lessons: [
+        {
+          lessonId: 'topic-1-1-lesson-1',
+          title: 'How an agent knows when to stop',
+          slug: 'topic-1-1-lesson-1',
+          displayOrder: 1,
+          isLab: false,
+          status: 'completed',
+          currentBeatIndex: 3,
+          totalBeats: 3,
+          completedAt: '2026-12-24T10:00:00.000Z',
+          updatedAt: '2026-12-24T10:00:00.000Z',
+          href: '/lessons/topic-1-1-lesson-1',
+          unlocked: true,
+        },
+      ],
+      topicTests: [
+        {
+          formId: 'tt-1-1-mid',
+          stableFormId: 'tt-1-1-mid',
+          title: 'Topic test 1 of 2',
+          slug: 'tt-1-1-mid',
+          formRole: 'mid_topic',
+          displayOrder: 1,
+          itemCount: 6,
+          description: '',
+          timingPolicy: 'untimed',
+          assistancePolicy: 'unassisted',
+          href: '/topics/topic-1-1/tests/tt-1-1-mid',
+          unlocked: true,
+          completed: true,
+          latestAccuracyPct: 50,
+        },
+        {
+          formId: 'tt-1-1-end',
+          stableFormId: 'tt-1-1-end',
+          title: 'Topic test 2 of 2',
+          slug: 'tt-1-1-end',
+          formRole: 'end_of_topic',
+          displayOrder: 2,
+          itemCount: 6,
+          description: '',
+          timingPolicy: 'untimed',
+          assistancePolicy: 'unassisted',
+          href: '/topics/topic-1-1/tests/tt-1-1-end',
+          unlocked: true,
+          completed: true,
+          latestAccuracyPct: 83.3,
+        },
+      ],
+    });
+
+    const retakeHtml = renderToStaticMarkup(
+      React.createElement(TopicDetailView, { detail: retakeDetail, learnerEmail: 'learner@example.com' })
+    );
+    // Retake target (Test 1 scored 50%) shows BOTH Next and 50% with spaces around · and text-bad
+    expect(retakeHtml).toMatch(
+      /data-testid="topic-test-status-tt-1-1-mid"[^>]*><span[^>]*>Next<\/span> <span aria-hidden="true"[^>]*>·<\/span> <span[^>]*text-bad[^>]*><span class="sr-only">Completed, <\/span>50%<\/span><\/span>/
+    );
+    expect(extractByTestId(retakeHtml, 'topic-test-status-tt-1-1-mid')).toBe(
+      'Next · Completed, 50%'
+    );
+    // Non-target passing test keeps score only
+    expect(retakeHtml).toMatch(
+      /data-testid="topic-test-status-tt-1-1-end"[^>]*><span[^>]*text-ok[^>]*><span class="sr-only">Completed, <\/span>83\.3%<\/span><\/span>/
+    );
+
+    // Untaken Next test still shows only Next
+    const untakenNextDetail = makeBaseDetail({
+      primaryAction: {
+        kind: 'take_topic_test',
+        ctaLabel: 'Open topic test',
+        ctaHref: '/topics/topic-1-1/tests/tt-1-1-end',
+        description: 'Take the topic test.',
+        lessonId: null,
+        formId: 'tt-1-1-end',
+        attemptId: null,
+      },
+    });
+    const untakenHtml = renderToStaticMarkup(
+      React.createElement(TopicDetailView, {
+        detail: untakenNextDetail,
+        learnerEmail: 'learner@example.com',
+      })
+    );
+    expect(extractByTestId(untakenHtml, 'topic-test-status-tt-1-1-end')).toBe('Next');
   });
 
   it('handles 0-test partial releases and active attempts cleanly in resolveTopicDetailPrimaryAction', () => {
@@ -945,6 +1061,12 @@ describe('Issue #83 — Real Postgres 5-case button cascade, 2-test split Topic 
       lessonId: null,
       formId: 'tt-1-2-end',
     });
+    const step4Html = renderToStaticMarkup(
+      React.createElement(TopicDetailView, { detail: step4!, learnerEmail: learner.email })
+    );
+    expect(step4Html).toMatch(
+      /data-testid="topic-test-status-tt-1-2-end"[^>]*><span[^>]*>Next<\/span> <span aria-hidden="true"[^>]*>·<\/span> <span[^>]*text-bad[^>]*><span class="sr-only">Completed, <\/span>50%<\/span><\/span>/
+    );
 
     // Case 5: Retake test 2 of 2 and pass 8/8 (100%) -> total 14/14 = 100% (mastered) -> Back to the course (/course)!
     await seedSubmittedTopicTestAttempt({
