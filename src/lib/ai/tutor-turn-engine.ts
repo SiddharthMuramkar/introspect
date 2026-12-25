@@ -109,6 +109,7 @@ import {
   TUTOR_MAX_STEPS,
   createLithosChatModel,
   getLithosProviderOptions,
+  type TutorTurnKind,
 } from './lithosai';
 import { repairTutorToolCall } from './tool-call-repair';
 
@@ -360,6 +361,8 @@ export interface RunProductionTutorTurnParams {
   requestStartMs: number;
   maxInputTokens?: number;
   deadlineMs?: number;
+  /** Server-resolved turn kind controlling reasoning_effort (ADR-0007). */
+  turnKind?: TutorTurnKind;
   /** Pre-verified session row from route handler to avoid duplicate DB lookups. */
   existingSession?: TutorSessionRow;
   /** Pre-fetched active release pair from route handler to avoid duplicate DB lookups. */
@@ -618,19 +621,46 @@ export async function runProductionTutorTurn(
     widgetIntent === 'blocked' ||
     (widgetIntent === 'unspecified' && isPureLookupOrScopeIntent(latestUserText));
 
-  // Build surface projections for dynamic tail (from request or persisted surfaces)
-  const effectiveProjections: SurfaceProjection[] =
-    requestBody.surfaceProjections && requestBody.surfaceProjections.length > 0
-      ? requestBody.surfaceProjections
-      : initialSurfaces.map((s) => ({
-          surfaceId: s.surfaceId,
-          widgetKind: s.widgetKind,
-          placement: s.placement,
-          revision: s.revision,
-          summary: redactSecretsDeep(s.state ?? {}, {
-            allowGradedFeedbackSlice: s.widgetKind === 'concept_check',
-          }),
-        }));
+  // Merge live client surface projections with persisted open surfaces (active Stage tab first)
+  // so the Tutor always receives every open widget's redacted state, including unsaved edits.
+  const orderedSurfaces = [...initialSurfaces].sort((a, b) => {
+    const activeDiff = Number(Boolean(b.isActiveStageTab)) - Number(Boolean(a.isActiveStageTab));
+    if (activeDiff !== 0) return activeDiff;
+    return (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
+  });
+  const clientProjectionById = new Map<string, SurfaceProjection>();
+  for (const p of requestBody.surfaceProjections ?? []) {
+    clientProjectionById.set(p.surfaceId, {
+      ...p,
+      summary: redactSecretsDeep(p.summary ?? {}, {
+        allowGradedFeedbackSlice: p.widgetKind === 'concept_check',
+      }),
+    });
+  }
+  const mergedProjections: SurfaceProjection[] = [];
+  const seenSurfaceIds = new Set<string>();
+  for (const s of orderedSurfaces) {
+    seenSurfaceIds.add(s.surfaceId);
+    const persistedSummary = redactSecretsDeep(s.state ?? {}, {
+      allowGradedFeedbackSlice: s.widgetKind === 'concept_check',
+    });
+    const clientProj = clientProjectionById.get(s.surfaceId);
+    mergedProjections.push({
+      surfaceId: s.surfaceId,
+      widgetKind: s.widgetKind,
+      placement: s.placement,
+      revision: clientProj?.revision ?? s.revision,
+      summary: clientProj
+        ? { ...persistedSummary, ...clientProj.summary }
+        : persistedSummary,
+    });
+  }
+  for (const [surfaceId, clientProj] of clientProjectionById) {
+    if (!seenSurfaceIds.has(surfaceId)) {
+      mergedProjections.push(clientProj);
+    }
+  }
+  const effectiveProjections: SurfaceProjection[] = mergedProjections;
 
   // Leave room to resend the pinned context with verified tool results for final prose.
   // History uses a 4-char estimate; the serialized provider estimate below budgets 3 UTF-8 bytes.
@@ -729,7 +759,10 @@ export async function runProductionTutorTurn(
 
   const requestedWidgetTool = requestedWidgetKind ? `open_${requestedWidgetKind}` : undefined;
 
+  const resolvedTurnKind: TutorTurnKind = params.turnKind ?? (isDebrief ? 'debrief' : 'lesson_chat');
+
   const { model, traceCapture } = createLithosChatModel({
+    turnKind: resolvedTurnKind,
     getStepMaxCompletionTokens: () => {
       const remaining = Math.max(1, TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens);
       const cap = finalResponseOnly ? remaining : Math.max(1, remaining - RESERVED_FINAL_RESPONSE_TOKENS);
@@ -2165,7 +2198,7 @@ export async function runProductionTutorTurn(
           return inputBudgetExhausted;
         },
         abortSignal: turnAbort.signal,
-        providerOptions: getLithosProviderOptions(),
+        providerOptions: getLithosProviderOptions(resolvedTurnKind),
       });
 
       try {
@@ -2178,10 +2211,27 @@ export async function runProductionTutorTurn(
 
         const reader = uiStream.getReader();
         const proseFilters = new Map<string, ReturnType<typeof createTutorProseUrlFilter>>();
+        let firstVisibleWordPerfMs: number | null = null;
+        let needsParagraphBreak = false;
         const writeProse = (chunk: Extract<UIMessageChunk, { type: 'text-delta' }>) => {
           if (!chunk.delta) return;
-          accumulatedAssistantText += chunk.delta;
-          writer.write(chunk);
+          let delta = chunk.delta;
+          if (needsParagraphBreak) {
+            const withoutLeadingSpaces = delta.replace(/^[ \t]+/, '');
+            if (withoutLeadingSpaces.length === 0) {
+              return;
+            }
+            const trailingNewlines = accumulatedAssistantText.match(/\n+$/)?.[0].length ?? 0;
+            const leadingNewlines = withoutLeadingSpaces.match(/^\n+/)?.[0].length ?? 0;
+            const missingNewlines = Math.max(0, 2 - (trailingNewlines + leadingNewlines));
+            delta = '\n'.repeat(missingNewlines) + withoutLeadingSpaces;
+            needsParagraphBreak = false;
+          }
+          if (firstVisibleWordPerfMs === null && /\S/.test(delta)) {
+            firstVisibleWordPerfMs = performance.now();
+          }
+          accumulatedAssistantText += delta;
+          writer.write({ ...chunk, delta });
         };
         try {
           while (true) {
@@ -2205,6 +2255,9 @@ export async function runProductionTutorTurn(
               if (filter) {
                 writeProse({ type: 'text-delta', id: safeChunk.id, delta: filter.finish() });
                 proseFilters.delete(safeChunk.id);
+              }
+              if (accumulatedAssistantText.trim().length > 0) {
+                needsParagraphBreak = true;
               }
             }
 
@@ -2334,6 +2387,12 @@ export async function runProductionTutorTurn(
           writer.write({ type: 'text-end', id });
         }
 
+        const durationMs = Math.max(0, Math.round(performance.now() - params.requestStartMs));
+        const ttftMs =
+          firstVisibleWordPerfMs !== null
+            ? Math.min(durationMs, Math.max(0, Math.round(firstVisibleWordPerfMs - params.requestStartMs)))
+            : null;
+
         const statusPayload: DataTurnStatusPayload = {
           turnId: turn.id,
           logicalTurnId: turn.logicalTurnId,
@@ -2350,6 +2409,8 @@ export async function runProductionTutorTurn(
             compacted.updatedSummary?.version ?? loadedSession.compactionVersion,
           resolvedNamespace,
           stepCount: steps.length,
+          ttftMs,
+          durationMs,
         };
 
         writer.write({

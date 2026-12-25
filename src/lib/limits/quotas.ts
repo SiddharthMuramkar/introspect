@@ -1,6 +1,6 @@
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 import {
-  LITHOSAI_BASE_MAX_PRICING,
+  LITHOSAI_BASE_PRICING,
   MICROUSD_PER_USD,
   computeWorstCaseAttemptReservation,
 } from './pricing';
@@ -40,11 +40,11 @@ export interface TutorQuotaConfig {
   spendAlert90Ratio: number;
   /** Per-attempt completion token reservation ceiling (spec: 32,768). */
   reservedCompletionTokensPerAttempt: number;
-  /** Per-attempt worst-case cash reservation ceiling in micro-USD (Base max). */
+  /** Per-attempt worst-case cash reservation ceiling in micro-USD (LithosAI Base). */
   reservedCostMicrousdPerAttempt: number;
 }
 
-const DEFAULT_WORST_CASE = computeWorstCaseAttemptReservation(LITHOSAI_BASE_MAX_PRICING);
+const DEFAULT_WORST_CASE = computeWorstCaseAttemptReservation(LITHOSAI_BASE_PRICING);
 
 export const DEFAULT_TUTOR_QUOTA_CONFIG: Readonly<TutorQuotaConfig> = Object.freeze({
   maxInFlightPerLearner: 1,
