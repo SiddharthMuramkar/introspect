@@ -123,7 +123,7 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
     await assertCleanLayoutAndNoOverflow(page);
 
     // Overall %, correct/total, answered/blank, elapsed time, and $0 badge
-    await expect(page.getByTestId('results-deterministic-badge')).toContainText('$0 deterministic');
+    await expect(page.getByTestId('results-deterministic-badge')).toContainText('Instant score');
     await expect(page.getByTestId('results-accuracy-pct')).toHaveText('33.3%');
     await expect(page.getByTestId('results-correct-summary')).toHaveText('2 / 6 correct');
     await expect(page.getByTestId('results-answered-summary')).toHaveText('4 / 6');

@@ -209,12 +209,13 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     expect(domBeforeSubmit).not.toContain('answerKey');
     expect(domBeforeSubmit).not.toContain('correctOptionId');
 
-    // Verify inline ConceptCheck rendered with Ungraded / Excluded from Mastery label, then submit at $0!
+    // Verify inline ConceptCheck rendered with plain learner label, then submit!
     const ccCard = page.getByTestId('concept-check-card').first();
     await expect(ccCard).toBeVisible();
     await expect(ccCard.getByTestId('concept-check-ungraded-badge')).toContainText(
-      'Excluded from Mastery'
+      "Doesn't count towards your score"
     );
+    await expect(ccCard.getByTestId('concept-check-submit')).toHaveText('Check answer');
     await ccCard.getByTestId('concept-check-option-A').click();
     await ccCard.getByTestId('concept-check-submit').click();
     await expect(ccCard.getByTestId('concept-check-feedback')).toContainText('Correct.');
@@ -229,10 +230,12 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     await expect(page.getByTestId('stage-tab-stage_sim_loop_e2e')).toBeVisible();
     await expect(page.getByTestId('stage-tab-stage_arch_hooks_e2e')).toBeVisible();
 
-    // 6. Switch to SimulationLab tab, step at $0 tokens, write learner notes, and scroll!
+    // 6. Switch to SimulationLab tab, verify plain labels (no archetype/version/$0 badges), step, write notes, and scroll!
     await page.getByTestId('stage-tab-stage_sim_loop_e2e').click();
     const simPanel = page.getByTestId('stage-tabpanel-stage_sim_loop_e2e');
-    await expect(simPanel.getByTestId('deterministic-zero-cost-badge')).toContainText('$0 tokens');
+    await expect(simPanel.getByTestId('deterministic-zero-cost-badge')).toHaveCount(0);
+    await expect(simPanel.getByTestId('simulation-archetype-badge')).toHaveCount(0);
+    await expect(simPanel.getByTestId('sim-step-button')).toHaveText('Next');
     await expect(simPanel.getByTestId('simulation-current-state')).toHaveAttribute(
       'data-state-id',
       'idle'
@@ -260,9 +263,10 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     // 7. Switch to ArchitectureDiagram tab & toggle mobile Tutor|Stage -> verify draft & scroll preserved!
     await page.getByTestId('stage-tab-stage_arch_hooks_e2e').click();
     const archPanel = page.getByTestId('stage-tabpanel-stage_arch_hooks_e2e');
-    await expect(archPanel.getByTestId('architecture-layout')).toHaveAttribute(
-      'data-layout',
-      'dag_lr'
+    await expect(archPanel.getByTestId('architecture-layout')).toHaveCount(0);
+    await expect(archPanel.getByTestId('architecture-flow-view')).toHaveAttribute(
+      'data-flow-direction',
+      'top-to-bottom'
     );
     await expect(archPanel.getByTestId('arch-node-pre_hook')).toHaveAttribute(
       'data-trace-active',
@@ -342,8 +346,13 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     await page.getByTestId('stage-tab-stage_arch_hooks_e2e').click();
     await expect(archPanel.getByTestId('architecture-diagram-widget')).toBeVisible();
 
-    // 10. Element-scoped "Ask Tutor" button on PreToolUse Gate sends scoped prompt to Tutor!
-    await archPanel.getByTestId('ask-tutor-node-pre_hook').click();
+    // 10. Select PreToolUse Gate box and press the single "Ask about this" main button!
+    await expect(archPanel.locator('[data-testid^="ask-tutor-node-"]')).toHaveCount(0);
+    await archPanel.getByTestId('arch-node-pre_hook').click();
+    await expect(archPanel.getByTestId('architecture-ask-about-selected')).toHaveText(
+      'Ask about this'
+    );
+    await archPanel.getByTestId('architecture-ask-about-selected').click();
     await expect(page.getByTestId('message-assistant').last()).toContainText(
       'PreToolUse Gate intercepts',
       { timeout: 10_000 }

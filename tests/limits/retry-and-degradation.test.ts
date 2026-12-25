@@ -1631,7 +1631,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
       })
     );
     expect(lithosHtml).toContain('role="status"');
-    expect(lithosHtml).toContain('Topic Tests, Mock Exams, saved work, and $0 Results');
+    expect(lithosHtml).toContain('Topic Tests, Mock Exams, saved work, and Results');
     expect(lithosHtml).toContain('~30s');
 
     const pineconeHtml = renderToStaticMarkup(

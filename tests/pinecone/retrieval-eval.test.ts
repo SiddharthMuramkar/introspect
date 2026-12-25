@@ -538,8 +538,294 @@ describe('Pinecone Runtime searchDocs (2-clause RRF, unscoped retry, sibling exp
     );
     expect(preloaded.chunks.map((c) => c.id)).toEqual([
       'agent-sdk/hooks#outputs#000',
-      'agent-sdk/hooks#outputs#001',
       'claude-code/hooks#overview#000',
+      'agent-sdk/hooks#outputs#001',
+    ]);
+  });
+
+  it('round-robins across all three documents listed by topic-2-1-lesson-1 with Task Statement priority in both production fetch and the in-memory adapter', async () => {
+    const makeDocChunk = (
+      docSlug: string,
+      sectionAnchor: string,
+      chunkIndex: number,
+      chunkCount: number,
+      taskStatements: string[],
+      canonicalBase: string,
+      docTitle: string
+    ): RetrievedChunk => {
+      const sectionKey = `${docSlug}#${sectionAnchor}`;
+      return {
+        id: `${sectionKey}#${String(chunkIndex).padStart(3, '0')}`,
+        score: null,
+        chunkText: `${docTitle} passage ${sectionAnchor} #${chunkIndex}`,
+        headingPath: `${docTitle} > ${sectionAnchor}`,
+        sectionKey,
+        docSlug,
+        sourcePortal: docSlug.startsWith('mcp/') ? 'mcp_spec' : 'platform_docs',
+        examDomains: ['d2'],
+        taskStatements,
+        productArea: docSlug.startsWith('mcp/') ? 'mcp' : 'anthropic-api',
+        scopeStatus: 'core',
+        symbols: [],
+        citationUrl: `${canonicalBase}#${sectionAnchor}`,
+        docTitle,
+        docVersion: '2026-12-23',
+        chunkIndex,
+        chunkCount,
+      };
+    };
+
+    const mcpBase = 'https://modelcontextprotocol.io/specification/2026-07-28/server/tools';
+    const defineBase = 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools';
+    const howBase = 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works';
+
+    // 20 MCP chunks (alphabetically first: "mcp/..." < "platform/..."),
+    // plus define-tools & how-tool-use-works chunks mixing TS 2.1 (Lesson TS) and non-2.1 chunks.
+    const fixtures: RetrievedChunk[] = [
+      ...Array.from({ length: 16 }, (_, idx) =>
+        makeDocChunk(
+          'mcp/spec-server-tools',
+          'a-protocol-messages',
+          idx,
+          16,
+          ['2.2'],
+          mcpBase,
+          'MCP Specification — Server Tools'
+        )
+      ),
+      ...Array.from({ length: 4 }, (_, idx) =>
+        makeDocChunk(
+          'mcp/spec-server-tools',
+          'z-tool-definitions',
+          idx,
+          4,
+          ['2.1', '2.2'],
+          mcpBase,
+          'MCP Specification — Server Tools'
+        )
+      ),
+      makeDocChunk(
+        'platform/define-tools',
+        'a-general-notes',
+        0,
+        2,
+        ['2.3'],
+        defineBase,
+        'Claude Platform — Define Tools'
+      ),
+      makeDocChunk(
+        'platform/define-tools',
+        'a-general-notes',
+        1,
+        2,
+        ['2.3'],
+        defineBase,
+        'Claude Platform — Define Tools'
+      ),
+      ...Array.from({ length: 5 }, (_, idx) =>
+        makeDocChunk(
+          'platform/define-tools',
+          'z-input-schema',
+          idx,
+          5,
+          ['2.1'],
+          defineBase,
+          'Claude Platform — Define Tools'
+        )
+      ),
+      makeDocChunk(
+        'platform/how-tool-use-works',
+        'a-advanced-routing',
+        0,
+        1,
+        ['2.3'],
+        howBase,
+        'Claude Platform — How Tool Use Works'
+      ),
+      ...Array.from({ length: 6 }, (_, idx) =>
+        makeDocChunk(
+          'platform/how-tool-use-works',
+          'b-tool-use-lifecycle',
+          idx,
+          6,
+          ['2.1'],
+          howBase,
+          'Claude Platform — How Tool Use Works'
+        )
+      ),
+    ];
+
+    const refs = [
+      { type: 'page' as const, docSlug: 'platform/define-tools' },
+      { type: 'page' as const, docSlug: 'platform/how-tool-use-works' },
+      { type: 'page' as const, docSlug: 'mcp/spec-server-tools' },
+    ];
+
+    const transport: PineconeSearchTransport = {
+      async search() {
+        return { namespace: 'cca-f-test-ns', matches: [] };
+      },
+      async fetch(): Promise<PineconeFetchResponse> {
+        const documents: Record<string, Record<string, unknown>> = {};
+        // Return in deliberately scrambled order (MCP first, reversed chunks)
+        for (const chunk of [...fixtures].reverse()) {
+          documents[chunk.id] = {
+            chunk_text: chunk.chunkText,
+            heading_path: chunk.headingPath,
+            section_key: chunk.sectionKey,
+            doc_slug: chunk.docSlug,
+            source_portal: chunk.sourcePortal,
+            exam_domains: chunk.examDomains,
+            task_statements: chunk.taskStatements,
+            product_area: chunk.productArea,
+            scope_status: chunk.scopeStatus,
+            symbols: chunk.symbols,
+            citation_url: chunk.citationUrl,
+            doc_title: chunk.docTitle,
+            doc_version: chunk.docVersion,
+            chunk_index: chunk.chunkIndex,
+            chunk_count: chunk.chunkCount,
+          };
+        }
+        return { namespace: 'cca-f-test-ns', documents };
+      },
+    };
+
+    const prod = await fetchCoreLessonSources(refs, {
+      namespace: 'cca-f-test-ns',
+      maxChunks: 16,
+      taskStatementIds: ['2.1'],
+      transport,
+    });
+
+    const adapter = createInMemoryPineconeAdapter(fixtures, { namespace: 'cca-f-test-ns' });
+    const inMemory = await adapter.fetchCoreLessonSources(refs, {
+      namespace: 'cca-f-test-ns',
+      maxChunks: 16,
+      taskStatementIds: ['2.1'],
+    });
+
+    // Exact parity between production Pinecone preload and in-memory test adapter
+    expect(prod.chunks.map((c) => c.id)).toEqual(inMemory.chunks.map((c) => c.id));
+    expect(prod.chunks).toHaveLength(16);
+
+    // Every listed document is represented (6 define-tools, 5 how-tool-use-works, 5 mcp)
+    const countsByDoc = new Map<string, number>();
+    for (const chunk of prod.chunks) {
+      countsByDoc.set(chunk.docSlug, (countsByDoc.get(chunk.docSlug) ?? 0) + 1);
+    }
+    expect(countsByDoc.get('platform/define-tools')).toBe(6);
+    expect(countsByDoc.get('platform/how-tool-use-works')).toBe(5);
+    expect(countsByDoc.get('mcp/spec-server-tools')).toBe(5);
+
+    // Exact round-robin turns in the order the Lesson lists its documents,
+    // with Task Statement 2.1 chunks prioritized before non-2.1 chunks, then document order.
+    expect(prod.chunks.map((c) => c.id)).toEqual([
+      // Round 1
+      'platform/define-tools#z-input-schema#000',
+      'platform/how-tool-use-works#b-tool-use-lifecycle#000',
+      'mcp/spec-server-tools#z-tool-definitions#000',
+      // Round 2
+      'platform/define-tools#z-input-schema#001',
+      'platform/how-tool-use-works#b-tool-use-lifecycle#001',
+      'mcp/spec-server-tools#z-tool-definitions#001',
+      // Round 3
+      'platform/define-tools#z-input-schema#002',
+      'platform/how-tool-use-works#b-tool-use-lifecycle#002',
+      'mcp/spec-server-tools#z-tool-definitions#002',
+      // Round 4
+      'platform/define-tools#z-input-schema#003',
+      'platform/how-tool-use-works#b-tool-use-lifecycle#003',
+      'mcp/spec-server-tools#z-tool-definitions#003',
+      // Round 5 (MCP exhausted its 4 TS-2.1 chunks -> falls back to document order a-protocol-messages#000)
+      'platform/define-tools#z-input-schema#004',
+      'platform/how-tool-use-works#b-tool-use-lifecycle#004',
+      'mcp/spec-server-tools#a-protocol-messages#000',
+      // Round 6 (slot 16: define-tools exhausted TS-2.1 -> falls back to a-general-notes#000)
+      'platform/define-tools#a-general-notes#000',
+    ]);
+  });
+
+  it('fills remaining preload slots when one document has fewer chunks and preserves PDF page order within a document', async () => {
+    const examGuideUrl = EXAM_GUIDE_V1_2_PDF_URL;
+    const fixtures: RetrievedChunk[] = [
+      {
+        id: 'exam-guide/ccar-f-v1.2#page-10-summary#000',
+        score: null,
+        chunkText: 'Page 10 summary',
+        headingPath: 'Exam Guide > Page 10',
+        sectionKey: 'exam-guide/ccar-f-v1.2#page-10-summary',
+        docSlug: 'exam-guide/ccar-f-v1.2',
+        sourcePortal: 'exam_guide',
+        examDomains: ['d1'],
+        taskStatements: ['1.4'],
+        productArea: 'exam-guide',
+        scopeStatus: 'core',
+        symbols: [],
+        citationUrl: `${examGuideUrl}#page=10`,
+        docTitle: 'Exam Guide',
+        docVersion: '2026-12-23',
+        chunkIndex: 0,
+        chunkCount: 1,
+        pdfPage: 10,
+      },
+      {
+        id: 'exam-guide/ccar-f-v1.2#page-7-task-14#000',
+        score: null,
+        chunkText: 'Page 7 task statement',
+        headingPath: 'Exam Guide > Page 7',
+        sectionKey: 'exam-guide/ccar-f-v1.2#page-7-task-14',
+        docSlug: 'exam-guide/ccar-f-v1.2',
+        sourcePortal: 'exam_guide',
+        examDomains: ['d1'],
+        taskStatements: ['1.4'],
+        productArea: 'exam-guide',
+        scopeStatus: 'core',
+        symbols: [],
+        citationUrl: `${examGuideUrl}#page=7`,
+        docTitle: 'Exam Guide',
+        docVersion: '2026-12-23',
+        chunkIndex: 0,
+        chunkCount: 1,
+        pdfPage: 7,
+      },
+      ...Array.from({ length: 6 }, (_, idx) => ({
+        id: `agent-sdk/hooks#outputs#${String(idx).padStart(3, '0')}`,
+        score: null,
+        chunkText: `Hook chunk ${idx}`,
+        headingPath: 'Hooks > Outputs',
+        sectionKey: 'agent-sdk/hooks#outputs',
+        docSlug: 'agent-sdk/hooks',
+        sourcePortal: 'code_docs',
+        examDomains: ['d1'],
+        taskStatements: ['1.4'],
+        productArea: 'agent-sdk',
+        scopeStatus: 'core',
+        symbols: [],
+        citationUrl: 'https://code.claude.com/docs/en/agent-sdk/hooks#outputs',
+        docTitle: 'Claude Agent SDK — Hooks',
+        docVersion: '2026-12-23',
+        chunkIndex: idx,
+        chunkCount: 6,
+      })),
+    ];
+
+    const adapter = createInMemoryPineconeAdapter(fixtures, { namespace: 'cca-f-test-ns' });
+    const res = await adapter.fetchCoreLessonSources(
+      [
+        { type: 'page', docSlug: 'exam-guide/ccar-f-v1.2' },
+        { type: 'page', docSlug: 'agent-sdk/hooks' },
+      ],
+      { namespace: 'cca-f-test-ns', maxChunks: 6 }
+    );
+
+    expect(res.chunks.map((c) => c.id)).toEqual([
+      'exam-guide/ccar-f-v1.2#page-7-task-14#000',
+      'agent-sdk/hooks#outputs#000',
+      'exam-guide/ccar-f-v1.2#page-10-summary#000',
+      'agent-sdk/hooks#outputs#001',
+      'agent-sdk/hooks#outputs#002',
+      'agent-sdk/hooks#outputs#003',
     ]);
   });
 });

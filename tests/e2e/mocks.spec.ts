@@ -254,7 +254,7 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
 
     // 9. Verify $0 Mock Exam Results content
     await expect(page.getByTestId('mock-results-attempt-kind-badge')).toHaveText('First attempt');
-    await expect(page.getByTestId('results-deterministic-badge')).toContainText('$0 deterministic');
+    await expect(page.getByTestId('results-deterministic-badge')).toContainText('Instant score');
     await expect(page.getByTestId('mock-results-expiry-notice')).toBeVisible();
     await expect(page.getByTestId('results-accuracy-pct')).toHaveText('5%');
     await expect(page.getByTestId('results-correct-summary')).toHaveText('3 / 60 correct');

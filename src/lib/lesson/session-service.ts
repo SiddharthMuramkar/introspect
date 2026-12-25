@@ -20,6 +20,7 @@ import type {
 } from '@/lib/contracts';
 import { getDbPool } from '@/lib/db/pool';
 import {
+  CURRENT_LESSON_PRELOAD_VERSION,
   applyLessonProgressMutation,
   createOrGetPinnedLessonSession,
   findLessonSessionByLearnerAndLesson,
@@ -30,12 +31,15 @@ import {
   listTutorSessionCitations,
   listTutorSessionMessages,
   markTutorSessionPreloaded,
-  upsertTutorSessionCitations,
+  refreshTutorSessionPreloadCitations,
   type LessonProgressAction,
   type StoredMessageRow,
   type TutorSessionRow,
 } from '@/lib/db/tutor-sessions';
-import type { SourceRef } from '@/lib/pinecone/client';
+import {
+  DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
+  type SourceRef,
+} from '@/lib/pinecone/client';
 import { fetchLessonSources } from '@/lib/testing/adapters';
 
 export interface OutOfScopeRuleSummary {
@@ -156,31 +160,39 @@ async function loadOutOfScopeRulesForRelease(
   return getReleaseOutOfScopeRules(db, releaseId);
 }
 
+function lessonNeedsPreload(session: TutorSessionRow): boolean {
+  return !session.preloadedAt || session.preloadVersion < CURRENT_LESSON_PRELOAD_VERSION;
+}
+
 export async function ensureTutorSessionPreloaded(
   session: TutorSessionRow,
   lesson: PublicLessonDTO,
   corpusVersionHint?: string | null
 ): Promise<number | undefined> {
-  if (session.preloadedAt) return undefined;
+  if (!lessonNeedsPreload(session)) return undefined;
 
   const sourceRefs = mapPublicSourceRefsToPinecone(lesson);
   if (sourceRefs.length === 0) {
-    await markTutorSessionPreloaded(session.id);
+    await markTutorSessionPreloaded(session.id, CURRENT_LESSON_PRELOAD_VERSION);
     return 0;
   }
+
+  const taskStatementIds = Array.isArray(lesson.blueprint.task_statement_ids)
+    ? lesson.blueprint.task_statement_ids.map(String)
+    : [];
 
   try {
     const preloadRes = await fetchLessonSources(sourceRefs, {
       namespace: session.pinnedCorpusNamespace,
-      maxChunks: 16,
+      maxChunks: DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
+      taskStatementIds,
     });
-    await upsertTutorSessionCitations(
-      session.id,
-      preloadRes.chunks,
-      'preload',
-      corpusVersionHint || session.pinnedCorpusNamespace
-    );
-    await markTutorSessionPreloaded(session.id);
+    await refreshTutorSessionPreloadCitations({
+      sessionId: session.id,
+      chunks: preloadRes.chunks,
+      defaultCorpusVersion: corpusVersionHint || session.pinnedCorpusNamespace,
+      targetPreloadVersion: CURRENT_LESSON_PRELOAD_VERSION,
+    });
     return preloadRes.pineconeMs;
   } catch (err) {
     console.warn(
@@ -253,9 +265,9 @@ export async function startOrResumeLessonSession(params: {
       return { ok: false, code: 'SESSION_NOT_FOUND', error: 'Session not found' };
     }
 
-    // Warm path: session is already preloaded, so fetch lesson + all session reads in ONE Promise.all
-    // without calling ensureTutorSessionPreloaded (and reusing activeReleasePair when provided).
-    if (session.preloadedAt) {
+    // Warm path: session is already preloaded at the current preload version, so fetch lesson +
+    // all session reads in ONE Promise.all without calling ensureTutorSessionPreloaded.
+    if (!lessonNeedsPreload(session)) {
       const [
         fetchedLesson,
         messages,
@@ -330,7 +342,7 @@ export async function startOrResumeLessonSession(params: {
     // 1. Resume existing pinned session FIRST (even across Course release switches!)
     session = await findLessonSessionByLearnerAndLesson(params.learnerId, targetLessonId);
     if (session) {
-      if (session.preloadedAt) {
+      if (!lessonNeedsPreload(session)) {
         const [
           fetchedLesson,
           messages,
