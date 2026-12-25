@@ -24,23 +24,23 @@ nodes:
   - id: coordinator
     label: "Release Coordinator Agent"
     role: agent
-    detail: "Owns decomposition, Task tool dispatch, gap checks, and final synthesis."
+    detail: "Owns decomposition, subagent dispatch (Agent/Task tool), gap checks, and final synthesis."
   - id: docs_agent
     label: "Docs & Policy Subagent"
-    role: tool
+    role: agent
     detail: "Scoped tools: read_docs, search_changelog (read-only)."
   - id: code_agent
     label: "Code & Test Subagent"
-    role: tool
+    role: agent
     detail: "Scoped tools: grep_repo, read_file, run_unit_tests (no deploy)."
   - id: risk_agent
     label: "Dependency Risk Subagent"
-    role: tool
+    role: agent
     detail: "Scoped tools: read_lockfile, check_advisories (read-only)."
   - id: brief_out
     label: "Synthesized Readiness Report"
     role: human
-    detail: "Attributed findings with explicit coverage gaps and conflict notes."
+    detail: "Delivered to the human release reviewer: attributed findings with explicit coverage gaps and conflict notes."
 edges:
   - from: caller
     to: coordinator
@@ -49,28 +49,28 @@ edges:
   - from: coordinator
     to: docs_agent
     label: "Scoped brief + output schema"
-    kind: allow
+    kind: data
   - from: coordinator
     to: code_agent
     label: "Scoped brief + file targets"
-    kind: allow
+    kind: data
   - from: coordinator
     to: risk_agent
     label: "Scoped brief + lockfile path"
-    kind: allow
+    kind: data
   - from: docs_agent
     to: coordinator
     label: "Concise cited findings"
-    kind: normalize
+    kind: data
   - from: code_agent
     to: coordinator
     label: "Test summary + regressions"
-    kind: normalize
+    kind: data
   - from: risk_agent
     to: coordinator
     label: "Advisory list + severity"
-    kind: normalize
+    kind: data
   - from: coordinator
     to: brief_out
     label: "Merged verified brief"
-    kind: allow
+    kind: data
