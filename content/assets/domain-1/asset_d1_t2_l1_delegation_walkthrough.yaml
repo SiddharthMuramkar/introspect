@@ -17,7 +17,7 @@ tutor_notes: >
   coordination with minimal per-agent tool lists prevents runaway loops and blast-radius leaks.
 stages:
   - stage_id: stage_1_topology
-    title: "Stage 1: Coordination Topology"
+    title: "Decision 1: Coordination Topology"
     prompt_markdown: >
       Bramble Cloud wants an automated pre-release audit covering database migration safety,
       API backward compatibility, and security advisory checks before shipping. How should
@@ -53,7 +53,7 @@ stages:
         next_stage_id: stage_2_tool_scoping
 
   - stage_id: stage_2_tool_scoping
-    title: "Stage 2: Tool Scoping & Return Payloads"
+    title: "Decision 2: Tool Scoping & Return Payloads"
     prompt_markdown: >
       You now configure the three specialist subagents under your coordinator. What tool
       permissions and return format should each subagent use?
@@ -61,10 +61,12 @@ stages:
     choices:
       - choice_id: choice_least_priv_structured
         label: "Role-scoped read-only tools per subagent + concise structured findings with source refs"
-        summary: "Withhold mutating/Task tools from specialists; return compact cited JSON/Markdown."
+        summary: "Withhold mutating and subagent-spawning tools from specialists; return compact cited JSON/Markdown."
         consequence_markdown: >
-          Each subagent operates with least privilege and zero risk of accidental production
-          mutation or recursive spawning, while concise cited returns preserve coordinator budget.
+          Each subagent operates with least privilege—keeping mutating cluster tools like
+          `rollback_deploy` and `mutate_db_schema` out of reach with zero risk of accidental
+          production mutation or recursive spawning—while concise cited returns preserve
+          coordinator budget.
         tradeoff_note: "Best-practice CCA-F design for safe, scalable multi-agent orchestration."
         risk_level: low
         next_stage_id: null
@@ -72,8 +74,9 @@ stages:
         label: "Grant every subagent the full shared toolset including deploy tools for flexibility"
         summary: "Reuse one shared tool list across coordinator and all three subagents."
         consequence_markdown: >
-          Read-only audit workers gain dangerous write capabilities and suffer higher tool
-          confusion from irrelevant schemas, violating least-privilege isolation.
+          Read-only audit workers gain dangerous cluster write tools like `rollback_deploy` and
+          `mutate_db_schema` and suffer higher tool confusion from irrelevant schemas, violating
+          least-privilege isolation.
         tradeoff_note: "Saves a few lines of config while widening blast radius significantly."
         risk_level: high
         next_stage_id: null
@@ -81,8 +84,9 @@ stages:
         label: "Scope tools minimally, but return full raw command logs for the coordinator to sift"
         summary: "Keep tools safe while delegating all filtering to the coordinator."
         consequence_markdown: >
-          Dumping tens of thousands of raw log lines from three parallel subagents quickly
-          saturates the coordinator's context window and degrades synthesis accuracy.
+          Withholding mutating tools like `rollback_deploy` and `mutate_db_schema` keeps workers
+          safe, but dumping tens of thousands of raw log lines from three parallel subagents
+          quickly saturates the coordinator's context window and degrades synthesis accuracy.
         tradeoff_note: "Tool safety is good, but raw payload dumps negate subagent context isolation."
         risk_level: medium
         next_stage_id: null
