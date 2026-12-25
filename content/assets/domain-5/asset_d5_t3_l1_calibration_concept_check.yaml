@@ -7,15 +7,19 @@ check_kind: single_choice
 task_statement_ids:
   - "5.5"
 source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+    scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "anthropic-articles/effective-context-engineering"
-    scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check verifying why stratified human review and per-field accuracy
-  outperform self-reported LLM confidence cutoffs or aggregate scores alone.
+  Ungraded comprehension check verifying how calibrated field-level confidence thresholds,
+  per-field accuracy tracking, targeted human review, and stratified baseline audits
+  outperform raw self-reported confidence cutoffs or aggregate scores alone.
 prompt_markdown: >
   An insurance intake pipeline extracts eight fields from claims packets and achieves 96%
   overall field accuracy. Auto-approval uses the model's self-reported `confidence >= 0.90`.
@@ -23,8 +27,8 @@ prompt_markdown: >
   even when the model outputs confidence 0.95. What is the strongest corrective design?
 options:
   - option_id: opt_s4z7dg9s
-    label: "Track empirical accuracy per field and claim category, route complex exclusion-date fields to targeted human review, and maintain stratified baseline audits"
-    detail: "Replaces verbalized confidence with disaggregated empirical quality metrics and risk-tier routing."
+    label: "Validate accuracy per field and claim type, calibrate field-level confidence on labeled claims, route risky exclusions, and keep stratified audits"
+    detail: "Combines validation-calibrated field confidence, disaggregated accuracy tracking, and stratified baseline audits."
   - option_id: opt_t7wfwpzc
     label: "Prompt Claude to output confidence on a 1 to 1000 scale and auto-approve anything above 950"
     detail: "Increases numerical granularity of self-reported confidence values."
@@ -40,8 +44,9 @@ server_only:
   per_option_rationales:
     opt_s4z7dg9s: >
       Disaggregating ground-truth accuracy by field and claim class exposes the 28% commercial
-      exclusion-date error rate, letting the team route high-risk fields directly to human
-      review while stratified baseline sampling guards against silent drift elsewhere.
+      exclusion-date error rate, calibrating field-level confidence thresholds on a labeled
+      validation set lets the team route low-confidence or ambiguous exclusions to human review,
+      and stratified baseline sampling guards against silent drift elsewhere.
     opt_t7wfwpzc: >
       Changing the numeric scale does not calibrate verbalized model confidence; errors still
       receive inflated scores near the top of the range.
@@ -52,12 +57,17 @@ server_only:
       Same-session self-review suffers from confirmation bias and still lacks empirical
       ground-truth calibration against human audits.
   explanation_summary: >
-    Replace uncalibrated self-reported confidence scores and blended averages with per-field
-    empirical accuracy tracking, targeted risk routing, and stratified human review sampling.
+    Never rely on raw uncalibrated self-reported confidence scores or blended averages alone.
+    Validate accuracy per field and document type, calibrate field-level confidence thresholds
+    on a labeled validation set to route low-confidence or ambiguous cases to human review,
+    and keep stratified random sampling active on high-confidence outputs.
   grading_source_refs:
-    - ref_type: doc_slug
-      ref_value: "platform/reduce-hallucinations"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "anthropic-research/building-effective-agents"
+      ref_value: "platform/reduce-hallucinations"
       scope_constraint: standard

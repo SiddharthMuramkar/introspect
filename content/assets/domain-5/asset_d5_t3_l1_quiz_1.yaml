@@ -8,11 +8,14 @@ covers_beat_id: beat_1_uncalibrated_confidence_trap
 task_statement_ids:
   - "5.5"
 source_refs:
-  - ref_type: doc_slug
-    ref_value: "platform/reduce-hallucinations"
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "anthropic-research/building-effective-agents"
+    ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
   Reinforce that verbalized self-reported confidence numbers are uncalibrated and must be
@@ -28,7 +31,7 @@ options:
   - option_id: opt_3jjbbhdc
     label: "Change the prompt from a 0–100 scale to a 1–10 scale so the scores become calibrated"
   - option_id: opt_cvddufth
-    label: "Measure actual accuracy against human-checked examples instead of trusting raw self-reported scores"
+    label: "Measure actual accuracy on a labeled validation set to calibrate field-level thresholds instead of trusting raw scores"
 server_only:
   correct_option_ids:
     - opt_cvddufth
@@ -36,14 +39,18 @@ server_only:
     opt_zvgvbjwc: "Raising an uncalibrated cutoff does not fix overconfidence; wrong extractions still receive high scores."
     opt_q2fnb73u: "Asking the same chat to check its own confidence score does not replace testing against human-verified answers."
     opt_3jjbbhdc: "Changing the number scale changes formatting, not how closely scores match real-world accuracy."
-    opt_cvddufth: "Only measuring outputs against real human-checked examples reveals true accuracy and lets you set safe review rules."
+    opt_cvddufth: "Measuring outputs against a human-labeled validation set reveals true accuracy and lets you calibrate field-level review thresholds safely."
   explanation_summary: >
-    Self-reported confidence scores are often overconfident even on wrong extractions. Validate
-    accuracy against real human-checked examples rather than trusting raw verbalized percentages.
+    Raw self-reported confidence scores are often overconfident even on wrong extractions.
+    Measure real accuracy and calibrate field-level confidence thresholds against a labeled
+    validation set rather than trusting uncalibrated percentages.
   grading_source_refs:
-    - ref_type: doc_slug
-      ref_value: "platform/reduce-hallucinations"
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "anthropic-research/building-effective-agents"
+      ref_value: "platform/reduce-hallucinations"
       scope_constraint: standard
