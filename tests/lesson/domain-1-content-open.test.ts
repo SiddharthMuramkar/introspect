@@ -304,9 +304,11 @@ describe('Ticket #68 — Exam Domain 1 learner content, quizzes & real-Postgres 
 
     let lithosCalls = 0;
     setPineconeAdapter(createInMemoryPineconeAdapter(chunks, { namespace: 'ns-t68-d1' }));
-    setLithosAdapter(async () => {
-      lithosCalls += 1;
-      throw new Error('LithosAI should never be called when opening steps or grading quizzes');
+    setLithosAdapter({
+      fetch: async () => {
+        lithosCalls += 1;
+        throw new Error('LithosAI should never be called when opening steps or grading quizzes');
+      },
     });
 
     const token = mintTestSessionToken({
