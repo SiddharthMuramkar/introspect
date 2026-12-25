@@ -239,6 +239,8 @@ export interface TopicDetailTopicTestDTO {
   assistancePolicy: 'unassisted';
   href: string;
   unlocked: true;
+  completed?: boolean;
+  latestAccuracyPct?: number | null;
 }
 
 export interface TopicDetailPastAttemptDTO {
@@ -258,15 +260,26 @@ export interface TopicDetailPastAttemptDTO {
 }
 
 export interface TopicDetailPrimaryActionDTO {
-  kind: 'continue_lesson' | 'start_lesson' | 'take_topic_test' | 'review_lesson';
+  kind:
+    | 'resume_attempt'
+    | 'continue_lesson'
+    | 'start_lesson'
+    | 'take_topic_test'
+    | 'retake_topic_test'
+    | 'back_to_course'
+    | 'review_lesson';
   ctaLabel: string;
   ctaHref: string;
   description: string;
+  lessonId?: string | null;
+  formId?: string | null;
+  attemptId?: string | null;
 }
 
 export interface TopicDetailDTO {
   learnerId: string;
   contentReleaseId: string;
+  activeAttempt?: ActiveAssessmentAttemptSummary | null;
   examDomain: {
     domainId: string;
     code: string;
@@ -1635,6 +1648,145 @@ export async function getCourseHomeForLearner(
   return dto;
 }
 
+export interface ResolveTopicDetailPrimaryActionInput {
+  topicId: string;
+  lessons: readonly Pick<
+    TopicDetailLessonDTO,
+    'lessonId' | 'status' | 'updatedAt' | 'href'
+  >[];
+  topicTests: readonly Pick<
+    TopicDetailTopicTestDTO,
+    | 'formId'
+    | 'stableFormId'
+    | 'formRole'
+    | 'displayOrder'
+    | 'href'
+    | 'completed'
+    | 'latestAccuracyPct'
+  >[];
+  mastery: Pick<MasterySummaryDTO, 'band'>;
+  activeAttempt?: ActiveAssessmentAttemptSummary | null;
+}
+
+/**
+ * Pure button cascade for the single main action on a Topic page (#83):
+ * 0. Active unassisted attempt -> Resume topic test / Resume mock exam
+ * 1. A Lesson in this Topic is in_progress -> Continue lesson
+ * 2. A Lesson in this Topic is not_started -> Start lesson
+ * 3. A Topic Test in this Topic (ordered by compareTopicTestsForDisplay) has not been taken -> Open topic test
+ * 4. Every Topic Test has been taken and Topic is not Mastered -> Retake topic test
+ * 5. Topic is Mastered (and all lessons & tests done) -> Back to the course
+ */
+export function resolveTopicDetailPrimaryAction(
+  input: ResolveTopicDetailPrimaryActionInput
+): TopicDetailPrimaryActionDTO {
+  const { topicId, lessons, topicTests, mastery, activeAttempt = null } = input;
+
+  if (activeAttempt) {
+    const isActiveForThisTopic =
+      activeAttempt.formKind === 'topic_test' &&
+      (activeAttempt.topicId === topicId ||
+        topicTests.some(
+          (tt) =>
+            tt.formId === activeAttempt.formId ||
+            tt.stableFormId === activeAttempt.formId
+        ));
+    return {
+      kind: 'resume_attempt',
+      ctaLabel:
+        activeAttempt.formKind === 'mock_exam'
+          ? 'Resume mock exam'
+          : 'Resume topic test',
+      ctaHref:
+        activeAttempt.resumeUrl ||
+        `/attempts/${encodeURIComponent(activeAttempt.attemptId)}`,
+      description:
+        activeAttempt.formKind === 'mock_exam'
+          ? 'Finish your mock exam to return to this topic.'
+          : 'Finish it to get the Tutor back.',
+      lessonId: null,
+      formId: isActiveForThisTopic ? activeAttempt.formId : null,
+      attemptId: activeAttempt.attemptId,
+    };
+  }
+
+  const mostRecentInProgress = [...lessons]
+    .filter((l) => l.status === 'in_progress')
+    .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))[0];
+  if (mostRecentInProgress) {
+    return {
+      kind: 'continue_lesson',
+      ctaLabel: 'Continue lesson',
+      ctaHref: mostRecentInProgress.href,
+      description: 'Pick up where you left off.',
+      lessonId: mostRecentInProgress.lessonId,
+      formId: null,
+      attemptId: null,
+    };
+  }
+
+  const firstNotStarted = lessons.find((l) => l.status === 'not_started');
+  if (firstNotStarted) {
+    return {
+      kind: 'start_lesson',
+      ctaLabel: 'Start lesson',
+      ctaHref: firstNotStarted.href,
+      description: 'Start the next lesson with the Tutor alongside.',
+      lessonId: firstNotStarted.lessonId,
+      formId: null,
+      attemptId: null,
+    };
+  }
+
+  const orderedTests = [...topicTests].sort(compareTopicTestsForDisplay);
+  const firstUntakenTest = orderedTests.find((tt) => !tt.completed);
+  if (firstUntakenTest) {
+    return {
+      kind: 'take_topic_test',
+      ctaLabel: 'Open topic test',
+      ctaHref: firstUntakenTest.href,
+      description: 'Check what stuck without the Tutor.',
+      lessonId: null,
+      formId: firstUntakenTest.formId,
+      attemptId: null,
+    };
+  }
+
+  if (orderedTests.length > 0 && mastery.band !== 'mastered') {
+    const retakeTest = [...orderedTests].sort((a, b) => {
+      const accA =
+        typeof a.latestAccuracyPct === 'number' && Number.isFinite(a.latestAccuracyPct)
+          ? a.latestAccuracyPct
+          : Number.POSITIVE_INFINITY;
+      const accB =
+        typeof b.latestAccuracyPct === 'number' && Number.isFinite(b.latestAccuracyPct)
+          ? b.latestAccuracyPct
+          : Number.POSITIVE_INFINITY;
+      if (accA !== accB) return accA - accB;
+      return compareTopicTestsForDisplay(a, b);
+    })[0];
+    return {
+      kind: 'retake_topic_test',
+      ctaLabel: 'Retake topic test',
+      ctaHref: retakeTest.href,
+      description: 'Try the topic test again to reach the 80% target.',
+      lessonId: null,
+      formId: retakeTest.formId,
+      attemptId: null,
+    };
+  }
+
+  return {
+    kind: 'back_to_course',
+    ctaLabel: 'Back to the course',
+    ctaHref: '/course',
+    description: 'You have finished this topic.',
+    lessonId: null,
+    formId: null,
+    attemptId: null,
+  };
+}
+
 /**
  * Loads Topic detail for the authenticated learner from the active Content Release,
  * including live Lesson statuses, Mid/End split Topic Tests, past submitted attempts
@@ -1672,6 +1824,7 @@ export async function getTopicDetailForLearner(
   }
 
   const lessonIds = matchedTopic.lessons.map((l) => l.lessonId);
+  const canParallelize = isPoolInstance(db);
 
   const queryTopicProgress = () =>
     lessonIds.length > 0
@@ -1720,102 +1873,160 @@ export async function getTopicDetailForLearner(
       [outline.contentReleaseId, matchedTopic.topicId]
     );
 
-  const [progressRes, topicTestFormsRes, masterySnapshot, allOpenFlags] = isPoolInstance(db)
-    ? await Promise.all([
-        queryTopicProgress(),
-        queryTopicTestForms(),
-        computeLearnerMastery(db, learnerId, { contentReleaseId: outline.contentReleaseId }),
-        getOpenReviewFlagsForLearner(db, learnerId, outline.contentReleaseId),
-      ])
-    : [
-        await queryTopicProgress(),
-        await queryTopicTestForms(),
-        await computeLearnerMastery(db, learnerId, { contentReleaseId: outline.contentReleaseId }),
-        await getOpenReviewFlagsForLearner(db, learnerId, outline.contentReleaseId),
-      ];
+  const [progressRes, topicTestFormsRes, masterySnapshot, allOpenFlags, activeAttempt] =
+    canParallelize
+      ? await Promise.all([
+          queryTopicProgress(),
+          queryTopicTestForms(),
+          computeLearnerMastery(db, learnerId, { contentReleaseId: outline.contentReleaseId }),
+          getOpenReviewFlagsForLearner(db, learnerId, outline.contentReleaseId),
+          getActiveAssessmentAttempt(learnerId, db),
+        ])
+      : [
+          await queryTopicProgress(),
+          await queryTopicTestForms(),
+          await computeLearnerMastery(db, learnerId, {
+            contentReleaseId: outline.contentReleaseId,
+          }),
+          await getOpenReviewFlagsForLearner(db, learnerId, outline.contentReleaseId),
+          await getActiveAssessmentAttempt(learnerId, db),
+        ];
 
   const openReviewFlags = allOpenFlags.filter((f) => f.topicId === matchedTopic.topicId);
 
   // Run after computeLearnerMastery so any legacy pre-0007 submitted Topic Tests are
-  // backfilled into attempt_outcomes first and immediately appear in pastAttempts.
-  // Strictly ONLY submitted Topic Test attempts with immutable graded outcomes — NEVER abandoned!
-  // Includes Debrief session existence check supporting #34 cleanly.
-  const pastAttemptsRes = await db.query<{
-    attempt_id: string;
-    form_id: string;
-    form_role: string | null;
-    test_number: number | null;
-    total_tests_in_topic: number | null;
-    status: 'submitted' | 'expired';
-    submitted_at: Date | string | null;
-    graded_at: Date | string;
-    correct_count: number;
-    total_items: number;
-    unanswered_count: number;
-    accuracy_pct: string;
-    elapsed_seconds: number;
-    debrief_session_id: string | null;
-  }>(
-    `WITH sibling_ranks AS (
+  // backfilled into attempt_outcomes first and immediately appear in pastAttempts
+  // and uncapped submittedTopicTestFormsRes.
+  const queryPastAttempts = () =>
+    // Strictly ONLY submitted/expired Topic Test attempts with immutable graded outcomes — NEVER abandoned!
+    // Includes Debrief session existence check supporting #34 cleanly.
+    db.query<{
+      attempt_id: string;
+      form_id: string;
+      form_role: string | null;
+      test_number: number | null;
+      total_tests_in_topic: number | null;
+      status: 'submitted' | 'expired';
+      submitted_at: Date | string | null;
+      graded_at: Date | string;
+      correct_count: number;
+      total_items: number;
+      unanswered_count: number;
+      accuracy_pct: string;
+      elapsed_seconds: number;
+      debrief_session_id: string | null;
+    }>(
+      `WITH sibling_ranks AS (
+         SELECT
+           content_release_id,
+           topic_id,
+           form_id,
+           ROW_NUMBER() OVER (
+             PARTITION BY content_release_id, topic_id
+             ORDER BY
+               CASE
+                 WHEN form_role = 'mid_topic' THEN 0
+                 WHEN form_role = 'end_of_topic' THEN 1
+                 ELSE 2
+               END ASC,
+               display_order ASC,
+               stable_form_id ASC,
+               form_id ASC
+           )::int AS test_number,
+           COUNT(*) OVER (
+             PARTITION BY content_release_id, topic_id
+           )::int AS total_tests_in_topic
+         FROM assessment_forms
+        WHERE form_kind = 'topic_test'
+          AND topic_id = $2
+       )
        SELECT
-         content_release_id,
-         topic_id,
-         form_id,
-         ROW_NUMBER() OVER (
-           PARTITION BY content_release_id, topic_id
-           ORDER BY
-             CASE
-               WHEN form_role = 'mid_topic' THEN 0
-               WHEN form_role = 'end_of_topic' THEN 1
-               ELSE 2
-             END ASC,
-             display_order ASC,
-             stable_form_id ASC,
-             form_id ASC
-         )::int AS test_number,
-         COUNT(*) OVER (
-           PARTITION BY content_release_id, topic_id
-         )::int AS total_tests_in_topic
-       FROM assessment_forms
-      WHERE form_kind = 'topic_test'
-        AND topic_id = $2
-     )
-     SELECT
-       a.id AS attempt_id,
-       a.form_id,
-       af.form_role,
-       sr.test_number,
-       sr.total_tests_in_topic,
-       a.status,
-       a.submitted_at,
-       ao.graded_at,
-       ao.correct_count,
-       ao.total_items,
-       ao.unanswered_count,
-       ao.accuracy_pct::text AS accuracy_pct,
-       ao.elapsed_seconds,
-       ts.id AS debrief_session_id
-     FROM attempts a
-     JOIN attempt_outcomes ao ON ao.attempt_id = a.id
-     LEFT JOIN assessment_forms af
-       ON af.content_release_id = a.pinned_content_release_id
-      AND af.form_id = a.form_id
-     LEFT JOIN sibling_ranks sr
-       ON sr.content_release_id = a.pinned_content_release_id
-      AND sr.topic_id = a.topic_id
-      AND sr.form_id = a.form_id
-     LEFT JOIN tutor_sessions ts
-       ON ts.learner_id = a.learner_id
-      AND ts.session_kind = 'debrief'
-      AND ts.attempt_id = a.id
-    WHERE a.learner_id = $1
-      AND a.form_kind = 'topic_test'
-      AND a.topic_id = $2
-      AND a.status = 'submitted'
-    ORDER BY COALESCE(a.submitted_at, ao.graded_at) DESC, a.id DESC
-    LIMIT 50`,
-    [learnerId, matchedTopic.topicId]
-  );
+         a.id AS attempt_id,
+         a.form_id,
+         af.form_role,
+         sr.test_number,
+         sr.total_tests_in_topic,
+         a.status,
+         a.submitted_at,
+         ao.graded_at,
+         ao.correct_count,
+         ao.total_items,
+         ao.unanswered_count,
+         ao.accuracy_pct::text AS accuracy_pct,
+         ao.elapsed_seconds,
+         ts.id AS debrief_session_id
+       FROM attempts a
+       JOIN attempt_outcomes ao ON ao.attempt_id = a.id
+       LEFT JOIN assessment_forms af
+         ON af.content_release_id = a.pinned_content_release_id
+        AND af.form_id = a.form_id
+       LEFT JOIN sibling_ranks sr
+         ON sr.content_release_id = a.pinned_content_release_id
+        AND sr.topic_id = a.topic_id
+        AND sr.form_id = a.form_id
+       LEFT JOIN tutor_sessions ts
+         ON ts.learner_id = a.learner_id
+        AND ts.session_kind = 'debrief'
+        AND ts.attempt_id = a.id
+      WHERE a.learner_id = $1
+        AND a.form_kind = 'topic_test'
+        AND a.topic_id = $2
+        AND a.status IN ('submitted', 'expired')
+      ORDER BY COALESCE(a.submitted_at, ao.graded_at) DESC, a.id DESC
+      LIMIT 50`,
+      [learnerId, matchedTopic.topicId]
+    );
+
+  // Uncapped submitted/expired Topic Test tracking across ALL attempts for this learner & Topic
+  // (checks BOTH form_id and stable_form_id; NEVER capped by the pastAttempts display LIMIT).
+  const querySubmittedTopicTestForms = () =>
+    db.query<{
+      form_id: string;
+      stable_form_id: string | null;
+      accuracy_pct: string | null;
+    }>(
+      `SELECT DISTINCT ON (COALESCE(af.stable_form_id, a.form_id))
+              a.form_id,
+              af.stable_form_id,
+              ao.accuracy_pct::text AS accuracy_pct
+         FROM attempts a
+         LEFT JOIN assessment_forms af
+           ON af.content_release_id = a.pinned_content_release_id
+          AND af.form_id = a.form_id
+         LEFT JOIN attempt_outcomes ao
+           ON ao.attempt_id = a.id
+        WHERE a.learner_id = $1
+          AND a.form_kind = 'topic_test'
+          AND a.topic_id = $2
+          AND a.status IN ('submitted', 'expired')
+        ORDER BY COALESCE(af.stable_form_id, a.form_id),
+                 COALESCE(a.submitted_at, ao.graded_at) DESC NULLS LAST,
+                 a.id DESC`,
+      [learnerId, matchedTopic.topicId]
+    );
+
+  const [pastAttemptsRes, submittedTopicTestFormsRes] = canParallelize
+    ? await Promise.all([queryPastAttempts(), querySubmittedTopicTestForms()])
+    : [await queryPastAttempts(), await querySubmittedTopicTestForms()];
+
+  const completedTopicTestFormIds = new Set<string>();
+  const latestTopicTestAccuracyByFormId = new Map<string, number | null>();
+  for (const row of submittedTopicTestFormsRes.rows) {
+    completedTopicTestFormIds.add(row.form_id);
+    if (row.stable_form_id) {
+      completedTopicTestFormIds.add(row.stable_form_id);
+    }
+    const parsedPct =
+      row.accuracy_pct !== null && Number.isFinite(Number(row.accuracy_pct))
+        ? Number(row.accuracy_pct)
+        : null;
+    if (!latestTopicTestAccuracyByFormId.has(row.form_id)) {
+      latestTopicTestAccuracyByFormId.set(row.form_id, parsedPct);
+    }
+    if (row.stable_form_id && !latestTopicTestAccuracyByFormId.has(row.stable_form_id)) {
+      latestTopicTestAccuracyByFormId.set(row.stable_form_id, parsedPct);
+    }
+  }
 
   const progressByLessonId = new Map<string, RawLearnerLessonProgressRow>();
   for (const row of progressRes.rows) {
@@ -1848,25 +2059,36 @@ export async function getTopicDetailForLearner(
     )
   );
   const totalTests = sortedTopicTestRows.length;
-  const topicTests: TopicDetailTopicTestDTO[] = sortedTopicTestRows.map((row, idx) => ({
-    formId: row.form_id,
-    stableFormId: row.stable_form_id,
-    title: formatTopicTestName({
-      scope: 'topic',
+  const topicTests: TopicDetailTopicTestDTO[] = sortedTopicTestRows.map((row, idx) => {
+    const completed =
+      completedTopicTestFormIds.has(row.form_id) ||
+      completedTopicTestFormIds.has(row.stable_form_id);
+    const latestAccuracyPct =
+      latestTopicTestAccuracyByFormId.get(row.form_id) ??
+      latestTopicTestAccuracyByFormId.get(row.stable_form_id) ??
+      null;
+    return {
+      formId: row.form_id,
+      stableFormId: row.stable_form_id,
+      title: formatTopicTestName({
+        scope: 'topic',
+        formRole: row.form_role,
+        testNumber: idx + 1,
+        totalTestsInTopic: totalTests,
+      }),
+      slug: row.slug,
       formRole: row.form_role,
-      testNumber: idx + 1,
-      totalTestsInTopic: totalTests,
-    }),
-    slug: row.slug,
-    formRole: row.form_role,
-    displayOrder: row.display_order,
-    itemCount: Number(row.item_count),
-    description: row.description,
-    timingPolicy: 'untimed',
-    assistancePolicy: 'unassisted',
-    href: `/topics/${encodeURIComponent(matchedTopic.topicId)}/tests/${encodeURIComponent(row.form_id)}`,
-    unlocked: true,
-  }));
+      displayOrder: row.display_order,
+      itemCount: Number(row.item_count),
+      description: row.description,
+      timingPolicy: 'untimed',
+      assistancePolicy: 'unassisted',
+      href: `/topics/${encodeURIComponent(matchedTopic.topicId)}/tests/${encodeURIComponent(row.form_id)}`,
+      unlocked: true,
+      completed,
+      latestAccuracyPct,
+    };
+  });
 
   const tsLookup = new Map(
     matchedDomain.taskStatements.map((ts) => [ts.taskStatementId, ts])
@@ -1888,45 +2110,20 @@ export async function getTopicDetailForLearner(
   const inProgressLessons = lessons.filter((l) => l.status === 'in_progress').length;
   const totalLessons = lessons.length;
 
-  const mostRecentInProgress = [...lessons]
-    .filter((l) => l.status === 'in_progress')
-    .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))[0];
-  const firstNotStarted = lessons.find((l) => l.status === 'not_started');
+  // Compute topicMastery and uncapped taken-test tracking BEFORE resolving primaryAction
+  const fallbackRequiredSlots = topicTests.reduce((sum, tt) => sum + tt.itemCount, 0);
+  const topicMastery = toMasterySummary(
+    masterySnapshot.topicsById[matchedTopic.topicId],
+    fallbackRequiredSlots
+  );
 
-  let primaryAction: TopicDetailPrimaryActionDTO;
-  if (mostRecentInProgress) {
-    primaryAction = {
-      kind: 'continue_lesson',
-      ctaLabel: `Continue ${mostRecentInProgress.title}`,
-      ctaHref: mostRecentInProgress.href,
-      description:
-        'Pick up your lesson where you left off, or jump to any other lesson or topic test below.',
-    };
-  } else if (firstNotStarted) {
-    primaryAction = {
-      kind: 'start_lesson',
-      ctaLabel: `Start ${firstNotStarted.title}`,
-      ctaHref: firstNotStarted.href,
-      description:
-        'Start the next lesson with the Tutor alongside, or go straight to the topic test.',
-    };
-  } else if (topicTests.length > 0) {
-    primaryAction = {
-      kind: 'take_topic_test',
-      ctaLabel: `Take ${topicTests[0].title}`,
-      ctaHref: topicTests[0].href,
-      description:
-        'All lessons in this topic are complete. Check what stuck with the topic test without the Tutor.',
-    };
-  } else {
-    const firstLesson = lessons[0];
-    primaryAction = {
-      kind: 'review_lesson',
-      ctaLabel: firstLesson ? `Review ${firstLesson.title}` : 'Back to course',
-      ctaHref: firstLesson ? firstLesson.href : '/course',
-      description: 'Revisit any lesson in this topic whenever you like.',
-    };
-  }
+  const primaryAction = resolveTopicDetailPrimaryAction({
+    topicId: matchedTopic.topicId,
+    lessons,
+    topicTests,
+    mastery: topicMastery,
+    activeAttempt,
+  });
 
   const pastAttempts: TopicDetailPastAttemptDTO[] = pastAttemptsRes.rows.map((row) => ({
     attemptId: row.attempt_id,
@@ -1950,12 +2147,6 @@ export async function getTopicDetailForLearner(
     debriefUrl: `/attempts/${encodeURIComponent(row.attempt_id)}/debrief`,
   }));
 
-  const fallbackRequiredSlots = topicTests.reduce((sum, tt) => sum + tt.itemCount, 0);
-  const topicMastery = toMasterySummary(
-    masterySnapshot.topicsById[matchedTopic.topicId],
-    fallbackRequiredSlots
-  );
-
   const canonicalDomain = CANONICAL_EXAM_DOMAINS.find(
     (d) => d.domainId === matchedDomain.domainId
   );
@@ -1963,6 +2154,7 @@ export async function getTopicDetailForLearner(
   const dto: TopicDetailDTO = {
     learnerId,
     contentReleaseId: outline.contentReleaseId,
+    activeAttempt,
     examDomain: {
       domainId: matchedDomain.domainId,
       code: canonicalDomain?.code ?? matchedDomain.domainId.toUpperCase(),

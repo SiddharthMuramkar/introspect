@@ -519,7 +519,7 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
     assertPlainLearnerText('About the exam', html);
   });
 
-  it('Topic Detail removes "0 / 8 Topic Test slots covered", "D1", "Stage", and uses learner labels', () => {
+  it('Topic Detail renders the compact 7-part layout with plain words, zero author summary/objective descriptions, zero "0 / 8" or "Not started", and exact Anthropic objective titles', () => {
     const detail: TopicDetailDTO = {
       learnerId: 'lrn_1',
       contentReleaseId: 'rel_1',
@@ -564,9 +564,12 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
       },
       primaryAction: {
         kind: 'continue_lesson',
-        ctaLabel: 'Continue How an agent knows when to stop',
+        ctaLabel: 'Continue lesson',
         ctaHref: '/lessons/topic-1-1-lesson-1',
         description: 'Pick up where you left off.',
+        lessonId: 'topic-1-1-lesson-1',
+        formId: null,
+        attemptId: null,
       },
       lessons: [
         {
@@ -599,6 +602,8 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
           assistancePolicy: 'unassisted',
           href: '/topics/topic-1-1/tests/tt-1-2-mid',
           unlocked: true,
+          completed: true,
+          latestAccuracyPct: 66.7,
         },
         {
           formId: 'tt-1-2-end',
@@ -614,6 +619,8 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
           assistancePolicy: 'unassisted',
           href: '/topics/topic-1-1/tests/tt-1-2-end',
           unlocked: true,
+          completed: false,
+          latestAccuracyPct: null,
         },
       ],
       pastAttempts: [
@@ -645,13 +652,20 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
 
     expect(text).not.toContain('0 / 8');
     expect(text).not.toContain('Topic Test slots covered');
+    expect(text).not.toContain('Build reliable loops around stop_reason.');
+    expect(text).not.toContain('Inspect stop_reason on every turn.');
+    expect(text).not.toMatch(/not started/i);
     expect(html).not.toContain('topic-test-split-badge');
-    expect(text).toContain('27% of the exam');
-    expect(text).toContain('Exam objective 1.1');
-    expect(text).toContain('Without the Tutor');
+    expect(text).toContain('2 lessons and 2 tests');
+    expect(text).toContain('Continue lesson');
+    expect(text).toContain('1 of 3 right');
     expect(text).toContain('Topic test 1 of 2');
     expect(text).toContain('Topic test 2 of 2');
-    expect(text).toContain('Back to course');
+    expect(text).toContain('Your results');
+    expect(text).toContain('Continue going over mistakes');
+    expect(text).toContain('What the exam expects');
+    expect(text).toContain('Exam objective 1.1');
+    expect(text).toContain('Design and implement agentic loops');
     expect(text).not.toMatch(/\bMid\b|\bEnd\b/);
 
     assertNoCourseHome('Topic Detail', html);

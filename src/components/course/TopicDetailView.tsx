@@ -1,26 +1,32 @@
 import Link from 'next/link';
+import { ChevronDown } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
-import type { LessonCompletionStatus, TopicDetailDTO } from '@/lib/course/home-service';
-import { formatExamDomainWeight, formatExamObjectiveLabel } from '@/lib/course/learner-copy';
-import { formatAccuracyPct, type MasteryBand } from '@/lib/mastery/types';
+import { TopicContentList } from '@/components/course/TopicContentList';
+import type { TopicDetailDTO } from '@/lib/course/home-service';
+import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import {
+  formatAccuracyPct,
+  MASTERY_BAND_LABELS,
+  type MasteryBand,
+} from '@/lib/mastery/types';
 
 export interface TopicDetailViewProps {
   detail: TopicDetailDTO;
   learnerEmail: string | null;
 }
 
-function getMasteryBadgeClass(band: MasteryBand): string {
+function getMasteryTextClass(band: MasteryBand): string {
   switch (band) {
     case 'mastered':
-      return 'border-ok text-ok';
+      return 'text-ok';
     case 'developing':
       return 'text-accent';
     case 'needs_review':
-      return 'border-bad text-bad';
+      return 'text-bad';
     case 'not_started':
     default:
-      return 'border-transparent bg-transparent px-0 text-ink-faint';
+      return 'text-ink-faint';
   }
 }
 
@@ -49,24 +55,66 @@ function formatAttemptDate(iso: string): string {
   }
 }
 
-function getLessonStatusPresentation(status: LessonCompletionStatus): {
-  label: string;
-  className: string;
-} {
-  switch (status) {
-    case 'completed':
-      return { label: 'Completed', className: 'text-ok' };
-    case 'in_progress':
-      return { label: 'In progress', className: 'text-warn' };
-    case 'not_started':
-    default:
-      return { label: 'Not started', className: 'text-ink-faint' };
+function extractLessonIdFromHref(href: string | null | undefined): string | null {
+  if (!href) return null;
+  const match = /^\/lessons\/([^/?#]+)/.exec(href.trim());
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
   }
+}
+
+function extractTopicTestFormIdFromHref(href: string | null | undefined): string | null {
+  if (!href) return null;
+  const match = /^\/topics\/[^/]+\/tests\/([^/?#]+)/.exec(href.trim());
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+/**
+ * Formats the plain summary line under the Topic title (#83):
+ * - When `completedLessons === 0`:
+ *   - 1 lesson, 1 test -> "1 lesson and a test"
+ *   - N lessons, 1 test -> "N lessons and a test"
+ *   - 1 lesson, M tests -> "1 lesson and M tests"
+ *   - N lessons, M tests -> "N lessons and M tests"
+ *   - N lessons, 0 tests -> "1 lesson" / "N lessons"
+ * - When `completedLessons > 0`:
+ *   - "X of Y lesson(s) done"
+ */
+export function formatTopicSummaryLine(params: {
+  totalLessons: number;
+  completedLessons: number;
+  totalTests: number;
+}): string {
+  const { totalLessons, completedLessons, totalTests } = params;
+
+  if (completedLessons > 0 && totalLessons > 0) {
+    return `${completedLessons} of ${totalLessons} ${
+      totalLessons === 1 ? 'lesson' : 'lessons'
+    } done`;
+  }
+
+  if (totalLessons > 0) {
+    const lessonPart = totalLessons === 1 ? '1 lesson' : `${totalLessons} lessons`;
+    if (totalTests === 0) return lessonPart;
+    if (totalTests === 1) return `${lessonPart} and a test`;
+    return `${lessonPart} and ${totalTests} tests`;
+  }
+
+  if (totalTests === 1) return '1 test';
+  if (totalTests > 1) return `${totalTests} tests`;
+  return '';
 }
 
 export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) {
   const {
-    examDomain,
     topic,
     mastery,
     openReviewFlags,
@@ -76,13 +124,49 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
     lessons,
     topicTests,
     pastAttempts,
+    activeAttempt,
   } = detail;
+
+  const summaryBase = formatTopicSummaryLine({
+    totalLessons: progressSummary.totalLessons,
+    completedLessons: progressSummary.completedLessons,
+    totalTests: topicTests.length,
+  });
+
+  const hasMasteryResult = mastery.band !== 'not_started';
+  const masteryLabel = MASTERY_BAND_LABELS[mastery.band] ?? mastery.bandLabel;
+  const hasSlotCoverage = mastery.coveredSlots > 0 && mastery.requiredSlots > 0;
+
+  const nextLessonId =
+    primaryAction.kind === 'continue_lesson' || primaryAction.kind === 'start_lesson'
+      ? (primaryAction.lessonId ?? extractLessonIdFromHref(primaryAction.ctaHref))
+      : null;
+
+  const activeTopicTestFormId =
+    activeAttempt?.formKind === 'topic_test' &&
+    topicTests.some(
+      (tt) =>
+        tt.formId === activeAttempt.formId ||
+        tt.stableFormId === activeAttempt.formId
+    )
+      ? activeAttempt.formId
+      : primaryAction.kind === 'resume_attempt'
+        ? (primaryAction.formId ?? null)
+        : null;
+
+  const nextTopicTestFormId =
+    !activeTopicTestFormId &&
+    (primaryAction.kind === 'take_topic_test' ||
+      primaryAction.kind === 'retake_topic_test')
+      ? (primaryAction.formId ?? extractTopicTestFormIdFromHref(primaryAction.ctaHref))
+      : null;
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <TopNav learnerEmail={learnerEmail} />
 
-      <main id="main-content" tabIndex={-1} className="page py-10 sm:py-14 focus:outline-none">
+      <main id="main-content" tabIndex={-1} className="page py-6 sm:py-8 focus:outline-none">
+        {/* 1. Breadcrumb: Course / <Topic title> */}
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
             <li>
@@ -91,60 +175,64 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
               </Link>
             </li>
             <li aria-hidden="true">/</li>
-            <li className="text-ink-muted">{examDomain.title}</li>
-            <li aria-hidden="true">/</li>
             <li aria-current="page" className="text-ink">
               {topic.title}
             </li>
           </ol>
         </nav>
 
+        {/* 2. Topic title + one summary line, and 3. One main button */}
         <section
           aria-labelledby="topic-detail-headline"
           data-testid="topic-detail-hero"
-          className="mt-6 max-w-3xl"
+          className="mt-4 max-w-3xl"
         >
-          <p className="text-note text-ink-faint">
-            {examDomain.title} ·{' '}
-            <span className="text-accent tabular-nums">
-              {formatExamDomainWeight(examDomain.weightPercent)}
-            </span>
-          </p>
-
           <h1
             id="topic-detail-headline"
-            className="mt-3 font-display text-display text-balance text-ink"
+            className="font-display text-display text-balance break-words text-ink"
           >
             {topic.title}
           </h1>
 
-          {topic.summary && (
-            <p className="mt-4 max-w-[60ch] text-lead text-ink-muted">{topic.summary}</p>
+          {(summaryBase || hasMasteryResult || hasSlotCoverage) && (
+            <p
+              data-testid="topic-detail-summary"
+              className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-body tabular-nums text-ink-muted"
+            >
+              {summaryBase && <span>{summaryBase}</span>}
+              {hasMasteryResult && (
+                <>
+                  {summaryBase && (
+                    <span aria-hidden="true" className="text-ink-faint">
+                      ·
+                    </span>
+                  )}
+                  <span
+                    data-testid="topic-detail-mastery"
+                    data-mastery-band={mastery.band}
+                    className={`font-medium ${getMasteryTextClass(mastery.band)}`}
+                  >
+                    {masteryLabel}
+                  </span>
+                </>
+              )}
+              {hasSlotCoverage && (
+                <>
+                  {(summaryBase || hasMasteryResult) && (
+                    <span aria-hidden="true" className="text-ink-faint">
+                      ·
+                    </span>
+                  )}
+                  <span data-testid="topic-detail-slot-coverage" className="text-ink-faint">
+                    {mastery.coveredSlots} of {mastery.requiredSlots} test{' '}
+                    {mastery.requiredSlots === 1 ? 'question' : 'questions'} answered
+                  </span>
+                </>
+              )}
+            </p>
           )}
 
-          <div className="mt-5 flex flex-wrap items-center gap-3 text-note tabular-nums">
-            <span
-              data-testid="topic-detail-mastery"
-              data-mastery-band={mastery.band}
-              className={`tag ${getMasteryBadgeClass(mastery.band)}`}
-            >
-              {mastery.band === 'not_started' || mastery.accuracyPct === null
-                ? mastery.bandLabel
-                : `${mastery.bandLabel} · ${formatAccuracyPct(mastery.accuracyPct)}`}
-            </span>
-            {mastery.coveredSlots > 0 && mastery.requiredSlots > 0 && (
-              <span data-testid="topic-detail-slot-coverage" className="text-ink-muted">
-                {mastery.coveredSlots} / {mastery.requiredSlots} topic test questions answered
-              </span>
-            )}
-          </div>
-
-          <p className="mt-3 text-note tabular-nums text-ink-muted">
-            {progressSummary.completedLessons} / {progressSummary.totalLessons}{' '}
-            {progressSummary.totalLessons === 1 ? 'lesson' : 'lessons'} completed
-          </p>
-
-          <div className="mt-8">
+          <div className="mt-5">
             <Link
               href={primaryAction.ctaHref}
               data-testid="topic-primary-cta"
@@ -153,271 +241,121 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
               {primaryAction.ctaLabel}
             </Link>
           </div>
-          <div className="action-row mt-5">
-            <Link href="/course" className="btn-quiet">
-              Back to course
-            </Link>
-            <Link href="/course/overview" className="btn-quiet">
-              About the exam
-            </Link>
-          </div>
         </section>
 
-        {/* Conditional Open Mock Exam Review Suggestions — rendered ONLY when open */}
+        {/* 4. Review suggestions from a mock exam — rendered ONLY when open */}
         {openReviewFlags.length > 0 && (
           <section
             aria-labelledby="topic-review-suggestions-heading"
             data-testid="topic-review-suggestions"
-            className="panel mt-10 border-warn p-5 sm:p-6"
+            className="panel mt-6 max-w-3xl border-warn px-4 py-3.5 sm:px-5"
           >
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2
-                id="topic-review-suggestions-heading"
-                className="text-title text-warn"
-              >
-                Review{' '}
-                {openReviewFlags.length === 1 ? 'suggestion' : 'suggestions'} from your mock exam
-              </h2>
-              <span className="text-note tabular-nums text-ink-muted">
-                Cleared at ≥ 80% without the Tutor
-              </span>
-            </div>
-            <p className="mt-1.5 text-note text-ink-muted">
-              Flagged by a first mock exam attempt below 80%. Score at least 80% on this exam
-              objective in a topic test or a first attempt on another mock exam to clear it.
-            </p>
-            <ul className="mt-4 divide-y divide-line border-t border-line">
-              {openReviewFlags.map((flag) => (
-                <li
-                  key={flag.taskStatementId}
-                  data-testid={`topic-review-flag-row-${flag.taskStatementId}`}
-                  className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                >
-                  <div className="min-w-0">
-                    <p className="text-ui font-medium text-ink break-words">
-                      <span className="text-accent tabular-nums">
-                        {formatExamObjectiveLabel(flag.taskStatementId)}
-                      </span>{' '}
-                      · {flag.taskStatementTitle}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-4 text-note tabular-nums">
-                    <span className="font-semibold text-warn">
-                      {flag.lastCorrect}/{flag.lastTotal} ({formatAccuracyPct(flag.lastAccuracyPct)})
-                    </span>
-                    <Link
-                      href={`/attempts/${encodeURIComponent(flag.sourceAttemptId)}/results`}
-                      className="btn-quiet"
-                    >
-                      Mock exam results
-                    </Link>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {taskStatements.length > 0 && (
-          <section
-            aria-labelledby="topic-task-statements-heading"
-            data-testid="topic-task-statements"
-            className="mt-14 border-t border-line pt-10"
-          >
-            <h2 id="topic-task-statements-heading" className="text-title text-ink">
-              Exam objectives covered
+            <h2
+              id="topic-review-suggestions-heading"
+              className="text-ui font-semibold text-warn"
+            >
+              Review {openReviewFlags.length === 1 ? 'suggestion' : 'suggestions'} from a mock
+              exam
             </h2>
-            <ul className="mt-4 space-y-3">
-              {taskStatements.map((ts) => (
-                <li key={ts.taskStatementId} className="panel px-5 py-3.5">
-                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                    <span className="text-note tabular-nums font-medium text-accent">
-                      {formatExamObjectiveLabel(ts.taskStatementId)}
-                    </span>
-                    <span className="text-ui font-medium text-ink">{ts.title}</span>
-                  </div>
-                  {ts.description && (
-                    <p className="mt-1.5 text-note text-ink-muted">{ts.description}</p>
-                  )}
-                </li>
-              ))}
+            <ul className="mt-2.5 divide-y divide-line border-t border-line">
+              {openReviewFlags.map((flag) => {
+                const hasCounts =
+                  Number.isFinite(flag.lastCorrect) &&
+                  Number.isFinite(flag.lastTotal) &&
+                  flag.lastTotal > 0;
+                const scoreLabel = hasCounts
+                  ? `${flag.lastCorrect} of ${flag.lastTotal} right`
+                  : Number.isFinite(flag.lastAccuracyPct)
+                    ? formatAccuracyPct(flag.lastAccuracyPct)
+                    : null;
+
+                return (
+                  <li
+                    key={flag.taskStatementId}
+                    data-testid={`topic-review-flag-row-${flag.taskStatementId}`}
+                    className="flex flex-col gap-1.5 py-2.5 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                  >
+                    <p className="min-w-0 text-ui text-ink break-words">
+                      {flag.taskStatementTitle}
+                    </p>
+                    <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-note tabular-nums">
+                      {scoreLabel && (
+                        <span className="font-semibold text-warn">{scoreLabel}</span>
+                      )}
+                      {flag.sourceAttemptId && (
+                        <Link
+                          href={`/attempts/${encodeURIComponent(flag.sourceAttemptId)}/results`}
+                          className="btn-quiet text-note"
+                        >
+                          Mock exam results
+                        </Link>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}
 
-        <section
-          aria-labelledby="topic-lessons-heading"
-          data-testid="topic-lessons-section"
-          className="mt-14 border-t border-line pt-10"
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-4">
-            <div>
-              <h2 id="topic-lessons-heading" className="text-title text-ink">
-                Lessons
-              </h2>
-              <p className="mt-1 text-note text-ink-faint">
-                Interactive lessons with the Tutor alongside and verified official sources.
-              </p>
-            </div>
-            <span className="text-note text-ink-faint tabular-nums">
-              {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'}
-            </span>
-          </div>
+        {/* 5. One list: Lessons, then Topic Test(s) using shared TopicContentList */}
+        {(lessons.length > 0 || topicTests.length > 0) && (
+          <section
+            aria-label="Lessons and topic tests"
+            data-testid="topic-content-section"
+            className="mt-6 max-w-3xl border-t border-line pt-3.5"
+          >
+            <TopicContentList
+              topicId={topic.topicId}
+              topicTitle={topic.title}
+              lessons={lessons}
+              topicTests={topicTests}
+              nextLessonId={nextLessonId}
+              nextTopicTestFormId={nextTopicTestFormId}
+              activeTopicTestFormId={activeTopicTestFormId}
+              lessonLinkTestIdPrefix="topic-lesson-link-"
+              testLinkTestIdPrefix="topic-test-link-"
+              density="comfortable"
+            />
+          </section>
+        )}
 
-          <ul className="mt-5 divide-y divide-line border-y border-line">
-            {lessons.map((lesson, idx) => {
-              const statusMeta = getLessonStatusPresentation(lesson.status);
-              const actionLabel =
-                lesson.status === 'in_progress'
-                  ? 'Continue lesson'
-                  : lesson.status === 'completed'
-                    ? 'Review lesson'
-                    : 'Open lesson';
+        {/* 6. "Your results" — rendered ONLY once a test has been submitted */}
+        {pastAttempts.length > 0 && (
+          <section
+            aria-labelledby="topic-past-attempts-heading"
+            data-testid="topic-past-attempts-section"
+            className="mt-7 max-w-3xl border-t border-line pt-5"
+          >
+            <h2 id="topic-past-attempts-heading" className="text-body font-semibold text-ink">
+              Your results
+            </h2>
 
-              return (
-                <li
-                  key={lesson.lessonId}
-                  data-testid={`topic-lesson-${lesson.lessonId}`}
-                  className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                      <span className="text-note text-ink-faint tabular-nums">
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
-                      <Link
-                        href={lesson.href}
-                        className="text-ui font-medium text-ink hover:text-accent hover:underline underline-offset-4"
-                      >
-                        {lesson.title}
-                      </Link>
-                      {lesson.isLab && <span className="tag">Hands-on</span>}
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
-                    <span
-                      data-testid={`topic-lesson-status-${lesson.lessonId}`}
-                      className={`text-note tabular-nums font-medium ${statusMeta.className}`}
-                    >
-                      {statusMeta.label}
-                    </span>
-                    <Link
-                      href={lesson.href}
-                      data-testid={`topic-lesson-link-${lesson.lessonId}`}
-                      className="inline-flex min-h-10 items-center rounded-full border border-line px-4 py-1.5 text-ui font-medium text-ink hover:bg-raised"
-                    >
-                      {actionLabel}
-                    </Link>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <section
-          aria-labelledby="topic-tests-heading"
-          data-testid="topic-tests-section"
-          className="mt-14 border-t border-line pt-10"
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-4">
-            <div>
-              <h2 id="topic-tests-heading" className="text-title text-ink">
-                Topic tests
-              </h2>
-              <p className="mt-1 text-note text-ink-faint">
-                Multiple-choice questions taken without the Tutor and no time limit (80% target).
-              </p>
-            </div>
-            <span className="text-note text-ink-faint tabular-nums">
-              {topicTests.length} {topicTests.length === 1 ? 'topic test' : 'topic tests'}
-            </span>
-          </div>
-
-          {topicTests.length > 0 ? (
-            <ul className="mt-5 space-y-4">
-              {topicTests.map((test) => (
-                <li
-                  key={test.formId}
-                  data-testid={`topic-test-${test.formId}`}
-                  className="panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
-                >
-                  <div className="min-w-0">
-                    <h3 className="text-ui font-medium text-ink">{test.title}</h3>
-
-                    <p className="mt-2 text-note text-ink-faint tabular-nums">
-                      {test.itemCount} {test.itemCount === 1 ? 'question' : 'questions'} · No time
-                      limit · Without the Tutor
-                    </p>
-                  </div>
-
-                  <div className="shrink-0">
-                    <Link
-                      href={test.href}
-                      data-testid={`topic-test-link-${test.formId}`}
-                      className="inline-flex min-h-10 items-center rounded-full border border-line px-4 py-1.5 text-ui font-medium text-ink hover:bg-raised"
-                    >
-                      Open topic test
-                    </Link>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-5 text-ui text-ink-muted">
-              No topic tests are available for this topic yet.
-            </p>
-          )}
-        </section>
-
-        <section
-          aria-labelledby="topic-past-attempts-heading"
-          data-testid="topic-past-attempts-section"
-          className="mt-14 border-t border-line pt-10"
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-4">
-            <div>
-              <h2 id="topic-past-attempts-heading" className="text-title text-ink">
-                Past attempts
-              </h2>
-              <p className="mt-1 text-note text-ink-faint">
-                Results for every topic test you have submitted in this topic. Abandoned attempts
-                are not listed.
-              </p>
-            </div>
-            <span className="text-note text-ink-faint tabular-nums">
-              {pastAttempts.length}{' '}
-              {pastAttempts.length === 1 ? 'submitted attempt' : 'submitted attempts'}
-            </span>
-          </div>
-
-          {pastAttempts.length > 0 ? (
-            <ul className="mt-5 divide-y divide-line border-y border-line">
+            <ul className="mt-3 divide-y divide-line border-y border-line">
               {pastAttempts.map((attempt) => {
                 const scoreClass =
                   attempt.accuracyPct >= 80
                     ? 'text-ok'
                     : attempt.accuracyPct >= 65
-                      ? 'text-warn'
+                      ? 'text-accent'
                       : 'text-bad';
                 return (
                   <li
                     key={attempt.attemptId}
                     data-testid={`topic-past-attempt-${attempt.attemptId}`}
-                    className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+                    className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                   >
                     <div className="min-w-0">
                       <p className="text-ui font-medium text-ink break-words">
                         {attempt.formTitle}
                       </p>
-                      <p className="mt-1 text-note text-ink-faint tabular-nums">
+                      <p className="mt-0.5 text-note text-ink-faint tabular-nums">
                         {formatAttemptDate(attempt.submittedAt)} ·{' '}
-                        {formatElapsedShort(attempt.elapsedSeconds)} elapsed
+                        {formatElapsedShort(attempt.elapsedSeconds)}
                       </p>
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
+                    <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
                       <span
                         data-testid={`topic-past-attempt-score-${attempt.attemptId}`}
                         className={`text-note tabular-nums font-semibold ${scoreClass}`}
@@ -429,7 +367,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                         <Link
                           href={attempt.debriefUrl}
                           data-testid={`topic-past-attempt-debrief-${attempt.attemptId}`}
-                          className="btn-quiet"
+                          className="btn-quiet text-note"
                         >
                           Continue going over mistakes
                         </Link>
@@ -437,24 +375,49 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                       <Link
                         href={attempt.resultsUrl}
                         data-testid={`topic-past-attempt-link-${attempt.attemptId}`}
-                        className="inline-flex min-h-10 items-center rounded-full border border-line px-4 py-1.5 text-ui font-medium text-ink hover:bg-raised"
+                        className="btn-quiet text-note"
                       >
-                        View results
+                        Results
                       </Link>
                     </div>
                   </li>
                 );
               })}
             </ul>
-          ) : (
-            <p
-              data-testid="topic-past-attempts-empty"
-              className="mt-5 text-ui text-ink-muted"
-            >
-              No submitted topic test attempts yet.
-            </p>
-          )}
-        </section>
+          </section>
+        )}
+
+        {/* 7. "What the exam expects" — closed native <details> with exact Anthropic objective titles only */}
+        {taskStatements.length > 0 && (
+          <section
+            aria-label="What the exam expects"
+            data-testid="topic-task-statements"
+            className="mt-5 max-w-3xl border-t border-line"
+          >
+            <details data-testid="topic-exam-expects" className="group">
+              <summary
+                data-testid="topic-exam-expects-summary"
+                className="flex min-h-12 items-center justify-between gap-4 py-3 text-ui font-medium text-ink-muted select-none list-none hover:text-ink [&::-webkit-details-marker]:hidden"
+              >
+                <span>What the exam expects</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                />
+              </summary>
+              <ul className="space-y-2 pb-4 pt-1">
+                {taskStatements.map((ts) => (
+                  <li key={ts.taskStatementId} className="text-note text-ink-muted">
+                    <span className="font-medium text-ink tabular-nums">
+                      {formatExamObjectiveLabel(ts.taskStatementId)}
+                    </span>{' '}
+                    — {ts.title}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </section>
+        )}
       </main>
       <SiteFooter />
     </div>
