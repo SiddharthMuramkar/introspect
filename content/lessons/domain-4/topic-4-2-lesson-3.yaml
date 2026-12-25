@@ -84,7 +84,7 @@ teaching_beats:
       an explicit "other" incoterm option so missing data is never invented.
     exam_traps:
       - "Leaving customs_broker_id as a non-nullable required string and instructing Claude in prose to write 'N/A'"
-    check_goal: "Learner updates the schema to clear validateConfig with zero errors."
+    check_goal: "Learner updates the schema to clear all validateConfig errors and warnings, then verifies nullable customs_broker_id, incoterm 'other' + incoterm_other_detail, and additionalProperties: false via Reference diff or the Tutor."
     asset_ids:
       - asset_d4_t2_l3_ex3_schema_inspector
     learner:
@@ -95,8 +95,8 @@ teaching_beats:
         Next, make missing or unusual terms safe: change `customs_broker_id` to `["string", "null"]` so domestic shipments cleanly output `null`, and add `"other"` to `incoterm` paired with a nullable detail field.
 
         The common mistake is leaving `customs_broker_id` as a required string and telling Claude to type `"N/A"`. Fake strings look like real IDs and break downstream lookups, whereas `null` cleanly signals absent data.
-      try_it: "Edit extract_shipment_manifest.schema.json below and click Check my work until all errors clear (after checking once, toggle Reference diff if you want to compare)."
-      opener: "Fix the schema on the left and click Check my work until it passes cleanly. Why is outputting null cleaner than 'N/A' when a domestic shipment has no customs broker?"
+      try_it: "Edit extract_shipment_manifest.schema.json below and click Check my work until all errors and warnings clear, then open Reference diff (or ask your Tutor) to verify nullable customs_broker_id, 'other' + incoterm_other_detail, and additionalProperties: false."
+      opener: "Fix the schema on the left and click Check my work until both errors and warnings clear, then open Reference diff to confirm nullable customs_broker_id, 'other' + incoterm_other_detail, and additionalProperties: false. Why is outputting null cleaner than 'N/A' when a domestic shipment has no customs broker?"
       starters:
         - "What should line_items.items contain?"
         - "Should I add additionalProperties: false?"
@@ -110,7 +110,7 @@ teaching_beats:
       summing to declared_total_usd).
     exam_traps:
       - "Treating a green JSON Schema check as proof that extracted numeric totals are internally consistent"
-    check_goal: "Learner injects both schema and semantic faults in the simulation and explains the difference."
+    check_goal: "Learner runs both the semantic-mismatch and schema-error traces in the simulation—including bounded 1-retry recovery and exhausted-retry safe fallback—and explains how schema and semantic faults differ."
     asset_ids:
       - asset_d4_t2_l3_ex3_validation_sim
     learner:
@@ -131,22 +131,23 @@ teaching_beats:
   - beat_id: beat_4_bounded_repair_and_fallback
     title: "Bounded Self-Repair & Safe Fallback Verification"
     target_concept: >
-      Observing single-attempt self-repair with targeted validator diagnostics, verifying
-      that exhausted retries emit a safe fallback preserving committed state, and spotting
-      an unbounded blind-retry loop in production TypeScript code.
+      Diagnosing an unbounded blind-retry extraction loop in production TypeScript code
+      (asset_d4_t2_l3_ex3_check) and designing a safe bounded self-repair rewrite that caps
+      retry attempts, passes specific field-level validator diagnostics back on each repair
+      turn, and routes exhausted failures to human quarantine without altering committed state.
     exam_traps:
       - "Retrying indefinitely without passing validator diagnostics or mutating committed records on failure"
-    check_goal: "Learner completes both recovery and fallback traces and solves the spot_the_bug concept check."
+    check_goal: "Learner diagnoses the unbounded blind-retry bug in the spot_the_bug check and explains the safe bounded-repair rewrite."
     asset_ids:
       - asset_d4_t2_l3_ex3_check
     learner:
       title: "Spot the runaway retry bug"
       explain: |
-        A reliable extraction loop combines three safeguards in code: a strict retry cap (one or two attempts), specific field-level validator errors passed back on each repair turn, and a safe fallback to human quarantine when retries run out while leaving previously saved records untouched.
+        Writing the extraction wrapper in code is where many shipping pipelines break down. When a damaged manifest fails validation, a reliable handler bounds how many repair attempts it will make, gives Claude the specific field or math mismatch on the follow-up turn, and moves unfixable bills into a human review queue while leaving earlier saved records untouched.
 
-        When code skips those guardrails—such as wrapping a manifest extractor in `while (true)` and resending the exact same prompt every time—one damaged shipping bill can loop forever and stall the queue.
+        Repeating the exact same prompt over and over does not teach Claude what broke—it only burns money and stalls the queue behind one malformed document.
 
-        The common mistake is assuming "keep retrying until `check.ok` is true" will eventually succeed. Without a cap, exact error feedback, and quarantine, bad manifests spin endlessly.
+        The common mistake is assuming that retrying an extraction indefinitely will eventually produce a valid result. Every production loop needs explicit stop conditions, targeted feedback, and a safe exit path.
       try_it: "Inspect the extractManifest code below and choose the primary bug in how it handles failed checks."
       opener: "Read the TypeScript function on the left carefully. What happens to that loop if a shipping manifest has a damaged total that never reconciles?"
       starters:
