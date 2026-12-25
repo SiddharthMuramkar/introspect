@@ -16,11 +16,13 @@ import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
 
+const SAFE_CLIENT_ID_RE = /^[A-Za-z0-9._:-]{1,120}$/;
+
 const StopTurnSchema = z
   .object({
-    sessionId: z.string().min(1).max(120),
-    turnId: z.string().min(1).max(120).optional(),
-    logicalTurnId: z.string().min(1).max(120).optional(),
+    sessionId: z.string().trim().regex(SAFE_CLIENT_ID_RE),
+    turnId: z.string().trim().regex(SAFE_CLIENT_ID_RE).optional(),
+    logicalTurnId: z.string().trim().regex(SAFE_CLIENT_ID_RE).optional(),
   })
   .strict();
 

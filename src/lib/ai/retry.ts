@@ -7,6 +7,7 @@ export const DEFAULT_BASE_RETRY_BACKOFF_MS = 400 as const;
 
 export type RetryErrorClass =
   | 'transport_error'
+  | 'upstream_timeout'
   | 'http_429'
   | 'http_5xx'
   | 'empty_response'

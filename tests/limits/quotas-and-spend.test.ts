@@ -10,9 +10,11 @@ import {
 } from '@/lib/limits/pricing';
 import {
   DEFAULT_TUTOR_QUOTA_CONFIG,
+  quotaRejectionToHttpStatus,
   setTutorQuotaConfigOverrideForTests,
 } from '@/lib/limits/quotas';
 import {
+  SPEND_RESERVATION_TURN_KEY_SQL,
   getAggregateSpendSummary,
   reconcileRetainedSpendReservation,
   reserveTutorAttemptBudget,
@@ -638,6 +640,199 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
     expect(thirtyFirst.allowed).toBe(false);
     if (!thirtyFirst.allowed) {
       expect(thirtyFirst.reason).toBe('DAILY_LOGICAL_TURNS_EXCEEDED');
+    }
+  });
+
+  it('fences stopped/mismatched turns and active in-progress assessments inside reserveTutorAttemptBudget, and exempts terminal turns from active_resv', async () => {
+    const clock = createFixedClock('2026-12-25T10:00:00.000Z');
+    setServerClock(clock);
+    const learner = await upsertLearnerByWorkOsUserId(
+      'wos_t37_fence_check',
+      'fence-check@example.com'
+    );
+    const relId = 'rel_fence_test_1';
+    const sessId = 'sess_fence_test_1';
+    await dbQuery(
+      `INSERT INTO content_releases (id, manifest_hash, version_label, status, manifest_json, created_by)
+       VALUES ($1, 'sha_fence_1', 'v1', 'published', '{}'::jsonb, 'test')
+       ON CONFLICT (id) DO NOTHING`,
+      [relId]
+    );
+    await dbQuery(
+      `INSERT INTO tutor_sessions (id, learner_id, session_kind, lesson_id, pinned_content_release_id, pinned_corpus_namespace)
+       VALUES ($1, $2, 'lesson', 'topic-1-1-lesson-1', $3, 'ns-fence')
+       ON CONFLICT (id) DO NOTHING`,
+      [sessId, learner.id, relId]
+    );
+
+    const leaseExp = new Date(clock.nowMs() + 150_000);
+    // 1. Turn stopped (generation=2) MUST be rejected with TURN_FENCED (409)
+    await dbQuery(
+      `INSERT INTO turns (id, session_id, learner_id, logical_turn_id, generation, status, lease_expires_at, created_at, updated_at)
+       VALUES ('turn_stopped_g2', $1, $2, 'lt_stopped_g2', 2, 'stopped', $3, $4, $4)`,
+      [sessId, learner.id, leaseExp, clock.now()]
+    );
+    const fencedStopped = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'lesson',
+      sessionId: sessId,
+      turnId: 'turn_stopped_g2',
+      logicalTurnId: 'lt_stopped_g2',
+      expectedTurnGeneration: 1,
+    });
+    expect(fencedStopped.allowed).toBe(false);
+    if (!fencedStopped.allowed) {
+      expect(fencedStopped.reason).toBe('TURN_FENCED');
+      expect(quotaRejectionToHttpStatus(fencedStopped.reason)).toBe(409);
+    }
+
+    // 2. Running turn with mismatched expectedTurnGeneration MUST be rejected with TURN_FENCED
+    await dbQuery(
+      `INSERT INTO turns (id, session_id, learner_id, logical_turn_id, generation, status, lease_expires_at, created_at, updated_at)
+       VALUES ('turn_run_g1', $1, $2, 'lt_run_g1', 1, 'running', $3, $4, $4)`,
+      [sessId, learner.id, leaseExp, clock.now()]
+    );
+    const fencedGen = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'lesson',
+      sessionId: sessId,
+      turnId: 'turn_run_g1',
+      logicalTurnId: 'lt_run_g1',
+      expectedTurnGeneration: 99,
+    });
+    expect(fencedGen.allowed).toBe(false);
+    if (!fencedGen.allowed) {
+      expect(fencedGen.reason).toBe('TURN_FENCED');
+    }
+
+    // 3. Active in_progress assessment MUST reject with ASSESSMENT_LOCK_ACTIVE (403)
+    await dbQuery(
+      `INSERT INTO attempts (id, learner_id, form_id, form_kind, topic_id, pinned_content_release_id, pinned_corpus_namespace, status, started_at)
+       VALUES ('att_lock_1', $1, 'form_tt_1', 'topic_test', 'topic-1-1', $2, 'ns-fence', 'in_progress', $3)`,
+      [learner.id, relId, clock.now()]
+    );
+    const lockedByAssessment = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'lesson',
+      sessionId: sessId,
+      turnId: 'turn_run_g1',
+      logicalTurnId: 'lt_run_g1',
+      expectedTurnGeneration: 1,
+    });
+    expect(lockedByAssessment.allowed).toBe(false);
+    if (!lockedByAssessment.allowed) {
+      expect(lockedByAssessment.reason).toBe('ASSESSMENT_LOCK_ACTIVE');
+      expect(quotaRejectionToHttpStatus(lockedByAssessment.reason)).toBe(403);
+      expect(lockedByAssessment.activeAttempt?.attemptId).toBe('att_lock_1');
+    }
+    await dbQuery(`DELETE FROM attempts WHERE id = 'att_lock_1'`);
+
+    // 4. Orphaned 'reserved' row on a terminal turn at generation=1 (e.g. client-aborted turn_stopped_g1)
+    //    AND lease-expired turn MUST NOT block a fresh running turn!
+    await dbQuery(
+      `INSERT INTO turns (id, session_id, learner_id, logical_turn_id, generation, status, lease_expires_at, finish_reason, created_at, updated_at)
+       VALUES
+         ('turn_stopped_g1', $1, $2, 'lt_stopped_g1', 1, 'stopped', $3, 'stopped', $4, $4),
+         ('turn_lease_exp', $1, $2, 'lt_lease_exp', 2, 'failed', $4, 'lease_expired', $4, $4)`,
+      [sessId, learner.id, leaseExp, clock.now()]
+    );
+    await dbQuery(
+      `INSERT INTO spend_reservations (id, learner_id, session_id, turn_id, logical_turn_id, mode, attempt_number, reserved_completion_tokens, reserved_cost_microusd, status, created_at)
+       VALUES
+         ('sres_stopped_g1', $1, $2, 'turn_stopped_g1', 'lt_stopped_g1', 'lesson', 1, 1000, 10000, 'reserved', $3),
+         ('sres_lease_exp', $1, $2, 'turn_lease_exp', 'lt_lease_exp', 'lesson', 1, 1000, 10000, 'reserved', $3)`,
+      [learner.id, sessId, clock.now()]
+    );
+
+    const fresh = await reserveTutorAttemptBudget({
+      learnerId: learner.id,
+      mode: 'lesson',
+      sessionId: sessId,
+      turnId: 'turn_run_g1',
+      logicalTurnId: 'lt_run_g1',
+      expectedTurnGeneration: 1,
+    });
+    expect(fresh.allowed).toBe(true);
+
+    // Lease-expired orphaned reservation was reconciled to ceiling_retained
+    const expRow = await dbQuery<{ status: string }>(
+      `SELECT status FROM spend_reservations WHERE id = 'sres_lease_exp'`
+    );
+    expect(expRow.rows[0]?.status).toBe('ceiling_retained');
+  });
+
+  it('uses post-lock clock_timestamp() without upper-bound skew filter, returns isGuest on all settlement outcomes, skips redundant settlement scans, and exports SPEND_RESERVATION_TURN_KEY_SQL', async () => {
+    expect(SPEND_RESERVATION_TURN_KEY_SQL).toContain("'turn:' || turn_id");
+
+    // 1. Simulate NTP clock skew (no custom test clock, no params.now):
+    //    Insert a $9.99 reservation timestamped 50ms in the future (another container ahead by 50ms).
+    //    A real-clock reservation MUST see it and reject (zero overshoot on $10/day cap!).
+    resetAllTestAdapters(); // real clock active (no custom server clock)
+    const l1 = await upsertLearnerByWorkOsUserId('wos_t37_skew_1', 'skew1@example.com');
+    const l2 = await upsertLearnerByWorkOsUserId('wos_t37_skew_2', 'skew2@example.com');
+    const futureSkewedTs = new Date(Date.now() + 500);
+    await dbQuery(
+      `INSERT INTO spend_reservations (id, learner_id, logical_turn_id, mode, attempt_number, reserved_completion_tokens, reserved_cost_microusd, status, created_at)
+       VALUES ('sres_skew_future', $1, 'lt_skew_1', 'lesson', 1, 1000, $2, 'reserved', $3)`,
+      [l1.id, 9_990_000, futureSkewedTs]
+    );
+
+    const second = await reserveTutorAttemptBudget({
+      learnerId: l2.id,
+      mode: 'lesson',
+      logicalTurnId: 'lt_skew_2',
+      reservedCompletionTokens: 1000,
+      reservedCostMicrousd: 500_000, // $0.50 -> $10.49 > $10.00 cap!
+    });
+    expect(second.allowed).toBe(false);
+    if (!second.allowed) {
+      expect(second.reason).toBe('AGGREGATE_DAILY_SPEND_CAP_REACHED');
+    }
+
+    // 2. Guest reservation RETURNING clauses preserve isGuest=true on settled, ceiling_retained, and released
+    await dbQuery(`TRUNCATE spend_reservations RESTART IDENTITY CASCADE`);
+    const guestId = '00000000-0000-4000-8000-000000000777';
+    await dbQuery(
+      `INSERT INTO learners (id, workos_user_id, email, is_guest)
+       VALUES ($1, 'guest_ret_check', NULL, TRUE)
+       ON CONFLICT (id) DO NOTHING`,
+      [guestId]
+    );
+
+    const pool = await getDbPool();
+    const outcomes = [
+      { status: 'settled' as const, actualCompletionTokens: 100, actualCostMicrousd: 500 },
+      { status: 'ceiling_retained' as const },
+      { status: 'released' as const },
+    ];
+    for (let i = 0; i < outcomes.length; i++) {
+      const r = await reserveTutorAttemptBudget({
+        learnerId: guestId,
+        mode: 'lesson',
+        logicalTurnId: `lt_guest_ret_${i}`,
+        reservedCompletionTokens: 500,
+        reservedCostMicrousd: 10_000,
+        pool,
+      });
+      expect(r.allowed).toBe(true);
+      if (!r.allowed) throw new Error('expected allowed');
+
+      // Spy on pool.query during settleSpendReservation to verify ZERO aggregate SUM scan
+      // when actual <= reserved, ceiling_retained, or released!
+      const querySpy = vi.spyOn(pool, 'query');
+      try {
+        const settled = await settleSpendReservation({
+          reservationId: r.reservation.id,
+          outcome: outcomes[i],
+          pool,
+        });
+        expect(settled.updated).toBe(true);
+        expect(settled.reservation?.isGuest).toBe(true);
+        // Only the single UPDATE ... RETURNING statement should execute (no redundant SUM scan!)
+        expect(querySpy).toHaveBeenCalledTimes(1);
+      } finally {
+        querySpy.mockRestore();
+      }
     }
   });
 });

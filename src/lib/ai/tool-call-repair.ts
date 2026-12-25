@@ -75,6 +75,7 @@ const ARCH_ROLE_ALIASES: Record<string, 'user' | 'agent' | 'hook' | 'tool' | 'hu
   orchestrator: 'agent',
   subagent: 'agent',
   worker: 'agent',
+  harness: 'agent',
   guard: 'hook',
   pretooluse: 'hook',
   posttooluse: 'hook',

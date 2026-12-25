@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import {
+  InvalidToolInputError,
   asSchema,
   convertToModelMessages,
   createUIMessageStream,
@@ -18,8 +19,10 @@ import {
   makeStageSurfaceId,
 } from '@/lib/a2ui/ccaf-catalog-shared';
 import {
+  SecretLeakError,
   assertZeroSecretsSerialized,
   createSseRedactionState,
+  createStreamingSecretFilter,
   redactSecretsDeep,
   registerTurnSecrets,
   sanitizeSseChunkForClient,
@@ -39,7 +42,6 @@ import {
 import {
   ExtraWidgetStepCapReachedError,
   getProductionSurfaceInternal,
-  listProductionSurfaces,
   updateProductionSurfaceTutorPatch,
   upsertProductionSurface,
 } from '@/lib/a2ui/surface-store';
@@ -52,6 +54,7 @@ import type {
   DataA2uiPayload,
   DataTurnStatusPayload,
   DataWidgetFallbackPayload,
+  PersistedSurfaceDTO,
   SurfaceProjection,
   TutorRequestBody,
   TutorUIMessage,
@@ -95,7 +98,11 @@ import {
   normalizeRedactedErrorClass,
   scrubTelemetryString,
 } from '@/lib/telemetry/redaction';
-import { isTestAdaptersEnabled, searchOfficialDocs } from '@/lib/testing/adapters';
+import {
+  getServerClock,
+  isTestAdaptersEnabled,
+  searchOfficialDocs,
+} from '@/lib/testing/adapters';
 import {
   buildCompactedPromptContext,
   buildDebriefCompactedPromptContext,
@@ -104,6 +111,7 @@ import {
   estimateModelInputTokens,
   extractPlainTextFromMessage,
   sanitizeMessageForPersistence,
+  wrapUntrustedLearnerTextForPrompt,
   type CompactedPromptResult,
 } from './compaction';
 import {
@@ -131,6 +139,121 @@ const MAX_MERGED_SEARCH_HITS = 6;
 const MAX_MODEL_SEARCH_SNIPPET = 420;
 const MODEL_INPUT_FRAMING_TOKENS = 384;
 const MAX_EXTRA_WIDGETS_PER_STEP = 2;
+const MAX_DEBRIEF_WIDGETS_PER_TURN = 3;
+const STATIC_WIDGET_FALLBACK_REASON =
+  'Unable to build interactive widget; continuing in plain explanation.';
+const STATIC_STREAM_ERROR_MESSAGE =
+  'Tutor stream encountered an unexpected error. Please try again.';
+
+const CREATABLE_TOOL_TO_WIDGET_KIND: Record<string, WidgetKind> = {
+  open_config_inspector: 'config_inspector',
+  open_architecture_diagram: 'architecture_diagram',
+  open_simulation_lab: 'simulation_lab',
+  open_scenario_walkthrough: 'scenario_walkthrough',
+  open_concept_check: 'concept_check',
+};
+
+const LEARNER_DRAFT_PROJECTION_ALLOWLIST = new Set([
+  'config',
+  'files',
+  'draftFiles',
+  'notes',
+  'learnerNotes',
+  'selectedOptionId',
+  'selectedOptionIds',
+  'selectedChoiceId',
+  'activeTab',
+  'activeFile',
+  'activeFileId',
+  'userInput',
+  'selectedEventId',
+]);
+
+const AllowlistedTutorPatchValuesSchema = z
+  .object({
+    tutorAnnotation: z.string().max(800).optional(),
+    diagnostics: z
+      .array(
+        z.union([
+          z.string().max(300),
+          z
+            .record(z.string(), z.unknown())
+            .refine((v) => Buffer.byteLength(JSON.stringify(v), 'utf8') <= 1_024, 'Diagnostic object too large'),
+        ])
+      )
+      .max(12)
+      .optional(),
+    highlightLines: z
+      .union([
+        z
+          .record(z.string().max(48), z.array(z.number().int().positive()).max(50))
+          .refine((v) => Object.keys(v).length <= 12, 'Too many highlightLines files'),
+        z.array(z.number().int().positive()).max(50),
+      ])
+      .optional(),
+    referenceDiff: z
+      .union([
+        z.string().max(4000),
+        z
+          .record(z.string().max(48), z.string().max(4000))
+          .refine((v) => Object.keys(v).length <= 10, 'Too many referenceDiff entries'),
+        z
+          .array(
+            z
+              .record(z.string(), z.unknown())
+              .refine((v) => Buffer.byteLength(JSON.stringify(v), 'utf8') <= 4_096, 'referenceDiff entry too large')
+          )
+          .max(10),
+      ])
+      .optional(),
+    citations: z.array(z.number().int().positive()).max(8).optional(),
+    hint: z.string().max(500).optional(),
+    activeTraceNodeIds: z.array(z.string().max(48)).max(12).optional(),
+    activeTraceEdgeIds: z.array(z.string().max(60)).max(16).optional(),
+    explanationNote: z.string().max(800).optional(),
+    highlightStepIndex: z.number().int().min(0).max(50).nullable().optional(),
+    highlightedTopicId: z.string().max(80).nullable().optional(),
+  })
+  .strict();
+
+class TutorTurnFencedError extends Error {
+  readonly code = 'TURN_FENCED';
+
+  constructor(message = 'Tutor turn was stopped, expired, or superseded.') {
+    super(message);
+    this.name = 'TutorTurnFencedError';
+  }
+}
+
+function isTurnFencedError(err: unknown): boolean {
+  if (err instanceof TutorTurnFencedError) return true;
+  return Boolean(
+    err &&
+      typeof err === 'object' &&
+      (err as { code?: unknown }).code === 'TURN_FENCED'
+  );
+}
+
+async function verifyTurnActiveInDb(
+  turnId: string,
+  sessionId: string,
+  expectedGeneration: number
+): Promise<boolean> {
+  const pool = await getDbPool();
+  const now = getServerClock().now();
+  const res = await pool.query<{ ok: number }>(
+    `SELECT 1 AS ok
+       FROM turns
+      WHERE id = $1
+        AND session_id = $2
+        AND status = 'running'
+        AND generation = $3
+        AND lease_expires_at > $4
+      LIMIT 1`,
+    [turnId, sessionId, expectedGeneration, now]
+  );
+  return res.rows.length > 0;
+}
 const STATIC_TOOL_TOKEN_ESTIMATE_CACHE = new Map<string, number>();
 const STATIC_TOOL_NAMES = new Set([
   'search_docs',
@@ -315,7 +438,12 @@ function extractIncomingUserMessage(requestBody: TutorRequestBody): UIMessage | 
   for (let i = requestBody.messages.length - 1; i >= 0; i--) {
     const candidate = requestBody.messages[i];
     if (candidate && candidate.role === 'user') {
-      return sanitizeMessageForPersistence(candidate);
+      const sanitized = sanitizeMessageForPersistence(candidate);
+      if (!sanitized) return null;
+      return {
+        ...sanitized,
+        id: `usr_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
+      };
     }
   }
   return null;
@@ -327,6 +455,8 @@ export interface RunProductionTutorTurnParams {
   turn: TurnSummaryDTO;
   requestBody: TutorRequestBody;
   abortSignal?: AbortSignal;
+  /** Optional pre-registered AbortController created immediately after admitTutorTurn in route.ts. */
+  turnAbort?: AbortController;
   requestStartMs: number;
   maxInputTokens?: number;
   deadlineMs?: number;
@@ -355,6 +485,22 @@ export interface RunProductionTutorTurnParams {
 export async function runProductionTutorTurn(
   params: RunProductionTutorTurnParams
 ): Promise<ReadableStream<UIMessageChunk>> {
+  // Unified AbortController: register BEFORE session/Pinecone loading so /api/tutor/stop
+  // and stop_tutor_and_start can abort this turn immediately in-process.
+  const turnAbort = params.turnAbort ?? new AbortController();
+  registerActiveTurnAbort(params.turn.id, turnAbort);
+  try {
+    return await runProductionTutorTurnRegistered(params, turnAbort);
+  } catch (err) {
+    unregisterActiveTurnAbort(params.turn.id);
+    throw err;
+  }
+}
+
+async function runProductionTutorTurnRegistered(
+  params: RunProductionTutorTurnParams,
+  turnAbort: AbortController
+): Promise<ReadableStream<UIMessageChunk>> {
   const {
     sessionId,
     learnerId,
@@ -374,9 +520,32 @@ export async function runProductionTutorTurn(
   let activePair: ActiveReleasePairDTO | null;
   let alreadyHasUserMessage: boolean;
 
+  const assertTurnNotFenced = async (): Promise<void> => {
+    if (turnAbort.signal.aborted) {
+      throw new TutorTurnFencedError();
+    }
+    const stillActive = await verifyTurnActiveInDb(turn.id, sessionId, turn.generation);
+    if (!stillActive) {
+      if (!turnAbort.signal.aborted) {
+        turnAbort.abort(makeAbortError('Turn fenced in database'));
+      }
+      throw new TutorTurnFencedError();
+    }
+  };
+
+  // Immediate fencing check right after turnAbort registration
+  if (turnAbort.signal.aborted || !(await verifyTurnActiveInDb(turn.id, sessionId, turn.generation))) {
+    unregisterActiveTurnAbort(turn.id);
+    return new ReadableStream<UIMessageChunk>({
+      start(controller) {
+        controller.close();
+      },
+    });
+  }
+
   let loadedSession: TutorSessionRow;
   let committedMessages: StoredMessageRow[];
-  let initialSurfaces: Awaited<ReturnType<typeof listProductionSurfaces>>;
+  let initialSurfaces: PersistedSurfaceDTO[];
   let initialCitations: CitationRecord[];
   let debriefContext: LoadedDebriefSessionContext | null = null;
   let lessonLoadedContext: Extract<
@@ -560,6 +729,7 @@ export async function runProductionTutorTurn(
   }
 
   const isDebrief = sessionRow.sessionKind === 'debrief';
+  const isLessonStepView = !isDebrief && (loadedSession.lessonView ?? 'step') === 'step';
 
   // Resolve Neon's active (content_release_id, pinecone_namespace) ONCE for this turn
   const resolvedNamespace =
@@ -574,7 +744,7 @@ export async function runProductionTutorTurn(
     : extractIncomingUserMessage(requestBody);
 
   const showAnotherWayButtonRequested =
-    !isDebrief && (Boolean(requestBody.showAnotherWay) || params.turnKind === 'show_another_way');
+    isLessonStepView && (Boolean(requestBody.showAnotherWay) || params.turnKind === 'show_another_way');
 
   // Allow pressing "Show me another way" before the learner has ever sent a chat message
   if (!alreadyHasUserMessage && !incomingUserMessage && showAnotherWayButtonRequested) {
@@ -612,12 +782,25 @@ export async function runProductionTutorTurn(
       : '');
 
   const authoredSurfaceIdsAll = new Set<string>();
+  const quizSurfaceIds = new Set<string>();
+  const currentStepAuthoredSurfaceIds = new Set<string>();
+  const otherBeatAuthoredSurfaceIds = new Set<string>();
   const currentStepAuthoredAssetIds = new Set<string>(currentBeat?.assetIds ?? []);
   if (lessonLoadedContext) {
     for (const beat of lessonLoadedContext.beats) {
+      const isCurrBeat = beat.beatIndex === currentBeatIndex;
       for (const aid of beat.assetIds) {
-        authoredSurfaceIdsAll.add(makeStageSurfaceId(aid));
-        authoredSurfaceIdsAll.add(makeInlineSurfaceId(aid));
+        const stg = makeStageSurfaceId(aid);
+        const inl = makeInlineSurfaceId(aid);
+        authoredSurfaceIdsAll.add(stg);
+        authoredSurfaceIdsAll.add(inl);
+        if (isCurrBeat) {
+          currentStepAuthoredSurfaceIds.add(stg);
+          currentStepAuthoredSurfaceIds.add(inl);
+        } else {
+          otherBeatAuthoredSurfaceIds.add(stg);
+          otherBeatAuthoredSurfaceIds.add(inl);
+        }
       }
     }
     const rawQuizAssetIds = lessonLoadedContext.lesson.blueprint.quiz_asset_ids;
@@ -625,8 +808,12 @@ export async function runProductionTutorTurn(
       for (const rawId of rawQuizAssetIds) {
         const aid = String(rawId ?? '').trim();
         if (!aid) continue;
-        authoredSurfaceIdsAll.add(makeStageSurfaceId(aid));
-        authoredSurfaceIdsAll.add(makeInlineSurfaceId(aid));
+        const stg = makeStageSurfaceId(aid);
+        const inl = makeInlineSurfaceId(aid);
+        authoredSurfaceIdsAll.add(stg);
+        authoredSurfaceIdsAll.add(inl);
+        quizSurfaceIds.add(stg);
+        quizSurfaceIds.add(inl);
       }
     }
   }
@@ -638,6 +825,7 @@ export async function runProductionTutorTurn(
 
   const authoredWidgetKindsOnStepSet = new Set<WidgetKind>();
   const currentStepExtraSurfaceIds = new Set<string>();
+  const currentStepExtraSurfaceById = new Map<string, PersistedSurfaceDTO>();
   const currentStepExtraWidgetKinds: WidgetKind[] = [];
   const otherStepExtraSurfaceIds = new Set<string>();
 
@@ -664,6 +852,7 @@ export async function runProductionTutorTurn(
             : false;
       if (belongsToCurrentStep) {
         currentStepExtraSurfaceIds.add(s.surfaceId);
+        currentStepExtraSurfaceById.set(s.surfaceId, s);
         currentStepExtraWidgetKinds.push(s.widgetKind);
       } else {
         otherStepExtraSurfaceIds.add(s.surfaceId);
@@ -679,67 +868,117 @@ export async function runProductionTutorTurn(
   }
 
   const authoredWidgetKindsOnStep: WidgetKind[] = [...authoredWidgetKindsOnStepSet];
+  let pendingLessonExtraSlots = 0;
+  let debriefWidgetsCreatedThisTurn = 0;
+  let pendingDebriefWidgetSlots = 0;
   const remainingExtraSlotsForStep = () =>
-    Math.max(0, MAX_EXTRA_WIDGETS_PER_STEP - currentStepExtraSurfaceIds.size);
+    Math.max(0, MAX_EXTRA_WIDGETS_PER_STEP - currentStepExtraSurfaceIds.size - pendingLessonExtraSlots);
 
+  const allocatedExtraSurfaceIdsThisTurn = new Set<string>();
+  let extraSurfaceAllocSeq = 0;
   const resolveLessonExtraSurfaceId = (
     requestedSurfaceId: string | undefined,
     kindShort: string,
-    placement: 'stage' | 'inline'
+    placement: 'stage' | 'inline',
+    widgetKind: WidgetKind
   ): string | undefined => {
     if (isDebrief) return requestedSurfaceId;
+    const toCanonical = (raw: string) =>
+      placement === 'inline' ? makeInlineSurfaceId(raw) : makeStageSurfaceId(raw);
+    const isTakenForNewSurface = (candidate: string) => {
+      const canonical = toCanonical(candidate);
+      return (
+        authoredSurfaceIdsAll.has(canonical) ||
+        otherStepExtraSurfaceIds.has(canonical) ||
+        currentStepExtraSurfaceIds.has(canonical) ||
+        allocatedExtraSurfaceIdsThisTurn.has(canonical)
+      );
+    };
+
     const trimmed = requestedSurfaceId?.trim();
-    if (!trimmed) {
-      return `extra_s${currentBeatIndex + 1}_${kindShort}_${turn.id.slice(-6)}`;
+    if (trimmed) {
+      const canonical = toCanonical(trimmed);
+      const existingOnCurrentStep = currentStepExtraSurfaceById.get(canonical);
+      // Ticket #60 idempotent no-overwrite reopen: if the Tutor explicitly reopens an
+      // already-open extra surface on the CURRENT step with the SAME widgetKind that has
+      // learner edits/progress (revision > 1), return its canonical ID unchanged so
+      // upsertProductionSurface preserves learner edits without creating a wiped duplicate.
+      // Any collision with authored step widgets, other steps, different widgetKind, or an
+      // untouched (revision <= 1) extra surface is disambiguated into a distinct extra ID (F7).
+      if (
+        existingOnCurrentStep &&
+        existingOnCurrentStep.widgetKind === widgetKind &&
+        existingOnCurrentStep.revision > 1 &&
+        !authoredSurfaceIdsAll.has(canonical) &&
+        !otherStepExtraSurfaceIds.has(canonical) &&
+        !allocatedExtraSurfaceIdsThisTurn.has(canonical)
+      ) {
+        allocatedExtraSurfaceIdsThisTurn.add(canonical);
+        return trimmed;
+      }
     }
-    const canonical =
-      placement === 'inline' ? makeInlineSurfaceId(trimmed) : makeStageSurfaceId(trimmed);
-    if (authoredSurfaceIdsAll.has(canonical) || otherStepExtraSurfaceIds.has(canonical)) {
-      return `${trimmed.slice(0, 40)}_extra_${turn.id.slice(-6)}`;
+
+    const base = trimmed
+      ? trimmed.slice(0, 34)
+      : `extra_s${currentBeatIndex + 1}_${kindShort.slice(0, 12)}`;
+
+    let chosen = trimmed && !isTakenForNewSurface(trimmed) ? trimmed : `${base}_${turn.id.slice(-6)}`;
+    while (isTakenForNewSurface(chosen)) {
+      extraSurfaceAllocSeq += 1;
+      chosen = `${base.slice(0, 30)}_${turn.id.slice(-6)}_${extraSurfaceAllocSeq}`;
     }
-    return trimmed;
+    allocatedExtraSurfaceIdsThisTurn.add(toCanonical(chosen));
+    return chosen;
   };
 
-  // Merge live client surface projections with persisted open surfaces (active Stage tab first)
-  // so the Tutor always receives every open widget's redacted state, including unsaved edits.
+  // Merge live client surface projections with persisted open surfaces (active Stage tab first):
+  // - Discard phantom client projections not present in `orderedSurfaces`
+  // - Redact client summaries with `allowGradedFeedbackSlice: false`
+  // - Overlay ONLY strictly learner-owned draft keys onto server-persisted state, keeping server
+  //   revision and server-computed fields (`grading`, `diagnostics`, `lastValidation`, etc.) authoritative.
   const orderedSurfaces = [...initialSurfaces].sort((a, b) => {
     const activeDiff = Number(Boolean(b.isActiveStageTab)) - Number(Boolean(a.isActiveStageTab));
     if (activeDiff !== 0) return activeDiff;
     return (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
   });
-  const clientProjectionById = new Map<string, SurfaceProjection>();
+  const orderedSurfaceIdSet = new Set(orderedSurfaces.map((s) => s.surfaceId));
+  const clientProjectionById = new Map<string, Record<string, unknown>>();
   for (const p of requestBody.surfaceProjections ?? []) {
-    clientProjectionById.set(p.surfaceId, {
-      ...p,
-      summary: redactSecretsDeep(p.summary ?? {}, {
-        allowGradedFeedbackSlice: p.widgetKind === 'concept_check',
-      }),
+    if (!orderedSurfaceIdSet.has(p.surfaceId)) continue;
+    const scrubbedClientSummary = redactSecretsDeep(p.summary ?? {}, {
+      allowGradedFeedbackSlice: false,
     });
+    const learnerDraftOverlay: Record<string, unknown> = {};
+    if (scrubbedClientSummary && typeof scrubbedClientSummary === 'object') {
+      for (const [k, v] of Object.entries(scrubbedClientSummary)) {
+        if (LEARNER_DRAFT_PROJECTION_ALLOWLIST.has(k) && v !== undefined) {
+          learnerDraftOverlay[k] = v;
+        }
+      }
+    }
+    clientProjectionById.set(p.surfaceId, learnerDraftOverlay);
   }
-  const mergedProjections: SurfaceProjection[] = [];
-  const seenSurfaceIds = new Set<string>();
-  for (const s of orderedSurfaces) {
-    seenSurfaceIds.add(s.surfaceId);
+  const effectiveProjections: SurfaceProjection[] = orderedSurfaces.map((s) => {
     const persistedSummary = redactSecretsDeep(s.state ?? {}, {
       allowGradedFeedbackSlice: s.widgetKind === 'concept_check',
     });
-    const clientProj = clientProjectionById.get(s.surfaceId);
-    mergedProjections.push({
+    const clientDraftOverlay = clientProjectionById.get(s.surfaceId);
+    const mergedSummary: Record<string, unknown> = clientDraftOverlay
+      ? {
+          ...clientDraftOverlay,
+          ...Object.fromEntries(
+            Object.entries(persistedSummary).filter(([k]) => !(k in clientDraftOverlay))
+          ),
+        }
+      : persistedSummary;
+    return {
       surfaceId: s.surfaceId,
       widgetKind: s.widgetKind,
       placement: s.placement,
-      revision: clientProj?.revision ?? s.revision,
-      summary: clientProj
-        ? { ...persistedSummary, ...clientProj.summary }
-        : persistedSummary,
-    });
-  }
-  for (const [surfaceId, clientProj] of clientProjectionById) {
-    if (!seenSurfaceIds.has(surfaceId)) {
-      mergedProjections.push(clientProj);
-    }
-  }
-  const effectiveProjections: SurfaceProjection[] = mergedProjections;
+      revision: s.revision,
+      summary: mergedSummary,
+    };
+  });
 
   // Leave room to resend the pinned context with verified tool results for final prose.
   // History uses a 4-char estimate; the serialized provider estimate below budgets 3 UTF-8 bytes.
@@ -782,19 +1021,34 @@ export async function runProductionTutorTurn(
       existingSummary: loadedSession.compactionSummary,
       beats: lessonLoadedContext.beats,
       progress: lessonLoadedContext.progress,
+      lessonView: loadedSession.lessonView,
+      quizQuestionIndex: loadedSession.quizQuestionIndex,
       dynamicCitations,
       surfaceProjections: effectiveProjections,
       maxInputTokens: historyInputBudget,
     });
   } else {
+    unregisterActiveTurnAbort(turn.id);
     throw new Error('Failed to load session context');
   }
 
-  // Unified AbortController: client disconnect + POST /api/tutor/stop + 120s application deadline
-  const turnAbort = new AbortController();
-  registerActiveTurnAbort(turn.id, turnAbort);
+  let deadlineTriggered = false;
+  const activeTurnCtx = getActiveTutorTurnContext();
 
   const deadlineTimer = setTimeout(() => {
+    deadlineTriggered = true;
+    if (activeTurnCtx) {
+      activeTurnCtx.deadlineExceeded = true;
+      activeTurnCtx.lastErrorClass = 'upstream_timeout';
+      activeTurnCtx.streamFailure = { errorClass: 'upstream_timeout', httpStatus: 504 };
+      if (!activeTurnCtx.hasPublicOutput) {
+        activeTurnCtx.providerFailure = {
+          errorClass: 'upstream_timeout',
+          httpStatus: 504,
+          retryAfterSeconds: 15,
+        };
+      }
+    }
     turnAbort.abort(makeAbortError('Tutor turn exceeded 120s application deadline'));
   }, deadlineMs);
 
@@ -846,14 +1100,11 @@ export async function runProductionTutorTurn(
     : null;
   let extraWidgetsCreatedThisTurn = 0;
 
-  let currentTurnKind: TutorTurnKind =
-    params.turnKind ??
-    (isDebrief
-      ? 'debrief'
-      : showAnotherWayButtonRequested
-        ? 'show_another_way'
-        : 'lesson_chat');
-  const activeTurnCtx = getActiveTutorTurnContext();
+  let currentTurnKind: TutorTurnKind = isDebrief
+    ? 'debrief'
+    : !isLessonStepView
+      ? 'lesson_chat'
+      : params.turnKind ?? (showAnotherWayButtonRequested ? 'show_another_way' : 'lesson_chat');
   if (activeTurnCtx) {
     activeTurnCtx.effectiveTurnKind = currentTurnKind;
   }
@@ -909,12 +1160,26 @@ export async function runProductionTutorTurn(
           knownSecretLiterals: redactionState.knownSecretLiterals,
         });
       } catch (leakErr) {
-        await triggerAnswerDisclosureAlert({
-          scope: 'tutor',
-          surface: 'persistAssistantMessage',
-          detectedKeyPath:
-            leakErr instanceof Error ? scrubTelemetryString(leakErr.message) : 'secret_leak',
-        }).catch(() => {});
+        if (leakErr instanceof SecretLeakError && leakErr.kind === 'forbidden_key_path') {
+          await triggerAnswerDisclosureAlert({
+            scope: 'tutor',
+            surface: 'persistAssistantMessage',
+            detectedKeyPath: leakErr.keyPath ?? 'forbidden_key_path',
+          }).catch(() => {});
+        } else {
+          // Do NOT let model-generated ConceptCheck prose literal collisions trip global kill switch
+          await recordOperationalTelemetry({
+            requestId: activeTurnCtx?.requestId ?? `sec_${turn.id}`,
+            traceId: activeTurnCtx?.traceId ?? turn.id,
+            learnerId,
+            mode: isDebrief ? 'debrief' : 'lesson',
+            provider: 'introspect_redaction',
+            providerStatus: 'error',
+            httpStatus: null,
+            latencyMs: 0,
+            redactedErrorClass: 'concept_check_literal_leak_blocked',
+          }).catch(() => {});
+        }
         throw leakErr;
       }
     }
@@ -972,12 +1237,25 @@ export async function runProductionTutorTurn(
             knownSecretLiterals: redactionState.knownSecretLiterals,
           });
         } catch (leakErr) {
-          void triggerAnswerDisclosureAlert({
-            scope: 'tutor',
-            surface: `emitValidatedA2ui:${redactedPayload.widgetKind}`,
-            detectedKeyPath:
-              leakErr instanceof Error ? scrubTelemetryString(leakErr.message) : 'secret_leak',
-          }).catch(() => {});
+          if (leakErr instanceof SecretLeakError && leakErr.kind === 'forbidden_key_path') {
+            void triggerAnswerDisclosureAlert({
+              scope: 'tutor',
+              surface: `emitValidatedA2ui:${redactedPayload.widgetKind}`,
+              detectedKeyPath: leakErr.keyPath ?? 'forbidden_key_path',
+            }).catch(() => {});
+          } else {
+            void recordOperationalTelemetry({
+              requestId: activeTurnCtx?.requestId ?? `sec_${turn.id}`,
+              traceId: activeTurnCtx?.traceId ?? turn.id,
+              learnerId,
+              mode: isDebrief ? 'debrief' : 'lesson',
+              provider: 'introspect_redaction',
+              providerStatus: 'error',
+              httpStatus: null,
+              latencyMs: 0,
+              redactedErrorClass: 'concept_check_literal_leak_blocked',
+            }).catch(() => {});
+          }
           throw leakErr;
         }
         openedWidgetKinds.add(redactedPayload.widgetKind);
@@ -1047,6 +1325,12 @@ export async function runProductionTutorTurn(
 
           return await runFn();
         } catch (err) {
+          if (isTurnFencedError(err)) {
+            if (!turnAbort.signal.aborted) {
+              turnAbort.abort(makeAbortError('Turn fenced in database'));
+            }
+            return { ok: false, aborted: true };
+          }
           if (err instanceof ExtraWidgetStepCapReachedError) {
             showAnotherWayCapReached = true;
             return {
@@ -1062,7 +1346,9 @@ export async function runProductionTutorTurn(
             };
           }
           const rawReason = err instanceof Error ? err.message : String(err);
-          const safeReason = scrubSecretText(rawReason, redactionState.knownSecretLiterals);
+          const safeReason = scrubTelemetryString(
+            scrubSecretText(rawReason, redactionState.knownSecretLiterals)
+          );
           const nextFailures = priorFailures + 1;
           widgetFailuresByKind.set(kind, nextFailures);
 
@@ -1080,10 +1366,11 @@ export async function runProductionTutorTurn(
 
           lastWidgetRepairNote = null;
           // Second failure: leave ALL committed surfaces & drafts untouched, emit data-widget-fallback
+          // with static learner-safe copy (never exposing raw internal error text to SSE/DB).
           const fallbackPayload: DataWidgetFallbackPayload = {
             ...(surfaceIdHint ? { surfaceId: surfaceIdHint } : {}),
             widgetKind: kind,
-            reason: safeReason,
+            reason: STATIC_WIDGET_FALLBACK_REASON,
             retriesAttempted: 1,
             canRetry: true,
           };
@@ -1108,12 +1395,12 @@ export async function runProductionTutorTurn(
 
       const checkLessonWidgetCreationGate = () => {
         if (isDebrief) return null;
-        if (!showAnotherWayMode) {
+        if (!isLessonStepView || !showAnotherWayMode) {
           return {
             ok: false,
             blocked: true,
             reason:
-              'Widget creation is only enabled in Show me another way mode. Answer concisely in grounded prose with [n] citations.',
+              'Widget creation is only enabled on a Lesson step in Show me another way mode. Answer concisely in grounded prose with [n] citations.',
           };
         }
         if (remainingExtraSlotsForStep() <= 0) {
@@ -1133,6 +1420,50 @@ export async function runProductionTutorTurn(
         return null;
       };
 
+      // Synchronously claims a widget-creation slot BEFORE any `await` so parallel tool calls
+      // cannot race past per-step or per-turn widget caps (prompt-injection-F9 / show-another-way-F10).
+      const claimWidgetCreationSlotSync = ():
+        | { ok: true; release: (succeeded: boolean) => void }
+        | { ok: false; response: Record<string, unknown> } => {
+        if (isDebrief) {
+          if (debriefWidgetsCreatedThisTurn + pendingDebriefWidgetSlots >= MAX_DEBRIEF_WIDGETS_PER_TURN) {
+            return {
+              ok: false,
+              response: {
+                ok: false,
+                retryAllowed: false,
+                error: `Maximum ${MAX_DEBRIEF_WIDGETS_PER_TURN} remedial drill widgets per turn reached.`,
+              },
+            };
+          }
+          pendingDebriefWidgetSlots += 1;
+          let released = false;
+          return {
+            ok: true,
+            release: (succeeded: boolean) => {
+              if (released) return;
+              released = true;
+              pendingDebriefWidgetSlots = Math.max(0, pendingDebriefWidgetSlots - 1);
+              if (succeeded) debriefWidgetsCreatedThisTurn += 1;
+            },
+          };
+        }
+        const blocked = checkLessonWidgetCreationGate();
+        if (blocked) {
+          return { ok: false, response: blocked };
+        }
+        pendingLessonExtraSlots += 1;
+        let released = false;
+        return {
+          ok: true,
+          release: () => {
+            if (released) return;
+            released = true;
+            pendingLessonExtraSlots = Math.max(0, pendingLessonExtraSlots - 1);
+          },
+        };
+      };
+
       const recordCreatedLessonExtraSurface = (persisted: {
         surfaceId: string;
         widgetKind: WidgetKind;
@@ -1142,8 +1473,8 @@ export async function runProductionTutorTurn(
           if (!currentStepExtraSurfaceIds.has(persisted.surfaceId)) {
             currentStepExtraSurfaceIds.add(persisted.surfaceId);
             currentStepExtraWidgetKinds.push(persisted.widgetKind);
+            extraWidgetsCreatedThisTurn += 1;
           }
-          extraWidgetsCreatedThisTurn += 1;
         }
       };
 
@@ -1175,6 +1506,14 @@ export async function runProductionTutorTurn(
           execute: async (input) => {
             if (turnAbort.signal.aborted) {
               return { ok: false, aborted: true };
+            }
+            if (!isLessonStepView) {
+              return {
+                ok: false,
+                blocked: true,
+                instruction:
+                  'Extra widgets are only available on teaching steps. Answer clearly in plain words with verified [n] citations.',
+              };
             }
             const capReached = remainingExtraSlotsForStep() <= 0;
             activeShowAnotherWayDirective = buildShowAnotherWayDirective({
@@ -1340,6 +1679,7 @@ export async function runProductionTutorTurn(
                   redactedErrorClass: null,
                 }).catch(() => {});
 
+                await assertTurnNotFenced();
                 const upserted = await upsertTutorSessionCitations(
                   sessionId,
                   searchRes.chunks,
@@ -1391,6 +1731,9 @@ export async function runProductionTutorTurn(
                   results,
                 };
               } catch (err) {
+                if (isTurnFencedError(err)) {
+                  return { ok: false as const, aborted: true, results: [] };
+                }
                 searchDegraded = true;
                 const redactedClass = normalizeRedactedErrorClass(err);
                 console.warn('[tutor-turn-engine] search_docs unavailable:', redactedClass);
@@ -1524,65 +1867,91 @@ export async function runProductionTutorTurn(
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
-            const blocked = checkLessonWidgetCreationGate();
-            if (blocked) return blocked;
-            const targetSurfaceId = resolveLessonExtraSurfaceId(input.surfaceId, 'cfg', 'stage');
-            return executeWidgetWithSelfRepair('config_inspector', targetSurfaceId, async () => {
-              const citations = currentCitations
-                .filter((citation) => input.citations?.includes(citation.index) && isAllowedOfficialUrl(citation.citationUrl))
-                .map((citation) => citation.index);
-              const compiled = compileConfigInspectorSurface({
-                surfaceId: targetSurfaceId,
-                useStagePrefix: true,
-                sessionId,
-                title: input.title,
-                subtitle: input.subtitle,
-                configFormat: input.configFormat,
-                tabs: input.tabs,
-                referenceFiles: input.referenceFiles,
-                activeTab: input.activeTab,
-                activeFileId: input.activeFileId,
-                tutorAnnotation: input.tutorAnnotation,
-                hint: input.hint,
-                citations,
-              });
+            const slot = claimWidgetCreationSlotSync();
+            if (!slot.ok) return slot.response;
+            const targetSurfaceId = resolveLessonExtraSurfaceId(
+              input.surfaceId,
+              'cfg',
+              'stage',
+              'config_inspector'
+            );
+            let succeeded = false;
+            try {
+              const res = await executeWidgetWithSelfRepair('config_inspector', targetSurfaceId, async () => {
+                const citations = currentCitations
+                  .filter((citation) => input.citations?.includes(citation.index) && isAllowedOfficialUrl(citation.citationUrl))
+                  .map((citation) => citation.index);
+                const compiled = compileConfigInspectorSurface({
+                  surfaceId: targetSurfaceId,
+                  useStagePrefix: true,
+                  sessionId,
+                  title: input.title,
+                  subtitle: input.subtitle,
+                  configFormat: input.configFormat,
+                  tabs: input.tabs,
+                  referenceFiles: input.referenceFiles,
+                  activeTab: input.activeTab,
+                  activeFileId: input.activeFileId,
+                  tutorAnnotation: input.tutorAnnotation,
+                  hint: input.hint,
+                  citations,
+                });
 
-              const persisted = await upsertProductionSurface({
-                sessionId,
-                surfaceId: compiled.surfaceId,
-                placement: 'stage',
-                widgetKind: 'config_inspector',
-                title: compiled.title,
-                createSurfaceMessage: compiled.createSurfaceMessage,
-                state: compiled.state,
-                activateStageTab: true,
-                beatIndex: !isDebrief ? currentBeatIndex : null,
-                beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
-                maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
-              });
+                const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
+                  scrubStrings: true,
+                  knownSecretLiterals: redactionState.knownSecretLiterals,
+                });
+                const scrubbedState = redactSecretsDeep(compiled.state, {
+                  scrubStrings: true,
+                  knownSecretLiterals: redactionState.knownSecretLiterals,
+                });
 
-              recordCreatedLessonExtraSurface(persisted);
-              emitValidatedA2ui({
-                surfaceId: persisted.surfaceId,
-                placement: persisted.placement,
-                widgetKind: persisted.widgetKind,
-                title: persisted.title,
-                revision: persisted.revision,
-                ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
-                ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
-                messages: [persisted.createSurfaceMessage],
-              });
-              for (const index of citations) configSources.add(index);
+                await assertTurnNotFenced();
+                const persisted = await upsertProductionSurface({
+                  sessionId,
+                  surfaceId: compiled.surfaceId,
+                  placement: 'stage',
+                  widgetKind: 'config_inspector',
+                  title: compiled.title,
+                  createSurfaceMessage: scrubbedMessage,
+                  state: scrubbedState,
+                  serverSecrets:
+                    'serverSecrets' in compiled
+                      ? (compiled as { serverSecrets?: Record<string, unknown> | null }).serverSecrets
+                      : undefined,
+                  activateStageTab: true,
+                  beatIndex: !isDebrief ? currentBeatIndex : null,
+                  beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
+                  maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
+                });
 
-              return {
-                ok: true,
-                surfaceId: persisted.surfaceId,
-                placement: persisted.placement,
-                widgetKind: persisted.widgetKind,
-                revision: persisted.revision,
-                citations,
-              };
-            });
+                recordCreatedLessonExtraSurface(persisted);
+                emitValidatedA2ui({
+                  surfaceId: persisted.surfaceId,
+                  placement: persisted.placement,
+                  widgetKind: persisted.widgetKind,
+                  title: persisted.title,
+                  revision: persisted.revision,
+                  ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
+                  ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
+                  messages: [persisted.createSurfaceMessage],
+                });
+                for (const index of citations) configSources.add(index);
+
+                succeeded = true;
+                return {
+                  ok: true,
+                  surfaceId: persisted.surfaceId,
+                  placement: persisted.placement,
+                  widgetKind: persisted.widgetKind,
+                  revision: persisted.revision,
+                  citations,
+                };
+              });
+              return res;
+            } finally {
+              slot.release(succeeded);
+            }
           },
         }),
 
@@ -1644,61 +2013,82 @@ export async function runProductionTutorTurn(
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
-            const blocked = checkLessonWidgetCreationGate();
-            if (blocked) return blocked;
-            const targetSurfaceId = resolveLessonExtraSurfaceId(input.surfaceId, 'arch', 'stage');
-            return executeWidgetWithSelfRepair('architecture_diagram', targetSurfaceId, async () => {
-              const compiled = compileArchitectureDiagramSurface({
-                surfaceId: targetSurfaceId,
-                useStagePrefix: true,
-                title: input.title,
-                subtitle: input.subtitle,
-                layout: input.layout,
-                nodes: input.nodes,
-                edges: input.edges,
-                participants: input.participants,
-                messages: input.messages,
-                activeTraceNodeIds: input.activeTraceNodeIds,
-                activeTraceEdgeIds: input.activeTraceEdgeIds,
-                tutorAnnotation: input.tutorAnnotation,
-                citations: input.citations,
-              });
+            const slot = claimWidgetCreationSlotSync();
+            if (!slot.ok) return slot.response;
+            const targetSurfaceId = resolveLessonExtraSurfaceId(
+              input.surfaceId,
+              'arch',
+              'stage',
+              'architecture_diagram'
+            );
+            let succeeded = false;
+            try {
+              return await executeWidgetWithSelfRepair('architecture_diagram', targetSurfaceId, async () => {
+                const compiled = compileArchitectureDiagramSurface({
+                  surfaceId: targetSurfaceId,
+                  useStagePrefix: true,
+                  title: input.title,
+                  subtitle: input.subtitle,
+                  layout: input.layout,
+                  nodes: input.nodes,
+                  edges: input.edges,
+                  participants: input.participants,
+                  messages: input.messages,
+                  activeTraceNodeIds: input.activeTraceNodeIds,
+                  activeTraceEdgeIds: input.activeTraceEdgeIds,
+                  tutorAnnotation: input.tutorAnnotation,
+                  citations: input.citations,
+                });
 
-              const persisted = await upsertProductionSurface({
-                sessionId,
-                surfaceId: compiled.surfaceId,
-                placement: 'stage',
-                widgetKind: 'architecture_diagram',
-                title: compiled.title,
-                createSurfaceMessage: compiled.createSurfaceMessage,
-                state: compiled.state,
-                activateStageTab: true,
-                beatIndex: !isDebrief ? currentBeatIndex : null,
-                beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
-                maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
-              });
+                const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
+                  scrubStrings: true,
+                  knownSecretLiterals: redactionState.knownSecretLiterals,
+                });
+                const scrubbedState = redactSecretsDeep(compiled.state, {
+                  scrubStrings: true,
+                  knownSecretLiterals: redactionState.knownSecretLiterals,
+                });
 
-              recordCreatedLessonExtraSurface(persisted);
-              emitValidatedA2ui({
-                surfaceId: persisted.surfaceId,
-                placement: persisted.placement,
-                widgetKind: persisted.widgetKind,
-                title: persisted.title,
-                revision: persisted.revision,
-                ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
-                ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
-                messages: [persisted.createSurfaceMessage],
-              });
+                await assertTurnNotFenced();
+                const persisted = await upsertProductionSurface({
+                  sessionId,
+                  surfaceId: compiled.surfaceId,
+                  placement: 'stage',
+                  widgetKind: 'architecture_diagram',
+                  title: compiled.title,
+                  createSurfaceMessage: scrubbedMessage,
+                  state: scrubbedState,
+                  activateStageTab: true,
+                  beatIndex: !isDebrief ? currentBeatIndex : null,
+                  beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
+                  maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
+                });
 
-              return {
-                ok: true,
-                surfaceId: persisted.surfaceId,
-                placement: persisted.placement,
-                widgetKind: persisted.widgetKind,
-                layout: input.layout,
-                revision: persisted.revision,
-              };
-            });
+                recordCreatedLessonExtraSurface(persisted);
+                emitValidatedA2ui({
+                  surfaceId: persisted.surfaceId,
+                  placement: persisted.placement,
+                  widgetKind: persisted.widgetKind,
+                  title: persisted.title,
+                  revision: persisted.revision,
+                  ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
+                  ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
+                  messages: [persisted.createSurfaceMessage],
+                });
+
+                succeeded = true;
+                return {
+                  ok: true,
+                  surfaceId: persisted.surfaceId,
+                  placement: persisted.placement,
+                  widgetKind: persisted.widgetKind,
+                  layout: input.layout,
+                  revision: persisted.revision,
+                };
+              });
+            } finally {
+              slot.release(succeeded);
+            }
           },
         }),
 
@@ -1723,61 +2113,78 @@ export async function runProductionTutorTurn(
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
-            const blocked = checkLessonWidgetCreationGate();
-            if (blocked) return blocked;
+            const slot = claimWidgetCreationSlotSync();
+            if (!slot.ok) return slot.response;
             const targetSurfaceId = resolveLessonExtraSurfaceId(
               input.surfaceId,
               `sim_${input.archetype.slice(0, 6)}`,
-              'stage'
+              'stage',
+              'simulation_lab'
             );
             const targetIdHint = targetSurfaceId || `stage_sim_${input.archetype}`;
-            return executeWidgetWithSelfRepair('simulation_lab', targetIdHint, async () => {
-              const compiled = compileSimulationLabSurface({
-                surfaceId: targetSurfaceId || `sim_${input.archetype}`,
-                useStagePrefix: true,
-                archetype: input.archetype,
-                title: input.title,
-                scenarioSummary: input.scenarioSummary,
-                config: input.archetype === 'hook_lifecycle' ? DEFAULT_SIMULATION_CONFIG : undefined,
-                tutorAnnotation: input.tutorAnnotation,
-                citations: input.citations,
-              });
+            let succeeded = false;
+            try {
+              return await executeWidgetWithSelfRepair('simulation_lab', targetIdHint, async () => {
+                const compiled = compileSimulationLabSurface({
+                  surfaceId: targetSurfaceId || `sim_${input.archetype}`,
+                  useStagePrefix: true,
+                  archetype: input.archetype,
+                  title: input.title,
+                  scenarioSummary: input.scenarioSummary,
+                  config: input.archetype === 'hook_lifecycle' ? DEFAULT_SIMULATION_CONFIG : undefined,
+                  tutorAnnotation: input.tutorAnnotation,
+                  citations: input.citations,
+                });
 
-              const persisted = await upsertProductionSurface({
-                sessionId,
-                surfaceId: compiled.surfaceId,
-                placement: 'stage',
-                widgetKind: 'simulation_lab',
-                title: compiled.title,
-                createSurfaceMessage: compiled.createSurfaceMessage,
-                state: compiled.state,
-                activateStageTab: true,
-                beatIndex: !isDebrief ? currentBeatIndex : null,
-                beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
-                maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
-              });
+                const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
+                  scrubStrings: true,
+                  knownSecretLiterals: redactionState.knownSecretLiterals,
+                });
+                const scrubbedState = redactSecretsDeep(compiled.state, {
+                  scrubStrings: true,
+                  knownSecretLiterals: redactionState.knownSecretLiterals,
+                });
 
-              recordCreatedLessonExtraSurface(persisted);
-              emitValidatedA2ui({
-                surfaceId: persisted.surfaceId,
-                placement: persisted.placement,
-                widgetKind: persisted.widgetKind,
-                title: persisted.title,
-                revision: persisted.revision,
-                ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
-                ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
-                messages: [persisted.createSurfaceMessage],
-              });
+                await assertTurnNotFenced();
+                const persisted = await upsertProductionSurface({
+                  sessionId,
+                  surfaceId: compiled.surfaceId,
+                  placement: 'stage',
+                  widgetKind: 'simulation_lab',
+                  title: compiled.title,
+                  createSurfaceMessage: scrubbedMessage,
+                  state: scrubbedState,
+                  activateStageTab: true,
+                  beatIndex: !isDebrief ? currentBeatIndex : null,
+                  beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
+                  maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
+                });
 
-              return {
-                ok: true,
-                surfaceId: persisted.surfaceId,
-                archetype: input.archetype,
-                placement: persisted.placement,
-                widgetKind: persisted.widgetKind,
-                revision: persisted.revision,
-              };
-            });
+                recordCreatedLessonExtraSurface(persisted);
+                emitValidatedA2ui({
+                  surfaceId: persisted.surfaceId,
+                  placement: persisted.placement,
+                  widgetKind: persisted.widgetKind,
+                  title: persisted.title,
+                  revision: persisted.revision,
+                  ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
+                  ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
+                  messages: [persisted.createSurfaceMessage],
+                });
+
+                succeeded = true;
+                return {
+                  ok: true,
+                  surfaceId: persisted.surfaceId,
+                  archetype: input.archetype,
+                  placement: persisted.placement,
+                  widgetKind: persisted.widgetKind,
+                  revision: persisted.revision,
+                };
+              });
+            } finally {
+              slot.release(succeeded);
+            }
           },
         }),
 
@@ -1836,57 +2243,79 @@ export async function runProductionTutorTurn(
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
-            const blocked = checkLessonWidgetCreationGate();
-            if (blocked) return blocked;
-            const targetSurfaceId = resolveLessonExtraSurfaceId(input.surfaceId, 'scn', 'stage');
-            return executeWidgetWithSelfRepair('scenario_walkthrough', targetSurfaceId, async () => {
-              const compiled = compileScenarioWalkthroughSurface({
-                surfaceId: targetSurfaceId,
-                sessionId,
-                scenarioId: input.scenarioId,
-                title: input.title,
-                subtitle: input.subtitle,
-                stages: input.stages,
-                tutorAnnotation: input.tutorAnnotation,
-                explanationNote: input.explanationNote,
-                hint: input.hint,
-                citations: input.citations,
-              });
+            const slot = claimWidgetCreationSlotSync();
+            if (!slot.ok) return slot.response;
+            const targetSurfaceId = resolveLessonExtraSurfaceId(
+              input.surfaceId,
+              'scn',
+              'stage',
+              'scenario_walkthrough'
+            );
+            let succeeded = false;
+            try {
+              return await executeWidgetWithSelfRepair('scenario_walkthrough', targetSurfaceId, async () => {
+                const compiled = compileScenarioWalkthroughSurface({
+                  surfaceId: targetSurfaceId,
+                  sessionId,
+                  scenarioId: input.scenarioId,
+                  title: input.title,
+                  subtitle: input.subtitle,
+                  stages: input.stages,
+                  tutorAnnotation: input.tutorAnnotation,
+                  explanationNote: input.explanationNote,
+                  hint: input.hint,
+                  citations: input.citations,
+                });
 
-              const persisted = await upsertProductionSurface({
-                sessionId,
-                surfaceId: compiled.surfaceId,
-                placement: 'stage',
-                widgetKind: 'scenario_walkthrough',
-                title: compiled.title,
-                createSurfaceMessage: compiled.createSurfaceMessage,
-                state: compiled.state,
-                activateStageTab: true,
-                beatIndex: !isDebrief ? currentBeatIndex : null,
-                beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
-                maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
-              });
+                const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
+                  scrubStrings: true,
+                  knownSecretLiterals: redactionState.knownSecretLiterals,
+                });
+                const scrubbedState = redactSecretsDeep(compiled.state, {
+                  scrubStrings: true,
+                  knownSecretLiterals: redactionState.knownSecretLiterals,
+                });
 
-              recordCreatedLessonExtraSurface(persisted);
-              emitValidatedA2ui({
-                surfaceId: persisted.surfaceId,
-                placement: persisted.placement,
-                widgetKind: persisted.widgetKind,
-                title: persisted.title,
-                revision: persisted.revision,
-                ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
-                ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
-                messages: [persisted.createSurfaceMessage],
-              });
+                await assertTurnNotFenced();
+                const persisted = await upsertProductionSurface({
+                  sessionId,
+                  surfaceId: compiled.surfaceId,
+                  placement: 'stage',
+                  widgetKind: 'scenario_walkthrough',
+                  title: compiled.title,
+                  createSurfaceMessage: scrubbedMessage,
+                  state: scrubbedState,
+                  serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+                  activateStageTab: true,
+                  beatIndex: !isDebrief ? currentBeatIndex : null,
+                  beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
+                  maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
+                });
 
-              return {
-                ok: true,
-                surfaceId: persisted.surfaceId,
-                placement: persisted.placement,
-                widgetKind: persisted.widgetKind,
-                revision: persisted.revision,
-              };
-            });
+                recordCreatedLessonExtraSurface(persisted);
+                emitValidatedA2ui({
+                  surfaceId: persisted.surfaceId,
+                  placement: persisted.placement,
+                  widgetKind: persisted.widgetKind,
+                  title: persisted.title,
+                  revision: persisted.revision,
+                  ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
+                  ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
+                  messages: [persisted.createSurfaceMessage],
+                });
+
+                succeeded = true;
+                return {
+                  ok: true,
+                  surfaceId: persisted.surfaceId,
+                  placement: persisted.placement,
+                  widgetKind: persisted.widgetKind,
+                  revision: persisted.revision,
+                };
+              });
+            } finally {
+              slot.release(succeeded);
+            }
           },
         }),
 
@@ -1923,14 +2352,22 @@ export async function runProductionTutorTurn(
             citationIndices: z.array(z.number().int().positive()).max(6).optional(),
           }),
           execute: async (input) => {
-            // Register secret literals immediately so ANY downstream error/prose scrubs them
+            const checkId = input.checkId ?? `chk_${turn.id.slice(-8)}`;
+            // Register secret literals (including flawTypes, excluding public option/surface IDs)
+            // immediately so ANY downstream error/prose scrubs them cleanly.
+            const excludedPublicIds: string[] = [
+              checkId,
+              ...(input.surfaceId ? [input.surfaceId] : []),
+              ...input.options.map((o) => o.id),
+            ];
             registerTurnSecrets(redactionState, {
               rationale: input.rationale,
               perOptionRationales: input.perOptionRationales,
+              flawTypes: input.flawTypes,
+              excludedPublicIds,
             });
 
-            const blocked = checkLessonWidgetCreationGate();
-            if (blocked) return blocked;
+            // Claim ConceptCheck slot synchronously BEFORE any `await` so parallel calls cannot race
             if (inlineConceptChecksThisTurn >= 1) {
               return {
                 ok: false,
@@ -1938,11 +2375,15 @@ export async function runProductionTutorTurn(
                 error: 'Maximum 1 inline ConceptCheck per turn reached.',
               };
             }
-            const checkId = input.checkId ?? `chk_${turn.id.slice(-8)}`;
+            const slot = claimWidgetCreationSlotSync();
+            if (!slot.ok) return slot.response;
+
+            inlineConceptChecksThisTurn += 1;
             const targetSurfaceId = resolveLessonExtraSurfaceId(
               input.surfaceId ?? checkId,
               'chk',
-              'inline'
+              'inline',
+              'concept_check'
             );
             const validCitationSet = new Set(currentCitations.map((c) => c.index));
             const filteredCitations = (input.citationIndices ?? []).filter((idx) =>
@@ -1956,64 +2397,78 @@ export async function runProductionTutorTurn(
                   : input.citationIndices && input.citationIndices.length > 0
                     ? input.citationIndices
                     : [1];
-            return executeWidgetWithSelfRepair('concept_check', targetSurfaceId, async () => {
-              const compiled = compileConceptCheckSurface({
-                surfaceId: targetSurfaceId,
-                useInlinePrefix: true,
-                checkId,
-                checkKind: input.checkKind,
-                prompt: input.prompt,
-                codeSnippet: input.codeSnippet,
-                codeLanguage: input.codeLanguage,
-                examDomain: input.examDomain,
-                taskStatement: input.taskStatement,
-                options: input.options,
-                answerKey: input.answerKey,
-                correctOptionIds: input.correctOptionIds,
-                rationale: input.rationale,
-                perOptionRationales: input.perOptionRationales,
-                flawTypes: input.flawTypes,
-                citationIndices: effectiveCitationIndices,
+
+            let succeeded = false;
+            try {
+              const res = await executeWidgetWithSelfRepair('concept_check', targetSurfaceId, async () => {
+                const compiled = compileConceptCheckSurface({
+                  surfaceId: targetSurfaceId,
+                  useInlinePrefix: true,
+                  checkId,
+                  checkKind: input.checkKind,
+                  prompt: input.prompt,
+                  codeSnippet: input.codeSnippet,
+                  codeLanguage: input.codeLanguage,
+                  examDomain: input.examDomain,
+                  taskStatement: input.taskStatement,
+                  options: input.options,
+                  answerKey: input.answerKey,
+                  correctOptionIds: input.correctOptionIds,
+                  rationale: input.rationale,
+                  perOptionRationales: input.perOptionRationales,
+                  flawTypes: input.flawTypes,
+                  citationIndices: effectiveCitationIndices,
+                });
+
+                await assertTurnNotFenced();
+                const persisted = await upsertProductionSurface({
+                  sessionId,
+                  surfaceId: compiled.surfaceId,
+                  placement: 'inline',
+                  widgetKind: 'concept_check',
+                  title: compiled.title,
+                  createSurfaceMessage: compiled.createSurfaceMessage,
+                  state: compiled.state,
+                  serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+                  beatIndex: !isDebrief ? currentBeatIndex : null,
+                  beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
+                  maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
+                });
+
+                recordCreatedLessonExtraSurface(persisted);
+
+                emitValidatedA2ui({
+                  surfaceId: persisted.surfaceId,
+                  placement: persisted.placement,
+                  widgetKind: persisted.widgetKind,
+                  title: persisted.title,
+                  revision: persisted.revision,
+                  ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
+                  ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
+                  messages: [persisted.createSurfaceMessage],
+                });
+
+                succeeded = true;
+                return {
+                  ok: true,
+                  surfaceId: persisted.surfaceId,
+                  checkId,
+                  checkKind: input.checkKind,
+                  excludedFromMastery: true,
+                  placement: persisted.placement,
+                  revision: persisted.revision,
+                };
               });
-
-              const persisted = await upsertProductionSurface({
-                sessionId,
-                surfaceId: compiled.surfaceId,
-                placement: 'inline',
-                widgetKind: 'concept_check',
-                title: compiled.title,
-                createSurfaceMessage: compiled.createSurfaceMessage,
-                state: compiled.state,
-                serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
-                beatIndex: !isDebrief ? currentBeatIndex : null,
-                beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
-                maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
-              });
-
-              inlineConceptChecksThisTurn += 1;
-              recordCreatedLessonExtraSurface(persisted);
-
-              emitValidatedA2ui({
-                surfaceId: persisted.surfaceId,
-                placement: persisted.placement,
-                widgetKind: persisted.widgetKind,
-                title: persisted.title,
-                revision: persisted.revision,
-                ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
-                ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
-                messages: [persisted.createSurfaceMessage],
-              });
-
-              return {
-                ok: true,
-                surfaceId: persisted.surfaceId,
-                checkId,
-                checkKind: input.checkKind,
-                excludedFromMastery: true,
-                placement: persisted.placement,
-                revision: persisted.revision,
-              };
-            });
+              if (!res.ok) {
+                inlineConceptChecksThisTurn = Math.max(0, inlineConceptChecksThisTurn - 1);
+              }
+              return res;
+            } catch (err) {
+              inlineConceptChecksThisTurn = Math.max(0, inlineConceptChecksThisTurn - 1);
+              throw err;
+            } finally {
+              slot.release(succeeded);
+            }
           },
         }),
 
@@ -2066,6 +2521,28 @@ export async function runProductionTutorTurn(
             const existing = await getProductionSurfaceInternal(sessionId, surfaceId);
             const targetKind: WidgetKind = existing?.widgetKind ?? 'simulation_lab';
 
+            // Lesson mode target isolation: reject Lesson Quiz surfaces and other-beat surfaces
+            if (!isDebrief && existing) {
+              const isQuizTarget = quizSurfaceIds.has(existing.surfaceId);
+              const isOtherBeatAuthored =
+                otherBeatAuthoredSurfaceIds.has(existing.surfaceId) &&
+                !currentStepAuthoredSurfaceIds.has(existing.surfaceId);
+              const isOtherBeatExtra =
+                !existing.assetId &&
+                (existing.beatId != null
+                  ? existing.beatId !== currentBeat?.beatId
+                  : existing.beatIndex != null
+                    ? existing.beatIndex !== currentBeatIndex
+                    : false);
+              if (isQuizTarget || isOtherBeatAuthored || isOtherBeatExtra) {
+                return {
+                  ok: false,
+                  policyRejected: true,
+                  error: 'patch_widget may only target widgets on the learner’s current Lesson step.',
+                };
+              }
+            }
+
             const { allowed, rejectedLearnerFields, rejectedUnknownOrSecretFields } =
               partitionTutorPatchFields(candidatePatch, existing?.widgetKind);
             const allRejected = [...rejectedLearnerFields, ...rejectedUnknownOrSecretFields];
@@ -2085,17 +2562,52 @@ export async function runProductionTutorTurn(
                 throw new Error(`Surface "${surfaceId}" does not exist in this session.`);
               }
 
+              // Strictly validate merged allowlisted patch values (closes `patch: {...}` schema bypass)
+              const validatedPatch = AllowlistedTutorPatchValuesSchema.safeParse(allowed);
+              if (!validatedPatch.success) {
+                throw new Error(
+                  `Invalid patch_widget field values: ${validatedPatch.error.issues
+                    .map((i) => `${i.path.join('.') || 'patch'}: ${i.message}`)
+                    .join('; ')}`
+                );
+              }
+
+              const scrubbedAllowed = redactSecretsDeep(validatedPatch.data, {
+                scrubStrings: true,
+                knownSecretLiterals: redactionState.knownSecretLiterals,
+              });
+
               const { updateMessages, nextCreateSurfaceMessage, nextState, patchedFields } =
-                applyAllowlistedPatch(existing.publicSnapshot, allowed, {
+                applyAllowlistedPatch(existing.publicSnapshot, scrubbedAllowed, {
                   ignoreForbidden: false,
                   widgetKind: existing.widgetKind,
                 });
 
+              const finalMessage = redactSecretsDeep(nextCreateSurfaceMessage, {
+                allowGradedFeedbackSlice: existing.widgetKind === 'concept_check',
+                scrubStrings: true,
+                knownSecretLiterals: redactionState.knownSecretLiterals,
+              });
+              const finalState = redactSecretsDeep(nextState, {
+                allowGradedFeedbackSlice: existing.widgetKind === 'concept_check',
+                scrubStrings: true,
+                knownSecretLiterals: redactionState.knownSecretLiterals,
+              });
+              assertZeroSecretsSerialized(finalState, 'patchWidgetState', {
+                allowGradedFeedbackSlice: existing.widgetKind === 'concept_check',
+                knownSecretLiterals: redactionState.knownSecretLiterals,
+              });
+              assertZeroSecretsSerialized(finalMessage, 'patchWidgetMessage', {
+                allowGradedFeedbackSlice: existing.widgetKind === 'concept_check',
+                knownSecretLiterals: redactionState.knownSecretLiterals,
+              });
+
+              await assertTurnNotFenced();
               const persisted = await updateProductionSurfaceTutorPatch({
                 sessionId,
                 surfaceId: existing.surfaceId,
-                nextCreateSurfaceMessage,
-                nextState,
+                nextCreateSurfaceMessage: finalMessage,
+                nextState: finalState,
               });
               if (!persisted) {
                 throw new Error(`Failed to persist patch for surface "${existing.surfaceId}".`);
@@ -2222,7 +2734,9 @@ export async function runProductionTutorTurn(
         if (searchDocsCalledThisTurn) {
           return [];
         }
-        const candidates = ['patch_widget', 'show_another_way'];
+        const candidates = isLessonStepView
+          ? ['patch_widget', 'show_another_way']
+          : ['patch_widget'];
         if (canSearch) candidates.unshift('search_docs');
         return candidates;
       }
@@ -2252,7 +2766,12 @@ export async function runProductionTutorTurn(
           return undefined;
         }
         const compactParts: Array<{ type: 'text'; text: string }> = [
-          { type: 'text', text: latestUserText || 'Continue with the current request.' },
+          {
+            type: 'text',
+            text: wrapUntrustedLearnerTextForPrompt(
+              latestUserText || 'Continue with the current request.'
+            ),
+          },
         ];
         if (activeShowAnotherWayDirective) {
           compactParts.push({ type: 'text', text: activeShowAnotherWayDirective });
@@ -2360,6 +2879,19 @@ export async function runProductionTutorTurn(
       const withClosingNote = (messages: ModelMessage[], stepNumber: number): ModelMessage[] =>
         stepNumber > 0 ? [...messages, buildClosingNoteMessage()] : messages;
 
+      // Final DB turn-fencing gate right before calling LithosAI (`streamText`) so cross-instance
+      // `/api/tutor/stop` or `stop_tutor_and_start` during session/Pinecone preloading halts cleanly.
+      try {
+        await assertTurnNotFenced();
+      } catch (fenceErr) {
+        if (isTurnFencedError(fenceErr)) {
+          cleanupTimers();
+          writer.setOutcome({ status: 'aborted' });
+          return;
+        }
+        throw fenceErr;
+      }
+
       const result = streamText({
         model,
         system: compacted.immutableSystemPrompt,
@@ -2367,13 +2899,49 @@ export async function runProductionTutorTurn(
         tools,
         toolChoice: LITHOSAI_TOOL_CHOICE,
         maxOutputTokens: TUTOR_MAX_COMPLETION_TOKENS,
-        repairToolCall: async ({ toolCall, error }) =>
-          repairTutorToolCall({
+        repairToolCall: async ({ toolCall, error }) => {
+          const repaired = await repairTutorToolCall({
             toolCall,
             error,
             tools,
             redactionState,
-          }),
+          });
+          if (repaired) return repaired;
+
+          const failedWidgetKind = CREATABLE_TOOL_TO_WIDGET_KIND[toolCall.toolName];
+          if (
+            failedWidgetKind &&
+            InvalidToolInputError.isInstance(error) &&
+            !turnAbort.signal.aborted
+          ) {
+            const rawReason = error instanceof Error ? error.message : String(error);
+            const safeReason = scrubTelemetryString(
+              scrubSecretText(rawReason, redactionState.knownSecretLiterals)
+            );
+            const priorFailures = widgetFailuresByKind.get(failedWidgetKind) ?? 0;
+            const nextFailures = priorFailures + 1;
+            widgetFailuresByKind.set(failedWidgetKind, nextFailures);
+            if (nextFailures === 1) {
+              lastWidgetRepairNote = { widgetKind: failedWidgetKind, error: safeReason };
+            } else {
+              lastWidgetRepairNote = null;
+              const fallbackPayload: DataWidgetFallbackPayload = {
+                widgetKind: failedWidgetKind,
+                reason: STATIC_WIDGET_FALLBACK_REASON,
+                retriesAttempted: 1,
+                canRetry: true,
+              };
+              emittedFallbacksForMessage.push(fallbackPayload);
+              if (!turnAbort.signal.aborted) {
+                writer.write({
+                  type: 'data-widget-fallback',
+                  data: fallbackPayload,
+                });
+              }
+            }
+          }
+          return null;
+        },
         prepareStep: ({ steps, stepNumber, responseMessages }) => {
           currentStepIndex = stepNumber;
           const { remaining: inputRemaining, scale, completionUsed } = budgetAfter(steps);
@@ -2433,6 +3001,7 @@ export async function runProductionTutorTurn(
         });
 
         const reader = uiStream.getReader();
+        const secretFilters = new Map<string, ReturnType<typeof createStreamingSecretFilter>>();
         const proseFilters = new Map<string, ReturnType<typeof createTutorProseUrlFilter>>();
         const silentToolCallIds = new Set<string>();
         let firstVisibleWordPerfMs: number | null = null;
@@ -2464,8 +3033,11 @@ export async function runProductionTutorTurn(
             if (turnAbort.signal.aborted) break;
 
             // Defense-in-depth SSE redaction across ALL chunk types (reasoning, tool-input-delta,
-            // tool-input-error, tool-output-*, text-delta, data-a2ui, data-widget-fallback, error)
-            const safeChunk = sanitizeSseChunkForClient(chunk, redactionState);
+            // tool-input-error, tool-output-*, data-a2ui, data-widget-fallback, error);
+            // text-delta is scrubbed through the stateful prefix-aware streaming filter below.
+            const safeChunk = sanitizeSseChunkForClient(chunk, redactionState, {
+              skipTextDeltaScrub: true,
+            });
             if (!safeChunk) continue;
 
             // Keep internal mode-handoff `show_another_way` tool chunks off the learner SSE stream
@@ -2484,16 +3056,31 @@ export async function runProductionTutorTurn(
             }
 
             if (safeChunk.type === 'text-start') {
+              secretFilters.set(safeChunk.id, createStreamingSecretFilter(redactionState));
               proseFilters.set(safeChunk.id, createTutorProseUrlFilter());
             } else if (safeChunk.type === 'text-delta') {
-              const filter = proseFilters.get(safeChunk.id);
-              if (filter) writeProse({ ...safeChunk, delta: filter.write(safeChunk.delta) });
+              const secFilter = secretFilters.get(safeChunk.id);
+              const urlFilter = proseFilters.get(safeChunk.id);
+              const scrubbed = secFilter
+                ? secFilter.write(safeChunk.delta)
+                : scrubSecretText(safeChunk.delta, redactionState.knownSecretLiterals);
+              if (urlFilter) {
+                writeProse({ ...safeChunk, delta: urlFilter.write(scrubbed) });
+              } else if (scrubbed) {
+                writeProse({ ...safeChunk, delta: scrubbed });
+              }
               continue;
             } else if (safeChunk.type === 'text-end') {
-              const filter = proseFilters.get(safeChunk.id);
-              if (filter) {
-                writeProse({ type: 'text-delta', id: safeChunk.id, delta: filter.finish() });
+              const secFilter = secretFilters.get(safeChunk.id);
+              const urlFilter = proseFilters.get(safeChunk.id);
+              const secTail = secFilter ? secFilter.finish() : '';
+              secretFilters.delete(safeChunk.id);
+              if (urlFilter) {
+                const combinedTail = (secTail ? urlFilter.write(secTail) : '') + urlFilter.finish();
+                writeProse({ type: 'text-delta', id: safeChunk.id, delta: combinedTail });
                 proseFilters.delete(safeChunk.id);
+              } else if (secTail) {
+                writeProse({ type: 'text-delta', id: safeChunk.id, delta: secTail });
               }
               if (accumulatedAssistantText.trim().length > 0) {
                 needsParagraphBreak = true;
@@ -2503,14 +3090,16 @@ export async function runProductionTutorTurn(
             writer.write(safeChunk as Parameters<typeof writer.write>[0]);
           }
         } finally {
+          secretFilters.clear();
+          proseFilters.clear();
           reader.releaseLock();
         }
 
         if (turnAbort.signal.aborted) {
           void Promise.resolve(result.consumeStream()).catch(() => {});
           await finalizeOnce({
-            status: 'stopped',
-            finishReason: 'stopped',
+            status: deadlineTriggered ? 'failed' : 'stopped',
+            finishReason: deadlineTriggered ? 'deadline_exceeded' : 'stopped',
             inputTokens: null,
             completionTokens: null,
             cachedTokens: null,
@@ -2557,6 +3146,7 @@ export async function runProductionTutorTurn(
           outcomeStatus = 'incomplete_length';
         } else if (
           !hasAssistantText &&
+          openedWidgetKinds.size === 0 &&
           emittedA2uiForMessage.length === 0 &&
           emittedFallbacksForMessage.length === 0
         ) {
@@ -2584,9 +3174,19 @@ export async function runProductionTutorTurn(
                 `Focus on the key idea in "${currentStepTitle}" and ask me any part you want walked through step by step.`)
             : '';
 
+        const synthesizedWidgetIntro =
+          outcomeStatus === 'completed' &&
+          !hasAssistantText &&
+          !fallbackPlainExplanation &&
+          (openedWidgetKinds.size > 0 || emittedA2uiForMessage.length > 0)
+            ? !isDebrief && extraWidgetsCreatedThisTurn > 0
+              ? `I opened another view of "${currentStepTitle}" under "Another way to see it"—try exploring it and let me know what stands out.`
+              : 'I updated the workspace view—take a look and let me know what stands out.'
+            : '';
+
         const finalAssistantText = hasAssistantText
           ? cleanedAssistantText + sourceLine
-          : fallbackPlainExplanation;
+          : fallbackPlainExplanation || synthesizedWidgetIntro;
 
         const assistantParts: UIMessage['parts'] = [];
         if (finalAssistantText) {
@@ -2614,9 +3214,6 @@ export async function runProductionTutorTurn(
               }
             : null;
 
-        // Refresh surface count sanity check in background if needed
-        void listProductionSurfaces;
-
         const commitResult = await finalizeOnce({
           status: outcomeStatus,
           finishReason: finishReason ?? null,
@@ -2632,14 +3229,20 @@ export async function runProductionTutorTurn(
           return;
         }
 
-        if ((sourceLine || fallbackPlainExplanation) && commitResult.committed) {
-          const extraDelta = hasAssistantText ? sourceLine : fallbackPlainExplanation;
-          const id = hasAssistantText ? `sources_${turn.id}` : `plain_fallback_${turn.id}`;
-          if (firstVisibleWordPerfMs === null && /\S/.test(extraDelta)) {
+        const appendedSyntheticText = hasAssistantText
+          ? sourceLine
+          : fallbackPlainExplanation || synthesizedWidgetIntro;
+        if (appendedSyntheticText && commitResult.committed) {
+          const id = hasAssistantText
+            ? `sources_${turn.id}`
+            : fallbackPlainExplanation
+              ? `plain_fallback_${turn.id}`
+              : `widget_intro_${turn.id}`;
+          if (firstVisibleWordPerfMs === null && /\S/.test(appendedSyntheticText)) {
             firstVisibleWordPerfMs = performance.now();
           }
           writer.write({ type: 'text-start', id });
-          writer.write({ type: 'text-delta', id, delta: extraDelta });
+          writer.write({ type: 'text-delta', id, delta: appendedSyntheticText });
           writer.write({ type: 'text-end', id });
         }
 
@@ -2682,9 +3285,15 @@ export async function runProductionTutorTurn(
       } catch (err) {
         void Promise.resolve(result.consumeStream()).catch(() => {});
         if (turnAbort.signal.aborted) {
+          const isDeadline = deadlineTriggered || Boolean(activeTurnCtx?.deadlineExceeded);
+          const providerFail = activeTurnCtx?.providerFailure;
           await finalizeOnce({
-            status: 'stopped',
-            finishReason: 'stopped',
+            status: isDeadline || providerFail ? 'failed' : 'stopped',
+            finishReason: isDeadline
+              ? 'deadline_exceeded'
+              : providerFail
+                ? providerFail.errorClass
+                : 'stopped',
             inputTokens: null,
             completionTokens: null,
             cachedTokens: null,
@@ -2692,6 +3301,12 @@ export async function runProductionTutorTurn(
           });
           writer.setOutcome({ status: 'aborted' });
           return;
+        }
+        if (activeTurnCtx && !activeTurnCtx.streamFailure) {
+          activeTurnCtx.streamFailure = {
+            errorClass: normalizeRedactedErrorClass(err) ?? 'runtime_error',
+            httpStatus: activeTurnCtx.lastHttpStatus,
+          };
         }
         await finalizeOnce({
           status: 'failed',
@@ -2705,23 +3320,25 @@ export async function runProductionTutorTurn(
       }
     },
     onError: (err) => {
-      const safeMsg = scrubTelemetryString(
-        scrubSecretText(
-          err instanceof Error ? err.message : 'Tutor stream encountered an unexpected error.',
-          redactionState.knownSecretLiterals
-        )
-      );
       console.error('[tutor-turn-engine] turn error:', normalizeRedactedErrorClass(err), {
         turnId: turn.id,
         traceStatus: traceCapture.httpStatus,
       });
-      return safeMsg;
+      return STATIC_STREAM_ERROR_MESSAGE;
     },
     onEnd: async () => {
       if (!finalized) {
+        const isDeadline = deadlineTriggered || Boolean(activeTurnCtx?.deadlineExceeded);
+        const providerFail = activeTurnCtx?.providerFailure;
         await finalizeOnce({
-          status: turnAbort.signal.aborted ? 'stopped' : 'failed',
-          finishReason: turnAbort.signal.aborted ? 'stopped' : 'stream_ended_early',
+          status: isDeadline || providerFail || !turnAbort.signal.aborted ? 'failed' : 'stopped',
+          finishReason: isDeadline
+            ? 'deadline_exceeded'
+            : providerFail
+              ? providerFail.errorClass
+              : turnAbort.signal.aborted
+                ? 'stopped'
+                : 'stream_ended_early',
           inputTokens: null,
           completionTokens: null,
           cachedTokens: null,
@@ -2754,9 +3371,15 @@ export async function runProductionTutorTurn(
     async cancel(reason) {
       turnAbort.abort(makeAbortError('Stream cancelled by client'));
       await reader.cancel(reason).catch(() => {});
+      const isDeadline = deadlineTriggered || Boolean(activeTurnCtx?.deadlineExceeded);
+      const providerFail = activeTurnCtx?.providerFailure;
       await finalizeOnce({
-        status: 'stopped',
-        finishReason: 'cancelled',
+        status: isDeadline || providerFail ? 'failed' : 'stopped',
+        finishReason: isDeadline
+          ? 'deadline_exceeded'
+          : providerFail
+            ? providerFail.errorClass
+            : 'cancelled',
         inputTokens: null,
         completionTokens: null,
         cachedTokens: null,

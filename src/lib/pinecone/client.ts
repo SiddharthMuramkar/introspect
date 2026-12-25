@@ -5,6 +5,7 @@ import {
   recordPineconeRuUsage,
   type PineconeRuConfig,
 } from '@/lib/limits/pinecone-ru';
+import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 import { isApprovedCitationUrl } from './corpus-manifest';
 import {
   PINECONE_RERANK_MODEL,
@@ -358,6 +359,20 @@ export function getKnowledgeIndex(namespace: string = DEFAULT_READ_NAMESPACE) {
   return getPineconeClient().index({ host: validatedHost, namespace });
 }
 
+function extractSdkUsage(raw: unknown): { readUnits?: number } | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const rec = raw as { readUnits?: unknown; read_units?: unknown };
+  const val =
+    typeof rec.readUnits === 'number'
+      ? rec.readUnits
+      : typeof rec.read_units === 'number'
+        ? rec.read_units
+        : undefined;
+  return val !== undefined && Number.isFinite(val) && val >= 0
+    ? { readUnits: val }
+    : undefined;
+}
+
 function createSdkSearchTransport(namespace: string): PineconeSearchTransport {
   const index = getKnowledgeIndex(namespace);
   return {
@@ -369,19 +384,23 @@ function createSdkSearchTransport(namespace: string): PineconeSearchTransport {
         includeFields: req.includeFields,
         ...(req.filter ? { filter: req.filter } : {}),
       });
+      const usage = extractSdkUsage((res as { usage?: unknown }).usage);
       return {
         namespace: res.namespace,
         matches: res.matches as PineconeSearchResponse['matches'],
+        ...(usage ? { usage } : {}),
       };
     },
     async fetch(req) {
       const res = await index.documents.fetch(
         req as Parameters<typeof index.documents.fetch>[0]
       );
+      const usage = extractSdkUsage((res as { usage?: unknown }).usage);
       return {
         namespace: res.namespace,
         documents: res.documents as Record<string, Record<string, unknown>> | undefined,
         pagination: res.pagination,
+        ...(usage ? { usage } : {}),
       };
     },
     async rerank(req) {
@@ -553,7 +572,7 @@ export async function fetchCoreLessonSources(
     chunks: selected,
     pineconeMs: Math.round(performance.now() - start),
     resolvedNamespace,
-    ...(trackingState.active ? { ruUnitsConsumed: ruUnits } : {}),
+    ...(trackingState.active || reportedReadUnits > 0 ? { ruUnitsConsumed: ruUnits } : {}),
   };
 }
 
@@ -724,10 +743,10 @@ export async function searchDocs(
       }
     } catch (err) {
       rerankMs = Math.round(performance.now() - r0);
-      const msg = err instanceof Error ? err.message : String(err);
+      const errClass = normalizeRedactedErrorClass(err) ?? 'unknown_error';
       rerankFallbackReason = isRateLimit429Error(err)
-        ? `429_rate_limit: ${msg}`
-        : `rerank_error: ${msg}`;
+        ? `429_rate_limit: ${errClass}`
+        : `rerank_error: ${errClass}`;
       logger.warn(
         `[pinecone] ${PINECONE_RERANK_MODEL} fallback to raw RRF:`,
         rerankFallbackReason
@@ -822,6 +841,8 @@ export async function searchDocs(
           degradationMessage: null,
           ruUnitsConsumed: totalSearchRu,
         }
-      : {}),
+      : reportedSearchRu > 0 || neighborRu > 0
+        ? { ruUnitsConsumed: totalSearchRu }
+        : {}),
   };
 }
