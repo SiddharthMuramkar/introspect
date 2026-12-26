@@ -25,6 +25,7 @@ import {
   type DebriefEvalTurnSpec,
 } from '../tests/debrief/debrief-eval-set';
 import {
+  createStartPacer,
   buildEvalSearchDocsTool,
   computeMedian,
   openRunFile,
@@ -1092,6 +1093,9 @@ export async function runDebriefEval(
     };
   };
 
+  const waitForStart =
+    mode === 'live' && !options.generateReply ? createStartPacer() : async () => {};
+
   for (const conversation of selected) {
     // A failed turn is not kept in `turns`, so a resumed run starts again at that turn.
     const turns = [...(resultById.get(conversation.id)?.turns ?? [])];
@@ -1107,6 +1111,7 @@ export async function runDebriefEval(
       prompts.push(prompt.immutableSystemPrompt);
       if (i < turns.length) continue;
 
+      await waitForStart();
       const generated = await generator({ conversation, turn, prompt });
       const error = generated.error ?? (generated.text.trim() ? undefined : 'Empty reply');
       if (!error) {

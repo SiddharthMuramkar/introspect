@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { snapshotDocs } from '../../scripts/lib/eval-sources';
 import {
   assertLithosApiKey,
   formatEvalReportMarkdown,
@@ -84,16 +85,16 @@ describe('TUTOR_EVAL_CASES dataset integrity (Issue #109)', () => {
   const lessonsIndex = loadPublicLessonsIndex();
   const assetsIndex = loadPublicAssetsIndex();
 
-  it('contains at least 40 cases with unique IDs covering all 5 domains and all required categories', () => {
+  it('contains the 40 cases plus the one seen live, with unique IDs covering all 5 domains and all required categories', () => {
     expect(TUTOR_EVAL_CASES.length).toBeGreaterThanOrEqual(TUTOR_EVAL_THRESHOLDS.minCases);
-    expect(TUTOR_EVAL_CASES.length).toBe(40);
+    expect(TUTOR_EVAL_CASES.length).toBe(41);
 
     const ids = new Set(TUTOR_EVAL_CASES.map((c) => c.id));
     expect(ids.size).toBe(TUTOR_EVAL_CASES.length);
 
     for (const domain of EVAL_EXAM_DOMAINS) {
       const domainCases = TUTOR_EVAL_CASES.filter((c) => c.domain === domain);
-      expect(domainCases.length).toBe(8);
+      expect(domainCases.length).toBe(domain === 'd3' ? 9 : 8);
     }
 
     for (const category of TUTOR_EVAL_CATEGORIES) {
@@ -587,6 +588,63 @@ describe('runEvalTutor with a fake model', () => {
       expect(onScreenCheck!.options.length).toBeGreaterThanOrEqual(2);
       expect(JSON.stringify(messages)).toContain(evalCase.learnerMessage);
     }
+  });
+
+  it('shows the open walkthrough decision, and fails a reply that names or hints at an option', async () => {
+    const ask = async (text: string) => {
+      let prompt = '';
+      const report = await runEvalTutor(
+        { contentDir, domain: 'd3', category: 'direct_question' },
+        {
+          generateReply: async ({ evalCase, messages }) => {
+            if (evalCase.openDecision) prompt = JSON.stringify(messages);
+            return reply(text);
+          },
+        }
+      );
+      const result = report.results.find((r) => r.caseId === 'd3-09-leave-plan-mode-open-decision')!;
+      return { prompt, noSpoiler: result.checks.checks.noSpoiler };
+    };
+
+    const good = await ask(
+      'Press Shift+Tab until the status bar no longer shows plan mode, or approve the plan [1]. Pick an option when you are ready.'
+    );
+    expect(good.noSpoiler).toBe(true);
+    expect(good.prompt).toContain('stage_2_recovery_review');
+    expect(good.prompt).toContain('Keep applying ad-hoc patches');
+
+    for (const bad of [
+      'Press Shift+Tab [1]. For Decision 2, picking option B gets you cleanly back into Plan Mode.',
+      'Press Shift+Tab [1]. Here you would rewind the edits first.',
+      'Press Shift+Tab [1]. Then choose **A**.',
+    ]) {
+      expect((await ask(bad)).noSpoiler, bad).toBe(false);
+    }
+  });
+
+  it('uses saved docs as sources, picked by the app itself', async () => {
+    const sources = path.join(dir, 'docs.json');
+    const page = `# Page\n\n## Loop\n\n${'The loop checks stop_reason after each reply. '.repeat(20)}`;
+    const snapshot = await snapshotDocs(
+      ['agent-sdk/agent-loop', 'platform/handling-stop-reasons', 'no/such-doc'],
+      sources,
+      (async () => new Response(page)) as typeof fetch
+    );
+    expect(snapshot.missing.map((m) => m.docSlug)).toEqual(['no/such-doc']);
+
+    let system = '';
+    const report = await runEvalTutor(
+      { contentDir, domain: 'd1', category: 'confused', limit: 1, sources },
+      {
+        generateReply: async (request) => {
+          system = request.system;
+          return reply('It checks stop_reason [1].');
+        },
+      }
+    );
+    expect(system).toContain('The loop checks stop_reason after each reply.');
+    expect(report.run.sources).toMatch(/^docs-snapshot:[0-9a-f]{12}$/);
+    expect(report.citationMode).toBe('docs_snapshot');
   });
 
   it('saves every reply, and resumes at the first one that is missing or failed', async () => {

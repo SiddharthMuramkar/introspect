@@ -15,6 +15,7 @@ import { runEvalTutor } from '../../scripts/eval-tutor';
 import {
   buildEvalSearchDocsTool,
   collectReply,
+  createStartPacer,
   streamEvalReply,
   stripCode,
 } from '../../scripts/lib/eval-run';
@@ -22,6 +23,20 @@ import {
 async function* parts(...list: Array<{ type: string; text?: string; error?: unknown; toolName?: string }>) {
   yield* list;
 }
+
+describe('createStartPacer', () => {
+  it('spaces starts evenly, counting the time a reply took', async () => {
+    let now = 0;
+    const starts: number[] = [];
+    const wait = createStartPacer(5, { now: () => now, sleep: async (ms) => void (now += ms) });
+    for (const replyMs of [2_000, 15_000, 1_000]) {
+      await wait();
+      starts.push(now);
+      now += replyMs;
+    }
+    expect(starts).toEqual([0, 12_000, 27_000]);
+  });
+});
 
 describe('collectReply', () => {
   it('starts the first-words clock at visible text, not at whitespace', async () => {
