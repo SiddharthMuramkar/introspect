@@ -80,6 +80,7 @@ import {
   LessonQuizNavButtons,
   LessonQuizPanel,
 } from './LessonQuizPanel';
+import { LessonStepMenu } from './LessonStepMenu';
 import {
   draftBaseFromSurface,
   learnerMessageWasSaved,
@@ -408,7 +409,7 @@ export interface LessonWorkspaceHeaderProps {
   beats: TeachingBeatDTO[];
   totalBeats: number;
   currentBeatIndex: number;
-  completedBeats: number[];
+  completedBeats?: number[];
   lessonView: LessonViewMode;
   progressBusy: boolean;
   onGoToStep: (beatIndex: number) => void;
@@ -425,7 +426,6 @@ export function LessonWorkspaceHeader({
   beats,
   totalBeats,
   currentBeatIndex,
-  completedBeats,
   lessonView,
   progressBusy,
   onGoToStep,
@@ -436,19 +436,12 @@ export function LessonWorkspaceHeader({
     lessonPositionInTopic !== null &&
     lessonPositionInTopic >= 1;
 
-  const stepStatusLabel =
-    lessonView === 'quiz'
-      ? 'Quiz'
-      : lessonView === 'complete'
-        ? 'Complete'
-        : `Step ${currentBeatIndex + 1} of ${totalBeats}`;
-
   return (
     <header
-      className="space-y-2 border-b border-line/65 pb-2.5"
+      className="border-b border-line/65 pb-2.5"
       data-release-id={pinnedReleaseId || undefined}
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-0.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-0.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-0.5">
         {topicTitle && (
           <p
             data-testid="lesson-topic-context"
@@ -492,59 +485,15 @@ export function LessonWorkspaceHeader({
           {displayLessonTitle}
         </h1>
 
-        <p
-          className="order-2 shrink-0 justify-self-end rounded-full border border-line/90 bg-surface px-2 py-0.5 text-xs leading-tight font-medium text-ink-muted tabular-nums sm:order-none sm:ml-auto"
-          data-testid="step-indicator"
-        >
-          {stepStatusLabel}
-        </p>
-      </div>
-
-      <div
-        role="group"
-        aria-label="Lesson steps"
-        data-testid="step-progress-segments"
-        className="flex min-w-0 items-center gap-1.5"
-      >
-        {Array.from({ length: totalBeats }, (_, idx) => {
-          const beat = beats[idx];
-          const isCurrent = lessonView === 'step' && idx === currentBeatIndex;
-          const isVisited =
-            lessonView !== 'step' ||
-            idx < currentBeatIndex ||
-            completedBeats.includes(idx);
-          const statusLabel = isCurrent ? 'Current step' : isVisited ? 'Visited' : 'Upcoming';
-          const rawStepTitle = beat?.learner?.title || beat?.title;
-          const labelText = rawStepTitle || `Step ${idx + 1}`;
-          const tooltipTitle = rawStepTitle
-            ? `Step ${idx + 1}: ${rawStepTitle} (${statusLabel})`
-            : `Step ${idx + 1} (${statusLabel})`;
-          return (
-            <button
-              key={beat?.beatId ?? idx}
-              type="button"
-              disabled={progressBusy}
-              title={tooltipTitle}
-              aria-current={isCurrent ? 'step' : undefined}
-              aria-label={`Step ${idx + 1} of ${totalBeats}: ${labelText} (${statusLabel})`}
-              data-testid={`step-segment-${idx}`}
-              data-active={isCurrent ? 'true' : 'false'}
-              onClick={() => onGoToStep(idx)}
-              className="group -my-1.5 flex min-h-10 min-w-0 flex-1 items-center py-3 sm:-my-1.5 sm:min-h-6 sm:py-1.5"
-            >
-              <span className="sr-only">{statusLabel}</span>
-              <span
-                className={`block h-1.5 w-full rounded-full transition-colors ${
-                  isCurrent
-                    ? 'bg-accent'
-                    : isVisited
-                      ? 'bg-accent/60 group-hover:bg-accent'
-                      : 'bg-line group-hover:bg-ink-faint/60'
-                }`}
-              />
-            </button>
-          );
-        })}
+        <LessonStepMenu
+          beats={beats}
+          totalBeats={totalBeats}
+          currentBeatIndex={currentBeatIndex}
+          lessonView={lessonView}
+          disabled={progressBusy}
+          onSelectStep={onGoToStep}
+          className="order-2 justify-self-end sm:order-none sm:ml-auto"
+        />
       </div>
     </header>
   );
@@ -2294,6 +2243,15 @@ export function ProductionLessonWorkspace({
         payload.action === 'advance_beat'
           ? Math.min(safeTotal - 1, payload.beatIndex + 1)
           : payload.beatIndex;
+      if (
+        payload.action === 'go_to_beat' &&
+        lessonView === 'step' &&
+        targetBeatIndex === (progress?.currentBeatIndex ?? 0)
+      ) {
+        pendingHeadingFocusRef.current = true;
+        setFocusRequestSeq((n) => n + 1);
+        return;
+      }
       // Keep the lesson genuinely readable while an assessment lock is active without firing 403 mutations
       if (stateRef.current.assessmentLock) {
         applyLocalReadOnlyStep(targetBeatIndex);
@@ -2353,6 +2311,18 @@ export function ProductionLessonWorkspace({
         setFocusRequestSeq((n) => n + 1);
       } catch (err) {
         setProgressError(err instanceof Error ? err.message : 'Unable to change step');
+        if (
+          typeof document !== 'undefined' &&
+          (!document.activeElement || document.activeElement === document.body)
+        ) {
+          const fallbackTarget =
+            lessonView === 'quiz' && quizQuestions.length > 0
+              ? quizHeadingRef.current
+              : lessonView === 'complete'
+                ? endHeadingRef.current
+                : stepHeadingRef.current;
+          fallbackTarget?.focus({ preventScroll: true });
+        }
       } finally {
         setProgressBusy(false);
       }
@@ -2361,6 +2331,9 @@ export function ProductionLessonWorkspace({
       sessionId,
       progressBusy,
       beats.length,
+      lessonView,
+      quizQuestions.length,
+      progress?.currentBeatIndex,
       applyLocalReadOnlyStep,
       extractAssessmentLockFrom403,
       stopRunningReply,
@@ -2704,7 +2677,6 @@ export function ProductionLessonWorkspace({
             beats={beats}
             totalBeats={totalBeats}
             currentBeatIndex={currentBeatIndex}
-            completedBeats={progress?.completedBeats ?? []}
             lessonView={lessonView}
             progressBusy={progressBusy}
             onGoToStep={(idx) => void handleGoToStep(idx)}

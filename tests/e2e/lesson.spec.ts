@@ -343,6 +343,69 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByText('Walk me through this beat')).toHaveCount(0);
     await expect(page.getByText('PreToolUse')).toHaveCount(0);
 
+    // Issue #96: Header step bars are gone; step-indicator opens accessible LessonStepMenu
+    const lessonHeader = page.getByTestId('lesson-teaching-pane').locator('header').first();
+    await expect(page.getByTestId('step-progress-segments')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="step-segment-"]')).toHaveCount(0);
+    await expect(lessonHeader.getByText('Visited')).toHaveCount(0);
+    await expect(lessonHeader.getByText('Upcoming')).toHaveCount(0);
+    await expect(lessonHeader.locator('select')).toHaveCount(0);
+
+    const stepIndicator = page.getByTestId('step-indicator');
+    await expect(stepIndicator).toHaveAttribute('aria-expanded', 'false');
+    if (isMobile) {
+      const indicatorBox = await stepIndicator.boundingBox();
+      expect(indicatorBox).not.toBeNull();
+      expect(indicatorBox!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    // Keyboard: Enter opens menu with all 4 step titles and Current marker on Step 1; Escape restores focus
+    await stepIndicator.focus();
+    await page.keyboard.press('Enter');
+    const stepMenu = page.getByTestId('step-menu-list');
+    await expect(stepMenu).toBeVisible();
+    await expect(stepIndicator).toHaveAttribute('aria-expanded', 'true');
+    await expect(stepMenu.getByTestId('step-menu-item-0')).toContainText('An agent is a loop');
+    await expect(stepMenu.getByTestId('step-menu-item-0')).toHaveAttribute('aria-current', 'step');
+    await expect(stepMenu.getByTestId('step-menu-item-0')).toContainText('Current');
+    await expect(stepMenu.getByTestId('step-menu-item-1')).toContainText(
+      'One field says what to do next'
+    );
+    await expect(stepMenu.getByTestId('step-menu-item-1')).not.toHaveAttribute(
+      'aria-current',
+      'step'
+    );
+    await expect(stepMenu.getByTestId('step-menu-item-2')).toContainText(
+      'Match every answer to its request'
+    );
+    await expect(stepMenu.getByTestId('step-menu-item-3')).toContainText(
+      'A safety limit is not the finish line'
+    );
+    const openMenuBounds = await page.evaluate(() => {
+      const menu = document.querySelector('[data-testid="step-menu-list"]');
+      const rect = menu?.getBoundingClientRect();
+      return {
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        left: rect?.left ?? -1,
+        right: rect?.right ?? Number.POSITIVE_INFINITY,
+        viewportWidth: window.innerWidth,
+      };
+    });
+    expect(openMenuBounds.overflow).toBeLessThanOrEqual(1);
+    expect(openMenuBounds.left).toBeGreaterThanOrEqual(0);
+    expect(openMenuBounds.right).toBeLessThanOrEqual(openMenuBounds.viewportWidth + 1);
+    await page.keyboard.press('Escape');
+    await expect(stepMenu).toHaveCount(0);
+    await expect(stepIndicator).toHaveAttribute('aria-expanded', 'false');
+    await expect(stepIndicator).toBeFocused();
+
+    // Keyboard: Space opens menu; re-selecting current step closes it and focuses step-title
+    await page.keyboard.press('Space');
+    await expect(stepMenu).toBeVisible();
+    await stepMenu.getByTestId('step-menu-item-0').click();
+    await expect(stepMenu).toHaveCount(0);
+    await expect(page.getByTestId('step-title')).toBeFocused();
+
     // Layout check: desktop split (Lesson left, ~400px Tutor right) vs mobile 390px full width + sheet
     if (!isMobile) {
       const lessonBox = await page.getByTestId('lesson-teaching-pane').boundingBox();
@@ -503,8 +566,13 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     );
     await closeTutorIfMobile(page, isMobile);
 
-    // AC 2: Jump via progress segment directly to Step 4 -> shows asset_d1_t1_l1_limit_check & stays on Step 4 on reload!
-    await page.getByTestId('step-segment-3').click();
+    // AC 2 / Issue #96: Jump via step menu directly to Step 4 -> shows asset_d1_t1_l1_limit_check & stays on Step 4 on reload!
+    await page.getByTestId('step-indicator').click();
+    await expect(page.getByTestId('step-menu-list')).toBeVisible();
+    await expect(page.getByTestId('step-menu-item-1')).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByTestId('step-menu-item-1')).toContainText('Current');
+    await page.getByTestId('step-menu-item-3').click();
+    await expect(page.getByTestId('step-menu-list')).toHaveCount(0);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
     await expect(page.getByTestId('step-title')).toHaveText(
       'A safety limit is not the finish line'
