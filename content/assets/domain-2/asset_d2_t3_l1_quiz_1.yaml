@@ -35,7 +35,7 @@ server_only:
   correct_option_ids:
     - opt_n3kfvdth
   per_option_rationales:
-    opt_gf7vjdpf: "Do this as well, but it isn't enough. The page was public for a week, so strangers and search engines may hold the old text, and the key in it still works."
+    opt_gf7vjdpf: "Do this as well, but it isn't enough. The page has been public for days, so strangers and search engines may hold the old text, and the key in it still works."
     opt_n3kfvdth: "Nobody can call back every copy of a public page. Canceling the key at its source makes all of them useless, and the shared file doesn't have to change."
     opt_v87kvfzd: "An empty fallback changes what happens when a member has no key. The key on the page works as before."
     opt_fqf6x87s: "This changes where she keeps the key, not who has seen it. It also puts a literal key into a file, where a backup could expose it."

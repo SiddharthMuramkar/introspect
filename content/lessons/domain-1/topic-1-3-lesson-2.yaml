@@ -113,7 +113,7 @@ teaching_beats:
 
         First way: exit 2, with the reason on `stderr`. Second: exit 0, with a JSON `deny` on `stdout`. Plain text with exit 0 blocks nothing.
 
-        A hook can also change a call before it runs. This sets `create_ticket` to the open project:
+        A hook can also change a call before it runs. This gives `create_ticket` the open project's ID:
 
         ```json
         {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":{"project_id":"p_31","title":"Login fails"}}}

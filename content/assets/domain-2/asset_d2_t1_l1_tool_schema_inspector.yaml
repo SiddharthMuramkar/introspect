@@ -166,7 +166,9 @@ validation_rules:
     beat_ids:
       - beat_2_strict_input_schema
       - beat_3_format_and_units
-    path: input_schema.required
+    any_of_paths:
+      - input_schema.required
+      - parameters.required
     contains:
       - shipment_id
       - amount_cents
@@ -178,7 +180,9 @@ validation_rules:
     beat_ids:
       - beat_2_strict_input_schema
       - beat_3_format_and_units
-    path: input_schema.properties.shipment_id.type
+    any_of_paths:
+      - input_schema.properties.shipment_id.type
+      - parameters.properties.shipment_id.type
     message: "Keep the shipment ID among the inputs of the freight-credit tool."
   - id: credit_pallet_numbers_items
     type: value_present

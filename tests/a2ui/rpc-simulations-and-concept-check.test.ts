@@ -2419,7 +2419,7 @@ describe('Compaction lab prompt size', () => {
     const before = run(['append_verbose_tool_outputs']);
     expect(before.variables.promptTokens).toBe(34_400);
 
-    const choices = before.availableEvents.map((e) => e.event);
+    const choices = before.availableEvents.map((e) => e.id);
     expect(choices).toHaveLength(4);
     for (const event of choices) {
       const after = run(['append_verbose_tool_outputs', event]);
