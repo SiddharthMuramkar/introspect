@@ -191,6 +191,20 @@ validation_rules:
       - scripts/seed.sql
       - package.json
     message: "Define valid path patterns that match SQL migration files and skip unrelated files."
+  - id: meridian_rules_match_ledger_source
+    type: glob_matches
+    file_id: meridian_rules_md
+    beat_ids:
+      - beat_2_extract_path_rules
+      - beat_3_enforce_settings_and_hooks
+    must_match:
+      - services/ledger/src/posting.ts
+      - services/ledger/src/engine/reversal.ts
+    must_reject:
+      - README.md
+      - services/billing/src/invoice.ts
+      - apps/marketing/index.html
+    message: "Define valid path patterns that also match the ledger service's TypeScript source at any depth."
   - id: meridian_settings_deny_or_ask
     type: value_present
     file_id: meridian_settings_json

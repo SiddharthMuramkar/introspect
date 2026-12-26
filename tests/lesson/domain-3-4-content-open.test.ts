@@ -7,6 +7,7 @@ import { POST as progressPost } from '@/app/api/lesson/progress/route';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { loadContentRelease } from '@/lib/content/loader';
 import { getPublicLesson } from '@/lib/content/projections';
+import { evaluateLessonExamWords } from '@/lib/content/qa/exam-words';
 import { validateContentRelease } from '@/lib/content/qa/validator';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import type { PersistedSurfaceDTO, SessionStateResponse } from '@/lib/contracts';
@@ -78,8 +79,13 @@ function countWords(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
-function assertNoBannedWords(label: string, text: string): void {
+// Step text may use these once per Lesson, next to a plain explanation (checked with
+// evaluateLessonExamWords below). Quiz text may not use them at all.
+const EXPLAINED_ONCE_IN_STEPS = new Set(['deterministic', 'probabilistic']);
+
+function assertNoBannedWords(label: string, text: string, allowed = new Set<string>()): void {
   for (const { name, re } of BANNED_LEARNER_PATTERNS) {
+    if (allowed.has(name)) continue;
     const match = re.exec(text);
     expect(match, `${label} matched banned rule "${name}": "${match?.[0] ?? ''}"`).toBeNull();
   }
@@ -134,13 +140,21 @@ describe('Exam Domains 3 & 4 learner text, quizzes & real-Postgres open verifica
         expect(learner.starters).toHaveLength(3);
 
         assertNoBannedWords(`${lesson.lesson_id}/${beat.beat_id}.title`, learner.title);
-        assertNoBannedWords(`${lesson.lesson_id}/${beat.beat_id}.explain`, learner.explain);
+        assertNoBannedWords(`${lesson.lesson_id}/${beat.beat_id}.explain`, learner.explain, EXPLAINED_ONCE_IN_STEPS);
         assertNoBannedWords(`${lesson.lesson_id}/${beat.beat_id}.try_it`, learner.try_it);
         assertNoBannedWords(`${lesson.lesson_id}/${beat.beat_id}.opener`, learner.opener);
         learner.starters.forEach((s, i) =>
           assertNoBannedWords(`${lesson.lesson_id}/${beat.beat_id}.starters[${i}]`, s)
         );
       }
+
+      const examWords = evaluateLessonExamWords(
+        lesson.teaching_beats.map((b) => ({
+          field: `${lesson.lesson_id}/${b.beat_id}.explain`,
+          text: b.learner?.explain ?? '',
+        }))
+      );
+      expect(examWords.violations).toEqual([]);
 
       expect(lesson.quiz_asset_ids).toHaveLength(3);
       for (const qid of lesson.quiz_asset_ids!) {

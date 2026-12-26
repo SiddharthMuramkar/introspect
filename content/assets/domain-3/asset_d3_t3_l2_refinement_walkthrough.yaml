@@ -18,8 +18,8 @@ source_refs:
 tutor_notes: >
   Walk the learner through specifying a tricky CSV-to-invoice parser and unfamiliar billing-ledger
   workflow using the interview pattern and concrete I/O examples (Stage 1), recovering decisively
-  with Esc and /rewind when Claude drifts into a fragile regex (Stage 2), and checkpointing green
-  work before batching linked contract updates while isolating an independent report fix (Stage 3).
+  with /rewind plus /clear when Claude drifts into a fragile regex (Stage 2), and committing passing
+  work before fixing two linked bugs together and an independent report change apart (Stage 3).
 stages:
   - stage_id: stage_1_spec
     title: "Stage 1: Frame the First Prompt"
@@ -32,25 +32,25 @@ stages:
     context_note: "Nightly feeds write into a billing ledger maintained by another team."
     choices:
       - choice_id: choice_single_happy_path
-        label: "Share one standard invoice row with its expected JSON, ask Claude to mirror existing ledger modules, and refine edge cases once tests run"
+        label: "Share one standard invoice row with its expected JSON, ask Claude to follow nearby ledger code, and sort out edge cases as they turn up"
         consequence_markdown: >
           The standard row parses, but quoted commas, `($42.50)` credits, and duplicate re-imports
           diverge from finance expectations. You end up adding concrete edge-case tests and
           clarifying ledger failure rules mid-implementation to unwind wrong defaults.
-        tradeoff_note: "One happy-path row omits boundary transformations and unsettled ledger failure rules."
+        tradeoff_note: "One ordinary row leaves out the awkward formats and the undecided ledger failure rules."
         risk_level: medium
         next_stage_id: stage_2_drift
       - choice_id: choice_examples_and_failing_tests
-        label: "Have Claude interview you on re-import and failure rules, give 3 edge-case CSV-to-JSON pairs, and add failing tests before writing code"
+        label: "Have Claude interview you on re-import and failure rules, and give it three awkward CSV rows with the JSON you expect for each of them"
         consequence_markdown: >
           Claude asks targeted questions that surface duplicate re-import handling and malformed-row
-          failure modes into a clear spec, encodes all three CSV edge cases into
-          `tests/invoice-csv.test.ts`, and runs `pnpm test` to confirm the suite fails before coding.
-        tradeoff_note: "Pairs the interview pattern for unfamiliar design decisions with exact executable I/O fixtures."
+          failure modes into a clear spec. Your three CSV pairs go into the spec exactly as written,
+          ready to become tests.
+        tradeoff_note: "Pairs the interview pattern for unfamiliar design decisions with exact input and output examples."
         risk_level: low
         next_stage_id: stage_2_drift
       - choice_id: choice_abstract_prose_only
-        label: "Write a prose checklist covering credits, quoted fields, and ledger safety, and ask Claude to implement the parser function right away"
+        label: "List your rules for credits, quoted fields, and ledger safety in the prompt, and ask Claude to write the parser function straight away"
         consequence_markdown: >
           A common mistake is coding from abstract prose without pinning down edge cases or
           unsettled design choices first. Claude guesses `-` credits, splits on raw commas, and
@@ -78,53 +78,54 @@ stages:
         risk_level: high
         next_stage_id: stage_3_checkpoint
       - choice_id: choice_switch_mode_same_thread
-        label: "Keep the current thread open, run `/compact` to trim the regex traces, and ask Claude to inspect both diffs before a third patch"
+        label: "Run `/clear` to drop the traces, keep the current regex in the file, and ask Claude in a fresh prompt to finish fixing its last failure"
         consequence_markdown: >
-          Trimming traces inside the same drifted transcript still anchors Claude to the failed
-          regex diffs on disk. You still have to discard the broken diffs and reset before
-          switching to a clean character scanner gets tests passing.
-        tradeoff_note: "Compacting without rewinding or clearing keeps failed diffs and bad assumptions in context."
+          The conversation is clean, but `/clear` leaves files alone, so the broken regex is still on
+          disk and Claude keeps building on it. You end up undoing the regex edits anyway before a
+          simple character scanner gets the tests passing.
+        tradeoff_note: "`/clear` resets the conversation only; bad edits stay until you roll them back."
         risk_level: medium
         next_stage_id: stage_3_checkpoint
       - choice_id: choice_interrupt_rewind_reframe
-        label: "Press Esc, run `/rewind` to undo the regex diffs, and start fresh with a small state scanner against the edge-case tests"
+        label: "Run `/rewind` to undo the regex edits, then `/clear`, and send one fresh prompt asking for a small scanner that passes the edge-case tests"
         consequence_markdown: >
-          Rewinding drops the tangled regex diffs and noisy failure logs cleanly. Starting fresh
-          with concrete edge-case tests lets Claude write a clear 35-line character-state scanner
+          `/rewind` takes the tangled regex out of your files, and `/clear` takes the failure logs out
+          of the conversation. Starting fresh with concrete edge-case tests lets Claude write a clear 35-line character-state scanner
           that passes quoted-comma, credit, escaped-quote, and blank-line tests.
-        tradeoff_note: "Clears polluted attempts early and pivots cleanly to a simpler design against the test suite."
+        tradeoff_note: "Resets both the files and the conversation, then moves to a simpler design against the test suite."
         risk_level: low
         next_stage_id: stage_3_checkpoint
 
   - stage_id: stage_3_checkpoint
     title: "Stage 3: Plan the Remaining Three Tasks"
     prompt_markdown: >
-      The core CSV parser and its unit tests are now green. Three backlog tasks remain: (1) update
-      the invoice schema validator for the new signed-credit field, (2) update the nightly CLI
-      importer that consumes both the parser output and schema validator, and (3) change date
-      column labels in a separate weekly billing report. How do you sequence them?
-    context_note: "The verified parser passes its unit tests; all three backlog tasks still need to be completed."
+      The core CSV parser now passes its unit tests. Two bugs and one small change remain: (1) the
+      invoice schema validator rejects the parser's new signed-credit field, (2) the nightly CLI
+      importer, which uses both the parser output and the validator, drops credits because it still
+      expects the old field, and (3) a separate weekly billing report needs new date column labels.
+      How do you sequence them?
+    context_note: "The parser passes its unit tests but isn't committed yet; the three items are still open."
     choices:
       - choice_id: choice_commit_checkpoint_then_wire
-        label: "Commit the green parser in git, send both validator and importer updates in one detailed message, then update the weekly report next"
+        label: "Commit the passing parser in git, describe the validator and importer bugs in one detailed message, then change the report labels"
         consequence_markdown: >
-          Your git checkpoint protects the verified parser, describing the two linked contract
-          updates in one message lets Claude align types and integration tests coherently, and
+          Your git checkpoint protects the verified parser, describing the two linked bugs in
+          one message lets Claude align types and integration tests coherently, and
           handling the separate billing report afterward keeps every diff small and reviewable.
-        tradeoff_note: "Protects green work in git, aligns linked updates in one message, and isolates separate edits."
+        tradeoff_note: "Protects passing work in git, fixes linked bugs in one message, and keeps the separate edit apart."
         risk_level: low
         next_stage_id: null
       - choice_id: choice_split_interacting_blindly
-        label: "Commit the green parser in git, update the schema validator in one prompt, wire the CLI importer in a second prompt, then fix the report"
+        label: "Commit the passing parser in git, fix the validator in one prompt, fix the importer in a second prompt, then change the report labels"
         consequence_markdown: >
-          A common mistake is splitting linked contract changes across separate turns. Claude
+          A common mistake is splitting linked bugs across separate turns. Claude
           updates the validator schema in a shape that clashes with the CLI importer's batch flow,
           forcing a second validator rewrite once the importer requirements arrive next turn.
-        tradeoff_note: "Splitting linked contract updates across separate turns causes avoidable rework."
+        tradeoff_note: "Splitting linked bugs across separate turns causes avoidable rework."
         risk_level: medium
         next_stage_id: null
       - choice_id: choice_bundle_unrelated_refactor
-        label: "Keep working without committing yet, and describe the validator, CLI importer, and weekly billing report together in a single run"
+        label: "Leave the parser uncommitted for now, and describe the validator, the importer, and the report labels together in a single prompt"
         consequence_markdown: >
           A common mistake is bundling an independent cleanup into an uncheckpointed diff. A
           regression in the weekly billing report breaks the suite, forcing you to untangle three

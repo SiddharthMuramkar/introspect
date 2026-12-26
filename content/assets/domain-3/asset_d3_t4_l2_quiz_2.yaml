@@ -33,9 +33,9 @@ options:
   - option_id: opt_k3p9t6c7
     label: "Set the nit cap in `REVIEW.md` to zero, so any remaining comment triggers Code Review to block the pull request"
   - option_id: opt_h6q8d3f5
-    label: "Add a CI gate that reads the combined count across Important and Nit findings, failing the merge check when above zero"
+    label: "Add a CI step that adds up every severity count in the check run, and make that step fail when the total is above zero"
   - option_id: opt_w7x4b2j9
-    label: "Add a CI gate that reads the Important count from the check run or JSON schema, failing the job only when above zero"
+    label: "Add a CI step that reads the `normal` count from the check run, and make that step fail when the count is above zero"
 server_only:
   correct_option_ids:
     - opt_w7x4b2j9

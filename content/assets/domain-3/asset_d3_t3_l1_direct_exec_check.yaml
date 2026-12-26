@@ -25,13 +25,13 @@ prompt_markdown: >-
   unit tests with exact expected outputs. What is the best workflow choice?
 options:
   - option_id: opt_m9p3k6v5
-    label: "Enter Plan Mode to inspect the package layout, map callers, and approve a plan because three files will change"
+    label: "Enter Plan Mode to inspect the package layout, map callers, and approve a written plan before touching the files"
   - option_id: opt_b4n7r2x8
     label: "Use direct execution to create the helper file, update the import, and run the parcel unit tests right away"
   - option_id: opt_q5h6d9f3
     label: "Delegate a broad search to the Explore subagent first, audit related helpers, and review its summary before editing"
   - option_id: opt_c2w8t4j7
-    label: "Hold the extraction for later, fold it into an active migration session, and test both changes together"
+    label: "Use direct execution to create the helper file and update the import, and leave the unit tests for the next pull request"
 server_only:
   correct_option_ids:
     - opt_b4n7r2x8
@@ -39,7 +39,7 @@ server_only:
     opt_b4n7r2x8: "Even though three files change, you wrote the module today, no other package imports it yet, and the helper and test expectations are exact—direct execution finishes cleanly without extra planning turns."
     opt_m9p3k6v5: "File count alone is not the trigger for Plan Mode; putting familiar, self-contained code with clear test outputs through a formal planning cycle adds overhead without reducing real risk. (By contrast, a two-line rename on a shared exported contract with unknown callers would warrant Plan Mode.)"
     opt_q5h6d9f3: "The Explore subagent pays off for verbose discovery across unfamiliar packages; here the module is brand new and unshared, so a repository-wide subagent search adds indirection without helping."
-    opt_c2w8t4j7: "Folding an unrelated helper extraction into an active database migration session mixes contexts and makes both diffs harder to review or revert."
+    opt_c2w8t4j7: "The reviewer asked for the tests, and their exact outputs are already known. Skipping them leaves the extraction unchecked for no gain in speed."
   explanation_summary: >
     Judge Plan Mode versus direct execution by familiarity, clarity, and downstream caller impact
     rather than raw file count. Execute directly on well-specified, self-contained changes, and

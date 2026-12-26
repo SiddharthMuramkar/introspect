@@ -6,15 +6,14 @@ slug: topic-3-4-lesson-1-headless-ci-cd
 display_order: 1
 is_lab: false
 learning_goal: >
-  Run Claude Code safely and deterministically in non-interactive CI/CD jobs using `-p` print
-  mode, `--append-system-prompt` / `--system-prompt`, `--output-format json`, `--json-schema`,
+  Run Claude Code safely in non-interactive CI/CD jobs using `-p` print mode,
+  `--append-system-prompt` / `--system-prompt`, `--output-format json`, `--json-schema`,
   `--max-turns`, `--max-budget-usd`, and explicit least-privilege `--allowedTools` /
   `--disallowedTools` boundaries.
 summary: >
-  Covers CCAR-F v1.2 Task Statement 3.6 headless automation: invoking `claude -p` without TTY
-  hangs, enforcing machine-parseable JSON Schema output for CI gates, capping both agent turns
-  with `--max-turns` and direct API spend with `--max-budget-usd`, and bounding CI tool
-  permissions via `--allowedTools` and `--disallowedTools`.
+  Shows how to run Claude Code in a CI pipeline, where nobody is at the keyboard: start it with
+  `-p`, get JSON a script can check, cap both the number of rounds and the API spend, and
+  approve only the tools the job needs.
 task_statement_ids:
   - "3.6"
 v1_2_flags:
@@ -71,11 +70,11 @@ teaching_beats:
         Adding `-p` (or `--print`) switches Claude Code into **headless** mode: it reads a prompt or piped input (`git diff main | claude -p "List schema changes"`), prints the result, and exits (`0` on success).
 
         Pair `-p` with `--append-system-prompt` to add CI role instructions while keeping Claude Code's defaults, or `--system-prompt` to replace the entire default prompt (which also drops the default git status snapshot).
-      try_it: "Read Decision 1 below for Harborline Docs, choose the CLI setup for their nightly docs check, and click Choose to see what happens."
-      opener: "In Decision 1, Harborline Docs wants extra link-checking rules without losing repository status context. Which details of the job point to the right flags?"
+      try_it: "Read Decision 1 below for Harborline Docs, choose the command for their nightly link check, and click Choose to see what happens. Stop there: Decision 2 belongs to Step 2."
+      opener: "In Decision 1, Harborline Docs lists several things its nightly job has to do. Which detail of the job decides each flag?"
       starters:
-        - "How big can piped stdin be?"
-        - "What does --bare do in scripts?"
+        - "How much text can I pipe in?"
+        - "Can I keep the extra instructions in a file?"
         - "How do I continue a headless run?"
 
   - beat_id: beat_2_structured_json_schema
@@ -95,16 +94,18 @@ teaching_beats:
     learner:
       title: "Get machine-readable JSON for CI gates"
       explain: |
-        Automated merge gates need repeatable, code-checked results every time (the exam says *deterministic*) instead of text searches over free-form prose.
+        A merge gate is an automated check that can block a pull request. It needs the same answer from the same findings every time (the exam says *deterministic*).
 
-        Pass `--output-format json` together with `--json-schema '<schema>'` so Claude Code returns a JSON envelope containing typed fields—such as severity counts and `file:line` anchors—inside `structured_output`.
+        Pass `--output-format json` together with `--json-schema '<schema>'`, a description of the fields you want. Claude Code then returns JSON like this:
 
-        The envelope also includes an `is_error` flag; inspect `is_error` first so API or sign-in failures aren't mistaken for a clean run. Then a downstream **`jq`** step (a command-line tool that reads fields from JSON) can check `.structured_output.blocking_count` cleanly.
-      try_it: "Continue the Harborline Docs walkthrough below to Decision 2, pick how the OpenAPI merge gate should inspect Claude's output, and click Choose."
-      opener: "In Decision 2, Harborline Docs wants a pull-request gate that blocks merges only when undocumented error codes appear. What can fail if a script reads plain text or relies on the exit code?"
+        `{"is_error": false, "structured_output": {"blocking_count": 2}}`
+
+        Your own fields, such as severity counts and `file:line` locations, sit inside `structured_output`. Check `is_error` first, so an API or sign-in failure isn't mistaken for a clean run, and confirm that `structured_output` is there. A script can then read `.structured_output.blocking_count` with **`jq`**, a command-line tool that picks fields out of JSON.
+      try_it: "Go on to Decision 2 in the Harborline Docs walkthrough below, pick how the merge gate should read Claude's result, and click Choose. Stop there: Decision 3 belongs to Step 3. If you've already finished it, click Start over."
+      opener: "In Decision 2, the gate should block a merge only when undocumented error codes are found. What does the script need to know before it can trust Claude's answer?"
       starters:
-        - "What if a run returns no structured_output?"
-        - "How does stream-json differ from json?"
+        - "Why might structured_output be missing?"
+        - "What does a small JSON Schema look like?"
         - "Can I load a JSON Schema from a file?"
 
   - beat_id: beat_3_bounded_max_turns
@@ -113,9 +114,9 @@ teaching_beats:
       Always cap headless CI executions with `--max-turns <N>` (including in GitHub Actions
       `claude_args`) so stuck retry loops terminate as unfinished for escalation instead of
       burning runner minutes. Because `--max-turns` counts rounds rather than cost per round,
-      pair it with `--max-budget-usd <amount>` to bound direct API spend when even a few turns
-      read huge diffs or logs—leaving slight headroom because spend is checked after each model
-      response.
+      pair it with `--max-budget-usd <amount>` to bound estimated API spend, including spend by
+      subagents, when even a few turns read huge diffs or logs, leaving slight headroom because
+      spend is checked after each model response. Both flags work in print mode only.
     exam_traps:
       - "Running headless Claude in CI without `--max-turns`, allowing a flaky dependency error to burn the entire runner timeout"
       - "Relying on `--max-turns` alone to control cost when a few heavy turns inspect oversized diffs or fixtures"
@@ -125,17 +126,18 @@ teaching_beats:
     learner:
       title: "Cap turns and spend in unattended jobs"
       explain: |
-        In an interactive session, you can press `Esc` if Claude gets stuck retrying a broken check. In an unattended CI job at 2 a.m., nobody is watching.
+        In an interactive session you can press `Esc` when Claude gets stuck. In a CI job at 2 a.m. nobody is watching, so set limits up front. Both of these work only with `-p`:
 
-        Pass `--max-turns <N>` (for example, in GitHub Actions `claude_args`) to cap agent rounds; hitting the ceiling stops the run as unfinished so the pipeline can escalate instead of burning runner minutes.
+        - `--max-turns <N>` caps how many rounds Claude takes. A run that hits the cap stops as unfinished, so the pipeline can alert someone.
+        - `--max-budget-usd <amount>` caps the run's estimated API spend, including spend by subagents. Rounds don't cost the same: one that reads a huge diff costs far more than one that reads a short file. Spend is checked after each model response, so set the cap a little below your real limit.
 
-        Because a turn limit counts rounds rather than cost per round, even a few turns reading huge diffs or logs can spike API bills. Pair it with `--max-budget-usd <amount>` to cap direct API spend, leaving slight headroom since spend is checked after each model response.
-      try_it: "Finish Decision 3 in the Harborline Docs walkthrough below: choose what bounds to add in `claude_args` after a stuck retry loop and a heavy-bundle bill spike, then click Choose."
-      opener: "In Decision 3, Harborline Docs hit both a 30-minute retry loop and a $9 three-turn bundle review. Why won't a single cap handle both failure modes?"
+        In GitHub Actions, flags like these go in `claude_args`.
+      try_it: "Finish Decision 3 in the Harborline Docs walkthrough below: choose what to change after last week's two bad runs, then click Choose."
+      opener: "In Decision 3, Harborline Docs had two bad runs last week. What got out of control in each one?"
       starters:
-        - "Does --max-budget-usd include subagent spend?"
+        - "What happens to work done before a cap stops the run?"
         - "How do I pick a turn limit for a new job?"
-        - "What JSON subtype appears when a cap stops a run?"
+        - "How can a script tell a capped run from a finished one?"
 
   - beat_id: beat_4_ci_tool_permissions
     title: "Least-Privilege CI Tool Boundaries (`--allowedTools` & `--disallowedTools`)"
@@ -156,14 +158,15 @@ teaching_beats:
     learner:
       title: "Grant only the tools the CI job needs"
       explain: |
-        Because nobody can answer approval prompts in CI, prompting tool calls are denied in `-p` mode unless pre-approved (and `--permission-mode dontAsk` refuses prompts outright).
+        Nobody can answer an approval prompt in CI. With `-p`, a tool call that would normally ask for approval is denied unless you approved it in advance. (`--permission-mode dontAsk` sets the same behavior by name.)
 
-        Pre-approve only the minimal tools the job needs with `--allowedTools`—for example, `"Read,Grep,Glob,Bash(git diff *)"` so an invoicing audit can inspect diffs, callers, and tests without editing files. Notice the space before `*`: `Bash(git commit *)` matches `git commit` arguments without matching `git commit-tree`.
+        - `--allowedTools` approves tools in advance. List only what the job needs: `"Read,Grep,Glob,Bash(npm ls *)"` lets a dependency audit read files and list packages, but not edit. The space before `*` matters: `Bash(git commit *)` doesn't match `git commit-tree`.
+        - `--disallowedTools` blocks the tools you list, whatever the allow rules or permission mode say.
 
-        Use `--disallowedTools` to block listed tools regardless of allow rules or permission modes, and store `ANTHROPIC_API_KEY` in CI secrets rather than repository files.
-      try_it: "Read the Pinecrest Transit CI check below, choose the CLI command that satisfies every requirement, and click Check answer."
-      opener: "Before you answer in this step, list what Pinecrest Transit's GraphQL check must read, emit, cap, and leave untouched. Which flags handle each requirement?"
+        Keep `ANTHROPIC_API_KEY` in your CI system's secrets, never in the repository.
+      try_it: "Read the Pinecrest Transit CI check below, choose the flags that complete the command, and click Check answer."
+      opener: "Before you answer, list what Pinecrest Transit's GraphQL check must read, what it must limit, and what it must leave alone. Which flag handles each one?"
       starters:
-        - "What if --allowedTools and --disallowedTools overlap?"
+        - "Can a settings file hold these rules instead of flags?"
         - "How do I pre-approve one MCP tool in CI?"
-        - "Does --permission-mode dontAsk work in cloud runs?"
+        - "When would I set --permission-mode dontAsk?"

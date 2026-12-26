@@ -21,7 +21,7 @@ prompt_markdown: >-
   so Claude frequently loads the wrong skill. What fixes the collision cleanly?
 options:
   - option_id: opt_t6n3w8k2
-    label: "Use `description: \"Customer messages\"` on both and add `paths:` globs inside `SKILL.md` so folders route them"
+    label: "Use `description: \"Customer messages\"` on both and put the rules for choosing between them in each `SKILL.md` body"
   - option_id: opt_c4h8v6j3
     label: "Use `description: \"Drafts emails and alerts\"` on both and add `user-invocable: false` so Claude auto-routes them"
   - option_id: opt_r9m5x2p7
@@ -32,7 +32,7 @@ server_only:
   correct_option_ids:
     - opt_r9m5x2p7
   per_option_rationales:
-    opt_t6n3w8k2: "Both descriptions remain vague and overlapping; `paths:` belongs in `.claude/rules/*.md` rather than routing auto-invocable `SKILL.md` skills."
+    opt_t6n3w8k2: "Both descriptions stay vague and identical. Claude chooses a skill from its name and description before it loads the body, so rules inside the body arrive too late to help it choose."
     opt_c4h8v6j3: "`\"Drafts emails and alerts\"` still overlaps across both skills, and `user-invocable: false` only hides skills from `/` autocomplete without disambiguating auto-selection."
     opt_r9m5x2p7: "Because Claude matches requests against each skill's compact startup `description`, naming distinct tasks (`order receipts` vs. `status notices`), target folders, and explicit exclusions prevents collisions."
     opt_q7b2f5d9: "`context: fork` isolates execution after a skill is chosen, so Claude still picks the wrong skill first when both descriptions overlap."

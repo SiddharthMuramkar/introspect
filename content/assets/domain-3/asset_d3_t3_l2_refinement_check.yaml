@@ -39,8 +39,8 @@ server_only:
     - opt_n8zsvsfk
   per_option_rationales:
     opt_n8zsvsfk: >
-      Building a new multi-part feature in small, verified vertical slices with a git checkpoint
-      after each green layer catches contract mismatches early and keeps every diff easy to review
+      Building a new multi-part feature in small, tested slices with a git commit after each
+      passing layer catches contract mismatches early and keeps every diff easy to review
       or roll back.
     opt_zdphb6y4: >
       One combined message fits linked bugs sharing a broken contract; dumping three new feature

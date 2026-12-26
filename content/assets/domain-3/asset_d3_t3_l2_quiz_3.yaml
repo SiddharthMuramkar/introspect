@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l2_quiz_3
 lesson_id: topic-3-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Next Move After Two Failed Fixes"
+title: "Quiz 3: A File That Didn't Roll Back"
 check_id: chk_d3_t3_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_early_course_correction
@@ -12,33 +12,34 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Checks that after two failed fixes on the same issue, rewinding failed edits if needed and
-  running /clear to start fresh with one sharp prompt beats piling a third patch onto polluted
-  history or compacting while keeping broken diffs.
+  Checks the limit of /rewind: checkpoints track edits made with Claude's file tools, not files
+  changed by Bash commands, so git is still needed.
 prompt_markdown: >-
-  You've corrected Claude twice on the same booking-overlap bug and the code still fails, leaving
-  two broken diffs and error logs in the active conversation. What works best next?
+  Two fixes for a booking-overlap bug have failed, so you run `/rewind` and restore both the
+  code and the conversation. `git status` still lists `seed.sql` as changed. Claude never
+  edited that file directly; it only ran a `sed -i` command on it in Bash. What do you do?
 options:
   - option_id: opt_n3p8w5v7
-    label: "Keep the thread open, paste the latest stack trace, and ask Claude to explain both failed diffs before writing a third patch"
+    label: "Run `/rewind` a second time, since each run covers one turn and `seed.sql` was changed in an earlier turn"
   - option_id: opt_b5r7k2j8
-    label: "Switch to Plan Mode in the same conversation so Claude can design a third overlap fix while referencing the prior error logs"
+    label: "Run `/clear` straight away, since the file goes back to its old content once the conversation is emptied"
   - option_id: opt_t9c2m6x4
-    label: "Rewind failed edits if needed, run `/clear` to reset context, and send one fresh prompt with concrete overlap tests"
+    label: "Restore `seed.sql` from git, since `/rewind` covers only files that Claude changed with its own file tools"
   - option_id: opt_d6h4q9f3
-    label: "Keep the last partial diff on disk, run `/compact` to shrink the transcript, and ask Claude to patch the remaining failing case"
+    label: "Ask Claude to fix the bug first, since `/rewind` skips a changed file until the tests for it are passing"
 server_only:
   correct_option_ids:
     - opt_t9c2m6x4
   per_option_rationales:
-    opt_n3p8w5v7: "A common mistake is stacking a third patch onto a thread full of failed diffs, where Claude keeps re-reading its own broken assumptions."
-    opt_b5r7k2j8: "Switching to Plan Mode inside the same polluted transcript still keeps the failed diffs and wrong assumptions anchored in context."
-    opt_t9c2m6x4: "After two failed corrections, rewinding bad edits and running `/clear` clears polluted history so Claude can solve concrete tests cleanly from scratch."
-    opt_d6h4q9f3: "Compacting a drifted thread while keeping a partial broken diff on disk preserves the flawed approach instead of resetting cleanly."
+    opt_n3p8w5v7: "You can rewind to any earlier prompt in one go, but the checkpoints still hold nothing for a file changed by a Bash command."
+    opt_b5r7k2j8: "`/clear` empties the conversation and never touches files. It is still a good next step after two failed fixes, once `seed.sql` is restored."
+    opt_t9c2m6x4: "Checkpoints track edits made with Claude's file tools, not changes made by Bash commands. Git tracks both, which is why commits still matter. Then run `/clear` and send one fresh prompt with concrete overlap tests."
+    opt_d6h4q9f3: "`/rewind` doesn't look at test results. A third patch on top of two failed ones is also the habit to avoid."
   explanation_summary: >
-    Press `Esc` early when Claude drifts, use `/rewind` to roll back bad file edits or conversation
-    state, and after two failed corrections run `/clear` and start fresh with one specific prompt
-    folding in concrete test cases and what you learned.
+    Press `Esc` early when Claude drifts, and use `/rewind` to roll back its file edits, the
+    conversation, or both. Use git for anything a Bash command changed. After two failed fixes
+    on one bug, run `/clear` and start again with one specific prompt that includes test cases
+    and what you learned.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/best-practices"

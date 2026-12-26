@@ -142,9 +142,10 @@ teaching_beats:
       pre-approval (`Read, Grep, Glob`) paired with `disallowed-tools` (or `agent: Explore`) to
       block write/edit tools so heavy cross-repo compliance audits never pollute the active thread.
     exam_traps:
+      - "Assuming a forked skill can see the conversation it was started from, so its body refers back to the chat instead of stating the task"
       - "Assuming `allowed-tools: Read, Grep, Glob` blocks unlisted write tools without `disallowed-tools` or `agent: Explore`"
       - "Putting an interactive on-demand compliance audit playbook into `.claude/rules/` instead of a forked SKILL.md"
-    check_goal: "Learner audits a real SKILL.md file to diagnose why read-only enforcement failed and understands the four-file responsibility split."
+    check_goal: "Learner audits a real SKILL.md file to diagnose why a forked audit came back empty and understands the four-file responsibility split."
     asset_ids:
       - asset_d3_t2_l2_ex2_lab_check
     learner:
@@ -158,8 +159,8 @@ teaching_beats:
         - **`.claude/skills/<name>/SKILL.md`**: heavy on-demand playbooks—like Meridian Ledger's `/ledger-audit`—that run in an isolated worker (`context: fork`) and return a brief summary.
 
         Before trusting a skill in production, read its `SKILL.md` frontmatter carefully to verify isolation, trigger control, and tool limits.
-      try_it: "Inspect the Northstar Payroll SKILL.md below line by line, identify why Claude could still modify a rate file during the audit, and click Check answer."
-      opener: "Read the Northstar Payroll `SKILL.md` frontmatter and checklist carefully. Which line looks like it blocks file edits, and why didn't it stop Claude?"
+      try_it: "Read the Northstar Payroll SKILL.md below line by line, work out why the audit came back empty, and click Check answer."
+      opener: "Follow the Northstar Payroll `SKILL.md` from the first line as if you were the one running it. Where would you get stuck?"
       starters:
         - "Can a skill define its own hooks in frontmatter?"
         - "When does a skill stay inline instead of forking?"

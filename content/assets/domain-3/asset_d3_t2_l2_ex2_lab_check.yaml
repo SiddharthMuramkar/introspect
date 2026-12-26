@@ -1,9 +1,10 @@
 asset_id: asset_d3_t2_l2_ex2_lab_check
 lesson_id: topic-3-2-lesson-2
 widget_kind: concept_check
-title: "Spot the Bug: Read-Only Forked SKILL.md"
+title: "Spot the Bug: An Audit That Comes Back Empty"
 check_id: chk_d3_t2_l2_ex2_modular
 check_kind: spot_the_bug
+covers_beat_id: beat_4_pair_forked_audit_skill
 task_statement_ids:
   - "3.2"
   - "3.1"
@@ -19,62 +20,51 @@ source_refs:
     ref_value: "claude-code/settings"
     scope_constraint: standard
 tutor_notes: >
-  Puts a real SKILL.md in front of the learner and checks whether they recognize that
-  `allowed-tools` only pre-approves listed tools without blocking unlisted write tools;
-  enforcing read-only behavior requires `disallowed-tools` (or `agent: Explore` for
-  file-editing tools).
-prompt_markdown: >
-  Northstar Payroll added `.claude/skills/rate-table-audit/SKILL.md` so engineers can manually
-  audit 35 regional rate tables in an isolated worker without modifying files. During a run,
-  Claude still edited a JSON file after spotting a typo. What defect in the `SKILL.md` above
-  explains why edits were not blocked?
+  Puts a real SKILL.md in front of the learner. The tool limits and trigger settings are right;
+  the bug is that a `context: fork` body refers back to the parent chat, which the forked worker
+  never sees. Do not point at steps 1 and 2 before they answer.
+prompt_markdown: >-
+  At the end of a long planning chat about 35 regional rate tables, a Northstar Payroll engineer
+  runs `/rate-table-audit`. The audit ends within seconds and reports that it can't tell which
+  tables to check or which rounding rule to apply. What defect in the `SKILL.md` above explains
+  this?
 code_language: markdown
 code_snippet: |
   ---
   name: rate-table-audit
-  description: Inspect regional JSON rate tables under payroll/rates/ for overlapping tax brackets and return a findings report.
+  description: Inspect regional JSON rate tables for overlapping tax brackets and return a findings report.
   disable-model-invocation: true
   context: fork
   allowed-tools: Read, Grep, Glob
+  disallowed-tools: Edit, Write, Bash
   ---
 
   # Payroll Rate Audit
-  1. Scan every JSON file under `payroll/rates/$ARGUMENTS` for gaps or overlapping income tiers.
-  2. Return a findings table listing file path, bracket range, and defect.
-  3. Never edit or overwrite rate files during this audit.
+  1. Check the rate tables we listed earlier for gaps or overlapping income tiers.
+  2. Apply the rounding rule we agreed on.
+  3. Return a findings table listing file path, bracket range, and defect.
 options:
   - option_id: opt_kzgw6h4n
-    label: "`disable-model-invocation` disables project deny rules when engineers run a skill manually, letting file edits bypass settings"
+    label: "`disallowed-tools` takes away `Bash`, so the audit has no way to list or open the rate table files that it needs"
   - option_id: opt_7cy7jv4d
-    label: "`allowed-tools` skips prompts for listed tools without blocking unlisted ones, so `disallowed-tools` is needed to block write calls"
+    label: "Steps 1 and 2 rely on the planning chat, and `context: fork` starts a worker that never receives that conversation"
   - option_id: opt_b5hrvwpp
-    label: "`context: fork` drops numbered Markdown steps from the skill body, so the isolated worker receives the YAML frontmatter without rules"
+    label: "`disable-model-invocation: true` keeps Claude from acting on the numbered steps until an engineer approves each one"
   - option_id: opt_xg5d84zr
-    label: "Comma-separated `allowed-tools` values fail frontmatter parsing in YAML, so Claude falls back to unrestricted default workspace tools"
+    label: "`allowed-tools` puts three names on one line, so the header fails to parse and every setting in it gets ignored"
 server_only:
   correct_option_ids:
     - opt_7cy7jv4d
   per_option_rationales:
-    opt_kzgw6h4n: >
-      `disable-model-invocation: true` stops Claude from starting the skill automatically and
-      leaves project permission rules intact.
-    opt_7cy7jv4d: >
-      `allowed-tools` pre-approves `Read`, `Grep`, and `Glob` without prompts while leaving
-      unlisted tools subject to normal settings, and Markdown prose in step 3 is advisory. Add
-      `disallowed-tools: Edit, Write, Bash` (or `agent: Explore` to block file-editing tools
-      while keeping Bash) to enforce read-only execution.
-    opt_b5hrvwpp: >
-      `context: fork` passes the full Markdown skill body (with `$ARGUMENTS` substituted) as the
-      subagent's prompt; the problem is that step 3 is advisory prose rather than a tool block.
-    opt_xg5d84zr: >
-      Claude Code accepts a comma-separated string, space-separated string, or YAML list for
-      `allowed-tools`; the syntax is valid, but `allowed-tools` grants prompt-free access instead
-      of denying unlisted write tools.
+    opt_kzgw6h4n: "`Read`, `Grep` and `Glob` are enough to find and open JSON files. `disallowed-tools` is what makes this audit read-only: `allowed-tools` only skips the prompt for the tools it lists and doesn't block the others."
+    opt_7cy7jv4d: "A forked worker gets the `SKILL.md` body as its whole task and none of the earlier chat. Name the folder in the body (for example `payroll/rates/$ARGUMENTS`) and write the rounding rule there too."
+    opt_b5hrvwpp: "`disable-model-invocation: true` only stops Claude from starting the skill by itself. Once an engineer runs it, the steps are followed as normal."
+    opt_xg5d84zr: "`allowed-tools` accepts a comma-separated string, a space-separated string, or a YAML list, so this header parses cleanly."
   explanation_summary: >
-    In `SKILL.md` frontmatter, `allowed-tools` pre-approves listed tools without prompting while
-    unlisted tools still follow your permission settings. Pair `context: fork` with
-    `disallowed-tools: Edit, Write, Bash` (or `agent: Explore` to restrict `Edit`, `Write`, and
-    `NotebookEdit`) so read-only audits enforce write blocks in code rather than Markdown prose.
+    `context: fork` passes the full `SKILL.md` body, with `$ARGUMENTS` filled in, to a worker
+    that can't see your chat. Put everything the task needs in the body. For a read-only audit,
+    pair `allowed-tools`, which pre-approves, with `disallowed-tools: Edit, Write, Bash`, which
+    blocks (or use `agent: Explore`, which blocks file edits but keeps `Bash`).
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"

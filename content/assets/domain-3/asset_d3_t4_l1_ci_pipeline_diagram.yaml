@@ -20,16 +20,16 @@ tutor_notes: >
   inside a low turn count (Step 3).
 stages:
   - stage_id: stage_1_headless_invocation
-    title: "Decision 1: Launch Headless Nightly Checks"
-    context_note: "GitHub Actions pull_request workflow piping commit summaries to audit changed docs/ markdown links."
+    title: "Decision 1: Start the Nightly Link Check"
+    context_note: "A scheduled job runs every night and pipes in the day's commit summaries."
     prompt_markdown: >
-      Harborline Docs adds a GitHub Actions step to audit changed markdown links from piped commit
-      summaries. The check needs extra link-audit rules while keeping Claude Code's built-in
+      Harborline Docs adds a nightly GitHub Actions job that audits changed Markdown links from piped
+      commit summaries. The check needs extra link-audit rules while keeping Claude Code's built-in
       defaults and default git status snapshot, and it must finish without a terminal. Which CLI
       setup should the workflow run?
     choices:
       - choice_id: ch_interactive_default
-        label: "Pipe the commit list into plain `claude` with `--append-system-prompt` so defaults and git status stay intact"
+        label: "Pipe the commit summaries into `claude --append-system-prompt \"<link rules>\"` and save the printed report"
         consequence_markdown: >
           Because plain `claude` starts an interactive terminal chat waiting for keystrokes, the
           GitHub Actions step sits idle until the runner timeout cancels the build—a common CI
@@ -38,7 +38,7 @@ stages:
         risk_level: high
         next_stage_id: stage_2_json_gate
       - choice_id: ch_headless_append
-        label: "Pipe the commit list into `claude -p` with `--append-system-prompt` so defaults and git status stay intact"
+        label: "Pipe the commit summaries into `claude -p --append-system-prompt \"<link rules>\"` and save the printed report"
         consequence_markdown: >
           Headless `-p` reads the piped commit summaries without waiting for a terminal, prints
           the audit, and exits `0` on success. `--append-system-prompt` adds the link-audit rules
@@ -47,7 +47,7 @@ stages:
         risk_level: low
         next_stage_id: stage_2_json_gate
       - choice_id: ch_headless_replace
-        label: "Pipe the commit list into `claude -p` with `--system-prompt` so link rules replace the entire default prompt"
+        label: "Pipe the commit summaries into `claude -p --system-prompt \"<link rules>\"` and save the printed report"
         consequence_markdown: >
           The job exits cleanly without hanging, but `--system-prompt` replaces Claude Code's
           entire default prompt and omits the default git status snapshot, leaving the check
@@ -65,7 +65,7 @@ stages:
       the workflow produce and inspect Claude's output?
     choices:
       - choice_id: ch_grep_markdown
-        label: "Keep plain Markdown output, scan stdout with `grep -q HIGH`, and block the merge whenever the keyword matches"
+        label: "Keep the Markdown report, search it for the word `HIGH` with `grep -q`, and block the merge when there is a match"
         consequence_markdown: >
           On a clean pull request, Claude writes "No HIGH severity error-code gaps found," and
           `grep -q HIGH` still matches and blocks a clean merge. Scraping Markdown prose with text
@@ -74,7 +74,7 @@ stages:
         risk_level: high
         next_stage_id: stage_3_turn_budget_bounds
       - choice_id: ch_exit_code_only
-        label: "Pass `--output-format json` without a schema, skip envelope fields, and rely on a non-zero exit code to fail"
+        label: "Pass `--output-format json`, and let the exit code of `claude -p` decide if the merge is blocked or goes through"
         consequence_markdown: >
           Because a completed `claude -p` run exits `0` even when blocking issues appear inside
           the JSON findings, broken OpenAPI pull requests pass silently—and skipping `is_error`
@@ -83,7 +83,7 @@ stages:
         risk_level: high
         next_stage_id: stage_3_turn_budget_bounds
       - choice_id: ch_json_schema_jq
-        label: "Pass `--output-format json` and `--json-schema`, check `is_error` first, and read `.structured_output` with `jq`"
+        label: "Pass `--output-format json` and `--json-schema`, check `is_error`, and read the count from the result with `jq`"
         consequence_markdown: >
           Claude Code returns a typed JSON envelope with severity counts and `file:line` anchors
           under `.structured_output`. Checking `is_error` catches API failures first, and `jq`
@@ -95,17 +95,17 @@ stages:
 
   - stage_id: stage_3_turn_budget_bounds
     title: "Decision 3: Bound Both Loops and Spend"
-    context_note: "The uncapped PR workflow hit both a 30-minute flaky dependency retry loop and a $9 three-turn OpenAPI bundle review against a $3 per-run target."
+    context_note: "Per-run spending target: $3. The runner stops any job after 30 minutes."
     prompt_markdown: >
       Harborline Docs runs its PR review in GitHub Actions without execution caps yet. Last week,
-      one flaky dependency sent a job looping for 30 minutes until runner timeout, while a second
-      PR touching large generated OpenAPI bundles spent $9 across just three heavy turns against a
-      $3 target. What should the team add to `claude_args`?
+      one job kept re-running a failed package install for 30 minutes until the runner stopped it. A
+      second pull request, with large generated OpenAPI bundles, spent $9 in just three turns
+      against a $3 target. What should the team add to `claude_args`?
     choices:
       - choice_id: ch_turns_only
-        label: "Add `--max-turns 5` alone in `claude_args` so stuck retries terminate as unfinished before the runner timeout"
+        label: "Add `--max-turns 5` to `claude_args`, and keep the 30-minute runner timeout as the backstop for longer jobs"
         consequence_markdown: >
-          `--max-turns 5` stops the flaky dependency loop cleanly as unfinished so the pipeline
+          `--max-turns 5` stops the repeated install cleanly as unfinished so the pipeline
           can alert a reviewer instead of burning 30 runner minutes. However, because turn limits
           count rounds rather than cost per round, three heavy turns reading generated bundles
           still blow past the $3 target.
@@ -113,17 +113,17 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: ch_pair_turns_and_budget
-        label: "Add `--max-turns 5` and `--max-budget-usd 2.50` in `claude_args` so both loops and heavy turns stay bounded"
+        label: "Add `--max-turns 5` and `--max-budget-usd 2.50` to `claude_args`, and keep the runner timeout at 30 minutes"
         consequence_markdown: >
           `--max-turns 5` ends stuck retry loops as unfinished so the pipeline can alert a
-          reviewer, while `--max-budget-usd 2.50` caps direct API spend when few turns read huge
-          generated diffs. Setting `2.50` below the $3 target leaves slight headroom because spend
+          reviewer, while `--max-budget-usd 2.50` caps API spend, subagents included, when a few
+          turns read huge generated diffs. Setting `2.50` below the $3 target leaves slight headroom because spend
           is checked after each model response.
         tradeoff_note: "Pairing `--max-turns` with `--max-budget-usd` (with headroom) bounds both loop duration and direct API spend."
         risk_level: low
         next_stage_id: null
       - choice_id: ch_budget_exact_timeout
-        label: "Add `--max-budget-usd 3.00` alone in `claude_args` and tighten the Actions job timeout down to 5 minutes"
+        label: "Add `--max-budget-usd 3.00` to `claude_args`, and shorten the runner timeout from 30 minutes to 5 minutes"
         consequence_markdown: >
           Setting the budget cap right at `$3.00` leaves no headroom because spend is checked after
           each model response, so heavy turns can still overshoot $3. Dropping `--max-turns` also

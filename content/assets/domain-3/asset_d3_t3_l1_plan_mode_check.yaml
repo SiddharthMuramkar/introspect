@@ -30,7 +30,7 @@ options:
   - option_id: opt_dmzd6f7x
     label: "Tracing callers and fallback paths of `trackMetric` across 25 unfamiliar packages before drafting a migration plan"
   - option_id: opt_d4c866hr
-    label: "Checking whether `formatPostalCode` is exported from `packages/postal/index.ts` when that file is already known"
+    label: "Checking whether `packages/postal/index.ts` exports `formatPostalCode` before you import it in the checkout form"
 server_only:
   correct_option_ids:
     - opt_dmzd6f7x

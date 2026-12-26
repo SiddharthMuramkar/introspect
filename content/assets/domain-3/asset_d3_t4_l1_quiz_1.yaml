@@ -1,7 +1,7 @@
 asset_id: asset_d3_t4_l1_quiz_1
 lesson_id: topic-3-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Configuring Headless CI Prompts"
+title: "Quiz 1: A Job That Lost Its Defaults"
 check_id: chk_d3_t4_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_headless_print_mode
@@ -15,33 +15,34 @@ source_refs:
     ref_value: "claude-code/github-actions"
     scope_constraint: standard
 tutor_notes: >
-  Verifies that unattended CI pipelines must pair `claude -p` with `--append-system-prompt` when
-  adding role rules while retaining Claude Code's defaults and default git status snapshot.
+  Verifies that --system-prompt replaces Claude Code's default prompt (dropping the default git
+  status snapshot), while --append-system-prompt adds to it.
 prompt_markdown: >-
-  Redwood Analytics runs a nightly GitLab CI job that pipes recent commit messages into Claude
-  Code to draft changelog entries. The job must finish without a terminal, follow custom changelog
-  rules, and keep Claude Code's built-in defaults and default git status snapshot. Which CLI setup
-  meets all three requirements?
+  Redwood Analytics runs a release-readiness job with `claude -p --system-prompt "Check for
+  missing environment variables"`. It finishes cleanly, but its reports never mention
+  uncommitted files, and Claude has stopped following Claude Code's usual working habits. What
+  should the team change?
 options:
   - option_id: opt_p3n8c5w2
-    label: "Run `claude -p` with `--system-prompt` so the changelog formatting rules load cleanly in unattended mode"
+    label: "Keep the command and pipe in the full `git diff`, so Claude rebuilds its usual instructions from the changes"
   - option_id: opt_k7v2m4r9
-    label: "Run `claude -p` with `--append-system-prompt` so the job exits cleanly while keeping defaults and git status"
+    label: "Swap `--system-prompt` for `--append-system-prompt`, so the instruction is added to the default prompt"
   - option_id: opt_x6t4b9j7
-    label: "Run `claude --continue` with `--append-system-prompt` so the pipeline skips setup and keeps default git status"
+    label: "Add `--continue` to the command, so each run picks up the default prompt from the run on the day before"
   - option_id: opt_h2q5f8d3
-    label: "Run `claude` with `--permission-mode dontAsk` and `--append-system-prompt` so CI refuses terminal prompts cleanly"
+    label: "Drop `-p` and add `--permission-mode dontAsk`, so a full session loads the defaults without any prompts"
 server_only:
   correct_option_ids:
     - opt_k7v2m4r9
   per_option_rationales:
-    opt_p3n8c5w2: "`--system-prompt` replaces Claude Code's entire default prompt and drops the default git status snapshot, removing built-in context the job needs."
-    opt_k7v2m4r9: "Adding `-p` (`--print`) processes piped stdin non-interactively and exits cleanly, while `--append-system-prompt` appends changelog rules without discarding defaults or git status."
-    opt_x6t4b9j7: "`--continue` resumes a prior conversation rather than launching a fresh headless print run on piped CI input."
-    opt_h2q5f8d3: "Without `-p`, plain `claude` still opens an interactive terminal session and hangs in CI until timeout even when `--permission-mode dontAsk` is set."
+    opt_p3n8c5w2: "Piped input is just more text for Claude to read. It doesn't bring back the default prompt that `--system-prompt` replaced."
+    opt_k7v2m4r9: "`--system-prompt` replaces the whole default prompt and drops the git status snapshot that comes with it. `--append-system-prompt` adds your instruction and keeps both."
+    opt_x6t4b9j7: "`--continue` resumes an earlier conversation. It doesn't undo `--system-prompt`, and each CI run should start fresh."
+    opt_h2q5f8d3: "Without `-p`, `claude` opens an interactive session and the job hangs until it times out, even with `--permission-mode dontAsk`."
   explanation_summary: >
-    Pass `-p` (`--print`) for unattended CI runs and pair it with `--append-system-prompt` when
-    adding custom role instructions while preserving Claude Code's defaults and git status snapshot.
+    Use `-p` for every unattended run. Add `--append-system-prompt` to extend Claude Code's
+    defaults, and use `--system-prompt` only when you mean to replace them, along with the
+    default git status snapshot.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/headless"

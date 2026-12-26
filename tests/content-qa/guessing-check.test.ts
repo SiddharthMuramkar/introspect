@@ -66,11 +66,12 @@ describe('Issue #104 — gate-config.ts rollout configuration', () => {
     expect(TOPIC_TEST_FORM_IDS).toHaveLength(22);
     expect(MOCK_EXAM_FORM_IDS).toHaveLength(4);
 
-    // All 33 keys in GUESSING_CHECK_MODE default to 'warning'
+    // Sets whose content rewrite is finished block the release; the rest still warn.
+    const blockingSets: readonly string[] = ['lessons_3_1_3_2', 'lessons_3_3_3_4'];
     const guessingKeys = Object.keys(GUESSING_CHECK_MODE);
     expect(guessingKeys).toHaveLength(7 + 22 + 4);
     for (const key of [...LESSON_SET_IDS, ...TOPIC_TEST_FORM_IDS, ...MOCK_EXAM_FORM_IDS]) {
-      expect(GUESSING_CHECK_MODE[key]).toBe('warning');
+      expect(GUESSING_CHECK_MODE[key]).toBe(blockingSets.includes(key) ? 'blocker' : 'warning');
     }
 
     // All 26 keys in TEACHING_STEP_CHECK_MODE default to 'warning'

@@ -103,6 +103,7 @@ interface ExerciseCase {
   relPath: string;
   wrongRepairs: Array<{ name: string; files: Record<string, string> }>;
   alternateCorrect: { name: string; files: Record<string, string> };
+  moreCorrect?: Array<{ name: string; files: Record<string, string> }>;
   forbiddenMessageLiterals: string[];
 }
 
@@ -481,6 +482,32 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ].join('\n'),
       },
     },
+    moreCorrect: [
+      {
+        name: 'adds a "Never commit before running" line next to the test command',
+        files: {
+          root_claude_md: [
+            '# CedarGrid Telemetry',
+            '',
+            '## Commands',
+            '- Run `pnpm test` before opening a pull request.',
+            '- Never commit before running `pnpm test`.',
+          ].join('\n'),
+        },
+      },
+      {
+        name: 'tells Claude not to open a pull request without running the tests',
+        files: {
+          root_claude_md: [
+            '# CedarGrid Telemetry',
+            '',
+            '## Testing',
+            '- Never open a pull request without running `pnpm --filter @cedargrid/ingest test`.',
+            '- Never run tests against production data.',
+          ].join('\n'),
+        },
+      },
+    ],
     forbiddenMessageLiterals: ['pnpm --filter @cedargrid/ingest test', '@docs/architecture-overview.md'],
   },
   {
@@ -556,6 +583,30 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ].join('\n'),
       },
     },
+    moreCorrect: [
+      {
+        name: 'leading slash in one file and an inline YAML list in the other',
+        files: {
+          api_handlers_rule: [
+            '---',
+            'paths:',
+            "  - '/services/api/src/routes/**/*.{ts,tsx}'",
+            '---',
+            '',
+            '# API Handler Rules',
+            '- Validate every request body with Zod.',
+          ].join('\n'),
+          sql_migrations_rule: [
+            '---',
+            'paths: ["db/migrations/**/*.sql"]',
+            '---',
+            '',
+            '# SQL Migration Rules',
+            '- Write additive migrations.',
+          ].join('\n'),
+        },
+      },
+    ],
     forbiddenMessageLiterals: ['services/api/src/routes/**/*.ts', 'db/migrations/**/*.sql'],
   },
   {
@@ -607,6 +658,18 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ),
       },
     },
+    moreCorrect: [
+      {
+        name: 'denies every git push instead of only force pushes',
+        files: {
+          project_settings: JSON.stringify(
+            { permissions: { allow: ['Read', 'Bash(pnpm test *)'], deny: ['Bash(git push *)'] } },
+            null,
+            2
+          ),
+        },
+      },
+    ],
     forbiddenMessageLiterals: ['Bash(pnpm test *)', 'Bash(git push --force*)', 'QUARRY_LOG_FORMAT'],
   },
   {
@@ -688,6 +751,7 @@ const EXERCISE_CASES: ExerciseCase[] = [
           '---',
           'paths:',
           '  - "db/migrations/**/*.sql"',
+          '  - "services/ledger/src/**/*.ts"',
           '---',
           '',
           '# Ledger Migration Standards',
@@ -771,6 +835,27 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ].join('\n'),
       },
     },
+    moreCorrect: [
+      {
+        name: 'tells reviewers not to comment on formatting or whitespace style nits',
+        files: {
+          repo_review_md: [
+            '# Review rules',
+            '',
+            '## Severity',
+            '- Important: security holes, data loss, and broken migrations.',
+            '- Nit: small readability suggestions, at most five per review.',
+            '',
+            '## Scope',
+            '- Always check `services/billing/`. Skip `packages/generated/` and lockfiles.',
+            '',
+            '## Evidence rules',
+            '- Give the file and line number in the diff for every finding.',
+            '- Do not comment on formatting or whitespace style nits; linters handle those.',
+          ].join('\n'),
+        },
+      },
+    ],
     forbiddenMessageLiterals: ['services/query-engine/', 'pnpm-lock.yaml'],
   },
   {
@@ -1098,6 +1183,12 @@ describe('Issue #107 — Config validation_rules across all 10 exercises', () =>
       expect(res.valid).toBe(true);
     });
 
+    it.each(testCase.moreCorrect ?? [])('passes on correct repair: $name', (correct) => {
+      const res = runValidation(asset, correct.files);
+      expect(res.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      expect(res.valid).toBe(true);
+    });
+
     it('emits failure messages describing what is missing without literal text to type', () => {
       for (const rule of asset.validation_rules) {
         expect(rule.message.trim().length).toBeGreaterThan(10);
@@ -1108,7 +1199,70 @@ describe('Issue #107 — Config validation_rules across all 10 exercises', () =>
     });
   });
 
+  describe('CLAUDE.md contradiction and bypass rules read whole instructions, not loose words', () => {
+    const cases = [
+      ['domain-3/asset_d3_t1_l1_claude_md_inspector.yaml', 'root_claude_md', 'claude_md_contradiction_gone'],
+      ['domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml', 'meridian_claude_md', 'meridian_claude_contradiction_gone'],
+    ] as const;
+
+    // Runs one rule alone, so the built-in CLAUDE.md checks can't hide its verdict.
+    function ruleFires(relPath: string, fileId: string, ruleId: string, line: string): boolean {
+      const asset = loadConfigAsset(relPath);
+      const rule = asset.validation_rules.find((r) => r.id === ruleId);
+      expect(rule, ruleId).toBeDefined();
+      const res = runValidation(
+        { ...asset, validation_rules: [{ ...rule!, beat_ids: undefined }] } as ConfigInspectorAsset,
+        { ...referenceFilesFor(asset), [fileId]: `# Repo\n\n## Commands\n- Run \`pnpm test\` before merging.\n${line}\n` }
+      );
+      return res.diagnostics.some((d) => d.message.includes(rule!.message));
+    }
+
+    const correctLines = [
+      '- Never commit before running `pnpm test`.',
+      '- Never open a PR without running pnpm test.',
+      '- Never skip `pnpm test`.',
+      '- Do not skip tests.',
+      '- Never run tests against production.',
+      '- Never run `pnpm test` in watch mode in CI.',
+      '- Do not merge until `pnpm test` passes.',
+    ];
+    const contradictingLines = [
+      '- Never run pnpm test when editing packages/metrics.',
+      '- Never run `pnpm test` when editing packages/metrics.',
+      '- Do not run the tests.',
+      '- Avoid running pnpm test.',
+      '- Skip `pnpm test` for small changes.',
+    ];
+
+    it.each(cases)('%s accepts correct lines and catches contradictions', (relPath, fileId, ruleId) => {
+      for (const line of correctLines) {
+        expect(ruleFires(relPath, fileId, ruleId, line), line).toBe(false);
+      }
+      for (const line of contradictingLines) {
+        expect(ruleFires(relPath, fileId, ruleId, line), line).toBe(true);
+      }
+    });
+
+    it('accepts a line that forbids bypassing permission checks', () => {
+      const args = ['domain-3/asset_d3_t1_l1_claude_md_inspector.yaml', 'root_claude_md', 'claude_md_unsafe_bypass_gone'] as const;
+      expect(ruleFires(...args, '- Never bypass permission checks.')).toBe(false);
+      expect(ruleFires(...args, '- Bypass permission checks when a command is blocked.')).toBe(true);
+    });
+  });
+
   describe('Step-scoped rule filtering (a step asks only for its own rules)', () => {
+    it.each([
+      ['3.1.1', 'domain-3/asset_d3_t1_l1_claude_md_inspector.yaml', 'beat_3_at_import_modularity', ['claude_md_unsafe_bypass_gone']],
+      ['3.1.2', 'domain-3/asset_d3_t1_l2_rules_md_inspector.yaml', 'beat_1_conditional_context', ['api_handlers_glob_scope', 'sql_migrations_glob_scope']],
+      ['3.1.3', 'domain-3/asset_d3_t1_l3_settings_hooks_inspector.yaml', 'beat_1_advisory_vs_enforced', ['settings_deny_risky_command', 'settings_narrow_allow_rules', 'settings_no_bypass_mode']],
+      ['3.4.2', 'domain-3/asset_d3_t4_l2_review_md_inspector.yaml', 'beat_1_review_md_purpose', ['review_evidence_requirement', 'review_no_noisy_directives', 'review_severity_levels', 'review_skip_boundaries']],
+    ])('%s first repair step leaves later faults to the later step', (_label, relPath, beatId, laterRuleIds) => {
+      const rules = loadConfigAsset(relPath).validation_rules;
+      const now = selectValidationRulesForBeat(rules, beatId).map((r) => r.id);
+      expect(now.length).toBeGreaterThan(0);
+      expect(rules.map((r) => r.id).filter((id) => !now.includes(id)).sort()).toEqual(laterRuleIds);
+    });
+
     it('Lab 3.2.2 Step 1 checks only CLAUDE.md rules, Step 2 only migration path rules, Step 3 all rules', () => {
       const lab = loadConfigAsset('domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml');
       const step1Rules = selectValidationRulesForBeat(

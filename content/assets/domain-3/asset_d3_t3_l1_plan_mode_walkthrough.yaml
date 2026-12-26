@@ -29,8 +29,7 @@ stages:
     context_note: "Workspace: packages/rate-limit plus four services (gateway, dispatch, billing, webhooks)."
     choices:
       - choice_id: choice_direct_edit_immediately
-        label: "Start in normal edit mode, update packages/rate-limit directly, and use build errors to locate callers"
-        summary: "Begin editing immediately and let build errors surface downstream callers."
+        label: "Start in normal edit mode, change packages/rate-limit first, and follow the build errors to each of its callers"
         consequence_markdown: >
           Claude edits `packages/rate-limit` immediately, changing the quota response shape used by
           `services/webhooks` and leaving half-updated imports across four packages. You now must
@@ -41,8 +40,7 @@ stages:
         risk_level: high
         next_stage_id: stage_2_recovery_review
       - choice_id: choice_enter_plan_mode
-        label: "Start in Plan Mode (Shift+Tab or --permission-mode plan) to map callers across services and draft a plan first"
-        summary: "Explore callers and draft a migration plan while file-editing tools stay blocked."
+        label: "Start in Plan Mode, have Claude find the callers in all four services, and read its plan before any file changes"
         consequence_markdown: >
           Claude uses `Read`, `Grep`, and `Glob` to trace callers across `services/gateway`,
           `services/dispatch`, and `services/billing`, drafting an initial multi-step plan for your
@@ -62,33 +60,30 @@ stages:
       3. Run unit tests for `packages/rate-limit` and those three services.
 
       Compare this draft plan against your requirements from Decision 1. What is your next move?
-    context_note: "Status: Plan Mode active; no source files modified so far."
+    context_note: "Status: Plan Mode active; no source files modified. From Decision 1: gateway, dispatch, billing, and webhooks import the package, and partners rely on the X-Quota-Reset header."
     choices:
       - choice_id: choice_approve_as_complete
-        label: "Approve the draft plan now because packages/rate-limit, the three core services, and their tests are covered"
-        summary: "Proceed straight to implementation with the three-service draft plan."
+        label: "Approve the draft plan as it stands, since it lists the package change, the caller updates, and tests for each one"
         consequence_markdown: >
           Because the draft plan omitted the fourth consumer—`services/webhooks/retry-policy.ts`,
           which parses the legacy `X-Quota-Reset` header—implementation changes the exported limiter
-          return type and silently breaks partner webhook retries. Fixing the missed caller forces a
-          second rewrite of `packages/rate-limit` and `services/gateway`.
+          return type and silently breaks partner webhook retries. You undo the edits, go back to Plan
+          Mode, and have the plan revised before starting again.
         tradeoff_note: "Rubber-stamping an incomplete plan without checking every requirement leads to mid-refactor rewrites."
         risk_level: high
         next_stage_id: stage_3_execute_handoff
       - choice_id: choice_approve_and_fix_later
-        label: "Approve the draft plan for these three services now, then update webhook headers once packages/rate-limit compiles"
-        summary: "Start editing the three planned services and handle webhook compatibility afterward."
+        label: "Approve the draft plan to get started, and deal with anything it turns out to miss once the main changes compile"
         consequence_markdown: >
           During implementation, Claude reshapes the exported limiter return type without accounting
           for `services/webhooks/retry-policy.ts` and its legacy `X-Quota-Reset` header. Patching
-          the omitted consumer mid-refactor forces a second rewrite of both `packages/rate-limit`
-          and `services/gateway` once the compatibility gap surfaces.
+          the omitted consumer mid-refactor would mean rewriting both `packages/rate-limit` and
+          `services/gateway`, so you undo the edits and have the plan revised in Plan Mode first.
         tradeoff_note: "Approving a known-incomplete plan multiplies rework across shared types."
         risk_level: high
         next_stage_id: stage_3_execute_handoff
       - choice_id: choice_refine_plan_first
-        label: "Stay in Plan Mode, ask Claude to cover the omitted webhook service and header tests, and revise the plan first"
-        summary: "Close the missing-consumer and header-compatibility gap before approving edits."
+        label: "Stay in Plan Mode, tell Claude what the draft leaves out compared with Decision 1, and have it revise the plan"
         consequence_markdown: >
           Claude inspects `services/webhooks/retry-policy.ts` while still in Plan Mode, adds an
           explicit `X-Quota-Reset` compatibility adapter and webhook integration test to the plan,
@@ -106,8 +101,7 @@ stages:
     context_note: "Status: partial edits across four packages; webhook tests failing."
     choices:
       - choice_id: choice_rewind_and_plan
-        label: "Rewind the partial edits to a clean baseline, enter Plan Mode, and draft a full migration plan before editing"
-        summary: "Restore a clean baseline and inspect callers in Plan Mode first."
+        label: "Undo the partial edits to get back to a clean baseline, enter Plan Mode, and have Claude plan the full migration"
         consequence_markdown: >
           Reverting the speculative edits clears broken state, and Plan Mode inspects callers to
           produce Claude's initial draft migration plan for your review next—before another line of
@@ -117,7 +111,6 @@ stages:
         next_stage_id: stage_2_plan_review
       - choice_id: choice_keep_patching_blind
         label: "Stay in edit mode, apply targeted patches across each failing package, and stop once TypeScript builds cleanly"
-        summary: "Chase compiler errors in edit mode without auditing runtime contracts."
         consequence_markdown: >
           TypeScript compiles after adding type casts, but runtime webhook header semantics silently
           diverge because no upfront plan verified behavioral compatibility. Click Start over to try
@@ -133,11 +126,10 @@ stages:
       and lists target tests for each package. Right before you begin implementing, a teammate asks
       you to also fix an unrelated one-line spelling mistake in a warehouse CSV export header
       (`apps/reports/csv-header.ts`). How do you proceed?
-    context_note: "Status: revised 4-service plan approved; unrelated one-line CSV label fix requested."
+    context_note: "Status: revised 4-service plan ready to approve; unrelated one-line CSV label fix requested."
     choices:
       - choice_id: choice_plan_mode_for_typo_too
-        label: "Exit Plan Mode, fold the unrelated CSV label fix into this refactor session, and run tests once the edits finish"
-        summary: "Combine both tasks in one session and run tests together at the end."
+        label: "Approve the plan, fix the CSV header in the same session while it is open, and run the full test suite at the end"
         consequence_markdown: >
           Mixing an unrelated report edit into the rate-limiter session crowds conversation history
           and makes the diff harder to review, while deferring tests until the end lets early
@@ -146,8 +138,7 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: choice_execute_approved_plan_and_direct_typo
-        label: "Exit Plan Mode, run the approved refactor in tested steps, and apply the CSV label fix directly in a clean session"
-        summary: "Run the approved refactor incrementally with tests and isolate the quick label fix."
+        label: "Approve the plan, run the tests after each package changes, and fix the CSV header directly in a separate session"
         consequence_markdown: >
           The multi-package refactor lands cleanly with gateway, dispatch, billing, and webhook
           tests passing at each step, and the unrelated one-line CSV label fix finishes directly in

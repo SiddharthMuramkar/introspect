@@ -28,8 +28,7 @@ stages:
     context_note: "Needs a bundled script, two runtime inputs, and lean startup context on unrelated bug fixes."
     choices:
       - choice_id: choice_root_claude_md
-        label: "Paste the 180-line checklist and script commands into root `CLAUDE.md` so every coding session loads the steps"
-        summary: "Place the checklist and script instructions inside root CLAUDE.md."
+        label: "Paste the 180-line checklist and the script commands into root `CLAUDE.md`, under a heading of their own"
         consequence_markdown: >
           Root `CLAUDE.md` loads in full on every single session, so pasting a 180-line snapshot
           playbook there crowds unrelated bug fixes and UI edits. Moving repeatable multi-step
@@ -41,7 +40,6 @@ stages:
         next_stage_id: stage_2_isolate_noisy_scan
       - choice_id: choice_modular_skill_args
         label: "Bundle the script in `.claude/skills/snapshot-verify/SKILL.md` using `argument-hint` and `$ARGUMENTS` inputs"
-        summary: "Create a skill folder with SKILL.md, the helper script, and indexed inputs."
         consequence_markdown: >
           Claude sees only the skill's name and description at startup and loads the 180-line body
           and helper script on demand. With `argument-hint: [cluster] [region]`, typing `/` shows
@@ -52,8 +50,7 @@ stages:
         risk_level: low
         next_stage_id: stage_2_isolate_noisy_scan
       - choice_id: choice_static_commands
-        label: "Create separate static `.claude/commands/snapshot-*.md` files for each cluster and region pair the team uses"
-        summary: "Author one standalone command file per cluster-region combination."
+        label: "Create one `.claude/commands/snapshot-*.md` file for each cluster and region pair, with the values filled in"
         consequence_markdown: >
           Although `.claude/commands/*.md` files still work (they accept frontmatter except `name`
           and `paths` and also support `$ARGUMENTS`), duplicating static files per cluster creates
@@ -74,7 +71,6 @@ stages:
     choices:
       - choice_id: choice_prose_forget_inline
         label: "Keep the skill inline and add a final instruction asking Claude to discard earlier file reads before summarizing"
-        summary: "Run inline and ask Claude to drop earlier reads before summarizing."
         consequence_markdown: >
           Because inline skills execute directly in your main thread, all 45 raw Terraform and SQL
           file reads remain appended to conversation history on every turn afterward. Asking Claude
@@ -84,7 +80,6 @@ stages:
         next_stage_id: null
       - choice_id: choice_disable_auto_only
         label: "Move `/snapshot-verify` to `.claude/commands/snapshot-verify.md` so slash commands use a separate inline buffer"
-        summary: "Switch to a single command file to reduce raw scan output."
         consequence_markdown: >
           `.claude/commands/*.md` files run inline inside your current conversation just like an
           unforked skill—they have no separate buffer—so all 45 raw Terraform and SQL file reads
@@ -93,8 +88,7 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: choice_add_context_fork
-        label: "Add `context: fork` to `SKILL.md` frontmatter so the 45-file scan runs in a separate subagent transcript"
-        summary: "Run inside a forked subagent and return a compact summary."
+        label: "Add `context: fork` to the `SKILL.md` frontmatter and leave the 45-file checklist in the body as it is"
         consequence_markdown: >
           Adding `context: fork` launches an isolated subagent with its own clean transcript to
           read all 45 Terraform and SQL files and return only a concise drift summary to your main

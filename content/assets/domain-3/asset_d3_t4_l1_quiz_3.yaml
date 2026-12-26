@@ -1,7 +1,7 @@
 asset_id: asset_d3_t4_l1_quiz_3
 lesson_id: topic-3-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Bounding Spend Beyond Turn Limits"
+title: "Quiz 3: Forty Cheap Rounds"
 check_id: chk_d3_t4_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_bounded_max_turns
@@ -15,35 +15,33 @@ source_refs:
     ref_value: "claude-code/headless"
     scope_constraint: standard
 tutor_notes: >
-  Tests what --max-budget-usd adds to --max-turns: turn limits count rounds rather than cost per
-  round, so heavy diffs can spike API spend inside four turns; pairing both flags and leaving
-  headroom below the ceiling bounds loops and spend cleanly.
+  The mirror case of Step 3: a budget cap alone doesn't stop a long loop of cheap rounds, so the
+  job also needs --max-turns.
 prompt_markdown: >-
-  Alder Biotech's Buildkite script runs `claude -p` with `--max-turns 6` so flaky mock-server
-  retries stop early. Yesterday a commit added huge raw instrument logs, and the job spent $7 in
-  just two turns against a $2 per-run ceiling. What change keeps spend near the ceiling without
-  breaking normal multi-file reviews?
+  Alder Biotech's nightly dead-code finder runs `claude -p --max-budget-usd 5.00`. Last night a
+  broken local script led Claude through 40 small, cheap attempts in a row. The job held its CI
+  runner for 25 minutes but spent only $1.20. What should the team change?
 options:
   - option_id: opt_r6b2j8c4
-    label: "Keep `--max-turns 6` and add `--max-budget-usd 1.50`, leaving headroom because spend is checked after each response"
+    label: "Keep the budget and add `--max-turns 12`, so a run of cheap rounds ends early as unfinished"
   - option_id: opt_t3x8p5n6
-    label: "Lower `--max-turns` to `2` in the script, since cutting the round count directly caps dollar spend per run"
+    label: "Lower the budget to `--max-budget-usd 1.00`, so that a night of cheap rounds hits it sooner"
   - option_id: opt_w9k4m2v7
-    label: "Replace `--max-turns 6` with `--max-budget-usd 2.00`, letting the exact cap halt spending mid-response on long loops"
+    label: "Replace the budget with `--max-turns 12`, since a cap on rounds also puts a ceiling on spend"
   - option_id: opt_q7h5f3d9
-    label: "Keep `--max-turns 6` and set Buildkite `timeout_in_minutes: 3`, halting expensive log reads before billing grows"
+    label: "Narrow `--allowedTools` to what the finder needs, so a repeated script call gets turned down"
 server_only:
   correct_option_ids:
     - opt_r6b2j8c4
   per_option_rationales:
-    opt_r6b2j8c4: "Turn limits cap loop rounds while `--max-budget-usd` caps direct API spend per run; setting `1.50` leaves headroom below $2 because spend is checked after each model response."
-    opt_t3x8p5n6: "`--max-turns` counts rounds rather than cost per round, so two heavy turns reading raw instrument logs still spent $7 while breaking normal multi-file reviews."
-    opt_w9k4m2v7: "Spend is checked after each model response rather than mid-response—so `$2.00` can overshoot—and dropping `--max-turns` leaves cheap retry loops uncapped for runner minutes."
-    opt_q7h5f3d9: "Two heavy API calls finish well within three minutes, so a short Buildkite timeout fails to stop the $7 spend and discards structured output if it kills a slow job."
+    opt_r6b2j8c4: "The two caps cover different problems. `--max-turns` stops a long loop whatever each round costs, and `--max-budget-usd` still covers a night when a few rounds, or their subagents, read something huge."
+    opt_t3x8p5n6: "This loop would still have run for about 20 minutes, and a normal night with one large file could now stop before it finishes."
+    opt_w9k4m2v7: "Rounds don't have a fixed price. Twelve rounds that read large files can cost far more than 40 small ones, so dropping the budget opens a new gap."
+    opt_q7h5f3d9: "`--allowedTools` decides which tools may run, not how often. The script is part of the job, so repeated calls would still be approved."
   explanation_summary: >
-    Pair `--max-turns <N>` with `--max-budget-usd <amount>` in unattended CI runs: turn limits
-    stop stuck retry loops, and budget caps limit direct API spend on heavy turns (with slight
-    headroom because spend is checked after each model response).
+    Set both caps in unattended runs: `--max-turns` for loops, and `--max-budget-usd` for
+    expensive rounds and subagents. Leave a little headroom in the budget, because spend is
+    checked after each model response.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/github-actions"
