@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import type { DbQueryable } from '@/lib/content/projections';
 import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
-import { formatLearnerTitle } from '@/lib/course/learner-copy';
+import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
 import { roundAccuracyPct } from '@/lib/mastery/types';
 import type {
   MockAttemptKind,
@@ -279,7 +279,11 @@ export async function recordMockResultAndReviewFlagsInTx(
       domainAgg.set(row.domain_id, {
         domainId: row.domain_id,
         code: canonicalDomain?.code ?? row.domain_id.toUpperCase(),
-        title: row.domain_title ?? canonicalDomain?.title ?? row.domain_id,
+        title: sanitizeHumanTitle(
+          row.domain_title ?? canonicalDomain?.title,
+          'Exam area',
+          { forbiddenIds: [row.domain_id] }
+        ),
         weightPercent:
           row.domain_weight !== null
             ? Number(row.domain_weight)
@@ -298,7 +302,9 @@ export async function recordMockResultAndReviewFlagsInTx(
       } else {
         scenarioAgg.set(row.scenario_id, {
           scenarioId: row.scenario_id,
-          title: row.scenario_title ?? row.scenario_id,
+          title: sanitizeHumanTitle(row.scenario_title, 'Scenario', {
+            forbiddenIds: [row.scenario_id],
+          }),
           archetype: row.scenario_archetype ?? 'A1',
           displayOrder:
             row.scenario_display_order !== null ? Number(row.scenario_display_order) : 0,
@@ -310,8 +316,11 @@ export async function recordMockResultAndReviewFlagsInTx(
 
     const fallbackTopic = fallbackTopicByTs.get(row.primary_task_statement_id);
     const resolvedTopicId = row.topic_id ?? fallbackTopic?.topicId ?? row.domain_id;
-    const resolvedTopicTitle =
-      row.topic_title ?? fallbackTopic?.topicTitle ?? resolvedTopicId;
+    const resolvedTopicTitle = sanitizeHumanTitle(
+      row.topic_title ?? fallbackTopic?.topicTitle,
+      'Topic',
+      { forbiddenIds: [resolvedTopicId, row.domain_id] }
+    );
 
     const existingTs = tsAgg.get(row.primary_task_statement_id);
     if (existingTs) {
@@ -321,7 +330,7 @@ export async function recordMockResultAndReviewFlagsInTx(
       tsAgg.set(row.primary_task_statement_id, {
         taskStatementId: row.primary_task_statement_id,
         title:
-          row.task_statement_title ?? `Task Statement ${row.primary_task_statement_id}`,
+          row.task_statement_title ?? `Exam objective ${row.primary_task_statement_id}`,
         topicId: resolvedTopicId,
         topicTitle: resolvedTopicTitle,
         domainId: row.domain_id,
@@ -819,12 +828,17 @@ export async function getOpenReviewFlagsForLearner(
       taskStatementTitle:
         row.task_statement_title ?? `Exam objective ${row.task_statement_id}`,
       topicId: row.topic_id,
-      topicTitle: row.topic_title
-        ? formatLearnerTitle(row.topic_title, row.topic_learner_title)
-        : row.topic_id,
+      topicTitle: sanitizeHumanTitle(row.topic_title, 'Topic', {
+        learnerTitle: row.topic_learner_title,
+        forbiddenIds: [row.topic_id, row.domain_id],
+      }),
       domainId: row.domain_id,
       domainCode: canonicalDomain?.code ?? row.domain_id.toUpperCase(),
-      domainTitle: row.domain_title ?? canonicalDomain?.title ?? row.domain_id,
+      domainTitle: sanitizeHumanTitle(
+        row.domain_title ?? canonicalDomain?.title,
+        'Exam area',
+        { forbiddenIds: [row.domain_id] }
+      ),
       lastCorrect: Number(row.last_correct),
       lastTotal: Number(row.last_total),
       lastAccuracyPct: Number(row.last_accuracy_pct),

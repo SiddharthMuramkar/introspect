@@ -102,27 +102,59 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
     }, learnerKey);
     expect(authRes.status).toBe(200);
 
-    // 2. Browse /mocks index
+    // 2. Browse /mocks index (Issue #84: compact 1-screen layout with 4 plain rows)
     await page.goto('/mocks');
     await assertCleanNoOverflowAndSinglePrimary(page, { expectTopNav: true });
     await expect(page.getByTestId('mock-exams-index-view')).toBeVisible();
-    for (const id of ['mock-exam-1', 'mock-exam-2', 'mock-exam-3', 'mock-exam-4']) {
-      await expect(page.getByTestId(`mock-index-card-${id}`)).toBeVisible();
+    await expect(page.getByTestId('mocks-index-primary-cta')).toHaveText('Open mock exam 1');
+    await expect(page.getByTestId('mocks-index-primary-cta')).toHaveAttribute(
+      'href',
+      '/mocks/mock-exam-1'
+    );
+    await expect(page.getByTestId('mocks-index-nothing-starts-note')).toHaveText(
+      'Nothing starts until you press Start.'
+    );
+    await expect(page.getByTestId('mock-exams-index-view')).toContainText(
+      'Four full-length practice exams. Each is 60 questions in 120 minutes, without the Tutor.'
+    );
+    await expect(page.getByTestId('mocks-index-open-flags')).toHaveCount(0);
+    await expect(page.getByTestId('mocks-index-active-banner')).toHaveCount(0);
+    for (const [idx, id] of ['mock-exam-1', 'mock-exam-2', 'mock-exam-3', 'mock-exam-4'].entries()) {
+      const row = page.getByTestId(`mock-index-card-${id}`);
+      await expect(row).toBeVisible();
+      await expect(row).toContainText(`Mock exam ${idx + 1}`);
+      await expect(page.getByTestId(`mock-index-open-${id}`)).toHaveText('Open');
+    }
+    const indexText = await page.getByTestId('mock-exams-index-view').innerText();
+    expect(indexText).not.toContain('Optional cold baseline');
+    expect(indexText).not.toContain('Retakes labeled Practice');
+    expect(indexText).not.toContain('Open briefing');
+    expect(indexText).not.toContain('0 / 4');
+    if (!isMobileProject) {
+      const mainBox = await page.locator('main#main-content').boundingBox();
+      expect(mainBox).not.toBeNull();
+      expect(mainBox!.y + mainBox!.height).toBeLessThanOrEqual(800);
     }
 
-    // 3. Open Mock Exam 2 briefing -> readiness warning with study links & Start anyway CTA!
+    // 3. Open Mock Exam 2 briefing -> readiness warning with study links & Start anyway CTA, hidden empty history & no raw description
     await page.getByTestId('mock-index-open-mock-exam-2').click();
     await expect(page).toHaveURL(/\/mocks\/mock-exam-2$/);
     await assertCleanNoOverflowAndSinglePrimary(page, { expectTopNav: true });
     await expect(page.getByTestId('mock-readiness-warning')).toBeVisible();
     await expect(page.getByTestId('readiness-gap-link-d1')).toHaveAttribute('href', '/topics/topic-1-1');
     await expect(page.getByTestId('mock-start-anyway-button')).toHaveText('Start anyway');
+    await expect(page.getByTestId('mock-briefing-history')).toHaveCount(0);
+    await expect(page.getByTestId('mock-briefing-view')).not.toContainText('Financial Disputes');
 
-    // 4. Open Mock Exam 1 briefing -> NO readiness warning (cold baseline!), start Mock Exam 1
+    // 4. Open Mock Exam 1 briefing -> NO readiness warning (cold baseline!), hidden empty history, start Mock Exam 1
     await page.goto('/mocks/mock-exam-1');
     await assertCleanNoOverflowAndSinglePrimary(page, { expectTopNav: true });
     await expect(page.getByTestId('mock-readiness-warning')).toHaveCount(0);
     await expect(page.getByTestId('mock-cold-baseline-note')).toBeVisible();
+    await expect(page.getByTestId('mock-briefing-history')).toHaveCount(0);
+    await expect(page.getByTestId('mock-briefing-view')).not.toContainText(
+      'Customer Support Automation'
+    );
     await page.getByTestId('start-mock-button').click();
 
     await expect(page).toHaveURL(/\/attempts\/att_/, { timeout: 15_000 });
@@ -287,7 +319,7 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
     await expect(sourceLink).toBeVisible();
     expect(await sourceLink.getAttribute('href')).toMatch(/^https:\/\//);
 
-    // 10. Navigate to Course Home -> verify compact Mock summary, raised review flags, Priority 3, & untouched Mastery!
+    // 10. Navigate to Course Home -> verify raised review flags, Priority 3, untouched Mastery, & single Mock exams row!
     await page.getByTestId('results-course-home-link').click();
     await expect(page).toHaveURL(/\/course$/);
     await assertCleanNoOverflowAndSinglePrimary(page, { expectTopNav: true });
@@ -296,14 +328,23 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
       'data-priority-kind',
       'review_suggestion'
     );
-    await expect(page.getByTestId('exam-domain-review-flag-d1')).toBeVisible();
-    await expect(page.getByTestId('topic-review-flag-topic-1-1')).toBeVisible();
-    // Mastery remained Not Started (Mock Exam 1 cold baseline never alters Mastery!)
-    await expect(page.getByTestId('exam-domain-mastery-d1')).toHaveAttribute(
+    // Closed/open Domain 1 summary shows "Review suggested" while Mastery remains not_started!
+    await expect(page.getByTestId('exam-domain-status-d1')).toHaveText('Review suggested');
+    await expect(page.getByTestId('exam-domain-status-d1')).toHaveAttribute(
       'data-mastery-band',
       'not_started'
     );
-    await expect(page.getByTestId('mock-summary-first-score-mock-exam-1')).toContainText('5%');
+    await expect(page.getByTestId('course-home-all-mocks-link')).toHaveAttribute('href', '/mocks');
+
+    // Open Domain 1 row first if another Domain's review suggestion opened instead (Issue #82 AC #8)
+    const d1Open = await page
+      .getByTestId('exam-domain-d1')
+      .evaluate((el) => (el as HTMLDetailsElement).open);
+    if (!d1Open) {
+      await page.getByTestId('exam-domain-summary-d1').click();
+      await expect(page.getByTestId('exam-domain-d1')).toHaveJSProperty('open', true);
+    }
+    await expect(page.getByTestId('topic-review-flag-topic-1-1')).toBeVisible();
 
     // 11. Navigate to Topic 1.1 detail -> verify open Mock Exam review suggestion appears!
     await page.getByTestId('topic-link-topic-1-1').click();
@@ -312,12 +353,36 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
     await expect(page.getByTestId('topic-review-suggestions')).toBeVisible();
     await expect(page.getByTestId('topic-review-flag-row-1.1')).toBeVisible();
 
-    // 12. Return to Mock Exam 1 briefing -> verify retake is clearly labeled Practice!
-    await page.goto('/mocks/mock-exam-1');
+    // 12. Return to /mocks index -> main CTA advances to Mock exam 2, Mock 1 shows score/results/area disclosure, closed "What to review"
+    await page.goto('/mocks');
+    await assertCleanNoOverflowAndSinglePrimary(page, { expectTopNav: true });
+    await expect(page.getByTestId('mocks-index-primary-cta')).toHaveText('Open mock exam 2');
+    await expect(page.getByTestId('mock-index-first-score-mock-exam-1')).toHaveText('5%');
+    await expect(page.getByTestId('mock-index-first-results-mock-exam-1')).toHaveAttribute(
+      'href',
+      `/attempts/${attemptId}/results`
+    );
+    await expect(page.getByTestId('mock-index-practice-count-mock-exam-1')).toHaveCount(0);
+    await expect(page.getByTestId('mock-index-area-scores-mock-exam-1')).not.toHaveAttribute(
+      'open',
+      ''
+    );
+    const reviewDetails = page.getByTestId('mocks-index-open-flags');
+    await expect(reviewDetails).toBeVisible();
+    await expect(reviewDetails).not.toHaveAttribute('open', '');
+    await reviewDetails.locator('summary').click();
+    const topic11Links = reviewDetails.locator('a[href="/topics/topic-1-1"]');
+    expect(await topic11Links.count()).toBeGreaterThanOrEqual(1);
+    await expect(topic11Links.first()).toBeVisible();
+
+    // 13. Open Mock Exam 1 briefing -> verify Practice retake label & attempt history now visible
+    await page.getByTestId('mock-index-open-mock-exam-1').click();
+    await expect(page).toHaveURL(/\/mocks\/mock-exam-1$/);
     await assertCleanNoOverflowAndSinglePrimary(page, { expectTopNav: true });
     await expect(page.getByTestId('mock-practice-badge')).toHaveText('Practice');
     await expect(page.getByTestId('mock-practice-notice')).toContainText('5% (3/60)');
     await expect(page.getByTestId('mock-readiness-warning')).toHaveCount(0);
+    await expect(page.getByTestId('mock-briefing-history')).toBeVisible();
     await expect(page.getByTestId('start-mock-button')).toHaveText('Start Practice retake');
   });
 });

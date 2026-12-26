@@ -1,4 +1,5 @@
 import type {
+  ActiveAssessmentAttemptSummary,
   ActiveTutorTurnHint,
   AttemptScenarioDTO,
 } from '@/lib/assessments/types';
@@ -12,7 +13,11 @@ import {
   type DbQueryable,
 } from '@/lib/content/projections';
 import { CANONICAL_EXAM_DOMAINS, CANONICAL_MOCK_EXAMS } from '@/lib/course/blueprint';
-import { formatLearnerTitle } from '@/lib/course/learner-copy';
+import {
+  formatActiveAttemptPlainTitle,
+  formatLearnerTitle,
+  formatMockExamName,
+} from '@/lib/course/learner-copy';
 import {
   ensureOverdueAttemptsFinalized,
   getActiveAssessmentAttempt,
@@ -272,6 +277,21 @@ function isColdBaselineMockForm(
   );
 }
 
+export function formatActiveAttemptForMocks(
+  activeAttempt: ActiveAssessmentAttemptSummary | null,
+  outline: CourseOutlineDTO | null
+): ActiveAssessmentAttemptSummary | null {
+  if (!activeAttempt) return null;
+  const title = formatActiveAttemptPlainTitle(activeAttempt, outline);
+  if (title === activeAttempt.title) {
+    return activeAttempt;
+  }
+  return {
+    ...activeAttempt,
+    title,
+  };
+}
+
 async function queryActiveTutorTurn(
   db: DbQueryable,
   learnerId: string,
@@ -350,6 +370,8 @@ export async function getMockExamsIndexForLearner(
     openReviewFlags,
   });
 
+  const formattedActiveAttempt = formatActiveAttemptForMocks(activeAttempt, outline);
+
   const liveMocks = outline?.mockExams ?? [];
   const liveByStableId = new Map(liveMocks.map((m) => [m.stableFormId, m]));
   const liveByFormId = new Map(liveMocks.map((m) => [m.formId, m]));
@@ -373,17 +395,22 @@ export async function getMockExamsIndexForLearner(
       mockResultsSummary.latestPracticeByStableFormId.get(stableFormId) ?? null;
 
     const formActiveAttempt =
-      activeAttempt &&
-      activeAttempt.formKind === 'mock_exam' &&
-      activeAttempt.formId === formId
-        ? activeAttempt
+      formattedActiveAttempt &&
+      formattedActiveAttempt.formKind === 'mock_exam' &&
+      formattedActiveAttempt.formId === formId
+        ? formattedActiveAttempt
         : null;
 
     return {
       formId,
       stableFormId,
-      title: live?.title ?? canonical.title,
-      description: live?.description ?? canonical.description,
+      title: formatMockExamName({
+        displayOrder,
+        stableFormId,
+        formId,
+        rawTitle: live?.title ?? canonical.title,
+      }),
+      description: canonical.description,
       displayOrder,
       timeLimitSeconds,
       timeLimitMinutes: Math.round(timeLimitSeconds / 60),
@@ -403,7 +430,7 @@ export async function getMockExamsIndexForLearner(
   const dto: MockExamIndexDTO = {
     learnerId,
     contentReleaseId: activePair?.contentReleaseId ?? outline?.contentReleaseId ?? null,
-    activeAttempt,
+    activeAttempt: formattedActiveAttempt,
     allDomainsMastered,
     readinessGaps,
     openReviewFlags,
@@ -578,12 +605,23 @@ export async function getMockExamBriefingForLearner(
   }));
 
   const timeLimitMinutes = Math.round(timeLimitSeconds / 60);
+  const formattedActiveAttempt = formatActiveAttemptForMocks(activeAttempt, outline);
+  const canonicalForDescription =
+    canonical ??
+    CANONICAL_MOCK_EXAMS.find((m) => m.displayOrder === displayOrder);
 
   const dto: MockExamBriefingDTO = {
     formId: resolvedFormId,
     stableFormId: resolvedStableFormId,
-    title: liveForm?.title ?? canonical!.title,
-    description: liveForm?.description ?? canonical!.description,
+    title: formatMockExamName({
+      displayOrder,
+      stableFormId: resolvedStableFormId,
+      formId: resolvedFormId,
+      rawTitle: liveForm?.title ?? canonical?.title,
+    }),
+    description:
+      canonicalForDescription?.description ??
+      'Full-length timed mock exam without the Tutor across 4 enterprise scenarios.',
     displayOrder,
     questionCount,
     scenarioCount,
@@ -599,7 +637,7 @@ export async function getMockExamBriefingForLearner(
     showReadinessWarning,
     readinessGaps,
     pastAttempts,
-    activeAttempt,
+    activeAttempt: formattedActiveAttempt,
     activeTutorTurn,
   };
 

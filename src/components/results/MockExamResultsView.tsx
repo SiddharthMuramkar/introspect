@@ -165,7 +165,7 @@ export function MockExamResultsView({
           <ol className="flex flex-wrap items-center gap-2">
             <li>
               <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
-                Course Home
+                Course
               </Link>
             </li>
             <li aria-hidden="true">/</li>
@@ -314,7 +314,7 @@ export function MockExamResultsView({
               data-testid="results-course-home-link"
               className="btn-primary btn-lg"
             >
-              Back to Course Home
+              Back to course
             </Link>
 
             {debriefActionSlot ?? (

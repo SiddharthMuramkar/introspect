@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   poweredByHeader: false,
   transpilePackages: ['@a2ui/react', '@a2ui/web_core'],
   async headers() {

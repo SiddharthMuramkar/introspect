@@ -22,7 +22,7 @@ export default function NotFound() {
             Go to home page
           </Link>
           <Link href="/course" className="btn-quiet">
-            Course Home
+            Course
           </Link>
         </div>
       </main>

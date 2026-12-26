@@ -1,6 +1,8 @@
-# Introspect
+# Introclaude
 
-Exam preparation application for the Claude Certified Architect – Foundations (CCA-F / CCAR-F) certification, centered on active AI tutoring, interactive lessons, and scenario-based mock exams.
+**Introclaude** is an independent exam preparation application for the Claude Certified Architect – Foundations (CCA-F / CCAR-F) certification, centered on active AI tutoring, interactive lessons, and scenario-based mock exams.
+
+Learners see **Introclaude** everywhere in the product. Code, cookies, browser storage, headers, database/environment/package names, and infrastructure keep `introspect`.
 
 ## Language
 
@@ -10,12 +12,17 @@ Code, docs, and tickets use the canonical terms below and follow the `_Avoid_` l
 
 **Course**:
 The complete CCA-F exam preparation program, organized into five **Exam Domains** and concluding with four **Mock Exams**.
-_Learner label_: Course
+_Learner label_: Course (for `/course`; never `Course Home`)
 _Avoid_: Track, curriculum, program
 
 **Exam Domain**:
 One of the five official weighted subject areas defined by the CCA-F certification blueprint, containing a set of **Topics**.
-_Learner label_: Its official name, "27% of the exam" (never `D1 · 27%`)
+_Learner label_: Plain-English line shown above its official name, plus `"27% of the exam"` (never `D1 · 27%`):
+- `d1` — *How agents work, alone and in teams* (Agentic Architecture & Orchestration)
+- `d2` — *Giving Claude tools it can use without mistakes* (Tool Design & MCP Integration)
+- `d3` — *Setting up Claude Code for a real project* (Claude Code Configuration & Workflows)
+- `d4` — *Asking clearly and getting answers you can use* (Prompt Engineering & Structured Output)
+- `d5` — *Keeping long tasks on track* (Context Management & Reliability)
 _Avoid_: Section, module, category
 
 **Task Statement**:
@@ -62,12 +69,12 @@ _Avoid_: End-of-lesson test, checkpoint, mini-exam
 
 **Topic Test**:
 An **Unassisted** graded assessment belonging to a **Topic**, consisting of single-best-answer multiple-choice questions (A–D) used to verify understanding of one or more **Lessons**.
-_Learner label_: Topic test
+_Learner label_: `Topic test` on a **Topic**'s page, `Topic test: <Topic>` everywhere else; when a **Topic** has two **Topic Tests**, `Topic test 1 of 2` and `Topic test 2 of 2` (or `Topic test 1 of 2: <Topic>` and `Topic test 2 of 2: <Topic>` elsewhere; never `Mid` or `End` tags)
 _Avoid_: Quiz, check-in, practice test
 
 **Mock Exam**:
 One of four fixed, original, full-length **Unassisted** simulations at the end of the **Course**, containing 60 single-best-answer multiple-choice questions (A–D) across four **Scenarios** under a 120-minute time limit.
-_Learner label_: Mock exam
+_Learner label_: `Mock exam 1` through `Mock exam 4` (plain numbered names; never raw subtitles)
 _Avoid_: Final exam, practice exam, simulation
 
 **Scenario**:

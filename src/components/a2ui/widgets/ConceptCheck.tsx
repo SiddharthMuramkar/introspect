@@ -200,6 +200,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
 
   return (
     <form
+      aria-label="Quick check"
       data-testid="concept-check-card"
       data-surface-id={surfaceId}
       data-check-kind={checkKind}

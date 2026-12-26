@@ -215,5 +215,59 @@ describe('canonical host normalization and redirects', () => {
       );
       expect(unsetRes.status).toBe(200);
     });
+
+    it('redirects production introspect-psi.vercel.app page requests to introclaude.online with exact path and query while excluding /api/health', async () => {
+      vi.resetModules();
+      vi.stubEnv('APP_ORIGIN', 'https://introclaude.online');
+      vi.stubEnv('VERCEL_ENV', 'production');
+      vi.stubEnv('WORKOS_CLIENT_ID', 'client_prod_host_fixture');
+      vi.stubEnv('WORKOS_API_KEY', 'sk_test_prod_host_fixture');
+      vi.stubEnv('WORKOS_COOKIE_PASSWORD', 'prod-host-fixture-cookie-password-32char');
+      const { default: prodProxy, config: prodProxyConfig } = await import('@/proxy');
+
+      for (const pathWithQuery of [
+        '/',
+        '/lessons/topic-1-1-lesson-1',
+        '/course/overview?foo=1',
+      ]) {
+        const res = await prodProxy(
+          new NextRequest(`https://introspect-psi.vercel.app${pathWithQuery}`, {
+            headers: { host: 'introspect-psi.vercel.app' },
+          })
+        );
+        expect(res.status, pathWithQuery).toBe(307);
+        expect(res.headers.get('location'), pathWithQuery).toBe(
+          `https://introclaude.online${pathWithQuery}`
+        );
+        expect(res.headers.get('cache-control'), pathWithQuery).toBe(
+          'private, no-store, max-age=0'
+        );
+      }
+
+      // Canonical host serves directly without redirecting
+      const canonicalRes = await prodProxy(
+        new NextRequest('https://introclaude.online/course/overview?foo=1', {
+          headers: { host: 'introclaude.online' },
+        })
+      );
+      expect(canonicalRes.status).toBe(200);
+
+      // /api/health is excluded by proxy.ts matcher and never redirected on either host
+      const matcherRe = new RegExp(`^${prodProxyConfig.matcher[0]}$`);
+      expect(matcherRe.test('/api/health')).toBe(false);
+      expect(matcherRe.test('/api/health/')).toBe(false);
+      expect(matcherRe.test('/')).toBe(true);
+      expect(matcherRe.test('/lessons/topic-1-1-lesson-1')).toBe(true);
+      expect(matcherRe.test('/course/overview')).toBe(true);
+
+      for (const host of ['introspect-psi.vercel.app', 'introclaude.online']) {
+        const healthRes = await prodProxy(
+          new NextRequest(`https://${host}/api/health`, {
+            headers: { host },
+          })
+        );
+        expect(healthRes.status, host).not.toBe(307);
+      }
+    });
   });
 });

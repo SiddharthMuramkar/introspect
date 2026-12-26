@@ -163,14 +163,14 @@ describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
       'src/lib/course/blueprint.ts',
       blueprintSrc
     ).map((e) => e.text);
-    expect(blueprintStrings).toContain('Claude Partner Network (CPN) eligibility');
+    expect(blueprintStrings).toContain('Claude Partner Network eligibility');
     expect(blueprintStrings.some((s) => s.includes('Pearson VUE via either online proctoring'))).toBe(
       true
     );
 
     const mutatedBlueprintHeading = blueprintSrc.replace(
-      "heading: 'Claude Partner Network (CPN) eligibility',",
-      "heading: 'Deterministic CPN eligibility',"
+      "heading: 'Claude Partner Network eligibility',",
+      "heading: 'Deterministic Claude Partner Network eligibility',"
     );
     expect(mutatedBlueprintHeading).not.toBe(blueprintSrc);
     expect(
@@ -178,8 +178,8 @@ describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
     ).toContain('deterministic');
 
     const mutatedBlueprintDetails = blueprintSrc.replace(
-      'Exam registration fees are non-refundable',
-      'Topic Tests and Mock Exams fees are non-refundable'
+      'Late cancellations or no-shows forfeit the non-refundable exam fee.',
+      'Topic Tests and Mock Exams fees are non-refundable.'
     );
     expect(mutatedBlueprintDetails).not.toBe(blueprintSrc);
     expect(

@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
+import { PRODUCT_NAME } from '@/lib/brand';
 import './globals.css';
 
 export default function GlobalError({
@@ -35,7 +36,7 @@ export default function GlobalError({
         </a>
         <header className="page flex h-14 items-center">
           <a href="/" className="font-display text-ui font-semibold tracking-tight text-ink">
-            Introspect
+            {PRODUCT_NAME}
           </a>
         </header>
         <main id="main-content" tabIndex={-1} className="page flex-1 py-14 outline-none sm:py-20">

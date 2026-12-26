@@ -1,51 +1,72 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { getCourseOutline } from '@/lib/content/projections';
 import { getCourseHomeForLearner } from '@/lib/course/home-service';
+import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { getDbPool } from '@/lib/db/pool';
 import {
   CourseOverviewView,
   type CourseOverviewObjective,
+  type CourseOverviewTopic,
 } from '@/components/course/CourseOverviewView';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'About the exam' };
+export const metadata: Metadata = {
+  title: 'About the exam',
+  description:
+    'Format, passing score, domain weights, all 30 exam objectives, eligibility, fees, and booking details for the Claude Certified Architect – Foundations exam.',
+};
 
 export default async function CourseOverviewPage() {
   const learner = await getCurrentLearner();
-
-  if (!learner) {
-    redirect(`/sign-in?returnTo=${encodeURIComponent('/course/overview')}`);
-  }
-
   const pool = await getDbPool();
-  const [home, outline] = await Promise.all([
-    getCourseHomeForLearner(pool, learner.learnerId),
-    getCourseOutline(pool),
-  ]);
 
-  const starterLessonHref =
-    home.primaryAction.lessonId !== null
-      ? home.primaryAction.ctaHref
-      : '/lessons/topic-1-1-lesson-1';
-  const starterLessonLabel =
-    home.primaryAction.lessonId !== null ? home.primaryAction.ctaLabel : 'Start first lesson';
+  // Populate/hit the immutable outline cache before getCourseHomeForLearner so cold instances
+  // never execute all 7 outline queries twice in parallel.
+  const outline = await getCourseOutline(pool);
+  const home = learner ? await getCourseHomeForLearner(pool, learner.learnerId) : null;
 
   const domainObjectives: Record<string, CourseOverviewObjective[]> = {};
+  const domainTopics: Record<string, CourseOverviewTopic[]> = {};
+  let lessonCount = 0;
+  let topicTestCount = 0;
   for (const domain of outline?.examDomains ?? []) {
     domainObjectives[domain.domainId] = domain.taskStatements.map((ts) => ({
       taskStatementId: ts.taskStatementId,
       title: ts.title,
     }));
+    domainTopics[domain.domainId] = domain.topics.map((topic) => {
+      lessonCount += topic.lessons.length;
+      topicTestCount += topic.topicTests.length;
+      return {
+        topicId: topic.topicId,
+        title: formatLearnerTitle(topic.title, topic.learnerTitle),
+        href: `/topics/${encodeURIComponent(topic.topicId)}`,
+      };
+    });
   }
+  const mockCount = outline?.mockExams.length ?? 0;
 
   return (
     <CourseOverviewView
-      learnerEmail={learner.email}
-      starterLessonHref={starterLessonHref}
-      starterLessonLabel={starterLessonLabel}
-      domainObjectives={domainObjectives}
+      isAuthenticated={Boolean(learner)}
+      learnerEmail={learner?.email ?? null}
+      primaryAction={
+        home
+          ? {
+              href: home.primaryAction.ctaHref,
+              ctaLabel: home.primaryAction.ctaLabel,
+              headline: home.primaryAction.headline,
+            }
+          : null
+      }
+      domainObjectives={Object.keys(domainObjectives).length > 0 ? domainObjectives : undefined}
+      domainTopics={Object.keys(domainTopics).length > 0 ? domainTopics : undefined}
+      courseCounts={{
+        lessons: lessonCount,
+        topicTests: topicTestCount,
+        mockExams: mockCount,
+      }}
     />
   );
 }

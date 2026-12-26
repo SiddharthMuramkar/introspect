@@ -70,7 +70,7 @@ export default async function AttemptDebriefPage(props: {
                   : 'Back to topic test'}
               </Link>
               <Link href="/course" className="btn-quiet">
-                Course Home
+                Course
               </Link>
             </div>
           </main>

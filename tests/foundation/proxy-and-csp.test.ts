@@ -252,6 +252,8 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
     const prodRobots = robots();
     expect(prodRobots.sitemap).toBe('https://introspect.example/sitemap.xml');
     const rule = Array.isArray(prodRobots.rules) ? prodRobots.rules[0] : prodRobots.rules;
+    const allowed = Array.isArray(rule.allow) ? rule.allow : [rule.allow];
+    expect(allowed).toEqual(['/', '/course/overview']);
     const disallowed = Array.isArray(rule.disallow) ? rule.disallow : [rule.disallow];
     for (const p of [
       '/api/',
@@ -272,22 +274,24 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
 
     expect(sitemap().map((e) => e.url)).toEqual([
       'https://introspect.example/',
+      'https://introspect.example/course/overview',
       'https://introspect.example/sign-in',
     ]);
 
     vi.stubEnv('AUTH_SIGN_UP_ENABLED', 'true');
     expect(sitemap().map((e) => e.url)).toEqual([
       'https://introspect.example/',
+      'https://introspect.example/course/overview',
       'https://introspect.example/sign-in',
       'https://introspect.example/sign-up',
     ]);
   });
 
-  it('layout.tsx exports generateMetadata with non-prod noindex and renders Skip to main content link', async () => {
+  it('layout.tsx exports generateMetadata with Introclaude branding, non-prod noindex, and renders Skip to main content link', async () => {
     const layoutMod = await import('@/app/layout');
     expect(typeof (layoutMod as { generateMetadata?: unknown }).generateMetadata).toBe('function');
 
-    vi.stubEnv('APP_ORIGIN', 'https://introspect.example');
+    vi.stubEnv('APP_ORIGIN', 'https://introclaude.online');
     vi.stubEnv('VERCEL_ENV', 'preview');
     const previewMeta = (layoutMod as unknown as { generateMetadata: () => Record<string, unknown> }).generateMetadata();
     expect(previewMeta.robots).toEqual({ index: false, follow: false });
@@ -295,6 +299,16 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
     vi.stubEnv('VERCEL_ENV', 'production');
     const prodMeta = (layoutMod as unknown as { generateMetadata: () => Record<string, unknown> }).generateMetadata();
     expect(prodMeta.robots).toBeUndefined();
+    expect(prodMeta.applicationName).toBe('Introclaude');
+    expect(prodMeta.title).toEqual({
+      default: 'Introclaude · Claude Certified Architect exam prep',
+      template: '%s · Introclaude',
+    });
+    expect(prodMeta.openGraph).toMatchObject({
+      type: 'website',
+      siteName: 'Introclaude',
+      title: 'Introclaude · Claude Certified Architect exam prep',
+    });
 
     const html = renderToStaticMarkup(
       React.createElement(layoutMod.default, null, React.createElement('main', { id: 'main-content' }, 'Body'))
@@ -332,8 +346,10 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
     );
     expect(globalErrorHtml).toContain('<html');
     expect(globalErrorHtml).toContain('id="main-content"');
+    expect(globalErrorHtml).toContain('Introclaude');
     expect(globalErrorHtml).toContain('Something went wrong');
     expect(globalErrorHtml).toContain('mailto:support@introclaude.online');
+    expect(globalErrorHtml).not.toMatch(/introspect/i);
   });
 
   it('auth reset/verify/forgot pages declare noindex robots metadata and ResetPasswordForm mounts persistent status region', () => {

@@ -11,13 +11,60 @@ import {
   type ProcessableMessage,
 } from '@a2ui/web_core/v1_0';
 import yaml from 'yaml';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const capturedDynamicSurfaceProps = vi.hoisted(
+  () =>
+    [] as Array<{
+      surfaceId: string;
+      surfaceTitle: string;
+      hideHeader?: boolean;
+      simulateRenderError?: boolean;
+    }>
+);
+
+vi.mock('@/components/a2ui/DynamicA2uiSurface', () => ({
+  DynamicA2uiSurface: ({
+    surface,
+    hideHeader,
+    simulateRenderError,
+  }: {
+    surface: { surfaceId: string; title: string };
+    hideHeader?: boolean;
+    simulateRenderError?: boolean;
+  }) => {
+    capturedDynamicSurfaceProps.push({
+      surfaceId: surface.surfaceId,
+      surfaceTitle: surface.title,
+      hideHeader,
+      simulateRenderError,
+    });
+    return React.createElement('div', {
+      'data-mock-surface-id': surface.surfaceId,
+      'data-mock-hide-header': hideHeader ? 'true' : 'false',
+    });
+  },
+}));
+
+import { A2uiSurfaceHostView } from '@/components/a2ui/A2uiSurfaceHost';
 import { getCcafReactCatalog, WidgetCallbacksContext } from '@/components/a2ui/ccaf-catalog-react';
-import { ArchitectureDiagramView } from '@/components/a2ui/widgets/ArchitectureDiagram';
+import { SurfaceErrorBoundary } from '@/components/a2ui/SurfaceErrorBoundary';
+import { LessonQuizPanel } from '@/components/lesson/LessonQuizPanel';
+import type { LessonQuizQuestionMetaDTO, PersistedSurfaceDTO } from '@/lib/contracts';
+import {
+  ArchitectureDiagramView,
+  buildArchitectureAskTutorPrompt,
+} from '@/components/a2ui/widgets/ArchitectureDiagram';
 import { ConceptCheckView } from '@/components/a2ui/widgets/ConceptCheck';
-import { ConfigInspectorView } from '@/components/a2ui/widgets/ConfigInspector';
+import {
+  buildConfigAskTutorPrompt,
+  ConfigInspectorView,
+} from '@/components/a2ui/widgets/ConfigInspector';
 import { DebriefSummaryView } from '@/components/a2ui/widgets/DebriefSummary';
-import { ScenarioWalkthroughView } from '@/components/a2ui/widgets/ScenarioWalkthrough';
+import {
+  buildScenarioDiscussTradeoffsPrompt,
+  ScenarioWalkthroughView,
+} from '@/components/a2ui/widgets/ScenarioWalkthrough';
 import { SimulationLabView } from '@/components/a2ui/widgets/SimulationLab';
 import {
   compileArchitectureDiagramSurface,
@@ -47,10 +94,13 @@ const VIEW_BY_COMPONENT: Record<string, React.ComponentType<{ context: Component
   DebriefSummary: DebriefSummaryView,
 };
 
-function renderCompiledSurfaceHtml(compiled: {
-  surfaceId: string;
-  createSurfaceMessage: Record<string, unknown>;
-}): string {
+function renderCompiledSurfaceHtml(
+  compiled: {
+    surfaceId: string;
+    createSurfaceMessage: Record<string, unknown>;
+  },
+  options?: { hideHeader?: boolean; hideInlineSources?: boolean }
+): string {
   const processor = new MessageProcessor<ComponentApi>(
     [basicCatalog as unknown as Catalog<ComponentApi>, getCcafReactCatalog()],
     () => {},
@@ -75,6 +125,10 @@ function renderCompiledSurfaceHtml(compiled: {
             onSubmitConceptCheck: () => {},
             onTriggerCheckpoint: () => {},
             isTutorStreaming: false,
+            ...(options?.hideHeader !== undefined ? { hideHeader: options.hideHeader } : {}),
+            ...(options?.hideInlineSources !== undefined
+              ? { hideInlineSources: options.hideInlineSources }
+              : {}),
           },
         },
         React.createElement(View, { context: ctx })
@@ -141,7 +195,7 @@ function assertNoBannedText(label: string, html: string): void {
 }
 
 describe('Ticket #64 — Every Interactive Widget fits the column and speaks to learners', () => {
-  it('SimulationLab renders config-only lab for hook_lifecycle ("Check rules") and declarative stepper ("What happens next?" / "Next") for agentic_loop, with 1 main button and clean learner copy', () => {
+  it('SimulationLab renders config-only lab for hook_lifecycle ("Check rules") and declarative stepper ("What happens next?" / "Run event") for agentic_loop, with 1 main button and clean learner copy', () => {
     const compiledHook = compileSimulationLabSurface({
       surfaceId: 'sim_hook_copy',
       archetype: 'hook_lifecycle',
@@ -198,7 +252,7 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
     assertNoBannedText('SimulationLab hook_lifecycle (evaluated)', hookEvaluatedHtml);
     expect(countPrimaryButtons(hookEvaluatedHtml)).toBe(1);
 
-    // Declarative step-through archetype (agentic_loop) uses plain labels: "What happens next?", "Next", "Notes"
+    // Declarative step-through archetype (agentic_loop) uses plain labels: "What happens next?", "Run event", "Notes"
     const compiledLoop = compileSimulationLabSurface({
       surfaceId: 'sim_loop_copy',
       archetype: 'agentic_loop',
@@ -209,7 +263,8 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
 
     assertNoBannedText('SimulationLab agentic_loop (initial)', loopHtml);
     expect(loopText).toContain('What happens next?');
-    expect(loopText).toContain('Next');
+    expect(loopText).toContain('Run event');
+    expect(loopHtml).toMatch(/data-testid="sim-step-button"[^>]*>Run event<\/button>/);
     expect(loopText).toContain('Notes');
     expect(loopText).not.toContain('Step simulation');
     expect(loopText).not.toContain('Next transition event');
@@ -649,5 +704,550 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
     expect(text).not.toContain('A1');
     // Keeps DebriefWorkspace single primary CTA invariant intact (0 .btn-primary inside DebriefSummary)
     expect(countPrimaryButtons(html)).toBe(0);
+  });
+});
+
+describe('Ticket #87 — hideHeader hides authored step widget titles/subtitles without leaks while keeping default titles for Debriefs and Tutor widgets', () => {
+  const HIDDEN_TITLE = 'SECRET_STEP_WIDGET_TITLE_87';
+  const HIDDEN_SUBTITLE = 'SECRET_STEP_WIDGET_SUBTITLE_87';
+
+  afterEach(() => {
+    capturedDynamicSurfaceProps.length = 0;
+  });
+
+  it('ArchitectureDiagram hides title/subtitle with scanner-safe region labels and strips hidden title from Ask-Tutor prompts', () => {
+    const compiledFlow = compileArchitectureDiagramSurface({
+      surfaceId: 'arch_hide_flow',
+      title: HIDDEN_TITLE,
+      subtitle: HIDDEN_SUBTITLE,
+      layout: 'dag_lr',
+      nodes: [
+        { id: 'n1', label: 'Coordinator', role: 'agent', detail: 'Dispatches work.' },
+        { id: 'n2', label: 'Subagent', role: 'subagent', detail: 'Runs subtask.' },
+      ],
+      edges: [{ id: 'e1', from: 'n1', to: 'n2', label: 'Brief', kind: 'data' }],
+    });
+
+    const hiddenFlowHtml = renderCompiledSurfaceHtml(compiledFlow, { hideHeader: true });
+    assertNoBannedText('ArchitectureDiagram flow (hideHeader=true)', hiddenFlowHtml);
+    expect(hiddenFlowHtml).not.toContain('<h3');
+    expect(hiddenFlowHtml).not.toContain(HIDDEN_TITLE);
+    expect(hiddenFlowHtml).not.toContain(HIDDEN_SUBTITLE);
+    expect(hiddenFlowHtml).toContain('role="region"');
+    expect(hiddenFlowHtml).toContain('aria-label="Flow diagram"');
+
+    // Default (hideHeader omitted) keeps title and subtitle
+    const visibleFlowHtml = renderCompiledSurfaceHtml(compiledFlow);
+    expect(visibleFlowHtml).toContain(`<h3`);
+    expect(visibleFlowHtml).toContain(HIDDEN_TITLE);
+    expect(visibleFlowHtml).toContain(HIDDEN_SUBTITLE);
+
+    const compiledSeq = compileArchitectureDiagramSurface({
+      surfaceId: 'arch_hide_seq',
+      title: HIDDEN_TITLE,
+      subtitle: HIDDEN_SUBTITLE,
+      layout: 'sequence',
+      participants: [
+        { id: 'p1', label: 'Caller', role: 'user' },
+        { id: 'p2', label: 'Hook', role: 'hook' },
+      ],
+      messages: [{ id: 'm1', from: 'p1', to: 'p2', label: 'Check refund', kind: 'data' }],
+    });
+    const hiddenSeqHtml = renderCompiledSurfaceHtml(compiledSeq, { hideHeader: true });
+    assertNoBannedText('ArchitectureDiagram sequence (hideHeader=true)', hiddenSeqHtml);
+    expect(hiddenSeqHtml).not.toContain('<h3');
+    expect(hiddenSeqHtml).not.toContain(HIDDEN_TITLE);
+    expect(hiddenSeqHtml).not.toContain(HIDDEN_SUBTITLE);
+    expect(hiddenSeqHtml).toContain('role="region"');
+    expect(hiddenSeqHtml).toContain('aria-label="Sequence diagram"');
+
+    // Prompt builders omit `In "${title}", ` when hideHeader is true and keep it when false
+    const nodePromptHidden = buildArchitectureAskTutorPrompt({
+      kind: 'node',
+      title: HIDDEN_TITLE,
+      hideHeader: true,
+      label: 'Coordinator',
+      role: 'Agent',
+    });
+    expect(nodePromptHidden).toBe(
+      'Explain the role of Coordinator (Agent) and how it fits into this flow.'
+    );
+    expect(nodePromptHidden).not.toContain(HIDDEN_TITLE);
+
+    const nodePromptVisible = buildArchitectureAskTutorPrompt({
+      kind: 'node',
+      title: HIDDEN_TITLE,
+      hideHeader: false,
+      label: 'Coordinator',
+      role: 'Agent',
+    });
+    expect(nodePromptVisible).toContain(`In "${HIDDEN_TITLE}", explain the role of Coordinator`);
+
+    const msgPromptHidden = buildArchitectureAskTutorPrompt({
+      kind: 'message',
+      title: HIDDEN_TITLE,
+      hideHeader: true,
+      fromLabel: 'Coordinator',
+      toLabel: 'Subagent',
+      label: 'Brief',
+    });
+    expect(msgPromptHidden).toBe(
+      'Explain the step from Coordinator to Subagent ("Brief") and why it happens here.'
+    );
+    expect(msgPromptHidden).not.toContain(HIDDEN_TITLE);
+
+    const msgPromptVisible = buildArchitectureAskTutorPrompt({
+      kind: 'message',
+      title: HIDDEN_TITLE,
+      hideHeader: false,
+      fromLabel: 'Coordinator',
+      toLabel: 'Subagent',
+      label: 'Brief',
+    });
+    expect(msgPromptVisible).toContain(`In "${HIDDEN_TITLE}", explain the step from Coordinator`);
+  });
+
+  it('ConfigInspector hides title/subtitle, strips title from tablist aria-label & Ask-Tutor prompts, and adds Configuration files region', () => {
+    const compiled = compileConfigInspectorSurface({
+      surfaceId: 'cfg_hide',
+      title: HIDDEN_TITLE,
+      subtitle: HIDDEN_SUBTITLE,
+      configFormat: 'mcp_json',
+      tabs: [
+        {
+          id: 'mcp',
+          label: '.mcp.json',
+          path: '.mcp.json',
+          format: 'mcp_json',
+          language: 'json',
+          content: '{"mcpServers":{}}',
+        },
+      ],
+    });
+
+    const hiddenHtml = renderCompiledSurfaceHtml(compiled, { hideHeader: true });
+    assertNoBannedText('ConfigInspector (hideHeader=true)', hiddenHtml);
+    expect(hiddenHtml).not.toContain('<h3');
+    expect(hiddenHtml).not.toContain(HIDDEN_TITLE);
+    expect(hiddenHtml).not.toContain(HIDDEN_SUBTITLE);
+    expect(hiddenHtml).toContain('role="region"');
+    expect(hiddenHtml).toContain('aria-label="Configuration files"');
+    expect(hiddenHtml).toMatch(/role="tablist"[^>]*aria-label="Configuration files"/);
+
+    // Default keeps title, subtitle, and titled tablist label
+    const visibleHtml = renderCompiledSurfaceHtml(compiled);
+    expect(visibleHtml).toContain(HIDDEN_TITLE);
+    expect(visibleHtml).toContain(HIDDEN_SUBTITLE);
+    expect(visibleHtml).toContain(`aria-label="${HIDDEN_TITLE} configuration files"`);
+
+    const filePromptHidden = buildConfigAskTutorPrompt({
+      title: HIDDEN_TITLE,
+      hideHeader: true,
+      targetFile: '.mcp.json',
+      formatLabel: '.mcp.json',
+      diagnosticCount: 2,
+    });
+    expect(filePromptHidden).toMatch(/^Review \.mcp\.json/);
+    expect(filePromptHidden).not.toContain(HIDDEN_TITLE);
+
+    const diagPromptHidden = buildConfigAskTutorPrompt({
+      title: HIDDEN_TITLE,
+      hideHeader: true,
+      targetFile: '.mcp.json',
+      formatLabel: '.mcp.json',
+      diagnosticCount: 1,
+      diag: {
+        severity: 'error',
+        code: 'MCP_JSON_HARDCODED_SECRET',
+        filePath: '.mcp.json',
+        line: 5,
+        message: 'Hardcoded secret',
+      },
+    });
+    expect(diagPromptHidden).toMatch(/^Help me fix error MCP_JSON_HARDCODED_SECRET/);
+    expect(diagPromptHidden).not.toContain(HIDDEN_TITLE);
+
+    const diagPromptVisible = buildConfigAskTutorPrompt({
+      title: HIDDEN_TITLE,
+      hideHeader: false,
+      targetFile: '.mcp.json',
+      formatLabel: '.mcp.json',
+      diagnosticCount: 1,
+      diag: {
+        severity: 'error',
+        code: 'MCP_JSON_HARDCODED_SECRET',
+        filePath: '.mcp.json',
+        line: 5,
+        message: 'Hardcoded secret',
+      },
+    });
+    expect(diagPromptVisible).toContain(`In "${HIDDEN_TITLE}", help me fix`);
+  });
+
+  it('ScenarioWalkthrough hides title/subtitle, keeps scenario-stage-progress visible, adds Scenario walkthrough region, and strips title from trade-offs prompts', () => {
+    const compiled = compileScenarioWalkthroughSurface({
+      surfaceId: 'scn_hide',
+      title: HIDDEN_TITLE,
+      subtitle: HIDDEN_SUBTITLE,
+      stages: [
+        {
+          stageId: 's1',
+          title: 'Decision 1',
+          prompt: 'Pick a guardrail.',
+          choices: [
+            {
+              choiceId: 'c1',
+              label: 'Use PreToolUse hook',
+              consequence: 'Refund blocked.',
+              riskLevel: 'low',
+              nextStageId: null,
+            },
+            {
+              choiceId: 'c2',
+              label: 'Add prompt reminder',
+              consequence: 'Refund still ran.',
+              riskLevel: 'high',
+              nextStageId: null,
+            },
+          ],
+        },
+      ],
+    });
+
+    const hiddenHtml = renderCompiledSurfaceHtml(compiled, { hideHeader: true });
+    assertNoBannedText('ScenarioWalkthrough (hideHeader=true)', hiddenHtml);
+    expect(hiddenHtml).not.toContain('<h3');
+    expect(hiddenHtml).not.toContain(HIDDEN_TITLE);
+    expect(hiddenHtml).not.toContain(HIDDEN_SUBTITLE);
+    expect(hiddenHtml).toContain('data-testid="scenario-stage-progress"');
+    expect(hiddenHtml).toContain('Decision 1 of 1');
+    expect(hiddenHtml).toContain('role="region"');
+    expect(hiddenHtml).toContain('aria-label="Scenario walkthrough"');
+
+    // Default keeps title & subtitle
+    const visibleHtml = renderCompiledSurfaceHtml(compiled);
+    expect(visibleHtml).toContain(HIDDEN_TITLE);
+    expect(visibleHtml).toContain(HIDDEN_SUBTITLE);
+
+    const activePromptHidden = buildScenarioDiscussTradeoffsPrompt({
+      title: HIDDEN_TITLE,
+      hideHeader: true,
+      currentStageTitle: 'Decision 1',
+    });
+    expect(activePromptHidden).toBe(
+      'Help me evaluate the trade-offs of the available options in Decision 1.'
+    );
+    expect(activePromptHidden).not.toContain(HIDDEN_TITLE);
+
+    const historyPromptHidden = buildScenarioDiscussTradeoffsPrompt({
+      title: HIDDEN_TITLE,
+      hideHeader: true,
+      latest: {
+        choiceLabel: 'Use PreToolUse hook',
+        stageTitle: 'Decision 1',
+        consequence: 'Refund blocked.',
+      },
+    });
+    expect(historyPromptHidden).toMatch(/^Let's discuss the architectural trade-offs/);
+    expect(historyPromptHidden).not.toContain(HIDDEN_TITLE);
+
+    const historyPromptVisible = buildScenarioDiscussTradeoffsPrompt({
+      title: HIDDEN_TITLE,
+      hideHeader: false,
+      latest: {
+        choiceLabel: 'Use PreToolUse hook',
+        stageTitle: 'Decision 1',
+        consequence: 'Refund blocked.',
+      },
+    });
+    expect(historyPromptVisible).toContain(`In "${HIDDEN_TITLE}", let's discuss`);
+  });
+
+  it('SimulationLab hides title while keeping scenarioSummary visible, adds Simulation region, and labels the step button "Run event"', () => {
+    const SUMMARY_BRIEF = 'Step through Messages API stop_reason transitions safely.';
+    const compiled = compileSimulationLabSurface({
+      surfaceId: 'sim_hide',
+      archetype: 'agentic_loop',
+      title: HIDDEN_TITLE,
+      scenarioSummary: SUMMARY_BRIEF,
+    });
+
+    const hiddenHtml = renderCompiledSurfaceHtml(compiled, { hideHeader: true });
+    assertNoBannedText('SimulationLab (hideHeader=true)', hiddenHtml);
+    expect(hiddenHtml).not.toContain('<h3');
+    expect(hiddenHtml).not.toContain(HIDDEN_TITLE);
+    expect(hiddenHtml).toContain(SUMMARY_BRIEF);
+    expect(hiddenHtml).toContain('role="region"');
+    expect(hiddenHtml).toContain('aria-label="Simulation"');
+    expect(hiddenHtml).toMatch(/data-testid="sim-step-button"[^>]*>Run event<\/button>/);
+
+    // Default keeps title & scenarioSummary
+    const visibleHtml = renderCompiledSurfaceHtml(compiled);
+    expect(visibleHtml).toContain('<h3');
+    expect(visibleHtml).toContain(HIDDEN_TITLE);
+    expect(visibleHtml).toContain(SUMMARY_BRIEF);
+  });
+
+  it('A2uiSurfaceHost hides surfaceTitle in SurfaceErrorFallback & SurfaceErrorBoundary and wraps WidgetCallbacksContext with hideHeader: true while inheriting parent callbacks', () => {
+    const parentCallbacks = {
+      onDraftChange: () => {},
+      onRunSimulation: () => {},
+      onSubmitConceptCheck: () => {},
+      onTriggerCheckpoint: () => {},
+      isTutorStreaming: false,
+      hideInlineSources: true,
+      citations: [
+        {
+          index: 1,
+          chunkId: 'c1',
+          docSlug: 'agent-sdk/hooks',
+          sectionKey: 'agent-sdk/hooks#outputs',
+          docTitle: 'SHOULD_STAY_HIDDEN_VIA_PARENT_CALLBACK',
+          headingPath: 'Hooks',
+          citationUrl: 'https://code.claude.com/docs/en/agent-sdk/hooks#outputs',
+          scopeStatus: 'in_scope' as const,
+          excerpt: 'Hook excerpt.',
+          sourceStage: 'preload' as const,
+        },
+      ],
+    };
+
+    // 1. SurfaceErrorFallback with hideHeader={true} omits surfaceTitle
+    const errorHiddenHtml = renderToStaticMarkup(
+      React.createElement(
+        WidgetCallbacksContext.Provider,
+        { value: parentCallbacks },
+        React.createElement(A2uiSurfaceHostView, {
+          surfaceId: 'stage_err_hide',
+          surfaceTitle: HIDDEN_TITLE,
+          hideHeader: true,
+          surfaceError: 'Processor error',
+          surfaceModel: undefined,
+          reloadEpoch: 0,
+          simulateRenderError: false,
+          onReload: () => {},
+        })
+      )
+    );
+    expect(errorHiddenHtml).toContain('data-testid="surface-error-fallback"');
+    expect(errorHiddenHtml).toContain('This activity couldn&#x27;t load.');
+    expect(errorHiddenHtml).not.toContain(HIDDEN_TITLE);
+
+    // 2. SurfaceErrorFallback with hideHeader={false} keeps surfaceTitle
+    const errorVisibleHtml = renderToStaticMarkup(
+      React.createElement(
+        WidgetCallbacksContext.Provider,
+        { value: parentCallbacks },
+        React.createElement(A2uiSurfaceHostView, {
+          surfaceId: 'stage_err_show',
+          surfaceTitle: HIDDEN_TITLE,
+          hideHeader: false,
+          surfaceError: 'Processor error',
+          surfaceModel: undefined,
+          reloadEpoch: 0,
+          simulateRenderError: false,
+          onReload: () => {},
+        })
+      )
+    );
+    expect(errorVisibleHtml).toContain(`${HIDDEN_TITLE} couldn&#x27;t load.`);
+
+    // 3. SurfaceErrorBoundary receives surfaceTitle={undefined} when hideHeader={true}, and A2uiSurface receives wrapped WidgetCallbacksContext inheriting hideInlineSources
+    const compiled = compileSimulationLabSurface({
+      surfaceId: 'stage_host_hide',
+      archetype: 'agentic_loop',
+      title: HIDDEN_TITLE,
+      scenarioSummary: 'Brief visible in host.',
+      citations: [1],
+    });
+    const processor = new MessageProcessor<ComponentApi>(
+      [basicCatalog as unknown as Catalog<ComponentApi>, getCcafReactCatalog()],
+      () => {},
+      { version: '1.0', reportErrorsOnly: true }
+    );
+    try {
+      processor.processMessages([compiled.createSurfaceMessage as unknown as ProcessableMessage]);
+      const model = processor.getSurface(compiled.surfaceId)!;
+
+      const hostHiddenHtml = renderToStaticMarkup(
+        React.createElement(
+          WidgetCallbacksContext.Provider,
+          { value: parentCallbacks },
+          React.createElement(A2uiSurfaceHostView, {
+            surfaceId: compiled.surfaceId,
+            surfaceTitle: HIDDEN_TITLE,
+            hideHeader: true,
+            surfaceError: null,
+            surfaceModel: model as Parameters<typeof A2uiSurfaceHostView>[0]['surfaceModel'],
+            reloadEpoch: 0,
+            simulateRenderError: false,
+            onReload: () => {},
+            renderSurface: (m) =>
+              React.createElement(SimulationLabView, {
+                context: new ComponentContext(m, 'root'),
+              }),
+          })
+        )
+      );
+      expect(hostHiddenHtml).not.toContain('<h3');
+      expect(hostHiddenHtml).not.toContain(HIDDEN_TITLE);
+      expect(hostHiddenHtml).toContain('Brief visible in host.');
+      expect(hostHiddenHtml).toContain('aria-label="Simulation"');
+      // Parent callback `hideInlineSources: true` must still be inherited!
+      expect(hostHiddenHtml).not.toContain('SHOULD_STAY_HIDDEN_VIA_PARENT_CALLBACK');
+
+      // Verify hideHeader={false} keeps widget title and renders SurfaceErrorBoundary with surfaceTitle
+      const hostVisibleHtml = renderToStaticMarkup(
+        React.createElement(
+          WidgetCallbacksContext.Provider,
+          { value: parentCallbacks },
+          React.createElement(A2uiSurfaceHostView, {
+            surfaceId: compiled.surfaceId,
+            surfaceTitle: HIDDEN_TITLE,
+            hideHeader: false,
+            surfaceError: null,
+            surfaceModel: model as Parameters<typeof A2uiSurfaceHostView>[0]['surfaceModel'],
+            reloadEpoch: 0,
+            simulateRenderError: false,
+            onReload: () => {},
+            renderSurface: (m) =>
+              React.createElement(SimulationLabView, {
+                context: new ComponentContext(m, 'root'),
+              }),
+          })
+        )
+      );
+      expect(hostVisibleHtml).toContain('<h3');
+      expect(hostVisibleHtml).toContain(HIDDEN_TITLE);
+
+      // Direct check of SurfaceErrorBoundary fallback when surfaceTitle is undefined (what A2uiSurfaceHost passes when hideHeader={true})
+      const boundary = new SurfaceErrorBoundary({
+        surfaceId: compiled.surfaceId,
+        surfaceTitle: undefined,
+        resetKey: 'k',
+        onReload: () => {},
+        children: null,
+      });
+      boundary.state = SurfaceErrorBoundary.getDerivedStateFromError(new Error('Render crash'));
+      const boundaryFallbackHtml = renderToStaticMarkup(
+        boundary.render() as React.ReactElement
+      );
+      expect(boundaryFallbackHtml).toContain('This activity couldn&#x27;t load.');
+      expect(boundaryFallbackHtml).not.toContain(HIDDEN_TITLE);
+    } finally {
+      processor.dispose();
+    }
+  });
+
+  it('ConceptCheckView gives concept-check-card an accessible name ("Quick check") without leaking hidden author surface.title', () => {
+    const compiled = compileConceptCheckSurface({
+      surfaceId: 'cc_a11y_87',
+      checkId: 'chk_a11y_87',
+      checkKind: 'single_choice',
+      prompt: 'What happens when stop_reason is max_tokens?',
+      examDomain: 'D1',
+      taskStatement: '1.1',
+      options: [
+        { id: 'a', label: 'The reply hit the output limit.' },
+        { id: 'b', label: 'A tool call succeeded.' },
+      ],
+      answerKey: 'a',
+      rationale: 'max_tokens signals truncation at the output token budget.',
+      citationIndices: [],
+    });
+    const secretQuizTitle = 'Quiz 1: Handling max_tokens';
+    const compiledWithHiddenTitle = {
+      ...compiled,
+      title: secretQuizTitle,
+    };
+
+    const hiddenHtml = renderCompiledSurfaceHtml(compiledWithHiddenTitle, { hideHeader: true });
+    assertNoBannedText('ConceptCheck (hideHeader=true)', hiddenHtml);
+    expect(hiddenHtml).toMatch(
+      /<form[^>]*aria-label="Quick check"[^>]*data-testid="concept-check-card"|<form[^>]*data-testid="concept-check-card"[^>]*aria-label="Quick check"/
+    );
+    expect(hiddenHtml).not.toContain(secretQuizTitle);
+    expect(hiddenHtml).not.toContain(compiled.title);
+
+    const defaultHtml = renderCompiledSurfaceHtml(compiledWithHiddenTitle);
+    expect(defaultHtml).toMatch(
+      /<form[^>]*aria-label="Quick check"[^>]*data-testid="concept-check-card"|<form[^>]*data-testid="concept-check-card"[^>]*aria-label="Quick check"/
+    );
+    expect(defaultHtml).not.toContain(secretQuizTitle);
+  });
+
+  it('LessonQuizPanel passes hideHeader to DynamicA2uiSurface so quiz error fallbacks render "This activity couldn\'t load." without leaking surface.title', () => {
+    const secretQuizTitle = 'Quiz 1: Handling max_tokens';
+    const quizQuestions: LessonQuizQuestionMetaDTO[] = [
+      {
+        questionIndex: 0,
+        assetId: 'asset_quiz_1',
+        surfaceId: 'inline_quiz_1',
+        coversBeatId: 'beat_1',
+        coversBeatIndex: 0,
+        coversStepTitle: 'An agent is a loop',
+      },
+    ];
+    const quizSurface: PersistedSurfaceDTO = {
+      surfaceId: 'inline_quiz_1',
+      placement: 'inline',
+      widgetKind: 'concept_check',
+      catalogId: 'https://introspect.app/catalogs/ccaf/v1/catalog.json',
+      title: secretQuizTitle,
+      revision: 1,
+      state: {},
+      createSurfaceMessage: {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 'inline_quiz_1',
+          catalogId: 'https://introspect.app/catalogs/ccaf/v1/catalog.json',
+          components: [],
+          dataModel: {},
+        },
+      },
+    };
+
+    renderToStaticMarkup(
+      React.createElement(LessonQuizPanel, {
+        quizQuestions,
+        questionIndex: 0,
+        surfaces: [quizSurface],
+        retakeEpoch: 0,
+        busy: false,
+        widgetErrors: [],
+        faultedSurfaceIds: { inline_quiz_1: true },
+        onSelectQuestion: () => {},
+        onGoToStep: () => {},
+        onRetryLoad: () => {},
+        onContinueInChat: () => {},
+        renderConflictBanner: () => null,
+      })
+    );
+
+    expect(capturedDynamicSurfaceProps).toEqual([
+      {
+        surfaceId: 'inline_quiz_1',
+        surfaceTitle: secretQuizTitle,
+        hideHeader: true,
+        simulateRenderError: true,
+      },
+    ]);
+
+    const captured = capturedDynamicSurfaceProps[0];
+    const fallbackHtml = renderToStaticMarkup(
+      React.createElement(A2uiSurfaceHostView, {
+        surfaceId: captured.surfaceId,
+        surfaceTitle: captured.surfaceTitle,
+        hideHeader: captured.hideHeader,
+        surfaceError: 'Quiz render crash',
+        surfaceModel: undefined,
+        reloadEpoch: 0,
+        simulateRenderError: Boolean(captured.simulateRenderError),
+        onReload: () => {},
+      })
+    );
+    expect(fallbackHtml).toContain('data-testid="surface-error-fallback"');
+    expect(fallbackHtml).toContain('This activity couldn&#x27;t load.');
+    expect(fallbackHtml).not.toContain(secretQuizTitle);
   });
 });

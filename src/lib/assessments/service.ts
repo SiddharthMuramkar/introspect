@@ -6,7 +6,11 @@ import {
   getPublicAssessmentForm,
   type DbQueryable,
 } from '@/lib/content/projections';
-import { formatLearnerTitle } from '@/lib/course/learner-copy';
+import {
+  compareTopicTestsForDisplay,
+  formatAssessmentName,
+  formatLearnerTitle,
+} from '@/lib/course/learner-copy';
 import {
   ensureOverdueAttemptsFinalized,
   expireStaleTutorTurnsInTx,
@@ -86,6 +90,44 @@ async function queryActiveTutorTurn(
   };
 }
 
+async function resolveTopicTestPosition(
+  db: DbQueryable,
+  contentReleaseId: string,
+  topicId: string | null,
+  formId: string
+): Promise<{ testNumber: number | null; totalTestsInTopic: number | null }> {
+  if (!topicId) {
+    return { testNumber: null, totalTestsInTopic: null };
+  }
+  const res = await db.query<{
+    form_id: string;
+    form_role: string;
+    display_order: number;
+  }>(
+    `SELECT form_id, form_role, display_order
+       FROM assessment_forms
+      WHERE content_release_id = $1
+        AND form_kind = 'topic_test'
+        AND topic_id = $2`,
+    [contentReleaseId, topicId]
+  );
+  if (res.rows.length === 0) {
+    return { testNumber: null, totalTestsInTopic: null };
+  }
+  const sorted = res.rows
+    .map((r) => ({
+      formId: r.form_id,
+      formRole: r.form_role,
+      displayOrder: Number(r.display_order),
+    }))
+    .sort(compareTopicTestsForDisplay);
+  const idx = sorted.findIndex((t) => t.formId === formId);
+  return {
+    testNumber: idx >= 0 ? idx + 1 : null,
+    totalTestsInTopic: sorted.length,
+  };
+}
+
 /**
  * Loads the pre-start briefing for a Topic Test or Mock Exam.
  * Strictly read-only: NEVER creates an `attempts` row, NEVER includes abandoned attempts
@@ -105,7 +147,7 @@ export async function getAssessmentBriefing(
   const form = await getPublicAssessmentForm(pool, cleanFormId);
   if (!form) return null;
 
-  const [topicRes, historyRes, activeAttempt, activeTutorTurn] = await Promise.all([
+  const [topicRes, siblingPosition, historyRes, activeAttempt, activeTutorTurn] = await Promise.all([
     form.topicId
       ? pool.query<{ title: string; learner_title: string | null }>(
           `SELECT t.title,
@@ -123,6 +165,9 @@ export async function getAssessmentBriefing(
           [form.contentReleaseId, form.topicId]
         )
       : Promise.resolve({ rows: [] as Array<{ title: string; learner_title: string | null }> }),
+    form.formKind === 'topic_test' && form.topicId
+      ? resolveTopicTestPosition(pool, form.contentReleaseId, form.topicId, form.formId)
+      : Promise.resolve({ testNumber: null, totalTestsInTopic: null }),
     // Explicitly ONLY submitted/expired attempts appear in history — abandoned attempts NEVER appear!
     // Match both current form_id and stable_form_id so rotating a Topic Test's form_id across
     // releases preserves prior attempt history.
@@ -186,6 +231,20 @@ export async function getAssessmentBriefing(
   const questionCount = form.items.length;
   const questionWord = questionCount === 1 ? 'question' : 'questions';
 
+  const formattedTitle = formatAssessmentName({
+    formKind: form.formKind,
+    scope: 'topic',
+    formId: form.formId,
+    stableFormId: form.stableFormId,
+    displayOrder: form.displayOrder,
+    formRole: form.formRole,
+    testNumber: siblingPosition.testNumber,
+    totalTestsInTopic: siblingPosition.totalTestsInTopic,
+    topicTitle: topicRow?.title ?? null,
+    topicLearnerTitle: topicRow?.learner_title ?? null,
+    rawTitle: form.title,
+  });
+
   const dto: AssessmentBriefingDTO = {
     formId: form.formId,
     stableFormId: form.stableFormId,
@@ -193,7 +252,7 @@ export async function getAssessmentBriefing(
     formRole: form.formRole,
     topicId: form.topicId,
     topicTitle: topicRow ? formatLearnerTitle(topicRow.title, topicRow.learner_title) : null,
-    title: form.title,
+    title: formattedTitle,
     description: form.description,
     questionCount,
     timeLimitMinutes,
@@ -279,9 +338,24 @@ export async function startAssessmentAttempt(params: {
   const cleanFormId = params.formId.trim();
   const action = params.action ?? 'start';
 
+  type StartTxResult =
+    | {
+        ok: true;
+        attemptId: string;
+        formId: string;
+        stableFormId: string;
+        formKind: AssessmentFormKind;
+        formRole: string | null;
+        displayOrder: number | null;
+        topicId: string | null;
+        rawTitle: string;
+        pinnedContentReleaseId: string;
+      }
+    | Exclude<StartAssessmentResult, { ok: true }>;
+
   let stoppedTurnIds: string[] = [];
 
-  const txOutcome = await withLearnerSerializationLock<StartAssessmentResult>(
+  const txOutcome = await withLearnerSerializationLock<StartTxResult>(
     params.learnerId,
     async (client) => {
       // Resolve authoritative server timestamp AFTER acquiring learners FOR UPDATE (ADR-0005)
@@ -503,10 +577,12 @@ export async function startAssessmentAttempt(params: {
         ok: true,
         attemptId,
         formId: form.formId,
+        stableFormId: form.stableFormId,
         formKind: form.formKind,
+        formRole: form.formRole,
+        displayOrder: form.displayOrder,
         topicId: form.topicId,
-        title: form.title,
-        resumeUrl: `/attempts/${encodeURIComponent(attemptId)}`,
+        rawTitle: form.title,
         pinnedContentReleaseId: activePair.contentReleaseId,
       };
     }
@@ -517,8 +593,106 @@ export async function startAssessmentAttempt(params: {
     abortActiveTurnInProcess(turnId);
   }
 
-  assertNoSecretFields(txOutcome, 'startAssessmentAttempt');
-  return txOutcome;
+  if (!txOutcome.ok) {
+    assertNoSecretFields(txOutcome, 'startAssessmentAttempt');
+    return txOutcome;
+  }
+
+  // ADR-0005: Read-only display metadata runs AFTER releasing the learner serialization lock,
+  // keyed by the immutable pinnedContentReleaseId captured in the committed transaction.
+  let topicTitle: string | null = null;
+  let topicLearnerTitle: string | null = null;
+  let testNumber: number | null = null;
+  let totalTestsInTopic: number | null = null;
+
+  if (txOutcome.formKind === 'topic_test' && txOutcome.topicId) {
+    const pool = await getDbPool();
+    const metaRes = await pool.query<{
+      topic_title: string | null;
+      topic_learner_title: string | null;
+      test_number: number | null;
+      total_tests_in_topic: number | null;
+    }>(
+      `SELECT
+         t.title AS topic_title,
+         NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS topic_learner_title,
+         sibling_tests.test_number,
+         sibling_tests.total_tests_in_topic
+       FROM assessment_forms af
+       LEFT JOIN topics t
+         ON t.content_release_id = af.content_release_id
+        AND t.topic_id = $2
+       LEFT JOIN exam_domains ed
+         ON ed.content_release_id = t.content_release_id
+        AND ed.domain_id = t.domain_id
+       LEFT JOIN courses c
+         ON c.content_release_id = ed.content_release_id
+        AND c.course_id = ed.course_id
+       LEFT JOIN LATERAL (
+         SELECT
+           ranked.test_number,
+           ranked.total_tests_in_topic
+         FROM (
+           SELECT
+             af2.form_id,
+             ROW_NUMBER() OVER (
+               ORDER BY
+                 CASE af2.form_role
+                   WHEN 'mid_topic' THEN 0
+                   WHEN 'end_of_topic' THEN 1
+                   ELSE 2
+                 END ASC,
+                 af2.display_order ASC,
+                 af2.form_id ASC
+             )::int AS test_number,
+             COUNT(*) OVER ()::int AS total_tests_in_topic
+           FROM assessment_forms af2
+           WHERE af2.content_release_id = af.content_release_id
+             AND af2.form_kind = 'topic_test'
+             AND af2.topic_id = $2
+         ) ranked
+         WHERE ranked.form_id = af.form_id
+       ) sibling_tests ON TRUE
+      WHERE af.content_release_id = $1
+        AND af.form_id = $3
+      LIMIT 1`,
+      [txOutcome.pinnedContentReleaseId, txOutcome.topicId, txOutcome.formId]
+    );
+    const metaRow = metaRes.rows[0];
+    topicTitle = metaRow?.topic_title ?? null;
+    topicLearnerTitle = metaRow?.topic_learner_title ?? null;
+    testNumber = metaRow?.test_number != null ? Number(metaRow.test_number) : null;
+    totalTestsInTopic =
+      metaRow?.total_tests_in_topic != null ? Number(metaRow.total_tests_in_topic) : null;
+  }
+
+  const formattedTitle = formatAssessmentName({
+    formKind: txOutcome.formKind,
+    scope: 'global',
+    formId: txOutcome.formId,
+    stableFormId: txOutcome.stableFormId,
+    displayOrder: txOutcome.displayOrder,
+    formRole: txOutcome.formRole,
+    testNumber,
+    totalTestsInTopic,
+    topicTitle,
+    topicLearnerTitle,
+    rawTitle: txOutcome.rawTitle,
+  });
+
+  const result: StartAssessmentResult = {
+    ok: true,
+    attemptId: txOutcome.attemptId,
+    formId: txOutcome.formId,
+    formKind: txOutcome.formKind,
+    topicId: txOutcome.topicId,
+    title: formattedTitle,
+    resumeUrl: `/attempts/${encodeURIComponent(txOutcome.attemptId)}`,
+    pinnedContentReleaseId: txOutcome.pinnedContentReleaseId,
+  };
+
+  assertNoSecretFields(result, 'startAssessmentAttempt');
+  return result;
 }
 
 /**
@@ -550,6 +724,13 @@ export async function getAttemptForLearner(
     abandoned_at: Date | string | null;
     form_title: string | null;
     form_description: string | null;
+    stable_form_id: string | null;
+    form_display_order: number | null;
+    form_role: string | null;
+    topic_title: string | null;
+    topic_learner_title: string | null;
+    test_number: number | null;
+    total_tests_in_topic: number | null;
   }>(
     `SELECT
        a.id,
@@ -564,11 +745,52 @@ export async function getAttemptForLearner(
        a.submitted_at,
        a.abandoned_at,
        af.title AS form_title,
-       af.description AS form_description
+       af.description AS form_description,
+       af.stable_form_id,
+       af.display_order AS form_display_order,
+       af.form_role,
+       t.title AS topic_title,
+       NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS topic_learner_title,
+       sibling_tests.test_number,
+       sibling_tests.total_tests_in_topic
      FROM attempts a
      LEFT JOIN assessment_forms af
        ON af.content_release_id = a.pinned_content_release_id
       AND af.form_id = a.form_id
+     LEFT JOIN topics t
+       ON t.content_release_id = a.pinned_content_release_id
+      AND t.topic_id = a.topic_id
+     LEFT JOIN exam_domains ed
+       ON ed.content_release_id = t.content_release_id
+      AND ed.domain_id = t.domain_id
+     LEFT JOIN courses c
+       ON c.content_release_id = ed.content_release_id
+      AND c.course_id = ed.course_id
+     LEFT JOIN LATERAL (
+       SELECT
+         ranked.test_number,
+         ranked.total_tests_in_topic
+       FROM (
+         SELECT
+           af2.form_id,
+           ROW_NUMBER() OVER (
+             ORDER BY
+               CASE af2.form_role
+                 WHEN 'mid_topic' THEN 0
+                 WHEN 'end_of_topic' THEN 1
+                 ELSE 2
+               END ASC,
+               af2.display_order ASC,
+               af2.form_id ASC
+           )::int AS test_number,
+           COUNT(*) OVER ()::int AS total_tests_in_topic
+         FROM assessment_forms af2
+         WHERE af2.content_release_id = a.pinned_content_release_id
+           AND af2.form_kind = 'topic_test'
+           AND af2.topic_id = a.topic_id
+       ) ranked
+       WHERE ranked.form_id = a.form_id
+     ) sibling_tests ON a.form_kind = 'topic_test' AND a.topic_id IS NOT NULL
     WHERE a.id = $1
       AND a.learner_id = $2
     LIMIT 1`,
@@ -577,6 +799,22 @@ export async function getAttemptForLearner(
 
   const attempt = attemptRes.rows[0];
   if (!attempt) return null;
+
+  const formattedTitle = formatAssessmentName({
+    formKind: attempt.form_kind,
+    scope: 'global',
+    formId: attempt.form_id,
+    stableFormId: attempt.stable_form_id,
+    displayOrder:
+      attempt.form_display_order !== null ? Number(attempt.form_display_order) : null,
+    formRole: attempt.form_role,
+    testNumber: attempt.test_number !== null ? Number(attempt.test_number) : null,
+    totalTestsInTopic:
+      attempt.total_tests_in_topic !== null ? Number(attempt.total_tests_in_topic) : null,
+    topicTitle: attempt.topic_title,
+    topicLearnerTitle: attempt.topic_learner_title,
+    rawTitle: attempt.form_title,
+  });
 
   const returnUrl = buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind);
   const resultsUrl = `/attempts/${encodeURIComponent(attempt.id)}/results`;
@@ -589,7 +827,7 @@ export async function getAttemptForLearner(
       formId: attempt.form_id,
       formKind: attempt.form_kind,
       topicId: attempt.topic_id,
-      title: attempt.form_title ?? attempt.form_id,
+      title: formattedTitle,
       description: attempt.form_description ?? '',
       pinnedContentReleaseId: attempt.pinned_content_release_id,
       status: 'abandoned',
@@ -770,7 +1008,7 @@ export async function getAttemptForLearner(
     formId: attempt.form_id,
     formKind: attempt.form_kind,
     topicId: attempt.topic_id,
-    title: attempt.form_title ?? attempt.form_id,
+    title: formattedTitle,
     description: attempt.form_description ?? '',
     pinnedContentReleaseId: attempt.pinned_content_release_id,
     status: attempt.status,

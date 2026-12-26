@@ -28,7 +28,7 @@ import {
 } from '@/lib/assessments/offline-buffer';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import { LandingPage } from '@/components/landing/LandingPage';
-import { LandingPreviewQuestion } from '@/components/landing/LandingPreviewQuestion';
+import { LandingLessonPreview } from '@/components/landing/LandingLessonPreview';
 import { CourseHomeView } from '@/components/course/CourseHomeView';
 import { CourseOverviewView } from '@/components/course/CourseOverviewView';
 import { TopicDetailView } from '@/components/course/TopicDetailView';
@@ -206,13 +206,12 @@ function makeMinimalMastery() {
 }
 
 describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Briefing views', () => {
-  it('mobile-390px-F7 & accessibility-F5: LandingPreviewQuestion has keyboard-scrollable wrapping code block and always-mounted live status region', () => {
-    const html = renderToStaticMarkup(React.createElement(LandingPreviewQuestion));
+  it('mobile-390px-F7 & accessibility-F5: LandingLessonPreview has mobile touch targets and always-mounted polite live status region', () => {
+    const html = renderToStaticMarkup(React.createElement(LandingLessonPreview));
 
-    expect(html).toMatch(/<pre[^>]*tabindex="0"[^>]*>/i);
-    expect(html).toContain('max-sm:whitespace-pre-wrap');
-    expect(html).toContain('max-sm:wrap-anywhere');
-    // Live status region must exist in initial render BEFORE any option is picked
+    expect(html).toContain('data-testid="landing-lesson-preview"');
+    expect(html).toContain('min-h-11');
+    // Live status region must exist in initial render BEFORE any question is clicked
     expect(html).toMatch(/role="status"[^>]*aria-live="polite"|aria-live="polite"[^>]*role="status"/);
   });
 
@@ -304,9 +303,10 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
       primaryAction: {
         kind: 'start_lesson',
         isBrandNewLearner: true,
-        headline: 'Start Lesson 1',
-        description: 'Begin your study.',
-        ctaLabel: 'Start Lesson 1',
+        label: 'Start here',
+        headline: 'How an agent knows when to stop',
+        description: 'Lesson 1 of 1 · Agentic Loops',
+        ctaLabel: 'Start lesson',
         ctaHref: '/lessons/topic-1-1-lesson-1',
         lessonId: 'topic-1-1-lesson-1',
         topicId: 'topic-1-1',
@@ -325,6 +325,7 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
           domainId: 'd1',
           code: 'D1',
           title: 'Agentic Architecture',
+          plainLine: 'How agents work, alone and in teams',
           weightPercent: 27,
           displayOrder: 1,
           taskStatementRange: '1.1–1.7',
@@ -433,7 +434,7 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
     const mockBriefing: MockExamBriefingDTO = {
       formId: 'mock-exam-1',
       stableFormId: 'mock-exam-1',
-      title: 'Mock Exam 1',
+      title: 'Mock exam 1',
       description: 'Baseline exam.',
       displayOrder: 1,
       questionCount: 60,
@@ -475,8 +476,6 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
         renderToStaticMarkup(
           React.createElement(CourseOverviewView, {
             learnerEmail: 'a@b.com',
-            starterLessonHref: '/lessons/topic-1-1-lesson-1',
-            starterLessonLabel: 'Start lesson 1',
           })
         ),
       ],
@@ -507,11 +506,14 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
       );
     }
 
-    // CourseHomeView lesson link touch target (>= 40px on mobile)
+    // CourseHomeView lesson link touch target (>= 40px on mobile), wrapping hero headline, and zero quiet secondary links
     const courseHtml = views[1][1];
     expect(courseHtml).toMatch(
       /data-testid="course-lesson-link-topic-1-1-lesson-1"[^>]*class="[^"]*min-h-10|class="[^"]*min-h-10[^"]*"[^>]*data-testid="course-lesson-link-topic-1-1-lesson-1"/
     );
+    expect(courseHtml).toContain('data-testid="course-home-primary-label"');
+    expect(courseHtml).toMatch(/<h1[^>]*id="course-home-headline"[^>]*class="[^"]*\bbreak-words\b/);
+    expect(courseHtml).not.toContain('data-testid="secondary-action-');
   });
 
   it('loading-error-states-F1 & F6: Briefing views and CourseHomeAbandonControl sanitize server errors and preserve busy state while navigating/refreshing', async () => {
@@ -536,7 +538,7 @@ function makeMinimalAttemptResults(formKind: 'topic_test' | 'mock_exam'): Attemp
     learnerId: 'learner_1',
     formId: formKind === 'mock_exam' ? 'mock-exam-1' : 'tt-1-1',
     formKind,
-    title: formKind === 'mock_exam' ? 'Mock Exam 1' : 'Agentic Loops topic test',
+    title: formKind === 'mock_exam' ? 'Mock exam 1' : 'Topic test: Agentic Loops',
     topicId: formKind === 'mock_exam' ? null : 'topic-1-1',
     topicTitle: formKind === 'mock_exam' ? null : 'Agentic Loops',
     topicUrl: formKind === 'mock_exam' ? null : '/topics/topic-1-1',
@@ -1071,7 +1073,7 @@ function makeActiveMockExamAttempt(overrides?: {
     learnerId: 'learner_1',
     formId: 'mock-exam-1',
     formKind: 'mock_exam',
-    title: 'Mock Exam 1',
+    title: 'Mock exam 1',
     description: 'Mock exam description.',
     pinnedContentReleaseId: 'rel_1',
     topicId: null,
@@ -1153,7 +1155,7 @@ describe('Slice 5 — MockExamRunner mobile, a11y, timer isolation, expiry retry
     const h1Matches = urgentHtml.match(/<h1\b[^>]*>/g) ?? [];
     expect(h1Matches).toHaveLength(1);
     expect(urgentHtml.indexOf('<h1')).toBeLessThan(urgentHtml.indexOf('<h2'));
-    expect(urgentHtml).toMatch(/<h1[^>]*>Mock Exam 1<\/h1>/);
+    expect(urgentHtml).toMatch(/<h1[^>]*>Mock exam 1<\/h1>/);
     expect(urgentHtml).toMatch(/<h2[^>]*id="question-heading"/);
 
     // Guardrail #7: <main id="main-content" tabIndex={-1}>

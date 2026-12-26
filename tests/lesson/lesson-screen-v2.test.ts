@@ -428,6 +428,10 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
 
     const opened = (await openRes.json()) as SessionStateResponse;
     expect(opened.lessonLearnerTitle).toBe('How an agent knows when to stop');
+    expect(opened.topicId).toBe('topic-1-1');
+    expect(opened.topicTitle).toBe('How agent loops work');
+    expect(opened.lessonPositionInTopic).toBe(1);
+    expect(opened.topicLessonCount).toBe(1);
     expect(opened.beats).toHaveLength(4);
     expect(opened.beats![0].learner?.title).toBe('An agent is a loop');
     expect(opened.surfaces.map((s) => s.surfaceId)).toContain(
@@ -624,6 +628,10 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     expect(openRes.status).toBe(200);
     const opened = (await openRes.json()) as SessionStateResponse;
     expect(opened.lessonLearnerTitle).toBe("Lab: stop a refund your agent shouldn't make");
+    expect(opened.topicId).toBe('topic-1-3');
+    expect(opened.topicTitle).toBeTruthy();
+    expect(opened.lessonPositionInTopic).toBe(1);
+    expect(opened.topicLessonCount).toBe(1);
     expect(opened.messages).toHaveLength(1);
     expect(opened.beats!.every((b) => Boolean(b.learner?.title && b.learner?.explain && b.learner?.opener))).toBe(true);
     expect(JSON.stringify(opened.messages[0].parts)).toContain(opened.beats![0].learner!.opener);

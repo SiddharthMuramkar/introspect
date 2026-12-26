@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { sanitizeForA2uiDataModel } from '@/lib/a2ui/client-surface-utils';
 import { redactSecretsDeep } from '@/lib/a2ui/redaction';
 import { compileDebriefSummarySurface } from '@/lib/a2ui/server-compiler';
 import {
@@ -388,6 +389,91 @@ export function buildDebriefSummaryDTO(
   };
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Re-projects fresh read-only summary fields (especially the plain `formTitle`, `topicTitle`,
+ * `masteryDelta`, `topicBreakdown`, `recommendedLessons`, notices, and `mockSummary`) onto a
+ * persisted `stage_debrief_summary` surface when shown, without mutating stored DB rows and
+ * while strictly preserving frozen scores and every Tutor-patched allowlisted field
+ * (`tutorAnnotation`, `citations`, `hint`, `explanationNote`, `highlightedTopicId`).
+ */
+export function reprojectDebriefSummarySurface(
+  surface: PersistedSurfaceDTO,
+  debriefSummary: DebriefSummaryDTO
+): PersistedSurfaceDTO {
+  if (
+    surface.surfaceId !== DEBRIEF_SUMMARY_SURFACE_ID &&
+    surface.widgetKind !== 'debrief_summary'
+  ) {
+    return surface;
+  }
+
+  const freshProjection: Record<string, unknown> = {
+    formTitle: debriefSummary.formTitle,
+    topicTitle: debriefSummary.topicTitle,
+    masteryDelta: structuredClone(debriefSummary.masteryDelta),
+    topicBreakdown: structuredClone(debriefSummary.topicBreakdown),
+    recommendedLessons: structuredClone(debriefSummary.recommendedLessons),
+    ungradedDrillsNote: debriefSummary.ungradedDrillsNote,
+    serverBuiltNotice: debriefSummary.serverBuiltNotice,
+    ...(debriefSummary.mockSummary
+      ? {
+          mockSummary: sanitizeForA2uiDataModel(
+            structuredClone(debriefSummary.mockSummary)
+          ),
+        }
+      : {}),
+  };
+
+  const existingState = isPlainRecord(surface.state) ? surface.state : {};
+  const nextState: Record<string, unknown> = {
+    ...existingState,
+    ...freshProjection,
+  };
+
+  let nextCreateSurfaceMessage = surface.createSurfaceMessage;
+  if (isPlainRecord(surface.createSurfaceMessage)) {
+    const clonedMsg = structuredClone(surface.createSurfaceMessage);
+    const cs = clonedMsg.createSurface;
+    if (isPlainRecord(cs)) {
+      if (Array.isArray(cs.components)) {
+        cs.components = cs.components.map((comp) => {
+          if (
+            isPlainRecord(comp) &&
+            (comp.component === 'DebriefSummary' || comp.id === 'root')
+          ) {
+            return {
+              ...comp,
+              title: debriefSummary.formTitle,
+            };
+          }
+          return comp;
+        });
+      }
+      const dataModel = isPlainRecord(cs.dataModel) ? cs.dataModel : {};
+      const existingSlice = isPlainRecord(dataModel.debriefSummary)
+        ? dataModel.debriefSummary
+        : existingState;
+      dataModel.debriefSummary = {
+        ...existingSlice,
+        ...structuredClone(freshProjection),
+      };
+      cs.dataModel = dataModel;
+    }
+    nextCreateSurfaceMessage = clonedMsg;
+  }
+
+  return {
+    ...surface,
+    title: 'Summary',
+    state: nextState,
+    createSurfaceMessage: nextCreateSurfaceMessage,
+  };
+}
+
 async function ensureAnchorDebriefSummarySurface(
   sessionId: string,
   debriefSummary: DebriefSummaryDTO,
@@ -747,6 +833,7 @@ async function hydrateDebriefContext(params: {
   // Anchor server-built DebriefSummary surface in Stage (idempotent; never overwrites active Drill tab).
   // On warm turns with prefetched surfaces, skip DB work completely when already present.
   let surfaces: PersistedSurfaceDTO[];
+  let newlyCreatedAnchor = false;
   if (prefetched) {
     const hasAnchor = prefetched.surfaces.some(
       (s) => s.surfaceId === DEBRIEF_SUMMARY_SURFACE_ID
@@ -760,10 +847,18 @@ async function hydrateDebriefContext(params: {
         prefetched.surfaces
       );
       surfaces = ensured.surfaces;
+      newlyCreatedAnchor = ensured.created;
     }
   } else {
     const ensured = await ensureAnchorDebriefSummarySurface(session.id, debriefSummary);
     surfaces = ensured.surfaces;
+    newlyCreatedAnchor = ensured.created;
+  }
+
+  // Tidy pre-#80 persisted DebriefSummary surfaces once on read while preserving scores & Tutor patches.
+  // Skip reprojection when the anchor surface was freshly compiled & inserted in this call.
+  if (!newlyCreatedAnchor) {
+    surfaces = surfaces.map((s) => reprojectDebriefSummarySurface(s, debriefSummary));
   }
 
   // Load existing citations upfront so warm focused-item sync only calls Pinecone when
@@ -871,7 +966,8 @@ export function buildDebriefSessionApiResponse(
     latestIncompleteTurn,
   } = context;
 
-  // Defense-in-depth redaction across messages and surfaces (never exposes unsubmitted ConceptCheck keys)
+  // Defense-in-depth redaction across messages and surfaces (never exposes unsubmitted ConceptCheck keys).
+  // Persisted DebriefSummary surfaces are already re-projected once inside `hydrateDebriefContext`.
   const safeMessages = messages.map((m) =>
     redactSecretsDeep(m.message, { scrubStrings: true })
   );

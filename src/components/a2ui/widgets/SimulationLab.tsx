@@ -293,6 +293,7 @@ function TraceStep({ step, isPointedAt }: { step: SimulationTraceStep; isPointed
 
 export function SimulationLabView({ context }: { context: ComponentContext }) {
   const callbacks = useWidgetCallbacks();
+  const hideHeader = Boolean(callbacks.hideHeader);
   const props = context.componentModel.properties;
   const surfaceId = context.dataContext.surface?.id ?? 'stage_simulation_lab';
   const statePath = resolveStatePath(props.statePath, '/simulation');
@@ -457,14 +458,22 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
   const variableEntries = machine?.variables ? Object.entries(machine.variables) : [];
 
   return (
-    <div className="@container flex min-w-0 flex-col gap-6" data-testid="simulation-lab-widget">
+    <div
+      className="@container flex min-w-0 flex-col gap-6"
+      data-testid="simulation-lab-widget"
+      {...(hideHeader ? { role: 'region', 'aria-label': 'Simulation' } : {})}
+    >
       {/* Header */}
-      <div className="min-w-0 space-y-2">
-        <h3 className="text-lead leading-snug font-medium break-words text-ink">{title}</h3>
-        {scenarioSummary && (
-          <p className="max-w-[65ch] text-ui text-ink-muted wrap-anywhere">{scenarioSummary}</p>
-        )}
-      </div>
+      {(!hideHeader || scenarioSummary) && (
+        <div className="min-w-0 space-y-2">
+          {!hideHeader && (
+            <h3 className="text-lead leading-snug font-medium break-words text-ink">{title}</h3>
+          )}
+          {scenarioSummary && (
+            <p className="max-w-[65ch] text-ui text-ink-muted wrap-anywhere">{scenarioSummary}</p>
+          )}
+        </div>
+      )}
 
       <TutorNote state={simState} />
 
@@ -564,7 +573,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
               data-testid="sim-step-button"
               className="btn-primary"
             >
-              {isStepping ? 'Stepping…' : 'Next'}
+              {isStepping ? 'Running…' : 'Run event'}
             </button>
             <button
               type="button"

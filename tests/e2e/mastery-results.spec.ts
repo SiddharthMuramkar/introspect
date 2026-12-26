@@ -186,27 +186,27 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
     await expect(page.locator('[data-testid^="results-item-"][data-result]')).toHaveCount(6);
     await expect(page.getByTestId('results-item-0')).toHaveAttribute('data-result', 'correct');
 
-    // 5. Navigate to Course Home (/course) -> verify live Mastery badges & Needs Review prioritization!
+    // 5. Navigate to Course (/course) -> verify live Mastery labels & Needs Review prioritization!
     await page.getByTestId('results-course-home-link').click();
     await expect(page).toHaveURL(/\/course$/);
     await assertCleanLayoutAndNoOverflow(page);
 
-    await expect(page.getByTestId('exam-domain-mastery-d1')).toHaveAttribute(
+    await expect(page.getByTestId('exam-domain-status-d1')).toHaveAttribute(
       'data-mastery-band',
       'needs_review'
     );
-    await expect(page.getByTestId('exam-domain-mastery-d1')).toContainText('Needs review · 33.3%');
+    await expect(page.getByTestId('exam-domain-status-d1')).toHaveText('Needs review');
     await expect(page.getByTestId('topic-mastery-topic-1-3')).toHaveAttribute(
       'data-mastery-band',
       'needs_review'
     );
-    await expect(page.getByTestId('topic-mastery-topic-1-3')).toContainText('Needs review · 33.3%');
+    await expect(page.getByTestId('topic-mastery-topic-1-3')).toHaveText('Needs review');
 
-    // Course Home primary CTA prioritizes the Needs Review Topic!
+    // Course primary CTA prioritizes the Needs Review Topic!
     await expect(page.getByTestId('primary-action-cta')).toHaveAttribute('href', '/topics/topic-1-3');
     await expect(page.getByTestId('primary-action-cta')).toContainText('Review');
 
-    // 6. Navigate to Topic Detail (/topics/topic-1-3) -> live Mastery + Past submitted attempts -> link back to Results!
+    // 6. Navigate to Topic Detail (/topics/topic-1-3) -> live Mastery + "Your results" -> link back to Results!
     await page.getByTestId('primary-action-cta').click();
     await expect(page).toHaveURL(/\/topics\/topic-1-3$/);
     await assertCleanLayoutAndNoOverflow(page);
@@ -215,8 +215,8 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
       'data-mastery-band',
       'needs_review'
     );
-    await expect(page.getByTestId('topic-detail-mastery')).toContainText('Needs review · 33.3%');
-    await expect(page.getByTestId('topic-detail-slot-coverage')).toContainText('6 / 6');
+    await expect(page.getByTestId('topic-detail-mastery')).toHaveText('Needs review');
+    await expect(page.getByTestId('topic-detail-slot-coverage')).toContainText('6 of 6');
 
     await expect(page.getByTestId(`topic-past-attempt-${attemptId}`)).toBeVisible();
     await expect(page.getByTestId(`topic-past-attempt-score-${attemptId}`)).toContainText(

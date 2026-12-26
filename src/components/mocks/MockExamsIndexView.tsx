@@ -1,7 +1,11 @@
 import Link from 'next/link';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
-import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import {
+  formatExamObjectiveLabel,
+  formatLearnerTitle,
+  formatMockExamName,
+} from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import type { MockExamIndexDTO } from '@/lib/mocks/types';
 
@@ -17,23 +21,31 @@ function getAccuracyColor(pct: number): string {
 }
 
 export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewProps) {
-  const { mocks, activeAttempt, openReviewFlags, allDomainsMastered } = data;
+  const { mocks, activeAttempt, openReviewFlags } = data;
 
-  const firstUntouchedMock = mocks.find((m) => m.firstAttempt === null) ?? mocks[0];
+  const nextUntakenMock = mocks.find((m) => m.firstAttempt === null) ?? mocks[0] ?? null;
+  const nextMockTitle = nextUntakenMock
+    ? formatMockExamName({
+        displayOrder: nextUntakenMock.displayOrder,
+        stableFormId: nextUntakenMock.stableFormId,
+        formId: nextUntakenMock.formId,
+        rawTitle: nextUntakenMock.title,
+      })
+    : 'Mock exam 1';
 
   const primaryCta = activeAttempt
     ? {
         label:
           activeAttempt.formKind === 'mock_exam'
-            ? `Resume ${activeAttempt.title}`
-            : 'Resume active assessment',
-        href: activeAttempt.resumeUrl,
+            ? 'Resume mock exam'
+            : 'Resume topic test',
+        href:
+          activeAttempt.resumeUrl ||
+          `/attempts/${encodeURIComponent(activeAttempt.attemptId)}`,
       }
     : {
-        label: firstUntouchedMock
-          ? `Open ${firstUntouchedMock.title}`
-          : 'Open Mock Exam 1',
-        href: firstUntouchedMock ? firstUntouchedMock.href : '/mocks/mock-exam-1',
+        label: `Open ${nextMockTitle.toLowerCase()}`,
+        href: nextUntakenMock ? nextUntakenMock.href : '/mocks/mock-exam-1',
       };
 
   return (
@@ -44,23 +56,20 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
         id="main-content"
         tabIndex={-1}
         data-testid="mock-exams-index-view"
-        className="page py-10 sm:py-14 focus:outline-none"
+        className="page py-8 sm:py-10 focus:outline-none"
       >
         <section aria-labelledby="mocks-index-headline" className="max-w-3xl">
-          <p className="text-note text-ink-faint">4 timed mock exams</p>
           <h1
             id="mocks-index-headline"
-            className="mt-3 font-display text-display text-balance text-ink"
+            className="font-display text-display text-balance text-ink"
           >
             Mock exams
           </h1>
-          <p className="mt-4 max-w-[62ch] text-lead text-ink-muted">
-            Four original 60-question, 4-scenario exams taken without the Tutor on a strict
-            120-minute timer. Your first-attempt score is always kept, and practice retakes are
-            unlimited.
+          <p className="mt-3 max-w-[62ch] text-lead text-ink-muted">
+            Four full-length practice exams. Each is 60 questions in 120 minutes, without the Tutor.
           </p>
 
-          <div className="mt-8">
+          <div className="mt-6">
             <Link
               href={primaryCta.href}
               data-testid="mocks-index-primary-cta"
@@ -68,222 +77,165 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
             >
               {primaryCta.label}
             </Link>
-          </div>
-          <div className="action-row mt-5">
-            <Link href="/course" className="btn-quiet">
-              Course Home
-            </Link>
-            <Link href="/course/overview" className="btn-quiet">
-              About the exam
-            </Link>
+            {!activeAttempt && (
+              <p
+                data-testid="mocks-index-nothing-starts-note"
+                className="mt-2.5 text-note text-ink-faint"
+              >
+                Nothing starts until you press Start.
+              </p>
+            )}
           </div>
         </section>
 
-        {activeAttempt && (
-          <section
-            aria-label="Active assessment in progress"
-            data-testid="mocks-index-active-banner"
-            className="panel mt-10 border-warn p-5"
-          >
-            <p className="text-body font-medium text-ink">
-              {activeAttempt.title} is currently in progress
-            </p>
-            <p className="mt-1 text-ui text-ink-muted">
-              Only one test can run at a time. Resume or finish your active sitting before starting
-              another mock exam.
-            </p>
-          </section>
-        )}
+        <section aria-label="Mock exams list" className="mt-8 max-w-3xl">
+          <ul className="divide-y divide-line border-y border-line">
+            {mocks.map((mock) => {
+              const plainTitle = formatMockExamName({
+                displayOrder: mock.displayOrder,
+                stableFormId: mock.stableFormId,
+                formId: mock.formId,
+                rawTitle: mock.title,
+              });
+              const taken = mock.firstAttempt !== null;
 
-        {openReviewFlags.length > 0 && (
-          <section
-            aria-labelledby="mocks-open-flags-heading"
-            data-testid="mocks-index-open-flags"
-            className="panel mt-10 border-warn p-5"
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="mocks-open-flags-heading" className="text-title text-warn">
-                Suggested exam objectives to review ({openReviewFlags.length})
-              </h2>
-              <span className="text-note text-ink-muted tabular-nums">
-                Flagged from first mock exam attempts (&lt; 80%)
-              </span>
-            </div>
-            <ul className="mt-3.5 divide-y divide-line border-t border-line">
-              {openReviewFlags.map((flag) => (
+              return (
                 <li
-                  key={flag.taskStatementId}
-                  className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  key={mock.formId}
+                  data-testid={`mock-index-card-${mock.formId}`}
+                  className="py-3.5"
                 >
-                  <div className="min-w-0">
-                    <Link
-                      href={flag.topicHref}
-                      className="text-ui font-medium text-ink hover:text-accent hover:underline underline-offset-4"
-                    >
-                      {formatExamObjectiveLabel(flag.taskStatementId)}: {flag.taskStatementTitle}
-                    </Link>
-                    <p className="text-note text-ink-faint">
-                      {flag.domainTitle} · {flag.topicTitle}
-                    </p>
-                  </div>
-                  <span className="text-note font-semibold text-warn tabular-nums">
-                    {flag.lastCorrect}/{flag.lastTotal} ({formatAccuracyPct(flag.lastAccuracyPct)})
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <section
-          aria-labelledby="mocks-list-heading"
-          className="mt-14 border-t border-line pt-10"
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-4">
-            <div>
-              <h2 id="mocks-list-heading" className="text-title text-ink">
-                All four mock exams
-              </h2>
-              <p className="mt-1 text-note text-ink-faint">
-                {allDomainsMastered && openReviewFlags.length === 0
-                  ? 'All five exam areas are mastered with no open review suggestions.'
-                  : 'Mock exams 2–4 show a readiness note if you still have areas to review.'}
-              </p>
-            </div>
-            <span className="text-note text-ink-faint tabular-nums">
-              {mocks.filter((m) => m.firstAttempt !== null).length} / {mocks.length} first attempts
-              completed
-            </span>
-          </div>
-
-          <ul className="mt-6 space-y-5">
-            {mocks.map((mock) => (
-              <li
-                key={mock.formId}
-                data-testid={`mock-index-card-${mock.formId}`}
-                className="panel p-5 sm:p-6"
-              >
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <h3 className="text-body font-medium text-ink">{mock.title}</h3>
-                      {mock.isColdBaselineForm && !mock.firstAttempt && (
-                        <span className="tag text-accent">
-                          Optional cold baseline
-                        </span>
-                      )}
-                      {mock.activeAttempt && (
-                        <span className="tag border-warn text-warn">
-                          In progress
-                        </span>
-                      )}
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="text-body font-medium text-ink">{plainTitle}</span>
                       {mock.firstAttempt && (
-                        <span className="tag">
-                          Retakes labeled Practice
+                        <span
+                          data-testid={`mock-index-first-score-${mock.formId}`}
+                          className={`text-ui font-semibold tabular-nums ${getAccuracyColor(
+                            mock.firstAttempt.overallAccuracyPct
+                          )}`}
+                        >
+                          {formatAccuracyPct(mock.firstAttempt.overallAccuracyPct)}
+                        </span>
+                      )}
+                      {taken && mock.practiceCount > 0 && (
+                        <span
+                          data-testid={`mock-index-practice-count-${mock.formId}`}
+                          className="text-note text-ink-faint tabular-nums"
+                        >
+                          {mock.practiceCount}{' '}
+                          {mock.practiceCount === 1 ? 'retake' : 'retakes'}
                         </span>
                       )}
                     </div>
 
-                    <p className="mt-2 max-w-[60ch] text-ui text-ink-muted">{mock.description}</p>
-
-                    <p className="mt-2.5 text-note text-ink-faint tabular-nums">
-                      {mock.itemCount} questions · {mock.scenarioCount}{' '}
-                      {mock.scenarioCount === 1 ? 'scenario' : 'scenarios'} ·{' '}
-                      {mock.timeLimitMinutes} minutes · Without the Tutor
-                    </p>
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-3">
-                    {mock.activeAttempt && (
-                      <Link
-                        href={mock.activeAttempt.resumeUrl}
-                        data-testid={`mock-index-resume-${mock.formId}`}
-                        className="btn-secondary"
-                      >
-                        Resume attempt
-                      </Link>
-                    )}
-                    <Link
-                      href={mock.href}
-                      data-testid={`mock-index-open-${mock.formId}`}
-                      className="btn-secondary"
-                    >
-                      {mock.firstAttempt ? 'Open briefing / Practice' : 'Open briefing'}
-                    </Link>
-                  </div>
-                </div>
-
-                {/* First-attempt score + Per-Domain % + Practice count */}
-                <div className="mt-4 border-t border-line pt-4">
-                  {mock.firstAttempt ? (
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-note tabular-nums">
-                          <span className="text-ink-faint">First attempt:</span>
-                          <span
-                            data-testid={`mock-index-first-score-${mock.formId}`}
-                            className={`font-semibold ${getAccuracyColor(
-                              mock.firstAttempt.overallAccuracyPct
-                            )}`}
-                          >
-                            {formatAccuracyPct(mock.firstAttempt.overallAccuracyPct)} (
-                            {mock.firstAttempt.overallCorrect}/{mock.firstAttempt.overallTotal})
-                          </span>
-                          {mock.firstAttempt.autoSubmittedOnExpiry && (
-                            <span className="tag border-warn text-warn">
-                              Auto-submitted on expiry
-                            </span>
-                          )}
-                          <span
-                            data-testid={`mock-index-practice-count-${mock.formId}`}
-                            className="text-ink-muted"
-                          >
-                            · {mock.practiceCount}{' '}
-                            {mock.practiceCount === 1 ? 'Practice retake' : 'Practice retakes'}
-                          </span>
-                        </div>
-
+                    <div className="flex shrink-0 items-center gap-4">
+                      {mock.firstAttempt && (
                         <Link
                           href={mock.firstAttempt.resultsUrl}
                           data-testid={`mock-index-first-results-${mock.formId}`}
+                          aria-label={`Results for ${plainTitle.toLowerCase()}`}
                           className="btn-quiet"
                         >
-                          First-attempt Results
+                          Results
                         </Link>
-                      </div>
-
-                      {mock.firstAttempt.domainBreakdown.length > 0 && (
-                        <ul
-                          aria-label={`${mock.title} first-attempt exam area scores`}
-                          className="flex flex-wrap gap-2"
-                        >
-                          {mock.firstAttempt.domainBreakdown.map((d) => (
-                            <li
-                              key={d.domainId}
-                              className="tag gap-1.5"
-                            >
-                              <span className="text-ink-muted">{d.title}</span>{' '}
-                              <span className={`font-semibold ${getAccuracyColor(d.accuracyPct)}`}>
-                                {formatAccuracyPct(d.accuracyPct)}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
                       )}
+                      <Link
+                        href={mock.href}
+                        data-testid={`mock-index-open-${mock.formId}`}
+                        aria-label={`Open ${plainTitle.toLowerCase()}`}
+                        className="btn-quiet"
+                      >
+                        Open
+                      </Link>
                     </div>
-                  ) : (
-                    <p
-                      data-testid={`mock-index-unattempted-${mock.formId}`}
-                      className="text-note text-ink-faint"
+                  </div>
+
+                  {mock.firstAttempt && mock.firstAttempt.domainBreakdown.length > 0 && (
+                    <details
+                      data-testid={`mock-index-area-scores-${mock.formId}`}
+                      className="mt-1.5"
                     >
-                      Not yet attempted · Your first graded score is always kept.
-                    </p>
+                      <summary className="py-1 text-note text-ink-faint hover:text-ink sm:py-0.5">
+                        Scores by exam area
+                      </summary>
+                      <ul
+                        aria-label={`${plainTitle} exam area scores`}
+                        className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1.5 pb-1 text-note sm:grid-cols-2"
+                      >
+                        {mock.firstAttempt.domainBreakdown.map((d) => (
+                          <li
+                            key={d.domainId}
+                            className="flex items-baseline justify-between gap-3 tabular-nums"
+                          >
+                            <span className="min-w-0 break-words text-ink-muted">{d.title}</span>
+                            <span
+                              className={`shrink-0 font-semibold ${getAccuracyColor(
+                                d.accuracyPct
+                              )}`}
+                            >
+                              {formatAccuracyPct(d.accuracyPct)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   )}
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         </section>
+
+        {openReviewFlags.length > 0 && (
+          <section aria-label="What to review" className="mt-8 max-w-3xl">
+            <details
+              data-testid="mocks-index-open-flags"
+              className="panel px-5 py-3.5"
+            >
+              <summary className="py-1 text-ui font-medium text-ink">
+                What to review{' '}
+                <span className="ml-1.5 text-note font-normal text-warn tabular-nums">
+                  ({openReviewFlags.length})
+                </span>
+              </summary>
+              <ul className="mt-3 divide-y divide-line border-t border-line">
+                {openReviewFlags.map((flag) => (
+                  <li
+                    key={flag.taskStatementId}
+                    className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                  >
+                    <div className="min-w-0">
+                      <Link
+                        href={flag.topicHref || `/topics/${encodeURIComponent(flag.topicId)}`}
+                        className="text-ui font-medium text-ink hover:text-accent hover:underline underline-offset-4"
+                      >
+                        {formatLearnerTitle(flag.topicTitle)}
+                      </Link>
+                      <p className="mt-0.5 text-note text-ink-faint">
+                        {formatExamObjectiveLabel(flag.taskStatementId)}: {flag.taskStatementTitle}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-note tabular-nums">
+                      <span className="font-semibold text-warn">
+                        {flag.lastCorrect} of {flag.lastTotal} right (
+                        {formatAccuracyPct(flag.lastAccuracyPct)})
+                      </span>
+                      {flag.sourceAttemptId && (
+                        <Link
+                          href={`/attempts/${encodeURIComponent(flag.sourceAttemptId)}/results`}
+                          className="btn-quiet text-note"
+                        >
+                          Results
+                        </Link>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </section>
+        )}
       </main>
       <SiteFooter />
     </div>

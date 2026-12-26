@@ -9,6 +9,7 @@ import type {
   ActiveTutorTurnHint,
   AssessmentGateStatusDTO,
 } from '@/lib/assessments/types';
+import { formatMockExamName } from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import type { MockExamBriefingDTO } from '@/lib/mocks/types';
 
@@ -208,10 +209,18 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
     }
   };
 
+  const plainTitle = formatMockExamName({
+    displayOrder: initialBriefing.displayOrder,
+    stableFormId: initialBriefing.stableFormId,
+    formId: initialBriefing.formId,
+    rawTitle: initialBriefing.title,
+  });
   const isActiveAttemptGate = Boolean(activeAttempt);
   const isTutorTurnGate = !isActiveAttemptGate && (Boolean(activeTutorTurn) || waitingForTutor);
   const isReadyManualStart = !isActiveAttemptGate && !isTutorTurnGate && readyAfterWait;
   const isPracticeRetake = initialBriefing.nextAttemptKind === 'practice';
+  const showReadinessNote =
+    !initialBriefing.isColdBaselineForm && initialBriefing.showReadinessWarning;
 
   return (
     <main
@@ -224,19 +233,13 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
       <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
         <ol className="flex flex-wrap items-center gap-2">
           <li>
-            <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
-              Course Home
-            </Link>
-          </li>
-          <li aria-hidden="true">/</li>
-          <li>
             <Link href="/mocks" className="hover:text-ink hover:underline underline-offset-4">
               Mock exams
             </Link>
           </li>
           <li aria-hidden="true">/</li>
           <li aria-current="page" className="text-ink">
-            {initialBriefing.title}
+            {plainTitle}
           </li>
         </ol>
       </nav>
@@ -274,14 +277,8 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           id="mock-briefing-headline"
           className="mt-3 font-display text-display text-balance text-ink"
         >
-          {initialBriefing.title}
+          {plainTitle}
         </h1>
-
-        {initialBriefing.description && (
-          <p className="mt-4 max-w-[62ch] text-lead text-ink-muted">
-            {initialBriefing.description}
-          </p>
-        )}
 
         {/* Policy Summary Panel */}
         <dl
@@ -300,7 +297,9 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             <dd className="mt-1 text-body font-medium text-warn tabular-nums">
               {initialBriefing.timeLimitMinutes} min strict
             </dd>
-            <p className="mt-0.5 text-note text-ink-faint">No pause · No grace period</p>
+            <p className="mt-0.5 text-note text-ink-faint">
+              No pause · Auto-submits when time runs out
+            </p>
           </div>
           <div>
             <dt className="text-note text-ink-faint">Scoring</dt>
@@ -348,13 +347,13 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           </section>
         )}
 
-        {/* Cold Baseline Note on Mock Exam 1 (zero readiness warning!) */}
+        {/* Cold Baseline Note on Mock exam 1 (zero readiness warning!) */}
         {initialBriefing.isColdBaselineForm && !isPracticeRetake && (
           <p
             data-testid="mock-cold-baseline-note"
             className="mt-6 text-ui text-ink-muted"
           >
-            Mock Exam 1 is available anytime as an optional baseline. Your score is tracked
+            Mock exam 1 is available anytime as an optional baseline. Your score is tracked
             separately and will never lower your topic test progress.
           </p>
         )}
@@ -374,7 +373,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             data-testid="mock-not-published-notice"
             className="panel mt-6 border-line p-5 text-ui text-ink-muted"
           >
-            This Mock Exam is not available yet.
+            This mock exam is not available yet.
           </div>
         )}
 
@@ -391,7 +390,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             <p className="mt-2 text-ui text-ink-muted">
               Only one active assessment can run at a time. Resume{' '}
               <span className="font-medium text-ink">{activeAttempt.title}</span> or explicitly
-              abandon it before starting a new timed Mock Exam.
+              abandon it before starting a new timed mock exam.
             </p>
 
             <div className="action-row mt-5">
@@ -528,7 +527,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             <h2 className="text-title text-ink">Tutor reply finished</h2>
             <p className="mt-2 text-ui text-ink-muted">
               No Tutor reply is running. Click Start now whenever you are ready to begin your
-              120-minute Mock Exam.
+              120-minute mock exam.
             </p>
             <div className="action-row mt-5">
               <button
@@ -551,14 +550,14 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
         {!isActiveAttemptGate &&
           !isTutorTurnGate &&
           !isReadyManualStart &&
-          initialBriefing.showReadinessWarning && (
+          showReadinessNote && (
             <section
               aria-labelledby="mock-readiness-heading"
               data-testid="mock-readiness-warning"
               className="panel mt-8 border-warn p-6"
             >
               <h2 id="mock-readiness-heading" className="text-title text-warn">
-                Readiness note before starting {initialBriefing.title}
+                Readiness note before starting {plainTitle}
               </h2>
               <p className="mt-2 text-ui text-ink-muted">
                 You still have exam areas below 80% or open review suggestions. Save fresh mock
@@ -611,7 +610,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
         {!isActiveAttemptGate &&
           !isTutorTurnGate &&
           !isReadyManualStart &&
-          !initialBriefing.showReadinessWarning && (
+          !showReadinessNote && (
             <div className="action-row mt-8">
               <button
                 type="button"
@@ -624,7 +623,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                   ? 'Starting mock exam…'
                   : isPracticeRetake
                     ? `Start Practice retake`
-                    : `Start ${initialBriefing.title}`}
+                    : `Start ${plainTitle}`}
               </button>
               <Link href="/mocks" className="btn-quiet">
                 Back to mock exams
@@ -633,25 +632,21 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           )}
       </section>
 
-      {/* Past Submitted / Expired Attempts History (Abandoned attempts NEVER appear) */}
-      <section
-        aria-labelledby="mock-history-heading"
-        data-testid="mock-briefing-history"
-        className="mt-14 max-w-3xl border-t border-line pt-10"
-      >
-        <h2 id="mock-history-heading" className="text-title text-ink">
-          Attempt history
-        </h2>
-        <p className="mt-1 text-note text-ink-faint">
-          Your first graded attempt is always kept; later attempts are labeled Practice.
-          Abandoned attempts are not listed.
-        </p>
-
-        {initialBriefing.pastAttempts.length === 0 ? (
-          <p data-testid="mock-history-empty" className="mt-5 text-ui text-ink-muted">
-            No completed attempts yet.
+      {/* Past Submitted / Expired Attempts History (Only shown once attempts exist; abandoned attempts NEVER appear) */}
+      {initialBriefing.pastAttempts.length > 0 && (
+        <section
+          aria-labelledby="mock-history-heading"
+          data-testid="mock-briefing-history"
+          className="mt-14 max-w-3xl border-t border-line pt-10"
+        >
+          <h2 id="mock-history-heading" className="text-title text-ink">
+            Attempt history
+          </h2>
+          <p className="mt-1 text-note text-ink-faint">
+            Your first graded attempt is always kept; later attempts are labeled Practice.
+            Abandoned attempts are not listed.
           </p>
-        ) : (
+
           <ul className="mt-5 divide-y divide-line border-y border-line">
             {initialBriefing.pastAttempts.map((item) => (
               <li
@@ -691,8 +686,8 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
     </main>
   );
 }
