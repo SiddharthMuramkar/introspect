@@ -136,8 +136,9 @@ export interface EvaluateReleaseGatesOptions {
   /** Legacy pre-0016 superseded items with `supersedes_notes IS NULL` (diagnostic hint only). */
   legacyPre0016SupersededWithoutNotesItemIds?: ReadonlySet<string>;
   /**
-   * True when the persisted release was published before the guessing (#104) and teaching-step
-   * (#110) checks existed. They then warn, so going back to that release is never blocked by them.
+   * True when the persisted release was published before the guessing (#104), teaching-step (#110)
+   * and config-rule (#107) checks could block. They then warn, so going back to that release is
+   * never blocked by them.
    */
   publishedBeforeContentChecks?: boolean;
   pineconeAdapter?: PineconeTestAdapter;

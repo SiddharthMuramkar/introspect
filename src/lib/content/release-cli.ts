@@ -1214,7 +1214,7 @@ export async function publishRelease(
           counts,
           qa_metadata: {
             canonical_manifest_check_v1: true,
-            // Published under the guessing (#104) and teaching-step (#110) blockers, so activation
+            // Published under the #104, #107 and #110 blockers, so activation
             // applies them too. Older releases lack this and only get warnings.
             content_checks_v1: true,
             ...sampleFingerprintsBinding,

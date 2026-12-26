@@ -172,7 +172,7 @@ export function runDraftPrQaOnLoadedRelease(
      * they check sample fingerprints in their own Gate 0.
      */
     strictGateModes?: boolean;
-    /** Activation only: the release predates the guessing and teaching-step checks, so they warn. */
+    /** Activation only: the release predates the guessing, teaching-step and config-rule checks, so they warn. */
     publishedBeforeChecks?: boolean;
   }
 ): DraftPrQaReport {
@@ -1165,7 +1165,7 @@ export function runDraftPrQaOnLoadedRelease(
         ])
       ),
     }),
-    ...runConfigRulesQaCheck(loaded),
+    ...runConfigRulesQaCheck(loaded, { publishedBeforeChecks: options?.publishedBeforeChecks }),
   ];
   for (const finding of linkAndRuleFindings) {
     (finding.severity === 'blocker' ? blockers : warnings).push(finding);

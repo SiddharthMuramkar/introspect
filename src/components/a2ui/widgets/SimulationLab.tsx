@@ -165,8 +165,10 @@ const MACHINE_PHASE_STYLES = {
   },
 } as const;
 
+type ShownEventKind = Exclude<SimulationMachineEventOption['kind'], 'fault'>;
+
 const EVENT_KIND_STYLES: Record<
-  SimulationMachineEventOption['kind'],
+  ShownEventKind,
   {
     label: string;
     railClass: string;
@@ -194,20 +196,24 @@ const EVENT_KIND_STYLES: Record<
     iconClass: 'text-role-agent',
     Icon: GitBranch,
   },
-  fault: {
-    label: 'Fault',
-    railClass: 'before:bg-bad',
-    surfaceClass: 'hover:bg-raised/60',
-    selectedClass:
-      'border-accent/70 bg-raised',
-    iconClass: 'text-bad',
-    Icon: AlertTriangle,
-  },
 };
 
-function resolveEventKind(ev: SimulationMachineEventOption): SimulationMachineEventOption['kind'] {
-  if (ev.id.startsWith('inject_')) return 'fault';
-  return ev.kind in EVENT_KIND_STYLES ? ev.kind : 'normal';
+/**
+ * The type shown on a choice before it runs. A fault looks and reads like any other step, so the
+ * Learner has to judge it (#108). What it did shows in the trace once it has run.
+ */
+function resolveShownEventKind(ev: SimulationMachineEventOption): ShownEventKind {
+  return ev.kind === 'branch' && !ev.id.startsWith('inject_') ? 'branch' : 'normal';
+}
+
+/** Choices in alphabetical order: the state tables list the right one first and faults last. */
+export function orderSimulationChoices(
+  events: readonly SimulationMachineEventOption[]
+): SimulationMachineEventOption[] {
+  const sortKey = (ev: SimulationMachineEventOption) => ev.label.toLowerCase();
+  return [...events].sort((a, b) =>
+    sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0
+  );
 }
 
 const NEGATIVE_BOOLEAN_KEYS =
@@ -744,23 +750,20 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
   const hasConfigControls = archetype === 'hook_lifecycle' && isRecord(simState?.config);
   const draft = useMemo(() => extractSimulationDraft(simState, overlay), [simState, overlay]);
 
-  const [selectedEventId, setSelectedEventId] = useState<string>('');
+  const [pickedEventId, setPickedEventId] = useState<string>('');
   const [isStepping, setIsStepping] = useState(false);
   const [rpcError, setRpcError] = useState<string | null>(null);
   const traceRef = useRef<HTMLOListElement>(null);
 
-  const availableEvents = machine?.availableEvents ?? [];
-  useEffect(() => {
-    if (availableEvents.length === 0) {
-      setSelectedEventId('');
-      return;
-    }
-    if (!availableEvents.some((ev) => ev.id === selectedEventId)) {
-      const defaultEv =
-        availableEvents.find((ev) => resolveEventKind(ev) === 'normal') ?? availableEvents[0];
-      setSelectedEventId(defaultEv.id);
-    }
-  }, [availableEvents, selectedEventId]);
+  const machineEvents = machine?.availableEvents;
+  const availableEvents = useMemo(
+    () => orderSimulationChoices(machineEvents ?? []),
+    [machineEvents]
+  );
+  // The first listed choice starts selected, whatever its type.
+  const selectedEventId = availableEvents.some((ev) => ev.id === pickedEventId)
+    ? pickedEventId
+    : (availableEvents[0]?.id ?? '');
 
   const runResult = (simState?.lastRun ??
     simState?.lastResult ??
@@ -811,13 +814,12 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
     setRpcError(null);
     setIsStepping(true);
     try {
-      const chosen = availableEvents.find((e) => e.id === selectedEventId);
-      const action = chosen && resolveEventKind(chosen) === 'fault' ? 'inject' : 'step';
       if (callbacks.onStepSimulation) {
         await callbacks.onStepSimulation(surfaceId, {
-          action,
+          action: 'step',
           ...(selectedEventId ? { event: selectedEventId } : {}),
         });
+        setPickedEventId('');
       }
     } catch (err) {
       setRpcError(err instanceof Error ? err.message : 'Simulation step failed');
@@ -1165,7 +1167,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
               <legend className="text-ui font-medium text-ink">What happens next?</legend>
               <div className="grid gap-2">
                 {availableEvents.map((ev, idx) => {
-                  const eventKind = resolveEventKind(ev);
+                  const eventKind = resolveShownEventKind(ev);
                   const kindStyle = EVENT_KIND_STYLES[eventKind];
                   const KindIcon = kindStyle.Icon;
                   const isSelected = selectedEventId === ev.id;
@@ -1186,7 +1188,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                         name={eventGroupName}
                         value={ev.id}
                         checked={isSelected}
-                        onChange={() => setSelectedEventId(ev.id)}
+                        onChange={() => setPickedEventId(ev.id)}
                         aria-labelledby={`${choiceId}-label ${choiceId}-kind`}
                         aria-describedby={hasDescription ? `${choiceId}-desc` : undefined}
                       />
@@ -1229,7 +1231,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           {machine.isTerminal ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
               <p data-testid="sim-terminal-cue" className="text-note text-ink-muted">
-                Trace finished — reset to try another path or fault.
+                Trace finished — reset to try another path.
               </p>
               <button
                 type="button"

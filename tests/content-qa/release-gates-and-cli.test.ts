@@ -23,6 +23,7 @@ import {
   TEACHING_STEP_CHECK_MODE,
   type QaGateMode,
 } from '@/lib/content/qa/gate-config';
+import { runConfigRulesQaCheck } from '@/lib/content/qa/config-rules-check';
 import { evaluateReleaseGates } from '@/lib/content/qa/release-gates';
 import { toSafeAggregateReleaseGatesReport } from '@/lib/content/qa/safe-aggregate';
 import { formatReleaseGatesMarkdown } from '@/lib/content/qa/types';
@@ -47,6 +48,12 @@ import {
   createFullCourseFixture,
   type FullCourseFixtureHandle,
 } from './full-course-fixture';
+
+// The real check, wrapped so one test can publish a release as it was before the check existed
+vi.mock('@/lib/content/qa/config-rules-check', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/content/qa/config-rules-check')>();
+  return { ...actual, runConfigRulesQaCheck: vi.fn(actual.runConfigRulesQaCheck) };
+});
 
 const execFileAsync = promisify(execFile);
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -1953,7 +1960,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     }
   });
 
-  it('going back to a full course published before the guessing and teaching-step checks is never blocked by them', async () => {
+  it('going back to a full course published before the guessing, teaching-step and config-rule checks is never blocked by them', async () => {
     const oldDb = await createIsolatedTestDatabase('pre_content_checks');
     const oldPool = new Pool({ connectionString: oldDb.connectionString });
     const old = await cloneFullFixture(full);
@@ -1971,8 +1978,18 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       ...new Set(
         findings
           .map((f) => f.code)
-          .filter((c) => c === 'MISSING_TEACHING_STEPS' || c.startsWith('GUESSING_CHECK_'))
+          .filter(
+            (c) =>
+              c === 'MISSING_TEACHING_STEPS' ||
+              c === 'CONFIG_VALIDATION_RULES_MISSING' ||
+              c.startsWith('GUESSING_CHECK_')
+          )
       ),
+    ];
+    const allNewChecks = [
+      'MISSING_TEACHING_STEPS',
+      'CONFIG_VALIDATION_RULES_MISSING',
+      'GUESSING_CHECK_TOPIC_TEST_EXCEEDED',
     ];
     try {
       await runMigrations({ connectionString: oldDb.connectionString });
@@ -1995,7 +2012,27 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         }
       }
       await fs.writeFile(ttPath, stringifyYaml(tt), 'utf8');
-      const { itemHashes } = await loadContentRelease({ dir: old.dir, requireApprovals: false });
+      // Config exercises as they were before #107: no rules
+      const assetsDir = path.join(old.dir, 'assets');
+      for (const name of await fs.readdir(assetsDir)) {
+        const assetPath = path.join(assetsDir, name);
+        const asset = parseYaml(await fs.readFile(assetPath, 'utf8')) as Record<string, unknown>;
+        if (asset.widget_kind !== 'config_inspector') continue;
+        await fs.writeFile(assetPath, stringifyYaml({ ...asset, validation_rules: [] }), 'utf8');
+      }
+      const { itemHashes, lessons } = await loadContentRelease({
+        dir: old.dir,
+        requireApprovals: false,
+      });
+      const lessonHashes = new Map(
+        lessons.map(({ lesson, assets }) => [
+          lesson.lesson_id,
+          computeLessonBundleSha256(
+            lesson as unknown as Record<string, unknown>,
+            assets.map((a) => a.asset)
+          ),
+        ])
+      );
       const ledgerPath = path.join(old.dir, 'approvals.yaml');
       const ledger = parseYaml(await fs.readFile(ledgerPath, 'utf8')) as {
         approvals: Array<Record<string, unknown>>;
@@ -2003,20 +2040,24 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       for (const approval of ledger.approvals) {
         if (approval.target_type === 'item') {
           approval.content_sha256 = itemHashes.get(String(approval.target_id));
+        } else if (approval.target_type === 'lesson') {
+          approval.content_sha256 = lessonHashes.get(String(approval.target_id));
         }
       }
       await fs.writeFile(ledgerPath, stringifyYaml(ledger), 'utf8');
 
-      // Published today, both checks block it
+      // Published today, all three checks block it
       const refused = await publishOld('rel-refused').catch((e: unknown) => e);
       expect(refused).toBeInstanceOf(ReleaseGateError);
       expect(newCheckCodes((refused as ReleaseGateError).report.blockers)).toEqual(
-        expect.arrayContaining(['MISSING_TEACHING_STEPS', 'GUESSING_CHECK_TOPIC_TEST_EXCEEDED'])
+        expect.arrayContaining(allNewChecks)
       );
 
       // Rebuild the old state: published while the checks could not block, without the stamp
       for (const mode of modes) for (const key of Object.keys(mode)) mode[key] = 'warning';
+      vi.mocked(runConfigRulesQaCheck).mockReturnValue([]);
       await publishOld('rel-old');
+      vi.mocked(runConfigRulesQaCheck).mockReset();
       modes.forEach((mode, i) => Object.assign(mode, configured[i]));
 
       // While stamped as published under the checks, activation applies them
@@ -2033,7 +2074,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       expect(activated.ok).toBe(true);
       expect(newCheckCodes(activated.gateReport!.blockers)).toEqual([]);
       expect(newCheckCodes(activated.gateReport!.warnings)).toEqual(
-        expect.arrayContaining(['MISSING_TEACHING_STEPS', 'GUESSING_CHECK_TOPIC_TEST_EXCEEDED'])
+        expect.arrayContaining(allNewChecks)
       );
 
       // Move to a finished course, then roll back and also re-activate the old one
@@ -2062,6 +2103,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         'TEACHING_STEP_UNKNOWN_LESSON'
       );
     } finally {
+      vi.mocked(runConfigRulesQaCheck).mockReset();
       modes.forEach((mode, i) => Object.assign(mode, configured[i]));
       await old.cleanup();
       await oldPool.end();
