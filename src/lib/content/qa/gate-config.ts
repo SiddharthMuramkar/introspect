@@ -102,7 +102,7 @@ export const GUESSING_CHECK_MODE: Readonly<Record<GuessingCheckGateKey, QaGateMo
   lessons_d2: 'blocker',
   lessons_3_1_3_2: 'blocker',
   lessons_3_3_3_4: 'blocker',
-  lessons_d4: 'warning',
+  lessons_d4: 'blocker',
   lessons_d5: 'warning',
   // 22 Topic Tests (#120–#124)
   'tt-1-1-end': 'warning',

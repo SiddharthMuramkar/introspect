@@ -15,32 +15,34 @@ source_refs:
     ref_value: "platform/chain-prompts"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce bounded retries (1–2 attempts), safe fallback to human quarantine when retries
-  are exhausted, and preserving previously committed state untouched.
+  Reinforce bounded retries (1–2 attempts), safe fallback to human review when retries are
+  exhausted, and preserving previously committed records untouched.
 prompt_markdown: >-
-  You replace an unbounded `while (true)` manifest extractor with a bounded loop that allows
-  one diagnostic retry. If that single retry still fails validation, what should your code do
-  next?
+  Bluebird Transit updates active bus timetables from parsed operator schedule text. Its
+  extractor validates each JSON draft in memory and allows one diagnostic repair turn when a
+  departure-order check fails. On a corrupted schedule, that single repair turn still fails
+  validation. What should the handler do next?
 options:
   - option_id: opt_v2n7k4m9
-    label: "Overwrite the saved billing record with whichever fields passed so partial data is stored."
+    label: "Save the valid route headers into the live timetable table, clear the broken stops, and flag missing times for later cleanup."
   - option_id: opt_c8r3w6p2
-    label: "Raise the retry limit to twenty attempts so Claude eventually fixes the manifest."
+    label: "Raise the repair cap to fifteen attempts, letting the handler re-run extraction until the schedule passes checks."
   - option_id: opt_t5x9q3h6
-    label: "Skip the math validator for that shipment and commit the schema-valid JSON."
+    label: "Skip the departure-order check for that schedule, committing the schema-valid draft so riders see an updated route."
   - option_id: opt_m4b8f2z7
-    label: "Stop retrying, leave previously saved records untouched, and route the manifest with its exact error diagnostics to human quarantine."
+    label: "Stop retrying at the cap, leaving the active timetable untouched while routing the schedule and error notes to review."
 server_only:
   correct_option_ids:
     - opt_m4b8f2z7
   per_option_rationales:
-    opt_v2n7k4m9: "Writing partial unvalidated retry output corrupts live billing records."
-    opt_c8r3w6p2: "Raising retries to twenty wastes money and stalls the queue on damaged or incomplete manifests."
-    opt_t5x9q3h6: "Bypassing the math check commits broken billing numbers straight into production."
-    opt_m4b8f2z7: "Stopping at the retry cap, keeping saved state intact, and quarantining the record with diagnostics ensures safe recovery."
+    opt_v2n7k4m9: "Writing partial unvalidated output into the live timetable overwrites working route data with broken stop times."
+    opt_c8r3w6p2: "Raising retries to fifteen wastes calls and stalls timetable updates behind one corrupted source document."
+    opt_t5x9q3h6: "Bypassing the departure-order check commits invalid route times straight into production even though JSON types passed."
+    opt_m4b8f2z7: "Stopping at the retry cap, keeping previously saved timetables intact, and sending the schedule with diagnostics to review ensures safe recovery."
   explanation_summary: >
-    When a bounded repair loop exhausts its retry cap, stop retrying, preserve all previously
-    committed records untouched, and send the failed item with diagnostics to human quarantine.
+    When a bounded repair loop exhausts its retry cap, stop retrying, preserve previously
+    committed records untouched, and send the failed document with exact diagnostics to human
+    review.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

@@ -55,7 +55,7 @@ function makeSyntheticQuestion(params: {
 }
 
 describe('Issue #104 — gate-config.ts rollout configuration', () => {
-  it('defines all 7 Lesson sets, 22 Topic Tests, and 4 Mock Exams, with lessons_d2 a blocker (#115)', () => {
+  it('defines all 7 Lesson sets, 22 Topic Tests, and 4 Mock Exams, with finished sets as blockers', () => {
     expect(LESSON_SET_IDS).toEqual([
       'lessons_1_1_1_2',
       'lessons_1_3_1_4',
@@ -69,7 +69,7 @@ describe('Issue #104 — gate-config.ts rollout configuration', () => {
     expect(MOCK_EXAM_FORM_IDS).toHaveLength(4);
 
     // Rewritten sets are blockers; every other key in GUESSING_CHECK_MODE is still 'warning'
-    const blockerSets = new Set<string>(['lessons_d2', 'lessons_3_1_3_2', 'lessons_3_3_3_4']);
+    const blockerSets = new Set<string>(['lessons_d2', 'lessons_3_1_3_2', 'lessons_3_3_3_4', 'lessons_d4']);
     const guessingKeys = Object.keys(GUESSING_CHECK_MODE);
     expect(guessingKeys).toHaveLength(7 + 22 + 4);
     for (const key of [...LESSON_SET_IDS, ...TOPIC_TEST_FORM_IDS, ...MOCK_EXAM_FORM_IDS]) {

@@ -15,34 +15,35 @@ source_refs:
     ref_value: "platform/structured-outputs"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that few-shot examples improve borderline judgment and consistency, while
-  structured outputs or typed tool schemas lock down exact JSON syntax and program code
-  enforces hard safety rules.
+  Reinforce that few-shot examples improve borderline judgment, structured outputs or strict
+  tool schemas lock down exact JSON syntax, program code enforces hard policy caps, and the
+  Messages API has no invented enforce_example_format parameter.
 prompt_markdown: >-
-  Your order-triage prompt includes four helpful examples, yet Claude still occasionally emits
-  an extra key or a missing comma in JSON that crashes your downstream service. What should
-  you change?
+  An expense-receipt pipeline uses four few-shot examples to sort borderline receipts between
+  `team_meal` and `client_entertainment`. The pipeline also enforces a hard policy: receipts
+  above $250 must route to manager review and emit valid JSON for the accounting importer.
+  Which setup fits each requirement?
 options:
   - option_id: opt_h6k2v4m9
-    label: "Add fifteen more JSON examples to the prompt until every reply parses without syntax errors."
-  - option_id: opt_r3n8p5w2
-    label: "Ask Claude to double-check every bracket, key name, and comma before sending its final reply."
-  - option_id: opt_z7t4q9x5
-    label: "Remove the examples completely and ask Claude to return shorter plain-text summaries instead."
+    label: "Add fifteen more expense examples showing receipts above $250, valid JSON payloads, and both meal labels to cover each rule."
   - option_id: opt_b2c9f6j4
-    label: "Keep the examples for gray-area judgment and enforce the JSON shape with structured outputs or strict tool use (`strict: true`)."
+    label: "Use borderline examples for meal classification, enforce JSON with `strict: true`, and block auto-approvals above $250 in code."
+  - option_id: opt_r3n8p5w2
+    label: "Set `enforce_example_format: true` in the Messages API request body so Claude locks both the JSON keys and the $250 routing cap."
+  - option_id: opt_z7t4q9x5
+    label: "Keep the four meal examples, enforce a JSON Schema with `strict: true`, and rely on the schema description to block $250 approvals."
 server_only:
   correct_option_ids:
     - opt_b2c9f6j4
   per_option_rationales:
-    opt_h6k2v4m9: "More examples still act as guidance rather than a hard lock, so occasional broken JSON can still slip through."
-    opt_r3n8p5w2: "Prose reminders cannot enforce strict JSON syntax and key constraints reliably."
-    opt_z7t4q9x5: "Dropping JSON breaks downstream automation and discards the edge-case guidance your examples gave."
-    opt_b2c9f6j4: "Pairing targeted examples (for judgment) with structured outputs or strict tool use (`strict: true`) solves both problems cleanly."
+    opt_h6k2v4m9: "Piling on more examples still provides guidance rather than a hard guarantee, so broken JSON or policy bypasses can still slip through."
+    opt_b2c9f6j4: "Targeted examples resolve borderline meal judgment, structured outputs or strict tool use (`strict: true`) lock the JSON shape, and program code enforces the mandatory $250 approval gate."
+    opt_r3n8p5w2: "The Messages API has no `enforce_example_format` setting; JSON conformance requires structured outputs or strict tool use (`strict: true`), and mandatory spending caps belong in program code."
+    opt_z7t4q9x5: "A JSON Schema locks down field names and types, not business-policy enforcement—putting a $250 routing rule in a schema description does not enforce it in code."
   explanation_summary: >
-    Use few-shot examples to teach judgment on gray areas, and use structured outputs, strict tool
-    use (`strict: true`), or checks in your program code to enforce exact JSON shapes and hard
-    policy rules.
+    Use few-shot examples to teach judgment on gray areas, use structured outputs or strict tool
+    use (`strict: true`) to lock exact JSON shapes, and enforce mandatory policy limits in your
+    own program code.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/multishot-prompting"

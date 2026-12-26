@@ -16,31 +16,41 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Reinforce sending the original source document, the prior JSON output, and the exact
-  failing field/rule error on a repair turn instead of a generic blind retry.
+  failing field/rule error on a chained repair turn instead of vague retries, omitting
+  source text, or restarting from scratch.
 prompt_markdown: >-
-  Your validator catches that a parsed restaurant receipt recorded `tax_usd` as `820` instead
-  of `8.20`, breaking `subtotal + tax === total`. What should your follow-up repair turn send
+  Your visa-intake extractor parses a two-traveler family itinerary and passes schema checks,
+  yet your code check catches that `passport_number` has a prefix from a different country
+  than `issuing_country` (`"FR"` vs. `"DE"`). What should your follow-up repair turn send
   back to Claude?
 options:
-  - option_id: opt_p5x2n8m3
-    label: "Only the short message 'Your previous answer was invalid, try again.'"
-  - option_id: opt_v8r4q7k2
-    label: "Only the JSON Schema without the receipt text so Claude focuses on types."
   - option_id: opt_c3w9t6b5
-    label: "The original receipt text, Claude's prior JSON output, and the exact error naming the `subtotal + tax != total` mismatch."
+    label: "The original itinerary text, the prior JSON output, and the exact passport_number versus issuing_country mismatch"
+  - option_id: opt_p5x2n8m3
+    label: "A brief retry prompt stating that the prior passport payload failed validation, asking Claude to re-extract the fields"
+  - option_id: opt_v8r4q7k2
+    label: "The prior JSON output, the extraction schema, and the mismatch error, leaving out the itinerary text to reduce noise"
   - option_id: opt_f7j2z4h9
-    label: "A prompt asking Claude to drop `tax_usd` so the remaining fields pass validation."
+    label: "The original itinerary text and a fresh extraction prompt, discarding the prior JSON so Claude restarts from scratch"
 server_only:
   correct_option_ids:
     - opt_c3w9t6b5
   per_option_rationales:
-    opt_p5x2n8m3: "A vague retry gives Claude no clue which field failed, so it often repeats the same error or breaks other fields."
-    opt_v8r4q7k2: "Without the original receipt text, Claude cannot look up the true tax amount."
-    opt_c3w9t6b5: "Giving Claude the source text, its previous JSON, and the exact failing rule lets it pinpoint and fix the misread decimal cleanly."
-    opt_f7j2z4h9: "Dropping `tax_usd` discards real billing data instead of correcting the misread digit."
+    opt_c3w9t6b5: >
+      Supplying the source itinerary, the prior JSON candidate, and the exact mismatch error lets
+      Claude verify which traveler's passport was mixed up while keeping already-correct fields intact.
+    opt_p5x2n8m3: >
+      A vague retry gives Claude no clue which field failed, so it often repeats the exact same
+      passport mix-up or alters other fields that were already right.
+    opt_v8r4q7k2: >
+      Without the original itinerary text, Claude cannot check which passport belongs to the
+      applicant and is pushed to guess.
+    opt_f7j2z4h9: >
+      Discarding the prior JSON and restarting blind drops the exact error signal and increases
+      the chance of regressions in fields that already passed.
   explanation_summary: >
-    Effective repair turns send three things: the original source document, the previous JSON
-    candidate, and the exact error naming the failing field and rule.
+    Effective repair turns send three inputs: the original source document, Claude's prior JSON
+    candidate, and the exact error naming the failing field and rule, followed by full re-validation.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/chain-prompts"

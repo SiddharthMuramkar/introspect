@@ -15,31 +15,43 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce distinguishing missing-source gaps from retryable errors: stop retrying when
-  information is not in the document, allow null, and route to human follow-up if needed.
+  Reinforce distinguishing non-retryable absent source facts from retryable misreads:
+  stop retrying when a required field does not appear in the source document, accept
+  null in a nullable field, and route to manual follow-up instead of retrying repeatedly,
+  inserting placeholder dates, or writing invalid rows over saved records.
 prompt_markdown: >-
-  A customer's refund email never mentions an original receipt date, so your extraction fails
-  a required `receipt_date` check. What should your pipeline do?
+  A customer's refund email describes a damaged shipment yet omits the original purchase
+  receipt date, causing your `receipt_date` presence check to fail. What should your
+  extraction pipeline do?
 options:
   - option_id: opt_x9k4m2p6
-    label: "Retry the extraction five times in a row until Claude produces a matching receipt date."
-  - option_id: opt_n3v7w5r8
-    label: "Run a `while` loop that keeps calling Claude until every required date field is populated."
-  - option_id: opt_b6h2t9q4
-    label: "Write the partial invalid record straight over the live billing row so no fields are lost."
+    label: "Send two diagnostic repair turns citing the missing receipt date, asking Claude to infer it from the shipment timeline"
   - option_id: opt_d8c5z3j7
-    label: "Stop retrying because the date is absent—allow `null` in a nullable field and route to manual follow-up."
+    label: "Stop retrying because the date is absent from the email, store `null` in a nullable field, and route to manual follow-up"
+  - option_id: opt_n3v7w5r8
+    label: "Fill `receipt_date` in code with a placeholder like `1970-01-01`, flag the row for later cleanup, and commit the claim"
+  - option_id: opt_b6h2t9q4
+    label: "Run a retry loop with the full email text and schema attached until Claude populates a valid ISO date for `receipt_date`"
 server_only:
   correct_option_ids:
     - opt_d8c5z3j7
   per_option_rationales:
-    opt_x9k4m2p6: "Retrying five times cannot make a missing date appear in the email and pushes Claude to fabricate one."
-    opt_n3v7w5r8: "An unbounded `while` loop wastes calls and risks an endless loop on missing source facts."
-    opt_b6h2t9q4: "Overwriting live records with unvalidated partial data corrupts already-saved state."
-    opt_d8c5z3j7: "Missing facts belong in nullable fields or a human follow-up queue rather than repeated retries."
+    opt_x9k4m2p6: >
+      Extra repair turns cannot create a receipt date that is not printed in the email and
+      pressure Claude into guessing an unverified date from surrounding context.
+    opt_d8c5z3j7: >
+      Retries fix misreads of printed facts, not absent source facts. Allowing `null` in a
+      nullable field, stopping retries, and routing to manual follow-up keeps missing data honest.
+    opt_n3v7w5r8: >
+      Writing a fake sentinel date like `1970-01-01` corrupts reporting windows and warranty
+      eligibility checks unless every downstream query remembers to filter it out.
+    opt_b6h2t9q4: >
+      Looping until a date appears stalls the pipeline behind a missing-source gap and pushes
+      Claude to fabricate a plausible-looking ISO date.
   explanation_summary: >
-    Retries only fix misreads or format errors present in the source text. When a required fact is
-    absent from the document, model it as nullable and route to manual follow-up instead of retrying.
+    Retries only fix extraction slips when the right answer appears in the source text. When
+    a required fact is absent from the document, stop retrying, store `null` in a nullable
+    field, and route the record to manual follow-up.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

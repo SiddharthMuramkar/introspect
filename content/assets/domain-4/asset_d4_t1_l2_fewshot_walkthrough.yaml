@@ -2,7 +2,7 @@ asset_id: asset_d4_t1_l2_fewshot_walkthrough
 lesson_id: topic-4-1-lesson-2
 widget_kind: scenario_walkthrough
 title: "Verve Insurance Claims Triage Few-Shot Calibration"
-subtitle: "Stabilizing borderline endorsement classification and abstention with targeted examples"
+subtitle: "Calibrating Verve Insurance's commercial water-damage triage prompt"
 task_statement_ids:
   - "4.2"
 source_refs:
@@ -10,91 +10,95 @@ source_refs:
     ref_value: "platform/multishot-prompting"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/prompt-engineering-xml-tags"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Walk the learner through curating high-leverage edge-case examples and abstention
-  demonstrations at Verve Insurance while avoiding label skew and synthetic data leakage.
+  Walk the learner through two step-matched decisions at Verve Insurance: curating
+  high-leverage borderline examples in Step 1, and isolating demonstrations in nested XML
+  tags with synthetic placeholders and null missing-field handling in Step 3.
 stages:
   - stage_id: stage_1_example_selection
     title: "Decision 1: Selecting Which Examples to Include"
     prompt_markdown: >
       Verve Insurance's claims-triage prompt already has clear written definitions for
-      `covered`, `excluded`, and `manual_review`. However, Claude inconsistently classifies
-      commercial water-damage claims when a policy rider mentions "gradual seepage" alongside
-      a sudden pipe burst. Which few-shot set should you add first?
-    context_note: "Budget: keep prompt concise while fixing the observed production error cluster."
+      `covered`, `excluded`, and `manual_review`. Straightforward notices classify
+      accurately, yet commercial water-damage claims drift whenever a policy endorsement
+      mentions both "gradual seepage" and a sudden pipe burst. Which prompt update should
+      you make first?
+    context_note: "Goal: stabilize mixed-cause claims while keeping the prompt compact."
     choices:
+      - choice_id: ch_bulk_happy_path
+        label: "Add 20 straightforward single-cause claims covering routine storm, fire, and sudden-burst scenarios"
+        summary: "Expand the prompt with twenty clear-cut single-cause claims across standard coverage categories."
+        consequence_markdown: >
+          Prompt size triples, yet mixed-cause water-damage accuracy stays stuck at 71%.
+          Obvious easy examples crowd the prompt without ever teaching Claude how to weigh
+          overlapping clauses on a close call.
+        tradeoff_note: "Adding many obvious happy-path examples crowds context without clarifying tricky boundaries."
+        risk_level: medium
+        next_stage_id: stage_2_xml_isolation
       - choice_id: ch_targeted_edge_cases
-        label: "Add 3–4 realistic borderline examples showing sudden-burst vs. gradual-seepage and mixed-cause claims"
-        summary: "Focus examples on mixed-cause water claims where written definitions allow multiple readings."
+        label: "Add four mixed-cause water claims contrasting sudden-burst, gradual-seepage, and dual-clause rulings"
+        summary: "Focus a small example set on mixed-cause water claims where written definitions allow multiple readings."
         consequence_markdown: >
           Consistency on mixed-cause endorsements jumps from 71% to 94%. Because each example
-          illustrates how the rule applies at a tricky boundary, Claude maps ambiguous clauses
-          cleanly onto `manual_review` instead of guessing between `covered` and `excluded`.
-        tradeoff_note: "A handful of targeted boundary examples outperform bulk trivial examples."
+          shows how the rule applies at a tricky boundary, Claude maps ambiguous clauses cleanly
+          onto `manual_review` instead of guessing between `covered` and `excluded`.
+        tradeoff_note: "A handful of targeted borderline examples outperform bulk trivial examples."
         risk_level: low
-        next_stage_id: stage_2_abstention_balance
-      - choice_id: ch_bulk_happy_path
-        label: "Add 20 straightforward single-cause claims that clearly match the written definitions"
-        summary: "Increase example count using straightforward single-cause claims."
+        next_stage_id: stage_2_xml_isolation
+      - choice_id: ch_trim_definitions
+        label: "Replace the written coverage rules with 3 broad claims covering fire, theft, and water losses"
+        summary: "Remove the written category definitions and let three general claim examples carry the policy."
         consequence_markdown: >
-          Prompt size triples, yet mixed-cause water-damage accuracy remains stuck at
-          73% because none of the demonstrations clarify how to weigh overlapping clauses.
-        tradeoff_note: "Trivial examples consume context without resolving gray-area decisions."
-        risk_level: medium
-        next_stage_id: stage_2_abstention_balance
-
-  - stage_id: stage_2_abstention_balance
-    title: "Decision 2: Preventing Forced Labeling on Incomplete Claims"
-    prompt_markdown: >
-      Audit logs reveal that whenever a submitted notice omits the cause-of-loss paragraph,
-      Claude still guesses `covered` or `excluded` because none of the current
-      examples shows a claim with missing information. How should the `<examples>` block be adjusted?
-    context_note: "Policy requires returning `insufficient_evidence` when cause-of-loss is missing."
-    choices:
-      - choice_id: ch_add_abstention_example
-        label: "Add an explicit abstention example where missing cause-of-loss outputs `insufficient_evidence` with an empty clause list"
-        summary: "Include a missing-cause example whose output is `insufficient_evidence` with an empty clause list."
-        consequence_markdown: >
-          Fabricated coverage determinations on incomplete notices drop to near zero. Claude
-          now mirrors the abstention demonstration whenever the cause-of-loss field is absent.
-        tradeoff_note: "Balancing positive labels with explicit abstention examples removes forced-choice bias."
-        risk_level: low
-        next_stage_id: stage_3_xml_isolation
-      - choice_id: ch_only_repeat_rule
-        label: "Keep the current examples unchanged and bold the abstention rule in prose"
-        summary: "Keep the existing verdict examples unchanged and emphasize the abstention rule in prose."
-        consequence_markdown: >
-          Because every few-shot demonstration still shows a complete claim with a label, Claude
-          continues to imitate that pattern on roughly one-third of incomplete submissions.
-        tradeoff_note: "Skewed few-shot label distributions silently pull outputs away from prose abstention rules."
+          Accuracy drops to 64% across all claim types. Without explicit written criteria, three
+          general examples cannot define every coverage boundary, and mixed-cause water claims
+          still drift between `covered` and `excluded`.
+        tradeoff_note: "Few-shot examples complement explicit written criteria rather than replacing them."
         risk_level: high
-        next_stage_id: stage_3_xml_isolation
+        next_stage_id: stage_2_xml_isolation
 
-  - stage_id: stage_3_xml_isolation
-    title: "Decision 3: Preventing Example Data Leakage"
+  - stage_id: stage_2_xml_isolation
+    title: "Decision 2: Isolating Examples from Live Claims"
     prompt_markdown: >
-      A QA reviewer notices that an example policy number (`POL-88410`) occasionally leaks
-      into live triage summaries when a real claim omits its policy header. How should the
-      few-shot block be formatted?
-    context_note: "Ensure demonstrations never bleed into live case extraction."
+      Verve Insurance pastes its four mixed-cause examples in plain text directly above each
+      incoming claim, using realistic past records such as policy number `POL-88410`. QA logs
+      show that when a live claim omits its policy header, Claude occasionally copies
+      `POL-88410` into the triage summary or blurs quoted adjuster notes with the examples.
+      How should you update the prompt?
+    context_note: "Goal: stop example bleed without losing mixed-cause accuracy."
     choices:
-      - choice_id: ch_xml_synthetic
-        label: "Wrap demonstrations in `<examples><example>` XML tags, use obvious synthetic placeholders, and isolate the live claim in `<claim_input>`"
-        summary: "Wrap examples in nested XML tags and replace real-looking IDs with fake placeholders like `EXAMPLE-POL-001`."
-        consequence_markdown: >
-          Zero cross-contamination occurs across 5,000 live claims. Explicit XML boundaries and
-          clearly synthetic placeholders keep demonstrations strictly instructional.
-        tradeoff_note: "Clean `<examples>` vs. `<claim_input>` separation prevents demonstration bleed."
-        risk_level: low
-        next_stage_id: null
       - choice_id: ch_remove_all_examples
-        label: "Delete all few-shot examples entirely and rely solely on zero-shot prose"
-        summary: "Rely strictly on written triage criteria so no example records appear in the prompt."
+        label: "Remove the worked examples from the prompt, expand the written rules, and instruct Claude to output `null` for blank headers"
+        summary: "Drop all demonstration records and rely on written triage criteria plus a missing-header rule."
         consequence_markdown: >
-          Leakage stops, but mixed-cause endorsement accuracy returns to its original 71%,
-          because written rules alone leave those borderline claims ambiguous.
-        tradeoff_note: "Fix example isolation rather than abandoning high-leverage edge-case demonstrations."
+          Leakage stops, but mixed-cause endorsement accuracy drops back from 94% to 71%,
+          because written rules alone leave borderline water-damage clauses open to multiple
+          interpretations.
+        tradeoff_note: "Fix example isolation rather than abandoning high-leverage borderline demonstrations."
         risk_level: high
+        next_stage_id: null
+      - choice_id: ch_dash_divider_warning
+        label: "Keep the past claim samples behind a `---` divider above live text and bold a rule not to copy sample `policy_id` values"
+        summary: "Leave the real-looking example records intact behind a dash line and add a bold prose reminder."
+        consequence_markdown: >
+          Bleed slows down but still hits missing-header claims across production runs. Plain
+          dash dividers collide with adjuster emails, and pasting realistic past customer
+          records still tempts Claude to copy sample IDs when a live header is absent.
+        tradeoff_note: "Pasting realistic past records behind dashes or prose warnings does not prevent example bleed."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: ch_xml_synthetic
+        label: "Isolate examples in `<examples>` apart from `<claim_input>`, switch to clearly fake IDs, and model `null` for blank headers"
+        summary: "Place demonstrations in nested XML tags, switch to synthetic placeholders, and show a missing-header null example."
+        consequence_markdown: >
+          Zero cross-contamination occurs across 5,000 live claims while mixed-cause accuracy
+          stays at 94%. Nesting demonstrations in `<examples><example><input>...</input><output>...</output></example></examples>`
+          separate from `<claim_input>`, using obvious fake placeholders like `EXAMPLE-POL-001`,
+          and modeling `null` for missing headers keeps examples strictly instructional.
+        tradeoff_note: "Explicit XML separation, synthetic placeholders, and a null example eliminate demonstration bleed."
+        risk_level: low
         next_stage_id: null

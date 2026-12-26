@@ -16,31 +16,33 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Reinforce pairing parallel per-file review passes (which prevent attention dilution on large
-  PRs) with a dedicated cross-file pass over concise summaries and shared contracts.
+  PRs) with a dedicated cross-file integration pass over concise summaries and shared contracts.
 prompt_markdown: >-
-  Your automated reviewer runs parallel per-file passes on a 30-file refactor. It catches
-  local bugs reliably, yet misses a field renamed in `order-api.ts` that breaks
-  `invoice-worker.ts`. What should you add to the review pipeline?
+  Crestline Diagnostics runs parallel per-file review passes on a 24-file lab-portal
+  upgrade. Local logic checks pass reliably, yet a change in `sample-router.py` renaming
+  `specimen_code` to `panel_code` slips past and breaks `report-exporter.py`. Which change
+  closes this gap?
 options:
-  - option_id: opt_w5r2n9k3
-    label: "Run a second identical per-file pass on `order-api.ts` alone."
   - option_id: opt_m3p7v4x8
-    label: "Add a dedicated cross-file pass over concise per-file summaries and shared contracts to check callers and consumers together."
+    label: "Keep the per-file passes, add a cross-file integration pass over concise change summaries, and verify shared contracts across modules."
+  - option_id: opt_w5r2n9k3
+    label: "Run a second fresh per-file pass on each changed Python module, double-checking field names, and merge both sets of per-file notes."
   - option_id: opt_h6t4b8q2
-    label: "Add stronger wording to each per-file prompt telling Claude to watch for broken APIs."
+    label: "Expand the per-file review prompt with stricter checklist items, highlight renamed payload keys, and raise the per-file reasoning budget."
   - option_id: opt_z9c2f5j7
-    label: "Drop all per-file passes and dump all 30 full files back into one giant prompt."
+    label: "Replace the parallel per-file stage with one combined prompt, pasting the full 24-file diff together, and audit the modules at once."
 server_only:
   correct_option_ids:
     - opt_m3p7v4x8
   per_option_rationales:
-    opt_w5r2n9k3: "Inspecting `order-api.ts` twice in isolation still never shows how `invoice-worker.ts` reads the renamed field."
-    opt_m3p7v4x8: "Pairing per-file passes with a focused cross-file integration pass catches both deep local bugs and mismatched contracts across modules."
-    opt_h6t4b8q2: "A per-file pass cannot spot a mismatch in another file it never sees, no matter how strong the prompt wording is."
-    opt_z9c2f5j7: "Dumping 30 full files into a single call re-introduces attention dilution and causes local bugs in later files to be missed."
+    opt_m3p7v4x8: "Pairing focused per-file passes with a cross-file integration pass over concise summaries and shared contracts catches both local bugs and mismatches across modules."
+    opt_w5r2n9k3: "Inspecting `sample-router.py` and `report-exporter.py` twice in isolation still prevents either pass from seeing how the other file expects the field named."
+    opt_h6t4b8q2: "A stricter checklist inside an isolated single-file pass cannot spot a mismatch in another module that the pass never receives."
+    opt_z9c2f5j7: "Collapsing all 24 full files into one combined prompt brings back attention dilution and makes the reviewer miss local defects in later files."
   explanation_summary: >
-    Combine parallel per-file passes (for deep local focus) with a dedicated cross-file pass over
-    shared contracts and summaries so breaking changes across modules never slip through.
+    Combine parallel per-file passes for deep local focus with a dedicated cross-file
+    integration pass over concise summaries and shared contracts so cross-module breaks
+    never slip through.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/chain-prompts"

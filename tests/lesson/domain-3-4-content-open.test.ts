@@ -7,7 +7,7 @@ import { POST as progressPost } from '@/app/api/lesson/progress/route';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { loadContentRelease } from '@/lib/content/loader';
 import { getPublicLesson } from '@/lib/content/projections';
-import { evaluateLessonExamWords } from '@/lib/content/qa/exam-words';
+import { evaluateLessonExamWords, type ExamWordTextSlice } from '@/lib/content/qa/exam-words';
 import { validateContentRelease } from '@/lib/content/qa/validator';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import type { PersistedSurfaceDTO, SessionStateResponse } from '@/lib/contracts';
@@ -58,15 +58,12 @@ const EXPECTED_LESSON_TITLES: Record<string, string> = {
 
 // Matches Domain 2/5 banned learner-copy rules (intentionally omitting "Stage"
 // because ScenarioWalkthrough steps legitimately refer to "Stage 1" / "Stage 2").
+// The exam's own words (deterministic, probabilistic, orthogonal, brittle, DAG) follow #104 instead:
+// at most once per Lesson and only next to a plain explanation, checked per Lesson below.
 const BANNED_LEARNER_PATTERNS: ReadonlyArray<{ name: string; re: RegExp }> = [
-  { name: 'deterministic', re: /deterministic/i },
-  { name: 'probabilistic', re: /probabilistic/i },
   { name: 'canonical', re: /canonical/i },
-  { name: 'orthogonal', re: /orthogonal/i },
-  { name: 'brittle', re: /brittle/i },
   { name: 'harness', re: /\bharness\b/i },
   { name: '$0', re: /(?<!\w)\$0(?![\d,])/ },
-  { name: 'DAG', re: /\bDAG\b/ },
   { name: 'archetype', re: /\barchetype\b/i },
   { name: 'tokens-as-cost', re: /\b(?:\$0|0)\s+tokens?\b|\btokens?\s+(?:cost|burn|used|spent|billed|per\s+turn|quota|budget)\b|\btoken\s+(?:cost|burn|quota|budget|limit|usage)\b/i },
   { name: 'version', re: /\bv\d+\.\d+(?:\.\d+)?\b/i },
@@ -79,13 +76,11 @@ function countWords(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
-// Step text may use these once per Lesson, next to a plain explanation (checked with
-// evaluateLessonExamWords below). Quiz text may not use them at all.
-const EXPLAINED_ONCE_IN_STEPS = new Set(['deterministic', 'probabilistic']);
+const examWordSlices: ExamWordTextSlice[] = [];
 
-function assertNoBannedWords(label: string, text: string, allowed = new Set<string>()): void {
+function assertNoBannedWords(label: string, text: string): void {
+  examWordSlices.push({ field: label, text });
   for (const { name, re } of BANNED_LEARNER_PATTERNS) {
-    if (allowed.has(name)) continue;
     const match = re.exec(text);
     expect(match, `${label} matched banned rule "${name}": "${match?.[0] ?? ''}"`).toBeNull();
   }
@@ -108,6 +103,7 @@ describe('Exam Domains 3 & 4 learner text, quizzes & real-Postgres open verifica
     for (const bundle of d34Lessons) {
       const { lesson } = bundle;
       const assetById = new Map(bundle.assets.map((a) => [a.asset.asset_id, a.asset]));
+      examWordSlices.length = 0;
 
       expect(lesson.learner_title).toBe(EXPECTED_LESSON_TITLES[lesson.lesson_id]);
       assertNoBannedWords(`${lesson.lesson_id}.learner_title`, lesson.learner_title ?? '');
@@ -140,21 +136,13 @@ describe('Exam Domains 3 & 4 learner text, quizzes & real-Postgres open verifica
         expect(learner.starters).toHaveLength(3);
 
         assertNoBannedWords(`${lesson.lesson_id}/${beat.beat_id}.title`, learner.title);
-        assertNoBannedWords(`${lesson.lesson_id}/${beat.beat_id}.explain`, learner.explain, EXPLAINED_ONCE_IN_STEPS);
+        assertNoBannedWords(`${lesson.lesson_id}/${beat.beat_id}.explain`, learner.explain);
         assertNoBannedWords(`${lesson.lesson_id}/${beat.beat_id}.try_it`, learner.try_it);
         assertNoBannedWords(`${lesson.lesson_id}/${beat.beat_id}.opener`, learner.opener);
         learner.starters.forEach((s, i) =>
           assertNoBannedWords(`${lesson.lesson_id}/${beat.beat_id}.starters[${i}]`, s)
         );
       }
-
-      const examWords = evaluateLessonExamWords(
-        lesson.teaching_beats.map((b) => ({
-          field: `${lesson.lesson_id}/${b.beat_id}.explain`,
-          text: b.learner?.explain ?? '',
-        }))
-      );
-      expect(examWords.violations).toEqual([]);
 
       expect(lesson.quiz_asset_ids).toHaveLength(3);
       for (const qid of lesson.quiz_asset_ids!) {
@@ -173,6 +161,7 @@ describe('Exam Domains 3 & 4 learner text, quizzes & real-Postgres open verifica
           assertNoBannedWords(`${qid}.explanation_summary`, qa.server_only.explanation_summary);
         }
       }
+      expect(evaluateLessonExamWords(examWordSlices).violations, lesson.lesson_id).toEqual([]);
     }
 
     const qaReport = await validateContentRelease({

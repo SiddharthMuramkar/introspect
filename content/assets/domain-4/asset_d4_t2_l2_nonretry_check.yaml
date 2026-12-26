@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l2_nonretry_check
 lesson_id: topic-4-2-lesson-2
 widget_kind: concept_check
-title: "Quick Check: Missing Facts vs. Fixable Errors"
+title: "Quick check: Handling Conflicting Source Clauses"
 check_id: chk_d4_t2_l2_nonretry
 check_kind: single_choice
 covers_beat_id: beat_4_when_not_to_retry
@@ -15,32 +15,44 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner recognizes that retrying cannot recover a value absent from the
-  source document and instead risks inducing fabrication.
+  Verify the learner recognizes the third failure class—a self-contradicting source
+  document—and stops retrying, preserves both verified quotes with conflict_detected set
+  to true, and escalates to a human reviewer rather than forcing a guess, setting null,
+  or inventing an average in code.
 prompt_markdown: >-
-  A customer's booking email never mentions a purchase order number, yet your validator
-  rejects any extraction without `po_number`. What happens if your code retries Claude
-  five times, and what should you do instead?
+  Your extractor reads a laboratory service agreement where Section 2 specifies a `24-hour`
+  response target while Appendix B on the same agreement specifies `72 hours`. Both
+  `verbatim_quote` checks pass against the source text, yet your code flags conflicting
+  `response_hours` values. What should your pipeline do next?
 options:
   - option_id: opt_b7r3k9m4
-    label: "Retries will eventually recover the purchase order number from context; raise the retry cap to ten."
-  - option_id: opt_z2w6p8n5
-    label: "Retries cannot recover a missing PO and risk pushing Claude to fabricate one; make `po_number` nullable for manual follow-up."
+    label: "Send two repair turns, citing both quotes, so Claude resolves the discrepancy by picking the later contract clause"
   - option_id: opt_h9t4c2v6
-    label: "Retries succeed if you resend only the JSON Schema and omit the original booking email."
+    label: "Set response_hours to null in code, log a conflict note for follow-up, and commit the remaining agreement fields"
+  - option_id: opt_z2w6p8n5
+    label: "Stop retrying, set conflict_detected to true with both source quotes, and route the agreement to a human reviewer"
   - option_id: opt_k5x8j3q7
-    label: "Fill in a placeholder string like `'PO-0000'` in code so the booking saves without follow-up."
+    label: "Average the two figures to 48 hours in code, attach a warning note, and store the normalized agreement row"
 server_only:
   correct_option_ids:
     - opt_z2w6p8n5
   per_option_rationales:
-    opt_b7r3k9m4: "No number of retries can extract information that does not exist anywhere in the email."
-    opt_z2w6p8n5: "Allowing `null` lets Claude report the gap honestly, and routing to manual follow-up gets the real PO number from the customer without fabricating data."
-    opt_h9t4c2v6: "Omitting the source email removes all evidence and makes fabrication even more likely."
-    opt_k5x8j3q7: "Writing a fake placeholder ID silently puts bogus purchase order data into live billing systems."
+    opt_b7r3k9m4: >
+      Retrying cannot settle a real contradiction printed inside the agreement; asking Claude to
+      pick one clause risks committing the legally wrong response commitment.
+    opt_h9t4c2v6: >
+      Using `null` with manual follow-up fits a genuinely missing source fact, not two
+      conflicting terms that are both present in the agreement.
+    opt_z2w6p8n5: >
+      When the source contradicts itself, stop retrying, record `conflict_detected: true` with
+      both verified quotes attached, and ask a human reviewer to decide which clause governs.
+    opt_k5x8j3q7: >
+      Writing a synthetic average like 48 hours—or a fake placeholder—invents a contract term
+      that appears nowhere in the source agreement and corrupts live records.
   explanation_summary: >
-    Retries fix misreads and format errors when the answer is in the source text. When a fact is
-    absent from the document, model it as nullable and route to human follow-up instead of retrying.
+    Separate fixable extraction slips from non-retryable source problems: emit `null` for
+    genuinely absent facts, and when a source contradicts itself, flag `conflict_detected`,
+    stop retrying, and route both quotes to a person.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

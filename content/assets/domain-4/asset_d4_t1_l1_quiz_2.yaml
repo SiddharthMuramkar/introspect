@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l1_quiz_2
 lesson_id: topic-4-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Stopping Speculative Compliance Alerts"
+title: "Quiz 2: Stopping Speculative Inspection Alerts"
 check_id: chk_d4_t1_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_exclusions_false_positives
@@ -18,30 +18,30 @@ tutor_notes: >
   Reinforce pairing explicit do-not-report exclusions with required verbatim quotes and
   permission to return zero findings instead of vague conservatism or self-rated risk scores.
 prompt_markdown: >-
-  An automated policy reviewer audits vendor contracts for data-sharing violations. It
-  repeatedly flags clean contracts with warnings like "an unlisted subcontractor could later
-  access customer records" even when the text never mentions subcontractors. Which prompt
-  change cuts these false alerts most reliably?
+  A kitchen-inspection auditor reviews daily shift logs for refrigeration failures. On
+  clean logs it still warns "a delivery crate might sit unchilled in the hallway later,"
+  even when no delivery appears in the text. Which prompt change cuts these false alerts
+  most reliably?
 options:
-  - option_id: opt_p6v2m9r4
-    label: "Tell Claude to stay conservative and report only high-confidence compliance risks."
-  - option_id: opt_w3c8h5k2
-    label: "Require Claude to rate each risk from 1 to 10 and drop any warning scored below 9."
   - option_id: opt_n9b4t7q6
-    label: "Exclude unproven guesses, require a verbatim policy quote for each finding, and allow zero alerts."
+    label: "Exclude unproven guesses, require a verbatim log quote for each alert, and permit empty results."
+  - option_id: opt_w3c8h5k2
+    label: "Ask Claude for a 1–10 risk score, hide warnings scored below 9, and review medium alerts weekly."
+  - option_id: opt_p6v2m9r4
+    label: "Tell Claude to stay conservative, re-read the daily log, and flag high-confidence cooling failures."
   - option_id: opt_f2j7x5z8
-    label: "Stop checking data-sharing clauses and flag only missing signature dates in each contract."
+    label: "Read numeric cooler temperatures, skip written shift notes, and log entries above 40 degrees."
 server_only:
   correct_option_ids:
     - opt_n9b4t7q6
   per_option_rationales:
-    opt_p6v2m9r4: "Vague instructions like 'stay conservative' or 'high-confidence' never define what counts as grounded evidence versus speculation."
-    opt_w3c8h5k2: "Self-rated numeric scores are uncalibrated on plausible-sounding warnings, so unsupported guesses still pass a 9 cutoff."
-    opt_n9b4t7q6: "Excluding unproven speculation, requiring an exact quote from the contract text, and permitting zero alerts directly ground every finding in real evidence."
-    opt_f2j7x5z8: "Abandoning data-sharing checks removes real compliance protection instead of tightening what counts as a valid alert."
+    opt_n9b4t7q6: "Excluding speculation, requiring an exact quote from the shift log, and permitting empty results directly ground each alert in real evidence."
+    opt_w3c8h5k2: "Self-rated numeric risk scores are uncalibrated on plausible-sounding warnings, so unsupported guesses still score 9 or 10 while real issues can score lower."
+    opt_p6v2m9r4: "Vague phrasing like 'stay conservative' or 'high-confidence' never defines what counts as direct evidence versus speculation."
+    opt_f2j7x5z8: "Skipping written shift notes hides real refrigeration failures described in prose, such as a broken door seal, instead of grounding alerts in evidence."
   explanation_summary: >
-    Combine explicit do-not-report exclusions with an evidence rule requiring verbatim quotes from
-    the source text and explicit permission to report zero findings when no rule triggers.
+    Pair explicit do-not-report exclusions with an evidence rule requiring verbatim quotes
+    from the source text and explicit permission to return zero findings when no rule triggers.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/prompt-engineering-be-clear"

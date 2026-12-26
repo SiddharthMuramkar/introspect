@@ -2,7 +2,7 @@ asset_id: asset_d4_t2_l1_schema_inspector
 lesson_id: topic-4-2-lesson-1
 widget_kind: config_inspector
 title: "Config Inspector: Vendor Contract Extraction Tool Schema"
-subtitle: "Fix Anthropic input_schema errors and convert optional clauses to nullable fields"
+subtitle: "Audit and repair a vendor contract extraction tool definition"
 config_format: json
 task_statement_ids:
   - "4.3"
@@ -17,19 +17,20 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner to inspect extract_vendor_contract.schema.json: replace `parameters`
-  with Anthropic `input_schema`, enable top-level `strict: true` alongside
-  `additionalProperties: false`, remove the undeclared `governing_law` from `required`
-  (or declare it), add missing property descriptions and array `items`, and make
-  `renewal_notice_days` and `termination_fee_usd` nullable so Claude never fabricates
-  numbers when clauses are absent from a contract.
+  Used in Step 3. Guide the learner to repair extract_vendor_contract.schema.json until
+  Check my work passes all structural and exercise rules (`input_schema`, nullable
+  `renewal_notice_days` and `termination_fee_usd` kept in `required`, removing out-of-scope
+  `governing_law`, adding `covered_regions` to `required` with `items` and descriptions, and
+  `additionalProperties: false`), then open Reference diff to compare `"strict": true` and
+  `"other"` plus nullable `billing_cadence_other_detail` (also in `required`), which Check
+  my work does not require.
 tabs:
   - id: vendor_contract_schema
     label: "extract_vendor_contract.schema.json"
     file_kind: tool_schema_json
     path: "schemas/extract_vendor_contract.schema.json"
     language: json
-    summary: "Starter tool schema containing Anthropic key, required-field, and nullable-design defects."
+    summary: "Starter vendor-agreement tool schema: renewal notice and termination fees may be absent, billing schedules can be non-standard, and governing_law is out of scope."
     content: |
       {
         "name": "extract_vendor_contract",

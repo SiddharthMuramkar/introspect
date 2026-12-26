@@ -1,9 +1,10 @@
 asset_id: asset_d4_t2_l1_schema_check
 lesson_id: topic-4-2-lesson-1
 widget_kind: concept_check
-title: "Quick check: Nullable Fields & Schema Fabrication Prevention"
+title: "Quick check: Handling Absent Fields Safely"
 check_id: chk_d4_t2_l1_schema
 check_kind: single_choice
+covers_beat_id: beat_2_nullable_and_unknown_fields
 task_statement_ids:
   - "4.3"
 source_refs:
@@ -14,42 +15,40 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner understands why non-nullable required JSON Schema fields cause
-  fabricated defaults when source documents omit those attributes.
+  Confirm the learner understands both why absent source attributes need nullable types
+  (`["number", "null"]`) and why nullable fields stay inside `required` under strict JSON
+  Schemas instead of being omitted, cast to strings, or filled with sentinel numbers.
 prompt_markdown: >
-  Your legal-intake extractor enforces a strict JSON Schema where `early_termination_fee_usd`
-  is `required` with `"type": "number"`. When agreements contain no termination-fee clause,
-  Claude repeatedly outputs `0` or invents a plausible dollar figure. What is the cleanest fix?
+  Your onboarding-form extractor uses a strict JSON Schema where `custom_sla_hours` (a
+  custom Service Level Agreement window) is in `required` with `"type": "number"`. When
+  small-account forms have no custom SLA clause, Claude outputs `0` or guesses `24`. Which
+  schema update fixes this cleanly?
 options:
   - option_id: opt_2xnkcdbj
-    label: "Change the field type to `[\"number\", \"null\"]` and document returning `null` when no fee appears"
+    label: "Remove `custom_sla_hours` from `required` while keeping `\"type\": \"number\"` so absent clauses drop that field."
   - option_id: opt_n25rgm58
-    label: "Switch the field to `\"type\": \"string\"` so Claude can write prose explanations like 'not mentioned'"
+    label: "Switch `custom_sla_hours` to `\"type\": \"string\"` in `required` so Claude writes `\"absent\"` when no SLA clause appears."
   - option_id: opt_nw4tckj5
-    label: "Drop JSON Schema enforcement entirely and instruct Claude in prose to reply with valid JSON"
+    label: "Set `custom_sla_hours` to `[\"number\", \"null\"]` in `required` and instruct returning `null` when no clause appears."
   - option_id: opt_dk2hks9m
-    label: "Instruct Claude to output `-999` whenever a termination fee is absent"
+    label: "Keep `custom_sla_hours` as `\"type\": \"number\"` in `required` and instruct returning `-1` when no SLA clause appears."
 server_only:
   correct_option_ids:
-    - opt_2xnkcdbj
+    - opt_nw4tckj5
   per_option_rationales:
-    opt_2xnkcdbj: >
-      Making the field nullable (["number", "null"]) preserves strict numeric typing for
-      real fees while allowing Claude to accurately report missing clauses without fabricating
-      zeros or guessed figures.
+    opt_2xnkcdbj: "The number type stays, so a form without the clause still has no honest value to give. If the key does go missing, your code cannot tell \"no such clause\" from \"Claude skipped it.\" Optional fields are allowed, but a required field that accepts `null` is clearer."
     opt_n25rgm58: >
-      Converting a numeric field to free-form string sacrifices type safety and forces fragile
-      regex/string parsing across every downstream consumer.
+      Converting a numeric SLA field into a free-form string sacrifices numeric type safety
+      and forces every downstream consumer to parse numbers out of text.
     opt_nw4tckj5: >
-      Abandoning strict JSON Schema loses guaranteed syntactic conformance when the real
-      defect is an overly rigid non-nullable property definition.
-    opt_dk2hks9m: >
-      Magic sentinel values like -999 behave like real numbers in aggregations unless every
-      consumer remembers to filter them out, whereas explicit null cleanly distinguishes
-      missing data from a numeric amount.
+      Making `custom_sla_hours` nullable (`["number", "null"]`) while keeping it in `required`
+      preserves numeric typing for real SLAs and guarantees the key is present with explicit
+      `null` whenever the form omits that clause.
+    opt_dk2hks9m: "Fake numbers like `-1` or `-999` behave like real hours in averages and totals unless every later query remembers to strip them out, whereas `null` cleanly signals an absent value."
   explanation_summary: >
-    Strict JSON Schemas must explicitly model absent source attributes with nullable types
-    so structural enforcement never pressures the model into fabricating defaults.
+    Model fields that may be absent from source documents as nullable types (`["number", "null"]`)
+    and keep them in `required` so every response includes the key with either a real value
+    or explicit `null` instead of fabricated defaults or sentinel numbers.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

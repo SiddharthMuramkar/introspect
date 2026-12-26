@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l3_quiz_1
 lesson_id: topic-4-2-lesson-3
 widget_kind: concept_check
-title: "Quiz 1: Nullable Fields vs. Placeholder Strings"
+title: "Quiz 1: Structuring Repeating Items and Source Proof"
 check_id: chk_d4_t2_l3_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_schema_repair_verification
@@ -12,38 +12,47 @@ source_refs:
     ref_value: "platform/structured-outputs"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce why nullable ["string", "null"] cleanly models absent optional metadata compared
-  with forcing placeholder strings like "N/A" into a required string field.
+  Reinforce replacing packed free-text fields with a typed array of objects (`items`) AND
+  adding `source_section` plus `verbatim_quote` provenance fields so application code can
+  verify extracted damage charges word-for-word against the return receipt.
 prompt_markdown: >-
-  Domestic freight manifests at Helios Freight Logistics never list a customs broker ID. Why
-  is setting `customs_broker_id` to `["string", "null"]` better than keeping `"type": "string"`
-  and instructing Claude to write `"N/A"`?
+  Mapleleaf Equipment Rental extracts tool-return receipts with one string field
+  `returned_gear` (`"saw-4: good; drill-9: damaged $180"`). Downstream scripts fail on odd
+  punctuation, and auditors cannot verify which receipt line supports a damage fee. Which
+  schema redesign fixes both issues?
 options:
-  - option_id: opt_k2m6v9r4
-    label: "`null` cleanly signals absent data to downstream systems, whereas fake strings like `\"N/A\"` look like real IDs and break lookups."
   - option_id: opt_w7p3n5x8
-    label: "JSON Schema does not allow uppercase letters like `\"N/A\"` inside string fields."
+    label: "Keep `returned_gear` as a string with pipe separators and instruct Claude in prose to cite receipt line numbers beside fees."
   - option_id: opt_q4c8h2t6
-    label: "Nullable fields automatically reconcile line-item totals against `declared_total_usd`."
+    label: "Split `returned_gear` on semicolons in downstream scripts and match extracted damage fees against the receipt text via regex."
+  - option_id: opt_k2m6v9r4
+    label: "Model `returned_gear` as an array of typed objects via `items` and add `source_section` and `verbatim_quote` fields for proof."
   - option_id: opt_f9z5b3j2
-    label: "Using `[\"string\", \"null\"]` lets Anthropic accept camelCase `inputSchema` instead of `input_schema`."
+    label: "Replace `returned_gear` with `tool_1` through `tool_5` string fields and append one free-form `audit_summary` note for fees."
 server_only:
   correct_option_ids:
     - opt_k2m6v9r4
   per_option_rationales:
-    opt_k2m6v9r4: "Explicit `null` tells downstream code the broker is absent, whereas `\"N/A\"` is treated as a real string ID unless every consumer special-cases it."
-    opt_w7p3n5x8: "JSON Schema allows any text in a string; the problem is that fake strings corrupt downstream lookups."
-    opt_q4c8h2t6: "Nullable types only represent missing values; cross-field totals still require post-schema validation code."
-    opt_f9z5b3j2: "Anthropic tools always expect snake_case `input_schema`, regardless of whether fields are nullable."
+    opt_w7p3n5x8: "Delimiter instructions and prose citation reminders still break on varied punctuation and leave no structured fields for code to verify."
+    opt_q4c8h2t6: "Pushing string splitting and regex fee lookups into downstream scripts leaves extraction fragile instead of enforcing structure and provenance in the schema."
+    opt_k2m6v9r4: "Replacing packed text with an array of typed objects gives each tool clean properties, and adding `source_section` plus `verbatim_quote` lets code verify each damage fee directly against the receipt."
+    opt_f9z5b3j2: "Fixed numbered fields break as soon as a receipt lists six tools, and a free-form `audit_summary` cannot be verified word-for-word against a receipt section."
   explanation_summary: >
-    Use nullable types like `["string", "null"]` for optional document metadata so Claude outputs
-    `null` when absent instead of fake placeholder strings that break downstream systems.
+    Replace packed text fields with a typed array of objects (`items` with explicit properties
+    and `additionalProperties: false`), and add `source_section` and `verbatim_quote` fields
+    so your code can verify extracted figures directly against the source document.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "platform/reduce-hallucinations"

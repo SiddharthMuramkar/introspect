@@ -7,12 +7,15 @@ display_order: 1
 is_lab: false
 learning_goal: >
   Enforce guaranteed JSON conformance using structured output schemas and typed tool
-  input_schema contracts while designing nullable fields and explicit unknown/other
-  categories so Claude reports absent facts instead of fabricating values.
+  input_schema contracts while designing nullable required fields, array-of-object
+  records, and explicit unknown/other categories so Claude reports absent facts
+  instead of fabricating values.
 summary: >
-  Covers Task Statement 4.3 by contrasting probabilistic JSON prompting against strict
-  JSON Schema and tool-use enforcement, emphasizing nullable field design and the
-  boundary between syntactic schema validity and semantic truth.
+  Covers Task Statement 4.3 by contrasting prose JSON prompting against strict JSON
+  Schema structured outputs and strict tool contracts (including tool_choice
+  invocation limits), emphasizing nullable fields kept in required, typed arrays of
+  objects for repeating records, and the boundary between structural validity and
+  semantic validation.
 task_statement_ids:
   - "4.3"
 v1_2_flags: []
@@ -35,6 +38,7 @@ out_of_scope_guardrails:
       parsed document text rather than multimodal pixel processing pipelines.
 
 widget_asset_ids:
+  - asset_d4_t2_l1_request_check
   - asset_d4_t2_l1_schema_inspector
   - asset_d4_t2_l1_schema_check
   - asset_d4_t2_l1_semantics_check
@@ -49,103 +53,133 @@ teaching_beats:
     title: "Schema Enforcement vs. Prose JSON Instructions"
     target_concept: >
       Why natural-language reminders ("output ONLY raw JSON with no markdown fences")
-      remain probabilistic, whereas strict JSON Schema structured outputs
-      (`output_config.format`) and strict typed tool schemas (`strict: true` with
-      `additionalProperties: false`) enforce exact keys, types, and enums syntactically.
+      and regex fence-stripping remain unreliable, whereas strict JSON Schema structured
+      outputs (`output_config.format` with `type: "json_schema"`) guarantee the response
+      shape and strict tool schemas (`strict: true` with `additionalProperties: false`)
+      enforce exact argument shapes only when Claude actually invokes the tool (requiring
+      `output_config.format` or forced `tool_choice` to prevent plain-prose replies).
     exam_traps:
       - "Assuming markdown-fence stripping regexes make prose JSON prompts equivalent to strict schema enforcement"
-    check_goal: "Learner chooses strict JSON Schema or typed tool input_schema for reliable structured extraction."
+      - "Assuming a `strict: true` tool guarantees structured JSON even when default `tool_choice` lets Claude answer in plain prose"
+    check_goal: "Learner reads a short real request and finds why a strict tool alone does not guarantee structured output on every reply."
     asset_ids:
-      - asset_d4_t2_l1_schema_inspector
+      - asset_d4_t2_l1_request_check
     learner:
       title: "Enforce the JSON shape, don't just ask"
       explain: |
-        If your program pulls an order number and total from a customer email, one polite lead-in like "Here is the JSON:" or a missing field can crash your app.
+        Your app sends Claude a request through the Messages API and reads the reply as JSON. Asking in prose for "raw JSON only" still breaks if Claude adds a lead-in, renames a key, or writes text where a number belongs.
 
-        Instead of asking in plain prose, send a **JSON Schema**—a blueprint listing every allowed key, value type, and required field. Use **structured outputs** (`output_config.format` with `type: "json_schema"`) or a strict tool definition (`strict: true`), and set `additionalProperties: false` to block unexpected keys.
+        Instead, send a **JSON Schema**, a blueprint of allowed keys and types, using **structured outputs**:
 
-        The common mistake is writing "output ONLY raw JSON" and stripping code fences with regex. That still breaks whenever Claude renames a field or changes a number into text.
-      try_it: "Inspect extract_vendor_contract.schema.json below and click Check my work to see what the schema checker flags."
-      opener: "Click Check my work on the schema in this step. Before fixing anything, which error would stop the Anthropic API from accepting this tool right away?"
+        ```json
+        {
+          "model": "claude-sonnet-4-6",
+          "max_tokens": 256,
+          "messages": [{"role": "user", "content": "Order 4417 arrived broken."}],
+          "output_config": {
+            "format": {
+              "type": "json_schema",
+              "schema": {
+                "type": "object",
+                "properties": {"order_id": {"type": "string"}},
+                "required": ["order_id"],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+        ```
+
+        A strict tool (`"strict": true`) locks the shape of its inputs too, but only when Claude calls that tool.
+      try_it: "Read the vet clinic's request below, find the line that lets a plain-text reply through, and click Check answer."
+      opener: "The clinic's tool schema is valid and strict, yet its app still crashes on some replies. Read the request line by line. What does each setting promise, and what does it leave open?"
       starters:
-        - "What does additionalProperties: false do?"
-        - "When should I use output_config.format vs a tool?"
-        - "Why isn't stripping code fences enough?"
+        - "When should I use output_config.format vs a strict tool?"
+        - "Why does additionalProperties need to be false?"
+        - "Does structured output add latency on the first call?"
 
   - beat_id: beat_2_nullable_and_unknown_fields
     title: "Preventing Fabrication with Nullable & Escape-Hatch Fields"
     target_concept: >
       Making fields that may be absent in source documents nullable (e.g., ["number", "null"])
-      and pairing closed enums with an explicit "other" plus optional detail field stops
-      strict schemas from pressuring Claude into hallucinating missing attributes.
+      while keeping those nullable fields inside `required`—and pairing closed enums with an
+      explicit "other" plus nullable detail field—stops strict schemas from pressuring Claude
+      into fabricating missing attributes or magic sentinel numbers while ensuring every key
+      is always present.
     exam_traps:
-      - "Marking every extracted attribute as a required non-nullable string even when source contracts frequently omit clauses"
-    check_goal: "Learner selects nullable JSON Schema fields so optional clauses accept null cleanly instead of triggering fabricated defaults."
+      - "Marking every extracted attribute as a non-nullable required type or dropping nullable fields from `required` instead of keeping them required with `null` allowed"
+      - "Using sentinel numbers like -999 that corrupt downstream aggregations"
+    check_goal: "Learner selects nullable JSON Schema fields kept inside required so absent facts return null cleanly without dropping keys or triggering fabricated values."
     asset_ids:
       - asset_d4_t2_l1_schema_check
     learner:
       title: "Leave room for missing or unusual facts"
       explain: |
-        Strict schemas have a trap: if a field is required and must be a number, Claude has to invent one even when the document never mentions it. On a rental lease with no pet deposit, a non-nullable number field nudges Claude to output `0` or guess a fee.
+        A strict schema can backfire: if a field must hold text or a number, Claude has to put something there even when the source never mentions it. On an invoice with no promo code, a required string nudges Claude to make one up.
 
-        Make optional facts **nullable**—like `["number", "null"]`—and instruct Claude to return `null` whenever a clause is missing. For fixed choice lists (`enum`), add `"other"` paired with a nullable detail field for unexpected categories.
+        Make fields that may be absent **nullable**, such as `["string", "null"]`, and tell Claude to return `null` when a fact is missing. A field that may be `null` still stays in `required`. That way the key always appears, and `null` clearly means "not in the document" rather than "Claude skipped it."
 
-        The common mistake is marking every attribute non-nullable or using fake numbers like `-999`, which corrupt downstream totals.
-      try_it: "Read the legal-intake check below and pick the schema update that stops Claude from inventing fees."
-      opener: "Look at the quick check in this step. What can Claude return today when a contract omits a termination fee?"
+        For fixed choice lists (`enum`), add `"other"` paired with a nullable detail field so unusual categories stay honest.
+      try_it: "Read the onboarding-form question below, pick the schema update that handles absent clauses cleanly, and click Check answer."
+      opener: "Look at the onboarding-form check in this step. When a small-account form omits a custom Service Level Agreement (SLA) clause, how should the schema handle that missing term?"
       starters:
-        - "What does a required field force Claude to do?"
-        - "How does the 'other' plus detail pattern work?"
-        - "Can a required field still accept null?"
+        - "What happens under strict mode if a property is left out of required?"
+        - "Should a missing list return null or an empty array?"
+        - "When should I add 'unknown' vs 'other' to an enum?"
 
   - beat_id: beat_3_tool_schema_anatomy
     title: "Authoring Valid Anthropic Tool input_schema Contracts"
     target_concept: >
-      Using Anthropic's canonical top-level name, description, and input_schema (with
-      type: "object", well-described properties, typed array items, and consistent required
-      arrays) so schema validators and model routing work cleanly.
+      Using Anthropic's canonical top-level name, description, and snake_case input_schema
+      (not parameters or camelCase inputSchema) with type: "object", well-described
+      properties, typed array items, consistent required arrays, and modeling repeating
+      structured records as a typed array of objects rather than one packed string.
     exam_traps:
       - "Using OpenAI-style parameters or camelCase inputSchema keys or listing undeclared fields in required"
-    check_goal: "Learner resolves all structural diagnostics in extract_vendor_contract.schema.json."
+      - "Packing repeating multi-field records into a single delimiter-separated string instead of an array of typed objects"
+    check_goal: "Learner resolves all structural diagnostics, descriptions, array items, nullable fields, and enum escape hatches in extract_vendor_contract.schema.json."
     asset_ids:
       - asset_d4_t2_l1_schema_inspector
     learner:
       title: "Write valid Anthropic tool schemas"
       explain: |
-        Anthropic Messages API tool definitions include three core top-level keys: `name`, a clear `description`, and **`input_schema`** containing `"type": "object"`, named `properties`, and a `required` list for mandatory fields.
+        Anthropic Messages API tools use three top-level keys: `name`, a clear `description`, and snake_case **`input_schema`**—not `parameters` or camelCase `inputSchema`. Inside `input_schema`, set `"type": "object"`, define `properties`, and ensure every field in `required` is declared under `properties`.
 
-        Every field in `required` should be declared under `properties`, every array should have an `items` schema saying what each element holds, and every property should explain its meaning—for example, stating that `renewal_notice_days` is calendar days or `null` when absent.
+        Describe every property's meaning, units, and `null` rule, and give every array an `items` schema.
 
-        The common mistake is copying `parameters` or camelCase `inputSchema` from another platform, or listing an undeclared field in `required`. Use snake_case `input_schema` with matching property declarations.
-      try_it: "Edit the schema below: change parameters to input_schema, fix required fields, add array items and descriptions, and make optional clauses nullable. Click Check my work for structural rules, then open Reference diff to compare strict, nullable, and enum design."
-      opener: "Try repairing extract_vendor_contract.schema.json in this step and clicking Check my work. After checking, open Reference diff if you want to compare — which bug was easiest to miss?"
+        When a document holds repeating records—such as scheduled lab tests with a name and day interval—model them as an **array of objects** (`"items": {"type": "object", ...}`), not one packed string separated by commas or semicolons. Typed objects keep every field cleanly machine-readable downstream.
+      try_it: "Repair extract_vendor_contract.schema.json below until Check my work passes with zero errors and warnings. Then open Reference diff to compare your strict setting and how you handle unusual billing schedules."
+      opener: "Run Check my work on extract_vendor_contract.schema.json and fix all structural, description, array, and missing-data gaps. Which defect breaks the API request right away, and which one only breaks your data later?"
       starters:
-        - "Why does Anthropic expect input_schema?"
-        - "Why do arrays need an items schema?"
-        - "How detailed should tool descriptions be?"
+        - "Why do other APIs use parameters or inputSchema instead of input_schema?"
+        - "Should nested objects inside an array also set additionalProperties: false?"
+        - "How detailed should a tool's top-level description be?"
 
   - beat_id: beat_4_syntax_vs_semantics
     title: "Syntactic Conformance Is Not Semantic Accuracy"
     target_concept: >
-      Understanding that strict JSON Schema guarantees valid JSON types and enum membership,
-      but cannot verify whether extracted amounts reconcile or actually appear in the
-      source document—motivating downstream deterministic validation.
+      Understanding that strict JSON Schema guarantees valid JSON keys, types, and enum
+      membership—not factual truth, cross-field arithmetic, date ordering, or unenforced
+      keywords like string lengths—that the API has no setting to verify totals or source
+      facts, that callers must check stop_reason before parsing (refusal or max_tokens),
+      and that post-parse semantic validation in application code catches factual errors.
     exam_traps:
-      - "Assuming strict JSON Schema eliminates calculation mistakes or unsupported field values"
-    check_goal: "Learner separates structural guarantees from semantic verification responsibilities."
+      - "Assuming strict JSON Schema or an invented API setting eliminates calculation mistakes, swapped dates, or unsupported field values"
+      - "Skipping stop_reason inspection before parsing structured outputs"
+    check_goal: "Learner separates structural schema guarantees from post-parse semantic validation responsibilities."
     asset_ids:
       - asset_d4_t2_l1_semantics_check
     learner:
       title: "Valid JSON can still hold wrong facts"
       explain: |
-        A strict JSON Schema guarantees shape, not truth. It ensures `subtotal` and `total` are valid numbers and required keys exist—though always check `stop_reason` before parsing in case a refusal or `max_tokens` (the output limit) ended the reply early.
+        A strict JSON Schema guarantees shape, not truth. It ensures required keys exist and types match—though always inspect `stop_reason` (the API response field showing why Claude stopped) before parsing in case a `refusal` or `max_tokens` (the output limit) cut the reply short.
 
-        What a schema cannot check is meaning or unenforced rules like string lengths. On a catering invoice, Claude can return clean JSON where three items sum to `$850` while `grand_total` says `$580`.
+        Structured outputs also skip certain schema keywords like string length limits, and they cannot verify meaning. On a workshop schedule, valid JSON can still list three 2-hour sessions alongside `total_hours: 4`.
 
-        The common mistake is trusting data the moment JSON parses cleanly. Always verify cross-field arithmetic, dates, and source accuracy in your own program code after parsing.
-      try_it: "Read the quick check below, pick what should catch the mismatched total, and click Check answer."
-      opener: "If Claude returns valid JSON matching every type in your schema, can the numbers still disagree? Try the quick check in this step."
+        Checking cross-field math, unenforced constraints, and source support in your own code after parsing catches wrong facts before they reach live records.
+      try_it: "Read the warranty-claim question below, pick what closes the gap safely, and click Check answer."
+      opener: "In the quick check below, structured outputs already guarantee the right keys and valid date strings. Compare the four fixes: what does each one really check?"
       starters:
-        - "What does JSON Schema guarantee?"
-        - "Why check stop_reason with structured outputs?"
-        - "What checks belong in my code after parsing?"
+        - "What stop_reason values mean the JSON may be incomplete?"
+        - "Which JSON Schema keywords aren't enforced by structured outputs?"
+        - "What should code do when a post-parse check fails?"

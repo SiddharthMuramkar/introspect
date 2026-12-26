@@ -1,0 +1,76 @@
+asset_id: asset_d4_t2_l1_request_check
+lesson_id: topic-4-2-lesson-1
+widget_kind: concept_check
+title: "Quick check: A Strict Tool That Still Returns Prose"
+check_id: chk_d4_t2_l1_request
+check_kind: spot_the_bug
+covers_beat_id: beat_1_schema_vs_prose_json
+task_statement_ids:
+  - "4.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+tutor_notes: >
+  The schema and strict flag are correct. The learner should notice that tool_choice auto
+  leaves Claude free to answer in text. Ask what each setting promises before confirming.
+  Fixes to discuss after the answer: force the tool with tool_choice any or a named tool,
+  or use output_config.format so the reply itself is JSON.
+prompt_markdown: >
+  A vet clinic's app expects `record_visit` inputs in every reply. Most replies work, but
+  some are a friendly, complete sentence with no tool call, and the app crashes. Which
+  setting in this request allows that?
+code_language: json
+code_snippet: |
+  {
+    "model": "claude-sonnet-4-6",
+    "max_tokens": 512,
+    "tools": [{
+      "name": "record_visit",
+      "description": "Record why a pet needs a visit.",
+      "strict": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "pet_name": {"type": "string"},
+          "reason": {"type": "string"}
+        },
+        "required": ["pet_name", "reason"],
+        "additionalProperties": false
+      }
+    }],
+    "tool_choice": {"type": "auto"},
+    "messages": [{"role": "user", "content": "Biscuit has been limping since Friday."}]
+  }
+options:
+  - option_id: opt_s4d8k2w7
+    label: "`\"strict\": true`, because strict mode drops the tool call when a value might not fit the schema."
+  - option_id: opt_g7n3x5c9
+    label: "`\"tool_choice\": {\"type\": \"auto\"}`, because Claude may answer in text and skip the tool."
+  - option_id: opt_b6r2v9j4
+    label: "`\"max_tokens\": 512`, because a limit that low leaves too little room for the tool's input fields."
+  - option_id: opt_y3h8p5t2
+    label: "`\"additionalProperties\": false`, because extra details in a message push Claude to reply in prose."
+server_only:
+  correct_option_ids:
+    - opt_g7n3x5c9
+  per_option_rationales:
+    opt_s4d8k2w7: "`strict: true` makes the inputs match the schema whenever Claude calls the tool. It has no say in whether Claude calls it."
+    opt_g7n3x5c9: "With `auto`, Claude decides between a tool call and a text reply. Use `{\"type\": \"any\"}` or name the tool to force a call, or use `output_config.format` so the reply itself is JSON."
+    opt_b6r2v9j4: "Hitting the output limit cuts a reply short with `stop_reason: \"max_tokens\"`. These replies are complete sentences, so the limit isn't the cause."
+    opt_y3h8p5t2: "`additionalProperties: false` blocks undeclared keys inside the tool's input. It doesn't affect whether Claude replies in text."
+  explanation_summary: >
+    A strict tool fixes the shape only if Claude calls it. Force the call with `tool_choice`,
+    or use `output_config.format` when every reply must be JSON. Asking for "ONLY raw JSON"
+    and stripping code fences with a regex is no substitute: it still breaks when Claude
+    renames a field or changes a number into text.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard

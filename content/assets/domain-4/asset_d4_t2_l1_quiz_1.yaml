@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l1_quiz_1
 lesson_id: topic-4-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Handling Unexpected Categories"
+title: "Quiz 1: Handling Unexpected Enum Categories"
 check_id: chk_d4_t2_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_nullable_and_unknown_fields
@@ -15,32 +15,44 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce the enum + "other" + nullable detail field escape hatch so fixed choice lists
-  do not force Claude to misclassify novel categories.
+  Reinforce pairing closed enums with an explicit `"other"` option and a nullable detail
+  field (`["string", "null"]` kept in `required`) so unexpected categories are captured
+  honestly without misrouting, and note that strict enums reject unlisted values while
+  removing the enum breaks consistent routing.
 prompt_markdown: >-
-  Your order-extraction schema restricts `shipping_tier` to an enum of `["standard", "express"]`.
-  When an order uses a special cold-chain courier, Claude forces it into `"express"`. What is
-  the cleanest schema update?
+  Your order-extraction schema restricts `shipping_tier` to a strict enum of
+  `["standard", "express"]`. When a shipment uses a special cold-chain courier, Claude
+  forces it into `"express"`, misrouting fulfillment. What is the cleanest schema update?
 options:
   - option_id: opt_n4k8v2r7
-    label: "Remove the enum completely so Claude writes a free-form shipping description every time."
+    label: "Remove the enum on `shipping_tier` and accept free-form strings so Claude describes each courier in prose."
   - option_id: opt_w9m3p6q2
-    label: "Add `\"other\"` to the `shipping_tier` enum and pair it with a nullable `shipping_tier_detail` field (`[\"string\", \"null\"]`)."
+    label: "Add `\"other\"` to `shipping_tier` and pair it with a required nullable `shipping_tier_detail` (`[\"string\", \"null\"]`)."
   - option_id: opt_x5t2h8c4
-    label: "Tell Claude in prose to invent a new enum value whenever a cold-chain courier appears."
+    label: "Keep the two-value enum intact and instruct Claude in prose to invent a new label for cold-chain couriers."
   - option_id: opt_j7b4z3f9
-    label: "Drop JSON Schema enforcement and parse the courier name from plain text with regex."
+    label: "Drop `output_config.format` for specialty orders and parse the courier tier out of plain text with a regex."
 server_only:
   correct_option_ids:
     - opt_w9m3p6q2
   per_option_rationales:
-    opt_n4k8v2r7: "Removing the enum breaks consistent routing for standard and express orders."
-    opt_w9m3p6q2: "Adding `\"other\"` plus a nullable detail field preserves clean categories for known tiers while capturing unusual couriers honestly without misrouting."
-    opt_x5t2h8c4: "A strict enum rejects values outside the allowed list, so Claude cannot invent new enum values."
-    opt_j7b4z3f9: "Abandoning the schema gives up reliable JSON structure instead of adding an explicit escape hatch."
+    opt_n4k8v2r7: >
+      Removing the enum breaks consistent routing for standard and express orders because
+      downstream logic can no longer rely on a closed set of known tier labels.
+    opt_w9m3p6q2: >
+      Adding `"other"` to the closed enum paired with a nullable `shipping_tier_detail` field
+      kept in `required` preserves clean routing for known tiers while capturing unusual
+      couriers honestly instead of misclassifying them.
+    opt_x5t2h8c4: >
+      A strict enum rejects values outside the allowed list, so Claude cannot invent new enum
+      values regardless of what prose instructions ask it to output.
+    opt_j7b4z3f9: >
+      Abandoning strict JSON Schema gives up reliable response structure instead of adding an
+      explicit escape hatch inside the schema.
   explanation_summary: >
-    Pair closed enums with an `"other"` option and a nullable detail field so unexpected values
-    are captured cleanly without forcing wrong choices or breaking structured routing.
+    Pair closed enums with `"other"` and a nullable detail field kept in `required` so
+    unexpected categories are captured cleanly without forcing wrong choices or breaking
+    consistent routing for known categories.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

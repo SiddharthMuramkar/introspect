@@ -1,7 +1,7 @@
 asset_id: asset_d4_t4_l1_fresh_context_check
 lesson_id: topic-4-4-lesson-1
 widget_kind: concept_check
-title: "Quick Check: What to Hand an Independent Reviewer"
+title: "Quick check: Auditing Extracted Claim Data"
 check_id: chk_d4_t4_l1_fresh_context
 check_kind: single_choice
 covers_beat_id: beat_2_fresh_context_reviewer
@@ -15,34 +15,35 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Verify that an independent fresh-context reviewer receives the raw diff, REVIEW.md
-  criteria from the base/default branch, and relevant contracts—never the authoring
-  session's reasoning transcript.
+  Verify that an independent fresh-context reviewer of extracted data receives the original
+  source document, the extracted output, and the trusted written rules—never the extractor's
+  reasoning transcript, a summary without the source, or rules edited by the extractor.
 prompt_markdown: >-
-  After a coding agent finishes refactoring your checkout refund service, you launch a
-  fresh Claude call to audit the pull request. Which package of inputs gives the most
-  unbiased review?
+  An extraction agent reads property insurance claim packets and outputs structured JSON
+  listing the policyholder, loss date, and itemized damages. You launch a separate
+  fresh-context Claude call to verify each extracted record before it enters the claims
+  queue. Which input package gives the reviewer what it needs for an unbiased audit?
 options:
-  - option_id: opt_v8n2q6r4
-    label: "The raw git diff, the repository's `REVIEW.md` rules from the base branch, and the shared refund interface contracts."
   - option_id: opt_h3k7p5m9
-    label: "The authoring agent's full 30-turn conversation explaining why it chose each edit, plus the git diff."
+    label: "The extractor's 22-turn reasoning chat, the extracted JSON claim record, and the written audit rules from your repository"
   - option_id: opt_w6t4z8c2
-    label: "Only the authoring agent's closing summary of what changed, without the actual git diff."
+    label: "The extractor's closing summary of key facts, the extracted JSON output, and the written rules from your repository"
+  - option_id: opt_v8n2q6r4
+    label: "The original insurance claim packet, the extracted claim JSON output, and the written extraction rules from your repository"
   - option_id: opt_j5b9x3f7
-    label: "The `REVIEW.md` edited inside the pull request branch itself, paired with the author's design notes."
+    label: "The original claim packet, a revised rules draft edited by the extractor, and the agent's brief design notes for audit reviewers"
 server_only:
   correct_option_ids:
     - opt_v8n2q6r4
   per_option_rationales:
-    opt_v8n2q6r4: "Providing only the diff, trusted base-branch REVIEW.md criteria, and shared contracts lets the fresh reviewer judge the actual code without author anchoring bias."
-    opt_h3k7p5m9: "Forwarding the author's reasoning transcript re-introduces the exact self-review bias you started a fresh call to eliminate."
-    opt_w6t4z8c2: "Reviewing only a summary hides actual code bugs and leaves the reviewer trusting the author's own description."
-    opt_j5b9x3f7: "Code Review reads REVIEW.md from the default or base branch—never from the pull request's own changes—and author notes bias the audit."
+    opt_h3k7p5m9: "Forwarding the extractor's 22-turn reasoning chat brings back the same self-review anchoring bias that starting a fresh call was meant to remove."
+    opt_w6t4z8c2: "Reviewing the extractor's closing summary without the original claim packet leaves the reviewer trusting the author's description instead of checking source facts."
+    opt_v8n2q6r4: "Giving the fresh reviewer the original source packet, the extracted JSON output, and the written rules lets it verify every field directly without inheriting author assumptions."
+    opt_j5b9x3f7: "Letting the extractor edit its own rules or attach design notes undermines independence—just as code review reads REVIEW.md from the default or base branch rather than from the PR."
   explanation_summary: >
-    Give an independent reviewer only the raw diff, trusted REVIEW.md criteria from the default or
-    base branch, and relevant interface contracts so it evaluates the change without inheriting the
-    author's assumptions.
+    An independent reviewer of extracted data needs the original source document, the
+    extracted output, and the trusted written rules—just as a code reviewer needs the raw
+    diff, base-branch REVIEW.md, and shared contracts, without the author's reasoning chat.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/code-review-customize"

@@ -21,29 +21,30 @@ tutor_notes: >
   Reinforce nesting demonstrations inside XML <examples><example> tags, isolating live inputs
   in their own tag, and using obvious synthetic placeholders plus null for missing values.
 prompt_markdown: >-
-  When a live hotel booking email omits an account number, Claude occasionally copies the
-  number `ACC-49210` from one of your prompt examples into the final output. What is the
-  cleanest fix?
+  A conference speaker extractor keeps three inline text examples containing a realistic badge
+  code (`SPK-73104`). When a newly submitted speaker bio omits its badge code, Claude sometimes
+  copies `SPK-73104` into the extracted profile. What is the cleanest fix?
 options:
-  - option_id: opt_v5r9k3p7
-    label: "Delete every few-shot example from the prompt and switch back to plain prose rules only."
-  - option_id: opt_m8x2n6t4
-    label: "Keep `ACC-49210` inside the examples and add an uppercase line warning Claude never to copy it."
   - option_id: opt_q3w7b9h5
-    label: "Wrap examples in `<examples><example>` XML tags, use fake IDs like `EXAMPLE-ACC-001`, and show `null` when missing."
+    label: "Wrap examples in `<examples>` separate from `<speaker_bio>`, use fake IDs, and model `null` for missing codes."
+  - option_id: opt_v5r9k3p7
+    label: "Remove the worked examples from the prompt, move `<speaker_bio>` to the top, and switch back to plain written field rules."
+  - option_id: opt_m8x2n6t4
+    label: "Keep `SPK-73104` inside the examples, separate `<speaker_bio>` with `---`, and add a bold reminder to return `null` on blanks."
   - option_id: opt_c4j6z2v8
-    label: "Shorten `ACC-49210` to four digits and remove the prefix so it looks less like an account ID."
+    label: "Shorten `SPK-73104` to `7310`, strip the `SPK` prefix, and post-process extracted `badge_code` values with a regex filter."
 server_only:
   correct_option_ids:
     - opt_q3w7b9h5
   per_option_rationales:
-    opt_v5r9k3p7: "Removing all examples throws away the edge-case accuracy gains you built instead of fixing example isolation."
-    opt_m8x2n6t4: "Leaving realistic IDs mixed into unlabelled text still risks leakage when a live email omits its account number."
-    opt_q3w7b9h5: "Clear XML separation, unmistakable fake placeholders, and an abstention/null example keep demonstrations strictly instructional."
-    opt_c4j6z2v8: "A shorter realistic number can still leak into live records as if it were real customer data."
+    opt_q3w7b9h5: "Nesting demonstrations inside `<examples><example>` XML tags separate from `<speaker_bio>`, using obvious synthetic placeholders like `EXAMPLE-SPK-001`, and modeling `null` for missing codes keeps examples strictly instructional."
+    opt_v5r9k3p7: "Removing the examples throws away the edge-case formatting and extraction consistency you built instead of fixing example isolation."
+    opt_m8x2n6t4: "Keeping realistic past IDs behind a dash divider and prose warning still risks verbatim leakage whenever a live bio omits its badge code."
+    opt_c4j6z2v8: "A shorter numeric ID can still leak into live profiles, and a regex stripping `7310` risks corrupting real speaker badge codes."
   explanation_summary: >
-    Separate demonstrations in nested `<examples><example>` tags from the live input tag, replace
-    realistic IDs with obvious fake placeholders, and model `null` for missing values.
+    Separate demonstrations in nested `<examples><example>` XML tags from the live input tag,
+    replace realistic IDs with unmistakable fake placeholders like `EXAMPLE-SPK-001`, and model
+    `null` for missing values.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/multishot-prompting"

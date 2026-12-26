@@ -1,7 +1,7 @@
 asset_id: asset_d4_t3_l1_quiz_1
 lesson_id: topic-4-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Synchronous vs. Batch Workloads"
+title: "Quiz 1: Running Lookups Between Two Batches"
 check_id: chk_d4_t3_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_sla_workload_matching
@@ -12,32 +12,35 @@ source_refs:
     ref_value: "platform/batch-processing"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce pairing synchronous Messages API calls with blocking pre-merge gates and the
-  asynchronous 24-hour Message Batches API with overnight non-blocking bulk workloads.
+  Reinforce that Message Batches executes independent single-turn requests without live
+  local tool callbacks, so multi-stage workflows needing a database lookup run Batch 1,
+  perform the lookup in your own code matched by custom_id, and submit Batch 2.
 prompt_markdown: >-
-  Your team builds two jobs: a pre-merge check that blocks a developer's pull request until
-  review finishes, and a weekly job that tags 30,000 archived support tickets overnight.
-  Which API setup matches each deadline?
+  Keystone Maritime processes 11,000 historical cargo manifests overnight: first Claude
+  extracts vessel registration codes, next an internal SQL registry supplies each vessel's
+  safety class, and finally Claude scores compliance risk using both records. How should
+  you run this with Message Batches?
 options:
   - option_id: opt_p4m8r3v7
-    label: "Send both jobs through the Message Batches API to cut processing costs in half."
-  - option_id: opt_k6n2w9q4
-    label: "Use the standard synchronous Messages API for the blocking pull-request check, and the Message Batches API for the overnight 30,000-ticket job."
+    label: "Attach the SQL lookup in `tools` inside one batch so each manifest pauses mid-run, fetches its safety class, and completes scoring."
   - option_id: opt_x3t7c5h2
-    label: "Use the Message Batches API for the pull-request check and synchronous calls for the 30,000 overnight tickets."
+    label: "Embed the full SQL vessel registry inside each request's `system` prompt so Claude extracts codes, checks class, and scores risk in one turn."
   - option_id: opt_z8b5j2f9
-    label: "Combine both jobs inside one Message Batch so the API prioritizes the pull-request check first."
+    label: "Run extraction as Batch 1, match SQL rows to JSONL output lines by position, and pass the enriched manifests into a synchronous `messages` loop."
+  - option_id: opt_k6n2w9q4
+    label: "Run extraction as Batch 1, query the SQL registry in your own code by `custom_id`, and send the enriched manifests as Batch 2."
 server_only:
   correct_option_ids:
     - opt_k6n2w9q4
   per_option_rationales:
-    opt_p4m8r3v7: "Routing a blocking merge check through an asynchronous 24-hour batch stalls developers waiting to merge."
-    opt_k6n2w9q4: "Blocking interactive workflows need immediate synchronous replies, while latency-tolerant overnight tagging fits the 24-hour half-price Message Batches API."
-    opt_x3t7c5h2: "That reverses both choices: developers would wait on an asynchronous batch while overnight tickets pay full synchronous prices."
-    opt_z8b5j2f9: "Message Batches processes requests asynchronously in any order with no guaranteed finish time, so it cannot prioritize a blocking merge check."
+    opt_p4m8r3v7: "Batched requests run as independent single turns in the background and cannot pause mid-run to execute live local SQL tool calls."
+    opt_x3t7c5h2: "Copying the full vessel registry into 11,000 prompts balloons input size, risks exceeding context ceilings, and adds avoidable extraction noise."
+    opt_z8b5j2f9: "Matching JSONL lines by position scrambles unordered batch outputs onto the wrong manifests, and running 11,000 overnight scoring calls synchronously gives up the 50% batch discount."
+    opt_k6n2w9q4: "Splitting the pipeline into Batch 1, running the SQL safety-class lookup in your own code matched by custom_id, and submitting enriched inputs as Batch 2 fits single-turn batching cleanly."
   explanation_summary: >
-    Keep blocking workflows on the standard synchronous Messages API, and use the asynchronous
-    24-hour Message Batches API for independent, latency-tolerant bulk jobs.
+    Because Message Batches runs independent single-turn prompts without live tool loops,
+    chain multi-stage bulk jobs by running Batch 1, performing external lookups in your own
+    code matched by custom_id, and submitting Batch 2.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"
