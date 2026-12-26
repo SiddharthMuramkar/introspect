@@ -144,8 +144,8 @@ teaching_beats:
         Use one `.claude/rules/` file with `paths:` when a rule spans scattered directories or a file extension across the repo. For example, if six transit packages each hold `*.sql` migrations following one naming convention, `.claude/rules/sql-naming.md` covers all of them from one place.
 
         Use a subfolder `CLAUDE.md` when instructions apply only to one self-contained package, such as `apps/rider-map/`. Remember that `~/.claude/CLAUDE.md` and `~/.claude/rules/` stay personal to your machine and aren't shared through git.
-      try_it: "In the bike-share layout below, pick where each instruction set should live, then check your answer."
-      opener: "Look at the two standards in this step's bike-share repo. What about each standard's scope tells you which file location fits it best?"
+      try_it: "In the greenhouse repository below, pick where the safety checklist should live, then check your answer."
+      opener: "Look at the safety checklist in this step's greenhouse repo. Which files does it cover, and what do those files have in common?"
       starters:
         - "What if two rule files both match?"
         - "Can a subfolder have its own .claude/rules/?"

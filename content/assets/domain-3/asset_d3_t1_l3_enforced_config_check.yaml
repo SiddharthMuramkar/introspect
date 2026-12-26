@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l3_enforced_config_check
 lesson_id: topic-3-1-lesson-3
 widget_kind: concept_check
-title: "Quick check: Permission rules and hook blocking"
+title: "Quick check: Two guards on a subtitle database"
 check_id: chk_d3_t1_l3_enforced_cfg
 check_kind: single_choice
 covers_beat_id: beat_4_command_hooks_exit_2
@@ -15,47 +15,37 @@ source_refs:
     ref_value: "claude-code/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Checks understanding of settings.json deny > ask > allow precedence combined with PreToolUse
-  command hook exit code 2 blocking semantics on a fresh release-pipeline case.
-prompt_markdown: >
-  A release repo configures `Read(certs/*.pem)` under `permissions.deny` in
-  `.claude/settings.json`, while a developer adds `Read` under `permissions.allow` in
-  `.claude/settings.local.json`. Separately, a `PreToolUse` shell hook inspects `Bash` commands
-  for `terraform destroy` and needs to stop execution in code with feedback for Claude. What
-  happens in both cases?
+  Checks that a deny rule holds whichever settings file it is in, and that a PreToolUse command
+  hook can also block by printing a JSON deny decision and exiting 0. The learner works out both
+  results.
+prompt_markdown: >-
+  At a film-subtitle studio, an engineer has `Bash(docker compose down *)` under
+  `permissions.deny` in `~/.claude/settings.json`. The project's `.claude/settings.json` has
+  `Bash(docker compose *)` under `permissions.allow`. The project also has a `PreToolUse` hook for
+  `Bash`. When a command contains `pg_restore`, the hook prints JSON to `stdout` with
+  `hookSpecificOutput.permissionDecision` set to `"deny"`, and then exits with code `0`. Claude
+  tries `docker compose down --volumes`, and later `pg_restore subtitles.dump`. What happens?
 options:
   - option_id: opt_rr9htdth
-    label: "Local `allow` overrides project `deny` on `Read(certs/*.pem)`, and the hook stops `Bash` by exiting `1` with stdout"
+    label: "The project's allow rule lets `docker compose down` run, and the JSON decision blocks `pg_restore`"
   - option_id: opt_42qpbsf7
-    label: "Project `deny` blocks `Read(certs/*.pem)` despite local `allow`, and the hook stops `Bash` by exiting `2` with stderr"
+    label: "The engineer's deny rule blocks `docker compose down`, and the JSON decision blocks `pg_restore`"
   - option_id: opt_hv6qc2tn
-    label: "Conflicting `allow` and `deny` turn `Read(certs/*.pem)` into `ask`, and the hook stops `Bash` by exiting `1` with stderr"
+    label: "The project's allow rule lets `docker compose down` run, and exit code `0` lets `pg_restore` through"
   - option_id: opt_994vgk6b
-    label: "Project `deny` blocks `Read(certs/*.pem)` despite local `allow`, and the hook stops `Bash` by exiting `0` with plain stderr"
+    label: "The engineer's deny rule blocks `docker compose down`, and exit code `0` lets `pg_restore` through"
 server_only:
   correct_option_ids:
     - opt_42qpbsf7
   per_option_rationales:
-    opt_rr9htdth: >
-      Even though `.claude/settings.local.json` outranks shared project settings for single-value
-      keys, permission evaluation checks `deny` before `ask` and `allow` across all scopes; also,
-      exit code `1` is a non-blocking hook error rather than a hard block.
-    opt_42qpbsf7: >
-      Permission evaluation strictly checks `deny` before `ask` and `allow` across every level, so
-      `Read(certs/*.pem)` stays blocked; in a `PreToolUse` command hook, exit code `2` blocks the
-      tool call and sends `stderr` directly back to Claude.
-    opt_hv6qc2tn: >
-      Conflicting `allow` and `deny` entries do not downgrade to `ask`—`deny` blocks the call
-      outright—and by default only exit code `2` (or exit `0` with structured JSON deny output)
-      blocks a `PreToolUse` call.
-    opt_994vgk6b: >
-      Exiting `0` without structured JSON `hookSpecificOutput.permissionDecision: "deny"` reports
-      no objection and lets normal permission checks proceed; plain `stderr` text on exit `0` does
-      not stop execution.
+    opt_rr9htdth: "The second half is right. For single settings, a project file outranks the user file, but permission rules work differently: a deny in any settings file beats an allow in another."
+    opt_42qpbsf7: "Claude Code checks deny rules first, across all the settings files, so the project's allow can't lift the engineer's deny. The hook blocks as well: exit code `0` together with a JSON `deny` on `stdout` is a decision, not silence."
+    opt_hv6qc2tn: "Both halves miss. A deny in any settings file beats an allow, and Claude Code reads the JSON that a hook prints when it exits with code `0`."
+    opt_994vgk6b: "The first half is right. Exit code `0` means no objection only when the hook prints no decision. Here it prints a JSON `deny`, so the call is blocked."
   explanation_summary: >
-    Across Claude Code's settings tiers, `deny` always takes precedence over `ask` and `allow`,
-    and a `PreToolUse` command hook reliably blocks tool execution by returning exit code `2` with
-    the reason written to `stderr` (or exit `0` with structured JSON deny output).
+    A deny rule wins over ask and allow rules, whichever settings file each one is in. A
+    `PreToolUse` command hook has two ways to block a call: exit code `2` with the reason on
+    `stderr`, or exit code `0` with a JSON `permissionDecision` of `"deny"` on `stdout`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/permissions"

@@ -57,7 +57,7 @@ teaching_beats:
       commit to changes; in practice, shell commands run during planning can still modify files).
     exam_traps:
       - "Assuming Plan Mode merely asks Claude to write a summary while still permitting background Edit and Write calls"
-    check_goal: "Learner explains how Plan Mode prevents broken partial edits during exploratory analysis and chooses how to start a multi-service migration."
+    check_goal: "Learner explains how Plan Mode prevents broken partial edits during exploratory analysis and chooses how to start a one-line change that outside customers depend on."
     asset_ids:
       - asset_d3_t3_l1_plan_mode_walkthrough
     learner:
@@ -69,7 +69,7 @@ teaching_beats:
 
         For example, asked to change a session-store interface, Claude in Plan Mode reads the interface and the code that calls it, then replies with an ordered list of changes and tests.
       try_it: "Read Decision 1 of the Northstar Logistics walkthrough below, pick how you want to start the session, and click Choose to see the outcome. Stop there: you'll come back for the other decisions in Step 4."
-      opener: "What does Decision 1 tell you about the rate-limiter package and the code that uses it?"
+      opener: "What does Decision 1 tell you about the line that has to change, and about who reads its result?"
       starters:
         - "Can I switch into Plan Mode halfway through a session?"
         - "Which shell commands should I avoid approving during planning?"
@@ -89,7 +89,7 @@ teaching_beats:
     exam_traps:
       - "Jumping straight into direct execution on a cross-service contract refactor before mapping all callers and tests"
       - "Running verbose multi-file discovery directly in the main session or expecting the Explore subagent to edit files in place"
-    check_goal: "Learner identifies when delegating discovery to the built-in Explore subagent protects main context versus searching directly or editing files."
+    check_goal: "Learner tells wide searches that suit the built-in Explore subagent from a known edit that belongs in the main conversation."
     asset_ids:
       - asset_d3_t3_l1_plan_mode_check
     learner:
@@ -100,7 +100,7 @@ teaching_beats:
         Sometimes just finding things out means reading dozens of files, like tracing how an unfamiliar notification queue fans out across worker packages. Hand that search to the built-in **Explore** subagent, a separate helper for fast discovery. Claude often picks it itself, or you can ask for it by name. It can't use the file-changing tools `Edit`, `Write`, and `NotebookEdit`, but it has `Bash` and MCP tools. Raw output stays out of your main session; you get a short summary.
 
         If you already know the exact file or symbol, a direct `Read` or `Grep` is simpler.
-      try_it: "Read the four repository tasks in the quick check below, pick the one where delegating discovery to the Explore subagent helps most, and click Check answer."
+      try_it: "Read the four repository tasks in the quick check below, pick the one that doesn't suit the Explore subagent, and click Check answer."
       opener: "Compare the four tasks in this step. For each one, how much would Claude have to read, and what do you need back at the end?"
       starters:
         - "How do I ask for Explore by name?"
@@ -146,7 +146,7 @@ teaching_beats:
     exam_traps:
       - "Rubber-stamping the first draft plan and hoping to patch missed consumers mid-implementation"
       - "Folding an unrelated quick fix into a multi-service refactor session instead of keeping context clean"
-    check_goal: "Learner audits Claude's draft plan against original requirements to spot an omitted consumer without being told the file name, revises before approving, and keeps execution scoped cleanly."
+    check_goal: "Learner audits Claude's draft plan against the original request, spots what doesn't belong without being told, revises before approving, and keeps execution scoped cleanly."
     asset_ids:
       - asset_d3_t3_l1_plan_mode_walkthrough
     learner:

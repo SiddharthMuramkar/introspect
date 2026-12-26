@@ -64,7 +64,7 @@ teaching_beats:
         Every new Claude Code session starts with an empty **context window** (its working memory for the current chat). To keep standing instructions across sessions, save them in plain Markdown files named `CLAUDE.md`. Where you place a file decides who gets it:
 
         - `./CLAUDE.md` (or `./.claude/CLAUDE.md`): team standards committed to git, such as build commands for an order service.
-        - `./CLAUDE.local.md`: your private notes for one repo, listed in `.gitignore` so git skips it, like a local test port.
+        - `./CLAUDE.local.md`: your private notes for one repo, listed in `.gitignore` so git skips it, like nicknames for your sample accounts.
         - `~/.claude/CLAUDE.md`: your personal defaults across every repo on your machine.
 
         Match each note to its audience—the whole team, just your laptop in one repo, or your laptop everywhere.
@@ -101,8 +101,8 @@ teaching_beats:
         Subfolder files below you, like `shop/api/tests/CLAUDE.md`, stay unloaded until Claude reads, writes, or edits a file inside that subfolder.
 
         The exam guide uses `/memory` to check which instruction files loaded. In current Claude Code, `/memory` lists these files, even ones that don't exist yet, and opens them. `/context all` shows which ones loaded at launch.
-      try_it: "Diagnose why one file is missing from the /context all output in the clinic/billing/ scenario below, then check your answer."
-      opener: "Look at the three paths in this `clinic/billing/` scenario. Where was Claude Code launched, and where does each file sit relative to that folder?"
+      try_it: "Work out why one file is missing from the /context all output in the museum scenario below, then check your answer."
+      opener: "Look at the three paths in this museum scenario. Where was Claude Code launched, and where does each file sit relative to that folder?"
       starters:
         - "What if a parent and subfolder rule disagree?"
         - "Does reading a file via Bash trigger a subfolder CLAUDE.md?"

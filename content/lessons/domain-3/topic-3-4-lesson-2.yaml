@@ -181,7 +181,7 @@ teaching_beats:
 
         By default it does read `CLAUDE.md`. Describe there your testing standards, what makes a test worth adding, and your **fixtures** (ready-made test data). That cuts low-value tests.
       try_it: "Read the Tidepool Transit scenario below, choose the change that fixes the second review, and click Check answer."
-      opener: "At Tidepool Transit, a new reviewer starts on every push. What does it get to read each time?"
+      opener: "At Tidepool Transit, two new reviewers start on every push. What does each one know when it starts?"
       starters:
         - "Does the Code Review service track its earlier comments?"
         - "How do I run a fresh review locally?"

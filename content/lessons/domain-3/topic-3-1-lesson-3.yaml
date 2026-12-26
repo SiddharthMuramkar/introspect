@@ -163,8 +163,8 @@ teaching_beats:
         - **`2`**: blocks the call and feeds `stderr` (`>&2`) to Claude.
         - **`0`**: no objection (normal checks run), unless `stdout` returns JSON `hookSpecificOutput.permissionDecision: "deny"`.
         - **Other non-zero (`1`)**: non-blocking error; normal checks continue.
-      try_it: "Predict how Claude Code handles both the certificate rule and the Terraform guard hook in the release scenario below, then click Check answer."
-      opener: "In the release scenario below, one guard is a permission rule and the other is a script. What has to happen for each one to actually stop Claude?"
+      try_it: "Predict what happens to both commands in the subtitle-studio scenario below, then click Check answer."
+      opener: "In the subtitle-studio scenario below, one guard is a permission rule and the other is a script. What has to happen for each one to actually stop Claude?"
       starters:
         - "When should I use JSON output instead of exit 2?"
         - "What does a hook matcher like Edit|Write do?"

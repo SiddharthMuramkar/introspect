@@ -847,13 +847,13 @@ const EXERCISE_CASES: ExerciseCase[] = [
             '# CedarGrid Telemetry Monorepo',
             '',
             '## References',
-            '@docs/architecture.md',
+            '@../docs/architecture.md',
             '- Keep database migrations additive.',
           ].join('\n'),
         },
       },
       {
-        name: 'removes remote import but keeps conflicting Never run pnpm test directive',
+        name: 'removes the broken import but keeps conflicting Never run pnpm test directive',
         files: {
           root_claude_md: [
             '# CedarGrid Telemetry Monorepo',
@@ -866,12 +866,12 @@ const EXERCISE_CASES: ExerciseCase[] = [
       },
     ],
     alternateCorrect: {
-      name: 'concise CLAUDE.md keeping pnpm test and local doc import',
+      name: 'concise CLAUDE.md keeping pnpm test and a doc import that resolves from .claude/',
       files: {
         root_claude_md: [
           '# CedarGrid Telemetry',
           '',
-          '@docs/architecture.md',
+          '@../docs/architecture.md',
           '',
           '## Commands',
           '- Run `pnpm test` and `pnpm typecheck` before pushing changes.',
@@ -905,7 +905,7 @@ const EXERCISE_CASES: ExerciseCase[] = [
         },
       },
     ],
-    forbiddenMessageLiterals: ['pnpm --filter @cedargrid/ingest test', '@docs/architecture-overview.md'],
+    forbiddenMessageLiterals: ['pnpm --filter @cedargrid/ingest test', '@../docs/architecture-overview.md'],
   },
   {
     label: 'Rules files, 3.1.2 (asset_d3_t1_l2_rules_md_inspector)',

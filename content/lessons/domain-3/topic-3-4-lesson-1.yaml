@@ -91,7 +91,7 @@ teaching_beats:
     exam_traps:
       - "Grepping free-form Markdown prose for words like 'CRITICAL' or 'HIGH' to decide whether a CI merge check succeeds"
       - "Reading `.structured_output` without checking `is_error` first, or taking shell exit code `0` to mean the run found nothing"
-    check_goal: "Learner pairs `--output-format json`, `--json-schema`, `is_error`, and `jq` to drive repeatable CI exit decisions."
+    check_goal: "Learner pairs `--output-format json`, `--json-schema`, `is_error`, and `jq` to drive repeatable CI exit decisions, and tells a failed run from a clean one."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
     learner:
@@ -104,8 +104,8 @@ teaching_beats:
         `{"is_error": false, "structured_output": {"blocking_count": 2}}`
 
         Your own fields, such as severity counts and `file:line` locations, sit inside `structured_output`. Check `is_error` first, so an API or sign-in failure isn't mistaken for a clean run, and confirm that `structured_output` is there. A script can then read `.structured_output.blocking_count` with **`jq`**, a command-line tool that picks fields out of JSON.
-      try_it: "Go on to Decision 2 in the Harborline Docs walkthrough below, pick how the merge gate should read Claude's result, and click Choose. Stop there: Decision 3 belongs to Step 3. If you've already finished it, click Start over."
-      opener: "In Decision 2, what does the workflow do with Claude's output once the run ends?"
+      try_it: "Go on to Decision 2 in the Harborline Docs walkthrough below, pick what the team should change in its merge gate, and click Choose. Stop there: Decision 3 belongs to Step 3. If you've already finished it, click Start over."
+      opener: "In Decision 2, which two situations look the same to the script?"
       starters:
         - "Why might structured_output be missing?"
         - "What does a small JSON Schema look like?"
@@ -123,7 +123,7 @@ teaching_beats:
     exam_traps:
       - "Running headless Claude in CI without `--max-turns`, allowing a flaky dependency error to burn the entire runner timeout"
       - "Relying on `--max-turns` alone to control cost when a few heavy turns inspect oversized diffs or fixtures"
-    check_goal: "Learner pairs `--max-turns` with `--max-budget-usd` (with headroom) to bound both loop duration and direct API spend."
+    check_goal: "Learner knows that `--max-turns` and `--max-budget-usd` end a run as unfinished, and has the workflow check for that before it uses the result."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
     learner:
@@ -135,8 +135,8 @@ teaching_beats:
         - `--max-budget-usd <amount>` caps the run's estimated API spend, including spend by subagents. Rounds don't cost the same: one that reads a huge diff costs far more than one that reads a short file. Spend is checked after each model response, so set the cap a little below your real limit.
 
         In GitHub Actions, flags like these go in `claude_args`.
-      try_it: "Finish Decision 3 in the Harborline Docs walkthrough below: choose what to change after last week's two bad runs, then click Choose."
-      opener: "In Decision 3, describe each of last week's bad runs in a few words. How are they different?"
+      try_it: "Finish Decision 3 in the Harborline Docs walkthrough below: choose what to change after the half-finished report, then click Choose."
+      opener: "In Decision 3, what did the author of the pull request believe, and what had really happened?"
       starters:
         - "What happens to work done before a cap stops the run?"
         - "How do I pick a turn limit for a new job?"

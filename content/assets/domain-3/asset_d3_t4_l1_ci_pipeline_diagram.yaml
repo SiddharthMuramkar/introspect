@@ -14,10 +14,10 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Guide the learner through three CI decisions at Harborline Docs: adding instructions to a
-  headless `-p` run with `--append-system-prompt` (Step 1), parsing `--output-format json` + `--json-schema` via
-  `is_error` and `.structured_output` with `jq` instead of prose grepping (Step 2), and pairing
-  `--max-turns` with `--max-budget-usd` (leaving slight headroom) when heavy diffs spike spend
-  inside a low turn count (Step 3).
+  headless `-p` run with `--append-system-prompt` (Step 1), telling a failed run from a clean one
+  by checking `is_error` and the presence of `structured_output` before a `jq` count is used (Step
+  2), and checking how a run ended before its report is posted, because a run that hits
+  `--max-turns` or `--max-budget-usd` stops as unfinished (Step 3).
 stages:
   - stage_id: stage_1_headless_invocation
     title: "Decision 1: Start the Nightly Link Check"
@@ -58,77 +58,78 @@ stages:
         next_stage_id: stage_2_json_gate
 
   - stage_id: stage_2_json_gate
-    title: "Decision 2: Connect the Merge Gate"
-    context_note: "The check runs on every pull request that changes the OpenAPI files."
+    title: "Decision 2: The Gate That Was Always Green"
+    context_note: "On other days the gate works well: it blocks pull requests with findings and lets clean ones through."
     prompt_markdown: >
-      Next, Harborline Docs wires its headless check into a merge gate that inspects OpenAPI diffs
-      for undocumented error codes and fails the build when `missing_error_count > 0`. How should
-      the workflow produce and inspect Claude's output?
+      Harborline Docs has a merge gate that looks for undocumented error codes in its OpenAPI
+      files. It runs `claude -p` with `--output-format json` and a `--json-schema`, saves the
+      result, and reads `blocking_count` with `jq`. It blocks the merge when the count is above
+      zero. On Tuesday the API key had expired, so every run failed. The results had no
+      `blocking_count`, the script took the empty value as zero, and five pull requests merged
+      unchecked. What should the team change?
     choices:
       - choice_id: ch_grep_markdown
-        label: "Keep the Markdown report, search it for the word `HIGH` with `grep -q`, and block the merge when there is a match"
+        label: "Search the saved result for the word `error` with `grep`, and block the merge when there is a match in the text"
         consequence_markdown: >
-          On a clean pull request, Claude writes "No HIGH severity error-code gaps found," and
-          `grep -q HIGH` still matches and blocks a clean merge. Scraping Markdown prose with text
-          patterns also breaks whenever wording shifts.
-        tradeoff_note: "Searching free-form prose triggers false failures on negative phrasing and breaks whenever headings or wording change."
+          Now the gate blocks every pull request. The word is in each result, because `is_error`
+          is the name of a field, and the check itself is about error codes. A text search can't
+          tell a field name or a finding from a failed run.
+        tradeoff_note: "The result has named fields, so read the field that answers the question."
         risk_level: high
         next_stage_id: stage_3_turn_budget_bounds
       - choice_id: ch_exit_code_only
-        label: "Pass `--output-format json`, and let the exit code of `claude -p` decide if the merge is blocked or goes through"
+        label: "Drop the `jq` step, and let the exit code of `claude -p` decide if the merge is blocked or allowed to go ahead"
         consequence_markdown: >
-          A completed `claude -p` run exits `0` even when the JSON findings list blocking issues,
-          so broken OpenAPI pull requests pass silently. The exit code catches a failed run, such
-          as a sign-in error, but it says nothing about `missing_error_count`.
-        tradeoff_note: "Exit code `0` means the run finished, not that it found nothing."
+          On Tuesday this would have helped, because a failed run doesn't exit with `0`. On other
+          days it does harm: a run that finishes exits with `0` even when its findings should
+          block the merge. The gate lets them all through.
+        tradeoff_note: "Exit code `0` means that the run finished, not that it found nothing."
         risk_level: high
         next_stage_id: stage_3_turn_budget_bounds
       - choice_id: ch_json_schema_jq
-        label: "Pass `--output-format json` and `--json-schema`, check `is_error`, and read the count from the result with `jq`"
+        label: "Block the merge unless `is_error` is false and `structured_output` is there, and only then compare the count with zero"
         consequence_markdown: >
-          Claude Code returns a typed JSON envelope with severity counts and `file:line` anchors
-          under `.structured_output`. Checking `is_error` catches API failures first, and `jq`
-          reads `.structured_output.missing_error_count` reliably without false triggers from
-          negative prose phrases or fragile Markdown regexes.
-        tradeoff_note: "Schema-validated JSON paired with an `is_error` check and `jq` keeps merge gates exact across phrasing shifts."
+          An expired key sets `is_error` to `true`, so the gate stops and someone looks into it.
+          If the run worked but gave no `structured_output`, the gate stops as well. The count is
+          used only when there is one, so an empty value can't pass as zero.
+        tradeoff_note: "A gate should let a merge through because a check passed, not because the check is missing."
         risk_level: low
         next_stage_id: stage_3_turn_budget_bounds
 
   - stage_id: stage_3_turn_budget_bounds
-    title: "Decision 3: Last Week's Two Bad Runs"
-    context_note: "Per-run spending target: $3. The runner stops any job after 30 minutes."
+    title: "Decision 3: Half a Report"
+    context_note: "Most pull requests change fewer than 10 pages. The post step runs however the step before it ended."
     prompt_markdown: >
-      Harborline Docs runs its PR review in GitHub Actions. Last week,
-      one job kept re-running a failed package install for 30 minutes until the runner stopped it. A
-      second pull request, with large generated OpenAPI bundles, spent $9 in just three turns
-      against a $3 target. What should the team add to `claude_args`?
+      Harborline Docs' style check reads each changed page and adds its notes to a report file as
+      it goes. The job sets both `--max-turns` and `--max-budget-usd`. On a pull request with 31
+      pages, the run reached its cap on rounds after 14 pages. The next step in the workflow then
+      posted the file under the heading "Style check complete", and the author merged. What should
+      the team change?
     choices:
       - choice_id: ch_turns_only
-        label: "Add `--max-turns 5` to `claude_args`, and keep the 30-minute runner timeout as the backstop for longer jobs"
+        label: "Raise `--max-turns` so that a pull request with 31 pages can finish, and leave the rest of the workflow as it is"
         consequence_markdown: >
-          `--max-turns 5` stops the repeated install cleanly as unfinished so the pipeline
-          can alert a reviewer instead of burning 30 runner minutes. However, because turn limits
-          count rounds rather than cost per round, three heavy turns reading generated bundles
-          still blow past the $3 target.
-        tradeoff_note: "Turn limits cap loop length and runner minutes, but cannot prevent a few oversized-diff turns from spiking direct API spend."
+          This pull request would now finish. But a run can still stop early: at the higher cap,
+          at the budget, or because of an API error. The next time that happens, the workflow
+          posts half a report as complete again.
+        tradeoff_note: "A higher cap makes this rarer. It doesn't tell anybody when it happens."
         risk_level: medium
         next_stage_id: null
       - choice_id: ch_pair_turns_and_budget
-        label: "Add `--max-turns 5` and `--max-budget-usd 2.50` to `claude_args`, and keep the runner timeout at 30 minutes"
+        label: "Have the post step check how the run ended, and if a cap stopped it, say so in the comment and alert a reviewer"
         consequence_markdown: >
-          `--max-turns 5` ends stuck retry loops as unfinished so the pipeline can alert a
-          reviewer, while `--max-budget-usd 2.50` caps API spend, subagents included, when a few
-          turns read huge generated diffs. Setting `2.50` below the $3 target leaves slight headroom because spend
-          is checked after each model response.
-        tradeoff_note: "Pairing `--max-turns` with `--max-budget-usd` (with headroom) bounds both loop duration and direct API spend."
+          With `--output-format json`, the result has a `subtype`. For a run that hit the cap on
+          rounds, it is `error_max_turns`. The post step reads it and writes "Stopped early" above
+          the notes, and a person looks at the other 17 pages. The caps still do their job.
+        tradeoff_note: "A cap ends a run early on purpose, so the next step has to expect it."
         risk_level: low
         next_stage_id: null
       - choice_id: ch_budget_exact_timeout
-        label: "Add `--max-budget-usd 3.00` to `claude_args`, and shorten the runner timeout from 30 minutes to 5 minutes"
+        label: "Remove both of the caps, so that a run always gets to its last page, and let the runner's timeout stop a stuck job"
         consequence_markdown: >
-          Setting the budget cap right at `$3.00` leaves no headroom because spend is checked after
-          each model response, so heavy turns can still overshoot $3. Dropping `--max-turns` also
-          leaves cheap retry loops running until the runner kills the job and discards output.
-        tradeoff_note: "Spend caps need slight headroom below the ceiling and still belong alongside `--max-turns` to stop cheap retry loops cleanly."
+          Large pull requests finish now. A run that goes in circles does too, but only when the
+          runner stops it, after it has used all of that time and money. And if the timeout ends a
+          run, the report is still only half done.
+        tradeoff_note: "This removes the protection and keeps the original problem."
         risk_level: high
         next_stage_id: null

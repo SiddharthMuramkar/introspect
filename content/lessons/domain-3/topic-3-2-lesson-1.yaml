@@ -63,7 +63,7 @@ teaching_beats:
     exam_traps:
       - "Assuming every SKILL.md body is eagerly loaded into every session prompt like root CLAUDE.md"
       - "Assuming positional skill arguments are 1-based instead of 0-based (`$ARGUMENTS[0]` is the first argument)"
-    check_goal: "Learner chooses modular SKILL.md packaging with 0-based $ARGUMENTS and progressive disclosure over root CLAUDE.md or duplicated static command files."
+    check_goal: "Learner keeps long reference pages as files inside a skill folder and opens one with 0-based $ARGUMENTS, over root CLAUDE.md or duplicated static command files."
     asset_ids:
       - asset_d3_t2_l1_skill_fork_diagram
     learner:
@@ -75,8 +75,8 @@ teaching_beats:
 
         Put `argument-hint: [service] [env]` in frontmatter for `/` autocomplete, then substitute inputs in the body via `$ARGUMENTS` or 0-based `$ARGUMENTS[0]` and `$ARGUMENTS[1]`:
         - `/tail-logs billing staging` turns `Inspect $ARGUMENTS[0] in $ARGUMENTS[1] ($ARGUMENTS)` into `Inspect billing in staging (billing staging)`.
-      try_it: "Read Decision 1 for Harborline Freight below, pick how you would package and parameterize /snapshot-verify, and click Choose to see what happens. Save Decision 2 for Step 3."
-      opener: "In Decision 1, Harborline Freight has a 180-line checklist, a helper script, and two inputs per run. Which option fits all three needs?"
+      try_it: "Read Decision 1 for Harborline Freight below, pick where the pages for /port-check should go, and click Choose to see what happens. Save Decision 2 for Step 3."
+      opener: "In Decision 1, how much of the port rules does one run of `/port-check` need, and what does each option load?"
       starters:
         - "What if a skill omits $ARGUMENTS placeholders?"
         - "How do I pass a multi-word argument?"
@@ -121,7 +121,7 @@ teaching_beats:
       instructions.
     exam_traps:
       - "Running a repository-wide dependency audit inline without `context: fork`, filling the main conversation window with raw file dumps"
-    check_goal: "Learner selects `context: fork` to isolate noisy multi-file reads from the main session transcript."
+    check_goal: "Learner keeps `context: fork` for a skill that reads many files, and gives it instructions that work without the chat history."
     asset_ids:
       - asset_d3_t2_l1_skill_fork_diagram
     learner:
@@ -132,8 +132,8 @@ teaching_beats:
         Adding `context: fork` to `SKILL.md` frontmatter runs the skill in a separate worker called a **subagent** with its own clean transcript. The subagent performs the heavy reading on its own and sends back only a concise findings summary to your main chat.
 
         Because a forked subagent starts fresh without your prior chat history, include self-contained instructions inside `SKILL.md` whenever you set `context: fork`.
-      try_it: "In Decision 2 of the Harborline Freight walkthrough below, pick how to handle /snapshot-verify's 45-file scan during your active bug fix, then click Choose. If you already finished Decision 2, click Start over."
-      opener: "In Decision 2, what does `/snapshot-verify` read, and what do the engineers need back from it?"
+      try_it: "In Decision 2 of the Harborline Freight walkthrough below, pick how to fix the report that /port-check sends back, then click Choose. If you already finished Decision 2, click Start over."
+      opener: "In Decision 2, what could `/port-check` see when it started, and what could it not see?"
       starters:
         - "When should a skill stay inline instead?"
         - "How do I make a forked skill's instructions self-contained?"
@@ -155,7 +155,7 @@ teaching_beats:
       - "Allowing Claude to auto-invoke a production release skill purely from a casual mention in chat"
       - "Confusing `user-invocable: false` with `disable-model-invocation: true`, locking out users while leaving Claude free to auto-invoke"
       - "Writing vague overlapping `description` lines across sibling skills so Claude auto-selects the wrong skill"
-    check_goal: "Learner inspects a real SKILL.md to fix inverted invocation and missing tool-blocking frontmatter, and sharpens overlapping skill descriptions."
+    check_goal: "Learner inspects a real SKILL.md to narrow an allowed-tools line that approves too much, and rewrites a skill description so that Claude can match it to a request."
     asset_ids:
       - asset_d3_t2_l1_skills_check
     learner:
@@ -170,8 +170,8 @@ teaching_beats:
         - `context: fork` with `agent: Explore` (a built-in search worker): blocks file edits but still allows `Bash`.
 
         The exam guide says `allowed-tools` *restricts* tools. Questions in this course use the meanings above, which match Claude Code today.
-      try_it: "Inspect VerveHealth's SKILL.md below, find which frontmatter settings cause the reported symptoms, then pick the fix and click Check answer."
-      opener: "Read VerveHealth's `SKILL.md` frontmatter line by line. Why does it behave differently from what the team intended?"
+      try_it: "Inspect Saltmarsh Kitchen's SKILL.md below, find what let the extra command run, then pick the fix and click Check answer."
+      opener: "Read Saltmarsh Kitchen's `SKILL.md` frontmatter line by line. What does each line let Claude do?"
       starters:
         - "Can settings.json block a skill team-wide?"
         - "How long does an allowed-tools grant last?"

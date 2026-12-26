@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l1_loading_check
 lesson_id: topic-3-1-lesson-1
 widget_kind: concept_check
-title: "Quick Check: A File That Isn't Listed"
+title: "Quick Check: Notes From the Folder Next Door"
 check_id: chk_d3_t1_l1_loading
 check_kind: single_choice
 covers_beat_id: beat_2_loading_and_specificity
@@ -12,46 +12,36 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Checks that the learner understands both /context all (showing which
-  instruction files loaded; the exam guide uses /memory for this) and the two-stage load model: ancestor and current-folder CLAUDE.md/CLAUDE.local.md files load at
-  launch, while nested child directory CLAUDE.md files wait until Claude reads, writes, or edits
-  a file inside them.
+  Checks that the learner can work out which CLAUDE.md files load at launch: the working directory
+  and the folders above it. A folder beside the working directory is neither, so its file isn't in
+  the session. /context all shows what loaded; the exam guide uses /memory for this.
 prompt_markdown: >-
-  A teammate starts Claude Code inside `clinic/billing/` in a repository containing
-  `clinic/CLAUDE.md`, `clinic/billing/CLAUDE.local.md`, and `clinic/billing/claims/CLAUDE.md`.
-  Right after launch—before opening any files—they run `/context all` and see the first two files
-  loaded, while `clinic/billing/claims/CLAUDE.md` is absent. Why?
+  A museum's repository contains `museum/CLAUDE.md`, `museum/tickets/CLAUDE.md` and
+  `museum/gallery/CLAUDE.md`. An engineer starts Claude Code in `museum/tickets/` and asks for a
+  draft of a wall label. Claude ignores the label rules in the gallery notes. `/context all` lists
+  the first two files and leaves out `museum/gallery/CLAUDE.md`. Why?
 options:
   - option_id: opt_m4k8p2w9
-    label: "When a folder has `CLAUDE.local.md`, Claude pauses subfolder discovery to avoid duplicate notes loading"
+    label: "The nearest file wins, so `tickets/CLAUDE.md` took the place of the notes that are kept in `gallery/`"
   - option_id: opt_f2q6h8d4
-    label: "Running `/context all` lists parent files at launch, then waits for `/memory` to refresh the subfolders"
+    label: "Claude Code reads one file per level of folders, and `tickets/` was the first of the two on that level"
   - option_id: opt_r7n3v6x2
-    label: "Parent and `CLAUDE.local.md` files load at launch, while subfolders wait until Claude touches a file there"
+    label: "Claude Code loads files from the launch folder and the ones above it, and `gallery/` sits beside it"
   - option_id: opt_b5t9c3j8
-    label: "Launching inside a nested folder skips deeper directories, so child `CLAUDE.md` files load from root instead"
+    label: "The gallery notes did load, but the list leaves them out until Claude edits a file inside `gallery/`"
 server_only:
   correct_option_ids:
     - opt_r7n3v6x2
   per_option_rationales:
-    opt_m4k8p2w9: >
-      `CLAUDE.local.md` appends to its folder's `CLAUDE.md` and combines cleanly with ancestor and
-      child files; it never disables subfolder discovery.
-    opt_f2q6h8d4: >
-      Loading doesn't depend on either command. `/context all` reports what is loaded, and `/memory` lists memory files, even ones that don't exist yet, and opens them for editing.
-    opt_r7n3v6x2: >
-      At launch, Claude Code loads ancestor `CLAUDE.md` files down to your working directory plus
-      each folder's `CLAUDE.local.md`. Expecting a child folder's notes on turn one is a common
-      mistake: `claims/CLAUDE.md` stays on disk until Claude reads, writes, or edits a file inside
-      `claims/`.
-    opt_b5t9c3j8: >
-      Nested subfolder discovery works regardless of which directory you launch from; child
-      `CLAUDE.md` files below your working directory simply load on demand when accessed.
+    opt_m4k8p2w9: "`CLAUDE.md` files add to one another; one doesn't replace another. You can see this in the list, where `museum/CLAUDE.md` loaded next to the tickets file."
+    opt_f2q6h8d4: "There is no limit of one file per level. Claude Code follows the path from the launch folder upward, and `gallery/` isn't on that path."
+    opt_r7n3v6x2: "The path from `museum/tickets/` upward passes through `museum/`, never through `museum/gallery/`. For work on both folders, start Claude Code in `museum/`. The gallery notes then load when Claude works on a file in `gallery/`."
+    opt_b5t9c3j8: "`/context all` shows what is in the session. The gallery notes aren't on the list because they didn't load, which is also why Claude ignored the label rules."
   explanation_summary: >
-    The exam guide uses `/memory` for this check; in current Claude Code, `/context all` shows
-    what loaded at launch. Ancestor and current-folder `CLAUDE.md` and
-    `CLAUDE.local.md` files load at launch, while child subfolder `CLAUDE.md` files stay unloaded
-    until Claude reads, writes, or edits a file inside that subfolder.
+    At launch, Claude Code loads the `CLAUDE.md` files in the working directory and in the folders
+    above it. Files in folders below load later, when Claude works there. A folder beside yours is
+    in neither group, so choose the launch folder with that in mind. The exam guide uses `/memory`
+    for this check; in current Claude Code, `/context all` shows what loaded.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"
