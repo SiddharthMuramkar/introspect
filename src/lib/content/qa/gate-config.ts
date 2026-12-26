@@ -105,11 +105,11 @@ export const GUESSING_CHECK_MODE: Readonly<Record<GuessingCheckGateKey, QaGateMo
   lessons_d4: 'blocker',
   lessons_d5: 'blocker',
   // 22 Topic Tests (#120–#124)
-  'tt-1-1-end': 'warning',
-  'tt-1-2-mid': 'warning',
-  'tt-1-2-end': 'warning',
-  'tt-1-3-end': 'warning',
-  'tt-1-4-end': 'warning',
+  'tt-1-1-end': 'blocker',
+  'tt-1-2-mid': 'blocker',
+  'tt-1-2-end': 'blocker',
+  'tt-1-3-end': 'blocker',
+  'tt-1-4-end': 'blocker',
   'tt-2-1-end': 'warning',
   'tt-2-2-end': 'warning',
   'tt-2-3-end': 'warning',
@@ -124,14 +124,14 @@ export const GUESSING_CHECK_MODE: Readonly<Record<GuessingCheckGateKey, QaGateMo
   'tt-4-2-end': 'warning',
   'tt-4-3-end': 'warning',
   'tt-4-4-end': 'warning',
-  'tt-5-1-end': 'warning',
-  'tt-5-2-end': 'warning',
-  'tt-5-3-end': 'warning',
+  'tt-5-1-end': 'blocker',
+  'tt-5-2-end': 'blocker',
+  'tt-5-3-end': 'blocker',
   // 4 Mock Exams (#125–#128)
   'mock-exam-1': 'warning',
   'mock-exam-2': 'warning',
   'mock-exam-3': 'warning',
-  'mock-exam-4': 'warning',
+  'mock-exam-4': 'blocker',
 };
 
 /**
@@ -141,11 +141,11 @@ export const GUESSING_CHECK_MODE: Readonly<Record<GuessingCheckGateKey, QaGateMo
  */
 export const TEACHING_STEP_CHECK_MODE: Readonly<Record<TeachingStepGateKey, QaGateMode>> = {
   // 22 Topic Tests
-  'tt-1-1-end': 'warning',
-  'tt-1-2-mid': 'warning',
-  'tt-1-2-end': 'warning',
-  'tt-1-3-end': 'warning',
-  'tt-1-4-end': 'warning',
+  'tt-1-1-end': 'blocker',
+  'tt-1-2-mid': 'blocker',
+  'tt-1-2-end': 'blocker',
+  'tt-1-3-end': 'blocker',
+  'tt-1-4-end': 'blocker',
   'tt-2-1-end': 'warning',
   'tt-2-2-end': 'warning',
   'tt-2-3-end': 'warning',
@@ -160,14 +160,14 @@ export const TEACHING_STEP_CHECK_MODE: Readonly<Record<TeachingStepGateKey, QaGa
   'tt-4-2-end': 'warning',
   'tt-4-3-end': 'warning',
   'tt-4-4-end': 'warning',
-  'tt-5-1-end': 'warning',
-  'tt-5-2-end': 'warning',
-  'tt-5-3-end': 'warning',
+  'tt-5-1-end': 'blocker',
+  'tt-5-2-end': 'blocker',
+  'tt-5-3-end': 'blocker',
   // 4 Mock Exams
   'mock-exam-1': 'warning',
   'mock-exam-2': 'warning',
   'mock-exam-3': 'warning',
-  'mock-exam-4': 'warning',
+  'mock-exam-4': 'blocker',
 };
 
 /**
