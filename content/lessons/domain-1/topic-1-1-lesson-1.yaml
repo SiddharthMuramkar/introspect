@@ -97,17 +97,18 @@ teaching_beats:
       - "Executing a partial tool_use block when stop_reason equals 'max_tokens'"
     check_goal: >
       Learner diagnoses prose-parsing and max_tokens bugs in a billing triage while-loop
-      and chooses programmatic stop_reason branching over text or tool-presence heuristics.
+      and chooses programmatic stop_reason branching over text or tool-presence
+      heuristics.
     asset_ids:
       - asset_d1_t1_l1_stop_reason_check
     learner:
       title: "One field says what to do next"
       explain: |
-        Every reply from Claude carries a `stop_reason` field saying why Claude stopped writing. Three values drive your loop:
+        Every reply from Claude carries a `stop_reason` field saying why Claude stopped writing. The reply itself is a list of **blocks**. Each block is some text or one tool request. Three `stop_reason` values drive your loop:
 
         - `tool_use`: Claude asked for one or more tools (often alongside brief text). Run them, send results back, and continue.
         - `end_turn`: Claude finished the job. Return the final answer.
-        - `max_tokens`: Claude hit the output limit mid-reply. Treat it as cut off and never run a cut-off tool call—instead raise `max_tokens`, ask Claude to continue, or stop with a clear error.
+        - `max_tokens`: Claude hit the output limit mid-reply. For cut-off text, raise `max_tokens` or ask Claude to continue. Never run a cut-off tool call: raise `max_tokens` and send the request again, or stop with a clear error.
 
         Branching on `stop_reason` keeps loop control enforced in code every time (the exam says *deterministic*).
       try_it: "Inspect the billing triage loop in the quick check below, pick the change that fixes how it decides when to loop or stop, and click Check answer."
@@ -165,9 +166,9 @@ teaching_beats:
       explain: |
         Normal endings come from `stop_reason: "end_turn"`. Claude decides when it has gathered enough tool results to write a final reply.
 
-        Still, a loop that gets stuck can keep calling tools and burning money. Add a generous round cap in your harness code—such as 25 rounds—purely as a safety net. Treat hitting that cap like a smoke alarm: stop the loop cleanly and alert the caller that the run stopped early.
+        Still, a loop that gets stuck can keep calling tools and burning money. So harness code usually has a round cap too: a limit on how many times the loop may go round. Set it well above what a normal job needs, such as 25 rounds.
 
-        Keep the normal finish line (`end_turn`) separate from the runaway safety limit.
+        Think of the cap as a smoke alarm. In a normal run it stays silent. When it goes off, the loop stops, and the work isn't finished.
       try_it: "Read the eight-warehouse stock check below, decide how the harness should change, and click Check answer."
       opener: "A loop that stops after 3 rounds works fine in a demo. Look at the eight-warehouse check here. Why did nobody notice the missing warehouses, and what would you change?"
       starters:

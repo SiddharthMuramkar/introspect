@@ -86,7 +86,7 @@ teaching_beats:
 
         In the Agent SDK, a session has a `session_id`. You'll find it in the first message (`init`) and in the final result. Pass it to `resume` to reopen that session. `rename_session()` in Python, or `renameSession()` in TypeScript, adds a readable name. There's also `continue`, which opens the latest session in the folder.
       try_it: "Make Decision 1 below: how should the app bring back Nadia's work? Then stop. Decision 2 belongs to step 3."
-      opener: "In Decision 1, 12 people use the same server, and some of them worked after Nadia went home. For each option, whose conversation would she see in the morning?"
+      opener: "For each option in Decision 1, follow what happens from the moment Nadia opens the app. Which conversation does she see, and how did the app find it?"
       starters:
         - "Where in my code do I read the init message?"
         - "How long are saved sessions kept?"
@@ -109,7 +109,7 @@ teaching_beats:
     asset_ids:
       - asset_d1_t4_l2_session_check
     learner:
-      title: "What a saved session doesn't know"
+      title: "Come back to an older session"
       explain: |
         A session keeps Claude's reasoning and what it read at the time. It doesn't keep up with the world. If a file or a record has changed since, Claude still sees the old version.
 
@@ -120,7 +120,7 @@ teaching_beats:
         - **Fork** when you want to try another idea from the same point.
         - **Start fresh** when so much has changed that the old reads would mislead. Give the new session a short summary of what you decided.
       try_it: "Read the Kestrel Fleet case below, decide how the app should carry on after lunch, and click Check answer."
-      opener: "In the Kestrel Fleet case, make two short lists: what Claude worked out before lunch that is still true, and what it read that isn't. What does that tell you?"
+      opener: "In the Kestrel Fleet case, go through what Claude read and what it worked out this morning. Which of those does the news from lunchtime touch?"
       starters:
         - "What belongs in a summary for a new session?"
         - "How much change is too much for a resume?"
@@ -138,24 +138,24 @@ teaching_beats:
       - "Running two speculative refactor attempts sequentially in the same un-forked session"
       - "Assuming fork_session creates a separate copy of project files on disk"
     check_goal: >
-      Learner forks Nadia's finished session once for each draft, and keeps the two drafts
-      in separate files.
+      Learner forks a session so that a trainee can ask questions without adding to it,
+      gives the fork its own notes file, and says what a fork does and doesn't copy.
     asset_ids:
       - asset_d1_t4_l2_session_arch
     learner:
-      title: "Try two ideas from one starting point"
+      title: "Branch off from a conversation"
       explain: |
-        An agent has spent an hour studying your search feature. Now you'd like to compare two designs, and both need what it learned.
+        Sometimes you want to ask "what if?" without disturbing a conversation that's going well.
 
         A **fork** makes a new session that starts with a copy of the old one's history. You ask for it together with `resume`: `fork_session=True` in Python, or `forkSession: true` in TypeScript. The new session gets its own `session_id`. The original stays as it was, so you can go back to it or fork it again.
 
         A fork copies the conversation and nothing else. There's one project folder, and all sessions work in it. If a forked session edits a file, that file has changed for everyone.
-      try_it: "Make Decision 2 below (do Decision 1 first if it's still open). If you've already made this choice, tell the Tutor how you'd keep the two search designs from overwriting each other's files."
-      opener: "In Decision 2, think about the moment Claude starts on the second draft. For each option, what has it already read?"
+      try_it: "Make Decision 2 below (do Decision 1 first if it's still open). If you've already made this choice, tell the Tutor what you'd do differently if the trainee had no questions about the case and just wanted to practise on a sample lease."
+      opener: "In Decision 2, two things can change: a conversation and a file. For each option, what does each of them look like once the trainee is done?"
       starters:
         - "Can I fork from the middle of a session?"
-        - "How do I give each fork its own files?"
-        - "Can I merge two forks back together?"
+        - "How do I tell a fork from the original in a list?"
+        - "Can I merge a fork back into the original?"
 
   - beat_id: beat_4_crash_and_stale_state_recovery
     title: "Crash-Resilient Checkpoints & Idempotent Recovery"
@@ -168,20 +168,22 @@ teaching_beats:
       - "Relying solely on transcript memory to guess whether an external write committed before a crash"
       - "Replaying an entire batch from item 1 without tracking records or idempotency keys"
     check_goal: >
-      Learner finds out what really happened to employee #17 and continues from saved
-      progress, instead of trusting the transcript or starting over.
+      Learner works out which requests are in doubt after a crash in the middle of a
+      group, and picks a restart that neither skips nor repeats an enrollment.
     asset_ids:
       - asset_d1_t4_l2_checkpoint_check
     learner:
-      title: "Restart safely after a crash"
+      title: "Restart after a crash"
       explain: |
         Save the `session_id` as soon as the first message (`init`) arrives. If the program crashes, there won't be a final one.
 
-        The session tells you what Claude was doing. It can't tell you whether a request to another system went through just before the crash. Suppose a clinic's program stops while it's booking a follow-up visit. Was the visit booked?
+        The session tells you what Claude was doing. It can't tell you whether a request to another system went through just before the crash.
 
-        Two things help you find out. An **external checkpoint** is a progress list in your own database: what's done and what's left. An **idempotency key** is an ID you send with a request. If the same key arrives twice, the other system knows it's a repeat and doesn't act again.
+        Two things help. An **external checkpoint** is a progress list in your own database. An **idempotency key** is an ID you save there and send with a request. If the same key arrives twice, the other system knows it's a repeat and doesn't act again.
+
+        Before you repeat an action that may already have gone through, look it up in the outside system. Or send it again with the same key, if you saved one.
       try_it: "Read the payroll case below, choose what the program should do first when it comes back, and click Check answer."
-      opener: "In the payroll case, the crash came in the middle of employee #17. List what could have happened to that request. Which of the four options works for all of them?"
+      opener: "In the payroll case, draw a line under the last thing you know for certain. What could have happened below that line?"
       starters:
         - "When should each checkpoint be written?"
         - "What if the other system has no idempotency keys?"

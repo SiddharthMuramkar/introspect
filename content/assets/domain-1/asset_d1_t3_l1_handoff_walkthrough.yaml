@@ -2,7 +2,7 @@ asset_id: asset_d1_t3_l1_handoff_walkthrough
 lesson_id: topic-1-3-lesson-1
 widget_kind: scenario_walkthrough
 title: "Walkthrough: Harborline's Warranty Agent"
-subtitle: "Keep 200 chats apart, then pass a costly claim to a person"
+subtitle: "Two design choices for one support agent"
 task_statement_ids:
   - "1.4"
 source_refs:
@@ -14,10 +14,10 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Two decisions, split over steps 2 and 4. Decision 1: keep each chat's verified status under
-  its own session_id, not in one shared variable or file. Decision 2: send a structured
-  handoff with the verified IDs, the policy rule that stopped the agent, the amount and a
-  recommended next step; a transcript can be linked but can't replace it, and a bare flag
-  throws away finished work.
+  its own session_id, not in one shared variable or file, and not in a list of serial numbers
+  that any chat can name. Decision 2: a structured handoff needs all four parts: the verified
+  IDs, the policy rule that stopped the agent, the amount and a recommended next step. A
+  transcript can be linked but can't replace a missing part.
 stages:
   - stage_id: stage_2_prereq_state
     title: "Decision 1: Remembering Who Was Verified"
@@ -26,7 +26,7 @@ stages:
       `PreToolUse` hook must let `ship_replacement` run once that chat's customer has
       passed `verify_serial_owner`. Where should the program record that a customer
       passed?
-    context_note: "All 200 chats go through the same hook."
+    context_note: "The check itself, `verify_serial_owner`, already works."
     choices:
       - choice_id: choice_global_cache
         label: "In a `serialVerified` variable that the program sets to true after a successful check"
@@ -48,13 +48,24 @@ stages:
         tradeoff_note: "The record lasts longer, and so does the leak."
         risk_level: high
         next_stage_id: stage_3_escalation_packet
-      - choice_id: choice_session_gate
-        label: "In a list of records, one per `session_id`, that the hook looks up on each call"
-        summary: "Each chat gets an entry of its own."
+      - choice_id: choice_serial_list
+        label: "In a list of serial numbers that passed, which the hook compares with the shipment"
+        summary: "It ties the record to the product being replaced."
         consequence_markdown: >
-          The hook looks up the entry for the chat that made the call. Customer A's
-          entry unlocks Customer A's shipment, and Customer B stays locked until their
-          own check passes.
+          This is closer, but it records the product and not the person. Customer A
+          verifies serial SN-8841. If someone in another chat types SN-8841, it's on
+          the list, and the hook lets them through.
+        tradeoff_note: "Stops most mistakes, and not a stranger who knows a serial number."
+        risk_level: high
+        next_stage_id: stage_3_escalation_packet
+      - choice_id: choice_session_gate
+        label: "In a table with one row for each chat, which the hook looks up by that chat's ID"
+        summary: "The program adds a row when a chat's check succeeds."
+        consequence_markdown: >
+          Each chat has its own `session_id`, and the SDK gives it to the hook along
+          with the tool's name and inputs. Customer A's row unlocks Customer A's
+          shipment, and Customer B stays locked until their own check passes. Your app
+          might use a ticket ID the same way.
         tradeoff_note: "Slightly more to manage, and customers stay separate."
         risk_level: low
         next_stage_id: stage_3_escalation_packet
@@ -64,36 +75,46 @@ stages:
       A verified customer wants a replacement for a commercial espresso boiler worth
       $1,250. The agent can approve up to $750, so it calls `escalate_warranty_claim` to
       reach a specialist. What should it send?
-    context_note: "Specialists handle about 120 of these cases per shift."
+    context_note: "The specialist can't see the chat."
     choices:
+      - choice_id: choice_no_reason
+        label: "Customer and serial IDs, the $1,250 value, advice to approve, and photos of the fault"
+        summary: "The specialist can see the damage right away."
+        consequence_markdown: >
+          The photos help, but nobody has said why this case left the agent. The
+          specialist has to work out that $1,250 is over the agent's $750 limit before
+          they know what they're being asked to approve.
+        tradeoff_note: "Rich in detail, with the reason for the handoff missing."
+        risk_level: medium
+        next_stage_id: null
       - choice_id: choice_structured_4field
-        label: "Customer and serial IDs, the $750 limit it hit, the $1,250 value, and what it suggests doing"
-        summary: "Four short fields."
+        label: "Customer and serial IDs, the $750 limit it hit, the $1,250 value, and advice to approve"
+        summary: "It leaves out the photos and the chat."
         consequence_markdown: >
           The specialist sees who it is, why the agent stopped, what's at stake and
           what to do next. They can approve or decline without asking the customer
-          anything twice.
+          anything twice. A link to the photos or the chat can go next to it.
         tradeoff_note: "The agent does a little more work so the specialist can decide right away."
         risk_level: low
         next_stage_id: null
       - choice_id: choice_raw_transcript
-        label: "The full chat transcript, with timestamps and tool results, so that no detail gets lost"
-        summary: "The complete record of what was said."
+        label: "Customer and serial IDs, the $750 limit it hit, the $1,250 value, and the full chat"
+        summary: "Every word is there if the specialist wants it."
         consequence_markdown: >
-          It's all in there, somewhere. The specialist has to dig out the serial
-          number, the amount and the reason the agent stopped, and five minutes go
-          fast. A link to the transcript is useful for audits, next to a short
-          handoff.
-        tradeoff_note: "Nothing is lost, but nothing is easy to find."
+          Who, why and how much are clear. What the agent suggests is somewhere in the
+          chat, or was never said, and the specialist has to read it all to find out.
+          A link to the chat is useful for audits. It doesn't replace a
+          recommendation.
+        tradeoff_note: "Nothing is lost, and the next step still has to be found."
         risk_level: medium
         next_stage_id: null
-      - choice_id: choice_boolean_flag
-        label: "The customer's email, the ticket number, and a request to confirm ownership once more"
-        summary: "Brief, with a second check for safety."
+      - choice_id: choice_no_identity
+        label: "The $750 limit it hit, the $1,250 value, advice to approve, and the customer's email"
+        summary: "The specialist can write to the customer."
         consequence_markdown: >
-          The agent already confirmed ownership. Now the specialist does it again, the
-          customer answers the same questions, and nobody has said why the case was
-          passed on or how much it involves.
+          An email address doesn't show that this person was verified or which product
+          they own. The agent already confirmed both. Now the specialist does it
+          again, and the customer answers the same questions twice.
         tradeoff_note: "Quick to send, and it throws away finished work."
         risk_level: high
         next_stage_id: null

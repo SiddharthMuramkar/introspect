@@ -18,9 +18,11 @@ tutor_notes: >
   Separate what still holds (the routing analysis) from what changed (two live values). Then
   ask which option keeps the first and replaces the second.
 prompt_markdown: >-
-  In the morning, an app's session `sess_k74` worked out how Kestrel Fleet should route a
-  delayed truck. Over lunch, the truck's arrival time and dock number changed in the dispatch
-  system. The routing rules and the analysis still hold. What's the best way to carry on?
+  In the morning, an app's session `sess_k74` read Kestrel Fleet's 40 pages of routing rules.
+  It chose the north depot for a late truck, because the cargo has to stay cold and no other
+  depot has a cold store. Over lunch, the truck's arrival moved from 14:10 to 14:50, and its
+  dock from 4 to 9. The app now has to write the driver's instructions. What's the best way to
+  carry on?
 options:
   - option_id: opt_6qyb48z7
     label: "Resume `sess_k74`, and ask Claude to repeat the arrival time and dock from its results"
@@ -41,8 +43,9 @@ server_only:
       The new session would have the right values, but it redoes a morning of analysis
       that is still correct.
     opt_j3r25vvk: >
-      The analysis carries over, and a new call to the dispatch system brings in the two
-      values that changed.
+      The choice of depot rests on the cold store, and that hasn't changed. So the
+      reasoning carries over, and a new call to the dispatch system brings in the two
+      values that did change.
     opt_zp8wvtnq: >
       A fork copies the conversation as it was, with the old time and dock number in it.
       Copying doesn't fetch anything.

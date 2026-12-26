@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l2_quiz_3
 lesson_id: topic-1-4-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: The Folder That Moved"
+title: "Quiz 3: A Trip Moves to October"
 check_id: chk_d1_t4_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_2_resume_vs_fresh_summary
@@ -15,40 +15,41 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
     scope_constraint: standard
 tutor_notes: >
-  Compare with the Kestrel case in step 2: there, two values had changed and a refresh was
-  enough. Here nearly all the reads are out of date, but the plan still stands.
+  Weigh what still holds (three rules) against what doesn't (60 offers). The share that is out
+  of date is what separates a refresh from a fresh start.
 prompt_markdown: >-
-  Three days ago at Linden Bank, session `sess_b63` read nine message templates and planned
-  how to translate them. Since then, another team has split the folder into separate packages
-  and renamed the helper functions. The plan itself is still good. What now?
+  In March, session `sess_b63` compared 60 train and hotel offers for a school trip in May.
+  The teachers settled three rules: go by train, stay near the museum, and pay at most €90 a
+  night. The trip has now moved to October. The rules stand, and every offer is out of date.
+  How should the planning go on?
 options:
   - option_id: opt_z4t9j2m5
-    label: "Resume `sess_b63`, since it has already read the nine templates and made the plan"
-  - option_id: opt_x8r3h6k9
-    label: "Start a new session with a short summary of the plan, and have it read the new packages"
+    label: "Resume `sess_b63`, since it knows the three rules and how the teachers got there"
   - option_id: opt_c2w7m5p9
-    label: "Resume `sess_b63`, and tell Claude to ignore the old paths and names that it read"
+    label: "Resume `sess_b63`, and tell Claude to look up the offers that it still needs"
   - option_id: opt_b6v4k8n2
-    label: "Fork `sess_b63`, so that the new branch keeps the plan and lets go of the old reads"
+    label: "Fork `sess_b63`, so the new branch keeps the rules and leaves the offers behind"
+  - option_id: opt_x8r3h6k9
+    label: "Start a new session with the three rules in a short summary, and search for offers"
 server_only:
   correct_option_ids:
     - opt_x8r3h6k9
   per_option_rationales:
     opt_z4t9j2m5: >
-      What it read is three days old. Claude would try to edit files that have moved and
-      call functions that have new names.
-    opt_x8r3h6k9: >
-      The decisions carry over in the summary, and Claude reads the code as it is today.
-      No old paths or names get in the way.
+      It also knows 60 offers that no longer exist, and it would plan with those prices.
     opt_c2w7m5p9: >
-      All nine old reads stay in the conversation and keep pulling Claude back to the old
-      names. Refreshing suits a few changes, not nearly all of it.
+      Refreshing suits a few values. Here everything it read is out of date, and 60 old
+      offers would stay in the conversation next to the new ones.
     opt_b6v4k8n2: >
-      A fork copies the whole conversation, old reads included. It can't keep one part and
-      drop another.
+      A fork copies the whole conversation, old offers included. It can't keep one part
+      and drop another.
+    opt_x8r3h6k9: >
+      What still holds fits in three lines. What doesn't is nearly everything the session
+      read, so a clean start is easier than working around it.
   explanation_summary: >
-    When most of what a session read has changed, start a new one. Give it a short,
-    structured summary of the decisions that still stand, and let it read the current files.
+    Resume when what Claude read is still true. Refresh when a few values have changed. When
+    nearly all of it is out of date, start a new session with a short summary of the
+    decisions.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/sessions"

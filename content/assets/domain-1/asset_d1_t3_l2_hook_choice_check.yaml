@@ -19,18 +19,18 @@ tutor_notes: >
   payout check sits after the transfer and the ledger cleanup sits before the lookup, so the
   two events are swapped.
 prompt_markdown: >-
-  A finance agent has two tools. Payouts over $1,000 must be stopped. Ledger lookups return
-  cents and country numbers that Claude misreads. The team registers these hooks. What goes
-  wrong?
+  A finance agent has two tools on an MCP server called `finance`. Payouts over $1,000 must be
+  stopped. Ledger lookups return cents and country numbers that Claude misreads. The team
+  registers these hooks. What goes wrong?
 code_language: typescript
 code_snippet: |
   const hooks = {
     PreToolUse: [{
-      matcher: "fetch_account_ledger",
+      matcher: "mcp__finance__fetch_account_ledger",
       hooks: [formatCentsAndCountryCodes]
     }],
     PostToolUse: [{
-      matcher: "submit_wire_transfer",
+      matcher: "mcp__finance__submit_wire_transfer",
       hooks: [denyIfAmountExceeds1000]
     }]
   };

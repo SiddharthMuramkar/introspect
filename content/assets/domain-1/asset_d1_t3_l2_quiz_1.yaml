@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l2_quiz_1
 lesson_id: topic-1-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: A Script That Says \"Blocked\""
+title: "Quiz 1: Where Did the Advice Go?"
 check_id: chk_d1_t3_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_pretooluse_deny_and_reason
@@ -15,41 +15,41 @@ source_refs:
     ref_value: "claude-code/hooks-guide"
     scope_constraint: standard
 tutor_notes: >
-  Exit code 0 plus plain text on stdout lets the Bash call run. Ask the learner how they would
-  change the script; both exit 2 with stderr and exit 0 with a JSON deny are right.
+  Split it into two questions: is the call blocked (exit code 2, yes), and does Claude see the
+  reason (only stderr counts here, so no). Plain text with exit code 0 would not block at all.
 prompt_markdown: >-
-  A team wants to stop `terraform destroy`. Their `PreToolUse` hook on `Bash` prints "Blocked:
-  terraform destroy is not allowed" to `stdout` and exits with code 0. Claude tries the
-  command. What happens?
+  A museum's agent sends newsletters from the terminal. A `PreToolUse` hook on `Bash` looks
+  for a send to the full mailing list. When it finds one, it prints "Send a test copy to
+  yourself first" to `stdout` and exits with code 2. Claude tries a full send. What happens?
 options:
   - option_id: opt_n6h4q2t7
-    label: "It doesn't run, because the hook's output starts with the word \"Blocked\""
+    label: "It's blocked, and Claude reads the advice and sends itself a test copy"
   - option_id: opt_p8j5r9v3
-    label: "It waits, because a message from a hook makes Claude Code ask a person"
+    label: "It goes out, because the hook's answer isn't in the JSON format"
   - option_id: opt_q4k9t6w2
-    label: "It doesn't run, because Claude reads the message and drops the call"
+    label: "It goes out, because the hook wrote to `stdout` and not to `stderr`"
   - option_id: opt_m3g8p5r9
-    label: "It runs, because the hook's answer doesn't tell Claude Code to stop it"
+    label: "It's blocked, but Claude isn't told that it should send a test copy"
 server_only:
   correct_option_ids:
     - opt_m3g8p5r9
   per_option_rationales:
     opt_n6h4q2t7: >
-      Claude Code doesn't look for words in plain text. It looks at the exit code, and for
-      a JSON decision on `stdout`.
+      It is blocked, but the advice went to `stdout`. With exit code 2, Claude gets what's
+      on `stderr`, and nothing is there.
     opt_p8j5r9v3: >
-      Plain text doesn't start an approval. A hook that wants a person to decide returns
-      JSON with `permissionDecision: "ask"`.
+      JSON is one of two ways to block. Exit code 2 is the other, and it works without
+      JSON.
     opt_q4k9t6w2: >
-      The call has already been made, and the hook hasn't stopped it. Claude doesn't get
-      to reconsider at this point.
+      The exit code decides whether the call is blocked, and 2 blocks it. Where the text
+      goes decides whether Claude can read it.
     opt_m3g8p5r9: >
-      Exit code 0 with plain text lets the call go ahead. To block it, exit with code 2
-      and put the reason on `stderr`, or exit with 0 and print a JSON `deny`.
+      Exit code 2 stops the call. Claude is given the text on `stderr` as the reason, and
+      this hook left that empty. Print the advice to `stderr` and Claude can act on it.
   explanation_summary: >
-    A command hook blocks a call in one of two ways: exit code 2 with the reason on
-    `stderr`, or exit code 0 with JSON on `stdout` that sets `permissionDecision` to
-    `"deny"` and gives a `permissionDecisionReason`. A message on its own changes nothing.
+    There are two ways to block a call: exit with code 2 and put the reason on `stderr`, or
+    exit with 0 and print a JSON `deny` with its reason on `stdout`. If you mix them up, the
+    block or the reason gets lost.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/hooks"
