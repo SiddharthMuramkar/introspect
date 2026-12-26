@@ -6,6 +6,7 @@ import type {
   AttemptScenarioDTO,
   DisplayLetter,
   ResultsItemDTO,
+  ResultsTeachingStepDTO,
   TaskStatementBreakdownRowDTO,
   TopicBreakdownRowDTO,
 } from '@/lib/assessments/types';
@@ -64,6 +65,7 @@ export interface DebriefSummaryItemChipDTO {
   stemPreview: string;
   scenarioId?: string | null;
   scenarioNumber?: number | null;
+  teachingSteps?: ResultsTeachingStepDTO[];
 }
 
 export interface DebriefMockGapClusterTaskStatementDTO {
@@ -148,6 +150,17 @@ export interface DebriefRecommendedLessonDTO {
   reason: string;
 }
 
+export interface DebriefRecommendedStepDTO {
+  lessonId: string;
+  lessonTitle: string;
+  beatId: string;
+  beatIndex: number;
+  stepNumber: number;
+  stepTitle: string;
+  href: string;
+  questionNumbers: number[];
+}
+
 /**
  * 100% server-built DebriefSummary DTO assembled deterministically from frozen Neon
  * `attempt_outcomes` + `attempt_outcome_items` + pinned `lessons` rows.
@@ -170,6 +183,8 @@ export interface DebriefSummaryDTO {
   taskStatementBreakdown: TaskStatementBreakdownRowDTO[];
   itemChips: DebriefSummaryItemChipDTO[];
   recommendedLessons: DebriefRecommendedLessonDTO[];
+  /** Deduplicated Lesson steps teaching missed/blank questions on this attempt. */
+  recommendedSteps?: DebriefRecommendedStepDTO[];
   resultsUrl: string;
   topicUrl: string | null;
   ungradedDrillsNote: string;
@@ -206,6 +221,7 @@ export interface DebriefPreloadedItemDTO {
   options: ResultsItemDTO['options'];
   explanationSummary: string;
   sourceRefs: ResultsItemDTO['sourceRefs'];
+  teachingSteps?: ResultsTeachingStepDTO[];
 }
 
 export function toDebriefPreloadedItem(
@@ -245,6 +261,9 @@ export function toDebriefPreloadedItem(
     options: item.options,
     explanationSummary: item.explanationSummary,
     sourceRefs: item.sourceRefs,
+    ...(item.teachingSteps && item.teachingSteps.length > 0
+      ? { teachingSteps: item.teachingSteps }
+      : {}),
   };
 }
 

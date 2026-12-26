@@ -7,6 +7,7 @@ import {
   upsertProductionSurface,
 } from '@/lib/a2ui/surface-store';
 import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
+import { deduplicateMissedTeachingSteps } from '@/lib/assessments/teaching-steps';
 import type {
   ActiveAssessmentAttemptSummary,
   AttemptResultsDTO,
@@ -59,6 +60,7 @@ import {
   type DebriefFocusedScenarioDTO,
   type DebriefPreloadedItemDTO,
   type DebriefRecommendedLessonDTO,
+  type DebriefRecommendedStepDTO,
   type DebriefSessionApiResponse,
   type DebriefSessionMetaDTO,
   type DebriefSummaryDTO,
@@ -340,8 +342,24 @@ export function buildDebriefSummaryDTO(
       flagged: item.flagged,
       stemPreview: makeStemPreview(item.stemMarkdown),
       ...(scenarioId ? { scenarioId, scenarioNumber } : {}),
+      ...(item.teachingSteps && item.teachingSteps.length > 0
+        ? { teachingSteps: item.teachingSteps }
+        : {}),
     };
   });
+
+  const recommendedSteps: DebriefRecommendedStepDTO[] = deduplicateMissedTeachingSteps(
+    results.items
+  ).map(({ step, questionNumbers }) => ({
+    lessonId: step.lessonId,
+    lessonTitle: step.lessonTitle,
+    beatId: step.beatId,
+    beatIndex: step.beatIndex,
+    stepNumber: step.stepNumber,
+    stepTitle: step.stepTitle,
+    href: step.href,
+    questionNumbers,
+  }));
 
   const isMockExam = results.formKind === 'mock_exam';
   const mockSummary =
@@ -379,6 +397,7 @@ export function buildDebriefSummaryDTO(
     taskStatementBreakdown: results.taskStatementBreakdown,
     itemChips,
     recommendedLessons,
+    recommendedSteps,
     resultsUrl: `/attempts/${encodeURIComponent(results.attemptId)}/results`,
     topicUrl: results.topicUrl,
     ungradedDrillsNote: isMockExam
@@ -417,6 +436,7 @@ export function reprojectDebriefSummarySurface(
     masteryDelta: structuredClone(debriefSummary.masteryDelta),
     topicBreakdown: structuredClone(debriefSummary.topicBreakdown),
     recommendedLessons: structuredClone(debriefSummary.recommendedLessons),
+    recommendedSteps: structuredClone(debriefSummary.recommendedSteps ?? []),
     ungradedDrillsNote: debriefSummary.ungradedDrillsNote,
     serverBuiltNotice: debriefSummary.serverBuiltNotice,
     ...(debriefSummary.mockSummary

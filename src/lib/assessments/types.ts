@@ -153,6 +153,16 @@ export interface ResultsVerifiedSourceRefDTO {
   scopeConstraint: 'standard' | 'conceptual_only';
 }
 
+export interface ResultsTeachingStepDTO {
+  lessonId: string;
+  lessonTitle: string;
+  beatId: string;
+  beatIndex: number;
+  stepNumber: number;
+  stepTitle: string;
+  href: string;
+}
+
 export interface ResultsOptionDTO {
   displayLetter: DisplayLetter;
   optionId: string;
@@ -181,6 +191,7 @@ export interface ResultsItemDTO {
   options: ResultsOptionDTO[];
   explanationSummary: string;
   sourceRefs: ResultsVerifiedSourceRefDTO[];
+  teachingSteps?: ResultsTeachingStepDTO[];
 }
 
 export interface TopicBreakdownRowDTO {

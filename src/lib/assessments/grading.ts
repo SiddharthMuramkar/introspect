@@ -21,6 +21,12 @@ import {
   isApprovedCitationUrl,
   type CuratedDocEntry,
 } from '@/lib/pinecone/corpus-manifest';
+import {
+  buildLessonTeachingCatalogEntry,
+  extractRawTeachingStepRefs,
+  resolveTeachingStepRefsFromCatalog,
+  type LessonTeachingCatalogEntry,
+} from './teaching-steps';
 import type {
   AssessmentFormKind,
   AttemptResultsDTO,
@@ -28,6 +34,7 @@ import type {
   DisplayLetter,
   ResultsItemDTO,
   ResultsOptionDTO,
+  ResultsTeachingStepDTO,
   ResultsVerifiedSourceRefDTO,
   TaskStatementBreakdownRowDTO,
   TopicBreakdownRowDTO,
@@ -1344,6 +1351,99 @@ export async function getAttemptResultsForLearner(
     };
   }
 
+  // Resolve authored `teaching_steps_json` strictly for finalized (submitted/expired) attempts.
+  // Never queried for in_progress or abandoned attempts. Verifies each referenced Lesson & beat
+  // exists in the current active release (falling back to the pinned release when no active
+  // release row exists) so attempts from older releases never emit broken links.
+  const teachingStepsByItemId = new Map<string, ResultsTeachingStepDTO[]>();
+  const distinctItemIds = [...new Set(itemsRes.rows.map((r) => r.item_id).filter(Boolean))];
+  if (distinctItemIds.length > 0) {
+    const [rawItemStepsRes, activeReleaseRes] = await Promise.all([
+      db.query<{ item_id: string; teaching_steps_json: unknown }>(
+        `SELECT item_id, teaching_steps_json
+           FROM items
+          WHERE content_release_id = $1
+            AND item_id = ANY($2::text[])`,
+        [attempt.pinned_content_release_id, distinctItemIds]
+      ),
+      db.query<{ content_release_id: string }>(
+        `SELECT content_release_id FROM active_release WHERE singleton_id = 1 LIMIT 1`
+      ),
+    ]);
+
+    const referencedLessonIds = new Set<string>();
+    const rawRefsByItemId = new Map<string, unknown>();
+    for (const row of rawItemStepsRes.rows) {
+      rawRefsByItemId.set(row.item_id, row.teaching_steps_json);
+      for (const ref of extractRawTeachingStepRefs(row.teaching_steps_json)) {
+        referencedLessonIds.add(ref.lessonId);
+      }
+    }
+
+    if (referencedLessonIds.size > 0) {
+      const lessonIdList = [...referencedLessonIds];
+      const activeReleaseId =
+        activeReleaseRes.rows[0]?.content_release_id ?? attempt.pinned_content_release_id;
+      const releasesToLoad =
+        activeReleaseId !== attempt.pinned_content_release_id
+          ? [attempt.pinned_content_release_id, activeReleaseId]
+          : [attempt.pinned_content_release_id];
+
+      const lessonsRes = await db.query<{
+        content_release_id: string;
+        lesson_id: string;
+        title: string;
+        learner_title: string | null;
+        blueprint_json: Record<string, unknown>;
+      }>(
+        `SELECT
+           content_release_id,
+           lesson_id,
+           title,
+           NULLIF(BTRIM(blueprint_json->>'learner_title'), '') AS learner_title,
+           blueprint_json
+         FROM lessons
+        WHERE content_release_id = ANY($1::text[])
+          AND lesson_id = ANY($2::text[])`,
+        [releasesToLoad, lessonIdList]
+      );
+
+      const pinnedCatalog = new Map<string, LessonTeachingCatalogEntry>();
+      const activeCatalog = new Map<string, LessonTeachingCatalogEntry>();
+
+      for (const lRow of lessonsRes.rows) {
+        const entry = buildLessonTeachingCatalogEntry({
+          lessonId: lRow.lesson_id,
+          title: lRow.title,
+          learnerTitle: lRow.learner_title,
+          blueprint: lRow.blueprint_json,
+        });
+        if (lRow.content_release_id === attempt.pinned_content_release_id) {
+          pinnedCatalog.set(lRow.lesson_id, entry);
+        }
+        if (lRow.content_release_id === activeReleaseId) {
+          activeCatalog.set(lRow.lesson_id, entry);
+        }
+      }
+
+      const targetCatalog =
+        activeReleaseId !== attempt.pinned_content_release_id ? activeCatalog : pinnedCatalog;
+      const verifyPinnedCatalog =
+        activeReleaseId !== attempt.pinned_content_release_id ? pinnedCatalog : null;
+
+      for (const [itemId, rawRefs] of rawRefsByItemId.entries()) {
+        const resolved = resolveTeachingStepRefsFromCatalog(
+          rawRefs,
+          targetCatalog,
+          verifyPinnedCatalog
+        );
+        if (resolved.length > 0) {
+          teachingStepsByItemId.set(itemId, resolved);
+        }
+      }
+    }
+  }
+
   const items: ResultsItemDTO[] = itemsRes.rows.map((row) => {
     const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
       ? row.pinned_grading_source_refs_json
@@ -1372,6 +1472,7 @@ export async function getAttemptResultsForLearner(
       options: Array.isArray(row.pinned_options_json) ? row.pinned_options_json : [],
       explanationSummary: row.pinned_explanation_summary,
       sourceRefs: verifiedSources,
+      teachingSteps: teachingStepsByItemId.get(row.item_id) ?? [],
     };
   });
 
