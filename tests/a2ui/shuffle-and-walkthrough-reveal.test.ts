@@ -31,6 +31,7 @@ import {
   compileScenarioWalkthroughSurface,
 } from '@/lib/a2ui/server-compiler';
 import {
+  toPublicProductionSurfaceDto,
   upsertProductionSurface,
   type ProductionSurfaceRowInternal,
 } from '@/lib/a2ui/surface-store';
@@ -925,6 +926,336 @@ describe('Issue #105: ConceptCheck & ScenarioWalkthrough server shuffle, option_
       .join('');
     expect(debriefTail).toContain('"letter":"B","id":"d2","label":"Debrief Option B label"');
     expect(debriefTail).toContain('"selectedLetters":["B"]');
+  });
+});
+
+describe('Issue #105 follow-up: Tutor sees every walkthrough letter, and saved widgets hide outcomes', () => {
+  const beats: TeachingBeatDTO[] = [
+    {
+      beatIndex: 0,
+      beatId: 'beat_1',
+      title: 'Step',
+      targetConcept: 'Concept',
+      examTraps: [],
+      checkGoal: 'Goal',
+      assetIds: [],
+    },
+  ];
+  const progress: LessonProgressDTO = {
+    learnerId: 'l1',
+    lessonId: 'topic-1-1-lesson-1',
+    status: 'in_progress',
+    currentBeatIndex: 0,
+    totalBeats: 1,
+    completedBeats: [],
+    completedAt: null,
+    updatedAt: '2026-12-26T00:00:00.000Z',
+  };
+  const debriefSummary: DebriefSummaryDTO = {
+    attemptId: 'att_1',
+    formId: 'form_1',
+    formKind: 'topic_test',
+    formTitle: 'Topic Test 1',
+    topicId: 'topic-1-1',
+    topicTitle: 'Topic 1.1',
+    pinnedContentReleaseId: 'rel_1',
+    status: 'submitted',
+    submittedAt: '2026-12-26T00:00:00.000Z',
+    gradedAt: '2026-12-26T00:00:00.000Z',
+    overallScore: {
+      correctCount: 3,
+      totalItems: 4,
+      accuracyPct: 75,
+      missedCount: 1,
+      unansweredCount: 0,
+      flaggedCount: 0,
+      elapsedSeconds: 120,
+      isPerfectScore: false,
+    },
+    masteryDelta: { appliesToMastery: true, topic: null, examDomain: null },
+    topicBreakdown: [],
+    taskStatementBreakdown: [],
+    itemChips: [],
+    recommendedLessons: [],
+    resultsUrl: '/assessments/att_1',
+    topicUrl: '/topics/topic-1-1',
+    ungradedDrillsNote: 'Practice only.',
+    serverBuiltNotice: 'Server built.',
+  };
+
+  type ProjectionInput = {
+    widgetKind: 'concept_check' | 'scenario_walkthrough';
+    summary: Record<string, unknown>;
+  };
+
+  /** The `<widget_state>` JSON the Tutor receives; throws when the text was cut off mid-JSON. */
+  function promptStates(projection: ProjectionInput): Array<Record<string, unknown>> {
+    const common = {
+      immutableSystemPrompt: 'system',
+      committedMessages: [],
+      pendingUserMessage: {
+        id: 'u1',
+        role: 'user' as const,
+        parts: [{ type: 'text' as const, text: 'Why not B?' }],
+      },
+      existingSummary: null,
+      dynamicCitations: [],
+      surfaceProjections: [
+        { surfaceId: 'surface_1', placement: 'stage' as const, revision: 1, ...projection },
+      ],
+    };
+    const prompts = [
+      buildCompactedPromptContext({ ...common, beats, progress }),
+      buildDebriefCompactedPromptContext({
+        ...common,
+        debriefSummary,
+        preloadedItems: [],
+        focusedItem: null,
+      }),
+    ];
+    return prompts.map((prompt) => {
+      const text = prompt.promptMessages
+        .at(-1)!
+        .parts.map((p) => (p.type === 'text' ? p.text : ''))
+        .join('');
+      const json = /<widget_state [^>]*>([\s\S]*?)<\/widget_state>/.exec(text)?.[1];
+      return JSON.parse(json ?? '') as Record<string, unknown>;
+    });
+  }
+
+  it('keeps every outcome letter of every committed decision for all authored walkthroughs, in Lessons and Debriefs', async () => {
+    const assetsDir = path.join(PUBLIC_CONTENT_DIR, 'assets');
+    const files = (await fs.readdir(assetsDir, { recursive: true })).filter((f) =>
+      f.endsWith('.yaml')
+    );
+    let walkthroughs = 0;
+    for (const file of files) {
+      const asset = WidgetAssetSchema.parse(
+        parseYaml(await fs.readFile(path.join(assetsDir, file), 'utf8'))
+      );
+      if (asset.widget_kind !== 'scenario_walkthrough') continue;
+      walkthroughs += 1;
+      const compiled = compileScenarioWalkthroughSurface({
+        surfaceId: 'walk',
+        title: asset.title,
+        stages: asset.stages as Parameters<typeof compileScenarioWalkthroughSurface>[0]['stages'],
+      });
+      let message = compiled.createSurfaceMessage;
+      let state = compiled.state;
+
+      for (let step = 0; step < 8 && state.completed !== true; step++) {
+        const stage = state.currentStage as {
+          stageId: string;
+          choices: Array<{ choiceId: string }>;
+        };
+        const out = executeDeterministicRpcHandler({
+          fn: 'commitScenarioStage',
+          submissionId: `sub_${step}`,
+          surface: makeInternalSurface({
+            surfaceId: compiled.surfaceId,
+            widgetKind: 'scenario_walkthrough',
+            title: asset.title,
+            createSurfaceMessage: message,
+            state,
+            serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+          }),
+          args: { stageId: stage.stageId, choiceId: stage.choices[0].choiceId },
+        });
+        message = out.nextCreateSurfaceMessage;
+        state = out.nextState;
+
+        const history = state.history as Array<{
+          stageTitle: string;
+          choiceOutcomes: Array<{ displayLetter: string; isSelected: boolean }>;
+        }>;
+        for (const seen of promptStates({ widgetKind: 'scenario_walkthrough', summary: state })) {
+          expect(seen.decisions, file).toMatchObject(
+            history.map((h) => ({
+              stage: h.stageTitle,
+              chosenLetter: h.choiceOutcomes.find((o) => o.isSelected)!.displayLetter,
+            }))
+          );
+          expect(
+            (seen.decisions as Array<{ outcomes: Record<string, string> }>).map((d) =>
+              Object.keys(d.outcomes)
+            ),
+            file
+          ).toEqual(history.map((h) => h.choiceOutcomes.map((o) => o.displayLetter)));
+          for (const d of seen.decisions as Array<{ outcomes: Record<string, string> }>) {
+            expect(Object.values(d.outcomes).every((text) => text.length >= 20), file).toBe(true);
+          }
+          expect(seen).not.toHaveProperty('history');
+          expect(seen).not.toHaveProperty('committedHistory');
+          expect('onScreenChoices' in seen, file).toBe(state.completed !== true);
+        }
+      }
+      expect(state.completed, file).toBe(true);
+    }
+    expect(walkthroughs).toBeGreaterThanOrEqual(15);
+  });
+
+  it('shows no on-screen choices once a saved walkthrough is completed', () => {
+    const stage = {
+      stageId: 's1',
+      title: 'Decision 1',
+      prompt: 'Pick one',
+      choices: [
+        { choiceId: 'a', label: 'First', consequence: 'Result one' },
+        { choiceId: 'b', label: 'Second', consequence: 'Result two' },
+      ],
+    };
+    for (const currentStage of [null, stage]) {
+      for (const seen of promptStates({
+        widgetKind: 'scenario_walkthrough',
+        summary: {
+          stages: [stage],
+          currentStage,
+          currentStageId: 's1',
+          selectedChoiceId: 'a',
+          completed: true,
+          history: [
+            { stageId: 's1', stageTitle: 'Decision 1', choiceId: 'a', choiceLabel: 'First', consequence: 'Result one' },
+          ],
+        },
+      })) {
+        expect(seen).not.toHaveProperty('onScreenChoices');
+        expect(seen).not.toHaveProperty('selectedLetter');
+        expect(seen.completed).toBe(true);
+        expect(seen.decisions).toEqual([
+          { stage: 'Decision 1', chosen: 'First', led_to: 'Result one' },
+        ]);
+      }
+    }
+  });
+
+  it('falls back to the single id when an id list is empty, and gives correct letters only after grading', () => {
+    const summary = {
+      options: [
+        { id: 'x', label: 'Option one' },
+        { id: 'y', label: 'Option two' },
+      ],
+      selectedOptionId: 'y',
+      selectedOptionIds: [],
+      grading: null as Record<string, unknown> | null,
+    };
+    for (const seen of promptStates({ widgetKind: 'concept_check', summary })) {
+      expect(seen.selectedLetters).toEqual(['B']);
+      expect(seen).not.toHaveProperty('correctLetters');
+    }
+    for (const seen of promptStates({
+      widgetKind: 'concept_check',
+      summary: {
+        ...summary,
+        grading: { isCorrect: false, correctOptionId: 'x', correctOptionIds: [] },
+      },
+    })) {
+      expect(seen.correctLetters).toEqual(['A']);
+    }
+  });
+
+  it('tells the Debrief Tutor to use the on-screen letter order', () => {
+    expect(
+      buildDebriefImmutableSystemPrompt({
+        debriefSummary,
+        preloadedItems: [],
+        triageSummaryLines: [],
+        preloadedCitations: [],
+        outOfScopeRules: [],
+      })
+    ).toContain('use the on-screen letter order in `onScreenOptions` or `onScreenChoices`');
+  });
+
+  it('drops unrevealed outcomes of older saved walkthroughs from the public response and keeps committed ones', () => {
+    const choices = [
+      {
+        choiceId: 'c1',
+        label: 'Choice 1',
+        summary: 'UNREVEALED summary',
+        consequence: 'UNREVEALED consequence',
+        riskLevel: 'high',
+        nextStageId: null,
+      },
+      { choiceId: 'c2', label: 'Choice 2', summary: 'UNREVEALED too', nextStageId: null },
+    ];
+    const stage = { stageId: 'st_2', title: 'Decision 2', prompt: 'Pick', choices };
+    const state = {
+      currentStageId: 'st_2',
+      currentStage: stage,
+      stages: [stage],
+      history: [
+        {
+          stageId: 'st_1',
+          stageTitle: 'Decision 1',
+          choiceId: 'a',
+          choiceLabel: 'A',
+          summary: 'Shown summary',
+          consequence: 'Shown consequence',
+        },
+      ],
+      completed: false,
+    };
+    const row = makeInternalSurface({
+      surfaceId: 'stage_old',
+      widgetKind: 'scenario_walkthrough',
+      title: 'Old',
+      createSurfaceMessage: {
+        version: '1.0',
+        createSurface: { surfaceId: 'stage_old', dataModel: { scenarioWalkthrough: state } },
+      },
+      state,
+      serverSecrets: null,
+    });
+    const dto = toPublicProductionSurfaceDto(row);
+    const json = JSON.stringify(dto);
+    expect(json).not.toContain('UNREVEALED');
+    expect(json).not.toContain('"riskLevel":"high"');
+    expect(json).toContain('Shown summary');
+    expect(json).toContain('Shown consequence');
+    expect((dto.state!.currentStage as typeof stage).choices).toEqual([
+      { choiceId: 'c1', label: 'Choice 1', nextStageId: null },
+      { choiceId: 'c2', label: 'Choice 2', nextStageId: null },
+    ]);
+    // The stored row still has what grading needs.
+    expect(JSON.stringify(row.state)).toContain('UNREVEALED consequence');
+  });
+
+  it('gives every labelled region of a half-finished walkthrough its own name', () => {
+    const compiled = compileScenarioWalkthroughSurface({
+      surfaceId: 'labels',
+      title: 'Labels',
+      stages: ['s1', 's2'].map((stageId, i) => ({
+        stageId,
+        title: `Decision ${i + 1}`,
+        prompt: 'Pick one option',
+        choices: ['a', 'b'].map((choiceId) => ({
+          choiceId,
+          label: `Choice ${choiceId}`,
+          consequence: `Outcome ${choiceId}`,
+          nextStageId: i === 0 ? 's2' : null,
+        })),
+      })),
+    });
+    const out = executeDeterministicRpcHandler({
+      fn: 'commitScenarioStage',
+      submissionId: 'sub_labels',
+      surface: makeInternalSurface({
+        surfaceId: compiled.surfaceId,
+        widgetKind: 'scenario_walkthrough',
+        title: 'Labels',
+        createSurfaceMessage: compiled.createSurfaceMessage,
+        state: compiled.state,
+        serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+      }),
+      args: { stageId: 's1', choiceId: 'a' },
+    });
+    const html = renderWidgetHtml(
+      compiled.surfaceId,
+      out.nextCreateSurfaceMessage,
+      ScenarioWalkthroughView
+    );
+    const labels = [...html.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]);
+    expect(labels).toContain('Latest decision: all option outcomes for Decision 1');
+    expect(labels).toHaveLength(new Set(labels).size);
   });
 });
 

@@ -124,6 +124,29 @@ export function stripServerOnlyToolInput(toolName: string, input: unknown): unkn
   };
 }
 
+/** Outcome fields only: older saved widgets still need `nextStageId` to count what is left. */
+const HIDDEN_SAVED_CHOICE_KEYS = new Set(
+  [...HIDDEN_SCENARIO_CHOICE_KEYS].filter((k) => k !== 'nextStageId' && k !== 'next_stage_id')
+);
+
+/**
+ * Removes choice outcomes from the stage on screen and from any full stage list in the state of a
+ * ScenarioWalkthrough saved before #105. Committed outcomes stay readable in `history`.
+ */
+export function stripUnrevealedScenarioOutcomes(
+  state: Record<string, unknown>
+): Record<string, unknown> {
+  const stripStage = (stage: unknown): unknown =>
+    isPlainRecord(stage) && Array.isArray(stage.choices)
+      ? { ...stage, choices: stage.choices.map((c) => omitKeys(c, HIDDEN_SAVED_CHOICE_KEYS)) }
+      : stage;
+  return {
+    ...state,
+    ...('currentStage' in state ? { currentStage: stripStage(state.currentStage) } : {}),
+    ...(Array.isArray(state.stages) ? { stages: state.stages.map(stripStage) } : {}),
+  };
+}
+
 /**
  * Structural identifier keys whose values are widget/option/file IDs rather than prose.
  * Skipping literal-prose scrubbing on these prevents model-generated ConceptCheck prose

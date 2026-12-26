@@ -426,6 +426,89 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
     expect(cMis.availableEvents[0].label).toContain('$300');
   });
 
+  it('validation_retry: shown totals always agree with the result of the total check', () => {
+    const vars = { declaredTotalUsd: 18450, computedLineSumUsd: 17950 };
+    const html = (machine: SimulationMachineState) =>
+      renderSimSurfaceHtml(
+        compileSimulationLabSurface({
+          surfaceId: 'sim_totals',
+          archetype: 'validation_retry',
+          machine,
+        }).createSurfaceMessage
+      );
+    const run = (events: string[], initial: Record<string, unknown> = vars) =>
+      events.reduce(
+        (machine, event, i) => stepMachine('validation_retry', machine, event, i, initial),
+        createInitialSimulationMachineState('validation_retry', { variables: initial })
+      );
+    const LINE_SUM = 'Computed line sum (USD)';
+    /** The amount in the readings panel under one label. */
+    const reading = (markup: string, label: string) =>
+      markup.split(`>${label}</dt>`)[1]?.split('</dd>')[0].replace(/<[^>]*>/g, '');
+
+    // Before the total check runs, no line sum is shown.
+    expect(html(run([]))).not.toContain(LINE_SUM);
+    expect(html(run(['generate_candidate', 'inject_schema_error']))).not.toContain(LINE_SUM);
+
+    const mismatch = run(['generate_candidate', 'inject_semantic_mismatch']);
+    expect(mismatch.variables.computedLineSumUsd).toBe(17950);
+    expect(reading(html(mismatch), LINE_SUM)).toContain('17,950');
+
+    for (const events of [
+      ['generate_candidate', 'validation_passes'],
+      ['generate_candidate', 'inject_schema_error', 'retry_succeeds'],
+      [
+        'generate_candidate',
+        'inject_semantic_mismatch',
+        'repair_semantic_with_difference',
+        'semantic_repair_succeeds',
+      ],
+    ]) {
+      const accepted = run(events);
+      expect(accepted.currentState).toBe('accepted');
+      expect(accepted.variables.computedLineSumUsd).toBe(18450);
+      // Runs saved before this fix kept the faulty sum after passing.
+      const saved = { ...accepted, variables: { ...accepted.variables, ...vars } };
+      expect(reading(html(saved), LINE_SUM)).toContain('18,450');
+    }
+
+    const repaired = run([
+      'generate_candidate',
+      'inject_semantic_mismatch',
+      'repair_semantic_with_difference',
+      'semantic_repair_succeeds',
+    ]);
+    expect(repaired.trace.at(-1)?.summary).toContain('$500');
+
+    // Equal totals still give the mismatch path a real difference.
+    const equal = run(['generate_candidate', 'inject_semantic_mismatch'], {
+      declaredTotalUsd: 5200,
+      computedLineSumUsd: 5200,
+    });
+    expect(equal.trace.at(-1)?.summary).toContain('by $500');
+    expect(equal.variables.computedLineSumUsd).toBe(4700);
+  });
+
+  it('explains max_tokens as an output limit and an oversized prompt as an input limit', () => {
+    const legend = (archetype: SimulationArchetype, events: string[]) =>
+      renderSimSurfaceHtml(
+        compileSimulationLabSurface({
+          surfaceId: 'sim_gloss',
+          archetype,
+          machine: events.reduce(
+            (machine, event, i) => stepMachine(archetype, machine, event, i),
+            createInitialSimulationMachineState(archetype)
+          ),
+        }).createSurfaceMessage
+      );
+    const cutOff = legend('agentic_loop', ['send_user_request', 'model_returns_max_tokens']);
+    expect(cutOff).toContain('reply hit its max_tokens output limit');
+    expect(cutOff).not.toContain('prompt above input limit');
+    const tooLong = legend('context_compaction', ['append_verbose_tool_outputs']);
+    expect(tooLong).toContain('prompt above input limit');
+    expect(tooLong).not.toContain('max_tokens output limit');
+  });
+
   it('context_compaction: shows before and after summary text so Learner can spot exact missing figures after careless compaction', () => {
     const compiled = compileSimulationLabSurface({
       surfaceId: 'sim_compaction_ui',
