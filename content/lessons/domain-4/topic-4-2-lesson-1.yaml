@@ -123,8 +123,8 @@ teaching_beats:
         Make fields that may be absent **nullable**, such as `["string", "null"]`, and tell Claude to return `null` when a fact is missing. Keep the field in `required`, so the key always appears and `null` clearly means "not in the document", not "Claude skipped it."
 
         In fixed choice lists (`enum`), add `"other"` with a nullable detail field for a category you didn't list. Add `"unclear"` for a source that fits two listed choices, such as "zip broke" when they are `defect` and `misuse`.
-      try_it: "Read the onboarding-form question below, pick the schema update that handles absent clauses cleanly, and click Check answer."
-      opener: "Look at the onboarding-form check in this step. When a small-account form omits a custom Service Level Agreement (SLA) clause, how should the schema handle that missing term?"
+      try_it: "Read the venue fact-sheet question below, pick the schema change that tells the editors what they need to know, and click Check answer."
+      opener: "In this step's quick check, a key is missing from 300 records. What could each missing key mean, and which of the four changes would let an editor tell?"
       starters:
         - "What happens under strict mode if a property is left out of required?"
         - "Should a missing list return null or an empty array?"

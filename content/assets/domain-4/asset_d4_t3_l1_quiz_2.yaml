@@ -1,7 +1,7 @@
 asset_id: asset_d4_t3_l1_quiz_2
 lesson_id: topic-4-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Recovering a Zoning Batch"
+title: "Quiz 2: Show Notes in Three States"
 check_id: chk_d4_t3_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_partial_failure_resubmission
@@ -15,35 +15,36 @@ source_refs:
     ref_value: "platform/structured-outputs"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce checking stop_reason on succeeded structured outputs, persisting complete
-  succeeded rows by custom_id, fixing oversized inputs before resubmitting failed IDs,
-  and recognizing that the Message Batches API has no auto_retry_errored setting.
-prompt_markdown: >-
-  Crestview Municipal Archives runs 6,800 zoning filings through Message Batches with a
-  structured JSON schema. The JSONL output shows 6,620 `succeeded` (18 with `stop_reason:
-  "max_tokens"`), 130 `errored` from oversized filings, and 50 `expired`. What should the
-  recovery script do?
+  Two groups need a fix, and each fix is different. The 35 replies were cut off at the
+  output limit, although their type is succeeded. The 60 requests were built wrongly. The
+  other 3,005 are done. Ask which lines the learner would trust as they are.
+  auto_retry_errored is an invented setting.
+prompt_markdown: >
+  A podcast network runs 3,100 episodes through one batch with structured outputs. 3,040
+  lines say `succeeded`, but 35 of those have `stop_reason: "max_tokens"`. The other 60
+  are `errored` with `invalid_request_error`, because a script left their `messages` list
+  empty. What should the network do?
 options:
   - option_id: opt_q7c2n6t9
-    label: "Save the 6,602 complete `succeeded` filings by `custom_id`, raise `max_tokens` or split oversized inputs, and batch the other 198 filings."
+    label: "Save the 3,005 complete results by `custom_id`, raise `max_tokens` for the 35, fill in the 60, and send those 95 again."
   - option_id: opt_m9v3k5r2
-    label: "Set `auto_retry_errored: true` on the batch request so the API trims oversized filings, raises `max_tokens`, and reruns failed rows."
+    label: "Set `auto_retry_errored: true` on a new batch, so that the API raises `max_tokens`, fills in the 60, and runs the 95 again."
   - option_id: opt_w4h8p2x6
-    label: "Save the 6,620 `succeeded` rows by `custom_id`, keep `max_tokens` as configured, and resubmit the 180 `errored` or `expired` rows unchanged."
+    label: "Save all 3,040 `succeeded` results by `custom_id`, fill in the `messages` list of the 60, and send those 60 again."
   - option_id: opt_b5f9z3j4
-    label: "Discard the partial JSONL file, raise `max_tokens` across the template, and resubmit the full 6,800-filing job under a new `custom_id` set."
+    label: "Discard the results, raise `max_tokens` for all 3,100 episodes, fill in the 60, and send the full set again."
 server_only:
   correct_option_ids:
     - opt_q7c2n6t9
   per_option_rationales:
-    opt_q7c2n6t9: "Saving the 6,602 complete succeeded rows by custom_id, fixing the max_tokens cap on the 18 cut-off rows and splitting the 130 oversized inputs, and resubmitting those 198 IDs recovers every filing cleanly."
-    opt_m9v3k5r2: "There is no auto_retry_errored setting in the Message Batches API; your own code must inspect per-row results, fix input or output-cap defects, and send a follow-up batch."
-    opt_w4h8p2x6: "Saving 18 replies that ended with max_tokens commits cut-off JSON, and resubmitting the 130 oversized filings unchanged reproduces the same input errors."
-    opt_b5f9z3j4: "Discarding 6,602 complete results wastes hours and pays twice for work that already finished cleanly."
+    opt_q7c2n6t9: "Each group gets what it needs. The complete results are safe, the cut-off ones get more room, and the empty ones get their text."
+    opt_m9v3k5r2: "There is no `auto_retry_errored` setting. The API can't know what text was missing, so your code has to build the new requests."
+    opt_w4h8p2x6: "This saves 35 replies that stop partway. Their JSON is incomplete, although the line says `succeeded`."
+    opt_b5f9z3j4: "3,005 results were complete. Running them again costs time and money and gains nothing."
   explanation_summary: >
-    Check stop_reason on succeeded structured outputs, save complete rows by custom_id, fix
-    oversized inputs or tight max_tokens caps, and submit a targeted follow-up batch—the API
-    has no built-in setting to retry failed batch rows automatically.
+    Read two things on each line: `result.type`, and `stop_reason` if the request
+    succeeded. Save the complete results by `custom_id`, fix each kind of fault at its
+    cause, and send only those requests again. No setting does this for you.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"

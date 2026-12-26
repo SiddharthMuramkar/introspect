@@ -53,7 +53,8 @@ teaching_beats:
       or live user workflows on the standard synchronous Messages API, and handling
       external lookups in multi-stage batch jobs by running Batch 1, performing the
       lookup in your own deterministic code matched by custom_id, then submitting Batch 2
-      because batched requests cannot pause mid-run for local tools.
+      because batched requests cannot pause mid-run for local tools; when the lookup key is already in
+      the input, the lookup comes first and one batch is enough.
     exam_traps:
       - "Routing a blocking gate, live chat, or multi-turn local tool loop through Message Batches solely for half-price execution"
       - "Trying to attach a live local database tool inside a single Message Batch instead of chaining two batches around code lookups matched by custom_id"
@@ -63,13 +64,13 @@ teaching_beats:
     learner:
       title: "Match the API to your deadline"
       explain: |
-        The **Message Batches API** runs up to 100,000 independent prompts (or 256 MB) in the background at half price. Most batches finish within an hour, yet one can take up to 24 hours with no guaranteed finish time. Unfinished items expire.
+        The **Message Batches API** runs up to 100,000 independent prompts (or 256 MB) in the background at half price. Most finish within an hour, but one can take up to 24 hours. Unfinished items expire.
 
-        A batched request cannot pause for your code to run a tool and return the result. When a bulk job needs a lookup—like matching hospital intake forms against an insurance table—run Batch 1, do the lookup in code that behaves the same every time (the exam says *deterministic*), match rows by `custom_id` (your label for each request), then send Batch 2.
+        A batched request cannot pause while your code runs a tool. If Claude must find a lookup key first, such as a policy number, run Batch 1, do the lookup in code (the exam says *deterministic*: same result every time), match rows by `custom_id` (your label for each request), then send Batch 2. If you already hold the key, do the lookup first and send one batch.
 
         When someone is waiting, use the standard Messages API, which replies while your code waits (a **synchronous** call).
-      try_it: "Read Harborline Freight's four workflows below and pick which one fits the Message Batches API."
-      opener: "Half price makes batches tempting for every job. Look at Harborline Freight's four workflows in the quick check — which one fits how Message Batches actually runs?"
+      try_it: "Read the concert hall's plan below and pick the change that makes a batch safe."
+      opener: "Half price makes a batch tempting for the concert hall in this quick check. For each of the four plans, when is the latest that the notes could be done?"
       starters:
         - "Can I use structured outputs inside a batch?"
         - "Does the 24-hour clock pause while I run my lookup between two batches?"
@@ -117,7 +118,7 @@ teaching_beats:
     exam_traps:
       - "Discarding succeeded rows and re-running the entire batch when a small fraction errored or expired"
       - "Assuming the Message Batches API has an automatic retry flag for failed rows or resubmitting invalid oversized inputs without fixing them"
-    check_goal: "Learner selects selective failed-row recovery with root-cause repair in Brightleaf Energy's quick check."
+    check_goal: "Learner keeps good results, repairs the root cause, and resends only the affected rows in the map archive's quick check."
     asset_ids:
       - asset_d4_t3_l1_batches_check
     learner:
@@ -128,8 +129,8 @@ teaching_beats:
         Save each `succeeded` row right away under its `custom_id`, so a re-run overwrites it instead of creating a duplicate. With structured outputs, check `stop_reason` first to catch replies that were cut off.
 
         The Message Batches API has no built-in setting to retry failed rows. Your code reads the lines that didn't succeed and fixes invalid inputs (an `invalid_request_error` might mean a required setting was left out). Then it sends a follow-up batch covering just the failed or expired rows. Server errors and expired rows need no fix, so resend them as they are.
-      try_it: "Read Brightleaf Energy's batch results below and choose the recovery plan you would run."
-      opener: "In the quick check, Brightleaf Energy has 9,215 succeeded meter reports and 185 that errored or expired. The four plans look alike. Where exactly do they differ?"
+      try_it: "Read the map archive's batch results below and choose the recovery plan you would run."
+      opener: "In the quick check, every line of the map archive's batch says succeeded, yet 200 answers are no use. The four plans look alike. Where exactly do they differ?"
       starters:
         - "Am I charged for rows that end up errored or expired?"
         - "What should I do if a succeeded row stops with max_tokens?"
@@ -160,7 +161,7 @@ teaching_beats:
 
         Before the first submission, run a **pilot sample** through the standard Messages API: typically 20 to 50 realistic rows, or up to 100 if document templates vary. It quickly catches broken requests, a tight `max_tokens` (the required reply limit, at least 1 in a batch), unclear rules, and schema edge cases.
       try_it: "Continue the Cedarbrook Labs walkthrough below to Decision 2, work out each plan's worst case against the 36-hour deadline, and click Choose."
-      opener: "Cedarbrook Labs now needs a recurring digest under a 36-hour partner deadline. Each plan in Decision 2 has a trial and a schedule. Judge the two halves separately. Which plan passes both?"
+      opener: "Cedarbrook Labs is adding one field to a prompt that works, under a 36-hour deadline. Each plan in Decision 2 has a trial and a schedule. Judge the two halves separately. Which plan passes both?"
       starters:
         - "What if my downstream deadline is shorter than 24 hours?"
         - "How do I pick which rows go into a pilot sample?"

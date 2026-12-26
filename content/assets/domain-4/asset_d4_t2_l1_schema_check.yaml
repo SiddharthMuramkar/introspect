@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l1_schema_check
 lesson_id: topic-4-2-lesson-1
 widget_kind: concept_check
-title: "Quick check: A Form With No SLA Clause"
+title: "Quick check: 300 Records With a Key Missing"
 check_id: chk_d4_t2_l1_schema
 check_kind: single_choice
 covers_beat_id: beat_2_nullable_and_unknown_fields
@@ -15,40 +15,36 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner understands both why absent source attributes need nullable types
-  (`["number", "null"]`) and why nullable fields stay inside `required` under strict JSON
-  Schemas instead of being omitted, cast to strings, or filled with sentinel numbers.
+  The field already accepts null. The gap is that it isn't in `required`, so Claude can
+  leave the key out, and then nobody can tell a silent sheet from a skipped field. Keep
+  the type and make the key required. Before an answer is submitted, ask what each version
+  of a record would tell the editors: no key, `null`, and `0`.
 prompt_markdown: >
-  Your onboarding-form extractor uses a strict JSON Schema where `custom_sla_hours` (a
-  custom Service Level Agreement window) is in `required` with `"type": "number"`. When
-  small-account forms have no custom SLA clause, Claude outputs `0` or guesses `24`. Which
-  schema update fixes this cleanly?
+  A city guide reads venue fact sheets into a strict JSON Schema. `step_free_entrances`
+  has the type `["integer", "null"]`, but it isn't in `required`. In 300 records the key
+  is missing. The editors need to know why in each case: did the sheet not say, or did
+  Claude skip the field? Which schema change tells them?
 options:
   - option_id: opt_2xnkcdbj
-    label: "Remove `custom_sla_hours` from `required` while keeping `\"type\": \"number\"` so absent clauses drop that field."
+    label: "Leave the field out of `required`, and have your code add the key with `null` to each record that lacks it."
   - option_id: opt_n25rgm58
-    label: "Switch `custom_sla_hours` to `\"type\": \"string\"` in `required` so Claude writes `\"absent\"` when no SLA clause appears."
+    label: "Add the field to `required`, change its type to `string`, and tell Claude to write `\"not stated\"` if the sheet is silent."
   - option_id: opt_nw4tckj5
-    label: "Set `custom_sla_hours` to `[\"number\", \"null\"]` in `required` and instruct returning `null` when no clause appears."
+    label: "Add the field to `required`, keep its type, and tell Claude to return `null` when the sheet doesn't say."
   - option_id: opt_dk2hks9m
-    label: "Keep `custom_sla_hours` as `\"type\": \"number\"` in `required` and instruct returning `-1` when no SLA clause appears."
+    label: "Add the field to `required`, change its type to `integer`, and tell Claude to return `0` when the sheet doesn't say."
 server_only:
   correct_option_ids:
     - opt_nw4tckj5
   per_option_rationales:
-    opt_2xnkcdbj: "The number type stays, so a form without the clause still has no honest value to give. If the key does go missing, your code cannot tell \"no such clause\" from \"Claude skipped it.\" Optional fields are allowed, but a required field that accepts `null` is clearer."
-    opt_n25rgm58: >
-      Converting a numeric SLA field into a free-form string sacrifices numeric type safety
-      and forces every downstream consumer to parse numbers out of text.
-    opt_nw4tckj5: >
-      Making `custom_sla_hours` nullable (`["number", "null"]`) while keeping it in `required`
-      preserves numeric typing for real SLAs and guarantees the key is present with explicit
-      `null` whenever the form omits that clause.
-    opt_dk2hks9m: "Fake numbers like `-1` or `-999` behave like real hours in averages and totals unless every later query remembers to strip them out, whereas `null` cleanly signals an absent value."
+    opt_2xnkcdbj: "The records look complete, but your code has guessed the reason. A field that Claude skipped now looks like a sheet that doesn't say."
+    opt_n25rgm58: "The key is always there, but each count is now text. Every search or sum has to turn `\"2\"` into a number and step around `\"not stated\"`."
+    opt_nw4tckj5: "Now each record has the key. A number is a count from the sheet, and `null` means that the sheet doesn't say."
+    opt_dk2hks9m: "`0` already means something: the venue has no step-free entrance. Visitors would be turned away from places that may have one."
   explanation_summary: >
-    Model fields that may be absent from source documents as nullable types (`["number", "null"]`)
-    and keep them in `required` so every response includes the key with either a real value
-    or explicit `null` instead of fabricated defaults or sentinel numbers.
+    Keep a field that may be empty in `required`, and let its type accept `null`. The
+    key then appears in each record, and `null` has one meaning: the document doesn't
+    say.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

@@ -19,9 +19,9 @@ source_refs:
 tutor_notes: >
   Used in Step 3. Guide the learner to repair extract_vendor_contract.schema.json until
   Check my work passes all structural and exercise rules (`input_schema`, nullable
-  `renewal_notice_days` and `termination_fee_usd` kept in `required`, removing out-of-scope
-  `governing_law`, adding `covered_regions` to `required` with `items` and descriptions, and
-  `additionalProperties: false`), then open Reference diff to compare `"strict": true` and
+  `renewal_notice_days` and `termination_fee_usd` kept in `required`, adding
+  `covered_regions` to `required` with `items` and descriptions, and changing
+  `additionalProperties` from `true` to `false`), then open Reference diff to compare `"strict": true` and
   `"other"` plus nullable `billing_cadence_other_detail` (also in `required`), which Check
   my work does not require.
 tabs:
@@ -30,7 +30,7 @@ tabs:
     file_kind: tool_schema_json
     path: "schemas/extract_vendor_contract.schema.json"
     language: json
-    summary: "Starter vendor-agreement tool schema: renewal notice and termination fees may be absent, billing schedules can be non-standard, and governing_law is out of scope."
+    summary: "Starter vendor-agreement tool schema: renewal notice and termination fees may be absent, billing schedules can be non-standard, and the contract database accepts only the listed fields."
     content: |
       {
         "name": "extract_vendor_contract",
@@ -60,9 +60,9 @@ tabs:
             "vendor_name",
             "billing_cadence",
             "renewal_notice_days",
-            "termination_fee_usd",
-            "governing_law"
-          ]
+            "termination_fee_usd"
+          ],
+          "additionalProperties": true
         }
       }
     reference_content: |

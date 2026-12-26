@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l3_quiz_1
 lesson_id: topic-4-2-lesson-3
 widget_kind: concept_check
-title: "Quiz 1: A Rental Receipt That Breaks Imports"
+title: "Quiz 1: One Value for Six Paintings"
 check_id: chk_d4_t2_l3_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_schema_repair_verification
@@ -18,35 +18,36 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce replacing packed free-text fields with a typed array of objects (`items`) AND
-  adding `source_section` plus `verbatim_quote` provenance fields so application code can
-  verify extracted damage charges word-for-word against the return receipt.
-prompt_markdown: >-
-  Mapleleaf Equipment Rental extracts tool-return receipts with one string field
-  `returned_gear` (`"saw-4: good; drill-9: damaged $180"`). Downstream scripts fail on odd
-  punctuation, and auditors cannot verify which receipt line supports a damage fee. Which
-  schema redesign fixes both issues?
+  Two needs meet here: a separate value for each artwork, and proof of where it was
+  printed. An array of objects gives the first, and source_section plus verbatim_quote
+  inside each object give the second. Ask what the insurer has to look up, and what your
+  code could check.
+prompt_markdown: >
+  A museum reads loan agreements with a schema that has one number, `total_insured_value`.
+  The insurer needs a value for each artwork, and an auditor needs to find the line where
+  each value is printed. An agreement can list any number of artworks. Which schema change
+  meets both needs?
 options:
   - option_id: opt_w7p3n5x8
-    label: "Keep `returned_gear` as a string with pipe separators and instruct Claude in prose to cite receipt line numbers beside fees."
+    label: "Keep the one number, and add a `notes` string where Claude lists each artwork with its value and its line."
   - option_id: opt_q4c8h2t6
-    label: "Split `returned_gear` on semicolons in downstream scripts and match extracted damage fees against the receipt text via regex."
+    label: "Keep the one number, and have your code search the agreement for each title and the nearest dollar figure."
   - option_id: opt_k2m6v9r4
-    label: "Model `returned_gear` as an array of typed objects via `items` and add `source_section` and `verbatim_quote` fields for proof."
+    label: "Use an array with an object for each artwork: its title, its value, `source_section` and `verbatim_quote`."
   - option_id: opt_f9z5b3j2
-    label: "Replace `returned_gear` with `tool_1` through `tool_5` string fields and append one free-form `audit_summary` note for fees."
+    label: "Use the fields `artwork_1` to `artwork_5`, each an object with a title, a value and a `verbatim_quote`."
 server_only:
   correct_option_ids:
     - opt_k2m6v9r4
   per_option_rationales:
-    opt_w7p3n5x8: "Delimiter instructions and prose citation reminders still break on varied punctuation and leave no structured fields for code to verify."
-    opt_q4c8h2t6: "Pushing string splitting and regex fee lookups into downstream scripts leaves extraction fragile instead of enforcing structure and provenance in the schema."
-    opt_k2m6v9r4: "Replacing packed text with an array of typed objects gives each tool clean properties, and adding `source_section` plus `verbatim_quote` lets code verify each damage fee directly against the receipt."
-    opt_f9z5b3j2: "Fixed numbered fields break as soon as a receipt lists six tools, and a free-form `audit_summary` cannot be verified word-for-word against a receipt section."
+    opt_w7p3n5x8: "The details are there, but in free text. Your code can't read a value from it reliably, or check a quote."
+    opt_q4c8h2t6: "The nearest figure may be a shipping fee or the value of the next artwork. Reading the page is the job Claude was there for."
+    opt_k2m6v9r4: "Each artwork gets its own value, and each value brings its own proof. Your code can look for the quote in the named section."
+    opt_f9z5b3j2: "The proof is there, but an agreement with six artworks doesn't fit, and one with two leaves three slots to fill."
   explanation_summary: >
-    Replace packed text fields with a typed array of objects (`items` with explicit properties
-    and `additionalProperties: false`), and add `source_section` and `verbatim_quote` fields
-    so your code can verify extracted figures directly against the source document.
+    Use an array of objects when a document lists several things of one kind, and put
+    the proof beside each value: the section it came from and the exact words. Set
+    `additionalProperties` to `false` on each object, too.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

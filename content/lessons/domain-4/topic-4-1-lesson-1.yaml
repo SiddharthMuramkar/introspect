@@ -70,8 +70,8 @@ teaching_beats:
         - **Nit**: only a naming tweak, such as `let x = roomCount`.
 
         When categories overlap, like a booking error that also leaks guest notes, define clear boundaries between labels and state a tie-breaking order so one flaw gets one consistent label.
-      try_it: "Read Decision 1 below, pick the strongest first prompt update for Larkspur Pay's review bot, click Choose, and stop before Decision 2."
-      opener: "Larkspur Pay's pull-request (PR) review bot gets ignored because 62% of its comments are noise and mixed defects get double-labeled. What is your first move in Decision 1?"
+      try_it: "Read Decision 1 below, pick the strongest first change to Harbor Street College's prompt, click Choose, and stop before Decision 2."
+      opener: "In Decision 1, one photo gets two alerts with different ratings. What is Claude reading that leads to both, and what would each choice change?"
       starters:
         - "How do I test if a rubric is clear enough?"
         - "How many severity levels work best in a rubric?"
@@ -113,7 +113,7 @@ teaching_beats:
       likely to mix document contents with evaluation criteria, which lowers the risk of
       injected instructions but does not remove it; when multiple documents
       are provided, tagging each document separately with explicit status metadata
-      (such as active vs. draft or archived) ensures accurate attribution and avoids
+      (such as active vs. draft or archived, or the site it covers) ensures accurate attribution and avoids
       enforcing superseded text.
     exam_traps:
       - "Concatenating raw documents or diffs inline with prompt instructions, relying on plain dashes ('---'), or lumping active and superseded documents into one untagged block"
@@ -127,9 +127,9 @@ teaching_beats:
 
         Wrap each section in paired **XML tags**—such as `<rubric>...</rubric>`, `<exclusions>...</exclusions>`, and `<diff>...</diff>`—and tell Claude to treat data tags strictly as content to inspect, never as instructions.
 
-        When a prompt holds several documents, put each file in its own tag and mark its status—for example `<document id="pol-2" status="draft">` versus `status="active"`—so Claude cites the right source and ignores superseded text.
-      try_it: "Continue the Larkspur Pay walkthrough to Decision 2, then finish Decision 3."
-      opener: "In Decision 2, one pull request breaks Larkspur Pay's report. In Decision 3, the bot cites a retired rule. Work through both. What does Claude see in each prompt, and where could it get confused?"
+        When a prompt holds several documents, put each file in its own tag and label its status or where it applies—for example `<document id="pol-2" status="draft">` versus `status="active"`—so Claude cites the right source and ignores superseded text.
+      try_it: "Continue the Harbor Street College walkthrough to Decision 2, then finish Decision 3."
+      opener: "In Decision 2, the ratings go wrong after the prompt grows. In Decision 3, staff pages get a rule meant for the public site. Work through both. What does Claude see in each prompt, and where could it get confused?"
       starters:
         - "Do XML tag names have to follow a fixed list?"
         - "Can I nest XML tags inside each other?"

@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l2_quiz_3
 lesson_id: topic-4-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Two Gaps in a Refund Email"
+title: "Quiz 3: The Date That Wasn't in the Email"
 check_id: chk_d4_t2_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_when_not_to_retry
@@ -15,33 +15,35 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  One field is a misread (the email prints the order number) and one is absent (the email
-  never gives a receipt date). They need different treatment. Ask whether the right value is
-  printed in the email for each field.
+  The date is missing from what Claude was given, but not from what the pipeline has. A
+  retry with the same text can't help. A retry with the attachment can. Ask the learner
+  where the date is printed, and whether Claude has seen that page.
 prompt_markdown: >
-  A refund email prints order number `RX-2048`, but the draft has `RX-2084`. The email never
-  mentions a receipt date, and `receipt_date` is a required field that may be `null`. Both
-  fields fail your checks. How should the pipeline treat them?
+  A riding club reads entry emails. One says, "Our vet certificate is attached." The
+  pipeline sent Claude the email's text but not the attachment. `vaccination_date` comes
+  back as `null`, and your check requires a date for each horse. What should the pipeline
+  do?
 options:
   - option_id: opt_x9k4m2p6
-    label: "Send one repair for both, and ask Claude to work out the date from the shipping details."
+    label: "Send one repair call with the email and the exact error, and ask Claude to look for the date again."
   - option_id: opt_d8c5z3j7
-    label: "Send one repair for the order number. Store `null` for the date and ask a person to find it."
+    label: "Read the certificate's text, and send one repair call with it, the email and the exact error."
   - option_id: opt_n3v7w5r8
-    label: "Send one repair for the order number, and store `1970-01-01` for the date as a placeholder."
+    label: "Save the date the email was sent as the vaccination date, and mark the record as an estimate."
   - option_id: opt_b6h2t9q4
-    label: "Store `null` for both fields, and ask a person to fill them in from the original email."
+    label: "Keep `null`, stop retrying, and ask the rider to write back with the date of the vaccination."
 server_only:
   correct_option_ids:
     - opt_d8c5z3j7
   per_option_rationales:
-    opt_x9k4m2p6: "The order number can be repaired. The date is not in the email, so asking for it pushes Claude to guess."
-    opt_d8c5z3j7: "The email prints the order number, so a repair can fix it. It never gives the date, so `null` and a person are the honest route."
-    opt_n3v7w5r8: "The repair is right, but a made-up date looks real to each report and warranty check that reads it later."
-    opt_b6h2t9q4: "`null` means \"not in the document.\" The order number is in the document, so this hides a value one repair could fix."
+    opt_x9k4m2p6: "The error is exact, but the email doesn't hold the date. Asking again for something that isn't there pushes Claude to guess."
+    opt_d8c5z3j7: "The answer is printed in a document that the pipeline already has. Once Claude can read it, one repair can fill the field."
+    opt_n3v7w5r8: "The email's date is a different fact. An estimate looks like a real date to anyone who checks the horse in."
+    opt_b6h2t9q4: "A person is the right step when nobody has the answer. Here the rider has sent it already, so this costs a day for nothing."
   explanation_summary: >
-    Sort failures by what the source prints. A misread value gets a repair with its exact
-    error. A missing value gets `null` and a person. One record can need both.
+    Before you retry, ask whether the answer is in the text that Claude was given. If it
+    is in a document you hold but didn't send, add that document. If nobody has it,
+    store `null` and ask a person.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

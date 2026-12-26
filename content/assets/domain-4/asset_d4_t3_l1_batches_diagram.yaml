@@ -2,7 +2,7 @@ asset_id: asset_d4_t3_l1_batches_diagram
 lesson_id: topic-4-3-lesson-1
 widget_kind: scenario_walkthrough
 title: "Cedarbrook Labs Batch Pipeline"
-subtitle: "Two decisions: labeling a large batch, then planning one that repeats"
+subtitle: "Two decisions: labeling a large batch, then changing a prompt that works"
 task_statement_ids:
   - "4.5"
 source_refs:
@@ -16,8 +16,9 @@ tutor_notes: >
   Guide the learner through two Cedarbrook Labs decisions. Decision 1 (Step 2): choose a
   custom_id that fits the 1-64 character rule and always points to the same record, rather
   than a row position or a title. Decision 2 (Step 4): judge the trial and the schedule
-  separately. A small synchronous pilot plus an 8-hour cadence stays inside the 36-hour
-  partner SLA with recovery headroom.
+  separately. One added field is still an untested change, so a small synchronous pilot that
+  includes awkward cases comes first, and an 8-hour cadence stays inside the 36-hour SLA with
+  time to spare.
 stages:
   - stage_id: stage_1_custom_id_join
     title: "Decision 1 · Labeling 14,200 Requests"
@@ -63,43 +64,45 @@ stages:
         next_stage_id: stage_2_schedule_and_pilot
 
   - stage_id: stage_2_schedule_and_pilot
-    title: "Decision 2 · Sizing Your Trial and Batch Schedule"
+    title: "Decision 2 · One More Field"
     prompt_markdown: >
-      Next, Cedarbrook Labs plans a recurring batch pipeline extracting structured trial
-      outcomes from 22,000 new journal summaries using a brand-new rubric and JSON Schema.
-      Downstream partners require every summary processed within a 36-hour SLA. Which rollout
-      plan protects both extraction quality and the deadline?
-    context_note: "Partners count the 36 hours from the moment a summary arrives."
+      The tagging prompt has run well for two months. Now partners ask for one more
+      field: the country where each study took place. Some studies ran in several
+      countries, and some abstracts don't say. Partners also want each new abstract
+      finished within 36 hours of its arrival. Which plan protects both the quality
+      and the deadline?
+    context_note: "About 700 new abstracts arrive each day, at all hours."
     choices:
       - choice_id: ch_sync_pilot_12h
-        label: "Test 40 varied summaries on the standard Messages API first, then submit the recurring batches every 12 hours"
-        summary: "Run a small live trial, then collect summaries for 12 hours per batch."
+        label: "Try the new field on 25 abstracts through the standard Messages API, awkward ones included, then send batches every 12 hours"
+        summary: "Run a small live trial, then collect abstracts for 12 hours per batch."
         consequence_markdown: >
-          The trial does its job, catching a tight `max_tokens` cap and two tricky schema fields in
-          minutes. The schedule fails: up to 12 hours of collecting plus up to 24 hours of
-          processing uses all 36 hours, with nothing left for loading results or retrying failures.
-        tradeoff_note: "12 + 24 = 36 hours. A plan with no buffer misses the deadline on the first slow batch."
+          The trial does its job: the field holds one country, and three of the 25
+          studies need a list. The schedule fails. Up to 12 hours of collecting
+          plus up to 24 hours of processing uses all 36 hours, with nothing left
+          for loading results or sending failures again.
+        tradeoff_note: "12 + 24 = 36 hours. A plan with no time to spare misses the deadline on the first slow batch."
         risk_level: medium
         next_stage_id: null
       - choice_id: ch_large_batch_pilot_8h
-        label: "Test 2,000 varied summaries as a separate batch first, then submit the recurring batches every 8 hours"
-        summary: "Run a large background trial, then collect summaries for 8 hours per batch."
+        label: "Skip the separate trial because the prompt is proven, let the first full batch show any faults, then send batches every 8 hours"
+        summary: "Use the first real batch as the trial, then collect abstracts for 8 hours per batch."
         consequence_markdown: >
-          The schedule fits: 8 + 24 = 32 hours. The trial does not. The team may wait hours to learn
-          that `max_tokens` is too tight, then wait again after each fix, paying for 2,000 unusable
-          rows every round. Skipping the trial would be worse, since the first full batch would find
-          the same faults.
-        tradeoff_note: "A trial should give answers in minutes, and a batch of any size can take up to 24 hours."
+          The schedule fits: 8 + 24 = 32 hours. But the new field was never tried.
+          The first batch comes back hours later with one country for each study,
+          even where there were four. The team fixes the field, pays for the batch
+          again, and misses the deadline for those abstracts.
+        tradeoff_note: "A proven prompt with a new field is a new prompt. A batch is a slow place to find that out."
         risk_level: high
         next_stage_id: null
       - choice_id: ch_sync_pilot_8h
-        label: "Test 40 varied summaries on the standard Messages API first, then submit the recurring batches every 8 hours"
-        summary: "Run a small live trial, then collect summaries for 8 hours per batch."
+        label: "Try the new field on 25 abstracts through the standard Messages API, awkward ones included, then send batches every 8 hours"
+        summary: "Run a small live trial, then collect abstracts for 8 hours per batch."
         consequence_markdown: >
-          The 40-row synchronous trial catches a tight max_tokens cap and two tricky schema
-          fields in under five minutes. Submitting batches every 8 hours caps worst-case
-          turnaround at 32 hours (8h + 24h), preserving 4 hours of headroom for ingestion and
-          selective retries.
-        tradeoff_note: "A small synchronous pilot validates prompts in minutes, and keeping collection time below (SLA minus 24 hours) protects recovery margin."
+          Within minutes the team sees that the field must hold a list, and that
+          it needs `null` for abstracts that don't name a country. Batches every 8
+          hours keep the worst case at 32 hours, so 4 hours are left for loading
+          results and sending failures again.
+        tradeoff_note: "Try even a small change on a few hard cases first, and keep the collecting time below the deadline minus 24 hours."
         risk_level: low
         next_stage_id: null

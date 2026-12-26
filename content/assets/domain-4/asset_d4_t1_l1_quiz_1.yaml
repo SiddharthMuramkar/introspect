@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l1_quiz_1
 lesson_id: topic-4-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: One Report, Two Labels"
+title: "Quiz 1: Late or Lost?"
 check_id: chk_d4_t1_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_explicit_rubrics
@@ -15,45 +15,46 @@ source_refs:
     ref_value: "claude-code/code-review-customize"
     scope_constraint: standard
 tutor_notes: >
-  The three labels already have observable definitions, and this report meets two of them (a
-  stalled upload, and 30% battery lost in an hour). What is missing is the tie-breaking
-  order. Before an answer is submitted, ask the learner to test each added line against the
-  sample report. resolve_label_overlap is an invented setting.
+  The two labels overlap because neither definition says what to look for. A parcel that
+  is overdue and not here is both "late" and "missing". The fix is to redraw the line with
+  something the report can show: did the parcel arrive or not? Before an answer is
+  submitted, ask the learner to test each change against the sample report.
+  resolve_label_overlap is an invented setting.
 prompt_markdown: >
-  A fitness app sorts bug reports with these rules. The report at the end got `sync_bug` in
-  one run and `battery_drain` in the next. Which added line would give reports like this one
-  the same label on each run?
+  An online bookshop sorts delivery complaints with these rules. The complaint at the end
+  got `late` in one run and `lost` in the next. Which change would give complaints like
+  this one the same label on each run?
 code_language: text
 code_snippet: |
   Rules
-  sync_bug: an upload fails or stalls.
-  battery_drain: over 20% of the battery is lost in an hour.
-  ui_glitch: a screen looks wrong or won't respond.
+  late: the parcel is late.
+  lost: the parcel is missing.
+  damaged: the parcel arrived broken.
 
-  Report
-  "My workout has been stuck uploading since lunch. The phone
-  is hot, and I lost 30% of my battery in an hour."
+  Complaint
+  "My order was due on Monday. It's Thursday, and nothing
+  has come."
 options:
   - option_id: opt_m2k7r4v9
-    label: "Choose the label that describes the most serious problem in the report."
+    label: "Tell Claude to choose `lost` when the buyer sounds upset, and `late` when the buyer sounds calm."
   - option_id: opt_h5t9c2b8
-    label: "Set `resolve_label_overlap: true` in the API request to merge duplicate labels."
+    label: "Set `resolve_label_overlap: true` in the API request, so that one label is kept for each complaint."
   - option_id: opt_z4x6j8d3
-    label: "Raise the `battery_drain` limit from 20% to 25% of the battery in an hour."
+    label: "Move the `lost` rule above the `late` rule, so that Claude reads the more serious label first."
   - option_id: opt_q8n3w6p5
-    label: "If two labels fit, put `sync_bug` before `battery_drain` and `battery_drain` before `ui_glitch`."
+    label: "Change `late` to \"arrived after the due date\" and `lost` to \"past the due date and has not arrived.\""
 server_only:
   correct_option_ids:
     - opt_q8n3w6p5
   per_option_rationales:
-    opt_m2k7r4v9: "\"Most serious\" is not defined, so one run can pick the stuck upload and the next can pick the battery."
-    opt_h5t9c2b8: "The Messages API has no `resolve_label_overlap` setting. The prompt has to say which label comes first."
-    opt_z4x6j8d3: "This report lost 30%, so it still fits both labels. Moving a limit changes which reports overlap, but it does not settle the ones that do."
-    opt_q8n3w6p5: "Each label is already clear, and this report really does fit two of them. A fixed order settles that the same way each time, so the report is always a `sync_bug`."
+    opt_m2k7r4v9: "How a buyer sounds is another judgment call, and it says nothing about where the parcel is. Two runs can still read the same message differently."
+    opt_h5t9c2b8: "The Messages API has no `resolve_label_overlap` setting. The prompt has to say where one label stops and the next one starts."
+    opt_z4x6j8d3: "The order on the page changes, but both rules still fit this parcel. Unless the prompt says that the first match wins, nothing is settled."
+    opt_q8n3w6p5: "Now the complaint itself decides. This parcel is past its due date and has not arrived, so it is `lost` each time."
   explanation_summary: >
-    Observable definitions tell Claude when a label fits. A tie-breaking order tells it what
-    to do when two fit. Louder wording does neither, and merging the labels into one would
-    hide what kind of problem was reported.
+    When two labels overlap, first see whether the definitions are clear. Rewrite them
+    around something the text can show, so that a case fits one of them. If two clear
+    labels can still both fit, add an order that says which one wins.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/prompt-engineering-be-clear"

@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l1_quiz_1
 lesson_id: topic-4-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Two Orders, One Schema"
+title: "Quiz 1: Two Lost-Property Notes"
 check_id: chk_d4_t2_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_nullable_and_unknown_fields
@@ -15,38 +15,37 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  The schema already has "other", "unclear" and the nullable detail field. "unclear" is for an
-  order that could fit two tiers; order B names a tier that isn't listed. The learner works
-  out what each order should produce: a usual order keeps the detail key with null, and an
-  unusual one uses "other" with the source wording. Ask which keys are required, and which
-  values the enum allows, before discussing options.
+  Note A fits one listed type, so the detail key stays with null. Note B could be either
+  of two listed types, which is what "unclear" is for. "other" is for an item that is on
+  none of the lists. Ask which values the enum allows, which keys are required, and how
+  many listed types each note could fit.
 prompt_markdown: >
-  In an order schema, `shipping_tier` allows `"standard"`, `"express"`, `"other"`, or `"unclear"`, and
-  `shipping_tier_detail` can be text or `null`. Both are in `required`. Order A says
-  "standard delivery is fine." Order B says "send by refrigerated courier." Which output is
-  right?
+  In a lost-property schema, `item_type` allows `"bag"`, `"clothing"`, `"other"` or
+  `"unclear"`. `other_detail` can be text or `null`, and it describes an item of type
+  `"other"`. Both fields are in `required`. Note A says "red rucksack." Note B says "wet,
+  folded cloth: a tote bag or a scarf." Which output is right?
 options:
   - option_id: opt_n4k8v2r7
-    label: "A: `standard`, detail left out. B: `other`, detail `\"refrigerated courier\"`."
+    label: "A: `bag`, detail left out. B: `unclear`, detail left out."
   - option_id: opt_w9m3p6q2
-    label: "A: `standard`, detail `null`. B: `other`, detail `\"refrigerated courier\"`."
+    label: "A: `bag`, detail `null`. B: `unclear`, detail `null`."
   - option_id: opt_x5t2h8c4
-    label: "A: `standard`, detail `null`. B: `refrigerated`, detail `\"refrigerated courier\"`."
+    label: "A: `bag`, detail `null`. B: `bag_or_clothing`, detail `null`."
   - option_id: opt_j7b4z3f9
-    label: "A: `standard`, detail `null`. B: `unclear`, detail `\"refrigerated courier\"`."
+    label: "A: `bag`, detail `null`. B: `other`, detail `\"tote bag or scarf\"`."
 server_only:
   correct_option_ids:
     - opt_w9m3p6q2
   per_option_rationales:
-    opt_n4k8v2r7: "Order B is right. For order A, `shipping_tier_detail` is in `required`, so the key has to appear, with `null` as its value."
-    opt_w9m3p6q2: "Order A fits a listed tier, so the detail is `null`. Order B fits none, so `other` keeps the label honest and the detail keeps the wording."
-    opt_x5t2h8c4: "`refrigerated` is not in the enum, and a strict schema does not let Claude add new labels to it."
-    opt_j7b4z3f9: "Order B says exactly what it wants, so nothing is unclear. `unclear` fits an order that could mean two listed tiers, such as \"the usual, but quicker if you can.\""
+    opt_n4k8v2r7: "Both types are right. But `other_detail` is in `required`, so the key has to appear in each record, with `null` as its value."
+    opt_w9m3p6q2: "Note A fits one type. Note B could be either of two listed types, and `unclear` says so. Neither is an `other` item, so both details are `null`."
+    opt_x5t2h8c4: "`bag_or_clothing` is not in the enum, and a strict schema doesn't let Claude add a value."
+    opt_j7b4z3f9: "`other` says that no listed type fits. Here two of them could, so the desk would look for note B in the wrong place."
   explanation_summary: >
-    `other` plus a nullable detail field gives an unusual case an honest place to go, and your
-    code can still route the usual ones. `unclear` does the same for an order that could fit
-    two tiers. Forcing either one into `express` would send it the wrong way, and dropping the enum would lose that routing. A required
-    field that may be `null` still has to appear in each reply.
+    `other` is for a case that no listed value fits, and its detail field keeps the
+    wording. `unclear` is for a case that could fit two listed values. Neither one
+    forces Claude to guess, and a required field that may be `null` still appears in
+    each record.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

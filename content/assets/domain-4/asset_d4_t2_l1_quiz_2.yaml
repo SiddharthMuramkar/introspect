@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l1_quiz_2
 lesson_id: topic-4-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Van Parts Packed Into One String"
+title: "Quiz 2: Five Talks, Three Slots"
 check_id: chk_d4_t2_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_tool_schema_anatomy
@@ -15,37 +15,36 @@ source_refs:
     ref_value: "platform/structured-outputs"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce two ideas. Repeating multi-field records belong in a typed array of objects
-  (`type: "array"` with an `items` object schema), not in a delimited string. A number field
-  fixes the type but not the unit, so the prompt needs a rule for sheets that write the same
-  amount in different ways.
-prompt_markdown: >-
-  Your delivery-van maintenance extractor has one `"type": "string"` field, `parts_line`,
-  where Claude packs the code, amount and cost of every item used. Inventory imports break
-  when a note has extra punctuation. They also mix up amounts, because one job sheet says
-  `2 L` of oil and another says `2000 ml`. Which change fixes both?
+  Reinforce two ideas. A list that can be any length belongs in an array of objects, not
+  in numbered fields. A number field fixes the type but not the unit, so the prompt needs
+  a rule for sheets that write the same length in different ways. Ask what happens to talk
+  five, and then what number Claude should write for `1h15`.
+prompt_markdown: >
+  A conference reads room sheets with a tool. Its `input_schema` has three objects,
+  `talk_1` to `talk_3`, each with a title and a length as a number. A sheet with five
+  talks loses two of them. The lengths are also mixed up: `1h15` becomes `1.25`, and `75
+  min` becomes `75`. Which change fixes both?
 options:
   - option_id: opt_c6p9r2w5
-    label: "Keep `parts_line` as one string with `|` between values, and add a prompt rule to write each amount in ml."
+    label: "Add more numbered objects, up to `talk_10`, and add a prompt rule to give each length in minutes."
   - option_id: opt_v3h7m4x8
-    label: "Use an array of objects with a number field for the amount, and add a prompt rule to write each amount in ml."
+    label: "Use one array of objects, with a number for the length, and add a prompt rule to give it in minutes."
   - option_id: opt_k8q4n7t3
-    label: "Use an array of plain strings, with one string for each item, and add a prompt rule to write each amount in ml."
+    label: "Use one array of text entries, each with a title and a length, and add a prompt rule to give it in minutes."
   - option_id: opt_z2f5b9j6
-    label: "Use an array of objects with a text field for the amount, and add a prompt rule to copy each amount as written."
+    label: "Use one array of objects, with text for the length, and add a prompt rule to copy it as printed."
 server_only:
   correct_option_ids:
     - opt_v3h7m4x8
   per_option_rationales:
-    opt_c6p9r2w5: "The rule settles the units, but a note can contain `|` too, so one packed string still breaks the import."
-    opt_v3h7m4x8: "Each item gets its own typed fields, so punctuation in a note can't break the import. The rule turns `2 L` and `2000 ml` into the same number."
-    opt_k8q4n7t3: "Items are now apart and the units match, but each string still packs a code, an amount and a cost together, so your code has to split it."
-    opt_z2f5b9j6: "The objects fix the import, but `2 L` and `2000 ml` still arrive as two different amounts."
+    opt_c6p9r2w5: "The rule fixes the lengths. But a sheet with eleven talks still loses one, and a sheet with two leaves eight slots for Claude to fill."
+    opt_v3h7m4x8: "The array holds as many talks as the sheet lists, each with its own fields. The rule makes `1h15` and `75 min` the same number."
+    opt_k8q4n7t3: "No talk is lost, but each entry is one piece of text, so your code has to pick the title and the length apart."
+    opt_z2f5b9j6: "No talk is lost, but `1h15` and `75 min` still arrive as two different values, so your code can't add them up."
   explanation_summary: >
-    Model repeating multi-field records as an array of objects (`"type": "array"` with an
-    `items` object schema), not as one packed string or fixed fields such as `part_1` to
-    `part_3`, which run out on a longer job. The schema fixes types. A format rule in the
-    prompt makes different ways of writing a value come out the same.
+    Model a list of records as an array of objects (`"type": "array"` with an `items`
+    object schema), not as numbered fields or packed text. The schema fixes types. A
+    format rule in the prompt makes different ways of writing a value come out the same.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"
