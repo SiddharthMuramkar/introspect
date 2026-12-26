@@ -149,7 +149,9 @@ teaching_beats:
       one session namespace (`mcp__<server>__<tool>`). By default, tool
       search loads only tool names and server instructions at first and fetches full
       definitions when needed. Unused servers still add names to search through, so turn them
-      off. If a third-party tool you do not own has a vague description, wrap it in a
+      off. Claude may prefer a built-in tool such as `Grep` over a more capable MCP tool with a
+      thin description, so describe in detail what the MCP tool can do and what it returns. If
+      a third-party tool you do not own has a vague description, wrap it in a
       thin server with clear boundary descriptions or replace it with a better-maintained
       server. Prefer vetted community or vendor MCP servers for standard external platforms
       (Slack, Notion, Postgres, GitHub), and build a custom MCP server when exposing
@@ -165,11 +167,13 @@ teaching_beats:
     learner:
       title: "Use trusted servers and keep the list lean"
       explain: |
-        Claude Code puts tools from all enabled project and user MCP servers into one shared list, naming each `mcp__<server>__<tool>` (like `mcp__slack__post_message`).
+        Tools from all enabled project and user MCP servers share one list, named `mcp__<server>__<tool>` (like `mcp__slack__post_message`).
 
-        By default, it loads only tool names and server instructions at first, and fetches full definitions when needed. Unused servers still add names to search through, so **turn off servers you are not using**. If a third-party tool you do not own has a vague description, Claude may skip it; **wrap it** (put a small custom server in front of it with clear descriptions) or switch to a better server.
+        By default, Claude Code loads only names and server instructions first, and full definitions when needed. Unused servers still add names to search, so **turn them off**.
 
-        For standard platforms like Slack or Notion, adopt a trusted existing server. Build a **custom MCP server** for internal workflows that enforce company rules.
+        Claude may skip a vaguely described tool and use built-in `Grep` instead. In your own server, describe what the tool can do that `Grep` can't, and what it returns. If you don't own the tool, **wrap it** (put a small custom server with clear descriptions in front) or switch servers.
+
+        For standard platforms like Slack, adopt a trusted existing server. Build a **custom MCP server** for internal workflows that enforce company rules.
       try_it: "Weigh both integration needs in the quick check below, pick the server plan that fits, and click Check answer."
       opener: "The team in the quick check has two needs. What would you want to know about each one before you decide where its server comes from?"
       starters:

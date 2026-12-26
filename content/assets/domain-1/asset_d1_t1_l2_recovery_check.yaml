@@ -18,41 +18,41 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Verify the learner sees that both parts matter: is_error: true marks the failure, and the
-  specific message lets Claude repair its arguments. Crashing the loop or starting a new
-  session would throw away earlier work over an error Claude can fix.
+  text is what Claude plans from. With no message to pass on, ask what the program does
+  know. Starting over would throw away earlier work, and an empty success would mislead.
 prompt_markdown: >-
-  Midway through a trip-planning loop, Claude calls `search_flights` with the city code
-  `"PAR"`. The airline service rejects it with the message "use an airport code such as CDG or
-  ORY". What should your loop send next?
+  Midway through planning a dinner for 30 guests, Claude calls `scale_recipe`, a function
+  that you wrote. It crashes inside your own code. There's no error message, just a log line
+  that says where it stopped. What should your loop send next?
 options:
   - option_id: opt_g3qx6byx
-    label: "The traveler's original question again, with the failed `tool_use` turn removed from the history"
+    label: "The cook's first question again, with the failed `tool_use` turn removed from the history"
   - option_id: opt_6zxmbnr9
-    label: "A `tool_result` with the matching ID, an empty flight list and `is_error: false`, so the loop keeps going"
+    label: "A `tool_result` with the matching ID, `is_error: false` and an empty list of ingredients"
   - option_id: opt_xzym3nj8
-    label: "A `tool_result` with the matching ID, the airline's message and `is_error: true`"
+    label: "A `tool_result` with the matching ID, `is_error: true` and a line you write about the crash"
   - option_id: opt_bjdw7wk9
-    label: "A `tool_result` with the matching ID, the words \"search failed\" and `is_error: true`"
+    label: "A `tool_result` with the matching ID, `is_error: true` and the word \"error\" as its text"
 server_only:
   correct_option_ids:
     - opt_xzym3nj8
   per_option_rationales:
     opt_g3qx6byx: >
-      Erasing the failed turn also erases the reason it failed, so Claude is likely to
-      send `"PAR"` again.
+      Claude would lose the planning it has done so far. It also wouldn't know that the call
+      failed, so it is likely to make the same one again.
     opt_6zxmbnr9: >
-      This tells Claude the search worked and found no flights. It may then tell the
-      traveler that nothing flies to Paris.
+      This tells Claude that the call worked and the recipe has no ingredients. It may plan
+      a dinner around that.
     opt_xzym3nj8: >
-      The matching `tool_use_id` keeps the history valid, and the airline's own message
-      tells Claude what to change, so it can retry with `"CDG"` or `"ORY"`.
+      You can say what you do know: `scale_recipe` crashed on this recipe, and nothing shows
+      that the inputs were wrong. Claude can then try another way, or tell the cook.
     opt_bjdw7wk9: >
-      The flag is right, but "search failed" leaves out the one thing Claude needs: which
-      kind of code the airline accepts. It would have to guess.
+      The flag is right, but Claude can't tell whether to change the inputs, try again or go
+      on without the tool. It would have to guess.
   explanation_summary: >
-    When a tool call fails, keep the conversation intact and return a `tool_result` with the
-    matching ID, `is_error: true` and the details Claude needs to fix the call. Don't crash
-    the loop, erase the failed turn, or disguise the failure as an empty result.
+    A failed call still gets a `tool_result` with the matching ID and `is_error: true`. Its
+    text is all that Claude can see of the problem. If the tool gives you a message, pass it
+    on. If it gives you none, write what failed and what you know about it.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handle-tool-calls"

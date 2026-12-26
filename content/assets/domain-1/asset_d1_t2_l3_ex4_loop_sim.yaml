@@ -20,12 +20,13 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Three coordinator decisions, split over steps 2 and 4. Decision 1: PJM's structured timeout;
-  keep the finished ERCOT, CAISO and benchmark results and retry PJM alone. Decision 2: finish
-  on end_turn with the PJM gap marked, without guessing or dropping it. Decision 3: keep both
-  CAISO figures ($80/kWh March bulletin, $110/kWh October filing) with sources and dates
-  rather than averaging to $95/kWh or dropping the older one. The workers were started in one
-  turn because none of them needs another's result.
+  Three coordinator decisions, split over steps 2 and 4. Decision 1: PJM's structured
+  timeout; keep the finished ERCOT, CAISO and benchmark results and retry PJM alone.
+  Decision 2: the last retry brings PJM's 2025 filing ($65/kWh) for a 2026 report; use it
+  with its year and source, and say that no 2026 filing was found. Decision 3: two official
+  CAISO notices from the same day differ ($72/kWh and $96/kWh) and nothing shows which is
+  stronger; keep both with sources and say that the question is open. The workers were
+  started in one turn because none of them needs another's result.
 stages:
   - stage_id: stage_2_pjm_error_recovery
     title: "Decision 1: What to Do About PJM"
@@ -66,79 +67,79 @@ stages:
         risk_level: low
         next_stage_id: stage_3_end_turn_synthesis
   - stage_id: stage_3_end_turn_synthesis
-    title: "Decision 2: The Source That Never Answered"
+    title: "Decision 2: The Filing From 2025"
     prompt_markdown: >
-      The retry for PJM's filings times out too, and the retry limit is reached. The
-      coordinator has sourced findings for ERCOT and CAISO, and PJM's storage costs. It
-      has nothing from PJM's filings. How should it finish the report?
+      PJM gets one last retry, and this time the docket server answers. It has last year's
+      filing, with a battery incentive of $65/kWh for 2025. The filing for 2026 isn't there.
+      ERCOT, CAISO and PJM's storage costs are done, with sources. The report is about 2026.
+      How should the coordinator use what came back?
     context_note: "The analyst will use the report to compare the three regions."
     choices:
       - choice_id: choice_synthesize_with_gap_note
-        label: "Report what it has, with sources, and mark PJM's filings as not checked"
-        summary: "PJM keeps its row, with storage costs filled in and incentives left open."
+        label: "Give the $65/kWh with its year and source, and say that no 2026 filing was found"
+        summary: "PJM keeps its row, with an older figure that is marked as older."
         consequence_markdown: >
-          The analyst gets everything that was found and can see exactly what wasn't.
-          They can check PJM themselves, or wait, instead of learning about the gap
-          later.
-        tradeoff_note: "One row stays open, and the reader knows why."
+          The analyst sees the best figure there is, knows that it's a year old, and can see
+          what is still missing. They can ask PJM themselves, or wait for the new filing.
+        tradeoff_note: "One cell needs a note, and the reader knows how far to trust it."
         risk_level: low
         next_stage_id: stage_4_conflicting_sources
       - choice_id: choice_omit_pjm_silently
-        label: "Report on ERCOT and CAISO, so the table has only regions with full data"
-        summary: "Every row in the table is complete."
+        label: "Leave PJM's incentive cell empty, since a 2025 filing doesn't answer a 2026 question"
+        summary: "Each figure in the table is from the right year."
         consequence_markdown: >
-          The analyst asked for three regions. With PJM missing and no note, they
-          can't tell whether it was forgotten, had no incentives or couldn't be
-          checked. PJM's storage costs, which were found, are lost too.
-        tradeoff_note: "A tidy table that hides a gap."
-        risk_level: high
+          It's true that the filing is from the wrong year. But an empty cell with no note could
+          mean no incentive, no search or a mistake. A useful lead was found, and the reader
+          never hears about it.
+        tradeoff_note: "A strict table that keeps a finding from its reader."
+        risk_level: medium
         next_stage_id: stage_4_conflicting_sources
       - choice_id: choice_estimate_pjm_from_caiso
-        label: "Fill PJM's row with the midpoint of the ERCOT and CAISO incentives"
+        label: "Enter $65/kWh for 2026, since an incentive like this rarely changes within one year"
         summary: "The analyst can compare three regions at a glance."
         consequence_markdown: >
-          Each region sets its own rules, so the other two say nothing about PJM. The
-          number looks like a finding, but no filing supports it. If the analyst spots
-          it, they'll doubt the rest as well.
-        tradeoff_note: "A full table with an invented number in it."
+          Nothing that was found says so. The figure looks like a 2026 finding, and someone may
+          set a budget with it. If PJM changed its rate, nobody can tell from the table that
+          this number was old.
+        tradeoff_note: "A full table with a guess in it that looks like a fact."
         risk_level: high
         next_stage_id: stage_4_conflicting_sources
   - stage_id: stage_4_conflicting_sources
     title: "Decision 3: Two Numbers for CAISO"
     prompt_markdown: >
-      `coverage_verifier` finds two figures in CAISO's records. An industry bulletin from
-      March gives a battery rebate of $80/kWh. An official filing from October gives
-      $110/kWh. Both sources check out. What should the report say about CAISO's rebate?
-    context_note: "Both were published this year."
+      `coverage_verifier` finds two figures for the same CAISO battery rebate in 2026. A
+      notice from the state energy office says $72/kWh. A notice from the grid operator says
+      $96/kWh. Both are official, both came out on October 6, and neither mentions the
+      other. What should the report say about CAISO's rebate?
+    context_note: "The report is due today, before either office can reply to a question."
     choices:
       - choice_id: choice_average_rebate_figures
-        label: "$95/kWh, the midpoint, with both sources listed underneath"
+        label: "$84/kWh, the midpoint, with both of the notices listed as sources underneath it"
         summary: "One number that takes both sources into account."
         consequence_markdown: >
-          Neither source says $95/kWh. Averaging invents a figure and hides what
-          really happened: the sources disagree, possibly because the rebate changed
-          between March and October.
+          Neither notice says $84/kWh. Averaging invents a figure and hides what was really
+          found: two official sources disagree.
         tradeoff_note: "One neat number that no source supports."
         risk_level: high
         next_stage_id: null
       - choice_id: choice_preserve_both_attributed
-        label: "Both figures, with their sources and dates, and a note that the filing is newer"
+        label: "Both figures, each with its source and date, and a note that the question is open"
         summary: "One cell in the table, with two figures and a note."
         consequence_markdown: >
-          The reader sees the disagreement, who says what and when, and why the
-          October filing probably carries more weight: it's newer and official. They
-          can check either source. A finding like this is called *contested*. One that
-          the sources agree on is *settled*, and a report should keep the two apart.
+          The reader sees who says what, and that nothing found so far settles it. They can ask
+          either office. A finding like this is called *contested*. One that the sources agree
+          on is *settled*, and a report should keep the two apart. If one source were newer or
+          more official, the note would say that it carries more weight.
         tradeoff_note: "A longer entry that the reader can verify."
         risk_level: low
         next_stage_id: null
       - choice_id: choice_drop_older_bulletin
-        label: "$110/kWh from the filing, since it is official and newer than the bulletin"
-        summary: "The report gives the figure most likely to be current."
+        label: "$72/kWh from the state office, since the lower figure is safer to plan a budget with"
+        summary: "A careful figure that shouldn't lead to overspending."
         consequence_markdown: >
-          The filing probably does carry more weight, but the report has to say so. A
-          reader who knows the $80/kWh figure would wonder whether the coordinator
-          missed it.
-        tradeoff_note: "Probably the right number, with the disagreement left out."
+          It may be the cautious choice, but it's the reader's choice to make. The report would
+          present one of two equal sources as the answer, and a reader who knows the $96/kWh
+          figure would wonder whether it was missed.
+        tradeoff_note: "A cautious number, with the disagreement left out."
         risk_level: medium
         next_stage_id: null

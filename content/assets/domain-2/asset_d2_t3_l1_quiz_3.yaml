@@ -24,8 +24,9 @@ tutor_notes: >
 prompt_markdown: >-
   A mountain-rescue team wrote its own `roster` MCP server and looks after it. The tool
   `mcp__roster__lookup` returns who is on call, but its description is one word: "Search". Claude
-  keeps passing over it and reads an old spreadsheet in the repository instead. The team's only
-  other MCP server, a weather service from a vendor, works well. What should the team do?
+  keeps passing over it and searches an old phone list in the repository with `Grep` instead. The
+  team's only other MCP server, a weather service from a vendor, works well. What should the team
+  do?
 options:
   - option_id: opt_rfxzhfck
     label: 'Rewrite the description in the code of the `roster` server, so that it says what `lookup` returns and when Claude should use it'
@@ -39,9 +40,9 @@ server_only:
   correct_option_ids:
     - opt_rfxzhfck
   per_option_rationales:
-    opt_rfxzhfck: "The team owns the code, so it can fix the cause directly. A description that says what comes back and when to use the tool gives Claude a reason to pick it over the spreadsheet."
+    opt_rfxzhfck: "The team owns the code, so it can fix the cause directly. A description that says what comes back and when to use the tool gives Claude a reason to pick it over `Grep`."
     opt_cg9dm36p: "A wrapper helps when you can't change the server. Here it adds a second program to look after, and the one-word description is still there behind it."
-    opt_9sqkgnnn: "A better name helps a little. But one word still doesn't say that the tool knows who is on call now, or that it beats the spreadsheet."
+    opt_9sqkgnnn: "A better name helps a little. But one word still doesn't say that the tool knows who is on call now, or that it beats a search through an old list."
     opt_mq7trxvb: "Turn off servers that nobody uses. This one is in use, and without it `lookup` would be just as vague as before."
   explanation_summary: >
     When Claude passes over a tool with a vague description, fix the description at its source if

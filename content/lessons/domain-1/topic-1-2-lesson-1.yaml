@@ -82,7 +82,8 @@ teaching_beats:
       Splitting broad goals along clear capability and context boundaries so each
       specialist owns a non-overlapping lane in its own context window—without creating
       redundant overlapping helpers, stuffing all tools into one agent, or slicing a broad
-      question so narrowly that major parts go uncovered.
+      question so narrowly that major parts go uncovered. The coordinator reads each request
+      and starts only the specialists whose lanes it touches, not the full team every time.
     exam_traps:
       - "Splitting a broad question too narrowly so whole areas of the question are never investigated"
       - "Defining overlapping subagent roles that duplicate the same queries and inflate cost"
@@ -96,10 +97,10 @@ teaching_beats:
       explain: |
         The coordinator gives each subagent a **brief**: a written assignment for one job. The subagent works in its own **context window** (the working memory that holds the messages, files and tool results an agent can see during one run).
 
-        Give each subagent its own lane. If two lanes overlap, workers repeat each other's searches. With clear lanes, the coordinator can also skip specialists that a small request doesn't need.
+        Give each subagent its own lane. If two lanes overlap, workers repeat each other's searches. Have the coordinator read each request first, then start only the specialists whose lanes it touches. A new logo might need one of them; a full product launch might need them all.
 
         Splitting a broad question too narrowly leaves parts uncovered. Say sign-ups dropped, and you only check landing-page wording and email open rates. A broken checkout page would go unnoticed, because it's in nobody's brief.
-      try_it: "Decision 1 below is about Bramble Cloud's pre-release check. Choose how to set it up, click Choose and read the outcome. Then stop: Decision 2 belongs to the next step."
+      try_it: "Decision 1 below is about Bramble Cloud's pre-release check. Choose how to set it up, click Choose and read the outcome. Leave Decision 2 for the next step. Instead, tell the Tutor which specialists from Step 1's product launch you'd start if only a price changed, and why."
       opener: "Look at Decision 1 for Bramble Cloud's release check. What went wrong with their past releases, and which setup would have caught it?"
       starters:
         - "How many specialists are too many for one job?"
@@ -146,8 +147,8 @@ teaching_beats:
       - "Having subagents dump raw multi-megabyte logs back into the coordinator context window"
       - "Returning bare pass/fail replies without findings or source references"
     check_goal: >
-      Learner selects concise attributed summaries over raw logs or bare pass/fail in
-      Walkthrough Decision 3.
+      Learner selects concise summaries with shared fields and sources over raw output or a
+      bare score in Walkthrough Decision 3.
     asset_ids:
       - asset_d1_t2_l1_delegation_walkthrough
     learner:
@@ -158,8 +159,8 @@ teaching_beats:
         The coordinator then combines the reports into one answer (the exam calls this *synthesis*). It looks for places where specialists disagree and for gaps that nobody covered. If one area is incomplete, it can send a worker back out.
 
         So the format of a report is a design choice, and you make it in the brief. Say what the goal is and what should come back. Before you pick a format, think about two things: what the coordinator has to do with the report, and how much room it has.
-      try_it: "Work on Decision 3 below: decide what each specialist should send back, then click Choose. If you've already made this choice, tell the Tutor what the coordinator could no longer check under each of the other two."
-      opener: "In Decision 3, be the coordinator for a moment. Take each kind of report and try to write the release report from three of them. Where do you get stuck?"
+      try_it: "Work on Decision 3 below: decide what the briefs should ask each specialist to send back, then click Choose. If you've already made this choice, tell the Tutor what the coordinator could no longer check under each of the other two."
+      opener: "In Decision 3, be the coordinator for a moment. Put the three summaries from the trial run side by side and try to say which problem comes first. Where do you get stuck?"
       starters:
         - "How much should one report hold?"
         - "Can the coordinator ask a worker a follow-up question?"

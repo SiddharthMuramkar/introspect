@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l1_quiz_2
 lesson_id: topic-1-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Released Without a Check"
+title: "Quiz 2: The Next Visitor"
 check_id: chk_d1_t3_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_session_scoped_state
@@ -15,41 +15,42 @@ source_refs:
     ref_value: "agent-sdk/permissions"
     scope_constraint: standard
 tutor_notes: >
-  Have the learner trace what the hook reads when Student B's call arrives. A single shared
-  variable answers for both students; a record per session_id doesn't.
+  Have the learner say what the hook reads at 10:20. The record is stored per chat, and that
+  part works. The trouble is how long it lasts. A gate that asks 'has this chat passed?'
+  needs a chat that belongs to one person.
 prompt_markdown: >-
-  A university's server handles many student chats in one program. A hook blocks
-  `release_transcript` until the student passes `verify_student_id`. Student A passes. Seconds
-  later, Student B's chat releases a transcript with no check. What's the most likely cause?
+  A library kiosk runs one chat all day. A hook blocks `show_loans` until `scan_card` has
+  passed, and the program saves the pass under the chat's `session_id`. At 10:00, a visitor
+  scans her card, looks at her loans and walks away. At 10:20, the next visitor asks for "my
+  loans" and sees hers. What should you change?
 options:
   - option_id: opt_c8q2w6f5
-    label: "Claude remembered Student A's result and applied it to Student B's chat, which was open at the same time"
+    label: "Save the pass under the chat's ID and the name of the tool, so that it opens `show_loans` and nothing else"
   - option_id: opt_b3p7v4d9
-    label: "The program saved the passed check in one variable, and the hook read that variable for both chats"
+    label: "Start a new session when a visitor taps Done or walks away, so that the pass ends together with the visit"
   - option_id: opt_d4r9x3g7
-    label: "A `canUseTool` callback approved the tool for Student A, and that approval covered both chats"
+    label: "Have Claude ask for the visitor's name before each `show_loans` call, and compare it with the card's name"
   - option_id: opt_f6t5z8h2
-    label: "The hook checked before `release_transcript` ran, and it should have checked again when it was done"
+    label: "Move the passes from the program's memory to a database, so that each one is stored safely under its chat's ID"
 server_only:
   correct_option_ids:
     - opt_b3p7v4d9
   per_option_rationales:
     opt_c8q2w6f5: >
-      Each chat has its own messages, and Claude sees just those. It can't carry a result
-      from one student's chat to another's.
+      The second visitor asked for `show_loans` too. The pass would still be there, and it
+      would still open her loans.
     opt_b3p7v4d9: >
-      The hook asked "has someone passed?" when it should have asked "has this student
-      passed?" Keep one record per `session_id`.
+      The new session has a new ID and no pass, so the next visitor has to scan a card. A
+      pass should last as long as the person it belongs to is there.
     opt_d4r9x3g7: >
-      `canUseTool` decides one call at a time. A yes for Student A's call says nothing
-      about Student B's.
+      Anyone can type a name, and Claude may skip the question. The gate would still open,
+      because the old pass is still on record.
     opt_f6t5z8h2: >
-      Before the tool runs is the right moment. A second check afterwards would find the
-      problem once the transcript was out.
+      That protects the record against a restart. It's still the same chat with the same
+      pass, so the next visitor gets in.
   explanation_summary: >
-    Many chats share one program, so keep the record of who was verified per `session_id` or
-    ticket ID. A shared variable or file lets one person's check unlock another person's
-    chat.
+    Keep the record of who was verified per `session_id` or ticket ID, and decide when it
+    ends. A pass that outlives the person's visit lets the next person in.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

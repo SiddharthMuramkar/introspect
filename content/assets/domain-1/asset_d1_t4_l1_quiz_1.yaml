@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l1_quiz_1
 lesson_id: topic-1-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: One Message, Three Requests"
+title: "Quiz 1: Thursday or Saturday"
 check_id: chk_d1_t4_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_4_when_to_add_subagents
@@ -18,41 +18,44 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
     scope_constraint: standard
 tutor_notes: >
-  Have the learner list the three requests and draw an arrow where one needs another's result.
-  The pause depends on the fee, and the fee depends on the new address.
+  Have the learner list the steps and draw an arrow where one needs another's result.
+  Canceling depends on Saturday being free. The sheet music depends on nothing, so it can be
+  looked up beside the check. Ask what happens under each option if Saturday is full.
 prompt_markdown: >-
-  A meal-kit customer writes: "I'm moving to Oak Street on Friday. Does delivery cost more
-  there? If it does, please pause my plan." The agent has a tool for each of these. How should
-  it handle the message?
+  A music student writes: "Can I move Thursday's lesson to Saturday? I can't lose my lesson
+  this week. Also, please send me the sheet music for the recital." The agent has tools to
+  check a day, book, cancel and find music. How should it handle the message?
 options:
   - option_id: opt_x6r9h8k2
-    label: "Run the three tools at the same time, then send one reply with the results"
+    label: "Book Saturday, cancel Thursday and find the music at the same time, then reply once"
   - option_id: opt_w4q7g3j6
-    label: "Update the address, look up the fee, pause the plan if it's higher, reply once"
+    label: "Check Saturday and find the music together, switch if it's free, then reply once"
   - option_id: opt_v8p2f5h9
-    label: "Update the address, reply with the fee, and let her write again about the plan"
+    label: "Find the music and send it, then ask her to write again about moving the lesson"
   - option_id: opt_z3t4j6m8
-    label: "Pause the plan first so nothing gets lost in the move, then look up the fee"
+    label: "Cancel Thursday to free up the slot, then check Saturday and find the music, reply once"
 server_only:
   correct_option_ids:
     - opt_w4q7g3j6
   per_option_rationales:
     opt_x6r9h8k2: >
-      The fee isn't known yet when the plan is paused. If Oak Street costs the same, the
-      customer has lost her deliveries for nothing.
+      Saturday may be full. The booking would fail, Thursday would be gone, and the student
+      would have no lesson this week.
     opt_w4q7g3j6: >
-      These requests are separate but not independent: the fee decides about the pause.
-      Each one is handled in turn, and one reply covers all three.
+      The two lookups don't need each other, so they can run side by side. The switch has to
+      wait for the answer about Saturday. If it's full, Thursday stays and the reply says
+      so.
     opt_v8p2f5h9: >
-      She has already said what she wants if the fee is higher. The third request was read
-      and then dropped.
+      She has already said what she wants. That request was read and then dropped, although
+      the agent has the tools for it.
     opt_z3t4j6m8: >
-      She asked for a pause under one condition. The agent would be acting before it knows
-      whether that condition is met.
+      She can't lose this week's lesson. The agent would be giving up the one she has before
+      it knows whether there's another.
   explanation_summary: >
-    When one message holds several requests, separate them first. Then check whether one
-    needs another's result, because that sets the order. Handle each one under its own
-    rules, and answer once with all the results.
+    When one message holds several requests, separate them first and give each one the facts
+    it needs. Look into the independent ones at the same time. If one needs another's
+    result, it has to wait. Follow each one's own rules, and answer once with all the
+    results.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

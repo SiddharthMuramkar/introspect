@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l1_quiz_2
 lesson_id: topic-1-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: The Wrong Search Tool"
+title: "Quiz 2: Who Gets the New Tool?"
 check_id: chk_d1_t2_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_scoped_toolsets
@@ -15,42 +15,42 @@ source_refs:
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
-  The symptom is a wrong tool choice, not a harmful change. Ask which of the 20 tools this job
-  uses. Fewer unrelated descriptions is the direct fix; a stronger model or a warning leaves
-  the cause in place.
+  For each agent, ask how often its own job would call the tool. Then ask what it costs to
+  have a tool on the list that is hardly used, and who can help in the rare case.
 prompt_markdown: >-
-  A warranty subagent holds 20 tools. It needs `search_claims` and `read_policy`. In tests it
-  often calls `search_orders`, which belongs to the shipping team, and then answers from the
-  wrong records. What should you change first?
+  A film club's newsletter is written by a coordinator and three subagents.
+  `listings_checker` builds the weekly table of showtimes. `review_writer` needs a showtime
+  about once a month. `image_finder` looks for posters. The club adds a tool,
+  `get_showtimes`. Who should have it?
 options:
   - option_id: opt_b5m8q3k9
-    label: "Give it a stronger model that copes better with a long list of tools"
+    label: "`listings_checker`, `review_writer` and `image_finder`, so that nobody gets held up"
   - option_id: opt_c7p4w2n6
-    label: "Add a line to its instructions: check the name and team of a tool before calling it"
+    label: "The coordinator, so that it can look up showtimes and hand them out when asked"
   - option_id: opt_d2r9x6v4
-    label: "Merge `search_orders` and `search_claims` into one tool that searches both"
+    label: "`listings_checker` and `review_writer`, since both of them work with showtimes"
   - option_id: opt_f8t5z3h2
-    label: "Take the tools that its job doesn't use off its list, `search_orders` included"
+    label: "`listings_checker`, and the rare question from `review_writer` goes through the coordinator"
 server_only:
   correct_option_ids:
     - opt_f8t5z3h2
   per_option_rationales:
     opt_b5m8q3k9: >
-      It may choose better, at a higher price for every call. The list would still hold 18
-      tools that this job never needs.
+      Two of the three hardly need it or don't need it at all. Each extra tool is one more
+      description that Claude has to choose from, and one more thing to call by mistake.
     opt_c7p4w2n6: >
-      This may help a little. The tools it mixes up are still side by side, and an
-      instruction can be missed.
+      The table needs dozens of lookups a week. They would fill the window that the
+      coordinator needs for putting the newsletter together.
     opt_d2r9x6v4: >
-      Now each search also returns shipping records it doesn't need, and they are harder
-      to tell apart. The other tools are still in the way.
+      Once a month isn't part of the review writer's daily job. For the rest of the month,
+      the tool sits there as something to pick by mistake.
     opt_f8t5z3h2: >
-      With two tools left, there is nothing to mix up. The other 18 can't be used by
-      accident either, including any that change records.
+      The tool goes where the job needs it. A showtime for a review can come from the table,
+      or from a short request that the coordinator sends out.
   explanation_summary: >
-    Give a subagent only the tools its own job needs. Claude picks from the descriptions it
-    sees, so unrelated tools make a wrong pick more likely. A tool that isn't on the list
-    can't be called by accident.
+    Give a subagent the tools that its own job needs, and leave out the ones it might use
+    now and then. Claude picks from the descriptions it sees, so unrelated tools make a
+    wrong pick more likely. A tool that isn't on the list can't be called by accident.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

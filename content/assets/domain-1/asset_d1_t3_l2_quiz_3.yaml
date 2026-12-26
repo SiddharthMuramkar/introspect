@@ -15,22 +15,22 @@ source_refs:
     ref_value: "claude-code/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Lead with the question of whether the hook runs at all. submit_grade_change isn't the tool's
-  full name, so it never matches. The event and updatedInput are already right.
+  Lead with the question of whether the hook runs at all. print_job isn't the tool's full
+  name, so it never matches. The event and updatedInput are already right.
 prompt_markdown: >-
-  A university's agent uses a `campus` MCP server. A `PreToolUse` hook has the matcher
-  `submit_grade_change` and returns `updatedInput` with the signed-in teacher's
-  `instructor_id` and the call's other fields. Grades still arrive with the wrong ID. What's
-  the fix?
+  A school's agent prints worksheets through an MCP server called `printer`. To save paper,
+  a `PreToolUse` hook with the matcher `print_job` returns `updatedInput` with
+  `double_sided: true` and the call's other fields. The worksheets still come out on one
+  side. What's the fix?
 options:
   - option_id: opt_x4r8d6f2
-    label: "Return the ID in `additionalContext`, so that Claude can see which one to send"
+    label: "Return the setting in `additionalContext`, so that Claude can see which one to use"
   - option_id: opt_c6w4m3p8
-    label: "Change the matcher to the tool's full name, `mcp__campus__submit_grade_change`"
+    label: "Change the matcher to the full name of the tool, `mcp__printer__print_job`"
   - option_id: opt_b2v9j7k4
-    label: "Move the hook to `PostToolUse`, and return the right ID in `updatedToolOutput`"
+    label: "Move the hook to `PostToolUse`, and return the setting in `updatedToolOutput`"
   - option_id: opt_z8t3g5h9
-    label: "Set the matcher to `.*`, so that the hook runs for each tool on the server"
+    label: "Set the matcher to `.*`, so that the hook runs for each tool that the agent has"
 server_only:
   correct_option_ids:
     - opt_c6w4m3p8
@@ -40,17 +40,17 @@ server_only:
       run first, and with this matcher it doesn't.
     opt_c6w4m3p8: >
       A plain name has to match the whole tool name, and MCP tools include their server's
-      name. With the full name, the hook runs and `updatedInput` sets the right ID.
+      name. With the full name, the hook runs and `updatedInput` changes the setting.
     opt_b2v9j7k4: >
-      By then the grade has been submitted with the wrong ID. `updatedToolOutput` would
-      change what Claude reads, not what the school's system stored.
+      By then the pages are printed. `updatedToolOutput` would change what Claude reads, not
+      what the printer did.
     opt_z8t3g5h9: >
-      Now it runs, but for the server's read-only tools too, and for tools from anywhere
-      else. It would put an `instructor_id` into calls that don't use one.
+      Now it runs, but for tools that don't print as well. It would put a `double_sided`
+      field into calls that don't have one.
   explanation_summary: >
     A matcher without regex signs has to equal the tool's whole name, and MCP tools are
-    named `mcp__<server>__<tool>`. Then a `PreToolUse` hook can use `updatedInput` to set an
-    ID from the session. `updatedInput` replaces the whole input, so the hook has to copy
+    named `mcp__<server>__<tool>`. Then a `PreToolUse` hook can use `updatedInput` to change
+    a call before it runs. `updatedInput` replaces the whole input, so the hook has to copy
     the other fields into it. Setting `allow` with it also skips the usual approval prompt.
   grading_source_refs:
     - ref_type: doc_slug

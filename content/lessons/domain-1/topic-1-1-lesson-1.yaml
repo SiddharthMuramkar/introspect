@@ -128,9 +128,9 @@ teaching_beats:
     exam_traps:
       - "Dropping assistant tool_use blocks or omitting a tool_result when parallel tool calls occur"
     check_goal: >
-      Learner repairs a broken parallel tool-result trace where one call timed out,
-      identifying both the dropped assistant tool_use blocks and the missing is_error:
-      true result.
+      Learner repairs a history in which a canceled call was left without an answer: adds a
+      tool_result for call_101, marked is_error: true, to the same user message as the
+      traveler's new text and ahead of it.
     asset_ids:
       - asset_d1_t1_l1_loop_arch
     learner:
@@ -138,11 +138,11 @@ teaching_beats:
       explain: |
         Don't confuse `stop_reason: "tool_use"` (why Claude stopped) with a `tool_use` block (one tool request, with an `id`). Answer each block with a matching one, such as `{ "type": "tool_result", "tool_use_id": "call_1", "content": "..." }`.
 
-        One reply can hold several requests, called parallel tool calls. Messages alternate between `assistant` (Claude) and `user` (your side), so all the results go together in the single next `user` message.
+        One reply can hold several requests, called parallel tool calls. Messages alternate between `assistant` (Claude) and `user` (your side), so all the results go together in the single next `user` message, ahead of any new text.
 
         Keep Claude's full `assistant` reply in the history, unchanged. If a tool fails, still send its matching result, marked `is_error: true`. The API rejects a request that leaves any ID unmatched.
-      try_it: "Follow the arrow from Tool Executor back to the harness. Claude asked for `call_101` (flight status) and `call_102` (gate weather), and the weather tool timed out. The developer's next request held the traveler's question and one result, for `call_101`. Tell the Tutor what to add before the API will accept it."
-      opener: "Claude asked for `call_101` (flight status) and `call_102` (gate weather), and the weather tool timed out. The developer sent back the traveler's question and a result for `call_101`. What would you add before sending that request?"
+      try_it: "Follow the arrow from Tool Executor back to the harness. Claude asked for `call_101` (seat prices). Before the lookup finished, the traveler typed \"Make it Sunday instead\", so the program canceled it. The next request held Claude's full reply and the traveler's new message, and the API rejected it. Tell the Tutor what to add, and where."
+      opener: "A traveler changed her mind while `call_101` (seat prices) was still running, so the program canceled the lookup. It sent her new message right after Claude's reply, and the API said no. What would you add before sending that request again?"
       starters:
         - "When Claude asks for several tools, can I run them at the same time?"
         - "What details belong inside an is_error: true result?"

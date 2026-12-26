@@ -158,23 +158,28 @@ teaching_beats:
       starts blank, so pass in what it must not repeat: when re-running a review after follow-up
       commits, pass the earlier review findings and instruct Claude to report only new or
       still-unaddressed issues; when generating tests in CI, pass the existing test files so
-      Claude covers gaps instead of duplicating tests.
+      Claude covers gaps instead of duplicating tests. Record testing standards, what makes a
+      test valuable, and the available fixtures in `CLAUDE.md`, so generated tests follow them
+      and fewer are low-value.
     exam_traps:
       - "Asking the authoring Claude session to pretend it has never seen the code and treating that as an independent review"
       - "Re-running a fresh headless reviewer after new commits without passing earlier review findings, causing duplicate comments on every push"
       - "Generating tests in CI without giving Claude the existing test files, so it writes duplicates of scenarios already covered"
-    check_goal: "Learner explains why fresh-context review beats self-review, passes earlier findings to repeat reviews, and passes existing tests to test generation."
+      - "Leaving testing standards and available fixtures out of CLAUDE.md, so generated tests are low-value and invent their own data"
+    check_goal: "Learner explains why fresh-context review beats self-review, passes earlier findings to repeat reviews, passes existing tests to test generation, and records testing standards and fixtures in CLAUDE.md."
     asset_ids:
       - asset_d3_t4_l2_review_check
     learner:
       title: "What a new reviewer knows"
       explain: |
-        A Claude session that wrote a feature still holds every shortcut and assumption behind it, so it tends to miss the same bugs when it reviews its own patch (**self-review confirmation bias**). Asking it to act like a stranger doesn't clear that history. Review in a **fresh, independent instance** instead: a CI job or a new local session that reads only the diff, the code, and `REVIEW.md`.
+        A session that wrote a feature still holds its assumptions, so it tends to miss its own bugs (**self-review confirmation bias**). Asking it to act like a stranger doesn't clear them. Review in a **fresh, independent instance**: a CI job or new local session given the diff, the code, and `REVIEW.md`.
 
-        A fresh instance also starts without useful history, so pass in what it must not repeat:
+        It lacks useful history, so pass in what it must not repeat:
 
         - **Repeat review** after new commits: the earlier findings, asking for only new or still-open issues.
-        - **Test generation**: the existing tests, so it fills gaps instead of writing duplicates.
+        - **Test generation**: the existing tests, so it fills gaps instead of repeating them.
+
+        By default it does read `CLAUDE.md`. Describe there your testing standards, what makes a test worth adding, and your **fixtures** (ready-made test data). That cuts low-value tests.
       try_it: "Read the Tidepool Transit scenario below, choose the change that fixes the second review, and click Check answer."
       opener: "At Tidepool Transit, a new reviewer starts on every push. What does it get to read each time?"
       starters:

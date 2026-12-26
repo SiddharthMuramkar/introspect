@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l3_quiz_1
 lesson_id: topic-1-2-lesson-3
 widget_kind: concept_check
-title: "Quiz 1: Atlanta's Feed Says No"
+title: "Quiz 1: A Price for 62 People"
 check_id: chk_d1_t2_l3_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_parallel_dispatch_loop
@@ -16,42 +16,43 @@ source_refs:
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Contrast a timeout, which may clear, with refused access, which won't. Ask what the
-  isRetryable field changes, and what a reader would think if Atlanta were simply missing.
+  Have the learner read isRetryable and reason together. The first says that the same call
+  won't work. The second says what to change. Then ask which workers need to run again.
 prompt_markdown: >-
-  SkyRoute Ops has three subagents collecting runway advisories. Chicago and Denver finish
-  with sources. Atlanta's worker reports: `failed_call`: `read_advisories`, `reason`: `access
-  denied`, `isRetryable`: `false`. The brief is due in ten minutes. What should the coordinator
-  do?
+  A school wants to take 62 people to a castle. A coordinator has three subagents, and each
+  asks one castle for a price. Two finish with prices and links. The third reports:
+  `failed_call`: `get_group_price`, `reason`: `group size must be 40 or less`,
+  `isRetryable`: `false`. There's plenty of time. What should the coordinator do?
 options:
   - option_id: opt_f3t8z5h7
-    label: "Send Chicago and Denver, and say Atlanta wasn't checked because access was refused"
+    label: "Start the third worker again, with a brief that asks for two groups of 31"
   - option_id: opt_d6r2x9g4
-    label: "Start a new worker for Atlanta, with a brief that tells it to try up to three times"
+    label: "Start the third worker again, with the same brief and up to three more tries"
   - option_id: opt_g8v4b2j9
-    label: "Ask Chicago's worker to read Atlanta's feed too, since its own access works"
+    label: "Start all three workers again, with a brief that asks for two groups of 31"
   - option_id: opt_h5w9c6k3
-    label: "Send Chicago and Denver, and leave Atlanta out because there's nothing to report"
+    label: "Send the two prices, and say that the third castle's price couldn't be found"
 server_only:
   correct_option_ids:
     - opt_f3t8z5h7
   per_option_rationales:
     opt_f3t8z5h7: >
-      The finished work goes out on time. The reader knows what is missing and why, and
-      someone can sort out the access.
+      The reason says what was wrong with the request, and the coordinator can change that.
+      The two finished prices stay as they are.
     opt_d6r2x9g4: >
-      `isRetryable: false` says that another try will get the same answer. Access has to be
-      fixed first, and a worker can't do that.
+      `isRetryable: false` says that the same request will get the same answer. 62 is still
+      over 40 on the third try.
     opt_g8v4b2j9: >
-      The refusal comes from Atlanta's feed, not from the worker. A worker that can read
-      one feed has no more right to read another.
+      Two castles have already answered for the whole group. Asking them again costs time
+      and could change prices that were fine.
     opt_h5w9c6k3: >
-      A reader could take the silence to mean that Atlanta has no advisories. The gap has
-      to be visible.
+      That's honest, but it gives up early. The castle does take groups. It takes them in
+      smaller sizes, and there's time to ask.
   explanation_summary: >
-    A structured error tells the coordinator whether a retry makes sense. If it might clear,
-    retry the part that failed. If it won't, keep the finished results, and show the gap and
-    its reason in the report.
+    A structured error tells the coordinator what to do next. If the problem might clear,
+    retry the part that failed. If the request was wrong, correct it and send that part
+    again. If neither can help, keep the finished results, and show the gap and its reason
+    in the report.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"

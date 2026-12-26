@@ -83,13 +83,14 @@ teaching_beats:
     title: "Per-Session Isolation Under Concurrency"
     target_concept: >
       Storing prerequisite flags inside per-session state keyed by session_id or ticket_id
-      so concurrent users sharing a Node.js or Python worker never leak verification
-      across sessions.
+      so concurrent users sharing a Node.js or Python worker never leak verification across
+      sessions, naming each check in the record so a pass opens only the tool that needs it,
+      and ending the record with the visit.
     exam_traps:
       - "Storing isVerified in a module-level global variable or shared temp file"
     check_goal: >
-      Learner selects a record kept for each chat, looked up by session_id, over a shared
-      variable, a shared file or a list of serial numbers in Decision 1.
+      Learner picks a record that names each check that passed, looked up in the chat's own
+      record by session_id, over a single yes-or-no value or a count in Decision 1.
     asset_ids:
       - asset_d1_t3_l1_handoff_walkthrough
     learner:
@@ -97,10 +98,10 @@ teaching_beats:
       explain: |
         A busy server handles many chats at once in one running program. Picture a clinic with 150 patients chatting at the same moment. Each must pass `confirm_patient_dob` before the agent can call `reschedule_visit`.
 
-        The hook that guards `reschedule_visit` is one piece of code, and it runs for all of those chats. It doesn't remember anything by itself. When a patient passes the check, your program has to write that down somewhere. When the next call comes in, the hook reads it and decides.
+        The hook that guards `reschedule_visit` remembers nothing by itself. Your program writes down each pass, and the hook reads it. Keep one record per chat, under its `session_id`, which the SDK gives the hook with each call. In one shared variable, the first patient's pass would open everyone's chat.
 
-        So you have two things to design: where the record is kept, and what it says. A design can look fine at your desk and still fail on a busy morning.
-      try_it: "Make Decision 1 below: where should Harborline keep its record of who was verified? Then stop. Decision 2 belongs to step 4."
+        Then decide what the record says, and when it ends. A design can look fine at your desk and still fail on a busy morning.
+      try_it: "Make Decision 1 below: what should Harborline's record say after a check has passed? Then stop. Decision 2 belongs to step 4."
       opener: "For each option in Decision 1, say exactly what gets written down after a successful check. Then say what the hook reads when the next call comes in."
       starters:
         - "What happens to this record if the server restarts?"
@@ -117,8 +118,8 @@ teaching_beats:
       - "Setting bypassPermissions globally to silence interactive approval prompts"
       - "Adding a sensitive tool to allowedTools so it auto-approves and skips canUseTool"
     check_goal: >
-      Learner identifies when canUseTool fits interactive mid-workflow sign-off on a new
-      catalog-archiving case.
+      Learner finds out why a canUseTool callback was never called for a sensitive tool in a
+      new theater case, and says how the setup should change.
     asset_ids:
       - asset_d1_t3_l1_approval_check
     learner:
@@ -129,8 +130,8 @@ teaching_beats:
         In the Claude Agent SDK, you can pass a **callback** called `canUseTool`. A callback is a function you write that the SDK calls for you. When a tool call needs approval, `canUseTool` gets the tool's name and inputs. Your code shows them to a person and returns `allow`, with the original or edited inputs, or `deny`, with a reason that Claude can read.
 
         Two settings affect which calls need approval. Tools listed in `allowedTools` are approved in advance. `permissionMode: "bypassPermissions"` turns approval prompts off for the session.
-      try_it: "Read the catalog case below, pick the setup that gives the merchandiser a say each time, and click Check answer."
-      opener: "In the catalog case, searching should run freely and archiving should wait for a person. Take each setup and follow one `archive_sku_catalog` call through it. Who or what decides?"
+      try_it: "Read the theater case below, find out why the manager wasn't asked, and click Check answer."
+      opener: "In the theater case, looking at seats should run freely and canceling a show should wait for a person. Follow one `cancel_show` call through the setup. Who or what decides at each point?"
       starters:
         - "When would I use a hook instead of canUseTool?"
         - "What does Claude do after a deny?"

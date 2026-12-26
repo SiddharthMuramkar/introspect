@@ -91,8 +91,8 @@ teaching_beats:
     exam_traps:
       - "Using an open-ended autonomous loop for a fixed 3-step document normalization pipeline"
     check_goal: >
-      Learner picks two focused calls with a code check between them for Northstar's
-      nightly leaflets.
+      Learner picks a writing call and translation calls with a word count in code between
+      them for the museum's wall labels.
     asset_ids:
       - asset_d1_t4_l1_decomp_walkthrough
     learner:
@@ -103,8 +103,8 @@ teaching_beats:
         Between two calls you can put a **gate**, a check in your own code. It gives the same verdict each time (the exam says *deterministic*). If the output fails, the next step doesn't run.
 
         Splitting helps with big reviews too. One prompt with 20 changed files spreads Claude's attention thin, and bugs slip by. So review each file in its own call. Then ask what those calls can't see, and add a step for it.
-      try_it: "Make Decision 1 below: how should Northstar process its leaflets each night? Then stop. Decision 2 belongs to step 3."
-      opener: "In Decision 1, suppose Claude reads a dose of 5 mg as 5 g. Follow that mistake through each option. Where does it end up?"
+      try_it: "Make Decision 1 below: how should the museum produce its wall labels? Then stop. Decision 2 belongs to step 3."
+      opener: "In Decision 1, suppose Claude writes a label of 75 words. Follow that label through each option. Where does it end up?"
       starters:
         - "What should happen when a gate rejects something?"
         - "How do I decide where to split a job?"
@@ -145,8 +145,9 @@ teaching_beats:
     target_concept: >
       Using parallel subagents when work splits into independent, context-heavy branches
       while the outer checks stay fixed in code, keeping one loop for small linked steps,
-      and splitting one message that holds several requests: separate them, handle each
-      under its own rules, and answer once.
+      and splitting one message that holds several requests: separate them, give each the
+      facts they share, look into the independent ones in parallel under their own rules, and
+      answer once.
     exam_traps:
       - "Spawning subagents for tiny, tightly linked steps that share one context"
       - "Dropping a request, or stalling the easy ones, when one message contains several"
@@ -158,11 +159,11 @@ teaching_beats:
     learner:
       title: "Several jobs at once"
       explain: |
-        Some big jobs contain parts that don't need each other. Say eight product guides need updating, and each one means reading a lot of code. Eight subagents can work side by side. The reading stays in their own context windows, and short summaries come back. The outer steps stay fixed in code, so one failed guide doesn't hold up the rest.
+        Some jobs contain parts that don't need each other. Say eight product guides need updating, each with much code to read. Eight subagents can work side by side. The reading stays in their context windows, and summaries come back. The outer steps stay fixed in code, so one failed guide doesn't hold up the rest.
 
         When small steps build on each other, one loop is simpler and faster.
 
-        A single message can hold several jobs too: a new delivery date, a question about a fee, an extra to cancel. Separate them first. Handle each under its own rules, then answer once, with all the results.
+        A message can hold several jobs too: a renter reports a leak, asks about bike storage and wants a copy of the contract. Separate them, and give each the facts they share, like the flat number. Look into independent ones at the same time, each under its own rules. Then answer once.
       try_it: "Read the handbook case below, choose how to divide the work, and click Check answer."
       opener: "For each option in the handbook case, picture the first day. What is each subagent or loop reading, and what is waiting for something else?"
       starters:

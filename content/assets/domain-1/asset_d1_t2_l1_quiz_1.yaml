@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l1_quiz_1
 lesson_id: topic-1-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Splitting a Broad Question Cleanly"
+title: "Quiz 1: Three Reports on the Penguins"
 check_id: chk_d1_t2_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_role_boundaries
@@ -15,42 +15,43 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner spots when splitting a broad question too narrowly leaves major parts
-  of the question uncovered across specialist briefs.
+  Have the learner list what each subagent reads under the current briefs, then under each
+  option. Check both sides: is anything read twice, and is anything left out?
 prompt_markdown: >-
-  A delivery company asks a coordinator, "Why were regional parcels late this quarter?" The
-  coordinator sends one subagent to read barcode-scan delays at the warehouse, and another to
-  read truck check-in times at its loading dock. Both have read-only log tools. What is the
-  main flaw in this plan?
+  A zoo asks a coordinator, "What do visitors think of the new penguin house?" The answers
+  are in comment cards, online reviews and staff notes. The coordinator starts three
+  subagents. Their briefs: find what people liked, find what they disliked, find what they
+  suggest. Each one reads all the sources, and the bill is three times what was planned. How
+  should the coordinator split the work?
 options:
   - option_id: opt_x8q2f7b4
-    label: "Both subagents stay inside the warehouse, so delays out on the road are missing from both briefs"
+    label: "One subagent for each source, and each of them looks for likes, dislikes and suggestions"
   - option_id: opt_w6n3r8z5
-    label: "Barcode scans and dock check-ins cover the same ground, so both subagents repeat the same searches"
+    label: "The same three briefs, with a line that asks each subagent not to repeat the others' reading"
   - option_id: opt_v4k9m2p7
-    label: "Neither subagent can see what the other one finds, so warehouse and dock delays can't be linked"
+    label: "One subagent for the comment cards, since most visitors who had an opinion filled one in"
   - option_id: opt_z3h6d9t2
-    label: "Read-only log tools can't move a late parcel to a new route, so neither subagent can answer this"
+    label: "The same three briefs, run one after another, so that each can build on the one before it"
 server_only:
   correct_option_ids:
     - opt_x8q2f7b4
   per_option_rationales:
     opt_x8q2f7b4: >
-      The question is about the whole delivery, but the split stops at the loading dock.
-      Routes, carrier handoffs and sorting centers would never be checked.
+      Now each card, review and note is read once. The three lanes don't overlap, and
+      together they still cover the whole question.
     opt_w6n3r8z5: >
-      They're next to each other, but they are separate logs with separate questions. The
-      trouble is what no log here covers.
+      The subagents can't see each other's work, so they can't tell what to skip. The likes
+      and the dislikes are often on the same card too.
     opt_v4k9m2p7: >
-      Each subagent reports to the coordinator, which can link the two. Separate context
-      windows are normal and don't hide the findings.
+      The bill goes down, and so does the coverage. What people said online, and what the
+      staff saw, would be in nobody's brief.
     opt_z3h6d9t2: >
-      Finding out why parcels were late only takes reading. Rerouting is a different job,
-      and a read-only checker shouldn't hold a tool for it.
+      It takes longer and costs about the same. Each subagent starts with a clean context
+      window and has to read the sources again.
   explanation_summary: >
-    Divide a broad question into clear, non-overlapping lanes that together cover all of it.
-    If you slice it too narrowly, whole causes are never investigated, however well each
-    subagent does its job.
+    Divide a broad question into lanes that don't overlap and that together cover all of it.
+    When two briefs send workers to the same material, you pay for the same reading twice.
+    When a part is in no brief, nobody looks at it.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

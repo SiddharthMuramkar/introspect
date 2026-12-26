@@ -66,8 +66,8 @@ teaching_beats:
       - "Assuming a subagent can automatically see earlier user turns or sibling subagent findings"
       - "Dumping an entire noisy raw chat transcript into a subagent or over-scripting fixed search queries with no room to follow leads"
     check_goal: >
-      Learner diagnoses missing context in a subagent failure and picks a self-contained
-      five-part brief.
+      Learner spots that a brief no longer matches what the user wants and picks a
+      self-contained five-part brief that does.
     asset_ids:
       - asset_d1_t2_l2_spawning_walkthrough
     learner:
@@ -84,8 +84,8 @@ teaching_beats:
         - **room to follow a lead** if something useful turns up
 
         A buyer may have said "Skip expired contracts." If that isn't in the brief, the worker won't skip them.
-      try_it: "In Decision 1 below, choose how to fix Solara Energy's brief to `tariff_researcher`, click Choose and read the outcome. Then stop: Decision 2 belongs to step 3."
-      opener: "In Decision 1, the analyst ruled out small rooftop solar, and `tariff_researcher` reported on it anyway. Compare what the analyst said with what the worker was sent. What got lost?"
+      try_it: "In Decision 1 below, choose how to fix the brief that Solara Energy's coordinator sends to `state_researcher`, click Choose and read the outcome. Then stop: Decision 2 belongs to step 3."
+      opener: "In Decision 1, the analyst says two things about the size of a site. Which of them would `state_researcher` know about, and how would you find that out?"
       starters:
         - "How do I balance a stopping rule with room to follow leads?"
         - "What belongs in CLAUDE.md versus a brief for one job?"
@@ -104,9 +104,9 @@ teaching_beats:
       - "Omitting 'Task' from the coordinator's allowedTools when tested on Exam Guide v1.2 coordinator wiring (or conflating allowedTools auto-approval with tool availability in live SDK releases)"
       - "Writing vague overlapping AgentDefinition descriptions across specialist subagents"
     check_goal: >
-      Learner diagnoses a billing team's two failures: a coordinator without the Task tool
-      in allowedTools (Exam Guide v1.2 wiring) and a brief that leaves out a fact the
-      isolated subagent needs.
+      Learner diagnoses two failures in a photo-tagging team: a subagent whose own tools
+      list lacks the tool its job needs, and a brief that leaves out a fact the isolated
+      subagent can't see. Quiz 2 practises the Task wiring from Exam Guide v1.2.
     asset_ids:
       - asset_d1_t2_l2_isolation_check
     learner:
@@ -120,8 +120,8 @@ teaching_beats:
 
         - **On the exam:** the tool is `Task`, and the coordinator's `allowedTools` must include it.
         - **In today's code:** the tool is `Agent`, and it works without being listed. `allowedTools` only names tools that run without asking a person first (an *approval prompt*). To take a tool away, use `tools` or `disallowedTools`.
-      try_it: "Read the billing team's two problems below, select the two changes that fix them, then click Check answer."
-      opener: "A billing team has two problems in this step's quick check. Take the second one first: why might `tax_lookup` not know which country the customer is in?"
+      try_it: "Read the photo-tagging team's two problems below, select the two changes that fix them, then click Check answer."
+      opener: "A photo-tagging team has two problems in this step's quick check. Take the second one first: what did the worker know about the otter album when it started?"
       starters:
         - "What happens when two specialist descriptions overlap?"
         - "When should I use disallowedTools instead of tools?"

@@ -84,9 +84,9 @@ teaching_beats:
       - "Throwing an uncaught exception or disguising a tool failure as an empty non-error result"
       - "Letting Claude retry a persistently failing tool indefinitely instead of counting consecutive failures in code"
     check_goal: >
-      Learner selects returning a matching tool_result with is_error: true and actionable
-      validation context on the flight-search check, and applies per-tool retry counting
-      in code when a tool keeps failing.
+      Learner selects a matching tool_result with is_error: true and a useful text written
+      by the program for a tool that crashed without a message, and applies per-tool retry
+      counting in code when a tool keeps failing.
     asset_ids:
       - asset_d1_t1_l2_recovery_check
     learner:
@@ -97,8 +97,8 @@ teaching_beats:
         A failed call still needs a `tool_result` with the matching ID. Its `is_error` field tells Claude whether the call worked, and its text is all Claude can see of the problem. So write what failed and what would be accepted instead. With the earlier messages still there, Claude can correct its next request.
 
         Some failures never clear. Count repeated failures of each tool in your own code. After a few, stop retrying and report the problem or hand it to a person, so one broken service can't use up the whole loop.
-      try_it: "Read the flight-search error below, pick what your loop should send next, and click Check answer."
-      opener: "Work through the flight-search check first. Once you've checked your answer, tell me what your code should do differently if the airline lookup keeps timing out."
+      try_it: "Read the recipe case below, pick what your loop should send next, and click Check answer."
+      opener: "Work through the recipe case first. Once you've checked your answer, tell me what your code should do differently if `scale_recipe` keeps crashing."
       starters:
         - "What details make a tool error message useful to Claude?"
         - "How many retries per tool is a sensible cap?"

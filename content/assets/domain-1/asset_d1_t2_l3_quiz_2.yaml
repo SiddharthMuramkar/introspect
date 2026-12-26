@@ -16,43 +16,45 @@ source_refs:
     ref_value: "agent-sdk/subagents"
     scope_constraint: standard
 tutor_notes: >
-  Have the learner compare the three lines and find the first one without the date. The later
-  stages can't restore what the brief left out.
+  Have the learner go through the three lines from the top and find the first one without
+  the date. The later stages can't pass on what they never got.
 prompt_markdown: >-
-  CivicTransit's council asks when a rail grant's new rules take effect. The memo doesn't say.
-  The lines above show what each stage passed on. Where should you fix this?
+  A garden club publishes a planting guide with frost advice for five towns. A member asks
+  how old the advice is, and the guide doesn't say. The web pages it came from do show a
+  date. The lines above show what each stage passed on. Where should you fix this?
 code_language: text
 code_snippet: |
-  grant_scout returned:    claim, excerpt, link, effective_date
-  brief to memo_drafter:   claim, excerpt, link
-  finished memo:           claim, link
+  frost_scout returned:    claim, excerpt, link
+  brief to guide_writer:   claim, excerpt, link
+  finished guide:          claim, link
 options:
   - option_id: opt_k6z3f9n2
-    label: "In `grant_scout`, so that it returns the date together with the claim"
+    label: "In the coordinator's brief, so that each record goes on with all of its fields"
   - option_id: opt_m4b8g5p7
-    label: "In `memo_drafter`, so that it opens the link and looks up the date itself"
+    label: "In `guide_writer`, so that it opens the links and looks up the dates itself"
   - option_id: opt_n9c2h7q4
-    label: "In the memo's layout, so that it has a column for the date of each rule"
+    label: "In the guide's layout, so that it has a column for the date of each claim"
   - option_id: opt_j2x7d4m8
-    label: "In the coordinator's brief, so that each record goes on with all its fields"
+    label: "In `frost_scout`, so that it returns the date of each page with the claim"
 server_only:
   correct_option_ids:
     - opt_j2x7d4m8
   per_option_rationales:
     opt_k6z3f9n2: >
-      It already does. The date was in the record it sent back.
+      It already does. The brief holds the claim, the excerpt and the link, and that's all
+      the coordinator ever got.
     opt_m4b8g5p7: >
-      That repeats work that was already done, and the page may have changed since. The
-      date was in hand one step earlier.
+      That repeats work that was already done, and the pages may have changed since. The
+      date belongs to the version that was read.
     opt_n9c2h7q4: >
-      The column would stay empty. `memo_drafter` never received a date to put in it.
+      The column would stay empty. `guide_writer` never received a date to put in it.
     opt_j2x7d4m8: >
-      The date was there when `grant_scout` finished and gone when `memo_drafter` started.
-      The brief in between is where it was dropped.
+      It's the one that had the page open. The date is missing from the first line on, so no
+      later stage could have lost it or passed it on.
   explanation_summary: >
-    A useful record keeps the claim, an excerpt, the link and the effective date together. A
-    new worker sees its brief and nothing else, so the coordinator has to pass each record
-    on whole.
+    A useful record keeps the claim, an excerpt, the link and the date together. The worker
+    that reads the source has to write them down, and the coordinator has to pass each
+    record on whole. To find a missing field, look for the first stage that doesn't have it.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"

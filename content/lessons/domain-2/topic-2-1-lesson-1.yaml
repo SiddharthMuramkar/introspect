@@ -143,7 +143,8 @@ teaching_beats:
       forced to guess between redundant duplicates. Split actions that have different effects
       or different required fields, and never collapse unrelated reads and mutations into a
       single untyped catch-all `run_operation(action, payload)` tool that strips per-action
-      schemas and blurs read/write safety boundaries.
+      schemas and blurs read/write safety boundaries. When two tools do different jobs but
+      sound alike, rename them and rewrite their descriptions so the overlap disappears.
     exam_traps:
       - "Keeping redundant lookup tools that query the same record and return the same fields"
       - "Replacing distinct typed tools with one untyped generic dispatcher accepting arbitrary JSON blobs"
@@ -152,17 +153,18 @@ teaching_beats:
     asset_ids:
       - asset_d2_t1_l1_concept_check
     learner:
-      title: "Know when to merge tools and when to split"
+      title: "When to merge, split or rename tools"
       explain: |
-        Good tool sets follow one clear rule for sizing:
+        Three rules keep a tool set clear:
 
         - **Merge** tools that perform the same lookup and return the same result. Near-duplicates like `find_employee` and `fetch_staff_record` force Claude to guess which one to call.
         - **Split** actions that have different effects or different required fields—for example, keep `read_leave_balance` separate from `approve_leave_request`.
+        - **Rename** tools that do different jobs but sound alike, and update their descriptions. `check_item` could become `check_warranty_status`.
 
-        Avoid collapsing unrelated reads and writes into one catch-all tool like `dispatch_hr(task_type, data)` without fixed per-action fields. A catch-all strips away per-action schemas and mixes safe lookups with risky changes, so Claude sends wrong arguments far more often.
+        Avoid one catch-all tool like `dispatch_hr(task_type, data)` for unrelated reads and writes. It has no fixed fields per action and mixes safe lookups with risky changes, so Claude sends wrong arguments more often.
 
-        There is a middle way: closely related actions can share one tool if an `action` field and typed inputs keep each one clear.
-      try_it: "Inspect the fleet-maintenance tool definitions below, pick the redesign that fits these three actions best, and click Check answer."
+        Closely related actions can still share one tool if an `action` field and typed inputs keep each one clear.
+      try_it: "Inspect the fleet-maintenance tool definitions below, pick the redesign that fits these three actions best, and click Check answer. Then give the Tutor a clearer name and a one-line description for a fourth tool, `vehicle_check`, which looks up whether a vehicle's road tax is paid."
       opener: "Compare the three fleet tool definitions in the quick check. If you were Claude, where would you hesitate, and what would you change?"
       starters:
         - "When should two similar lookups stay separate instead of merging?"
