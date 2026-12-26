@@ -112,18 +112,18 @@ teaching_beats:
     learner:
       title: "Wire up AgentDefinition and the Task tool"
       explain: |
-        The **Claude Agent SDK** is Anthropic's library for running agents in code. It runs the agentic loop for you.
+        The **Claude Agent SDK**, Anthropic's library for running agents in code, runs the agentic loop for you.
 
-        You describe each subagent with an `AgentDefinition`, listed under `agents`. Its `description` tells the coordinator when to pick it, its `prompt` holds its standing instructions, and its `tools` list sets what it can use.
+        You describe each subagent with an `AgentDefinition`, listed under `agents`. Its `description` tells the coordinator when to pick it, its `prompt` holds its standing instructions, and its `tools` list sets what it can use. If two descriptions overlap, it may pick the wrong subagent.
 
-        The coordinator starts subagents with a built-in tool. The exam and today's code differ here:
+        The exam and today's code differ on the built-in tool that starts subagents:
 
-        - **On the exam:** the tool is `Task`, and the coordinator's `allowedTools` must include it.
-        - **In today's code:** the tool is `Agent`, and it works without being listed. `allowedTools` only names tools that run without asking a person first (an *approval prompt*). To take a tool away, use `tools` or `disallowedTools`.
+        - **On the exam:** it's `Task`, and the coordinator's `allowedTools` must include it.
+        - **In today's code:** it's `Agent`, and it works unlisted. `allowedTools` only names tools that run without asking a person first (an *approval prompt*). To remove a tool, use `tools` or `disallowedTools`.
       try_it: "Read the photo-tagging team's two problems below, select the two changes that fix them, then click Check answer."
       opener: "A photo-tagging team has two problems in this step's quick check. Take the second one first: what did the worker know about the otter album when it started?"
       starters:
-        - "What happens when two specialist descriptions overlap?"
+        - "How long should a subagent's description be?"
         - "When should I use disallowedTools instead of tools?"
         - "Why do the exam and today's code differ here?"
 

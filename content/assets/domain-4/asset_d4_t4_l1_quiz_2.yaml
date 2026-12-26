@@ -17,7 +17,8 @@ source_refs:
 tutor_notes: >
   Each file is right when read alone. The fault is in how they work together: three tries,
   each of which makes three more. Ask the learner what a pass over one file could see, and
-  what a pass over summaries of both files could see.
+  what a pass over summaries of both files could see. cross_file_review is an invented
+  setting.
 prompt_markdown: >
   A photo app's change is reviewed with one pass for each file. Every pass comes back
   clean. In `uploader.ts`, a failed upload is tried three times. In `http-client.ts`,
@@ -30,7 +31,7 @@ options:
   - option_id: opt_w5r2n9k3
     label: "Keep the pass for each file, and run a second one on each file with a new call, then compare the two sets of notes."
   - option_id: opt_h6t4b8q2
-    label: "Keep the pass for each file, and add a line to the prompt that asks for a comment on each retry loop that Claude finds."
+    label: "Keep the pass for each file, and set `cross_file_review: true` on each call, so that the API compares the files for you."
   - option_id: opt_z9c2f5j7
     label: "Replace the passes with one call that reads the full text of all the changed files, so that nothing is seen alone."
 server_only:
@@ -39,7 +40,7 @@ server_only:
   per_option_rationales:
     opt_m3p7v4x8: "The new pass sees both retry loops and that one calls the other. The passes for single files still catch bugs inside each file."
     opt_w5r2n9k3: "Two calls that each read one file have the same blind spot. Three tries looks sensible in either file."
-    opt_h6t4b8q2: "Both loops would get a comment, and both would look fine. Nothing tells the reviewer that one loop runs inside the other."
+    opt_h6t4b8q2: "There is no `cross_file_review` setting. A call sees only what your code puts in it, so each pass would still read one file."
     opt_z9c2f5j7: "One call can see how the files connect, but with many full files in it, bugs inside single files get less attention."
   explanation_summary: >
     Use a pass for each file to find bugs inside it, and a cross-file pass to check how

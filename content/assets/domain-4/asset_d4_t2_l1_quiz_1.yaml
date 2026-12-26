@@ -39,7 +39,7 @@ server_only:
   per_option_rationales:
     opt_n4k8v2r7: "Both types are right. But `other_detail` is in `required`, so the key has to appear in each record, with `null` as its value."
     opt_w9m3p6q2: "Note A fits one type. Note B could be either of two listed types, and `unclear` says so. Neither is an `other` item, so both details are `null`."
-    opt_x5t2h8c4: "`bag_or_clothing` is not in the enum, and a strict schema doesn't let Claude add a value."
+    opt_x5t2h8c4: "`bag_or_clothing` is not in the enum, and a strict schema doesn't let Claude add a value. Don't swap the enum for free text to allow it: code that sorts items by type needs a fixed list."
     opt_j7b4z3f9: "`other` says that no listed type fits. Here two of them could, so the desk would look for note B in the wrong place."
   explanation_summary: >
     `other` is for a case that no listed value fits, and its detail field keeps the

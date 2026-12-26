@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l2_quiz_1
 lesson_id: topic-3-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Rule Without paths: Frontmatter"
+title: "Quiz 1: A Rule That Comes and Goes"
 check_id: chk_d3_t1_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_yaml_paths_frontmatter
@@ -12,31 +12,34 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Checks that a .claude/rules/*.md file with no paths: frontmatter (or broken frontmatter YAML)
-  loads unconditionally at session start rather than being ignored.
+  The rule works, but it waits for a matching file, and the team wants it all the time. Ask what
+  Claude has opened in the sessions where the rule is missing. Checks that a rule file with no
+  paths: header loads at every startup rather than being skipped.
 prompt_markdown: >-
-  You add `.claude/rules/alt-text-guide.md` with plain Markdown bullets and no YAML frontmatter at
-  the top. When does Claude Code load that file?
+  A hiking app keeps `.claude/rules/metres.md`, which tells Claude to give heights in metres. Its
+  header has `paths: ["src/**/*.ts"]`. Claude follows the rule when it works on code. In sessions
+  where it only writes trail descriptions, heights come out in feet. The team wants the rule in
+  every session. Which change does that?
 options:
   - option_id: opt_m4c9t3x6
-    label: "It stays unloaded across sessions because rule files without `paths:` frontmatter are skipped"
+    label: "Rename the file to `always-metres.md`, so that its name tells Claude Code when to load it"
   - option_id: opt_p6w8b2j4
-    label: "It loads on demand when a developer runs `/rules alt-text-guide` inside the chat prompt"
+    label: "Have everyone type `/metres` at the start, so that the rule joins the session"
   - option_id: opt_d2f5h9q7
-    label: "It loads conditionally when Claude opens a source file matching the name `alt-text-guide`"
+    label: "Add `alwaysApply: true` under `paths:`, so that Claude Code stops waiting for a match"
   - option_id: opt_v7n2k5r8
-    label: "It loads at session startup for the project alongside `CLAUDE.md` as an unconditional rule file"
+    label: "Remove the `paths:` header from the file, so that the rule has no pattern to wait for"
 server_only:
   correct_option_ids:
     - opt_v7n2k5r8
   per_option_rationales:
-    opt_m4c9t3x6: "Claude Code still loads rules that omit `paths:`—they simply become always-on startup rules instead of conditional ones."
-    opt_p6w8b2j4: "Rules under `.claude/rules/` are discovered automatically rather than invoked with a slash command."
-    opt_d2f5h9q7: "The filename is just for humans; Claude Code matches files using `paths:` globs, not the rule file's own name."
-    opt_v7n2k5r8: "When a `.claude/rules/*.md` file omits `paths:`, Claude Code loads it unconditionally at session startup alongside `CLAUDE.md`."
+    opt_m4c9t3x6: "The filename is just for people. Claude Code looks at `paths:`, not at the name of the rule file."
+    opt_p6w8b2j4: "Rules aren't slash commands. Nobody has to call them: Claude Code looks in `.claude/rules/` on its own."
+    opt_d2f5h9q7: "`paths` is the only key that Claude Code reads in a rule. It ignores the new line without an error, and the rule still waits for a `.ts` file."
+    opt_v7n2k5r8: "A rule with no `paths:` isn't skipped. Claude Code loads it at every startup, alongside `CLAUDE.md`."
   explanation_summary: >
-    A `.claude/rules/*.md` file without `paths:` frontmatter loads at startup on every session
-    alongside `CLAUDE.md`. Add `paths:` to load it only for matching files.
+    A `.claude/rules/*.md` file without `paths:` loads at startup in every session, alongside
+    `CLAUDE.md`. Keep `paths:` for rules that matter only for certain files.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

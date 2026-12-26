@@ -162,7 +162,7 @@ teaching_beats:
     learner:
       title: "Package what a human reviewer needs to decide"
       explain: |
-        Once an agent determines a person must step in, the handoff should let that reviewer decide in seconds without repeating earlier lookups. Build a concise, structured **handoff packet** with four parts: verified account or record IDs, the exact policy rule or limit versus what was requested, checks and actions already completed, and concrete decision options for the reviewer.
+        Once an agent determines a person must step in, the handoff should let that reviewer decide in seconds without repeating earlier lookups. Send it to whoever has the authority to decide, even if another team runs the software involved. Build a concise, structured **handoff packet** with four parts: verified account or record IDs, the exact policy rule or limit versus what was requested, checks and actions already completed, and concrete decision options for the reviewer.
 
         For example, when escalating a $900 freight-damage claim above a $300 cap, include the verified shipment ID, the $300 limit versus the $900 claim, confirmation that carrier photos were already checked, and clear approve, partial-credit, or deny choices.
       try_it: "Continue to Decision 3 in the walkthrough below, choose what the assistant should send to the surgeon, and click Choose."

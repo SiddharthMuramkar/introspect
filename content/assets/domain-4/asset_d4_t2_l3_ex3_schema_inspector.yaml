@@ -22,11 +22,11 @@ tutor_notes: >
   `inputSchema` instead of `input_schema`, sparse descriptions, and an obsolete undeclared
   `port_of_entry` in `required`) plus extraction-design gaps: `line_items` is a packed
   semicolon-separated string that must become a typed array of objects (`items` with `sku`,
-  `charge_usd`, `required`, `additionalProperties: false`); `customs_broker_id` is
-  non-nullable instead of `["string", "null"]` kept in `required` (explain why `null` is
-  cleaner than `"N/A"`); `additionalProperties: false` is missing; and `strict: true`,
+  `charge_usd`, `required`, `additionalProperties: false`); `additionalProperties: false`
+  is missing; and `strict: true`,
   `"other"` + nullable `incoterm_other_detail`, `source_section` and `source_quote` are
-  absent. Do not list these faults for the learner in Step 1; let them predict first. Check
+  absent. `customs_broker_id` already accepts `null` and should keep it, in `required`
+  (explain why `null` is cleaner than `"N/A"` if they ask). Do not list these faults for the learner in Step 1; let them predict first. Check
   my work validates the built-in schema checks and 8 exercise rules: `input_schema`,
   nullable `customs_broker_id`, required fields, `line_items` array of typed objects,
   `source_section`, `source_quote`, and `additionalProperties: false`. It does not require
@@ -53,7 +53,7 @@ tabs:
               "enum": ["FOB", "CIF", "DDP"]
             },
             "customs_broker_id": {
-              "type": "string",
+              "type": ["string", "null"],
               "description": "Customs broker identifier."
             },
             "declared_total_usd": {

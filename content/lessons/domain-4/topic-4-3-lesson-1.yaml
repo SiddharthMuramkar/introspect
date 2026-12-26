@@ -124,11 +124,11 @@ teaching_beats:
     learner:
       title: "Keep what worked, retry only failures"
       explain: |
-        One failing request never stops the rest of a batch from running. Every JSONL line reports a `result.type`: `succeeded`, `errored`, `canceled`, or `expired` (missed the 24-hour window).
+        One failing request never stops the rest of a batch. Every JSONL line reports a `result.type`: `succeeded`, `errored`, `canceled`, or `expired` (missed the 24-hour window).
 
         Save each `succeeded` row right away under its `custom_id`, so a re-run overwrites it instead of creating a duplicate. With structured outputs, check `stop_reason` first to catch replies that were cut off.
 
-        The Message Batches API has no built-in setting to retry failed rows. Your code reads the lines that didn't succeed and fixes invalid inputs (an `invalid_request_error` might mean a required setting was left out). Then it sends a follow-up batch covering just the failed or expired rows. Server errors and expired rows need no fix, so resend them as they are.
+        The Message Batches API has no built-in setting to retry failed rows. Your code reads the lines that didn't succeed and fixes invalid inputs (an `invalid_request_error` might mean a missing setting, or a prompt that's too long and needs splitting). Then it sends a follow-up batch with just those rows. Server errors and expired rows need no fix, so resend them unchanged.
       try_it: "Read the map archive's batch results below and choose the recovery plan you would run."
       opener: "In the quick check, every line of the map archive's batch says succeeded, yet 200 answers are no use. The four plans look alike. Where exactly do they differ?"
       starters:

@@ -142,7 +142,7 @@ teaching_beats:
     exam_traps:
       - "Using OpenAI-style parameters or camelCase inputSchema keys or listing undeclared fields in required"
       - "Packing repeating multi-field records into a single delimiter-separated string instead of an array of typed objects"
-    check_goal: "Learner resolves all structural diagnostics, descriptions, array items, nullable fields, and enum escape hatches in extract_vendor_contract.schema.json."
+    check_goal: "Learner resolves all structural diagnostics, descriptions, and array items in extract_vendor_contract.schema.json, keeps its nullable fields, then compares strict mode and the enum escape hatch in Reference diff."
     asset_ids:
       - asset_d4_t2_l1_schema_inspector
     learner:
@@ -156,7 +156,7 @@ teaching_beats:
 
         When sources write the same value in different ways, add a **format rule** to the prompt too: "Give every notice period in days, even if the contract says two weeks."
       try_it: "Repair extract_vendor_contract.schema.json below until Check my work passes with zero errors and warnings. Then open Reference diff to compare your strict setting and how you handle unusual billing schedules."
-      opener: "Run Check my work on extract_vendor_contract.schema.json and fix all structural, description, array, and missing-data gaps. Which defect breaks the API request right away, and which one only breaks your data later?"
+      opener: "Run Check my work on extract_vendor_contract.schema.json and fix all structural, description, and array gaps. Which defect breaks the API request right away, and which one only breaks your data later?"
       starters:
         - "Why do other APIs use parameters or inputSchema instead of input_schema?"
         - "How deep can I nest objects in a schema?"

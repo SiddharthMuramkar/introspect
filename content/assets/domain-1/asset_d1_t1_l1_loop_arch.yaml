@@ -19,9 +19,10 @@ source_refs:
 tutor_notes: >
   Walk the learner top-to-bottom across the diagram. On Step 1, guide them to trace the
   dental-visit case (open vs full Friday) and verify why Claude chooses whether book_slot
-  runs. On Step 3, guide them to diagnose both defects in the flight/weather trace:
-  preserving assistant tool_use blocks and returning a matched is_error: true tool_result
-  for the timed-out call in the single next user message. Emphasize that stop_reason
+  runs. On Step 3, the program canceled call_101 (seat prices) when the traveler
+  typed a new message. The history does hold Claude's full reply, so guide them to the
+  one thing missing: a tool_result for call_101, marked is_error: true, in the same user
+  message as the traveler's new text and ahead of it. Emphasize that stop_reason
   governs branching and partial max_tokens tool requests are never executed.
 nodes:
   - id: user_goal

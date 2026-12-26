@@ -51,7 +51,8 @@ server_only:
   explanation_summary: >
     Mark a call as an error only when it failed, and never let a success claim more than the tool
     knows. If a list is cut, give the full count and the way to get the rest. Return an empty list
-    with `isError: false` only when the search finished and found nothing. If a source didn't
+    with `isError: false` only when the search finished and found nothing. A real ID can have no
+    records, so that isn't a `validation` error. If a source didn't
     answer, return `isError: true` with `errorCategory: "transient"` and `isRetryable: true`. Keep
     the server running after a timeout; exiting takes down all its tools.
   grading_source_refs:

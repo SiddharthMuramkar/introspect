@@ -87,7 +87,7 @@ teaching_beats:
 
         Call **`Read`** with `offset` (the first line) and `limit` (how many lines) to see lines 300 to 350. `Read` opens one file at a time, not a folder, and returns line numbers. Small slices keep working memory focused and stay within its size limit.
 
-        Some code reaches its callers through a **wrapper module**: a file that passes on (re-exports) code from other files, sometimes under a new name. Searching for the original name misses those callers. Read the wrapper, list every name it exports, and `Grep` for each. If importers pick their own names (a default export), `Grep` for the path they import, such as `/intl`.
+        Some code reaches its callers through a **wrapper module**: a file that passes on (re-exports) code from other files, sometimes under a new name. Searching for the original name misses those callers. Read the wrapper, list every name it exports, and `Grep` for each. If importers pick their own names (a default export), `Grep` for the path they import, such as `/labels`.
       try_it: "In Decision 2 below, choose how Claude should look at holdSeat.ts before it changes the code, click Choose, and compare all three outcomes. Leave Decision 3 for Step 4. (If you already finished, review Decision 2 in the timeline or click Start over.)"
       opener: "In Decision 2, you know the file, its length, and where the changes go. What does Claude need to see before it edits anything?"
       starters:

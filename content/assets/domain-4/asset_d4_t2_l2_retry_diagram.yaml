@@ -50,7 +50,8 @@ stages:
           Checking `stop_reason` and the schema catches replies that were cut off
           or have the wrong shape. Then your code compares the printed number with
           the names in the list. At 24 against 23, the record isn't saved. Your
-          code doesn't change either number, because it can't tell which is wrong.
+          code doesn't change either number, because it can't tell which is wrong. On
+          an invoice, too, never overwrite the stated total with the sum of its lines.
         tradeoff_note: "The schema checks the shape. Your code checks the meaning, using fields you added for that purpose."
         risk_level: low
         next_stage_id: stage_2_bounded_fallback

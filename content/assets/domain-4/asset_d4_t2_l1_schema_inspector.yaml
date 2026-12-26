@@ -18,10 +18,10 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Used in Step 3. Guide the learner to repair extract_vendor_contract.schema.json until
-  Check my work passes all structural and exercise rules (`input_schema`, nullable
-  `renewal_notice_days` and `termination_fee_usd` kept in `required`, adding
+  Check my work passes all structural and exercise rules (`input_schema`, adding
   `covered_regions` to `required` with `items` and descriptions, and changing
-  `additionalProperties` from `true` to `false`), then open Reference diff to compare `"strict": true` and
+  `additionalProperties` from `true` to `false`). `renewal_notice_days` and
+  `termination_fee_usd` already accept `null`; they should stay nullable and in `required`. Then open Reference diff to compare `"strict": true` and
   `"other"` plus nullable `billing_cadence_other_detail` (also in `required`), which Check
   my work does not require.
 tabs:
@@ -46,11 +46,11 @@ tabs:
               "enum": ["monthly", "quarterly", "annual"]
             },
             "renewal_notice_days": {
-              "type": "integer",
+              "type": ["integer", "null"],
               "description": "Notice window in days before automatic renewal."
             },
             "termination_fee_usd": {
-              "type": "number"
+              "type": ["number", "null"]
             },
             "covered_regions": {
               "type": "array"

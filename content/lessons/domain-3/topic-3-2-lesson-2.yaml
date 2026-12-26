@@ -126,7 +126,7 @@ teaching_beats:
 
         Tighten permissions into three explicit lists: `allow` only safe read, test, lint, and diff commands (`Bash(*)` would pre-approve every shell command; keep a space before a trailing `*`), `ask` before commits or migrations, and `deny` secret edits and destructive commands, such as recursive deletes and force pushes. The repo's own scripts are `pnpm test`, `pnpm lint`, and `pnpm db:migrate`.
 
-        Then repair the command hook guarding `Edit|Write` (matching either tool) so it uses the right pre-execution event and any non-empty guard script command.
+        Then repair the command hook that guards file changes, so it uses the right pre-execution event and any non-empty guard script command.
       try_it: "Open .claude/settings.json and click Check my work first, then tighten permissions across allow, ask, and deny and fix the hook event and command until all three tabs pass cleanly."
       opener: "Open `.claude/settings.json` and run Check my work. Which permission entries let too much through, and what keeps the current hook from firing before edits?"
       starters:

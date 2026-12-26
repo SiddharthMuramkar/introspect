@@ -12,7 +12,7 @@ learning_goal: >
   contradictory sources, and diagnose flawed retry loop code before committing records.
 summary: >
   Hands-on Exercise 3 A2UI lab for Helios Freight Logistics: repair the broken
-  extract_shipment_manifest schema with nullable broker fields, a typed line_items
+  extract_shipment_manifest schema with a typed line_items
   object array, and section-and-quote provenance fields; exercise bounded single-retry
   repair and contradiction handover in SimulationLab; and diagnose a flawed retry handler.
 task_statement_ids:
@@ -57,7 +57,7 @@ teaching_beats:
       Inspecting extract_shipment_manifest.schema.json to identify structural errors
       (wrong schema key, undeclared required field, sparse descriptions) and extraction
       design flaws (packed text field needing an array of objects, missing section and
-      quote provenance fields, non-nullable optional broker field, and closed enum
+      quote provenance fields, and closed enum
       lacking an escape hatch).
     exam_traps:
       - "Assuming a schema that parses as valid JSON automatically enforces Anthropic input_schema rules, typed arrays, provenance checks, and nullable safety"
@@ -93,21 +93,21 @@ teaching_beats:
       with items replacing a packed string, and section + exact-quote provenance fields.
     exam_traps:
       - "Leaving optional fields as non-nullable strings with prose instructions to write 'N/A', or packing repeating line items into one delimited string"
-    check_goal: "Learner turns the packed text field into a typed array of objects, adds source_section and source_quote, makes the broker field nullable, and clears every error and warning, then compares strict mode and the 'other' option in Reference diff."
+    check_goal: "Learner turns the packed text field into a typed array of objects, adds source_section and source_quote, keeps the broker field nullable, and clears every error and warning, then compares strict mode and the 'other' option in Reference diff."
     asset_ids:
       - asset_d4_t2_l3_ex3_schema_inspector
     learner:
       title: "Repair the schema to fit real manifests"
       explain: |
-        Rebuild the schema to meet these needs:
+        Rebuild the schema for these needs:
 
-        - Domestic shipments have no customs broker. A filler like `"N/A"` looks like a real ID and breaks lookups.
+        - Domestic shipments have no customs broker, so keep `null` there. A filler like `"N/A"` looks like a real ID and breaks lookups.
         - Some manifests print unusual shipping terms, and staff want the original wording.
-        - Finance adds up the charges in code, so each SKU (product code) and charge needs its own typed value.
+        - Finance adds up the charges in code, so each SKU (product code) and charge needs a typed value.
         - Auditors look up the declared total on the page. Add two top-level fields beside `declared_total_usd`: `source_section` (where it is printed) and `source_quote` (the exact words).
         - `port_of_entry` is no longer collected.
 
-        Keep every field in `required` so gaps stay visible, and describe each one clearly. Then set `"strict": true`, and `"additionalProperties": false` on every object, including each line item.
+        Keep every field in `required` so gaps stay visible, and describe each one clearly. Set `"strict": true`, and `"additionalProperties": false` on every object, including line items.
       try_it: "Edit extract_shipment_manifest.schema.json below until Check my work clears all errors and warnings. Then open Reference diff to compare three things the check does not cover: strict mode, `additionalProperties` on each line item, and how you handled unusual shipping terms."
       opener: "Work through the five needs one at a time, clicking Check my work as you go. Which need changes the shape of a field the most, and what will Finance be able to do afterwards?"
       starters:

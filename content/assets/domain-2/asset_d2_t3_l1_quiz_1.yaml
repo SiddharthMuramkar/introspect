@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l1_quiz_1
 lesson_id: topic-2-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: A Key for Each Member"
+title: "Quiz 1: A Key in the Shared File"
 check_id: chk_d2_t3_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_env_var_expansion
@@ -15,34 +15,35 @@ source_refs:
     ref_value: "agent-sdk/mcp"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner keeps a required secret as `${VAR}` with no fallback, has each person set it
-  in their own environment, and sees why a literal key, a shared fallback or an empty `:-default`
-  is a poor way to write it in a shared file.
+  Two decisions meet here: what to do about the key that was pushed, and how to write its
+  replacement. Ask who could still use the old key after each plan, and what a member who forgot
+  to set the variable would see. Only the service that issued a key can make it useless.
 prompt_markdown: >-
-  A sailing club is adding a `tides` server to the `.mcp.json` file that its members share in git.
-  The server's `headers` need a key, and each member has a key of their own. Anyone who forgets to
-  set theirs should get a clear warning. How should the club write the key?
+  A sailing club shares its `.mcp.json` file in git. This morning a member pushed it with the real
+  key for the `tides` server in `headers`, and others have already pulled it. The club wants two
+  things. The pushed key should stop working, and members who haven't set up a key should get a
+  warning. Which plan does both?
 options:
   - option_id: opt_gf7vjdpf
-    label: 'Write `${TIDES_API_KEY:-key-2291}`, with one member''s key as the fallback, so that the server works at once for each new member'
+    label: 'Have the tide service cancel the key and issue a new one, and write `${TIDES_API_KEY:-new-key}`, with the new key as the fallback'
   - option_id: opt_n3kfvdth
-    label: 'Write `${TIDES_API_KEY}` with no fallback, have each member set that variable to their own key, and name it in the setup notes'
+    label: 'Have the tide service cancel the key and issue a new one, and write `${TIDES_API_KEY}`, which members set on their own laptops'
   - option_id: opt_v87kvfzd
-    label: 'Write `${TIDES_API_KEY:-}`, with an empty fallback, so that the server can start for members who haven''t set their key yet'
+    label: 'Remove the commit from git and keep the key, and write `${TIDES_API_KEY:-}`, so that the server starts for members who have no key'
   - option_id: opt_fqf6x87s
-    label: 'Leave a gap in the file, have each member type their own key into it, and ask them to leave that change out of their commits'
+    label: 'Remove the commit from git and keep the key, and write `${TIDES_API_KEY}`, which members set to that key on their own laptops'
 server_only:
   correct_option_ids:
     - opt_n3kfvdth
   per_option_rationales:
-    opt_gf7vjdpf: "A fallback is plain text in a shared file, so this puts a real key into git. Use `:-default` only for values that aren't secret."
-    opt_n3kfvdth: "The file holds only a name, so it is safe to share. Each laptop supplies its own key, and `claude mcp list` warns a member whose variable isn't set."
-    opt_v87kvfzd: "This hides the warning that the club wants. The server would get an empty key and turn down the calls, and nothing would say why."
-    opt_fqf6x87s: "One careless commit would put a real key into git history. Each member would also have to keep a copy of the shared file that differs from everyone else's."
+    opt_gf7vjdpf: "The old key is dead, but a fallback is plain text in a shared file. This puts the new key into git too, and nobody gets a warning. Use `:-default` only for values that aren't secret."
+    opt_n3kfvdth: "Canceling the key at its source is what makes the pushed copy useless. The file now holds only a name, and `claude mcp list` warns a member whose variable isn't set."
+    opt_v87kvfzd: "The members who pulled the file still have a key that works. The empty fallback also hides the warning: the server gets an empty key and turns down the calls."
+    opt_fqf6x87s: "The warning works, but so does the old key. Anyone who pulled the file this morning has it, whatever happens to the commit."
   explanation_summary: >
-    Keep a required secret as `${VAR}` with no fallback, and have each person set it on their own
-    machine. Use `${VAR:-default}` only for values that aren't secret. If a real key is ever
-    committed, revoke and replace it at its source, because git history keeps it.
+    If a real key is committed, revoke and replace it at its source, because every copy of the
+    repository can hold it. Write the new one as `${VAR}` with no fallback, and have each person
+    set it on their own machine. Use `${VAR:-default}` only for values that aren't secret.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/mcp"

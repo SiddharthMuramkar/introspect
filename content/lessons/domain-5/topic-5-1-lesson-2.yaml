@@ -87,7 +87,7 @@ teaching_beats:
       starters:
         - "How full should the window get before compacting?"
         - "How many recent turns should stay uncompacted?"
-        - "Does Claude remember dropped messages on its own?"
+        - "Does Claude Code compact a long chat by itself?"
 
   - beat_id: beat_2_fact_preserving_summaries
     title: "Preserving Exact Facts, Amounts & Decisions Across Compaction"

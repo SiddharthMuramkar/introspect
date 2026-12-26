@@ -101,7 +101,7 @@ teaching_beats:
         - Keep tool names to letters, numbers, underscores, and hyphens—no spaces.
         - Define every field named in `required` under `properties`.
         - Give every array field an `items` schema describing its elements.
-      try_it: "Two freight tools are open below, one per tab. Decide which of the four rules each file breaks, then click Check my work to test your guess. Fix every red Error in both files, including one about a short description (see Step 1), and leave yellow Warnings for Step 3."
+      try_it: "Two freight tools are open below, one per tab. Decide which of the four rules each file breaks, then click Check my work to test your guess. Fix every red Error in both files, and leave yellow Warnings for Step 3."
       opener: "Before you click Check my work, compare each file with the four rules. Which rules do you think each file breaks?"
       starters:
         - "Why does MCP spell the schema field differently?"
