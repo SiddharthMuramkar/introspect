@@ -102,7 +102,7 @@ teaching_beats:
 
         Between two calls you can put a **gate**, a check in your own code. It gives the same verdict each time (the exam says *deterministic*). If the output fails, the next step doesn't run.
 
-        Splitting helps with big reviews too. One prompt with 20 changed files spreads Claude's attention thin, and bugs slip by. So review each file in its own call. Then make one more pass over how the files work together, because some bugs only show up between them.
+        Splitting helps with big reviews too. One prompt with 20 changed files spreads Claude's attention thin, and bugs slip by. So review each file in its own call. Then ask what those calls can't see, and add a step for it.
       try_it: "Make Decision 1 below: how should Northstar process its leaflets each night? Then stop. Decision 2 belongs to step 3."
       opener: "In Decision 1, suppose Claude reads a dose of 5 mg as 5 g. Follow that mistake through each option. Where does it end up?"
       starters:

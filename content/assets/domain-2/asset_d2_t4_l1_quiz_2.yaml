@@ -16,10 +16,9 @@ tutor_notes: >
   all exported or re-exported names before running Grep for each, then using Read with
   targeted offset and limit values around the matched line in a large file.
 prompt_markdown: >-
-  A helper `formatCurrencyLabel` is re-exported through a wrapper module `src/intl/index.ts`,
-  which may expose it under additional exported names. You need to find its consumers across
-  a 600-file repository and inspect a match at line 740 of an 1,800-line reporting file.
-  Which two-step plan works best?
+  A helper `formatCurrencyLabel` is re-exported through a wrapper module `src/intl/index.ts`.
+  You need to find its consumers across a 600-file repository and inspect a match at line 740
+  of an 1,800-line reporting file. Which two-step plan works best?
 options:
   - option_id: opt_b3n8pcw6
     label: "Run `Grep` for `formatCurrencyLabel` directly across the repo, then call `Read` with `offset` and `limit` around line 740"

@@ -179,7 +179,7 @@ teaching_beats:
       explain: |
         When the workers report back, the coordinator checks each reply against its brief before it writes the summary. Suppose three workers reviewed the catalog, checkout and notifications parts of a codebase, and the notifications report never mentions retry limits. The summary has to wait.
 
-        A follow-up is another `Task` (or `Agent`) call from the coordinator. It starts a worker like the ones before it, with a brief and nothing else. If the answer still can't be found, the summary says so.
+        A follow-up is usually another `Task` (or `Agent`) call from the coordinator. It starts a new worker, with a brief and nothing else. (Current Claude Code can also resume a finished worker with its history.) If the answer still can't be found, the summary says so.
 
         Follow-ups come from the coordinator, not from the workers. Leave `Task` (or `Agent`) out of a leaf worker's `tools`, so it can't start subagents of its own.
       try_it: "Read the transit audit below, choose the follow-up the coordinator should send, and click Check answer."

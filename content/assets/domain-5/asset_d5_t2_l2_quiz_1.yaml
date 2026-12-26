@@ -24,7 +24,7 @@ code_language: json
 code_snippet: |
   {
     "status": "error",
-    "errorCategory": "connection_lost",
+    "errorCategory": "transient",
     "isRetryable": true,
     "partialFindings": [
       { "floor": 1, "result": "pass" },

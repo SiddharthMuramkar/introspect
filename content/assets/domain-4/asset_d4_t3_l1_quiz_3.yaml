@@ -16,7 +16,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Reinforce running a small synchronous pilot sample through the standard Messages API
-  first (with required max_tokens >= 1), and sizing batch submission intervals below
+  first (with the required max_tokens), and sizing batch submission intervals below
   (SLA minus 24 hours) so recovery headroom remains inside the 29-hour SLA.
 prompt_markdown: >-
   Oakridge Legal Ops is launching a recurring batch job to extract renewal clauses from
@@ -38,9 +38,9 @@ server_only:
     opt_n2r6v8k4: "Launching 16,500 untested addenda risks paying for a full batch of broken outputs, and a 5-hour interval plus up to 24 hours of processing fills all 29 hours with zero retry buffer."
     opt_c5x9m3p7: "Canceling a live batch still processes an unpredictable slice in the background slower than a synchronous trial, and submitting every 5 hours leaves no headroom inside a 29-hour SLA."
     opt_f3j7b9z2: "A 25-row synchronous trial verifies prompt rules, max_tokens headroom, and JSON outputs in minutes, and submitting every 3 hours caps worst-case turnaround at 27 hours with 2 hours of headroom."
-    opt_h8t2w4q6: "Every Messages and batched request requires max_tokens of at least 1, so omitting max_tokens fails request validation immediately."
+    opt_h8t2w4q6: "Both the Messages API and the Batches API require `max_tokens`, so leaving it out fails request validation immediately."
   explanation_summary: >
-    Validate new prompts, JSON Schemas, and required max_tokens (>= 1) on a small synchronous
+    Validate new prompts, JSON Schemas, and the required max_tokens on a small synchronous
     pilot sample first, and set batch submission cadence below (SLA minus 24 hours) to keep
     buffer time for ingestion and retries.
   grading_source_refs:

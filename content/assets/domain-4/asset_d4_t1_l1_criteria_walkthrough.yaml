@@ -19,8 +19,9 @@ tutor_notes: >
   Guide the learner through three stages at Larkspur Pay: (1) replacing vague review wording
   with observable severity definitions, non-overlapping label boundaries with a tie-breaking
   order, and explicit style exclusions (Step 1); (2) wrapping diff payloads inside named XML
-  tags to prevent instruction confusion (Step 3); and (3) tagging multiple attached settlement
-  specs separately with explicit status attributes so archived rules do not trigger live alerts (Step 3).
+  tags to lower the risk of instruction confusion (Step 3); and (3) tagging multiple attached
+  settlement specs separately with explicit status attributes so archived rules do not trigger
+  live alerts (Step 3).
 stages:
   - stage_id: stage_1_rubric_design
     title: "Decision 1: A Review Bot Engineers Ignore"
@@ -98,7 +99,7 @@ stages:
           Claude cleanly separates the rules in `<rubric>` and `<exclusions>` from the
           untrusted code and comments in `<diff>`. Formatting drift vanishes and the
           misleading inline comment is treated as ordinary source text.
-        tradeoff_note: "Named XML tags create clear boundaries in multi-part prompts so untrusted input cannot override criteria."
+        tradeoff_note: "Named XML tags help Claude tell your rules from the input. They lower the risk that text in the diff steers the review, but they don't remove it."
         risk_level: low
         next_stage_id: stage_3_multi_doc_status
 

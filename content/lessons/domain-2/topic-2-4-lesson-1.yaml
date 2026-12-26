@@ -58,7 +58,7 @@ teaching_beats:
         - **`Glob`** matches file paths and names. In `docs/**/*.md`, `**` means any folder depth and `*` means any name. It includes files listed in `.gitignore` (such as build output).
         - **`Grep`** searches inside files for text such as a function name (`parseWebhookHeader`), an import, or an error message. It skips `.gitignore` files.
 
-        Windows has both on by default. On macOS, Linux, and WSL (Linux inside Windows), Claude searches with `find` and `grep` through **`Bash`**, its shell command tool, unless you turn `Glob` and `Grep` on, for example with `--tools`. This lesson assumes they are on.
+        Windows has both on by default. On macOS, Linux, and WSL (Linux inside Windows), Claude searches with `find` and `grep` through **`Bash`**, its shell command tool, unless you turn `Glob` and `Grep` on, for example with `--allowedTools`. This lesson assumes they are on.
       try_it: "In Decision 1 below, pick the first tool call for finding the function in the billing package, click Choose, and compare all three outcomes. Then stop and go to Step 2 before you answer Decision 2."
       opener: "In Decision 1, you know a function's name but not its file. Which kind of search fits what you know, and what would change if you only knew part of a file name?"
       starters:

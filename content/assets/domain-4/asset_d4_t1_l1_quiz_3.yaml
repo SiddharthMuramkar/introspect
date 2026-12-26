@@ -38,7 +38,7 @@ server_only:
   per_option_rationales:
     opt_k7r4p2m8: "Plain dashes (`---`) already appear inside markdown tables and policy text, so boundaries blur and untrusted applicant notes can still derail your criteria."
     opt_x3t6v9n5: "Putting draft and active rules together in one `<policies>` block without per-document tags and status lets Claude mix draft caps with active ones, and leaves the note unisolated."
-    opt_r9q2j6z4: "Distinct XML tags isolate your criteria from untrusted applicant text treated as data, while separate per-document tags with explicit `status` attributes let Claude apply the active spring rule and skip the draft."
+    opt_r9q2j6z4: "Distinct XML tags help Claude tell your criteria from the applicant's text, which lowers the risk of following the note but doesn't remove it, while separate per-document tags with explicit `status` attributes let Claude apply the active spring rule and skip the draft."
     opt_c5w8b4h2: "Reordering unlabelled text neither separates untrusted applicant notes from your instructions nor clearly marks which policy document is active versus draft."
   explanation_summary: >
     Wrap instructions, untrusted inputs, and each attached document in separate named XML

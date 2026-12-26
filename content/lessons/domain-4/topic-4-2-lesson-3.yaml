@@ -108,7 +108,7 @@ teaching_beats:
         - `port_of_entry` is no longer collected.
 
         Keep every field in `required` so gaps stay visible, and describe each one clearly. Then set `"strict": true`, and `"additionalProperties": false` on every object, including each line item.
-      try_it: "Edit extract_shipment_manifest.schema.json below until Check my work clears all errors and warnings. Then open Reference diff to compare strict mode and how you handled unusual shipping terms, which the check does not cover."
+      try_it: "Edit extract_shipment_manifest.schema.json below until Check my work clears all errors and warnings. Then open Reference diff to compare three things the check does not cover: strict mode, `additionalProperties` on each line item, and how you handled unusual shipping terms."
       opener: "Work through the five needs one at a time, clicking Check my work as you go. Which need changes the shape of a field the most, and what will Finance be able to do afterwards?"
       starters:
         - "How do I nest an object inside an array schema?"

@@ -42,8 +42,8 @@ stages:
       - choice_id: return_structured_partial_envelope
         label: "An error status with a timeout category and a retry flag, plus the 4 readings and the 3 servers left"
         consequence_markdown: >
-          The coordinator reads `status: "error"`, checks `errorCategory: "transient"` and
-          `isRetryable: true`, keeps the 4 verified server readings, and sees the exact 3
+          The coordinator reads `status: "error"`, checks `errorCategory: "transient"` (a
+          timeout is a temporary failure) and `isRetryable: true`, keeps the 4 verified server readings, and sees the exact 3
           unchecked servers without guessing.
         tradeoff_note: "Structured envelopes keep valid partial work while giving the coordinator exact scope and retry flags."
         risk_level: low

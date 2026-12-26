@@ -35,7 +35,7 @@ server_only:
     opt_c4m8r2v6: "Most batches finish within an hour, but one can take up to 24 hours. A six-hour deadline has no room for that."
     opt_p7x3n9w2: "The volume is high, but a developer waits on each run. A blocking check needs the standard Messages API."
     opt_k2q6t5h8: "Two days leaves room for the full 24 hours, and each form stands alone, so the team gets the half-price rate without risk to the deadline."
-    opt_z9j4b7f3: "Nobody is waiting, but a batched request cannot pause to call a tool on your own servers. Look up the fees in code first, or split the job into two batches around the lookup."
+    opt_z9j4b7f3: "Nobody is waiting, but a batched request cannot pause for your code to run a tool and send back the result. Look up the fees in code first, or split the job into two batches around the lookup."
   explanation_summary: >
     Use the Message Batches API for independent, latency-tolerant bulk jobs that can wait up
     to 24 hours, and keep blocking gates (such as a pre-merge check), live chat, and

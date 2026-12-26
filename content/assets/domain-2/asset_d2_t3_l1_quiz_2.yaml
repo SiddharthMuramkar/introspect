@@ -30,7 +30,7 @@ options:
   - option_id: opt_r94x75vw
     label: 'Claude Code blocks `${FLEET_API_KEY}` inside `"headers"`; move `"headers"` under `"env"` and add `"type": "stdio"` to fix it'
   - option_id: opt_8tkfmptg
-    label: 'Claude Code defaults an entry without `"type"` to `stdio` and skips `url`-only servers; add `"type": "http"` to fix it'
+    label: 'Claude Code reads this entry as a local program with no start command; add `"type": "http"` so it connects to the URL'
 server_only:
   correct_option_ids:
     - opt_8tkfmptg

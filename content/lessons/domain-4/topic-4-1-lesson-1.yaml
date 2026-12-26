@@ -105,8 +105,9 @@ teaching_beats:
     title: "Separating Instructions, Data & Tagged Documents with XML"
     target_concept: >
       Wrapping rubric rules, exclusion lists, output formats, and untrusted inputs in
-      distinct XML tags (<rubric>, <exclusions>, <diff>, <output_format>) prevents Claude
-      from conflating document contents with evaluation criteria; when multiple documents
+      distinct XML tags (<rubric>, <exclusions>, <diff>, <output_format>) makes Claude less
+      likely to mix document contents with evaluation criteria, which lowers the risk of
+      injected instructions but does not remove it; when multiple documents
       are provided, tagging each document separately with explicit status metadata
       (such as active vs. draft or archived) ensures accurate attribution and avoids
       enforcing superseded text.
