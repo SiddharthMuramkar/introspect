@@ -1273,4 +1273,337 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       )
     ).toEqual([]);
   });
+
+  test('hides older unanswered step openers across 1->2->3->4->1, preserves liveAnnouncement, keeps stored history untouched, and matches after reload (#97)', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    const learnerKey = `wos_e2e_t97_dedup_${testInfo.project.name}_${Date.now()}`;
+    await authenticateLearner(page, learnerKey);
+
+    const adapterStatus = await page.evaluate(async (namespace) => {
+      const res = await fetch('/api/tutor/test-adapter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reset: true, namespace, chunks: [], replies: [] }),
+      });
+      return res.status;
+    }, E2E_NAMESPACE);
+    expect(adapterStatus).toBe(200);
+
+    let tutorCalls = 0;
+    const countTutorCalls = (req: { url: () => string }) => {
+      if (new URL(req.url()).pathname === '/api/tutor') {
+        tutorCalls += 1;
+      }
+    };
+    page.on('request', countTutorCalls);
+
+    const tutorContainer = isMobile
+      ? page.getByTestId('tutor-sheet')
+      : page.getByTestId('workspace-tutor-pane');
+
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(page.getByTestId('tutor-live-announcement')).toHaveText('');
+
+    await openTutorIfMobile(page, isMobile);
+    await expect(
+      tutorContainer.locator('[data-testid="message-assistant"][data-message-kind="opener"]')
+    ).toHaveCount(1);
+    await expect(tutorContainer.getByTestId('tutor-step-divider')).toHaveCount(0);
+    await closeTutorIfMobile(page, isMobile);
+
+    // Flip 1 -> 2 -> 3 -> 4 -> 1 with zero learner messages
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
+
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
+    await expect(page.getByTestId('tutor-live-announcement')).toContainText(
+      'A loop that stops after 3 rounds works fine in a demo.'
+    );
+
+    await page.getByTestId('step-segment-0').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    expect(tutorCalls).toBe(0);
+
+    // Returning to Step 1 announces the newly appended visible Step 1 opener
+    await expect(page.getByTestId('tutor-live-announcement')).toContainText(
+      'Follow the arrows in the diagram'
+    );
+
+    const assertUnansweredDedupTranscript = async () => {
+      await openTutorIfMobile(page, isMobile);
+
+      const openers = tutorContainer.locator(
+        '[data-testid="message-assistant"][data-message-kind="opener"]'
+      );
+      await expect(openers).toHaveCount(4);
+      await expect(openers.nth(0)).toContainText(
+        'The code in this step has a bug that makes the agent quit early.'
+      );
+      await expect(openers.nth(1)).toContainText(
+        'Say Claude asks for two tools at once and one of them fails.'
+      );
+      await expect(openers.nth(2)).toContainText(
+        'A loop that stops after 3 rounds works fine in a demo.'
+      );
+      await expect(openers.nth(3)).toContainText('Follow the arrows in the diagram');
+
+      const dividers = tutorContainer.getByTestId('tutor-step-divider');
+      await expect(dividers).toHaveCount(4);
+      await expect(dividers.nth(0)).toContainText('Step 2 · One field says what to do next');
+      await expect(dividers.nth(1)).toContainText('Step 3 · Match every answer to its request');
+      await expect(dividers.nth(2)).toContainText(
+        'Step 4 · A safety limit is not the finish line'
+      );
+      await expect(dividers.nth(3)).toContainText('Step 1 · An agent is a loop');
+
+      // Newest Step 1 opener is scrolled into view inside the Tutor pane / mobile sheet
+      await expect
+        .poll(async () =>
+          tutorContainer.evaluate((container) => {
+            const scroller = container.querySelector('[data-testid="tutor-scroll-container"]');
+            const renderedOpeners = container.querySelectorAll(
+              '[data-testid="message-assistant"][data-message-kind="opener"]'
+            );
+            const last = renderedOpeners[renderedOpeners.length - 1];
+            if (!scroller || !last) return false;
+            const sRect = scroller.getBoundingClientRect();
+            const lRect = last.getBoundingClientRect();
+            return lRect.top >= sRect.top - 2 && lRect.bottom <= sRect.bottom + 2;
+          })
+        )
+        .toBe(true);
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      );
+      expect(overflow).toBeLessThanOrEqual(1);
+
+      await closeTutorIfMobile(page, isMobile);
+    };
+
+    await assertUnansweredDedupTranscript();
+
+    // Stored session transcript in DB remains untouched (all 5 opener rows still persisted)
+    const storedSession = await page.evaluate(async () => {
+      const res = await fetch('/api/lesson/session?lessonId=topic-1-1-lesson-1', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      return (await res.json()) as { messages?: Array<{ id: string }> };
+    });
+    expect(storedSession.messages).toHaveLength(5);
+    expect(storedSession.messages?.[0]?.id).toContain('step_opener_beat_1_loop_structure_');
+    expect(storedSession.messages?.[4]?.id).toContain('step_opener_beat_1_loop_structure_');
+
+    // Full page reload produces the exact same filtered transcript without spurious announcement
+    await page.reload();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(page.getByTestId('tutor-live-announcement')).toHaveText('');
+    await assertUnansweredDedupTranscript();
+  });
+
+  test('preserves answered step openers and their step dividers across 2->1 revisits and reload, while hiding unanswered copies (#97)', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    const learnerKey = `wos_e2e_t97_answered_${testInfo.project.name}_${Date.now()}`;
+    await authenticateLearner(page, learnerKey);
+
+    const adapterStatus = await page.evaluate(async (namespace) => {
+      const res = await fetch('/api/tutor/test-adapter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reset: true,
+          namespace,
+          chunks: [
+            {
+              id: 'agent-sdk/agent-loop#overview#000',
+              chunkText:
+                'An agentic loop sends messages and tool schemas to Claude until stop_reason is end_turn.',
+              headingPath: 'Agent SDK > The Agent Loop',
+              sectionKey: 'agent-sdk/agent-loop#overview',
+              docSlug: 'agent-sdk/agent-loop',
+              docTitle: 'Agent loop',
+              citationUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop#overview',
+              docVersion: '2026-12-23',
+            },
+            {
+              id: 'platform/handling-stop-reasons#values#000',
+              chunkText:
+                'Check stop_reason: tool_use runs tools, end_turn finishes, and max_tokens means the reply was cut off.',
+              headingPath: 'Messages API > Handling stop reasons',
+              sectionKey: 'platform/handling-stop-reasons#values',
+              docSlug: 'platform/handling-stop-reasons',
+              docTitle: 'Handling stop reasons',
+              citationUrl:
+                'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#values',
+              docVersion: '2026-12-23',
+            },
+          ],
+          replies: [
+            {
+              matchUserText: 'What is max_tokens for?',
+              content:
+                '`max_tokens` tells your harness Claude ran out of output space mid-reply, not that the task finished [2].',
+              finishReason: 'stop',
+              delayMs: 20,
+            },
+            {
+              matchUserText: 'What does the harness do?',
+              content:
+                'The harness runs requested tools and sends each `tool_result` back in the next request [1].',
+              finishReason: 'stop',
+              delayMs: 20,
+            },
+          ],
+        }),
+      });
+      return res.status;
+    }, E2E_NAMESPACE);
+    expect(adapterStatus).toBe(200);
+
+    const tutorContainer = isMobile
+      ? page.getByTestId('tutor-sheet')
+      : page.getByTestId('workspace-tutor-pane');
+
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+
+    // Visit Step 2 without asking on Step 1, then ask a question on Step 2
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+
+    await openTutorIfMobile(page, isMobile);
+    await tutorContainer.locator('#lesson-tutor-composer').fill('What is max_tokens for?');
+    await tutorContainer.getByTestId('tutor-send-button').click();
+    await expect(
+      tutorContainer.locator('[data-testid="message-assistant"][data-message-kind="reply"]').last()
+    ).toContainText('ran out of output space mid-reply', { timeout: 10_000 });
+    await expect(tutorContainer.getByTestId('tutor-send-button')).toBeVisible();
+    await closeTutorIfMobile(page, isMobile);
+
+    // Go back 2 -> 1: unanswered initial Step 1 opener is hidden, answered Step 2 opener keeps its Step 2 divider
+    await page.getByTestId('step-back-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(page.getByTestId('tutor-live-announcement')).toContainText(
+      'Follow the arrows in the diagram'
+    );
+
+    await openTutorIfMobile(page, isMobile);
+    const openersAfterFirstBack = tutorContainer.locator(
+      '[data-testid="message-assistant"][data-message-kind="opener"]'
+    );
+    await expect(openersAfterFirstBack).toHaveCount(2);
+    await expect(openersAfterFirstBack.nth(0)).toContainText(
+      'The code in this step has a bug that makes the agent quit early.'
+    );
+    await expect(openersAfterFirstBack.nth(1)).toContainText('Follow the arrows in the diagram');
+
+    const dividersAfterFirstBack = tutorContainer.getByTestId('tutor-step-divider');
+    await expect(dividersAfterFirstBack).toHaveCount(2);
+    await expect(dividersAfterFirstBack.nth(0)).toContainText(
+      'Step 2 · One field says what to do next'
+    );
+    await expect(dividersAfterFirstBack.nth(1)).toContainText('Step 1 · An agent is a loop');
+
+    // Ask on Step 1 too, then go 1 -> 2 -> 1: BOTH answered older Step 2 and answered older Step 1 stay visible
+    await tutorContainer.locator('#lesson-tutor-composer').fill('What does the harness do?');
+    await tutorContainer.getByTestId('tutor-send-button').click();
+    await expect(
+      tutorContainer.locator('[data-testid="message-assistant"][data-message-kind="reply"]').last()
+    ).toContainText('runs requested tools', { timeout: 10_000 });
+    await expect(tutorContainer.getByTestId('tutor-send-button')).toBeVisible();
+    await closeTutorIfMobile(page, isMobile);
+
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+    await page.getByTestId('step-back-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(page.getByTestId('tutor-live-announcement')).toContainText(
+      'Follow the arrows in the diagram'
+    );
+
+    const assertAnsweredTranscriptPreserved = async () => {
+      await openTutorIfMobile(page, isMobile);
+
+      const openers = tutorContainer.locator(
+        '[data-testid="message-assistant"][data-message-kind="opener"]'
+      );
+      await expect(openers).toHaveCount(4);
+      await expect(openers.nth(0)).toContainText(
+        'The code in this step has a bug that makes the agent quit early.'
+      );
+      await expect(openers.nth(1)).toContainText('Follow the arrows in the diagram');
+      await expect(openers.nth(2)).toContainText(
+        'The code in this step has a bug that makes the agent quit early.'
+      );
+      await expect(openers.nth(3)).toContainText('Follow the arrows in the diagram');
+
+      const userMessages = tutorContainer.getByTestId('message-user');
+      await expect(userMessages).toHaveCount(2);
+      await expect(userMessages.nth(0)).toHaveText('What is max_tokens for?');
+      await expect(userMessages.nth(1)).toHaveText('What does the harness do?');
+
+      const replies = tutorContainer.locator(
+        '[data-testid="message-assistant"][data-message-kind="reply"]'
+      );
+      await expect(replies).toHaveCount(2);
+
+      const messageKinds = await tutorContainer
+        .locator('[data-testid="message-assistant"], [data-testid="message-user"]')
+        .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-message-kind')));
+      expect(messageKinds).toEqual([
+        'opener',
+        'user',
+        'reply',
+        'opener',
+        'user',
+        'reply',
+        'opener',
+        'opener',
+      ]);
+
+      const dividers = tutorContainer.getByTestId('tutor-step-divider');
+      await expect(dividers).toHaveCount(4);
+      await expect(dividers.nth(0)).toContainText('Step 2 · One field says what to do next');
+      await expect(dividers.nth(1)).toContainText('Step 1 · An agent is a loop');
+      await expect(dividers.nth(2)).toContainText('Step 2 · One field says what to do next');
+      await expect(dividers.nth(3)).toContainText('Step 1 · An agent is a loop');
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      );
+      expect(overflow).toBeLessThanOrEqual(1);
+
+      await closeTutorIfMobile(page, isMobile);
+    };
+
+    await assertAnsweredTranscriptPreserved();
+
+    // Stored DB history keeps all 9 messages (including hidden initial unanswered Step 1 opener)
+    const storedSession = await page.evaluate(async () => {
+      const res = await fetch('/api/lesson/session?lessonId=topic-1-1-lesson-1', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      return (await res.json()) as { messages?: Array<{ id: string }> };
+    });
+    expect(storedSession.messages).toHaveLength(9);
+
+    // Reload preserves the exact answered openers, dividers, and hidden unanswered copy
+    await page.reload();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(page.getByTestId('tutor-live-announcement')).toHaveText('');
+    await assertAnsweredTranscriptPreserved();
+  });
 });
