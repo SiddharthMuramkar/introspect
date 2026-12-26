@@ -23,11 +23,11 @@ options:
   - option_id: opt_ymkcqxyf
     label: "Discard the partial file, split the 140 oversized payloads, and resubmit a fresh batch of 9,400 reports with new `custom_id` values."
   - option_id: opt_7zzwjgph
-    label: "Save the 9,215 `succeeded` rows by `custom_id`, split the 140 oversized reports, and submit a follow-up batch for those 185 failed IDs."
+    label: "Save the 9,215 `succeeded` rows by `custom_id`, split the 140 oversized reports, and send a follow-up batch for the 185 failed reports."
   - option_id: opt_g4syzcd2
-    label: "Save the 9,215 `succeeded` rows by line position, split the 140 `errored` reports, and send a follow-up batch for those 185 failed rows."
+    label: "Save the 9,215 `succeeded` rows by line position, split the 140 oversized reports, and send a follow-up batch for the 185 failed reports."
   - option_id: opt_zjb9xg8j
-    label: "Store the 9,215 `succeeded` rows by `custom_id`, keep the prompt payloads as written, and submit a follow-up batch for the 185 failed IDs."
+    label: "Store the 9,215 `succeeded` rows by `custom_id`, keep the prompt payloads as written, and send a follow-up batch for the 185 failed reports."
 server_only:
   correct_option_ids:
     - opt_7zzwjgph

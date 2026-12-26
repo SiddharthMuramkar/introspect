@@ -1,8 +1,8 @@
 asset_id: asset_d4_t3_l1_batches_diagram
 lesson_id: topic-4-3-lesson-1
 widget_kind: scenario_walkthrough
-title: "Cedarbrook Labs Batch Pipeline Decisions"
-subtitle: "Joining unordered JSONL outputs by custom_id and sizing trials and cadence for a 36-hour SLA"
+title: "Cedarbrook Labs Batch Pipeline"
+subtitle: "Two decisions: labeling a large batch, then planning one that repeats"
 task_statement_ids:
   - "4.5"
 source_refs:
@@ -13,51 +13,52 @@ source_refs:
     ref_value: "platform/structured-outputs"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through two Cedarbrook Labs batch pipeline decisions: Decision 1
-  (Step 2) correlates 14,200 unordered JSONL results via unique repeatable custom_id
-  keys instead of positional line pairing or prose title matching; Decision 2 (Step 4)
-  chooses a small synchronous pilot trial plus an 8-hour submission cadence to stay
-  safely inside a 36-hour partner SLA with recovery headroom.
+  Guide the learner through two Cedarbrook Labs decisions. Decision 1 (Step 2): choose a
+  custom_id that fits the 1-64 character rule and always points to the same record, rather
+  than a row position or a title. Decision 2 (Step 4): judge the trial and the schedule
+  separately. A small synchronous pilot plus an 8-hour cadence stays inside the 36-hour
+  partner SLA with recovery headroom.
 stages:
   - stage_id: stage_1_custom_id_join
-    title: "Decision 1 · Joining Unordered Batch Results"
+    title: "Decision 1 · Labeling 14,200 Requests"
     prompt_markdown: >
-      Cedarbrook Labs submits 14,200 pathology research abstracts to the Message Batches API
-      for structured topic tagging. The batch completes in two hours and returns a JSONL
-      result file that needs to be merged back into the research catalog table. How should
-      the ingestion script match each output to its source abstract?
-    context_note: "Goal: reconnect all 14,200 structured outputs accurately and retain downloadable records."
+      Cedarbrook Labs will send 14,200 pathology abstracts to the Message Batches API for topic
+      tagging, then merge the results into its research catalog. New abstracts join the catalog
+      every day, and the team plans to re-run part of the job next week. What should each
+      request's `custom_id` be?
+    context_note: "Goal: every result lands on the right abstract, this week and next."
     choices:
-      - choice_id: ch_positional_zip
-        label: "Read the returned JSONL file sequentially and pair output line N directly with row N of the sorted abstract query"
-        summary: "Join each JSONL result line to the original research catalog row using matching line positions."
+      - choice_id: ch_row_number
+        label: "The abstract's row number in today's sorted query, such as row_00512, matched to the same query at load time"
+        summary: "Label each request by its position in the sorted list."
         consequence_markdown: >
-          Because Message Batches runs requests in parallel across workers, JSONL lines return
-          in arbitrary order. Output line 1 holds abstract 4,912 instead of abstract 1,
-          silently scrambling clinical topics across thousands of catalog entries without
-          raising an import error.
-        tradeoff_note: "Positional line matching silently misaligns records because batch output order never guarantees input order."
+          Sixty new abstracts join the catalog before the results load. The query now returns a
+          different order, so `row_00512` points to another paper, and hundreds of tags land on the
+          wrong abstracts with no error. Matching output line 1 to input row 1 fails just as
+          silently, because batch results can come back in any order.
+        tradeoff_note: "A position changes whenever the list does, so it cannot identify a record."
         risk_level: high
         next_stage_id: stage_2_schedule_and_pilot
-      - choice_id: ch_custom_id_key
-        label: "Attach a unique repeatable custom_id such as abs_014200 to each request and join JSONL outputs back by custom_id"
-        summary: "Assign each abstract a unique custom_id before submission and key database writes on that identifier."
+      - choice_id: ch_catalog_number
+        label: "The abstract's permanent catalog number, such as abs_014200, matched to the catalog entry with that number"
+        summary: "Label each request with an ID the source record already owns."
         consequence_markdown: >
-          Every JSONL result object carries its exact custom_id envelope regardless of output
-          order, letting the loader write all 14,200 structured tags cleanly onto the right
-          catalog rows. The team also archives the result file well within the 29-day download
-          window after batch creation.
-        tradeoff_note: "Unique custom_id keys (1 to 64 letters, numbers, hyphens, or underscores) make unordered JSONL correlation exact."
+          Every result line carries its `custom_id`, so the loader puts all 14,200 tags on the right
+          entries in whatever order they arrive. Next week's re-run uses the same IDs and overwrites
+          the same rows instead of creating duplicates. The team also saves the result file well
+          within the 29-day download window.
+        tradeoff_note: "A permanent source ID is unique, repeatable, and fits the 1 to 64 character rule."
         risk_level: low
         next_stage_id: stage_2_schedule_and_pilot
-      - choice_id: ch_prose_echo_parse
-        label: "Instruct Claude to copy each abstract's title into a JSON field and match outputs back by comparing title strings"
-        summary: "Have the model repeat each abstract's title in its reply and join records by matching the returned string."
+      - choice_id: ch_title_text
+        label: "The abstract's full title, so each result line is easy for people to read, matched by comparing title text"
+        summary: "Label each request with its human-readable title."
         consequence_markdown: >
-          Minor punctuation edits, spacing differences, or shared titles across abstracts leave
-          dozens of unmatched or colliding rows during import, forcing slow manual cleanup even
-          though the API already echoes an exact envelope identifier.
-        tradeoff_note: "Asking the model to repeat titles adds avoidable errors when custom_id travels unchanged at the API envelope level."
+          The batch request fails validation: a `custom_id` allows 1 to 64 letters, numbers,
+          hyphens, or underscores, and titles have spaces and run long. Asking Claude to repeat the
+          title in its reply is no safer. Small punctuation changes and shared titles leave dozens
+          of rows unmatched.
+        tradeoff_note: "Titles break the format rule, and matching on text the model repeats adds avoidable errors."
         risk_level: medium
         next_stage_id: stage_2_schedule_and_pilot
 
@@ -70,30 +71,30 @@ stages:
       plan protects both extraction quality and the deadline?
     context_note: "Budget around the 24-hour maximum batch window before committing to a recurring cadence."
     choices:
-      - choice_id: ch_skip_pilot_12h
-        label: "Start recurring 12-hour batches right away with strict JSON Schema enabled, then refine edge cases on the second cycle"
-        summary: "Begin scheduled 12-hour batch runs immediately using strict JSON Schema validation on day one."
+      - choice_id: ch_sync_pilot_12h
+        label: "Test 40 varied summaries on the standard Messages API first, then submit the recurring batches every 12 hours"
+        summary: "Run a small live trial, then collect summaries for 12 hours per batch."
         consequence_markdown: >
-          Two issues hit at once: an untested schema edge case misclassifies thousands of
-          abstracts across a full batch, and a 12-hour collection interval plus up to 24 hours
-          of processing reaches 36 hours with zero margin left for ingestion or selective
-          retries.
-        tradeoff_note: "Launching untested batches wastes hours and money on schema defects, and 12h + 24h = 36h leaves no recovery buffer."
-        risk_level: high
-        next_stage_id: null
-      - choice_id: ch_large_batch_pilot_12h
-        label: "Run a 2,000-summary asynchronous batch as an initial trial, then switch to recurring batches submitted every 12 hours"
-        summary: "Validate the prompt with a 2,000-row asynchronous batch before moving to a 12-hour submission schedule."
-        consequence_markdown: >
-          Waiting hours for a 2,000-row asynchronous trial slows iteration on tight max_tokens
-          caps and rubric bugs, and the 12-hour submission cadence still leaves zero headroom
-          whenever a batch approaches the 24-hour processing limit.
-        tradeoff_note: "Oversized asynchronous trials delay prompt fixes, and a 12-hour interval fills the entire 36-hour window with no retry margin."
+          The trial does its job, catching a tight `max_tokens` cap and two tricky schema fields in
+          minutes. The schedule fails: up to 12 hours of collecting plus up to 24 hours of
+          processing uses all 36 hours, with nothing left for loading results or retrying failures.
+        tradeoff_note: "12 + 24 = 36 hours. A plan with no buffer misses the deadline on the first slow batch."
         risk_level: medium
         next_stage_id: null
+      - choice_id: ch_large_batch_pilot_8h
+        label: "Test 2,000 varied summaries as a separate batch first, then submit the recurring batches every 8 hours"
+        summary: "Run a large background trial, then collect summaries for 8 hours per batch."
+        consequence_markdown: >
+          The schedule fits: 8 + 24 = 32 hours. The trial does not. The team may wait hours to learn
+          that `max_tokens` is too tight, then wait again after each fix, paying for 2,000 unusable
+          rows every round. Skipping the trial would be worse, since the first full batch would find
+          the same faults.
+        tradeoff_note: "A trial should give answers in minutes, and a batch of any size can take up to 24 hours."
+        risk_level: high
+        next_stage_id: null
       - choice_id: ch_sync_pilot_8h
-        label: "Test 40 diverse summaries synchronously on the Messages API first, then run recurring batches submitted every 8 hours"
-        summary: "Validate the rubric and schema on 40 synchronous rows before starting an 8-hour batch submission cadence."
+        label: "Test 40 varied summaries on the standard Messages API first, then submit the recurring batches every 8 hours"
+        summary: "Run a small live trial, then collect summaries for 8 hours per batch."
         consequence_markdown: >
           The 40-row synchronous trial catches a tight max_tokens cap and two tricky schema
           fields in under five minutes. Submitting batches every 8 hours caps worst-case

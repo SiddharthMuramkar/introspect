@@ -17,16 +17,13 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  In Step 1, guide the learner to inspect extract_vendor_contract.schema.json with
-  Check my work (without making edits yet) to spot the missing strict flags and structural
-  defects, and reason through why default `tool_choice` still allows plain-prose replies
-  unless the tool is forced or `output_config.format` is used. In Step 3, guide the
-  learner to repair extract_vendor_contract.schema.json until Check my work passes all
-  structural and exercise rules (`input_schema`, nullable `renewal_notice_days` and
-  `termination_fee_usd` kept in `required`, removing out-of-scope `governing_law`,
-  adding `covered_regions` to `required` with `items` and descriptions, and
-  `additionalProperties: false`), then open Reference diff to confirm `"strict": true`
-  and `"other"` plus nullable `billing_cadence_other_detail` (also in `required`).
+  Used in Step 3. Guide the learner to repair extract_vendor_contract.schema.json until
+  Check my work passes all structural and exercise rules (`input_schema`, nullable
+  `renewal_notice_days` and `termination_fee_usd` kept in `required`, removing out-of-scope
+  `governing_law`, adding `covered_regions` to `required` with `items` and descriptions, and
+  `additionalProperties: false`), then open Reference diff to compare `"strict": true` and
+  `"other"` plus nullable `billing_cadence_other_detail` (also in `required`), which Check
+  my work does not require.
 tabs:
   - id: vendor_contract_schema
     label: "extract_vendor_contract.schema.json"

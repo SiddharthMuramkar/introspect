@@ -63,11 +63,11 @@ teaching_beats:
     learner:
       title: "Match the API to your deadline"
       explain: |
-        The **Message Batches API** runs up to 100,000 independent single-turn prompts (or 256 MB) in the background at half price. Most batches finish within an hour, yet processing can take up to 24 hours with no guaranteed finish time, and unfinished items expire at 24 hours.
+        The **Message Batches API** runs up to 100,000 independent prompts (or 256 MB) in the background at half price. Most batches finish within an hour, yet one can take up to 24 hours with no guaranteed finish time. Unfinished items expire.
 
-        A batched request cannot pause mid-run to call local tools. When a bulk job needs a lookup—like matching hospital intake forms against an insurance table—run Batch 1, do the lookup in your own fixed code that behaves the same way every time (the exam says *deterministic*), match each row by its `custom_id`, then send Batch 2.
+        A batched request cannot pause mid-run to call tools on your own servers. When a bulk job needs a lookup—like matching hospital intake forms against an insurance table—run Batch 1, do the lookup in code that behaves the same every time (the exam says *deterministic*), match rows by `custom_id` (your label for each request), then send Batch 2.
 
-        Whenever someone is waiting for a reply, use the standard synchronous Messages API instead.
+        When someone is waiting, use the standard Messages API, which replies while your code waits (a **synchronous** call).
       try_it: "Read Harborline Freight's four workflows below and pick which one fits the Message Batches API."
       opener: "Half price makes batches tempting for every job. Look at Harborline Freight's four workflows in the quick check — which one fits how Message Batches actually runs?"
       starters:
@@ -86,17 +86,19 @@ teaching_beats:
     exam_traps:
       - "Zipping batch JSONL output lines by line number against the original input file"
       - "Asking the model to echo a record title or ID in prose instead of using the API custom_id field"
-    check_goal: "Learner chooses custom_id correlation over positional or prose matching in Decision 1 of the walkthrough."
+    check_goal: "Learner picks a custom_id that is valid, unique and repeatable, rather than a row position or a title, in Decision 1 of the walkthrough."
     asset_ids:
       - asset_d4_t3_l1_batches_diagram
     learner:
       title: "Tag every row with a custom_id"
       explain: |
-        When a batch finishes, the API gives you a **JSONL** file—one JSON result object per line—and structured outputs work inside batches just as they do in regular calls. Because requests run in parallel across workers, those output lines can arrive in any order: your five-hundredth prompt might appear on line 1, and your first prompt might appear last.
+        When a batch finishes, the API gives you a **JSONL** file—one JSON result object per line. Structured outputs work inside batches just as they do in regular calls. Because requests run in parallel, those lines can arrive in any order: your five-hundredth prompt might appear on line 1, and your first prompt might appear last.
 
-        To link every answer back to its source record, attach a unique, repeatable **`custom_id`** to each request—1 to 64 letters, numbers, hyphens, or underscores, such as `lease_004821`. Join results strictly by `custom_id`, and download your result file within **29 days** of creating the batch.
-      try_it: "In Decision 1 below, pick how Cedarbrook Labs should reconnect its batch outputs to the research catalog, then click Choose."
-      opener: "Cedarbrook Labs' batch finished, and every result line came back in a single JSONL file. Look at Decision 1 — which strategy reliably links each reply to the right abstract?"
+        To link every answer back to its source record, attach a **`custom_id`** to each request: 1 to 64 letters, numbers, hyphens, or underscores, such as `lease_004821`. Make it unique within the batch and repeatable, so the same record gets the same ID on every run.
+
+        Download your result file within **29 days** of creating the batch.
+      try_it: "In Decision 1 below, pick what Cedarbrook Labs should use as its custom_id, click Choose, and stop before Decision 2."
+      opener: "Cedarbrook Labs is about to submit 14,200 abstracts, and its catalog keeps growing. Look at Decision 1. What could go wrong with each label between today and the next run?"
       starters:
         - "What happens if two requests in one batch share the same custom_id?"
         - "Should I store custom_id inside the prompt text as well?"
@@ -123,11 +125,11 @@ teaching_beats:
       explain: |
         One failing request never stops the rest of a batch from running. Every JSONL line reports a `result.type`: `succeeded`, `errored`, `canceled`, or `expired` (missed the 24-hour window).
 
-        Save each `succeeded` row right away under its `custom_id` so re-runs overwrite cleanly instead of creating duplicates, and check `stop_reason` when using structured outputs so cut-off replies are caught.
+        Save each `succeeded` row right away under its `custom_id`, so a re-run overwrites it instead of creating a duplicate. With structured outputs, check `stop_reason` first to catch replies that were cut off.
 
-        The Message Batches API has no built-in setting to retry failed rows automatically. Your code inspects the non-succeeded lines, fixes invalid inputs (such as splitting an oversized filing behind an `invalid_request_error`), and sends a targeted follow-up batch covering only the failed or expired `custom_id`s.
-      try_it: "Read Brightleaf Energy's batch results below and choose the cleanest recovery plan."
-      opener: "In the quick check, Brightleaf Energy got 9,215 succeeded meter reports alongside 185 errored or expired rows. What should their pipeline do next?"
+        The Message Batches API has no built-in setting to retry failed rows. Your code reads the lines that didn't succeed and fixes invalid inputs (an `invalid_request_error` might mean a required setting was left out). Then it sends a follow-up batch covering just the failed or expired rows.
+      try_it: "Read Brightleaf Energy's batch results below and choose the recovery plan you would run."
+      opener: "In the quick check, Brightleaf Energy has 9,215 succeeded meter reports and 185 that errored or expired. The four plans look alike. Where exactly do they differ?"
       starters:
         - "Am I charged for rows that end up errored or expired?"
         - "What should I do if a succeeded row stops with max_tokens?"
@@ -152,13 +154,13 @@ teaching_beats:
     learner:
       title: "Size your trial and schedule to the deadline"
       explain: |
-        Plan two numbers around your downstream deadline before launching a batch pipeline: how often to submit, and how large a trial to run first.
+        Before launching a batch pipeline, plan two numbers: how often to submit, and how large a trial to run first.
 
-        Because any batch can take up to 24 hours, subtract 24 hours plus buffer time from your deadline (SLA). For a 30-hour SLA, submitting every 4 hours keeps worst-case turnaround at 28 hours, leaving 2 hours for ingestion or retries.
+        Any batch can take 24 hours, so subtract that plus buffer time from the deadline you promised (a service level agreement, or **SLA**). For a 30-hour SLA, submitting every 4 hours keeps the worst case at 4 + 24 = 28 hours, leaving 2 hours for loading or retries.
 
-        Before the first cutoff, run a **pilot sample** through the standard synchronous Messages API—typically 20 to 50 realistic rows, or up to 100 across varied document templates. That quick trial catches broken request shapes, tight `max_tokens` caps (required, at least 1, per request), unclear rules, and schema edge cases in minutes.
-      try_it: "Continue the Cedarbrook Labs walkthrough below to Decision 2, pick the trial size and submission cadence for its 36-hour deadline, and click Choose."
-      opener: "Cedarbrook Labs now needs a recurring literature digest under a 36-hour partner deadline. Look at Decision 2 — how should they size their first trial and schedule each batch?"
+        Before the first submission, run a **pilot sample** through the standard Messages API: typically 20 to 50 realistic rows, or up to 100 if document templates vary. It quickly catches broken requests, a tight `max_tokens` (the required cap on reply length, at least 1), unclear rules, and schema edge cases.
+      try_it: "Continue the Cedarbrook Labs walkthrough below to Decision 2, work out each plan's worst case against the 36-hour deadline, and click Choose."
+      opener: "Cedarbrook Labs now needs a recurring digest under a 36-hour partner deadline. Each plan in Decision 2 has a trial and a schedule. Judge the two halves separately. Which plan passes both?"
       starters:
         - "What if my downstream deadline is shorter than 24 hours?"
         - "How do I pick which rows go into a pilot sample?"

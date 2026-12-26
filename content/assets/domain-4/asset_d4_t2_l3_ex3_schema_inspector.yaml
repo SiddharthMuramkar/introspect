@@ -24,20 +24,20 @@ tutor_notes: >
   semicolon-separated string that must become a typed array of objects (`items` with `sku`,
   `charge_usd`, `required`, `additionalProperties: false`); `customs_broker_id` is
   non-nullable instead of `["string", "null"]` kept in `required` (explain why `null` is
-  cleaner than `"N/A"`); `additionalProperties: false` is missing; and Helios-specific
-  safeguards (`strict: true`, `"other"` + nullable `incoterm_other_detail`, plus
-  `source_section` and `source_quote` provenance fields) are absent. Let the learner
-  predict flaws before running Check my work (which validates both built-in schema checks
-  and the 6 exercise rules: `input_schema`, nullable `customs_broker_id`, required fields,
-  `line_items` array of typed objects, and `additionalProperties: false`), then verify
-  `strict: true`, the `incoterm` escape hatch, and provenance fields via Reference diff.
+  cleaner than `"N/A"`); `additionalProperties: false` is missing; and `strict: true`,
+  `"other"` + nullable `incoterm_other_detail`, `source_section` and `source_quote` are
+  absent. Do not list these faults for the learner in Step 1; let them predict first. Check
+  my work validates the built-in schema checks and 8 exercise rules: `input_schema`,
+  nullable `customs_broker_id`, required fields, `line_items` array of typed objects,
+  `source_section`, `source_quote`, and `additionalProperties: false`. It does not require
+  `strict: true` or the `incoterm` `"other"` option, so compare those in Reference diff.
 tabs:
   - id: shipment_manifest_schema
     label: "extract_shipment_manifest.schema.json"
     file_kind: tool_schema_json
     path: "schemas/extract_shipment_manifest.schema.json"
     language: json
-    summary: "Helios Freight's starter manifest schema — port_of_entry is obsolete, domestic shipments omit customs_broker_id, and line items plus total provenance need clean structure."
+    summary: "Helios Freight's starter schema. Domestic shipments list no customs broker, some manifests print shipping terms outside the usual three, and port_of_entry is no longer collected."
     content: |
       {
         "name": "extract_shipment_manifest",
@@ -180,6 +180,24 @@ validation_rules:
     path: input_schema.properties.line_items.items.properties
     min_length: 1
     message: "Declare typed properties inside each line item object schema."
+  - id: manifest_source_section
+    type: value_present
+    file_id: shipment_manifest_schema
+    any_of_paths:
+      - input_schema.properties.source_section.type
+      - input_schema.properties.source_section.anyOf
+      - input_schema.properties.line_items.items.properties.source_section.type
+      - input_schema.properties.line_items.items.properties.source_section.anyOf
+    message: "Add a typed field that records which manifest section a figure came from."
+  - id: manifest_source_quote
+    type: value_present
+    file_id: shipment_manifest_schema
+    any_of_paths:
+      - input_schema.properties.source_quote.type
+      - input_schema.properties.source_quote.anyOf
+      - input_schema.properties.line_items.items.properties.source_quote.type
+      - input_schema.properties.line_items.items.properties.source_quote.anyOf
+    message: "Add a typed field that holds the exact manifest line supporting a figure."
   - id: manifest_no_additional_properties
     type: value_present
     file_id: shipment_manifest_schema

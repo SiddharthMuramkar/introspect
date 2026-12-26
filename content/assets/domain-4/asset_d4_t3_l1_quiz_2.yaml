@@ -25,7 +25,7 @@ prompt_markdown: >-
   recovery script do?
 options:
   - option_id: opt_q7c2n6t9
-    label: "Save the 6,602 complete `succeeded` filings by `custom_id`, raise `max_tokens` or split oversized inputs, and batch the remaining 198 IDs."
+    label: "Save the 6,602 complete `succeeded` filings by `custom_id`, raise `max_tokens` or split oversized inputs, and batch the other 198 filings."
   - option_id: opt_m9v3k5r2
     label: "Set `auto_retry_errored: true` on the batch request so the API trims oversized filings, raises `max_tokens`, and reruns failed rows."
   - option_id: opt_w4h8p2x6

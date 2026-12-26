@@ -65,7 +65,7 @@ teaching_beats:
         Claude runs into the same trap. When you ask the same conversation that drafted code or prose to check its own work, all its earlier turns defending those choices stay in view. It keeps justifying its assumptions instead of spotting subtle edge-case flaws (the exam says **confirmation bias**).
 
         Because the problem is shared history rather than effort, separating drafting from judging requires starting the check in a fresh call with no prior turns.
-      try_it: "Read Decision 1 below, weigh the three options for Beacon Commerce's review workflow, and click Choose."
+      try_it: "Read Decision 1 below, weigh the three options for Beacon Commerce's review workflow, click Choose, and stop before Decision 2."
       opener: "Beacon Commerce's coding agent keeps missing checkout bugs it wrote moments earlier. Look at Decision 1: why do those blind spots survive inside the same thread?"
       starters:
         - "Does clearing self-review bias require a different model?"
@@ -91,7 +91,7 @@ teaching_beats:
       explain: |
         An **independent reviewer** is a separate Claude call with an empty history—matching the **evaluator-optimizer** workflow, where one call produces work and another checks it against written rules.
 
-        Give the reviewer the material to judge directly. For a booking API patch, pass the raw git diff, shared interface contracts, and `REVIEW.md` from the default or base branch so a pull request cannot weaken its own rules.
+        Give the reviewer the material to judge directly. For a booking API patch, pass the raw git diff (the exact lines changed), the shared interface contracts (the data shapes other code relies on), and `REVIEW.md` (the repository's review rules). Read `REVIEW.md` from the default or base branch, so a pull request cannot weaken its own rules.
 
         The same principle applies outside code. When auditing structured data pulled from commercial leases, give the fresh reviewer the original source lease, the extracted output, and the written review rules.
       try_it: "Read the insurance-claim check below and pick the input package that supports a fair independent audit."
@@ -150,9 +150,9 @@ teaching_beats:
       explain: |
         When parallel passes audit a search-indexing refactor, several calls flag the same bug in different words and a few guess about untouched code.
 
-        Add a final **synthesis pass**—mirroring Claude Code Review's finding, verifying, and summary stages. It merges duplicates, verifies concrete `file:line` diff proof, and enforces your `REVIEW.md` severity rules and nit caps.
+        Add a final **synthesis pass**, mirroring Claude Code Review's finding, verifying, and summary stages. It merges duplicates, checks each finding for concrete `file:line` proof in the diff, and enforces your `REVIEW.md` severity rules and nit caps (limits on minor comments).
 
-        Record which rule triggered each alert (such as `detected_pattern`), so engineer dismissals reveal which rule needs fixing. Verification passes can also attach confidence scores for **calibrated review routing**, tuning thresholds against real review outcomes alongside your written rules.
+        Record which rule triggered each alert in a field you define, such as `detected_pattern`. When engineers dismiss alerts, you can see which rule needs fixing. Verification passes can also attach confidence scores for **calibrated review routing**: tuning which findings go where by comparing scores with real review outcomes, alongside your written rules.
       try_it: "Continue to Decision 2 in the walkthrough below, compare the three ways to handle Beacon Commerce's 22 raw findings, and click Choose."
       opener: "In Decision 2, 35 review passes return 22 raw alerts—some overlapping, some speculative, plus recurring dismissals. Compare the three follow-up designs before choosing."
       starters:

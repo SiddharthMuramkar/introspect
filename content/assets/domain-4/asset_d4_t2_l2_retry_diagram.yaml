@@ -1,8 +1,8 @@
 asset_id: asset_d4_t2_l2_retry_diagram
 lesson_id: topic-4-2-lesson-2
 widget_kind: scenario_walkthrough
-title: "Sunridge Solar Validation & Safe Fallback Design"
-subtitle: "Designing Sunridge Solar's inspection-billing validation pipeline"
+title: "Sunridge Solar's Billing Pipeline"
+subtitle: "Two decisions about what gets saved, and when"
 task_statement_ids:
   - "4.4"
 source_refs:
@@ -66,7 +66,7 @@ stages:
         next_stage_id: stage_2_bounded_fallback
 
   - stage_id: stage_2_bounded_fallback
-    title: "Decision 2 · Exiting When Bounded Retries Run Out"
+    title: "Decision 2 · When the Second Repair Call Fails"
     prompt_markdown: >
       Sunridge Solar deploys both validation layers plus targeted repair retries. A
       heavily garbled inspection amendment for an active customer warranty still fails

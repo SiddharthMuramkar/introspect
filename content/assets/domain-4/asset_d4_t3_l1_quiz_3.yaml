@@ -17,27 +17,27 @@ source_refs:
 tutor_notes: >
   Reinforce running a small synchronous pilot sample through the standard Messages API
   first (with required max_tokens >= 1), and sizing batch submission intervals below
-  (SLA minus 24 hours) so recovery headroom remains inside the 28-hour SLA.
+  (SLA minus 24 hours) so recovery headroom remains inside the 29-hour SLA.
 prompt_markdown: >-
   Oakridge Legal Ops is launching a recurring batch job to extract renewal clauses from
-  16,500 vendor addenda using a brand-new rubric and JSON Schema under a 28-hour downstream
+  16,500 vendor addenda using a brand-new rubric and JSON Schema under a 29-hour downstream
   SLA. Which rollout plan protects both accuracy and the deadline?
 options:
   - option_id: opt_n2r6v8k4
-    label: "Set `max_tokens` conservatively, launch the 16,500-addendum batch every 4 hours immediately, then patch schema flaws in a second run."
+    label: "Set `max_tokens` conservatively, launch the 16,500-addendum batch every 5 hours immediately, then patch schema flaws in a second run."
   - option_id: opt_c5x9m3p7
-    label: "Start the 16,500-addendum batch, cancel it after ten minutes to sample `max_tokens` output, then schedule recurring batches every 4 hours."
+    label: "Start the 16,500-addendum batch, cancel it after ten minutes to sample `max_tokens` output, then schedule recurring batches every 5 hours."
   - option_id: opt_f3j7b9z2
-    label: "Test 30 realistic addenda synchronously on Messages first, verify `max_tokens` and schema outputs, then submit recurring batches every 2 hours."
+    label: "Test 25 realistic addenda synchronously on Messages first, verify `max_tokens` and schema outputs, then submit recurring batches every 3 hours."
   - option_id: opt_h8t2w4q6
-    label: "Omit `max_tokens` on a 30-row synchronous trial so long addenda finish uncut, inspect the schema outputs, then submit batches every 2 hours."
+    label: "Omit `max_tokens` on a 25-row synchronous trial so long addenda finish uncut, inspect the schema outputs, then submit batches every 3 hours."
 server_only:
   correct_option_ids:
     - opt_f3j7b9z2
   per_option_rationales:
-    opt_n2r6v8k4: "Launching 16,500 untested addenda risks paying for a full batch of broken outputs, and a 4-hour interval plus up to 24 hours of processing fills all 28 hours with zero retry buffer."
-    opt_c5x9m3p7: "Canceling a live batch still processes an unpredictable slice in the background slower than a synchronous trial, and submitting every 4 hours leaves no headroom inside a 28-hour SLA."
-    opt_f3j7b9z2: "A 30-row synchronous trial verifies prompt rules, max_tokens headroom, and JSON outputs in minutes, and submitting every 2 hours caps worst-case turnaround at 26 hours with 2 hours of headroom."
+    opt_n2r6v8k4: "Launching 16,500 untested addenda risks paying for a full batch of broken outputs, and a 5-hour interval plus up to 24 hours of processing fills all 29 hours with zero retry buffer."
+    opt_c5x9m3p7: "Canceling a live batch still processes an unpredictable slice in the background slower than a synchronous trial, and submitting every 5 hours leaves no headroom inside a 29-hour SLA."
+    opt_f3j7b9z2: "A 25-row synchronous trial verifies prompt rules, max_tokens headroom, and JSON outputs in minutes, and submitting every 3 hours caps worst-case turnaround at 27 hours with 2 hours of headroom."
     opt_h8t2w4q6: "Every Messages and batched request requires max_tokens of at least 1, so omitting max_tokens fails request validation immediately."
   explanation_summary: >
     Validate new prompts, JSON Schemas, and required max_tokens (>= 1) on a small synchronous

@@ -194,6 +194,7 @@ widget_assets:
 - assets/domain-4/asset_d4_t1_l2_quiz_1.yaml
 - assets/domain-4/asset_d4_t1_l2_quiz_2.yaml
 - assets/domain-4/asset_d4_t1_l2_quiz_3.yaml
+- assets/domain-4/asset_d4_t2_l1_request_check.yaml
 - assets/domain-4/asset_d4_t2_l1_schema_check.yaml
 - assets/domain-4/asset_d4_t2_l1_schema_inspector.yaml
 - assets/domain-4/asset_d4_t2_l1_semantics_check.yaml

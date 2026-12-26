@@ -64,7 +64,7 @@ teaching_beats:
       explain: |
         Written rules handle clear-cut cases well, yet close calls stay open to more than one reading. Showing Claude a handful of worked input-and-output pairs—called **few-shot examples**—demonstrates exactly where your boundary sits and what the output format looks like.
 
-        Aim for three to five realistic borderline examples drawn from the tricky cases failing in practice. For an airline refund desk, pick gray-area bookings instead of routine full refunds: a weather delay versus an airline cancellation, or a fare split between a voucher and a credit card. Each example resolves a real ambiguity without crowding the prompt.
+        Aim for three to five realistic borderline examples (the exam guide says two to four), drawn from the tricky cases failing in practice. For an airline refund desk, pick gray-area bookings instead of routine full refunds: a weather delay versus an airline cancellation, or a fare split between a voucher and a credit card. Each example settles a real close call without crowding the prompt.
       try_it: "Read Decision 1 below, pick the strongest prompt update for Verve Insurance, click Choose, and stop before Decision 2."
       opener: "Verve Insurance already has clear written definitions, yet mixed water-damage claims still split across runs. Look at Decision 1 — how do the three prompt updates compare?"
       starters:
@@ -90,7 +90,7 @@ teaching_beats:
 
         Balance your set with at least one **abstention example**—a realistic case whose right answer is to hold back. For a hotel complaint sorter, pair real complaint examples with a polite receipt request that outputs an empty array (list) and an incomplete report that outputs `insufficient_evidence`. That way Claude sees both when to flag an issue and when to report nothing.
       try_it: "Read the kitchen-inspection check below and pick the change that stops false alerts on clean reports."
-      opener: "A kitchen-inspection prompt keeps flagging clean sites even though the written rules allow an empty array. Try the quick check below — why do clean reports keep getting flagged?"
+      opener: "The kitchen-inspection prompt in this quick check keeps flagging clean sites, even though its written rules allow an empty array. Compare the four changes: what would each one teach Claude about a clean report?"
       starters:
         - "How many non-finding examples should I include?"
         - "When should I use an empty array vs. insufficient_evidence?"
@@ -136,7 +136,9 @@ teaching_beats:
       explain: |
         Examples work best for tone, consistent labels, and gray-area judgment—such as deciding whether a damaged parcel qualifies for instant replacement or needs a manual check first.
 
-        They are guidance, not a hard lock. When your app breaks on a missing comma, an extra key, or a wrong field type, lock the exact JSON shape with **structured outputs** or strict tool use (`strict: true`), which forces replies to match your schema. And when a policy rule must never be bypassed, enforce it in your own program code every time. Match each failure to the layer built to hold it.
+        They are guidance, not a hard lock. Suppose your app reads Claude's reply as JSON (structured text that programs can parse) and breaks on a missing comma, an extra key, or a wrong field type. Lock the exact shape with **structured outputs** or strict tool use (`strict: true`), which hold replies to your schema (a description of the allowed fields).
+
+        When a policy rule must never be bypassed, enforce it in your own program code every time. Match each failure to the layer built to hold it.
       try_it: "Read the fleet-routing check below and choose how to resolve both issues in the pipeline."
       opener: "Examples fix many prompt bugs, so teams reach for them everywhere. In the fleet check below, two defects show up together — how should you split the fix?"
       starters:

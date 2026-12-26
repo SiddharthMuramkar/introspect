@@ -38,6 +38,7 @@ out_of_scope_guardrails:
       parsed document text rather than multimodal pixel processing pipelines.
 
 widget_asset_ids:
+  - asset_d4_t2_l1_request_check
   - asset_d4_t2_l1_schema_inspector
   - asset_d4_t2_l1_schema_check
   - asset_d4_t2_l1_semantics_check
@@ -60,28 +61,28 @@ teaching_beats:
     exam_traps:
       - "Assuming markdown-fence stripping regexes make prose JSON prompts equivalent to strict schema enforcement"
       - "Assuming a `strict: true` tool guarantees structured JSON even when default `tool_choice` lets Claude answer in plain prose"
-    check_goal: "Learner audits extract_vendor_contract.schema.json with Check my work and diagnoses why default tool_choice can still return plain prose."
+    check_goal: "Learner reads a short real request and finds why a strict tool alone does not guarantee structured output on every reply."
     asset_ids:
-      - asset_d4_t2_l1_schema_inspector
+      - asset_d4_t2_l1_request_check
     learner:
       title: "Enforce the JSON shape, don't just ask"
       explain: |
-        When your app calls Claude through the Messages API, asking in prose for "raw JSON only" still breaks if Claude adds a lead-in, renames a key, or outputs text instead of a number.
+        Your app sends Claude a request through the Messages API and reads the reply as JSON. Asking in prose for "raw JSON only" still breaks if Claude adds a lead-in, renames a key, or writes text where a number belongs.
 
-        Instead, send a **JSON Schema** with `"additionalProperties": false` via **structured outputs**:
+        Instead, send a **JSON Schema**, a blueprint of allowed keys and types, using **structured outputs**:
 
         ```json
         {
           "model": "claude-sonnet-4-6",
           "max_tokens": 256,
-          "messages": [{"role": "user", "content": "..."}],
+          "messages": [{"role": "user", "content": "Order 4417 arrived broken."}],
           "output_config": {
             "format": {
               "type": "json_schema",
               "schema": {
                 "type": "object",
-                "properties": {"ticket_id": {"type": "string"}},
-                "required": ["ticket_id"],
+                "properties": {"order_id": {"type": "string"}},
+                "required": ["order_id"],
                 "additionalProperties": false
               }
             }
@@ -89,12 +90,12 @@ teaching_beats:
         }
         ```
 
-        A strict tool (`"strict": true`) locks argument shapes only when invoked—under default `tool_choice` (which lets Claude pick prose or a tool), Claude may still reply in text.
-      try_it: "Inspect extract_vendor_contract.schema.json below and click Check my work to audit its missing strict flags and structural defects—save your edits for Step 3."
-      opener: "Click Check my work to audit the starter tool schema (save edits for Step 3). Suppose an app later ships this tool with \"strict\": true, yet its parser still crashes on plain-text replies—what caused that, and how do you guarantee JSON every turn?"
+        A strict tool (`"strict": true`) locks the shape of its inputs too, but only when Claude calls that tool.
+      try_it: "Read the vet clinic's request below, find the line that lets a plain-text reply through, and click Check answer."
+      opener: "The clinic's tool schema is valid and strict, yet its app still crashes on some replies. Read the request line by line. What does each setting promise, and what does it leave open?"
       starters:
         - "When should I use output_config.format vs a strict tool?"
-        - "How does tool_choice force Claude to call a strict tool?"
+        - "Why does additionalProperties need to be false?"
         - "Does structured output add latency on the first call?"
 
   - beat_id: beat_2_nullable_and_unknown_fields
@@ -114,9 +115,9 @@ teaching_beats:
     learner:
       title: "Leave room for missing or unusual facts"
       explain: |
-        A strict schema can backfire: if a field must hold text or a number, Claude has to invent a value even when the source never mentions it. On an invoice with no promo code, a required string nudges Claude to write `"NONE"`, just as fake numbers like `-999` skew downstream sums.
+        A strict schema can backfire: if a field must hold text or a number, Claude has to put something there even when the source never mentions it. On an invoice with no promo code, a required string nudges Claude to make one up.
 
-        Make potentially absent fields **nullable**—such as `["string", "null"]`—and instruct Claude to return `null` when a fact is missing. A field that may be `null` still stays in `required`, so the key always appears with a real value or explicit `null`.
+        Make fields that may be absent **nullable**, such as `["string", "null"]`, and tell Claude to return `null` when a fact is missing. A field that may be `null` still stays in `required`. That way the key always appears, and `null` clearly means "not in the document" rather than "Claude skipped it."
 
         For fixed choice lists (`enum`), add `"other"` paired with a nullable detail field so unusual categories stay honest.
       try_it: "Read the onboarding-form question below, pick the schema update that handles absent clauses cleanly, and click Check answer."
@@ -147,7 +148,7 @@ teaching_beats:
         Describe every property's meaning, units, and `null` rule, and give every array an `items` schema.
 
         When a document holds repeating records—such as scheduled lab tests with a name and day interval—model them as an **array of objects** (`"items": {"type": "object", ...}`), not one packed string separated by commas or semicolons. Typed objects keep every field cleanly machine-readable downstream.
-      try_it: "Repair extract_vendor_contract.schema.json below so Check my work passes with zero errors and warnings, then open Reference diff to confirm strict mode and your billing_cadence escape hatch."
+      try_it: "Repair extract_vendor_contract.schema.json below until Check my work passes with zero errors and warnings. Then open Reference diff to compare your strict setting and how you handle unusual billing schedules."
       opener: "Run Check my work on extract_vendor_contract.schema.json and fix all structural, description, array, and missing-data gaps. Which defect breaks the API request right away, and which one only breaks your data later?"
       starters:
         - "Why do other APIs use parameters or inputSchema instead of input_schema?"
@@ -177,7 +178,7 @@ teaching_beats:
 
         Checking cross-field math, unenforced constraints, and source support in your own code after parsing catches wrong facts before they reach live records.
       try_it: "Read the warranty-claim question below, pick what closes the gap safely, and click Check answer."
-      opener: "In the quick check below, strict structured outputs already guarantee valid keys and date strings. Compare the four fixes—why do schema tweaks still miss this failure?"
+      opener: "In the quick check below, structured outputs already guarantee the right keys and valid date strings. Compare the four fixes: what does each one really check?"
       starters:
         - "What stop_reason values mean the JSON may be incomplete?"
         - "Which JSON Schema keywords aren't enforced by structured outputs?"

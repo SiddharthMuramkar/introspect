@@ -24,21 +24,21 @@ prompt_markdown: >-
   might omit the episode ID." Which prompt revision fixes both issues most reliably?
 options:
   - option_id: opt_m7p3v8q2
-    label: "Require a 0–100 confidence score per diff line, hide alerts below 90, and log suppressed notes."
+    label: "Exclude linter style checks, ask for a 0–100 confidence score, and hide alerts rated below 90."
   - option_id: opt_c8k2h5t4
     label: "Run two review passes over each diff in one turn, compare drafts, and keep repeated comments."
   - option_id: opt_r4n9x6w5
     label: "Exclude linter style checks, require exact file:line diff proof, and permit an empty report."
   - option_id: opt_j6b4z9m3
-    label: "Move style rules to a second prompt, cap reply length per diff, and summarize edge cases."
+    label: "Require exact file:line diff proof, permit an empty report, and cap style notes at five each."
 server_only:
   correct_option_ids:
     - opt_r4n9x6w5
   per_option_rationales:
-    opt_m7p3v8q2: "Self-rated numeric confidence scores are uncalibrated on plausible guesses, so unsupported webhook warnings still score above 90 while subtle real bugs can be dropped."
+    opt_m7p3v8q2: "The style list helps, but self-rated confidence scores are uncalibrated on plausible guesses. Unsupported webhook warnings can still score above 90, while subtle real bugs get hidden."
     opt_c8k2h5t4: "Repeating the same vague instructions twice in one turn reproduces the same linter-style nits and plausible guesses instead of defining clear boundaries."
     opt_r4n9x6w5: "Listing linter-checked style on a do-not-report list removes formatting noise, requiring exact file:line diff proof stops unsupported speculation, and allowing an empty report prevents forced alerts on clean changes."
-    opt_j6b4z9m3: "Splitting style checks or capping comment length leaves open-ended bug wording intact, so speculative webhook warnings and style noise continue slipping through."
+    opt_j6b4z9m3: "The proof rule stops guesses, but a cap still posts five notes about style the linter already enforces. Those belong on a do-not-report list."
   explanation_summary: >
     Combine a do-not-report exclusion list for linter-checked style with an evidence rule
     requiring exact file:line or quoted proof and permission to return an empty report.

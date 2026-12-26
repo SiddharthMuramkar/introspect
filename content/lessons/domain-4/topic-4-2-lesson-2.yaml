@@ -59,11 +59,11 @@ teaching_beats:
     learner:
       title: "Run two checks before saving data"
       explain: |
-        Reliable extraction runs two checks in your code before saving a record.
+        Run two checks in your code before saving a record.
 
         First comes a **schema check**: inspect the API's `stop_reason` field so cut-off or refused replies are not parsed as complete, then verify valid JSON, required keys, types, choices, nullable rules, and length limits the API leaves unchecked.
 
-        Second comes a **meaning check** in your own code (the exam calls this **semantic validation**), because the API has no setting for checking totals, dates, or source proof. On a grant report, add custom schema fields—`section_id` and `verbatim_quote` to verify quotes word-for-word, plus `stated_total` (printed figure), `calculated_total` (summed items), and `conflict_detected`.
+        Second comes a **meaning check** in your own code (the exam calls this **semantic validation**), because the API has no setting for checking totals, dates, or source proof. Give that code something to check by adding your own fields. For a grant report, `section_id` and `verbatim_quote` let it find the quote word for word. `stated_total` (the printed figure), `calculated_total` (the items added up), and `conflict_detected` (true when they disagree) expose bad figures.
       try_it: "Read Decision 1 for Sunridge Solar below, choose the validation design you would ship before saving records, click Choose, and stop before Decision 2."
       opener: "Sunridge Solar's records already pass strict schema checks, yet unsupported quotes and mismatched totals still reach their database. Look at Decision 1 — what gap are their current checks missing?"
       starters:

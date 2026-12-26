@@ -34,7 +34,7 @@ server_only:
     opt_c4m8r2v6: "Routing a blocking release gate through Message Batches to save money stalls trucks waiting at the dock because batches can take up to 24 hours with no guaranteed finish time."
     opt_p7x3n9w2: "Drivers waiting on live chat need immediate replies from the standard synchronous Messages API rather than a background queue with up to a 24-hour window."
     opt_k2q6t5h8: "Overnight classification across 18,000 independent archived declarations tolerates a 24-hour processing window and captures the 50% batch discount cleanly."
-    opt_z9j4b7f3: "A batched request runs as an independent single turn and cannot pause mid-run to execute local SQL tool callbacks; live tool loops stay synchronous or split into two batches around your own lookup code."
+    opt_z9j4b7f3: "A batched request cannot pause mid-run to call SQL tools on your own servers. Keep live tool loops on the standard Messages API, or split the job into two batches around your own lookup code."
   explanation_summary: >
     Use the Message Batches API for independent, latency-tolerant bulk jobs that can wait up to
     24 hours, and keep blocking release gates, live chat, and interactive local tool loops on

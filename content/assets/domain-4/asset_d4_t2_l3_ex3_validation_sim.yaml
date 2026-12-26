@@ -14,22 +14,19 @@ source_refs:
     ref_value: "platform/chain-prompts"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through all key traces in the validation_retry state machine:
-  (1) happy-path validation commit, (2) schema error -> 1 bounded retry -> recovery or safe
-  fallback preserving committed records, (3) schema-valid semantic mismatch ($17,950 line
-  sum vs. $18,450 declared total) -> 1 bounded repair carrying the $500 difference ->
-  recovery or human review, and (4) self-contradictory source manifest -> stop retrying
-  and route to a person immediately.
+  Guide the learner through all key traces in the validation_retry state machine: (1)
+  happy-path validation commit, (2) schema error -> 1 bounded retry -> recovery or safe
+  fallback preserving committed records, (3) schema-valid total mismatch -> 1 bounded repair
+  carrying the difference -> recovery or human review, and (4) self-contradictory source
+  manifest -> stop retrying and route to a person immediately.
 scenario_summary: >
-  Helios Freight Logistics extracts structured customs manifests (manifest mfst_7419) into
-  downstream billing. Trace JSON Schema validation, code-level cross-field subtotal checks
-  ($17,950 line sum vs. $18,450 declared total), single-retry repair carrying the $500
-  difference, contradictory-source human handover, and quarantine fallback when retries
-  run out.
+  Helios Freight Logistics extracts manifest mfst_7419 into its billing system. Each
+  candidate goes through a schema check, then a check in code that the line items add up to
+  the declared total. Choose what goes wrong and what the pipeline does next.
 initial_state:
   currentState: schema_ready
   companyName: "Helios Freight Logistics"
   manifestId: mfst_7419
   maxRetries: 1
   declaredTotalUsd: 18450
-  computedLineSumUsd: 18450
+  computedLineSumUsd: 17950

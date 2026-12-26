@@ -66,8 +66,8 @@ teaching_beats:
         Write a **rubric** instead: observable pass-or-fail criteria for each level. For example, mark a double-booked room or a skipped login check as high priority, and treat naming tweaks as minor nits.
 
         When categories overlap—like a room-booking error that also leaks guest notes—define clear boundaries between labels and state a tie-breaking order so one flaw gets one consistent label.
-      try_it: "Read Decision 1 below, pick the strongest first prompt update for Kestrel Pay's review bot, click Choose, and stop before Decision 2."
-      opener: "Kestrel Pay's pull-request (PR) review bot gets ignored because 62% of its comments are noise and mixed defects get double-labeled. What is your first move in Decision 1?"
+      try_it: "Read Decision 1 below, pick the strongest first prompt update for Larkspur Pay's review bot, click Choose, and stop before Decision 2."
+      opener: "Larkspur Pay's pull-request (PR) review bot gets ignored because 62% of its comments are noise and mixed defects get double-labeled. What is your first move in Decision 1?"
       starters:
         - "How do I test if a rubric is clear enough?"
         - "How many severity levels work best in a rubric?"
@@ -87,15 +87,15 @@ teaching_beats:
     asset_ids:
       - asset_d4_t1_l1_exclusions_check
     learner:
-      title: "Say what to skip and ask for proof"
+      title: "Keep nitpicks and guesses out of the report"
       explain: |
-        Clear inclusion rules work best alongside a **do-not-report list** naming categories to skip—such as formatting your linter (automatic style checker) already enforces, generated files, naming preferences, and guesses without direct support.
+        Rules for what counts work best alongside a **do-not-report list**: categories to skip, such as formatting your linter (automatic style checker) already enforces, generated files, naming preferences, and guesses without direct support.
 
-        Pair that list with an **evidence rule**: require Claude to cite an exact `file:line` location or quote verbatim text from the code diff before reporting a finding, and state explicitly that returning zero issues is fine when no rule matches.
+        Pair that list with an **evidence rule**. Before reporting anything, Claude must cite an exact `file:line` location or quote the diff (the lines a change adds or removes) word for word. A worry it can't point to in the text doesn't get posted.
 
-        Do not rely on self-rated numeric confidence cutoffs instead: plausible guesses still score high, while real bugs on an event-ticketing change can slip past.
+        Say plainly that returning zero issues is fine when no rule matches. Otherwise Claude may feel it has to find something.
       try_it: "Read the quick check below and pick the prompt update that solves both issues."
-      opener: "Look at the podcast-service reviewer in this quick check. Why do formatting nits and off-diff guesses keep showing up together, and which update tackles the root cause?"
+      opener: "The podcast reviewer in this quick check has two bad habits: formatting nits and guesses about code it cannot see. Which update deals with both, and what would each of the others leave behind?"
       starters:
         - "What if a real bug depends on code outside the diff?"
         - "When should a reviewer return an empty report?"
@@ -123,8 +123,8 @@ teaching_beats:
         Wrap each section in paired **XML tags**—such as `<rubric>...</rubric>`, `<exclusions>...</exclusions>`, and `<diff>...</diff>`—and tell Claude to treat data tags strictly as content to inspect, never as instructions.
 
         When a prompt holds several documents, put each file in its own tag and mark its status—for example `<document id="pol-2" status="draft">` versus `status="active"`—so Claude cites the right source and ignores superseded text.
-      try_it: "Continue the Kestrel Pay walkthrough to Decision 2, then finish Decision 3 to handle multiple attached specs."
-      opener: "In Decision 2, a SQL comment derails Kestrel Pay's format, and Decision 3 adds two settlement specs to the prompt. Work through both—what boundary is missing in each?"
+      try_it: "Continue the Larkspur Pay walkthrough to Decision 2, then finish Decision 3 to handle multiple attached specs."
+      opener: "In Decision 2, a SQL comment derails Larkspur Pay's format, and Decision 3 adds two settlement specs to the prompt. Work through both—what boundary is missing in each?"
       starters:
         - "Do XML tag names have to follow a fixed list?"
         - "Can I nest XML tags inside each other?"
@@ -145,7 +145,7 @@ teaching_beats:
     asset_ids:
       - asset_d4_t1_l1_criteria_check
     learner:
-      title: "Pause noisy categories while you fix their rules"
+      title: "When one noisy check ruins trust in the rest"
       explain: |
         When one review category cries wolf too often, developers stop trusting the whole bot—even accurate categories that catch real bugs, like a double-billing warning on an order service.
 

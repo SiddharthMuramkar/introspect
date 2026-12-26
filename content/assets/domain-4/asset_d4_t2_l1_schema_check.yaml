@@ -36,10 +36,7 @@ server_only:
   correct_option_ids:
     - opt_nw4tckj5
   per_option_rationales:
-    opt_2xnkcdbj: >
-      Dropping the property from `required` conflicts with strict schema expectations where
-      every declared property stays required, and forces downstream consumers to distinguish
-      omitted keys from genuinely absent clauses.
+    opt_2xnkcdbj: "The number type stays, so a form without the clause still has no honest value to give. If the key does go missing, your code cannot tell \"no such clause\" from \"Claude skipped it.\" Optional fields are allowed, but a required field that accepts `null` is clearer."
     opt_n25rgm58: >
       Converting a numeric SLA field into a free-form string sacrifices numeric type safety
       and forces every downstream consumer to parse numbers out of text.
@@ -47,10 +44,7 @@ server_only:
       Making `custom_sla_hours` nullable (`["number", "null"]`) while keeping it in `required`
       preserves numeric typing for real SLAs and guarantees the key is present with explicit
       `null` whenever the form omits that clause.
-    opt_dk2hks9m: >
-      Sentinel numbers like `-1` behave like real numeric hours in averages and filters unless
-      every downstream query remembers to strip them out, whereas `null` cleanly signals an
-      absent value.
+    opt_dk2hks9m: "Fake numbers like `-1` or `-999` behave like real hours in averages and totals unless every later query remembers to strip them out, whereas `null` cleanly signals an absent value."
   explanation_summary: >
     Model fields that may be absent from source documents as nullable types (`["number", "null"]`)
     and keep them in `required` so every response includes the key with either a real value

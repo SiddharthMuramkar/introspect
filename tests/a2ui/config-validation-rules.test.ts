@@ -931,6 +931,8 @@ const EXERCISE_CASES: ExerciseCase[] = [
                     description: 'Broker ID or null.',
                   },
                   declared_total_usd: { type: 'number', description: 'Declared total.' },
+                  source_section: { type: 'string', description: 'Heading above the total.' },
+                  source_quote: { type: 'string', description: 'Printed total line.' },
                   line_items: {
                     type: 'array',
                     items: { type: 'string' },
@@ -942,6 +944,8 @@ const EXERCISE_CASES: ExerciseCase[] = [
                   'incoterm',
                   'customs_broker_id',
                   'declared_total_usd',
+                  'source_section',
+                  'source_quote',
                   'line_items',
                 ],
                 additionalProperties: false,
@@ -971,6 +975,8 @@ const EXERCISE_CASES: ExerciseCase[] = [
                   },
                   customs_broker_id: { type: 'string', description: 'Broker ID.' },
                   declared_total_usd: { type: 'number', description: 'Declared total.' },
+                  source_section: { type: 'string', description: 'Heading above the total.' },
+                  source_quote: { type: 'string', description: 'Printed total line.' },
                   line_items: {
                     type: 'array',
                     items: {
@@ -978,6 +984,59 @@ const EXERCISE_CASES: ExerciseCase[] = [
                       properties: { sku: { type: 'string' }, charge_usd: { type: 'number' } },
                     },
                     description: 'Line items.',
+                  },
+                },
+                required: [
+                  'manifest_id',
+                  'incoterm',
+                  'customs_broker_id',
+                  'declared_total_usd',
+                  'source_section',
+                  'source_quote',
+                  'line_items',
+                ],
+                additionalProperties: false,
+              },
+            },
+            null,
+            2
+          ),
+        },
+      },
+      {
+        name: 'leaves out the fields auditors use to find the declared total',
+        files: {
+          shipment_manifest_schema: JSON.stringify(
+            {
+              name: 'extract_shipment_manifest',
+              description:
+                'Extracts freight manifest header values and line items, emitting null when no customs broker appears on domestic shipments.',
+              input_schema: {
+                type: 'object',
+                properties: {
+                  manifest_id: { type: 'string', description: 'Manifest identifier.' },
+                  incoterm: {
+                    type: 'string',
+                    enum: ['FOB', 'CIF', 'DDP', 'other'],
+                    description: 'Shipping incoterm.',
+                  },
+                  customs_broker_id: {
+                    anyOf: [{ type: 'string' }, { type: 'null' }],
+                    description: 'Customs broker ID, or null if none is listed.',
+                  },
+                  declared_total_usd: { type: 'number', description: 'Total charge in USD.' },
+                  line_items: {
+                    type: 'array',
+                    description: 'Structured line items.',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        item_code: { type: 'string' },
+                        amount_usd: { type: 'number' },
+                      },
+                      required: ['item_code', 'amount_usd'],
+                      additionalProperties: false,
+                    },
                   },
                 },
                 required: [
@@ -1018,6 +1077,8 @@ const EXERCISE_CASES: ExerciseCase[] = [
                   description: 'Customs broker ID, or null if none is listed.',
                 },
                 declared_total_usd: { type: 'number', description: 'Total charge in USD.' },
+                source_section: { type: 'string', description: 'Heading above the total.' },
+                source_quote: { type: 'string', description: 'Printed total line.' },
                 line_items: {
                   type: 'array',
                   description: 'Structured line items.',
@@ -1037,6 +1098,8 @@ const EXERCISE_CASES: ExerciseCase[] = [
                 'incoterm',
                 'customs_broker_id',
                 'declared_total_usd',
+                'source_section',
+                'source_quote',
                 'line_items',
               ],
               additionalProperties: false,

@@ -67,15 +67,21 @@ teaching_beats:
     learner:
       title: "Audit a broken shipping schema"
       explain: |
-        In this lab, Helios Freight Logistics pulls billing data out of parsed shipping manifests. Their starter tool file `extract_shipment_manifest.schema.json` parses as valid JSON, yet valid syntax alone never makes a schema ready to ship.
+        In this lab, Helios Freight Logistics pulls billing data out of parsed shipping manifests. Its starter tool file `extract_shipment_manifest.schema.json` is valid JSON, but that only proves the brackets and commas are right.
 
-        A thorough audit checks two layers. First, verify Anthropic API rules: the right top-level keys, matching `properties` and `required` lists, and clear descriptions. Second, inspect extraction design: repeating records belong in an array of objects rather than one packed string, extracted figures need section and quote fields so code can verify them, optional facts need nullable types kept inside `required` (so keys appear explicitly rather than disappearing), and fixed choice lists need an escape hatch such as `"other"` for unusual values.
-      try_it: "Read extract_shipment_manifest.schema.json below and predict which API errors and design gaps it has before clicking Check my work, then note the gaps the checker did not flag."
-      opener: "Welcome to the Helios Freight lab! Before clicking Check my work, read the starter schema and predict two things: which errors will stop the API right away, and which fields could still cause guessed or unreliable data after the checker turns green?"
+        Audit the file in two passes. First, the **API rules**: would Anthropic's API accept these keys, and does every name in `required` exist in `properties`?
+
+        Second, the **extraction design**. Take each field and ask three questions:
+
+        - Could a real manifest leave Claude with no honest value to put here?
+        - Could your code use the value without picking text apart?
+        - Could your code check the value against the manifest?
+      try_it: "Read extract_shipment_manifest.schema.json below and write down every fault you can find before clicking Check my work. Then compare your list with what it reports."
+      opener: "Welcome to the Helios Freight lab! Before clicking Check my work, tell me two things: what would stop the API right away, and which field worries you most when a manifest is messy?"
       starters:
         - "Why does valid JSON still fail API checks?"
-        - "How can a strict schema push Claude to guess?"
-        - "Which design flaws won't a syntax checker catch?"
+        - "How do I tell an API error from a design flaw?"
+        - "What does a typical shipping manifest contain?"
 
   - beat_id: beat_2_schema_repair_verification
     title: "Repairing Schema Contracts, Arrays & Provenance Fields"
@@ -87,31 +93,35 @@ teaching_beats:
       with items replacing a packed string, and section + exact-quote provenance fields.
     exam_traps:
       - "Leaving optional fields as non-nullable strings with prose instructions to write 'N/A', or packing repeating line items into one delimited string"
-    check_goal: "Learner updates the schema to clear all validateConfig errors and warnings, reshapes the packed text field into a typed array of objects, adds section and quote provenance fields, and verifies nullable fields, 'other' + detail, strict: true, and additionalProperties: false via Reference diff or the Tutor."
+    check_goal: "Learner turns the packed text field into a typed array of objects, adds source_section and source_quote, makes the broker field nullable, and clears every error and warning, then compares strict mode and the 'other' option in Reference diff."
     asset_ids:
       - asset_d4_t2_l3_ex3_schema_inspector
     learner:
-      title: "Repair the schema, array, and proof fields"
+      title: "Repair the schema to fit real manifests"
       explain: |
-        Now rebuild the Helios Freight schema so every API rule and extraction safeguard holds. Use Anthropic's snake_case `input_schema`, set `"strict": true` with `"additionalProperties": false`, remove the obsolete `port_of_entry` from `required`, and write clear descriptions.
+        Now rebuild the schema so it meets these needs from Helios Freight:
 
-        Handle missing or unusual values safely: mark optional facts `["string", "null"]` while keeping them in `required`—`null` signals absent data cleanly, whereas `"N/A"` looks like a real ID and breaks lookups. Pair closed choice lists with `"other"` and a nullable detail field.
+        - Domestic shipments have no customs broker. A filler like `"N/A"` looks like a real ID and breaks lookups.
+        - Some manifests print shipping terms outside the usual three, and staff want to see the original wording.
+        - Finance adds up the charges in code, so each SKU (product code) and charge needs its own typed value.
+        - Auditors look up the declared total on the page. Name those two fields `source_section` and `source_quote`.
+        - `port_of_entry` is no longer collected.
 
-        Finally, replace the packed text list with a typed array of objects (`"items": {"type": "object", "properties": ...}`), and add section and exact-quote fields so code can verify the total.
-      try_it: "Edit extract_shipment_manifest.schema.json below until Check my work clears all errors and warnings, then open Reference diff to confirm strict mode, your escape hatch, and your section-and-quote fields."
-      opener: "Repair the Helios Freight schema and click Check my work until every error and warning clears, then check Reference diff for strict mode, the escape hatch, and proof fields. Why does replacing the packed line-item string matter for downstream math checks?"
+        Keep every field in `required` so gaps stay visible, and describe each one clearly. Then lock the shape with `"strict": true` and `"additionalProperties": false`.
+      try_it: "Edit extract_shipment_manifest.schema.json below until Check my work clears all errors and warnings. Then open Reference diff to compare strict mode and how you handled unusual shipping terms, which the check does not cover."
+      opener: "Work through the five needs one at a time, clicking Check my work as you go. Which need changes the shape of a field the most, and what will Finance be able to do afterwards?"
       starters:
-        - "Why keep nullable fields inside required?"
-        - "What properties belong in each array item?"
-        - "How will code check the section and quote?"
+        - "How do I nest an object inside an array schema?"
+        - "What should a good field description say?"
+        - "How will code use the section and quote?"
 
   - beat_id: beat_3_semantic_vs_syntactic_faults
     title: "Stepping Through Schema Errors, Wrong Math & Contradictions"
     target_concept: >
       Using the validation_retry SimulationLab to trace syntactic schema faults (when
       strict enforcement is off or interrupted), schema-valid semantic mismatches
-      ($17,950 line sum vs. $18,450 declared total) repaired via one bounded turn
-      carrying the $500 difference, and self-contradictory source manifests routed
+      (a line sum that differs from the declared total) repaired via one bounded turn
+      carrying the difference, and self-contradictory source manifests routed
       straight to human review, while recognizing the API has no built-in setting for
       checking totals.
     exam_traps:
@@ -122,15 +132,19 @@ teaching_beats:
     learner:
       title: "Test schema errors, bad math, and conflicts"
       explain: |
-        Even with a repaired schema, extracting Helios Freight manifest `mfst_7419` can fail three ways. A **schema fault**—a missing required field or invalid choice when strict mode (`"strict": true` or `output_config.format`) is off or interrupted—gets one bounded retry with the exact error before falling back without touching saved records.
+        Even with a repaired schema, extracting Helios Freight manifest `mfst_7419` can fail in three ways.
 
-        A **meaning fault** passes every JSON Schema check yet disagrees with the source or math: on `mfst_7419`, line items sum to `$17,950` while `declared_total_usd` says `$18,450`. Only your own post-schema code catches that `$500` gap—deciding whether to send one targeted repair or stop immediately if the manifest contradicts itself.
-      try_it: "Select Generate structured JSON candidate and click Run event. Choose Candidate fits schema, but line sum differs from total, then try Send the $500 difference back for 1 repair and (after Reset) Route to a person (source contradicts itself). Also try Candidate omits a required field or enum value through Retry 1 still fails schema -> route to quarantine."
-      opener: "Run Candidate fits schema, but line sum differs from total in the simulator, then compare Send the $500 difference back for 1 repair against Route to a person (source contradicts itself). What clue in the manifest tells your code to retry once versus escalate right away?"
+        A **schema fault** is a missing required field or a choice outside the list. It can happen when strict mode (`"strict": true` or `output_config.format`) is off, or when a reply is cut short. It gets one retry with the exact error. If that fails too, the pipeline stops and leaves saved records untouched.
+
+        A **meaning fault** passes every schema check, yet the line items don't add up to `declared_total_usd`. Only your own code, running after the schema check, can catch it.
+
+        A **contradiction** is a fault in the source itself: the manifest prints figures that disagree with each other.
+      try_it: "Choose \"Generate structured JSON candidate\" and click Run event. Choose \"Candidate fits schema, but line sum differs from total\", then \"Send the $500 difference back for 1 repair\". Click Reset, take the same path, and pick \"Route to a person (source contradicts itself)\" instead. Reset once more and run \"Candidate omits a required field or enum value\", then \"Retry 1 still fails schema -> route to quarantine\"."
+      opener: "Before you run the wrong-total path, predict what your code should do next. The simulator offers two ways forward. What would you look for in the manifest to choose between them?"
       starters:
-        - "Why won't strict mode catch the $500 gap?"
-        - "What happens if the single math retry fails?"
-        - "Why stop retrying when a manifest contradicts itself?"
+        - "Why can't strict mode catch a wrong total?"
+        - "What happens if the single repair fails?"
+        - "What should the reviewer receive?"
 
   - beat_id: beat_4_bounded_repair_and_fallback
     title: "Bounded Self-Repair & Safe Fallback Verification"
@@ -149,7 +163,7 @@ teaching_beats:
     learner:
       title: "Spot the bug in a retry handler"
       explain: |
-        Now move from Helios Freight's simulator to a production extraction wrapper for Pinecrest Solar warranty claims, where subtle reliability bugs often hide. A sound handler follows four habits before writing to a live store.
+        Now move from the simulator to production code, where subtle reliability bugs often hide. A sound handler follows four habits before writing to a live store.
 
         First, hold every candidate in memory so previously saved records stay untouched until every check passes. Second, set a small, fixed retry cap (typically one or two attempts) for fixable slips. Third, pass the source text, prior JSON draft, and exact failing field rule on each repair turn. Fourth, route exhausted or unfixable documents with their error notes into a human review queue so one damaged file never stalls the pipeline.
       try_it: "Inspect extractWarrantyClaim in the quick check below and pick the primary design bug in how it handles failed checks."
