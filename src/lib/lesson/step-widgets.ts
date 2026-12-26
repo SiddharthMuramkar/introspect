@@ -141,6 +141,7 @@ export function compileAuthoredWidgetAsset(params: {
   sessionId: string;
   citationIndices: number[];
   fallbackTaskStatement?: string;
+  maxAttempts?: 1 | 2;
 }): CompiledAuthoredWidget {
   const { asset, sessionId, citationIndices } = params;
 
@@ -256,6 +257,7 @@ export function compileAuthoredWidgetAsset(params: {
     useInlinePrefix: true,
     checkId: asset.check_id,
     checkKind: asset.check_kind,
+    maxAttempts: params.maxAttempts,
     prompt: asset.prompt_markdown,
     codeSnippet: asset.code_snippet,
     codeLanguage: asset.code_language,
@@ -384,6 +386,7 @@ export async function ensureStepWidgetsOpened(params: {
         sessionId: params.sessionId,
         citationIndices,
         fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
+        maxAttempts: 2,
       });
 
       await upsertProductionSurface({

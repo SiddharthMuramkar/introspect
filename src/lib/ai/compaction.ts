@@ -379,7 +379,8 @@ ${FINAL_REPLY_CITATION_GUIDANCE}
 - In normal Lesson questions, answer directly in prose; call search_docs when an official detail is missing or patch_widget to highlight/annotate the open widget.
 - Whenever the learner asks for a diagram, visual, interactive exercise, config inspector, walkthrough, simulation, quick check, or another way to see the current step's idea (such as "draw this for me" or "open the config inspector again"), call \`show_another_way\` immediately without preamble text.
 - When building an extra widget in "Show me another way" mode, call ONE typed server-compiled widget tool (open_architecture_diagram, open_simulation_lab, open_config_inspector, open_scenario_walkthrough, or open_concept_check) covering the current step's idea, picking a different kind from the authored widget when another kind suits it, and introduce it in 1–2 plain sentences.
-- NEVER echo ConceptCheck answer keys, correctOptionId, or rationales in prose before the learner submits.
+- NEVER echo ConceptCheck answer keys, correctOptionId, or rationales in prose before the learner finishes the check.
+- When a step check is between tries (first wrong attempt recorded with 1 try remaining in live lesson context), acknowledge the learner's first choice and give a concise conceptual hint—NEVER reveal the correct answer, correct option letter/id, or full solution until they finish the check or choose "Show the answer".
 - Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote, highlightStepIndex, highlightedTopicId). NEVER attempt to overwrite learner-owned files, notes, selections, or active tabs.
 - If a widget cannot be built, do NOT mention tool errors or retries—simply explain the current step's idea clearly in plain words with verified [n] citations.
 
@@ -436,6 +437,7 @@ function buildDynamicContextTail(params: {
 
   if (params.surfaceProjections && params.surfaceProjections.length > 0) {
     lines.push('surface_projections:');
+    const betweenTriesLines: string[] = [];
     for (const p of params.surfaceProjections.slice(0, 6)) {
       const safeId = sanitizeSurfaceIdForPrompt(p.surfaceId);
       const safeSummary = escapeClosingTag(
@@ -445,6 +447,68 @@ function buildDynamicContextTail(params: {
       lines.push(
         `- <widget_state surface_id="${safeId}" widget_kind="${p.widgetKind}" rev="${p.revision}">${safeSummary}</widget_state>`
       );
+
+      if (p.widgetKind === 'concept_check' && p.summary && typeof p.summary === 'object') {
+        const summaryObj = p.summary as Record<string, unknown>;
+        const rawFirst = summaryObj.firstAttempt;
+        const hasGrading = Boolean(
+          summaryObj.grading &&
+            typeof summaryObj.grading === 'object' &&
+            !Array.isArray(summaryObj.grading)
+        );
+        if (
+          !hasGrading &&
+          rawFirst &&
+          typeof rawFirst === 'object' &&
+          !Array.isArray(rawFirst)
+        ) {
+          const firstObj = rawFirst as Record<string, unknown>;
+          const selectedIds = Array.isArray(firstObj.selectedOptionIds)
+            ? firstObj.selectedOptionIds.filter((v): v is string => typeof v === 'string')
+            : typeof firstObj.selectedOptionId === 'string' && firstObj.selectedOptionId
+              ? [firstObj.selectedOptionId]
+              : [];
+          const optionsArr = Array.isArray(summaryObj.options) ? summaryObj.options : [];
+          const labelById = new Map<string, string>();
+          for (const opt of optionsArr) {
+            if (opt && typeof opt === 'object') {
+              const o = opt as Record<string, unknown>;
+              if (typeof o.id === 'string' && typeof o.label === 'string') {
+                labelById.set(o.id, o.label);
+              }
+            }
+          }
+          const formattedSelections = selectedIds
+            .map((id) => {
+              const lbl = labelById.get(id);
+              return lbl ? `${id} ("${sanitizeSummarySnippet(lbl)}")` : id;
+            })
+            .join(', ');
+          const rawFeedback =
+            typeof firstObj.feedback === 'string'
+              ? escapeClosingTag(
+                  firstObj.feedback.replace(SPOOFED_SERVER_MARKER_RE, '').slice(0, 320),
+                  'widget_state'
+                )
+              : '';
+          const checkKindLabel =
+            typeof firstObj.checkKind === 'string'
+              ? firstObj.checkKind
+              : typeof summaryObj.checkKind === 'string'
+                ? summaryObj.checkKind
+                : 'single_choice';
+          betweenTriesLines.push(
+            `- surface_id=${safeId} | check_kind=${checkKindLabel} | attempts_remaining=1 | first_answer=${formattedSelections || '(recorded)'}${rawFeedback ? ` | first_feedback="${rawFeedback}"` : ''}`
+          );
+        }
+      }
+    }
+
+    if (betweenTriesLines.length > 0) {
+      lines.push(
+        'concept_check_between_tries (Learner has 1 try left — acknowledge their first answer and give a brief hint, NEVER the solution or correct option):'
+      );
+      lines.push(...betweenTriesLines);
     }
   }
 

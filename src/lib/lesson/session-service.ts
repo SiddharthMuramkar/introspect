@@ -447,6 +447,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
 
   const oldBeats = params.oldLesson ? parseTeachingBeats(params.oldLesson.blueprint) : null;
   const newBeats = parseTeachingBeats(newLesson.blueprint);
+  const newQuizAssetIdSet = new Set(extractLessonQuizAssetIds(newLesson.blueprint));
   const newReferencedAssetIds = collectLessonReferencedAssetIds(newLesson.blueprint, newBeats);
   const newTaskStatementIds = Array.isArray(newLesson.blueprint.task_statement_ids)
     ? newLesson.blueprint.task_statement_ids.map(String)
@@ -598,6 +599,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
             sessionId: txState.session.id,
             citationIndices,
             fallbackTaskStatement: newTaskStatementIds[0],
+            maxAttempts: newQuizAssetIdSet.has(asset.asset_id) ? 1 : 2,
           });
 
           if (insertedSurfaceIds.has(compiled.surfaceId)) continue;

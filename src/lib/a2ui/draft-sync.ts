@@ -26,6 +26,8 @@ const SERVER_OWNED_MERGE_KEYS = new Set([
   'lastValidation',
   'machine',
   'grading',
+  'firstAttempt',
+  'maxAttempts',
   'options',
   'nodes',
   'edges',

@@ -1,4 +1,5 @@
 import type {
+  ConceptCheckFirstAttempt,
   ConceptCheckGradingResult,
   ConceptCheckKind,
   RpcFn,
@@ -172,6 +173,28 @@ function handleStepSimulation(params: {
   };
 }
 
+export const MULTI_SELECT_FIRST_TRY_WRONG_MESSAGE =
+  "That set isn't quite right. Review your selections and try once more, or show the answer." as const;
+
+export const SINGLE_CHOICE_FIRST_TRY_FALLBACK_MESSAGE =
+  "That choice isn't right. Review the question and try another option, or show the answer." as const;
+
+function extractExistingFirstAttempt(
+  state: Record<string, unknown>
+): ConceptCheckFirstAttempt | null {
+  const raw = state.firstAttempt;
+  if (
+    raw &&
+    typeof raw === 'object' &&
+    !Array.isArray(raw) &&
+    typeof (raw as Record<string, unknown>).submissionId === 'string' &&
+    ((raw as Record<string, unknown>).submissionId as string).trim().length > 0
+  ) {
+    return raw as ConceptCheckFirstAttempt;
+  }
+  return null;
+}
+
 function handleCheckConceptAnswer(params: {
   surface: ProductionSurfaceRowInternal;
   submissionId: string;
@@ -224,6 +247,63 @@ function handleCheckConceptAnswer(params: {
         ? (currentState.checkKind as ConceptCheckKind)
         : 'single_choice';
 
+  const maxAttempts: 1 | 2 = secrets.maxAttempts === 2 ? 2 : 1;
+  const existingFirstAttempt = extractExistingFirstAttempt(currentState);
+
+  const citationIndices = Array.isArray(secrets.citationIndices)
+    ? secrets.citationIndices.map(Number).filter((n) => Number.isInteger(n) && n > 0)
+    : [];
+
+  const perOptionRationales =
+    secrets.perOptionRationales &&
+    typeof secrets.perOptionRationales === 'object' &&
+    !Array.isArray(secrets.perOptionRationales)
+      ? (secrets.perOptionRationales as Record<string, string>)
+      : undefined;
+
+  // "Show the answer" skips the second try after a first wrong attempt on a 2-try step check.
+  const isRevealAction = args.action === 'reveal_answer' || args.revealAnswer === true;
+  if (isRevealAction) {
+    if (maxAttempts !== 2 || !existingFirstAttempt) {
+      throw new RpcValidationError(
+        'Showing the answer is only available after a first wrong attempt on a two-try step check.',
+        400
+      );
+    }
+
+    const gradingResult: ConceptCheckGradingResult = {
+      submissionId,
+      checkKind,
+      selectedOptionId: existingFirstAttempt.selectedOptionId,
+      selectedOptionIds: [...existingFirstAttempt.selectedOptionIds],
+      isCorrect: false,
+      correctOptionId: correctOptionIds[0],
+      correctOptionIds,
+      rationale: secrets.rationale,
+      ...(perOptionRationales && Object.keys(perOptionRationales).length > 0
+        ? { perOptionRationales }
+        : {}),
+      citationIndices,
+      excludedFromMastery: true,
+      attemptNumber: 1,
+      revealedAnswer: true,
+      scoredAt: nowIso,
+    };
+
+    const nextCreateSurfaceMessage = applyRpcResultToSurface(
+      surface.publicSnapshot,
+      'concept_check',
+      gradingResult
+    );
+    const nextState = extractSurfaceState(nextCreateSurfaceMessage);
+
+    return {
+      result: gradingResult,
+      nextCreateSurfaceMessage,
+      nextState,
+    };
+  }
+
   // Extract learner selections (supports single selectedOptionId/optionId OR array selectedOptionIds)
   let selectedOptionIds: string[] = [];
   if (Array.isArray(args.selectedOptionIds)) {
@@ -275,17 +355,49 @@ function handleCheckConceptAnswer(params: {
     sortedSelected.length === sortedCorrect.length &&
     sortedSelected.every((val, i) => val === sortedCorrect[i]);
 
-  const citationIndices = Array.isArray(secrets.citationIndices)
-    ? secrets.citationIndices.map(Number).filter((n) => Number.isInteger(n) && n > 0)
-    : [];
+  // First wrong answer on a 2-try step check: return ONLY the chosen option's explanation
+  // (or safe set-mismatch message for multi_select) with ZERO key, other rationales, or count.
+  if (maxAttempts === 2 && !existingFirstAttempt && !isCorrect) {
+    let feedback: string;
+    if (checkKind === 'multi_select') {
+      feedback = MULTI_SELECT_FIRST_TRY_WRONG_MESSAGE;
+    } else {
+      const chosenRationale = perOptionRationales?.[selectedOptionIds[0]]?.trim();
+      feedback =
+        chosenRationale && chosenRationale.length > 0
+          ? chosenRationale
+          : SINGLE_CHOICE_FIRST_TRY_FALLBACK_MESSAGE;
+    }
 
-  const perOptionRationales =
-    secrets.perOptionRationales &&
-    typeof secrets.perOptionRationales === 'object' &&
-    !Array.isArray(secrets.perOptionRationales)
-      ? (secrets.perOptionRationales as Record<string, string>)
-      : undefined;
+    const firstAttemptResult: ConceptCheckFirstAttempt = {
+      submissionId,
+      checkKind,
+      selectedOptionId: selectedOptionIds[0],
+      selectedOptionIds,
+      isCorrect: false,
+      feedback,
+      attemptNumber: 1,
+      maxAttempts: 2,
+      attemptsRemaining: 1,
+      excludedFromMastery: true,
+      scoredAt: nowIso,
+    };
 
+    const nextCreateSurfaceMessage = applyRpcResultToSurface(
+      surface.publicSnapshot,
+      'concept_check',
+      firstAttemptResult
+    );
+    const nextState = extractSurfaceState(nextCreateSurfaceMessage);
+
+    return {
+      result: firstAttemptResult,
+      nextCreateSurfaceMessage,
+      nextState,
+    };
+  }
+
+  const attemptNumber = existingFirstAttempt ? 2 : 1;
   const gradingResult: ConceptCheckGradingResult = {
     submissionId,
     checkKind,
@@ -300,6 +412,7 @@ function handleCheckConceptAnswer(params: {
       : {}),
     citationIndices,
     excludedFromMastery: true,
+    ...(maxAttempts === 2 ? { attemptNumber } : {}),
     scoredAt: nowIso,
   };
 
