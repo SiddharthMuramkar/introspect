@@ -41,7 +41,9 @@ out_of_scope_guardrails:
       within the active context window.
 
 widget_asset_ids:
-  - asset_d5_t1_l1_context_budget_arch
+  - asset_d5_t1_l1_request_tools_check
+  - asset_d5_t1_l1_request_guides_check
+  - asset_d5_t1_l1_request_results_check
   - asset_d5_t1_l1_budget_concept_check
 
 quiz_asset_ids:
@@ -63,7 +65,7 @@ teaching_beats:
       - "Stripping tool parameter descriptions completely to save space, causing malformed calls"
     check_goal: "Learner identifies how redundant tool definitions erode context headroom and degrade accuracy."
     asset_ids:
-      - asset_d5_t1_l1_context_budget_arch
+      - asset_d5_t1_l1_request_tools_check
     learner:
       title: "Every tool definition uses up working space"
       explain: |
@@ -72,8 +74,8 @@ teaching_beats:
         Imagine a refund agent that needs five order tools, yet your app registers all fifty company tools on every request. The extra definitions crowd the window and make similar tools harder to tell apart, so Claude picks the wrong one more often.
 
         Give each agent only the small set of tools its job needs.
-      try_it: "Read Decision 1 in the clinic assistant walkthrough below, pick a repair for its tool list, click Choose, and stop after Decision 1."
-      opener: "Look at Decision 1. The clinic assistant carries 36 hospital tools on every turn. Which repair would you pick, and what would the other two still leave broken?"
+      try_it: "Read the clinic request file below. Pick the change that repairs its `tools` list, then click Check answer. You'll repair the rest of this file in the next two steps."
+      opener: "Look at the `tools` list in the clinic request. This assistant handles clinic visits, so what does Claude have to read and sort through on every turn?"
       starters:
         - "How should I split tools across two agent roles?"
         - "How short is too short for a tool description?"
@@ -90,7 +92,7 @@ teaching_beats:
       - "Confusing progressive disclosure with dropping required core policy rules from startup"
     check_goal: "Learner contrasts upfront prompt stuffing against lightweight indexes paired with on-demand reads."
     asset_ids:
-      - asset_d5_t1_l1_context_budget_arch
+      - asset_d5_t1_l1_request_guides_check
     learner:
       title: "Load extra guides only when needed"
       explain: |
@@ -99,8 +101,8 @@ teaching_beats:
         For example, a travel support agent keeps a short index of baggage guides up front and opens the winter-sports guide only when a traveler asks about skis.
 
         Stuffing unrelated manuals into startup wastes working space and clouds the active request. Keep required core rules loaded from turn one, and leave rare guides on the shelf until needed.
-      try_it: "Continue to Decision 2 in the walkthrough below, pick how the clinic assistant should deliver its fourteen prep manuals, click Choose, and stop after Decision 2."
-      opener: "In Decision 2, the clinic assistant has core booking rules plus fourteen specialty prep manuals. What tradeoffs stand out among the three ways to supply them?"
+      try_it: "Go back to the same clinic request file below. Pick the change that repairs its system prompt, then click Check answer."
+      opener: "Look at what `system` loads in the clinic request. Which of these pages does every visit need, and which ones matter just now and then?"
       starters:
         - "How detailed should each line in a guide index be?"
         - "Should a fetched guide stay loaded for later turns?"
@@ -120,7 +122,7 @@ teaching_beats:
       - "Leaving critical rules buried in the middle of noisy multi-turn tool outputs instead of placing key facts first or last"
     check_goal: "Learner explains why field projection at the tool boundary and placing key facts first or last prevent context rot and missed rules."
     asset_ids:
-      - asset_d5_t1_l1_context_budget_arch
+      - asset_d5_t1_l1_request_results_check
     learner:
       title: "What noisy tool results do to recall"
       explain: |
@@ -129,8 +131,8 @@ teaching_beats:
         Suppose `lookup_order` returns forty database fields, including internal logs and raw shipping records, when a refund check needs just the status, amount and delivery date.
 
         Filter the result in your code right after the tool runs, before it reaches Claude, so the needed fields enter the chat. The full record can stay in your own storage.
-      try_it: "Continue to Decision 3 in the walkthrough below, pick how to handle the clinic tool's 58-field response and the missed fasting rule, and click Choose."
-      opener: "Look at Decision 3. The assistant knew the fasting rule on turn two and missed it five lookups later. What changed in between, and which repair deals with the cause?"
+      try_it: "Finish repairing the clinic request file below. Pick the change that deals with the lookups and the missed fasting rule, then click Check answer."
+      opener: "Look at `messages` in the clinic request. The patient mentioned fasting on turn two. What has been added to the chat since then?"
       starters:
         - "What if Claude later needs a field my tool omitted?"
         - "Should I trim results inside the tool or in my app code?"

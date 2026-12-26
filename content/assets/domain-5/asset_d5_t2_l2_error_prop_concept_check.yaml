@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l2_error_prop_concept_check
 lesson_id: topic-5-2-lesson-2
 widget_kind: concept_check
-title: "Quick check: Handling a Failed Mandatory Check"
+title: "Quick check: Clearing a Painting to Travel"
 check_id: chk_d5_t2_l2_error_prop
 check_kind: single_choice
 task_statement_ids:
@@ -18,40 +18,37 @@ tutor_notes: >
   code, skip retries on permanent HTTP 403 errors, preserve valid peer findings, block false
   all-clear sign-offs, and disclose coverage gaps transparently.
 prompt_markdown: >
-  A municipal water-quality coordinator runs four mandatory daily subagents before issuing a
-  "safe to drink" clearance: Bacterial Culture, Lead Level, Chlorine Residual, and Pesticide
-  Screen. The first three return `status: "ok"` within safe limits, while Pesticide Screen hits
-  an HTTP 403 permission rejection from the state lab service. How should the subagent and
-  coordinator respond?
+  A museum is lending a painting. Before marking it "ready to ship", a coordinator needs four
+  required checks from its subagents: Frame Condition, Insurance Cover, Crate Climate and
+  Theft Register. The first three return `status: "ok"` with no problems. Theft Register gets
+  an HTTP 403 (permission denied) from the national stolen-art database. What should happen
+  next?
 options:
   - option_id: opt_8cmn5xmg
-    label: "Record Pesticide Screen as finding no contaminants, issue the clearance on time, and attach the 403 warning for the lab team"
+    label: "Record Theft Register as finding no matches, mark the painting ready to ship, and attach the 403 warning for museum staff"
   - option_id: opt_k5nbjv5f
-    label: "Hold the clearance and the daily readings until the state lab restores access, then rerun the four checks together"
+    label: "Hold the painting and the finished reports, wait for database access to be restored, then run the four checks together again"
   - option_id: opt_fpgx5396
-    label: "Mark Pesticide Screen as a permanent error, publish the three results, and hold the clearance with pesticides listed as unchecked"
+    label: "Mark Theft Register as a permanent error, share the three finished reports, and hold the painting with that check listed as open"
   - option_id: opt_yfm59kfn
-    label: "Hold the clearance, publish the three results, and retry the pesticide query every few minutes until the state lab lets it through"
+    label: "Hold the painting, share the three finished reports, and retry the database every few minutes until the query goes through"
 server_only:
   correct_option_ids:
     - opt_fpgx5396
   per_option_rationales:
     opt_8cmn5xmg: >
-      Masking an HTTP 403 rejection as an empty list with `status: "ok"` falsely certifies the
-      water supply as safe when pesticide screening never ran.
+      The database never answered, so nobody knows whether the painting is listed as
+      stolen. Recording that as no matches clears a check that never ran.
     opt_k5nbjv5f: >
-      Holding the clearance is right, but the bacterial, lead and chlorine results are
-      finished and verified. Keeping them back leaves operators with nothing to act on
-      while access is sorted out.
+      Holding the painting is right, but the frame, insurance and crate reports are
+      finished and verified. Staff can use them now while someone sorts out the access.
     opt_fpgx5396: >
-      Returning a structured error envelope with `isRetryable: false` prevents futile retries
-      on HTTP 403, lets the coordinator check status in code to block false clearance,
-      preserves the three completed lab reports, and flags pesticide screening as an
-      unverified gap.
+      With `isRetryable: false`, no time goes on repeat calls. The coordinator's code sees
+      the failed check and holds the painting, while staff get the three good reports and
+      a clear note of what is still unchecked.
     opt_yfm59kfn: >
-      HTTP 403 is a permanent permission denial, so the same query keeps failing until
-      someone fixes the access. Retrying adds delay and hides the fact that a person has
-      to step in.
+      HTTP 403 is a permanent error, so the same query keeps failing until someone fixes
+      the access. Retrying adds delay and hides the fact that a person has to step in.
   explanation_summary: >
     Return a structured error envelope with `isRetryable: false` on HTTP 403, inspect required
     status envelopes in code to block false all-clear verdicts, preserve verified peer results,

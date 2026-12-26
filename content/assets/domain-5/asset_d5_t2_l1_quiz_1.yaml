@@ -27,7 +27,7 @@ options:
   - option_id: opt_a3sx2zmn
     label: "The full chat transcript with a two-line summary on top, plus a note asking for a decision on the replacement"
   - option_id: opt_m9bpbdb4
-    label: "Order 7731 at 74 days against a 60-day limit, damage confirmed from photos, and choices to replace, repair or decline"
+    label: "Order 7731 at 74 days against a 60-day limit, damage confirmed from the photos, and a choice to replace or decline"
   - option_id: opt_3qv43g3g
     label: "The customer's name and email, the laptop's serial number, and a note that the request falls outside the return policy"
   - option_id: opt_9htks6ya

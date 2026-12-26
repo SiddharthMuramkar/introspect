@@ -25,7 +25,7 @@ prompt_markdown: >-
   preserve these details?
 options:
   - option_id: opt_rqvz46q4
-    label: "Keep the policy number, deductible, dates and open question in a case facts block that sits outside the summarized turns"
+    label: "Keep the exact policy details and the open question in a case facts block, outside the turns that get summarized"
   - option_id: opt_xnw54wxy
     label: "Ask for a concise narrative recap of the claim on each pass, and let Claude judge which details matter for the letter"
   - option_id: opt_znthfxrr

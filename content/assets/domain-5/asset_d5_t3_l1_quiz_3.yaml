@@ -25,12 +25,12 @@ prompt_markdown: >-
   spend those 300 reviews on applications the model flagged as low confidence, what risk
   stays hidden?
 options:
-  - option_id: opt_76e5agx9
-    label: "High-confidence routine applications go unchecked, so confident errors on changed lender forms stay invisible"
   - option_id: opt_jwp7cv4r
     label: "Reviewers lose track of per-field accuracy, since reliable error tracking requires checking the full weekly volume"
   - option_id: opt_tax7vg4s
     label: "Flagged applications consume too many slots, since pure uniform sampling catches rare dealer errors faster"
+  - option_id: opt_76e5agx9
+    label: "High-confidence routine applications go unchecked, so confident errors on changed lender forms stay invisible"
   - option_id: opt_2p7uvtc3
     label: "Calibrated cutoffs drift downward each week, because reviewing flagged loans shifts future model scores"
 server_only:

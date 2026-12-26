@@ -25,7 +25,7 @@ options:
   - option_id: opt_pmk64fb7
     label: "A status ok envelope with an empty inspection list, letting the coordinator close out the report without failing"
   - option_id: opt_btftgg4h
-    label: "A status error envelope carrying the 3 readings, errorCategory, and isRetryable, listing floors 4 and 5 unchecked"
+    label: "A status error envelope with errorCategory, isRetryable and the 3 readings that lists floors 4 and 5 as unchecked"
   - option_id: opt_6tc7amjz
     label: "A plain-text note with the 3 floor readings, explaining that the control interface dropped before floors 4 and 5"
   - option_id: opt_c3mcgwzg

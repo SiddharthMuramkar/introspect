@@ -37,7 +37,7 @@ async function createFull38PublicLessonsFixture(): Promise<{
 }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-e2e-t73-full38-'));
 
-  // Copy real public syllabus, all 38 production Lessons, and all 211 production widget assets
+  // Copy real public syllabus, all 38 production Lessons, and all 213 production widget assets
   await fs.copyFile(path.join(PUBLIC_CONTENT_DIR, 'syllabus.yaml'), path.join(dir, 'syllabus.yaml'));
   await fs.cp(path.join(PUBLIC_CONTENT_DIR, 'lessons'), path.join(dir, 'lessons'), {
     recursive: true,

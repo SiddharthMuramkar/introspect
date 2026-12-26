@@ -153,8 +153,8 @@ teaching_beats:
         Publish the verified findings that succeeded alongside a clear **coverage gap** section. That section names each failed check, states why it failed, and lists what still needs verification.
 
         Imagine a bridge inspection where cable and deck checks pass, while underwater pier sonar returns an error: engineers need the verified cable and deck results plus a clear notice that the piers remain unverified.
-      try_it: "Read the water-quality lab check below, pick how the subagent and coordinator should respond, and click Check answer."
-      opener: "Look at the water-quality lab question in this step. Three lab checks passed while the fourth hit HTTP 403 — what can the coordinator honestly report?"
+      try_it: "Read the museum loan check below, pick how the subagent and coordinator should respond, and click Check answer."
+      opener: "Look at the museum loan in this step. Three checks passed and the fourth hit HTTP 403. What can the coordinator honestly say about the painting?"
       starters:
         - "How do optional checks differ from required ones?"
         - "What if every required subagent fails at once?"

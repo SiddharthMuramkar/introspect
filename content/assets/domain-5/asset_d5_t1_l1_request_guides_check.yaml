@@ -1,0 +1,76 @@
+asset_id: asset_d5_t1_l1_request_guides_check
+lesson_id: topic-5-1-lesson-1
+widget_kind: concept_check
+title: "Spot the Bug: The Manuals in a Clinic Request"
+check_id: chk_d5_t1_l1_request_guides
+check_kind: spot_the_bug
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  Repair 2 of 3 on the same clinic request file: keep the core booking policy at startup and
+  load the 14 specialty manuals on demand.
+prompt_markdown: >
+  Here is the clinic request with its tools repaired. Now look at `system`. Routine check-in
+  chats are slow, and Claude sometimes mixes up the steps for two procedures. How should you
+  change what goes into the system prompt?
+code_language: typescript
+code_snippet: |
+  // clinicRequest.ts
+  const system = [
+    BOOKING_POLICY,    // 1 page: ID check, cancellations
+    MRI_SEDATION,      // 18 pages
+    FASTING_BLOODWORK, // 12 pages
+    ALLERGY_SKIN_TEST, // 15 pages
+    ...OTHER_MANUALS,  // 11 more manuals
+  ].join("\n\n");
+
+  const request = {
+    model: MODEL_ID,
+    tools: [findOpenSlots, bookVisit, moveVisit, sendReminder],
+    system,
+    messages,
+  };
+options:
+  - option_id: opt_v5kyb7rm
+    label: "Move BOOKING_POLICY and the 14 manuals into an index, and let Claude fetch either one when a patient asks about it"
+  - option_id: opt_t8dqw4hz
+    label: "Keep BOOKING_POLICY and a short index of the manuals, and let Claude fetch a manual when a visit calls for it"
+  - option_id: opt_j2ncx9gf
+    label: "Replace the 14 manuals with a one-page overview, and keep that beside BOOKING_POLICY in the system prompt"
+  - option_id: opt_w6rpm3ks
+    label: "Move the 14 manuals out of the system prompt into the first user message, and leave BOOKING_POLICY where it is"
+server_only:
+  correct_option_ids:
+    - opt_t8dqw4hz
+  per_option_rationales:
+    opt_v5kyb7rm: >
+      The ID check and cancellation rules apply to every visit. If they wait in an index,
+      Claude can break them on turn one, before it has fetched anything.
+    opt_t8dqw4hz: >
+      Routine chats stay light and the core rules are there from turn one. A patient
+      booking an MRI still gets the complete sedation checklist, because Claude opens that
+      manual when it is needed.
+    opt_j2ncx9gf: >
+      A one-page overview loses exact details, such as how many hours to fast or when to
+      stop a medicine. Patients could get unsafe instructions.
+    opt_w6rpm3ks: >
+      The manuals still fill the window on every turn from their new place, so the chat
+      stays slow and the procedures still get mixed up.
+  explanation_summary: >
+    Keep required core rules and a short index loaded from the start, and fetch a detailed
+    guide when the task calls for it. This is progressive disclosure: it saves room without
+    losing exact details.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/context-window"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard
