@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_quiz_2
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Sixteen Department Handbooks"
+title: "Quiz 2: Four Documents, One Assistant"
 check_id: chk_d5_t1_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_progressive_disclosure
@@ -15,42 +15,42 @@ source_refs:
     ref_value: "claude-code/context-window"
     scope_constraint: standard
 tutor_notes: >
-  Confirm that progressive disclosure keeps required core rules and a compact index loaded up
-  front while loading specialized department handbooks only when an applicant's question calls
-  for them.
-prompt_markdown: >-
-  A university transfer admissions assistant follows a short campus-wide eligibility policy and
-  supports 16 academic departments, each with a long prerequisite handbook. How should you supply
-  these documents to the assistant?
+  The learner sorts four documents into startup and on-demand by how often they apply, not by
+  length or importance.
+prompt_markdown: >
+  A university transfer assistant works from four documents: a half-page eligibility rule
+  checked for every applicant, a one-page privacy rule on what it may tell anyone, a 40-page
+  handbook for engineering (the most popular major), and a 20-page appeals guide used a few
+  times a term. What should load at startup?
 options:
   - option_id: opt_392xde7x
-    label: "Keep the campus eligibility policy and a short department index at startup, and fetch a handbook when an applicant names that major"
+    label: "Load the eligibility and privacy rules at startup, and list the engineering handbook and appeals guide in an index"
   - option_id: opt_9ngkurkb
-    label: "Paste the campus eligibility policy and the 16 full department handbooks into the opening prompt, and separate them with clear headings"
+    label: "Load the eligibility rule and engineering handbook at startup, and list the privacy rule and appeals guide in an index"
   - option_id: opt_h3jah6dg
-    label: "Drop the 16 detailed department handbooks from the workflow, and rely on a one-page campus summary plus general academic knowledge"
+    label: "Load the two rules and the appeals guide at startup, and list the engineering handbook in an index by itself"
   - option_id: opt_cg8ef42g
-    label: "Leave the campus eligibility policy and the 16 department handbooks unloaded at startup, and fetch either when a student asks"
+    label: "Load the eligibility rule at startup, and list the privacy rule with the two long guides in an index"
 server_only:
   correct_option_ids:
     - opt_392xde7x
   per_option_rationales:
     opt_392xde7x: >
-      Progressive disclosure keeps mandatory campus eligibility rules and a lightweight guide
-      index loaded from turn one while fetching a full department handbook only for the major
-      the applicant actually asks about.
+      Both rules apply to every chat, so they need to be there from the first message. The
+      two long guides matter in some chats, so Claude can fetch each one in full when it
+      is needed.
     opt_9ngkurkb: >
-      Adding headings does not prevent 15 unrelated department handbooks from bloating the
-      opening context window and interfering with the applicant's actual major rules.
+      Popular isn't the same as always needed: other applicants would carry 40 pages they
+      don't use. The privacy rule applies to every chat, so it can't wait in an index.
     opt_h3jah6dg: >
-      Dropping department handbooks strips exact course prerequisites and transfer credit rules,
-      leading to inaccurate admissions guidance.
+      Appeals matter a lot, but they come up a few times a term. An index entry is enough
+      for Claude to find the guide on the days it is needed.
     opt_cg8ef42g: >
-      Progressive disclosure applies to specialized reference guides, not to dropping required
-      campus-wide eligibility rules from startup.
+      The privacy rule is short and applies to every answer. If it waits in an index,
+      Claude can share something it shouldn't before it looks the rule up.
   explanation_summary: >
-    Progressive disclosure keeps required core policy rules and a compact index of guides loaded
-    up front, fetching a detailed specialized handbook only when the active task calls for it.
+    Ask how often a document applies. Rules that cover every chat load at startup, and
+    guides that matter in some chats go in a short index for Claude to fetch when needed.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"

@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l1_criteria_check
 lesson_id: topic-4-1-lesson-1
 widget_kind: concept_check
-title: "Quick check: Handling Noisy Review Categories"
+title: "Quick check: Three Review Categories"
 check_id: chk_d4_t1_l1_criteria
 check_kind: single_choice
 covers_beat_id: beat_4_precision_tradeoffs
@@ -15,46 +15,38 @@ source_refs:
     ref_value: "claude-code/code-review-customize"
     scope_constraint: standard
 tutor_notes: >
-  Verify that the learner uses per-category false-alarm rates to temporarily pause only
-  the noisy category (protecting developer trust in accurate categories) while sharpening
-  its rules and exclusions in root REVIEW.md, rather than leaving it on, truncating inputs,
-  or permanently deleting core checks.
-prompt_markdown: >-
-  A video-streaming backend's PR review bot tracks false-alarm rates over 200 PRs:
-  auth checks (3% false alarms), query timeouts (6% false alarms), and naming style
-  (68% false alarms). Engineers have started muting all bot comments, including auth
-  alerts. What should the team do first?
+  The learner should turn counts into false-alarm rates before choosing: auth 24 of 300 is
+  8%, query timeouts 17 of 25 is 68%, naming style 9 of 90 is 10%. The category with the
+  most false alarms in total is not the noisiest one. Only the noisy category is paused, and
+  only until its criteria are tightened in the root REVIEW.md. Before an answer is
+  submitted, ask how they would compare a category with 300 alerts to one with 25.
+prompt_markdown: >
+  A video-streaming team counts the alerts its review bot posted on 200 pull requests. Auth
+  checks: 300 alerts, 24 false. Query timeouts: 25 alerts, 17 false. Naming style: 90
+  alerts, 9 false. Engineers have started muting all of the bot's comments. What should the
+  team do first?
 options:
   - option_id: opt_frp3tdt8
-    label: "Keep the three categories active while adding stricter warning wording to the root REVIEW.md file."
+    label: "Pause auth checks, which posted the most false alarms, and keep query timeouts and naming style on."
   - option_id: opt_v79285k5
-    label: "Pause naming-style alerts temporarily while keeping auth and timeout active and refining REVIEW.md."
+    label: "Pause query timeouts while their rules are tightened, and keep auth checks and naming style on."
   - option_id: opt_23wzz79f
-    label: "Truncate pull-request diffs to their first 200 lines so the bot posts fewer alerts across categories."
+    label: "Pause naming style, which matters least to users, and keep auth checks and query timeouts on."
   - option_id: opt_kzrgkc74
-    label: "Pause the three categories together until the full REVIEW.md ruleset has been rewritten and tested."
+    label: "Pause all three categories until the full `REVIEW.md` ruleset has been rewritten and tested."
 server_only:
   correct_option_ids:
     - opt_v79285k5
   per_option_rationales:
-    opt_frp3tdt8: >
-      Leaving a 68%-false-alarm category enabled keeps eroding engineer trust in accurate
-      auth and timeout alerts, and vague stricter wording does not replace concrete exclusions.
-    opt_v79285k5: >
-      Pausing only the noisy naming-style category (68% false alarms) stops alert fatigue
-      immediately, preserves accurate auth (3%) and timeout (6%) coverage, and lets the team
-      tighten exclusions, nit caps, and generated-path skips in root REVIEW.md before re-enabling it.
-    opt_23wzz79f: >
-      Chopping pull-request diffs short at 200 lines hides genuine auth and timeout bugs
-      appearing later in the change without fixing the noisy naming-style criteria.
-    opt_kzrgkc74: >
-      Pausing the accurate auth (3%) and query-timeout (6%) categories alongside naming style
-      throws away high-signal bug protection when only one category is driving false alarms.
+    opt_frp3tdt8: "Auth checks posted the most false alarms because they posted the most alerts. Only 24 of 300 were false (8%), so pausing them would switch off a check that is right 92% of the time."
+    opt_v79285k5: "17 of 25 timeout alerts were false (68%), against 8% for auth and 10% for naming. Pausing that one category protects trust in the other two while the team tightens its criteria in the root `REVIEW.md`."
+    opt_23wzz79f: "Style matters less than a security bug, but only 9 of 90 naming alerts were false (10%). The timeout alerts, wrong 68% of the time, would go on teaching engineers to ignore the bot."
+    opt_kzrgkc74: "This also switches off auth checks (8% false) and naming style (10% false), although one category causes most of the distrust."
   explanation_summary: >
-    When per-category metrics show one category driving alert fatigue, temporarily pause
-    only that noisy category so engineers keep trusting accurate checks while you tighten
-    its criteria, exclusions, and nit caps in root REVIEW.md—never truncate inputs or
-    permanently delete core defect categories.
+    Compare false-alarm rates, not totals. Pause the noisiest category for a short time, keep
+    the accurate ones on, and tighten the paused category's criteria, exclusions, and nit cap
+    in the root `REVIEW.md` before turning it back on. Don't shorten the diffs to get fewer
+    alerts, because that hides real bugs.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/prompt-engineering-be-clear"

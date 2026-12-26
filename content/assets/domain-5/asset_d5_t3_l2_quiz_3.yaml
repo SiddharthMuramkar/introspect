@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l2_quiz_3
 lesson_id: topic-5-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: A License Audit With Four Subagents"
+title: "Quiz 3: Two Runs, Two Problems"
 check_id: chk_d5_t3_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_provenance_across_subagents
@@ -18,35 +18,44 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Assess end-to-end provenance across subagent handoffs and compaction on a software license
-  audit: require structured claim-evidence records that survive compaction, and keep built-in
-  API citations separate from strict JSON structured outputs to avoid HTTP 400 errors.
-prompt_markdown: >-
-  A software release pipeline runs four subagents that inspect third-party licenses across a
-  monorepo, compacts earlier turns midway through the run, and must produce a final compliance
-  audit with verified Claude API citations. Which architecture preserves source attribution
-  end to end without triggering API errors?
+  The learner diagnoses two separate failures: citations with strict JSON in one request, and
+  compaction that turned claim records into prose.
+prompt_markdown: >
+  Four subagents check software licenses and send claim records to a coordinator, which
+  compacts the chat midway and then asks Claude for the final audit. In run 1, the final
+  request sets both `citations.enabled` and `output_config.format`, and it fails with HTTP
+  400. In run 2, the team removes `output_config.format`. The audit finishes, but every
+  finding from before the compaction has lost its source. What caused each problem?
 options:
   - option_id: opt_tzf2xng2
-    label: "Have subagents return narrative license notes, adding a prompt rule to preserve source links during compaction"
+    label: "Run 1 asked for too much text at once. Run 2 lost sources because the subagents forgot to send them"
   - option_id: opt_efx3wqae
-    label: "Combine built-in API citations with strict JSON output schemas in a single coordinator call, keeping claim records intact"
+    label: "Run 1 mixed citations with strict JSON. Run 2 lost sources because strict JSON had been turned off"
   - option_id: opt_cgkgk5dn
-    label: "Compact earlier worker turns into concise prose notes, then feed that prose into a dedicated citation formatting step"
+    label: "Run 1 sent claim records that citations can't read. Run 2 lost sources when compaction rewrote them"
   - option_id: opt_h93uh552
-    label: "Preserve structured claim-evidence records across compaction, running built-in API citations separately from strict JSON"
+    label: "Run 1 mixed citations with strict JSON. Run 2 lost sources when compaction rewrote the claim records"
 server_only:
   correct_option_ids:
     - opt_h93uh552
   per_option_rationales:
-    opt_tzf2xng2: "Prose summaries paired with a prompt reminder still lose exact source IDs, dates, and excerpts when turns are paraphrased or compacted."
-    opt_efx3wqae: "Structured records survive compaction, yet combining built-in API citations with strict JSON structured outputs in the same request returns an HTTP 400 error."
-    opt_cgkgk5dn: "Separating API citations from strict JSON avoids the HTTP 400 error, yet compacting earlier subagent turns into plain prose strips claim-to-source links before synthesis."
-    opt_h93uh552: "Structured claim-evidence records preserve source IDs, dates, sections, and quotes through compaction, and running built-in API citations separately from strict JSON avoids HTTP 400 errors."
+    opt_tzf2xng2: >
+      The length wasn't the problem: run 2 sent the same material and finished. The later
+      findings kept their sources, so the subagents were sending them.
+    opt_efx3wqae: >
+      Run 1 is right. Strict JSON doesn't hold on to sources, though. In run 2 the later
+      findings kept theirs without it.
+    opt_cgkgk5dn: >
+      Run 2 is right. Run 2 used the same kind of records with citations on and didn't
+      fail, so the records can't explain the HTTP 400.
+    opt_h93uh552: >
+      The two settings can't share a request, which explains the HTTP 400. In run 2, just
+      the findings from before the compaction lost their sources, so the summary must have
+      dropped them.
   explanation_summary: >
-    Keep claim-level provenance intact end to end by passing structured claim-evidence records
-    across subagents and compaction, and run built-in Claude API citations in a separate pass
-    from strict JSON structured outputs.
+    Built-in citations and strict JSON need separate requests. Compaction needs instructions
+    to keep each claim's source, date, section and quote as they are. Fixing one problem
+    doesn't fix the other.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/citations"

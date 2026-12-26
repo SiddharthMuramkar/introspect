@@ -71,9 +71,9 @@ teaching_beats:
     asset_ids:
       - asset_d1_t2_l2_spawning_walkthrough
     learner:
-      title: "Subagents start without parent chat history"
+      title: "What a new subagent knows"
       explain: |
-        A new subagent starts with a clean context window. It can load project files such as `CLAUDE.md` (a project's standing instructions) when that's turned on. It can't see the coordinator's earlier messages or another subagent's results.
+        Unless it's a *fork* (a copy of the chat so far), a new subagent starts with a clean context window. It can load project files such as `CLAUDE.md` (a project's standing instructions) when that's turned on. It can't see the coordinator's earlier messages or another subagent's results, and no setting changes that.
 
         So the brief has to carry whatever the job depends on. A good one covers five things:
 
@@ -83,7 +83,7 @@ teaching_beats:
         - **when to stop**
         - **room to follow a lead** if something useful turns up
 
-        Say a buyer tells the coordinator, "Skip expired contracts." If the brief only says "Summarize supplier contracts," the worker will summarize the expired ones too.
+        A buyer may have said "Skip expired contracts." If that isn't in the brief, the worker won't skip them.
       try_it: "In Decision 1 below, choose how to fix Solara Energy's brief to `tariff_researcher`, click Choose and read the outcome. Then stop: Decision 2 belongs to step 3."
       opener: "In Decision 1, the analyst ruled out small rooftop solar, and `tariff_researcher` reported on it anyway. Compare what the analyst said with what the worker was sent. What got lost?"
       starters:
@@ -116,13 +116,16 @@ teaching_beats:
 
         You describe each subagent with an `AgentDefinition`, listed under `agents`. Its `description` tells the coordinator when to pick it, its `prompt` holds its standing instructions, and its `tools` list sets what it can use.
 
-        The coordinator starts subagents with a built-in tool. The exam guide calls it `Task` and says the coordinator's `allowedTools` must include it. Current SDK code calls it `Agent`, and there `allowedTools` only skips the approval prompt for the tools it lists. To take a tool away from an agent, use `tools` or `disallowedTools`.
+        The coordinator starts subagents with a built-in tool. The exam and today's code differ here:
+
+        - **On the exam:** the tool is `Task`, and the coordinator's `allowedTools` must include it.
+        - **In today's code:** the tool is `Agent`, and it works without being listed. `allowedTools` only names tools that run without asking a person first (an *approval prompt*). To take a tool away, use `tools` or `disallowedTools`.
       try_it: "Read the billing team's two problems below, select the two changes that fix them, then click Check answer."
       opener: "A billing team has two problems in this step's quick check. Take the second one first: why might `tax_lookup` not know which country the customer is in?"
       starters:
         - "What happens when two specialist descriptions overlap?"
         - "When should I use disallowedTools instead of tools?"
-        - "What is an approval prompt, and who sees it?"
+        - "Why do the exam and today's code differ here?"
 
   - beat_id: beat_3_parallel_task_fanout
     title: "Parallel Subagent Invocation & Per-Worker Model Tiering"
@@ -136,21 +139,22 @@ teaching_beats:
       - "Forcing independent research subagents to run strictly one per turn sequentially"
       - "Running every narrow high-volume scanning subagent on the heaviest model tier instead of using AgentDefinition.model"
     check_goal: >
-      Learner switches sequential independent Task calls to single-turn parallel fan-out.
+      Learner works out which lookups can start together and which one has to wait for
+      another's result.
     asset_ids:
       - asset_d1_t2_l2_spawning_walkthrough
     learner:
-      title: "Launch independent workers in one turn"
+      title: "Run several workers"
       explain: |
         Some subtasks don't depend on each other, like checking warehouse stock in four regions. The coordinator can start those together by making several `Task` (or `Agent`) calls in a **single** reply, each with its own brief.
 
         The workers then run in parallel (at the same time), each in its own context window. You wait as long as the slowest worker takes, not the sum of all of them.
 
         `AgentDefinition` also has an optional `model` field. A faster, lighter model often suits narrow scanning jobs, while the coordinator keeps a stronger one. That cuts both cost and waiting.
-      try_it: "Work on Decision 2 below: choose how the coordinator should run the Oregon, Nevada and Arizona lookups, then click Choose. If you've already made this choice, tell the Tutor how your answer would change if Nevada's rules referred to Oregon's."
-      opener: "In Decision 2, three lookups take 90 seconds in a row. If each one takes about 30 seconds, what's the shortest the whole job could take, and what would have to be true for that to work?"
+      try_it: "Work on Decision 2 below: choose how the coordinator should run the Oregon, Nevada and Arizona lookups, then click Choose. If you've already made this choice, tell the Tutor how your answer would change if Arizona set its own fee."
+      opener: "In Decision 2, write down what each of the three workers needs before it can begin. What does that tell you about the order?"
       starters:
-        - "When must subagents run one after another instead?"
+        - "What happens if one of the parallel workers fails?"
         - "How many subagents can a coordinator start at once?"
         - "How do I decide which workers can use a lighter model?"
 
@@ -171,15 +175,15 @@ teaching_beats:
     asset_ids:
       - asset_d1_t2_l2_refinement_check
     learner:
-      title: "Fill only the gap on a follow-up pass"
+      title: "When a report comes back incomplete"
       explain: |
-        When the workers report back, the coordinator checks each reply against its brief before it writes the summary. Suppose three workers reviewed the catalog, checkout and notifications parts of a codebase, and the notifications report never mentions retry limits.
+        When the workers report back, the coordinator checks each reply against its brief before it writes the summary. Suppose three workers reviewed the catalog, checkout and notifications parts of a codebase, and the notifications report never mentions retry limits. The summary has to wait.
 
-        The other two reports are still good, so the coordinator keeps them and sends one more worker after the missing piece. That worker starts with a clean context window too. If the answer still can't be found, the summary says so.
+        A follow-up is another `Task` (or `Agent`) call from the coordinator. It starts a worker like the ones before it, with a brief and nothing else. If the answer still can't be found, the summary says so.
 
-        Follow-ups come from the coordinator. Leave `Task` (or `Agent`) out of a leaf worker's `tools`, so it can't start subagents of its own.
+        Follow-ups come from the coordinator, not from the workers. Leave `Task` (or `Agent`) out of a leaf worker's `tools`, so it can't start subagents of its own.
       try_it: "Read the transit audit below, choose the follow-up the coordinator should send, and click Check answer."
-      opener: "In the transit audit below, one report came back without weekend hours. Imagine you're the new worker sent to find them. What would you need to be told?"
+      opener: "In the transit audit below, take each follow-up and picture the reply that would come back. Which one could you put straight into the report?"
       starters:
         - "How can a coordinator spot a gap that no worker mentioned?"
         - "How should the final report show a gap that couldn't be filled?"

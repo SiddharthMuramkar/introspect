@@ -92,13 +92,13 @@ teaching_beats:
     learner:
       title: "Tag every row with a custom_id"
       explain: |
-        When a batch finishes, the API gives you a **JSONL** file—one JSON result object per line. Structured outputs work inside batches just as they do in regular calls. Because requests run in parallel, those lines can arrive in any order: your five-hundredth prompt might appear on line 1, and your first prompt might appear last.
+        When a batch finishes, the API gives you a **JSONL** file with one JSON result line for every request you sent. Structured outputs work inside batches just as they do in regular calls. Because requests run in parallel, those lines can arrive in any order: your five-hundredth prompt might appear on line 1, and your first prompt might appear last.
 
         To link every answer back to its source record, attach a **`custom_id`** to each request: 1 to 64 letters, numbers, hyphens, or underscores, such as `lease_004821`. Make it unique within the batch and repeatable, so the same record gets the same ID on every run.
 
         Download your result file within **29 days** of creating the batch.
       try_it: "In Decision 1 below, pick what Cedarbrook Labs should use as its custom_id, click Choose, and stop before Decision 2."
-      opener: "Cedarbrook Labs is about to submit 14,200 abstracts, and its catalog keeps growing. Look at Decision 1. What could go wrong with each label between today and the next run?"
+      opener: "Cedarbrook Labs is about to submit 14,200 abstracts. Look at Decision 1. How would the loading script use each label to find the right abstract?"
       starters:
         - "What happens if two requests in one batch share the same custom_id?"
         - "Should I store custom_id inside the prompt text as well?"
@@ -127,7 +127,7 @@ teaching_beats:
 
         Save each `succeeded` row right away under its `custom_id`, so a re-run overwrites it instead of creating a duplicate. With structured outputs, check `stop_reason` first to catch replies that were cut off.
 
-        The Message Batches API has no built-in setting to retry failed rows. Your code reads the lines that didn't succeed and fixes invalid inputs (an `invalid_request_error` might mean a required setting was left out). Then it sends a follow-up batch covering just the failed or expired rows.
+        The Message Batches API has no built-in setting to retry failed rows. Your code reads the lines that didn't succeed and fixes invalid inputs (an `invalid_request_error` might mean a required setting was left out). Then it sends a follow-up batch covering just the failed or expired rows. Server errors and expired rows need no fix, so resend them as they are.
       try_it: "Read Brightleaf Energy's batch results below and choose the recovery plan you would run."
       opener: "In the quick check, Brightleaf Energy has 9,215 succeeded meter reports and 185 that errored or expired. The four plans look alike. Where exactly do they differ?"
       starters:

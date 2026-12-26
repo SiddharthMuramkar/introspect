@@ -67,15 +67,15 @@ teaching_beats:
     learner:
       title: "Enforce the JSON shape, don't just ask"
       explain: |
-        Your app sends Claude a request through the Messages API and reads the reply as JSON. Asking in prose for "raw JSON only" still breaks if Claude adds a lead-in, renames a key, or writes text where a number belongs.
+        Your app calls the Messages API and reads Claude's reply as JSON. Asking for "raw JSON only" breaks if Claude adds a lead-in or renames a key.
 
-        Instead, send a **JSON Schema**, a blueprint of allowed keys and types, using **structured outputs**:
+        Send a **JSON Schema**, a blueprint of allowed keys and types, using **structured outputs**:
 
         ```json
         {
           "model": "claude-sonnet-4-6",
           "max_tokens": 256,
-          "messages": [{"role": "user", "content": "Order 4417 arrived broken."}],
+          "messages": [{"role": "user", "content": "Order 4417 broke."}],
           "output_config": {
             "format": {
               "type": "json_schema",
@@ -90,7 +90,9 @@ teaching_beats:
         }
         ```
 
-        A strict tool (`"strict": true`) locks the shape of its inputs too, but only when Claude calls that tool.
+        Structured outputs also work with extended or adaptive thinking.
+
+        A **tool** is a function your code runs for Claude. `"strict": true` locks its inputs when Claude calls it. With `tool_choice` `auto`, Claude may reply in text instead; `any` forces a call where supported.
       try_it: "Read the vet clinic's request below, find the line that lets a plain-text reply through, and click Check answer."
       opener: "The clinic's tool schema is valid and strict, yet its app still crashes on some replies. Read the request line by line. What does each setting promise, and what does it leave open?"
       starters:
@@ -143,7 +145,7 @@ teaching_beats:
     learner:
       title: "Write valid Anthropic tool schemas"
       explain: |
-        Anthropic Messages API tools use three top-level keys: `name`, a clear `description`, and snake_case **`input_schema`**—not `parameters` or camelCase `inputSchema`. Inside `input_schema`, set `"type": "object"`, define `properties`, and ensure every field in `required` is declared under `properties`.
+        Anthropic Messages API tools use three top-level keys: `name`, a clear `description`, and snake_case **`input_schema`**—not `parameters` or camelCase `inputSchema`. Inside `input_schema`, set `"type": "object"`, define `properties`, and ensure every field in `required` is declared under `properties`. In a strict schema, every object, nested ones included, needs `"additionalProperties": false`, which blocks keys you didn't list.
 
         Describe every property's meaning, units, and `null` rule, and give every array an `items` schema.
 
@@ -152,7 +154,7 @@ teaching_beats:
       opener: "Run Check my work on extract_vendor_contract.schema.json and fix all structural, description, array, and missing-data gaps. Which defect breaks the API request right away, and which one only breaks your data later?"
       starters:
         - "Why do other APIs use parameters or inputSchema instead of input_schema?"
-        - "Should nested objects inside an array also set additionalProperties: false?"
+        - "How deep can I nest objects in a schema?"
         - "How detailed should a tool's top-level description be?"
 
   - beat_id: beat_4_syntax_vs_semantics

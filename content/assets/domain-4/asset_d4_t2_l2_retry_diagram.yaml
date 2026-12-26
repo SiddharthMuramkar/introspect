@@ -16,21 +16,21 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through two Sunridge Solar decisions: Decision 1 (Step 1) pairs
-  stop_reason and schema checks with code-level checks over section_id, verbatim_quote,
-  stated_total, calculated_total, and conflict_detected; Decision 2 (Step 3) caps retries
-  at 1–2, holds candidates before commit, leaves prior saved records untouched, and
-  routes exhausted failures with exact error notes to human quarantine.
+  Guide the learner through two Sunridge Solar decisions. Decision 1 (Step 1) pairs
+  stop_reason and schema checks with code checks over section_id, verbatim_quote,
+  stated_total, calculated_total, and conflict_detected. In Decision 2 (Step 3) every choice
+  stops at the two-repair cap. They differ in what happens to the draft and to the saved
+  record: the saved record stays as it is, and the whole draft goes to a person with its
+  error notes.
 stages:
   - stage_id: stage_1_two_layer_design
-    title: "Decision 1 · Catching Bad Quotes & Totals Before Saving"
+    title: "Decision 1 · Two Faults in Saved Approvals"
     prompt_markdown: >
-      Sunridge Solar extracts commercial rooftop-inspection billing approvals using strict
-      JSON Schema. Every reply parses cleanly, yet auditors find two defects in saved rows:
-      extracted coverage notes cite clauses that do not appear in the named appendix, and
-      labor items do not match the printed approval figure. Which extraction and validation
-      redesign fixes both gaps before data saves?
-    context_note: "Stop unsupported quotes and mismatched totals before they enter live billing tables."
+      Sunridge Solar extracts commercial rooftop-inspection billing approvals using strict JSON
+      Schema. Every reply parses cleanly, yet auditors find two defects in saved rows: extracted
+      coverage notes cite clauses that do not appear in the named appendix, and labor items do
+      not match the printed approval figure. Which redesign should Sunridge ship?
+    context_note: "Payout runs read the billing tables every hour."
     choices:
       - choice_id: ch_schema_prompt_only
         label: "Keep the current approval fields, add stricter regex patterns and `minLength` limits on `verbatim_quote` and `stated_total`, and remind Claude in prose to check sums"
@@ -50,7 +50,8 @@ stages:
           Checking `stop_reason` and the schema catches cut-off or malformed replies first
           (including length limits the API leaves unchecked). Your code then confirms each
           `verbatim_quote` word-for-word inside `section_id`, compares `stated_total` against
-          `calculated_total`, and checks `conflict_detected` before saving any row.
+          `calculated_total`, and checks `conflict_detected` before saving any row. If the totals
+          differ, don't overwrite either one in code, because a line item may be the misread figure.
         tradeoff_note: "Two-layer validation pairs schema structure with code checks over explicit quote and dual-total fields."
         risk_level: low
         next_stage_id: stage_2_bounded_fallback
@@ -68,39 +69,39 @@ stages:
   - stage_id: stage_2_bounded_fallback
     title: "Decision 2 · When the Second Repair Call Fails"
     prompt_markdown: >
-      Sunridge Solar deploys both validation layers plus targeted repair retries. A
-      heavily garbled inspection amendment for an active customer warranty still fails
-      validation after two repair calls. How should the pipeline finish handling this
-      amendment?
-    context_note: "An older, verified warranty record is already saved in production."
+      Sunridge Solar now runs both checks and allows two repair calls. A customer already has a
+      saved warranty record when a garbled amendment to it arrives. The new draft still fails
+      validation after the second repair. Some of its fields pass, and some don't. How should
+      the pipeline finish?
+    context_note: "Support staff look up the saved record when the customer calls."
     choices:
-      - choice_id: ch_unbounded_retry_loop
-        label: "Keep retrying the amendment with updated field error notes on every turn until both the schema check and code checks pass"
-        summary: "Continue sending repair calls with updated error notes until validation passes."
+      - choice_id: ch_suspend_saved_row
+        label: "Stop retrying, mark the saved warranty record as pending until someone has read the amendment, and send the draft and its error notes to review"
+        summary: "Stop at the cap, suspend the saved record, and send the draft to review."
         consequence_markdown: >
-          Running an endless `while` loop until validation passes is a classic pipeline bug.
-          On a garbled amendment that cannot reconcile cleanly, unbounded retries stall the
-          worker queue and rack up runaway delays and wasted model calls without converging.
-        tradeoff_note: "Unbounded retry loops stall pipelines and burn capacity on unrecoverable inputs."
-        risk_level: high
+          The draft reaches a reviewer, but a good record is now out of use. The customer calls
+          about a repair that the saved warranty covers, and support has to turn them away until
+          someone reads the amendment.
+        tradeoff_note: "A failed draft says nothing about the saved record, so it is no reason to change it."
+        risk_level: medium
         next_stage_id: null
       - choice_id: ch_overwrite_partial_fields
-        label: "Write the schema-valid fields onto the live warranty record now, and open a review ticket covering the remaining failing fields"
-        summary: "Save the schema-valid subset onto the live row and flag the failing fields for review."
+        label: "Stop retrying, write the fields that passed onto the saved warranty record, and send the failing fields and their error notes to review"
+        summary: "Stop at the cap, save the fields that passed, and review the rest."
         consequence_markdown: >
-          Overwriting a previously committed record with half-valid retry output mixes older
-          verified values with unverified fields. Live warranty lookups return inconsistent
-          coverage terms before a human reviewer ever inspects the ticket.
-        tradeoff_note: "Partial writes over live records corrupt already-committed state."
+          The saved record now mixes old values with parts of an amendment that failed its checks.
+          Support reads out coverage terms that match neither document, before a reviewer has opened
+          the ticket.
+        tradeoff_note: "A field can pass on its own and still be wrong beside the fields that failed."
         risk_level: high
         next_stage_id: null
       - choice_id: ch_cap_quarantine_preserve
-        label: "Stop at the two-retry cap, leave the saved warranty row untouched, and route the staged draft and error notes to quarantine"
-        summary: "Enforce the retry cap, preserve prior saved state, and escalate the draft with error notes."
+        label: "Stop retrying, leave the saved warranty record as it is, and send the whole draft with its error notes to review"
+        summary: "Stop at the cap, leave the saved record alone, and send the draft to review."
         consequence_markdown: >
-          Holding candidates in memory until both checks pass keeps the live warranty record
-          completely intact. Stopping at the 1–2 retry cap avoids runaway loops while handing
-          human reviewers the draft and exact field error notes for safe resolution.
-        tradeoff_note: "Capping retries at 1–2 with held drafts and quarantine protects both latency and saved data."
+          Support keeps using the saved record, and the reviewer gets the full draft with the exact
+          errors. Because the draft was held in memory, nothing has to be undone. A third or tenth
+          repair call would only add delay and cost, since the amendment itself is garbled.
+        tradeoff_note: "The saved record changes when a draft passes both checks, and not before."
         risk_level: low
         next_stage_id: null

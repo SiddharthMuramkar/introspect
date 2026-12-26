@@ -38,7 +38,7 @@ server_only:
     opt_p3n8c5w2: "Piped input is just more text for Claude to read. It doesn't bring back the default prompt that `--system-prompt` replaced."
     opt_k7v2m4r9: "`--system-prompt` replaces the whole default prompt and drops the git status snapshot that comes with it. `--append-system-prompt` adds your instruction and keeps both."
     opt_x6t4b9j7: "`--continue` resumes an earlier conversation. It doesn't undo `--system-prompt`, and each CI run should start fresh."
-    opt_h2q5f8d3: "Without `-p`, `claude` opens an interactive session and the job hangs until it times out, even with `--permission-mode dontAsk`."
+    opt_h2q5f8d3: "`--system-prompt` is still in the command, so it still replaces the default prompt, with or without `-p`. A permission mode only decides which tools may run."
   explanation_summary: >
     Use `-p` for every unattended run. Add `--append-system-prompt` to extend Claude Code's
     defaults, and use `--system-prompt` only when you mean to replace them, along with the

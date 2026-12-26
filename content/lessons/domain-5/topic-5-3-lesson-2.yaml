@@ -68,8 +68,8 @@ teaching_beats:
         Instead, bind each individual claim directly to its source document ID, exact section or location anchor, and supporting quote. In the Claude API, turning on built-in citations (`citations.enabled`) attaches quoted source locations right next to each claim — or you can require direct quote checks for every statement.
 
         Suppose a food-safety brief states a nut-trace limit: an auditor should jump straight to the exact lab clause and read the words for themselves.
-      try_it: "Work through Decision 1 below to pick a citation format that keeps every claim verifiable, and stop after Decision 1."
-      opener: "Open Decision 1 in the walkthrough. When a safety brief draws from twelve bulletins, what needs to travel with each claim so an engineer can verify it quickly?"
+      try_it: "Work through Decision 1 below, pick how the brief should show its sources, click Choose, and stop after Decision 1."
+      opener: "Open Decision 1. An engineer doubts one pressure limit in the brief. How would they check it under each of the three versions?"
       starters:
         - "How do I handle a claim drawn from two sources?"
         - "Should I cite internal IDs or public URLs?"
@@ -91,7 +91,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t3_l2_provenance_walkthrough
     learner:
-      title: "Keep dates and versions attached to every passage"
+      title: "When sources carry different dates"
       explain: |
         Policies and figures expire. Keep publication dates, effective periods and version notes (**temporal metadata**) attached to every retrieved passage, for example in a document's `context` notes field or a structured record. Without them, an old memo can pass for a current rule.
 
@@ -99,7 +99,7 @@ teaching_beats:
 
         Suppose a 2019 rule required crane inspections every 180 days, and a 2023 directive from the same regulator says it replaces that rule with a 90-day cycle. The report should give the 90-day cycle, and mention when it changed so that readers holding the old rule understand why.
       try_it: "Work through Decision 2 below to decide how a safety brief should handle two dated advisories, and stop after Decision 2."
-      opener: "Look at Decision 2. Two official advisories give different temperature limits. What in the notices tells you how they relate, and what would a reader need to know?"
+      opener: "Look at Decision 2. Two official advisories give different temperature limits. What in the notices tells you how they relate?"
       starters:
         - "What if an older document has no date at all?"
         - "How do I verify whether a source has authority?"
@@ -128,7 +128,7 @@ teaching_beats:
 
         For example, a 2023 rail audit reports 88.4% on-time arrivals and counts a train as on time within 3 minutes. A 2025 study reports 94.1%, using a 6-minute window. A reader who sees just one of those figures gets the wrong idea of how the trains run.
       try_it: "Answer the quick check below to choose how an executive summary should report two conflicting figures."
-      opener: "Look at the quick check in this step. The two studies report different uptime figures. What would you want to know about each study before you write the summary line?"
+      opener: "Look at the quick check in this step. The two studies report different uptime figures. Why might that be?"
       starters:
         - "How should I format three or more conflicting sources?"
         - "What if both sources omit their measurement scope?"

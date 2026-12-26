@@ -37,7 +37,7 @@ async function createFull38PublicLessonsFixture(): Promise<{
 }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-e2e-t73-full38-'));
 
-  // Copy real public syllabus, all 38 production Lessons, and all 215 production widget assets
+  // Copy real public syllabus, all 38 production Lessons, and all 217 production widget assets
   // Marked as a subset: the private graded questions are missing, so this is not a full course
   const syllabus = parseYaml(
     await fs.readFile(path.join(PUBLIC_CONTENT_DIR, 'syllabus.yaml'), 'utf8')

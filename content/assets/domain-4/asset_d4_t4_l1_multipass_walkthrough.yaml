@@ -23,13 +23,13 @@ tutor_notes: >
   REVIEW.md rules with a confidence-only threshold (Step 4).
 stages:
   - stage_id: stage_1_reviewer_isolation
-    title: "Decision 1 · Separating Authoring from Review"
+    title: "Decision 1 · Bugs Missed at Checkout"
     prompt_markdown: >
       Beacon Commerce runs a coding agent for 28 turns on a 34-file storefront checkout
       refactor, then adds one closing turn in that same chat asking it to review its edits.
       Audits show the agent misses tax-rounding and currency bugs it introduced minutes
       earlier. Which workflow change fixes this gap?
-    context_note: "The 28-turn authoring thread holds design notes and earlier edit justifications."
+    context_note: "The review turn runs after each finished refactor."
     choices:
       - choice_id: ch_same_session_prompt
         label: "Keep the 28-turn session open, give Claude a strict principal-engineer role, and ask it to audit the diff like a skeptical outsider"
@@ -63,13 +63,13 @@ stages:
         next_stage_id: stage_3_synthesis_filter
 
   - stage_id: stage_3_synthesis_filter
-    title: "Decision 2 · Processing Multi-Pass Findings"
+    title: "Decision 2 · 22 Raw Findings"
     prompt_markdown: >
       Running 34 per-file passes plus a cross-file pass produces 22 raw candidate findings,
       including 8 duplicates phrased differently and 4 guesses about code outside the diff.
       Engineers have also been dismissing alerts from one noisy check. What should run
       before comments post to the pull request?
-    context_note: "Keep review signal high and trace noisy alerts back to the rule that fired them."
+    context_note: "Comments show up on the pull request as soon as they are posted."
     choices:
       - choice_id: ch_post_all_raw
         label: "Group the 22 raw pass outputs by file path, keep each pass's original wording intact, and post the full list directly onto the pull request"

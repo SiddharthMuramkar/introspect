@@ -40,7 +40,7 @@ server_only:
       without reaching the merchandiser.
     opt_c2j6r9d4: >
       Tools in `allowedTools` are approved in advance. The archive calls would run without
-      ever reaching `canUseTool`, and nothing would warn you.
+      ever reaching `canUseTool`, so nobody would be asked.
     opt_w7q4n8v6: >
       Searches run without a pause. Archive calls aren't approved in advance, so they
       reach `canUseTool`, and the merchandiser can allow, edit or deny each one.

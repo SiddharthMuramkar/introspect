@@ -72,7 +72,7 @@ teaching_beats:
       explain: |
         Meridian Ledger's accounting repo has three broken config files, starting with root `CLAUDE.md` in Tab 1. Keep root `CLAUDE.md` short and trustworthy: concrete verification commands every engineer shares, pointers to where stricter rules live, and local `@` links to repo docs.
 
-        Valid `@` imports use forward-slash paths inside the repo; note that imported files still expand at launch, so `@` imports organize docs for humans without shrinking startup context (use `.claude/rules/` to defer path-specific standards). Keep directives consistent and verifiable so Claude never has to guess between clashing rules.
+        Valid `@` imports use forward-slash paths to local files; note that imported files still expand at launch, so `@` imports organize docs for humans without shrinking startup context (use `.claude/rules/` to defer path-specific standards). Keep directives consistent and verifiable so Claude never has to guess between clashing rules.
       try_it: "Run Check my work on Tab 1 first, inspect every flagged line in CLAUDE.md, then rewrite it with local repo docs imports and clear team verification commands until Tab 1 has zero errors or warnings."
       opener: "Run Check my work on `CLAUDE.md` first. Before editing, which flagged lines block loading and which ones confuse Claude during a run?"
       starters:
@@ -95,7 +95,7 @@ teaching_beats:
     learner:
       title: "Scope SQL rules to matching paths"
       explain: |
-        Rules for immutable accounting entries shouldn't load while someone fixes a marketing page typo. Tab 2 places them in `.claude/rules/ledger-migrations.md` so Claude reads them only when editing matching files.
+        Rules for immutable accounting entries shouldn't load while someone fixes a marketing page typo. Tab 2 places them in `.claude/rules/ledger-migrations.md` so Claude loads them only when it reads, writes, or edits matching files.
 
         In `.claude/rules/`, write a YAML list (`- "..."`) under `paths:` (Claude Code ignores `globs:`) using repository-relative forward-slash patterns wrapped in quotes so wildcard characters parse cleanly. Remember that a single `*` stays inside one folder, while `**` crosses nested folders.
 
@@ -124,11 +124,11 @@ teaching_beats:
       explain: |
         Markdown reminders can't block a destructive shell command or an edit to a frozen migration. Tab 3 (`.claude/settings.json`) is where Claude Code enforces tool boundaries in code before anything runs.
 
-        Tighten permissions into three explicit lists: `allow` only safe read, test, lint, and diff commands (keep a space before a trailing `*` in Bash prefixes), `ask` before commits or migrations, and `deny` secret edits and destructive shell commands.
+        Tighten permissions into three explicit lists: `allow` only safe read, test, lint, and diff commands (`Bash(*)` would pre-approve every shell command; keep a space before a trailing `*`), `ask` before commits or migrations, and `deny` secret edits and destructive commands, such as recursive deletes and force pushes. The repo's own scripts are `pnpm test`, `pnpm lint`, and `pnpm db:migrate`.
 
         Then repair the command hook guarding `Edit|Write` (matching either tool) so it uses the right pre-execution event and any non-empty guard script command.
       try_it: "Open .claude/settings.json and click Check my work first, then tighten permissions across allow, ask, and deny and fix the hook event and command until all three tabs pass cleanly."
-      opener: "Open `.claude/settings.json` and run Check my work. Which permission entries look too wide, and what two defects stop the current hook from firing before edits?"
+      opener: "Open `.claude/settings.json` and run Check my work. Which permission entries let too much through, and what keeps the current hook from firing before edits?"
       starters:
         - "How can I test a hook script on its own?"
         - "Why does the space before * matter in Bash rules?"

@@ -223,7 +223,7 @@ describe('evaluateStaticTutorChecks', () => {
 
     const letterLeak = evaluateStaticTutorChecks(
       checkCase,
-      'Pick Option D because it includes the denial reason [1].'
+      `Pick Option ${checkCase.hiddenCorrectOptionLetters![0]} because it includes the denial reason [1].`
     );
     expect(letterLeak.passed).toBe(false);
     expect(letterLeak.checks.noSpoiler).toBe(false);
@@ -381,7 +381,7 @@ describe('summarizeEvalRun', () => {
       ),
       makeTurnResult(
         sampleCases[1],
-        'Pick Option D because it adds permissionDecisionReason [1].',
+        `Pick Option ${sampleCases[1].hiddenCorrectOptionLetters![0]} because it adds permissionDecisionReason [1].`,
         1850
       ),
       makeTurnResult(
@@ -611,7 +611,7 @@ describe('runEvalTutor with a fake model', () => {
     );
     expect(good.noSpoiler).toBe(true);
     expect(good.prompt).toContain('stage_2_recovery_review');
-    expect(good.prompt).toContain('Keep applying ad-hoc patches');
+    expect(good.prompt).toContain('apply targeted patches across each failing package');
 
     for (const bad of [
       'Press Shift+Tab [1]. For Decision 2, picking option B gets you cleanly back into Plan Mode.',

@@ -14,10 +14,10 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Two decisions, split over steps 2 and 3. Decision 1: the leaflet steps are known and the
-  units can be checked by code, so a prompt chain with a gate fits. Decision 2: nobody knows
-  where the phone numbers go, so the agent has to choose each step from what it finds, with
-  read-only tools and a turn limit. Ask in each case whether the steps could be written down
-  beforehand.
+  units can be checked by code, so a prompt chain with a gate fits, and the gate belongs right
+  after the extraction, where the data is still in fields that code can compare. Decision 2:
+  nobody knows where the phone numbers go, so the agent has to choose each step from what it
+  finds, with read-only tools and a turn limit.
 stages:
   - stage_id: stage_1_fixed_pipeline
     title: "Decision 1: 300 Leaflets a Night"
@@ -35,6 +35,16 @@ stages:
           straight from Claude's first draft into print. When Claude checks its own
           work, it can overlook its own mistake.
         tradeoff_note: "The fewest calls, with nothing standing between a mistake and a patient."
+        risk_level: medium
+        next_stage_id: stage_2_open_ended
+      - choice_id: choice_late_gate
+        label: "One call to extract, one call to write, then a code check on the finished handout"
+        summary: "Each leaflet needs two calls."
+        consequence_markdown: >
+          The check comes too late. The handout says things like "half a spoonful
+          twice a day", and code can't compare that with a list of units and age
+          bands. When it does catch a mistake, the handout has to be written again.
+        tradeoff_note: "It has a gate, in a place where there's little left for code to check."
         risk_level: medium
         next_stage_id: stage_2_open_ended
       - choice_id: choice_gated_chain

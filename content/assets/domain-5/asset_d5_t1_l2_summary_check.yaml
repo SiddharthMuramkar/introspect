@@ -1,0 +1,64 @@
+asset_id: asset_d5_t1_l2_summary_check
+lesson_id: topic-5-1-lesson-2
+widget_kind: concept_check
+title: "Quick check: Four Summaries of a Repair Chat"
+check_id: chk_d5_t1_l2_summary
+check_kind: single_choice
+task_statement_ids:
+  - "5.1"
+  - "5.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  The learner compares four candidate summaries with the original turns, looking for a rounded
+  figure, a merged decision and an open question that turned into a fact.
+prompt_markdown: >
+  A car repair chat is about to be compacted. These are the turns that the summary will
+  replace. Which summary can Claude safely carry on from?
+code_language: markdown
+code_snippet: |
+  Turn 2  Owner:    This is job R-1183. Call me before you go over $1,250.
+  Turn 4  Mechanic: Front brake pads are down to 2 mm. The rear pads are at 5 mm.
+  Turn 6  Owner:    OK, replace the front ones. Hold off on the rear.
+  Turn 9  Owner:    Is that rattle covered by the warranty?
+options:
+  - option_id: opt_t4kzr7wm
+    label: "Job R-1183: spend up to $1,250, then call her. Front brakes approved, rear on hold. Rattle: warranty not checked yet."
+  - option_id: opt_d9qxf3vb
+    label: "Job R-1183: spend about $1,200, then call her. Front brakes approved, rear on hold. Rattle: warranty not checked yet."
+  - option_id: opt_h2ymc6ns
+    label: "Job R-1183: spend up to $1,250, then call her. Brakes approved, no work on hold. Rattle: covered by the warranty."
+  - option_id: opt_w7bpj5gk
+    label: "The owner set a limit, approved some brake work and put some on hold. She also asked about the rattle and the warranty."
+server_only:
+  correct_option_ids:
+    - opt_t4kzr7wm
+  per_option_rationales:
+    opt_t4kzr7wm: >
+      The job number, the exact limit, both brake decisions and the open question all came
+      through.
+    opt_d9qxf3vb: >
+      Everything is right except the limit, which was rounded. A small change like this is
+      easy to miss, and later answers will treat $1,200 as the real figure.
+    opt_h2ymc6ns: >
+      She approved the front brakes and put the rear on hold. The warranty was a question,
+      and this summary turns it into a fact.
+    opt_w7bpj5gk: >
+      It reads well, but the job number, the amount and which brakes she approved are all
+      gone. Claude would have to ask again or guess.
+  explanation_summary: >
+    Check a summary against the original for exact IDs, amounts, decisions and open
+    questions. Better still, keep them in a case facts block outside the summary, so that
+    compacting again can't reword them.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/compaction"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard

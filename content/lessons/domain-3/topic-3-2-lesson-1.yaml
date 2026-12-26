@@ -67,11 +67,11 @@ teaching_beats:
     asset_ids:
       - asset_d3_t2_l1_skill_fork_diagram
     learner:
-      title: "Package repeatable workflows in skills"
+      title: "Slash commands and skills"
       explain: |
         Save a repeatable workflow as a **skill** in `.claude/skills/<name>/SKILL.md` (invoked via `/<name>`), where you can bundle helper scripts and reference files. Older `.claude/commands/*.md` files still work (accepting frontmatter except `name` and `paths`, and auto-runnable by Claude), though skill folders fit new workflows better.
 
-        Unlike root `CLAUDE.md` (loaded every session), Claude reads only a skill's name and description at startup, loading the full body on demand (the exam says **progressive disclosure**).
+        Unlike root `CLAUDE.md` (loaded every session), Claude reads only a skill's name and description at startup, loading the full body on demand (this is called **progressive disclosure**).
 
         Put `argument-hint: [service] [env]` in frontmatter for `/` autocomplete, then substitute inputs in the body via `$ARGUMENTS` or 0-based `$ARGUMENTS[0]` and `$ARGUMENTS[1]`:
         - `/tail-logs billing staging` turns `Inspect $ARGUMENTS[0] in $ARGUMENTS[1] ($ARGUMENTS)` into `Inspect billing in staging (billing staging)`.
@@ -92,11 +92,11 @@ teaching_beats:
       the personal skill takes precedence.
     exam_traps:
       - "Authoring a team release-verification skill inside ~/.claude/skills/ and wondering why CI and teammates cannot invoke it"
-    check_goal: "Learner maps shared engineering skills versus individual productivity workflows to the right directory."
+    check_goal: "Learner diagnoses why one engineer gets a different result from a shared skill, using where skills live and which copy wins."
     asset_ids:
       - asset_d3_t2_l1_scope_check
     learner:
-      title: "Share team skills in git, keep yours home"
+      title: "Where team and personal skills live"
       explain: |
         Where you save a skill or command file controls who receives it:
 
@@ -104,8 +104,8 @@ teaching_beats:
         - **Personal scope** (`~/.claude/skills/<name>/SKILL.md` or `~/.claude/commands/`): stays on your own machine across all your repositories, suited to private habits like `/branch-cleanup`.
 
         When a personal skill and a project skill share the same name, your personal version runs instead of the project one. Pick the directory based on whether the workflow belongs to the whole repository or only to you.
-      try_it: "Compare the two Linden Books workflows in the question below, choose where each file belongs, and click Check answer."
-      opener: "For Linden Books, one workflow must run for teammates and CI, while the other is strictly your personal habit across repos. Which directory holds each?"
+      try_it: "Read the Linden Books question below, work out why one laptop behaves differently, and click Check answer."
+      opener: "At Linden Books, the same command gives one engineer a different result. Where could Claude Code be finding `/seed-fixtures` on that laptop?"
       starters:
         - "Do cloud sessions read ~/.claude/skills/?"
         - "How do nested subfolder skills load?"
@@ -125,7 +125,7 @@ teaching_beats:
     asset_ids:
       - asset_d3_t2_l1_skill_fork_diagram
     learner:
-      title: "Keep noisy audits out of your main chat"
+      title: "Run a skill in its own context"
       explain: |
         By default, a skill runs inline inside your active conversation. If you run `/api-diff` to inspect 35 OpenAPI specs during feature work, every raw file read and search log lands in your main thread and rides along on every turn afterward.
 
@@ -133,11 +133,11 @@ teaching_beats:
 
         Because a forked subagent starts fresh without your prior chat history, include self-contained instructions inside `SKILL.md` whenever you set `context: fork`.
       try_it: "In Decision 2 of the Harborline Freight walkthrough below, pick how to handle /snapshot-verify's 45-file scan during your active bug fix, then click Choose. If you already finished Decision 2, click Start over."
-      opener: "Harborline Freight's `/snapshot-verify` now reads 45 Terraform and SQL files mid-bugfix. Look at Decision 2 below—what happens to your active debugging thread under each choice?"
+      opener: "In Decision 2, what does `/snapshot-verify` read, and what do the engineers need back from it?"
       starters:
         - "When should a skill stay inline instead?"
         - "How do I make a forked skill's instructions self-contained?"
-        - "Why skip context: fork for reference guides?"
+        - "Can I watch what the forked worker is doing?"
 
   - beat_id: beat_4_allowed_tools_and_invocation
     title: "Scoping Tools, Invocation Control & Non-Colliding Descriptions"
@@ -161,14 +161,15 @@ teaching_beats:
     learner:
       title: "Control tool access and who starts a skill"
       explain: |
-        By default, either you (`/skill-name`) or Claude (matching `description`) can start a skill. Write specific `description` lines naming exact tasks, target files, and boundaries so similar skills never collide.
+        By default, either you (`/skill-name`) or Claude (matching `description`) can start a skill. Name exact tasks, files, and limits in each `description`, so similar skills don't collide.
 
-        Four frontmatter fields tighten control:
+        - `disable-model-invocation: true`: only you can start the skill, with `/skill-name`. Use it for side effects, such as deploys.
+        - `user-invocable: false`: hides a background guide from `/`, so only Claude loads it.
+        - `allowed-tools`: lets the listed tools run without asking. Other tools still follow your permission settings.
+        - `disallowed-tools`: blocks the listed tools.
+        - `context: fork` with `agent: Explore` (a built-in search worker): blocks file edits but still allows `Bash`.
 
-        - `disable-model-invocation: true`: only your explicit `/skill-name` starts side-effecting runs.
-        - `user-invocable: false`: hides a background guide from `/` so only Claude loads it.
-        - `allowed-tools` vs. `disallowed-tools`: note that the exam guide describes `allowed-tools` as restricting skill tool access, whereas live Claude Code uses `allowed-tools` for pre-approval and `disallowed-tools` to block tools (`Edit`, `Write`, `Bash`).
-        - Pairing `context: fork` with `agent: Explore` (a built-in discovery worker) blocks file edits while allowing `Bash`.
+        The exam guide says `allowed-tools` *restricts* tools. Questions in this course use the meanings above, which match Claude Code today.
       try_it: "Inspect VerveHealth's SKILL.md below, find which frontmatter settings cause the reported symptoms, then pick the fix and click Check answer."
       opener: "Read VerveHealth's `SKILL.md` frontmatter line by line. Why does it behave differently from what the team intended?"
       starters:

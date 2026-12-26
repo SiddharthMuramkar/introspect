@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l2_quiz_3
 lesson_id: topic-3-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Assigning Modular Workspace Files"
+title: "Quiz 3: Four Jobs, Four Homes"
 check_id: chk_d3_t2_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_pair_forked_audit_skill
@@ -20,36 +20,33 @@ source_refs:
     ref_value: "claude-code/settings"
     scope_constraint: standard
 tutor_notes: >
-  Verifies the four-file modular responsibility split across ./CLAUDE.md, .claude/rules/ with
-  paths:, .claude/settings.json permissions.deny, and forked SKILL.md workflows in a fresh
-  publishing scenario.
+  Checks the four-file split with wrong options that each fail in one place: a ban written as a
+  rule file, an ignored globs: key, and a scan that runs inline.
 prompt_markdown: >-
-  Cinder Press needs a home for four items: (1) a shared `pnpm test:catalog` command, (2) schema
-  standards for `services/catalog/**/*.graphql`, (3) a hard block on reading `secrets/signing.key`,
-  and (4) a manual 45-page accessibility scan that must stay off the main thread. Which mapping
-  fits all four?
+  Cinder Press needs a home for four things: a shared `pnpm test:catalog` command, standards for
+  `.graphql` files, a ban on reading `secrets/signing.key`, and a 45-page accessibility scan
+  that shouldn't fill the chat. Which plan works for all four?
 options:
   - option_id: opt_p9b5f2q6
-    label: "(1) `./CLAUDE.md`, (2) `.claude/rules/` `paths:`, (3) `.claude/settings.json` `permissions.deny`, (4) `.claude/skills/` `SKILL.md` with `context: fork`"
+    label: "Command in `./CLAUDE.md`, standards in a rule file with `paths:`, ban in `permissions.deny`, scan in a skill with `context: fork`"
   - option_id: opt_r4x6k9p2
-    label: "(1) `.claude/settings.json` `env`, (2) `./CLAUDE.md` notes, (3) `.claude/rules/` `paths:` list, (4) `~/.claude/CLAUDE.md` shared team audit section"
+    label: "Command in `./CLAUDE.md`, standards in a rule file with `paths:`, ban in a rule file for `secrets/`, scan in a skill with `context: fork`"
   - option_id: opt_c8m2v5n7
-    label: "(1) `CLAUDE.local.md`, (2) `.claude/skills/` `SKILL.md`, (3) `./CLAUDE.md` uppercase block rule, (4) `.claude/rules/` using `paths: [\"**/*\"]` global glob"
+    label: "Command in `./CLAUDE.md`, standards in a rule file with `globs:`, ban in `permissions.deny`, scan in a skill with `context: fork`"
   - option_id: opt_w3t7h4j8
-    label: "(1) `./CLAUDE.md`, (2) `.claude/settings.json` `permissions.ask`, (3) `.claude/skills/` `allowed-tools: Read`, (4) nested `services/catalog/CLAUDE.md` doc"
+    label: "Command in `./CLAUDE.md`, standards in a rule file with `paths:`, ban in `permissions.deny`, scan in a skill with `allowed-tools: Read`"
 server_only:
   correct_option_ids:
     - opt_p9b5f2q6
   per_option_rationales:
-    opt_p9b5f2q6: "Shared team commands belong in `./CLAUDE.md`, path-scoped GraphQL rules in `.claude/rules/` with `paths:`, hard file blocks in `.claude/settings.json` `permissions.deny`, and verbose manual scans in `.claude/skills/` `SKILL.md` with `context: fork` (plus `disable-model-invocation: true` for manual-only runs)."
-    opt_r4x6k9p2: "`.claude/settings.json` `env` configures environment variables rather than test documentation, `.claude/rules/` cannot enforce hard secret bans, and `~/.claude/CLAUDE.md` stays personal rather than shared with the team."
-    opt_c8m2v5n7: "`CLAUDE.local.md` is gitignored and personal, uppercase prose in `./CLAUDE.md` is advisory rather than enforced in code, and a `\"**/*\"` path rule loads on every edit instead of isolating a 45-page scan."
-    opt_w3t7h4j8: "`permissions.ask` prompts before tool calls rather than injecting GraphQL rules, `allowed-tools: Read` does not block reading `secrets/signing.key`, and a nested `CLAUDE.md` runs inline instead of isolating the scan in a forked worker."
+    opt_p9b5f2q6: "Each piece does its own job: a note every session needs, standards that load with matching files, a ban enforced in code, and a scan that runs in a separate worker. Add `disable-model-invocation: true` if only people should start the scan."
+    opt_r4x6k9p2: "A rule file is still advice to Claude, so it can't guarantee that the key stays unread. A ban needs `permissions.deny` or a hook."
+    opt_c8m2v5n7: "Claude Code reads only `paths:` in a rule file. With `globs:`, the standards would load in every session."
+    opt_w3t7h4j8: "`allowed-tools: Read` only lets the skill read without asking. The scan would still run in the main chat and fill it."
   explanation_summary: >
-    Divide Claude Code workspace responsibilities cleanly: shared startup commands in `./CLAUDE.md`,
-    path-scoped standards in `.claude/rules/*.md` with `paths:`, enforced blocks in
-    `.claude/settings.json`, and heavy manual audits in `.claude/skills/<name>/SKILL.md` with
-    `context: fork` and `disable-model-invocation: true`.
+    Put shared startup commands in `./CLAUDE.md`, standards for certain files in
+    `.claude/rules/*.md` with `paths:`, bans in `.claude/settings.json`, and heavy jobs in
+    `.claude/skills/<name>/SKILL.md` with `context: fork`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"

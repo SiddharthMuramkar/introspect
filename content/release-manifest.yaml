@@ -238,6 +238,8 @@ widget_assets:
 - assets/domain-5/asset_d5_t1_l2_quiz_1.yaml
 - assets/domain-5/asset_d5_t1_l2_quiz_2.yaml
 - assets/domain-5/asset_d5_t1_l2_quiz_3.yaml
+- assets/domain-5/asset_d5_t1_l2_summary_check.yaml
+- assets/domain-5/asset_d5_t1_l2_window_check.yaml
 - assets/domain-5/asset_d5_t2_l1_escalation_concept_check.yaml
 - assets/domain-5/asset_d5_t2_l1_escalation_walkthrough.yaml
 - assets/domain-5/asset_d5_t2_l1_quiz_1.yaml

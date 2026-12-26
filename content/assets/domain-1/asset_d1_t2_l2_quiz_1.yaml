@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l2_quiz_1
 lesson_id: topic-1-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Subagent Context & Task Briefs"
+title: "Quiz 1: Three Hours of Returns"
 check_id: chk_d1_t2_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_context_isolation
@@ -15,43 +15,41 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that newly spawned (non-fork) subagents start in an isolated context window
-  without inheriting earlier coordinator turns, so each brief must explicitly specify goal,
-  limits, output format, when to stop, and room to follow leads.
+  Have the learner tick off the five parts of a brief against the text. Four are there. A new
+  subagent can't ask the coordinator's chat for the fifth, because it sees its brief and not
+  the earlier messages.
 prompt_markdown: >-
-  A retail manager tells the coordinator to review Q4 warranty returns, skip clearance items,
-  and reply with a three-column table. Later, the coordinator sends `returns_analyst` this
-  brief: "Summarize store warranty returns." The reply is a page of prose that includes
-  clearance items from last year. Why did the worker miss the manager's rules?
+  A retail coordinator sends `returns_analyst` this brief: "Find out why warranty returns rose
+  in Q4. Leave out clearance items. Reply with a table of product, reason and count. If one
+  supplier keeps coming up, look into it." The worker reads 9,000 returns over three hours.
+  After the first 500, the table hardly changed. What was missing from the brief?
 options:
-  - option_id: opt_n4c8w6p5
-    label: "The rules were missing from `CLAUDE.md`, which is where a worker looks for a request's limits"
-  - option_id: opt_p2d6x9r8
-    label: "The worker could have read the manager's message, but its brief didn't tell it to look there"
-  - option_id: opt_q8f5z2h4
-    label: "The worker picked up an older draft from a summary that it shares with other subagents"
   - option_id: opt_m7b3v9q2
-    label: "The worker saw its brief and not the earlier chat, and the brief left both of those rules out"
+    label: "When to stop: it doesn't say how much reading is enough for an answer"
+  - option_id: opt_n4c8w6p5
+    label: "The limits: it doesn't say which returns the worker should leave alone"
+  - option_id: opt_p2d6x9r8
+    label: "The output format: it doesn't say what the finished table should hold"
+  - option_id: opt_q8f5z2h4
+    label: "Room to follow a lead: it ties the worker to one question and no other"
 server_only:
   correct_option_ids:
     - opt_m7b3v9q2
   per_option_rationales:
-    opt_n4c8w6p5: >
-      `CLAUDE.md` holds a project's standing instructions. Limits that belong to one
-      request go in the brief for that job.
-    opt_p2d6x9r8: >
-      The coordinator's earlier messages aren't available to a new subagent, whether or
-      not the brief mentions them.
-    opt_q8f5z2h4: >
-      Subagents don't share a live summary. Each works in its own context window and
-      reports to the coordinator.
     opt_m7b3v9q2: >
-      A new subagent starts with a clean context window. The quarter, the clearance rule
-      and the table format had to be in its brief.
+      The goal, limits and format were all there. Nothing told the worker that it was
+      done, so it read everything. "Stop when 200 more returns add no new reason" would
+      have saved hours.
+    opt_n4c8w6p5: >
+      It does: Q4 only, and no clearance items. The worker stayed inside those limits.
+    opt_p2d6x9r8: >
+      It asks for a table with product, reason and count, and that's what came back.
+    opt_q8f5z2h4: >
+      It leaves room: the worker may look into a supplier that keeps coming up.
   explanation_summary: >
-    A subagent starts without the coordinator's chat history, so the brief has to state the
-    goal, the limits, the output format, when to stop, and how much room there is to follow
-    a lead.
+    A good brief covers the goal, the limits, the output format, when to stop, and room to
+    follow a lead. When a worker does the right thing for too long, look for the missing
+    stopping point.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

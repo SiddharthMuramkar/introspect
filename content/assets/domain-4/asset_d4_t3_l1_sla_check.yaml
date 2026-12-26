@@ -1,7 +1,7 @@
 asset_id: asset_d4_t3_l1_sla_check
 lesson_id: topic-4-3-lesson-1
 widget_kind: concept_check
-title: "Quick Check: Picking the Right Workload for Batches"
+title: "Quick Check: Harborline Freight's Four Jobs"
 check_id: chk_d4_t3_l1_sla
 check_kind: single_choice
 covers_beat_id: beat_1_sla_workload_matching
@@ -12,33 +12,34 @@ source_refs:
     ref_value: "platform/batch-processing"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner pairs the asynchronous 24-hour Message Batches API with
-  non-blocking bulk jobs and keeps blocking gates, live chat, and interactive local
-  tool loops on the standard synchronous Messages API.
-prompt_markdown: >-
-  Harborline Freight wants to move one of its four Claude workflows onto the Message
-  Batches API. Which workload fits that API?
+  Every job sounds like bulk work, so volume does not decide it. Ask two things about each:
+  can it wait 24 hours, and does Claude need one of your own tools partway through? The
+  pre-merge check and the 4 p.m. report cannot wait. The nightly quotes need a database
+  lookup mid-request.
+prompt_markdown: >
+  Harborline Freight wants to move one of these four Claude jobs to the Message Batches API.
+  Which one fits?
 options:
   - option_id: opt_c4m8r2v6
-    label: "A dispatch portal gate that holds freight trucks at the loading dock, waiting for Claude to clear safety paperwork before release."
+    label: "A customs report on 900 shipments that the port needs by 4 p.m. today, six hours from now."
   - option_id: opt_p7x3n9w2
-    label: "A live driver-support chat inside the mobile app, answering route and delivery questions for drivers on the highway."
+    label: "A check on each code change before it can merge, which runs about 3,000 times in a week."
   - option_id: opt_k2q6t5h8
-    label: "A quarterly audit job that classifies 18,000 archived customs declarations overnight for the compliance reporting warehouse."
+    label: "A compliance report due in two days, which sorts 18,000 archived customs forms into types."
   - option_id: opt_z9j4b7f3
-    label: "A multi-turn tariff assistant that pauses mid-calculation, calling local SQL tools for live container weights and port fees."
+    label: "A nightly run of 5,000 price quotes, where Claude looks up port fees in your database as it writes."
 server_only:
   correct_option_ids:
     - opt_k2q6t5h8
   per_option_rationales:
-    opt_c4m8r2v6: "Routing a blocking release gate through Message Batches to save money stalls trucks waiting at the dock because batches can take up to 24 hours with no guaranteed finish time."
-    opt_p7x3n9w2: "Drivers waiting on live chat need immediate replies from the standard synchronous Messages API rather than a background queue with up to a 24-hour window."
-    opt_k2q6t5h8: "Overnight classification across 18,000 independent archived declarations tolerates a 24-hour processing window and captures the 50% batch discount cleanly."
-    opt_z9j4b7f3: "A batched request cannot pause mid-run to call SQL tools on your own servers. Keep live tool loops on the standard Messages API, or split the job into two batches around your own lookup code."
+    opt_c4m8r2v6: "Most batches finish within an hour, but one can take up to 24 hours. A six-hour deadline has no room for that."
+    opt_p7x3n9w2: "The volume is high, but a developer waits on each run. A blocking check needs the standard Messages API."
+    opt_k2q6t5h8: "Two days leaves room for the full 24 hours, and each form stands alone, so the team gets the half-price rate without risk to the deadline."
+    opt_z9j4b7f3: "Nobody is waiting, but a batched request cannot pause to call a tool on your own servers. Look up the fees in code first, or split the job into two batches around the lookup."
   explanation_summary: >
-    Use the Message Batches API for independent, latency-tolerant bulk jobs that can wait up to
-    24 hours, and keep blocking release gates, live chat, and interactive local tool loops on
-    the standard synchronous Messages API.
+    Use the Message Batches API for independent, latency-tolerant bulk jobs that can wait up
+    to 24 hours, and keep blocking gates (such as a pre-merge check), live chat, and
+    interactive local tool loops on the standard synchronous Messages API.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"

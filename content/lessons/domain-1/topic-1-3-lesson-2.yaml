@@ -178,7 +178,7 @@ teaching_beats:
     learner:
       title: "Finish the file and check it over"
       explain: |
-        Hooks can live in three places:
+        Common places for hooks:
 
         - `.claude/settings.json`: this project's hooks
         - `~/.claude/settings.json`: your own hooks, for all your projects

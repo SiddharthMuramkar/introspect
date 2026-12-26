@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l2_quiz_2
 lesson_id: topic-5-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Four Replies Before Dispatch"
+title: "Quiz 2: Three Replies Before Dispatch"
 check_id: chk_d5_t2_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_empty_vs_error
@@ -15,35 +15,43 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Confirm distinguishing a verified empty lookup (status ok with zero matches) from temporary
-  HTTP 429 rate limits and HTTP 503 outages (isRetryable: true within a cap) and a permanent
-  HTTP 403 permission denial (isRetryable: false, unverified).
-prompt_markdown: >-
-  Before morning dispatch, a school-district bus coordinator checks four external services.
-  Driver Licensing replies `status: "ok"` with zero violations, Toll Violations replies HTTP 429
-  (rate limited), Maintenance Logs replies HTTP 503 (service unavailable), and Insurance
-  Registry replies HTTP 403 (access denied). Which handling plan treats these responses accurately?
+  The learner applies the permanent or temporary rule to failures the step did not list: a
+  timeout and an expired password.
+prompt_markdown: >
+  Before the morning buses leave, a school district's coordinator checks three services.
+  Driver Licensing replies `status: "ok"` with zero violations. Fuel Cards doesn't answer
+  within 10 seconds. Insurance Registry replies, "This account's password expired in June."
+  What should happen next?
 options:
   - option_id: opt_mrdpftw2
-    label: "Treat Driver Licensing as passing, count the 429, 503, and 403 replies as empty matches, and approve dispatch"
+    label: "Accept Driver Licensing, and retry Fuel Cards and Insurance Registry a few times before listing either one as a gap"
   - option_id: opt_7ctdgtsf
-    label: "Treat Driver Licensing as passing, run capped retries on the 429, 503, and 403 replies, and wait for results"
+    label: "Accept Driver Licensing, retry Insurance Registry a few times, and ask someone to repair the Fuel Cards service"
   - option_id: opt_g9hyegyz
-    label: "Treat Driver Licensing as unverified, skip retries on 429, 503, and 403, and list four coverage gaps"
+    label: "Check Driver Licensing again, since zero violations may mean that it failed, and retry Fuel Cards a few times"
   - option_id: opt_h8avm9vk
-    label: "Treat Driver Licensing as passing, run capped retries on 429 and 503, and mark 403 unverified without retries"
+    label: "Accept Driver Licensing, retry Fuel Cards a few times, and ask someone to renew the Insurance Registry password"
 server_only:
   correct_option_ids:
     - opt_h8avm9vk
   per_option_rationales:
-    opt_mrdpftw2: "HTTP 429, 503, and 403 mean those services never completed a check; treating them as clean findings falsely clears uninspected buses."
-    opt_7ctdgtsf: "HTTP 403 is a permanent permission denial rather than a temporary outage or rate limit, so retrying it wastes time without restoring access."
-    opt_g9hyegyz: "A healthy lookup returning `status: \"ok\"` with zero matches is a valid verified empty result, and HTTP 429 and 503 are temporary errors that accept capped retries."
-    opt_h8avm9vk: "Driver Licensing confirmed zero violations cleanly, HTTP 429 and 503 are temporary (`isRetryable: true`) and accept capped retries, and HTTP 403 is permanent (`isRetryable: false`) and unverified."
+    opt_mrdpftw2: >
+      Retrying suits Fuel Cards. The expired password will be refused every time, so
+      retrying Insurance Registry just delays the moment someone renews it.
+    opt_7ctdgtsf: >
+      This is the wrong way round. A slow reply often clears by itself, while an expired
+      password needs a person.
+    opt_g9hyegyz: >
+      The service answered `ok`, so zero violations is a real result. This plan also
+      leaves Insurance Registry unchecked without telling anyone.
+    opt_h8avm9vk: >
+      Zero violations from a working service is a real answer. A timeout can clear by
+      itself, so a few retries make sense. An expired password can't, so it goes straight
+      to a person.
   explanation_summary: >
-    A healthy `status: "ok"` lookup with zero matches confirms clean coverage, temporary HTTP
-    429 rate limits and HTTP 503 outages (`isRetryable: true`) allow capped retries, and
-    permanent HTTP 403 permission errors (`isRetryable: false`) skip retries and stay unverified.
+    Ask whether the same call could work in a minute. Timeouts, rate limits (HTTP 429) and
+    outages (HTTP 503) might, so retry them a few times. Refused access, such as HTTP 403 or
+    an expired password, won't until someone fixes it.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

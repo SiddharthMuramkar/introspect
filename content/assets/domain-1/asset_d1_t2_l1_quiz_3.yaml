@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l1_quiz_3
 lesson_id: topic-1-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Keeping the Coordinator Focused"
+title: "Quiz 3: Two Reports That Disagree"
 check_id: chk_d1_t2_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_synthesis_governance
@@ -15,43 +15,43 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Ensure the learner recognizes that subagents filter heavy raw outputs in their isolated
-  windows and return concise, cited summaries so the coordinator owns final synthesis and gap
-  checks.
+  Ask what each report was based on. The two specialists looked at different firmware
+  versions, so this is a coverage gap that one targeted follow-up can close.
 prompt_markdown: >-
-  A smart-home coordinator sends out three specialists. The crash and battery specialists each
-  reply "all clear". The Wi-Fi specialist sends back 40,000 lines of traces. The final report
-  blames the router and misses that the crash specialist had seen the same dropouts. What
-  should the coordinator ask for next time?
+  A smart-home coordinator asks why devices drop offline. The crash specialist blames firmware
+  4.2 and lists 300 crash logs from it. The Wi-Fi specialist says that the firmware is fine
+  and blames the router. Its report lists tests that were run on firmware 4.1. What should the
+  coordinator do next?
 options:
   - option_id: opt_h3w9p5m6
-    label: "The full traces from each specialist, so that the coordinator can compare them line by line"
-  - option_id: opt_j6x2q8r4
-    label: "A clear pass or fail from each one, so that no report crowds out the others"
+    label: "Go with the crash specialist, since 300 logs are more evidence than a few tests"
   - option_id: opt_g4v7n2k8
-    label: "The same short report from each one, listing what it found and where it was seen"
+    label: "Send the Wi-Fi question back out for firmware 4.2, and then combine the reports"
+  - option_id: opt_j6x2q8r4
+    label: "Name both as causes in the final report, since each specialist has evidence"
   - option_id: opt_k9z4c7t3
-    label: "A finished diagnosis from the Wi-Fi specialist, since it has gathered the most evidence"
+    label: "Run the specialists again from the start, and keep the answer that comes up twice"
 server_only:
   correct_option_ids:
     - opt_g4v7n2k8
   per_option_rationales:
     opt_h3w9p5m6: >
-      Three sets of raw traces would flood the coordinator's context window and make it
-      even easier to miss the link.
-    opt_j6x2q8r4: >
-      Two specialists did nearly that already. "All clear" hid the dropouts that would
-      have changed the answer.
+      The number of logs doesn't settle it. The router could still be part of the problem,
+      and nobody has tested it with version 4.2.
     opt_g4v7n2k8: >
-      Short reports in one format keep the coordinator's context window clear, and the
-      listed findings let it notice that two specialists saw the same dropouts.
+      The reports list what they looked at, so the coordinator can see that they tested
+      different versions. One small follow-up closes that gap, and the crash report stays
+      as it is.
+    opt_j6x2q8r4: >
+      The Wi-Fi tests ran on a different version from the one in the crash logs. The coordinator
+      would be passing on a gap as if it were a finding.
     opt_k9z4c7t3: >
-      One specialist sees only its own lane. The coordinator has to combine all three to
-      catch links, conflicts and gaps.
+      The crash report is fine as it is. Running everything again costs more and may miss
+      the difference between the versions once more.
   explanation_summary: >
-    Subagents should filter messy raw data inside their own context windows and return
-    compact, structured summaries with source references so the coordinator can synthesize
-    cleanly.
+    Combining reports is more than joining them. The coordinator looks for disagreements and
+    gaps, and checks what each finding is based on. When one area is incomplete, it sends
+    one worker back out for that piece.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

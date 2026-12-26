@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l2_quiz_3
 lesson_id: topic-4-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Handling Absent Source Facts Safely"
+title: "Quiz 3: Two Gaps in a Refund Email"
 check_id: chk_d4_t2_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_when_not_to_retry
@@ -15,43 +15,33 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce distinguishing non-retryable absent source facts from retryable misreads:
-  stop retrying when a required field does not appear in the source document, accept
-  null in a nullable field, and route to manual follow-up instead of retrying repeatedly,
-  inserting placeholder dates, or writing invalid rows over saved records.
-prompt_markdown: >-
-  A customer's refund email describes a damaged shipment yet omits the original purchase
-  receipt date, causing your `receipt_date` presence check to fail. What should your
-  extraction pipeline do?
+  One field is a misread (the email prints the order number) and one is absent (the email
+  never gives a receipt date). They need different treatment. Ask whether the right value is
+  printed in the email for each field.
+prompt_markdown: >
+  A refund email prints order number `RX-2048`, but the draft has `RX-2084`. The email never
+  mentions a receipt date, and `receipt_date` is a required field that may be `null`. Both
+  fields fail your checks. How should the pipeline treat them?
 options:
   - option_id: opt_x9k4m2p6
-    label: "Send two diagnostic repair turns citing the missing receipt date, asking Claude to infer it from the shipment timeline"
+    label: "Send one repair for both, and ask Claude to work out the date from the shipping details."
   - option_id: opt_d8c5z3j7
-    label: "Stop retrying because the date is absent from the email, store `null` in a nullable field, and route to manual follow-up"
+    label: "Send one repair for the order number. Store `null` for the date and ask a person to find it."
   - option_id: opt_n3v7w5r8
-    label: "Fill `receipt_date` in code with a placeholder like `1970-01-01`, flag the row for later cleanup, and commit the claim"
+    label: "Send one repair for the order number, and store `1970-01-01` for the date as a placeholder."
   - option_id: opt_b6h2t9q4
-    label: "Run a retry loop with the full email text and schema attached until Claude populates a valid ISO date for `receipt_date`"
+    label: "Store `null` for both fields, and ask a person to fill them in from the original email."
 server_only:
   correct_option_ids:
     - opt_d8c5z3j7
   per_option_rationales:
-    opt_x9k4m2p6: >
-      Extra repair turns cannot create a receipt date that is not printed in the email and
-      pressure Claude into guessing an unverified date from surrounding context.
-    opt_d8c5z3j7: >
-      Retries fix misreads of printed facts, not absent source facts. Allowing `null` in a
-      nullable field, stopping retries, and routing to manual follow-up keeps missing data honest.
-    opt_n3v7w5r8: >
-      Writing a fake sentinel date like `1970-01-01` corrupts reporting windows and warranty
-      eligibility checks unless every downstream query remembers to filter it out.
-    opt_b6h2t9q4: >
-      Looping until a date appears stalls the pipeline behind a missing-source gap and pushes
-      Claude to fabricate a plausible-looking ISO date.
+    opt_x9k4m2p6: "The order number can be repaired. The date is not in the email, so asking for it pushes Claude to guess."
+    opt_d8c5z3j7: "The email prints the order number, so a repair can fix it. It never gives the date, so `null` and a person are the honest route."
+    opt_n3v7w5r8: "The repair is right, but a made-up date looks real to each report and warranty check that reads it later."
+    opt_b6h2t9q4: "`null` means \"not in the document.\" The order number is in the document, so this hides a value one repair could fix."
   explanation_summary: >
-    Retries only fix extraction slips when the right answer appears in the source text. When
-    a required fact is absent from the document, stop retrying, store `null` in a nullable
-    field, and route the record to manual follow-up.
+    Sort failures by what the source prints. A misread value gets a repair with its exact
+    error. A missing value gets `null` and a person. One record can need both.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

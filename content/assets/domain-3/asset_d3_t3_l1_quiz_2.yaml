@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l1_quiz_2
 lesson_id: topic-3-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: How the Explore Subagent Works"
+title: "Quiz 2: A File Nobody Meant to Change"
 check_id: chk_d3_t3_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_when_to_plan
@@ -15,33 +15,33 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Verifies how the built-in Explore subagent protects main session context during broad discovery
-  and which tools it excludes (Edit, Write, NotebookEdit) versus still allows (Bash, MCP).
+  Checks that Explore's limit covers the file-changing tools, not everything it can run: a
+  command it runs through Bash can still change files.
 prompt_markdown: >-
-  Before drafting a plan to update feature-flag evaluation logic across 18 unfamiliar services,
-  Claude delegates repository discovery to its built-in Explore subagent. What does Explore do for
-  your session, and which tool boundary applies to it?
+  You ask the Explore subagent which of 18 services still use an old feature-flag library. It
+  returns a short, correct summary. Afterwards, `git status` shows that `package-lock.json` has
+  changed. No other session is open. What is the most likely cause?
 options:
   - option_id: opt_c6b5t8j4
-    label: "It isolates noisy search output and returns a short summary; `Edit`, `Write`, and `NotebookEdit` are excluded while `Bash` and MCP stay allowed"
+    label: "Explore ran an install command through `Bash` to look up versions, and that command rewrote the file"
   - option_id: opt_n4x8v2k6
-    label: "It applies safe refactors on a temporary branch and returns a diff; `Bash` and MCP are excluded while `Edit`, `Write`, and `Read` stay allowed"
+    label: "Explore used `Edit` on the file, since it has the same editing tools as the session that started it"
   - option_id: opt_p7m2r9w3
-    label: "It reads project `CLAUDE.md` notes and returns a checklist; `Read`, `Grep`, and `Bash` are excluded while `Glob` and MCP stay allowed"
+    label: "Explore worked in a copy of the repo, and Claude Code merged its copy back when the search finished"
   - option_id: opt_h9d3q7f2
-    label: "It copies full matched files directly into your main transcript; `Write`, `Bash`, and `NotebookEdit` are excluded while `Read` and `Edit` stay allowed"
+    label: "Explore saved its search results in the file, so that your main session could read the summary there"
 server_only:
   correct_option_ids:
     - opt_c6b5t8j4
   per_option_rationales:
-    opt_c6b5t8j4: "The built-in Explore subagent runs multi-file discovery in its own context and returns a concise summary to protect your main session; it excludes `Edit`, `Write`, and `NotebookEdit` while still allowing `Bash` and MCP tools."
-    opt_n4x8v2k6: "Explore is a discovery worker, not an editing worker—it excludes `Edit` and `Write` rather than refactoring on a branch, and it keeps `Bash` and MCP tools available."
-    opt_p7m2r9w3: "Explore actively uses `Read`, `Grep`, `Glob`, and `Bash` to inspect actual source files rather than relying on `CLAUDE.md` summaries alone."
-    opt_h9d3q7f2: "The purpose of Explore is to keep verbose raw file dumps out of your main transcript, and it excludes `Edit` while still allowing `Bash`."
+    opt_c6b5t8j4: "Explore can't use `Edit`, `Write`, or `NotebookEdit`, but it does have `Bash` and MCP tools, and a shell command can change files. If that matters, tell Explore which commands to avoid, or add a permission rule."
+    opt_n4x8v2k6: "Explore doesn't get `Edit`, `Write`, or `NotebookEdit`, whatever the main session is allowed to use."
+    opt_p7m2r9w3: "Explore has its own conversation, not its own copy of the files. It works in the same folder as you."
+    opt_h9d3q7f2: "The summary comes back as a message to your main session. The raw output stays in Explore's own conversation."
   explanation_summary: >
-    Claude Code's built-in Explore subagent keeps noisy multi-file discovery isolated and returns a
-    short summary to your main session; it excludes `Edit`, `Write`, and `NotebookEdit` while still
-    allowing `Bash` and MCP tools.
+    Explore keeps noisy searches out of your main session and returns a short summary. It has no
+    file-editing tools (`Edit`, `Write`, `NotebookEdit`), but `Bash` and MCP tools are
+    available, so "it can't edit" doesn't mean "nothing can change".
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/sub-agents"

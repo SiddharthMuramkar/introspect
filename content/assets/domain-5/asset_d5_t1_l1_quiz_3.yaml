@@ -20,15 +20,15 @@ tutor_notes: >
   they are not lost in the middle of a long conversation.
 prompt_markdown: >-
   An insurance claims assistant calls `fetch_policy_record` across several policies in one
-  review. Each response returns 52 raw underwriting fields — including agent commission tables and
-  legacy audit logs — when the workflow needs deductible, coverage limit, and active status.
-  Mid-review, the assistant misses a water-damage exclusion buried in the middle of those outputs.
-  What is the best fix?
+  review. Each response returns 52 raw fields, including agent commission tables and old audit
+  logs. The review needs four of them: deductible, coverage limit, active status and
+  exclusions. Partway through, the assistant misses a water-damage exclusion that was in the
+  middle of those outputs. What is the best fix?
 options:
   - option_id: opt_5a34myzh
     label: "Move the workflow to a larger context window while keeping the 52 raw fields, and remind Claude to check earlier policy rules"
   - option_id: opt_eeu6fvug
-    label: "Trim the tool response in code to the three needed policy fields while archiving raw logs, and place key exclusions first or last"
+    label: "Trim the tool response in code to the four needed policy fields while archiving raw logs, and place key exclusions first or last"
   - option_id: opt_qnrxgegs
     label: "Return the 52 raw underwriting fields for auditability, and repeat the water-damage exclusion inside each raw tool result"
   - option_id: opt_yq9uhweb
@@ -41,9 +41,9 @@ server_only:
       Even inside a larger context window, accumulating 52-field raw dumps drives context rot and
       leaves earlier exclusions vulnerable to being overlooked in the middle of noisy history.
     opt_eeu6fvug: >
-      Filtering results in your tool code removes 49 noisy fields while raw logs stay
-      archived in storage, and placing key exclusions first or last keeps them from being
-      lost in the middle.
+      Filtering in your tool code removes 48 noisy fields and keeps the exclusions, while
+      the raw records stay in storage. Placing key exclusions first or last keeps them
+      from being lost in the middle.
     opt_qnrxgegs: >
       Repeating the exclusion inside every raw result still floods the chat with
       underwriting details the review doesn't need.

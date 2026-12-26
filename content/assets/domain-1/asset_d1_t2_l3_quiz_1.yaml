@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l3_quiz_1
 lesson_id: topic-1-2-lesson-3
 widget_kind: concept_check
-title: "Quiz 1: Handling One Failed Parallel Subagent"
+title: "Quiz 1: Atlanta's Feed Says No"
 check_id: chk_d1_t2_l3_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_parallel_dispatch_loop
@@ -16,41 +16,42 @@ source_refs:
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce preserving completed sibling results, issuing a focused retry for the single
-  failed branch, and disclosing an unresolved coverage gap explicitly in the final brief.
+  Contrast a timeout, which may clear, with refused access, which won't. Ask what the
+  retryable field changes, and what a reader would think if Atlanta were simply missing.
 prompt_markdown: >-
-  SkyRoute Ops sends out parallel subagents for runway and gate advisories in Chicago, Denver
-  and Atlanta. Chicago and Denver finish with sources. Atlanta's feed times out with
-  `is_error: true`. What should the coordinator do next?
+  SkyRoute Ops has three subagents collecting runway advisories. Chicago and Denver finish
+  with sources. Atlanta's worker reports: `failed_call`: `read_advisories`, `reason`: `access
+  denied`, `retryable`: `false`. The brief is due in ten minutes. What should the coordinator
+  do?
 options:
   - option_id: opt_f3t8z5h7
-    label: "Keep the two finished reports, retry Atlanta on its own, and flag the gap if that fails too"
+    label: "Send Chicago and Denver, and say Atlanta wasn't checked because access was refused"
   - option_id: opt_d6r2x9g4
-    label: "Hold the two finished reports back until Atlanta's feed answers, so the brief is complete"
+    label: "Start a new worker for Atlanta, with a brief that tells it to try up to three times"
   - option_id: opt_g8v4b2j9
-    label: "Use Denver's gate advisories for Atlanta, with a note saying the two airports are similar"
+    label: "Ask Chicago's worker to read Atlanta's feed too, since its own access works"
   - option_id: opt_h5w9c6k3
-    label: "Run the three airports again together, so that the advisories come from the same moment"
+    label: "Send Chicago and Denver, and leave Atlanta out because there's nothing to report"
 server_only:
   correct_option_ids:
     - opt_f3t8z5h7
   per_option_rationales:
     opt_f3t8z5h7: >
-      The finished work stays, recovery targets the one thing that failed, and a gap that
-      remains is shown to the reader.
+      The finished work goes out on time. The reader knows what is missing and why, and
+      someone can sort out the access.
     opt_d6r2x9g4: >
-      Operators in Chicago and Denver would wait on a feed that may stay down. A partial
-      brief with a clear gap helps them now.
+      `retryable: false` says that another try will get the same answer. Access has to be
+      fixed first, and a worker can't do that.
     opt_g8v4b2j9: >
-      Denver's advisories say nothing about Atlanta. That row would look like a finding
-      with no source behind it.
+      The refusal comes from Atlanta's feed, not from the worker. A worker that can read
+      one feed has no more right to read another.
     opt_h5w9c6k3: >
-      Chicago and Denver already succeeded. Running them again repeats work and gives them
-      a new chance to fail.
+      A reader could take the silence to mean that Atlanta has no advisories. The gap has
+      to be visible.
   explanation_summary: >
-    When one parallel subagent returns a failure, preserve valid results from sibling
-    workers, target recovery to the failed scope, and disclose an unresolved coverage gap
-    explicitly.
+    A structured error tells the coordinator whether a retry makes sense. If it might clear,
+    retry the part that failed. If it won't, keep the finished results, and show the gap and
+    its reason in the report.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"

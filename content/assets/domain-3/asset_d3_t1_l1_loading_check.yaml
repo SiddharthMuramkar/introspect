@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l1_loading_check
 lesson_id: topic-3-1-lesson-1
 widget_kind: concept_check
-title: "Quick Check: Startup Loading and /memory"
+title: "Quick Check: A File That Isn't Listed"
 check_id: chk_d3_t1_l1_loading
 check_kind: single_choice
 covers_beat_id: beat_2_loading_and_specificity
@@ -12,20 +12,20 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Checks that the learner understands both /memory (showing which instruction files loaded) and
-  the two-stage load model: ancestor and current-folder CLAUDE.md/CLAUDE.local.md files load at
+  Checks that the learner understands both /context all (showing which
+  instruction files loaded; the exam guide uses /memory for this) and the two-stage load model: ancestor and current-folder CLAUDE.md/CLAUDE.local.md files load at
   launch, while nested child directory CLAUDE.md files wait until Claude reads, writes, or edits
   a file inside them.
 prompt_markdown: >-
   A teammate starts Claude Code inside `clinic/billing/` in a repository containing
   `clinic/CLAUDE.md`, `clinic/billing/CLAUDE.local.md`, and `clinic/billing/claims/CLAUDE.md`.
-  Right after launch—before opening any files—they run `/memory` and see the first two files
+  Right after launch—before opening any files—they run `/context all` and see the first two files
   loaded, while `clinic/billing/claims/CLAUDE.md` is absent. Why?
 options:
   - option_id: opt_m4k8p2w9
     label: "When a folder has `CLAUDE.local.md`, Claude pauses subfolder discovery to avoid duplicate notes loading"
   - option_id: opt_f2q6h8d4
-    label: "Running `/memory` checks parent files at launch, then waits for a manual refresh before adding subfolders"
+    label: "Running `/context all` lists parent files at launch, then waits for `/memory` to refresh the subfolders"
   - option_id: opt_r7n3v6x2
     label: "Parent and `CLAUDE.local.md` files load at launch, while subfolders wait until Claude touches a file there"
   - option_id: opt_b5t9c3j8
@@ -38,8 +38,7 @@ server_only:
       `CLAUDE.local.md` appends to its folder's `CLAUDE.md` and combines cleanly with ancestor and
       child files; it never disables subfolder discovery.
     opt_f2q6h8d4: >
-      Startup loading happens automatically without `/memory`; `/memory` inspects which files
-      loaded and opens them for editing rather than activating unloaded subfolders.
+      Loading doesn't depend on either command. `/context all` reports what is loaded, and `/memory` lists memory files, even ones that don't exist yet, and opens them for editing.
     opt_r7n3v6x2: >
       At launch, Claude Code loads ancestor `CLAUDE.md` files down to your working directory plus
       each folder's `CLAUDE.local.md`. Expecting a child folder's notes on turn one is a common
@@ -49,7 +48,8 @@ server_only:
       Nested subfolder discovery works regardless of which directory you launch from; child
       `CLAUDE.md` files below your working directory simply load on demand when accessed.
   explanation_summary: >
-    `/memory` reflects what has loaded so far: ancestor and current-folder `CLAUDE.md` and
+    The exam guide uses `/memory` for this check; in current Claude Code, `/context all` shows
+    what loaded at launch. Ancestor and current-folder `CLAUDE.md` and
     `CLAUDE.local.md` files load at launch, while child subfolder `CLAUDE.md` files stay unloaded
     until Claude reads, writes, or edits a file inside that subfolder.
   grading_source_refs:

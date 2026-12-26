@@ -2,7 +2,7 @@ asset_id: asset_d1_t4_l2_session_arch
 lesson_id: topic-1-4-lesson-2
 widget_kind: scenario_walkthrough
 title: "Walkthrough: Sessions at Northstar Legal"
-subtitle: "Bring back one person's work, then try two drafts"
+subtitle: "Bring back one person's work, then lend it to someone else"
 task_statement_ids:
   - "1.7"
 source_refs:
@@ -15,8 +15,9 @@ source_refs:
 tutor_notes: >
   Two decisions, split over steps 1 and 3. Decision 1: on a shared server, save each person's
   session_id and pass it to resume; continue opens whichever session ran last. Decision 2:
-  fork the finished session once per draft so both start from the same review and neither sees
-  the other. A fork copies the conversation, not files, so each draft needs its own file.
+  fork Nadia's session so the trainee can ask questions with the full history and add nothing
+  to it. A fork copies the conversation, not files, so the trainee's notes need a file of
+  their own.
 stages:
   - stage_id: stage_1_multi_user_resume
     title: "Decision 1: Nadia Comes Back in the Morning"
@@ -24,7 +25,7 @@ stages:
       Northstar Legal has an app built on the Agent SDK, and 12 paralegals use it on one
       server. Nadia finishes checking a lease and goes home. Others keep working. The
       lease doesn't change overnight. How should the app bring back her work?
-    context_note: "All 12 people's sessions are saved in the same folder."
+    context_note: "The app is the only way into these sessions."
     choices:
       - choice_id: choice_continue_latest
         label: "Call the SDK with `continue: true` when she opens the app, so her last session loads"
@@ -57,41 +58,50 @@ stages:
         risk_level: medium
         next_stage_id: stage_2_parallel_redlines
   - stage_id: stage_2_parallel_redlines
-    title: "Decision 2: Two Drafts of One Clause"
+    title: "Decision 2: A Trainee With Questions"
     prompt_markdown: >
-      Nadia's session, `sess_n19`, has finished reviewing a supplier's contract. Her boss
-      wants to compare two versions of the clause on damages: one with a fixed maximum,
-      and one where both sides share the cost. Neither draft should influence the other.
-      What should the app do?
-    context_note: "Nadia also wants to come back to `sess_n19` later, as it is now."
+      Nadia's session, `sess_n19`, holds two days of work on a boundary dispute between
+      neighbors. Omar, a trainee, wants to ask Claude his own questions about the case and
+      keep notes. Nadia goes on with `sess_n19` after lunch, and her notes are in
+      `case-notes.md`. How should the app let Omar in?
+    context_note: "Omar has about an hour."
     choices:
-      - choice_id: choice_sequential_same_session
-        label: "Resume `sess_n19` for the first draft, then ask for the second in the same session"
-        summary: "One session, two requests."
+      - choice_id: choice_same_session
+        label: "Resume `sess_n19` for Omar, and ask him to save his notes in a file called `omar-notes.md`"
+        summary: "He has the whole case in front of him."
         consequence_markdown: >
-          When Claude writes the second draft, the first one is right there in the
-          conversation, and it will color the result. `sess_n19` has changed too, so
-          the clean starting point is gone.
-        tradeoff_note: "The easiest to build, and the drafts aren't independent."
+          Omar gets good answers, but his questions are now part of `sess_n19`. When
+          Nadia comes back, Claude has an hour of beginner's questions in its history,
+          and they will color what it says to her.
+        tradeoff_note: "The notes are separate, and the conversation isn't."
         risk_level: high
         next_stage_id: null
-      - choice_id: choice_two_blank_sessions
-        label: "Start two new sessions, and have each one read the contract before it writes its draft"
-        summary: "Two new sessions, each starting from zero."
+      - choice_id: choice_blank_session
+        label: "Start a new session for Omar, and have it save his notes in a file called `omar-notes.md`"
+        summary: "Nothing that Nadia has done is touched."
         consequence_markdown: >
-          The drafts are independent, but Claude reviews the whole contract twice
-          more. The two reviews may also come out differently, so you wouldn't know
-          whether the drafts differ because of the clause or because of the review.
-        tradeoff_note: "Independent, at the price of doing the review again."
+          It's safe for Nadia. But the new session knows nothing about the case, so
+          Omar spends his hour having Claude read two days of documents again.
+        tradeoff_note: "Clean, at the price of everything Claude had already learned."
         risk_level: medium
         next_stage_id: null
-      - choice_id: choice_fork_each_draft
-        label: "Resume `sess_n19` with `fork_session` turned on, once for the first draft and once for the second"
-        summary: "Two new sessions, each with the review in it."
+      - choice_id: choice_fork_shared_file
+        label: "Resume `sess_n19` with `fork_session` turned on, and let Omar add to `case-notes.md`"
+        summary: "The notes on the case stay in one place."
         consequence_markdown: >
-          Both drafts start from the finished review, neither sees the other, and
-          `sess_n19` stays as it was. In TypeScript the option is `forkSession: true`.
-          Forks share the same folder, so save each draft in its own file.
-        tradeoff_note: "Two more IDs to keep track of, and a fair comparison."
+          The conversation is safe: Omar's questions go into the fork. The file isn't.
+          A fork doesn't copy files, so his guesses land in the notes that Nadia works
+          from.
+        tradeoff_note: "Half right: the history is separate, and the file is shared."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_fork_own_file
+        label: "Resume `sess_n19` with `fork_session` turned on, and save Omar's notes in `omar-notes.md`"
+        summary: "A second session for the app to keep track of."
+        consequence_markdown: >
+          Omar's session starts with the full history, and `sess_n19` stays as it was.
+          In TypeScript the option is `forkSession: true`. Both sessions work in the
+          same folder, so a file of his own keeps his notes away from Nadia's.
+        tradeoff_note: "One more ID and one more file, and nobody gets in the other's way."
         risk_level: low
         next_stage_id: null

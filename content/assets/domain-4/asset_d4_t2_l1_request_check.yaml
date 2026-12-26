@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l1_request_check
 lesson_id: topic-4-2-lesson-1
 widget_kind: concept_check
-title: "Quick check: A Strict Tool That Still Returns Prose"
+title: "Quick check: Replies With No Tool Call"
 check_id: chk_d4_t2_l1_request
 check_kind: spot_the_bug
 covers_beat_id: beat_1_schema_vs_prose_json
@@ -59,14 +59,14 @@ server_only:
     - opt_g7n3x5c9
   per_option_rationales:
     opt_s4d8k2w7: "`strict: true` makes the inputs match the schema whenever Claude calls the tool. It has no say in whether Claude calls it."
-    opt_g7n3x5c9: "With `auto`, Claude decides between a tool call and a text reply. Use `{\"type\": \"any\"}` or name the tool to force a call, or use `output_config.format` so the reply itself is JSON."
+    opt_g7n3x5c9: "With `auto`, Claude decides between a tool call and a text reply. On models that support forced tool use, use `{\"type\": \"any\"}` or name the tool to force a call. On any model, `output_config.format` makes the reply itself JSON."
     opt_b6r2v9j4: "Hitting the output limit cuts a reply short with `stop_reason: \"max_tokens\"`. These replies are complete sentences, so the limit isn't the cause."
     opt_y3h8p5t2: "`additionalProperties: false` blocks undeclared keys inside the tool's input. It doesn't affect whether Claude replies in text."
   explanation_summary: >
-    A strict tool fixes the shape only if Claude calls it. Force the call with `tool_choice`,
-    or use `output_config.format` when every reply must be JSON. Asking for "ONLY raw JSON"
-    and stripping code fences with a regex is no substitute: it still breaks when Claude
-    renames a field or changes a number into text.
+    A strict tool fixes the shape only if Claude calls it. Force the call with `tool_choice`
+    where the model supports it, or use `output_config.format` when every reply must be JSON.
+    Asking for "ONLY raw JSON" and stripping code fences with a regex is no substitute: it
+    still breaks when Claude renames a field or changes a number into text.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

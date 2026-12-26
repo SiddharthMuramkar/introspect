@@ -18,8 +18,9 @@ source_refs:
 tutor_notes: >
   Guide the learner through three decisions, one per step: (1) dividing a broad release
   question into full-coverage, non-overlapping lanes without splitting too narrowly or
-  overloading one agent, (2) scoping read-only tools per specialist while withholding write
-  and subagent-spawning tools, and (3) returning concise summaries with sources for the
+  overloading one agent, (2) giving the security specialist the three read tools its question
+  needs, without a tool that changes packages and without cutting away the tools that link an
+  advisory to this release, and (3) returning concise summaries with sources for the
   coordinator's synthesis instead of raw logs or bare pass/fail flags.
 stages:
   - stage_id: stage_1_role_split
@@ -30,7 +31,7 @@ stages:
       change that couldn't be undone, client apps that stopped working, and a package with
       a known security hole. The team has 28 tools for checking these things. How should
       it set up the check?
-    context_note: "The check must end in one ship or hold verdict. Small releases should stay quick to check."
+    context_note: "The check must end in one ship or hold verdict."
     choices:
       - choice_id: choice_narrow_two_checks
         label: "Run two quick subagents: one checks database change syntax, one checks server health"
@@ -67,45 +68,58 @@ stages:
         risk_level: medium
         next_stage_id: stage_2_tool_scoping
   - stage_id: stage_2_tool_scoping
-    title: "Decision 2: Scoping Tools per Specialist"
+    title: "Decision 2: Tools for the Security Specialist"
     prompt_markdown: >
-      You now set up the three specialists: database changes, API compatibility and
-      security. Bramble Cloud's system has tools for reading code, schemas, tests and
-      advisories. It also has `rollback_deploy`, `mutate_db_schema` and a tool that starts
-      new subagents. Which tools should each specialist get?
-    context_note: "Specialists report what they find. A person decides what to do about it."
+      Start with the security specialist. It has to find out whether this release contains
+      a package with a known security hole. `read_code` opens the project's files.
+      `scan_packages` lists the packages in a build. `search_advisories` looks up known
+      holes. `update_package` installs a newer version. The other 24 tools include
+      `rollback_deploy` and one that starts subagents. Which tools should it get?
+    context_note: "Its report goes to the coordinator, and a person signs off on each release."
     choices:
-      - choice_id: choice_shared_all_tools
-        label: "Give the three specialists the same full tool list, so there is one setup to maintain"
-        summary: "A specialist is never blocked by a missing tool."
+      - choice_id: choice_add_fix_tool
+        label: "`read_code`, `scan_packages`, `search_advisories` and `update_package`"
+        summary: "It can find a bad package and replace it in the same run."
         consequence_markdown: >
-          Handing out the whole catalog "just in case" gives read-only checkers
-          `rollback_deploy`, `mutate_db_schema` and a way to start more workers.
-          Unrelated tool descriptions make tool choice worse, and one wrong pick could
-          change production.
-        tradeoff_note: "Reusing one list saves config lines while widening risk and hurting tool choice."
-        risk_level: high
-        next_stage_id: stage_3_return_payloads
-      - choice_id: choice_prompt_guard_only
-        label: "Give them the full tool list, with a firm instruction not to use the tools that write"
-        summary: "The specialists know the rule, and the tools stay available for later."
-        consequence_markdown: >
-          An instruction lowers the risk but leaves `rollback_deploy` and
-          `mutate_db_schema` within reach if a specialist misreads an error or a
-          release note. The unused tools also still clutter its choices.
-        tradeoff_note: "Instructions make a mistake less likely. Removing the tool makes that mistake impossible."
+          Finding the hole is this specialist's job. Replacing the package isn't: a
+          new version can break the app, and nobody has approved it yet. With
+          `update_package` in its list, one misread advisory changes the release that
+          everyone else is checking.
+        tradeoff_note: "Saves a step when it's right, and changes the release when it's wrong."
         risk_level: high
         next_stage_id: stage_3_return_payloads
       - choice_id: choice_least_priv_tools
-        label: "Give each one the readers and test runners for its own area, and leave out the rest"
-        summary: "The database, API and security specialists end up with three different lists."
+        label: "`read_code`, `scan_packages` and `search_advisories`"
+        summary: "It can look, and it can report."
         consequence_markdown: >
-          Each specialist can do its own job and nothing outside it. Without
-          `rollback_deploy`, `mutate_db_schema` or the tool that starts subagents, it
-          can't change production or set off a chain of workers by accident, and a
+          The scan shows what's in the build, the advisories show what's unsafe, and
+          the code shows whether the unsafe part is used. That answers the question.
+          It can't change anything or set off a chain of workers by accident, and a
           short list keeps tool choice sharp.
-        tradeoff_note: "You maintain three lists instead of one. In return, mistakes do less damage and tool choice is more accurate."
+        tradeoff_note: "Someone else has to install the fix. In return, a mistake here does no damage."
         risk_level: low
+        next_stage_id: stage_3_return_payloads
+      - choice_id: choice_one_tool
+        label: "`search_advisories`, so that it stays with the one source on security holes"
+        summary: "The shortest list there is."
+        consequence_markdown: >
+          Advisories cover thousands of packages. Without `scan_packages` and
+          `read_code`, the specialist can't tell which of them are in this release, so
+          its report can't answer the question. Leave out what the job doesn't need,
+          not what it does.
+        tradeoff_note: "Very safe, and unable to do its job."
+        risk_level: medium
+        next_stage_id: stage_3_return_payloads
+      - choice_id: choice_prompt_guard_only
+        label: "The full list of 28, with an instruction not to use the tools that write"
+        summary: "It's never blocked by a missing tool."
+        consequence_markdown: >
+          An instruction lowers the risk, but `rollback_deploy` and `update_package`
+          stay within reach if the specialist misreads an error. Handing out the whole
+          list "just in case" also makes tool choice worse, because 25 tools that it
+          doesn't need compete for its attention.
+        tradeoff_note: "Instructions make a mistake less likely. Removing the tool makes that mistake impossible."
+        risk_level: high
         next_stage_id: stage_3_return_payloads
   - stage_id: stage_3_return_payloads
     title: "Decision 3: Return Format & Final Report"
@@ -113,16 +127,17 @@ stages:
       Each specialist has now read thousands of lines of database changes, test output or
       security advisories. The coordinator has to turn their work into one release report.
       What should each specialist send back?
-    context_note: "The person reading the report will ask why, whichever way the verdict goes."
+    context_note: "The three specialists finish at different times."
     choices:
       - choice_id: choice_structured_summary
         label: "What it found, what failed and where to look it up, in a format that the three share"
         summary: "About a page from each specialist."
         consequence_markdown: >
           Filtering happens inside each specialist, so the coordinator's context
-          window stays clear for combining the reports. Because every finding names
-          its source, the coordinator can settle disagreements, flag gaps, explain the
-          verdict, and send one worker back out if needed.
+          window stays clear for combining the reports. Reports in one format are easy
+          to compare. Because every finding names its source, the coordinator can
+          settle disagreements, flag gaps, explain the verdict, and send one worker
+          back out if needed.
         tradeoff_note: "The specialist decides what to leave out, so the brief has to say what matters."
         risk_level: low
         next_stage_id: null

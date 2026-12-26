@@ -69,7 +69,7 @@ teaching_beats:
 
         The protocols define just one error flag, `isError` in MCP and `is_error` in the Messages API. Your app chooses the other field names. If an airport subagent checks six airports and then times out on two, the envelope shows both halves.
       try_it: "Work through Decision 1 in the incident review walkthrough below, choose what the Metrics Subagent should return after the data store times out, and stop after Decision 1."
-      opener: "Look at Decision 1 in the walkthrough. The Metrics Subagent finished four database servers before timing out on three more — what does the coordinator need back?"
+      opener: "Look at Decision 1. The Metrics Subagent read four database servers before the data store timed out. What would the coordinator do next with each of these replies?"
       starters:
         - "How do errors get passed up from a subagent's own helpers?"
         - "Can I add my own fields to the envelope?"
@@ -97,8 +97,8 @@ teaching_beats:
         Failures come in two groups. Permanent errors such as **HTTP 403** (permission denied) will fail again on a repeat call, so mark them `isRetryable: false`. Temporary errors such as **HTTP 503** (service unavailable) and **HTTP 429** (too many requests, a rate limit) can clear shortly, so mark them `isRetryable: true`.
 
         Say a pharmacy app looks up a patient's allergies. Zero hits from a working lookup is a real answer. If the lookup fails with any of these codes, nobody has checked the allergies yet.
-      try_it: "Continue to Decision 2 in the walkthrough below, classify Deploy-History alongside the HTTP 403, 429, and 503 Edge-Delivery errors, and stop after Decision 2."
-      opener: "Look at Decision 2. Deploy-History returned zero rollouts, while Edge-Delivery hit 403, 429 and 503. What do you actually know about each one so far?"
+      try_it: "Continue to Decision 2 in the walkthrough below, decide what to do with the four replies, click Choose, and stop after Decision 2."
+      opener: "Look at Decision 2. One worker found nothing, and another had trouble in three regions. What do you know about each one so far?"
       starters:
         - "How should I classify HTTP 404 or 400 errors?"
         - "Should a worker check Retry-After on HTTP 429?"
@@ -126,7 +126,7 @@ teaching_beats:
 
         In a home appraisal checking roof, tax, and flood-zone records, a flood-zone outage leaves the finished roof and tax reports intact.
       try_it: "Complete Decision 3 in the walkthrough below and decide how the coordinator should proceed once the Edge-Delivery retries run out."
-      opener: "Look at Decision 3 in the walkthrough. Edge-Delivery exhausted its retry cap while the other workers finished — what should the coordinator do with the completed work?"
+      opener: "Look at Decision 3. What would the on-call engineers have in hand an hour from now under each of the three plans?"
       starters:
         - "How many retries and what delay work well?"
         - "Should the coordinator retry a failed worker itself?"
@@ -154,7 +154,7 @@ teaching_beats:
 
         Imagine a bridge inspection where cable and deck checks pass, while underwater pier sonar returns an error: engineers need the verified cable and deck results plus a clear notice that the piers remain unverified.
       try_it: "Read the museum loan check below, pick how the subagent and coordinator should respond, and click Check answer."
-      opener: "Look at the museum loan in this step. Three checks passed and the fourth hit HTTP 403. What can the coordinator honestly say about the painting?"
+      opener: "Look at the museum loan in this step. What do you know about the painting at this point, and what don't you know?"
       starters:
         - "How do optional checks differ from required ones?"
         - "What if every required subagent fails at once?"

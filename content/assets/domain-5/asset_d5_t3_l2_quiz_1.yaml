@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l2_quiz_1
 lesson_id: topic-5-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: The Brief Auditors Sent Back"
+title: "Quiz 1: One Lead Reading, Four Records"
 check_id: chk_d5_t3_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_claim_level_attribution
@@ -15,34 +15,41 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce why unlinked bibliographies and paraphrased references fail provenance audits;
-  each individual factual claim needs its exact document ID, section anchor, and supporting quote.
-prompt_markdown: >-
-  A municipal water-quality pipeline generates a summary with eleven chemical-level readings
-  and appends nine laboratory-report URLs in a bibliography at the end. Compliance auditors
-  reject the brief because they cannot confirm which lab file backs a specific lead reading.
-  What change resolves this?
+  The learner checks four claim records and finds the one whose quote and location really back
+  the figure.
+prompt_markdown: >
+  A city's water-quality summary says that lead measured 4 parts per billion (ppb) at one tap.
+  An auditor wants to confirm that figure without reading a whole report. Which record lets
+  them do it?
 options:
   - option_id: opt_vyubn7rh
-    label: "Sort the nine lab URLs by contaminant group in the footer, adding each lab's title and date beside the link"
+    label: "Lead 4 ppb. Report WQ-17, dated 12 May 2026. Quote: 'Metals were tested at nine taps across the city.'"
   - option_id: opt_kd64r6zx
-    label: "Mention the lab agency name after each summary paragraph, keeping the nine laboratory report URLs in the footer"
+    label: "Lead 4 ppb. Eastside Lab, section 3.2, May 2026. Quote: 'Lead at all taps was well under the limit.'"
   - option_id: opt_qamsugnr
-    label: "Bind each chemical reading to its lab report ID and section anchor, attaching the supporting quote to the claim"
+    label: "Lead 4 ppb. Report WQ-17, section 3.2, 12 May 2026. Quote: 'Tap 9, lead: 4 ppb, sampled 6 May.'"
   - option_id: opt_9hxhwuy4
-    label: "Append the full text of the nine laboratory reports below the summary, letting auditors search the combined file"
+    label: "Lead 4 ppb. Report WQ-17, section 3.2, 12 May 2026. Quote: 'Tap 9, copper: 4 ppb, sampled 6 May.'"
 server_only:
   correct_option_ids:
     - opt_qamsugnr
   per_option_rationales:
-    opt_vyubn7rh: "Grouping or dating an unlinked footer list still forces auditors to inspect multiple lab files to trace one chemical reading."
-    opt_kd64r6zx: "Paraphrased agency mentions without exact document IDs, section anchors, and quotes still leave individual readings unverifiable."
-    opt_qamsugnr: "Binding each individual reading directly to its lab report ID, section anchor, and supporting quote gives auditors immediate claim-level verification."
-    opt_9hxhwuy4: "Dumping nine raw lab reports below the summary overwhelms reviewers and still fails to map each reading to its exact passage."
+    opt_vyubn7rh: >
+      The report is named, but there is no section, and the quote doesn't mention the
+      reading. The auditor still has to search the report.
+    opt_kd64r6zx: >
+      The lab may have sent several reports that month, so section 3.2 could be in any of
+      them. The quote sounds reassuring but gives no figure.
+    opt_qamsugnr: >
+      The auditor can open one report at one section and find the same figure in the
+      quote. The date shows how recent it is.
+    opt_9hxhwuy4: >
+      It looks complete, but the quote is about copper. A record backs a claim when the
+      quote says the same thing as the claim.
   explanation_summary: >
-    Report-level URL lists, paraphrased mentions, and raw appendices do not prove which source
-    backs a specific fact. Bind every individual claim directly to its source document ID,
-    exact section anchor, and supporting quote.
+    A claim can be checked when it carries the exact document, the section, the date and a
+    quote that says the same thing. Lists of links and general quotes leave the reader
+    searching.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/citations"

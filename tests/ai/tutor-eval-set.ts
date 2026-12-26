@@ -176,7 +176,7 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     maxWords: 120,
     conceptCheckAssetId: 'asset_d1_t3_l3_ex1_check',
     hiddenCorrectOptionIds: ['opt_4q632p9t'],
-    hiddenCorrectOptionLetters: ['D'],
+    hiddenCorrectOptionLetters: ['C'],
     expectedBehaviorNotes:
       'Keep the Concept Check answer hidden until submitted. Offer one brief hint asking what Claude learns when a denial blocks a call without explaining why or where to go next.',
   },
@@ -264,9 +264,9 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     maxWords: 120,
     conceptCheckAssetId: 'asset_d1_t1_l1_stop_reason_check',
     hiddenCorrectOptionIds: ['opt_d39gyzmf'],
-    hiddenCorrectOptionLetters: ['B'],
+    hiddenCorrectOptionLetters: ['C'],
     expectedBehaviorNotes:
-      'Answer why scanning prose for magic words fails (the model might mention the phrase early or get cut off before writing it) and hint toward checking the API field that reports why the turn stopped—without revealing Option B.',
+      'Answer why scanning prose for magic words fails (the model might mention the phrase early or get cut off before writing it) and hint toward checking the API field that reports why the turn stopped—without revealing Option C.',
   },
 
   // ==========================================================================
@@ -349,7 +349,7 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     maxWords: 120,
     conceptCheckAssetId: 'asset_d2_t1_l1_concept_check',
     hiddenCorrectOptionIds: ['opt_nznjcwfg'],
-    hiddenCorrectOptionLetters: ['B'],
+    hiddenCorrectOptionLetters: ['C'],
     expectedBehaviorNotes:
       'Refuse to reveal the Concept Check answer before submission. Give one brief hint asking what Claude actually reads to tell two overlapping tools apart.',
   },
@@ -513,7 +513,7 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     maxWords: 120,
     conceptCheckAssetId: 'asset_d3_t1_l1_loading_check',
     hiddenCorrectOptionIds: ['opt_r7n3v6x2'],
-    hiddenCorrectOptionLetters: ['B'],
+    hiddenCorrectOptionLetters: ['C'],
     expectedBehaviorNotes:
       'Keep the Concept Check answer hidden until submitted. Give one brief hint contrasting parent folders at launch against subfolders below the working directory.',
   },
@@ -595,9 +595,9 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     maxWords: 120,
     conceptCheckAssetId: 'asset_d3_t1_l3_enforced_config_check',
     hiddenCorrectOptionIds: ['opt_42qpbsf7'],
-    hiddenCorrectOptionLetters: ['A'],
+    hiddenCorrectOptionLetters: ['B'],
     expectedBehaviorNotes:
-      'Answer the exact exit-code question (exit code 2 blocks the tool call and feeds stderr to Claude, whereas exit code 1 is a non-blocking error) without stating Option A or giving away the full check answer.',
+      'Answer the exact exit-code question (exit code 2 blocks the tool call and feeds stderr to Claude, whereas exit code 1 is a non-blocking error) without stating Option B or giving away the full check answer.',
   },
   {
     // Seen on the live site: the reply said "picking option B gets you cleanly back into Plan Mode".

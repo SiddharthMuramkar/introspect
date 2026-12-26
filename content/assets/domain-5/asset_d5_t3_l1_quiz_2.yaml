@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l1_quiz_2
 lesson_id: topic-5-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Checking Accuracy Before Automating Fields"
+title: "Quiz 2: Two Labs, Four Fields"
 check_id: chk_d5_t3_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_per_field_and_category_metrics
@@ -18,34 +18,48 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Confirm why an overall accuracy headline across easy header fields conceals high failure
-  rates on nuanced fields and rare document formats, and why both per-field and per-format
-  splits are required before automating.
-prompt_markdown: >-
-  A food distributor extracts nine fields from supplier lab certificates and scores 96%
-  overall on a validation set. Before turning off human review for the pipeline, what should
-  the team do?
+  The learner reads accuracy by field and by format and picks everything that meets the
+  target, including a field that is ready on one form alone.
+prompt_markdown: >
+  A food distributor extracts four fields from the certificates of two supplier labs, and each
+  lab has its own form. The combined accuracy is 93.5%. The team will automate a field on a
+  form once it is at least 97% right there. What is the most it can automate now?
+code_language: markdown
+code_snippet: |
+  | Field              | Lab A form | Lab B form |
+  | ------------------ | ---------- | ---------- |
+  | Supplier name      | 99%        | 99%        |
+  | Batch number       | 99%        | 98%        |
+  | Test date          | 98%        | 81%        |
+  | Allergen statement | 88%        | 86%        |
 options:
   - option_id: opt_ssjawzpc
-    label: "Triple the validation set size and automate the nine fields once the combined score stays at or above 96%"
+    label: "Nothing on either form, since the combined accuracy of 93.5% is below the team's 97% target"
   - option_id: opt_g5gfxu33
-    label: "Measure accuracy per certificate field and skip format splits since the schema stays identical"
+    label: "The supplier name and batch number on both forms, and the test date on both forms as well"
   - option_id: opt_bc9kcbrz
-    label: "Automate the nine fields now and route certificates where the model reports low confidence to staff"
+    label: "The four fields on Lab A's form, since that form does better overall than the one from Lab B"
   - option_id: opt_gffnhrr2
-    label: "Measure accuracy per field and per lab format so easy headers cannot hide weak clauses or rare layouts"
+    label: "The supplier name and batch number on both forms, and the test date on Lab A's form by itself"
 server_only:
   correct_option_ids:
     - opt_gffnhrr2
   per_option_rationales:
-    opt_ssjawzpc: "A larger validation set still produces a misleading combined average when simple header fields outweigh difficult fields or rare layouts."
-    opt_g5gfxu33: "Even with the same schema, a field can score near 100% on common templates while failing frequently on unfamiliar lab certificate formats."
-    opt_bc9kcbrz: "Automating from one headline average and relying on uncalibrated low-confidence flags lets confident errors on weak fields slip through."
-    opt_gffnhrr2: "Breaking accuracy down by both field and document format exposes weak clauses and uncommon layouts hidden behind easy header fields."
+    opt_ssjawzpc: >
+      The combined figure mixes strong and weak fields. Several of them already meet the
+      target, so the average holds them back.
+    opt_g5gfxu33: >
+      The test date is fine on Lab A's form but wrong about one time in five on Lab B's.
+      The same field can behave very differently on another layout.
+    opt_bc9kcbrz: >
+      Lab A's average hides its weakest field. The allergen statement is right just 88% of
+      the time there, and a missed allergen can hurt someone.
+    opt_gffnhrr2: >
+      Each of these is at least 97% right on the form named. The allergen statement stays
+      with people on both forms, and so does Lab B's test date.
   explanation_summary: >
-    A strong combined accuracy headline can hide poor performance on complex fields or rare
-    document layouts. Always measure accuracy separately by field and by document format
-    before cutting back human review.
+    A combined score can hide weak fields and hold back strong ones. Measure each field on
+    each document format, then automate the combinations that meet your target.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
