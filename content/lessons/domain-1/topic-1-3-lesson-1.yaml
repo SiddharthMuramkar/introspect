@@ -67,11 +67,11 @@ teaching_beats:
     learner:
       title: "When a step must never be skipped"
       explain: |
-        An agent at a domain registrar must run `check_domain_owner` before `transfer_domain`. You can write that in the **system prompt**, the standing instructions Claude gets with every request. Claude will usually follow it. But in a long chat with a pushy caller, a step can still get skipped.
+        An agent at a domain registrar must run `check_domain_owner` before `transfer_domain`. You can write that in the **system prompt**, the instructions Claude gets with every request. Claude will usually follow it. But in a long chat with a pushy caller, a step can still get skipped.
 
-        A rule in code works every time (the exam says *deterministic*). One way to add one is a **hook**: a small piece of your own code that runs at a set moment in the agent's loop, outside the prompt.
+        A rule in code works every time (the exam says *deterministic*). One way to add one is a **hook**: a small piece of your code that runs at a set moment in the agent's loop.
 
-        A `PreToolUse` hook runs right before a tool does, and it can block the call. That makes it a **prerequisite gate**: the tool stays locked until the required check has passed.
+        A `PreToolUse` hook runs right before a tool does, and it can block the call. That makes it a **prerequisite gate**: the tool stays locked until the required check has passed. A caller's word for it doesn't count.
       try_it: "Read the four rules in the question below. Pick the two that belong in code, then click Check answer."
       opener: "Take Harborline's four rules one at a time. What would happen if Claude forgot this one in a single chat out of a thousand?"
       starters:
