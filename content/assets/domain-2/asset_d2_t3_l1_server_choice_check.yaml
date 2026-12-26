@@ -18,35 +18,35 @@ source_refs:
     ref_value: "mcp/architecture-overview"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce adopting trusted existing/official MCP servers for standard external services
-  while building custom MCP servers for proprietary internal workflows that enforce strict
-  company rules.
+  Reinforce looking at what a maintained server can already be set to do before writing code. A
+  custom server is worth building for in-house rules that no existing server knows about. Here a
+  setting covers the second need, and a prompt line would not enforce it.
 prompt_markdown: >-
-  A logistics team wants Claude Code to search its Confluence pages and to schedule freight
-  dispatches. Atlassian maintains a Confluence MCP server. Dispatches are stored in Postgres,
-  and a popular Postgres MCP server exists. The carrier weight and route-permit rules live in
-  the code of an internal routing service, not in the database. Which plan fits both needs?
+  A running club has two needs for its race calendar, which lives in a widely used online
+  service. Claude Code should look up dates when members plan a race day, and it must not be able
+  to change an event. A well-maintained MCP server exists for this service. It can read, add, and
+  delete events, and its settings include a read-only mode. Which plan fits both needs?
 options:
   - option_id: opt_4xmcfv7j
-    label: "Build a custom server for Confluence search, and build another custom server that schedules dispatches through the routing service"
+    label: "Build a custom server with a single tool that reads events, so that it holds nothing that could change the calendar"
   - option_id: opt_wfjvfq8q
-    label: "Adopt the maintained Confluence server for search, and adopt the Postgres server so Claude writes dispatches to the database directly"
+    label: "Adopt the maintained server with its normal settings, and add a line to `CLAUDE.md` that tells Claude not to change events"
   - option_id: opt_r98cdcdt
-    label: "Adopt the maintained Confluence server for search, and build a custom server that schedules dispatches through the routing service"
+    label: "Adopt the maintained server with its read-only mode turned on, once the club has checked that it trusts the source"
   - option_id: opt_pfwkztn4
-    label: "Build a custom server for Confluence search, and adopt the Postgres server so Claude writes dispatches to the database directly"
+    label: "Build a custom server that passes calls on to the maintained one, and that refuses the calls that change an event"
 server_only:
   correct_option_ids:
     - opt_r98cdcdt
   per_option_rationales:
-    opt_4xmcfv7j: "The dispatch half is right. Rebuilding Confluence search is extra work when a maintained server you can check and trust already does it."
-    opt_wfjvfq8q: "The Confluence half is right. Writing straight to Postgres skips the routing service, so nothing checks carrier weight or route permits."
-    opt_r98cdcdt: "Confluence is a standard platform with a maintained server. Dispatches must pass your own rules, so a custom server that calls the routing service keeps those rules in force."
-    opt_pfwkztn4: "This gets both halves the wrong way round: it rebuilds a standard search and lets dispatches skip the weight and permit rules."
+    opt_4xmcfv7j: "This would be safe, but the club would write and look after code for something that a maintained server already does."
+    opt_wfjvfq8q: "The server is the right one. But the tools that add and delete events are still there, and a line of instructions can't guarantee that Claude never calls them."
+    opt_r98cdcdt: "The server covers the lookups, and its own setting takes away the changes. The club has one setting to keep instead of a server to write."
+    opt_pfwkztn4: "This would work, but it adds a second server to look after for a limit that the first one already offers as a setting."
   explanation_summary: >
-    Adopt an existing MCP server for a standard platform, after checking that you trust its
-    source. Build a custom server when your own rules must be enforced. An existing database
-    server doesn't help if writing to the database skips those rules.
+    For a standard service, start with a maintained MCP server that you trust, and check its
+    settings before you write code. Build a custom server when your own rules must be enforced and
+    no setting covers them.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/mcp"

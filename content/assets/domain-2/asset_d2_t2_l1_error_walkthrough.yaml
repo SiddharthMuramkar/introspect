@@ -2,7 +2,7 @@ asset_id: asset_d2_t2_l1_error_walkthrough
 lesson_id: topic-2-2-lesson-1
 widget_kind: scenario_walkthrough
 title: "IT Asset Desk MCP Server: Structured Error Design Walkthrough"
-subtitle: "Decide how an IT asset-desk MCP server reports outages, classifies failures, handles policy blocks, and reports partial saves"
+subtitle: "Decide how an IT asset-desk MCP server reports maintenance, denied access, policy blocks, and a kit that fails at its last step"
 task_statement_ids:
   - "2.2"
 source_refs:
@@ -13,99 +13,95 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through four realistic MCP handler failure scenarios on an IT asset-desk
-  server: (1) protocol error vs isError: true on an upstream timeout, (2) sorting four
-  concrete failures into transient, validation, business, and permission with isRetryable,
-  (3) non-retryable business feedback with an approved alternative, and (4) partial-success
-  reporting that lists saved vs failed items and scopes retry to the failed step.
+  Guide the learner through four failures on an IT asset-desk server: (1) protocol error vs
+  isError: true while a source is offline for planned maintenance, so a quick retry can't work,
+  (2) two calls that fail with the same "Access denied" text but need different people to fix
+  them, with category, isRetryable, and next step, (3) non-retryable business feedback with an
+  approved alternative, and (4) a multi-step call that undoes its work after a brief outage, so
+  the error has to say that nothing was saved and that the whole call can be repeated.
 stages:
   - stage_id: stage_1_timeout
-    title: "Decision 1: Asset Directory Timeout"
+    title: "Decision 1: Asset Directory Under Maintenance"
     prompt_markdown: >
-      Your `reserve_loaner_laptop` MCP tool queries the corporate asset directory, which times
-      out after 4 seconds during a brief failover. How should the tool handler report this
-      outage?
-    context_note: "The directory normally recovers within 3 to 5 seconds. It records which loaner laptops are free."
+      It is 2 p.m., and an employee asks for a laptop. Claude calls your `reserve_loaner_laptop`
+      MCP tool, which needs the asset directory. The directory is offline for planned maintenance
+      until 6 p.m. How should the tool handler report this?
+    context_note: "The directory records which loaner laptops are free. Your handler can read the end time from the maintenance notice."
     choices:
       - choice_id: ch_s1_jsonrpc_error
-        label: "Return a JSON-RPC protocol error (`code: -32603`, `message: \"Directory timeout\"`) with raw server details to the client"
-        summary: "Uses a JSON-RPC protocol error object for the directory timeout."
+        label: "Return a JSON-RPC protocol error with `code: -32603` and the message `\"Asset directory offline until 6 p.m.\"`"
+        summary: "Uses a JSON-RPC protocol error object that gives the end time."
         consequence_markdown: >
-          Because `-32603` is a JSON-RPC protocol error rather than a tool execution result,
-          clients are not required to pass it to Claude, and raw server details lack structured
-          recovery guidance for a brief failover.
-        tradeoff_note: "Reserve JSON-RPC protocol errors (`-32602`, `-32603`) for unknown tools, malformed requests, or server faults—not routine upstream outages."
+          The message is useful, but clients aren't required to pass a protocol error to Claude.
+          It may never learn when the directory comes back, so it can't tell the employee.
+        tradeoff_note: "Reserve JSON-RPC protocol errors (`-32602`, `-32603`) for unknown tools, malformed requests, or server faults—not for an upstream system that is offline."
         risk_level: high
         next_stage_id: stage_2_category_sort
       - choice_id: ch_s1_tool_iserror
-        label: "Return a tool result with `isError: true`, noting the temporary directory timeout and telling Claude to retry briefly"
-        summary: "Uses a tool execution error result noting the brief timeout and retry window."
+        label: "Return a tool result with `isError: true` and the message `\"Asset directory offline until 6 p.m.; earlier calls will fail\"`"
+        summary: "Uses a tool execution error result that gives the end time."
         consequence_markdown: >
-          Clients map `isError: true` to `is_error: true` in Messages API `tool_result` blocks,
-          so Claude recognizes the brief outage, waits for a bounded retry, and avoids claiming
-          zero loaner laptops are available.
-        tradeoff_note: "Returning `isError: true` with clear timeout guidance gives Claude reliable visibility to self-correct inside the agent loop."
+          Clients map `isError: true` to `is_error: true` in Messages API `tool_result` blocks, so
+          Claude sees the failure and the time. It tells the employee that it can check for free
+          laptops after 6 p.m., and it doesn't repeat the call every few seconds.
+        tradeoff_note: "Put what Claude needs for its next step in the error. Here a quick retry can't work, so the time matters."
         risk_level: low
         next_stage_id: stage_2_category_sort
       - choice_id: ch_s1_status_false
-        label: "Return a tool result with `isError: false`, `availableLaptops: []`, `totalCount: 0`, and `note: \"Directory timed out\"`"
-        summary: "Uses a normal tool result with an empty laptop list and a timeout note."
+        label: "Return a tool result with `isError: false`, `availableLaptops: []`, and `note: \"Asset directory offline until 6 p.m.\"`"
+        summary: "Uses a normal tool result with an empty laptop list and a note."
         consequence_markdown: >
-          Because `isError` is `false`, the client and agent treat the call as a completed lookup
-          showing zero available laptops, risking a false refusal while the directory was simply
-          unreachable.
+          Because `isError` is `false`, the client and Claude treat the call as a finished lookup
+          that found no free laptops. The employee may be turned away while laptops are on the
+          shelf.
         tradeoff_note: "Do not mask a failed tool call with `isError: false` or an empty array; signal execution failures with `isError: true`."
         risk_level: high
         next_stage_id: stage_2_category_sort
 
   - stage_id: stage_2_category_sort
-    title: "Decision 2: Classify Four Tool Failures"
+    title: "Decision 2: Two Calls, One \"Access denied\""
     prompt_markdown: >
-      Four tool calls fail on the IT asset-desk server in one morning:
-      (1) `provision_software_seat` hits a 3-second vendor burst limit;
-      (2) `assign_laptop_tag` receives `asset_tag: "LT99"` instead of `LT-XXXX`;
-      (3) `order_monitor` asks for five monitors, over the limit of two per person;
-      (4) `revoke_contractor_badge` is called by an intern without security-admin access.
-      Which category and retryability mapping fits these four calls?
-    context_note: "Each call returns isError: true with custom errorCategory and isRetryable fields in content."
+      The next morning, two calls fail, and both tools pass on the same text, "Access denied".
+      (1) `order_monitor` can't open the supplier's stock system, because the password that your
+      server uses there expired overnight.
+      (2) `open_server_room` is called for an employee who doesn't have the data-center role.
+      Which error details fit the two calls?
+    context_note: "Each call returns isError: true with custom errorCategory and isRetryable fields and a message in content."
     choices:
       - choice_id: ch_s2_val_retryable
-        label: "(1) `transient` (`isRetryable: true`), (2) `validation` (`isRetryable: true`), (3) `business` (`isRetryable: false`), (4) `permission` (`isRetryable: false`)"
-        summary: "(1) transient retryable, (2) validation retryable, (3) business non-retryable, (4) permission non-retryable."
+        label: "(1) `transient`, `isRetryable: true`, \"IT must renew the server's password\"; (2) `permission`, `isRetryable: false`, \"ask the data-center manager for access\""
+        summary: "(1) transient retryable, IT renews the password; (2) permission non-retryable, the manager gives access."
         consequence_markdown: >
-          Categories 1, 3, and 4 fit, yet marking `validation` as `isRetryable: true` prompts
-          Claude to resend the identical malformed `"LT99"` tag rather than fixing the argument
-          format first.
-        tradeoff_note: "Validation defects cannot pass with unchanged inputs; set `isRetryable: false` and state the required `LT-XXXX` format."
+          The second half is right. For the first call, `isRetryable: true` tells Claude to send it
+          again, and each repeat fails until a person renews the password.
+        tradeoff_note: "An expired password can look temporary, but waiting doesn't fix it. Set `isRetryable: false` when a person has to act first."
         risk_level: medium
         next_stage_id: stage_3_policy_denial
       - choice_id: ch_s2_swap_biz_perm
-        label: "(1) `transient` (`isRetryable: true`), (2) `validation` (`isRetryable: false`), (3) `permission` (`isRetryable: false`), (4) `business` (`isRetryable: false`)"
-        summary: "(1) transient retryable, (2) validation non-retryable, (3) permission non-retryable, (4) business non-retryable."
+        label: "(1) `permission`, `isRetryable: false`, \"ask the data-center manager for access\"; (2) `permission`, `isRetryable: false`, \"IT must renew the server's password\""
+        summary: "(1) permission non-retryable, the manager gives access; (2) permission non-retryable, IT renews the password."
         consequence_markdown: >
-          The retryability flags are right, yet swapping `business` and `permission` confuses a
-          company ordering limit with a role restriction and misroutes the intern's unauthorized
-          badge request.
-        tradeoff_note: "Use `business` for domain policy limits (two monitors per person) and `permission` for denied role or access rights (missing security-admin clearance)."
+          The categories and flags are right, but each message names the wrong person. The employee
+          asks for a role that can't help with the order, and IT renews a password that works.
+        tradeoff_note: "Two failures can share a category and still need different people. The message has to say who can fix this one."
         risk_level: medium
         next_stage_id: stage_3_policy_denial
       - choice_id: ch_s2_all_four_exact
-        label: "(1) `transient` (`isRetryable: true`), (2) `validation` (`isRetryable: false`), (3) `business` (`isRetryable: false`), (4) `permission` (`isRetryable: false`)"
-        summary: "(1) transient retryable, (2) validation non-retryable, (3) business non-retryable, (4) permission non-retryable."
+        label: "(1) `permission`, `isRetryable: false`, \"IT must renew the server's password\"; (2) `permission`, `isRetryable: false`, \"ask the data-center manager for access\""
+        summary: "(1) permission non-retryable, IT renews the password; (2) permission non-retryable, the manager gives access."
         consequence_markdown: >
-          Claude handles each case accurately: retries the brief burst limit with backoff,
-          reformats `asset_tag` to `LT-XXXX`, stops repeating the five-monitor order, and escalates
-          the badge revocation for security-admin approval.
-        tradeoff_note: "Transient outages use `isRetryable: true`; validation, business, and permission failures use `isRetryable: false` with concrete next steps."
+          Claude repeats neither call. It tells the employee that the monitor order has to wait for
+          IT, and that access to the server room is the data-center manager's decision.
+        tradeoff_note: "Category and `isRetryable` tell Claude not to repeat the call. The message tells it who can clear the block."
         risk_level: low
         next_stage_id: stage_3_policy_denial
       - choice_id: ch_s2_perm_retryable
-        label: "(1) `transient` (`isRetryable: false`), (2) `validation` (`isRetryable: false`), (3) `business` (`isRetryable: false`), (4) `permission` (`isRetryable: true`)"
-        summary: "(1) transient non-retryable, (2) validation non-retryable, (3) business non-retryable, (4) permission retryable."
+        label: "(1) `permission`, `isRetryable: false`, \"IT must renew the server's password\"; (2) `validation`, `isRetryable: false`, \"check the room number and send it again\""
+        summary: "(1) permission non-retryable, IT renews the password; (2) validation non-retryable, the room number is corrected."
         consequence_markdown: >
-          Claude gives up immediately on a recoverable 3-second vendor burst limit while wasting
-          turns retrying an intern's unauthorized badge revocation that cannot succeed.
-        tradeoff_note: "A temporary API burst limit is a retryable `transient` fault (`isRetryable: true`); missing security-admin access is a non-retryable `permission` block (`isRetryable: false`)."
+          The first half is right. For the second call, Claude looks for a mistake in a room number
+          that was correct, and the employee never hears that a role is missing.
+        tradeoff_note: "Use `validation` when the input is wrong, and `permission` when the input is fine but the caller isn't allowed."
         risk_level: high
         next_stage_id: stage_3_policy_denial
 
@@ -155,47 +151,47 @@ stages:
         next_stage_id: stage_4_partial_success
 
   - stage_id: stage_4_partial_success
-    title: "Decision 4: Partial New-Hire Kit Provisioning"
+    title: "Decision 4: A New-Hire Kit That Fails at Its Last Step"
     prompt_markdown: >
-      Finally, `onboard_new_hire_kit` assigns laptop `LT-4821` and creates a VPN profile
-      successfully, then hits a brief lock timeout while assigning the design-app license seat.
-      How should the tool respond?
-    context_note: "Laptop `LT-4821` and the VPN profile are saved; the design-app seat was not created. `onboard_new_hire_kit` takes an optional `only` list, so it can run selected items."
+      Finally, `onboard_new_hire_kit` assigns laptop `LT-4821` and creates a VPN profile. Then the
+      license server restarts, so the third item, a design-app seat, fails. The tool is built to
+      save all three items or none, so it takes the laptop back and deletes the VPN profile. How
+      should it respond?
+    context_note: "Nothing from this call is saved now. The license server is usually back within a minute."
     choices:
       - choice_id: ch_s4_opaque_retry_all
-        label: "Return `isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`, and `\"Onboarding kit failed; retry the full tool call\"`"
-        summary: "Flags a transient failure and directs Claude to rerun the full onboarding call."
+        label: "Return `isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`, and a message that the license server was restarting"
+        summary: "Flags a transient failure and names the cause."
         consequence_markdown: >
-          Because the response omits that laptop `LT-4821` and the VPN profile were already
-          saved, Claude reruns `onboard_new_hire_kit` from step 1 and double-assigns a second
-          laptop and VPN account.
-        tradeoff_note: "Hiding saved progress on partial failure causes duplicate writes when the agent retries."
-        risk_level: high
+          Claude knows what failed, but not what happened to the laptop and the VPN profile. It may
+          tell the new hire that both are ready, or avoid a repeat that could assign two laptops.
+        tradeoff_note: "When a tool undoes its own work, say so. Otherwise Claude has to guess whether a repeat is safe."
+        risk_level: medium
         next_stage_id: null
       - choice_id: ch_s4_false_partial_ok
-        label: "Return `isError: false` listing `laptop: \"LT-4821\"`, `vpn: \"active\"`, and a warning note that the design-app seat timed out"
-        summary: "Reports the partial onboarding run with isError: false and a trailing seat warning."
+        label: "Return `isError: false`, `itemsSaved: 0`, and a note that the kit was undone because the license server was restarting"
+        summary: "Reports the undone kit as a normal result with a note."
         consequence_markdown: >
-          Because `isError` is `false`, the workflow treats onboarding as complete, skips
-          retrying the missing license seat, and leaves the new hire without design-app access.
-        tradeoff_note: "A partially failed multi-step write is not a complete success; return `isError: true` so the missing step gets retried or escalated."
+          Because `isError` is `false`, the workflow treats onboarding as finished. The new hire
+          arrives with no laptop, no VPN, and no design app.
+        tradeoff_note: "A call that saved nothing is not a success; return `isError: true` so that the kit gets retried or escalated."
         risk_level: high
         next_stage_id: null
       - choice_id: ch_s4_protocol_abort
-        label: "Return JSON-RPC `code: -32603`, `message: \"Seat lock timeout\"`, and stack trace so the client halts onboarding for IT cleanup"
-        summary: "Reports the third-step lock timeout as a JSON-RPC protocol error."
+        label: "Return JSON-RPC `code: -32603` and a message that nothing was saved, so the whole call can be sent again in a minute"
+        summary: "Reports the undone kit as a JSON-RPC protocol error."
         consequence_markdown: >
-          Escalating a recoverable transient lock timeout as a protocol error hides which kit
-          items were already saved and forces manual IT intervention for a brief contention fault.
-        tradeoff_note: "Use a structured `isError: true` partial-success payload instead of a protocol error so Claude sees what saved and retries the failed seat."
+          The message says the right thing, but the client may keep it from Claude. Onboarding then
+          stops for a fault that is over in a minute.
+        tradeoff_note: "Return a brief outage in an upstream system as a tool result with `isError: true`, so that Claude can read it and act."
         risk_level: high
         next_stage_id: null
       - choice_id: ch_s4_partial_scoped_retry
-        label: "Return `isError: true` listing saved `LT-4821` and VPN, with `isRetryable: true` on the seat and a retry using `only: [\"design_app\"]`"
-        summary: "Lists saved items, marks the failed seat transient and retryable, and scopes retry to the seat."
+        label: "Return `isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`, and a message that nothing was saved, so the whole call can be sent again"
+        summary: "Flags a transient failure and says that a full repeat is safe."
         consequence_markdown: >
-          Claude keeps laptop `LT-4821` and the VPN profile. After a short wait it calls
-          `onboard_new_hire_kit` with `only: ["design_app"]`, so nothing is assigned twice.
-        tradeoff_note: "On partial success, `isRetryable` belongs to the failed item, not the whole call. Name what saved, what failed, and how to retry only that part."
+          Claude waits a moment and sends the whole call again. Nothing is assigned twice, because
+          the first attempt left nothing behind.
+        tradeoff_note: "Here `isRetryable` covers the whole call, because nothing was kept. If some items had been saved, name them and limit the retry to the one that failed."
         risk_level: low
         next_stage_id: null

@@ -2,7 +2,7 @@ asset_id: asset_d2_t4_l1_nav_walkthrough
 lesson_id: topic-2-4-lesson-1
 widget_kind: scenario_walkthrough
 title: "Incremental Codebase Debugging Walkthrough (900-File Monorepo)"
-subtitle: "Choose the built-in tools to locate, inspect, and verify a billing proration bug"
+subtitle: "Choose the built-in tools to locate, inspect, and verify a wrong time on a theater's ticket site"
 task_statement_ids:
   - "2.5"
 source_refs:
@@ -10,91 +10,90 @@ source_refs:
     ref_value: "claude-code/tools-reference"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through three stages of debugging `calculateProratedSeatDelta` in a large
-  TypeScript repository. Highlight why `Grep` + `Glob` locate targets cheaply, why sliced `Read`
-  avoids context saturation, and why a targeted test run through `Bash` beats a full run whose
-  output is cut short (a failed command returns about 10,000 characters and no saved file).
+  Guide the learner through three stages of fixing an error message in a large TypeScript
+  repository. Highlight why `Grep` needs the words of the message that never change, why the
+  amount to `Read` depends on the length of the file and the reach of the change, and why a
+  targeted test run through `Bash` beats a full run whose output is cut short (a failed command
+  returns about 10,000 characters and no saved file).
 stages:
   - stage_id: stage_1_locate_symbol
-    title: "Decision 1: Locate `calculateProratedSeatDelta` and Its Callers"
+    title: "Decision 1: Find the Code Behind an Error Message"
     prompt_markdown: >
-      A bug report states that mid-cycle seat downgrades in a 900-file TypeScript monorepo
-      over-credit annual plans inside `calculateProratedSeatDelta`. The function
-      and everything that calls it live under `packages/billing`, but you do not know in which
-      files. Which built-in tool call should you run first?
-    context_note: "`packages/billing/` holds 85 TypeScript files covering invoices, taxes, ledgers, and seat changes."
+      Customers of a theater's ticket site see this message:
+      `Seat F12 was released at 18:05. Please pick it again.` The time is wrong for theaters in
+      other time zones. The site is a 900-file TypeScript monorepo, and you don't know which file
+      writes the message. Each customer sees a different seat and time. Which built-in tool call
+      should Claude run first?
+    context_note: "The ticket code is spread over several packages. The files are named after features, such as `checkout.ts` and `venueCalendar.ts`."
     choices:
       - choice_id: ch_s1_glob_contents
-        label: "Run `Glob` with `*calculateProratedSeatDelta*` under `packages/billing` to find matching source files"
+        label: "Run `Glob` with `**/*released*` across the repository to find files that are named after the message"
         consequence_markdown: >
-          `Glob` checks paths and filenames, not file contents, so it returns zero matches
-          because `calculateProratedSeatDelta` lives inside `proration.ts`. Passing a function
-          name to `Glob` is a common mistake when you need content search.
+          `Glob` checks paths and filenames, not file contents, so it returns zero matches. The
+          words of the message are inside a file that is named after something else.
         tradeoff_note: "Use `Glob` for file-path patterns (`**/*.test.ts`) and `Grep` for code content."
         risk_level: medium
         next_stage_id: stage_2_inspect_context
       - choice_id: ch_s1_grep_symbol
-        label: "Run `Grep` for `calculateProratedSeatDelta` scoped to `packages/billing` to locate code references"
+        label: "Run `Grep` for `Please pick it again` across the repository to find the file that holds those words"
         consequence_markdown: >
-          `Grep` returns 4 exact matches in milliseconds: the definition at
-          `packages/billing/src/proration.ts:184` and 3 call sites across `checkout.ts` and test
-          files.
-        tradeoff_note: "Best choice: `Grep` searches inside files and returns paths and line numbers. On macOS, Linux, and WSL, you get `Glob` and `Grep` when you name them in `--tools`, `--allowedTools`, or a subagent tool list without `Bash`, in Code Mode, or when `Bash` is disabled."
+          `Grep` returns one match, `packages/box-office/src/holdSeat.ts:31`. The code there puts
+          the message together from fixed words and two values that change with each customer.
+        tradeoff_note: "Best choice: search for the words that never change. On macOS, Linux, and WSL, you get `Glob` and `Grep` when you name them in `--tools`, `--allowedTools`, or a subagent tool list without `Bash`, in Code Mode, or when `Bash` is disabled."
         risk_level: low
         next_stage_id: stage_2_inspect_context
       - choice_id: ch_s1_read_all_files
-        label: "Run `Glob` for `packages/billing/**/*.ts` and call `Read` on those 85 files to inspect code"
+        label: "Run `Grep` for `Seat F12 was released at 18:05` across the repository to find the file that holds those words"
         consequence_markdown: >
-          Reading 85 files before running one `Grep` crowds the context window with unrelated
-          invoice, tax, and ledger code before you even inspect the buggy function.
-        tradeoff_note: "Avoid broad speculative `Read` loops; narrow down with `Grep` first."
-        risk_level: high
+          `Grep` finds nothing. The code holds something like
+          `Seat ${seat} was released at ${time}`, so `F12` and `18:05` aren't in any file.
+        tradeoff_note: "No matches can mean that the text never appears in that form. Leave out the parts that are filled in when the code runs."
+        risk_level: medium
         next_stage_id: stage_2_inspect_context
 
   - stage_id: stage_2_inspect_context
-    title: "Decision 2: Inspect the Buggy Logic Inside a 1,400-Line File"
+    title: "Decision 2: Decide How Much of the File to Read"
     prompt_markdown: >
-      `Grep` shows `calculateProratedSeatDelta` starts at line 184 of `packages/billing/src/proration.ts`
-      (1,400 lines total) and calls helper `computeRemainingCycleRatio` at line 212.
-      How should you inspect the implementation?
-    context_note: "`packages/billing/src/proration.ts` contains active seat-change handlers alongside legacy migration helpers. The shell command `cat` prints a file from its first line to its last."
+      `packages/box-office/src/holdSeat.ts` has 60 lines, and the message is on line 31. A teammate
+      says that the file works out times in five places between lines 8 and 54, and that each one
+      ignores the theater's time zone. How should Claude look at the file before it changes the
+      code?
+    context_note: "The five places pass values to each other."
     choices:
       - choice_id: ch_s2_bash_cat
-        label: "Run `Bash` with `cat packages/billing/src/proration.ts`, then inspect output for `computeRemainingCycleRatio`"
+        label: "Run `Grep` for `time` in `holdSeat.ts`, then make the change from the matching lines"
         consequence_markdown: >
-          A file this long can pass `Bash`'s default inline limit of roughly 30,000 characters.
-          Claude then gets a saved-file path and a preview of up to 2,000 characters, which may not
-          reach line 184. If the output does fit, over a thousand unrelated lines come with it.
-        tradeoff_note: "Prefer structured `Read` slices over `Bash` `cat` commands when inspecting known line ranges."
+          Claude gets single lines without the code around them. It can't see how one place passes
+          its value to the next, so some fixes are likely to be wrong or missing.
+        tradeoff_note: "`Grep` tells you where to look. Use `Read` to see the code before you change it."
         risk_level: high
         next_stage_id: stage_3_apply_and_verify
       - choice_id: ch_s2_read_full_module
-        label: "Call `Read` on `proration.ts` without `offset`/`limit`, then read nearby billing files for `computeRemainingCycleRatio`"
+        label: "Call `Read` on `holdSeat.ts` with `offset`/`limit` for lines 26 to 36, then make the change around the match"
         consequence_markdown: >
-          Dumping a 1,400-line file and sibling files upfront crowds working memory with unrelated
-          legacy code and risks hitting read-size limits before you isolate line 184.
-        tradeoff_note: "Avoid full-file or full-folder reads upfront; slice around `Grep` line numbers first."
-        risk_level: high
+          This shows one of the five places. Claude either misses the other four or needs several
+          more calls to collect a file that fits easily into one.
+        tradeoff_note: "Small ranges pay off in long files. In a 60-line file they save almost nothing and hide the code you have to change."
+        risk_level: medium
         next_stage_id: stage_3_apply_and_verify
       - choice_id: ch_s2_sliced_read
-        label: "Call `Read` on `proration.ts` with `offset`/`limit` for lines 170 to 260, then `Grep` for `computeRemainingCycleRatio`"
+        label: "Call `Read` on `holdSeat.ts` without `offset`/`limit`, then make the change with all 60 lines in view"
         consequence_markdown: >
-          You see the off-by-one day-count clamp on line 204 right away while loading less than
-          10% of the file into working memory, then jump straight to the helper definition.
-        tradeoff_note: "Best choice: read targeted line ranges and follow helper symbols incrementally."
+          One call shows all five places and how they fit together. It costs 60 lines of working
+          memory, and nearly all of them matter for this change.
+        tradeoff_note: "Best choice here: match the amount you read to the change. In a file of 2,000 lines with one place to fix, read a small range around the match instead."
         risk_level: low
         next_stage_id: stage_3_apply_and_verify
 
   - stage_id: stage_3_apply_and_verify
     title: "Decision 3: Check That the Fix Works"
     prompt_markdown: >
-      You corrected lines 203 to 205 of `packages/billing/src/proration.ts` with `Edit`. Now you
-      need to know whether mid-cycle downgrades are credited correctly. What should Claude do
-      next?
-    context_note: "Tests for seat proration live in `packages/billing/src/proration.test.ts`. The full suite covers the whole monorepo and prints about 200,000 characters."
+      Claude corrected the five places in `packages/box-office/src/holdSeat.ts` with `Edit`. Now you
+      need to know whether customers will see the right time. What should Claude do next?
+    context_note: "Tests for seat holds live in `packages/box-office/src/holdSeat.test.ts`. The full suite covers the whole monorepo and prints about 200,000 characters."
     choices:
       - choice_id: ch_s3_edit_and_bash_test
-        label: "Run `proration.test.ts` on its own through `Bash`, then check its output for failures"
+        label: "Run `holdSeat.test.ts` on its own through `Bash`, then check its output for failures"
         consequence_markdown: >
           The run takes two seconds and prints a few lines, so Claude sees every result. It
           covers the lines that changed, and it can be repeated after each edit.
@@ -105,13 +104,13 @@ stages:
         label: "Run the full test suite through `Bash`, then check the output it returns for failures"
         consequence_markdown: >
           If a test fails, the command fails, and Claude gets back only about 10,000 of the
-          200,000 characters, with no saved file. The proration result can easily be missing, so
+          200,000 characters, with no saved file. The seat-hold result can easily be missing, so
           Claude has to run the tests again.
         tradeoff_note: "Long output is cut, and a failed command returns less than a successful one. Start with the test you need."
         risk_level: medium
         next_stage_id: null
       - choice_id: ch_s3_bash_sed
-        label: "Open `proration.test.ts` with `Read`, then compare its expected values with the new code"
+        label: "Open `holdSeat.test.ts` with `Read`, then compare its expected values with the new code"
         consequence_markdown: >
           Claude can explain why the fix should work, but nothing has run. A mistake in the new
           lines, or in a function they depend on, stays hidden.

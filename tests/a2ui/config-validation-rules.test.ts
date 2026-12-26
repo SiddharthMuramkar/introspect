@@ -452,6 +452,32 @@ const EXERCISE_CASES: ExerciseCase[] = [
     relPath: 'domain-2/asset_d2_t1_l1_tool_schema_inspector.yaml',
     wrongRepairs: [
       {
+        name: 'renames the required warehouse field to match the property that the port system does not read',
+        files: {
+          query_customs_holds: JSON.stringify(
+            {
+              name: 'query_customs_holds',
+              description:
+                'Lists customs clearance holds for a port warehouse. Use this read-only tool only for inspecting holds.',
+              input_schema: {
+                type: 'object',
+                properties: {
+                  warehouse: { type: 'string', pattern: '^[A-Z]{3}$', description: 'Port code.' },
+                  status_filters: {
+                    type: 'array',
+                    items: { type: 'string', enum: ['awaiting_invoice', 'tariff_review'] },
+                    description: 'Hold statuses.',
+                  },
+                },
+                required: ['warehouse'],
+              },
+            },
+            null,
+            2
+          ),
+        },
+      },
+      {
         name: 'drops shipment_id from required and leaves reason_code without enum',
         files: {
           issue_freight_credit: JSON.stringify(
@@ -464,6 +490,11 @@ const EXERCISE_CASES: ExerciseCase[] = [
                 properties: {
                   amount_cents: { type: 'integer', description: 'Amount in integer cents.' },
                   reason_code: { type: 'string', description: 'Credit reason.' },
+                  pallet_numbers: {
+                    type: 'array',
+                    items: { type: 'integer' },
+                    description: 'Pallet labels.',
+                  },
                 },
                 required: ['amount_cents', 'reason_code'],
               },
@@ -510,6 +541,11 @@ const EXERCISE_CASES: ExerciseCase[] = [
                     type: 'string',
                     enum: ['delay', 'damage'],
                     description: 'Reason code.',
+                  },
+                  pallet_numbers: {
+                    type: 'array',
+                    items: { type: 'integer' },
+                    description: 'Pallet labels.',
                   },
                 },
                 required: ['shipment_id', 'amount_cents', 'reason_code'],
@@ -562,6 +598,11 @@ const EXERCISE_CASES: ExerciseCase[] = [
                   type: 'string',
                   enum: ['late_delivery', 'freight_damage', 'overbilled'],
                   description: 'Allowed freight credit reason code.',
+                },
+                pallet_numbers: {
+                  type: 'array',
+                  items: { type: 'string' },
+                  description: 'Pallets that the credit covers.',
                 },
               },
               required: ['shipment_id', 'amount_cents', 'reason_code'],
@@ -622,6 +663,11 @@ const EXERCISE_CASES: ExerciseCase[] = [
                   type: 'string',
                   pattern: '^SHP-[0-9]+$',
                   description: 'ID on the freight invoice.',
+                },
+                pallet_numbers: {
+                  type: 'array',
+                  items: { type: 'integer', minimum: 1 },
+                  description: 'Leave out to credit the whole shipment.',
                 },
               },
             },

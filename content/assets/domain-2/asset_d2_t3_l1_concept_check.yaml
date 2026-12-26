@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l1_concept_check
 lesson_id: topic-2-3-lesson-1
 widget_kind: concept_check
-title: "Quick check: Project .mcp.json vs User ~/.claude.json Scoping"
+title: "Quick check: A Server on Trial"
 check_id: chk_d2_t3_l1_mcp_scoping
 check_kind: single_choice
 covers_beat_id: beat_1_project_vs_user_scoping
@@ -15,49 +15,44 @@ source_refs:
     ref_value: "agent-sdk/mcp"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check confirming the learner places shared repository MCP servers
-  in version-controlled `.mcp.json` while keeping personal cross-project tooling in
-  user-level `~/.claude.json`.
+  Ungraded comprehension check on choosing a scope from two facts: who should get the server and
+  in which projects it should load. Local scope is right here (private, this project only).
+  Project scope shares the server through git, and user scope loads it in all of Noor's projects.
+  Don't name the scope before they answer.
 prompt_markdown: >
-  You are setting up Claude Code for a documentation portal's repository. The release steps in
-  the repository's README call for a `build-status` MCP server. Priya, one of the writers, looks
-  up saved links with a `bookmarks` MCP server, both here and in four other repositories.
-  Where should each server live?
+  Noor writes the user manual in her company's repository. For a week, she wants to try a
+  `glossary` MCP server while she works in that repository. Her teammates shouldn't be offered
+  it, and it shouldn't load in her other projects. Where should she put the server?
 options:
   - option_id: opt_463h3dhp
-    label: "Declare both the `build-status` server and the `bookmarks` server in project `.mcp.json`"
-    detail: "Keeps both server definitions in project scope at the repository root."
+    label: "In the repository's `.mcp.json`, in project scope, so that it loads only when someone works in this repository"
   - option_id: opt_kwp2f59n
-    label: "Declare both the `build-status` server and the `bookmarks` server in user `~/.claude.json`"
-    detail: "Keeps both server definitions in user scope in each home directory."
+    label: "In her own `~/.claude.json`, in user scope, so that it stays on her laptop and her teammates aren't offered it"
   - option_id: opt_vn57zv7h
-    label: "Declare the `build-status` server in `~/.claude.json` and the `bookmarks` server in `.mcp.json`"
-    detail: "Maps the build server to user scope and the bookmarks server to project scope."
+    label: "In the repository's `.mcp.json`, in project scope, with a note that asks her teammates to turn the server down"
   - option_id: opt_sb8vnz54
-    label: "Declare the `build-status` server in `.mcp.json` and the `bookmarks` server in `~/.claude.json`"
-    detail: "Maps the build server to project scope and the bookmarks server to user scope."
+    label: "In her own `~/.claude.json`, in local scope, so that it loads only when she works in this repository"
 server_only:
   correct_option_ids:
     - opt_sb8vnz54
   per_option_rationales:
     opt_463h3dhp: >
-      Committing a personal bookmark server or machine-specific paths into version-controlled
-      `.mcp.json` pollutes the team's shared project configuration with one engineer's
-      individual setup.
+      Project scope does keep it in this one repository. But `.mcp.json` is shared through git, so
+      Claude Code would offer the server to each teammate who opens the project.
     opt_kwp2f59n: >
-      Asking every contributor to copy a shared project MCP server into `~/.claude.json` by
-      hand causes configuration drift across teammates' machines.
+      User scope does keep it private. But it loads in all of her projects, and she wants it in
+      this one only.
     opt_vn57zv7h: >
-      This inverts the scopes: team-shared repository servers belong in `.mcp.json`, whereas
-      personal cross-project servers belong in `~/.claude.json`.
+      The server would still be in a shared file, and each teammate would be asked about it. A
+      trial by one person doesn't belong in the team's setup.
     opt_sb8vnz54: >
-      Project-root `.mcp.json` shares team MCP servers consistently via git, while user-level
-      `~/.claude.json` keeps personal cross-project servers isolated to one engineer.
+      Local scope meets both wishes. Claude Code keeps the server in Noor's own file, under this
+      project's entry, so it is private and loads only here.
   explanation_summary: >
-    Check shared team MCP servers into project-root `.mcp.json` so every contributor receives
-    the same definitions via git (avoiding manual drift in `~/.claude.json`), and place
-    personal cross-project servers in user-level `~/.claude.json` so they do not pollute
-    shared project config.
+    Ask who should get the server, and in which projects. Put servers for the whole team in
+    `.mcp.json` (project scope), your own servers for all projects in `~/.claude.json` (user
+    scope), and your own server for one project in `~/.claude.json` under that project (local
+    scope, the default).
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/mcp"

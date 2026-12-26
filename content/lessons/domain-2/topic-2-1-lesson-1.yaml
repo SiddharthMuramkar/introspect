@@ -106,7 +106,7 @@ teaching_beats:
       starters:
         - "Why does MCP spell the schema field differently?"
         - "Can a tool accept nested objects inside properties?"
-        - "What happens if a required field is misspelled in properties?"
+        - "Should I list optional fields anywhere?"
 
   - beat_id: beat_3_format_and_units
     title: "Encoding Units, Patterns, Formats, and Constraints in Schemas"
