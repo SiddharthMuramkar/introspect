@@ -365,6 +365,17 @@ describe('Issue #87 — Lesson header, step headings, hideHeader, persistent bot
     expect(guestMulti).toContain('data-testid="lesson-topic-name"');
     expect(guestMulti).toContain('How agents loop');
     expect(guestMulti).toContain('Lesson 1 of 2');
+
+    // Issue #96: header replaces progress-bar segments with LessonStepMenu button
+    for (const html of [signedInMulti, signedInSingle, guestMulti]) {
+      expect(html).toContain('data-testid="step-indicator"');
+      expect(html).toContain('aria-expanded="false"');
+      expect(html).not.toContain('step-progress-segments');
+      expect(html).not.toContain('step-segment-');
+      expect(html).not.toContain('Visited');
+      expect(html).not.toContain('Upcoming');
+      expect(html).not.toContain('<select');
+    }
   });
 
   it('LessonStepContent renders step title as display <h2> with tabIndex=-1, passes hideHeader ONLY to stepSurfaces (never extraSurfaces), and renders Try it markdown cleanly', () => {

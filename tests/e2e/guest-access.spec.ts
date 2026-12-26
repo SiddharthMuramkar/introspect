@@ -289,7 +289,8 @@ test.describe('Ticket #67 — Guest access to Lesson 1.1.1, 5-message Tutor limi
     ).toBeVisible();
 
     // Jump to Step 4 and take the 3-question quiz
-    await page.getByTestId('step-segment-3').click();
+    await page.getByTestId('step-indicator').click();
+    await page.getByTestId('step-menu-item-3').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
     await page.getByTestId('take-quiz-button').click();
     await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible();
