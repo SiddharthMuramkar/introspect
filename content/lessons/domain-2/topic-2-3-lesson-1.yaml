@@ -174,8 +174,8 @@ teaching_beats:
         Claude may skip a vaguely described tool and use built-in `Grep` instead. In your own server, describe what the tool can do that `Grep` can't, and what it returns. If you don't own the tool, **wrap it** (put a small custom server with clear descriptions in front) or switch servers.
 
         For standard platforms like Slack, adopt a trusted existing server. Build a **custom MCP server** for internal workflows that enforce company rules.
-      try_it: "Weigh both integration needs in the quick check below, pick the server plan that fits, and click Check answer."
-      opener: "The team in the quick check has two needs. What would you want to know about each one before you decide where its server comes from?"
+      try_it: "Weigh the club's two needs in the quick check below, pick the server plan that fits both, and click Check answer."
+      opener: "The running club in the quick check wants Claude to look up race dates but never change an event. What would you want to know about the existing server before you decide to use it or build your own?"
       starters:
         - "How do I disable an unused MCP server?"
         - "How do I auto-approve one server's tools?"

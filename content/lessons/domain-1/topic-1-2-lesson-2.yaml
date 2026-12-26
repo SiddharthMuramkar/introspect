@@ -73,7 +73,7 @@ teaching_beats:
     learner:
       title: "What a new subagent knows"
       explain: |
-        Unless it's a *fork* (a copy of the chat so far), a new subagent starts with a clean context window. It can load project files such as `CLAUDE.md` (a project's standing instructions) when that's turned on. It can't see the coordinator's earlier messages or another subagent's results, and no setting changes that.
+        Unless it's a *fork* (a copy of the chat so far), a new subagent starts with a clean context window. It also loads project files such as `CLAUDE.md` (a project's standing instructions), unless that's turned off. It can't see the coordinator's earlier messages or another subagent's results, and no setting changes that.
 
         So the brief has to carry whatever the job depends on. A good one covers five things:
 

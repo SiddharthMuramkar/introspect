@@ -115,7 +115,7 @@ teaching_beats:
       withholding mutating, deployment, and subagent-spawning tools from exploratory leaf
       workers.
     exam_traps:
-      - "Passing the entire 25-tool production catalog to every subagent 'just in case'"
+      - "Passing the entire 28-tool production catalog to every subagent 'just in case'"
       - "Keeping write tools attached behind prompt warnings instead of removing them"
     check_goal: >
       Learner restricts subagent tool access in Walkthrough Decision 2 to prevent
@@ -127,11 +127,11 @@ teaching_beats:
       explain: |
         Give a subagent only the tools its own job needs (the exam says *least privilege*). A billing-rules reviewer needs tools that look things up, not `close_account` or `transfer_funds`.
 
-        This does two jobs at once. An action the subagent has no tool for can't happen by accident. Claude also picks the right tool more often when fewer unrelated tool descriptions compete for its attention.
+        An action the subagent has no tool for can't happen by accident. Claude also picks the right tool more often when fewer unrelated tool descriptions compete for its attention. For a rare need, leave the tool out and let the worker ask through the coordinator.
 
         A subagent can still hold several tools if its lane needs them. One kind usually stays with the coordinator: tools that start new subagents. Without them, a worker at the end of the line (a *leaf* subagent) can't set off a chain of more workers.
       try_it: "Work on Decision 2 below: pick the tools for Bramble Cloud's security specialist, click Choose, then stop before Decision 3. If you've already made this choice, tell the Tutor which tools the API specialist should get and why."
-      opener: "In Decision 2, go through the four named tools one at a time. What would the security specialist do with each of them during its check?"
+      opener: "In Decision 2, take the four tools that are described, from `read_code` to `update_package`, one at a time. What would the security specialist do with each of them during its check?"
       starters:
         - "How many tools is too many for one specialist?"
         - "What tools fit a read-only code reviewer?"

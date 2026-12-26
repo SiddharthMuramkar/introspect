@@ -154,7 +154,7 @@ teaching_beats:
         - **Act first.** If a reply contains a tool request, run it, and look at why Claude stopped later.
 
         Both can work in a quick demo. Before you test them, keep two things in mind. Claude often writes a short sentence about its plan in the same reply as a tool request. And `stop_reason` is a separate field with a fixed set of values, so Claude's wording can't change it.
-      try_it: "Click Reset if needed and step to Awaiting model response. Predict what goes wrong with Stop loop by scanning reply text for \"DONE\", then run it and read Why. Next, Reset and pick Model returns stop_reason: \"max_tokens\" mid-tool-call. Decide between Run the partial tool_use request as-is and Raise max_tokens and re-send the turn, then test your choice."
+      try_it: "Click Reset if needed and step to Awaiting model response. Predict what goes wrong with Stop loop by scanning reply text for \"DONE\", then run it and read Why. Next, Reset, run Send user request, and pick Model returns stop_reason: \"max_tokens\" mid-tool-call. Decide between Run the partial tool_use request as-is and Raise max_tokens and re-send the turn, then test your choice."
       opener: "Before you run Stop loop by scanning reply text for \"DONE\", write down one reply from Claude that would fool it. Then run it and read Why in the trace timeline. Was your reply close?"
       starters:
         - "Should I show Claude's planning text to the user while tools run?"

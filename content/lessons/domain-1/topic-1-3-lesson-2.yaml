@@ -8,12 +8,12 @@ is_lab: false
 learning_goal: >
   Configure Claude Agent SDK and Claude Code PreToolUse and PostToolUse hooks with exact
   case-sensitive lifecycle events, deterministic blocking via exit code 2 or JSON
-  permissionDecision 'deny', updatedInput session-ID enforcement, pre-reasoning output
+  permissionDecision 'deny', updatedInput argument rewriting, pre-reasoning output
   normalization, and narrow MCP regex matchers.
 summary: >
   Deep dive into Task Statement 1.5: exact lifecycle hook events, PreToolUse blocking on
   Bash and tool calls (exit code 2 + stderr or exit 0 + JSON hookSpecificOutput),
-  rewriting arguments with updatedInput to enforce session IDs, normalizing raw tool
+  rewriting arguments with updatedInput before a call runs, normalizing raw tool
   outputs in PostToolUse, and auditing .claude/settings.json matchers and handlers.
 task_statement_ids:
   - "1.5"
@@ -72,7 +72,7 @@ teaching_beats:
 
         When: an **event name**, spelled exactly, capitals included. `PreToolUse` is before a tool runs. `PostToolUse` is after it succeeds. Any other spelling is ignored.
 
-        Which tools: a **matcher**. Tools from an MCP server (a connection to an outside system) are named `mcp__<server>__<tool>`, like `mcp__crm__delete_contact`. Use that full name, or a text pattern called a *regex*. In a regex, `.*` matches anything, `^` marks the start and `$` marks the end. So `^mcp__crm__delete_contact$` matches one tool and leaves the rest alone.
+        Which tools: a **matcher**. Tools from an MCP server (a connection to an outside system) are named `mcp__<server>__<tool>`, like `mcp__crm__delete_contact`. Use that full name, since `delete_contact` alone matches nothing, or a text pattern called a *regex*. In a regex, `.*` matches anything, `^` marks the start and `$` marks the end. So `^mcp__crm__delete_contact$` matches one tool and leaves the rest alone.
       try_it: "Repair the first hook so that it runs before `issue_account_credit`, a tool on the `billing` server, and stays out of the way of every other tool. Click Check my work. If it still mentions the `echo` command or the empty command under `PostToolUse`, leave those for steps 2 and 4."
       opener: "Suppose Claude calls `issue_account_credit` right now. Going by the file, does the first hook run? What about a call to `lookup_customer`?"
       starters:

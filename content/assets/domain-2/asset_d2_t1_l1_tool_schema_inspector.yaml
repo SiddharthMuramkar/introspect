@@ -117,7 +117,7 @@ tabs:
     reference_content: |
       {
         "name": "query_customs_holds",
-        "description": "Lists active customs clearance holds for a single port warehouse filtered by hold status. Use this read-only tool to inspect hold reasons and required documents; do not use it to release holds or inspect domestic transit tracking. Returns matching hold records sorted by oldest hold timestamp first.",
+        "description": "Lists customs holds at one port warehouse, optionally filtered by hold status. This tool is read-only: use it to look up holds, and do not use it to release them. Returns the matching holds.",
         "input_schema": {
           "type": "object",
           "properties": {
@@ -304,7 +304,7 @@ reference_solution:
   query_customs_holds: |
     {
       "name": "query_customs_holds",
-      "description": "Lists active customs clearance holds for a single port warehouse filtered by hold status. Use this read-only tool to inspect hold reasons and required documents; do not use it to release holds or inspect domestic transit tracking. Returns matching hold records sorted by oldest hold timestamp first.",
+      "description": "Lists customs holds at one port warehouse, optionally filtered by hold status. This tool is read-only: use it to look up holds, and do not use it to release them. Returns the matching holds.",
       "input_schema": {
         "type": "object",
         "properties": {
