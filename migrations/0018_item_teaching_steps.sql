@@ -6,3 +6,18 @@
 
 ALTER TABLE items
   ADD COLUMN IF NOT EXISTS teaching_steps_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_constraint
+     WHERE conname = 'items_teaching_steps_array_chk'
+       AND conrelid = 'items'::regclass
+  ) THEN
+    ALTER TABLE items
+      ADD CONSTRAINT items_teaching_steps_array_chk
+      CHECK (jsonb_typeof(teaching_steps_json) = 'array');
+  END IF;
+END
+$$;

@@ -18,6 +18,8 @@ import {
   runContentCliDetailed,
 } from '@/lib/content/release-cli';
 import { evaluateReleaseGates } from '@/lib/content/qa/release-gates';
+import { toSafeAggregateReleaseGatesReport } from '@/lib/content/qa/safe-aggregate';
+import { formatReleaseGatesMarkdown } from '@/lib/content/qa/types';
 import { loadContentRelease } from '@/lib/content/loader';
 import {
   createInMemoryPineconeAdapter,
@@ -832,8 +834,16 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       publicDir: full.dir,
       sampleFingerprints: full.sampleFingerprints,
       pineconeAdapter: full.pineconeAdapter,
+      privateDir: full.dir,
     });
     expect(passReport.ok).toBe(true);
+    // #104: the gate report carries every form's guessing scores, but no item-level detail
+    expect(passReport.guessingCheck?.topicTests).toHaveLength(22);
+    expect(passReport.guessingCheck?.mockExams).toHaveLength(4);
+    expect(formatReleaseGatesMarkdown(passReport)).toContain('| `tt-1-1-end` |');
+    const safeGates = toSafeAggregateReleaseGatesReport(passReport);
+    expect(safeGates.guessingCheck?.topicTests).toHaveLength(22);
+    expect(JSON.stringify([passReport, safeGates])).not.toContain('localItemDetails');
     expect(passReport.gates.pineconeAnchorsAndEval).toMatchObject({
       passed: true,
       checkedLessonsPreload: 38,

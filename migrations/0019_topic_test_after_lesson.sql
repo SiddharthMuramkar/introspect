@@ -11,6 +11,7 @@ BEGIN
     SELECT 1
       FROM pg_constraint
      WHERE conname = 'assessment_forms_after_lesson_kind_chk'
+       AND conrelid = 'assessment_forms'::regclass
   ) THEN
     ALTER TABLE assessment_forms
       ADD CONSTRAINT assessment_forms_after_lesson_kind_chk
@@ -21,6 +22,7 @@ BEGIN
     SELECT 1
       FROM pg_constraint
      WHERE conname = 'assessment_forms_after_lesson_fk'
+       AND conrelid = 'assessment_forms'::regclass
   ) THEN
     ALTER TABLE assessment_forms
       ADD CONSTRAINT assessment_forms_after_lesson_fk

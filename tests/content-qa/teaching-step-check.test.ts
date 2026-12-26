@@ -9,6 +9,8 @@ import { computeItemContentSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import { loadPersistedReleaseForGates } from '@/lib/content/qa/release-gates';
+import type { DraftPrQaReport } from '@/lib/content/qa/types';
+import { runDraftPrQaOnLoadedRelease } from '@/lib/content/qa/validator';
 import {
   TEACHING_STEP_ISSUE_CODES,
   runTeachingStepCheck,
@@ -558,6 +560,75 @@ describe('runTeachingStepCheck', () => {
   });
 });
 
+describe('Duplicate, malformed and per-form teaching-step checks in the full validator', () => {
+  const step = { lesson_id: 'topic-1-3-lesson-3', beat_id: 'beat_1' };
+  const lesson = makeSyntheticLesson({
+    lesson_id: step.lesson_id,
+    topic_id: 'topic-1-3',
+    task_statement_ids: ['1.4', '1.5'],
+    beat_ids: ['beat_1', 'beat_2'],
+  });
+
+  it('rejects a repeated step in the schema and reports it once in the QA check', () => {
+    const parsed = TopicTestItemSchema.safeParse(
+      makeSyntheticBaseItem({ slot_id: 'slot_dup', teaching_steps: [step, step] })
+    );
+    expect(parsed.success).toBe(false);
+    expect(parsed.error!.issues[0].path).toEqual(['teaching_steps', 1]);
+
+    const base = makeSyntheticTopicTestItem();
+    const findingsFor = (teaching_steps: unknown) =>
+      runTeachingStepCheck(
+        makeSyntheticRelease({
+          lessons: [lesson],
+          topicTests: [
+            { form_id: 'tt-1-3-end', items: [{ ...base, teaching_steps } as TopicTestItemDocument] },
+          ],
+        })
+      ).map((f) => [f.code, f.severity]);
+
+    expect(findingsFor([step, step])).toEqual([[TEACHING_STEP_ISSUE_CODES.DUPLICATE, 'blocker']]);
+    const unknown = { ...step, beat_id: 'beat_missing' };
+    expect(findingsFor([unknown, unknown])).toEqual([
+      [TEACHING_STEP_ISSUE_CODES.UNKNOWN_BEAT, 'blocker'],
+      [TEACHING_STEP_ISSUE_CODES.DUPLICATE, 'blocker'],
+    ]);
+    // Persisted rows bypass the schema
+    for (const malformed of [step, null, 'tampered', 42]) {
+      expect(findingsFor(malformed)).toEqual([[TEACHING_STEP_ISSUE_CODES.MALFORMED, 'blocker']]);
+    }
+  });
+
+  it('runs inside runDraftPrQaOnLoadedRelease: missing steps warn until their own form is switched, broken steps always block', async () => {
+    const loaded = await loadContentRelease({ dir: MILESTONE_1_DIR, requireApprovals: false });
+    const stepFindings = (report: DraftPrQaReport) => ({
+      blockers: report.blockers.filter((f) => f.code.includes('TEACHING_STEP')).length,
+      warnings: report.warnings.filter((f) => f.code.includes('TEACHING_STEP')).length,
+    });
+    const form = loaded.topicTests[0];
+    const inForm = form.items.filter((i) => i.status === 'active').length;
+    const inMock = loaded.mockExams
+      .flatMap((m) => m.scenarios.flatMap((s) => s.items))
+      .filter((i) => i.status === 'active').length;
+
+    expect(stepFindings(runDraftPrQaOnLoadedRelease(loaded))).toEqual({
+      blockers: 0,
+      warnings: inForm + inMock,
+    });
+    expect(
+      stepFindings(
+        runDraftPrQaOnLoadedRelease(loaded, {
+          teachingStepGateOverrides: { [form.form_id]: 'blocker' },
+        })
+      )
+    ).toEqual({ blockers: inForm, warnings: inMock });
+
+    const broken = structuredClone(loaded);
+    broken.topicTests[0].items[0].teaching_steps = [{ lesson_id: 'nope', beat_id: 'nope' }];
+    expect(stepFindings(runDraftPrQaOnLoadedRelease(broken)).blockers).toBe(1);
+  });
+});
+
 describe('Canonical hash fidelity & Postgres round-trip for teaching_steps (migration 0018)', () => {
   let db: IsolatedTestDatabase;
   let pool: Pool;
@@ -837,6 +908,33 @@ describe('Canonical hash fidelity & Postgres round-trip for teaching_steps (migr
         [ttItemOmittedId]
       );
 
+      // Tamper check 4: the database refuses anything but an array. If that CHECK were missing,
+      // Gate 2 MUST still notice, on an item published WITHOUT teaching_steps
+      const setRawSteps = (json: string) =>
+        pool.query(
+          `UPDATE items
+              SET teaching_steps_json = $1::jsonb
+            WHERE content_release_id = 'rel-t110-rt-v1' AND item_id = $2`,
+          [json, ttItemOmittedId]
+        );
+      await expect(setRawSteps('{"lesson_id":"x"}')).rejects.toThrow(
+        /items_teaching_steps_array_chk/
+      );
+      await pool.query(`ALTER TABLE items DROP CONSTRAINT items_teaching_steps_array_chk`);
+      for (const json of ['{"lesson_id":"x","beat_id":"y"}', 'null', '"tampered"']) {
+        await setRawSteps(json);
+        await expect(
+          activateRelease({
+            releaseId: 'rel-t110-rt-v1',
+            namespace: 'ns-t110-rt-v1',
+            releaseProfile: 'fixture_slice',
+            databaseUrl: db.connectionString,
+          }),
+          json
+        ).rejects.toThrow(/GATE2_APPROVAL_HASH_MISMATCH/);
+      }
+      await setRawSteps('[]');
+
       // Legacy compatibility: null hash_fidelity_json with default [] teaching_steps_json on an omitted item still passes Gate 2
       await pool.query(
         `UPDATE items
@@ -853,6 +951,42 @@ describe('Canonical hash fidelity & Postgres round-trip for teaching_steps (migr
       expect(legacyActRes.ok).toBe(true);
     } finally {
       await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps migrations 0018 and 0019 safe to run twice, even when another table reuses a constraint name', async () => {
+    const constraints = async () =>
+      (
+        await pool.query<{ conname: string }>(
+          `SELECT conname FROM pg_constraint
+            WHERE conrelid IN ('items'::regclass, 'assessment_forms'::regclass)
+              AND conname IN ('items_teaching_steps_array_chk',
+                              'assessment_forms_after_lesson_kind_chk',
+                              'assessment_forms_after_lesson_fk')
+            ORDER BY conname`
+        )
+      ).rows.map((r) => r.conname);
+    const sql = await Promise.all(
+      ['0018_item_teaching_steps.sql', '0019_topic_test_after_lesson.sql'].map((file) =>
+        fs.readFile(path.resolve(process.cwd(), 'migrations', file), 'utf8')
+      )
+    );
+
+    await pool.query(`
+      ALTER TABLE items DROP CONSTRAINT IF EXISTS items_teaching_steps_array_chk;
+      ALTER TABLE assessment_forms DROP CONSTRAINT assessment_forms_after_lesson_kind_chk;
+      CREATE TABLE decoy (
+        a INT CONSTRAINT items_teaching_steps_array_chk CHECK (a > 0),
+        b INT CONSTRAINT assessment_forms_after_lesson_kind_chk CHECK (b > 0)
+      );
+    `);
+    for (let run = 0; run < 2; run++) {
+      for (const file of sql) await pool.query(file);
+      expect(await constraints()).toEqual([
+        'assessment_forms_after_lesson_fk',
+        'assessment_forms_after_lesson_kind_chk',
+        'items_teaching_steps_array_chk',
+      ]);
     }
   });
 });

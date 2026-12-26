@@ -367,6 +367,22 @@ const WidgetAssetBaseFields = {
   section_17_boundary_note: z.string().trim().min(1).optional(),
 };
 
+/** Regex source that compiles, so a typo fails here instead of when a Learner checks their work. */
+const RegexSourceSchema = z
+  .string()
+  .min(1)
+  .refine(
+    (source) => {
+      try {
+        new RegExp(source);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: 'Invalid regular expression' }
+  );
+
 const ConfigValidationRuleBaseFields = {
   id: z.string().trim().min(1),
   file_id: z.string().trim().min(1).optional(),
@@ -384,12 +400,12 @@ export const ConfigValidationRuleSchema = z.discriminatedUnion('type', [
       equals: z.unknown().optional(),
       one_of: z.array(z.unknown()).min(1).optional(),
       contains: z.array(z.unknown()).min(1).optional(),
-      contains_any_pattern: z.array(z.string().min(1)).min(1).optional(),
-      pattern: z.string().min(1).optional(),
-      all_patterns: z.array(z.string().min(1)).min(1).optional(),
+      contains_any_pattern: z.array(RegexSourceSchema).min(1).optional(),
+      pattern: RegexSourceSchema.optional(),
+      all_patterns: z.array(RegexSourceSchema).min(1).optional(),
       min_length: z.number().int().min(1).optional(),
       nullable: z.boolean().optional(),
-      all_items_not_pattern: z.string().min(1).optional(),
+      all_items_not_pattern: RegexSourceSchema.optional(),
     })
     .strict(),
   z
@@ -398,10 +414,13 @@ export const ConfigValidationRuleSchema = z.discriminatedUnion('type', [
       type: z.literal('value_absent'),
       path: z.string().trim().min(1).optional(),
       equals: z.unknown().optional(),
-      pattern: z.string().min(1).optional(),
+      pattern: RegexSourceSchema.optional(),
       no_hardcoded_secrets: z.boolean().optional(),
     })
-    .strict(),
+    .strict()
+    .refine((rule) => rule.path || rule.pattern || rule.no_hardcoded_secrets, {
+      message: 'value_absent needs a path, a pattern or no_hardcoded_secrets, or it always passes',
+    }),
   z
     .object({
       ...ConfigValidationRuleBaseFields,
@@ -425,9 +444,9 @@ export const ConfigValidationRuleSchema = z.discriminatedUnion('type', [
     .object({
       ...ConfigValidationRuleBaseFields,
       type: z.literal('section_exists'),
-      heading_pattern: z.string().min(1),
-      content_pattern: z.string().min(1).optional(),
-      content_all_patterns: z.array(z.string().min(1)).min(1).optional(),
+      heading_pattern: RegexSourceSchema,
+      content_pattern: RegexSourceSchema.optional(),
+      content_all_patterns: z.array(RegexSourceSchema).min(1).optional(),
       min_content_chars: z.number().int().min(1).optional(),
     })
     .strict(),
@@ -857,9 +876,23 @@ function refineGradedItem(
     secondary_task_statement_ids: string[];
     options: Array<z.infer<typeof GradedOptionSchema>>;
     answer_key: z.infer<typeof ItemAnswerKeySchema>;
+    teaching_steps?: Array<{ lesson_id: string; beat_id: string }>;
   },
   ctx: z.RefinementCtx
 ): void {
+  const stepKeys = new Set<string>();
+  for (const [i, step] of (val.teaching_steps ?? []).entries()) {
+    const key = JSON.stringify([step.lesson_id, step.beat_id]);
+    if (stepKeys.has(key)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['teaching_steps', i],
+        message: `Duplicate teaching step "${step.beat_id}" in lesson "${step.lesson_id}"`,
+      });
+    }
+    stepKeys.add(key);
+  }
+
   if (val.supersedes && val.supersedes.item_id === val.item_id) {
     ctx.addIssue({
       code: 'custom',

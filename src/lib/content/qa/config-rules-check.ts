@@ -102,29 +102,33 @@ export function checkConfigAssetValidationRules(
 
 /**
  * Runs the ConfigInspector `validation_rules` QA gate across every config exercise
- * in a loaded ContentRelease, returning blocker QaFindings.
+ * in a loaded ContentRelease. Every failure is a blocker, with one exception: a release
+ * in which NO exercise has rules was authored before #107. It gets warnings instead, so
+ * that content still validates and an older published release can still be re-activated.
  */
-export function runConfigRulesQaCheck(loaded: LoadedContentRelease): QaFinding[] {
-  const findings: QaFinding[] = [];
-  for (const bundle of loaded.lessons) {
-    for (const loadedAsset of bundle.assets) {
-      if (loadedAsset.asset.widget_kind !== 'config_inspector') continue;
-      const result = checkConfigAssetValidationRules(loadedAsset.asset);
-      for (const message of result.errors) {
-        findings.push({
-          code: 'CONFIG_VALIDATION_RULES_CHECK_FAILED',
-          severity: 'blocker',
-          category: 'rpc_dry_run',
-          targetType: 'lesson_asset',
-          targetId: loadedAsset.asset.asset_id,
-          message,
-          detail: {
-            lessonId: bundle.lesson.lesson_id,
-            widgetKind: 'config_inspector',
-          },
-        });
-      }
-    }
-  }
-  return findings;
+export function runConfigRulesQaCheck(loaded: Pick<LoadedContentRelease, 'lessons'>): QaFinding[] {
+  const exercises = loaded.lessons.flatMap((bundle) =>
+    bundle.assets.flatMap(({ asset }) =>
+      asset.widget_kind === 'config_inspector'
+        ? [{ asset, lessonId: bundle.lesson.lesson_id }]
+        : []
+    )
+  );
+  const predatesRules = exercises.every(
+    ({ asset }) => (asset.validation_rules ?? []).length === 0
+  );
+
+  return exercises.flatMap(({ asset, lessonId }) =>
+    checkConfigAssetValidationRules(asset).errors.map((message) => ({
+      code: predatesRules
+        ? 'CONFIG_VALIDATION_RULES_MISSING'
+        : 'CONFIG_VALIDATION_RULES_CHECK_FAILED',
+      severity: predatesRules ? ('warning' as const) : ('blocker' as const),
+      category: 'rpc_dry_run' as const,
+      targetType: 'lesson_asset' as const,
+      targetId: asset.asset_id,
+      message,
+      detail: { lessonId, widgetKind: 'config_inspector' },
+    }))
+  );
 }

@@ -1359,7 +1359,13 @@ export async function evaluateReleaseGates(
     publicDir: options.publicDir,
     privateDir: options.privateDir,
     sampleFingerprints: options.sampleFingerprints,
+    strictGateModes: releaseProfile === 'full_course',
   });
+  // Item-level detail stays in the local `validate` diagnostics; gate reports carry scores only.
+  const guessingCheck = draftQa.guessingCheck && {
+    ...draftQa.guessingCheck,
+    localItemDetails: undefined,
+  };
 
   if (releaseProfile === 'fixture_slice') {
     const gate2FixtureBlockers = evaluateGate2ApprovalsAndAdjudications(
@@ -1400,6 +1406,7 @@ export async function evaluateReleaseGates(
       },
       blockers: allBlockers,
       warnings: draftQa.warnings,
+      guessingCheck,
     };
   }
 
@@ -1473,6 +1480,7 @@ export async function evaluateReleaseGates(
     },
     blockers: allBlockers,
     warnings: draftQa.warnings,
+    guessingCheck,
     ...(gate3.retrievalEvalReport ? { retrievalEvalReport: gate3.retrievalEvalReport } : {}),
   };
 }
@@ -1955,9 +1963,10 @@ export async function loadPersistedReleaseForGates(
           grading_source_refs: [],
         };
 
-    const rawTeachingSteps = Array.isArray(row.teaching_steps_json)
-      ? row.teaching_steps_json
-      : [];
+    // The column is NOT NULL, so anything but `[]` was authored or tampered with. Pass it through
+    // as is, even when it is not an array, so Gate 2 sees a hash mismatch instead of nothing.
+    const rawTeachingSteps = row.teaching_steps_json;
+    const hasTeachingSteps = !Array.isArray(rawTeachingSteps) || rawTeachingSteps.length > 0;
 
     const assembleItemDoc = (opts: {
       slotIdMode: 'value' | 'null' | 'omitted';
@@ -2030,7 +2039,7 @@ export async function loadPersistedReleaseForGates(
         omitFlawOptionIds: omittedFlawSet,
         supersedesConfirmedAt,
         includeTeachingSteps:
-          fidelity.teaching_steps_present === true || rawTeachingSteps.length > 0,
+          fidelity.teaching_steps_present === true || hasTeachingSteps,
       });
     }
 
@@ -2077,7 +2086,7 @@ export async function loadPersistedReleaseForGates(
             slotIdMode,
             omitFlawOptionIds,
             supersedesConfirmedAt,
-            includeTeachingSteps: rawTeachingSteps.length > 0,
+            includeTeachingSteps: hasTeachingSteps,
           });
           const candidateHash = computeItemContentSha256(candidateDoc as Record<string, unknown>);
           candidateHashes.add(candidateHash);

@@ -100,7 +100,7 @@ export interface LocalGuessingItemDetail {
   questionId: string;
   setId: string;
   source: GuessingQuestionSource;
-  matchedStrategies: BlindGuessingStrategyId[];
+  matchedStrategies: TextGuessingStrategyId[];
 }
 
 export interface GuessingCheckReport {
@@ -126,48 +126,65 @@ export interface GuessingCheckEvaluationResult {
 
 /**
  * Classic extreme / absolute qualifiers that commonly telegraph wrong MCQ distractors.
+ * Hyphenated technical compounds (`read-only`, `review-only`) are not absolutes.
  */
-export const ABSOLUTE_WORDS_RE =
-  /\b(?:always|never|only|solely|exclusively|every|none|nothing|completely|entirely|totally|universally|impossible|unconditionally|guaranteed|forever|everywhere|nowhere)\b/gi;
+const ABSOLUTE_WORDS_RE =
+  /(?<![\w-])(?:always|never|only|solely|exclusively|every|everything|none|nothing|completely|entirely|totally|universally|impossible|unconditionally|guarantee[sd]?|forever|everywhere|nowhere)(?![\w-])/gi;
+
+/** Inline code spans are technical copy, not prose style, so their punctuation never counts. */
+const INLINE_CODE_RE = /(`+)[\s\S]*?\1/g;
 
 /**
- * Normalizes whitespace so YAML line-folding does not distort character counts.
+ * Measures the length a Learner sees: Markdown syntax is dropped and YAML line-folding
+ * is normalized so neither distorts character counts.
  */
 export function measureOptionLength(text: string): number {
-  return text.trim().replace(/\s+/g, ' ').length;
+  return text
+    .replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1')
+    .replace(/\*\*(\S[^*]*)\*\*/g, '$1')
+    .replace(/`/g, '')
+    .trim()
+    .replace(/\s+/g, ' ').length;
 }
 
 /**
  * Counts clause-joining punctuation marks that compound overly hedged or detailed options:
- * commas, semicolons, prose colons (`word: `), em/en/double/spaced dashes (`—`, `–`, `--`, ` - `),
- * parenthetical openings `(`, and spaced slash/plus joiners (` / `, ` + `).
- * Hyphenated compound words (`multi-agent`, `read-only`) and URLs (`https://`) are excluded.
+ * commas, semicolons, prose colons (`word: `), em/en/double/spaced dashes (`—`, `–`, ` -- `, ` - `),
+ * parenthetical openings, and spaced slash/plus joiners (` / `, ` + `).
+ *
+ * Technical copy is excluded: inline code spans, hyphenated compounds (`multi-agent`), URLs,
+ * CLI flags (`--output-format`), calls and permission specs (`fn(a, b)`, `Read(.env)`),
+ * thousands separators (`3,000`), and number ranges (`1–2`).
  */
 export function countJoiningPunctuation(text: string): number {
-  const normalized = text.trim();
-  if (!normalized) return 0;
+  const prose = text
+    .replace(INLINE_CODE_RE, 'code')
+    // Calls and permission specs: drop the whole `(…)` so inner commas do not count either
+    .replace(/(?<=\w)\([^()]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!prose) return 0;
 
-  let count = 0;
-  // Commas and semicolons
-  count += (normalized.match(/[,;]/g) ?? []).length;
-  // Prose colons (e.g. "Step 1: ..."), avoiding URLs (`://`) and compact code literals (`a:b`)
-  count += (normalized.match(/[^\s/:]:(?=\s)/g) ?? []).length;
-  // Em-dash, en-dash, ASCII double-hyphen, or spaced hyphen clause joiner
-  count += (normalized.match(/(?:—|–|--|\s-\s)/g) ?? []).length;
-  // Parenthetical clauses (count opening paren once per parenthetical)
-  count += (normalized.match(/\(/g) ?? []).length;
-  // Spaced slash or plus compound joiners
-  count += (normalized.match(/\s[\/+]\s/g) ?? []).length;
-
-  return count;
+  const count = (re: RegExp): number => (prose.match(re) ?? []).length;
+  return (
+    // Commas and semicolons, except thousands separators
+    count(/;|,(?!\d{3}(?!\d))|(?<!\d),/g) +
+    // Prose colons (e.g. "Step 1: ..."), avoiding URLs (`://`) and compact literals (`a:b`)
+    count(/[^\s/:]:(?=\s)/g) +
+    // Em-dash, en-dash (except number ranges), or spaced ASCII hyphen clause joiners
+    count(/—|(?<!\d)–|–(?!\d)|(?<=\s)--?(?=\s)/g) +
+    // Parenthetical clauses (count the opening paren once per parenthetical)
+    count(/(?<!\w)\(/g) +
+    // Spaced slash or plus compound joiners
+    count(/(?<=\s)[/+](?=\s)/g)
+  );
 }
 
 /**
  * Counts occurrences of absolute qualifier words (case-insensitive whole-word matches).
  */
 export function countAbsoluteWords(text: string): number {
-  const matches = text.match(ABSOLUTE_WORDS_RE);
-  return matches ? matches.length : 0;
+  return (text.match(ABSOLUTE_WORDS_RE) ?? []).length;
 }
 
 function binomial(n: number, k: number): number {
@@ -245,42 +262,48 @@ export function scoreQuestionByStrategy(
   return ways > 0 ? 1 / ways : 0;
 }
 
+/** Every way to pick `size` of the first `count` positions, as sorted index lists. */
+function positionSubsets(count: number, size: number, from = 0): number[][] {
+  if (size === 0) return [[]];
+  const subsets: number[][] = [];
+  for (let first = from; first <= count - size; first++) {
+    for (const rest of positionSubsets(count, size - 1, first + 1)) {
+      subsets.push([first, ...rest]);
+    }
+  }
+  return subsets;
+}
+
 /**
  * Scores the best fixed authored-position strategy across an unshuffled question set
- * ("always pick option 1", "always pick option 2", etc.), returning the maximum score
- * achieved by any fixed authored option index.
+ * ("always pick option 1", or for pick-two questions "always pick options 1 and 2").
+ * A question counts only on an exact match, the same way ConceptChecks are graded.
  */
 export function scoreSetByAuthoredPosition(
   questions: ReadonlyArray<GuessingQuestion>
-): { bestScore: number; bestPositionIndex: number | null } {
-  if (questions.length === 0) {
-    return { bestScore: 0, bestPositionIndex: null };
+): number {
+  const bySelectCount = new Map<number, GuessingQuestion[]>();
+  for (const q of questions) {
+    const k = q.correctOptionIds.length;
+    if (k === 0 || k > q.options.length) continue;
+    bySelectCount.set(k, [...(bySelectCount.get(k) ?? []), q]);
   }
 
-  const maxOptions = questions.reduce((max, q) => Math.max(max, q.options.length), 0);
-  if (maxOptions === 0) {
-    return { bestScore: 0, bestPositionIndex: null };
+  let total = 0;
+  for (const [k, group] of bySelectCount) {
+    const maxOptions = Math.max(...group.map((q) => q.options.length));
+    const scores = positionSubsets(maxOptions, k).map(
+      (positions) =>
+        group.filter((q) =>
+          positions.every((pos) => {
+            const option = q.options[pos];
+            return option !== undefined && q.correctOptionIds.includes(option.optionId);
+          })
+        ).length
+    );
+    total += Math.max(...scores);
   }
-
-  let bestScore = -1;
-  let bestPositionIndex: number | null = null;
-
-  for (let pos = 0; pos < maxOptions; pos++) {
-    let score = 0;
-    for (const q of questions) {
-      if (pos >= q.options.length || q.correctOptionIds.length === 0) continue;
-      const opt = q.options[pos];
-      if (q.correctOptionIds.includes(opt.optionId)) {
-        score += 1 / q.correctOptionIds.length;
-      }
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      bestPositionIndex = pos;
-    }
-  }
-
-  return { bestScore: Math.max(0, bestScore), bestPositionIndex };
+  return total;
 }
 
 function roundScore(value: number): number {
@@ -314,10 +337,6 @@ function isExceeded(
 ): boolean {
   if (totalCount === 0) return false;
   if (limitKind === 'count' && limitCount !== undefined) {
-    // For non-canonical mock exam slices (itemCount !== 60), enforce the equivalent 20/60 ratio
-    if (limitRate !== undefined && totalCount !== GUESSING_MOCK_EXAM_CANONICAL_ITEMS && limitCount === GUESSING_MOCK_EXAM_MAX_CORRECT) {
-      return rawScore / totalCount > limitRate + FLOAT_EPSILON;
-    }
     return rawScore > limitCount + FLOAT_EPSILON;
   }
   if (limitRate !== undefined) {
@@ -374,7 +393,7 @@ export function evaluateQuestionSet(params: EvaluateQuestionSetParams): Guessing
       exceeded: false,
     });
   } else {
-    const { bestScore } = scoreSetByAuthoredPosition(questions);
+    const bestScore = scoreSetByAuthoredPosition(questions);
     const rawRate = totalCount > 0 ? bestScore / totalCount : 0;
     const exceeded = isExceeded(bestScore, totalCount, limitKind, limitCount, limitRate);
     rules.push({
@@ -404,7 +423,7 @@ export function evaluateQuestionSet(params: EvaluateQuestionSetParams): Guessing
     shuffled,
     limitKind,
     ...(limitCount !== undefined ? { limitCount } : {}),
-    ...(limitRate !== undefined ? { limitRate } : {}),
+    ...(limitRate !== undefined ? { limitRate: roundRate(limitRate) } : {}),
     gateMode,
     passed: !anyExceeded,
     status,
@@ -450,7 +469,7 @@ function buildFindingForExceededRule(
   const pct = (rule.rate * 100).toFixed(1);
   const limitDescription =
     setScore.limitKind === 'count' && setScore.limitCount !== undefined
-      ? setScore.kind === 'mock_exam' && setScore.itemCount === GUESSING_MOCK_EXAM_CANONICAL_ITEMS
+      ? setScore.kind === 'mock_exam'
         ? `${setScore.limitCount}/${GUESSING_MOCK_EXAM_CANONICAL_ITEMS}`
         : `${setScore.limitCount}`
       : `${((setScore.limitRate ?? GUESSING_BANK_MAX_RATE) * 100).toFixed(0)}%`;
@@ -478,27 +497,15 @@ function buildFindingForExceededRule(
 }
 
 function collectLocalItemDetails(
-  questions: ReadonlyArray<GuessingQuestion>,
-  unshuffledBestPosBySet: ReadonlyMap<string, number | null>
+  questions: ReadonlyArray<GuessingQuestion>
 ): LocalGuessingItemDetail[] {
   const details: LocalGuessingItemDetail[] = [];
   for (const q of questions) {
-    const matchedStrategies: BlindGuessingStrategyId[] = [];
+    const matchedStrategies: TextGuessingStrategyId[] = [];
     for (const strategy of TEXT_GUESSING_STRATEGIES) {
       // Flag items where the blind strategy uniquely selects the answer (score === 1)
       if (scoreQuestionByStrategy(q, strategy) >= 1 - FLOAT_EPSILON) {
         matchedStrategies.push(strategy);
-      }
-    }
-    if (!q.shuffled) {
-      const bestPos = unshuffledBestPosBySet.get(q.setId);
-      if (
-        bestPos !== null &&
-        bestPos !== undefined &&
-        bestPos < q.options.length &&
-        q.correctOptionIds.includes(q.options[bestPos].optionId)
-      ) {
-        matchedStrategies.push('authored_position');
       }
     }
     if (matchedStrategies.length > 0) {
@@ -593,15 +600,20 @@ export function evaluateReleaseGuessingChecks(
         kind: 'mock_exam',
         questions,
         shuffled: true,
-        limitKind: 'count',
-        limitCount: GUESSING_MOCK_EXAM_MAX_CORRECT,
-        limitRate: roundRate(GUESSING_MOCK_EXAM_MAX_CORRECT / GUESSING_MOCK_EXAM_CANONICAL_ITEMS),
+        // A partial form (not 60 items) is held to the same 20-in-60 ratio
+        ...(questions.length === GUESSING_MOCK_EXAM_CANONICAL_ITEMS
+          ? { limitKind: 'count' as const, limitCount: GUESSING_MOCK_EXAM_MAX_CORRECT }
+          : {
+              limitKind: 'rate' as const,
+              limitRate: GUESSING_MOCK_EXAM_MAX_CORRECT / GUESSING_MOCK_EXAM_CANONICAL_ITEMS,
+            }),
         gateMode: resolveGateMode(gateMap, mock.form_id, releaseMode),
       })
     );
   }
 
-  // 3. Lesson questions (step checks + Lesson Quiz questions; unshuffled; limit <= 35% per set)
+  // 3. Lesson questions (step checks + Lesson Quiz questions; limit <= 35% per set). The server
+  //    shuffles their options when it opens them (#105), so authored position does not apply.
   const lessonSetBuckets = new Map<
     string,
     { label: string; stepChecks: GuessingQuestion[]; quizzes: GuessingQuestion[] }
@@ -640,7 +652,7 @@ export function evaluateReleaseGuessingChecks(
         questionId: asset.asset_id,
         source: isQuiz ? 'lesson_quiz' : 'lesson_step_check',
         setId: resolvedSetId,
-        shuffled: false,
+        shuffled: true,
         options: asset.options.map((o) => ({
           optionId: o.option_id,
           text: o.label,
@@ -658,18 +670,16 @@ export function evaluateReleaseGuessingChecks(
   }
 
   const lessonSetScores: GuessingSetScore[] = [];
-  const unshuffledBestPosBySet = new Map<string, number | null>();
   for (const [setId, bucket] of lessonSetBuckets.entries()) {
     const combined = [...bucket.stepChecks, ...bucket.quizzes];
     if (combined.length === 0) continue;
-    unshuffledBestPosBySet.set(setId, scoreSetByAuthoredPosition(combined).bestPositionIndex);
     lessonSetScores.push(
       evaluateQuestionSet({
         setId,
         label: bucket.label,
         kind: 'lesson_set',
         questions: combined,
-        shuffled: false,
+        shuffled: true,
         limitKind: 'rate',
         limitRate: GUESSING_BANK_MAX_RATE,
         gateMode: resolveGateMode(gateMap, setId, releaseMode),
@@ -717,7 +727,7 @@ export function evaluateReleaseGuessingChecks(
     label: 'All Lesson Questions',
     kind: 'bank_total',
     questions: allLessonQuestionsList,
-    shuffled: false,
+    shuffled: true,
     limitKind: 'rate',
     limitRate: GUESSING_BANK_MAX_RATE,
     gateMode: resolveBankAggregateGateMode(
@@ -729,15 +739,16 @@ export function evaluateReleaseGuessingChecks(
     lessonQuizCount: allQuizQuestions.length,
   });
 
+  // Informational breakdowns of the enforced `all_lesson_questions` total: never blockers.
   const lessonStepChecksScore = evaluateQuestionSet({
     setId: 'lesson_step_checks',
     label: 'Lesson Step Checks',
     kind: 'bank_total',
     questions: allStepChecks,
-    shuffled: false,
+    shuffled: true,
     limitKind: 'rate',
     limitRate: GUESSING_BANK_MAX_RATE,
-    gateMode: allLessonQuestionsScore.gateMode,
+    gateMode: 'warning',
   });
 
   const lessonQuizQuestionsScore = evaluateQuestionSet({
@@ -745,10 +756,10 @@ export function evaluateReleaseGuessingChecks(
     label: 'Lesson Quiz Questions',
     kind: 'bank_total',
     questions: allQuizQuestions,
-    shuffled: false,
+    shuffled: true,
     limitKind: 'rate',
     limitRate: GUESSING_BANK_MAX_RATE,
-    gateMode: allLessonQuestionsScore.gateMode,
+    gateMode: 'warning',
   });
 
   // 5. Emit QaFindings (warnings vs blockers per resolved gate mode)
@@ -790,8 +801,7 @@ export function evaluateReleaseGuessingChecks(
     ...(options?.includeLocalItemDetails
       ? {
           localItemDetails: collectLocalItemDetails(
-            [...allTopicTestQuestions, ...allMockExamQuestions, ...allLessonQuestionsList],
-            unshuffledBestPosBySet
+            [...allTopicTestQuestions, ...allMockExamQuestions, ...allLessonQuestionsList]
           ),
         }
       : {}),

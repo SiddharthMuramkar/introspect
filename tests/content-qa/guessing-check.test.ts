@@ -19,6 +19,7 @@ import {
   countAbsoluteWords,
   countJoiningPunctuation,
   evaluateQuestionSet,
+  evaluateReleaseGuessingChecks,
   measureOptionLength,
   scoreQuestionByStrategy,
   scoreSetByAuthoredPosition,
@@ -29,6 +30,7 @@ import {
   toSafeAggregateDraftPrReport,
 } from '@/lib/content/qa/safe-aggregate';
 import { validateContentRelease } from '@/lib/content/qa/validator';
+import { loadContentRelease } from '@/lib/content/loader';
 import { createFullCourseFixture } from './full-course-fixture';
 
 function makeSyntheticQuestion(params: {
@@ -306,10 +308,7 @@ describe('Issue #104 — Pure deterministic blind guessing strategies', () => {
         correctIndex: 1,
       })
     );
-    expect(scoreSetByAuthoredPosition(unshuffledPosBias)).toEqual({
-      bestScore: 12,
-      bestPositionIndex: 1,
-    });
+    expect(scoreSetByAuthoredPosition(unshuffledPosBias)).toBe(12);
     const lessonEval = evaluateQuestionSet({
       setId: 'lessons_1_1_1_2',
       label: 'Topics 1.1–1.2',
@@ -322,6 +321,14 @@ describe('Issue #104 — Pure deterministic blind guessing strategies', () => {
     });
     expect(lessonEval.passed).toBe(false);
     expect(lessonEval.rules.find((r) => r.strategy === 'authored_position')!.exceeded).toBe(true);
+
+    // Pick-two questions count on an exact match, and are not halved
+    const pickTwo = unshuffledPosBias.slice(0, 4).map((q) => ({
+      ...q,
+      correctOptionIds: [q.options[0].optionId, q.options[1].optionId],
+    }));
+    expect(scoreSetByAuthoredPosition(pickTwo)).toBe(4);
+    expect(scoreSetByAuthoredPosition([...unshuffledPosBias, ...pickTwo])).toBe(16);
 
     // 3. Fewest absolute words bias (all 3 distractors use "always"/"never"/"only")
     const absBias: GuessingQuestion[] = Array.from({ length: 8 }, (_, i) =>
@@ -348,6 +355,89 @@ describe('Issue #104 — Pure deterministic blind guessing strategies', () => {
     });
     expect(absEval.passed).toBe(false);
     expect(absEval.rules.find((r) => r.strategy === 'fewest_absolute_words')!.exceeded).toBe(true);
+
+    // 4. Most joining punctuation bias (the key has the only clause joiner, and is not longest)
+    const punctEval = evaluateQuestionSet({
+      setId: 'tt-2-2-end',
+      label: 'tt-2-2-end',
+      kind: 'topic_test',
+      questions: Array.from({ length: 8 }, (_, i) =>
+        makeSyntheticQuestion({
+          id: `punct_${i}`,
+          options: [
+            `Check input, then log ${i}`,
+            `Send the raw reply back for case ${i}`,
+            `Retry the same call again for case ${i}`,
+            `Log ${i}`,
+          ],
+          correctIndex: 0,
+        })
+      ),
+      shuffled: true,
+      limitKind: 'count',
+      limitCount: GUESSING_TOPIC_TEST_MAX_CORRECT,
+      gateMode: 'blocker',
+    });
+    expect(punctEval.rules.filter((r) => r.exceeded).map((r) => r.strategy)).toEqual([
+      'most_joining_punctuation',
+    ]);
+  });
+
+  it('does not count technical copy as joining punctuation, absolutes or length', () => {
+    for (const technical of [
+      'Run claude -p with --output-format json and --json-schema',
+      'Call query_data(type, payload) and text.endsWith()',
+      'Deny Read(.env.production) and allow Bash(*)',
+      'Keep it under 3,000 tokens and $4,820.00',
+      'Allow 1–2 tries',
+      'Return `{ "tickets": [], "totalCount": 0 }`',
+    ]) {
+      expect(countJoiningPunctuation(technical), technical).toBe(0);
+    }
+    expect(countJoiningPunctuation('Validate --  then retry  -  or stop – now')).toBe(3);
+
+    expect(countAbsoluteWords('Use a read-only, review-only role')).toBe(0);
+    expect(countAbsoluteWords('This guarantees everything')).toBe(2);
+
+    expect(measureOptionLength('Use **strict** `tool_choice` from [the docs](https://example.com)')).toBe(
+      'Use strict tool_choice from the docs'.length
+    );
+  });
+
+  it('holds a partial Mock Exam to exactly 20 in 60 and names the limit it used', async () => {
+    const full = await createFullCourseFixture();
+    try {
+      const loaded = await loadContentRelease({ dir: full.dir, requireApprovals: false });
+      const scoreFirstItems = (count: number, longestIsRight: number) => {
+        const scenario = loaded.mockExams[0].scenarios[0];
+        const items = scenario.items.slice(0, count).map((item, i) => ({
+          ...item,
+          options: item.options.map((o) => ({
+            ...o,
+            text_markdown:
+              (o.option_id === item.answer_key.correct_option_id) === i < longestIsRight
+                ? `Longer option ${o.option_id}`
+                : `Short ${o.option_id}`,
+          })),
+        }));
+        return evaluateReleaseGuessingChecks({
+          ...loaded,
+          mockExams: [{ ...loaded.mockExams[0], scenarios: [{ ...scenario, items }] }],
+        });
+      };
+      const mockWarning = (result: ReturnType<typeof scoreFirstItems>) =>
+        result.warnings.find(
+          (w) => w.targetId === 'mock-exam-1' && w.detail?.strategy === 'longest_option'
+        );
+
+      // Items where the key is short leave three tied longest wrong options, so they score 0
+      expect(mockWarning(scoreFirstItems(15, 5))).toBeUndefined();
+      expect(mockWarning(scoreFirstItems(15, 6))?.message).toContain(
+        'scored 6/15 (40.0%) on mock_exam "mock-exam-1", exceeding limit of 33%'
+      );
+    } finally {
+      await full.cleanup();
+    }
   });
 });
 
@@ -414,6 +504,7 @@ describe('Issue #104 — Full validator integration, independent gate toggles, e
 
       const tt11Blocked = await validateContentRelease({
         publicDir: full.dir,
+        privateDir: full.dir,
         guessingGateOverrides: { 'tt-1-1-end': 'blocker' },
       });
       expect(tt11Blocked.ok).toBe(false);
@@ -424,6 +515,14 @@ describe('Issue #104 — Full validator integration, independent gate toggles, e
       ).toBe(true);
 
       // 3. Safe-aggregate JSON + Markdown MUST NEVER contain graded wording, option IDs, item IDs, or keys!
+      // The local report does hold item-level detail, so this proves the projection strips it.
+      expect(tt11Blocked.guessingCheck!.localItemDetails).toContainEqual(
+        expect.objectContaining({
+          questionId: ttDoc.items[0].item_id,
+          matchedStrategies: expect.arrayContaining(['longest_option']),
+        })
+      );
+      expect(JSON.stringify(tt11Blocked.guessingCheck)).not.toContain(SENTINEL_OPT);
       const safeAgg = toSafeAggregateDraftPrReport(tt11Blocked);
       const safeJson = JSON.stringify(safeAgg);
       const safeMd = formatSafeAggregateDraftPrMarkdown(safeAgg);
@@ -435,6 +534,7 @@ describe('Issue #104 — Full validator integration, independent gate toggles, e
         expect(payload).not.toContain(ttDoc.items[0].item_id);
         expect(payload).not.toContain(ttDoc.items[0].answer_key.correct_option_id);
         expect(payload).not.toContain('localItemDetails');
+        expect(payload).not.toContain('matchedStrategies');
       }
 
       // 4. Exam-word rule wired in validator.ts: bare "deterministic" blocks, explained once passes, twice blocks

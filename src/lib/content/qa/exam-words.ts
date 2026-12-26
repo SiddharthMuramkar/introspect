@@ -28,8 +28,8 @@ export interface ExamWordPatternSpec {
 }
 
 export const EXAM_WORD_PATTERNS: readonly ExamWordPatternSpec[] = [
-  { word: 'deterministic', pattern: /\bdeterministic(?:ally)?\b/gi },
-  { word: 'probabilistic', pattern: /\bprobabilistic(?:ally)?\b/gi },
+  { word: 'deterministic', pattern: /\b(?:non)?deterministic(?:ally)?\b/gi },
+  { word: 'probabilistic', pattern: /\b(?:non)?probabilistic(?:ally)?\b/gi },
   { word: 'orthogonal', pattern: /\borthogonal(?:ly)?\b/gi },
   { word: 'brittle', pattern: /\bbrittle(?:ness)?\b/gi },
   { word: 'DAG', pattern: /\bDAGs?\b/g },
@@ -136,16 +136,33 @@ const ASIDE_FRAMING_CUE_RE =
   /\b(?:the\s+exam\s+(?:says|calls|uses)|on\s+the\s+exam|exam\s+(?:says|calls|term|word|uses)|also\s+called|known\s+as|called)\b/i;
 
 const INLINE_DEFINITION_AFTER_RE =
-  /^\s*(?:(?:is|are)\s+(?:a\s+|an\s+|the\s+)?(?:term|word)\s+(?:for|meaning)\s+|(?:means|to\s+mean|refers\s+to|describes)\s+)(.+)$/i;
+  /^\s*(?:,\s*(?:which\s+means|meaning)\s+|(?:is|are)\s+(?:a\s+|an\s+|the\s+)?(?:term|word)\s+(?:for|meaning)\s+|(?:means|to\s+mean|refers\s+to|describes)\s+)(.+)$/i;
 
 const INLINE_FRAMING_BEFORE_RE =
   /^(.+?)(?:,?\s+(?:which|that)\s+(?:the\s+exam|the\s+test|this\s+course|engineers|people)\s+(?:calls?|says?|names?|terms?)|,?\s+(?:is|are)\s+what\s+(?:the\s+exam|the\s+test)\s+(?:calls?|says?)|,?\s+called\s+on\s+the\s+exam)\s*$/i;
 
+/** Drops Markdown emphasis and quote marks (keeping apostrophes) so `"deterministic"` reads like `*deterministic*`. */
 function stripMarkdownFormatting(text: string): string {
   return text
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/[*_`~]/g, '');
+    .replace(/[*_`~"“”]/g, '')
+    .replace(/(?<!\w)['‘’]|['‘’](?!\w)/g, '');
 }
+
+/** "see step 3", "read the docs": sends the reader elsewhere instead of explaining the word. */
+const POINTER_RE = /^(?:see|read|check|refer\s+to|go\s+to|look\s+at)\b/i;
+
+/** Up to two noun modifiers after the exam word: "deterministic pre-tool check". */
+const NOUN_MODIFIERS = String.raw`((?:\s+\w+(?:-\w+)*){0,2})`;
+
+const PAREN_AFTER_RE = new RegExp(String.raw`^,?${NOUN_MODIFIERS}\s*\(([^)]+)\)`);
+
+const DELIMITER_AFTER_RE = new RegExp(
+  String.raw`^${NOUN_MODIFIERS}\s*(?::|—|–|--)\s*([^—–.!?;]+?)(?:\s*(?:—|–|--|[.!?;])|$)`
+);
+
+/** Openings that define the noun just named: "one that breaks…", "a check that runs…". */
+const DEFINITION_LEAD_RE = /^(?:one|ones|something|it|they|that|which|meaning|a|an|the)\b/i;
 
 function tokenizeWords(fragment: string): string[] {
   return fragment
@@ -177,6 +194,7 @@ function isSubstantivePlainExplanation(
   const cleaned = fragment.trim();
   if (!cleaned) return false;
   if (containsExamWord(cleaned, word)) return false;
+  if (POINTER_RE.test(cleaned)) return false;
 
   const words = tokenizeWords(cleaned);
   if (words.length < minTotalWords) return false;
@@ -188,6 +206,13 @@ function isSubstantivePlainExplanation(
     }
   }
   return contentCount >= minContentWords;
+}
+
+/** True when the character at `index` ends a sentence, not an abbreviation such as "e.g." */
+function isSentenceEnd(text: string, index: number): boolean {
+  if (!/[.!?]/.test(text[index])) return false;
+  if (index + 1 < text.length && !/\s/.test(text[index + 1])) return false;
+  return !/\b(?:e\.g|i\.e|vs)\.$/i.test(text.slice(Math.max(0, index - 4), index + 1));
 }
 
 function extractContainingSentence(cleanText: string, matchStart: number, matchEnd: number): {
@@ -203,7 +228,7 @@ function extractContainingSentence(cleanText: string, matchStart: number, matchE
       start = i + 1;
       break;
     }
-    if ((ch === '.' || ch === '!' || ch === '?') && i + 1 < cleanText.length && /\s/.test(cleanText[i + 1])) {
+    if (isSentenceEnd(cleanText, i)) {
       start = i + 1;
       break;
     }
@@ -217,7 +242,7 @@ function extractContainingSentence(cleanText: string, matchStart: number, matchE
       end = i;
       break;
     }
-    if ((ch === '.' || ch === '!' || ch === '?') && (i + 1 === cleanText.length || /\s/.test(cleanText[i + 1]))) {
+    if (isSentenceEnd(cleanText, i)) {
       end = i + 1;
       break;
     }
@@ -259,9 +284,14 @@ function hasAdjacentPlainExplanation(
     if (closeParenAfterRel !== -1) {
       const asideContent = `${before.slice(openParenIdx + 1)}${sentence.slice(offsetStart, offsetEnd)}${after.slice(0, closeParenAfterRel)}`;
       const precedingPlain = before.slice(0, openParenIdx).replace(/[,;:\s—–-]+$/, '');
+      // A short plain name counts when the rest of the sentence says what it does:
+      // e.g. "Fragile rules (the exam says brittle) break when prompts change."
+      const wholeSentence = `${precedingPlain} ${after.slice(closeParenAfterRel + 1)}`;
       if (
         ASIDE_FRAMING_CUE_RE.test(asideContent) &&
-        isSubstantivePlainExplanation(precedingPlain, word, 4, 3)
+        (isSubstantivePlainExplanation(precedingPlain, word, 4, 3) ||
+          (isSubstantivePlainExplanation(precedingPlain, word, 2, 2) &&
+            isSubstantivePlainExplanation(wholeSentence, word, 4, 3)))
       ) {
         return true;
       }
@@ -291,23 +321,24 @@ function hasAdjacentPlainExplanation(
   // (allowing up to 2 noun modifiers like "deterministic check (...)" or "brittle rule (...)"):
   // e.g. "The exam calls this deterministic (enforced in code, every time)."
   // Rejects short labels like "DAG (Left -> Right)" via minTotalWords=4, minContentWords=3.
-  const parenAfterMatch = after.match(/^(?:[\s,]+(?:\w+)){0,2}\s*\(([^)]+)\)/);
-  if (parenAfterMatch) {
-    const gloss = parenAfterMatch[1];
-    if (isSubstantivePlainExplanation(gloss, word, 4, 3)) {
-      return true;
-    }
+  const parenAfterMatch = after.match(PAREN_AFTER_RE);
+  if (parenAfterMatch && isSubstantivePlainExplanation(parenAfterMatch[2], word, 4, 3)) {
+    return true;
   }
 
   // Pattern 2b: Em-dash, en-dash, or colon plain explanation immediately after the exam word:
   // e.g. "The exam calls this deterministic: enforced in code, every single time."
   // e.g. "A brittle check — one that breaks on small wording changes — fails in production."
-  const delimAfterMatch = after.match(
-    /^(?:[\s]+(?:\w+)){0,2}\s*(?::|—|–|--)\s*([^—–.!?;]+?)(?:\s*(?:—|–|--|[.!?;])|$)/
-  );
+  // After "deterministic checks:" a plain list is not an explanation, so a noun in between
+  // needs either an exam cue before the word or a gloss that reads as a definition.
+  const delimAfterMatch = after.match(DELIMITER_AFTER_RE);
   if (delimAfterMatch) {
-    const gloss = delimAfterMatch[1];
-    if (isSubstantivePlainExplanation(gloss, word, 4, 3)) {
+    const [, modifiers, gloss] = delimAfterMatch;
+    const definesWord =
+      modifiers.trim() === '' ||
+      ASIDE_FRAMING_CUE_RE.test(before) ||
+      DEFINITION_LEAD_RE.test(gloss);
+    if (definesWord && isSubstantivePlainExplanation(gloss, word, 4, 3)) {
       return true;
     }
   }
