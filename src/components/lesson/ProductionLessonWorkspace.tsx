@@ -10,11 +10,9 @@ import React, {
 } from 'react';
 import Link from 'next/link';
 import {
-  ArrowUpRight,
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  Layers,
 } from 'lucide-react';
 import type { UIMessage } from 'ai';
 import type {
@@ -94,6 +92,10 @@ import {
   type DraftBase,
 } from './lesson-workspace-logic';
 import { SOURCE_CARD_ID, SourceCard } from './SourceCard';
+import {
+  hasLearnerAskedOnCurrentStep,
+  TutorStartersPanel,
+} from './TutorStartersPanel';
 
 const VALID_DEGRADATION_MODES = new Set<DependencyDegradationMode>([
   'lithosai_unavailable',
@@ -2080,6 +2082,13 @@ export function ProductionLessonWorkspace({
     [executeTutorTurn]
   );
 
+  const handleSelectStarter = useCallback(
+    (prompt: string) => {
+      handleSendMessage(prompt);
+    },
+    [handleSendMessage]
+  );
+
   const handleShowAnotherWay = useCallback(() => {
     const {
       tutorBusy: curTutorBusy,
@@ -2610,6 +2619,10 @@ export function ProductionLessonWorkspace({
   }, [citations, stepSurfaces]);
 
   const stepStarters = currentBeat?.learner?.starters ?? [];
+  const hasAskedOnCurrentStep = useMemo(
+    () => hasLearnerAskedOnCurrentStep(messages),
+    [messages]
+  );
 
   const activeCitation = useMemo(
     () => citations.find((c) => c.index === activeCitationIndex),
@@ -3044,7 +3057,10 @@ export function ProductionLessonWorkspace({
       </div>
 
       {/* Per-Step Suggested Questions + "Show me another way" + Composer (or Guest Free-Account Prompt after 5 messages) */}
-      <div className="shrink-0 border-t border-line bg-surface-pane px-4 py-2.5">
+      <div
+        data-testid="tutor-footer"
+        className="shrink-0 border-t border-line bg-surface-pane px-4 py-2.5"
+      >
         {guestTutorLimitReached ? (
           <div
             role="status"
@@ -3078,48 +3094,16 @@ export function ProductionLessonWorkspace({
         ) : (
           <>
             {lessonView === 'step' && (
-              <div className="mb-3">
-                {stepStarters.length > 0 && (
-                  <div>
-                    <p className="mb-0.5 text-note text-ink-faint">Try asking</p>
-                    <div
-                      aria-label="Suggested questions"
-                      data-testid="tutor-starters"
-                      className="flex flex-col"
-                    >
-                      {stepStarters.map((prompt, idx) => (
-                        <button
-                          key={`${currentBeat?.beatId ?? currentBeatIndex}-${idx}`}
-                          type="button"
-                          disabled={Boolean(assessmentLock) || tutorBusy}
-                          onClick={() => handleSendMessage(prompt)}
-                          data-testid={`tutor-starter-${idx}`}
-                          className="group -mx-2 flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-ui text-ink-body transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          <span className="min-w-0 flex-1 break-words">{prompt}</span>
-                          <ArrowUpRight
-                            aria-hidden="true"
-                            className="size-4 shrink-0 text-ink-faint transition-colors group-hover:text-accent"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className={stepStarters.length > 0 ? 'mt-2' : ''}>
-                  <button
-                    type="button"
-                    disabled={Boolean(assessmentLock) || tutorBusy || !sessionId}
-                    onClick={handleShowAnotherWay}
-                    data-testid="show-another-way-button"
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-line px-3.5 py-2.5 text-ui font-medium text-ink-body transition-colors hover:border-accent/50 hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Layers aria-hidden="true" className="size-4 shrink-0 text-accent/90" />
-                    <span>Show me another way</span>
-                  </button>
-                </div>
-              </div>
+              <TutorStartersPanel
+                stepKey={currentBeat?.beatId ?? String(currentBeatIndex)}
+                starters={stepStarters}
+                hasAskedOnStep={hasAskedOnCurrentStep}
+                disabled={Boolean(assessmentLock) || tutorBusy}
+                showAnotherWayDisabled={Boolean(assessmentLock) || tutorBusy || !sessionId}
+                composerRef={composerRef}
+                onSelectStarter={handleSelectStarter}
+                onShowAnotherWay={handleShowAnotherWay}
+              />
             )}
 
             <form
