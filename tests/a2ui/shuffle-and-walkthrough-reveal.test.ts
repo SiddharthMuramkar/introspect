@@ -1028,7 +1028,7 @@ describe('Issue #105 Postgres integration: persisted order across reload, 2nd ta
           },
           body: JSON.stringify({
             sessionId: guestBody.sessionId,
-            action: 'set_beat',
+            action: 'go_to_beat',
             beatIndex: beatIdx,
           }),
         })
