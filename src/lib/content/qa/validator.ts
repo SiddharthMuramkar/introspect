@@ -23,10 +23,12 @@ import {
   type SampleQuestionFingerprint,
 } from './fingerprints';
 import { evaluateLessonExamWords, type ExamWordTextSlice } from './exam-words';
-import type { QaGateMode } from './gate-config';
+import { runConfigRulesQaCheck } from './config-rules-check';
+import { TEACHING_STEP_CHECK_MODE, resolveGateMode, type QaGateMode } from './gate-config';
 import { evaluateReleaseGuessingChecks } from './guessing-check';
 import { runWidgetAssetQaDryRun } from './rpc-dry-run';
 import { scanSection17Exclusions, type Section17ScanInput } from './section17-scanner';
+import { runTeachingStepCheck } from './teaching-step-check';
 import type {
   DraftPrQaReport,
   DraftPrQaSummary,
@@ -71,6 +73,11 @@ export interface ValidateContentReleaseOptions {
    * Defaults to `GUESSING_CHECK_MODE` from `./gate-config`.
    */
   guessingGateOverrides?: Readonly<Record<string, QaGateMode>>;
+  /**
+   * Optional per-form overrides (`'warning' | 'blocker'`) for graded items without
+   * `teaching_steps`. Defaults to `TEACHING_STEP_CHECK_MODE` from `./gate-config`.
+   */
+  teachingStepGateOverrides?: Readonly<Record<string, QaGateMode>>;
 }
 
 async function fileExists(p: string): Promise<boolean> {
@@ -158,12 +165,20 @@ export function runDraftPrQaOnLoadedRelease(
     releaseMode?: boolean;
     publicOnly?: boolean;
     guessingGateOverrides?: Readonly<Record<string, QaGateMode>>;
+    teachingStepGateOverrides?: Readonly<Record<string, QaGateMode>>;
+    /**
+     * When true, forms and Lesson sets missing from `./gate-config` fail closed to `'blocker'`.
+     * Defaults to `releaseMode`; publish and activation set it without `releaseMode` because
+     * they check sample fingerprints in their own Gate 0.
+     */
+    strictGateModes?: boolean;
   }
 ): DraftPrQaReport {
   const blockers: QaFinding[] = [];
   const warnings: QaFinding[] = [];
   const section17BoundaryFlags: Section17BoundaryFlag[] = [];
   const sampleFingerprints = options?.sampleFingerprints ?? [];
+  const strictGateModes = options?.strictGateModes ?? options?.releaseMode ?? false;
 
   if (options?.releaseMode) {
     const fpCheck = validateCanonicalSampleFingerprints(sampleFingerprints);
@@ -1123,12 +1138,31 @@ export function runDraftPrQaOnLoadedRelease(
   // 6. Blind Guessing Checks (Topic Tests, Mock Exams, Lesson Sets & Bank Totals)
   // ============================================================================
   const guessingResult = evaluateReleaseGuessingChecks(loaded, {
-    releaseMode: options?.releaseMode,
+    releaseMode: strictGateModes,
     gateModeOverrides: options?.guessingGateOverrides,
     includeLocalItemDetails: Boolean(options?.privateDir),
   });
   blockers.push(...guessingResult.blockers);
   warnings.push(...guessingResult.warnings);
+
+  // ============================================================================
+  // 7. Teaching-Step Links on Graded Items & Config Exercise Rules
+  // ============================================================================
+  const teachingStepModes = { ...TEACHING_STEP_CHECK_MODE, ...options?.teachingStepGateOverrides };
+  const linkAndRuleFindings = [
+    ...runTeachingStepCheck(loaded, {
+      modeByFormId: Object.fromEntries(
+        [...loaded.topicTests, ...loaded.mockExams].map(({ form_id }) => [
+          form_id,
+          resolveGateMode(teachingStepModes, form_id, strictGateModes),
+        ])
+      ),
+    }),
+    ...runConfigRulesQaCheck(loaded),
+  ];
+  for (const finding of linkAndRuleFindings) {
+    (finding.severity === 'blocker' ? blockers : warnings).push(finding);
+  }
 
   const topicTestItemsCount = loaded.topicTests.reduce(
     (sum, tt) => sum + tt.items.filter((i) => i.status === 'active').length,
@@ -1471,5 +1505,6 @@ export async function validateContentRelease(
     releaseMode: options.releaseMode,
     publicOnly: options.publicOnly,
     guessingGateOverrides: options.guessingGateOverrides,
+    teachingStepGateOverrides: options.teachingStepGateOverrides,
   });
 }

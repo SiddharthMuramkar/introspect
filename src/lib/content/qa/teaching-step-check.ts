@@ -7,6 +7,8 @@ export const TEACHING_STEP_ISSUE_CODES = {
   UNKNOWN_LESSON: 'TEACHING_STEP_UNKNOWN_LESSON',
   UNKNOWN_BEAT: 'TEACHING_STEP_UNKNOWN_BEAT',
   TASK_STATEMENT_MISMATCH: 'TEACHING_STEP_TASK_STATEMENT_MISMATCH',
+  DUPLICATE: 'TEACHING_STEP_DUPLICATE',
+  MALFORMED: 'TEACHING_STEPS_MALFORMED',
 } as const;
 
 export type TeachingStepMode = 'warning' | 'blocker';
@@ -33,6 +35,8 @@ export type TeachingStepCheckInput = Pick<
 /**
  * Validates `teaching_steps` links on every active Topic Test and Mock Exam item:
  * - Missing/empty `teaching_steps`: `'blocker'` if `releaseMode || modeByFormId?.[formId] === 'blocker'`, else `'warning'`.
+ * - `teaching_steps` that is not a list (possible only in persisted rows): always `'blocker'`.
+ * - The same `(lesson_id, beat_id)` listed twice: always `'blocker'`, reported once per repeat.
  * - Unknown `lesson_id` or `beat_id` (not present in `loaded.lessons`): always `'blocker'`.
  * - Referenced Lesson does not cover the item's `primary_task_statement_id`: always `'blocker'`.
  *
@@ -97,6 +101,19 @@ export function runTeachingStepCheck(
     const steps = item.teaching_steps;
     const primaryTs = item.primary_task_statement_id;
 
+    if (steps !== undefined && !Array.isArray(steps)) {
+      findings.push({
+        code: TEACHING_STEP_ISSUE_CODES.MALFORMED,
+        severity: 'blocker',
+        category: 'structural_integrity',
+        targetType: 'item',
+        targetId: item.item_id,
+        message: `Item "${item.item_id}" in form "${formId}" has teaching_steps that is not a list`,
+        detail: { form_id: formId, item_id: item.item_id },
+      });
+      continue;
+    }
+
     if (!steps || steps.length === 0) {
       const formMode =
         options?.modeByFormId?.[formId] ??
@@ -120,7 +137,28 @@ export function runTeachingStepCheck(
       continue;
     }
 
+    const seenSteps = new Set<string>();
     for (const step of steps) {
+      const stepKey = JSON.stringify([step.lesson_id, step.beat_id]);
+      if (seenSteps.has(stepKey)) {
+        findings.push({
+          code: TEACHING_STEP_ISSUE_CODES.DUPLICATE,
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'item',
+          targetId: item.item_id,
+          message: `Item "${item.item_id}" in form "${formId}" lists teaching step "${step.beat_id}" in lesson "${step.lesson_id}" more than once`,
+          detail: {
+            form_id: formId,
+            item_id: item.item_id,
+            lesson_id: step.lesson_id,
+            beat_id: step.beat_id,
+          },
+        });
+        continue;
+      }
+      seenSteps.add(stepKey);
+
       const lessonMeta = lessonIndex.get(step.lesson_id);
       if (!lessonMeta) {
         findings.push({

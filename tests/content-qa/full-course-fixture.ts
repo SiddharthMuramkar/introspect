@@ -23,6 +23,7 @@ import {
   type MockScenarioDocument,
   type SourceRefInput,
   type SyllabusDocument,
+  type TeachingStepRef,
   type TopicTestDocument,
   type TopicTestItemDocument,
   type WidgetAssetDocument,
@@ -187,6 +188,15 @@ const UNIQUE_QUESTIONS = [
   'Which workflow adjustment guarantees repeatable compliance?',
 ];
 
+/** The step of the first fixture Lesson (two per Topic) that covers a Task Statement. */
+function teachingStepFor(taskStatementId: string): TeachingStepRef {
+  const topicIdx = TOPIC_BLUEPRINT.findIndex((t) => t.taskStatements.includes(taskStatementId));
+  return {
+    lesson_id: `${TOPIC_BLUEPRINT[topicIdx].topicId}-lesson-1`,
+    beat_id: `beat_${topicIdx * 2 + 1}_1`,
+  };
+}
+
 function buildUniqueItem(params: {
   itemId: string;
   slotId?: string | null;
@@ -273,6 +283,7 @@ function buildUniqueItem(params: {
     difficulty: params.difficulty,
     stem_markdown: `During incident ${ticketRef}, component ${codeTag} inside the ${ctx} (target TS ${params.primaryTs}) experienced ${symptom} while attempting to ${op}. ${question}`,
     source_refs: [ref],
+    teaching_steps: [teachingStepFor(params.primaryTs)],
     status: 'active' as const,
     options: rotatedOptions,
     answer_key: {
@@ -526,6 +537,12 @@ export async function createFullCourseFixture(options?: {
           },
         });
       } else if (lessonIndex === 2) {
+        const mcpConfig = (env: Record<string, string>) =>
+          JSON.stringify(
+            { mcpServers: { support: { command: 'node', args: ['dist/mcp-server.js'], env } } },
+            null,
+            2
+          );
         lessonAssets.push({
           asset_id: 'asset_cfg_mcp_inspector',
           lesson_id: lessonId,
@@ -540,22 +557,19 @@ export async function createFullCourseFixture(options?: {
               label: '.mcp.json',
               file_kind: 'mcp_json',
               language: 'json',
-              content: JSON.stringify(
-                {
-                  mcpServers: {
-                    support: {
-                      command: 'node',
-                      args: ['dist/mcp-server.js'],
-                      env: { SUPPORT_API_KEY: '${SUPPORT_API_KEY}' },
-                    },
-                  },
-                },
-                null,
-                2
-              ),
+              content: mcpConfig({}),
             },
           ],
-          validation_rules: [],
+          validation_rules: [
+            {
+              id: 'support_key_from_env',
+              type: 'value_present',
+              file_id: 'mcp',
+              path: 'mcpServers.support.env.SUPPORT_API_KEY',
+              message: 'The support server still has no API key.',
+            },
+          ],
+          reference_solution: { mcp: mcpConfig({ SUPPORT_API_KEY: '${SUPPORT_API_KEY}' }) },
         });
       } else if (lessonIndex === 3) {
         lessonAssets.push({
