@@ -18,8 +18,8 @@ source_refs:
 tutor_notes: >
   Guide the learner through three quality-engineering decisions on a 6,000-contract quarterly
   construction subcontract extraction pipeline: calibrating field-level confidence thresholds
-  against observed validation accuracy (117 of 150 = 78% at score 88+), disaggregating a
-  94.6% validation average across 14 fields and templates, and allocating 360 quarterly human
+  against observed validation accuracy (117 of 150 = 78% at score 88+), splitting one field's
+  96% score by document format (489 of 500 standard, 10 of 20 custom), and allocating 360 quarterly human
   reviews across custom multi-phase riders and standard trade templates.
 stages:
   - stage_id: stage_confidence_calibration
@@ -63,38 +63,39 @@ stages:
         next_stage_id: stage_headline_accuracy
 
   - stage_id: stage_headline_accuracy
-    title: "Decision 2: Acting on a 94.6% Validation Score"
+    title: "Decision 2: A 96% Score for Payment Dates"
     prompt_markdown: >
-      On your human-labeled validation set, overall accuracy across the 14 subcontract
-      fields reads 94.6%. Leadership asks whether to automate the whole pipeline now. What
-      should you do next?
-    context_note: "The 14 fields include contractor name, project code, payment-release date and late-penalty cap."
+      The team has set a new cutoff for payment-release dates. On 520 labeled subcontracts,
+      that field is now 96% right, and the target is 95%. Of the 520, 500 follow standard
+      trade templates and 20 are large custom packages. Leadership asks whether payment
+      dates can now skip review. What should you do next?
+    context_note: "In a normal quarter, 12% of subcontracts are custom packages."
     choices:
       - choice_id: expand_validation_overall
-        label: "Expand the validation set to 1,500 labeled subcontracts and automate once the overall score hits 96%"
+        label: "Label 1,000 more subcontracts picked at random, and automate payment dates if the field's score stays above 95%"
         consequence_markdown: >
-          A larger sample still blends ten easy header fields with four complex clauses. Even if
-          the combined average reaches 96%, payment-release triggers and late-penalty caps can
-          still fail on about one in five custom subcontracts while hidden behind header accuracy.
-        tradeoff_note: "Growing the dataset cannot expose weak fields or templates while results stay combined in one average."
+          A larger sample makes the 96% more certain, but it is still one number. About 880
+          of the new subcontracts follow standard templates, so weak results on custom
+          packages stay hidden in the average.
+        tradeoff_note: "More data can't show a weak format while the results stay combined in one average."
         risk_level: medium
         next_stage_id: stage_stratified_queue
       - choice_id: certify_from_aggregate_score
-        label: "Approve full automation for the 14 subcontract fields because 94.6% meets the launch target"
+        label: "Let payment dates skip review on the 6,000 subcontracts, since the field's own score is above the target"
         consequence_markdown: >
-          Automated intake ships 99.4% header accuracy alongside roughly 85% accuracy on
-          change-order notice windows and 78% on late-penalty caps, pushing severe clause
-          mistakes directly into project records.
-        tradeoff_note: "One headline average hides serious defects whenever high-volume easy fields dominate the count."
+          Payment dates on standard templates are fine. On custom packages, half of them are
+          wrong, and those contracts carry the largest payments.
+        tradeoff_note: "One field's average can hide a weak format, just as an overall average can hide a weak field."
         risk_level: high
         next_stage_id: stage_stratified_queue
       - choice_id: disaggregate_by_field_and_type
-        label: "Split validation accuracy by individual field and by subcontract format before cutting human review"
+        label: "Score payment dates on standard templates and on custom packages separately, and label more of the custom ones"
         consequence_markdown: >
-          Breaking the validation set apart shows 99.4% accuracy on the ten header fields, but
-          only 85% on change-order notice windows and 78% on late-penalty caps—especially
-          on custom multi-phase packages—pinpointing which segments still need human review.
-        tradeoff_note: "Per-field and per-template metrics reveal hidden error pockets before you scale back human review."
+          Standard templates are 98% right (489 of 500), and custom packages 50% (10 of 20).
+          After 100 more custom packages are labeled, their score is still close to 50%.
+          Payment dates can skip review on standard templates, and people keep checking the
+          custom packages.
+        tradeoff_note: "Separate scores for each format show where automation is safe and where it isn't."
         risk_level: low
         next_stage_id: stage_stratified_queue
 

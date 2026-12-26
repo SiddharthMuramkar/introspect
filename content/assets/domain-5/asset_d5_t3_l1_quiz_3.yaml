@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l1_quiz_3
 lesson_id: topic-5-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Where 300 Reviews Go"
+title: "Quiz 3: Three Hundred Random Reviews"
 check_id: chk_d5_t3_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_stratified_human_sampling
@@ -18,33 +18,43 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Verify why spending the entire human audit budget solely on model-flagged low-confidence items
-  leaves a blind spot for confident errors and silent template drift on routine applications.
+  The reverse of reviewing only low-confidence items: a purely random draw says a lot about
+  the common group and almost nothing about a rare, risky one. The fix is a separate share
+  of reviews for each group.
 prompt_markdown: >-
-  Loan reviewers can check 300 of 6,000 weekly consumer auto-loan applications. If they
-  spend those 300 reviews on applications the model flagged as low confidence, what risk
-  stays hidden?
+  A city's parks team extracts data from 9,000 tree inspection forms a month. About 60 of
+  them cover old trees next to playgrounds, where a mistake could hurt someone. Reviewers
+  check 300 forms a month, drawn at random from all 9,000, and find that 98% are right. What
+  do these reviews fail to show?
 options:
   - option_id: opt_jwp7cv4r
-    label: "Reviewers lose track of per-field accuracy, since reliable error tracking requires checking the full weekly volume"
+    label: "How often the forms are right overall, since 300 reviews are too few to judge 9,000 forms"
   - option_id: opt_tax7vg4s
-    label: "Flagged applications consume too many slots, since pure uniform sampling catches rare dealer errors faster"
+    label: "How often routine forms are right, since a random draw tends to skip forms with a high score"
   - option_id: opt_76e5agx9
-    label: "High-confidence routine applications go unchecked, so confident errors on changed lender forms stay invisible"
+    label: "How often the playground forms are right, since a random draw picks about two of them a month"
   - option_id: opt_2p7uvtc3
-    label: "Calibrated cutoffs drift downward each week, because reviewing flagged loans shifts future model scores"
+    label: "How often forms with a new layout are right, since a random draw can't include a layout it hasn't met"
 server_only:
   correct_option_ids:
     - opt_76e5agx9
   per_option_rationales:
-    opt_76e5agx9: "Without a stratified random slice of routine high-confidence applications, systematic errors on altered lender layouts stay completely invisible."
-    opt_jwp7cv4r: "Stratified sampling lets teams measure per-field accuracy across risk groups and routine applications within a fixed 300-item budget."
-    opt_tax7vg4s: "Pure uniform sampling actually under-checks rare, high-value dealer applications compared with stratified coverage weighted toward risky groups."
-    opt_2p7uvtc3: "Human review routing decides which loans analysts inspect after extraction; it does not change what scores the model outputs."
+    opt_jwp7cv4r: >
+      A random draw of 300 gives a fair picture of the whole month. The gap is in a small
+      group inside it.
+    opt_tax7vg4s: >
+      A random draw ignores the model's score, so routine forms with high scores make up
+      most of the 300.
+    opt_76e5agx9: >
+      Sixty forms in 9,000 is less than 1%, so about two of the 300 reviews land there. The
+      98% says almost nothing about the forms that matter most.
+    opt_2p7uvtc3: >
+      New layouts are drawn like any other form as soon as they arrive. If many forms use
+      one, some of them turn up in the 300.
   explanation_summary: >
-    Stratified sampling weights human reviews toward high-risk tiers and weak fields while
-    keeping a stratified random baseline slice of high-confidence routine applications so
-    silent template bugs and confident mistakes are caught early.
+    Stratified sampling gives each group its own share of the reviews: more for rare, risky
+    documents, and a smaller random share for routine ones. A single random draw leaves rare
+    groups almost unchecked.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"

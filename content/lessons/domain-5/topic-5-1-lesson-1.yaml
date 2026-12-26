@@ -71,11 +71,11 @@ teaching_beats:
       explain: |
         Before a user types a message, Claude's working space, called the **context window**, already holds your opening instructions (the system prompt), any preloaded files, and the definition of every registered tool. A tool definition, or **schema**, says what the tool does and explains each input (its parameter descriptions). It takes up room on every turn (each back-and-forth exchange).
 
-        Imagine a refund agent that needs five order tools, yet your app registers all fifty company tools. The extra definitions crowd the window and make similar tools harder to tell apart, so Claude picks wrong more often.
+        Imagine a refund agent that needs five order tools, yet your app registers all fifty company tools. The extras crowd the window, and Claude picks wrong more often.
 
-        Give each agent only the tools its job needs. If that's still many, **tool search** keeps definitions out of the window until Claude needs them.
+        Give each agent only the tools its job needs. If that's still many, **tool search** keeps definitions out of the window until Claude searches for words in their names or descriptions.
       try_it: "Read the clinic request file below. Pick the change that repairs its `tools` list, then click Check answer. You'll repair the rest of this file in the next two steps."
-      opener: "Look at the `tools` list in the clinic request. What do you notice, and what might it have to do with the wrong picks?"
+      opener: "Look at the `tools` list in the clinic request. What does Claude carry into every turn, and what does it use each part for?"
       starters:
         - "How should I split tools across two agent roles?"
         - "How short is too short for a tool description?"
@@ -130,11 +130,11 @@ teaching_beats:
       explain: |
         Even inside a large context window, raw tool results pile up and stretch Claude's focus thin. This drop in recall is called **context rot**. Facts in the middle of a long history are the easiest to miss (**lost in the middle**), so put key rules and facts first or last.
 
-        Suppose `lookup_order` returns forty database fields, including internal logs and shipping records, when a refund check needs just the status, amount and delivery date. Filter the result in your code right after the tool runs, before it reaches Claude. The full record can stay in your own storage.
+        Suppose `lookup_order` returns forty database fields when a refund check needs just the status, amount and delivery date. Filter the result, or do any counting, in your code right after the tool runs, before it reaches Claude. The full record can stay in your own storage.
 
         When you send several results together, open with a short summary of the key findings, and give each result its own heading.
-      try_it: "Finish repairing the clinic request file below. Pick the change that deals with the lookups and the missed fasting rule, then click Check answer."
-      opener: "Look at `messages` in the clinic request. The patient mentioned fasting on turn two. What has been added to the chat since then?"
+      try_it: "Finish repairing the clinic request file below. Pick the change that gives the manager a total she can trust, then click Check answer. Then suppose she wants to phone those patients, and tell the Tutor which fields of each visit the tool should return."
+      opener: "Look at `runVisitReport` in the clinic request. How does Claude get from what it returns to the number the manager wants?"
       starters:
         - "What if Claude later needs a field my tool omitted?"
         - "Should I trim results inside the tool or in my app code?"
@@ -162,8 +162,8 @@ teaching_beats:
         Claude reads a request in this order: tool definitions, then the system prompt, then the messages. Reuse stops at the first difference, so one changed line near the top means everything after it is read again. A chat that just grows at its end still matches, so its earlier turns can be reused.
 
         Put the pieces that never change first, such as fixed rules and stable reference text. Put values that change each turn at the end, such as today's date and the latest message.
-      try_it: "Inspect the lease-review request builder snippet below, pick the edit that restores prefix reuse across turns, and click Check answer."
-      opener: "Read the lease-review request builder in this step. Which parts change from turn to turn, and why might every reply be slow?"
+      try_it: "Inspect the translation assistant's request builder below, pick the edit that restores prefix reuse across turns, and click Check answer."
+      opener: "Read the request builder in this step. Follow how the system prompt is put together. Would two turns in a row begin with the same text?"
       starters:
         - "How can I check whether my prefix is being reused?"
         - "Where should an on-demand guide be placed once fetched?"

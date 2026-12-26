@@ -18,44 +18,46 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  The learner diagnoses two separate failures: citations with strict JSON in one request, and
-  compaction that turned claim records into prose.
-prompt_markdown: >
-  Four subagents check software licenses and send claim records to a coordinator, which
-  compacts the chat midway and then asks Claude for the final audit. In run 1, the final
-  request sets both `citations.enabled` and `output_config.format`, and it fails with HTTP
-  400. In run 2, the team removes `output_config.format`. The audit finishes, but every
-  finding from before the compaction has lost its source. What caused each problem?
+  The learner diagnoses two separate failures: citations with strict JSON in one request,
+  and source numbers that each subagent started from 1, so they stop being unique once the
+  findings are merged. Fix the second with a unique source ID or link in every claim record.
+prompt_markdown: >-
+  Three subagents research walking trails for a guidebook. Each one returns its claims with
+  marks such as [2] and its own list of sources. A coordinator joins the claims and asks
+  Claude for the final chapter. In run 1, the final request sets both `citations.enabled`
+  and `output_config.format`, and it fails with HTTP 400. In run 2, the team removes
+  `output_config.format`. The chapter finishes, but a claim about a coast trail now points
+  to a map of the mountains. What caused each problem?
 options:
   - option_id: opt_tzf2xng2
-    label: "Run 1 asked for too much text at once. Run 2 lost sources because the subagents forgot to send them"
+    label: "Run 1 asked for too much text at once. Run 2 mixed up sources because [2] means a different source for each subagent"
   - option_id: opt_efx3wqae
-    label: "Run 1 mixed citations with strict JSON. Run 2 lost sources because strict JSON had been turned off"
+    label: "Run 1 mixed citations with strict JSON. Run 2 mixed up sources because the strict JSON had been turned off"
   - option_id: opt_cgkgk5dn
-    label: "Run 1 sent claim records that citations can't read. Run 2 lost sources when compaction rewrote them"
+    label: "Run 1 used marks that citations can't read. Run 2 mixed up sources because [2] means a different source for each subagent"
   - option_id: opt_h93uh552
-    label: "Run 1 mixed citations with strict JSON. Run 2 lost sources when compaction rewrote the claim records"
+    label: "Run 1 mixed citations with strict JSON. Run 2 mixed up sources because [2] means a different source for each subagent"
 server_only:
   correct_option_ids:
     - opt_h93uh552
   per_option_rationales:
     opt_tzf2xng2: >
-      The length wasn't the problem: run 2 sent the same material and finished. The later
-      findings kept their sources, so the subagents were sending them.
+      Run 2 is right. The length wasn't the problem in run 1, though: run 2 sent the same
+      material and finished.
     opt_efx3wqae: >
-      Run 1 is right. Strict JSON doesn't hold on to sources, though. In run 2 the later
-      findings kept theirs without it.
+      Run 1 is right. Strict JSON checks the shape of the output, not what a mark points to.
+      The numbers would clash with it turned on as well.
     opt_cgkgk5dn: >
-      Run 2 is right. Run 2 used the same kind of records with citations on and didn't
-      fail, so the records can't explain the HTTP 400.
+      Run 2 is right. It used the same marks with citations on and didn't fail, so the marks
+      can't explain the HTTP 400.
     opt_h93uh552: >
-      The two settings can't share a request, which explains the HTTP 400. In run 2, just
-      the findings from before the compaction lost their sources, so the summary must have
-      dropped them.
+      The two settings can't share a request, which explains the HTTP 400. Each subagent
+      counted its sources from 1, so once the claims are joined, [2] could be any of three
+      sources.
   explanation_summary: >
-    Built-in citations and strict JSON need separate requests. Compaction needs instructions
-    to keep each claim's source, date, section and quote as they are. Fixing one problem
-    doesn't fix the other.
+    Built-in citations and strict JSON need separate requests. Every claim record needs a
+    source ID or link that is unique across all the subagents, together with its date,
+    section and quote. Fixing one problem doesn't fix the other.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/citations"

@@ -69,9 +69,9 @@ teaching_beats:
 
         The envelope has five parts: `status: "error"`, an `errorCategory`, an `isRetryable` flag, what the subagent tried to cover, and any partial findings. If the subagent knows another way to the answer, it adds that.
 
-        The protocols define one error flag: `isError` in MCP, `is_error` in the Messages API. Your app chooses the other names. If an airport subagent checks four of six airports, then times out, the envelope shows both halves, and could suggest a second flight database.
-      try_it: "Work through Decision 1 in the incident review walkthrough below, choose what the Metrics Subagent should return after the data store times out, and stop after Decision 1."
-      opener: "Look at Decision 1. The Metrics Subagent read four database servers before the data store timed out. What would the coordinator do next with each of these replies?"
+        The protocols define one error flag: `isError` in MCP, `is_error` in the Messages API. Your app chooses the other names. If a tide subagent loads the morning times, then times out, the envelope shows both halves, and could suggest a second tide service.
+      try_it: "Work through Decision 1 in the incident review walkthrough below, choose what the Metrics Subagent should return while the data store is closed, and stop after Decision 1."
+      opener: "Look at Decision 1. The Metrics Subagent couldn't reach the data store, but it found a backup copy. What would the coordinator do next with each of these replies?"
       starters:
         - "How do errors get passed up from a subagent's own helpers?"
         - "Can I add my own fields to the envelope?"
@@ -98,7 +98,7 @@ teaching_beats:
 
         Failures come in two groups. Permanent errors such as **HTTP 403** (permission denied) will fail again on a repeat call, so mark them `isRetryable: false`. Temporary errors such as **HTTP 503** (service unavailable) and **HTTP 429** (too many requests, a rate limit) can clear shortly, so mark them `isRetryable: true`.
 
-        Say a pharmacy app looks up a patient's allergies. Zero hits from a working lookup is a real answer. If the lookup fails with any of these codes, nobody has checked the allergies yet.
+        Say an app checks whether a tennis court is free on Sunday. Zero bookings from a working lookup is a real answer: it's free. If the lookup fails with any of these codes, nobody knows yet.
       try_it: "Continue to Decision 2 in the walkthrough below, decide what to do with the four replies, click Choose, and stop after Decision 2."
       opener: "Look at Decision 2. One worker found nothing, and another had trouble in three regions. What do you know about each one so far?"
       starters:
@@ -155,8 +155,8 @@ teaching_beats:
         Publish the verified findings that succeeded alongside a clear **coverage gap** section. That section names each failed check, states why it failed, and lists what still needs verification.
 
         Imagine a bridge inspection where cable and deck checks pass, while underwater pier sonar returns an error: engineers need the verified cable and deck results plus a clear notice that the piers remain unverified.
-      try_it: "Read the museum loan check below, pick how the subagent and coordinator should respond, and click Check answer."
-      opener: "Look at the museum loan in this step. What do you know about the painting at this point, and what don't you know?"
+      try_it: "Read the swimming lake check below, pick what the coordinator should do next, and click Check answer."
+      opener: "Look at the swimming lake in this step. What does the town know at this point, and what doesn't it know?"
       starters:
         - "How do optional checks differ from required ones?"
         - "What if every required subagent fails at once?"

@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_quiz_3
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: The Exclusion Claude Missed"
+title: "Quiz 3: Twelve Jury Reports"
 check_id: chk_d5_t1_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_trimming_raw_tool_outputs
@@ -15,46 +15,43 @@ source_refs:
     ref_value: "platform/define-tools"
     scope_constraint: standard
 tutor_notes: >
-  Verify each part of Step 3: filtering verbose multi-field tool responses in code to only
-  task-relevant fields while archiving raw logs, and, when several results are joined, opening
-  with the key findings and giving each result a heading so nothing is lost in the middle.
+  Nothing here can be cut, so the answer is in the layout: key findings at the start, where
+  they are hard to miss, and a heading for each result so that details stay with the right
+  film.
 prompt_markdown: >-
-  An insurance claims assistant reviews nine policies at once. Your code calls
-  `fetch_policy_record` for each one and sends the nine results to Claude in one message. Each
-  result has 52 raw fields, including agent commission tables and old audit logs. The review
-  needs four of them: deductible, coverage limit, active status and exclusions. Claude misses a
-  water-damage exclusion in the fifth policy. What is the best fix?
+  A film festival's assistant compares twelve jury reports. Your code joins them into one
+  long message, one after another, with nothing in between. Each report is half a page, and
+  the comparison needs all of it. Claude gives one film's budget to another, and it misses a
+  music rights problem in the seventh report. How should you put the message together?
 options:
   - option_id: opt_5a34myzh
-    label: "Send the four needed fields for each policy under its own heading, and switch to a model with a larger context window"
+    label: "The twelve full reports in one block, as they are now, sent to a model with a larger context window"
   - option_id: opt_eeu6fvug
-    label: "Send the four needed fields for each policy under its own heading, and open the message with a list of key exclusions"
+    label: "A short list of the key findings, then each full report under a heading with the title of the film"
   - option_id: opt_qnrxgegs
-    label: "Send the 52 raw fields for each policy under its own heading, and open the message with a list of the key exclusions"
+    label: "The first three lines of each report, each one under a heading with the title of the film"
   - option_id: opt_yq9uhweb
-    label: "Send the first 25 fields for each policy under its own heading, and close the message with a reminder about exclusions"
+    label: "Each full report under a heading with the title of the film, in order of the date it was written"
 server_only:
   correct_option_ids:
     - opt_eeu6fvug
   per_option_rationales:
     opt_5a34myzh: >
-      Trimming and headings both help, but a larger window doesn't move the exclusion. It
-      still sits in the middle of the message, where facts are easiest to miss.
+      The message already fits. A larger window doesn't show where one report ends, or move
+      the rights problem out of the middle.
     opt_eeu6fvug: >
-      Filtering in your code removes 48 noisy fields from each result, while the raw
-      records stay in storage. The exclusions come first, where they are hard to miss, and
-      the headings show which policy each detail belongs to.
+      The rights problem is now at the start, where it is hard to miss. The headings tie
+      each budget to its film, and nothing has been left out.
     opt_qnrxgegs: >
-      The opening list and headings are right, but nine full records still flood the chat
-      with details the review doesn't need, and recall drops (context rot).
+      Headings help, but the comparison needs the full reports. The budget or the rights
+      problem may be in the part that was cut.
     opt_yq9uhweb: >
-      Cutting after the first 25 fields goes by order, not by need, so it can drop the
-      exclusions and keep the audit logs. A reminder can't bring back a missing field.
+      The headings stop the mix-up between films. The rights problem is still somewhere in
+      the middle, though, where facts are easiest to miss.
   explanation_summary: >
-    Bloated tool results drive context rot even in large windows, and facts buried in the middle
-    get missed (lost in the middle). Filter tool responses in code to return only task-relevant
-    fields while archiving raw logs, and place key facts first or last. When you join several
-    results, open with the key findings and give each result a heading.
+    Facts in the middle of a long input are easy to miss (lost in the middle). When you join
+    several results, open with a short summary of the key findings and give each result its
+    own heading.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"

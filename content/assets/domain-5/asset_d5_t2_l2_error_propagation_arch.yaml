@@ -14,8 +14,8 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Guide the learner through three progressive decisions in an incident-review coordinator:
-  returning a structured partial-failure envelope (errorCategory='transient', isRetryable=true)
-  when a metrics query times out, separating a verified empty deploy check from a permanent
+  returning a structured error envelope (errorCategory='transient', isRetryable=true, the scope
+  and an alternative source) when the metrics store is closed, separating a verified empty deploy check from a permanent
   HTTP 403 and temporary HTTP 429/503 responses, and isolating a failed Edge-Delivery worker
   after capped HTTP 503 retries so completed peer results are preserved alongside explicit
   unverified gaps.
@@ -23,46 +23,48 @@ stages:
   - stage_id: stage_typed_envelope
     title: "Decision 1: What Metrics Sends Back"
     prompt_markdown: >
-      An incident-review coordinator runs three parallel subagents after a site slowdown:
-      Metrics, Deploy-History, and Edge-Delivery (regional traffic cache). The Metrics
-      Subagent collects latency readings from 4 of 7 database servers before the data store
-      times out on the remaining 3 servers. What should the Metrics Subagent return to the
-      coordinator?
-    context_note: "The data store usually answers within two seconds."
+      An incident-review coordinator runs three parallel subagents after a site slowdown
+      that began at 10 pm: Metrics, Deploy-History, and Edge-Delivery (regional traffic
+      cache). Metrics is asked for the latency of seven database servers. The data store is
+      closed for repairs until evening, so it reads none of them. It does find a backup
+      copy, which stops at midnight. What should Metrics return to the coordinator?
+    context_note: "The slowdown ended at about 1 am."
     choices:
       - choice_id: return_prose_handoff
-        label: "A plain-text note giving the 4 readings, the timeout and the names of the 3 servers it couldn't reach"
+        label: "A plain-text note saying that the store is closed until evening, none of the 7 servers was read, and a backup copy exists"
         consequence_markdown: >
-          A person could follow this note, but the coordinator's code has no fixed
-          fields to read. It can't tell reliably that the check failed, whether to
-          retry, or which 3 servers are missing.
+          A person could follow this note, but the coordinator's code has no fixed fields to
+          read. It can't tell reliably that the check failed, whether to retry, or that
+          there is another source.
         tradeoff_note: "A plain sentence carries the facts but not in a shape code can rely on."
         risk_level: medium
         next_stage_id: stage_classify_results
       - choice_id: return_structured_partial_envelope
-        label: "An error status with a timeout category and a retry flag, plus the 4 readings and the 3 servers left"
+        label: "An error status with a category and a retry flag, plus the 7 servers it was asked for and the backup copy as another source"
         consequence_markdown: >
-          The coordinator reads `status: "error"`, checks `errorCategory: "transient"` (a
-          timeout is a temporary failure) and `isRetryable: true`, keeps the 4 verified server readings, and sees the exact 3
-          unchecked servers without guessing.
-        tradeoff_note: "Structured envelopes keep valid partial work while giving the coordinator exact scope and retry flags."
+          The coordinator reads `status: "error"`, `errorCategory: "transient"` and
+          `isRetryable: true`, so a retry this evening could work. It also sees which 7
+          servers are missing and that a copy exists. It asks Metrics to read the copy now,
+          and knows that the last hour won't be in it.
+        tradeoff_note: "With the scope and another source in the report, the coordinator can choose between waiting and going another way."
         risk_level: low
         next_stage_id: stage_classify_results
       - choice_id: return_error_without_readings
-        label: "An error status with a timeout category and a retry flag, leaving out the 4 readings from the unfinished job"
+        label: "An error status with a category and a retry flag, leaving out the 7 servers and the backup copy, since nothing was read"
         consequence_markdown: >
-          The coordinator knows the check failed and can be retried, but it can't see that 4 servers
-          were already read or which 3 are left. Good readings are lost, and a retry starts from zero.
-        tradeoff_note: "An error report should still carry what was finished and what was tried."
+          The coordinator knows that the check failed and can be retried, but not what is
+          missing or that a copy exists. It waits until evening for something it could have
+          had now.
+        tradeoff_note: "An error report should still say what was tried and what else could work."
         risk_level: medium
         next_stage_id: stage_classify_results
       - choice_id: return_collected_shards_as_ok
-        label: "An ok status with the 4 readings, plus a note at the end that the other 3 servers were slow to reply"
+        label: "An ok status with readings from the backup copy for the 7 servers, plus a note at the end about where they came from"
         consequence_markdown: >
-          The coordinator checks `status`, sees `ok` and moves on, so the note is
-          easily missed. It treats a 4-server sample as full coverage and overlooks
-          slowdowns on the 3 unchecked servers.
-        tradeoff_note: "Never mask a timeout or partial failure as status ok, even when some items succeeded."
+          The coordinator checks `status`, sees `ok` and moves on, so the note is easily
+          missed. The review says that latency was back to normal by midnight, but the copy
+          just stops there. The slowdown went on for another hour.
+        tradeoff_note: "Never report a switch to another source as a plain ok. Let the coordinator decide."
         risk_level: high
         next_stage_id: stage_classify_results
 
@@ -111,15 +113,16 @@ stages:
       After a small, capped number of local retries, US-West is still rate limited (HTTP
       429) and Asia-Pacific is still down (HTTP 503), so the worker has used up its retry
       cap. Edge-Delivery sends back its error envelope. Deploy-History has finished, and
-      Metrics has sent its 4 readings. How should the coordinator proceed?
+      Metrics has read the backup copy, which stops at midnight. How should the coordinator
+      proceed?
     context_note: "The finished review goes to the on-call engineers."
     choices:
       - choice_id: isolate_and_preserve_peers
         label: "Carry on with the Deploy-History and Metrics findings, and pass the Edge-Delivery error details into the final report"
         consequence_markdown: >
-          Responders immediately see that zero recent deploys ran and get verified latency data
-          for 4 database servers, while the final report explicitly carries forward the 3
-          timed-out servers and the uninspected Edge-Delivery regions as failed checks.
+          Responders immediately see that zero recent deploys ran and get latency data for the
+          7 database servers up to midnight. The final report also lists what is still
+          unchecked: the hour after midnight and the three Edge-Delivery regions.
         tradeoff_note: "Isolating worker faults preserves healthy peer work while keeping unverified parts visible."
         risk_level: low
         next_stage_id: null

@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l2_compaction_concept_check
 lesson_id: topic-5-1-lesson-2
 widget_kind: concept_check
-title: "Quick check: Two Moments in a Long Bug Hunt"
+title: "Quick check: A User Guide and a Build Error"
 check_id: chk_d5_t1_l2_compaction
 check_kind: single_choice
 task_statement_ids:
@@ -17,52 +17,49 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check on Claude Code sessions in a large codebase: use /compact to
-  continue the same investigation with condensed progress, and save verified module paths and
-  retry rules to a notes file before running /clear and reading it back when a new phase
-  starts. Contrast with a sliding window, and with clearing before writing notes. The Try it
-  follow-up asks what goes in the briefs of subagents that make the edits: a short summary of
-  what the trace found, with the exact module paths and retry rules that each one needs, and
-  none of the dead ends. A subagent can't see the main chat.
-prompt_markdown: >
-  You are tracing a webhook retry bug across a scheduling platform's repository in Claude
-  Code. **Moment 1:** halfway through the trace, the window is filling up, and the next
-  searches build on what you have found so far. **Moment 2:** the trace is finished. You have
-  confirmed three module paths and two retry rules, and you are about to start editing. What
-  fits each moment?
+  Ungraded check on Claude Code sessions: /compact, naming what to keep, when the same work
+  goes on, and /clear when the next job has nothing to do with the chat. No notes are needed
+  before this /clear, because the guide is merged and the next job uses none of it. The Try
+  it follow-up asks what goes in the briefs of subagents that write matching help texts: a
+  short summary with the exact terms and style rules, and none of the discussion. A subagent
+  can't see the main chat.
+prompt_markdown: >-
+  You are writing a user guide with Claude Code. **Moment 1:** four of nine pages are done.
+  Replies are getting worse, and the window is nearly full of source files that Claude has
+  read. The other pages must use the terms and tone that you agreed in this chat. **Moment
+  2:** the nine pages are merged. Next, you want to fix an error in the build script, which
+  has nothing to do with the guide. What fits each moment?
 options:
   - option_id: opt_h522hgqx
-    label: "Moment 1: keep the latest eight turns and let the rest go. Moment 2: write the paths and rules to a notes file, then edit in the same chat"
+    label: "Moment 1: run /clear, then write the next page. Moment 2: run /compact, then start on the build script"
   - option_id: opt_7gdhyww2
-    label: "Moment 1: run /compact and carry on tracing. Moment 2: write the paths and rules to a notes file, then run /clear and read it back"
+    label: "Moment 1: run /compact and name the terms to keep, then write on. Moment 2: run /clear, then start on the build script"
   - option_id: opt_n6dxywgp
-    label: "Moment 1: run /compact and carry on tracing. Moment 2: run /clear, then ask Claude to find the modules again as each edit needs them"
+    label: "Moment 1: run /compact and name the terms to keep, then write on. Moment 2: run /compact again, then start on the build script"
   - option_id: opt_qngc84pb
-    label: "Moment 1: run /clear and restart the trace from the bug report. Moment 2: run /compact, then edit using the paths and rules in its summary"
+    label: "Moment 1: keep the latest eight turns and let the rest go, then write on. Moment 2: run /clear, then start on the build script"
 server_only:
   correct_option_ids:
     - opt_7gdhyww2
   per_option_rationales:
     opt_h522hgqx: >
-      Dropping everything but the latest eight turns in the middle of a trace loses the
-      early findings the next searches build on. Writing notes at Moment 2 is sound, yet
-      the old searching still fills the chat while you edit.
+      This is the wrong way round. The next page needs the agreed terms, and /clear leaves
+      them behind. The build script needs nothing from the guide, and a summary of it just
+      takes up room.
     opt_7gdhyww2: >
-      At Moment 1 you still need the thread of the investigation, and /compact keeps it in
-      condensed form. At Moment 2 the old searching is no longer needed, so a notes file
-      holds the exact paths and rules while /clear gives the edits an empty window.
+      At Moment 1 the work goes on, so a summary that keeps the terms gives you room without
+      losing the thread. At Moment 2 the guide is safely merged and the next job uses none
+      of it, so an empty window is best.
     opt_n6dxywgp: >
-      /compact suits Moment 1. Running /clear before the paths and rules are written down
-      leaves confirmed findings behind in the old chat, so Claude has to search the
-      repository again and may miss a retry rule.
+      /compact suits Moment 1. At Moment 2, it would carry a summary of the guide into a job
+      that has no use for it.
     opt_qngc84pb: >
-      Clearing halfway through leaves behind the findings the next searches build on. At
-      Moment 2, a summary can reword exact paths and rules, and it carries leftovers of
-      the search into the edits.
+      The terms were agreed early, so they would drop out with the oldest turns, and page
+      five would start to sound different. /clear suits Moment 2.
   explanation_summary: >
-    Use /compact when you are continuing the same investigation and still need its thread.
-    When a new phase no longer needs the old searching, save verified paths, rules and next
-    steps in a notes file (a scratchpad), then run /clear and read the notes back.
+    Use /compact when the same work goes on and still needs its thread, and say what to
+    keep. Use /clear when the next job doesn't need the chat. If it needs a few facts, save
+    them in a notes file (a scratchpad) first and read it back.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"

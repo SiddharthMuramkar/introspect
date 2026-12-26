@@ -83,8 +83,8 @@ teaching_beats:
         Four triggers call for a person: a policy exception or gap beyond the agent's authority, an irreversible high-impact action, missing required evidence, or a customer asking for a human. That last one holds even when the agent could finish the task: hand over right away.
 
         Tone isn't on the list. A shopper who politely asks for a price match the policy doesn't cover needs a person. When a shopper is upset but the agent can help, acknowledge the frustration and offer the fix. If they then want a person, hand over.
-      try_it: "Read the three travel support requests below, pick which routing follows the written escalation policy, and click Check answer. Then tell the Tutor which of the three you'd put in the system prompt as examples, and what each would teach the agent."
-      opener: "Look at the three travel requests in this step. For each traveler, what decides whether the agent handles it or hands it to a person?"
+      try_it: "Read the three campsite messages below, pick the plan that follows the written rules, and click Check answer. Then tell the Tutor which of the three you'd put in the system prompt as examples, and what each would teach the agent."
+      opener: "Look at the three messages in this step. For each guest, what decides whether the agent handles it or hands it to a person?"
       starters:
         - "What if no person is available right now?"
         - "How should the agent reply while transferring?"
@@ -93,10 +93,10 @@ teaching_beats:
   - beat_id: beat_2_resolving_ambiguity
     title: "Clarifying Ambiguous User Intent Without Guessing"
     target_concept: >
-      When a user request maps to multiple distinct entities or actions—such as archiving a
-      folder when three matching folders exist, or rolling back one of three active
-      deployments—do not infer the most likely target. Present the concrete matched options
-      and ask one targeted clarifying question before any state-changing tool runs.
+      When a user request maps to multiple distinct entities or actions—such as sharing a
+      file with "Priya" when two contacts have that name—do not infer the most likely target. Present the concrete matched options
+      and ask one targeted clarifying question before any state-changing tool runs. When no
+      record matches exactly, never act on a near match; ask for one more identifier.
     exam_traps:
       - "Guessing the most recently created or smallest target to save a conversational turn"
       - "Escalating a simple target ambiguity directly to human operations before asking the user to clarify"
@@ -106,13 +106,15 @@ teaching_beats:
     learner:
       title: "When a request could mean several things"
       explain: |
-        Sometimes a user's goal is clear, yet their account holds more than one matching record. Suppose a team member says, "Archive the Q3 report," and your read-only lookup finds three active folders: `Q3-Finance-Final`, `Q3-Draft-Notes`, and `Q3-Board-Slides`.
+        Sometimes a user's goal is clear, yet more than one record matches. Suppose a team member says, "Share the budget with Priya," and your read-only lookup finds two people with that name: one in Finance, and one at an outside supplier.
 
         The person who asked knows which one they mean. Before running any tool that changes data, list the matching options with enough detail to tell them apart, and ask one clear question. Once the user confirms the target, the agent can go ahead on the next turn.
-      try_it: "Read Decision 1 in the release walkthrough below, choose how the assistant should respond first, click Choose, and stop after Decision 1."
-      opener: "Look at Decision 1. Three checkout deployments are active right now. What could go wrong with each of the three ways the assistant might respond?"
+
+        If no record matches exactly, don't act on a near match. Ask for one more detail, such as an email address.
+      try_it: "Read Decision 1 in the vet clinic walkthrough below, choose how the assistant should respond first, click Choose, and stop after Decision 1."
+      opener: "Look at Decision 1. The lookup found no Milo, but it did find something. What could go wrong with each of the three ways the assistant might respond?"
       starters:
-        - "What if ten records match instead of three?"
+        - "What if ten records match instead of two?"
         - "What if the user gives another vague reply?"
         - "What if the right record isn't in the list?"
 
@@ -138,8 +140,8 @@ teaching_beats:
         When Claude proposes a tool that isn't approved yet, the call pauses. Your function shows a person the tool and its exact inputs, then waits. They can allow it, allow it with edited inputs, or deny it with a message to Claude.
 
         Tools listed in `allowedTools` skip this function, as do some permission modes, such as `bypassPermissions` (run without asking) and `dontAsk` (refuse instead of asking). A limit that must always hold belongs in a `PreToolUse` hook, code that runs before each tool call.
-      try_it: "Continue to Decision 2 in the walkthrough below, pick how your app should govern the table removal, click Choose, and stop after Decision 2."
-      opener: "Continue to Decision 2. An urgent message arrives and Claude wants to run `drop_migration_table`. Under each of the three setups, what happens next?"
+      try_it: "Continue to Decision 2 in the walkthrough below, pick the change that makes sure the vet is asked, click Choose, and stop after Decision 2."
+      opener: "Continue to Decision 2. Claude wants to run `cancel_surgery` again. Under each of the three changes, what happens next?"
       starters:
         - "What if the reviewer never answers the prompt?"
         - "Can one callback enforce rules for several tools?"
@@ -163,8 +165,8 @@ teaching_beats:
         Once an agent determines a person must step in, the handoff should let that reviewer decide in seconds without repeating earlier lookups. Build a concise, structured **handoff packet** with four parts: verified account or record IDs, the exact policy rule or limit versus what was requested, checks and actions already completed, and concrete decision options for the reviewer.
 
         For example, when escalating a $900 freight-damage claim above a $300 cap, include the verified shipment ID, the $300 limit versus the $900 claim, confirmation that carrier photos were already checked, and clear approve, partial-credit, or deny choices.
-      try_it: "Continue to Decision 3 in the walkthrough below, choose what the assistant should send to the database engineering queue, and click Choose."
-      opener: "Look at Decision 3. Imagine you're the database reviewer and this message is all you get. What would you do first with each version?"
+      try_it: "Continue to Decision 3 in the walkthrough below, choose what the assistant should send to the surgeon, and click Choose."
+      opener: "Look at Decision 3. Imagine you're the surgeon and this message is all you get. What would you do first with each version?"
       starters:
         - "Should the packet link to the full transcript too?"
         - "How should the packet note a failed lookup?"

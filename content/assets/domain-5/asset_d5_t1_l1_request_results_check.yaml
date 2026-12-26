@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_request_results_check
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Spot the Bug: The Lookups in a Clinic Request"
+title: "Spot the Bug: The Report in a Clinic Request"
 check_id: chk_d5_t1_l1_request_results
 check_kind: spot_the_bug
 task_statement_ids:
@@ -14,55 +14,60 @@ source_refs:
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
 tutor_notes: >
-  Repair 3 of 3 on the same clinic request file: shorten the visit lookup result to three
-  fields in code and put the fasting rule at the end, where it is not lost in the middle.
-prompt_markdown: >
-  The tools and system prompt are repaired, so look at the lookup and `messages`. To move a
-  visit, Claude needs its ID, room and time. After five lookups, it offers a blood test right
-  after lunch. What should you change?
+  Repair 3 of 3 on the same clinic request file: do the counting in code, and send Claude
+  the totals in place of 400 rows. Fewer fields or smaller parts still leave the counting to
+  Claude.
+prompt_markdown: >-
+  The tools and system prompt are repaired, so look at the report. The clinic manager asks
+  how many visits patients missed in May, for each doctor. Claude counts the rows itself and
+  gives a different total each time. What should you change?
 code_language: typescript
 code_snippet: |
   // clinicRequest.ts
-  async function runVisitLookup(patientId: string) {
-    const visits = await getPatientVisits(patientId);
-    // 58 fields per visit: billing, audit IDs, device logs...
+  async function runVisitReport(month: string) {
+    const visits = await getVisits(month); // about 400 rows
     return JSON.stringify(visits);
   }
 
   const messages = [
-    turn1,          // "Please move my visits to next week."
-    turn2,          // "I can't eat for 12 hours before my blood test."
-    ...lookupTurns, // 5 results from runVisitLookup
-    latestTurn,     // "What times are free on Tuesday?"
+    ...earlierTurns,
+    {
+      role: "user",
+      content: [
+        { type: "text", text: await runVisitReport("May") },
+        { type: "text", text: "How many visits were missed, by doctor?" },
+      ],
+    },
   ];
 options:
   - option_id: opt_f3zhn8vc
-    label: "Switch to a model with a larger context window, and add a system rule to remember what patients said earlier"
+    label: "Switch to a model with a larger context window, and ask Claude to count the rows for one doctor at a time"
   - option_id: opt_y7btk5qd
-    label: "Return those three fields from `runVisitLookup`, and leave the fasting rule in turn two where the patient said it"
+    label: "Keep two fields in each row, the doctor and the status, and ask Claude to count the rows twice before it answers"
   - option_id: opt_g4mwx2pj
-    label: "Keep the full visit records in the chat for reference, and repeat the fasting rule at the end of `messages`"
+    label: "Send the rows in four parts of 100, and ask Claude to count each part and then add up the four results"
   - option_id: opt_k9cvr6hs
-    label: "Return those three fields from `runVisitLookup`, and repeat the fasting rule at the end of `messages`"
+    label: "Count the missed visits for each doctor in `runVisitReport`, and return those totals in place of the rows"
 server_only:
   correct_option_ids:
     - opt_k9cvr6hs
   per_option_rationales:
     opt_f3zhn8vc: >
-      More room doesn't restore focus. The raw records keep piling up around the fasting
-      rule, and recall still drops (context rot).
+      More room doesn't make Claude better at counting. The 400 rows still stretch its focus
+      (context rot), and a row in the middle is easy to skip.
     opt_y7btk5qd: >
-      Shorter results cut the noise, but the rule still sits in the middle of a growing
-      chat, where facts are easiest to miss.
+      Dropping fields cuts the noise, but 400 rows are still a lot to count by reading. Two
+      wrong counts can even agree.
     opt_g4mwx2pj: >
-      The rule is now in a good place, but 58 fields per visit still pile up with each
-      lookup and stretch Claude's focus. The full records can stay in your own storage.
+      Each part is easier, but Claude still counts by reading, and one slip in any part
+      makes the total wrong.
     opt_k9cvr6hs: >
-      Dropping 55 unneeded fields stops the clutter from building up, and a rule at the
-      end is hard to miss. The full records can stay in your own storage.
+      Code counts the same way every time. Claude reads a few totals and can put its effort
+      into the answer. The full rows can stay in your own storage.
   explanation_summary: >
-    Shorten tool results in code before they reach Claude, and put key facts first or last.
-    Noise causes context rot even in a large window, and facts in the middle get lost.
+    Work out what the question needs in code, before the result reaches Claude. That may
+    mean fewer fields, fewer rows or a finished total. Raw rows cause context rot even in a
+    large window.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/context-window"

@@ -67,7 +67,7 @@ teaching_beats:
       explain: |
         Asking Claude to print a number like "95% sure" produces prompted text output, not a built-in accuracy meter — self-reported scores often stay above 90 even on misread or invented fields. Suppose a warranty extractor scores expiration dates from 0 to 100. Of 200 dates scored 90 or more, people found 164 right. That's 82%, so 90 isn't a safe cutoff.
 
-        Instead, ask the model for **field-level confidence scores**, then check them against human-verified examples — called a **labeled validation set**. Matching each score band to real accuracy is **calibration**, letting you set review cutoffs you can trust.
+        Instead, ask the model for **field-level confidence scores**, then check them against human-verified examples — called a **labeled validation set**. Matching each score band to real accuracy is **calibration**. With enough examples in each band, it gives you review cutoffs you can trust.
       try_it: "Open **Decision 1** in the construction contracts walkthrough below, pick how the team should replace its 88-score auto-approval rule, and stop after Decision 1."
       opener: "Read Decision 1 below. When the extractor gives a payment-release date a score of 88, what does that tell the team, and what doesn't it?"
       starters:
@@ -96,8 +96,8 @@ teaching_beats:
         Blended together, the headline reads 92.4%, even though a third of those funding rules are wrong.
 
         Before reducing human review, measure accuracy separately for each field and for each document type or template. Breaking the numbers apart shows which fields are ready to run on their own and which still need people.
-      try_it: "Move to **Decision 2** in the walkthrough below, evaluate the three responses to the 94.6% validation average, and stop after Decision 2."
-      opener: "Look at Decision 2 below. What does a score of 94.6% across 14 fields tell you, and what would you ask before you answered leadership?"
+      try_it: "Move to **Decision 2** in the walkthrough below, decide whether payment dates can skip review, and stop after Decision 2."
+      opener: "Look at Decision 2 below. What does a score of 96% tell you about payment dates, and what would you ask before you answered leadership?"
       starters:
         - "What accuracy level is safe enough to automate one field?"
         - "How do I measure accuracy on a rare document format?"

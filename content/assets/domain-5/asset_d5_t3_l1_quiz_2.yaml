@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l1_quiz_2
 lesson_id: topic-5-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Two Labs, Four Fields"
+title: "Quiz 2: One Field to Check by Hand"
 check_id: chk_d5_t3_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_per_field_and_category_metrics
@@ -18,48 +18,51 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  The learner reads accuracy by field and by format and picks everything that meets the
-  target, including a field that is ready on one form alone.
-prompt_markdown: >
-  A food distributor extracts four fields from the certificates of two supplier labs, and each
-  lab has its own form. The combined accuracy is 93.5%. The team will automate a field on a
-  form once it is at least 97% right there. What is the most it can automate now?
+  The learner combines accuracy by field and form with the number of values behind each
+  figure: 90, 80, 60 and 200 wrong values. The lowest accuracy isn't the largest source of
+  errors.
+prompt_markdown: >-
+  A beekeepers' club extracts data from hive inspection forms. Some members use an old form
+  and most use a new one. Overall, 96% of the values are right. This year, volunteers can
+  check one field on one form by hand, and the club wants as few wrong values as possible.
+  Which one should they check?
 code_language: markdown
 code_snippet: |
-  | Field              | Lab A form | Lab B form |
-  | ------------------ | ---------- | ---------- |
-  | Supplier name      | 99%        | 99%        |
-  | Batch number       | 99%        | 98%        |
-  | Test date          | 98%        | 81%        |
-  | Allergen statement | 88%        | 86%        |
+  | Field        | Form | Values a year | Right |
+  | ------------ | ---- | ------------- | ----- |
+  | Queen's age  | Old  | 300           | 70%   |
+  | Mite count   | Old  | 500           | 84%   |
+  | Honey weight | New  | 6,000         | 99%   |
+  | Mite count   | New  | 4,000         | 95%   |
 options:
   - option_id: opt_ssjawzpc
-    label: "Nothing on either form, since the combined accuracy of 93.5% is below the team's 97% target"
+    label: "The queen's age on the old form, since it has the lowest accuracy of the four"
   - option_id: opt_g5gfxu33
-    label: "The supplier name and batch number on both forms, and the test date on both forms as well"
+    label: "The mite count on the old form, since that field is weaker there than on the new form"
   - option_id: opt_bc9kcbrz
-    label: "The four fields on Lab A's form, since that form does better overall than the one from Lab B"
+    label: "The honey weight on the new form, since that field has the most values in a year"
   - option_id: opt_gffnhrr2
-    label: "The supplier name and batch number on both forms, and the test date on Lab A's form by itself"
+    label: "The mite count on the new form, since 5% of 4,000 is the most wrong values here"
 server_only:
   correct_option_ids:
     - opt_gffnhrr2
   per_option_rationales:
     opt_ssjawzpc: >
-      The combined figure mixes strong and weak fields. Several of them already meet the
-      target, so the average holds them back.
+      At 70% it looks like the worst problem, but it has just 300 values. Checking them all
+      fixes about 90 mistakes.
     opt_g5gfxu33: >
-      The test date is fine on Lab A's form but wrong about one time in five on Lab B's.
-      The same field can behave very differently on another layout.
+      The old form is harder to read, yet few members use it. About 80 mistakes would be
+      fixed there, against 200 on the new form.
     opt_bc9kcbrz: >
-      Lab A's average hides its weakest field. The allergen statement is right just 88% of
-      the time there, and a missed allergen can hurt someone.
+      This field is almost always right. In 6,000 values there are about 60 mistakes to
+      find, so most of the volunteers' time would fix nothing.
     opt_gffnhrr2: >
-      Each of these is at least 97% right on the form named. The allergen statement stays
-      with people on both forms, and so does Lab B's test date.
+      About 200 of these values are wrong, more than twice as many as on any other line. The
+      overall 96% shows none of this.
   explanation_summary: >
-    A combined score can hide weak fields and hold back strong ones. Measure each field on
-    each document format, then automate the combinations that meet your target.
+    Measure accuracy for each field on each form, then look at how many values stand behind
+    each figure. The two together show where people's checks prevent the most mistakes,
+    which one overall score can't do.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
