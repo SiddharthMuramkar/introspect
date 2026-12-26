@@ -135,6 +135,12 @@ export interface EvaluateReleaseGatesOptions {
   legacyPre0016ItemHashCandidates?: ReadonlyMap<string, ReadonlySet<string>>;
   /** Legacy pre-0016 superseded items with `supersedes_notes IS NULL` (diagnostic hint only). */
   legacyPre0016SupersededWithoutNotesItemIds?: ReadonlySet<string>;
+  /**
+   * True when the persisted release was published before the guessing (#104), teaching-step (#110)
+   * and config-rule (#107) checks could block. They then warn, so going back to that release is
+   * never blocked by them.
+   */
+  publishedBeforeContentChecks?: boolean;
   pineconeAdapter?: PineconeTestAdapter;
   pineconeSearchTransport?: PineconeSearchTransport;
   goldenQueries?: ReadonlyArray<GoldenRetrievalQuery>;
@@ -1360,6 +1366,7 @@ export async function evaluateReleaseGates(
     privateDir: options.privateDir,
     sampleFingerprints: options.sampleFingerprints,
     strictGateModes: releaseProfile === 'full_course',
+    publishedBeforeChecks: options.publishedBeforeContentChecks,
   });
   // Item-level detail stays in the local `validate` diagnostics; gate reports carry scores only.
   const guessingCheck = draftQa.guessingCheck && {
@@ -1523,6 +1530,7 @@ export async function loadPersistedReleaseForGates(
   manifestHashMismatch: { stored: string; recomputed: string } | null;
   legacyPre0016ItemHashCandidates: Map<string, Set<string>>;
   legacyPre0016SupersededWithoutNotesItemIds: Set<string>;
+  publishedBeforeContentChecks: boolean;
 }> {
   // Query 1: Release control + Course metadata
   const headerRes = await client.query<{
@@ -1872,6 +1880,7 @@ export async function loadPersistedReleaseForGates(
     rawQaMeta && typeof rawQaMeta === 'object' && !Array.isArray(rawQaMeta) ? rawQaMeta : {}
   ) as {
     canonical_manifest_check_v1?: boolean;
+    content_checks_v1?: boolean;
     blind_solve_reviews?: BlindSolveRecordDocument[];
     sample_fingerprints_checked?: number;
     sample_fingerprints_digest_sha256?: string;
@@ -2292,5 +2301,6 @@ export async function loadPersistedReleaseForGates(
     manifestHashMismatch,
     legacyPre0016ItemHashCandidates,
     legacyPre0016SupersededWithoutNotesItemIds,
+    publishedBeforeContentChecks: qaMeta.content_checks_v1 !== true,
   };
 }

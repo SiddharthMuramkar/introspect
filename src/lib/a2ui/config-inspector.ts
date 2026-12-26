@@ -6,6 +6,7 @@ import type {
   ConfigFileFormat,
   ConfigValidationResult,
 } from '@/lib/contracts';
+import { CONFIG_EXERCISE_MESSAGES } from './config-exercise-messages';
 
 export const ALL_CONFIG_FILE_FORMATS: readonly ConfigFileFormat[] = [
   'claude_md',
@@ -3546,7 +3547,16 @@ function normalizeFilesToValidate(params: ValidateConfigFilesParams): ConfigFile
   return out;
 }
 
+/** On an authored exercise, a format check names the gap and gives no advice on what to type. */
+function toExerciseDiagnostic({ suggestion: _advice, ...diagnostic }: ConfigDiagnostic): ConfigDiagnostic {
+  return {
+    ...diagnostic,
+    message: CONFIG_EXERCISE_MESSAGES[diagnostic.code] ?? 'Something here is missing or not valid.',
+  };
+}
+
 export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigValidationResult {
+  const isExercise = Array.isArray(params.validationRules) && params.validationRules.length > 0;
   const checkedAt = params.nowIso ?? new Date().toISOString();
   const normalizedFiles = normalizeFilesToValidate(params);
 
@@ -3591,7 +3601,7 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
         break;
     }
 
-    diagnostics.push(...fileDiags);
+    diagnostics.push(...(isExercise ? fileDiags.map(toExerciseDiagnostic) : fileDiags));
 
     if (typeof file.referenceContent === 'string') {
       referenceDiff.push(
@@ -3605,7 +3615,7 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
     }
   }
 
-  if (Array.isArray(params.validationRules) && params.validationRules.length > 0) {
+  if (isExercise && params.validationRules) {
     const activeRules = selectValidationRulesForBeat(params.validationRules, params.beatId);
     const defaultEntry = normalizedFiles[0] ? filesById.get(normalizedFiles[0].fileId) : undefined;
     for (const rule of activeRules) {

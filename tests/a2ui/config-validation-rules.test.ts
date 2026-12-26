@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { describe, expect, it } from 'vitest';
+import { CONFIG_EXERCISE_MESSAGES } from '@/lib/a2ui/config-exercise-messages';
 import {
   matchConfigGlob,
   selectValidationRulesForBeat,
@@ -96,6 +97,43 @@ function runValidation(
     validationRules: asset.validation_rules,
     beatId,
   });
+}
+
+/** Whole lines, values, keys and code-like names in a file: everything a Learner could type into it. */
+function typeableTexts(content: string): Set<string> {
+  const found = new Set<string>();
+  const add = (text: string) => {
+    if (/[A-Za-z]/.test(text)) found.add(text.trim());
+  };
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) node.forEach(visit);
+    else if (node && typeof node === 'object') {
+      for (const [key, value] of Object.entries(node)) {
+        add(key);
+        visit(value);
+      }
+    } else add(String(node));
+  };
+  try {
+    visit(JSON.parse(content));
+  } catch {
+    // Markdown: every line, every `code span` and every quoted value
+    for (const line of content.split('\n')) add(line.replace(/^\s*(?:[-#]+\s*)?/, ''));
+    for (const [, span] of content.matchAll(/`([^`]+)`/g)) add(span);
+    for (const [, value] of content.matchAll(/"([^"]+)"/g)) add(value);
+  }
+  // ${VARIABLES}, snake_case, camelCase and paths, also inside longer values
+  for (const [name] of content.matchAll(
+    /\$\{\w+\}|\b\w+_\w+\b|\b[A-Za-z]+[a-z][A-Z]\w*\b|[\w.*-]+\/[\w.*/-]+/g
+  )) {
+    add(name);
+  }
+  return found;
+}
+
+function containsText(haystack: string, needle: string): boolean {
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`, 'i').test(haystack);
 }
 
 interface ExerciseCase {
@@ -1573,6 +1611,53 @@ describe('Issue #107 — Config validation_rules across all 12 exercises', () =>
         }
       }
     });
+
+    it('shows no message or advice that holds a line or value from the reference solution', () => {
+      const starter = starterFilesFor(asset);
+      const starterText = Object.values(starter).join('\n');
+      const answers = Object.values(referenceFilesFor(asset))
+        .flatMap((content) => [...typeableTexts(content)])
+        .filter((text) => !containsText(starterText, text));
+      expect(answers.length).toBeGreaterThan(0);
+
+      const attempts = [
+        starter,
+        emptiedFilesFor(asset),
+        Object.fromEntries(asset.tabs.map((t) => [t.id, ''])),
+        Object.fromEntries(asset.tabs.map((t) => [t.id, `${t.content}\n{`])),
+        ...testCase.wrongRepairs.map((wrong) => ({ ...starter, ...wrong.files })),
+      ];
+      const shown = new Set(asset.validation_rules.map((rule) => rule.message));
+      for (const files of attempts) {
+        const result = runValidation(asset, files);
+        shown.add(result.summary);
+        for (const diagnostic of result.diagnostics) {
+          shown.add(diagnostic.message);
+          if (diagnostic.suggestion) shown.add(diagnostic.suggestion);
+        }
+      }
+      const leaks = [...shown].flatMap((message) =>
+        answers.filter((text) => containsText(message, text)).map((text) => ({ message, text }))
+      );
+      expect(leaks).toEqual([]);
+    });
+  });
+
+  it('has a plain message for every format check, with no code to copy', () => {
+    const source = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/lib/a2ui/config-inspector.ts'),
+      'utf8'
+    );
+    const codes = new Set(
+      [...source.matchAll(/'((?:CLAUDE_MD|RULES_MD|MCP_JSON|HOOKS|SETTINGS|REVIEW_MD|TOOL_SCHEMA)_[A-Z_]+)'/g)].map(
+        ([, code]) => code
+      )
+    );
+    expect([...codes].filter((code) => !(code in CONFIG_EXERCISE_MESSAGES))).toEqual([]);
+    expect(Object.keys(CONFIG_EXERCISE_MESSAGES).filter((code) => !codes.has(code))).toEqual([]);
+    for (const message of Object.values(CONFIG_EXERCISE_MESSAGES)) {
+      expect(message).not.toMatch(/[`"{}$_*<>[\]]|[a-z][A-Z]/);
+    }
   });
 
   describe('CLAUDE.md contradiction and bypass rules read whole instructions, not loose words', () => {

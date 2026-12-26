@@ -215,7 +215,7 @@ validation_rules:
       - permissions.deny
       - permissions.ask
     min_length: 1
-    message: "Configure at least one deny or ask permission rule in project settings."
+    message: "No permission rule stops a risky action or checks with a person first."
   - id: meridian_settings_no_wildcard_allow
     type: value_absent
     file_id: meridian_settings_json
@@ -237,7 +237,7 @@ validation_rules:
       - Read
     require_command: true
     disallow_echo_only: true
-    message: "Configure a working PreToolUse command hook protecting edit and write operations."
+    message: "Nothing checks edits and file writes before they happen."
 reference_solution:
   meridian_claude_md: |
     # Meridian Ledger Monorepo
