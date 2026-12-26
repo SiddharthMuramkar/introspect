@@ -18,15 +18,15 @@ tutor_notes: >
   Checks that the learner reads the hook's input, not just its exit code: Edit and Write calls
   carry tool_input.file_path, so a script that reads tool_input.command sees nothing.
 prompt_markdown: >-
-  The hook above is registered under `PreToolUse` for `Edit|Write` to protect certificate files.
-  It runs on every edit without an error, but Claude can still edit files in `certs/`. What is
+  The hook above is registered under `PreToolUse` for `Edit|Write` to protect signed contracts.
+  It runs on every edit without an error, but Claude can still edit files in `contracts/`. What is
   wrong?
 code_language: bash
 code_snippet: |
   #!/bin/bash
   target=$(jq -r '.tool_input.command // ""')
-  echo "$target" | grep -q "/certs/" || exit 0
-  echo "Blocked: certificate files are frozen" >&2
+  echo "$target" | grep -q "/contracts/" || exit 0
+  echo "Blocked: signed contracts are frozen" >&2
   exit 2
 options:
   - option_id: opt_n6x9r3f5

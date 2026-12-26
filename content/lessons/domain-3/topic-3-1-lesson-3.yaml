@@ -96,6 +96,8 @@ teaching_beats:
         4. **Shared project** (`.claude/settings.json`, committed for the team)
         5. **User** (`~/.claude/settings.json`, personal across all projects)
 
+        Developers can't override a managed value from their own settings files or with `--settings`; an administrator has to change it.
+
         When two levels set the same single-value key—such as an order-team repo's default `model`—the higher level wins, while list fields like `permissions.allow` merge across levels. Because user settings sit at level 5, personal defaults stay below team and organization rules.
       try_it: "Trace all four settings sources in the retention-policy scenario below to predict which cleanupPeriodDays value Claude Code applies."
       opener: "Rank the four sources in the scenario before you read the options. Which one has the final say, and does this key hold a single value or a list?"

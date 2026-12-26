@@ -13,8 +13,8 @@ source_refs:
     ref_value: "claude-code/github-actions"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through three CI decisions at Harborline Docs: choosing headless `-p` paired
-  with `--append-system-prompt` (Step 1), parsing `--output-format json` + `--json-schema` via
+  Guide the learner through three CI decisions at Harborline Docs: adding instructions to a
+  headless `-p` run with `--append-system-prompt` (Step 1), parsing `--output-format json` + `--json-schema` via
   `is_error` and `.structured_output` with `jq` instead of prose grepping (Step 2), and pairing
   `--max-turns` with `--max-budget-usd` (leaving slight headroom) when heavy diffs spike spend
   inside a low turn count (Step 3).
@@ -28,28 +28,29 @@ stages:
       defaults and default git status snapshot, and it must finish without a terminal. Which CLI
       setup should the workflow run?
     choices:
-      - choice_id: ch_interactive_default
-        label: "Pipe the commit summaries into `claude --append-system-prompt \"<link rules>\"` and save the printed report"
+      - choice_id: ch_local_rules_file
+        label: "Keep the link rules in a gitignored `CLAUDE.local.md`, pipe the commit summaries into `claude -p`, and save the report"
         consequence_markdown: >
-          Because plain `claude` starts an interactive terminal chat waiting for keystrokes, the
-          GitHub Actions step sits idle until the runner timeout cancels the build—a common CI
-          mistake whenever `-p` is omitted.
-        tradeoff_note: "Unattended runners have no keyboard; headless `-p` (`--print`) is needed to read piped input, print output, and exit cleanly."
+          The job finishes, but its reports ignore the link rules. The runner works from a fresh
+          checkout, and a gitignored file is never part of one, so Claude doesn't get the rules. They
+          work only on the laptop where someone wrote them.
+        tradeoff_note: "A gitignored notes file suits one person on one machine. A CI job needs its rules in the command or in a committed file."
         risk_level: high
         next_stage_id: stage_2_json_gate
+
       - choice_id: ch_headless_append
         label: "Pipe the commit summaries into `claude -p --append-system-prompt \"<link rules>\"` and save the printed report"
         consequence_markdown: >
-          Headless `-p` reads the piped commit summaries without waiting for a terminal, prints
+          `-p` reads the piped commit summaries, prints
           the audit, and exits `0` on success. `--append-system-prompt` adds the link-audit rules
           while keeping Claude Code's default guidance and git status snapshot intact.
-        tradeoff_note: "Pairing `-p` with `--append-system-prompt` avoids terminal hangs and preserves default workspace context."
+        tradeoff_note: "Pairing `-p` with `--append-system-prompt` runs without anyone at a keyboard and keeps the default workspace context."
         risk_level: low
         next_stage_id: stage_2_json_gate
       - choice_id: ch_headless_replace
         label: "Pipe the commit summaries into `claude -p --system-prompt \"<link rules>\"` and save the printed report"
         consequence_markdown: >
-          The job exits cleanly without hanging, but `--system-prompt` replaces Claude Code's
+          The job finishes, but `--system-prompt` replaces Claude Code's
           entire default prompt and omits the default git status snapshot, leaving the check
           without built-in guidance and repository status context.
         tradeoff_note: "Use `--system-prompt` when you want to discard default instructions and the git status snapshot completely."

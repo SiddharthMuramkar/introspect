@@ -7,12 +7,12 @@ display_order: 1
 is_lab: false
 learning_goal: >
   Organize project, user, local, and nested subdirectory CLAUDE.md memory files cleanly,
-  inspect loaded instruction files with /memory, modularize shared engineering standards via
+  inspect instruction files with /memory and /context all, modularize shared engineering standards via
   relative @import directives without mistaking them for startup context reduction, and keep
   root instructions concise and concrete without relying on advisory prose for hard security gates.
 summary: >
   Covers the Claude Code memory hierarchy across ~/.claude/CLAUDE.md, repository CLAUDE.md,
-  gitignored CLAUDE.local.md, lazy subdirectory CLAUDE.md files, and /memory inspection, plus
+  gitignored CLAUDE.local.md, lazy subdirectory CLAUDE.md files, /memory and /context all, plus
   safe @import composition (tidying files without shrinking startup load) and how to avoid
   contradictory or bloated startup prompts.
 task_statement_ids:
@@ -82,12 +82,13 @@ teaching_beats:
       start (concatenating them with each folder's CLAUDE.local.md appended after CLAUDE.md),
       whereas child subdirectory CLAUDE.md files load only when Claude reads, writes, or edits
       files inside those subdirectories; the exam guide uses /memory to check
-      which files loaded, while current Claude Code uses /memory to list and open these files and
-      /context all to show what loaded at launch.
+      which files loaded, while in current Claude Code /memory lists and
+      opens memory files (including ones that don't exist yet) and /context all shows what loaded
+      at launch.
     exam_traps:
       - "Assuming child directory CLAUDE.md files are eagerly loaded at session startup before touching that directory"
       - "Assuming /memory is required to activate CLAUDE.md files instead of inspecting what loaded"
-    check_goal: "Learner diagnoses which CLAUDE.md files appear in /memory at launch versus waiting for on-demand subfolder access."
+    check_goal: "Learner diagnoses which CLAUDE.md files load at launch (as /context all shows) versus waiting for on-demand subfolder access."
     asset_ids:
       - asset_d3_t1_l1_loading_check
     learner:
@@ -99,8 +100,8 @@ teaching_beats:
 
         Subfolder files below you, like `shop/api/tests/CLAUDE.md`, stay unloaded until Claude reads, writes, or edits a file inside that subfolder.
 
-        The exam guide uses `/memory` to check which instruction files loaded. In current Claude Code, `/memory` lists and opens these files, and `/context all` shows which ones loaded at launch.
-      try_it: "Diagnose why one file is missing from the /memory output in the clinic/billing/ scenario below, then check your answer."
+        The exam guide uses `/memory` to check which instruction files loaded. In current Claude Code, `/memory` lists these files, even ones that don't exist yet, and opens them. `/context all` shows which ones loaded at launch.
+      try_it: "Diagnose why one file is missing from the /context all output in the clinic/billing/ scenario below, then check your answer."
       opener: "Look at the three paths in this `clinic/billing/` scenario. Where was Claude Code launched, and where does each file sit relative to that folder?"
       starters:
         - "What if a parent and subfolder rule disagree?"

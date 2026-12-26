@@ -50,24 +50,27 @@ teaching_beats:
   - beat_id: beat_1_headless_print_mode
     title: "Non-Interactive Execution with `claude -p`"
     target_concept: >
-      CI runners have no interactive terminal; invoking `claude -p "<prompt>"` (print/headless
-      mode) processes piped diffs or prompt input cleanly and exits once finished (`0` on success)
-      instead of blocking on interactive TUI input. Pair `-p` with `--append-system-prompt` to
-      extend Claude Code's default prompt with CI role instructions while keeping defaults, or
+      In CI nobody can type, so run `claude -p "<prompt>"` (print/headless mode): it processes
+      piped diffs or prompt input and exits once finished (`0` on success). The exam guide's
+      reason for `-p` is to prevent interactive input hangs. In current Claude Code, bare
+      `claude` needs stdout to be a terminal to start the interactive UI and runs
+      non-interactively otherwise, so `-p` states the intent and gives the same behavior even
+      where a terminal is attached. Pair `-p` with `--append-system-prompt` to extend Claude
+      Code's default prompt with CI role instructions while keeping defaults, or
       `--system-prompt` to replace the default prompt completely (also omitting the default git
       status snapshot).
     exam_traps:
-      - "Launching interactive `claude` inside a GitHub Actions step where no TTY exists, causing the job to hang until timeout"
+      - "Relying on terminal detection instead of passing `-p`, so a job that does have a terminal opens an interactive chat and waits for input"
       - "Passing `--system-prompt` when CI still needs Claude Code's default instructions and git status snapshot"
-    check_goal: "Learner chooses `-p` headless mode and `--append-system-prompt` vs `--system-prompt` for non-interactive CI automation."
+    check_goal: "Learner runs CI jobs explicitly with `-p` and chooses how to add instructions: `--append-system-prompt`, `--system-prompt`, or a file the runner never receives."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
     learner:
       title: "Run Claude without a terminal"
       explain: |
-        Plain `claude` opens an interactive chat waiting for keystrokes. Inside a **CI** (continuous integration) runner—such as a GitHub Actions pull-request check—nobody is at a keyboard.
+        In a **CI** (continuous integration) runner, such as a GitHub Actions pull-request check, nobody is there to type.
 
-        Adding `-p` (or `--print`) switches Claude Code into **headless** mode: it reads a prompt or piped input (`git diff main | claude -p "List schema changes"`), prints the result, and exits (`0` on success).
+        Adding `-p` (or `--print`) runs Claude Code in **headless** mode: it reads a prompt or piped input (`git diff main | claude -p "List schema changes"`), prints the result, and exits (`0` on success). The exam guide uses `-p` to stop a job from hanging while it waits for input. Current Claude Code also runs this way when its output isn't a terminal, but `-p` makes sure of it on every runner.
 
         Pair `-p` with `--append-system-prompt` to add CI role instructions while keeping Claude Code's defaults, or `--system-prompt` to replace the entire default prompt (which also drops the default git status snapshot).
       try_it: "Read Decision 1 below for Harborline Docs, choose the command for their nightly link check, and click Choose to see what happens. Stop there: Decision 2 belongs to Step 2."
