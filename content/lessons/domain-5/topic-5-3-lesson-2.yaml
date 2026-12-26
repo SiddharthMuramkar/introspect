@@ -93,13 +93,13 @@ teaching_beats:
     learner:
       title: "Keep dates and versions attached to every passage"
       explain: |
-        Policies and figures expire. Keep publication dates, effective periods, and version notes — **temporal metadata** — attached to every retrieved passage, such as in a document's `context` notes field or a structured record, so older text never competes equally with current rules.
+        Policies and figures expire. Keep publication dates, effective periods and version notes (**temporal metadata**) attached to every retrieved passage, for example in a document's `context` notes field or a structured record. Without them, an old memo can pass for a current rule.
 
-        A newer source replaces (**supersedes**) an older one only if it explicitly says so or holds authority over the same rule. Otherwise, show both.
+        A newer source replaces, or **supersedes**, an older one if it says so, or if it has authority over the same rule. Otherwise, show both.
 
-        Suppose a 2019 crane-inspection rule required checks every 180 days, and a 2023 safety directive explicitly replaced it with a 90-day cycle. With dates intact, report the active 90-day cycle alongside the 2023 effective date and the retired 2019 schedule.
+        Suppose a 2019 rule required crane inspections every 180 days, and a 2023 directive from the same regulator says it replaces that rule with a 90-day cycle. The report should give the 90-day cycle, and mention when it changed so that readers holding the old rule understand why.
       try_it: "Work through Decision 2 below to decide how a safety brief should handle two dated advisories, and stop after Decision 2."
-      opener: "Look at Decision 2 in the walkthrough. Before declaring one advisory active over another, what clues in both notices would you verify?"
+      opener: "Look at Decision 2. Two official advisories give different temperature limits. What in the notices tells you how they relate, and what would a reader need to know?"
       starters:
         - "What if an older document has no date at all?"
         - "How do I verify whether a source has authority?"
@@ -122,13 +122,13 @@ teaching_beats:
     learner:
       title: "Show conflicting sources side by side"
       explain: |
-        Two reliable sources can genuinely disagree because they measure different groups, timeframes, or rules. Unless one explicitly replaces the other under the same authority, neither number cancels the other out.
+        Two reliable sources can genuinely disagree because they measure different groups, timeframes or rules. When neither one replaces the other, neither number cancels the other out.
 
-        Never average conflicting figures into a midpoint found in neither source, and never drop a source silently or pick whichever appeared last in the prompt. Present both positions side by side with each source's name, date, and scope so a person can decide.
+        Both belong in the report, side by side. Give each source's name, its date and what it covers (its scope), so a person can see why they differ and decide which one fits their question.
 
-        For example, if a 2023 rail audit reports 88.4% on-time arrivals (3-minute window) and a 2025 study reports 94.1% (6-minute window), report both with their timing rules.
+        For example, a 2023 rail audit reports 88.4% on-time arrivals and counts a train as on time within 3 minutes. A 2025 study reports 94.1%, using a 6-minute window. A reader who sees just one of those figures gets the wrong idea of how the trains run.
       try_it: "Answer the quick check below to choose how an executive summary should report two conflicting figures."
-      opener: "Look at the quick check in this step. One study is two years newer than the other — what would you check before deciding whether it replaces the older number?"
+      opener: "Look at the quick check in this step. The two studies report different uptime figures. What would you want to know about each study before you write the summary line?"
       starters:
         - "How should I format three or more conflicting sources?"
         - "What if both sources omit their measurement scope?"
@@ -159,7 +159,7 @@ teaching_beats:
 
         In the Claude API, built-in citations (`citations.enabled`) cannot share a request with strict JSON formatting (`output_config.format`), which returns an HTTP 400 error. Pass structured records between subagents and run built-in citations in a separate pass.
       try_it: "Return to the walkthrough below for Decision 3 and pick a multi-agent design for a long thread that needs verified citations."
-      opener: "Read Decision 3 in the walkthrough. What breaks when a long multi-agent thread compacts older turns, and what API constraint affects the final citation pass?"
+      opener: "Read Decision 3. Follow one source link from a subagent's finding to the final brief. In each design, where could it get lost or the request fail?"
       starters:
         - "What should my compaction instructions say verbatim?"
         - "How should I validate citations before sending a brief?"

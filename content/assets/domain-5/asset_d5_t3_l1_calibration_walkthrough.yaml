@@ -88,7 +88,7 @@ stages:
         summary: "Certify the full pipeline using the combined validation accuracy."
         consequence_markdown: >
           Automated intake ships 99.4% header accuracy alongside roughly 71% accuracy on
-          change-order notice windows and 64% on liquidated-damages caps, pushing severe clause
+          change-order notice windows and 64% on late-penalty caps, pushing severe clause
           mistakes directly into project records.
         tradeoff_note: "One headline average hides serious defects whenever high-volume easy fields dominate the count."
         risk_level: high
@@ -98,7 +98,7 @@ stages:
         summary: "Break down validation accuracy per field and per contract format."
         consequence_markdown: >
           Breaking the validation set apart shows 99.4% accuracy on the ten header fields, but
-          only 71% on change-order notice windows and 64% on liquidated-damages caps—especially
+          only 71% on change-order notice windows and 64% on late-penalty caps—especially
           on custom multi-phase packages—pinpointing which segments still need human review.
         tradeoff_note: "Per-field and per-template metrics reveal hidden error pockets before you scale back human review."
         risk_level: low

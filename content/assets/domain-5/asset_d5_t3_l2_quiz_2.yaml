@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l2_quiz_2
 lesson_id: topic-5-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Dates, Authority, and Non-Superseding Sources"
+title: "Quiz 2: Two Speeds for One Channel"
 check_id: chk_d5_t3_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_temporal_metadata
@@ -19,20 +19,19 @@ tutor_notes: >
   only if it explicitly says so or holds authority over the same rule; otherwise, preserve
   dates and authority and show both rather than letting recency win or averaging.
 prompt_markdown: >-
-  A maritime operations assistant retrieves two dated documents on harbor channel speed: a
-  2024 Port Authority Operating Order setting an 8-knot limit for commercial vessels, and a
-  March 2026 regional pilot-association guide recommending 11 knots for escort tugs. The 2026
-  guide holds no regulatory authority and does not say it replaces the order. How should the
-  summary report the speed limit?
+  A maritime operations assistant finds two documents on speed in a harbor channel. A 2024
+  Port Authority operating order limits commercial vessels to 8 knots. A March 2026 guide from
+  a regional pilots' association, a voluntary members' group, recommends 11 knots for escort
+  tugs and doesn't mention the order. How should the summary report the speed limit?
 options:
   - option_id: opt_k6au7v9v
-    label: "Present both sources with dates and authority, citing the 2024 8-knot port order as binding beside the 2026 guide"
+    label: "Give the 2024 port order's 8 knots as the binding limit, and show the 2026 guide beside it with its date and who issued it"
   - option_id: opt_naedxcph
     label: "Report 11 knots from the March 2026 pilot guide as current guidance, citing its newer publication date for crews"
   - option_id: opt_pddaawz6
     label: "Average both figures into a 9.5-knot speed target, citing the 2024 port order and 2026 pilot guide together"
   - option_id: opt_8y4ftsq9
-    label: "Strip dates during chunking and state the 8-knot rule directly, dropping the 2026 pilot guide to keep the brief short"
+    label: "State the 8-knot limit without its date or source, and leave the pilot guide out so the crew has one short line to follow"
 server_only:
   correct_option_ids:
     - opt_k6au7v9v
@@ -40,7 +39,7 @@ server_only:
     opt_k6au7v9v: "Because the 2026 guide neither says it replaces the 2024 order nor holds authority over port rules, keeping both dates and clearly marking the 2024 order as binding preserves accuracy without letting recency override authority."
     opt_naedxcph: "A newer publication date overrides an older source only when it explicitly says so or holds authority over the same rule; the pilot guide cannot replace a binding Port Authority order."
     opt_pddaawz6: "Averaging 8 knots and 11 knots invents a 9.5-knot rule that neither document authorizes and violates the binding 8-knot port order."
-    opt_8y4ftsq9: "Stripping publication dates breaks temporal provenance, and silently omitting the 2026 guide hides relevant operational context from maritime reviewers."
+    opt_8y4ftsq9: "The number is right, but without its source and date nobody can check it, and a crew holding the 2026 guide won't know why the two disagree."
   explanation_summary: >
     Keep dates, effective periods, and authority notes attached to every passage. A newer
     source replaces an older one only if it explicitly says so or holds authority over the

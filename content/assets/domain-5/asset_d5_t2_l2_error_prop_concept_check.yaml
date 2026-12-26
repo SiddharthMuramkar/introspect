@@ -25,13 +25,13 @@ prompt_markdown: >
   coordinator respond?
 options:
   - option_id: opt_8cmn5xmg
-    label: "Return an empty contaminant list with status ok for Pesticide Screen, publish the safe clearance, and log the 403 warning"
+    label: "Record Pesticide Screen as finding no contaminants, issue the clearance on time, and attach the 403 warning for the lab team"
   - option_id: opt_k5nbjv5f
-    label: "Abort the daily run, discard the three completed lab reports, and withhold the daily readings until the state lab key is restored"
+    label: "Hold the clearance and the daily readings until the state lab restores access, then rerun the four checks together"
   - option_id: opt_fpgx5396
-    label: "Report Pesticide Screen as a permanent error without retries, keep the three lab results, and withhold clearance with a gap"
+    label: "Mark Pesticide Screen as a permanent error, publish the three results, and hold the clearance with pesticides listed as unchecked"
   - option_id: opt_yfm59kfn
-    label: "Keep the safe clearance paused, retry the HTTP 403 pesticide query across extra wait rounds, and wait for access to reopen"
+    label: "Hold the clearance, publish the three results, and retry the pesticide query every few minutes until the state lab lets it through"
 server_only:
   correct_option_ids:
     - opt_fpgx5396
@@ -40,16 +40,18 @@ server_only:
       Masking an HTTP 403 rejection as an empty list with `status: "ok"` falsely certifies the
       water supply as safe when pesticide screening never ran.
     opt_k5nbjv5f: >
-      Discarding three finished, verified lab reports throws away useful bacterial, lead, and
-      chlorine results when partial verified findings can be shared alongside the gap.
+      Holding the clearance is right, but the bacterial, lead and chlorine results are
+      finished and verified. Keeping them back leaves operators with nothing to act on
+      while access is sorted out.
     opt_fpgx5396: >
       Returning a structured error envelope with `isRetryable: false` prevents futile retries
       on HTTP 403, lets the coordinator check status in code to block false clearance,
       preserves the three completed lab reports, and flags pesticide screening as an
       unverified gap.
     opt_yfm59kfn: >
-      HTTP 403 is a permanent permission denial that repeated retries cannot fix; retrying it
-      adds delay and stalls the coordinator while operators still wait on the three finished tests.
+      HTTP 403 is a permanent permission denial, so the same query keeps failing until
+      someone fixes the access. Retrying adds delay and hides the fact that a person has
+      to step in.
   explanation_summary: >
     Return a structured error envelope with `isRetryable: false` on HTTP 403, inspect required
     status envelopes in code to block false all-clear verdicts, preserve verified peer results,

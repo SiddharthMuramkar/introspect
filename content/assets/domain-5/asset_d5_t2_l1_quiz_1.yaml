@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l1_quiz_1
 lesson_id: topic-5-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Assembling a Structured Handoff Packet"
+title: "Quiz 1: Handing Over a Warranty Case"
 check_id: chk_d5_t2_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_4_structured_escalation_packets
@@ -19,26 +19,27 @@ tutor_notes: >
   conflict details, checks already completed, and clear decision options instead of forcing
   them to read raw transcripts or repeat lookups.
 prompt_markdown: >-
-  Your support agent must escalate a damaged-laptop replacement request that falls outside its
-  60-day return policy to a warranty specialist who cannot see the live chat. What should the
-  handoff include?
+  Your support agent has confirmed Order 7731, bought 74 days ago, and checked photos of the
+  damaged laptop. A 60-day return policy blocks the replacement the customer wants, so a
+  warranty specialist must decide. The specialist can't see the chat. Which handoff lets them
+  decide without looking anything up?
 options:
   - option_id: opt_a3sx2zmn
-    label: "Attach the full chat transcript, a summary of the customer's timeline, the ticket timestamp, and a note requesting warranty review"
+    label: "The full chat transcript with a two-line summary on top, plus a note asking for a decision on the replacement"
   - option_id: opt_m9bpbdb4
-    label: "Include the verified order ID, the 60-day policy limit versus the request, completed damage checks, and clear decision options"
+    label: "Order 7731 at 74 days against a 60-day limit, damage confirmed from photos, and choices to replace, repair or decline"
   - option_id: opt_3qv43g3g
-    label: "Forward the customer's account email, the device serial number, a mood rating from the chat, and a note to re-verify coverage"
+    label: "The customer's name and email, the laptop's serial number, and a note that the request falls outside the return policy"
   - option_id: opt_9htks6ya
-    label: "Send a brief escalation flag, the laptop model name, the purchase region, and a request for the specialist to restart intake"
+    label: "The 60-day rule that blocks the request, the time it was escalated, and a link to the customer's account for the details"
 server_only:
   correct_option_ids:
     - opt_m9bpbdb4
   per_option_rationales:
-    opt_a3sx2zmn: "Forwarding an unedited chat dump forces the warranty specialist to read the full conversation and re-query order details before acting."
-    opt_m9bpbdb4: "A structured handoff packet with verified IDs, the exact policy gap, completed checks, and clear decision options lets the specialist act right away."
-    opt_3qv43g3g: "Passing along customer mood while asking the specialist to re-verify coverage throws away completed work and pushes redundant lookups onto the reviewer."
-    opt_9htks6ya: "Sending a minimal flag without verified order IDs, policy conflict, or completed checks makes the customer repeat everything from scratch."
+    opt_a3sx2zmn: "The specialist still has to read the whole conversation to find the order, the policy limit and what was already checked."
+    opt_m9bpbdb4: "It gives the verified order, the exact policy gap, the checks already done and clear options, so the specialist can act right away."
+    opt_3qv43g3g: "The specialist knows who asked but not how far outside the limit the order is or that the damage was already confirmed, so those lookups happen twice."
+    opt_9htks6ya: "Naming the rule helps, yet the order, its age and the finished photo check are missing, so the specialist has to dig them out of the account."
   explanation_summary: >
     Package escalations into a concise structured handoff containing verified entity IDs, the
     exact policy limit in conflict, checks and actions already completed, and clear decision

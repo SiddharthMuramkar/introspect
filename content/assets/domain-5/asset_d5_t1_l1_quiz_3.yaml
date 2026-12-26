@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_quiz_3
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Trimming Tool Results and Fact Placement"
+title: "Quiz 3: The Exclusion Claude Missed"
 check_id: chk_d5_t1_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_trimming_raw_tool_outputs
@@ -30,7 +30,7 @@ options:
   - option_id: opt_eeu6fvug
     label: "Trim the tool response in code to the three needed policy fields while archiving raw logs, and place key exclusions first or last"
   - option_id: opt_qnrxgegs
-    label: "Return the 52 raw underwriting fields for auditability, and repeat the water-damage exclusion inside each raw tool payload"
+    label: "Return the 52 raw underwriting fields for auditability, and repeat the water-damage exclusion inside each raw tool result"
   - option_id: opt_yq9uhweb
     label: "Truncate each fetch_policy_record response after the first 25 fields in code, and leave earlier exclusions where they appeared"
 server_only:
@@ -41,12 +41,12 @@ server_only:
       Even inside a larger context window, accumulating 52-field raw dumps drives context rot and
       leaves earlier exclusions vulnerable to being overlooked in the middle of noisy history.
     opt_eeu6fvug: >
-      Filtering tool outputs in code at the tool boundary removes 49 noisy fields while raw logs
-      stay archived in storage, and placing key exclusions first or last counters
-      lost-in-the-middle recall drops.
+      Filtering results in your tool code removes 49 noisy fields while raw logs stay
+      archived in storage, and placing key exclusions first or last keeps them from being
+      lost in the middle.
     opt_qnrxgegs: >
-      Repeating the exclusion inside every raw dump still floods the chat with irrelevant
-      underwriting noise instead of cutting clutter at the tool boundary.
+      Repeating the exclusion inside every raw result still floods the chat with
+      underwriting details the review doesn't need.
     opt_yq9uhweb: >
       Blindly slicing after the first 25 fields can drop needed fields depending on field order
       and still leaves critical exclusions buried in the middle of cluttered history.

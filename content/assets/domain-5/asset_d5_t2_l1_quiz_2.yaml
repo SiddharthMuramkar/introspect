@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l1_quiz_2
 lesson_id: topic-5-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Clarifying Multiple Matches Before Acting"
+title: "Quiz 2: Two Open Orders"
 check_id: chk_d5_t2_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_resolving_ambiguity
@@ -29,7 +29,7 @@ options:
   - option_id: opt_a7st7h3b
     label: "Transfer the ticket to a human lead, so a specialist can review the account and confirm with the buyer"
   - option_id: opt_9akqmm72
-    label: "Cancel both open orders now, so neither package leaves the warehouse before the customer replies"
+    label: "Cancel Order 401 right away, since it is the smaller charge and the easier one to place again if that was wrong"
   - option_id: opt_h9fm3mdq
     label: "List Order 401 for $45 and Order 402 for $890, then ask which specific order to cancel before acting"
 server_only:
@@ -38,7 +38,7 @@ server_only:
   per_option_rationales:
     opt_wvzmdpsj: "Guessing among multiple matching records risks canceling the wrong order before confirming."
     opt_a7st7h3b: "A human specialist would still have to ask the same question, adding unnecessary delay for a simple clarification."
-    opt_9akqmm72: "Canceling both open orders destroys an order the customer still intended to receive."
+    opt_9akqmm72: "A smaller charge makes a wrong guess cheaper, not right. The customer may lose an order they wanted while the other one ships."
     opt_h9fm3mdq: "Presenting the concrete matched orders and asking one targeted clarifying question resolves ambiguity safely before changing data."
   explanation_summary: >
     When a user request matches multiple records, list the concrete options and ask one targeted

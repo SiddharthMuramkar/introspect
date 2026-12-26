@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l2_quiz_2
 lesson_id: topic-5-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Empty Results, 403 Denials, and 429/503 Errors"
+title: "Quiz 2: Four Replies Before Dispatch"
 check_id: chk_d5_t2_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_empty_vs_error

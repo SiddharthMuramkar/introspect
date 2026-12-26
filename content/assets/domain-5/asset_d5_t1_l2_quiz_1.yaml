@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l2_quiz_1
 lesson_id: topic-5-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Bare Sliding Window vs. Compaction"
+title: "Quiz 1: Where a Sliding Window Holds Up"
 check_id: chk_d5_t1_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_compaction_triggers
@@ -15,35 +15,35 @@ source_refs:
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce when a bare sliding window helps versus hurts: on a long multi-turn task with
-  early requirements, dropping older turns silently erases turn-one rules while leaving
-  noisy recent tool outputs behind; compact proactively instead.
+  Contrast when a sliding window helps and when it hurts: unrelated one-off questions lose
+  nothing when old turns drop, while a long task with an early requirement silently loses it.
+  Compact the long task early instead.
 prompt_markdown: >-
-  A travel booking assistant receives a firm turn-one rule ("book a nut-allergy meal on
-  every flight leg") and runs 22 fare-lookup calls. To stay under the context ceiling, the
-  team uses a bare sliding window that keeps the latest eight turns. Why does this design
-  fail here?
+  A travel company runs two assistants, and both keep just the latest eight turns. The help
+  desk bot answers unrelated one-off questions about baggage and check-in. The booking
+  assistant is told on turn one to order a nut-allergy meal for every flight leg, then makes
+  22 fare lookups. How well does this design suit each one?
 options:
   - option_id: opt_zzammh9x
-    label: "Eight turns is too small for one fare lookup, so the window drops new flight options instead of the meal rule"
+    label: "It suits the booking assistant, since recent fares matter most, but the help desk bot loses the answers it gave earlier"
   - option_id: opt_nq8qjf93
-    label: "A sliding window duplicates older tool payloads, forcing the assistant to repeat earlier fare searches"
+    label: "It suits both assistants, since the window keeps each chat small and Claude can still recall the turns that were dropped"
   - option_id: opt_c7tynteb
-    label: "Dropping older turns erases the turn-one meal rule, leaving noisy recent fare lookups inside the window"
+    label: "It suits the help desk bot, whose questions stand alone, but the booking assistant loses the meal rule from turn one"
   - option_id: opt_uzmwh69k
-    label: "Dropping early turns breaks the tool schema prefix, causing the assistant to lose access to booking tools"
+    label: "It suits neither assistant, since dropping older turns also removes the system rules and tool definitions they depend on"
 server_only:
   correct_option_ids:
     - opt_c7tynteb
   per_option_rationales:
-    opt_zzammh9x: "A sliding window keeps the newest turns and drops the oldest ones, so the turn-one meal rule rolls off while recent fare lookups stay; sliding windows fit short self-contained chats or paired with compaction, not alone on long rule-bound tasks."
-    opt_nq8qjf93: "A sliding window discards old messages rather than duplicating them; the risk is silently losing early instructions that Claude no longer receives."
-    opt_c7tynteb: "Claude sees only the messages sent in the current prompt, so a bare sliding window cuts off the turn-one nut-allergy rule while keeping cluttered recent fare logs."
-    opt_uzmwh69k: "System rules and tool definitions sit ahead of conversation turns and stay intact; what vanishes is the early user requirement inside the dropped turns."
+    opt_zzammh9x: "The newest fares do stay, but the turn-one meal rule rolls off. The help desk bot loses little, because each question stands alone and does not depend on earlier answers."
+    opt_nq8qjf93: "Claude sees what is in the current prompt. Turns dropped from it are gone, so the booking assistant no longer knows about the meal rule."
+    opt_c7tynteb: "One-off questions lose nothing when old turns drop. The booking task depends on something said at the start, and the window drops that while keeping the latest fare lookups. Compacting early would keep the rule."
+    opt_uzmwh69k: "System rules and tool definitions sit ahead of the conversation and stay in place. What drops is older conversation, which is harmless for one-off questions and harmful for the meal rule."
   explanation_summary: >
-    A bare sliding window helps in short, self-contained chats or as the recent-turns tail of
-    compaction, but used alone on long tasks it silently drops turn-one rules while keeping
-    noisy recent tool logs. Compact older turns proactively so early requirements survive.
+    A sliding window works for short, self-contained questions or as the recent part of a
+    compacted chat. Used alone on a long task, it silently drops early rules while keeping
+    noisy recent tool results. Compact older turns early so those rules survive.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/compaction"

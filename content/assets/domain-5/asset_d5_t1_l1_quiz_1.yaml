@@ -24,8 +24,8 @@ tutor_notes: >
 prompt_markdown: >-
   A boutique hotel booking assistant checks room availability, creates reservations, and sends
   confirmations, yet the app registers 44 resort tools — including housekeeping, spa payroll, and
-  kitchen inventory — with lengthy sample payloads on every turn. Which change best improves
-  working headroom and tool routing accuracy?
+  kitchen inventory — with long sample responses on every turn. Which change best frees up
+  working space and helps Claude pick the right tool?
 options:
   - option_id: opt_hcx5js5k
     label: "Keep the 44 resort schemas attached on each turn, and add an opening rule telling Claude to skip non-booking tools"
@@ -40,11 +40,11 @@ server_only:
     - opt_fphsgd5t
   per_option_rationales:
     opt_hcx5js5k: >
-      Leaving 44 schemas attached still consumes working space on every turn, and prompt
-      reminders do not prevent overlapping resort tool names from causing routing mistakes.
+      Leaving 44 schemas attached still uses working space on every turn, and a reminder
+      does not stop overlapping resort tool names from causing wrong picks.
     opt_fc2jz6tc: >
-      Deleting parameter descriptions leaves Claude guessing argument formats from tool names
-      alone, causing malformed calls while 41 unrelated tools still crowd selection.
+      Deleting parameter descriptions leaves Claude guessing what each input should look
+      like, so calls fail, while 41 unrelated tools still crowd the list.
     opt_ppfvsybx: >
       Tool schemas sent through the API tools parameter are not free background metadata; they
       enter the context window on every turn before the user writes a message.

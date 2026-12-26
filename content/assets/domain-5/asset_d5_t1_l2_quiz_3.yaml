@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l2_quiz_3
 lesson_id: topic-5-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Isolating Noisy Searches in a Large Codebase"
+title: "Quiz 3: Searching a 140-Module Codebase"
 check_id: chk_d5_t1_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_exploration_scratchpads
@@ -22,27 +22,26 @@ tutor_notes: >
   a subagent with its own fresh context window so it returns a short verified list, then save
   confirmed paths in a notes file rather than flooding the main session.
 prompt_markdown: >-
-  You are adding multi-currency rounding across a 140-module inventory codebase. Before
-  editing code, you need every price-formatting helper and place it is used across five
-  packages, and running broad searches in your main session would flood it with hundreds
-  of matching lines. Which workflow keeps your main session focused?
+  You are adding multi-currency rounding across a 140-module inventory codebase in Claude
+  Code. Before you edit anything, you need to find every price-formatting helper and each
+  place it is used across five packages. How should you gather this?
 options:
   - option_id: opt_4p65ehe7
-    label: "Run the broad search and file reads inside your main session, then run /compact once you finish scanning all five packages"
+    label: "Search the five packages in your main session, then run /compact once you have read through the matches from all of them"
   - option_id: opt_qk8df43s
-    label: "Run /clear after scanning each package on its own, relying on Claude's session memory to recall earlier helpers during edits"
+    label: "Search one package at a time in your main session, and run /clear after each so the next search starts with a free window"
   - option_id: opt_6w54w9ar
-    label: "Load the full source from those five packages into the opening prompt, avoiding search calls while editing helpers"
+    label: "Load the source of the five packages at the start of the session, so Claude can answer from it without running searches"
   - option_id: opt_e5tf5pwd
-    label: "Send the noisy search to a subagent returning a short verified list, then record those helper paths in a notes file"
+    label: "Have a subagent do the sweep and report back the helpers and where they are used, then save that list to a notes file"
 server_only:
   correct_option_ids:
     - opt_e5tf5pwd
   per_option_rationales:
-    opt_4p65ehe7: "Running broad searches directly still floods the main session with hundreds of noisy matches first, and compacting afterward cannot isolate that clutter as cleanly as a subagent."
-    opt_qk8df43s: "Running /clear discards prior turns from the active window, so without saving verified paths to a notes file earlier discoveries are lost."
-    opt_6w54w9ar: "Dumping five entire packages into the opening prompt saturates the window before work even starts and makes targeted edits error-prone."
-    opt_e5tf5pwd: "A subagent absorbs the verbose search output in its own isolated window and returns only a short verified list, which you can save to a scratchpad file for clean edits."
+    opt_4p65ehe7: "The main session still has to take in hundreds of matching lines first. Compacting afterward shortens them, but a summary of a noisy search can drop or reword exact paths."
+    opt_qk8df43s: "Each /clear removes the helpers you just found. Without a notes file, nothing from the earlier packages is left when you start editing."
+    opt_6w54w9ar: "Five whole packages would fill the window before work starts, and details in the middle of that much text are easy to miss."
+    opt_e5tf5pwd: "The subagent takes in the noisy matches in its own window, and your main session receives a short list. Saving it to a notes file keeps the exact paths ready for the edits."
   explanation_summary: >
     In a large codebase, delegate broad, noisy searches to a subagent that runs in its own
     window and returns a short verified list. Save confirmed file paths and rules in a notes

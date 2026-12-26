@@ -74,11 +74,11 @@ teaching_beats:
     learner:
       title: "When written rules require a person"
       explain: |
-        An agent should escalate using clear written rules applied the same way every time, never customer tone or mood.
+        An agent should decide when to bring in a person from clear written rules, applied the same way every time.
 
-        Four written triggers require a person: a policy exception or gap beyond the agent's authority, an irreversible high-impact action, missing required evidence, or a customer asking directly for a human. When someone asks for a human, hand them over right away even if the agent is allowed to finish the task.
+        Four written triggers call for a person: a policy exception or gap beyond the agent's authority, an irreversible high-impact action, missing required evidence, or a customer asking directly for a human. That last one holds even when the agent could finish the task itself: hand them over right away.
 
-        For instance, a polite shopper requesting an uncovered price match still needs a person, while an impatient caller asking for a standard delivery date can get an immediate automated answer.
+        A customer's tone is not on the list. For instance, a shopper who asks very politely for a price match the policy doesn't cover still needs a person, because the agent has no authority to grant it.
       try_it: "Read the three travel support requests below and pick which routing follows the written escalation policy."
       opener: "Look at the three travel requests in this step. For each traveler, what decides whether the agent handles it or hands it to a person?"
       starters:
@@ -106,7 +106,7 @@ teaching_beats:
 
         Acting on a guess risks modifying or removing the wrong live record, while sending a simple question to human support adds avoidable wait time. Before any state-changing tool runs, list the concrete matching options with enough detail to tell them apart and ask one targeted clarifying question. Once the user confirms the exact target, the agent can proceed safely in the next turn.
       try_it: "Read Decision 1 in the release walkthrough below, choose how the assistant should respond first, click Choose, and stop after Decision 1."
-      opener: "Look at Decision 1 in the walkthrough. Three checkout deployments are active right now — what risks stand out across the three ways the assistant could respond?"
+      opener: "Look at Decision 1. Three checkout deployments are active right now. What could go wrong with each of the three ways the assistant might respond?"
       starters:
         - "What if ten records match instead of three?"
         - "What if the user gives another vague reply?"
@@ -129,11 +129,13 @@ teaching_beats:
     learner:
       title: "Pause risky tool calls with canUseTool"
       explain: |
-        Writing a rule in the system prompt — like refusing refunds over $250 — helps, yet prompts are not a hard lock under user pressure.
+        Some tool calls need a person's yes before they run. In an app built with the Claude Agent SDK (the toolkit for running your own Claude agents), you can supply a function called `canUseTool` for this.
 
-        In an app built with the Claude Agent SDK (the toolkit for running custom Claude agents), a `canUseTool` function pauses an unapproved tool before it runs, shows the proposed call and exact inputs to a person, and waits for their decision. They can allow it, allow it with edited inputs, or deny it with a clear message so Claude adapts instead of looping. Tools pre-approved by `allowedTools` or `bypassPermissions`, or run in headless `dontAsk` mode, skip `canUseTool`, so put unconditional hard limits in a `PreToolUse` hook.
+        When Claude proposes a tool that isn't approved yet, the call pauses. Your function shows a person the tool and its exact inputs, then waits. They can allow it, allow it with edited inputs, or deny it with a message that goes back to Claude.
+
+        Calls approved in advance by `allowedTools` or `bypassPermissions`, and unattended `dontAsk` runs, skip `canUseTool`, so put a limit that must hold everywhere in a `PreToolUse` hook, code that runs before each tool call.
       try_it: "Continue to Decision 2 in the walkthrough below, pick how your app should govern the table removal, click Choose, and stop after Decision 2."
-      opener: "Continue to Decision 2 in the walkthrough. Compare the three ways to govern `drop_migration_table` — what happens under each option if an urgent request arrives?"
+      opener: "Continue to Decision 2. An urgent message arrives and Claude wants to run `drop_migration_table`. Under each of the three setups, what happens next?"
       starters:
         - "What if the reviewer never answers the prompt?"
         - "Can one callback enforce rules for several tools?"
@@ -157,7 +159,7 @@ teaching_beats:
         Once an agent determines a person must step in, the handoff should let that reviewer decide in seconds without repeating earlier lookups. Build a concise, structured **handoff packet** with four parts: verified account or record IDs, the exact policy rule or limit versus what was requested, checks and actions already completed, and concrete decision options for the reviewer.
 
         For example, when escalating a $900 freight-damage claim above a $300 cap, include the verified shipment ID, the $300 limit versus the $900 claim, confirmation that carrier photos were already checked, and clear approve, partial-credit, or deny choices.
-      try_it: "Finish Decision 3 in the walkthrough below by choosing what the assistant should send to the database engineering queue."
+      try_it: "Continue to Decision 3 in the walkthrough below, choose what the assistant should send to the database engineering queue, and click Choose."
       opener: "Move to Decision 3 in the walkthrough. The database reviewer cannot see this chat — what do they need to decide quickly without redoing work?"
       starters:
         - "Should the packet link to the full transcript too?"

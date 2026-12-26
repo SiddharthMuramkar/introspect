@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l2_provenance_concept_check
 lesson_id: topic-5-3-lesson-2
 widget_kind: concept_check
-title: "Quick check: Reconciling Dated & Conflicting Sources"
+title: "Quick check: Two Uptime Figures"
 check_id: chk_d5_t3_l2_provenance
 check_kind: single_choice
 task_statement_ids:
@@ -43,9 +43,10 @@ server_only:
       the 2024 national audit, reporting both figures side by side with dates and scope lets
       decision-makers see why two reliable numbers differ.
     opt_mjk64rwx: >
-      A newer publication date replaces an older source only when it explicitly says so or
-      holds authority over the same rule; here the 2026 survey covers a different scope, so
-      dropping the 2024 nationwide audit misleads readers.
+      A newer publication date replaces an older source when it says so or has authority
+      over the same rule. Here the 2026 survey covers a different scope, so dropping the
+      2024 nationwide audit misleads readers. Picking whichever source happened to come
+      last in the prompt has the same problem.
     opt_kvqd6cxp: >
       Removing concrete uptime figures and placing URLs in an unlinked footer loses both
       quantitative accuracy and claim-level provenance.

@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l1_quiz_3
 lesson_id: topic-5-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Returning Useful Feedback from canUseTool"
+title: "Quiz 3: When the Reviewer Says No"
 check_id: chk_d5_t2_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_can_use_tool_gates
@@ -28,7 +28,7 @@ options:
   - option_id: opt_62956yfv
     label: "Return a deny result stating the 500-row limit and lead rejection, so Claude adjusts its next step"
   - option_id: opt_fpawu69g
-    label: "Return a deny result with an empty message, so the internal row limit stays hidden from the model"
+    label: "Return a deny result with no message, since the refused call already tells Claude it can't go ahead"
   - option_id: opt_4gc98wmf
     label: "Return an allow result for this batch, then append a prompt reminder asking Claude to cap future runs"
   - option_id: opt_dkf85c9g
@@ -38,7 +38,7 @@ server_only:
     - opt_62956yfv
   per_option_rationales:
     opt_62956yfv: "Returning a deny result with a clear reason blocks the 2,400-row deletion and lets Claude adapt, such as proposing a smaller batch or escalating."
-    opt_fpawu69g: "Denying without an explanation gives Claude no reason to change approach, so it often retries the blocked call in circles."
+    opt_fpawu69g: "Without a reason, Claude has nothing to change its approach on, so it often tries the blocked call again."
     opt_4gc98wmf: "Allowing the call deletes all 2,400 rows immediately, and prompt reminders alone do not enforce hard runtime limits."
     opt_dkf85c9g: "Pre-approving purge_archive_records in allowedTools skips canUseTool altogether, and auditing afterward cannot restore deleted rows."
   explanation_summary: >

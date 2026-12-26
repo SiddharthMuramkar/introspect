@@ -47,16 +47,17 @@ stages:
           Guessing the newest or smallest deployment risks rolling back the wrong cluster when
           the outage is actually in EU-West production (`deploy-939`). Even when a guess happens
           to match, running an unconfirmed rollback violates safe ambiguity handling.
-        tradeoff_note: "Saving one clarifying turn introduces high operational blast radius on live traffic."
+        tradeoff_note: "Saving one question puts live traffic at risk."
         risk_level: high
         next_stage_id: stage_can_use_tool_gate
       - choice_id: ask_targeted_clarification
         label: "Show the three deployment IDs with their targets, and ask the engineer which one to roll back"
         summary: "Presents the three matching deployments and asks one focused clarifying question."
         consequence_markdown: >
-          The engineer confirms `deploy-942` (US-East canary) in seconds and also asks the
-          assistant to drop a blocking migration table in production. Clarifying first kept
-          EU-West production untouched while resolving the target cleanly in one turn.
+          The engineer confirms `deploy-942` (the US-East test rollout) in seconds,
+          and also asks the assistant to drop a blocking migration table in
+          production. Asking first kept EU-West production untouched and settled the
+          target in one turn.
         tradeoff_note: "Costs one short reply while preventing accidental disruption to the wrong cluster."
         risk_level: low
         next_stage_id: stage_can_use_tool_gate
@@ -82,7 +83,7 @@ stages:
     context_note: "Test-rollout rollbacks fall within automated authority; production table removals require live release-lead sign-off."
     choices:
       - choice_id: prompt_only_warning
-        label: "Add a prompt rule telling Claude to print `drop_migration_table` inputs, then wait for a chat reply"
+        label: "Add a prompt rule telling Claude to print the `drop_migration_table` inputs, then wait for the lead's reply in chat"
         summary: "Use system prompt instructions to hold the table removal for chat confirmation."
         consequence_markdown: >
           Under urgent incident pressure from an engineer, prompt reminders alone can still give
@@ -92,14 +93,14 @@ stages:
         risk_level: high
         next_stage_id: stage_handoff_packet
       - choice_id: preapprove_with_post_log
-        label: "Put `drop_migration_table` in `allowedTools` beside `canUseTool`, and send the lead an audit notice on completion"
-        summary: "Pre-approve the tool for fast incident response and send the release lead an audit notice."
+        label: "Put `drop_migration_table` in `allowedTools` and keep `canUseTool` in place, so the lead is asked about each risky call"
+        summary: "Pre-approve the tool and rely on canUseTool to ask the lead."
         consequence_markdown: >
-          Tools listed in `allowedTools` (as well as `bypassPermissions` or headless `dontAsk`
-          runs) skip `canUseTool` completely. `drop_migration_table` runs immediately without
-          pausing for the lead, and a completion notice fires only after the production table is
-          already gone.
-        tradeoff_note: "Pre-approving risky tools bypasses canUseTool; post-run notices cannot undo a table removal."
+          Tools listed in `allowedTools` are approved in advance, so `canUseTool` is
+          never called for them. The same goes for `bypassPermissions` and unattended
+          `dontAsk` runs. `drop_migration_table` runs right away, and the lead finds
+          out after the production table is gone.
+        tradeoff_note: "Approving a risky tool in advance skips canUseTool, and nothing sent afterward can undo a table removal."
         risk_level: high
         next_stage_id: stage_handoff_packet
       - choice_id: intercept_can_use_tool
@@ -126,7 +127,7 @@ stages:
     context_note: "Database reviewers work from the escalation queue and do not have access to the original chat history."
     choices:
       - choice_id: emit_structured_packet
-        label: "Send a structured brief naming `deploy-942` and `legacy_orders_v1`, the backup rule, finished rollback, and next steps"
+        label: "Send a brief: `deploy-942` rolled back, `legacy_orders_v1` untouched, ticket and backup missing, options to approve, schedule or deny"
         summary: "Send a brief with exact IDs, the blocking rule, completed work, and clear options."
         consequence_markdown: >
           The database reviewer sees verified `deploy-942` and `legacy_orders_v1` IDs, the
@@ -137,7 +138,7 @@ stages:
         risk_level: low
         next_stage_id: null
       - choice_id: dump_transcript_only
-        label: "Attach the full session transcript, the requester's username, a cluster link, and a request for lock review"
+        label: "Attach the full session transcript, with the engineer's name, a link to the database and a note asking for a decision on the table"
         summary: "Forward the complete session log with a short request for database review."
         consequence_markdown: >
           The database reviewer must read through the entire troubleshooting log and re-query
@@ -147,12 +148,12 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: minimal_ticket_pointer
-        label: "Open a compact alert with the service name, timestamp, requester handle, and a link to check current cluster state"
-        summary: "Send a compact alert with the service name, timestamp, and requester handle."
+        label: "Open a short ticket saying a table removal was denied during the checkout incident, with the time and who asked for it"
+        summary: "Send a short ticket saying what was denied, when, and who asked."
         consequence_markdown: >
-          Without verified deployment and table IDs, completed rollback status, or the exact
-          policy conflict, the database engineer has to re-run cluster lookups and re-interview
-          the requesting engineer before deciding.
-        tradeoff_note: "Minimal alerts omit completed checks and force human reviewers to restart discovery."
+          The ticket doesn't name the table or the missing backup, or say that the
+          rollback already finished. The database engineer has to look all of that up
+          and ask the engineer again before deciding.
+        tradeoff_note: "A short ticket is quick to read, but leaving out finished checks makes the reviewer start over."
         risk_level: medium
         next_stage_id: null

@@ -23,7 +23,7 @@ tutor_notes: >
   citation passes.
 stages:
   - stage_id: stage_subagent_handoff
-    title: "Decision 1: Binding Individual Claims to Exact Clauses"
+    title: "Decision 1: A Brief Engineers Can't Check"
     prompt_markdown: >
       A safety-audit assistant reads twelve industrial refrigerant bulletins covering valve
       pressures, leak thresholds, and ventilation rules, then writes a brief with narrative
@@ -63,7 +63,7 @@ stages:
         next_stage_id: stage_temporal_supersession
 
   - stage_id: stage_temporal_supersession
-    title: "Decision 2: Handling Superseded Regulatory Guidance"
+    title: "Decision 2: Two Dated Advisories"
     prompt_markdown: >
       Two retrieved official facility advisories set chemical-storage temperature limits:
       Advisory A (published 2022-04-10) permits storage up to 25°C, while Advisory B
@@ -79,16 +79,17 @@ stages:
           notice under the same authority, presenting both figures as an unresolved conflict
           creates false ambiguity and risks crews following the retired 25°C ceiling.
         tradeoff_note: "Show both as equal positions only when neither source replaces the other; here Advisory B explicitly replaces Advisory A."
-        risk_level: medium
-        next_stage_id: stage_compaction_and_citation_pipeline
-      - choice_id: blend_temperature_range
-        label: "Average Advisory A (2022-04-10) and Advisory B (2025-11-01) into a 22.5°C target backed by both notices"
-        summary: "Synthesize a 22.5°C midpoint ceiling referencing both facility advisories."
-        consequence_markdown: >
-          Averaging an obsolete 25°C limit with a binding 20°C cap invents a 22.5°C standard
-          found in neither advisory and violates the active 2025 notice.
-        tradeoff_note: "Never average an outdated figure with an active standard."
         risk_level: high
+        next_stage_id: stage_compaction_and_citation_pipeline
+      - choice_id: cite_current_advisory_alone
+        label: "Report the 20°C cap from Advisory B (2025-11-01) and leave Advisory A out, since its 25°C limit no longer applies"
+        summary: "Cite the 2025 limit alone and drop the 2022 advisory without comment."
+        consequence_markdown: >
+          The limit is right, but crews whose binders still say 25°C can't tell
+          whether the brief is wrong or the rule has changed. Dropping the older
+          notice without a word hides the change and its date.
+        tradeoff_note: "Report the current rule, and say what it replaced and when."
+        risk_level: medium
         next_stage_id: stage_compaction_and_citation_pipeline
       - choice_id: preserve_dates_and_supersession
         label: "Report the binding 20°C cap from Advisory B (2025-11-01) and document that it replaced Advisory A's 2022 25°C limit"
@@ -101,7 +102,7 @@ stages:
         next_stage_id: stage_compaction_and_citation_pipeline
 
   - stage_id: stage_compaction_and_citation_pipeline
-    title: "Decision 3: Keeping Provenance Intact Across Compaction & Citations"
+    title: "Decision 3: A Long Thread With Citations"
     prompt_markdown: >
       After ten research turns compiling the facility audit dossier, the coordinator's thread
       grows long enough to require compaction before drafting the final brief. Your team also

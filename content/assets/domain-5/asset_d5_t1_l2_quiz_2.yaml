@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l2_quiz_2
 lesson_id: topic-5-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Keeping Exact Facts Across Repeated Compactions"
+title: "Quiz 2: A Claim That Compacts Twice"
 check_id: chk_d5_t1_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_fact_preserving_summaries
@@ -25,13 +25,13 @@ prompt_markdown: >-
   preserve these details?
 options:
   - option_id: opt_rqvz46q4
-    label: "Pin Policy P-884 and the $14,750 deductible in a case facts block, keeping dates and open items outside summarized turns"
+    label: "Keep the policy number, deductible, dates and open question in a case facts block that sits outside the summarized turns"
   - option_id: opt_xnw54wxy
-    label: "Ask compaction for a concise narrative recap of Policy P-884, letting Claude choose which claim details to keep"
+    label: "Ask for a concise narrative recap of the claim on each pass, and let Claude judge which details matter for the letter"
   - option_id: opt_znthfxrr
     label: "Rewrite the claim history into one running summary paragraph on each compaction pass, updating it as new turns arrive"
   - option_id: opt_nuz2tpja
-    label: "Pin the opening message for Policy P-884 beside the latest eight turns, letting earlier roof notes roll off between passes"
+    label: "Keep the opening message and the latest eight turns word for word, and let compaction summarize the turns in between"
 server_only:
   correct_option_ids:
     - opt_rqvz46q4
@@ -39,7 +39,7 @@ server_only:
     opt_rqvz46q4: "Pinning exact IDs, amounts, dates, decisions, and unresolved questions in a persistent case facts block outside summarized history prevents repeated compactions from eroding them."
     opt_xnw54wxy: "An unguided narrative recap frequently paraphrases or omits exact policy IDs, deductibles, inspection dates, and open questions needed for an accurate settlement."
     opt_znthfxrr: "Re-summarizing a single running prose paragraph across multiple compaction passes compounds paraphrasing drift and rounds or drops exact figures."
-    opt_nuz2tpja: "Keeping the opening greeting and recent raw turns preserves clutter while letting verified claim terms and open roof questions roll off between passes."
+    opt_nuz2tpja: "The deductible, dates and roof question may have come up in the middle turns. A free summary of those turns can round, reword or drop them, and a second pass makes it worse."
   explanation_summary: >
     Give compaction explicit instructions and pin exact IDs, amounts, dates, rules, decisions,
     and open questions in a persistent case facts block outside summarized history so repeated

@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l2_quiz_3
 lesson_id: topic-5-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Disclosing Coverage Gaps in Synthesis"
+title: "Quiz 3: Ready to Open the Doors?"
 check_id: chk_d5_t2_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_transparent_coverage_gaps
@@ -30,7 +30,7 @@ options:
   - option_id: opt_kdrzdxda
     label: "Publish the rigging and barrier summary on time, leave the failed permit section out, and recheck it after doors open"
   - option_id: opt_vyqdg959
-    label: "Cancel the safety review, discard the finished rigging and barrier reports, and wait for a fresh full run"
+    label: "Hold the reports and the clearance until the permit service recovers, then run the three checks again from the start"
 server_only:
   correct_option_ids:
     - opt_9293e7dm
@@ -38,7 +38,7 @@ server_only:
     opt_9293e7dm: "Inspecting status envelopes in code blocks false clearance while preserving the verified rigging and barrier reports alongside an explicit permit coverage gap."
     opt_5gs4sbjp: "Issuing open-door clearance when a required permit check failed hides unverified safety risk behind a debug log."
     opt_kdrzdxda: "Omitting the failed check so the summary looks tidy silently conceals a missing safety requirement."
-    opt_vyqdg959: "Discarding completed rigging and barrier reports wastes verified peer work when partial results can be delivered with an explicit gap."
+    opt_vyqdg959: "Holding the clearance is right, but the finished rigging and barrier reports are verified and useful now. They can go out with the missing permit check clearly marked."
   explanation_summary: >
     Check every required subagent status envelope in code before signing off. Keep verified
     findings from healthy peers, withhold false all-clear verdicts, and report failed checks as

@@ -67,13 +67,13 @@ teaching_beats:
     learner:
       title: "Every tool definition uses up working space"
       explain: |
-        Before a user even types a message, Claude's working space — called the **context window** — already holds your opening instructions (the system prompt), preloaded reference files, and every registered tool description (its schema). None of those schemas sit outside the window; each one takes up room on every turn.
+        Before a user types a message, Claude's working space, called the **context window**, already holds your opening instructions (the system prompt), any preloaded files, and the definition of every registered tool. A tool definition, or **schema**, says what the tool does and explains each input (its parameter descriptions). All of it takes up room on every turn.
 
-        Imagine a refund agent that only needs four order tools, yet your app registers all fifty company tools on every request. Those extra descriptions crowd the window and make similar tools harder to tell apart, causing wrong tool picks.
+        Imagine a refund agent that needs five order tools, yet your app registers all fifty company tools on every request. The extra definitions crowd the window and make similar tools harder to tell apart, so Claude picks the wrong one more often.
 
-        Give each agent only the small, role-scoped set of tools its job requires, with concise schemas and clear parameter descriptions.
-      try_it: "Read Decision 1 in the clinic request walkthrough below, pick a repair for the tool list, click Choose, and stop after Decision 1."
-      opener: "Look at Decision 1 for the clinic scheduling assistant. What happens to working space and tool selection when thirty-six hospital tools ride along on every turn?"
+        Give each agent only the small set of tools its job needs.
+      try_it: "Read Decision 1 in the clinic assistant walkthrough below, pick a repair for its tool list, click Choose, and stop after Decision 1."
+      opener: "Look at Decision 1. The clinic assistant carries 36 hospital tools on every turn. Which repair would you pick, and what would the other two still leave broken?"
       starters:
         - "How should I split tools across two agent roles?"
         - "How short is too short for a tool description?"
@@ -124,13 +124,13 @@ teaching_beats:
     learner:
       title: "Trim noisy results and keep key facts out of the middle"
       explain: |
-        Even inside a large context window, raw tool dumps pile up quickly and stretch focus thin — a recall drop called **context rot**. Facts buried in the middle of a long history get missed (**lost in the middle**), so put key rules and facts first or last where attention stays strongest.
+        Even inside a large context window, raw tool results pile up quickly and stretch Claude's focus thin. This drop in recall is called **context rot**. Facts in the middle of a long history are the easiest to miss (**lost in the middle**), so put key rules and facts first or last.
 
-        Suppose `lookup_order` returns forty database fields, including internal logs and raw shipping records, when a refund check only needs the status, amount, and delivery date.
+        Suppose `lookup_order` returns forty database fields, including internal logs and raw shipping records, when a refund check needs just the status, amount and delivery date.
 
-        Filter tool results in your code right after the tool runs — before sending them to Claude — so only the needed fields enter the chat, while full raw records stay archived safely in storage.
-      try_it: "Continue to Decision 3 in the walkthrough below, pick how to handle the clinic tool's fifty-eight-field response and buried fasting rule, and click Choose."
-      opener: "Look at Decision 3 for the rebooking workflow. Why does the patient's fasting constraint keep getting missed when it sits in the middle of raw tool dumps?"
+        Filter the result in your code right after the tool runs, before it reaches Claude, so the needed fields enter the chat. The full record can stay in your own storage.
+      try_it: "Continue to Decision 3 in the walkthrough below, pick how to handle the clinic tool's 58-field response and the missed fasting rule, and click Choose."
+      opener: "Look at Decision 3. The assistant knew the fasting rule on turn two and missed it five lookups later. What changed in between, and which repair deals with the cause?"
       starters:
         - "What if Claude later needs a field my tool omitted?"
         - "Should I trim results inside the tool or in my app code?"
@@ -153,11 +153,11 @@ teaching_beats:
     learner:
       title: "Keep the start of your prompt steady"
       explain: |
-        When consecutive turns begin with the exact same opening text (the **prefix**), **prompt caching** lets Claude reuse prior work on that matching opening instead of re-reading it from scratch, making long sessions noticeably faster.
+        When two turns begin with exactly the same text (the **prefix**), **prompt caching** lets Claude reuse the work it already did on that opening instead of reading it again. Long sessions get noticeably faster.
 
-        Reuse stops at the very first difference: changing even one line near the top forces everything after it to be re-read.
+        Claude reads a request in this order: tool definitions, then the system prompt, then the messages. Reuse stops at the very first difference, so one changed line near the top means everything after it is read again.
 
-        Keep unchanging pieces first and in a fixed order — tool definitions, fixed system rules, and stable references. Place values that change each turn at the end, such as today's session date, active user location, retry count, and the user's latest message.
+        Put the pieces that never change first, such as fixed rules and stable reference text. Put values that change each turn at the end, such as today's date, the user's location, a retry count and the user's latest message.
       try_it: "Inspect the lease-review request builder snippet below, pick the edit that restores prefix reuse across turns, and click Check answer."
       opener: "Read the lease-review request builder in this step. Which parts of the request change from turn to turn, and what happens because of where they sit?"
       starters:

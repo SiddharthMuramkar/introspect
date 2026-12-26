@@ -75,13 +75,13 @@ teaching_beats:
     learner:
       title: "Shrink the chat before quality drops"
       explain: |
-        Long chats fill up quickly as verbose tool outputs and old drafts pile up, and answer quality drops well before the hard ceiling.
+        Long chats fill up as tool outputs and old drafts pile up, and answers get worse well before the window is full.
 
-        A **sliding window** keeps only the latest turns verbatim while older turns roll off. That works in short, self-contained chats — or as the recent-turns tail of a longer session — yet used alone on long tasks it silently drops turn-one rules while keeping noisy recent logs.
+        A **sliding window** keeps the latest turns and drops older ones. It works when each question stands alone, or for the recent part of a longer chat. On a long task it can hurt: anything said early on is gone, however important.
 
-        Replacing older turns with a concise summary while keeping recent turns intact is **compaction**. Run it early — after eighteen lookups in a freight dispute — so turn-one temperature rules survive before an oversized request fails.
-      try_it: "Click Run event once to run Append verbose tool outputs and watch Context window cross the 32,768 ceiling. Pause there and predict what a bare sliding window would lose."
-      opener: "Click Run event once to run Append verbose tool outputs and push Context window past 32,768. If this app used a bare sliding window instead of compacting, which part of the chat would disappear first?"
+        **Compaction** replaces older turns with a short summary and keeps recent turns as they are. Run it early, before quality slips or the API rejects the request as too long. For example, an agent settling a freight dispute might compact after eighteen lookups, so the temperature limits agreed on turn one stay in the chat.
+      try_it: "Click Run event once to run Append verbose tool outputs, and watch Context window pass 32,768. Pause there and predict what a sliding window on its own would lose."
+      opener: "Click Run event once, then look at the facts under Before compaction. They came up in the first few turns. What would a sliding window do with them, and what should happen instead?"
       starters:
         - "How full should the window get before compacting?"
         - "How many recent turns should stay uncompacted?"
@@ -107,8 +107,8 @@ teaching_beats:
         A loose prose recap loses precision fast. If turn two records "Contract L-318 carries a $4,250 security deposit and a 15-day notice cutoff," a vague summary like "the client reviewed lease terms" drops the exact figures, IDs, file paths, and edge-case rules Claude needs next — and each later compaction erodes narrative prose even further.
 
         Give compaction explicit instructions to copy exact IDs, amounts, dates, rules, agreed decisions, and open questions word for word. Better yet, pin those key facts in a persistent **case facts** block kept outside the summarized history so repeated compactions never paraphrase or round them.
-      try_it: "Click Reset if needed, run Append verbose tool outputs, then select Summarize older turns in short free-form prose and click Run event. Compare Before compaction against After compaction and check Exact numbers preserved."
-      opener: "Run Summarize older turns in short free-form prose in the lab and compare Before compaction with After compaction. Which exact figures vanished, and how would a pinned case facts block protect them?"
+      try_it: "Click Reset if needed and run Append verbose tool outputs. Select Summarize older turns in short free-form prose, predict which facts it will lose, then click Run event and compare Before compaction with After compaction."
+      opener: "Before you run Summarize older turns in short free-form prose, read the facts under Before compaction. Which ones do you expect the recap to lose? Run it and tell me what surprised you."
       starters:
         - "How should I format a case facts block?"
         - "When should an item leave the case facts list?"
@@ -131,11 +131,13 @@ teaching_beats:
     learner:
       title: "Compact only the prompt, never your saved log"
       explain: |
-        Compaction reshapes only the active prompt sent to Claude on the next turn. Your full, unedited conversation stays untouched in your database for audits, disputes, and replay — never overwrite or delete saved rows with the compacted summary.
+        Compaction reshapes just the active prompt sent to Claude on the next turn. Your database is a separate thing. It holds the full, unedited conversation for audits, disputes and replay.
 
-        Also keep the unchanging start of the prompt — your fixed system rules and tool definitions — identical across compaction cycles so **prompt caching** (reusing work on a matching opening) keeps hitting instead of starting cold. For instance, a clinic intake app compacts a 45-turn allergy check to stay focused while keeping every original message in storage and putting live timestamps at the end.
-      try_it: "Reset and run Append verbose tool outputs before each test: try Overwrite saved database turns with the summary (watch Saved history intact), then Add live timestamp to the start of the system prompt (watch Prefix cache hit), then Compact prompt only with structured case facts (compare After compaction)."
-      opener: "Test Overwrite saved database turns with the summary alongside Compact prompt only with structured case facts in the lab. Why must your database keep every original message even after the active prompt shrinks?"
+        The start of the prompt matters too. Your fixed system rules and tool definitions should come through compaction unchanged, so **prompt caching** (reusing work on a matching opening) still applies and Claude doesn't have to start cold.
+
+        For instance, a clinic intake app compacts a 45-turn allergy check to stay focused. The next prompt is short and opens with the same rules as before, and every original message is still in storage.
+      try_it: "Try three ways to compact. Before each, click Reset and run Append verbose tool outputs. Run Overwrite saved database turns with the summary, then Add live timestamp to the start of the system prompt, then Compact prompt only with structured case facts. Note what each one breaks."
+      opener: "Run Overwrite saved database turns with the summary in the lab. The next reply may still look fine, so who gets hurt later, and when would you notice?"
       starters:
         - "How does an app track compaction without editing old rows?"
         - "What happens when a user reloads a compacted chat?"
@@ -153,19 +155,21 @@ teaching_beats:
     exam_traps:
       - "Cramming hours of noisy codebase exploration into one bloated session without scratchpad notes or subagent isolation"
       - "Clearing a saturated session before writing verified file paths and rules to a persistent notes file"
-    check_goal: "Learner chooses how to transition from a long codebase investigation into code edits without carrying stale search noise or losing verified findings."
+    check_goal: "Learner matches /compact to continuing the same investigation, and saved notes plus /clear to starting a new phase."
     asset_ids:
       - asset_d5_t1_l2_compaction_concept_check
     learner:
       title: "Keep a large codebase investigation clean"
       explain: |
-        Steps 1 through 3 covered compaction inside your own API app; the same ideas apply directly in Claude Code when exploring a large codebase, where file reads and dead-end searches quickly clog your window.
+        The same ideas help when you use Claude Code in a large codebase, where file reads and dead-end searches soon fill the window.
 
-        Send broad, noisy searches to a **subagent** (a helper with its own fresh window) so it returns only a short verified list. Record confirmed file paths, rules, and next steps in an outside **scratchpad** file like `NOTES.md`.
+        Send noisy searches to a **subagent**, a helper with its own window, and ask for a short, checked list back. Keep confirmed file paths, rules and next steps in a notes file, or **scratchpad**, such as `NOTES.md`.
 
-        Run `/compact` to stay in the same session with condensed progress; run `/clear` and read your notes back when shifting phases, such as moving from exploration to editing. For crash-recovery state, revisit *Resume, fork or restart a session* (Step 4).
-      try_it: "Read the scheduling-platform bug investigation below, choose the best way to move from discovery into code edits, and click Check answer."
-      opener: "Look at the scheduling-platform check below. When moving from a long bug hunt into code edits, how do you decide between compacting in place and starting a clean session?"
+        Two commands free up room. `/compact` swaps the chat so far for a summary and you carry on. `/clear` empties it, so anything you didn't write down is gone. Clear when the next job no longer needs the old searching.
+
+        To recover after a crash, see step 4 of *Resume, fork or restart a session* in Topic 1.4.
+      try_it: "Read the two moments in the bug hunt below, choose what fits each one, and click Check answer."
+      opener: "In the check below, one bug hunt reaches two different moments. What does Claude still need from the chat at each one?"
       starters:
         - "Should scratchpad files be committed to Git?"
         - "Can I give /compact custom focus instructions?"

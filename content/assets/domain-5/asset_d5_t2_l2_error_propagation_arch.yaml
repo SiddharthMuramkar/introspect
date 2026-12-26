@@ -21,7 +21,7 @@ tutor_notes: >
   unverified gaps.
 stages:
   - stage_id: stage_typed_envelope
-    title: "Decision 1: Returning a Partial Failure Envelope"
+    title: "Decision 1: What Metrics Sends Back"
     prompt_markdown: >
       An incident-review coordinator runs three parallel subagents after a site slowdown:
       Metrics, Deploy-History, and Edge-Delivery (regional traffic cache). The Metrics
@@ -31,13 +31,13 @@ stages:
     context_note: "Four database server readings are already verified; three servers timed out before responding."
     choices:
       - choice_id: return_prose_handoff
-        label: "Send a short plain-text note reporting the timeout, leaving out server readings so the coordinator reruns the full set"
-        summary: "Report the data-store timeout in plain text for a full coordinator rerun."
+        label: "Send a short plain-text note with the 4 readings, saying the data store timed out before the other 3 servers could be checked"
+        summary: "Report the readings and the timeout in a plain-text note."
         consequence_markdown: >
-          Unstructured plain text like "data store timed out" cannot be parsed reliably in code
-          by the coordinator, and dropping the 4 completed server readings throws away valid
-          work that already finished cleanly.
-        tradeoff_note: "Plain error sentences omit machine-readable fields and discard partial findings already collected."
+          A person could follow this note, but the coordinator's code has no fixed
+          fields to read. It can't tell reliably that the check failed, whether to
+          retry, or which 3 servers are missing.
+        tradeoff_note: "A plain sentence carries the facts but not in a shape code can rely on."
         risk_level: medium
         next_stage_id: stage_classify_results
       - choice_id: return_structured_partial_envelope
@@ -51,18 +51,18 @@ stages:
         risk_level: low
         next_stage_id: stage_classify_results
       - choice_id: return_collected_shards_as_ok
-        label: "Return the 4 completed server readings under status ok, allowing later incident-review steps to finish without an error"
-        summary: "Pass the 4 completed server readings forward with status ok."
+        label: "Return the 4 server readings under status ok, with a note at the end that 3 servers were slow to reply"
+        summary: "Pass the 4 readings forward with status ok and a note."
         consequence_markdown: >
-          Marking an incomplete lookup as `status: "ok"` swallows the timeout silently. The
-          coordinator treats a 4-server sample as full coverage and misses latency spikes on
-          the 3 unchecked servers.
+          The coordinator checks `status`, sees `ok` and moves on, so the note is
+          easily missed. It treats a 4-server sample as full coverage and overlooks
+          slowdowns on the 3 unchecked servers.
         tradeoff_note: "Never mask a timeout or partial failure as status ok, even when some items succeeded."
         risk_level: high
         next_stage_id: stage_classify_results
 
   - stage_id: stage_classify_results
-    title: "Decision 2: Empty Results vs. 403, 429, and 503 Errors"
+    title: "Decision 2: Reading Four Replies"
     prompt_markdown: >
       Next, Deploy-History finishes cleanly with `status: "ok"` and zero rollouts in the past
       24 hours. Meanwhile, Edge-Delivery hits HTTP 403 (revoked read key) for Europe, HTTP 429
@@ -102,7 +102,7 @@ stages:
         next_stage_id: stage_isolate_partial_success
 
   - stage_id: stage_isolate_partial_success
-    title: "Decision 3: Isolating a Failed Worker After Retries"
+    title: "Decision 3: When the Retries Run Out"
     prompt_markdown: >
       After a small, capped number of local retries, US-West and Asia-Pacific stay down with
       HTTP 503 outages and exhaust the worker's retry cap. Edge-Delivery returns its error
@@ -111,7 +111,7 @@ stages:
     context_note: "Deploy-History finished cleanly and Metrics collected 4 verified server readings; Edge-Delivery failed on its regions."
     choices:
       - choice_id: isolate_and_preserve_peers
-        label: "Isolate the Edge-Delivery failure, keep the Deploy-History and Metrics findings, and carry the error details into the final report"
+        label: "Carry on with the Deploy-History and Metrics findings, and pass the Edge-Delivery error details into the final report"
         summary: "Keep completed peer results and carry Edge-Delivery failure details forward."
         consequence_markdown: >
           Responders immediately see that zero recent deploys ran and get verified latency data
@@ -121,18 +121,18 @@ stages:
         risk_level: low
         next_stage_id: null
       - choice_id: abort_entire_postmortem
-        label: "Cancel the incident review, discard the Deploy-History and Metrics outputs, and wait for Edge-Delivery to recover before rerunning"
-        summary: "Abort the run and drop completed peer findings until every worker succeeds together."
+        label: "Stop this review and start it again once Edge-Delivery recovers, so the findings all come from the same complete run"
+        summary: "Stop the run and start over once every worker can finish together."
         consequence_markdown: >
-          All-or-nothing aborts throw away verified Deploy-History and server readings that
-          engineers can act on right away, turning one regional outage into total blindness
-          across the incident review.
+          A clean rerun sounds tidy, but it throws away verified Deploy-History and
+          server readings that engineers could act on right now. One regional outage
+          leaves them with nothing.
         tradeoff_note: "Never discard finished work from healthy peers just because one parallel worker failed."
         risk_level: high
         next_stage_id: null
       - choice_id: keep_polling_edge_cdn
-        label: "Hold the final report open, remove the retry cap on Edge-Delivery, and keep polling the failed regions until HTTP 503 clears"
-        summary: "Pause the report and keep retrying the Edge-Delivery HTTP 503 without a retry limit."
+        label: "Hold the report and let Edge-Delivery keep trying the failed regions until they answer, so the review goes out complete"
+        summary: "Hold the report and keep retrying Edge-Delivery with no limit."
         consequence_markdown: >
           Uncapped retries stall the parent coordinator for the entire outage, blocking
           responders from seeing completed Deploy-History and Metrics findings while hammering

@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l2_quiz_1
 lesson_id: topic-5-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Returning Partial Findings on Subagent Failure"
+title: "Quiz 1: Three Floors Out of Five"
 check_id: chk_d5_t2_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_typed_failure_envelopes
@@ -27,7 +27,7 @@ options:
   - option_id: opt_btftgg4h
     label: "A status error envelope carrying the 3 readings, errorCategory, and isRetryable, listing floors 4 and 5 unchecked"
   - option_id: opt_6tc7amjz
-    label: "A plain-text status note reporting the control panel drop, leaving floor readings out until a full retest"
+    label: "A plain-text note with the 3 floor readings, explaining that the control interface dropped before floors 4 and 5"
   - option_id: opt_c3mcgwzg
     label: "A status ok envelope with the 3 completed floor readings, omitting floors 4 and 5 until a later check"
 server_only:
@@ -36,7 +36,7 @@ server_only:
   per_option_rationales:
     opt_pmk64fb7: "Returning an empty list with `status: \"ok\"` hides the disconnect and discards the 3 verified floor readings already collected."
     opt_btftgg4h: "A fixed-shape status envelope preserves the 3 verified floor readings while giving the coordinator machine-readable `errorCategory`, `isRetryable`, and unchecked scope."
-    opt_6tc7amjz: "Unstructured plain text gives the coordinator no reliable fields to act on in code and throws away the 3 completed floor checks."
+    opt_6tc7amjz: "A person could follow the note, but the coordinator's code gets no reliable fields showing that the check failed, whether to retry, or what is still unchecked."
     opt_c3mcgwzg: "Marking partial readings as `status: \"ok\"` without naming floors 4 and 5 makes the coordinator assume the full 5-floor check succeeded."
   explanation_summary: >
     When a subagent hits an error partway through its work, return a fixed-shape status envelope

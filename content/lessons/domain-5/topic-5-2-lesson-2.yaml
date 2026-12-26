@@ -90,13 +90,13 @@ teaching_beats:
     learner:
       title: "Empty results and broken checks are not the same"
       explain: |
-        A healthy lookup returning `status: "ok"` and zero matches is a **verified empty result** — the check ran and confirmed no issues. A failed lookup means that source was never inspected.
+        A healthy lookup returning `status: "ok"` and zero matches is a **verified empty result**: the check ran and found no issues. A failed lookup means that source was never inspected.
 
-        Failures split into two groups. Permanent errors like **HTTP 403** (blocked permission) will not succeed on a repeat call, so mark them `isRetryable: false`. Temporary errors — including **HTTP 503** (service outage) and **HTTP 429** (rate limit) — can recover shortly, so mark them `isRetryable: true`.
+        Failures come in two groups. Permanent errors such as **HTTP 403** (permission denied) will fail again on a repeat call, so mark them `isRetryable: false`. Temporary errors such as **HTTP 503** (service unavailable) and **HTTP 429** (too many requests, a rate limit) can clear shortly, so mark them `isRetryable: true`.
 
-        In a pharmacy check, zero allergy hits mean safe, a 403 blocked access key means unverified access, and a 503 lab server outage or 429 too-many-requests limit is temporary.
+        Say a pharmacy app looks up a patient's allergies. Zero hits from a working lookup is a real answer. If the lookup fails with any of these codes, nobody has checked the allergies yet.
       try_it: "Continue to Decision 2 in the walkthrough below, classify Deploy-History alongside the HTTP 403, 429, and 503 Edge-Delivery errors, and stop after Decision 2."
-      opener: "Look at Decision 2 in the walkthrough. Deploy-History returned zero rollouts while Edge-Delivery hit 403, 429, and 503 — what should happen next for each response?"
+      opener: "Look at Decision 2. Deploy-History returned zero rollouts, while Edge-Delivery hit 403, 429 and 503. What do you actually know about each one so far?"
       starters:
         - "How should I classify HTTP 404 or 400 errors?"
         - "Should a worker check Retry-After on HTTP 429?"
@@ -151,7 +151,7 @@ teaching_beats:
         Publish the verified findings that succeeded alongside a clear **coverage gap** section. That section names each failed check, states why it failed, and lists what still needs verification.
 
         Imagine a bridge inspection where cable and deck checks pass, while underwater pier sonar returns an error: engineers need the verified cable and deck results plus a clear notice that the piers remain unverified.
-      try_it: "Read the water-quality lab check below, pick how the subagent and coordinator should respond, and submit your choice."
+      try_it: "Read the water-quality lab check below, pick how the subagent and coordinator should respond, and click Check answer."
       opener: "Look at the water-quality lab question in this step. Three lab checks passed while the fourth hit HTTP 403 — what can the coordinator honestly report?"
       starters:
         - "How do optional checks differ from required ones?"
