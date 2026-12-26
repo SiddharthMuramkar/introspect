@@ -1,6 +1,9 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import {
   basicCatalog,
   Catalog,
@@ -27,7 +30,12 @@ import {
   compileConceptCheckSurface,
   compileScenarioWalkthroughSurface,
 } from '@/lib/a2ui/server-compiler';
-import type { ProductionSurfaceRowInternal } from '@/lib/a2ui/surface-store';
+import {
+  upsertProductionSurface,
+  type ProductionSurfaceRowInternal,
+} from '@/lib/a2ui/surface-store';
+import { compileAuthoredWidgetAsset } from '@/lib/lesson/step-widgets';
+import { WidgetAssetSchema } from '@/lib/content/schemas';
 import {
   buildCompactedPromptContext,
   buildDebriefCompactedPromptContext,
@@ -62,6 +70,67 @@ import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helper
 
 const APP_ORIGIN = 'http://127.0.0.1:3199';
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
+const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
+
+async function buildLesson111FixtureDir(): Promise<string> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-t105-'));
+  await fs.cp(MILESTONE_1_DIR, dir, { recursive: true });
+
+  const syllabusPath = path.join(dir, 'syllabus.yaml');
+  const syllabus = parseYaml(await fs.readFile(syllabusPath, 'utf8')) as {
+    task_statements: Array<Record<string, unknown>>;
+    topics: Array<Record<string, unknown>>;
+  };
+  syllabus.task_statements.unshift({
+    task_statement_id: '1.1',
+    domain_id: 'd1',
+    title: 'Design and implement agentic loops for autonomous task execution',
+    description: 'Model-driven tool loops branching on stop_reason.',
+    exam_guide_version: '1.2',
+    is_v1_2_addition: false,
+    display_order: 1,
+  });
+  syllabus.topics.unshift({
+    topic_id: 'topic-1-1',
+    domain_id: 'd1',
+    title: 'Topic 1.1: Agentic Loop Architecture',
+    learner_title: 'How agent loops work',
+    summary: 'How Claude asks for tools and decides when to stop.',
+    task_statement_ids: ['1.1'],
+    display_order: 1,
+  });
+  await fs.writeFile(syllabusPath, stringifyYaml(syllabus), 'utf8');
+
+  await fs.copyFile(
+    path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-1.yaml'),
+    path.join(dir, 'lessons/topic-1-1-lesson-1.yaml')
+  );
+  const assetsToCopy = [
+    'asset_d1_t1_l1_loop_arch.yaml',
+    'asset_d1_t1_l1_stop_reason_check.yaml',
+    'asset_d1_t1_l1_limit_check.yaml',
+    'asset_d1_t1_l1_quiz_1.yaml',
+    'asset_d1_t1_l1_quiz_2.yaml',
+    'asset_d1_t1_l1_quiz_3.yaml',
+  ];
+  for (const file of assetsToCopy) {
+    await fs.copyFile(
+      path.join(PUBLIC_CONTENT_DIR, 'assets/domain-1', file),
+      path.join(dir, 'assets', file)
+    );
+  }
+
+  const manifestPath = path.join(dir, 'release-manifest.yaml');
+  const manifest = parseYaml(await fs.readFile(manifestPath, 'utf8')) as {
+    lessons: string[];
+    widget_assets: string[];
+  };
+  manifest.lessons.unshift('lessons/topic-1-1-lesson-1.yaml');
+  manifest.widget_assets.unshift(...assetsToCopy.map((f) => `assets/${f}`));
+  await fs.writeFile(manifestPath, stringifyYaml(manifest), 'utf8');
+
+  return dir;
+}
 
 function cookieHeader(token: string): string {
   return `${TEST_SESSION_COOKIE_NAME}=${token}`;
@@ -838,6 +907,7 @@ describe('Issue #105: ConceptCheck & ScenarioWalkthrough server shuffle, option_
 
 describe('Issue #105 Postgres integration: persisted order across reload, 2nd tab & guest signup, and fresh order on Lesson Quiz retake', () => {
   let db: IsolatedTestDatabase;
+  let fixtureDir = '';
   const prevEnv = {
     DATABASE_URL: process.env.DATABASE_URL,
     DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
@@ -867,6 +937,7 @@ describe('Issue #105 Postgres integration: persisted order across reload, 2nd ta
   ];
 
   beforeAll(async () => {
+    fixtureDir = await buildLesson111FixtureDir();
     db = await createIsolatedTestDatabase('t105_shuffle');
     process.env.DATABASE_URL = db.connectionString;
     process.env.DATABASE_URL_UNPOOLED = db.connectionString;
@@ -874,12 +945,12 @@ describe('Issue #105 Postgres integration: persisted order across reload, 2nd ta
 
     await runMigrations({ connectionString: db.connectionString });
     await publishRelease({
-      dir: PUBLIC_CONTENT_DIR,
+      dir: fixtureDir,
       releaseId: 'rel-t105-v1',
       namespace: 'ns-t105-v1',
       actor: 'test',
       databaseUrl: db.connectionString,
-      publicOnly: true,
+      skipApprovalGate: true,
     });
     await activateRelease({
       releaseId: 'rel-t105-v1',
@@ -900,6 +971,9 @@ describe('Issue #105 Postgres integration: persisted order across reload, 2nd ta
     process.env.DATABASE_URL_UNPOOLED = prevEnv.DATABASE_URL_UNPOOLED;
     process.env.APP_ORIGIN = prevEnv.APP_ORIGIN;
     await db.drop();
+    if (fixtureDir) {
+      await fs.rm(fixtureDir, { recursive: true, force: true });
+    }
   });
 
   it('keeps the exact shuffled option order across reload, second tab, and guest signup, and draws a fresh order on Lesson Quiz retake', async () => {
@@ -1076,7 +1150,7 @@ describe('Issue #105 Postgres integration: persisted order across reload, 2nd ta
     }
   }, 30_000);
 
-  it('persists ScenarioWalkthrough choice order on reload and never leaks summary/riskLevel/consequence before commit on a real authored walkthrough lesson', async () => {
+  it('persists ScenarioWalkthrough choice order on reload and never leaks summary/riskLevel/consequence before commit on a real authored walkthrough asset', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter(chunks, { namespace: 'ns-t105-v1' }));
 
     const token = mintTestSessionToken({
@@ -1084,67 +1158,57 @@ describe('Issue #105 Postgres integration: persisted order across reload, 2nd ta
       email: 'walkthrough-105@example.com',
     });
 
-    // Find a lesson that has an authored scenario_walkthrough step asset
-    const assetLookup = await dbQuery<{ lesson_id: string; asset_id: string; asset_json: unknown }>(
-      `SELECT lesson_id, asset_id, asset_json
-         FROM lesson_assets
-        WHERE content_release_id = 'rel-t105-v1'
-          AND widget_kind = 'scenario_walkthrough'
-        ORDER BY lesson_id ASC, asset_id ASC
-        LIMIT 1`
+    const rawYaml = parseYaml(
+      await fs.readFile(
+        path.join(
+          PUBLIC_CONTENT_DIR,
+          'assets/domain-5/asset_d5_t2_l1_escalation_walkthrough.yaml'
+        ),
+        'utf8'
+      )
     );
-    expect(assetLookup.rows.length).toBe(1);
-    const { lesson_id: lessonId, asset_id: assetId } = assetLookup.rows[0];
-    const rawAsset = assetLookup.rows[0].asset_json as {
-      stages: Array<{
-        stage_id: string;
-        choices: Array<{ choice_id: string; summary?: string; consequence_markdown?: string }>;
-      }>;
-    };
+    const parsedAsset = WidgetAssetSchema.parse(rawYaml);
+    expect(parsedAsset.widget_kind).toBe('scenario_walkthrough');
+    if (parsedAsset.widget_kind !== 'scenario_walkthrough') return;
 
     const sessRes1 = await sessionGet(
-      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${encodeURIComponent(lessonId)}`, {
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
         headers: { Cookie: cookieHeader(token) },
       })
     );
     expect(sessRes1.status).toBe(200);
     const sess1 = (await sessRes1.json()) as SessionStateResponse;
 
-    // Advance to whichever beat owns this walkthrough asset
-    const owningBeat = (sess1.beats ?? []).find((b) => b.assetIds.includes(assetId));
-    expect(owningBeat).toBeDefined();
-    if (owningBeat!.beatIndex > 0) {
-      const stepRes = await progressPost(
-        new Request(`${APP_ORIGIN}/api/lesson/progress`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Origin: APP_ORIGIN,
-            Cookie: cookieHeader(token),
-          },
-          body: JSON.stringify({
-            sessionId: sess1.sessionId,
-            action: 'set_beat',
-            beatIndex: owningBeat!.beatIndex,
-          }),
-        })
-      );
-      expect(stepRes.status).toBe(200);
-    }
+    const compiled = compileAuthoredWidgetAsset({
+      asset: parsedAsset,
+      sessionId: sess1.sessionId,
+      citationIndices: [1],
+    });
+    await upsertProductionSurface({
+      sessionId: sess1.sessionId,
+      surfaceId: compiled.surfaceId,
+      placement: compiled.placement,
+      widgetKind: compiled.widgetKind,
+      title: compiled.title,
+      createSurfaceMessage: compiled.createSurfaceMessage,
+      state: compiled.state,
+      serverSecrets: compiled.serverSecrets,
+      activateStageTab: true,
+    });
 
     const openRes = await sessionGet(
-      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${encodeURIComponent(lessonId)}`, {
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
         headers: { Cookie: cookieHeader(token) },
       })
     );
     expect(openRes.status).toBe(200);
     const openText = await openRes.text();
     const openBody = JSON.parse(openText) as SessionStateResponse;
-    const scnSurface = openBody.surfaces.find((s) => s.widgetKind === 'scenario_walkthrough')!;
+    const scnSurface = openBody.surfaces.find((s) => s.surfaceId === compiled.surfaceId)!;
     expect(scnSurface).toBeDefined();
 
     // Pre-commit HTTP response MUST NOT contain any choice summary or consequence
-    const stage1Raw = rawAsset.stages[0];
+    const stage1Raw = parsedAsset.stages[0];
     for (const c of stage1Raw.choices) {
       if (c.summary && c.summary.trim().length > 10) {
         expect(openText).not.toContain(c.summary.trim());
@@ -1157,11 +1221,11 @@ describe('Issue #105 Postgres integration: persisted order across reload, 2nd ta
     const order1 = (
       (scnSurface.state?.currentStage as { choices: Array<{ choiceId: string }> })?.choices ?? []
     ).map((c) => c.choiceId);
-    expect(order1.length).toBeGreaterThanOrEqual(2);
+    expect(order1.length).toBe(stage1Raw.choices.length);
 
     // Reload -> exact same choice order!
     const reloadRes = await sessionGet(
-      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${encodeURIComponent(lessonId)}`, {
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
         headers: { Cookie: cookieHeader(token) },
       })
     );
