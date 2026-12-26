@@ -669,7 +669,6 @@ function buildDynamicContextTail(params: {
       );
       lines.push(...betweenTriesLines);
     }
-    }
   }
 
   if (params.dynamicCitations.length > 0) {
