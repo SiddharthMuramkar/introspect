@@ -131,10 +131,41 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                   : null);
               const isActiveCard = cardActiveAttempt !== null;
               const isNext = !isActiveCard && highlightedNextMockId === mock.formId;
+              const isSingleLinkRow = !taken && !isActiveCard;
               const resumeHref = cardActiveAttempt
                 ? cardActiveAttempt.resumeUrl ||
                   `/attempts/${encodeURIComponent(cardActiveAttempt.attemptId)}`
                 : mock.href;
+
+              if (isSingleLinkRow) {
+                return (
+                  <li
+                    key={mock.formId}
+                    data-testid={`mock-index-card-${mock.formId}`}
+                    className={`rounded-xl border transition-colors ${
+                      isNext
+                        ? 'border-accent/40 bg-accent/[0.04]'
+                        : 'border-line bg-surface'
+                    }`}
+                  >
+                    <Link
+                      href={mock.href}
+                      aria-label={`Open ${plainTitle.toLowerCase()}`}
+                      className="group flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-xl px-4 py-3.5 transition-colors hover:bg-raised/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                      <span className="text-body font-medium text-ink transition-colors group-hover:text-accent group-hover:underline underline-offset-4">
+                        {plainTitle}
+                      </span>
+                      <span
+                        data-testid={`mock-index-open-${mock.formId}`}
+                        className="btn-quiet shrink-0"
+                      >
+                        Open
+                      </span>
+                    </Link>
+                  </li>
+                );
+              }
 
               return (
                 <li
