@@ -26,8 +26,8 @@ prompt_markdown: >-
   A mobile team has seven MCP servers enabled across `.mcp.json` and `~/.claude.json`—five
   are for dormant projects, one is an internal `release` server (`mcp__release__check_build`),
   and one is a third-party `telemetry` server whose crash-lookup tool
-  (`mcp__telemetry__fetch`) has a one-word description that Claude keeps passing over. Which
-  two changes address both problems?
+  (`mcp__telemetry__fetch`) has a one-word description. Claude keeps passing it over and
+  searches old log files with `Grep` instead. Which two changes address both problems?
 options:
   - option_id: opt_rfxzhfck
     label: 'Disable the five dormant servers to leave fewer tools to search, and wrap `telemetry` in a small custom server with clear descriptions'
@@ -41,7 +41,7 @@ server_only:
   correct_option_ids:
     - opt_rfxzhfck
   per_option_rationales:
-    opt_rfxzhfck: "Every enabled server adds tool names to the shared `mcp__<server>__<tool>` list, so disabling dormant servers leaves fewer tools to search and confuse, while wrapping `telemetry` in a small custom server gives Claude clear boundary descriptions to pick `fetch`."
+    opt_rfxzhfck: "Every enabled server adds tool names to the shared `mcp__<server>__<tool>` list, so disabling dormant servers leaves fewer tools to search and confuse, while wrapping `telemetry` in a small custom server lets you describe what `fetch` can do that `Grep` can't, and what it returns."
     opt_cg9dm36p: "Disabling dormant servers leaves fewer tools to search, yet all enabled project and user MCP servers merge into one shared list regardless of JSON key order—reordering `.mcp.json` does not fix `fetch`'s one-word description."
     opt_9sqkgnnn: "Wrapping `telemetry` in a small custom server with clear descriptions fixes `fetch`, yet moving the five dormant servers into `~/.claude.json` still adds their tools to the shared list in every session, so Claude has just as many to search."
     opt_mq7trxvb: "Keeping dormant servers enabled leaves unused tools for Claude to search and confuse, and weakening clear descriptions on a healthy internal tool degrades selection accuracy overall."
@@ -49,7 +49,7 @@ server_only:
     Claude Code loads tools from all enabled project and user MCP servers into one shared
     `mcp__<server>__<tool>` list. Turn off unused servers so there are fewer tools to
     search and confuse, and wrap or replace any third-party tool you do not own when a vague description
-    causes Claude to pass it over.
+    causes Claude to pass it over, for example for a built-in tool like `Grep`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/mcp"

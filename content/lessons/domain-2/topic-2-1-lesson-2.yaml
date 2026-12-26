@@ -53,7 +53,9 @@ teaching_beats:
       subagent only the 4 to 5 tools directly required for its role, delegate broader
       cross-domain work to specialized subagents, and when a specialist occasionally needs
       one action from another role (such as `verify_fact`), grant just that narrow tool
-      rather than attaching the other role's entire catalog.
+      rather than attaching the other role's entire catalog. Replace a generic tool with a
+      constrained one where possible: `load_hotel_policy`, which validates its link, instead
+      of `fetch_url`, which opens anything.
     exam_traps:
       - "Giving every subagent the full shared MCP tool catalog and relying on system prompts to tell it which tools to ignore"
       - "Attaching another role's entire toolset when a specialist only needs one narrow cross-role lookup such as verify_fact"
@@ -63,12 +65,14 @@ teaching_beats:
     learner:
       title: "Give each agent a small, role-focused tool list"
       explain: |
-        Every tool you pass in `tools` is added to the prompt Claude reads on each turn. Giving one agent 15 to 25 tools across unrelated jobs crowds the prompt, causes mix-ups, and widens what it can change outside its role.
+        Every tool you pass in `tools` is added to the prompt Claude reads on each turn. Giving one agent 15 to 25 tools for unrelated jobs crowds the prompt, causes mix-ups, and widens what it can change.
 
-        Use **role-scoped tool sets** instead: give each agent the small set—typically four or five tools—its job needs, and delegate other roles' work to specialized subagents. A hotel-booking agent gets reservation tools, not payroll tools.
+        Use **role-scoped tool sets**: give each agent the tools its job needs (typically four or five), and delegate other roles' work to specialized subagents. A hotel-booking agent gets reservation tools, not payroll tools.
 
-        If a specialist occasionally needs one narrow action from another role—like a drafting agent calling `verify_fact`—grant just that single tool instead of attaching the whole catalog.
-      try_it: "Weigh how to assign the 24 shared tools in the property-management scenario below so Leasing Coordinator stops calling wrong departments, then click Check answer."
+        If a specialist occasionally needs one narrow action from another role—like a drafting agent calling `verify_fact`—grant just that tool, not the whole catalog.
+
+        Narrow what a tool accepts, too. `fetch_url` opens any web page. If the agent only reads hotel policies, give it `load_hotel_policy`, whose code rejects any other link.
+      try_it: "Weigh how to assign the 24 shared tools in the property-management scenario below so Leasing Coordinator stops calling wrong departments, then click Check answer. Then describe to the Tutor a narrower tool for an agent that has `run_sql` but only ever looks up one tenant's balance."
       opener: "In the property-management check, Leasing Coordinator occasionally needs repair status before booking a tour. What changes as you give it more versus fewer tools?"
       starters:
         - "Should read and write tools from another role be treated differently?"

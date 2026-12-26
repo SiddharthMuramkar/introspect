@@ -1,7 +1,7 @@
 asset_id: asset_d3_t4_l2_quiz_3
 lesson_id: topic-3-4-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Repeats Despite the Test Folder"
+title: "Quiz 3: Two Problems With New Tests"
 check_id: chk_d3_t4_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_fresh_context_reviewer
@@ -21,32 +21,36 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Checks that existing tests help only if the fresh run gets the relevant ones: some are missing
-  here, and passing hundreds of unrelated files is not the answer.
+  Two linked decisions. Existing tests help only if the fresh run gets the relevant ones: some
+  are missing here, and passing hundreds of unrelated files is not the answer. Testing standards
+  and fixtures belong in CLAUDE.md, which sessions that write code read; REVIEW.md is for reviews.
 prompt_markdown: >-
   A CI job asks a fresh Claude to add tests for `refunds.ts`. Its prompt includes that file and
-  everything in `tests/unit/refunds/`. Half of the new tests still repeat cases the team has.
-  Those cases are in `tests/e2e/`, a folder of 600 files. What should the team change?
+  everything in `tests/unit/refunds/`. Half of the new tests still repeat cases that are in
+  `tests/e2e/`, a folder of 600 files. The rest check trivial things and make up their own
+  orders, though the team has fixtures. Jobs for other files have this second problem too. What
+  should the team change?
 options:
   - option_id: opt_b9t5m3k7
-    label: "Find the files in `tests/e2e/` that touch refunds, and add those to the prompt beside the unit tests"
+    label: "Add the refund tests from `tests/e2e/` to the prompt, and describe good tests and the fixtures in `CLAUDE.md`"
   - option_id: opt_r2n6w8p4
-    label: "Add all of `tests/e2e/` to the prompt, so that Claude has seen each case before it writes a new test"
+    label: "Add all of the tests from `tests/e2e/` to the prompt, and describe good tests and the fixtures in `CLAUDE.md`"
   - option_id: opt_c7v4x2j8
-    label: "Have the session that wrote `refunds.ts` add the tests, since it knows which cases it had in mind"
+    label: "Add the refund tests from `tests/e2e/` to the prompt, and describe good tests and the fixtures in `REVIEW.md`"
   - option_id: opt_f3h9q5d2
-    label: "Tell Claude in the prompt that the team has more tests elsewhere, and that it must not repeat them"
+    label: "Say in the prompt that more tests exist in `tests/e2e/`, and describe good tests and the fixtures in `REVIEW.md`"
 server_only:
   correct_option_ids:
     - opt_b9t5m3k7
   per_option_rationales:
-    opt_b9t5m3k7: "A fresh run knows only what you pass in. With the refund cases from both folders in view, it can look for what is missing."
-    opt_r2n6w8p4: "The refund cases would be in there, buried among hundreds of files about other things. That costs more and makes them easier to miss."
-    opt_c7v4x2j8: "That session knows its own code, not what is in `tests/e2e/`. It also tends to test the cases it already thought of."
-    opt_f3h9q5d2: "Claude can't avoid repeating a test it hasn't seen. The instruction names the problem but leaves out the information."
+    opt_b9t5m3k7: "With the refund cases from both folders in view, Claude can look for what is missing. `CLAUDE.md` gives each job the same idea of a useful test and the data to use."
+    opt_r2n6w8p4: "The `CLAUDE.md` half is right. But the refund cases would be buried among hundreds of files about other things, which costs more and makes them easier to miss."
+    opt_c7v4x2j8: "The first half stops the repeats. But `REVIEW.md` holds rules for reviewing pull requests. Guidance for writing tests is an everyday project rule, so it belongs in `CLAUDE.md`."
+    opt_f3h9q5d2: "Claude isn't shown the tests it must not repeat. And `REVIEW.md` is for reviewing pull requests, so guidance on writing tests belongs in `CLAUDE.md`."
   explanation_summary: >
     For test generation in CI, pass in the existing tests that cover the same code, wherever
-    they live, and ask for the gaps. Leave out files that have nothing to do with it.
+    they live, and leave out unrelated ones. Put your testing standards, what makes a test
+    worth adding, and your fixtures in `CLAUDE.md`, so each new session writes useful tests.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/code-review-customize"

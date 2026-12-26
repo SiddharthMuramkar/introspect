@@ -145,8 +145,9 @@ teaching_beats:
     target_concept: >
       Using parallel subagents when work splits into independent, context-heavy branches
       while the outer checks stay fixed in code, keeping one loop for small linked steps,
-      and splitting one message that holds several requests: separate them, handle each
-      under its own rules, and answer once.
+      and splitting one message that holds several requests: separate them, give each the
+      facts they share, look into the independent ones in parallel under their own rules, and
+      answer once.
     exam_traps:
       - "Spawning subagents for tiny, tightly linked steps that share one context"
       - "Dropping a request, or stalling the easy ones, when one message contains several"
@@ -158,11 +159,11 @@ teaching_beats:
     learner:
       title: "Several jobs at once"
       explain: |
-        Some big jobs contain parts that don't need each other. Say eight product guides need updating, and each one means reading a lot of code. Eight subagents can work side by side. The reading stays in their own context windows, and short summaries come back. The outer steps stay fixed in code, so one failed guide doesn't hold up the rest.
+        Some jobs contain parts that don't need each other. Say eight product guides need updating, each with a lot of code to read. Eight subagents can work side by side. The reading stays in their own context windows, and short summaries come back. The outer steps stay fixed in code, so one failed guide doesn't hold up the rest.
 
         When small steps build on each other, one loop is simpler and faster.
 
-        A single message can hold several jobs too: a new delivery date, a question about a fee, an extra to cancel. Separate them first. Handle each under its own rules, then answer once, with all the results.
+        A message can hold several jobs too: a new delivery date, a fee question, an extra to cancel. Separate them, and give each one the facts they share, like the order number. Look into independent ones at the same time, each under its own rules. Then answer once.
       try_it: "Read the handbook case below, choose how to divide the work, and click Check answer."
       opener: "For each option in the handbook case, picture the first day. What is each subagent or loop reading, and what is waiting for something else?"
       starters:

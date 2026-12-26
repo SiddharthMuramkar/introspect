@@ -114,8 +114,9 @@ teaching_beats:
       Use local relative @path/to/file.md imports (for example @docs/testing-workflow.md) to
       compose reusable team guides cleanly instead of copy-pasting hundreds of lines into root
       CLAUDE.md; imported files expand alongside the importing file at load time, so imports tidy
-      long files for humans without shrinking startup context. Remote URLs and Windows backslash
-      paths fail in @import directives, while imports resolving outside the working directory
+      long files for humans without shrinking startup context. In a monorepo, each package's
+      CLAUDE.md imports only the standards files its maintainers know it needs. Remote URLs and
+      Windows backslash paths fail in @import directives, while imports resolving outside the working directory
       require interactive approval and reduce team portability. Avoid contradictory always/never
       directives across root CLAUDE.md and imported files.
     exam_traps:
@@ -128,11 +129,13 @@ teaching_beats:
     learner:
       title: "Split big guides with local @imports"
       explain: |
-        Pasting a full engineering handbook into root `CLAUDE.md` makes it hard to maintain. Instead, pull in separate local Markdown files with `@` syntax, such as `@docs/testing-workflow.md`.
+        A full handbook pasted into root `CLAUDE.md` is hard to maintain. Instead, pull in local Markdown files with `@` syntax, such as `@docs/testing-workflow.md`.
 
         Relative paths resolve from the file holding the import—using forward slashes, up to four chained imports deep (an imported file can import another). Only local files on disk load; web links and Windows backslashes don't work.
 
-        Remember one key trade-off: imported files expand alongside `CLAUDE.md` at launch. `@` imports improve modular organization for teammates without shrinking startup context. Keep instructions aligned across root and imported files so Claude never has to guess between clashing rules.
+        In a monorepo (one repo, many packages), a package's maintainers choose what its `CLAUDE.md` imports. `packages/checkout/CLAUDE.md` can import the payment standards, and `packages/search/CLAUDE.md` can leave them out.
+
+        Files imported by root `CLAUDE.md` expand with it at launch, so `@` imports tidy it without shrinking startup context. Keep root and imported files consistent so Claude never has to guess between clashing rules.
       try_it: "Check every line of CedarGrid's CLAUDE.md below against this step's guidance. Fix the lines that break it, keep a real test command, and click Check my work. Leave any other flagged lines for Step 4."
       opener: "Read CedarGrid's `CLAUDE.md` line by line. Which lines break what this step just taught, and what would each one do in a real session?"
       starters:
