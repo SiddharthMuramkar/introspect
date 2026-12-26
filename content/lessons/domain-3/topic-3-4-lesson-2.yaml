@@ -104,14 +104,18 @@ teaching_beats:
         Two kinds of rules in `REVIEW.md` focus a review:
 
         - **Severity**: define **Important** (security flaws, data loss, broken migrations, unhandled errors) versus **advisory (Nit)** (readability suggestions), and cap nits if needed.
-        - **Scope**: name high-risk folders to always check, such as `services/orders/` and schema migrations, and paths to skip, such as generated clients, lockfiles, and vendored code (third-party code copied into your repo).
+        - **Scope**: name high-risk folders to always check, such as `services/orders/`, and paths to skip, such as generated clients, lockfiles, and vendored code (third-party code copied into your repo).
 
-        Code Review's check run ends as *neutral*, so by itself it never blocks a merge. To block one, add a CI step that fails when the count of Important findings, listed under the key `normal`, is above zero. A `claude -p` job can return its own count with `--json-schema`. Nits still post as comments.
-      try_it: "Solstice Analytics charges customers from services/billing/ and generates API clients into packages/generated/. Edit REVIEW.md below to define Important and Nit and to say what to always check and what to skip, then click Check my work. Lines about style stay flagged until Step 3."
+        Code Review's check run ends as *neutral*, so it never blocks a merge by itself. The last line of its Details text holds the counts:
+
+        `{"nit":1,"normal":2,"pre_existing":0}`
+
+        Here `normal` means Important. To block merges, add a CI step that fails when `normal` is above zero. A `claude -p` job can return its own count with `--json-schema`.
+      try_it: "Solstice Analytics charges customers from services/billing/ and generates API clients into packages/generated/. Add rules to REVIEW.md below that define Important and Nit and say what to always check and what to skip, then click Check my work. You're done when the messages about severity and scope are gone. Leave the starter lines that begin with Flag, Comment, and Leave for Step 3."
       opener: "Picture a pull request that updates dependencies and also fixes a billing bug. Which of its files should a reviewer spend time on, and which findings should stop the merge?"
       starters:
         - "What does the Pre-existing severity tag mean?"
-        - "Where does Code Review put its severity JSON?"
+        - "How would a CI step read that last line?"
         - "How can Claude Approvals gate a pull request?"
 
   - beat_id: beat_3_false_positive_guardrails
@@ -129,7 +133,7 @@ teaching_beats:
     asset_ids:
       - asset_d3_t4_l2_review_md_inspector
     learner:
-      title: "Leave style to linters and require evidence"
+      title: "Cut false alarms in reviews"
       explain: |
         Engineers stop reading automated comments when a bot cries wolf or argues about spacing. Two guardrails in `REVIEW.md` keep reviews worth reading:
 
@@ -138,7 +142,7 @@ teaching_beats:
 
         On a warehouse export handler, for example, a useful finding names the exact line where one customer could read another customer's rows.
       try_it: "Find the starter lines that would fill pull requests with noise and remove them. Then add guardrails for style and for evidence, and click Check my work until every error and warning clears."
-      opener: "Look at the lines still flagged in `REVIEW.md`. What comments would each one produce on a real pull request, and what would an engineer do with them?"
+      opener: "Look at the lines still flagged in `REVIEW.md`. What comments would each one produce on a real pull request?"
       starters:
         - "How do I test REVIEW.md changes on past bugs?"
         - "Can I set a stricter bar just for scripts/?"
@@ -163,7 +167,7 @@ teaching_beats:
     asset_ids:
       - asset_d3_t4_l2_review_check
     learner:
-      title: "Start reviewers fresh, then fill them in"
+      title: "What a new reviewer knows"
       explain: |
         A Claude session that wrote a feature still holds every shortcut and assumption behind it, so it tends to miss the same bugs when it reviews its own patch (**self-review confirmation bias**). Asking it to act like a stranger doesn't clear that history. Review in a **fresh, independent instance** instead: a CI job or a new local session that reads only the diff, the code, and `REVIEW.md`.
 
@@ -172,7 +176,7 @@ teaching_beats:
         - **Repeat review** after new commits: the earlier findings, asking for only new or still-open issues.
         - **Test generation**: the existing tests, so it fills gaps instead of writing duplicates.
       try_it: "Read the Tidepool Transit scenario below, choose the change that fixes the second review, and click Check answer."
-      opener: "A fresh CI reviewer starts with a clean slate on every push. What goes right on the first push, and what goes wrong on the second?"
+      opener: "At Tidepool Transit, a new reviewer starts on every push. What does it get to read each time?"
       starters:
         - "Does the Code Review service track its earlier comments?"
         - "How do I run a fresh review locally?"

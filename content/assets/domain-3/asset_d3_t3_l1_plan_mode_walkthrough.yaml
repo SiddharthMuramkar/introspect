@@ -14,7 +14,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Guide the learner through all three decisions without naming the omitted webhook file ahead of
-  time: selecting Plan Mode for an unfamiliar cross-service refactor, noticing the omitted fourth
+  time: choosing how to start a cross-service refactor, noticing the omitted fourth
   consumer when auditing Claude's draft plan against Decision 1 requirements, and executing the
   revised plan cleanly while keeping an unrelated label fix in a separate session.
 stages:
@@ -24,15 +24,15 @@ stages:
       You need to migrate Northstar Logistics' shared tenant rate-limiter package
       (`packages/rate-limit`) from fixed-window counters to sliding-window quotas. Four services
       import it (`services/gateway`, `services/dispatch`, `services/billing`, and
-      `services/webhooks`), partner webhooks depend on the legacy `X-Quota-Reset` header, and you
-      have not inspected the worker services yet. How do you start the Claude Code session?
-    context_note: "Workspace: packages/rate-limit plus four services (gateway, dispatch, billing, webhooks)."
+      `services/webhooks`), and partners read the `X-Quota-Reset` header in its responses.
+      Your team owns the package; other teams own the services. How do you start the Claude Code session?
+    context_note: "Workspace: packages/rate-limit, imported by gateway, dispatch, billing, and webhooks. Partners read the X-Quota-Reset header."
     choices:
       - choice_id: choice_direct_edit_immediately
         label: "Start in normal edit mode, change packages/rate-limit first, and follow the build errors to each of its callers"
         consequence_markdown: >
-          Claude edits `packages/rate-limit` immediately, changing the quota response shape used by
-          `services/webhooks` and leaving half-updated imports across four packages. You now must
+          Claude edits `packages/rate-limit` immediately, changing the quota
+          response shape and leaving half-updated imports across four packages. You now must
           untangle broken partial edits on disk before aligning on the design. (A common mistake is
           assuming a polite "summarize first" prompt in normal edit mode blocks file writes—Claude
           can still call `Edit` or `Write` prematurely.)
@@ -42,16 +42,25 @@ stages:
       - choice_id: choice_enter_plan_mode
         label: "Start in Plan Mode, have Claude find the callers in all four services, and read its plan before any file changes"
         consequence_markdown: >
-          Claude uses `Read`, `Grep`, and `Glob` to trace callers across `services/gateway`,
-          `services/dispatch`, and `services/billing`, drafting an initial multi-step plan for your
-          review while Claude's file-editing tools stay blocked until approval (note that shell
-          commands run during planning can still modify files).
+          Claude uses `Read`, `Grep`, and `Glob` to trace callers and drafts a
+          multi-step plan for you to review. Its file-editing tools stay blocked until you approve,
+          though shell commands run during planning can still modify files.
         tradeoff_note: "Adds one upfront planning turn while keeping the working tree clean during cross-service discovery."
         risk_level: low
         next_stage_id: stage_2_plan_review
+      - choice_id: choice_explore_then_edit
+        label: "Start in normal edit mode, have the Explore subagent list every caller, and let Claude edit from that list"
+        consequence_markdown: >
+          Explore returns a useful list of callers, and Claude starts editing from it right away. The
+          list says where the package is used, but nobody has agreed how the new response should
+          look or in what order to change things. Claude picks a shape itself, and you find out only
+          once files in four packages have changed.
+        tradeoff_note: "A caller list is a good input to a plan, but it gives you no design to check before files change."
+        risk_level: medium
+        next_stage_id: stage_2_recovery_review
 
   - stage_id: stage_2_plan_review
-    title: "Decision 2: Audit Claude's Draft Plan"
+    title: "Decision 2: Claude's Draft Plan"
     prompt_markdown: |
       Claude finishes exploring in Plan Mode and presents this draft migration plan:
 
@@ -59,11 +68,11 @@ stages:
       2. Update callers in `services/gateway`, `services/dispatch`, and `services/billing`.
       3. Run unit tests for `packages/rate-limit` and those three services.
 
-      Compare this draft plan against your requirements from Decision 1. What is your next move?
-    context_note: "Status: Plan Mode active; no source files modified. From Decision 1: gateway, dispatch, billing, and webhooks import the package, and partners rely on the X-Quota-Reset header."
+      The facts from Decision 1 stay listed with your earlier decision. What is your next move?
+    context_note: "Status: Plan Mode is active; no source files have changed."
     choices:
       - choice_id: choice_approve_as_complete
-        label: "Approve the draft plan as it stands, since it lists the package change, the caller updates, and tests for each one"
+        label: "Approve the draft as it is, since every package it changes also has its unit tests listed in the third step"
         consequence_markdown: >
           Because the draft plan omitted the fourth consumer—`services/webhooks/retry-policy.ts`,
           which parses the legacy `X-Quota-Reset` header—implementation changes the exported limiter
@@ -73,17 +82,18 @@ stages:
         risk_level: high
         next_stage_id: stage_3_execute_handoff
       - choice_id: choice_approve_and_fix_later
-        label: "Approve the draft plan to get started, and deal with anything it turns out to miss once the main changes compile"
+        label: "Have Claude add a speed comparison of the old and new counters, then approve the plan with that step included"
         consequence_markdown: >
-          During implementation, Claude reshapes the exported limiter return type without accounting
-          for `services/webhooks/retry-policy.ts` and its legacy `X-Quota-Reset` header. Patching
-          the omitted consumer mid-refactor would mean rewriting both `packages/rate-limit` and
-          `services/gateway`, so you undo the edits and have the plan revised in Plan Mode first.
-        tradeoff_note: "Approving a known-incomplete plan multiplies rework across shared types."
+          A speed check is useful, but the plan still leaves out `services/webhooks`. During
+          implementation, Claude reshapes the limiter's return type and breaks `retry-policy.ts`, which
+          reads the `X-Quota-Reset` header. Fixing that halfway would mean rewriting both
+          `packages/rate-limit` and `services/gateway`, so you undo the edits and have the plan
+          revised in Plan Mode first.
+        tradeoff_note: "Adding to a plan doesn't close its gaps. Check it against every fact you were given."
         risk_level: high
         next_stage_id: stage_3_execute_handoff
       - choice_id: choice_refine_plan_first
-        label: "Stay in Plan Mode, tell Claude what the draft leaves out compared with Decision 1, and have it revise the plan"
+        label: "Have Claude add `services/webhooks` and a check on the header that partners read, then read the revised plan"
         consequence_markdown: >
           Claude inspects `services/webhooks/retry-policy.ts` while still in Plan Mode, adds an
           explicit `X-Quota-Reset` compatibility adapter and webhook integration test to the plan,
@@ -94,11 +104,11 @@ stages:
         next_stage_id: stage_3_execute_handoff
 
   - stage_id: stage_2_recovery_review
-    title: "Decision 2 (Recovery): Stabilize After Premature Edits"
+    title: "Decision 2: Half-Finished Edits"
     prompt_markdown: >
-      Your working tree now has partial edits across four packages and failing webhook tests because
-      the refactor began before every consumer was mapped. How do you regain control?
-    context_note: "Status: partial edits across four packages; webhook tests failing."
+      Your working tree now has partial edits across four packages, and one service's tests are
+      failing. The new response shape isn't settled. What do you do next?
+    context_note: "Status: uncommitted edits in four packages; one test suite is failing."
     choices:
       - choice_id: choice_rewind_and_plan
         label: "Undo the partial edits to get back to a clean baseline, enter Plan Mode, and have Claude plan the full migration"
@@ -120,13 +130,13 @@ stages:
         next_stage_id: null
 
   - stage_id: stage_3_execute_handoff
-    title: "Decision 3: Execute the Approved Plan Cleanly"
+    title: "Decision 3: A Small Request Arrives"
     prompt_markdown: >
       The revised plan now covers all four services, preserves `X-Quota-Reset` for partner webhooks,
       and lists target tests for each package. Right before you begin implementing, a teammate asks
       you to also fix an unrelated one-line spelling mistake in a warehouse CSV export header
       (`apps/reports/csv-header.ts`). How do you proceed?
-    context_note: "Status: revised 4-service plan ready to approve; unrelated one-line CSV label fix requested."
+    context_note: "Status: Plan Mode is active; the revised plan is on screen."
     choices:
       - choice_id: choice_plan_mode_for_typo_too
         label: "Approve the plan, fix the CSV header in the same session while it is open, and run the full test suite at the end"

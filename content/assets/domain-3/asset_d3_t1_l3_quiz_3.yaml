@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l3_quiz_3
 lesson_id: topic-3-1-lesson-3
 widget_kind: concept_check
-title: "Quiz 3: Debug a PreToolUse hook script"
+title: "Quiz 3: A Guard That Never Fires"
 check_id: chk_d3_t1_l3_quiz_3
 check_kind: spot_the_bug
 covers_beat_id: beat_4_command_hooks_exit_2
@@ -15,43 +15,41 @@ source_refs:
     ref_value: "claude-code/hooks-guide"
     scope_constraint: standard
 tutor_notes: >
-  Reinforces reading a five-line PreToolUse command hook script and distinguishing exit code 2
-  plus stderr blocking from exit code 1 (non-blocking hook error), using a fresh Redis FLUSHALL
-  case distinct from Step 4.
+  Checks that the learner reads the hook's input, not just its exit code: Edit and Write calls
+  carry tool_input.file_path, so a script that reads tool_input.command sees nothing.
 prompt_markdown: >-
-  A team registers the TypeScript `PreToolUse` command hook above on `Bash` in
-  `.claude/settings.json` to stop Claude from running `redis-cli flushall`. The hook triggers and
-  prints the message, yet `redis-cli flushall` still executes. What defect in the script lets the
-  command through?
-code_language: typescript
+  The hook above is registered under `PreToolUse` for `Edit|Write` to protect certificate files.
+  It runs on every edit without an error, but Claude can still edit files in `certs/`. What is
+  wrong?
+code_language: bash
 code_snippet: |
-  import { readFileSync } from "node:fs";
-  const payload = JSON.parse(readFileSync(0, "utf8"));
-  if (!/flushall/i.test(payload.tool_input?.command ?? "")) process.exit(0);
-  process.stderr.write("Blocked: FLUSHALL clears production cache\n");
-  process.exit(1);
+  #!/bin/bash
+  target=$(jq -r '.tool_input.command // ""')
+  echo "$target" | grep -q "/certs/" || exit 0
+  echo "Blocked: certificate files are frozen" >&2
+  exit 2
 options:
   - option_id: opt_n6x9r3f5
-    label: "Line 4 writes to `stderr`, so Claude Code misses the block message expected on `stdout`"
+    label: "Line 4 writes the reason to `stderr`, and Claude Code looks for it on `stdout` before it blocks"
   - option_id: opt_w2p6t8k3
-    label: "Line 3 calls `process.exit(0)` early, so Claude Code approves matching commands before line 5"
+    label: "Line 5 exits with `2`, and Claude Code treats that as a script that crashed, so the edit goes on"
   - option_id: opt_c9v4h2m7
-    label: "Line 5 returns exit code `1`, which counts as a non-blocking error instead of exit `2` blocking"
+    label: "Line 2 reads `tool_input.command`, and an edit call carries a file path instead of a command"
   - option_id: opt_d4j8b5q2
-    label: "Line 2 reads JSON from `stdin` (`0`), so the script receives empty input on `Bash` hooks"
+    label: "Line 3 exits with `0` when nothing matches, and that approves the later edits in the session too"
 server_only:
   correct_option_ids:
     - opt_c9v4h2m7
   per_option_rationales:
-    opt_n6x9r3f5: "`stderr` is the right stream—when a `PreToolUse` hook exits with code `2`, Claude Code feeds `stderr` back to Claude as the denial reason."
-    opt_w2p6t8k3: "Line 3 negates the regex match with `!`, so `process.exit(0)` runs only when `flushall` is absent; matching commands continue to lines 4 and 5."
-    opt_c9v4h2m7: "A common bug is exiting `1`—in a `PreToolUse` command hook, non-zero codes other than `2` count as non-blocking hook errors, so normal checks continue. Return exit code `2` with `stderr` (or exit `0` with JSON `hookSpecificOutput.permissionDecision: \"deny\"`) to block."
-    opt_d4j8b5q2: "Claude Code pipes the tool call payload as JSON into standard input (`stdin`, file descriptor `0`) before `Bash` runs, so line 2 reads `tool_input.command` cleanly."
+    opt_n6x9r3f5: "`stderr` is right. When a `PreToolUse` hook exits with `2`, Claude Code passes `stderr` to Claude as the reason."
+    opt_w2p6t8k3: "`2` is the code that blocks. Other non-zero codes, such as `1`, count as a hook error, and the edit goes on."
+    opt_c9v4h2m7: "`command` belongs to `Bash` calls. `Edit` and `Write` send `tool_input.file_path`, so `target` is always empty, line 3 finds no match, and the script exits with `0`."
+    opt_d4j8b5q2: "Exit `0` means no objection to this one call. The hook runs again for the next edit."
   explanation_summary: >
-    To block a tool call from a `PreToolUse` command hook before execution, write the reason to
-    `stderr` and return exit code `2` (or exit `0` with structured JSON setting
-    `hookSpecificOutput.permissionDecision` to `"deny"`). By default, exit code `1` is a
-    non-blocking hook error.
+    A hook sees the JSON of the call it guards, so read the field that tool sends:
+    `tool_input.command` for `Bash`, `tool_input.file_path` for `Edit` and `Write`. To block,
+    exit with `2` and write the reason to `stderr`, or exit with `0` and return JSON that sets
+    `hookSpecificOutput.permissionDecision` to `"deny"`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/hooks"

@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l1_quiz_3
 lesson_id: topic-3-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Keeping Similar Skill Descriptions Distinct"
+title: "Quiz 3: Two Skills, One Description"
 check_id: chk_d3_t2_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_allowed_tools_and_invocation
@@ -12,34 +12,34 @@ source_refs:
     ref_value: "claude-code/skills"
     scope_constraint: standard
 tutor_notes: >
-  Verifies that auto-invocable sibling skills avoid collisions through specific, non-overlapping
-  `description` fields stating exact tasks, target directories, and boundaries.
+  Checks what makes skill descriptions distinct: exact task, target folder and limits, rather
+  than small wording differences or details Claude can't match to a request.
 prompt_markdown: >-
-  Pinecrest Commerce has two auto-invocable project skills: `draft-receipt-email` for order
-  confirmations in `templates/email/` and `draft-outage-update` for status-page notices in
-  `content/status/`. Both `SKILL.md` files currently use `description: "Writes customer updates"`,
-  so Claude frequently loads the wrong skill. What fixes the collision cleanly?
+  Pinecrest Commerce has two skills that Claude can start: `draft-receipt-email` for order
+  confirmations in `templates/email/`, and `draft-outage-update` for status notices in
+  `content/status/`. Both say `description: "Writes customer updates"`, and Claude often loads
+  the wrong one. Which pair of descriptions separates them best?
 options:
   - option_id: opt_t6n3w8k2
-    label: "Use `description: \"Customer messages\"` on both and put the rules for choosing between them in each `SKILL.md` body"
+    label: "`\"Writes customer updates by email and similar\"` and `\"Writes customer updates for pages and similar\"`"
   - option_id: opt_c4h8v6j3
-    label: "Use `description: \"Drafts emails and alerts\"` on both and add `user-invocable: false` so Claude auto-routes them"
+    label: "`\"Customer updates, kept by the store team\"` and `\"Customer updates, kept by the platform team\"`"
   - option_id: opt_r9m5x2p7
-    label: "Use `\"Order receipts in templates/email/ (not outages)\"` and `\"Status notices in content/status/ (not receipts)\"`"
+    label: "`\"Order receipts in templates/email/, not outages\"` and `\"Status notices in content/status/, not receipts\"`"
   - option_id: opt_q7b2f5d9
-    label: "Keep `description: \"Writes customer updates\"` on both and add `context: fork` so subagents separate requests"
+    label: "`\"Short, friendly messages for customers\"` and `\"Short, factual messages for affected customers\"`"
 server_only:
   correct_option_ids:
     - opt_r9m5x2p7
   per_option_rationales:
-    opt_t6n3w8k2: "Both descriptions stay vague and identical. Claude chooses a skill from its name and description before it loads the body, so rules inside the body arrive too late to help it choose."
-    opt_c4h8v6j3: "`\"Drafts emails and alerts\"` still overlaps across both skills, and `user-invocable: false` only hides skills from `/` autocomplete without disambiguating auto-selection."
-    opt_r9m5x2p7: "Because Claude matches requests against each skill's compact startup `description`, naming distinct tasks (`order receipts` vs. `status notices`), target folders, and explicit exclusions prevents collisions."
-    opt_q7b2f5d9: "`context: fork` isolates execution after a skill is chosen, so Claude still picks the wrong skill first when both descriptions overlap."
+    opt_t6n3w8k2: "Both still open with the same broad task, and \"and similar\" lets each one claim the other's work. An outage email would fit either."
+    opt_c4h8v6j3: "Who maintains a skill doesn't help Claude match it to a request. The task is the same in both."
+    opt_r9m5x2p7: "Each one names its task, its folder, and what it isn't for. Claude picks a skill from its name and description before it opens the body, so the difference has to be there."
+    opt_q7b2f5d9: "Tone is the only difference, and most requests don't mention tone. Claude would still be guessing."
   explanation_summary: >
-    Give similar auto-invocable skills crisp, non-overlapping `description` lines naming exact
-    tasks, target folders or file types, and clear boundaries so Claude matches the right skill
-    from startup metadata.
+    Claude chooses a skill from its name and `description` alone. Give similar skills
+    descriptions that name the exact task, the folder or file type, and what each one is not
+    for.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"

@@ -67,7 +67,7 @@ teaching_beats:
 
         Suppose a checkout repo stores live payment credentials in `.env` and forbids `rm -rf`. Uppercase warnings in `CLAUDE.md` never create a hard stop. Put non-negotiable bans in `permissions.deny` or a command hook, and keep live credentials out of committed `.claude/settings.json` so secrets stay out of shared git files.
       try_it: "QuarryDB commits the .claude/settings.json below to git. Find the entry that shouldn't reach everyone who clones the repo, remove it, and click Check my work. Leave the other flagged lines for Step 3."
-      opener: "Suppose a contractor clones the QuarryDB repo tomorrow. What in `.claude/settings.json` would you not want them to have, and where should it live instead?"
+      opener: "Suppose a contractor clones the QuarryDB repo tomorrow. What would they get from `.claude/settings.json` on their first run?"
       starters:
         - "When is CLAUDE.md still the right home?"
         - "What happens if a setting appears in two files?"
@@ -117,13 +117,13 @@ teaching_beats:
     asset_ids:
       - asset_d3_t1_l3_settings_hooks_inspector
     learner:
-      title: "Deny always beats ask and allow"
+      title: "How deny, ask, and allow combine"
       explain: |
         Claude Code checks `Tool(pattern)` rules in strict order across every active level: **`deny` first, then `ask`, then `allow`**. The first match decides—a project or managed `deny` like `Bash(aws *)` still blocks a local `allow` like `Bash(aws s3 ls)`.
 
-        Keep `allow` narrow (such as `Bash(npm test *)`—the space before `*` prevents matching `npm test-all`), put interactive steps in `ask`, and block risky commands in `deny` (omitting the space on `Bash(git push --force*)` blocks `--force-with-lease` too). Remove wildcard `Bash(*)` and `defaultMode: "bypassPermissions"`—current Claude Code ignores `bypassPermissions` in project settings (older versions applied it anywhere), and bypass mode belongs only in disposable containers.
+        Keep `allow` narrow (such as `Bash(npm test *)`, which also matches plain `npm test` but, because of the space, not `npm test-all`), use `ask` for actions you want to approve, such as `Bash(git commit *)`, and block risky commands in `deny` (omitting the space on `Bash(git push --force*)` blocks `--force-with-lease` too). Remove wildcard `Bash(*)` and `defaultMode: "bypassPermissions"`—current Claude Code ignores `bypassPermissions` in project settings (older versions applied it anywhere), and bypass mode belongs only in disposable containers.
       try_it: "Repair QuarryDB's .claude/settings.json below (QuarryDB uses pnpm) so it allows safe read, test, and lint commands, prompts before commits, blocks destructive commands and secrets, and keeps credentials out of git. Click Check my work until zero errors and warnings remain."
-      opener: "Read QuarryDB's permission lists as if you were Claude Code. Which entries would run a risky command without asking anyone, and which two entries disagree?"
+      opener: "Read QuarryDB's permission lists as if you were Claude Code. Pick a few commands: what would happen to each one?"
       starters:
         - "How can I test a permission rule before relying on it?"
         - "Where can bypassPermissions actually take effect?"
@@ -132,7 +132,7 @@ teaching_beats:
   - beat_id: beat_4_command_hooks_exit_2
     title: "Command Hooks & Exit Code 2 Blocking Semantics"
     target_concept: >
-      For dynamic checks that static glob rules cannot express (such as inspecting SQL payloads or
+      For checks that static glob rules can miss (such as inspecting SQL payloads or
       protecting frozen release directories), a PreToolUse command hook reads tool input JSON from
       standard input (stdin) and exits with status code 2 to deterministically block the tool call
       and feed stderr directly to Claude as actionable feedback; exit code 0 reports no objection
@@ -145,9 +145,9 @@ teaching_beats:
     asset_ids:
       - asset_d3_t1_l3_enforced_config_check
     learner:
-      title: "Block dynamic cases with exit code 2"
+      title: "Block a call with a hook script"
       explain: |
-        Static patterns can't inspect arguments like `DROP TABLE`. Register a **`PreToolUse` command hook** under `"hooks"` in `settings.json`; Claude pipes call JSON into **`stdin`** (standard input):
+        Static patterns can miss text inside a longer command, such as `DROP TABLE`. Register a **`PreToolUse` command hook** under `"hooks"` in `settings.json`; Claude Code pipes the call's JSON into **`stdin`** (standard input):
 
         ```bash
         #!/bin/bash

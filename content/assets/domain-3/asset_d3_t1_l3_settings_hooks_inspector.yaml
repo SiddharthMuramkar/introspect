@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l3_settings_hooks_inspector
 lesson_id: topic-3-1-lesson-3
 widget_kind: config_inspector
-title: "Harden .claude/settings.json Permissions"
+title: "Repair QuarryDB's Shared Settings"
 subtitle: "Inspect QuarryDB's shared .claude/settings.json and verify your repairs with Check my work"
 config_format: json
 task_statement_ids:

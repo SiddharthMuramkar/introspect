@@ -31,7 +31,7 @@ code_snippet: |
   - Write a SHA-256 manifest before marking a render job complete.
 options:
   - option_id: opt_tc4nzrv8
-    label: "The pattern starts with `**`, which matches every file in the repository, so documentation edits count as a match too"
+    label: "The header has no `globs:` line, so Claude Code treats the pattern as a note and never uses it as a filter"
   - option_id: opt_7nyz6cmc
     label: "Files under `.claude/rules/` ignore their path headers until each one is registered in `.claude/settings.json`"
   - option_id: opt_gccmf5rp
@@ -42,7 +42,7 @@ server_only:
   correct_option_ids:
     - opt_gccmf5rp
   per_option_rationales:
-    opt_tc4nzrv8: "`**` crosses folders, but the rest of the pattern still has to match. `**/*.transcode.ts` would match only files ending in `.transcode.ts`, so a documentation edit isn't a match."
+    opt_tc4nzrv8: "`paths:` is the only header field Claude Code reads in a rule file. It ignores `globs:`, so adding that line would change nothing."
     opt_7nyz6cmc: "Claude Code finds Markdown files under `.claude/rules/` by itself, including in nested subfolders. Nothing needs registering in `.claude/settings.json`."
     opt_gccmf5rp: "YAML gives an unquoted `*` at the start of a value a special meaning, so this header can't be parsed. Claude Code doesn't skip the file: it loads the rule at startup in every session. Wrap the pattern in quotes. A key Claude Code doesn't know, such as `globs:`, has the same effect."
     opt_6f35p7sb: "`paths:` accepts a YAML list or a comma-separated string, so the list is fine here. The unquoted `*` is what breaks the header."

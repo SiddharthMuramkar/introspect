@@ -1,7 +1,7 @@
 asset_id: asset_d3_t4_l1_ci_pipeline_diagram
 lesson_id: topic-3-4-lesson-1
 widget_kind: scenario_walkthrough
-title: "Walkthrough: Hardening Harborline Docs CI Checks"
+title: "Walkthrough: Harborline Docs' CI Checks"
 subtitle: "Make three decisions about CI jobs that run with nobody watching"
 task_statement_ids:
   - "3.6"
@@ -57,8 +57,8 @@ stages:
         next_stage_id: stage_2_json_gate
 
   - stage_id: stage_2_json_gate
-    title: "Decision 2: Parse Findings for the Merge Gate"
-    context_note: "Required pull-request check must fail the build only when undocumented OpenAPI error codes are found."
+    title: "Decision 2: Connect the Merge Gate"
+    context_note: "The check runs on every pull request that changes the OpenAPI files."
     prompt_markdown: >
       Next, Harborline Docs wires its headless check into a merge gate that inspects OpenAPI diffs
       for undocumented error codes and fails the build when `missing_error_count > 0`. How should
@@ -94,10 +94,10 @@ stages:
         next_stage_id: stage_3_turn_budget_bounds
 
   - stage_id: stage_3_turn_budget_bounds
-    title: "Decision 3: Prevent Last Week's Two Bad Runs"
+    title: "Decision 3: Last Week's Two Bad Runs"
     context_note: "Per-run spending target: $3. The runner stops any job after 30 minutes."
     prompt_markdown: >
-      Harborline Docs runs its PR review in GitHub Actions without execution caps yet. Last week,
+      Harborline Docs runs its PR review in GitHub Actions. Last week,
       one job kept re-running a failed package install for 30 minutes until the runner stopped it. A
       second pull request, with large generated OpenAPI bundles, spent $9 in just three turns
       against a $3 target. What should the team add to `claude_args`?
