@@ -133,7 +133,7 @@ teaching_beats:
 
         When Claude proposes a tool that isn't approved yet, the call pauses. Your function shows a person the tool and its exact inputs, then waits. They can allow it, allow it with edited inputs, or deny it with a message to Claude.
 
-        Tools listed in `allowedTools` skip this function, as do two permission modes: `bypassPermissions` (run without asking) and `dontAsk` (refuse instead of asking). A limit that must always hold belongs in a `PreToolUse` hook, code that runs before each tool call.
+        Tools listed in `allowedTools` skip this function, as do some permission modes, such as `bypassPermissions` (run without asking) and `dontAsk` (refuse instead of asking). A limit that must always hold belongs in a `PreToolUse` hook, code that runs before each tool call.
       try_it: "Continue to Decision 2 in the walkthrough below, pick how your app should govern the table removal, click Choose, and stop after Decision 2."
       opener: "Continue to Decision 2. An urgent message arrives and Claude wants to run `drop_migration_table`. Under each of the three setups, what happens next?"
       starters:

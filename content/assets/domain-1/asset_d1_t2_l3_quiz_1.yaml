@@ -17,11 +17,11 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Contrast a timeout, which may clear, with refused access, which won't. Ask what the
-  retryable field changes, and what a reader would think if Atlanta were simply missing.
+  isRetryable field changes, and what a reader would think if Atlanta were simply missing.
 prompt_markdown: >-
   SkyRoute Ops has three subagents collecting runway advisories. Chicago and Denver finish
   with sources. Atlanta's worker reports: `failed_call`: `read_advisories`, `reason`: `access
-  denied`, `retryable`: `false`. The brief is due in ten minutes. What should the coordinator
+  denied`, `isRetryable`: `false`. The brief is due in ten minutes. What should the coordinator
   do?
 options:
   - option_id: opt_f3t8z5h7
@@ -40,7 +40,7 @@ server_only:
       The finished work goes out on time. The reader knows what is missing and why, and
       someone can sort out the access.
     opt_d6r2x9g4: >
-      `retryable: false` says that another try will get the same answer. Access has to be
+      `isRetryable: false` says that another try will get the same answer. Access has to be
       fixed first, and a worker can't do that.
     opt_g8v4b2j9: >
       The refusal comes from Atlanta's feed, not from the worker. A worker that can read

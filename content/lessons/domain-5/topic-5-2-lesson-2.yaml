@@ -67,7 +67,7 @@ teaching_beats:
 
         The envelope has five parts: `status: "error"`, an `errorCategory`, an `isRetryable` flag, what the subagent tried to cover, and any partial findings.
 
-        The protocols define just one error flag, `isError` in MCP and `is_error` in the Messages API. Your app chooses the other field names. If an airport subagent checks six airports and then times out on two, the envelope shows both halves.
+        The protocols define just one error flag, `isError` in MCP and `is_error` in the Messages API. Your app chooses the other field names. If an airport subagent checks four of six airports, then times out, the envelope shows both halves.
       try_it: "Work through Decision 1 in the incident review walkthrough below, choose what the Metrics Subagent should return after the data store times out, and stop after Decision 1."
       opener: "Look at Decision 1. The Metrics Subagent read four database servers before the data store timed out. What would the coordinator do next with each of these replies?"
       starters:

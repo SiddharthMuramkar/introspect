@@ -547,7 +547,7 @@ const EXERCISE_CASES: ExerciseCase[] = [
                 },
                 status_filters: {
                   type: 'array',
-                  items: { type: 'string' },
+                  items: { type: 'string', enum: ['awaiting_invoice', 'tariff_review'] },
                   description: 'Optional status filter list.',
                 },
               },

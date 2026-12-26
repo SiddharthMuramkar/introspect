@@ -65,7 +65,7 @@ teaching_beats:
       explain: |
         The **Message Batches API** runs up to 100,000 independent prompts (or 256 MB) in the background at half price. Most batches finish within an hour, yet one can take up to 24 hours with no guaranteed finish time. Unfinished items expire.
 
-        A batched request cannot pause mid-run to call tools on your own servers. When a bulk job needs a lookup—like matching hospital intake forms against an insurance table—run Batch 1, do the lookup in code that behaves the same every time (the exam says *deterministic*), match rows by `custom_id` (your label for each request), then send Batch 2.
+        A batched request cannot pause for your code to run a tool and return the result. When a bulk job needs a lookup—like matching hospital intake forms against an insurance table—run Batch 1, do the lookup in code that behaves the same every time (the exam says *deterministic*), match rows by `custom_id` (your label for each request), then send Batch 2.
 
         When someone is waiting, use the standard Messages API, which replies while your code waits (a **synchronous** call).
       try_it: "Read Harborline Freight's four workflows below and pick which one fits the Message Batches API."
@@ -143,7 +143,7 @@ teaching_beats:
       for a 30-hour SLA gives 28-hour worst-case turnaround plus 2 hours of headroom),
       and sizing a small synchronous pilot sample (typically 20–50 realistic rows, or up
       to 100 across varied document templates) on the standard Messages API before the
-      first cutoff to verify request shapes, required max_tokens (>= 1), rubric rules,
+      first cutoff to verify request shapes, the required max_tokens, rubric rules,
       and JSON Schema edge cases in minutes.
     exam_traps:
       - "Launching tens of thousands of untested rows into a 24-hour batch or canceling a live batch to sample rows"
@@ -158,7 +158,7 @@ teaching_beats:
 
         Any batch can take 24 hours, so subtract that plus buffer time from the deadline you promised (a service level agreement, or **SLA**). For a 30-hour SLA, submitting every 4 hours keeps the worst case at 4 + 24 = 28 hours, leaving 2 hours for loading or retries.
 
-        Before the first submission, run a **pilot sample** through the standard Messages API: typically 20 to 50 realistic rows, or up to 100 if document templates vary. It quickly catches broken requests, a tight `max_tokens` (the required cap on reply length, at least 1), unclear rules, and schema edge cases.
+        Before the first submission, run a **pilot sample** through the standard Messages API: typically 20 to 50 realistic rows, or up to 100 if document templates vary. It quickly catches broken requests, a tight `max_tokens` (the required reply limit, at least 1 in a batch), unclear rules, and schema edge cases.
       try_it: "Continue the Cedarbrook Labs walkthrough below to Decision 2, work out each plan's worst case against the 36-hour deadline, and click Choose."
       opener: "Cedarbrook Labs now needs a recurring digest under a 36-hour partner deadline. Each plan in Decision 2 has a trial and a schedule. Judge the two halves separately. Which plan passes both?"
       starters:

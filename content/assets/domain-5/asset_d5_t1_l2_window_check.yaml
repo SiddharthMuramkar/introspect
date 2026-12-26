@@ -18,7 +18,7 @@ tutor_notes: >
   left. Afterwards, ask when they would have compacted and what the summary should hold.
 prompt_markdown: >
   This planning chat uses a sliding window that keeps the latest four turns, with no summary.
-  What does Claude still know when it draws up the final plan?
+  Each line below counts as one turn. What does Claude still know when it draws up the final plan?
 code_language: markdown
 code_snippet: |
   Turn 1  Owner:  My budget is $18,000, and that's firm.

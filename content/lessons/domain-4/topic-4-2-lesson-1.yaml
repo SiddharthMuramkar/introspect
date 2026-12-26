@@ -174,7 +174,7 @@ teaching_beats:
     learner:
       title: "Valid JSON can still hold wrong facts"
       explain: |
-        A strict JSON Schema guarantees shape, not truth. It ensures required keys exist and types match—though always inspect `stop_reason` (the API response field showing why Claude stopped) before parsing in case a `refusal` or `max_tokens` (the output limit) cut the reply short.
+        A strict JSON Schema guarantees shape, not truth. It ensures required keys exist and types match—though always inspect `stop_reason` (the API response field showing why Claude stopped) before parsing in case a `refusal` or `max_tokens` (the output limit) cut the reply short, or, on newer models, a rare `schema_enforcement_failed` says the reply doesn't match your schema.
 
         Structured outputs also skip certain schema keywords like string length limits, and they cannot verify meaning. On a workshop schedule, valid JSON can still list three 2-hour sessions alongside `total_hours: 4`.
 

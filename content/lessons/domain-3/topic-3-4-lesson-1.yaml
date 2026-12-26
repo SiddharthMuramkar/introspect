@@ -90,7 +90,7 @@ teaching_beats:
       scraping of Markdown prose.
     exam_traps:
       - "Grepping free-form Markdown prose for words like 'CRITICAL' or 'HIGH' to decide whether a CI merge check succeeds"
-      - "Reading `.structured_output` or shell exit code `0` without checking `is_error` first"
+      - "Reading `.structured_output` without checking `is_error` first, or taking shell exit code `0` to mean the run found nothing"
     check_goal: "Learner pairs `--output-format json`, `--json-schema`, `is_error`, and `jq` to drive repeatable CI exit decisions."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram

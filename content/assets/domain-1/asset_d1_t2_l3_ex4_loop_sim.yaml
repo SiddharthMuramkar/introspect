@@ -33,7 +33,7 @@ stages:
       Reports for ERCOT and CAISO are in, with sources. So are `benchmark_analyst`'s
       storage costs for all three regions. PJM's `filing_extractor` sends back an error
       with three fields. `failed_call`: `search_dockets`. `reason`: `timeout`.
-      `retryable`: `true`. What should the coordinator do next?
+      `isRetryable`: `true`. What should the coordinator do next?
     context_note: "The analyst expects the report today."
     choices:
       - choice_id: choice_abort_all_regions

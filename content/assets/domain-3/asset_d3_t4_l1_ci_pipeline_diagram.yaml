@@ -77,10 +77,10 @@ stages:
       - choice_id: ch_exit_code_only
         label: "Pass `--output-format json`, and let the exit code of `claude -p` decide if the merge is blocked or goes through"
         consequence_markdown: >
-          Because a completed `claude -p` run exits `0` even when blocking issues appear inside
-          the JSON findings, broken OpenAPI pull requests pass silently—and skipping `is_error`
-          risks mistaking API or sign-in errors for a valid pass.
-        tradeoff_note: "Exit code `0` means the CLI finished, not that findings were zero or that no API error occurred."
+          A completed `claude -p` run exits `0` even when the JSON findings list blocking issues,
+          so broken OpenAPI pull requests pass silently. The exit code catches a failed run, such
+          as a sign-in error, but it says nothing about `missing_error_count`.
+        tradeoff_note: "Exit code `0` means the run finished, not that it found nothing."
         risk_level: high
         next_stage_id: stage_3_turn_budget_bounds
       - choice_id: ch_json_schema_jq

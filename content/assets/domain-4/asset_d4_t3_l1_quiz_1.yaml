@@ -12,9 +12,9 @@ source_refs:
     ref_value: "platform/batch-processing"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that a batched request cannot pause to call tools on your own servers, so a
-  multi-stage job that needs a database lookup runs Batch 1, does the lookup in your own
-  code matched by custom_id, and submits Batch 2.
+  Reinforce that a batched request cannot pause for your code to run a tool and send back the
+  result, so a multi-stage job that needs a database lookup runs Batch 1, does the lookup in
+  your own code matched by custom_id, and submits Batch 2.
 prompt_markdown: >-
   Keystone Maritime processes 11,000 historical cargo manifests overnight: first Claude
   extracts vessel registration codes, next an internal SQL registry supplies each vessel's
@@ -38,9 +38,9 @@ server_only:
     opt_z8b5j2f9: "Matching JSONL lines by position scrambles unordered batch outputs onto the wrong manifests, and running 11,000 overnight scoring calls synchronously gives up the 50% batch discount."
     opt_k6n2w9q4: "Splitting the pipeline into Batch 1, running the SQL safety-class lookup in your own code matched by `custom_id`, and submitting enriched inputs as Batch 2 avoids any mid-run call to your own tools."
   explanation_summary: >
-    Because a batched request can't pause to call tools on your own servers, chain multi-stage
-    bulk jobs by running Batch 1, performing external lookups in your own code matched by
-    `custom_id`, and submitting Batch 2.
+    Because a batched request can't pause for your code to run a tool and send back the result,
+    chain multi-stage bulk jobs by running Batch 1, performing external lookups in your own
+    code matched by `custom_id`, and submitting Batch 2.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"

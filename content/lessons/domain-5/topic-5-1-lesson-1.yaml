@@ -155,7 +155,7 @@ teaching_beats:
     learner:
       title: "What lets Claude reuse earlier work"
       explain: |
-        When two turns begin with exactly the same text (the **prefix**), **prompt caching** lets Claude reuse the work it already did on that opening instead of reading it again. Long sessions get noticeably faster.
+        When two turns begin with exactly the same text (the **prefix**), **prompt caching**, once you switch it on, lets Claude reuse the work it already did on that opening. Long sessions get noticeably faster.
 
         Claude reads a request in this order: tool definitions, then the system prompt, then the messages. Reuse stops at the first difference, so one changed line near the top means everything after it is read again. A chat that just grows at its end still matches, so its earlier turns can be reused.
 

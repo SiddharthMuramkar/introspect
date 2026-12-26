@@ -129,6 +129,7 @@ tabs:
             "Read(.env*)",
             "Edit(.env*)",
             "Bash(rm -rf*)",
+            "Bash(git push --force*)",
             "Bash(psql *DROP*)"
           ]
         },
@@ -284,6 +285,7 @@ reference_solution:
           "Read(.env*)",
           "Edit(.env*)",
           "Bash(rm -rf*)",
+          "Bash(git push --force*)",
           "Bash(psql *DROP*)"
         ]
       },

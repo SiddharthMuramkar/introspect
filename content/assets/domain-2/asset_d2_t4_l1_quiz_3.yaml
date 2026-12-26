@@ -40,7 +40,8 @@ server_only:
   explanation_summary: >
     Use path-based `Read(...)` permissions for read-only `Glob`, `Grep`, `Read`, and `LSP`
     discovery, apply surgical source changes with `Edit`, and reserve `Bash` for targeted
-    tests, typechecks, builds, linters, and `git`.
+    tests, typechecks, builds, linters, and `git`. A `Read(...)` rule allows reading but does
+    not block changes, so also leave `Edit`, `Write`, and `Bash` out of the auditor's tools.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/tools-reference"
