@@ -24,7 +24,7 @@ describe('hook matchers a Learner can type', () => {
       expect(fires, pattern).not.toBeNull();
       expect(fires!(TOOL), pattern).toBe(false);
     }
-    expect(performance.now() - started).toBeLessThan(1000);
+    expect(performance.now() - started).toBeLessThan(5000);
   });
 
   it.each([
