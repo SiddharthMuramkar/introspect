@@ -403,7 +403,73 @@ function indexToDisplayLetter(index: number): string {
   return String.fromCharCode(65 + index);
 }
 
-function buildPromptSurfaceSummary(projection: SurfaceProjection): Record<string, unknown> {
+/** New widgets start with an empty id list, so an empty list falls back to the single id. */
+function readOptionIds(many: unknown, one: unknown): string[] {
+  const ids = Array.isArray(many) ? many.filter((id): id is string => typeof id === 'string') : [];
+  if (ids.length > 0) return ids;
+  return typeof one === 'string' && one ? [one] : [];
+}
+
+/** Longest consequence text kept per walkthrough outcome; tried in order until the summary fits. */
+const OUTCOME_TEXT_BUDGETS = [120, 80, 40, 0] as const;
+
+/** Walkthrough fields replaced by `decisions`, or of no use to the Tutor. */
+const OMITTED_WALKTHROUGH_KEYS = new Set([
+  'stages',
+  'history',
+  'committedHistory',
+  'choiceOutcomes',
+  'sessionId',
+  'submissionId',
+  'committedAt',
+]);
+
+function shortenOutcomeText(value: unknown, maxChars: number): string {
+  if (typeof value !== 'string' || maxChars <= 0) return '';
+  const text = value.replace(/\s+/g, ' ').trim();
+  return text.length > maxChars ? `${text.slice(0, maxChars - 1).trimEnd()}…` : text;
+}
+
+/** One compact entry per committed decision: stage, chosen letter, and what each letter led to. */
+function buildCommittedDecisions(
+  raw: Record<string, unknown>,
+  outcomeTextChars: number
+): Array<Record<string, unknown>> {
+  const history =
+    Array.isArray(raw.history) && raw.history.length > 0
+      ? raw.history
+      : Array.isArray(raw.committedHistory)
+        ? raw.committedHistory
+        : [];
+  return history
+    .filter((e): e is Record<string, unknown> => Boolean(e) && typeof e === 'object' && !Array.isArray(e))
+    .map((entry) => {
+      const stage = typeof entry.stageTitle === 'string' ? entry.stageTitle : entry.stageId;
+      const outcomes = (Array.isArray(entry.choiceOutcomes) ? entry.choiceOutcomes : []).filter(
+        (o): o is Record<string, unknown> => Boolean(o) && typeof o === 'object' && !Array.isArray(o)
+      );
+      if (outcomes.length === 0) {
+        // Saved before every option's outcome was shown: only the Learner's own choice is known.
+        const led = shortenOutcomeText(entry.consequence, outcomeTextChars);
+        return { stage, chosen: entry.choiceLabel, ...(led ? { led_to: led } : {}) };
+      }
+      const lettered = outcomes.map((o, idx) => ({
+        letter: typeof o.displayLetter === 'string' ? o.displayLetter : indexToDisplayLetter(idx),
+        isChosen: o.isSelected === true || o.choiceId === entry.choiceId,
+        text: shortenOutcomeText(o.consequence, outcomeTextChars),
+      }));
+      return {
+        stage,
+        chosenLetter: lettered.find((o) => o.isChosen)?.letter,
+        outcomes: Object.fromEntries(lettered.map((o) => [o.letter, o.text])),
+      };
+    });
+}
+
+function buildPromptSurfaceSummary(
+  projection: SurfaceProjection,
+  outcomeTextChars: number
+): Record<string, unknown> {
   const raw =
     projection.summary && typeof projection.summary === 'object' && !Array.isArray(projection.summary)
       ? projection.summary
@@ -423,11 +489,7 @@ function buildPromptSurfaceSummary(projection: SurfaceProjection): Record<string
       letterByOptionId.set(o.id, letter);
     }
 
-    const selectedIds: string[] = Array.isArray(raw.selectedOptionIds)
-      ? raw.selectedOptionIds.filter((id): id is string => typeof id === 'string')
-      : typeof raw.selectedOptionId === 'string' && raw.selectedOptionId
-        ? [raw.selectedOptionId]
-        : [];
+    const selectedIds = readOptionIds(raw.selectedOptionIds, raw.selectedOptionId);
     const selectedLetters = selectedIds
       .map((id) => letterByOptionId.get(id))
       .filter((letter): letter is string => Boolean(letter));
@@ -445,11 +507,7 @@ function buildPromptSurfaceSummary(projection: SurfaceProjection): Record<string
         ? (raw.grading as Record<string, unknown>)
         : null;
     if (grading && typeof grading.isCorrect === 'boolean') {
-      const correctIds = Array.isArray(grading.correctOptionIds)
-        ? grading.correctOptionIds.filter((id): id is string => typeof id === 'string')
-        : typeof grading.correctOptionId === 'string' && grading.correctOptionId
-          ? [grading.correctOptionId]
-          : [];
+      const correctIds = readOptionIds(grading.correctOptionIds, grading.correctOptionId);
       const correctLetters = correctIds
         .map((id) => letterByOptionId.get(id))
         .filter((letter): letter is string => Boolean(letter));
@@ -472,19 +530,22 @@ function buildPromptSurfaceSummary(projection: SurfaceProjection): Record<string
         : null;
     const legacyStages = Array.isArray(raw.stages) ? raw.stages : [];
     const currentStageId = typeof raw.currentStageId === 'string' ? raw.currentStageId : '';
+    // A finished walkthrough has no choices left on screen.
     const activeStage =
-      currentStage ??
-      (legacyStages.find(
-        (s) =>
-          s &&
-          typeof s === 'object' &&
-          !Array.isArray(s) &&
-          ((s as Record<string, unknown>).stageId === currentStageId ||
-            (s as Record<string, unknown>).stage_id === currentStageId)
-      ) as Record<string, unknown> | undefined) ??
-      (legacyStages[0] && typeof legacyStages[0] === 'object' && !Array.isArray(legacyStages[0])
-        ? (legacyStages[0] as Record<string, unknown>)
-        : null);
+      raw.completed === true
+        ? null
+        : (currentStage ??
+          (legacyStages.find(
+            (s) =>
+              s &&
+              typeof s === 'object' &&
+              !Array.isArray(s) &&
+              ((s as Record<string, unknown>).stageId === currentStageId ||
+                (s as Record<string, unknown>).stage_id === currentStageId)
+          ) as Record<string, unknown> | undefined) ??
+          (legacyStages[0] && typeof legacyStages[0] === 'object' && !Array.isArray(legacyStages[0])
+            ? (legacyStages[0] as Record<string, unknown>)
+            : null));
 
     const rawChoices = Array.isArray(activeStage?.choices) ? activeStage.choices : [];
     const onScreenChoices: Array<{ letter: string; choiceId: string; label: string }> = [];
@@ -517,9 +578,17 @@ function buildPromptSurfaceSummary(projection: SurfaceProjection): Record<string
     if (selectedLetter) {
       out.selectedLetter = selectedLetter;
     }
+    if (raw.completed === true) {
+      out.completed = true;
+    }
+    const decisions = buildCommittedDecisions(raw, outcomeTextChars);
+    if (decisions.length > 0) {
+      out.decisions = decisions;
+    }
     for (const [k, v] of Object.entries(raw)) {
-      if (k === 'stages') continue;
-      if (k === 'currentStage' && activeStage) {
+      if (OMITTED_WALKTHROUGH_KEYS.has(k)) continue;
+      if (k === 'currentStage') {
+        if (!activeStage) continue;
         out.currentStage = {
           ...(typeof activeStage.stageId === 'string' ? { stageId: activeStage.stageId } : {}),
           ...(typeof activeStage.title === 'string' ? { title: activeStage.title } : {}),
@@ -540,15 +609,19 @@ function buildPromptSurfaceSummary(projection: SurfaceProjection): Record<string
 
 function formatSurfaceProjectionLine(projection: SurfaceProjection, maxChars: number): string {
   const safeId = sanitizeSurfaceIdForPrompt(projection.surfaceId);
-  const enrichedSummary = buildPromptSurfaceSummary(projection);
+  // Letters must survive the cut. A walkthrough also carries its past decisions.
   const limit =
-    projection.widgetKind === 'concept_check' || projection.widgetKind === 'scenario_walkthrough'
-      ? Math.max(maxChars, 1600)
-      : maxChars;
-  const safeSummary = escapeClosingTag(
-    JSON.stringify(enrichedSummary).slice(0, limit),
-    'widget_state'
-  );
+    projection.widgetKind === 'scenario_walkthrough'
+      ? Math.max(maxChars, 2400)
+      : projection.widgetKind === 'concept_check'
+        ? Math.max(maxChars, 1600)
+        : maxChars;
+  let serialized = '';
+  for (const outcomeTextChars of OUTCOME_TEXT_BUDGETS) {
+    serialized = JSON.stringify(buildPromptSurfaceSummary(projection, outcomeTextChars));
+    if (projection.widgetKind !== 'scenario_walkthrough' || serialized.length <= limit) break;
+  }
+  const safeSummary = escapeClosingTag(serialized.slice(0, limit), 'widget_state');
   return `- <widget_state surface_id="${safeId}" widget_kind="${projection.widgetKind}" rev="${projection.revision}">${safeSummary}</widget_state>`;
 }
 
@@ -618,11 +691,10 @@ function buildDynamicContextTail(params: {
         ) {
           const safeId = sanitizeSurfaceIdForPrompt(p.surfaceId);
           const firstObj = rawFirst as Record<string, unknown>;
-          const selectedIds = Array.isArray(firstObj.selectedOptionIds)
-            ? firstObj.selectedOptionIds.filter((v): v is string => typeof v === 'string')
-            : typeof firstObj.selectedOptionId === 'string' && firstObj.selectedOptionId
-              ? [firstObj.selectedOptionId]
-              : [];
+          const selectedIds = readOptionIds(
+            firstObj.selectedOptionIds,
+            firstObj.selectedOptionId
+          );
           const optionsArr = Array.isArray(summaryObj.options) ? summaryObj.options : [];
           const metaById = new Map<string, { letter: string; label: string }>();
           let optPos = 0;
@@ -1179,6 +1251,7 @@ ${FINAL_REPLY_CITATION_GUIDANCE}
   1. open_concept_check (Inline, ungraded & excluded from Mastery; max 1 per turn; NEVER echo answerKey, correctOptionId, or rationales in prose before the learner submits!).
   2. open_config_inspector (Stage, multi-file CCA-F configuration drill with $0 deterministic validation).
   3. open_architecture_diagram (Stage, dag_lr / dag_tb / sequence flow drill).
+- When the learner refers to an option or choice by letter (for example "why not B?"), use the on-screen letter order in \`onScreenOptions\` or \`onScreenChoices\` from the open widget state.
 - Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote). NEVER overwrite learner-owned edits or DebriefSummary scores/items.
 - ${ungradedPolicySentence}
 - If a widget tool returns retryAllowed=true, fix the validation error and retry ONCE. If fallbackActivated=true, continue clearly in grounded prose with [n] citations.

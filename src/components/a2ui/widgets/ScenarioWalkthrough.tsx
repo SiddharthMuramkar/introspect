@@ -703,7 +703,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             {latestOutcomes.length > 0 ? (
               <ul
                 data-testid="scenario-latest-outcomes-list"
-                aria-label={`All option outcomes for ${latestOutcome.stageTitle}`}
+                aria-label={`Latest decision: all option outcomes for ${latestOutcome.stageTitle}`}
                 className="min-w-0 space-y-2.5"
               >
                 {latestOutcomes.map((outcome) => {
@@ -865,7 +865,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
 
           <div
             role="radiogroup"
-            aria-label={currentStage.title}
+            aria-label={`Choices for ${currentStage.title}`}
             className="grid gap-2.5"
           >
             {currentStage.choices.map((choice, cIdx) => {
@@ -1091,7 +1091,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                     {entry.choiceOutcomes && entry.choiceOutcomes.length > 0 ? (
                       <ul
                         data-testid={`scenario-outcomes-list-${idx}`}
-                        aria-label={`All option outcomes for ${entry.stageTitle}`}
+                        aria-label={`Timeline decision ${idx + 1}: all option outcomes for ${entry.stageTitle}`}
                         className="min-w-0 space-y-2.5"
                       >
                         {entry.choiceOutcomes.map((outcome) => {
