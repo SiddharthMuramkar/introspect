@@ -54,6 +54,8 @@ teaching_beats:
       Listing source URLs in a generic footer makes it impossible for reviewers to verify
       which source backs a specific metric or regulatory claim. Bind each factual claim
       directly to its source document identifier, section anchor, and supporting excerpt.
+      Render each content type in the format that suits it (figures to compare as a table, news
+      as prose, technical findings as a structured list) rather than making everything uniform.
     exam_traps:
       - "Appending a single list of consulted URLs at the end of a report without per-claim links"
       - "Paraphrasing citations loosely so reviewers cannot locate the exact supporting clause"
@@ -63,12 +65,14 @@ teaching_beats:
     learner:
       title: "Where did this claim come from?"
       explain: |
-        Tracking where each fact came from is called **provenance**. Putting eighteen reference links at the bottom of a report does not tell a reader which link backs a specific number or warning.
+        Tracking where each fact came from is called **provenance**. Eighteen links at the bottom of a report don't tell a reader which one backs a specific number or warning.
 
-        Instead, bind each individual claim directly to its source document ID, exact section or location anchor, and supporting quote. In the Claude API, turning on built-in citations (`citations.enabled`) attaches quoted source locations right next to each claim — or you can require direct quote checks for every statement.
+        Instead, bind each claim to its source document ID, exact section or location anchor, and supporting quote. In the Claude API, turning on built-in citations (`citations.enabled`) attaches quoted source locations right next to each claim. Or you can require a direct quote for every statement.
 
-        Suppose a food-safety brief states a nut-trace limit: an auditor should jump straight to the exact lab clause and read the words for themselves.
-      try_it: "Work through Decision 1 below, pick how the brief should show its sources, click Choose, and stop after Decision 1."
+        Suppose a food-safety brief states a nut-trace limit: an auditor should jump straight to the exact lab clause and read the words.
+
+        Match the format to the content too. Put figures that readers compare in a table, tell news in prose, and list technical findings.
+      try_it: "Work through Decision 1 below, pick how the brief should show its sources, click Choose, and stop after Decision 1. Then tell the Tutor whether you'd use a table, prose or a list for each of these: the valve pressure limits, the recommended ventilation checks, and the story of a recent leak."
       opener: "Open Decision 1. An engineer doubts one pressure limit in the brief. How would they check it under each of the three versions?"
       starters:
         - "How do I handle a claim drawn from two sources?"
@@ -113,6 +117,8 @@ teaching_beats:
       source is newer, it replaces the older one only if it says so or holds authority over
       the same rule; otherwise, present both positions side-by-side with each source's
       attribution, scope, methodology, and date so human decision-makers see the discrepancy.
+      Give the report explicit sections that separate findings the sources agree on from
+      findings they dispute.
     exam_traps:
       - "Averaging conflicting figures from two sources to produce a single synthesized number"
       - "Silently choosing whichever source appeared most recently in the prompt or had a newer date despite different scope or authority"
@@ -124,9 +130,9 @@ teaching_beats:
       explain: |
         Two reliable sources can genuinely disagree because they measure different groups, timeframes or rules. When neither one replaces the other, neither number cancels the other out.
 
-        Both belong in the report, side by side. Give each source's name, its date and what it covers (its scope), so a person can see why they differ and decide which one fits their question.
+        Both belong in the report, side by side. Give each source's name, its date, what it covers (its scope) and how it measured, so a person can see why they differ and decide which one fits their question. Put disputed findings like these in their own section, apart from the findings that the sources agree on.
 
-        For example, a 2023 rail audit reports 88.4% on-time arrivals and counts a train as on time within 3 minutes. A 2025 study reports 94.1%, using a 6-minute window. A reader who sees just one of those figures gets the wrong idea of how the trains run.
+        For example, a 2023 rail audit reports 88.4% on-time arrivals and counts a train as on time within 3 minutes. A 2025 study reports 94.1%, using a 6-minute window. Either figure alone would mislead.
       try_it: "Answer the quick check below to choose how an executive summary should report two conflicting figures."
       opener: "Look at the quick check in this step. The two studies report different uptime figures. Why might that be?"
       starters:

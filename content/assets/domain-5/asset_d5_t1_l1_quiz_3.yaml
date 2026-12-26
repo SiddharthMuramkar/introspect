@@ -15,45 +15,46 @@ source_refs:
     ref_value: "platform/define-tools"
     scope_constraint: standard
 tutor_notes: >
-  Verify both halves of Step 3: filtering verbose multi-field tool responses in code to only
-  task-relevant fields while archiving raw logs, and placing key constraints first or last so
-  they are not lost in the middle of a long conversation.
+  Verify each part of Step 3: filtering verbose multi-field tool responses in code to only
+  task-relevant fields while archiving raw logs, and, when several results are joined, opening
+  with the key findings and giving each result a heading so nothing is lost in the middle.
 prompt_markdown: >-
-  An insurance claims assistant calls `fetch_policy_record` across several policies in one
-  review. Each response returns 52 raw fields, including agent commission tables and old audit
-  logs. The review needs four of them: deductible, coverage limit, active status and
-  exclusions. Partway through, the assistant misses a water-damage exclusion that was in the
-  middle of those outputs. What is the best fix?
+  An insurance claims assistant reviews nine policies at once. Your code calls
+  `fetch_policy_record` for each one and sends the nine results to Claude in one message. Each
+  result has 52 raw fields, including agent commission tables and old audit logs. The review
+  needs four of them: deductible, coverage limit, active status and exclusions. Claude misses a
+  water-damage exclusion in the fifth policy. What is the best fix?
 options:
   - option_id: opt_5a34myzh
-    label: "Move the workflow to a larger context window while keeping the 52 raw fields, and remind Claude to check earlier policy rules"
+    label: "Send the four needed fields for each policy under its own heading, and switch to a model with a larger context window"
   - option_id: opt_eeu6fvug
-    label: "Trim the tool response in code to the four needed policy fields while archiving raw logs, and place key exclusions first or last"
+    label: "Send the four needed fields for each policy under its own heading, and open the message with a list of key exclusions"
   - option_id: opt_qnrxgegs
-    label: "Return the 52 raw underwriting fields for auditability, and repeat the water-damage exclusion inside each raw tool result"
+    label: "Send the 52 raw fields for each policy under its own heading, and open the message with a list of the key exclusions"
   - option_id: opt_yq9uhweb
-    label: "Truncate each fetch_policy_record response after the first 25 fields in code, and leave earlier exclusions where they appeared"
+    label: "Send the first 25 fields for each policy under its own heading, and close the message with a reminder about exclusions"
 server_only:
   correct_option_ids:
     - opt_eeu6fvug
   per_option_rationales:
     opt_5a34myzh: >
-      Even inside a larger context window, accumulating 52-field raw dumps drives context rot and
-      leaves earlier exclusions vulnerable to being overlooked in the middle of noisy history.
+      Trimming and headings both help, but a larger window doesn't move the exclusion. It
+      still sits in the middle of the message, where facts are easiest to miss.
     opt_eeu6fvug: >
-      Filtering in your tool code removes 48 noisy fields and keeps the exclusions, while
-      the raw records stay in storage. Placing key exclusions first or last keeps them
-      from being lost in the middle.
+      Filtering in your code removes 48 noisy fields from each result, while the raw
+      records stay in storage. The exclusions come first, where they are hard to miss, and
+      the headings show which policy each detail belongs to.
     opt_qnrxgegs: >
-      Repeating the exclusion inside every raw result still floods the chat with
-      underwriting details the review doesn't need.
+      The opening list and headings are right, but nine full records still flood the chat
+      with details the review doesn't need, and recall drops (context rot).
     opt_yq9uhweb: >
-      Blindly slicing after the first 25 fields can drop needed fields depending on field order
-      and still leaves critical exclusions buried in the middle of cluttered history.
+      Cutting after the first 25 fields goes by order, not by need, so it can drop the
+      exclusions and keep the audit logs. A reminder can't bring back a missing field.
   explanation_summary: >
     Bloated tool results drive context rot even in large windows, and facts buried in the middle
     get missed (lost in the middle). Filter tool responses in code to return only task-relevant
-    fields while archiving raw logs, and place key constraints first or last.
+    fields while archiving raw logs, and place key facts first or last. When you join several
+    results, open with the key findings and give each result a heading.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"

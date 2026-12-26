@@ -16,21 +16,24 @@ source_refs:
 tutor_notes: >
   Ungraded comprehension check confirming that a newer source does not replace an older one
   unless it says so or holds authority over the same rule, and that conflicting authoritative
-  sources with different scopes must be shown side by side with dates and scope.
+  sources with different scopes must be shown side by side with dates and scope, in the section
+  for disputed findings. The shared finding about roadworks belongs in the other section.
 prompt_markdown: >
   A telecommunications research brief retrieves two published reliability studies: a 2024
   National Broadband Audit reporting 99.2% uptime across rural and urban exchanges, and a
   2026 Metro Fiber Survey reporting 99.8% uptime across downtown fiber hubs. Neither document
-  states that it replaces the other. How should the executive summary report network uptime?
+  states that it replaces the other. Both say that roadworks cause most outages. The executive
+  summary has two sections, "Agreed findings" and "Disputed findings". How should it report
+  network uptime?
 options:
   - option_id: opt_znvpcsp7
-    label: "Report a blended 99.5% average across both studies, citing the 2024 audit and 2026 survey together"
+    label: "Under agreed findings: a blended 99.5% average across both studies, citing the 2024 audit and the 2026 survey together"
   - option_id: opt_kbmtrsb4
-    label: "Report 99.2% from the 2024 audit and 99.8% from the 2026 survey, stating each source's date and scope"
+    label: "Under disputed findings: 99.2% from the 2024 audit and 99.8% from the 2026 survey, with each source's date and scope"
   - option_id: opt_mjk64rwx
-    label: "Report 99.8% from the 2026 survey as the current benchmark, citing its newer publication date for executive clarity"
+    label: "Under agreed findings: 99.8% from the 2026 survey as the current benchmark, citing its newer publication date"
   - option_id: opt_kvqd6cxp
-    label: "Report a general reliability summary without figures, placing both study URLs together in a report footer"
+    label: "Under disputed findings: a note that the two studies differ on uptime, with no figures and both study URLs in a footer"
 server_only:
   correct_option_ids:
     - opt_kbmtrsb4
@@ -41,19 +44,21 @@ server_only:
     opt_kbmtrsb4: >
       Because the 2026 survey measures a narrower downtown fiber scope and does not supersede
       the 2024 national audit, reporting both figures side by side with dates and scope lets
-      decision-makers see why two reliable numbers differ.
+      decision-makers see why two reliable numbers differ. The section heading tells them
+      that this point isn't settled, unlike the roadworks finding.
     opt_mjk64rwx: >
       A newer publication date replaces an older source when it says so or has authority
       over the same rule. Here the 2026 survey covers a different scope, so dropping the
       2024 nationwide audit misleads readers. Picking whichever source happened to come
       last in the prompt has the same problem.
     opt_kvqd6cxp: >
-      Removing concrete uptime figures and placing URLs in an unlinked footer loses both
-      quantitative accuracy and claim-level provenance.
+      The section is right, but without the uptime figures readers can't see how far apart
+      the studies are, and URLs in a footer don't show which study says what.
   explanation_summary: >
     A newer date alone does not replace an older source unless it explicitly supersedes it or
     holds authority over the same rule. When authoritative sources disagree because of scope or
-    methodology, show both figures side by side with their attribution, dates, and scope.
+    methodology, show both figures side by side with their attribution, dates, and scope, in a
+    section apart from the findings that the sources agree on.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/citations"

@@ -19,7 +19,11 @@ source_refs:
 tutor_notes: >
   Ungraded comprehension check distinguishing written authority limits and explicit requests
   for a human (which must be honored immediately even on routine tasks) from unreliable
-  customer-tone or sentiment cues across a travel support scenario.
+  customer-tone or sentiment cues across a travel support scenario. The irritated traveler gets
+  a word about the frustration and the answer, and goes to a person if they then ask for one.
+  The Try it follow-up asks which requests to use as examples in the system prompt: a good set
+  has at least one handover and one that the agent solves, such as the waiver and the bag
+  question.
 prompt_markdown: >
   A travel support agent's written rules allow seat changes and checked-bag lookups, require
   a supervisor for non-refundable fare waivers, and transfer anyone who asks for a person.
@@ -28,7 +32,7 @@ prompt_markdown: >
   human agent to handle a standard seat change. How should the agent route these requests?
 options:
   - option_id: opt_2k88b9s5
-    label: "Escalate the polite fee waiver and the direct human request right away, then answer the irritated traveler's bag allowance question"
+    label: "Escalate the fee waiver and the direct human request right away, then acknowledge the traveler's irritation and answer the bag question"
   - option_id: opt_qf37r6wt
     label: "Escalate the polite fee waiver under policy, answer the irritated baggage lookup, and finish the simple seat change before transferring"
   - option_id: opt_3f8mz5ds
@@ -42,7 +46,8 @@ server_only:
     opt_2k88b9s5: >
       Written rules govern each request consistently: the fee waiver exceeds agent authority,
       the direct human request triggers an immediate transfer, and the authorized checked-bag
-      lookup finishes right away regardless of tone.
+      lookup finishes right away regardless of tone. A kind word about the frustration comes
+      with the answer. If the traveler then asks for a person, the agent transfers them.
     opt_qf37r6wt: >
       Trying to complete the seat change first ignores a direct request for a human. When a
       customer asks for a person, escalate right away even if the agent is allowed to finish
@@ -57,7 +62,8 @@ server_only:
   explanation_summary: >
     Trigger human escalation from written rules—policy exceptions beyond authority,
     irreversible high-risk actions, missing required evidence, or any direct user request
-    for a human—rather than customer tone or sentiment.
+    for a human—rather than customer tone or sentiment. When an upset customer needs something
+    the agent can do, acknowledge the frustration and offer the fix.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"

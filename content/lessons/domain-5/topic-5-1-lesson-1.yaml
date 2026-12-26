@@ -115,7 +115,9 @@ teaching_beats:
       context rot and lost-in-the-middle degradation where critical constraints buried in the
       middle of long noisy history are overlooked. Place key facts first or last where attention
       is strongest, and filter tool responses to task-relevant fields at the tool boundary
-      while keeping raw records archived in external storage.
+      while keeping raw records archived in external storage. When several results are joined
+      into one input, open with a summary of the key findings and give each result an explicit
+      section heading.
     exam_traps:
       - "Returning full 40-field database records or unfiltered stack traces on every tool call"
       - "Assuming larger context windows eliminate attention dilution from irrelevant intermediate logs"
@@ -126,11 +128,11 @@ teaching_beats:
     learner:
       title: "What noisy tool results do to recall"
       explain: |
-        Even inside a large context window, raw tool results pile up quickly and stretch Claude's focus thin. This drop in recall is called **context rot**. Facts in the middle of a long history are the easiest to miss (**lost in the middle**), so put key rules and facts first or last.
+        Even inside a large context window, raw tool results pile up and stretch Claude's focus thin. This drop in recall is called **context rot**. Facts in the middle of a long history are the easiest to miss (**lost in the middle**), so put key rules and facts first or last.
 
-        Suppose `lookup_order` returns forty database fields, including internal logs and raw shipping records, when a refund check needs just the status, amount and delivery date.
+        Suppose `lookup_order` returns forty database fields, including internal logs and shipping records, when a refund check needs just the status, amount and delivery date. Filter the result in your code right after the tool runs, before it reaches Claude. The full record can stay in your own storage.
 
-        Filter the result in your code right after the tool runs, before it reaches Claude, so the needed fields enter the chat. The full record can stay in your own storage.
+        When you send several results together, open with a short summary of the key findings, and give each result its own heading.
       try_it: "Finish repairing the clinic request file below. Pick the change that deals with the lookups and the missed fasting rule, then click Check answer."
       opener: "Look at `messages` in the clinic request. The patient mentioned fasting on turn two. What has been added to the chat since then?"
       starters:

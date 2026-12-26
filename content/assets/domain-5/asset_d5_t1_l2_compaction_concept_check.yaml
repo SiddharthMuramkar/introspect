@@ -20,7 +20,10 @@ tutor_notes: >
   Ungraded comprehension check on Claude Code sessions in a large codebase: use /compact to
   continue the same investigation with condensed progress, and save verified module paths and
   retry rules to a notes file before running /clear and reading it back when a new phase
-  starts. Contrast with a sliding window, and with clearing before writing notes.
+  starts. Contrast with a sliding window, and with clearing before writing notes. The Try it
+  follow-up asks what goes in the briefs of subagents that make the edits: a short summary of
+  what the trace found, with the exact module paths and retry rules that each one needs, and
+  none of the dead ends. A subagent can't see the main chat.
 prompt_markdown: >
   You are tracing a webhook retry bug across a scheduling platform's repository in Claude
   Code. **Moment 1:** halfway through the trace, the window is filling up, and the next

@@ -20,7 +20,9 @@ tutor_notes: >
   safety synthesis pipeline: preserving claim-level links through refrigerant bulletin
   subagent handoffs, handling an explicitly superseded storage temperature advisory, and
   keeping structured claim-evidence provenance intact across compaction and separate API
-  citation passes.
+  citation passes. The Try it follow-up to Decision 1 asks for a format for three parts of the
+  brief: pressure limits suit a table, because readers compare figures; recommended ventilation
+  checks are technical findings and suit a list; the story of a leak suits prose.
 stages:
   - stage_id: stage_subagent_handoff
     title: "Decision 1: A Pressure Limit in Doubt"

@@ -63,7 +63,11 @@ teaching_beats:
       beyond delegated authority, irreversible high-impact mutations, missing required
       evidence, or explicit customer requests for a human (which must be honored immediately
       even on tasks the agent could complete). Customer tone or politeness alone is neither a
-      safe escalation filter nor a reason to grant policy exceptions.
+      safe escalation filter nor a reason to grant policy exceptions. Write the criteria into
+      the system prompt with a few short examples, some handed over and some resolved by the
+      agent. When an upset customer hasn't asked for a person and the agent can fix the
+      problem, acknowledge the frustration and offer the fix, then hand over if they still
+      want a person.
     exam_traps:
       - "Escalating based primarily on negative sentiment while letting polite requests bypass policy limits"
       - "Attempting to resolve a routine task before honoring an explicit customer request for a human"
@@ -74,17 +78,17 @@ teaching_beats:
     learner:
       title: "When written rules require a person"
       explain: |
-        An agent should decide when to bring in a person from clear written rules, applied the same way every time.
+        Decide when to bring in a person from written rules. Put them in the system prompt with a few short examples: some handed over, some solved by the agent.
 
-        Four written triggers call for a person: a policy exception or gap beyond the agent's authority, an irreversible high-impact action, missing required evidence, or a customer asking directly for a human. That last one holds even when the agent could finish the task itself: hand them over right away.
+        Four triggers call for a person: a policy exception or gap beyond the agent's authority, an irreversible high-impact action, missing required evidence, or a customer asking for a human. That last one holds even when the agent could finish the task: hand over right away.
 
-        A customer's tone is not on the list. For instance, a shopper who asks very politely for a price match the policy doesn't cover still needs a person, because the agent has no authority to grant it.
-      try_it: "Read the three travel support requests below, pick which routing follows the written escalation policy, and click Check answer."
+        Tone isn't on the list. A shopper who politely asks for a price match the policy doesn't cover needs a person. When a shopper is upset but the agent can help, acknowledge the frustration and offer the fix. If they then want a person, hand over.
+      try_it: "Read the three travel support requests below, pick which routing follows the written escalation policy, and click Check answer. Then tell the Tutor which of the three you'd put in the system prompt as examples, and what each would teach the agent."
       opener: "Look at the three travel requests in this step. For each traveler, what decides whether the agent handles it or hands it to a person?"
       starters:
         - "What if no person is available right now?"
         - "How should the agent reply while transferring?"
-        - "Should escalation rules live in prompts or code?"
+        - "When should an escalation rule be in code instead?"
 
   - beat_id: beat_2_resolving_ambiguity
     title: "Clarifying Ambiguous User Intent Without Guessing"
