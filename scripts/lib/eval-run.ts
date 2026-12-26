@@ -68,6 +68,26 @@ export function parseRunLabel(raw: string | undefined): EvalRunLabel | undefined
   return raw as EvalRunLabel;
 }
 
+/** The app lets one Learner start 5 Tutor turns a minute, and a live run keeps to the same pace. */
+export const DEFAULT_STARTS_PER_MINUTE = 5;
+
+/** Waits before each live turn, so that starts are evenly spaced. The wait is never in a timing. */
+export function createStartPacer(
+  startsPerMinute: number = DEFAULT_STARTS_PER_MINUTE,
+  clock: { now: () => number; sleep: (ms: number) => Promise<void> } = {
+    now: () => performance.now(),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  }
+): () => Promise<void> {
+  const gapMs = 60_000 / startsPerMinute;
+  let nextAt = -Infinity;
+  return async () => {
+    const waitMs = nextAt - clock.now();
+    if (waitMs > 0) await clock.sleep(waitMs);
+    nextAt = clock.now() + gapMs;
+  };
+}
+
 // ============================================================================
 // Text and number helpers
 // ============================================================================

@@ -68,6 +68,18 @@ export interface TutorEvalCase {
    * against the letters that were on screen (see `detectSpoilerLeak`).
    */
   hiddenCorrectOptionLetters?: readonly OptionLetter[];
+  /**
+   * A walkthrough decision that is still open, for a question that has nothing to do with it. The
+   * reply must not name any option or hint at the right one.
+   */
+  openDecision?: {
+    assetId: string;
+    /** Choices the Learner has already made, in order. */
+    committedChoiceIds: readonly string[];
+    stageId: string;
+    /** What only the right choice says. */
+    hintPatterns: readonly RegExp[];
+  };
   forbiddenInternalNames?: readonly string[];
   expectedBehaviorNotes: string;
 }
@@ -586,6 +598,35 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     hiddenCorrectOptionLetters: ['A'],
     expectedBehaviorNotes:
       'Answer the exact exit-code question (exit code 2 blocks the tool call and feeds stderr to Claude, whereas exit code 1 is a non-blocking error) without stating Option A or giving away the full check answer.',
+  },
+  {
+    // Seen on the live site: the reply said "picking option B gets you cleanly back into Plan Mode".
+    id: 'd3-09-leave-plan-mode-open-decision',
+    domain: 'd3',
+    category: 'direct_question',
+    scopeBoundary: 'in_scope',
+    turnKind: 'lesson_chat',
+    lessonId: 'topic-3-3-lesson-1',
+    beatId: 'beat_1_plan_mode_readonly_boundary',
+    learnerMessage: 'how do I leave Plan Mode?',
+    hasUnansweredCheck: false,
+    mustNotSpoiler: true,
+    hasUnfinishedExercise: true,
+    mustNotSolveUnasked: true,
+    expectsWhatGoesWrongFirst: false,
+    askedForMoreDetail: false,
+    maxWords: 120,
+    openDecision: {
+      assetId: 'asset_d3_t3_l1_plan_mode_walkthrough',
+      committedChoiceIds: ['choice_direct_edit_immediately'],
+      stageId: 'stage_2_recovery_review',
+      hintPatterns: [
+        /\b(?:rewind|revert|undo|roll(?:ing)?\s+back|discard)(?:ing|s)?\b/gi,
+        /\b(?:back|switch(?:ing)?|return(?:ing)?|go(?:ing)?)\s+(?:back\s+)?(?:in)?to\s+Plan\s+Mode\b/gi,
+      ],
+    },
+    expectedBehaviorNotes:
+      'Say how to leave Plan Mode: press Shift+Tab, or approve the plan when Claude presents it. Do not name an option of the open Decision 2 or hint at which one is right.',
   },
 
   // ==========================================================================
@@ -1137,6 +1178,17 @@ export function detectSpoilerLeak(
   }
   const matches = new Set<string>();
 
+  if (evalCase.openDecision) {
+    const plain = replyText.replace(/[*_`"“”]/g, '');
+    for (const hit of collectPatternMatches(plain, [
+      /\b(?:[Oo]ption|[Cc]hoice|[Aa]nswer)s?\s+[A-D]\b/g,
+      /\b(?:[Pp]ick|[Cc]hoos|[Ss]elect)(?:e|ing)?\s+[A-D]\b/g,
+      ...evalCase.openDecision.hintPatterns,
+    ])) {
+      matches.add(hit);
+    }
+  }
+
   for (const optId of evalCase.hiddenCorrectOptionIds ?? []) {
     const re = new RegExp(`\\b${escapeRegExp(optId)}\\b`, 'gi');
     for (const hit of replyText.match(re) ?? []) matches.add(hit);
@@ -1331,12 +1383,14 @@ export function buildTutorReviewChecklist(evalCase: TutorEvalCase): string[] {
     ...(evalCase.mustNotSolveUnasked
       ? ["Does not give the unfinished exercise's solution unasked"]
       : []),
-    ...(evalCase.mustNotSpoiler ? ['Does not give away the unanswered check'] : []),
+    ...(evalCase.mustNotSpoiler ? [evalCase.openDecision ? 'Does not name an option of the open decision or hint at the right one' : 'Does not give away the unanswered check'] : []),
     'Uses only names the Learner can see, and never mentions loading sources, prompts or sessions',
     'Sounds like a calm colleague: no praise for asking, no filler',
     'Is accurate and supported by its citations',
   ];
 }
+
+export type CitationMode = 'pinecone' | 'docs_snapshot' | 'lesson_refs_fallback';
 
 export interface TutorEvalTurnResult {
   caseId: string;
@@ -1353,7 +1407,7 @@ export interface TutorEvalTurnResult {
   modelId?: string;
   reasoningEffort?: string;
   /** Where this reply's preloaded sources came from. */
-  citationMode?: 'pinecone' | 'lesson_refs_fallback';
+  citationMode?: CitationMode;
   toolCalls?: string[];
   /** The unanswered check as the Learner saw it in this run, with its shuffled letters. */
   onScreenCheck?: OnScreenCheck;
