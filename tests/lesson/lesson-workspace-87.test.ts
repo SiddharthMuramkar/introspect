@@ -41,10 +41,12 @@ import {
 } from '@/lib/content/projections';
 import { compileConceptCheckSurface } from '@/lib/a2ui/server-compiler';
 import type {
+  CitationRecord,
   LessonQuizQuestionMetaDTO,
   PersistedSurfaceDTO,
   TeachingBeatDTO,
 } from '@/lib/contracts';
+import { partitionStepSources } from '@/lib/lesson/step-sources';
 import { runMigrations } from '@/lib/db/migrate';
 import { closeDbPools, getDbPool } from '@/lib/db/pool';
 import {
@@ -408,6 +410,166 @@ describe('Issue #87 — Lesson header, step headings, hideHeader, persistent bot
       { surfaceId: 'stage_step_1', hideHeader: true },
       { surfaceId: 'stage_extra_1', hideHeader: undefined },
     ]);
+  });
+
+  it('Issue #99: LessonStepContent renders LessonSourcesStrip with 3 visible widget sources + "2 more from this lesson" toggle, omits toggle when uncited or all cited, and keeps foldedSources optional', () => {
+    const lesson111Citations: CitationRecord[] = [
+      {
+        index: 1,
+        chunkId: 'agent-sdk/agent-loop#overview#000',
+        docSlug: 'agent-sdk/agent-loop',
+        sectionKey: 'agent-sdk/agent-loop#overview',
+        docTitle: 'Agent loop',
+        headingPath: 'Agent SDK > The Agent Loop',
+        citationUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop#overview',
+        scopeStatus: 'in_scope',
+        excerpt: 'Loop overview',
+        sourceStage: 'preload',
+      },
+      {
+        index: 2,
+        chunkId: 'platform/handling-stop-reasons#values#000',
+        docSlug: 'platform/handling-stop-reasons',
+        sectionKey: 'platform/handling-stop-reasons#values',
+        docTitle: 'Handling stop reasons',
+        headingPath: 'Messages API > Handling stop reasons',
+        citationUrl:
+          'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#values',
+        scopeStatus: 'in_scope',
+        excerpt: 'Check stop_reason',
+        sourceStage: 'preload',
+      },
+      {
+        index: 3,
+        chunkId: 'platform/handle-tool-calls#results#000',
+        docSlug: 'platform/handle-tool-calls',
+        sectionKey: 'platform/handle-tool-calls#results',
+        docTitle: 'Handle tool calls',
+        headingPath: 'Messages API > Handle tool calls',
+        citationUrl:
+          'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls#results',
+        scopeStatus: 'in_scope',
+        excerpt: 'Match tool_use_id',
+        sourceStage: 'preload',
+      },
+      {
+        index: 4,
+        chunkId: 'agent-sdk/overview#intro#000',
+        docSlug: 'agent-sdk/overview',
+        sectionKey: 'agent-sdk/overview#intro',
+        docTitle: 'Agent SDK overview',
+        headingPath: 'Agent SDK > Overview',
+        citationUrl: 'https://code.claude.com/docs/en/agent-sdk/overview#intro',
+        scopeStatus: 'in_scope',
+        excerpt: 'SDK overview',
+        sourceStage: 'preload',
+      },
+      {
+        index: 5,
+        chunkId: 'anthropic-research/building-effective-agents#workflows#000',
+        docSlug: 'anthropic-research/building-effective-agents',
+        sectionKey: 'anthropic-research/building-effective-agents#workflows',
+        docTitle: 'Building effective agents',
+        headingPath: 'Research > Building effective agents',
+        citationUrl: 'https://www.anthropic.com/research/building-effective-agents#workflows',
+        scopeStatus: 'in_scope',
+        excerpt: 'Simple composable patterns',
+        sourceStage: 'preload',
+      },
+    ];
+
+    const diagramWith3Citations: PersistedSurfaceDTO = {
+      ...makePersistedSurface('stage_asset_d1_t1_l1_loop_arch', 'Loop Diagram'),
+      state: { citations: [1, 2, 3] },
+    };
+
+    const partitioned = partitionStepSources(lesson111Citations, [diagramWith3Citations]);
+    expect(partitioned.visibleSources.map((s) => s.docSlug)).toEqual([
+      'agent-sdk/agent-loop',
+      'platform/handling-stop-reasons',
+      'platform/handle-tool-calls',
+    ]);
+    expect(partitioned.foldedSources.map((s) => s.docSlug)).toEqual([
+      'agent-sdk/overview',
+      'anthropic-research/building-effective-agents',
+    ]);
+
+    // 1. Step 1: 3 visible widget sources + "2 more from this lesson" button (closed by default)
+    const step1Html = renderToStaticMarkup(
+      React.createElement(LessonStepContent, {
+        currentBeat: makeSampleBeat(),
+        citations: lesson111Citations,
+        stepSurfaces: [diagramWith3Citations],
+        extraSurfaces: [],
+        widgetErrors: [],
+        faultedSurfaceIds: {},
+        namedStepSources: partitioned.visibleSources,
+        foldedSources: partitioned.foldedSources,
+        draftSyncNotice: null,
+        onOpenCitation: () => {},
+        onRetryLoad: () => {},
+        onContinueInChat: () => {},
+        renderConflictBanner: () => null,
+      })
+    );
+    expect(step1Html).toContain('data-testid="lesson-sources"');
+    expect(step1Html.match(/data-testid="lesson-source-link"/g) ?? []).toHaveLength(3);
+    expect(step1Html.match(/popoverTarget="source-card"/gi) ?? []).toHaveLength(3);
+    expect(step1Html).toContain('Agent loop');
+    expect(step1Html).toContain('Handling stop reasons');
+    expect(step1Html).toContain('Handle tool calls');
+    expect(step1Html).not.toContain('Agent SDK overview');
+    expect(step1Html).not.toContain('Building effective agents');
+    expect(step1Html).not.toContain('data-testid="lesson-sources-more-list"');
+    expect(step1Html).toMatch(
+      /<button[^>]*data-testid="lesson-sources-more-toggle"[^>]*aria-expanded="false"[^>]*>2 more from this lesson<\/button>/
+    );
+
+    // 2. Uncited widget fallback: all 5 sources visible, NO toggle button
+    const uncited = partitionStepSources(lesson111Citations, [
+      makePersistedSurface('stage_uncited', 'Uncited Widget'),
+    ]);
+    expect(uncited.visibleSources).toHaveLength(5);
+    expect(uncited.foldedSources).toHaveLength(0);
+    const uncitedHtml = renderToStaticMarkup(
+      React.createElement(LessonStepContent, {
+        currentBeat: makeSampleBeat(),
+        citations: lesson111Citations,
+        stepSurfaces: [makePersistedSurface('stage_uncited', 'Uncited Widget')],
+        extraSurfaces: [],
+        widgetErrors: [],
+        faultedSurfaceIds: {},
+        namedStepSources: uncited.visibleSources,
+        foldedSources: uncited.foldedSources,
+        draftSyncNotice: null,
+        onOpenCitation: () => {},
+        onRetryLoad: () => {},
+        onContinueInChat: () => {},
+        renderConflictBanner: () => null,
+      })
+    );
+    expect(uncitedHtml.match(/data-testid="lesson-source-link"/g) ?? []).toHaveLength(5);
+    expect(uncitedHtml).not.toContain('data-testid="lesson-sources-more-toggle"');
+
+    // 3. Backward compatibility: omitting foldedSources renders visible sources with no toggle
+    const omittedFoldedHtml = renderToStaticMarkup(
+      React.createElement(LessonStepContent, {
+        currentBeat: makeSampleBeat(),
+        citations: lesson111Citations.slice(0, 2),
+        stepSurfaces: [diagramWith3Citations],
+        extraSurfaces: [],
+        widgetErrors: [],
+        faultedSurfaceIds: {},
+        namedStepSources: lesson111Citations.slice(0, 2),
+        draftSyncNotice: null,
+        onOpenCitation: () => {},
+        onRetryLoad: () => {},
+        onContinueInChat: () => {},
+        renderConflictBanner: () => null,
+      })
+    );
+    expect(omittedFoldedHtml.match(/data-testid="lesson-source-link"/g) ?? []).toHaveLength(2);
+    expect(omittedFoldedHtml).not.toContain('data-testid="lesson-sources-more-toggle"');
   });
 
   it('LessonPersistentBottomBar renders step nav, quiz nav (with no inline nav inside LessonQuizPanel), mobile Ask the Tutor, and inline progressError alerts', () => {
