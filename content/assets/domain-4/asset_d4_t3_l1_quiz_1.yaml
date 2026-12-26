@@ -1,7 +1,7 @@
 asset_id: asset_d4_t3_l1_quiz_1
 lesson_id: topic-4-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Scoring Cargo Risk Overnight"
+title: "Quiz 1: Labels for 7,400 Paint Tins"
 check_id: chk_d4_t3_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_sla_workload_matching
@@ -12,35 +12,37 @@ source_refs:
     ref_value: "platform/batch-processing"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that a batched request cannot pause for your code to run a tool and send back the
-  result, so a multi-stage job that needs a database lookup runs Batch 1, does the lookup in
-  your own code matched by custom_id, and submits Batch 2.
-prompt_markdown: >-
-  Keystone Maritime processes 11,000 historical cargo manifests overnight: first Claude
-  extracts vessel registration codes, next an internal SQL registry supplies each vessel's
-  safety class, and finally Claude scores compliance risk using both records. How should
-  you run this with Message Batches?
+  A batched request can't pause for a tool, so the lookup has to happen in code outside
+  the batch. Here the key for the lookup is already in the file, so Claude isn't needed
+  first and one batch is enough. If Claude had to find the key in free text, the job would
+  need two batches with the lookup between them. Ask what each step needs before it can
+  start.
+prompt_markdown: >
+  A paint maker wants Claude to write 7,400 tin labels overnight at the batch price. Each
+  label depends on the paint's drying time, which is in the company's own database. The
+  job file already has the database ID of each paint. How should the company run this with
+  Message Batches?
 options:
   - option_id: opt_p4m8r3v7
-    label: "Attach the SQL lookup in `tools` inside one batch so each manifest pauses mid-run, fetches its safety class, and completes scoring."
+    label: "Attach a database tool to each request in one batch, so that Claude looks up the time as it writes."
   - option_id: opt_x3t7c5h2
-    label: "Embed the full SQL vessel registry inside each request's `system` prompt so Claude extracts codes, checks class, and scores risk in one turn."
+    label: "Put the times of all 7,400 paints into each request in one batch, so that Claude can find the right one."
   - option_id: opt_z8b5j2f9
-    label: "Run extraction as Batch 1, match SQL rows to JSONL output lines by position, and pass the enriched manifests into a synchronous `messages` loop."
+    label: "Send a first batch that asks Claude for each paint's ID, look up the times, and send a second batch."
   - option_id: opt_k6n2w9q4
-    label: "Run extraction as Batch 1, query the SQL registry in your own code by `custom_id`, and send the enriched manifests as Batch 2."
+    label: "Look up each time in code by its ID, add it to that paint's request, and send all of them in one batch."
 server_only:
   correct_option_ids:
     - opt_k6n2w9q4
   per_option_rationales:
-    opt_p4m8r3v7: "Batched requests run independently in the background and cannot pause mid-run to call your SQL tool."
-    opt_x3t7c5h2: "Copying the full vessel registry into 11,000 prompts balloons input size, risks exceeding context ceilings, and adds avoidable extraction noise."
-    opt_z8b5j2f9: "Matching JSONL lines by position scrambles unordered batch outputs onto the wrong manifests, and running 11,000 overnight scoring calls synchronously gives up the 50% batch discount."
-    opt_k6n2w9q4: "Splitting the pipeline into Batch 1, running the SQL safety-class lookup in your own code matched by `custom_id`, and submitting enriched inputs as Batch 2 avoids any mid-run call to your own tools."
+    opt_p4m8r3v7: "A batched request can't pause while your code runs a tool and sends back the result, so Claude would never get the time."
+    opt_x3t7c5h2: "It could work, but each request would carry 7,399 times that it doesn't need. That costs more and makes a mix-up likelier."
+    opt_z8b5j2f9: "Two batches are right when Claude has to find the ID in free text. Here the ID is already in the file, so the first batch adds cost and up to a day."
+    opt_k6n2w9q4: "The code has what it needs before Claude starts. Each request then holds its own facts and can run without a pause."
   explanation_summary: >
-    Because a batched request can't pause for your code to run a tool and send back the result,
-    chain multi-stage bulk jobs by running Batch 1, performing external lookups in your own
-    code matched by `custom_id`, and submitting Batch 2.
+    A batched request can't stop for your code, so do lookups outside the batch. If you
+    already have the key, look things up first and send one batch. If Claude has to find
+    the key, use two batches with the lookup in between, matched by `custom_id`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"

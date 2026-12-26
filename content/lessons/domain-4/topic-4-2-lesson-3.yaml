@@ -132,14 +132,14 @@ teaching_beats:
     learner:
       title: "Test schema errors, bad math, and conflicts"
       explain: |
-        Even with a repaired schema, extracting manifest `mfst_7419` can fail in three ways.
+        Even with a repaired schema, manifest `mfst_7419` can fail in three ways.
 
-        A **schema fault** is a missing field or a choice outside the list. It can happen when strict mode is off or a reply is cut short. It gets one retry with the exact error. If that fails too, stop and leave saved records untouched.
+        A **schema fault** is a missing field or a choice outside the list. It can happen when strict mode is off or a reply is cut short. It gets one retry with the exact error. If that fails, stop and leave saved records untouched.
 
-        A **meaning fault** passes every schema check, yet the line items don't add up to `declared_total_usd`. Your own code catches it. Compare the draft with the printed figures: if Claude misread one, send one repair with the difference.
+        A **meaning fault** passes every schema check, yet the line items don't add up to `declared_total_usd`. Your code catches it. Compare the draft with the printed figures: if Claude misread one, send one repair with the difference.
 
-        A **contradiction** is in the source itself: the printed figures disagree. Set `conflict_detected` and ask a person, because no retry can settle it.
-      try_it: "Run three situations, using Reset between them. Each starts with \"Generate structured JSON candidate\". (1) The manifest prints a $1,200 charge, but Claude reads $700. (2) Claude reads each figure correctly, but the printed charges and the printed total disagree. (3) A required field is missing, and still missing after the retry. For each one, choose the events that match and click Run event."
+        A **contradiction** is in the source itself: printed figures disagree, or one line cancels another. Set `conflict_detected` and ask a person, because no retry can settle it.
+      try_it: "Run three situations, using Reset between them. Each starts with \"Generate structured JSON candidate\". (1) The manifest prints a $1,200 charge, but Claude reads $700. (2) The $500 storage fee is stamped \"waived,\" so Claude leaves it out, but the printed total still includes it. (3) A required field is missing, and still missing after the retry. For each one, choose the events that match and click Run event."
       opener: "Before you run anything, make a prediction for each of the three situations: does it need a retry, a repair, or a person? Then run them and see whether the simulator agrees."
       starters:
         - "Why can't strict mode catch a wrong total?"
@@ -149,15 +149,15 @@ teaching_beats:
   - beat_id: beat_4_bounded_repair_and_fallback
     title: "Bounded Self-Repair & Safe Fallback Verification"
     target_concept: >
-      Diagnosing an unbounded blind-retry extraction loop in production TypeScript code
-      (asset_d4_t2_l3_ex3_check, Pinecrest Solar warranty claims) and designing a safe
-      bounded self-repair rewrite that caps retry attempts, passes specific field-level
+      Diagnosing a capped repair loop in production TypeScript code that sends the exact error
+      but not the failed draft, so fixed mistakes return (asset_d4_t2_l3_ex3_check, repair
+      tickets), and designing a safe bounded self-repair rewrite that caps retry attempts, passes specific field-level
       validator diagnostics and prior draft back on each repair turn, stages drafts
       before committing, and routes exhausted failures to human quarantine without
       altering committed state.
     exam_traps:
       - "Retrying indefinitely without passing validator diagnostics or mutating committed records on failure"
-    check_goal: "Learner diagnoses the unbounded blind-retry bug in the Pinecrest Solar spot_the_bug check and explains the safe bounded-repair rewrite."
+    check_goal: "Learner diagnoses the missing prior draft in the repair-ticket spot_the_bug check and explains the safe bounded-repair rewrite."
     asset_ids:
       - asset_d4_t2_l3_ex3_check
     learner:
@@ -166,8 +166,8 @@ teaching_beats:
         Now move from the simulator to production code, where subtle reliability bugs often hide. A sound handler follows four habits before writing to a live store.
 
         First, hold every candidate in memory so previously saved records stay untouched until every check passes. Second, set a small, fixed retry cap (typically one or two attempts) for fixable slips. Third, pass the source text, prior JSON draft, and exact failing field rule on each repair turn. Fourth, route exhausted or unfixable documents with their error notes into a human review queue so one damaged file never stalls the pipeline.
-      try_it: "Inspect extractWarrantyClaim in the quick check below and pick the primary design bug in how it handles failed checks."
-      opener: "Read the Pinecrest Solar function in this step line by line. Which production habits does it already follow, and where does its failure path break down?"
+      try_it: "Inspect extractRepairTicket in the quick check below and pick the design bug in how it repairs failed checks."
+      opener: "Read the clock repairer's function in this step line by line. Which production habits does it already follow, and what does Claude receive on the second repair?"
       starters:
         - "How should the retry message be formatted?"
         - "Why stage drafts before writing to live rows?"

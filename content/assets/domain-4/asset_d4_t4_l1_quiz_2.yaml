@@ -1,7 +1,7 @@
 asset_id: asset_d4_t4_l1_quiz_2
 lesson_id: topic-4-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: A Renamed Field Slips Through"
+title: "Quiz 2: One Upload Sent Nine Times"
 check_id: chk_d4_t4_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_per_file_vs_cross_file_passes
@@ -15,34 +15,36 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce pairing parallel per-file review passes (which prevent attention dilution on large
-  PRs) with a dedicated cross-file integration pass over concise summaries and shared contracts.
-prompt_markdown: >-
-  Crestline Diagnostics runs parallel per-file review passes on a 24-file lab-portal
-  upgrade. Local logic checks pass reliably, yet a change in `sample-router.py` renaming
-  `specimen_code` to `panel_code` slips past and breaks `report-exporter.py`. Which change
-  closes this gap?
+  Each file is right when read alone. The fault is in how they work together: three tries,
+  each of which makes three more. Ask the learner what a pass over one file could see, and
+  what a pass over summaries of both files could see.
+prompt_markdown: >
+  A photo app's change is reviewed with one pass for each file. Every pass comes back
+  clean. In `uploader.ts`, a failed upload is tried three times. In `http-client.ts`,
+  which it calls, each request is now tried three times too. So one failed upload is sent
+  nine times. Which change to the review would catch a fault like this and keep the rest
+  thorough?
 options:
   - option_id: opt_m3p7v4x8
-    label: "Keep the per-file passes, add a cross-file integration pass over concise change summaries, and verify shared contracts across modules."
+    label: "Keep the pass for each file, and add one pass that reads short summaries of all the files and how they call each other."
   - option_id: opt_w5r2n9k3
-    label: "Run a second fresh per-file pass on each changed Python module, double-checking field names, and merge both sets of per-file notes."
+    label: "Keep the pass for each file, and run a second one on each file with a new call, then compare the two sets of notes."
   - option_id: opt_h6t4b8q2
-    label: "Expand the per-file review prompt with stricter checklist items, highlight renamed payload keys, and raise the per-file reasoning budget."
+    label: "Keep the pass for each file, and add a line to the prompt that asks for a comment on each retry loop that Claude finds."
   - option_id: opt_z9c2f5j7
-    label: "Replace the parallel per-file stage with one combined prompt, pasting the full 24-file diff together, and audit the modules at once."
+    label: "Replace the passes with one call that reads the full text of all the changed files, so that nothing is seen alone."
 server_only:
   correct_option_ids:
     - opt_m3p7v4x8
   per_option_rationales:
-    opt_m3p7v4x8: "Pairing focused per-file passes with a cross-file integration pass over concise summaries and shared contracts catches both local bugs and mismatches across modules."
-    opt_w5r2n9k3: "Inspecting `sample-router.py` and `report-exporter.py` twice in isolation still prevents either pass from seeing how the other file expects the field named."
-    opt_h6t4b8q2: "A stricter checklist inside an isolated single-file pass cannot spot a mismatch in another module that the pass never receives."
-    opt_z9c2f5j7: "Collapsing all 24 full files into one combined prompt brings back attention dilution and makes the reviewer miss local defects in later files."
+    opt_m3p7v4x8: "The new pass sees both retry loops and that one calls the other. The passes for single files still catch bugs inside each file."
+    opt_w5r2n9k3: "Two calls that each read one file have the same blind spot. Three tries looks sensible in either file."
+    opt_h6t4b8q2: "Both loops would get a comment, and both would look fine. Nothing tells the reviewer that one loop runs inside the other."
+    opt_z9c2f5j7: "One call can see how the files connect, but with many full files in it, bugs inside single files get less attention."
   explanation_summary: >
-    Combine parallel per-file passes for deep local focus with a dedicated cross-file
-    integration pass over concise summaries and shared contracts so cross-module breaks
-    never slip through.
+    Use a pass for each file to find bugs inside it, and a cross-file pass to check how
+    the files work together. The second one needs short summaries, shared types and who
+    calls what, not the full text of each file.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/chain-prompts"

@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l2_fewshot_check
 lesson_id: topic-4-1-lesson-2
 widget_kind: concept_check
-title: "Quick check: Clean Kitchens Flagged as Violations"
+title: "Quick check: Foxes That Go Missing"
 check_id: chk_d4_t1_l2_fewshot
 check_kind: single_choice
 covers_beat_id: beat_2_abstention_examples
@@ -15,44 +15,36 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner understands why balanced abstention examples (empty findings lists
-  and insufficient_evidence cases) stop false alerts far better than adding more positive
-  examples, bolding prose reminders, or adding vague severity wording.
+  The bias runs the other way here: every example holds back, so Claude holds back too.
+  The learner has to see that a set needs both kinds of example. Ask what Claude has seen
+  it do with a note that names an animal. A bold line of text is weaker than five examples
+  that all show the same output.
 prompt_markdown: >
-  A food-safety triage prompt includes five worked examples, and each one flags a confirmed
-  health-code violation in a restaurant inspection note. On clean kitchens that log routine
-  restocking—or incomplete notes missing required temperature readings—Claude still flags
-  routine notes as violations. What is the best update to the prompt?
+  A wildlife charity uses Claude to read trail-camera notes and return a `sightings` list.
+  After some false alarms, the team replaced all its examples with five notes from quiet
+  nights, each with an empty list. The false alarms stopped. But now a note such as "fox
+  at 02:14, near the gate" also returns an empty list. What is the best update to the
+  prompt?
 options:
   - option_id: opt_rdt64n83
-    label: "Expand the set to ten confirmed violation examples covering cold storage, prep sinks, and sanitizer logs for wider coverage."
+    label: "Add five more quiet nights from other cameras and seasons, so that Claude learns what an empty night looks like."
   - option_id: opt_pxv54tjy
-    label: "Pair the violation cases with clean kitchen notes returning an empty `violations` array and incomplete notes returning `insufficient_evidence`."
+    label: "Swap three of the quiet nights for notes with a clear sighting and a filled list, and keep the other two as they are."
   - option_id: opt_yj5cc6z5
-    label: "Keep the five positive violation examples intact, bold the empty-array rule in prose, and tell Claude to verify `violations` twice."
+    label: "Keep the five quiet nights, and add a line in bold that tells Claude to list each animal that a note names."
   - option_id: opt_5vmnn393
-    label: "Add a closing prompt instruction asking Claude to weigh each sanitizer note against a high-severity bar before emitting a `violations` alert."
+    label: "Remove the five quiet nights, and tell Claude to read each note twice before it returns an empty list."
 server_only:
   correct_option_ids:
     - opt_pxv54tjy
   per_option_rationales:
-    opt_rdt64n83: >
-      Adding more positive-only violation examples intensifies over-flagging bias and makes
-      false alerts on clean inspection reports worse.
-    opt_pxv54tjy: >
-      When every demonstration reports a violation, Claude mirrors that pattern on benign or
-      incomplete reports; adding realistic non-finding examples teaches the exact boundary and
-      demonstrates valid empty `violations` arrays and `insufficient_evidence` outputs.
-    opt_yj5cc6z5: >
-      Keeping skewed positive-only examples while bolding a prose reminder fails because the
-      example distribution silently overpowers written abstention rules.
-    opt_5vmnn393: >
-      Adding a vague high-severity reminder without showing clean or incomplete examples still
-      leaves the positive-only demonstration pattern intact.
+    opt_rdt64n83: "This makes the lean stronger. Claude would see ten notes in a row that end in an empty list, and still none that names an animal."
+    opt_pxv54tjy: "Claude now sees when to list an animal and when to return an empty list. The two quiet nights stay, so the false alarms don't come back."
+    opt_yj5cc6z5: "The line helps a little, but all five examples still show an empty list, and Claude tends to follow the pattern it sees."
+    opt_5vmnn393: "Without the quiet nights, nothing shows Claude when to hold back, so the false alarms are likely to return."
   explanation_summary: >
-    Balance positive defect demonstrations with realistic abstention examples—showing both an
-    empty findings list on clean inputs and `insufficient_evidence` on incomplete ones—because
-    skewed positive examples quietly overpower prose reminders.
+    Examples teach a pattern. If all of them find something, Claude finds too much. If
+    all of them hold back, it misses real cases. Show both kinds.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/multishot-prompting"

@@ -53,20 +53,25 @@ teaching_beats:
     target_concept: >
       Why 2–4 realistic examples illustrating tricky boundary distinctions (such as
       acceptable exceptions vs. genuine violations) outperform dozens of obvious
-      happy-path examples that waste context tokens without clarifying gray areas.
+      happy-path examples that waste context tokens without clarifying gray areas; each
+      example says in one line why its answer beats the closest alternative, and the set
+      covers each document layout Claude will meet (such as sources named mid-sentence vs.
+      listed at the end).
     exam_traps:
       - "Adding 20 easy positive examples while omitting the ambiguous edge cases actually failing in production"
-    check_goal: "Learner chooses high-leverage borderline examples matched to observed production errors."
+    check_goal: "Learner chooses high-leverage borderline examples matched to observed production errors, each with a one-line reason for its answer."
     asset_ids:
       - asset_d4_t1_l2_fewshot_walkthrough
     learner:
       title: "Show Claude the gray areas"
       explain: |
-        Written rules handle clear-cut cases well, yet close calls stay open to more than one reading. Showing Claude a handful of worked input-and-output pairs—called **few-shot examples**—demonstrates exactly where your boundary sits and what the output format looks like.
+        Written rules handle clear-cut cases, but close calls can be read two ways. A few worked input-and-output pairs, called **few-shot examples**, show Claude where your boundary sits and what the output looks like.
 
-        Aim for three to five realistic borderline examples (the exam guide says two to four), drawn from the tricky cases failing in practice. For an airline refund desk, pick gray-area bookings instead of routine full refunds: a weather delay versus an airline cancellation, or a fare split between a voucher and a credit card. Each example settles a real close call without crowding the prompt.
-      try_it: "Read Decision 1 below, pick the strongest prompt update for Verve Insurance, click Choose, and stop before Decision 2."
-      opener: "Verve Insurance already has clear written definitions, yet mixed water-damage claims still split across runs. Look at Decision 1 — how do the three prompt updates compare?"
+        Aim for three to five realistic borderline examples (the exam guide says two to four), drawn from cases failing in practice. An airline refund desk needs weather delays and airline cancellations, not routine refunds. Each example settles its close call with one answer, plus a line on why that beats the closest alternative: "Voucher, not cash: a storm caused the delay."
+
+        If your documents' layouts vary, show one of each, such as a report that names sources mid-sentence and one that lists them at the end.
+      try_it: "Read Decision 1 below, pick the update Tidewater Toy Library should make first, click Choose, and stop before Decision 2."
+      opener: "Tidewater Toy Library has clear rules and four examples, yet some labels still change from run to run. Look at Decision 1. What does each update show Claude that it hasn't seen?"
       starters:
         - "How do I find borderline cases in my logs?"
         - "What if two gray-area rules seem to conflict?"
@@ -77,20 +82,24 @@ teaching_beats:
     target_concept: >
       Including explicit negative examples—where the expected output is an empty findings
       list or an 'insufficient_evidence' label—teaches Claude when to abstain instead of
-      forcing a match on benign or incomplete inputs.
+      forcing a match on benign or incomplete inputs. The reverse fault, a required field
+      left empty although the fact is in the document, needs an example that finds the value
+      in an unusual place or format.
     exam_traps:
       - "Providing only positive defect examples, which biases the model to report defects even on clean inputs"
-    check_goal: "Learner adds balanced abstention examples to suppress fabricated classifications."
+    check_goal: "Learner adds balanced abstention examples to suppress fabricated classifications, and examples that find a value Claude missed."
     asset_ids:
       - asset_d4_t1_l2_fewshot_check
     learner:
-      title: "Show Claude when to say nothing"
+      title: "Show Claude when to say nothing, and where to look"
       explain: |
-        Examples teach the output pattern Claude expects to produce. When every demonstration in your prompt flags a problem, Claude picks up that bias and invents findings on clean files or incomplete forms just to stay consistent with your pattern.
+        When every example in your prompt flags a problem, Claude picks up that bias and invents findings on clean files or incomplete forms to match the pattern.
 
-        Balance your set with at least one **abstention example**—a realistic case whose right answer is to hold back. For a hotel complaint sorter, pair real complaint examples with a polite receipt request that outputs an empty array (list) and an incomplete report that outputs `insufficient_evidence`. That way Claude sees both when to flag an issue and when to report nothing.
-      try_it: "Read the kitchen-inspection check below and pick the change that stops false alerts on clean reports."
-      opener: "The kitchen-inspection prompt in this quick check keeps flagging clean sites, even though its written rules allow an empty array. Compare the four changes. After each one, what would Claude do with a clean report?"
+        Balance your set with at least one **abstention example**, a realistic case whose right answer is to hold back. For a hotel complaint sorter, pair real complaints with a polite receipt request that outputs an empty array (list) and an incomplete report that outputs `insufficient_evidence`.
+
+        The opposite fault needs the opposite example. If Claude leaves a required field empty although the fact is there, add an example that finds it in an unusual place, such as a room number halfway through a guest's story.
+      try_it: "Read the trail-camera check below and pick the best update to the charity's examples."
+      opener: "The trail-camera prompt in this quick check had one problem, and its fix caused another. Compare the four updates. After each one, what would Claude do with a quiet night, and with a fox?"
       starters:
         - "How many non-finding examples should I include?"
         - "When should I use an empty array vs. insufficient_evidence?"
@@ -101,7 +110,8 @@ teaching_beats:
     target_concept: >
       Wrapping each demonstration in <examples><example><input>...</input><output>...</output></example></examples>
       clarifies input/output correspondence and ensures the target production document
-      is never mistaken for another demonstration.
+      is never mistaken for another demonstration. Every output shows the same parts in the
+      same order (such as location, issue, severity, suggested fix) so live output does too.
     exam_traps:
       - "Using realistic internal customer IDs or stale policy values inside examples that leak verbatim into live outputs"
     check_goal: "Learner structures isolated XML examples with clearly synthetic placeholder data."
@@ -113,8 +123,10 @@ teaching_beats:
         When worked examples sit in plain text right beside a real customer message, Claude can blur the boundary—or borrow a realistic number from an example when a live field is blank.
 
         Wrap each demonstration in nested **XML tags** such as `<examples><example><input>...</input><output>...</output></example></examples>`, and place the live case in its own tag like `<order_input>`. Inside every example, use unmistakable fake placeholders like `EXAMPLE-ORDER-001` instead of real-looking IDs, and show `null` (an explicit missing value) when a field is absent so Claude reports gaps cleanly.
-      try_it: "Continue the walkthrough below to Decision 2 and choose how Verve Insurance should update its prompt."
-      opener: "Verve Insurance's triage prompt is copying sample policy numbers into live reports. Look at Decision 2 — what tradeoff does each prompt fix make?"
+
+        Give every example's output the same parts in the same order, because Claude copies the pattern. A code reviewer's examples might each show a location (`cart.ts:42`), an issue, a severity, and a suggested fix.
+      try_it: "Continue the walkthrough below to Decision 2 and choose how the toy library should update its prompt."
+      opener: "In Decision 2, one returned toy sometimes gets five labels. Where do the other four come from, and what would each fix change?"
       starters:
         - "Why would an example value leak into a reply?"
         - "What makes a placeholder clearly fake?"
@@ -125,7 +137,8 @@ teaching_beats:
     target_concept: >
       Knowing when targeted few-shot examples resolve nuanced classification/formatting
       drift versus when strict JSON schemas (4.3) or deterministic hooks (1.5) are required
-      for hard syntax or compliance enforcement.
+      for hard syntax or compliance enforcement, and when a missing written rule has to be
+      decided before any example can help.
     exam_traps:
       - "Trying to enforce strict JSON syntax or mandatory tool-blocking policies solely via few-shot examples"
     check_goal: "Learner distinguishes ambiguity solved by few-shot examples from hard structural or policy constraints."
@@ -134,13 +147,13 @@ teaching_beats:
     learner:
       title: "Use examples for judgment, not hard locks"
       explain: |
-        Examples work best for tone, consistent labels, and gray-area judgment—such as deciding whether a damaged parcel qualifies for instant replacement or needs a manual check first.
+        Examples work best for tone, consistent labels, and gray-area judgment, such as whether a damaged parcel needs a manual check. If your written rules never cover a case, decide the rule first.
 
-        They are guidance, not a hard lock. Suppose your app reads Claude's reply as JSON (structured text that programs can parse) and breaks on a missing comma, an extra key, or a wrong field type. Lock the exact shape with **structured outputs** or strict tool use (`strict: true`), which hold replies to your schema (a description of the allowed fields).
+        They are guidance, not a hard lock. Suppose your app reads Claude's reply as JSON (structured text that programs can parse) and breaks on a missing comma, an extra key, or a wrong field type. Lock the shape with **structured outputs** or strict tool use (`strict: true`), which hold replies to your schema (a description of the allowed fields).
 
-        When a policy rule must never be bypassed, enforce it in your own program code every time. Match each failure to the layer built to hold it.
-      try_it: "Read the fleet-routing check below and choose how to resolve both issues in the pipeline."
-      opener: "The fleet router in this check has two faults at once. What is causing each one, and which of the four changes deals with both causes?"
+        Neither one enforces text length, and neither can hold a policy rule that must never be bypassed. Check those in your own program code.
+      try_it: "Read the bike-shop check below and choose the change that addresses both faults."
+      opener: "The bike shop in this check has two faults at once. What is causing each one, and which of the four changes deals with both causes?"
       starters:
         - "Can I use few-shot examples and structured outputs together?"
         - "Does a strict schema stop Claude from picking the wrong label?"

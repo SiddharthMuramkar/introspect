@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l2_retry_diagram
 lesson_id: topic-4-2-lesson-2
 widget_kind: scenario_walkthrough
-title: "Sunridge Solar's Billing Pipeline"
+title: "Larkfield Schools' Trip Lists"
 subtitle: "Two decisions about what gets saved, and when"
 task_statement_ids:
   - "4.4"
@@ -16,92 +16,90 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through two Sunridge Solar decisions. Decision 1 (Step 1) pairs
-  stop_reason and schema checks with code checks over section_id, verbatim_quote,
-  stated_total, calculated_total, and conflict_detected. In Decision 2 (Step 3) every choice
-  stops at the two-repair cap. They differ in what happens to the draft and to the saved
-  record: the saved record stays as it is, and the whole draft goes to a person with its
-  error notes.
+  Guide the learner through two Larkfield Schools decisions. Decision 1 (Step 1) pairs
+  stop_reason and schema checks with a check in code that compares the printed number of
+  pupils with the names in the list, using stated_pupils, counted_names and
+  conflict_detected. In Decision 2 (Step 3) a repair call fails before Claude sees it. The
+  cap counts repairs that Claude answered, the saved list stays as it is, and a person
+  comes in when the cap is reached.
 stages:
   - stage_id: stage_1_two_layer_design
-    title: "Decision 1 · Two Faults in Saved Approvals"
+    title: "Decision 1 · 24 Pupils, 23 Names"
     prompt_markdown: >
-      Sunridge Solar extracts commercial rooftop-inspection billing approvals using strict JSON
-      Schema. Every reply parses cleanly, yet auditors find two defects in saved rows: extracted
-      coverage notes cite clauses that do not appear in the named appendix, and labor items do
-      not match the printed approval figure. Which redesign should Sunridge ship?
-    context_note: "Payout runs read the billing tables every hour."
+      Larkfield Schools reads trip forms into a database with a strict JSON Schema,
+      and each reply fits the schema. On Friday a form said "24 pupils," but the saved
+      list held 23 names, and nobody noticed until the coach was loading. The form
+      itself was right: Claude had missed a name at the top of page 2. Which design
+      should Larkfield use?
+    context_note: "Trip leaders print their lists from the database at any time of day."
     choices:
       - choice_id: ch_schema_prompt_only
-        label: "Keep the current approval fields, add stricter regex patterns and `minLength` limits on `verbatim_quote` and `stated_total`, and remind Claude in prose to check sums"
-        summary: "Rely on tighter schema string rules plus a prompt instruction without custom code checks."
+        label: "Keep the fields as they are, set `minItems` to 1 on the list of names, and tell Claude in the prompt to count the names twice"
+        summary: "Tighten the schema and add a reminder."
         consequence_markdown: >
-          Stopping once `JSON.parse` and schema checks pass is a common trap. Strict JSON
-          Schema enforces keys, types, and choices—not whether a quote appears word-for-word
-          in the appendix or whether figures add up. Prose reminders stay unreliable, so
-          unsupported clauses and wrong totals still commit to live tables.
-        tradeoff_note: "Schema shape constraints and prose reminders cannot enforce source proof or cross-field arithmetic."
+          A list of 23 names has at least one item, so it passes. The reminder
+          helps on some forms, but nothing stops a short list when Claude
+          miscounts, and the next one is saved too.
+        tradeoff_note: "A schema can't compare a number on the form with the length of a list, and a reminder isn't a check."
         risk_level: high
         next_stage_id: stage_2_bounded_fallback
       - choice_id: ch_two_layer_proof_and_totals
-        label: "Extend the schema with source-location, exact-quote, dual-total, and conflict fields, then inspect `stop_reason` and verify those rules in code"
-        summary: "Pair source-quote and total fields in the schema with code checks before saving."
+        label: "Add `stated_pupils`, `counted_names` and `conflict_detected`, then check `stop_reason` and compare the numbers in code before saving"
+        summary: "Give your code fields to compare, and check them before saving."
         consequence_markdown: >
-          Checking `stop_reason` and the schema catches cut-off or malformed replies first
-          (including length limits the API leaves unchecked). Your code then confirms each
-          `verbatim_quote` word-for-word inside `section_id`, compares `stated_total` against
-          `calculated_total`, and checks `conflict_detected` before saving any row. If the totals
-          differ, don't overwrite either one in code, because a line item may be the misread figure.
-        tradeoff_note: "Two-layer validation pairs schema structure with code checks over explicit quote and dual-total fields."
+          Checking `stop_reason` and the schema catches replies that were cut off
+          or have the wrong shape. Then your code compares the printed number with
+          the names in the list. At 24 against 23, the record isn't saved. Your
+          code doesn't change either number, because it can't tell which is wrong.
+        tradeoff_note: "The schema checks the shape. Your code checks the meaning, using fields you added for that purpose."
         risk_level: low
         next_stage_id: stage_2_bounded_fallback
       - choice_id: ch_save_then_nightly_audit
-        label: "Save each schema-valid approval row right away with `pending_audit`, then run a nightly script comparing `verbatim_quote` and `stated_total` against the PDF"
-        summary: "Save records as soon as schema checks pass and reconcile quote or total mismatches overnight."
+        label: "Save each record as soon as it fits the schema, then run a script each night that compares the printed number with the names"
+        summary: "Save first and check overnight."
         consequence_markdown: >
-          Persisting records as soon as the schema passes lets unsupported clauses and broken
-          labor totals sit in live billing tables all day. Downstream payout runs act on
-          corrupted rows hours before the nightly audit detects the mismatch.
-        tradeoff_note: "Post-commit audits detect bad data only after corrupted rows have entered production."
+          The script does find short lists, but hours later. A leader who prints a
+          list at noon for a trip at one o'clock still leaves with a name missing.
+        tradeoff_note: "A check after saving finds bad data only once people may have used it."
         risk_level: medium
         next_stage_id: stage_2_bounded_fallback
 
   - stage_id: stage_2_bounded_fallback
-    title: "Decision 2 · When the Second Repair Call Fails"
+    title: "Decision 2 · A Repair Claude Never Saw"
     prompt_markdown: >
-      Sunridge Solar now runs both checks and allows two repair calls. A customer already has a
-      saved warranty record when a garbled amendment to it arrives. The new draft still fails
-      validation after the second repair. Some of its fields pass, and some don't. How should
-      the pipeline finish?
-    context_note: "Support staff look up the saved record when the customer calls."
+      Larkfield now runs both checks and allows two repair calls. A school that
+      already has a saved list sends a form with changes. The first repair fixes one
+      of two errors. The second repair call comes back with an `overloaded_error`: the
+      API was too busy, so Claude never saw the request. What should the pipeline do?
+    context_note: "The trip is in three days, and the school can look up its saved list."
     choices:
       - choice_id: ch_suspend_saved_row
-        label: "Stop retrying, mark the saved warranty record as pending until someone has read the amendment, and send the draft and its error notes to review"
-        summary: "Stop at the cap, suspend the saved record, and send the draft to review."
+        label: "Count it as the second repair, put the saved list on hold, and send the draft and its error notes to a person"
+        summary: "Stop here, suspend the saved list, and ask a person."
         consequence_markdown: >
-          The draft reaches a reviewer, but a good record is now out of use. The customer calls
-          about a repair that the saved warranty covers, and support has to turn them away until
-          someone reads the amendment.
-        tradeoff_note: "A failed draft says nothing about the saved record, so it is no reason to change it."
+          A person gets a draft that one more repair would probably have fixed.
+          Meanwhile, the school opens its trip page and finds no list, although
+          the saved one was fine.
+        tradeoff_note: "A failed call says nothing about the draft, and a failed draft says nothing about the saved list."
         risk_level: medium
         next_stage_id: null
       - choice_id: ch_overwrite_partial_fields
-        label: "Stop retrying, write the fields that passed onto the saved warranty record, and send the failing fields and their error notes to review"
-        summary: "Stop at the cap, save the fields that passed, and review the rest."
+        label: "Save the fields that pass into the saved list now, and send the field that still fails again when the API has recovered"
+        summary: "Save the good parts now and repair the rest later."
         consequence_markdown: >
-          The saved record now mixes old values with parts of an amendment that failed its checks.
-          Support reads out coverage terms that match neither document, before a reviewer has opened
-          the ticket.
+          The saved list now mixes the old form with parts of the new one. It has
+          the new date with the old names, and a leader prints it before the
+          repair is done.
         tradeoff_note: "A field can pass on its own and still be wrong beside the fields that failed."
         risk_level: high
         next_stage_id: null
       - choice_id: ch_cap_quarantine_preserve
-        label: "Stop retrying, leave the saved warranty record as it is, and send the whole draft with its error notes to review"
-        summary: "Stop at the cap, leave the saved record alone, and send the draft to review."
+        label: "Wait, send the same repair again, and leave the saved list as it is; go to a person if Claude's second repair fails"
+        summary: "Retry the call, keep the cap for real repairs, and leave the saved list alone."
         consequence_markdown: >
-          Support keeps using the saved record, and the reviewer gets the full draft with the exact
-          errors. Because the draft was held in memory, nothing has to be undone. A third or tenth
-          repair call would only add delay and cost, since the amendment itself is garbled.
-        tradeoff_note: "The saved record changes when a draft passes both checks, and not before."
+          A minute later the call goes through and the draft passes both checks,
+          so it replaces the saved list. If that repair had failed, the pipeline
+          would have stopped there and sent the draft and its errors to a person.
+        tradeoff_note: "The cap counts repairs that Claude answered. The saved list changes when a draft passes both checks, and not before."
         risk_level: low
         next_stage_id: null

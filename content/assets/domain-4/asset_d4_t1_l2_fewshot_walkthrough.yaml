@@ -1,8 +1,8 @@
 asset_id: asset_d4_t1_l2_fewshot_walkthrough
 lesson_id: topic-4-1-lesson-2
 widget_kind: scenario_walkthrough
-title: "Verve Insurance Claims Triage"
-subtitle: "Calibrating Verve Insurance's commercial water-damage triage prompt"
+title: "Tidewater Toy Library's Returns"
+subtitle: "Two decisions about the examples in a prompt that sorts returned toys"
 task_statement_ids:
   - "4.2"
 source_refs:
@@ -16,89 +16,91 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Walk the learner through two step-matched decisions at Verve Insurance: curating
-  high-leverage borderline examples in Step 1, and isolating demonstrations in nested XML
-  tags with synthetic placeholders and null missing-field handling in Step 3.
+  Walk the learner through two decisions at Tidewater Toy Library. In Step 1, the prompt
+  already has examples, but they cover an old problem: the learner picks new ones from the
+  notes that go wrong now, each with a line on why its label wins. In Step 3, the examples
+  and the live note run together, and the learner separates them with nested XML tags and
+  clearly fake IDs.
 stages:
   - stage_id: stage_1_example_selection
-    title: "Decision 1: Water Claims With Two Causes"
+    title: "Decision 1: Examples for Last Year's Problem"
     prompt_markdown: >
-      Verve Insurance's claims-triage prompt already has clear written definitions for
-      `covered`, `excluded`, and `manual_review`. Straightforward notices classify
-      accurately, yet commercial water-damage claims drift whenever a policy endorsement
-      mentions both "gradual seepage" and a sudden pipe burst. Which prompt update should
-      you make first?
-    context_note: "Each claim gets exactly one of the three labels."
+      Tidewater Toy Library lends out toys. Claude reads the note on each returned toy
+      and labels it `ready`, `repair` or `retire`. The written rules are clear. The
+      prompt also has four examples about chipped paint, which fixed a problem last
+      year. This month, the notes that go wrong are all about missing pieces: the
+      label changes between `repair` and `retire`. Staff agree on the right labels.
+      Which update should come first?
+    context_note: "Each toy gets exactly one of the three labels."
     choices:
       - choice_id: ch_bulk_happy_path
-        label: "Add 20 straightforward single-cause claims covering routine storm, fire, and sudden-burst scenarios"
-        summary: "Expand the prompt with twenty clear-cut single-cause claims across standard coverage categories."
+        label: "Keep the four paint examples, and add 20 more notes about toys that came back complete and in good condition"
+        summary: "Add many easy examples of toys that are fine."
         consequence_markdown: >
-          Prompt size triples, yet mixed-cause water-damage accuracy stays stuck at 71%.
-          Obvious easy examples crowd the prompt without ever teaching Claude how to weigh
-          overlapping clauses on a close call.
-        tradeoff_note: "Adding many obvious happy-path examples crowds context without clarifying tricky boundaries."
+          The prompt is now five times as long, and notes about missing pieces go
+          wrong as often as before. Claude already labeled complete toys
+          correctly, so the new examples teach it nothing.
+        tradeoff_note: "Easy examples take up space without showing Claude where the hard line is."
         risk_level: medium
         next_stage_id: stage_2_xml_isolation
       - choice_id: ch_targeted_edge_cases
-        label: "Add four mixed-cause water claims contrasting sudden-burst, gradual-seepage, and dual-clause rulings"
-        summary: "Add four worked water claims that involve more than one cause."
+        label: "Keep one paint example, and add three notes about missing pieces, each with its label and why the other label loses"
+        summary: "Swap in examples from the notes that go wrong now, with a reason for each."
         consequence_markdown: >
-          Consistency on mixed-cause endorsements jumps from 71% to 94%. Because each example
-          shows how the rule applies at a tricky boundary, Claude maps ambiguous clauses cleanly
-          onto `manual_review` instead of guessing between `covered` and `excluded`.
-        tradeoff_note: "A handful of targeted borderline examples outperform bulk trivial examples."
+          Labels for missing pieces settle down. One example reads: "Puzzle, 1 of
+          48 pieces missing. `repair`, not `retire`: we can order one piece." The
+          reason lets Claude apply the same thinking to a train set or a board
+          game.
+        tradeoff_note: "A few examples from today's mistakes, each with its reason, do more than many that cover old ones."
         risk_level: low
         next_stage_id: stage_2_xml_isolation
       - choice_id: ch_trim_definitions
-        label: "Replace the written coverage rules with 3 broad claims covering fire, theft, and water losses"
-        summary: "Remove the written category definitions and let three general claim examples carry the policy."
+        label: "Replace the written rules with three broad examples, one for each label, so that the prompt is shorter and simpler"
+        summary: "Drop the rules and let three examples carry them."
         consequence_markdown: >
-          Accuracy drops to 64% across all claim types. Without explicit written criteria, three
-          general examples cannot define every coverage boundary, and mixed-cause water claims
-          still drift between `covered` and `excluded`.
-        tradeoff_note: "Few-shot examples complement explicit written criteria rather than replacing them."
+          More labels go wrong than before. Three examples can't cover all the
+          cases that the written rules did, and none of them shows a toy with
+          missing pieces.
+        tradeoff_note: "Examples support clear written rules. They don't replace them."
         risk_level: high
         next_stage_id: stage_2_xml_isolation
 
   - stage_id: stage_2_xml_isolation
-    title: "Decision 2: A Policy Number That Wasn't in the Claim"
+    title: "Decision 2: Five Labels for One Toy"
     prompt_markdown: >
-      Verve Insurance pastes its four mixed-cause examples in plain text directly above each
-      incoming claim, using realistic past records such as policy number `POL-88410`. QA logs
-      show that when a live claim omits its policy header, Claude occasionally copies
-      `POL-88410` into the triage summary or blurs quoted adjuster notes with the examples.
-      How should you update the prompt?
-    context_note: "The four examples come from claims that closed last year."
+      The four examples and the live note are all plain paragraphs, one after the
+      other. Most replies hold one label, as they should. But when a live note is
+      short, Claude sometimes returns five labels: one for each example, and one for
+      the toy that has just come back. How should the library update the prompt?
+    context_note: "The examples were copied from real notes, with real toy numbers."
     choices:
       - choice_id: ch_remove_all_examples
-        label: "Remove the worked examples from the prompt, expand the written rules, and instruct Claude to output `null` for blank headers"
-        summary: "Drop all demonstration records and rely on written triage criteria plus a missing-header rule."
+        label: "Remove the four examples, and add a longer written rule about missing pieces that covers what the examples showed"
+        summary: "Drop the examples and rely on longer rules."
         consequence_markdown: >
-          Leakage stops, but mixed-cause endorsement accuracy drops back from 94% to 71%,
-          because written rules alone leave borderline water-damage clauses open to multiple
-          interpretations.
-        tradeoff_note: "Fix example isolation rather than abandoning high-leverage borderline demonstrations."
+          Each reply has one label again. But the labels for missing pieces start
+          to change from run to run, because the examples were what settled those
+          close calls.
+        tradeoff_note: "The examples were doing their job. Fix how they are marked, not whether they are there."
         risk_level: high
         next_stage_id: null
       - choice_id: ch_dash_divider_warning
-        label: "Keep the past claim samples behind a `---` divider above live text and bold a rule not to copy sample `policy_id` values"
-        summary: "Leave the real-looking example records intact behind a dash line and add a bold prose reminder."
+        label: "Keep the examples as plain paragraphs, put a `---` line after them, and say in bold that only the last note is live"
+        summary: "Add a dash line and a reminder."
         consequence_markdown: >
-          Bleed slows down but still hits missing-header claims across production runs. Plain
-          dash dividers collide with adjuster emails, and pasting realistic past customer
-          records still tempts Claude to copy sample IDs when a live header is absent.
-        tradeoff_note: "Pasting realistic past records behind dashes or prose warnings does not prevent example bleed."
+          Extra labels are rarer, but they don't stop. Staff use dashes in their
+          notes too, so on some days the live note seems to begin halfway through.
+        tradeoff_note: "A dash line and a reminder are easy to confuse with the text around them."
         risk_level: high
         next_stage_id: null
       - choice_id: ch_xml_synthetic
-        label: "Isolate examples in `<examples>` apart from `<claim_input>`, switch to clearly fake IDs, and model `null` for blank headers"
-        summary: "Place demonstrations in nested XML tags, switch to synthetic placeholders, and show a missing-header null example."
+        label: "Put each example in `<example>` tags with an `<input>` and an `<output>`, use fake toy numbers, and tag the live note"
+        summary: "Mark each example and the live note with tags, and use placeholder numbers."
         consequence_markdown: >
-          Zero cross-contamination occurs across 5,000 live claims while mixed-cause accuracy
-          stays at 94%. Nesting demonstrations in `<examples><example><input>...</input><output>...</output></example></examples>`
-          separate from `<claim_input>`, using obvious fake placeholders like `EXAMPLE-POL-001`,
-          and modeling `null` for missing headers keeps examples strictly instructional.
-        tradeoff_note: "Explicit XML separation, synthetic placeholders, and a null example eliminate demonstration bleed."
+          Each reply has one label. The examples sit in `<examples>`, and the live
+          note sits in `<return_note>`, so Claude knows which one to answer.
+          Numbers such as `EXAMPLE-TOY-001` can't be mistaken for a real toy. One
+          example returns `null` for a note with no number.
+        tradeoff_note: "Tags show which text is an example and which is live. Fake values keep the examples from leaking into real records."
         risk_level: low
         next_stage_id: null

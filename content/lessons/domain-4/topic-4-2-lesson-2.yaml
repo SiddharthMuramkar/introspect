@@ -53,7 +53,7 @@ teaching_beats:
     exam_traps:
       - "Stopping validation once JSON.parse and schema validation succeed, allowing unsupported quotes, swapped dates, or arithmetic mismatches to commit"
       - "Assuming the API or JSON Schema provides a built-in setting to verify cross-field totals or date order"
-    check_goal: "Learner chooses a two-layer extraction and validation design with provenance quotes, dual totals, and post-schema code checks in Walkthrough Decision 1."
+    check_goal: "Learner chooses a two-layer design with stated and counted values, a conflict flag, and post-schema code checks in Walkthrough Decision 1."
     asset_ids:
       - asset_d4_t2_l2_retry_diagram
     learner:
@@ -64,8 +64,8 @@ teaching_beats:
         First comes a **schema check**: inspect the API's `stop_reason` field so cut-off or refused replies are not parsed as complete, then verify valid JSON, required keys, types, choices, nullable rules, and length limits the API leaves unchecked.
 
         Second comes a **meaning check** in your own code (the exam calls this **semantic validation**), because the API has no setting for checking totals, dates, or source proof. Give that code something to check by adding your own fields. For a grant report, `section_id` and `verbatim_quote` let it find the quote word for word. `stated_total` (the printed figure), `calculated_total` (the items added up), and `conflict_detected` (true if the source contradicts itself) expose bad figures.
-      try_it: "Read Decision 1 for Sunridge Solar below, choose the design you would ship, click Choose, and stop before Decision 2."
-      opener: "Sunridge Solar's records already pass strict schema checks, yet unsupported quotes and mismatched totals still reach their database. Look at Decision 1 — what gap are their current checks missing?"
+      try_it: "Read Decision 1 for Larkfield Schools below, choose the design you would ship, click Choose, and stop before Decision 2."
+      opener: "Larkfield's records all fit a strict schema, yet a list went out one name short. Look at Decision 1. What do the current checks prove, and what do they leave open?"
       starters:
         - "Why check stop_reason before parsing JSON?"
         - "Which schema limits does the API leave to my code?"
@@ -102,24 +102,25 @@ teaching_beats:
     title: "Bounded Retry Caps & Safe State Preservation"
     target_concept: >
       Capping repair attempts (typically 1–2 retries) prevents runaway latency and wasted
-      calls; staging candidates in memory or a staging table and routing exhausted items
+      calls; a call that fails before Claude answers (such as an overloaded API) is sent again
+      after a wait and doesn't use up a repair; staging candidates in memory or a staging table and routing exhausted items
       with exact diagnostics to a human quarantine queue preserves previously committed
       state untouched.
     exam_traps:
       - "Using unbounded while-not-valid loops or overwriting committed records with partially invalid retry outputs"
-    check_goal: "Learner selects bounded retry termination, safe state preservation, and quarantine routing in Walkthrough Decision 2."
+    check_goal: "Learner decides which calls count toward the retry cap, keeps the saved record untouched, and says when a person takes over in Walkthrough Decision 2."
     asset_ids:
       - asset_d4_t2_l2_retry_diagram
     learner:
       title: "Cap your retries and protect saved data"
       explain: |
-        Every repair loop needs a hard retry cap—typically **one or two retries** at most. Stopping at that cap prevents runaway delays and wasted calls when a damaged source document cannot be cleaned up.
+        Every repair loop needs a hard retry cap—typically **one or two retries** at most. It prevents runaway delays and wasted calls when a damaged source document cannot be cleaned up. A repair counts once Claude has answered it. If the API is overloaded, wait and send the same call again.
 
         When the final retry still fails, stop retrying and send the staged draft together with its exact error notes to a **quarantine queue** for a human reviewer.
 
-        Hold each candidate in memory or a temporary review table until both checks pass. During a city bus-schedule refresh, keep yesterday's saved timetable live if a garbled schedule exhausts its retries, so previously saved records stay completely untouched.
-      try_it: "Continue the Sunridge Solar walkthrough below to Decision 2, choose how the pipeline finishes a failed second retry, and click Choose."
-      opener: "In Decision 2, a second repair has failed, and the customer already has a saved warranty record. For each of the three endings, what would support see if the customer called today?"
+        Hold each candidate in memory or a temporary review table until both checks pass. If a garbled bus schedule exhausts its retries, yesterday's saved timetable stays live and untouched.
+      try_it: "Continue the Larkfield Schools walkthrough below to Decision 2, choose what the pipeline should do after the failed call, and click Choose."
+      opener: "In Decision 2, a repair call has failed, and the school already has a saved list. For each of the three endings, what would the school see if it looked today?"
       starters:
         - "Why cap retries at one or two instead of five?"
         - "What details should a quarantine ticket store?"
@@ -129,7 +130,7 @@ teaching_beats:
     title: "Recognizing Non-Retryable Missing & Self-Contradicting Sources"
     target_concept: >
       Distinguishing retryable extraction slips from two non-retryable source failures:
-      absent facts that belong in nullable schema slots (null) or human follow-up rather
+      absent facts (after checking that Claude was given every document you hold) that belong in nullable schema slots (null) or human follow-up rather
       than repeated retries or fake placeholders, and self-contradicting source documents
       where two clauses genuinely disagree, requiring conflict_detected, stopping retries,
       and asking a person to decide.
@@ -141,7 +142,7 @@ teaching_beats:
     learner:
       title: "Know when to stop retrying"
       explain: |
-        Retrying helps only when the right answer is printed clearly in the source text—such as a misread digit or paraphrased quote. Separate that from two failures retries cannot fix.
+        Retrying helps only when the right answer is printed clearly in the text Claude was given—such as a misread digit or paraphrased quote. Separate that from two failures retries cannot fix.
 
         First, a **missing source fact**: if a wholesale coffee order never mentions a loading-dock code, extra retries cannot create it and push Claude to guess. Use a nullable field (`null`) and route to human follow-up instead of inventing placeholder codes.
 

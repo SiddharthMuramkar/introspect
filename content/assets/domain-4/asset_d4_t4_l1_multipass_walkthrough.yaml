@@ -16,49 +16,51 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through Beacon Commerce's two walkthrough decisions: isolating the
-  reviewer in a fresh context rather than using same-session role-play or same-session
-  extended thinking (Step 1), and adding an evidence verification, deduplication, and
-  detected_pattern logging synthesis pass rather than posting raw outputs or replacing
-  REVIEW.md rules with a confidence-only threshold (Step 4).
+  Guide the learner through Beacon Commerce's two decisions. Decision 1 (Step 1): the
+  session that wrote the code is asked to judge a reviewer's findings, so it defends its
+  own choices. A strict role or extended thinking in that session doesn't help, but a new
+  call with an empty history does. Decision 2 (Step 4): add a synthesis pass that verifies
+  evidence, merges duplicates and logs detected_pattern, rather than posting raw outputs
+  or replacing REVIEW.md rules with a confidence-only threshold.
 stages:
   - stage_id: stage_1_reviewer_isolation
-    title: "Decision 1 · Bugs Missed at Checkout"
+    title: "Decision 1 · Findings Marked \"Intended\""
     prompt_markdown: >
-      Beacon Commerce runs a coding agent for 28 turns on a 34-file storefront checkout
-      refactor, then adds one closing turn in that same chat asking it to review its edits.
-      Audits show the agent misses tax-rounding and currency bugs it introduced minutes
-      earlier. Which workflow change fixes this gap?
-    context_note: "The review turn runs after each finished refactor."
+      A coding agent at Beacon Commerce changed 34 checkout files over a long session.
+      A separate review found six problems. The pipeline passes them back to the
+      coding session, which decides what is real. It marks five as "intended" and
+      closes them. Two of those five were real: customers were charged twice for gift
+      wrapping. What should change about this step?
+    context_note: "Findings that are closed as \"intended\" never reach an engineer."
     choices:
       - choice_id: ch_same_session_prompt
-        label: "Keep the 28-turn session open, give Claude a strict principal-engineer role, and ask it to audit the diff like a skeptical outsider"
-        summary: "Frame the final turn inside the authoring thread with a strict reviewer role."
+        label: "Let the coding session keep judging the findings, but give it the role of a strict outside auditor who doubts each choice"
+        summary: "Give the coding session a stricter role."
         consequence_markdown: >
-          Even with a strict principal-engineer persona, the model still reads its own 28
-          turns justifying those checkout edits and skims past the unguarded tax-rounding
-          fallback and mismatched refund currency conversion.
-        tradeoff_note: "Role-play wording inside the authoring thread cannot erase anchoring from earlier conversation turns."
+          It closes four findings instead of five, and one of the real ones is
+          still among them. The session plays the auditor, but it can still read
+          each reason it gave for writing the code this way.
+        tradeoff_note: "A role changes the tone. The earlier turns are still there to lean on."
         risk_level: high
         next_stage_id: stage_3_synthesis_filter
       - choice_id: ch_fresh_reviewer
-        label: "Open a separate call with an empty history, and give it the checkout diff, the team's written review rules, and the shared data types"
-        summary: "Run verification in a separate call with an empty conversation history."
+        label: "Have a new call with an empty history judge each finding, and give it the diff, the review rules and the shared data types"
+        summary: "Let a separate call with no history judge the findings."
         consequence_markdown: >
-          Starting without the author's 28-turn history lets the independent reviewer spot
-          the unguarded tax-rounding fallback and mismatched refund currency conversion on
-          the first pass.
-        tradeoff_note: "A stricter role or extended thinking would still read the 28 old turns. Starting without them removes the bias at its source."
+          The new call has no choices of its own to defend. It compares each
+          finding with the diff and the rules, keeps both gift-wrap bugs, and
+          closes the three that really were intended.
+        tradeoff_note: "Whoever wrote the code is a poor judge of complaints about it. An empty history removes that pull."
         risk_level: low
         next_stage_id: stage_3_synthesis_filter
       - choice_id: ch_extended_thinking_pass
-        label: "Turn on extended thinking (extra reasoning before the answer) in the same 28-turn session, and ask it to re-check the checkout diff"
-        summary: "Turn on extended thinking on the closing review turn inside the same thread."
+        label: "Let the coding session keep judging the findings, but turn on extended thinking (extra reasoning before it answers)"
+        summary: "Give the coding session more room to reason."
         consequence_markdown: >
-          Extra reasoning steps inside the same conversation still attend to the author's
-          earlier explanations, so Claude defends its prior choices and overlooks the
-          tax-rounding and currency conversion bugs.
-        tradeoff_note: "Turning on extended thinking inside the same session does not erase retained-context bias; an independent fresh-context reviewer does."
+          The explanations get longer and more convincing, and the same two bugs
+          are closed. The extra reasoning starts from the session's own earlier
+          arguments.
+        tradeoff_note: "More thinking over the same history tends to reach the same answer."
         risk_level: high
         next_stage_id: stage_3_synthesis_filter
 

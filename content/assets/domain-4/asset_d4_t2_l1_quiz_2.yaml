@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l1_quiz_2
 lesson_id: topic-4-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Van Parts Packed Into One String"
+title: "Quiz 2: Five Talks, Three Slots"
 check_id: chk_d4_t2_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_tool_schema_anatomy
@@ -15,43 +15,36 @@ source_refs:
     ref_value: "platform/structured-outputs"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce modeling repeating multi-field records as a typed array of objects (`type: "array"`
-  with an `items` object schema) instead of packing values into a delimited string or fixed
-  numbered fields.
-prompt_markdown: >-
-  Your delivery-van maintenance extractor defines a single `"type": "string"` field
-  `parts_line` inside `input_schema` where Claude packs semicolon-separated part codes,
-  counts, and costs. Inventory imports break whenever notes include extra punctuation or
-  varied unit text. What schema change resolves this cleanly?
+  Reinforce two ideas. A list that can be any length belongs in an array of objects, not
+  in numbered fields. A number field fixes the type but not the unit, so the prompt needs
+  a rule for sheets that write the same length in different ways. Ask what happens to talk
+  five, and then what number Claude should write for `1h15`.
+prompt_markdown: >
+  A conference reads room sheets with a tool. Its `input_schema` has three objects,
+  `talk_1` to `talk_3`, each with a title and a length as a number. A sheet with five
+  talks loses two of them. The lengths are also mixed up: `1h15` becomes `1.25`, and `75
+  min` becomes `75`. Which change fixes both?
 options:
   - option_id: opt_c6p9r2w5
-    label: "Keep `parts_line` as `\"type\": \"string\"` and document a strict pipe-delimited format in its `description` text."
+    label: "Add more numbered objects, up to `talk_10`, and add a prompt rule to give each length in minutes."
   - option_id: opt_v3h7m4x8
-    label: "Replace `parts_line` with an `\"array\"` whose `items` object defines typed properties for each replaced part."
+    label: "Use one array of objects, with a number for the length, and add a prompt rule to give it in minutes."
   - option_id: opt_k8q4n7t3
-    label: "Change `parts_line` to an `\"array\"` whose `items` holds plain strings so each entry stays on its own line."
+    label: "Use one array of text entries, each with a title and a length, and add a prompt rule to give it in minutes."
   - option_id: opt_z2f5b9j6
-    label: "Split `parts_line` into fixed `part_1` through `part_3` string fields to avoid nested array structures."
+    label: "Use one array of objects, with text for the length, and add a prompt rule to copy it as printed."
 server_only:
   correct_option_ids:
     - opt_v3h7m4x8
   per_option_rationales:
-    opt_c6p9r2w5: >
-      Switching delimiters inside a single string still relies on prose formatting and breaks
-      whenever part notes contain pipe characters or inconsistent unit labels.
-    opt_v3h7m4x8: >
-      Modeling repeating records as an array of typed objects gives each part its own validated
-      code, count, and cost fields so downstream imports read clean structured data directly.
-    opt_k8q4n7t3: >
-      An array of plain strings separates entries onto list items, yet each string still packs
-      code, count, and cost together and forces custom text parsing downstream.
-    opt_z2f5b9j6: >
-      Fixed numbered columns break whenever a work order lists more than three replaced parts
-      and still leave each part's attributes packed inside an unstructured string.
+    opt_c6p9r2w5: "The rule fixes the lengths. But a sheet with eleven talks still loses one, and a sheet with two leaves eight slots for Claude to fill."
+    opt_v3h7m4x8: "The array holds as many talks as the sheet lists, each with its own fields. The rule makes `1h15` and `75 min` the same number."
+    opt_k8q4n7t3: "No talk is lost, but each entry is one piece of text, so your code has to pick the title and the length apart."
+    opt_z2f5b9j6: "No talk is lost, but `1h15` and `75 min` still arrive as two different values, so your code can't add them up."
   explanation_summary: >
-    Model repeating multi-field records as a typed JSON Schema array of objects (`"type": "array"`
-    with an `items` object schema) rather than packing multiple attributes into one delimited
-    string or fixed numbered fields.
+    Model a list of records as an array of objects (`"type": "array"` with an `items`
+    object schema), not as numbered fields or packed text. The schema fixes types. A
+    format rule in the prompt makes different ways of writing a value come out the same.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

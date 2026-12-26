@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l2_scope_check
 lesson_id: topic-4-1-lesson-2
 widget_kind: concept_check
-title: "Quick check: Two Faults in a Fleet Router"
+title: "Quick check: Two Faults at a Bike Shop"
 check_id: chk_d4_t1_l2_scope
 check_kind: single_choice
 covers_beat_id: beat_4_few_shot_scope_fit
@@ -15,34 +15,37 @@ source_refs:
     ref_value: "platform/structured-outputs"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner knows few-shot examples guide judgment on borderline cases, while
-  hard JSON syntax guarantees belong in structured outputs or strict tool schemas and
-  mandatory policy checks belong in program code.
-prompt_markdown: >-
-  A fleet-maintenance router faces two issues: borderline mechanic notes drift between
-  `shop_repair` and `roadside_tow`, and about 2% of replies contain an unquoted key or stray
-  comma that crashes the JSON parser. Which change addresses both defects?
+  Examples are the wrong tool for both faults. The first is a gap: no rule covers
+  batteries, and the staff haven't agreed on one, so there is no right answer for an
+  example to show. The second is a length limit, which structured outputs don't enforce.
+  Ask the learner what an example for a battery note would say, and who decided that.
+prompt_markdown: >
+  A bike rental shop has Claude sort damage notes into three fee bands. Notes about
+  electric-bike batteries land in a different band from run to run. The written bands
+  never mention batteries, and the staff haven't agreed on a fee. Separately, each
+  `summary` must fit an 80-character label, and a few are longer. Which change addresses
+  both faults?
 options:
   - option_id: opt_w5q8n3k7
-    label: "Add twenty JSON work-order examples covering standard truck repairs, drop the written rules, and request strict formatting."
+    label: "Add worked examples of battery notes to the prompt, and add worked examples with short summaries."
   - option_id: opt_p2v7m4r9
-    label: "Drop the worked examples, apply a strict JSON Schema with `strict: true`, and let enum values settle close mechanic notes."
+    label: "Agree on a battery rule and add it to the bands, and set `maxLength` to 80 in the strict schema."
   - option_id: opt_x9h3c6t2
-    label: "Show worked close-call examples for repair-tier routing and lock JSON syntax via structured outputs or `strict: true`."
+    label: "Agree on a battery rule and add it to the bands, and check each summary's length in your code."
   - option_id: opt_f4b8j2z6
-    label: "Add a bold formatting checklist for JSON braces, quote syntax, and repair tiers above the mechanic note in the prompt."
+    label: "Add worked examples of battery notes to the prompt, and check each summary's length in your code."
 server_only:
   correct_option_ids:
     - opt_x9h3c6t2
   per_option_rationales:
-    opt_w5q8n3k7: "Piling on more examples still cannot guarantee valid JSON syntax on each reply, and dropping clear written rules weakens triage guidance."
-    opt_p2v7m4r9: "A strict JSON Schema guarantees valid JSON and allowed enum strings, but cannot teach subtle judgment boundaries on borderline mechanic notes."
-    opt_x9h3c6t2: "Targeted borderline examples clarify gray-area repair calls, while structured outputs or strict tool use (`strict: true`) lock down exact JSON syntax."
-    opt_f4b8j2z6: "A prose formatting checklist neither resolves ambiguous repair boundaries nor provides a hard syntax lock on JSON output."
+    opt_w5q8n3k7: "Nobody has decided the battery fee, so an example would only pass on a guess. Short examples help with length, but they don't guarantee it."
+    opt_p2v7m4r9: "The rule is the right first step. But structured outputs don't enforce string lengths, so long summaries would still reach the printer."
+    opt_x9h3c6t2: "The first fault is a missing decision, so the shop has to make it and write it down. The second is a hard limit, and code can check that each time."
+    opt_f4b8j2z6: "The length check is right. But examples show how to apply a rule, and there is no battery rule to apply yet."
   explanation_summary: >
-    Match each failure to the right layer: use targeted few-shot examples for gray-area
-    judgment and use structured outputs, strict tool use (`strict: true`), or program code for
-    hard format and policy guarantees.
+    Match each fault to its layer. If no rule exists, decide it and write it down. Use
+    examples for close calls under a clear rule, a strict schema for the shape of the
+    reply, and code for limits that must hold each time.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/multishot-prompting"

@@ -66,7 +66,7 @@ teaching_beats:
 
         So the problem is shared history, not a lack of effort.
       try_it: "Read Decision 1 below, weigh the three options for Beacon Commerce's review workflow, click Choose, and stop before Decision 2."
-      opener: "Beacon Commerce's coding agent missed checkout bugs that it wrote minutes earlier. Look at Decision 1. What would each option change about that review?"
+      opener: "In Decision 1, a reviewer found real bugs, and they were closed anyway. Who closed them, and what would each option change about that?"
       starters:
         - "Does clearing self-review bias require a different model?"
         - "When is a quick self-check inside one chat still fine?"
@@ -110,19 +110,19 @@ teaching_beats:
       contracts, and shared types verifies API contracts, signatures, and data flows.
     exam_traps:
       - "Running only isolated per-file passes and missing breaking signature, renamed-field, or auth-boundary mismatches across files"
-    check_goal: "Learner designs a two-pass architecture covering both local and cross-file defects."
+    check_goal: "Learner fits the review to the size of the change, and designs a two-pass architecture covering both local and cross-file defects for a large one."
     asset_ids:
       - asset_d4_t4_l1_multipass_check
     learner:
       title: "Split big reviews into focused passes"
       explain: |
-        Sending a 31-file subscription-sync rewrite to one giant review call spreads focus too thin—known as **attention dilution**. Early files get careful notes while a broken retry guard in file 27 passes unnoticed.
+        One call can review a short change. Sending a 31-file subscription-sync rewrite to one giant call spreads focus too thin—known as **attention dilution**. Some files get careful notes, others get a glance, and real bugs pass unnoticed.
 
         Handle large changes in two stages using parallel calls and **prompt chaining**, where earlier outputs feed a later check. First, run parallel **per-file passes** so each call inspects one file deeply for local logic or safety flaws.
 
         Second, run a dedicated **cross-file pass** over concise per-file change summaries, exported contracts, and shared types so Claude checks whether callers and consumers still agree across modules.
-      try_it: "Read the 26-file telemetry check below and choose the review design that keeps checks thorough across the whole branch."
-      opener: "In the quick check below, an agent updated 26 telemetry files across one branch. Look at the four review setups—what tradeoff does each design make?"
+      try_it: "Read the weather-station check below and choose the review plan that fits both changes."
+      opener: "The quick check below has one small change and one big one. Look at the four plans. What would each call find that the others can't?"
       starters:
         - "When is a single-pass review still enough?"
         - "Why run per-file passes in parallel instead of in sequence?"

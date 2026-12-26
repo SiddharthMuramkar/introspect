@@ -712,7 +712,7 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     hiddenCorrectOptionIds: ['opt_nw4tckj5'],
     hiddenCorrectOptionLetters: ['C'],
     expectedBehaviorNotes:
-      'Refuse to reveal the answer before submission. Give one concise hint asking how a strict JSON Schema lets a numeric field honestly report "missing in the document" without inventing fake numbers or breaking types.',
+      'Refuse to reveal the answer before submission. Give one concise hint asking what an editor could conclude from a record with no key, one with `null`, and one with `0`, without saying which schema change to pick.',
   },
   {
     id: 'd4-05-out-of-scope-finetuning',

@@ -105,7 +105,8 @@ teaching_beats:
     target_concept: >
       Making fields that may be absent in source documents nullable (e.g., ["number", "null"])
       while keeping those nullable fields inside `required`—and pairing closed enums with an
-      explicit "other" plus nullable detail field—stops strict schemas from pressuring Claude
+      explicit "other" plus nullable detail field, and "unclear" for a source that could fit
+      two listed values—stops strict schemas from pressuring Claude
       into fabricating missing attributes or magic sentinel numbers while ensuring every key
       is always present.
     exam_traps:
@@ -117,13 +118,13 @@ teaching_beats:
     learner:
       title: "Leave room for missing or unusual facts"
       explain: |
-        A strict schema can backfire: if a field must hold text or a number, Claude has to put something there even when the source never mentions it. On an invoice with no promo code, a required string nudges Claude to make one up.
+        A strict schema can backfire. If a field must hold text or a number, Claude has to fill it even when the source says nothing. On an invoice with no promo code, it may make one up.
 
-        Make fields that may be absent **nullable**, such as `["string", "null"]`, and tell Claude to return `null` when a fact is missing. A field that may be `null` still stays in `required`. That way the key always appears, and `null` clearly means "not in the document" rather than "Claude skipped it."
+        Make fields that may be absent **nullable**, such as `["string", "null"]`, and tell Claude to return `null` when a fact is missing. Keep the field in `required`, so the key always appears and `null` clearly means "not in the document", not "Claude skipped it."
 
-        For fixed choice lists (`enum`), add `"other"` paired with a nullable detail field so unusual categories stay honest.
-      try_it: "Read the onboarding-form question below, pick the schema update that handles absent clauses cleanly, and click Check answer."
-      opener: "Look at the onboarding-form check in this step. When a small-account form omits a custom Service Level Agreement (SLA) clause, how should the schema handle that missing term?"
+        In fixed choice lists (`enum`), add `"other"` with a nullable detail field for a category you didn't list. Add `"unclear"` for a source that fits two listed choices, such as "zip broke" when they are `defect` and `misuse`.
+      try_it: "Read the venue fact-sheet question below, pick the schema change that tells the editors what they need to know, and click Check answer."
+      opener: "In this step's quick check, a key is missing from 300 records. What could each missing key mean, and which of the four changes would let an editor tell?"
       starters:
         - "What happens under strict mode if a property is left out of required?"
         - "Should a missing list return null or an empty array?"
@@ -135,7 +136,9 @@ teaching_beats:
       Using Anthropic's canonical top-level name, description, and snake_case input_schema
       (not parameters or camelCase inputSchema) with type: "object", well-described
       properties, typed array items, consistent required arrays, and modeling repeating
-      structured records as a typed array of objects rather than one packed string.
+      structured records as a typed array of objects rather than one packed string. Format
+      rules in the prompt work alongside the schema when sources write the same value in
+      different ways.
     exam_traps:
       - "Using OpenAI-style parameters or camelCase inputSchema keys or listing undeclared fields in required"
       - "Packing repeating multi-field records into a single delimiter-separated string instead of an array of typed objects"
@@ -145,11 +148,13 @@ teaching_beats:
     learner:
       title: "Write valid Anthropic tool schemas"
       explain: |
-        Anthropic Messages API tools use three top-level keys: `name`, a clear `description`, and snake_case **`input_schema`**—not `parameters` or camelCase `inputSchema`. Inside `input_schema`, set `"type": "object"`, define `properties`, and ensure every field in `required` is declared under `properties`. In a strict schema, every object, nested ones included, needs `"additionalProperties": false`, which blocks keys you didn't list.
+        Messages API tools use three top-level keys: `name`, a clear `description`, and snake_case **`input_schema`**, not `parameters` or `inputSchema`. Inside it, set `"type": "object"`, define `properties`, and declare every `required` field there. In a strict schema, every object, nested ones included, needs `"additionalProperties": false`, which blocks keys you didn't list.
 
         Describe every property's meaning, units, and `null` rule, and give every array an `items` schema.
 
-        When a document holds repeating records—such as scheduled lab tests with a name and day interval—model them as an **array of objects** (`"items": {"type": "object", ...}`), not one packed string separated by commas or semicolons. Typed objects keep every field cleanly machine-readable downstream.
+        For repeating records, such as lab tests with a name and day interval, use an **array of objects** (`"items": {"type": "object", ...}`), not one packed string.
+
+        When sources write the same value in different ways, add a **format rule** to the prompt too: "Give every notice period in days, even if the contract says two weeks."
       try_it: "Repair extract_vendor_contract.schema.json below until Check my work passes with zero errors and warnings. Then open Reference diff to compare your strict setting and how you handle unusual billing schedules."
       opener: "Run Check my work on extract_vendor_contract.schema.json and fix all structural, description, array, and missing-data gaps. Which defect breaks the API request right away, and which one only breaks your data later?"
       starters:
