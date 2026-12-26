@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l2_compaction_sim
 lesson_id: topic-5-1-lesson-2
 widget_kind: simulation_lab
-title: "Lab: Sliding-Window Compaction & Exact-Fact Preservation"
+title: "Lab: Context Compaction & Exact-Fact Preservation"
 archetype: context_compaction
 task_statement_ids:
   - "5.4"
@@ -22,13 +22,14 @@ source_refs:
 tutor_notes: >
   Guide the learner to compare Before compaction and After compaction text across both the
   clean path (prompt-only compaction with structured case facts keeping the static prefix
-  identical) and the failure branches (rewriting the system prefix, short free-form prose
-  summary dropping ord_9042 / cust_4821 / $640 / $500, and overwriting saved history).
+  identical and leaving saved database history untouched) and all three failure branches
+  (rewriting the system prefix with a live timestamp, short free-form prose summary dropping
+  ord_9042 / cust_4821 / $640 / $500, and overwriting saved database history).
 scenario_summary: >
-  A long-running account investigation accumulates 28,000 tokens of raw tool outputs and
-  crosses its 32,768-token prompt ceiling. Step through compaction to compare the summary
-  before and after, keep durable history intact, preserve prefix stability, and retain exact
-  order IDs and policy amounts.
+  A long refund investigation opened with order ord_9042 (customer cust_4821), a $640 request
+  and a $500 approval cap. As raw tool outputs pile up, the chat will pass its 32,768 context
+  ceiling. Try different ways to compact it, and compare the summary before and after, the
+  saved history and the prefix cache.
 initial_state:
   currentState: healthy_window
   promptTokens: 6400

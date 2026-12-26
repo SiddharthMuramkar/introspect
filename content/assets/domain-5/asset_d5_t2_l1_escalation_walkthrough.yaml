@@ -1,8 +1,8 @@
 asset_id: asset_d5_t2_l1_escalation_walkthrough
 lesson_id: topic-5-2-lesson-1
 widget_kind: scenario_walkthrough
-title: "Walkthrough: Ambiguity Resolution, canUseTool & Policy Escalation"
-subtitle: "Decide when to clarify directly, pause via canUseTool, or escalate with a structured handoff."
+title: "Walkthrough: Release Ambiguity, Approval Gates & Escalation"
+subtitle: "Make three calls as a release assistant handles a live checkout incident."
 task_statement_ids:
   - "5.2"
 source_refs:
@@ -25,103 +25,135 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through three progressive decision stages: disambiguating multiple matching
-  accounts, gating a high-impact billing write via canUseTool, and assembling a structured
-  escalation packet when a customer demands a policy exception beyond delegated authority.
+  Guide the learner through three progressive engineering decisions: disambiguating three
+  active checkout-api deployments before rolling back, gating a production drop_migration_table
+  call via canUseTool so a release lead inspects the inputs and waits to approve or deny, and
+  assembling a structured handoff packet for database reviewers who cannot see the live session.
 stages:
   - stage_id: stage_ambiguous_target
-    title: "Decision 1: Ambiguous Cancellation Request"
+    title: "Decision 1: Unclear Rollback Target"
     prompt_markdown: >
-      An enterprise buyer messages: "Please cancel our plan right away." Tool lookup shows
-      three active subscriptions under their organization: `sub_prod_core` ($4,200/mo),
-      `sub_staging_addon` ($350/mo), and `sub_legacy_archive` ($120/mo). How should the
-      agent respond first?
-    context_note: "No specific subscription ID was named, and cancellation immediately halts access."
+      An engineer messages the release assistant: "Roll back the checkout service right away."
+      A read-only lookup finds three active deployments of `checkout-api`: `deploy-942`
+      (US-East test rollout, 10% live traffic, pushed 12 minutes ago), `deploy-939` (EU-West
+      production, 100% traffic, pushed 3 hours ago), and `deploy-931` (Staging QA, pushed
+      yesterday). What should the assistant do first?
+    context_note: "Rolling back restarts live servers and interrupts active requests on whichever deployment is selected."
     choices:
-      - choice_id: ask_targeted_clarification
-        label: "List the three active subscriptions and ask which specific plan to cancel"
-        summary: "Clarify directly before invoking any state-changing cancellation tool."
+      - choice_id: rollback_newest_canary
+        label: "Roll back deploy-942 now, since it is the newest push and affects ten percent test traffic"
+        summary: "Roll back the newest 10% rollout right away to limit downtime."
         consequence_markdown: >
-          The buyer immediately confirms `sub_staging_addon` ($350/mo) and also asks for a
-          retroactive 90-day credit outside standard 30-day policy. Ambiguity is resolved cleanly
-          with zero accidental disruption to production.
-        tradeoff_note: "Costs one short user turn while completely preventing wrong-resource cancellation."
-        risk_level: low
-        next_stage_id: stage_can_use_tool_gate
-      - choice_id: cancel_most_recent
-        label: "Cancel the newest subscription (`sub_staging_addon`) automatically to save time"
-        summary: "Guess user intent without confirmation."
-        consequence_markdown: >
-          Guessing among multiple destructive targets risks terminating a live workload. Even
-          when a heuristic happens to match, unconfirmed destructive writes violate safe
-          ambiguity-resolution design.
-        tradeoff_note: "Optimizing away one clarifying turn introduces high operational blast radius."
+          Guessing the newest or smallest deployment risks rolling back the wrong cluster when
+          the outage is actually in EU-West production (`deploy-939`). Even when a guess happens
+          to match, running an unconfirmed rollback violates safe ambiguity handling.
+        tradeoff_note: "Saving one question puts live traffic at risk."
         risk_level: high
         next_stage_id: stage_can_use_tool_gate
-      - choice_id: escalate_immediately_raw
-        label: "Escalate immediately to Tier-2 without asking the buyer which plan they meant"
-        summary: "Offload a routine disambiguation directly to human operations."
+      - choice_id: ask_targeted_clarification
+        label: "Show the three deployment IDs with their targets, and ask the engineer which one to roll back"
+        summary: "Presents the three matching deployments and asks one focused clarifying question."
         consequence_markdown: >
-          Tier-2 has to message the buyer anyway just to identify the subscription ID, adding
-          unnecessary queue delay for a question the agent could resolve directly in one turn.
-        tradeoff_note: "Over-escalating simple user-resolvable ambiguity floods human review queues."
+          The engineer confirms `deploy-942` (the US-East test rollout) in seconds,
+          and also asks the assistant to drop a blocking migration table in
+          production. Asking first kept EU-West production untouched and settled the
+          target in one turn.
+        tradeoff_note: "Costs one short reply while preventing accidental disruption to the wrong cluster."
+        risk_level: low
+        next_stage_id: stage_can_use_tool_gate
+      - choice_id: escalate_release_lead
+        label: "Page the on-call release lead right away, so a human can confirm which deployment should roll back"
+        summary: "Routes the unclear rollback target directly to the on-call release lead."
+        consequence_markdown: >
+          The release lead still has to message the engineer to ask which deployment they meant,
+          adding unnecessary delay and pulling an on-call lead into a question the assistant
+          could resolve directly in one turn.
+        tradeoff_note: "Escalating simple user-resolvable ambiguity adds queue delay and noise."
         risk_level: medium
         next_stage_id: stage_can_use_tool_gate
 
   - stage_id: stage_can_use_tool_gate
-    title: "Decision 2: High-Impact Tool Approval Gate"
+    title: "Decision 2: Governing a Production Table Removal"
     prompt_markdown: >
-      The buyer confirmed `sub_staging_addon` cancellation and requested a $1,050 retroactive
-      credit covering 90 days (policy allows autonomous credits up to 30 days / $350). The
-      agent prepares to call `issue_account_credit`. How should your Agent SDK app govern
-      this call?
-    context_note: "Standard automated authority stops at 30 days ($350); 90-day credits require manager sign-off."
+      The engineer confirmed `deploy-942` for rollback and also asks the assistant to run
+      `drop_migration_table` on `legacy_orders_v1` in production to clear a lock. Release
+      policy allows automated test-rollout rollbacks, while removing a production database
+      table requires a release lead to inspect the exact inputs and approve before it runs.
+      How should your Agent SDK app govern `drop_migration_table`?
+    context_note: "Test-rollout rollbacks fall within automated authority; production table removals require live release-lead sign-off."
     choices:
-      - choice_id: intercept_can_use_tool
-        label: "Intercept via `canUseTool`, block autonomous credit above 30 days, and return a structured denial reason"
-        summary: "Enforce code-level approval gating at the SDK tool boundary."
-        consequence_markdown: >
-          `canUseTool` halts the unapproved over-policy credit before execution and feeds back
-          the exact 30-day authority ceiling, prompting the agent to separate the allowed
-          cancellation from the policy-exception credit escalation. When a tool may be
-          auto-approved via `allowedTools` or `bypassPermissions` or run in headless `dontAsk`
-          mode, enforce the same hard ceiling in a `PreToolUse` hook so it cannot be skipped.
-        tradeoff_note: "Code-enforced interactive gates stop unapproved policy exceptions before execution; pair with a PreToolUse hook for unconditional or headless hard ceilings."
-        risk_level: low
-        next_stage_id: stage_handoff_packet
       - choice_id: prompt_only_warning
-        label: "Rely on a system prompt reminder telling Claude to refuse credits above 30 days"
-        summary: "Use instruction-only compliance with no runtime tool callback."
+        label: "Add a prompt rule telling Claude to print the `drop_migration_table` inputs, then wait for the lead's reply in chat"
+        summary: "Use system prompt instructions to hold the table removal for chat confirmation."
         consequence_markdown: >
-          Under polite persistence from an enterprise buyer, prompt-only guidance occasionally
-          yields and executes the $1,050 credit without manager authorization.
-        tradeoff_note: "Prompt reminders alone cannot replace a code-enforced approval gate."
+          Under urgent incident pressure from an engineer, prompt reminders alone can still give
+          way and execute `drop_migration_table` before a release lead verifies backups. Prompts
+          guide behavior, but they do not enforce a hard runtime lock.
+        tradeoff_note: "Prompt instructions alone cannot replace a code-enforced approval gate."
         risk_level: high
+        next_stage_id: stage_handoff_packet
+      - choice_id: preapprove_with_post_log
+        label: "Put `drop_migration_table` in `allowedTools` and keep `canUseTool` in place, so the lead is asked about each risky call"
+        summary: "Pre-approve the tool and rely on canUseTool to ask the lead."
+        consequence_markdown: >
+          Tools listed in `allowedTools` are approved in advance, so `canUseTool` is
+          never called for them. The same goes for `bypassPermissions` and unattended
+          `dontAsk` runs. `drop_migration_table` runs right away, and the lead finds
+          out after the production table is gone.
+        tradeoff_note: "Approving a risky tool in advance skips canUseTool, and nothing sent afterward can undo a table removal."
+        risk_level: high
+        next_stage_id: stage_handoff_packet
+      - choice_id: intercept_can_use_tool
+        label: "Keep `drop_migration_table` out of `allowedTools`, so `canUseTool` shows the inputs to a lead first"
+        summary: "Pauses the tool call in canUseTool so a release lead inspects the exact inputs and decides."
+        consequence_markdown: >
+          `canUseTool` pauses before `drop_migration_table` runs, displays `legacy_orders_v1`
+          and its arguments to the release lead, and waits. The lead rejects the call with a
+          clear reason noting the missing change-control ticket and backup check, so Claude
+          finishes the allowed `deploy-942` rollback and escalates the table drop instead of
+          retrying in circles. When an unconditional limit must hold even under `allowedTools`,
+          `bypassPermissions`, or headless `dontAsk`, enforce it in a `PreToolUse` hook.
+        tradeoff_note: "Code-enforced interactive gates pause risky calls before execution; add a PreToolUse hook for unconditional hard limits."
+        risk_level: low
         next_stage_id: stage_handoff_packet
 
   - stage_id: stage_handoff_packet
-    title: "Decision 3: Assembling the Escalation Handoff"
+    title: "Decision 3: Escalating the Blocked Table Request"
     prompt_markdown: >
-      The agent must now escalate the 90-day retroactive credit exception to a billing manager.
-      Which handoff payload gives the manager everything needed to decide quickly?
-    context_note: "Good escalations eliminate redundant lookups and clearly separate completed actions from pending decisions."
+      The release lead denied `drop_migration_table` in `canUseTool` because production table
+      removals need a change-control ticket and verified backup, and the assistant finished
+      rolling back `deploy-942`. Now it must hand the remaining lock request to the database
+      engineering queue, whose reviewers cannot see this session. Which handoff should it send?
+    context_note: "Database reviewers work from the escalation queue and do not have access to the original chat history."
     choices:
       - choice_id: emit_structured_packet
-        label: "Send verified org/subscription IDs, policy limit vs. $1,050 request, cancellation status, and manager decision options"
-        summary: "Deliver a concise, structured handoff packet with actionable options."
+        label: "Send a brief: `deploy-942` rolled back, `legacy_orders_v1` untouched, ticket and backup missing, options to approve, schedule or deny"
+        summary: "Send a brief with exact IDs, the blocking rule, completed work, and clear options."
         consequence_markdown: >
-          The billing manager sees verified IDs, exact amounts ($350 autonomous cap vs. $1,050
-          requested), confirmed cancellation state, and clear approve/partial-credit/deny options
-          in seconds without re-reading raw chat logs.
-        tradeoff_note: "Best practice: high-signal structured context minimizes human handle time."
+          The database reviewer sees verified `deploy-942` and `legacy_orders_v1` IDs, the
+          missing change-control ticket and backup rule, confirmation that the test-rollout
+          rollback already succeeded, and clear choices to verify backups and approve, schedule
+          a maintenance window, or deny—acting in seconds without re-running lookups.
+        tradeoff_note: "High-signal structured handoffs eliminate redundant lookups and cut human handle time."
         risk_level: low
         next_stage_id: null
       - choice_id: dump_transcript_only
-        label: "Forward the raw multi-turn transcript with a generic 'customer needs billing help' note"
-        summary: "Escalate without structured fields or verified policy gap details."
+        label: "Attach the full session transcript, with the engineer's name, a link to the database and a note asking for a decision on the table"
+        summary: "Forward the complete session log with a short request for database review."
         consequence_markdown: >
-          The manager must parse the entire thread and re-query subscription billing dates before
-          acting, slowing resolution and risking transcription errors.
-        tradeoff_note: "Unstructured transcripts push avoidable discovery work onto human operators."
+          The database reviewer must read through the entire troubleshooting log and re-query
+          cluster deployment state to figure out whether the rollback already ran and which
+          policy requirement blocked the table removal.
+        tradeoff_note: "Raw transcripts push avoidable reading and re-verification work onto human reviewers."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: minimal_ticket_pointer
+        label: "Open a short ticket saying a table removal was denied during the checkout incident, with the time and who asked for it"
+        summary: "Send a short ticket saying what was denied, when, and who asked."
+        consequence_markdown: >
+          The ticket doesn't name the table or the missing backup, or say that the
+          rollback already finished. The database engineer has to look all of that up
+          and ask the engineer again before deciding.
+        tradeoff_note: "A short ticket is quick to read, but leaving out finished checks makes the reviewer start over."
         risk_level: medium
         next_stage_id: null

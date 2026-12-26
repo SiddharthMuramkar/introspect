@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l2_quiz_3
 lesson_id: topic-5-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Preserving Provenance Across Subagents & Compaction"
+title: "Quiz 3: A License Audit With Four Subagents"
 check_id: chk_d5_t3_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_provenance_across_subagents
@@ -18,30 +18,31 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Assess end-to-end provenance across subagent handoffs and compaction: require structured
-  claim-evidence records that survive compaction, and keep built-in API citations separate
-  from strict JSON structured outputs to avoid the HTTP 400 incompatibility.
+  Assess end-to-end provenance across subagent handoffs and compaction on a software license
+  audit: require structured claim-evidence records that survive compaction, and keep built-in
+  API citations separate from strict JSON structured outputs to avoid HTTP 400 errors.
 prompt_markdown: >-
-  A research coordinator collects findings from three subagents, compacts older turns mid-run,
-  and must deliver a final memo with verified source citations. Which pipeline design preserves
-  claim-level provenance without causing API errors?
+  A software release pipeline runs four subagents that inspect third-party licenses across a
+  monorepo, compacts earlier turns midway through the run, and must produce a final compliance
+  audit with verified Claude API citations. Which architecture preserves source attribution
+  end to end without triggering API errors?
 options:
   - option_id: opt_tzf2xng2
-    label: "Have subagents return uncited prose summaries so the coordinator can reconstruct source URLs from memory later"
-  - option_id: opt_h93uh552
-    label: "Pass structured claim-evidence records through compaction and run built-in API citations separately from strict JSON"
+    label: "Have subagents return narrative license notes, adding a prompt rule to preserve source links during compaction"
   - option_id: opt_efx3wqae
-    label: "Enable built-in API citations and strict JSON schema output together in one request after compacting notes to prose"
+    label: "Combine built-in API citations with strict JSON output schemas in a single coordinator call, keeping claim records intact"
   - option_id: opt_cgkgk5dn
-    label: "Drop publication dates and excerpts during compaction and append a general link list at the end of the memo"
+    label: "Compact earlier worker turns into concise prose notes, then feed that prose into a dedicated citation formatting step"
+  - option_id: opt_h93uh552
+    label: "Preserve structured claim-evidence records across compaction, running built-in API citations separately from strict JSON"
 server_only:
   correct_option_ids:
     - opt_h93uh552
   per_option_rationales:
-    opt_tzf2xng2: "Once subagents return uncited prose, the coordinator cannot reliably recover which exact document and clause backed each claim."
-    opt_h93uh552: "Structured claim-evidence records survive subagent handoffs and compaction, and separating built-in API citations from strict JSON structured outputs avoids an HTTP 400 API error."
-    opt_efx3wqae: "Compacting notes into prose strips claim-source links, and combining built-in API citations with strict JSON output schemas in one request returns an HTTP 400 error."
-    opt_cgkgk5dn: "Dropping dates and excerpts breaks temporal and quote verification, and a general footer link list cannot tie individual claims to their sources."
+    opt_tzf2xng2: "Prose summaries paired with a prompt reminder still lose exact source IDs, dates, and excerpts when turns are paraphrased or compacted."
+    opt_efx3wqae: "Structured records survive compaction, yet combining built-in API citations with strict JSON structured outputs in the same request returns an HTTP 400 error."
+    opt_cgkgk5dn: "Separating API citations from strict JSON avoids the HTTP 400 error, yet compacting earlier subagent turns into plain prose strips claim-to-source links before synthesis."
+    opt_h93uh552: "Structured claim-evidence records preserve source IDs, dates, sections, and quotes through compaction, and running built-in API citations separately from strict JSON avoids HTTP 400 errors."
   explanation_summary: >
     Keep claim-level provenance intact end to end by passing structured claim-evidence records
     across subagents and compaction, and run built-in Claude API citations in a separate pass

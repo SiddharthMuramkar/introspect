@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l2_quiz_1
 lesson_id: topic-5-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Dropping Old Messages vs. Compaction"
+title: "Quiz 1: Where a Sliding Window Holds Up"
 check_id: chk_d5_t1_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_compaction_triggers
@@ -15,32 +15,35 @@ source_refs:
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce why blindly chopping off the oldest turns erases turn-one rules while leaving noisy
-  recent tool outputs behind; proactive compaction preserves key early constraints.
+  Contrast when a sliding window helps and when it hurts: unrelated one-off questions lose
+  nothing when old turns drop, while a long task with an early requirement silently loses it.
+  Compact the long task early instead.
 prompt_markdown: >-
-  On turn 1 of a billing chat, a customer states a hard rule: "Never charge card ending 4419."
-  After twenty tool lookups, your app frees room by simply deleting the oldest ten messages. What
-  goes wrong?
+  A travel company runs two assistants, and both keep just the latest eight turns. The help
+  desk bot answers unrelated one-off questions about baggage and check-in. The booking
+  assistant is told on turn one to order a nut-allergy meal for every flight leg, then makes
+  22 fare lookups. How well does this design suit each one?
 options:
   - option_id: opt_zzammh9x
-    label: "Claude automatically remembers turn-one messages even after your app removes them"
+    label: "It suits the booking assistant, since recent fares matter most, but the help desk bot loses the answers it gave earlier"
   - option_id: opt_nq8qjf93
-    label: "Deleting old messages shrinks the prompt too far and makes the API reject short chats"
+    label: "It suits both assistants, since the window keeps each chat small and Claude can still recall the turns that were dropped"
   - option_id: opt_c7tynteb
-    label: "Chopping off the oldest turns erases the turn-one card rule while keeping noisy recent logs"
+    label: "It suits the help desk bot, whose questions stand alone, but the booking assistant loses the meal rule from turn one"
   - option_id: opt_uzmwh69k
-    label: "Removing older turns works better than compaction because summaries always exceed the limit"
+    label: "It suits neither assistant, since dropping older turns also removes the system rules and tool definitions they depend on"
 server_only:
   correct_option_ids:
     - opt_c7tynteb
   per_option_rationales:
-    opt_zzammh9x: "Claude only sees what is in the current prompt; once turn 1 is deleted, the card restriction is gone."
-    opt_nq8qjf93: "The API accepts short chats fine; the real danger is silently losing critical early instructions."
-    opt_c7tynteb: "Blindly cutting the oldest messages wipes out turn-one rules like the card restriction while keeping cluttered recent tool output."
-    opt_uzmwh69k: "Compaction summarizes older turns into a much smaller block specifically to stay inside the window without losing key rules."
+    opt_zzammh9x: "The newest fares do stay, but the turn-one meal rule rolls off. The help desk bot loses little, because each question stands alone and does not depend on earlier answers."
+    opt_nq8qjf93: "Claude sees what is in the current prompt. Turns dropped from it are gone, so the booking assistant no longer knows about the meal rule."
+    opt_c7tynteb: "One-off questions lose nothing when old turns drop. The booking task depends on something said at the start, and the window drops that while keeping the latest fare lookups. Compacting early would keep the rule."
+    opt_uzmwh69k: "System rules and tool definitions sit ahead of the conversation and stay in place. What drops is older conversation, which is harmless for one-off questions and harmful for the meal rule."
   explanation_summary: >
-    Blindly dropping the oldest messages erases critical turn-one constraints while leaving verbose
-    recent tool output behind. Trigger compaction proactively so early rules survive cleanly.
+    A sliding window works for short, self-contained questions or as the recent part of a
+    compacted chat. Used alone on a long task, it silently drops early rules while keeping
+    noisy recent tool results. Compact older turns early so those rules survive.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/compaction"

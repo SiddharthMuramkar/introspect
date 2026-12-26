@@ -1,8 +1,8 @@
 asset_id: asset_d5_t3_l1_calibration_walkthrough
 lesson_id: topic-5-3-lesson-1
 widget_kind: scenario_walkthrough
-title: "Walkthrough: Calibrating Extraction Quality & Stratified Audit Queues"
-subtitle: "Calibrate field-level confidence on labeled validation sets, disaggregate headline scores, and allocate stratified audits."
+title: "Walkthrough: Review Quality on a Subcontract Extraction Pipeline"
+subtitle: "Make three quality decisions for a 6,000-contract quarterly pipeline: review cutoffs, validation metrics, and audit allocation."
 task_statement_ids:
   - "5.5"
 source_refs:
@@ -16,93 +16,128 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through three quality-engineering decisions on a commercial lease
-  extraction pipeline: calibrating field-level confidence thresholds on a labeled validation
-  set, disaggregating a deceptive 93.8% aggregate score by field and template, and designing
-  a stratified 400-lease quarterly human review budget.
+  Guide the learner through three quality-engineering decisions on a 6,000-contract quarterly
+  construction subcontract extraction pipeline: calibrating field-level confidence thresholds
+  against observed validation accuracy (117 of 150 = 78% at score 88+), disaggregating a
+  94.6% validation average across 14 fields and templates, and allocating 360 quarterly human
+  reviews across custom multi-phase riders and standard trade templates.
 stages:
   - stage_id: stage_confidence_calibration
-    title: "Decision 1: Calibrating Field-Level Confidence"
+    title: "Decision 1: Checking an Auto-Approval Cutoff"
     prompt_markdown: >
-      Your team extracts 12 structured fields from 8,000 commercial leases per quarter. The model
-      prints self-reported `confidence >= 92` on almost every lease, yet wrong renewal-notice
-      deadlines and escalation-cap percentages keep slipping past auto-approval into downstream
-      legal records. How should you calibrate review thresholds?
-    context_note: "Raw self-reported confidence scores have not yet been tested against human-verified lease labels."
+      Your team extracts 14 structured fields from 6,000 construction subcontracts per quarter
+      and auto-approves any field with a self-reported score of `88` or higher. In a spot check
+      of 150 final-payment release dates scored 88 or higher, reviewers found 117 right (78%),
+      letting wrong payment dates slip into project accounting. How should you fix the review
+      cutoff?
+    context_note: "The extractor prints a 0 to 100 confidence score per field, and accounting needs reliable payment-release dates."
     choices:
-      - choice_id: calibrate_field_confidence
-        label: "Have the model output field-level confidence scores and calibrate review thresholds on a human-labeled validation set"
-        summary: "Map per-field confidence scores to observed error rates using labeled leases."
+      - choice_id: raise_confidence_cutoff
+        label: "Raise the auto-approval cutoff from 88 to 97 and send lower-scored subcontract fields to human reviewers"
+        summary: "Tighten the numeric cutoff on the model's existing confidence scores."
         consequence_markdown: >
-          Testing field-level confidence scores on a human-labeled validation set shows that a
-          raw score of 92 still carries frequent errors on complex clauses, letting your team
-          set empirically calibrated per-field review thresholds.
-        tradeoff_note: "Field-level confidence becomes reliable for routing only after calibration on labeled validation data."
+          Self-reported scores stay clustered near the top even on misread payment clauses, so
+          wrong release dates still score 97 to 99 while accurate fields get routed
+          inconsistently. Raising an uncalibrated threshold does not separate errors from sound
+          extractions.
+        tradeoff_note: "Raising an uncalibrated cutoff shifts volume without tying the number to measured accuracy."
+        risk_level: high
+        next_stage_id: stage_headline_accuracy
+      - choice_id: calibrate_field_confidence
+        label: "Compare each field's score bands against human-checked contracts and set cutoffs from measured accuracy"
+        summary: "Measure real accuracy for each field's score bands on human-checked subcontracts."
+        consequence_markdown: >
+          Testing each field's score bands on human-labeled subcontracts maps every score to its
+          real error rate—confirming why 88 on payment-release dates meant only 78% accuracy—so
+          your team sets per-field cutoffs backed by measured performance.
+        tradeoff_note: "Field-level confidence becomes a dependable routing signal once calibrated on human-labeled validation data."
         risk_level: low
         next_stage_id: stage_headline_accuracy
-      - choice_id: raise_confidence_cutoff
-        label: "Raise the raw self-reported confidence threshold from 92 to 98 and re-run auto-approval"
-        summary: "Tighten the existing uncalibrated cutoff without testing against labeled leases."
+      - choice_id: same_chat_recheck_score
+        label: "Add a second prompt asking the same session to verify its payment date and revise the confidence score"
+        summary: "Have the same model session review its answer and adjust the score."
         consequence_markdown: >
-          Uncalibrated self-reported scores remain clustered near the top: wrong clauses still
-          score 97–99 while valid clauses get flagged inconsistently, leaving costly legal misses
-          unresolved.
-        tradeoff_note: "Tightening an uncalibrated score does not separate true errors from noise."
-        risk_level: high
+          Asking the same chat session to double-check its own score leads it to defend its
+          first mistake instead of testing against human-verified answers. Confident payment
+          date errors keep slipping through because self-critique in the same context stays
+          uncalibrated.
+        tradeoff_note: "Same-session self-checking cannot replace human-verified examples when calibrating cutoffs."
+        risk_level: medium
         next_stage_id: stage_headline_accuracy
 
   - stage_id: stage_headline_accuracy
-    title: "Decision 2: Disaggregating a 93.8% Aggregate Score"
+    title: "Decision 2: Acting on a 94.6% Validation Score"
     prompt_markdown: >
-      On your human-labeled validation set across all 12 lease fields, overall accuracy reads
-      93.8%. Leadership asks whether that headline score is strong enough to automate every
-      extracted field right away. What should you inspect before reducing human review?
-    context_note: "Ten of the 12 fields are simple boilerplate like tenant name and street address; two are complex legal clauses."
+      On your human-labeled validation set across all 14 subcontract fields, overall accuracy
+      reads 94.6%. Leadership asks whether that headline score clears the full pipeline for
+      automation right away. What should you do next?
+    context_note: "Ten of the 14 fields are simple headers like contractor name and project code; four are schedule and liability clauses."
     choices:
-      - choice_id: disaggregate_by_field_and_type
-        label: "Measure accuracy separately for each field and lease template before automating any segment"
-        summary: "Inspect per-field and per-template validation accuracy across all 12 fields."
+      - choice_id: expand_validation_overall
+        label: "Expand the validation set to 1,500 labeled subcontracts and automate once the overall score hits 96%"
+        summary: "Collect a larger labeled validation set and track the combined score."
         consequence_markdown: >
-          Per-field breakdown reveals 99.6% accuracy on the 10 standard fields, but only 68%
-          on renewal-notice windows and 61% on multi-tier escalation caps—averaging 93.8%
-          overall while hiding severe clause errors.
-        tradeoff_note: "Disaggregated ground-truth metrics expose low-performing fields masked by a strong average."
-        risk_level: low
+          A larger sample still blends ten easy header fields with four complex clauses. Even if
+          the combined average reaches 96%, payment-release triggers and late-penalty caps can
+          still fail on a third of custom subcontracts while hidden behind header accuracy.
+        tradeoff_note: "Growing the dataset cannot expose weak fields or templates while results stay combined in one average."
+        risk_level: medium
         next_stage_id: stage_stratified_queue
       - choice_id: certify_from_aggregate_score
-        label: "Approve all 12 fields for full automation because the 93.8% combined score is close to target"
-        summary: "Use the single blended accuracy figure to clear the whole pipeline for automation."
+        label: "Approve full automation for the 14 subcontract fields because 94.6% meets the launch target"
+        summary: "Certify the full pipeline using the combined validation accuracy."
         consequence_markdown: >
-          Automated intake ships 68% renewal-window accuracy and 61% escalation-cap accuracy
-          straight into legal records, masked by 99.6% accuracy on simple address fields.
-        tradeoff_note: "A single headline average hides severe defects whenever easy fields dominate the count."
+          Automated intake ships 99.4% header accuracy alongside roughly 71% accuracy on
+          change-order notice windows and 64% on late-penalty caps, pushing severe clause
+          mistakes directly into project records.
+        tradeoff_note: "One headline average hides serious defects whenever high-volume easy fields dominate the count."
         risk_level: high
+        next_stage_id: stage_stratified_queue
+      - choice_id: disaggregate_by_field_and_type
+        label: "Split validation accuracy by individual field and by subcontract format before cutting human review"
+        summary: "Break down validation accuracy per field and per contract format."
+        consequence_markdown: >
+          Breaking the validation set apart shows 99.4% accuracy on the ten header fields, but
+          only 71% on change-order notice windows and 64% on late-penalty caps—especially
+          on custom multi-phase packages—pinpointing which segments still need human review.
+        tradeoff_note: "Per-field and per-template metrics reveal hidden error pockets before you scale back human review."
+        risk_level: low
         next_stage_id: stage_stratified_queue
 
   - stage_id: stage_stratified_queue
-    title: "Decision 3: Allocating a 400-Lease Quarterly Audit Budget"
+    title: "Decision 3: Splitting 360 Quarterly Reviews"
     prompt_markdown: >
-      Legal analysts can review at most 400 leases per quarter out of 8,000 processed.
-      How should you allocate those 400 human reviews to catch high-impact mistakes AND measure
-      ongoing error rates in high-confidence extractions?
-    context_note: "10% of leases are high-value custom multi-addendum agreements; 90% follow standard forms."
+      Contract analysts can review at most 360 of the 6,000 subcontracts processed each quarter.
+      How should you allocate those 360 reviews across the quarterly pipeline?
+    context_note: "12% of subcontracts are large multi-phase packages with custom add-on clauses; 88% follow standard trade templates."
     choices:
       - choice_id: stratified_risk_and_baseline
-        label: "Route low calibrated confidence and custom addenda to review while keeping a stratified random slice of high-confidence standard forms"
-        summary: "Combine targeted risk queues with stratified random sampling across high-confidence leases."
+        label: "Weight reviews toward custom add-on packages and low-scoring clauses while sampling routine templates too"
+        summary: "Pair targeted high-risk queues with a routine random baseline slice."
         consequence_markdown: >
-          Targeted queues catch high-dollar renewal and escalation-cap defects, while stratified
-          random sampling of high-confidence standard forms alerts the team as soon as a landlord
-          rolls out a new template that breaks date parsing.
-        tradeoff_note: "Stratified sampling protects both high-consequence exceptions and ongoing error-rate checks on routine forms."
+          Targeted queues catch expensive payment and liability mistakes on custom multi-phase
+          packages, while stratified random sampling of high-confidence standard templates tracks
+          ongoing error rates and flags broken parsing the quarter a trade template changes.
+        tradeoff_note: "Stratified sampling protects high-value exceptions while still catching silent drift on routine templates."
         risk_level: low
         next_stage_id: null
       - choice_id: review_only_flagged_low_conf
-        label: "Spend all 400 reviews exclusively on leases flagged with low confidence"
-        summary: "Dedicate the entire review budget to flagged low-confidence leases with no baseline slice."
+        label: "Spend the 360 review slots on subcontracts where the model flagged low calibrated confidence scores"
+        summary: "Assign the review budget to model-flagged low-confidence contracts."
         consequence_markdown: >
-          Reviewers never inspect high-confidence extractions, creating a permanent blind spot
-          for novel parsing errors on newly modified standard lease templates.
-        tradeoff_note: "Without stratified random sampling of high-confidence outputs, silent template drift goes unseen."
+          Reviewers never inspect high-confidence standard templates, creating a permanent blind
+          spot whenever a trade partner revises its layout and causes confident misreads that
+          pass straight through auto-approval.
+        tradeoff_note: "Reviewing only low-confidence flags leaves confident errors and silent template drift completely unseen."
         risk_level: high
+        next_stage_id: null
+      - choice_id: uniform_random_sampling
+        label: "Draw a pure uniform random sample of 360 subcontracts across the 6,000 quarterly filings for unbiased checks"
+        summary: "Sample subcontracts with equal probability across the quarterly queue."
+        consequence_markdown: >
+          Because 88% of volume is standard trade templates, uniform random sampling spends
+          roughly 317 reviews on routine forms and leaves only about 43 reviews for rare,
+          high-dollar multi-phase packages where most expensive errors occur.
+        tradeoff_note: "Pure uniform random sampling under-represents rare high-value contract classes compared with stratified sampling."
+        risk_level: medium
         next_stage_id: null

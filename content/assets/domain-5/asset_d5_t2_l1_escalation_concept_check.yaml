@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l1_escalation_concept_check
 lesson_id: topic-5-2-lesson-1
 widget_kind: concept_check
-title: "Quick check: Escalation Criteria vs. Customer Tone"
+title: "Quick check: Written Escalation Rules in Practice"
 check_id: chk_d5_t2_l1_escalation
 check_kind: single_choice
 task_statement_ids:
@@ -17,46 +17,47 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check distinguishing explicit written authority limits and
-  policy-exception escalation criteria from unreliable customer-tone or sentiment cues.
+  Ungraded comprehension check distinguishing written authority limits and explicit requests
+  for a human (which must be honored immediately even on routine tasks) from unreliable
+  customer-tone or sentiment cues across a travel support scenario.
 prompt_markdown: >
-  A polite VIP customer asks a support agent to waive an early-termination fee that policy
-  explicitly restricts to finance managers. Minutes later, a frustrated customer asks for a
-  routine copy of last month's receipt, which the agent is authorized to send. How should the
-  escalation policy handle these two requests?
+  A travel support agent's written rules allow seat changes and checked-bag lookups, require
+  a supervisor for non-refundable fare waivers, and transfer anyone who asks for a person.
+  Three requests arrive: a polite traveler asks to waive a non-refundable change fee, an
+  irritated traveler asks for their checked-bag allowance, and a calm traveler asks for a
+  human agent to handle a standard seat change. How should the agent route these requests?
 options:
   - option_id: opt_2k88b9s5
-    label: "Escalate the polite VIP fee waiver under written policy criteria and fulfill the routine receipt request autonomously"
-    detail: "Binds escalation to explicit authority limits rather than customer tone."
+    label: "Escalate the polite fee waiver and the direct human request right away, then answer the irritated traveler's bag allowance question"
   - option_id: opt_qf37r6wt
-    label: "Escalate the frustrated customer based on negative sentiment and auto-approve the polite VIP waiver to preserve goodwill"
-    detail: "Uses tone scoring as the primary escalation gate."
+    label: "Escalate the polite fee waiver under policy, answer the irritated baggage lookup, and finish the simple seat change before transferring"
   - option_id: opt_3f8mz5ds
-    label: "Auto-approve both requests because neither customer explicitly typed the word human"
-    detail: "Restricts escalation exclusively to literal keyword triggers."
+    label: "Escalate the irritated baggage lookup to ease friction, approve the polite fee waiver, and complete the calm seat change in chat"
   - option_id: opt_n77w4pkz
-    label: "Escalate every billing conversation to a manager regardless of policy authority or request complexity"
-    detail: "Disables autonomous fulfillment across all billing intents."
+    label: "Route the three requests to a travel supervisor, since one wants a fee waiver, one sounds irritated, and one asks for a human"
 server_only:
   correct_option_ids:
     - opt_2k88b9s5
   per_option_rationales:
     opt_2k88b9s5: >
-      Rule-based escalation depends on objective authority limits and policy exceptions, so
-      the fee waiver must go to a finance manager while an authorized receipt download completes
-      directly without unnecessary delay.
+      Written rules govern each request consistently: the fee waiver exceeds agent authority,
+      the direct human request triggers an immediate transfer, and the authorized checked-bag
+      lookup finishes right away regardless of tone.
     opt_qf37r6wt: >
-      Relying on customer sentiment fails in both directions by granting unauthorized policy
-      exceptions to polite callers and delaying routine authorized requests for frustrated ones.
+      Trying to complete the seat change first ignores a direct request for a human. When a
+      customer asks for a person, escalate right away even if the agent is allowed to finish
+      the task.
     opt_3f8mz5ds: >
-      Policy exceptions require escalation even when the user never asks for a person; waiting
-      for explicit human requests misses unauthorized financial actions.
+      Routing by customer mood fails in both directions: polite callers slip past policy
+      limits on unauthorized waivers, while frustrated callers wait unnecessarily for routine
+      help the agent could answer immediately, and a direct request for a human is ignored.
     opt_n77w4pkz: >
-      Routing routine authorized actions to managers wastes human reviewer capacity and defeats
-      bounded autonomous delegation.
+      Escalating a routine authorized baggage lookup wastes supervisor capacity and forces
+      an impatient traveler to wait for an answer the agent can provide immediately.
   explanation_summary: >
-    Trigger human escalation using explicit policy boundaries, irreversible risk, or direct
-    user requests for a human—not subjective tone or sentiment scores.
+    Trigger human escalation from written rules—policy exceptions beyond authority,
+    irreversible high-risk actions, missing required evidence, or any direct user request
+    for a human—rather than customer tone or sentiment.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"

@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l2_compaction_concept_check
 lesson_id: topic-5-1-lesson-2
 widget_kind: concept_check
-title: "Quick check: Fact-Preserving Compaction & Exploration Scratchpads"
+title: "Quick check: Two Moments in a Long Bug Hunt"
 check_id: chk_d5_t1_l2_compaction
 check_kind: single_choice
 task_statement_ids:
@@ -17,47 +17,49 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check confirming that compaction and extended codebase exploration
-  must preserve exact figures, file paths, and decisions rather than vague prose or blind drops.
+  Ungraded comprehension check on Claude Code sessions in a large codebase: use /compact to
+  continue the same investigation with condensed progress, and save verified module paths and
+  retry rules to a notes file before running /clear and reading it back when a new phase
+  starts. Contrast with a sliding window, and with clearing before writing notes.
 prompt_markdown: >
-  During a 35-turn migration investigation across a monorepo, Claude Code has read dozens
-  of legacy files and context is nearly saturated. Earlier turns established three exact
-  API contract constraints and four target module paths. What is the most reliable way to
-  continue the refactor without losing earlier constraints?
+  You are tracing a webhook retry bug across a scheduling platform's repository in Claude
+  Code. **Moment 1:** halfway through the trace, the window is filling up, and the next
+  searches build on what you have found so far. **Moment 2:** the trace is finished. You have
+  confirmed three module paths and two retry rules, and you are about to start editing. What
+  fits each moment?
 options:
-  - option_id: opt_7gdhyww2
-    label: "Write verified file paths, exact constraints, and next actions to a structured scratchpad, then continue from a clean compacted context"
-    detail: "Externalizes non-negotiable details before clearing stale exploration output."
   - option_id: opt_h522hgqx
-    label: "Drop the oldest 20 turns with a strict sliding-window cutoff so only the most recent tool logs remain"
-    detail: "Frees space mechanically by discarding the earliest conversation messages."
-  - option_id: opt_qngc84pb
-    label: "Replace the full history with a two-sentence narrative stating that legacy modules were reviewed and constraints apply"
-    detail: "Compresses prior messages into brief high-level prose."
+    label: "Moment 1: keep the latest eight turns and let the rest go. Moment 2: write the paths and rules to a notes file, then edit in the same chat"
+  - option_id: opt_7gdhyww2
+    label: "Moment 1: run /compact and carry on tracing. Moment 2: write the paths and rules to a notes file, then run /clear and read it back"
   - option_id: opt_n6dxywgp
-    label: "Clear the session immediately before saving notes so Claude starts fresh and re-discovers the target files"
-    detail: "Resets the window right away without recording verified paths or constraints first."
+    label: "Moment 1: run /compact and carry on tracing. Moment 2: run /clear, then ask Claude to find the modules again as each edit needs them"
+  - option_id: opt_qngc84pb
+    label: "Moment 1: run /clear and restart the trace from the bug report. Moment 2: run /compact, then edit using the paths and rules in its summary"
 server_only:
   correct_option_ids:
     - opt_7gdhyww2
   per_option_rationales:
-    opt_7gdhyww2: >
-      Externalizing exact module paths, contract invariants, and remaining steps into a
-      structured scratchpad before refreshing the working window eliminates noisy search
-      trails while keeping critical facts verbatim.
     opt_h522hgqx: >
-      Blind FIFO truncation deletes turn-one architectural constraints while retaining low-value
-      recent file listings and raw grep output.
-    opt_qngc84pb: >
-      Vague narrative summaries drop exact paths and concrete contract constraints, causing
-      Claude to violate requirements or re-read files unnecessarily.
+      Dropping everything but the latest eight turns in the middle of a trace loses the
+      early findings the next searches build on. Writing notes at Moment 2 is sound, yet
+      the old searching still fills the chat while you edit.
+    opt_7gdhyww2: >
+      At Moment 1 you still need the thread of the investigation, and /compact keeps it in
+      condensed form. At Moment 2 the old searching is no longer needed, so a notes file
+      holds the exact paths and rules while /clear gives the edits an empty window.
     opt_n6dxywgp: >
-      Resetting the session without first writing the four target module paths and three
-      contract constraints to a scratchpad throws away verified findings and forces redundant
-      re-discovery.
+      /compact suits Moment 1. Running /clear before the paths and rules are written down
+      throws away confirmed findings, so Claude has to search the repository again and may
+      miss a retry rule.
+    opt_qngc84pb: >
+      Clearing halfway through throws away the findings the next searches build on. At
+      Moment 2, a summary can reword exact paths and rules, and it carries leftovers of
+      the search into the edits.
   explanation_summary: >
-    Reliable long-horizon work pairs externalized structured scratchpads or fact ledgers
-    with clean compaction of the prompt so exact paths and constraints survive context resets.
+    Use /compact when you are continuing the same investigation and still need its thread.
+    When a new phase no longer needs the old searching, save verified paths, rules and next
+    steps in a notes file (a scratchpad), then run /clear and read the notes back.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"

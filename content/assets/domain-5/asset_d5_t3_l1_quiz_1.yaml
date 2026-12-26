@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l1_quiz_1
 lesson_id: topic-5-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Testing Real Accuracy vs. Self-Reported Scores"
+title: "Quiz 1: Checking a Confidence Cutoff With Real Data"
 check_id: chk_d5_t3_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_uncalibrated_confidence_trap
@@ -18,32 +18,35 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that verbalized self-reported confidence numbers are uncalibrated and must be
-  measured against real human-checked ground truth rather than trusted as an auto-approval gate.
+  Reinforce that raw self-reported confidence numbers are uncalibrated (here 124 of 160 =
+  77.5% right at score 85+) and must be calibrated per field against a human-labeled
+  validation set rather than adjusted by raising raw cutoffs, rescaling, or self-checking.
 prompt_markdown: >-
-  An invoice pipeline auto-approves every extracted tax figure whenever Claude prints
-  `confidence >= 90%`, yet reviewers keep finding wrong totals rated 95%. What is the right fix?
+  A university registrar extracts transfer-credit equivalencies from student transcripts and
+  auto-approves any field with a model score of 85 or higher. When staff checked 160
+  prerequisite matches scored 85 or higher, 124 were right (77.5%). What should the office
+  do next?
 options:
   - option_id: opt_zvgvbjwc
-    label: "Raise the self-reported cutoff from 90% to 98% and keep auto-approving above that line"
-  - option_id: opt_q2fnb73u
-    label: "Ask Claude in the same chat to verify whether its own 95% confidence score is right"
-  - option_id: opt_3jjbbhdc
-    label: "Change the prompt from a 0–100 scale to a 1–10 scale so the scores become calibrated"
+    label: "Raise the auto-approval cutoff from 85 to 96 and send lower-scored transcript matches to staff reviewers"
   - option_id: opt_cvddufth
-    label: "Measure actual accuracy on a labeled validation set to calibrate field-level thresholds instead of trusting raw scores"
+    label: "Score confidence per field and calibrate new cutoffs against actual accuracy on human-labeled transcripts"
+  - option_id: opt_q2fnb73u
+    label: "Ask the same chat session to double-check each match above 85 and lower its score when uncertain"
+  - option_id: opt_3jjbbhdc
+    label: "Switch the prompt from a 0 to 100 scale to a 1 to 10 scale and set auto-approval at 9 or higher"
 server_only:
   correct_option_ids:
     - opt_cvddufth
   per_option_rationales:
-    opt_zvgvbjwc: "Raising an uncalibrated cutoff does not fix overconfidence; wrong extractions still receive high scores."
-    opt_q2fnb73u: "Asking the same chat to check its own confidence score does not replace testing against human-verified answers."
-    opt_3jjbbhdc: "Changing the number scale changes formatting, not how closely scores match real-world accuracy."
-    opt_cvddufth: "Measuring outputs against a human-labeled validation set reveals true accuracy and lets you calibrate field-level review thresholds safely."
+    opt_zvgvbjwc: "Raising an uncalibrated cutoff does not fix overconfidence; wrong credit matches still cluster near the top of the scale."
+    opt_cvddufth: "Checking field-level score bands against human-verified transcripts maps each cutoff to real accuracy so unsafe thresholds like 85 (77.5% right) are replaced."
+    opt_q2fnb73u: "Asking the same chat session to re-rate its own match leads it to defend its first answer instead of testing against human-verified examples."
+    opt_3jjbbhdc: "Changing from 0 to 100 to 1 to 10 changes formatting, not how closely the scores track real accuracy."
   explanation_summary: >
-    Raw self-reported confidence scores are often overconfident even on wrong extractions.
-    Measure real accuracy and calibrate field-level confidence thresholds against a labeled
-    validation set rather than trusting uncalibrated percentages.
+    Raw self-reported scores often stay high even on wrong extractions—here 85+ delivered only
+    77.5% accuracy (124 of 160). Output field-level confidence scores and calibrate review
+    thresholds on a human-labeled validation set before auto-approving.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"

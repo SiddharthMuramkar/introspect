@@ -1,9 +1,8 @@
 asset_id: asset_d5_t2_l2_error_propagation_arch
 lesson_id: topic-5-2-lesson-2
-widget_kind: architecture_diagram
-title: "Coordinator-Subagent Structured Error Propagation"
-subtitle: "Isolate worker faults, distinguish execution failures from verified empty results, and disclose coverage gaps honestly."
-layout: dag_tb
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Multi-Agent Error Propagation in an Incident Review"
+subtitle: "Make three error-handling calls for a multi-agent incident review after a site slowdown."
 task_statement_ids:
   - "5.3"
 source_refs:
@@ -14,60 +13,130 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Walk top-to-bottom from the coordinator dispatching parallel specialists, contrasting
-  a verified empty result, a partial/full success, and a bounded-retry failure envelope
-  that flows into explicit coverage-gap disclosure rather than silent masking.
-nodes:
-  - id: coordinator
-    label: "Coordinator Orchestrator"
-    role: agent
-    detail: "Dispatches independent verification subagents and requires typed status envelopes from every slice."
-  - id: worker_patents
-    label: "Patents Subagent (Succeeded)"
-    role: agent
-    detail: "Completes query cleanly and returns status='ok' with 6 cited patent filings."
-  - id: worker_litigation
-    label: "Litigation Subagent (Verified Empty)"
-    role: agent
-    detail: "Healthy archive check returns status='ok' with findings=[] confirming zero open lawsuits."
-  - id: worker_registry
-    label: "Supplier Registry Subagent (Failed 503)"
-    role: agent
-    detail: "Exhausts bounded retries on upstream 503 and returns status='error', failure_category='transient_outage', retryable=true, attempted_scope='supplier_registry', partial_findings=[]."
-  - id: synthesis_gate
-    label: "Completeness & Coverage-Gap Gate"
-    role: policy
-    detail: "Preserves verified patent and litigation outputs, blocks false all-clear sign-off, and records supplier registry as unverified."
-  - id: human_brief
-    label: "Executive Brief + Coverage Gaps"
-    role: human
-    detail: "Delivers partial verified findings alongside explicit failed-source diagnostics and follow-up actions."
-edges:
-  - from: coordinator
-    to: worker_patents
-    label: "Dispatch patent check"
-    kind: data
-  - from: coordinator
-    to: worker_litigation
-    label: "Dispatch litigation check"
-    kind: data
-  - from: coordinator
-    to: worker_registry
-    label: "Dispatch supplier check"
-    kind: data
-  - from: worker_patents
-    to: synthesis_gate
-    label: "status=ok (6 findings)"
-    kind: data
-  - from: worker_litigation
-    to: synthesis_gate
-    label: "status=ok (verified 0 findings)"
-    kind: data
-  - from: worker_registry
-    to: synthesis_gate
-    label: "status=error (503 after retries)"
-    kind: data
-  - from: synthesis_gate
-    to: human_brief
-    label: "Publish partial results + explicit gap"
-    kind: data
+  Guide the learner through three progressive decisions in an incident-review coordinator:
+  returning a structured partial-failure envelope (errorCategory='transient', isRetryable=true)
+  when a metrics query times out, separating a verified empty deploy check from a permanent
+  HTTP 403 and temporary HTTP 429/503 responses, and isolating a failed Edge-Delivery worker
+  after capped HTTP 503 retries so completed peer results are preserved alongside explicit
+  unverified gaps.
+stages:
+  - stage_id: stage_typed_envelope
+    title: "Decision 1: What Metrics Sends Back"
+    prompt_markdown: >
+      An incident-review coordinator runs three parallel subagents after a site slowdown:
+      Metrics, Deploy-History, and Edge-Delivery (regional traffic cache). The Metrics
+      Subagent collects latency readings from 4 of 7 database servers before the data store
+      times out on the remaining 3 servers. What should the Metrics Subagent return to the
+      coordinator?
+    context_note: "Four database server readings are already verified; three servers timed out before responding."
+    choices:
+      - choice_id: return_prose_handoff
+        label: "Send a short plain-text note with the 4 readings, saying the data store timed out before the other 3 servers could be checked"
+        summary: "Report the readings and the timeout in a plain-text note."
+        consequence_markdown: >
+          A person could follow this note, but the coordinator's code has no fixed
+          fields to read. It can't tell reliably that the check failed, whether to
+          retry, or which 3 servers are missing.
+        tradeoff_note: "A plain sentence carries the facts but not in a shape code can rely on."
+        risk_level: medium
+        next_stage_id: stage_classify_results
+      - choice_id: return_structured_partial_envelope
+        label: "Return a status error envelope with the 4 server readings, errorCategory, isRetryable, and the 3 timed-out servers listed"
+        summary: "Send a fixed-shape status envelope carrying both partial readings and structured error fields."
+        consequence_markdown: >
+          The coordinator reads `status: "error"`, checks `errorCategory: "transient"` and
+          `isRetryable: true`, keeps the 4 verified server readings, and sees the exact 3
+          unchecked servers without guessing.
+        tradeoff_note: "Structured envelopes keep valid partial work while giving the coordinator exact scope and retry flags."
+        risk_level: low
+        next_stage_id: stage_classify_results
+      - choice_id: return_collected_shards_as_ok
+        label: "Return the 4 server readings under status ok, with a note at the end that 3 servers were slow to reply"
+        summary: "Pass the 4 readings forward with status ok and a note."
+        consequence_markdown: >
+          The coordinator checks `status`, sees `ok` and moves on, so the note is
+          easily missed. It treats a 4-server sample as full coverage and overlooks
+          slowdowns on the 3 unchecked servers.
+        tradeoff_note: "Never mask a timeout or partial failure as status ok, even when some items succeeded."
+        risk_level: high
+        next_stage_id: stage_classify_results
+
+  - stage_id: stage_classify_results
+    title: "Decision 2: Reading Four Replies"
+    prompt_markdown: >
+      Next, Deploy-History finishes cleanly with `status: "ok"` and zero rollouts in the past
+      24 hours. Meanwhile, Edge-Delivery hits HTTP 403 (revoked read key) for Europe, HTTP 429
+      (rate limited) for US-West, and HTTP 503 (service unavailable) for Asia-Pacific. How
+      should the workflow classify these responses?
+    context_note: "Deploy-History queried a healthy service; Edge-Delivery failed on three regions for different reasons."
+    choices:
+      - choice_id: treat_empty_and_errors_alike
+        label: "Treat Deploy-History as clean, count the 403, 429, and 503 replies as empty checks, and log the HTTP codes for later"
+        summary: "Treat Deploy-History and all three Edge-Delivery regions as having zero findings."
+        consequence_markdown: >
+          Deploy-History is a verified empty result confirming zero rollouts, whereas
+          Edge-Delivery never inspected Europe, US-West, or Asia-Pacific. Treating HTTP 403,
+          429, and 503 as zero anomalies falsely clears uninspected regions in the review.
+        tradeoff_note: "Zero matches from a healthy check confirms clean status; an execution error means the source was never checked."
+        risk_level: high
+        next_stage_id: stage_isolate_partial_success
+      - choice_id: retry_403_and_429_same_schedule
+        label: "Treat Deploy-History as clean, and mark the 403, 429, and 503 replies as isRetryable: true so every failed region retries"
+        summary: "Keep Deploy-History as verified empty and flag HTTP 403, 429, and 503 alike as retryable."
+        consequence_markdown: >
+          HTTP 429 (rate limit) and HTTP 503 (service outage) are temporary and worth retrying,
+          while Europe's HTTP 403 is a permanent permission error that fails identically on
+          every retry without fixing the revoked read key.
+        tradeoff_note: "Separate temporary errors (429 rate limits, 503 outages) from permanent permission errors (403) before retrying."
+        risk_level: medium
+        next_stage_id: stage_isolate_partial_success
+      - choice_id: separate_empty_perm_and_transient
+        label: "Treat Deploy-History as verified empty, mark the 403 permission error isRetryable: false, and mark 429 and 503 isRetryable: true"
+        summary: "Keep Deploy-History as verified empty, mark 403 permanent, and mark 429 and 503 temporary."
+        consequence_markdown: >
+          Deploy-History confirms zero rollouts, Europe's permanent HTTP 403 is marked
+          `isRetryable: false` right away, and US-West's HTTP 429 plus Asia-Pacific's HTTP 503
+          are marked `isRetryable: true` as temporary failures.
+        tradeoff_note: "Verified empty results, permanent 403 errors, and temporary 429 or 503 errors each follow distinct paths."
+        risk_level: low
+        next_stage_id: stage_isolate_partial_success
+
+  - stage_id: stage_isolate_partial_success
+    title: "Decision 3: When the Retries Run Out"
+    prompt_markdown: >
+      After a small, capped number of local retries, US-West and Asia-Pacific stay down with
+      HTTP 503 outages and exhaust the worker's retry cap. Edge-Delivery returns its error
+      envelope while Deploy-History and the partial Metrics findings are already complete. How
+      should the coordinator proceed?
+    context_note: "Deploy-History finished cleanly and Metrics collected 4 verified server readings; Edge-Delivery failed on its regions."
+    choices:
+      - choice_id: isolate_and_preserve_peers
+        label: "Carry on with the Deploy-History and Metrics findings, and pass the Edge-Delivery error details into the final report"
+        summary: "Keep completed peer results and carry Edge-Delivery failure details forward."
+        consequence_markdown: >
+          Responders immediately see that zero recent deploys ran and get verified latency data
+          for 4 database servers, while the final report explicitly carries forward the 3
+          timed-out servers and the uninspected Edge-Delivery regions as failed checks.
+        tradeoff_note: "Isolating worker faults preserves healthy peer work while keeping unverified parts visible."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: abort_entire_postmortem
+        label: "Stop this review and start it again once Edge-Delivery recovers, so the findings all come from the same complete run"
+        summary: "Stop the run and start over once every worker can finish together."
+        consequence_markdown: >
+          A clean rerun sounds tidy, but it throws away verified Deploy-History and
+          server readings that engineers could act on right now. One regional outage
+          leaves them with nothing.
+        tradeoff_note: "Never discard finished work from healthy peers just because one parallel worker failed."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: keep_polling_edge_cdn
+        label: "Hold the report and let Edge-Delivery keep trying the failed regions until they answer, so the review goes out complete"
+        summary: "Hold the report and keep retrying Edge-Delivery with no limit."
+        consequence_markdown: >
+          Uncapped retries stall the parent coordinator for the entire outage, blocking
+          responders from seeing completed Deploy-History and Metrics findings while hammering
+          an unhealthy service.
+        tradeoff_note: "Always cap retries so one stuck worker cannot hang the parent coordinator."
+        risk_level: medium
+        next_stage_id: null

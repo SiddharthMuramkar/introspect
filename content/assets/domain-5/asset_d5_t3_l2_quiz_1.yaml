@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l2_quiz_1
 lesson_id: topic-5-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Claim-Level Citations vs. Footer Link Lists"
+title: "Quiz 1: The Brief Auditors Sent Back"
 check_id: chk_d5_t3_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_claim_level_attribution
@@ -15,31 +15,34 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce why unlinked bibliographies at the bottom of a report fail provenance verification;
-  each individual claim needs its exact document, section/location, and supporting excerpt.
+  Reinforce why unlinked bibliographies and paraphrased references fail provenance audits;
+  each individual factual claim needs its exact document ID, section anchor, and supporting quote.
 prompt_markdown: >-
-  A safety brief makes twelve dosage claims and appends a neat list of ten source URLs at the
-  bottom of the page. Why does this fail provenance checks?
+  A municipal water-quality pipeline generates a summary with eleven chemical-level readings
+  and appends nine laboratory-report URLs in a bibliography at the end. Compliance auditors
+  reject the brief because they cannot confirm which lab file backs a specific lead reading.
+  What change resolves this?
 options:
   - option_id: opt_vyubn7rh
-    label: "Safety reports are limited to at most three source URLs per page"
+    label: "Sort the nine lab URLs by contaminant group in the footer, adding each lab's title and date beside the link"
   - option_id: opt_kd64r6zx
-    label: "Footer links automatically erase publication dates from the cited documents"
+    label: "Mention the lab agency name after each summary paragraph, keeping the nine laboratory report URLs in the footer"
   - option_id: opt_qamsugnr
-    label: "Reviewers cannot tell which specific document, section, and quote supports each individual claim"
+    label: "Bind each chemical reading to its lab report ID and section anchor, attaching the supporting quote to the claim"
   - option_id: opt_9hxhwuy4
-    label: "Claude refuses to generate citations when more than five documents are supplied"
+    label: "Append the full text of the nine laboratory reports below the summary, letting auditors search the combined file"
 server_only:
   correct_option_ids:
     - opt_qamsugnr
   per_option_rationales:
-    opt_vyubn7rh: "There is no three-URL cap; the flaw is failing to tie each individual claim to its supporting passage."
-    opt_kd64r6zx: "URLs in a footer do not erase dates on their own; they simply fail to map claims to exact excerpts."
-    opt_qamsugnr: "Without claim-level attribution linking each claim to its source document, section, and quote, reviewers must manually search every URL."
-    opt_9hxhwuy4: "Claude can cite across many documents; the gap is outputting an unlinked bibliography instead of per-claim citations."
+    opt_vyubn7rh: "Grouping or dating an unlinked footer list still forces auditors to inspect multiple lab files to trace one chemical reading."
+    opt_kd64r6zx: "Paraphrased agency mentions without exact document IDs, section anchors, and quotes still leave individual readings unverifiable."
+    opt_qamsugnr: "Binding each individual reading directly to its lab report ID, section anchor, and supporting quote gives auditors immediate claim-level verification."
+    opt_9hxhwuy4: "Dumping nine raw lab reports below the summary overwhelms reviewers and still fails to map each reading to its exact passage."
   explanation_summary: >
-    A list of URLs at the bottom of a report does not show which source backs which fact. Bind
-    every individual claim directly to its source document, exact location, and supporting quote.
+    Report-level URL lists, paraphrased mentions, and raw appendices do not prove which source
+    backs a specific fact. Bind every individual claim directly to its source document ID,
+    exact section anchor, and supporting quote.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/citations"

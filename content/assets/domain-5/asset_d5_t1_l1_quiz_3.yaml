@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_quiz_3
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Trimming Verbose Tool Results"
+title: "Quiz 3: The Exclusion Claude Missed"
 check_id: chk_d5_t1_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_trimming_raw_tool_outputs
@@ -15,35 +15,45 @@ source_refs:
     ref_value: "platform/define-tools"
     scope_constraint: standard
 tutor_notes: >
-  Verify that verbose multi-field tool responses should be filtered to only task-relevant
-  fields at the tool boundary before entering conversation history, preventing context rot
-  and lost-in-the-middle recall failures.
+  Verify both halves of Step 3: filtering verbose multi-field tool responses in code to only
+  task-relevant fields while archiving raw logs, and placing key constraints first or last so
+  they are not lost in the middle of a long conversation.
 prompt_markdown: >-
-  A support agent checks customer deliveries with a shipment lookup tool that returns 45 raw
-  fields per call (including warehouse audit trails, carrier debug headers, and raw XML logs)
-  when the agent only needs status, carrier, and estimated delivery date. Across a long chat,
-  the agent starts overlooking earlier warranty rules. What is the best fix?
+  An insurance claims assistant calls `fetch_policy_record` across several policies in one
+  review. Each response returns 52 raw underwriting fields — including agent commission tables and
+  legacy audit logs — when the workflow needs deductible, coverage limit, and active status.
+  Mid-review, the assistant misses a water-damage exclusion buried in the middle of those outputs.
+  What is the best fix?
 options:
   - option_id: opt_5a34myzh
-    label: "Keep returning all 45 raw fields because a larger context window prevents clutter from affecting recall"
-  - option_id: opt_qnrxgegs
-    label: "Stop calling the shipment lookup tool and ask the customer to paste carrier delivery updates manually"
+    label: "Move the workflow to a larger context window while keeping the 52 raw fields, and remind Claude to check earlier policy rules"
   - option_id: opt_eeu6fvug
-    label: "Filter the tool response in your code to return only status, carrier, and estimated delivery date"
+    label: "Trim the tool response in code to the three needed policy fields while archiving raw logs, and place key exclusions first or last"
+  - option_id: opt_qnrxgegs
+    label: "Return the 52 raw underwriting fields for auditability, and repeat the water-damage exclusion inside each raw tool result"
   - option_id: opt_yq9uhweb
-    label: "Repeat the warranty rules inside every raw tool dump so Claude keeps reading them alongside the logs"
+    label: "Truncate each fetch_policy_record response after the first 25 fields in code, and leave earlier exclusions where they appeared"
 server_only:
   correct_option_ids:
     - opt_eeu6fvug
   per_option_rationales:
-    opt_5a34myzh: "Even in a large context window, accumulating verbose payloads causes context rot and buries earlier rules in the middle of cluttered history."
-    opt_qnrxgegs: "Dropping the lookup tool removes reliable automated shipment data instead of fixing the oversized payload."
-    opt_eeu6fvug: "Trimming bloated tool payloads in application code to return only high-signal fields prevents clutter from piling up and preserves recall of earlier rules."
-    opt_yq9uhweb: "Duplicating warranty rules inside every raw dump adds even more noise instead of removing irrelevant fields at the tool boundary."
+    opt_5a34myzh: >
+      Even inside a larger context window, accumulating 52-field raw dumps drives context rot and
+      leaves earlier exclusions vulnerable to being overlooked in the middle of noisy history.
+    opt_eeu6fvug: >
+      Filtering results in your tool code removes 49 noisy fields while raw logs stay
+      archived in storage, and placing key exclusions first or last keeps them from being
+      lost in the middle.
+    opt_qnrxgegs: >
+      Repeating the exclusion inside every raw result still floods the chat with
+      underwriting details the review doesn't need.
+    opt_yq9uhweb: >
+      Blindly slicing after the first 25 fields can drop needed fields depending on field order
+      and still leaves critical exclusions buried in the middle of cluttered history.
   explanation_summary: >
-    Bloated tool results pile up quickly and bury earlier rules in clutter, causing context rot
-    even inside large windows. Filter tool responses in your code so only high-signal fields
-    needed for the next step enter the conversation.
+    Bloated tool results drive context rot even in large windows, and facts buried in the middle
+    get missed (lost in the middle). Filter tool responses in code to return only task-relevant
+    fields while archiving raw logs, and place key constraints first or last.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"

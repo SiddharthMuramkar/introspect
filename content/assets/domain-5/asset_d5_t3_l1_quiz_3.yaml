@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l1_quiz_3
 lesson_id: topic-5-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Keeping a Routine Baseline Slice in Audits"
+title: "Quiz 3: Where 300 Reviews Go"
 check_id: chk_d5_t3_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_stratified_human_sampling
@@ -19,30 +19,32 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Verify why spending the entire human audit budget solely on model-flagged low-confidence items
-  leaves a blind spot for confident errors and silent drift on routine forms.
+  leaves a blind spot for confident errors and silent template drift on routine applications.
 prompt_markdown: >-
-  Reviewers can audit 300 of 6,000 weekly loan applications. If they spend all 300 reviews only
-  on items the model flagged as low confidence, what blind spot do they create?
+  Loan reviewers can check 300 of 6,000 weekly consumer auto-loan applications. If they
+  spend those 300 reviews on applications the model flagged as low confidence, what risk
+  stays hidden?
 options:
   - option_id: opt_jwp7cv4r
-    label: "They waste reviewer capacity because high-confidence outputs never contain errors"
-  - option_id: opt_76e5agx9
-    label: "They never inspect routine high-confidence outputs, so silent bugs on changed templates go unnoticed"
+    label: "Reviewers lose track of per-field accuracy, since reliable error tracking requires checking the full weekly volume"
   - option_id: opt_tax7vg4s
-    label: "They cannot measure per-field accuracy unless reviewers inspect all 6,000 applications every week"
+    label: "Flagged applications consume too many slots, since pure uniform sampling catches rare dealer errors faster"
+  - option_id: opt_76e5agx9
+    label: "High-confidence routine applications go unchecked, so confident errors on changed lender forms stay invisible"
   - option_id: opt_2p7uvtc3
-    label: "They prevent the model from returning structured fields on any flagged loan application"
+    label: "Calibrated cutoffs drift downward each week, because reviewing flagged loans shifts future model scores"
 server_only:
   correct_option_ids:
     - opt_76e5agx9
   per_option_rationales:
-    opt_jwp7cv4r: "High-confidence extractions can still be wrong, which is exactly why a routine baseline audit slice matters."
-    opt_76e5agx9: "Without a baseline slice of routine outputs, systematic errors that the model rates with high confidence stay completely invisible."
-    opt_tax7vg4s: "Stratified sampling lets you measure accuracy across risk groups and routine forms within a fixed 300-item budget."
-    opt_2p7uvtc3: "Choosing which outputs humans review does not alter how the model formats its extraction fields."
+    opt_76e5agx9: "Without a stratified random slice of routine high-confidence applications, systematic errors on altered lender layouts stay completely invisible."
+    opt_jwp7cv4r: "Stratified sampling lets teams measure per-field accuracy across risk groups and routine applications within a fixed 300-item budget."
+    opt_tax7vg4s: "Pure uniform sampling actually under-checks rare, high-value dealer applications compared with stratified coverage weighted toward risky groups."
+    opt_2p7uvtc3: "Human review routing decides which loans analysts inspect after extraction; it does not change what scores the model outputs."
   explanation_summary: >
-    Stratified sampling weights human reviews toward high-risk cases and weak fields while keeping
-    a steady baseline slice of routine outputs so silent high-confidence mistakes are caught early.
+    Stratified sampling weights human reviews toward high-risk tiers and weak fields while
+    keeping a stratified random baseline slice of high-confidence routine applications so
+    silent template bugs and confident mistakes are caught early.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"

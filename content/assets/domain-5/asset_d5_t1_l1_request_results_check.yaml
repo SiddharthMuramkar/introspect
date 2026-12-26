@@ -1,0 +1,72 @@
+asset_id: asset_d5_t1_l1_request_results_check
+lesson_id: topic-5-1-lesson-1
+widget_kind: concept_check
+title: "Spot the Bug: The Lookups in a Clinic Request"
+check_id: chk_d5_t1_l1_request_results
+check_kind: spot_the_bug
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  Repair 3 of 3 on the same clinic request file: shorten the visit lookup result to three
+  fields in code and put the fasting rule at the end, where it is not lost in the middle.
+prompt_markdown: >
+  The tools and system prompt are repaired, so look at the lookup and `messages`. To move a
+  visit, Claude needs its ID, room and time. After five lookups, it offers a blood test right
+  after lunch. What should you change?
+code_language: typescript
+code_snippet: |
+  // clinicRequest.ts
+  async function runVisitLookup(patientId: string) {
+    const visits = await getPatientVisits(patientId);
+    // 58 fields per visit: billing, audit IDs, device logs...
+    return JSON.stringify(visits);
+  }
+
+  const messages = [
+    turn1,          // "Please move my visits to next week."
+    turn2,          // "I can't eat for 12 hours before my blood test."
+    ...lookupTurns, // 5 results from runVisitLookup
+    latestTurn,     // "What times are free on Tuesday?"
+  ];
+options:
+  - option_id: opt_f3zhn8vc
+    label: "Switch to a model with a larger context window, and add a system rule to remember what patients said earlier"
+  - option_id: opt_y7btk5qd
+    label: "Return those three fields from `runVisitLookup`, and leave the fasting rule in turn two where the patient said it"
+  - option_id: opt_g4mwx2pj
+    label: "Keep the full visit records in the chat for reference, and repeat the fasting rule at the end of `messages`"
+  - option_id: opt_k9cvr6hs
+    label: "Return those three fields from `runVisitLookup`, and repeat the fasting rule at the end of `messages`"
+server_only:
+  correct_option_ids:
+    - opt_k9cvr6hs
+  per_option_rationales:
+    opt_f3zhn8vc: >
+      More room doesn't restore focus. The raw records keep piling up around the fasting
+      rule, and recall still drops (context rot).
+    opt_y7btk5qd: >
+      Shorter results cut the noise, but the rule still sits in the middle of a growing
+      chat, where facts are easiest to miss.
+    opt_g4mwx2pj: >
+      The rule is now in a good place, but 58 fields per visit still pile up with each
+      lookup and stretch Claude's focus. The full records can stay in your own storage.
+    opt_k9cvr6hs: >
+      Dropping 55 unneeded fields stops the clutter from building up, and a rule at the
+      end is hard to miss. The full records can stay in your own storage.
+  explanation_summary: >
+    Shorten tool results in code before they reach Claude, and put key facts first or last.
+    Noise causes context rot even in a large window, and facts in the middle get lost.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/context-window"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard

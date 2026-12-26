@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_quiz_2
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Loading Policy Manuals on Demand"
+title: "Quiz 2: Sixteen Department Handbooks"
 check_id: chk_d5_t1_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_progressive_disclosure
@@ -15,31 +15,42 @@ source_refs:
     ref_value: "claude-code/context-window"
     scope_constraint: standard
 tutor_notes: >
-  Confirm that progressive disclosure keeps core rules and a compact index loaded up front while
-  loading specialized manuals only when a task calls for them.
+  Confirm that progressive disclosure keeps required core rules and a compact index loaded up
+  front while loading specialized department handbooks only when an applicant's question calls
+  for them.
 prompt_markdown: >-
-  A retail support agent handles returns, gift cards, and loyalty points, backed by twelve long
-  policy manuals. How should you make those manuals available?
+  A university transfer admissions assistant follows a short campus-wide eligibility policy and
+  supports 16 academic departments, each with a long prerequisite handbook. How should you supply
+  these documents to the assistant?
 options:
-  - option_id: opt_9ngkurkb
-    label: "Paste all twelve full manuals into the opening prompt so nothing ever needs to be fetched"
-  - option_id: opt_h3jah6dg
-    label: "Remove all policy manuals and let the agent answer questions from general memory"
   - option_id: opt_392xde7x
-    label: "Keep core rules and a short index loaded up front, then fetch a specific manual only when needed"
+    label: "Keep the campus eligibility policy and a short department index at startup, and fetch a handbook when an applicant names that major"
+  - option_id: opt_9ngkurkb
+    label: "Paste the campus eligibility policy and the 16 full department handbooks into the opening prompt, and separate them with clear headings"
+  - option_id: opt_h3jah6dg
+    label: "Drop the 16 detailed department handbooks from the workflow, and rely on a one-page campus summary plus general academic knowledge"
   - option_id: opt_cg8ef42g
-    label: "Drop even the core rules at startup and load them only if the customer mentions a policy"
+    label: "Leave the campus eligibility policy and the 16 department handbooks unloaded at startup, and fetch either when a student asks"
 server_only:
   correct_option_ids:
     - opt_392xde7x
   per_option_rationales:
-    opt_9ngkurkb: "Stuffing every manual into turn one wastes working space on eleven unrelated guides and crowds out the active request."
-    opt_h3jah6dg: "Dropping policy manuals removes the exact store rules the agent needs for accurate answers."
-    opt_392xde7x: "Progressive disclosure keeps core rules and a short directory loaded while pulling in a full manual only when the task requires it."
-    opt_cg8ef42g: "Progressive disclosure applies to specialized guides, not to dropping required core rules from the opening setup."
+    opt_392xde7x: >
+      Progressive disclosure keeps mandatory campus eligibility rules and a lightweight guide
+      index loaded from turn one while fetching a full department handbook only for the major
+      the applicant actually asks about.
+    opt_9ngkurkb: >
+      Adding headings does not prevent 15 unrelated department handbooks from bloating the
+      opening context window and interfering with the applicant's actual major rules.
+    opt_h3jah6dg: >
+      Dropping department handbooks strips exact course prerequisites and transfer credit rules,
+      leading to inaccurate admissions guidance.
+    opt_cg8ef42g: >
+      Progressive disclosure applies to specialized reference guides, not to dropping required
+      campus-wide eligibility rules from startup.
   explanation_summary: >
-    Progressive disclosure keeps core rules and a lightweight directory of guides loaded up front,
-    fetching a detailed manual only when the customer's question actually calls for it.
+    Progressive disclosure keeps required core policy rules and a compact index of guides loaded
+    up front, fetching a detailed specialized handbook only when the active task calls for it.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"

@@ -227,10 +227,12 @@ widget_assets:
 - assets/domain-4/asset_d4_t4_l1_quiz_2.yaml
 - assets/domain-4/asset_d4_t4_l1_quiz_3.yaml
 - assets/domain-5/asset_d5_t1_l1_budget_concept_check.yaml
-- assets/domain-5/asset_d5_t1_l1_context_budget_arch.yaml
 - assets/domain-5/asset_d5_t1_l1_quiz_1.yaml
 - assets/domain-5/asset_d5_t1_l1_quiz_2.yaml
 - assets/domain-5/asset_d5_t1_l1_quiz_3.yaml
+- assets/domain-5/asset_d5_t1_l1_request_guides_check.yaml
+- assets/domain-5/asset_d5_t1_l1_request_results_check.yaml
+- assets/domain-5/asset_d5_t1_l1_request_tools_check.yaml
 - assets/domain-5/asset_d5_t1_l2_compaction_concept_check.yaml
 - assets/domain-5/asset_d5_t1_l2_compaction_sim.yaml
 - assets/domain-5/asset_d5_t1_l2_quiz_1.yaml

@@ -1,8 +1,8 @@
 asset_id: asset_d5_t3_l2_provenance_walkthrough
 lesson_id: topic-5-3-lesson-2
 widget_kind: scenario_walkthrough
-title: "Walkthrough: Claim-Level Provenance Across Multi-Agent Synthesis"
-subtitle: "Preserve claim-level citations across subagent handoffs, track temporal supersession, and protect provenance through compaction."
+title: "Walkthrough: Keeping Claims Verifiable in a Safety Brief"
+subtitle: "Make three sourcing decisions for an industrial facility safety brief."
 task_statement_ids:
   - "5.6"
 source_refs:
@@ -16,96 +16,128 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Walk learners through three provenance decisions on a regulatory research synthesis system:
-  preserving claim-level links through subagent handoffs, handling a superseded policy date,
-  and keeping structured claim-evidence provenance intact across compaction and separate API
+  Walk learners through three provenance decisions on an industrial facility and cold-chain
+  safety synthesis pipeline: preserving claim-level links through refrigerant bulletin
+  subagent handoffs, handling an explicitly superseded storage temperature advisory, and
+  keeping structured claim-evidence provenance intact across compaction and separate API
   citation passes.
 stages:
   - stage_id: stage_subagent_handoff
-    title: "Decision 1: Preserving Citations Across Subagent Synthesis"
+    title: "Decision 1: A Brief Engineers Can't Check"
     prompt_markdown: >
-      Three specialist research subagents analyze pharmaceutical labeling bulletins and send
-      findings to a synthesis coordinator. Currently workers return narrative paragraphs and
-      the coordinator appends a single bibliography of 15 URLs at the bottom of the memo.
-      Reviewers cannot trace individual dosage warnings back to their exact source. What
-      contract change fixes this?
-    context_note: "Compliance reviewers must verify every individual claim against its exact bulletin section."
+      A safety-audit assistant reads twelve industrial refrigerant bulletins covering valve
+      pressures, leak thresholds, and ventilation rules, then writes a brief with narrative
+      paragraphs and twelve bulletin URLs listed in a footer. Plant engineers cannot verify
+      which bulletin clause backs an individual pressure limit. What change fixes this?
+    context_note: "Safety engineers must trace individual valve-pressure and ventilation claims directly to their exact bulletin clauses."
     choices:
-      - choice_id: structured_claim_evidence
-        label: "Require subagents to return structured claim-evidence objects linking each claim to source ID, date, section, and excerpt"
-        summary: "Return structured claim-evidence records from every specialist subagent."
+      - choice_id: group_footer_by_subsystem
+        label: "Sort the twelve footer URLs by subsystem, add each bulletin's title and date, and keep the narrative paragraphs"
+        summary: "Organize the twelve footer URLs by subsystem with titles and dates alongside narrative paragraphs."
         consequence_markdown: >
-          Every assertion in the coordinator's final memo carries its exact inline bulletin ID,
-          section anchor, and publication date, letting compliance reviewers verify any warning
-          in one click.
-        tradeoff_note: "Structured claim-evidence contracts stop provenance loss during paraphrasing."
+          Grouping footer links by subsystem trims the list slightly, yet engineers still have
+          to open and search multiple bulletins to find which exact clause backs a single
+          valve-pressure claim, failing audit traceability.
+        tradeoff_note: "A tidy grouped footer bibliography still breaks claim-level verifiability."
+        risk_level: high
+        next_stage_id: stage_temporal_supersession
+      - choice_id: structured_claim_evidence
+        label: "Bind each individual claim directly to its bulletin ID, dated section anchor, and exact supporting quote"
+        summary: "Attach the bulletin ID, section anchor, date, and exact supporting quote directly to each claim."
+        consequence_markdown: >
+          Every valve-pressure and ventilation claim in the final brief carries its exact inline
+          bulletin ID, dated section anchor, and supporting quote, letting safety engineers
+          verify any figure directly.
+        tradeoff_note: "Claim-level bindings keep every factual statement traceable without hunting through a footer."
         risk_level: low
         next_stage_id: stage_temporal_supersession
-      - choice_id: keep_footer_bibliography
-        label: "Keep narrative summaries and ask the coordinator to group the 15 footer URLs by topic"
-        summary: "Return narrative summaries and organize the 15 footer URLs by topic."
+      - choice_id: paraphrased_inline_titles
+        label: "Mention each bulletin's short title inside each narrative paragraph, retain the twelve footer links, and add a summary table"
+        summary: "Add short bulletin titles inside narrative paragraphs alongside a footer list of URLs and a summary table."
         consequence_markdown: >
-          Reviewers still have to manually search multiple bulletins to find which document
-          supports a specific dosage warning, failing audit traceability requirements.
-        tradeoff_note: "A tidy footer list still breaks claim-level verifiability."
-        risk_level: high
+          Inline document names narrow down which file to open, yet mentioning a title without
+          exact section anchors or supporting quotes still forces manual searching and risks
+          misstating clause thresholds.
+        tradeoff_note: "Document titles alone omit the exact section anchor and supporting quote auditors need."
+        risk_level: medium
         next_stage_id: stage_temporal_supersession
 
   - stage_id: stage_temporal_supersession
-    title: "Decision 2: Handling Superseded Regulatory Guidance"
+    title: "Decision 2: Two Dated Advisories"
     prompt_markdown: >
-      Two retrieved official advisories discuss storage temperature: Advisory A (published
-      2022-04-10) permits storage up to 25°C, while Advisory B (published 2025-11-01, marked
-      "Supersedes 2022 storage notice") tightens the ceiling to 20°C. How should synthesis
-      report this?
-    context_note: "Both advisories were retrieved in the same query window."
+      Two retrieved official facility advisories set chemical-storage temperature limits:
+      Advisory A (published 2022-04-10) permits storage up to 25°C, while Advisory B
+      (published 2025-11-01, marked "Supersedes (replaces) 2022 storage notice") tightens the
+      ceiling to 20°C. How should the brief report the limit?
+    context_note: "Both advisories arrived in the same retrieval batch with publication dates and revision headers intact."
     choices:
-      - choice_id: preserve_dates_and_supersession
-        label: "State the active 20°C limit citing Advisory B (2025-11-01) and explicitly note that it supersedes Advisory A (2022-04-10, 25°C)"
-        summary: "Cite the active 2025 advisory while documenting the superseded 2022 rule."
+      - choice_id: present_both_as_equal_conflict
+        label: "List 25°C from Advisory A (2022-04-10) and 20°C from Advisory B (2025-11-01) side by side as conflicting advisories"
+        summary: "Present 25°C and 20°C side by side as an unresolved conflict for engineers to reconcile."
         consequence_markdown: >
-          Readers immediately see the current binding standard (20°C) along with dated evidence
-          explaining why older warehouse binders still show 25°C.
-        tradeoff_note: "Temporal provenance resolves version conflicts without hiding historical context."
-        risk_level: low
-        next_stage_id: stage_compaction_and_citation_pipeline
-      - choice_id: blend_temperature_range
-        label: "Synthesize a smooth compromise recommending storage around 22.5°C based on both advisories"
-        summary: "Synthesize a midpoint temperature figure drawing from both advisories."
-        consequence_markdown: >
-          Averaging an obsolete figure with a binding limit invents a non-existent standard
-          that violates the 2025 advisory.
-        tradeoff_note: "Never average or blend contradictory figures from separate sources."
+          Because Advisory B explicitly declares that it supersedes (replaces) the 2022 storage
+          notice under the same authority, presenting both figures as an unresolved conflict
+          creates false ambiguity and risks crews following the retired 25°C ceiling.
+        tradeoff_note: "Show both as equal positions only when neither source replaces the other; here Advisory B explicitly replaces Advisory A."
         risk_level: high
+        next_stage_id: stage_compaction_and_citation_pipeline
+      - choice_id: cite_current_advisory_alone
+        label: "Report the 20°C cap from Advisory B (2025-11-01) and leave Advisory A out, since its 25°C limit no longer applies"
+        summary: "Cite the 2025 limit alone and drop the 2022 advisory without comment."
+        consequence_markdown: >
+          The limit is right, but crews whose binders still say 25°C can't tell
+          whether the brief is wrong or the rule has changed. Dropping the older
+          notice without a word hides the change and its date.
+        tradeoff_note: "Report the current rule, and say what it replaced and when."
+        risk_level: medium
+        next_stage_id: stage_compaction_and_citation_pipeline
+      - choice_id: preserve_dates_and_supersession
+        label: "Report the binding 20°C cap from Advisory B (2025-11-01) and document that it replaced Advisory A's 2022 25°C limit"
+        summary: "Cite the active 2025 advisory at 20°C while documenting the retired 2022 rule."
+        consequence_markdown: >
+          Readers immediately see the current binding limit (20°C) along with dated evidence
+          explaining why older facility binders still show 25°C.
+        tradeoff_note: "Temporal provenance resolves explicit supersession clearly while preserving historical context."
+        risk_level: low
         next_stage_id: stage_compaction_and_citation_pipeline
 
   - stage_id: stage_compaction_and_citation_pipeline
-    title: "Decision 3: Keeping Provenance Intact Across Compaction & Citations"
+    title: "Decision 3: A Long Thread With Citations"
     prompt_markdown: >
-      After ten research turns, the coordinator's thread grows long enough to require context
-      compaction before drafting the final compliance memo. Your team also wants strict JSON
-      handoffs between subagents alongside verified citations from the Claude API. Which
-      pipeline design keeps claim-level provenance intact without triggering API errors?
+      After ten research turns compiling the facility audit dossier, the coordinator's thread
+      grows long enough to require compaction before drafting the final brief. Your team also
+      wants strict JSON handoffs between subagents alongside verified citations from the Claude
+      API. Which pipeline design keeps source links intact without triggering API errors?
     context_note: "Long synthesis threads compact older turns before the final brief, and subagents pass structured payloads into the coordinator."
     choices:
       - choice_id: preserve_records_separate_citation_pass
-        label: "Preserve structured claim-evidence records across compaction and run built-in API citations in a separate pass from strict JSON outputs"
-        summary: "Carry structured claim-source records through compaction and separate citation calls from strict JSON."
+        label: "Carry structured claim-evidence records across compaction, and run built-in API citations separately from strict JSON"
+        summary: "Carry structured claim-evidence records through compaction and separate built-in API citation calls from strict JSON."
         consequence_markdown: >
           Custom compaction instructions preserve every claim's source ID, publication date,
-          section anchor, and excerpt, while keeping strict JSON handoffs separate from built-in
+          section anchor, and quote, while keeping strict JSON handoffs separate from built-in
           API citations avoids the HTTP 400 incompatibility between `citations.enabled` and
           `output_config.format`.
-        tradeoff_note: "Keeping structured claim records through compaction and separating API citation passes preserves provenance end to end."
+        tradeoff_note: "Structured claim records survive compaction, and separating API citations from strict JSON prevents schema conflicts."
         risk_level: low
         next_stage_id: null
-      - choice_id: compact_prose_and_combine_json_citations
-        label: "Compact older subagent turns into plain prose summaries, then enable built-in API citations alongside strict JSON `output_config.format` in one call"
-        summary: "Condense earlier turns into prose and request strict JSON plus built-in citations together."
+      - choice_id: preserve_records_combined_json_citations
+        label: "Enable built-in API citations together with strict JSON output schemas, preserving structured claim fields across turns"
+        summary: "Keep structured claim fields across compaction while requesting built-in API citations and strict JSON together."
         consequence_markdown: >
-          Plain-prose compaction strips claim-to-source links before synthesis, and combining
-          `citations.enabled` with strict JSON `output_config.format` in a single request returns
-          an HTTP 400 error because interleaved citation blocks conflict with strict JSON schema constraints.
-        tradeoff_note: "Prose-only compaction drops attribution, and API citations cannot share a call with strict JSON structured outputs."
+          Structured records survive compaction, yet combining `citations.enabled` with strict
+          JSON `output_config.format` in the same Claude API request returns an HTTP 400 error
+          because interleaved citation blocks conflict with strict JSON schema constraints.
+        tradeoff_note: "Built-in API citations cannot share a single request with strict JSON structured outputs."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: compact_prose_separate_citation_pass
+        label: "Condense older worker turns into plain prose during compaction, then run a citation pass to recover matching sources"
+        summary: "Condense earlier turns into prose summaries before running a separate citation pass."
+        consequence_markdown: >
+          Separating the citation pass avoids HTTP 400 errors, yet compacting earlier subagent
+          turns into plain prose strips the exact source IDs, dates, and supporting quotes before
+          the coordinator drafts the final dossier.
+        tradeoff_note: "Plain-prose compaction drops claim-to-source links before final synthesis."
         risk_level: high
         next_stage_id: null
