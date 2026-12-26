@@ -23,6 +23,8 @@ import { getCourseHomeForLearner, getTopicDetailForLearner } from '@/lib/course/
 import { closeDbPools, getDbPool } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
+import { evaluateLessonExamWords } from '@/lib/content/qa/exam-words';
+import { scanLessonYamlForBannedTerms } from '../helpers/learner-copy-scanner';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -646,5 +648,145 @@ describe('Ticket #65 — learner_title publish, projection, and Course Home / To
     expect(normalized.topic?.title).toBe('Workflow Enforcement');
     expect(normalized.topic?.before.bandLabel).toBe('Not started');
     expect(normalized.topic?.after.bandLabel).toBe('Almost there');
+  });
+});
+
+describe('Issue #104 — Exam-word rule in Lesson text', () => {
+  it('allows an exam word once per Lesson when paired with a plain-English explanation', () => {
+    const canonical = evaluateLessonExamWords([
+      {
+        field: 'teaching_beats[beat_1].learner.explain',
+        text: 'A PreToolUse hook is enforced in code, every time (the exam says *deterministic*). Prompts alone cannot guarantee that.',
+      },
+    ]);
+    expect(canonical.ok).toBe(true);
+    expect(canonical.countsByWord.deterministic).toBe(1);
+    expect(canonical.violations).toEqual([]);
+
+    // Parenthetical plain explanation after the exam word
+    const glossAfter = evaluateLessonExamWords([
+      {
+        field: 'teaching_beats[beat_1].learner.explain',
+        text: 'Prompts are *probabilistic* (they guide the model, but can vary from run to run).',
+      },
+      {
+        field: 'teaching_beats[beat_2].learner.explain',
+        text: 'A *DAG* (a one-way flow chart with no loops back) maps each stage in order.',
+      },
+    ]);
+    expect(glossAfter.ok).toBe(true);
+    expect(glossAfter.countsByWord.probabilistic).toBe(1);
+    expect(glossAfter.countsByWord.DAG).toBe(1);
+
+    // Inline "means" and "which the exam calls" forms
+    const inlineDef = evaluateLessonExamWords([
+      {
+        field: 'teaching_beats[beat_1].learner.explain',
+        text: 'In plain words, *orthogonal* means independent workstreams with no overlap between tasks.',
+      },
+      {
+        field: 'teaching_beats[beat_2].learner.explain',
+        text: 'A check that breaks on tiny wording changes, which the exam calls *brittle*, fails in production.',
+      },
+    ]);
+    expect(inlineDef.ok).toBe(true);
+    expect(inlineDef.countsByWord.orthogonal).toBe(1);
+    expect(inlineDef.countsByWord.brittle).toBe(1);
+  });
+
+  it('fails when an exam word is used alone without a plain explanation or used twice in one Lesson', () => {
+    // Used alone without plain explanation
+    const bare = evaluateLessonExamWords([
+      {
+        field: 'teaching_beats[beat_1].learner.explain',
+        text: 'Use a deterministic hook to enforce the refund cap.',
+      },
+    ]);
+    expect(bare.ok).toBe(false);
+    expect(bare.violations).toHaveLength(1);
+    expect(bare.violations[0]).toMatchObject({
+      word: 'deterministic',
+      reason: 'missing_plain_explanation',
+      count: 1,
+    });
+
+    // Mentioning "the exam says" with NO plain explanation still fails
+    const noPlainGloss = evaluateLessonExamWords([
+      {
+        field: 'teaching_beats[beat_1].learner.explain',
+        text: 'The exam says *deterministic*.',
+      },
+    ]);
+    expect(noPlainGloss.ok).toBe(false);
+    expect(noPlainGloss.violations[0].reason).toBe('missing_plain_explanation');
+
+    // Short non-explanatory label like "DAG (Left -> Right)" fails
+    const shortLabel = evaluateLessonExamWords([
+      {
+        field: 'teaching_beats[beat_1].learner.title',
+        text: 'DAG (Left → Right)',
+      },
+    ]);
+    expect(shortLabel.ok).toBe(false);
+    expect(shortLabel.violations[0].word).toBe('DAG');
+
+    // Used twice across steps in the same Lesson fails even when both have plain explanations
+    const usedTwice = evaluateLessonExamWords([
+      {
+        field: 'teaching_beats[beat_1].learner.explain',
+        text: 'Hooks are enforced in code, every time (the exam says *deterministic*).',
+      },
+      {
+        field: 'teaching_beats[beat_3].learner.explain',
+        text: 'Settings rules run the same way every time (the exam says *deterministic*).',
+      },
+    ]);
+    expect(usedTwice.ok).toBe(false);
+    expect(usedTwice.countsByWord.deterministic).toBe(2);
+    expect(usedTwice.violations.some((v) => v.reason === 'used_more_than_once')).toBe(true);
+  });
+
+  it('applies the exam-word rule in scanLessonYamlForBannedTerms while keeping non-exam bans strict', () => {
+    const passingYaml = `
+learner_title: "Rules an agent can't skip"
+teaching_beats:
+  - beat_id: beat_1
+    learner:
+      title: "Put hard rules in code"
+      explain: "A hook is enforced in code, every time (the exam says *deterministic*). Prompts alone cannot guarantee that."
+      try_it: "Check the hook settings below."
+      opener: "Which setting blocks an over-cap refund?"
+      starters:
+        - "Why put it in code?"
+        - "When does the hook run?"
+        - "What if the cap changes?"
+`;
+    const passRes = scanLessonYamlForBannedTerms('content/lessons/synthetic.yaml', passingYaml);
+    expect(passRes.violations).toEqual([]);
+
+    const bareYaml = passingYaml.replace(
+      'A hook is enforced in code, every time (the exam says *deterministic*).',
+      'Use a deterministic hook for refund caps.'
+    );
+    const bareRes = scanLessonYamlForBannedTerms('content/lessons/synthetic.yaml', bareYaml);
+    expect(bareRes.violations.map((v) => v.rule)).toContain('deterministic');
+
+    const twiceYaml = passingYaml.replace(
+      'Check the hook settings below.',
+      'Check the deterministic hook settings below.'
+    );
+    const twiceRes = scanLessonYamlForBannedTerms('content/lessons/synthetic.yaml', twiceYaml);
+    expect(twiceRes.violations.map((v) => v.rule)).toContain('deterministic');
+
+    // Non-exam banned terms (like $0) remain strictly banned in Lessons
+    const nonExamBannedYaml = passingYaml.replace(
+      'Check the hook settings below.',
+      'Run the $0 check below.'
+    );
+    const nonExamRes = scanLessonYamlForBannedTerms(
+      'content/lessons/synthetic.yaml',
+      nonExamBannedYaml
+    );
+    expect(nonExamRes.violations.map((v) => v.rule)).toContain('$0');
   });
 });

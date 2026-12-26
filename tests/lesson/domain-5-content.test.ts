@@ -143,7 +143,7 @@ describe('Ticket #72 — Exam Domain 5 learner text, quizzes & local open verifi
     });
     expect(qaReport.ok).toBe(true);
     expect(qaReport.blockers).toHaveLength(0);
-    expect(qaReport.warnings).toHaveLength(0);
+    expect(qaReport.warnings.filter((w) => !w.code.startsWith('GUESSING_'))).toHaveLength(0);
   });
 
   describe('Real-Postgres open & step-through across all 6 Domain 5 Lessons', () => {

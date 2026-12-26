@@ -1,0 +1,483 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { describe, expect, it } from 'vitest';
+import {
+  GUESSING_CHECK_MODE,
+  LESSON_SET_IDS,
+  MOCK_EXAM_FORM_IDS,
+  TEACHING_STEP_CHECK_MODE,
+  TOPIC_TEST_FORM_IDS,
+  resolveGateMode,
+  resolveLessonSetIdForTopic,
+} from '@/lib/content/qa/gate-config';
+import {
+  BLIND_GUESSING_STRATEGIES,
+  GUESSING_BANK_MAX_RATE,
+  GUESSING_MOCK_EXAM_MAX_CORRECT,
+  GUESSING_TOPIC_TEST_MAX_CORRECT,
+  countAbsoluteWords,
+  countJoiningPunctuation,
+  evaluateQuestionSet,
+  measureOptionLength,
+  scoreQuestionByStrategy,
+  scoreSetByAuthoredPosition,
+  type GuessingQuestion,
+} from '@/lib/content/qa/guessing-check';
+import {
+  formatSafeAggregateDraftPrMarkdown,
+  toSafeAggregateDraftPrReport,
+} from '@/lib/content/qa/safe-aggregate';
+import { validateContentRelease } from '@/lib/content/qa/validator';
+import { createFullCourseFixture } from './full-course-fixture';
+
+function makeSyntheticQuestion(params: {
+  id: string;
+  setId?: string;
+  shuffled?: boolean;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+}): GuessingQuestion {
+  const optIds = ['opt_k7m2p9x4', 'opt_r4t8w2n6', 'opt_b9v3c5q8', 'opt_h6j2f7z3'];
+  return {
+    questionId: params.id,
+    source: params.shuffled === false ? 'lesson_quiz' : 'topic_test',
+    setId: params.setId ?? 'tt-1-1-end',
+    shuffled: params.shuffled ?? true,
+    options: params.options.map((text, idx) => ({
+      optionId: optIds[idx],
+      text,
+    })),
+    correctOptionIds: [optIds[params.correctIndex]],
+  };
+}
+
+describe('Issue #104 — gate-config.ts rollout configuration', () => {
+  it('defines all 7 Lesson sets, 22 Topic Tests, and 4 Mock Exams defaulting to warning', () => {
+    expect(LESSON_SET_IDS).toEqual([
+      'lessons_1_1_1_2',
+      'lessons_1_3_1_4',
+      'lessons_d2',
+      'lessons_3_1_3_2',
+      'lessons_3_3_3_4',
+      'lessons_d4',
+      'lessons_d5',
+    ]);
+    expect(TOPIC_TEST_FORM_IDS).toHaveLength(22);
+    expect(MOCK_EXAM_FORM_IDS).toHaveLength(4);
+
+    // All 33 keys in GUESSING_CHECK_MODE default to 'warning'
+    const guessingKeys = Object.keys(GUESSING_CHECK_MODE);
+    expect(guessingKeys).toHaveLength(7 + 22 + 4);
+    for (const key of [...LESSON_SET_IDS, ...TOPIC_TEST_FORM_IDS, ...MOCK_EXAM_FORM_IDS]) {
+      expect(GUESSING_CHECK_MODE[key]).toBe('warning');
+    }
+
+    // All 26 keys in TEACHING_STEP_CHECK_MODE default to 'warning'
+    const teachingKeys = Object.keys(TEACHING_STEP_CHECK_MODE);
+    expect(teachingKeys).toHaveLength(22 + 4);
+    for (const key of [...TOPIC_TEST_FORM_IDS, ...MOCK_EXAM_FORM_IDS]) {
+      expect(TEACHING_STEP_CHECK_MODE[key]).toBe('warning');
+    }
+  });
+
+  it('maps all 19 canonical topics cleanly onto the 7 Lesson sets and resolves gate modes safely', () => {
+    expect(resolveLessonSetIdForTopic('topic-1-1')).toBe('lessons_1_1_1_2');
+    expect(resolveLessonSetIdForTopic('topic-1-2')).toBe('lessons_1_1_1_2');
+    expect(resolveLessonSetIdForTopic('topic-1-3')).toBe('lessons_1_3_1_4');
+    expect(resolveLessonSetIdForTopic('topic-1-4')).toBe('lessons_1_3_1_4');
+    expect(resolveLessonSetIdForTopic('topic-2-1')).toBe('lessons_d2');
+    expect(resolveLessonSetIdForTopic('topic-2-4')).toBe('lessons_d2');
+    expect(resolveLessonSetIdForTopic('topic-3-1')).toBe('lessons_3_1_3_2');
+    expect(resolveLessonSetIdForTopic('topic-3-2')).toBe('lessons_3_1_3_2');
+    expect(resolveLessonSetIdForTopic('topic-3-3')).toBe('lessons_3_3_3_4');
+    expect(resolveLessonSetIdForTopic('topic-3-4')).toBe('lessons_3_3_3_4');
+    expect(resolveLessonSetIdForTopic('topic-4-1')).toBe('lessons_d4');
+    expect(resolveLessonSetIdForTopic('topic-4-4')).toBe('lessons_d4');
+    expect(resolveLessonSetIdForTopic('topic-5-1')).toBe('lessons_d5');
+    expect(resolveLessonSetIdForTopic('topic-5-3')).toBe('lessons_d5');
+    expect(resolveLessonSetIdForTopic('topic-9-9')).toBeNull();
+
+    // Known keys honor their explicit value regardless of releaseMode
+    const customMap = { 'tt-1-1-end': 'blocker' as const, 'tt-1-2-end': 'warning' as const };
+    expect(resolveGateMode(customMap, 'tt-1-1-end', false)).toBe('blocker');
+    expect(resolveGateMode(customMap, 'tt-1-1-end', true)).toBe('blocker');
+    expect(resolveGateMode(customMap, 'tt-1-2-end', false)).toBe('warning');
+    expect(resolveGateMode(customMap, 'tt-1-2-end', true)).toBe('warning');
+
+    // Unknown keys fail closed in releaseMode and default to warning otherwise
+    expect(resolveGateMode(customMap, 'tt-unregistered', false)).toBe('warning');
+    expect(resolveGateMode(customMap, 'tt-unregistered', true)).toBe('blocker');
+    // Prototype keys never leak through
+    expect(resolveGateMode(customMap, 'toString', false)).toBe('warning');
+    expect(resolveGateMode(customMap, 'toString', true)).toBe('blocker');
+  });
+});
+
+describe('Issue #104 — Pure deterministic blind guessing strategies', () => {
+  it('measures length, joining punctuation, and absolute words deterministically without false positives on hyphenated words or URLs', () => {
+    expect(measureOptionLength('  hello   world  ')).toBe(11);
+
+    // Hyphenated compounds & URLs are NOT joining punctuation
+    expect(countJoiningPunctuation('Use multi-agent read-only tools at https://example.com/a:b')).toBe(0);
+    // Commas, semicolons, prose colons, em-dashes, spaced hyphens, parens, spaced slashes count
+    expect(
+      countJoiningPunctuation(
+        'Step 1: validate input, log result; retry — or escalate (with context) / abort'
+      )
+    ).toBe(6);
+
+    expect(countAbsoluteWords('Always return only raw values and never validate')).toBe(3);
+    expect(countAbsoluteWords('Check stop_reason on each reply before dispatching tools')).toBe(0);
+  });
+
+  it('scores all 4 text strategies with order-invariant expected-value tie splitting', () => {
+    const q = makeSyntheticQuestion({
+      id: 'syn_1',
+      options: [
+        'Short',
+        'Medium length option here',
+        'This is by far the longest option with extra detail, commas, and (parenthetical clauses)',
+        'Always reject every single request unconditionally',
+      ],
+      correctIndex: 2,
+    });
+
+    expect(scoreQuestionByStrategy(q, 'longest_option')).toBe(1);
+    expect(scoreQuestionByStrategy(q, 'shortest_option')).toBe(0);
+    expect(scoreQuestionByStrategy(q, 'most_joining_punctuation')).toBe(1);
+    // Options 0, 1, 2 tie at 0 absolute words; option 3 has 3 -> expected credit = 1/3
+    expect(scoreQuestionByStrategy(q, 'fewest_absolute_words')).toBeCloseTo(1 / 3, 6);
+
+    // Shuffling options must NOT change any text-strategy score
+    const reordered: GuessingQuestion = {
+      ...q,
+      options: [q.options[2], q.options[3], q.options[0], q.options[1]],
+    };
+    for (const strat of [
+      'longest_option',
+      'shortest_option',
+      'most_joining_punctuation',
+      'fewest_absolute_words',
+    ] as const) {
+      expect(scoreQuestionByStrategy(reordered, strat)).toBeCloseTo(
+        scoreQuestionByStrategy(q, strat),
+        9
+      );
+    }
+  });
+
+  it('fails a Topic Test where the longest option is always right and passes a balanced Topic Test', () => {
+    const biasedQuestions: GuessingQuestion[] = Array.from({ length: 8 }, (_, i) =>
+      makeSyntheticQuestion({
+        id: `bias_${i}`,
+        options: [
+          `This correct answer ${i} is deliberately much longer with many extra descriptive clauses`,
+          `Short wrong choice A${i}`,
+          `Short wrong choice B${i}`,
+          `Short wrong choice C${i}`,
+        ],
+        correctIndex: 0,
+      })
+    );
+
+    const biasedEval = evaluateQuestionSet({
+      setId: 'tt-1-1-end',
+      label: 'tt-1-1-end',
+      kind: 'topic_test',
+      questions: biasedQuestions,
+      shuffled: true,
+      limitKind: 'count',
+      limitCount: GUESSING_TOPIC_TEST_MAX_CORRECT,
+      gateMode: 'blocker',
+    });
+    expect(biasedEval.passed).toBe(false);
+    expect(biasedEval.status).toBe('blocker');
+    const longestRule = biasedEval.rules.find((r) => r.strategy === 'longest_option')!;
+    expect(longestRule.correctCount).toBe(8);
+    expect(longestRule.rate).toBe(1);
+    expect(longestRule.exceeded).toBe(true);
+    // Shuffled Topic Tests do NOT apply authored_position
+    const posRule = biasedEval.rules.find((r) => r.strategy === 'authored_position')!;
+    expect(posRule.applicable).toBe(false);
+    expect(posRule.exceeded).toBe(false);
+
+    // Balanced 8-item Topic Test: each length rank & punctuation rank wins 2/8 (<= 3)
+    const lenBodies = [
+      'brief step',
+      'medium length step',
+      'longer detailed policy step',
+      'longest comprehensive runtime step',
+    ];
+    const punctBodies = [
+      ' keeping clean state in run',
+      ', keeping clean state in run',
+      ', keeping clean; tracking run',
+      ', keeping; logs (checked run)',
+    ];
+    const balancedQuestions: GuessingQuestion[] = Array.from({ length: 8 }, (_, i) => {
+      const lenShift = i % 4;
+      const punctShift = (i + 1) % 4;
+      return makeSyntheticQuestion({
+        id: `bal_${i}`,
+        options: [
+          `Alpha ${i} ${lenBodies[(0 + lenShift) % 4]}${punctBodies[(0 + punctShift) % 4]}`,
+          `Bravo ${i} ${lenBodies[(1 + lenShift) % 4]}${punctBodies[(1 + punctShift) % 4]}`,
+          `Delta ${i} ${lenBodies[(2 + lenShift) % 4]}${punctBodies[(2 + punctShift) % 4]}`,
+          `Gamma ${i} ${lenBodies[(3 + lenShift) % 4]}${punctBodies[(3 + punctShift) % 4]}`,
+        ],
+        correctIndex: (i % 4) as 0 | 1 | 2 | 3,
+      });
+    });
+
+    const balancedEval = evaluateQuestionSet({
+      setId: 'tt-1-1-end',
+      label: 'tt-1-1-end',
+      kind: 'topic_test',
+      questions: balancedQuestions,
+      shuffled: true,
+      limitKind: 'count',
+      limitCount: GUESSING_TOPIC_TEST_MAX_CORRECT,
+      gateMode: 'blocker',
+    });
+    expect(balancedEval.passed).toBe(true);
+    expect(balancedEval.status).toBe('pass');
+    expect(balancedEval.rules.every((r) => !r.exceeded)).toBe(true);
+  });
+
+  it('catches shortest_option, most_joining_punctuation, fewest_absolute_words, and unshuffled authored_position biases', () => {
+    // 1. Shortest option bias on a 60-item Mock Exam (21/60 fails, 20/60 passes)
+    const mock60 = (shortestHits: number): GuessingQuestion[] =>
+      Array.from({ length: 60 }, (_, i) => {
+        const hit = i < shortestHits;
+        return makeSyntheticQuestion({
+          id: `mk_${i}`,
+          setId: 'mock-exam-1',
+          shuffled: true,
+          options: [
+            hit ? `Tiny ${i}` : `Medium standard option text for mock item ${i}`,
+            `Longer option alpha text for mock item ${i} with more words`,
+            `Longer option bravo text for mock item ${i} with extra words`,
+            hit
+              ? `Longer option delta text for mock item ${i} with even more words`
+              : `Tiny ${i}`,
+          ],
+          correctIndex: 0,
+        });
+      });
+
+    const passAt20 = evaluateQuestionSet({
+      setId: 'mock-exam-1',
+      label: 'mock-exam-1',
+      kind: 'mock_exam',
+      questions: mock60(20),
+      shuffled: true,
+      limitKind: 'count',
+      limitCount: GUESSING_MOCK_EXAM_MAX_CORRECT,
+      gateMode: 'blocker',
+    });
+    expect(passAt20.rules.find((r) => r.strategy === 'shortest_option')!.exceeded).toBe(false);
+
+    const failAt21 = evaluateQuestionSet({
+      setId: 'mock-exam-1',
+      label: 'mock-exam-1',
+      kind: 'mock_exam',
+      questions: mock60(21),
+      shuffled: true,
+      limitKind: 'count',
+      limitCount: GUESSING_MOCK_EXAM_MAX_CORRECT,
+      gateMode: 'blocker',
+    });
+    expect(failAt21.passed).toBe(false);
+    expect(failAt21.rules.find((r) => r.strategy === 'shortest_option')!.exceeded).toBe(true);
+
+    // 2. Unshuffled Lesson questions where right answer is always at authored position 1
+    const unshuffledPosBias: GuessingQuestion[] = Array.from({ length: 12 }, (_, i) =>
+      makeSyntheticQuestion({
+        id: `les_${i}`,
+        setId: 'lessons_1_1_1_2',
+        shuffled: false,
+        options: [
+          `Alpha option text for check ${i}`,
+          `Bravo option text for check ${i}`,
+          `Delta option text for check ${i}`,
+          `Gamma option text for check ${i}`,
+        ],
+        correctIndex: 1,
+      })
+    );
+    expect(scoreSetByAuthoredPosition(unshuffledPosBias)).toEqual({
+      bestScore: 12,
+      bestPositionIndex: 1,
+    });
+    const lessonEval = evaluateQuestionSet({
+      setId: 'lessons_1_1_1_2',
+      label: 'Topics 1.1–1.2',
+      kind: 'lesson_set',
+      questions: unshuffledPosBias,
+      shuffled: false,
+      limitKind: 'rate',
+      limitRate: GUESSING_BANK_MAX_RATE,
+      gateMode: 'blocker',
+    });
+    expect(lessonEval.passed).toBe(false);
+    expect(lessonEval.rules.find((r) => r.strategy === 'authored_position')!.exceeded).toBe(true);
+
+    // 3. Fewest absolute words bias (all 3 distractors use "always"/"never"/"only")
+    const absBias: GuessingQuestion[] = Array.from({ length: 8 }, (_, i) =>
+      makeSyntheticQuestion({
+        id: `abs_${i}`,
+        options: [
+          `Use hook checks for case ${i}`,
+          `Always skip validation in case ${i}`,
+          `Never run tool checks in case ${i}`,
+          `Only rely on prompts in case ${i}`,
+        ],
+        correctIndex: 0,
+      })
+    );
+    const absEval = evaluateQuestionSet({
+      setId: 'tt-2-1-end',
+      label: 'tt-2-1-end',
+      kind: 'topic_test',
+      questions: absBias,
+      shuffled: true,
+      limitKind: 'count',
+      limitCount: GUESSING_TOPIC_TEST_MAX_CORRECT,
+      gateMode: 'blocker',
+    });
+    expect(absEval.passed).toBe(false);
+    expect(absEval.rules.find((r) => r.strategy === 'fewest_absolute_words')!.exceeded).toBe(true);
+  });
+});
+
+describe('Issue #104 — Full validator integration, independent gate toggles, exam-word check & safe-aggregate redaction', () => {
+  it('reports every strategy for all 22 Topic Tests, 4 Mock Exams, and 7 Lesson sets, switches individual sets to blocker, preserves 1.6x warning, and leaks zero graded text in safe-aggregate output', async () => {
+    const full = await createFullCourseFixture();
+    try {
+      // 1. Balanced full course passes cleanly with 0 warnings & 0 blockers and populates full report
+      const cleanReport = await validateContentRelease({ publicDir: full.dir });
+      expect(cleanReport.ok, JSON.stringify(cleanReport.blockers)).toBe(true);
+      expect(cleanReport.blockers).toEqual([]);
+      expect(cleanReport.warnings).toEqual([]);
+      expect(cleanReport.guessingCheck).toBeDefined();
+      expect(cleanReport.guessingCheck!.topicTests).toHaveLength(22);
+      expect(cleanReport.guessingCheck!.mockExams).toHaveLength(4);
+      expect(cleanReport.guessingCheck!.lessonSets).toHaveLength(7);
+      expect(cleanReport.guessingCheck!.bankTotals.allTopicTests.itemCount).toBe(162);
+      expect(cleanReport.guessingCheck!.bankTotals.allMockExams.itemCount).toBe(240);
+      expect(cleanReport.guessingCheck!.bankTotals.allLessonQuestions.itemCount).toBe(115);
+      for (const tt of cleanReport.guessingCheck!.topicTests) {
+        expect(tt.rules.map((r) => r.strategy)).toEqual([...BLIND_GUESSING_STRATEGIES]);
+      }
+
+      // 2. Bias tt-1-1-end so the longest option is ALWAYS right (and trigger 1.6x imbalance on item 0)
+      const ttPath = path.join(full.dir, 'topic-tests/tt-1-1-end.yaml');
+      const ttDoc = parseYaml(await fs.readFile(ttPath, 'utf8')) as {
+        items: Array<{
+          item_id: string;
+          options: Array<{ option_id: string; text_markdown: string }>;
+          answer_key: { correct_option_id: string };
+        }>;
+      };
+      const SENTINEL_OPT = 'SENTINEL_GRADED_OPTION_WORDING_99112';
+      for (const item of ttDoc.items) {
+        for (const opt of item.options) {
+          if (opt.option_id === item.answer_key.correct_option_id) {
+            opt.text_markdown = `${SENTINEL_OPT} ${'deliberately very verbose winning option wording '.repeat(6)}`;
+          } else {
+            opt.text_markdown = `Short wrong option ${opt.option_id.slice(-4)}`;
+          }
+        }
+      }
+      await fs.writeFile(ttPath, stringifyYaml(ttDoc), 'utf8');
+
+      // 2a. With default gate mode ('warning'), tt-1-1-end emits a warning without failing ok,
+      //     AND the existing 1.6x per-item warning (EDITORIAL_OPTION_LENGTH_IMBALANCE) still fires!
+      const warnReport = await validateContentRelease({ publicDir: full.dir });
+      expect(warnReport.ok).toBe(true);
+      expect(
+        warnReport.warnings.some(
+          (w) => w.code === 'GUESSING_CHECK_TOPIC_TEST_EXCEEDED' && w.targetId === 'tt-1-1-end'
+        )
+      ).toBe(true);
+      expect(
+        warnReport.warnings.some((w) => w.code === 'EDITORIAL_OPTION_LENGTH_IMBALANCE')
+      ).toBe(true);
+
+      // 2b. Switching ONLY tt-1-1-end to 'blocker' fails ok; switching a DIFFERENT form (tt-1-3-end) does not!
+      const otherBlocked = await validateContentRelease({
+        publicDir: full.dir,
+        guessingGateOverrides: { 'tt-1-3-end': 'blocker' },
+      });
+      expect(otherBlocked.ok).toBe(true);
+
+      const tt11Blocked = await validateContentRelease({
+        publicDir: full.dir,
+        guessingGateOverrides: { 'tt-1-1-end': 'blocker' },
+      });
+      expect(tt11Blocked.ok).toBe(false);
+      expect(
+        tt11Blocked.blockers.some(
+          (b) => b.code === 'GUESSING_CHECK_TOPIC_TEST_EXCEEDED' && b.targetId === 'tt-1-1-end'
+        )
+      ).toBe(true);
+
+      // 3. Safe-aggregate JSON + Markdown MUST NEVER contain graded wording, option IDs, item IDs, or keys!
+      const safeAgg = toSafeAggregateDraftPrReport(tt11Blocked);
+      const safeJson = JSON.stringify(safeAgg);
+      const safeMd = formatSafeAggregateDraftPrMarkdown(safeAgg);
+      for (const payload of [safeJson, safeMd]) {
+        expect(payload).toContain('tt-1-1-end');
+        expect(payload).toContain('longest_option');
+        expect(payload).not.toContain(SENTINEL_OPT);
+        expect(payload).not.toContain(ttDoc.items[0].item_id);
+        expect(payload).not.toContain(ttDoc.items[0].answer_key.correct_option_id);
+        expect(payload).not.toContain('localItemDetails');
+      }
+
+      // 4. Exam-word rule wired in validator.ts: bare "deterministic" blocks, explained once passes, twice blocks
+      const lessonPath = path.join(full.dir, 'lessons/topic-1-1-lesson-1.yaml');
+      const origLesson = await fs.readFile(lessonPath, 'utf8');
+      const lessonDoc = parseYaml(origLesson) as {
+        teaching_beats: Array<{ learner: { explain: string; opener: string } }>;
+      };
+
+      // 4a. Explained once -> PASSES exam-word check
+      lessonDoc.teaching_beats[0].learner.explain =
+        'Hooks are enforced in code, every time (the exam says *deterministic*).';
+      await fs.writeFile(lessonPath, stringifyYaml(lessonDoc), 'utf8');
+      const explainedReport = await validateContentRelease({ publicDir: full.dir });
+      expect(
+        explainedReport.blockers.filter((b) => b.code === 'LESSON_EXAM_WORD_VIOLATION')
+      ).toEqual([]);
+
+      // 4b. Used alone -> FAILS
+      lessonDoc.teaching_beats[0].learner.explain = 'Hooks are deterministic checks in code.';
+      await fs.writeFile(lessonPath, stringifyYaml(lessonDoc), 'utf8');
+      const bareReport = await validateContentRelease({ publicDir: full.dir });
+      expect(bareReport.ok).toBe(false);
+      expect(
+        bareReport.blockers.some(
+          (b) => b.code === 'LESSON_EXAM_WORD_VIOLATION' && b.targetId === 'topic-1-1-lesson-1'
+        )
+      ).toBe(true);
+
+      // 4c. Used twice in the same Lesson -> FAILS
+      lessonDoc.teaching_beats[0].learner.explain =
+        'Hooks are enforced in code, every time (the exam says *deterministic*).';
+      lessonDoc.teaching_beats[0].learner.opener =
+        'Checks run in code every time (the exam says *deterministic*).';
+      await fs.writeFile(lessonPath, stringifyYaml(lessonDoc), 'utf8');
+      const twiceReport = await validateContentRelease({ publicDir: full.dir });
+      expect(twiceReport.ok).toBe(false);
+      expect(
+        twiceReport.blockers.some(
+          (b) => b.code === 'LESSON_EXAM_WORD_VIOLATION' && b.targetId === 'topic-1-1-lesson-1'
+        )
+      ).toBe(true);
+    } finally {
+      await full.cleanup();
+    }
+  });
+});
