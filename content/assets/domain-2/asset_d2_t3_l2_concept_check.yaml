@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l2_concept_check
 lesson_id: topic-2-3-lesson-2
 widget_kind: concept_check
-title: "Quick check: Tariff Guides and Duty Estimates"
+title: "Quick check: Care Guides in Two Apps"
 check_id: chk_d2_t3_l2_resources_vs_tools
 check_kind: single_choice
 task_statement_ids:
@@ -14,43 +14,44 @@ source_refs:
     ref_value: "mcp/spec-server-tools"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check confirming the learner lists a small, fixed set of tariff guides
-  directly as Resources (an index and URI template are for large collections) while keeping
-  duty calculations in a focused MCP Tool.
+  Ungraded comprehension check on pairing. The guides stay Resources for staff, who attach them.
+  The website chat has nobody to attach anything and gives Claude only Tools, so it needs one
+  focused Tool that returns a guide. Ask who starts the read in each app.
 prompt_markdown: >
-  A parcel-shipping MCP server holds nine regional tariff guides, which change once a year, and
-  a calculation service that works out import duty from weight, origin, and commodity code.
-  Today, agents make several tool calls to find the right guide before each estimate. Which is
-  the simplest design that covers both jobs?
+  A plant shop's MCP server lists 30 care guides as Resources. Staff attach them in their own
+  app, and that works well. Now the shop adds a chat to its website. Nobody attaches anything
+  there, and the chat app gives Claude Tools but no way to open a Resource. When a customer asks
+  about yellow leaves, Claude should decide for itself whether to look at a guide. What is the
+  simplest change that serves both apps?
 options:
   - option_id: opt_bgr6fy3g
-    label: "Offer each of the nine guides as its own MCP Tool, and offer duty estimates as another MCP Tool, all run through `tools/call`"
+    label: "Replace the Resources with 30 MCP Tools that take no input, one for each guide, so that Claude can call the guide it needs"
   - option_id: opt_zd7dv75c
-    label: "List the nine guides in `resources/list`, and offer duty estimates as a URI template with slots for weight, origin, and commodity code"
+    label: "Keep the Resources, and add an index Resource and a URI template, so that Claude can find the guide that it needs"
   - option_id: opt_p696zjtz
-    label: "List the nine guides in `resources/list`, and offer duty estimates as an MCP Tool that takes weight, origin, and commodity code"
+    label: "Keep the Resources, and add one MCP Tool that takes a plant name and returns its guide, so that Claude can call it"
   - option_id: opt_rv3wftx3
-    label: "Offer the nine guides through a URI template and an index Resource, and offer duty estimates as an MCP Tool run through `tools/call`"
+    label: "Keep the Resources, and copy the text of the 30 guides into the chat's system prompt, so that Claude always has them"
 server_only:
   correct_option_ids:
     - opt_p696zjtz
   per_option_rationales:
     opt_bgr6fy3g: >
-      The estimate belongs in a Tool, but nine more tools that only return fixed text make the
-      tool list longer and a wrong pick more likely.
+      The chat would work, but 30 tools make a wrong pick more likely, and staff would lose the
+      list of guides that they attach today.
     opt_zd7dv75c: >
-      The guides are right. A duty estimate is a calculation Claude runs with its own inputs, so
-      it belongs in an MCP Tool, where a JSON Schema checks those inputs.
+      An index and a template are Resources too, and this chat app gives Claude no way to open
+      one. They help with a large collection, not with an app that offers only Tools.
     opt_p696zjtz: >
-      Nine fixed guides fit in one short list, and each is read only when needed. The duty
-      estimate takes inputs and runs a calculation, so it is a Tool.
+      Staff keep attaching guides as before. In the chat, Claude can decide in the middle of an
+      answer that it needs a guide, and one Tool with a plant name gets it.
     opt_rv3wftx3: >
-      This would work, but an index and a template solve a problem nine guides don't have. They
-      pay off when a collection is too large to list, like thousands of records.
+      Claude would have the text, but 30 guides would fill the prompt in each chat, even when a
+      customer only asks about opening hours.
   explanation_summary: >
-    Share fixed reference material as Resources and run calculations, filtered searches, and
-    changes as MCP Tools. List a small set directly. Add an index Resource and a URI template
-    only when the collection is too large to list.
+    Resources suit content that a person or the app picks. When Claude has to decide during an
+    answer, and the app doesn't let it open Resources, offer a focused Tool as well. One server
+    can offer the same guides both ways.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-resources"

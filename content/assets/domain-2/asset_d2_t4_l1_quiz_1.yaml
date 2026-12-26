@@ -1,7 +1,7 @@
 asset_id: asset_d2_t4_l1_quiz_1
 lesson_id: topic-2-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Two Lookups in a Go Repository"
+title: "Quiz 1: A Search That Finds Nothing"
 check_id: chk_d2_t4_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_glob_vs_grep
@@ -12,34 +12,34 @@ source_refs:
     ref_value: "claude-code/tools-reference"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner pairs Glob for file path/name patterns (including gitignored files by
-  default) with Grep for content/symbol search (skipping .gitignore entries by default).
+  Confirm the learner knows that Grep searches the text inside files and Glob matches paths and
+  names, and can use an empty result to tell which of the two the job needs.
 prompt_markdown: >-
-  In a 750-file Go repository, you need two lookups before making a change: (1) list database
-  migration files ending in `_up.sql` under `db/`, including generated files listed in
-  `.gitignore`, and (2) find source files that reference `MAX_RETRY_WINDOW` while skipping
-  ignored build output. Which tool pairing fits both lookups?
+  A game studio keeps 900 files in one repository. A designer asks Claude to open the level
+  called `foggy_harbor`. Claude runs `Grep` for `foggy_harbor` across the whole repository and gets
+  no matches. The designer is sure that the level has a file of its own, and nothing about levels
+  is listed in `.gitignore`. What should Claude try next?
 options:
   - option_id: opt_tp2nwdfw
-    label: "Run `Grep` for `db/**/*_up.sql` to list migration paths, and run `Glob` for `*MAX_RETRY_WINDOW*` across Go files"
+    label: "Run `Grep` for `foggy` alone across the repository, because a shorter word can match more of the text"
   - option_id: opt_8x59cwkk
-    label: "Run `Grep` for `db/**/*_up.sql` to list migration paths, and run `Grep` for `MAX_RETRY_WINDOW` inside Go files"
+    label: "Run `Grep` for `foggy_harbor` again without regard to upper and lower case, because names can be capitalized"
   - option_id: opt_n7xw25w9
-    label: "Run `Glob` with `db/**/*_up.sql` to match migration paths, and run `Grep` for `MAX_RETRY_WINDOW` inside Go files"
+    label: "Run `Glob` for `**/*foggy_harbor*` across the repository, because the name can be in a path and not in the text"
   - option_id: opt_9fttvfpn
-    label: "Run `Glob` with `db/**/*_up.sql` to match migration paths, and run `Glob` for `*MAX_RETRY_WINDOW*` across Go files"
+    label: "Run `Read` on the folder that holds the levels, because it lists the names of the files that are inside"
 server_only:
   correct_option_ids:
     - opt_n7xw25w9
   per_option_rationales:
-    opt_tp2nwdfw: "This reverses both tools: `Grep` searches text inside files rather than matching paths by glob pattern, and `Glob` checks filenames rather than code contents for `MAX_RETRY_WINDOW`."
-    opt_8x59cwkk: "`Grep` searches file contents and skips `.gitignore` entries by default, so it neither matches filenames by path pattern nor includes gitignored migration files."
-    opt_n7xw25w9: "`Glob` matches path patterns (`db/**/*_up.sql`) including gitignored files by default, while `Grep` searches inside file contents for `MAX_RETRY_WINDOW` while skipping `.gitignore` entries."
-    opt_9fttvfpn: "`Glob` works well for `db/**/*_up.sql`, but passing `*MAX_RETRY_WINDOW*` to `Glob` checks filenames only and misses references inside differently named Go files."
+    opt_tp2nwdfw: "This still searches the text inside files. If the level's name is only in the name of its file, a shorter word won't find it either."
+    opt_8x59cwkk: "Capital letters can hide a match, but this still looks only inside files. The designer told you about a file, so check the file names first."
+    opt_n7xw25w9: "`Grep` has shown that the name isn't in the text it searched. `Glob` matches paths and file names, so it finds a file such as `levels/coast/foggy_harbor.yaml`."
+    opt_9fttvfpn: "`Read` opens one file at a time and doesn't list folders. Claude also doesn't know yet which folder holds the levels."
   explanation_summary: >
-    Use `Glob` to locate files by path or filename pattern (`db/**/*_up.sql`, including
-    gitignored files by default) and `Grep` to search inside file contents for symbols while
-    skipping `.gitignore` entries.
+    Use `Glob` when you know part of a file's name or path, and `Grep` when you know text inside
+    the file. `Grep` skips files listed in `.gitignore`, and `Glob` includes them by default. An
+    empty result can mean that you searched in the wrong place.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/tools-reference"

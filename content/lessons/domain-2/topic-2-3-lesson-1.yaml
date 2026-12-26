@@ -53,11 +53,13 @@ teaching_beats:
       Place team-shared repository servers (issue trackers, internal docs, read-only schema
       inspectors) in project-root `.mcp.json` so every contributor receives the same server
       definitions via git. Place personal or experimental cross-project servers in user-level
-      `~/.claude.json` so individual tooling does not pollute shared project configuration.
+      `~/.claude.json` so individual tooling does not pollute shared project configuration. A
+      personal server for one project only belongs in local scope, the default, which
+      `~/.claude.json` stores under that project's path.
     exam_traps:
       - "Instructing every developer to manually replicate shared team MCP servers in `~/.claude.json`"
       - "Checking personal sandbox credentials or machine-specific home paths into shared `.mcp.json`"
-    check_goal: "Learner routes team-shared servers to `.mcp.json` and personal cross-project servers to `~/.claude.json`."
+    check_goal: "Learner picks a scope from who should get a server and in which projects: team-shared in `.mcp.json`, personal in `~/.claude.json` for all projects or for one."
     asset_ids:
       - asset_d2_t3_l1_concept_check
     learner:
@@ -67,11 +69,11 @@ teaching_beats:
 
         Put team-shared repository servers—such as a shared issue tracker or internal service catalog—in `.mcp.json` at the project root (**project scope**). Checking `.mcp.json` into git gives every contributor the same server definitions. In interactive sessions, Claude Code prompts for approval before loading servers from a project's `.mcp.json`.
 
-        Put personal or experimental servers you use across all your projects—such as a private lookup helper—in `~/.claude.json` (**user scope**), keeping individual setups out of shared project files.
-      try_it: "Decide which config file fits each server in the quick check below, then click Check answer to compare the trade-offs."
-      opener: "In the quick check, who uses each server, and in which repositories? What does that tell you about where each one belongs?"
+        Put personal or experimental servers in `~/.claude.json`, which stays on your machine. In **user scope**, a server such as a private lookup helper loads in all your projects. In **local scope**, the default, it loads only in the project where you added it.
+      try_it: "Decide which file and scope fit the server in the quick check below, then click Check answer to compare the trade-offs."
+      opener: "In the quick check, who should get the server, and in which projects? What does that tell you about where it belongs?"
       starters:
-        - "Can I keep one project server private to me?"
+        - "How do I move a server to another scope?"
         - "Which scope wins if two servers share a name?"
         - "Why does Claude Code ask before loading .mcp.json?"
 
@@ -157,7 +159,7 @@ teaching_beats:
       - "Building a bespoke MCP server from scratch for a standard service that already has a maintained official server"
       - "Leaving vague third-party tool descriptions untouched or weakening healthy tool descriptions instead of wrapping or upgrading the server"
       - "Leaving unused MCP servers enabled across sessions, adding tool names that Claude has to search through"
-    check_goal: "Learner evaluates when to adopt a maintained existing server versus authoring a custom MCP server in the quick check (and applies unused-server hygiene and third-party tool wrapping in Quiz 3)."
+    check_goal: "Learner evaluates when to adopt a maintained existing server versus authoring a custom MCP server in the quick check (and fixes a vague tool description at its source in Quiz 3)."
     asset_ids:
       - asset_d2_t3_l1_server_choice_check
     learner:

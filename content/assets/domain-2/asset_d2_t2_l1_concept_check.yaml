@@ -1,7 +1,7 @@
 asset_id: asset_d2_t2_l1_concept_check
 lesson_id: topic-2-2-lesson-1
 widget_kind: concept_check
-title: "Quick check: Reporting Two Elevator Lookups"
+title: "Quick check: Reporting a Long Search Result"
 check_id: chk_d2_t2_l1_mcp_iserror
 check_kind: single_choice
 task_statement_ids:
@@ -14,47 +14,46 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check verifying the two-way Domain 2.2 boundary on a building-safety
-  elevator inspection tool: transient database timeouts must return isError: true with
-  retryable transient metadata, while verified zero-match lookups must return isError: false
-  with an explicit empty collection.
+  Ungraded comprehension check on what a reply lets Claude believe. The search worked, so it is
+  not an error, but the list is incomplete and the reply has to say so. Link it back to the step:
+  an empty list with isError: false claims that nothing exists, and isError: true says that the
+  tool doesn't know.
 prompt_markdown: >
-  A building-safety MCP server exposes `list_open_violations(elevator_id)`, which checks a city
-  database and a state database. For elevator `E-17`, both answer and neither has a violation.
-  For elevator `E-52`, the city database returns zero rows and the state database times out.
-  What should the tool return for each?
+  A radio station's MCP server has a tool, `find_recordings(composer)`, that searches its music
+  library. For one composer the search runs without a fault and finds 120 recordings. The tool
+  sends at most 50 in one reply, and it takes an optional `page` number for the rest. What should
+  it return for this first call?
 options:
   - option_id: opt_mmwbvgty
-    label: "`E-17`: `isError: false`, `violations: []`, `totalCount: 0`. `E-52`: `isError: false`, `violations: []`, and a note that only the city database answered"
+    label: "`isError: false`, the first 50 recordings, and `totalCount: 50`, so that the count matches the list that Claude receives"
   - option_id: opt_vqy32kf6
-    label: "`E-17`: `isError: false`, `violations: []`, `totalCount: 0`. `E-52`: `isError: true`, `transient`, `isRetryable: true`, naming the state database"
+    label: "`isError: false`, the first 50 recordings, and `totalCount: 120`, with a note that `page: 2` returns the next ones"
   - option_id: opt_vdmydrr7
-    label: "`E-17`: `isError: true`, `validation`, noting that no records match this ID. `E-52`: `isError: true`, `transient`, `isRetryable: true`, naming the state database"
+    label: "`isError: true`, the first 50 recordings, and `totalCount: 120`, with `transient` and `isRetryable: true` for the rest"
   - option_id: opt_22rbr4mx
-    label: "`E-17`: `isError: false`, `violations: []`, `totalCount: 0`. `E-52`: JSON-RPC `code: -32603`, with a message naming the state database that timed out"
+    label: "`isError: false`, `recordings: []`, and `totalCount: 120`, with a note that the list was too long to send in one reply"
 server_only:
   correct_option_ids:
     - opt_vqy32kf6
   per_option_rationales:
     opt_mmwbvgty: >
-      `E-17` is right. For `E-52`, `isError: false` with an empty list reads as a finished
-      check, so Claude can call the elevator clear while state violations are still unknown.
+      The search did succeed, but this reply says that 50 recordings are all there is. Claude
+      would tell a listener that the other 70 don't exist.
     opt_vqy32kf6: >
-      Both databases answered for `E-17`, so zero is a real result. For `E-52` the tool cannot
-      know the full answer yet, and a retryable error tells Claude to check again instead of
-      calling the elevator clear.
+      The search worked, so it isn't an error. The full count and the next page tell Claude that
+      it has only part of the list, so it can fetch more or say how many there are.
     opt_vdmydrr7: >
-      `E-52` is right. `E-17` was checked in full, so its empty list is a success, not a
-      failure. Zero rows for a real elevator ID isn't a bad ID either. Calling it an error
-      causes needless retries and false alarms.
+      Nothing failed. An error that can be retried makes Claude send the same call again, and it
+      gets the same 50 recordings each time.
     opt_22rbr4mx: >
-      `E-17` is right. For `E-52`, `-32603` is a protocol error that clients may keep from
-      Claude, so it may never learn that the state check failed and can be retried.
+      The count is right, but an empty list looks like a search that found nothing. Claude also
+      loses 50 good results that the tool could have sent.
   explanation_summary: >
-    Return an empty list with `isError: false` only when every source answered. If one timed
-    out, the tool doesn't know the full answer, so return `isError: true` with
-    `errorCategory: "transient"` and `isRetryable: true`. Keep the server running after a
-    timeout; exiting takes down all its tools.
+    Mark a call as an error only when it failed, and never let a success claim more than the tool
+    knows. If a list is cut, give the full count and the way to get the rest. Return an empty list
+    with `isError: false` only when the search finished and found nothing. If a source didn't
+    answer, return `isError: true` with `errorCategory: "transient"` and `isRetryable: true`. Keep
+    the server running after a timeout; exiting takes down all its tools.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-tools"

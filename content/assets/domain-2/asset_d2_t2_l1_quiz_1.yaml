@@ -1,7 +1,7 @@
 asset_id: asset_d2_t2_l1_quiz_1
 lesson_id: topic-2-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Reporting a Licensing Rejection in MCP"
+title: "Quiz 1: Two Failed Calls at a Cinema"
 check_id: chk_d2_t2_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_protocol_vs_tool_errors
@@ -15,36 +15,35 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner reports domain licensing rejections as MCP tool execution errors
-  (`isError: true` with `errorCategory: "business"` and `isRetryable: false`) rather than
-  JSON-RPC protocol errors (`-32602`/`-32603`), `isError: false` responses, or retryable
-  transient errors.
+  Verify the learner can tell a call that can't run at all (an unknown tool, reported as a
+  JSON-RPC protocol error) from a call that runs and is rejected by the tool's own check
+  (reported as a tool result with isError: true, which clients should pass to Claude).
 prompt_markdown: >-
-  A publishing MCP server exposes `grant_translation_rights(manuscript_id, territory)`. When
-  an editor's agent requests French rights that are already under an exclusive contract, the
-  handler throws a JSON-RPC `-32603` internal error. The MCP client omits the error from
-  Claude's context and the workflow stalls. How should the handler report this rejection?
+  A cinema's MCP server offers two tools, `list_showings` and `book_seats`. In one chat, two calls
+  go wrong. (1) The client asks for a tool named `cancel_seats`, which this server has never had.
+  (2) `book_seats` starts to run with the date `2027-11-31`, and its own check rejects the date,
+  because November has 30 days. How should the server report each one?
 options:
   - option_id: opt_dtmzf8w7
-    label: "Throw a JSON-RPC `-32602` invalid-params error naming `territory: \"FR\"`, `reason: \"exclusive\"`, and the contract holder so the client passes it cleanly"
+    label: "(1) A tool result with `isError: true` that names the unknown tool; (2) a tool result with `isError: true` that says November has 30 days"
   - option_id: opt_926wjk4w
-    label: "Send a tool result with `isError: false`, `status: \"refused\"`, and a note listing open territories so the client keeps the session running"
+    label: "(1) A JSON-RPC `-32602` error that names the unknown tool; (2) a JSON-RPC `-32602` error that says November has 30 days"
   - option_id: opt_kcwvqgmj
-    label: "Send a tool result with `isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`, and `retryAfterMs: 5000` so Claude rechecks the license"
+    label: "(1) A tool result with `isError: true` that names the unknown tool; (2) a JSON-RPC `-32602` error that says November has 30 days"
   - option_id: opt_cbxmb39z
-    label: "Send a tool result with `isError: true`, `errorCategory: \"business\"`, and `isRetryable: false` stating the French exclusivity and open territories"
+    label: "(1) A JSON-RPC `-32602` error that names the unknown tool; (2) a tool result with `isError: true` that says November has 30 days"
 server_only:
   correct_option_ids:
     - opt_cbxmb39z
   per_option_rationales:
-    opt_dtmzf8w7: "JSON-RPC `-32602` is still a protocol error meant for malformed requests; clients are not required to pass protocol errors to the model, and `\"FR\"` was a valid parameter."
-    opt_926wjk4w: "Returning `isError: false` signals a successful tool call to the client and agent, risking downstream steps treating the rejected grant as approved."
-    opt_kcwvqgmj: "An active exclusive contract is a hard business rule rather than a brief outage; setting `isRetryable: true` causes futile retry loops."
-    opt_cbxmb39z: "Returning `isError: true` (mapped to `is_error: true` in Messages API) with `errorCategory: \"business\"`, `isRetryable: false`, and available territories lets Claude explain the block and propose valid markets."
+    opt_dtmzf8w7: "The second half is right. For the first call no tool ran, so there is no tool result to mark. MCP reports an unknown tool as a protocol error."
+    opt_926wjk4w: "The first half is right. But clients may keep a protocol error from Claude, so it may never learn why the date failed, although it could easily send another one."
+    opt_kcwvqgmj: "This is the wrong way round. The unknown tool never ran, so it can't return a result. The rejected date came from a tool that did run, and Claude needs to see the reason."
+    opt_cbxmb39z: "The first request can't run at all, so it is a protocol error. In the second, the tool ran and turned the date down. A tool result with `isError: true` gets that reason to Claude, which can pick a real date."
   explanation_summary: >
-    Report domain contract rejections inside a tool result with `isError: true`,
-    `errorCategory: "business"`, `isRetryable: false`, and eligible alternatives so clients
-    pass the failure to Claude cleanly instead of dropping a JSON-RPC protocol error.
+    Use a JSON-RPC protocol error when a call can't run, such as an unknown tool or a malformed
+    request. When a tool runs and then fails or rejects a value, return a tool result with
+    `isError: true` and the reason, so that Claude can correct itself.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-tools"

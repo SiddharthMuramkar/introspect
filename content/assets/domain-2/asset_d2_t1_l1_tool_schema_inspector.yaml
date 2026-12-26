@@ -20,8 +20,10 @@ tutor_notes: >
   Guide the learner step by step without listing fixes before they run Check my work.
   This lab serves Steps 2 and 3 (Step 1 has its own one-tab description exercise).
   In Step 2, work across both tabs so they diagnose structural and naming errors (`parameters` ->
-  `input_schema`, undeclared required `shipment_id`, space in `query customs holds`, missing
-  `items` on `status_filters`) and rewrite the short customs-holds description using Step 1. In Step 3, guide them to tighten parameter contracts with
+  `input_schema` and missing `items` on `pallet_numbers` in the first file; spaces in
+  `query customs holds` and a property named `warehouse` while `required` names `warehouse_code`
+  in the second) and rewrite the short customs-holds description using Step 1. In Step 3, guide
+  them to tighten parameter contracts with
   `pattern` for fixed ID formats (`^SHP-[0-9]{8}$`, `^[A-Z]{3}$`), `enum` for fixed choices,
   explicit units (integer US cents), and optional defaults in property descriptions.
 tabs:
@@ -30,7 +32,7 @@ tabs:
     file_kind: tool_schema_json
     path: "tools/issue_freight_credit.schema.json"
     language: json
-    summary: "Adds billing credits to delivered freight invoices. Data rules: shipment IDs look like SHP-20481736, amounts are in US cents, and finance accepts three reasons: carrier_delay, damaged_pallet, or billing_overcharge."
+    summary: "Adds billing credits to delivered freight invoices. Data rules: shipment IDs look like SHP-20481736, amounts are in US cents, and finance accepts three reasons: carrier_delay, damaged_pallet, or billing_overcharge. A credit can name the pallets it covers by their whole-number labels."
     content: |
       {
         "name": "issue_freight_credit",
@@ -38,11 +40,17 @@ tabs:
         "parameters": {
           "type": "object",
           "properties": {
+            "shipment_id": {
+              "type": "string"
+            },
             "amount_cents": {
               "type": "integer"
             },
             "reason_code": {
               "type": "string"
+            },
+            "pallet_numbers": {
+              "type": "array"
             }
           },
           "required": ["shipment_id", "amount_cents", "reason_code"]
@@ -68,6 +76,13 @@ tabs:
               "type": "string",
               "enum": ["carrier_delay", "damaged_pallet", "billing_overcharge"],
               "description": "Standardized credit reason code matching the freight dispute list."
+            },
+            "pallet_numbers": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "description": "Optional list of whole-number pallet labels that the credit covers; omit to credit the whole shipment."
             }
           },
           "required": ["shipment_id", "amount_cents", "reason_code"]
@@ -78,7 +93,7 @@ tabs:
     file_kind: tool_schema_json
     path: "tools/query_customs_holds.schema.json"
     language: json
-    summary: "Looks up customs holds at one port warehouse. It can't release them. Data rules: warehouse codes are three capital letters, like LAX, and a hold is awaiting_invoice, inspection_pending, or tariff_review."
+    summary: "Looks up customs holds at one port warehouse. It can't release them. Data rules: the port system reads the code from a field named warehouse_code, codes are three capital letters, like LAX, and a hold is awaiting_invoice, inspection_pending, or tariff_review."
     content: |
       {
         "name": "query customs holds",
@@ -86,11 +101,14 @@ tabs:
         "input_schema": {
           "type": "object",
           "properties": {
-            "warehouse_code": {
+            "warehouse": {
               "type": "string"
             },
             "status_filters": {
-              "type": "array"
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "required": ["warehouse_code"]
@@ -161,7 +179,18 @@ validation_rules:
       - beat_2_strict_input_schema
       - beat_3_format_and_units
     path: input_schema.properties.shipment_id.type
-    message: "Declare the missing required shipment identifier parameter in the schema properties."
+    message: "Keep the shipment ID among the inputs of the freight-credit tool."
+  - id: credit_pallet_numbers_items
+    type: value_present
+    file_id: issue_freight_credit
+    beat_ids:
+      - beat_2_strict_input_schema
+      - beat_3_format_and_units
+    any_of_paths:
+      - input_schema.properties.pallet_numbers.items.type
+      - input_schema.properties.pallet_numbers.items.enum
+      - input_schema.properties.pallet_numbers.items.anyOf
+    message: "The pallet list never says what kind of value it holds."
   - id: credit_shipment_id_pattern
     type: value_present
     file_id: issue_freight_credit
@@ -207,7 +236,7 @@ validation_rules:
     path: input_schema.required
     contains:
       - warehouse_code
-    message: "Keep the port warehouse code required on the customs-holds schema."
+    message: "The port system can't rely on getting a warehouse code under the name that it reads."
   - id: holds_warehouse_code_format
     type: value_present
     file_id: query_customs_holds
@@ -260,6 +289,13 @@ reference_solution:
             "type": "string",
             "enum": ["carrier_delay", "damaged_pallet", "billing_overcharge"],
             "description": "Standardized credit reason code matching the freight dispute list."
+          },
+          "pallet_numbers": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Optional list of whole-number pallet labels that the credit covers; omit to credit the whole shipment."
           }
         },
         "required": ["shipment_id", "amount_cents", "reason_code"]

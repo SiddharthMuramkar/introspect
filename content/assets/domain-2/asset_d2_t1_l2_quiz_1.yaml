@@ -1,7 +1,7 @@
 asset_id: asset_d2_t1_l2_quiz_1
 lesson_id: topic-2-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Tools for a Museum Cataloger"
+title: "Quiz 1: Tools for an Aquarium Chat"
 check_id: chk_d2_t1_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_tool_choice_modes
@@ -15,45 +15,44 @@ source_refs:
     ref_value: "platform/how-tool-use-works"
     scope_constraint: standard
 tutor_notes: >
-  Two-linked-decision quiz checking both narrow cross-role tool scoping (granting one narrow
-  lookup rather than another team's entire catalog) and using tool_choice: { type: "any" } to
-  require a tool call while letting Claude choose which tool fits.
+  Two-linked-decision quiz. The learner adds one narrow lookup instead of another team's whole
+  catalog, and keeps tool_choice: { type: "auto" } because many turns need a plain reply while
+  others need a tool call.
 prompt_markdown: >-
-  A museum cataloging specialist classifies incoming items using three tools: `log_painting`,
-  `log_sculpture`, and `log_textile`. Occasionally it also needs to check whether an item is
-  on loan, which sits inside a 15-tool registrar catalog. On each cataloging turn (without
-  manual extended thinking, on a model supporting forced tool use), Claude must invoke a matching tool
-  and must not reply in plain text. Which tool list and `tool_choice` setting meet both goals?
+  An aquarium's visitor chat has three tools: `find_animal`, `list_feeding_times`, and
+  `reserve_tour`. Every day, visitors also ask which tanks are closed for cleaning, and that
+  lookup sits inside a 15-tool catalog for the building crew. Many messages need no tool at all,
+  such as "Thanks, see you Sunday!" Claude should answer those in words, and look things up when
+  a question calls for it. Which tool list and `tool_choice` setting fit each chat turn?
 options:
   - option_id: opt_s4rknvw3
-    label: "Attach all 15 registrar tools with a prompt rule forbidding writes, and set `tool_choice: { type: \"any\" }` on each cataloging turn"
+    label: "Add all 15 building-crew tools with a prompt rule against changes, and set `tool_choice: { type: \"auto\" }` on each chat turn"
   - option_id: opt_wwbqb4xc
-    label: "Add only a single `check_loan_status` lookup alongside the 3 classifiers, and set `tool_choice: { type: \"auto\" }` on each cataloging turn"
+    label: "Add only the `list_closed_tanks` lookup to the 3 visitor tools, and set `tool_choice: { type: \"any\" }` on each chat turn"
   - option_id: opt_bk5b3kg2
-    label: "Attach all 15 registrar tools with a prompt rule forbidding writes, and set `tool_choice: { type: \"auto\" }` on each cataloging turn"
+    label: "Add all 15 building-crew tools with a prompt rule against changes, and set `tool_choice: { type: \"any\" }` on each chat turn"
   - option_id: opt_64wmzf54
-    label: "Add only a single `check_loan_status` lookup alongside the 3 classifiers, and set `tool_choice: { type: \"any\" }` on each cataloging turn"
+    label: "Add only the `list_closed_tanks` lookup to the 3 visitor tools, and set `tool_choice: { type: \"auto\" }` on each chat turn"
 server_only:
   correct_option_ids:
     - opt_64wmzf54
   per_option_rationales:
     opt_s4rknvw3: >
-      `type: "any"` prevents plain-text replies, but attaching all 15 registrar tools crowds
-      the prompt and leaves out-of-role write tools callable despite prompt rules.
+      `auto` is right, because some turns need only words. But 15 more tools crowd the prompt,
+      and a prompt rule doesn't stop Claude from calling one that changes something.
     opt_wwbqb4xc: >
-      Adding one narrow `check_loan_status` tool keeps the tool list scoped cleanly, but
-      `type: "auto"` still lets Claude answer in plain text instead of invoking a tool.
+      The tool list is right. But `any` makes Claude call a tool on each turn, so a visitor who
+      only says thanks sets off a pointless lookup, or even a tour booking.
     opt_bk5b3kg2: >
-      This fails both goals: attaching all 15 registrar tools bloats the prompt and widens
-      privilege, and `type: "auto"` allows plain-text replies instead of requiring a tool call.
+      Both halves miss. The building crew's tools don't belong in a visitor chat, and `any`
+      forces a tool call when a visitor only says thanks.
     opt_64wmzf54: >
-      Granting just the single narrow `check_loan_status` lookup keeps the specialist scoped
-      without pulling in 14 unrelated registrar tools, and `tool_choice: { type: "any" }`
-      requires a tool call while letting Claude choose which tool fits.
+      One narrow lookup answers the question visitors ask, and the rest of the crew's catalog
+      stays out of reach. `auto` lets Claude call a tool or reply in words, whichever fits.
   explanation_summary: >
-    Grant a specialist one narrow cross-role tool instead of another role's whole catalog, and
-    use `tool_choice: { type: "any" }` when Claude must call one of its provided tools rather
-    than replying in plain text (on models supporting forced tool use, without manual extended thinking).
+    Give an agent the one tool it needs from another role, not that role's whole catalog. Use
+    `tool_choice: { type: "auto" }` when a plain reply is a good outcome on some turns. Keep
+    `{ type: "any" }` for turns that must end in a tool call.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

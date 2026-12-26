@@ -67,7 +67,7 @@ teaching_beats:
         **Protocol errors** are JSON-RPC error objects for calls that can't run: an unknown tool, a malformed request, or a server fault. Codes include `-32602` (invalid params, such as an unknown tool name) and `-32603` (internal error). Clients *may* pass them to Claude, so recovery is unreliable.
 
         **Tool execution errors** are normal results with `isError: true` (`is_error: true` in Messages API `tool_result` blocks). Use them when a tool runs but fails, or when your code checks a value and rejects it, like a four-digit ZIP code. Clients *should* pass these to Claude, so it can self-correct.
-      try_it: "In Decision 1 below, compare how each option reports the directory outage, click Choose to inspect the outcomes, then stop and advance to Step 2."
+      try_it: "In Decision 1 below, compare how each option reports that the directory is offline, click Choose to inspect the outcomes, then stop and advance to Step 2."
       opener: "In Decision 1, `reserve_loaner_laptop` cannot reach the asset directory. What would Claude know after each of the three responses?"
       starters:
         - "How does MCP's isError flag map into Messages API tool_result blocks?"
@@ -87,7 +87,7 @@ teaching_beats:
       - "Returning generic HTTP 500 or raw stack traces without signaling whether retrying with identical inputs can succeed"
       - "Marking validation, business, or permission blocks as `isRetryable: true`, or confusing `business` policy limits with `permission` access denials"
       - "Assigning `errorCategory: \"transient\"` with `isError: true` to a successful query that returned zero rows"
-    check_goal: "Learner sorts transient timeouts, input validation defects, business policy limits, and permission denials into the four categories with accurate `isRetryable` flags."
+    check_goal: "Learner gives two failures with the same \"Access denied\" text a fitting category and `isRetryable` flag, and a next step that names who can fix each one."
     asset_ids:
       - asset_d2_t2_l1_error_walkthrough
     learner:
@@ -102,8 +102,8 @@ teaching_beats:
         - Optional wait hints like `retryAfterMs` plus next-step guidance.
 
         For example, a gateway hitting a temporary rate limit returns `errorCategory: "transient"`, `isRetryable: true`, and `retryAfterMs: 5000`.
-      try_it: "In Decision 2 below (if Decision 1 is still open, complete it first; if already done, review your timeline or click Start over), pick the category and retryability mapping for the four failures, click Choose, then advance to Step 3."
-      opener: "In Decision 2, four different asset-desk calls failed. Which ones can succeed if Claude repeats the exact same call, and which ones cannot?"
+      try_it: "In Decision 2 below (if Decision 1 is still open, complete it first; if already done, review your timeline or click Start over), pick the error details that fit the two failures, click Choose, then advance to Step 3."
+      opener: "In Decision 2, two asset-desk calls failed with the same words, \"Access denied\". What would have to change before each one could succeed?"
       starters:
         - "How should an agent loop cap retries when isRetryable is true?"
         - "When should a server omit retryAfterMs on a transient error?"
@@ -120,7 +120,7 @@ teaching_beats:
     exam_traps:
       - "Catching upstream timeouts in the MCP handler and returning `{ records: [] }` with `isError: false`"
       - "Marking a valid zero-match query with `isError: true`, causing unnecessary retries or phantom outage alerts"
-    check_goal: "Learner separates verified empty query results (`isError: false` with empty records) from backend timeouts (`isError: true` with transient retryability) in the quick check."
+    check_goal: "Learner decides whether a healthy search with a cut-off list is a success or an error, and makes the reply say no more and no less than the tool knows."
     asset_ids:
       - asset_d2_t2_l1_concept_check
     learner:
@@ -131,12 +131,12 @@ teaching_beats:
         When that catalog database times out, however, the server does not know whether holds exist. Return `isError: true` with `errorCategory: "transient"` and `isRetryable: true` instead of an empty list.
 
         Keeping those two response shapes distinct lets Claude trust verified zero-match results when queries succeed and recognize an outage when they do not.
-      try_it: "For each elevator below, decide what the tool knows. Then pick a pair of responses and click Check answer."
-      opener: "In the elevator check, compare the two lookups. What does the tool know about each elevator when it replies?"
+      try_it: "Decide what the tool knows after the search below, and what Claude should believe after it reads the reply. Then pick a reply and click Check answer."
+      opener: "In the radio-station check, picture a listener who asks what the station has by this composer. What could Claude say after each of the four replies?"
       starters:
         - "What if a lookup ID does not exist versus having zero child rows?"
         - "Should an empty result echo the search filters back to Claude?"
-        - "How should a tool signal a truncated list when results are paginated?"
+        - "How long should a tool wait before it reports a timeout?"
 
   - beat_id: beat_4_actionable_recovery_and_escalation
     title: "Actionable Non-Retryable Feedback and Partial-Success Reporting"
@@ -151,7 +151,7 @@ teaching_beats:
     exam_traps:
       - "Retrying non-retryable validation, business, or permission errors in a loop before surfacing the block"
       - "Returning an opaque error or `isError: false` on a partial multi-step write, causing either duplicate writes on retry or silently dropped work"
-    check_goal: "Learner chooses structured non-retryable feedback over blind retries or protocol errors, and reports saved vs failed items with targeted retry scope on partial success."
+    check_goal: "Learner chooses structured non-retryable feedback over blind retries or protocol errors, and makes a failed multi-step call say what was saved and what can safely be repeated."
     asset_ids:
       - asset_d2_t2_l1_error_walkthrough
     learner:
@@ -161,7 +161,7 @@ teaching_beats:
 
         Multi-step tools can also hit **partial success**: rooms A and B are booked, then room C times out. Return `isError: true`, list what saved, and mark room C `errorCategory: "transient"` and `isRetryable: true`. Here `isRetryable` covers only the failed item; repeating the whole call would book A and B twice. Say how to retry that item alone, such as `rooms: ["C"]`.
       try_it: "Complete Decisions 3 and 4 below, then review your decision timeline (or click Start over to replay)."
-      opener: "In Decisions 3 and 4, one call hits a policy cap and another finishes only part of its work. What does Claude need to read in each result to choose its next call?"
+      opener: "In Decisions 3 and 4, one call hits a policy cap and another fails at its last step. What does Claude need to read in each result to choose its next call?"
       starters:
         - "How do idempotency keys guard against accidental duplicate retries?"
         - "When should a permission block trigger escalation over another tool?"
