@@ -17,6 +17,7 @@ import {
 } from './redaction';
 import {
   inferConfigFileFormat,
+  type ConfigValidationRule,
 } from './config-inspector';
 import {
   computeRemainingStageRange,
@@ -625,6 +626,7 @@ export function compileConceptCheckSurface(params: {
 
 export interface ConfigInspectorServerSecrets {
   referenceFiles: Record<string, string>;
+  validationRules?: ConfigValidationRule[];
 }
 
 export function compileConfigInspectorSurface(params: {
@@ -640,6 +642,7 @@ export function compileConfigInspectorSurface(params: {
     | ConfigFileFormat;
   tabs: ConfigInspectorTab[];
   referenceFiles?: Record<string, string>;
+  validationRules?: readonly ConfigValidationRule[];
   activeTab?: string;
   activeFileId?: string;
   tutorAnnotation?: string;
@@ -719,8 +722,18 @@ export function compileConfigInspectorSurface(params: {
     files[tab.id] = tab.content;
   }
 
-  const serverSecrets: ConfigInspectorServerSecrets | null =
-    Object.keys(referenceFiles).length > 0 ? { referenceFiles } : null;
+  const validationRules =
+    Array.isArray(params.validationRules) && params.validationRules.length > 0
+      ? deepClone([...params.validationRules])
+      : undefined;
+
+  const hasSecrets = Object.keys(referenceFiles).length > 0 || Boolean(validationRules);
+  const serverSecrets: ConfigInspectorServerSecrets | null = hasSecrets
+    ? {
+        referenceFiles,
+        ...(validationRules ? { validationRules } : {}),
+      }
+    : null;
 
   const state: Record<string, unknown> = {
     title,

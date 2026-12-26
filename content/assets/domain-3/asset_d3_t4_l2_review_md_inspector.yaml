@@ -42,7 +42,49 @@ tabs:
       - Require a specific `file:line` citation in the diff and referenced callers before reporting any behavior claim—do not infer defects from naming alone.
       - Do not flag formatting, import ordering, or style nits already enforced by Prettier and ESLint in CI.
       - Verify before flagging missing validation whether an upstream schema boundary already enforces the invariant.
-validation_rules: []
+validation_rules:
+  - id: review_severity_levels
+    type: section_exists
+    file_id: repo_review_md
+    beat_ids:
+      - beat_1_review_md_purpose
+      - beat_2_severity_and_scope_boundaries
+      - beat_3_false_positive_guardrails
+    heading_pattern: 'severity|priority|priorities|blocking|tier|level|criteria'
+    content_all_patterns:
+      - '\b(?:important|blocking|must[- ]fix|critical|blocker|high[- ]severity)\b'
+      - '\b(?:nit|nits|advisory|non[- ]blocking|minor|low[- ]severity|optional)\b'
+    min_content_chars: 30
+    message: "Add a severity section defining blocking versus advisory review levels."
+  - id: review_skip_boundaries
+    type: section_exists
+    file_id: repo_review_md
+    beat_ids:
+      - beat_1_review_md_purpose
+      - beat_2_severity_and_scope_boundaries
+      - beat_3_false_positive_guardrails
+    heading_pattern: 'scope|skip|ignore|exclu|out[- ]of[- ]scope|boundar|files'
+    content_pattern: '\b(?:skip|ignore|exclu|out[- ]of[- ]scope|do not review|don''t review)\b'
+    min_content_chars: 25
+    message: "Add a scope section explaining which generated or low-value files reviewers should skip."
+  - id: review_evidence_requirement
+    type: section_exists
+    file_id: repo_review_md
+    beat_ids:
+      - beat_1_review_md_purpose
+      - beat_3_false_positive_guardrails
+    heading_pattern: 'guardrail|evidence|false[- ]positive|quality|standard|noise|rule|guideline|citation'
+    content_pattern: '\b(?:evidence|file:line|citation|cite|line number|diff|caller|verify|proof|concrete)\b'
+    min_content_chars: 25
+    message: "Add a guardrails section stating the concrete code evidence each finding must provide."
+  - id: review_no_noisy_directives
+    type: value_absent
+    file_id: repo_review_md
+    beat_ids:
+      - beat_1_review_md_purpose
+      - beat_3_false_positive_guardrails
+    pattern: '(?<!do not |don''t |never |avoid |skip )\b(?:flag every possible|comment on formatting|whitespace style nits)\b'
+    message: "Remove noisy catch-all or style-nit review instructions."
 reference_solution:
   repo_review_md: |
     # Solstice Analytics Pull Request Review
