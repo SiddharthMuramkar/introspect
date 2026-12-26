@@ -1,10 +1,10 @@
 asset_id: asset_d1_t2_l1_quiz_1
 lesson_id: topic-1-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Fixing Peer-to-Peer Agent Loops"
+title: "Quiz 1: Three Reports on the Penguins"
 check_id: chk_d1_t2_l1_quiz_1
 check_kind: single_choice
-covers_beat_id: beat_1_hub_and_spoke
+covers_beat_id: beat_2_role_boundaries
 task_statement_ids:
   - "1.2"
 source_refs:
@@ -15,30 +15,43 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner replaces lateral peer-to-peer subagent calls with a single central
-  coordinator that owns delegation, error tracking, and final synthesis.
+  Have the learner list what each subagent reads under the current briefs, then under each
+  option. Check both sides: is anything read twice, and is anything left out?
 prompt_markdown: >-
-  In a trip-planning app, the flight, hotel, and budget specialists keep calling each other directly whenever prices shift, causing endless back-and-forth loops. What structural fix solves this?
+  A zoo asks a coordinator, "What do visitors think of the new penguin house?" The answers
+  are in comment cards, online reviews and staff notes. The coordinator starts three
+  subagents. Their briefs: find what people liked, find what they disliked, find what they
+  suggest. Each one reads all the sources, and the bill is three times what was planned. How
+  should the coordinator split the work?
 options:
-  - option_id: opt_v4k9m2p7
-    label: "Add a fourth specialist so all four agents can vote on every price change"
-  - option_id: opt_w6n3r8z5
-    label: "Let specialists keep calling each other, but tell them in prompts to stop quickly"
   - option_id: opt_x8q2f7b4
-    label: "Route every assignment and result through one central coordinator so specialists never call each other"
+    label: "One subagent for each source, and each of them looks for likes, dislikes and suggestions"
+  - option_id: opt_w6n3r8z5
+    label: "The same three briefs, with a line that asks each subagent not to repeat the others' reading"
+  - option_id: opt_v4k9m2p7
+    label: "One subagent for the comment cards, since most visitors who had an opinion filled one in"
   - option_id: opt_z3h6d9t2
-    label: "Give every specialist full access to all flight, hotel, and payment tools at once"
+    label: "The same three briefs, run one after another, so that each can build on the one before it"
 server_only:
   correct_option_ids:
     - opt_x8q2f7b4
   per_option_rationales:
-    opt_v4k9m2p7: "Adding another lateral peer increases cross-calls instead of fixing unmanaged peer-to-peer routing."
-    opt_w6n3r8z5: "Prompt advice alone still leaves an unmanaged peer web where specialists can trigger circular calls and split ownership."
-    opt_x8q2f7b4: "A hub-and-spoke coordinator controls every delegation and combines all outputs in one place, preventing circular lateral calls and keeping errors easy to trace."
-    opt_z3h6d9t2: "Handing every tool to every specialist blurs role boundaries and increases tool-selection mistakes."
+    opt_x8q2f7b4: >
+      Now each card, review and note is read once. The three lanes don't overlap, and
+      together they still cover the whole question.
+    opt_w6n3r8z5: >
+      The subagents can't see each other's work, so they can't tell what to skip. The likes
+      and the dislikes are often on the same card too.
+    opt_v4k9m2p7: >
+      The bill goes down, and so does the coverage. What people said online, and what the
+      staff saw, would be in nobody's brief.
+    opt_z3h6d9t2: >
+      It takes longer and costs about the same. Each subagent starts with a clean context
+      window and has to read the sources again.
   explanation_summary: >
-    Route all task delegation and return summaries through one central coordinator (hub-and-spoke)
-    so specialists never call one another directly in circular loops.
+    Divide a broad question into lanes that don't overlap and that together cover all of it.
+    When two briefs send workers to the same material, you pay for the same reading twice.
+    When a part is in no brief, nobody looks at it.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

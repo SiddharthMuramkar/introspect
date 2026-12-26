@@ -1,7 +1,7 @@
 asset_id: asset_d2_t4_l1_quiz_2
 lesson_id: topic-2-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Inspecting a Large File Incrementally"
+title: "Quiz 2: Finding Where a Helper Is Used"
 check_id: chk_d2_t4_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_incremental_read
@@ -12,31 +12,34 @@ source_refs:
     ref_value: "claude-code/tools-reference"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce calling Read with targeted offset and limit line windows after Grep locates the
-  relevant line number inside a large file.
+  Confirm the learner combines two linked decisions: reading a wrapper module first to collect
+  all exported or re-exported names before running Grep for each, then using Read with
+  targeted offset and limit values around the matched line in a large file.
 prompt_markdown: >-
-  `Grep` reports that `applyDiscount` starts at line 910 inside a 2,400-line file named
-  `pricing.ts`. What is the cleanest way to inspect that function?
+  A helper `formatCurrencyLabel` is re-exported through a wrapper module `src/intl/index.ts`.
+  You need to find its consumers across a 600-file repository and inspect a match at line 740
+  of an 1,800-line reporting file. Which two-step plan works best?
 options:
-  - option_id: opt_zpbm8k9j
-    label: "Run `Bash` with `cat pricing.ts` to print the whole file"
-  - option_id: opt_qrvbmdkf
-    label: "Call `Read` on the parent directory to load `pricing.ts` alongside its sibling files"
   - option_id: opt_b3n8pcw6
-    label: "Call `Glob` with `pricing.ts:910` to print only that function"
+    label: "Run `Grep` for `formatCurrencyLabel` directly across the repo, then call `Read` with `offset` and `limit` around line 740"
+  - option_id: opt_zpbm8k9j
+    label: "Read `src/intl/index.ts` to list exported names and `Grep` each, then run `Bash` `cat` on the reporting file to reach line 740"
+  - option_id: opt_qrvbmdkf
+    label: "Run `Grep` for `formatCurrencyLabel` directly across the repo, then run `Bash` `cat` on the reporting file to reach line 740"
   - option_id: opt_qxqqsg4q
-    label: "Call `Read` on `pricing.ts` with targeted `offset` and `limit` values around line 910"
+    label: "Read `src/intl/index.ts` to list exported names and `Grep` each, then call `Read` with `offset` and `limit` around line 740"
 server_only:
   correct_option_ids:
     - opt_qxqqsg4q
   per_option_rationales:
-    opt_zpbm8k9j: "`cat` prints from line 1 and ignores the line number you already have. Output past `Bash`'s default inline limit (roughly 30,000 characters) is saved to a file with only a short preview, so `applyDiscount` at line 910 may not be shown."
-    opt_qrvbmdkf: "`Read` reads individual files, not directories, and loading unrelated sibling files wastes context space."
-    opt_b3n8pcw6: "`Glob` matches file paths only; it cannot read lines inside a file."
-    opt_qxqqsg4q: "Passing `offset` and `limit` to `Read` loads only the lines around `applyDiscount` with line numbers intact, keeping context focused."
+    opt_b3n8pcw6: "Running `Grep` only for `formatCurrencyLabel` misses consumers that import an aliased or re-exported name declared in `src/intl/index.ts`."
+    opt_zpbm8k9j: "`cat` prints from line 1 and ignores the line number you already have. Output past `Bash`'s default inline limit (roughly 30,000 characters) is saved to a file with only a preview of up to 2,000 characters, which may miss line 740."
+    opt_qrvbmdkf: "This misses both steps: direct `Grep` skips wrapper aliases from `src/intl/index.ts`, and `Bash` `cat` prints from line 1 past the inline limit instead of slicing around line 740 with `Read`."
+    opt_qxqqsg4q: "Reading the wrapper first captures every exported or re-exported name for `Grep`, and passing `offset` and `limit` to `Read` loads only the lines around line 740 with line numbers intact."
   explanation_summary: >
-    After `Grep` pinpoints a line number in a large file, use `Read` with `offset` and `limit`
-    to inspect only the relevant slice instead of dumping the entire file.
+    When tracing a helper through a wrapper module, read the wrapper first to collect every
+    exported or re-exported name, `Grep` for each name across the codebase, and call `Read`
+    with targeted `offset` and `limit` around each matched line.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/tools-reference"

@@ -20,14 +20,18 @@ source_refs:
     ref_value: "claude-code/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner to diagnose and fix all four misconfigurations in Kestrel Outdoors'
-  baseline support agent: disabled identity gate, disabled PostToolUse normalization,
-  prompt-only $1000 refund threshold, and missing rootCause/recommendedAction handoff fields.
+  Let the learner diagnose each policy gap from the trace and policy goals before giving
+  click-by-click steps. Keep the click path as a hint only when asked:
+  (1) check "Verify the customer first" (requireIdentityGate) to pass Customer check;
+  (2) check "Clean up order data" (postToolUseNormalize) to pass Order data;
+  (3) set "When a refund is over $" to 500 and select "Deny and escalate"
+  (preToolUseAction: deny_and_escalate) so PreToolUse blocks the $680 payout in code;
+  (4) check "Root cause" and "Recommended action" under "Send with the handoff" so all
+  four structured handoff fields pass.
 scenario_summary: >
-  Kestrel Outdoors customer Devon Alvarez (cust_7319) requests a $680 warranty-return refund
-  on expedition tent order ord_4481, exceeding the $500 autonomous cap. Repair the identity
-  prerequisite gate, PostToolUse payload normalization, PreToolUse deny cap, and four-field
-  Tier-2 escalation handoff to pass all four code-level policy checks.
+  Kestrel Outdoors customer Devon Alvarez (cust_7319) asks for a $680 warranty refund on
+  expedition tent order ord_4481, above the store's $500 self-serve limit. Set up the
+  agent so that it follows the store's policy from the first question to the handoff.
 initial_state:
   customerName: "Devon Alvarez (cust_7319)"
   customerId: cust_7319

@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l2_refinement_check
 lesson_id: topic-1-2-lesson-2
 widget_kind: concept_check
-title: "Quick Check: Targeted Follow-Up After Partial Results"
+title: "Quick check: Following Up on a Missing Piece"
 check_id: chk_d1_t2_l2_refinement
 check_kind: single_choice
 covers_beat_id: beat_4_coordinator_refinement
@@ -16,32 +16,42 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner keeps valid completed work from Oregon and Nevada and launches a single
-  focused follow-up subagent carrying only Arizona's missing commercial rate target.
-prompt_markdown: >
-  Your coordinator launched three regional subagents in parallel. Oregon and Nevada returned
-  complete commercial rate tables, while Arizona's reply omitted commercial rates above 50 kW.
-  What should the coordinator do next?
+  Confirm the learner keeps the complete bus and ferry tables and picks one coordinator-sent
+  follow-up that a worker with a clean context window could act on. Common slips: a vague
+  follow-up, rerunning everything, or inventing data to fill the hole.
+prompt_markdown: >-
+  A city transit coordinator sent three subagents to audit buses, subway elevators and ferry
+  ramps. The bus and ferry tables are complete. The subway table has no weekend outage hours.
+  Which follow-up should the coordinator send?
 options:
   - option_id: opt_b4n7k2x9
-    label: "Discard all three replies and re-run Oregon, Nevada, and Arizona from scratch"
-  - option_id: opt_m8p3v6q5
-    label: "Keep the Oregon and Nevada findings and launch one focused subagent only for Arizona's missing rates"
-  - option_id: opt_t5r9w4z2
-    label: "Publish the report with Oregon and Nevada only and leave Arizona out without mentioning it"
+    label: "The three original briefs again, each with a reminder to include weekend hours"
   - option_id: opt_h6c2j8f7
-    label: "Copy Nevada's rate table into Arizona's section so the comparison table has no empty rows"
+    label: "A brief to a new worker: \"Finish the subway audit and add the missing hours\""
+  - option_id: opt_m8p3v6q5
+    label: "A brief to a new worker naming the stations, the weekend hours and the table columns"
+  - option_id: opt_t5r9w4z2
+    label: "A brief to the ferry worker to fill the weekend column by using weekday patterns"
 server_only:
   correct_option_ids:
     - opt_m8p3v6q5
   per_option_rationales:
-    opt_b4n7k2x9: "Restarting finished regions wastes time and throws away verified results that already met the brief."
-    opt_m8p3v6q5: "Keeping valid completed work and sending one narrow follow-up brief for Arizona closes the gap without repeating finished regions."
-    opt_t5r9w4z2: "Silently dropping a requested region hides a coverage gap from the reader instead of filling or disclosing it."
-    opt_h6c2j8f7: "Reusing another state's rates fabricates false numbers for Arizona."
+    opt_b4n7k2x9: >
+      This repeats two finished audits to fix one gap, and the new bus and ferry tables
+      might not even match the good ones you already had.
+    opt_h6c2j8f7: >
+      The aim is right, but a new worker starts with a clean context window. It doesn't
+      know which hours are missing, which stations count or what the table looks like.
+    opt_m8p3v6q5: >
+      The two good tables stay as they are, and the new worker gets everything it needs to
+      fill the one gap. If it finds nothing, the coordinator reports the gap.
+    opt_t5r9w4z2: >
+      Weekday patterns, or another worker's data, aren't weekend outage hours. A made-up
+      value looks finished and hides the gap from the reader.
   explanation_summary: >
-    Inspect parallel subagent replies for gaps, preserve every valid result already returned,
-    and send one targeted follow-up subagent scoped strictly to the missing piece.
+    Check each reply for gaps, keep the results that are complete, and have the coordinator
+    send one self-contained brief for the missing piece. Never fill a gap with guesses or
+    with another worker's data. If it can't be filled, say so in the report.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l1_quiz_3
 lesson_id: topic-2-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Multi-Server Tool Discovery and Naming"
+title: "Quiz 3: A Tool That Claude Passes Over"
 check_id: chk_d2_t3_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_existing_vs_custom_servers
@@ -18,32 +18,36 @@ source_refs:
     ref_value: "mcp/architecture-overview"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner knows project and user MCP servers load simultaneously into one session
-  using the mcp__<server>__<tool> naming convention.
+  Verify the learner fixes a vague description at its source when the team owns the server. A
+  wrapper is for a tool that you can't change. Turning off a server that is in use, or changing
+  only the name, leaves the vague description in place.
 prompt_markdown: >-
-  Your project `.mcp.json` configures a server named `billing` with a tool called
-  `check_invoice`, and your `~/.claude.json` configures a personal server named `notes` with
-  `search_notes`. How does Claude Code expose these tools in a session?
+  A mountain-rescue team wrote its own `roster` MCP server and looks after it. The tool
+  `mcp__roster__lookup` returns who is on call, but its description is one word: "Search". Claude
+  keeps passing over it and searches an old phone list in the repository with `Grep` instead. The
+  team's only other MCP server, a weather service from a vendor, works well. What should the team
+  do?
 options:
   - option_id: opt_rfxzhfck
-    label: "Both servers load together into one session list as `mcp__billing__check_invoice` and `mcp__notes__search_notes`"
+    label: 'Rewrite the description in the code of the `roster` server, so that it says what `lookup` returns and when Claude should use it'
   - option_id: opt_cg9dm36p
-    label: "Only `billing` loads because `.mcp.json` automatically disables all servers in `~/.claude.json`"
+    label: 'Put a small custom server in front of the `roster` server, with a description that says what `lookup` returns and when to use it'
   - option_id: opt_9sqkgnnn
-    label: "Both tools drop their server prefixes and appear simply as `check_invoice` and `search_notes`"
+    label: 'Rename the tool to `find_person` in the code of the `roster` server, and keep the description at one word so that it stays short'
   - option_id: opt_mq7trxvb
-    label: "Claude Code refuses to start unless both servers are moved into the same JSON file"
+    label: 'Turn off the weather server in this project, so that Claude has only the tools of the `roster` server left to search through'
 server_only:
   correct_option_ids:
     - opt_rfxzhfck
   per_option_rationales:
-    opt_rfxzhfck: "Claude Code connects to all enabled project and user MCP servers at once and exposes their tools under `mcp__<server>__<tool>`."
-    opt_cg9dm36p: "Project and user scopes complement each other; defining a project server does not turn off unrelated personal servers in `~/.claude.json`."
-    opt_9sqkgnnn: "MCP tool names are prefixed with `mcp__<server>__` so tools from different servers stay clearly namespaced."
-    opt_mq7trxvb: "Keeping team servers in `.mcp.json` and personal servers in `~/.claude.json` is the intended multi-scope workflow."
+    opt_rfxzhfck: "The team owns the code, so it can fix the cause directly. A description that says what comes back and when to use the tool gives Claude a reason to pick it over `Grep`."
+    opt_cg9dm36p: "A wrapper helps when you can't change the server. Here it adds a second program to look after, and the one-word description is still there behind it."
+    opt_9sqkgnnn: "A better name helps a little. But one word still doesn't say that the tool knows who is on call now, or that it beats a search through an old list."
+    opt_mq7trxvb: "Turn off servers that nobody uses. This one is in use, and without it `lookup` would be just as vague as before."
   explanation_summary: >
-    Claude Code discovers tools from all enabled project and user MCP servers simultaneously
-    and names them `mcp__<server>__<tool>` inside the shared session tool list.
+    When Claude passes over a tool with a vague description, fix the description at its source if
+    you own the server. If you don't, wrap the tool in a small server with clear descriptions or
+    choose a better server. Turn off only the servers that you aren't using.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/mcp"

@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l3_quiz_2
 lesson_id: topic-4-2-lesson-3
 widget_kind: concept_check
-title: "Quiz 2: Why Wrong Math Passes Schema Validation"
+title: "Quiz 2: A Verdict That Doesn't Match Its Quote"
 check_id: chk_d4_t2_l3_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_semantic_vs_syntactic_faults
@@ -15,37 +15,47 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/chain-prompts"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
 tutor_notes: >
-  Reinforce the distinction between schema faults (shape/types) and meaning faults (cross-field
-  line-item totals) using Helios Freight manifest mfst_7419.
-prompt_markdown: >-
-  On Helios Freight manifest `mfst_7419`, Claude returns JSON that passes every type and
-  required-field rule in `extract_shipment_manifest`, yet the line-item charges sum to
-  $17,950 while `declared_total_usd` says $18,450. Why didn't the JSON Schema block it?
+  At this point nobody knows whether Claude misread the verdict or the permit contradicts
+  itself. The learner should find out what the source prints before choosing between a
+  repair and a person. Ask what they would need to see in the permit to be sure.
+  verify_consistency is an invented setting.
+prompt_markdown: >
+  Riverbend Permit Office extracts inspection results. One draft says `electrical_verdict:
+  "passed"`, but its `source_quote` reads "Electrical sign-off: FAILED." Claude may have
+  misread the verdict, or the permit may print two that disagree. What should the pipeline
+  do first?
 options:
-  - option_id: opt_r5t9m3v7
-    label: "Using an array for `line_items` disables numeric validation rules across the rest of the schema."
-  - option_id: opt_n8q2k6w4
-    label: "The schema omitted `port_of_entry` from `required`, which skipped total reconciliation checks."
   - option_id: opt_b3p7x4c9
-    label: "JSON Schema checks keys and types only; catching a $500 line-item gap needs a post-schema check in your own code."
+    label: "Search the permit for each electrical sign-off. Repair if they agree, and ask a person if they conflict."
+  - option_id: opt_r5t9m3v7
+    label: "Set `verify_consistency: true` in `output_config.format` so that the API compares the permit pages itself."
+  - option_id: opt_n8q2k6w4
+    label: "Send one repair call that includes the quote, and ask Claude which of the two verdicts is more likely."
   - option_id: opt_j6h2z8d5
-    label: "Anthropic's `input_schema` validates text fields and enums only, leaving numeric amounts unchecked."
+    label: "Save the failed verdict from the quote, since acting on the stricter reading is the safer mistake to make."
 server_only:
   correct_option_ids:
     - opt_b3p7x4c9
   per_option_rationales:
-    opt_r5t9m3v7: "Arrays do not disable number type checks; JSON Schema simply cannot enforce cross-field sums."
-    opt_n8q2k6w4: "`port_of_entry` was an undeclared field bug in the starter schema and has nothing to do with arithmetic reconciliation."
-    opt_b3p7x4c9: "Both `$17,950` and `$18,450` are valid numbers, so only your own post-schema check in code can catch that the items fail to add up."
-    opt_j6h2z8d5: "JSON Schema validates numeric types as well; it just does not verify cross-field totals."
+    opt_b3p7x4c9: "What the permit prints decides the next step. If the sign-offs agree, Claude misread one and a repair can fix it. If they conflict, a person needs both quotes, and saved records stay as they are."
+    opt_r5t9m3v7: "There is no `verify_consistency` setting. Comparing facts with the source is a job for your own code."
+    opt_n8q2k6w4: "If the permit really prints two verdicts, this asks Claude to guess, and the guess would then pass your checks."
+    opt_j6h2z8d5: "It feels cautious, but it saves an unproven verdict. If a later page records a pass, the permit holder is held up for no reason."
   explanation_summary: >
-    A green JSON Schema check proves valid keys and types, not that extracted amounts reconcile.
-    Always verify cross-field billing totals in your own code after schema validation.
+    When a value and its quote disagree, look at the source before choosing a fix. One clear
+    printed answer means a repair. Printed answers that conflict mean a person, with both
+    quotes attached and saved records untouched.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "platform/chain-prompts"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
       scope_constraint: standard

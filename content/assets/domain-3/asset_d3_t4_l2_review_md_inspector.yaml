@@ -1,8 +1,8 @@
 asset_id: asset_d3_t4_l2_review_md_inspector
 lesson_id: topic-3-4-lesson-2
 widget_kind: config_inspector
-title: "Upgrade a Noisy REVIEW.md to High-Signal PR Criteria"
-subtitle: "Add Important and Nit severity definitions, explicit skip boundaries, and false-positive guardrails"
+title: "Inspect and Repair REVIEW.md"
+subtitle: "Repair Solstice Analytics' repository REVIEW.md one step at a time"
 config_format: markdown
 task_statement_ids:
   - "3.6"
@@ -11,9 +11,11 @@ source_refs:
     ref_value: "claude-code/code-review-customize"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner to run validateConfig on the noisy starter REVIEW.md, observe the missing
-  severity error and scope/false-positive/noise warnings, and replace it with a crisp high-signal
-  REVIEW.md contract.
+  Guide the learner across three steps without giving away exact text to type. In Step 1 they
+  find and delete the one everyday project rule that belongs in CLAUDE.md; do not name it. In
+  Step 2 guide them to add Important vs Nit severity rules and scope/skip boundaries. In Step 3
+  guide them to remove noisy formatting and catch-all rules and add concrete file:line evidence
+  guardrails and linter delegation until all errors and warnings clear.
 tabs:
   - id: repo_review_md
     label: "REVIEW.md"
@@ -25,6 +27,7 @@ tabs:
       # Solstice Analytics Pull Request Review
 
       - Flag every possible issue you see across all changed files.
+      - Run `pnpm install` and `pnpm dev` before you start working on a task.
       - Comment on formatting and whitespace style nits so code stays consistent.
       - Leave helpful suggestions whenever you think something could be refactored differently.
     reference_content: |
@@ -43,11 +46,18 @@ tabs:
       - Do not flag formatting, import ordering, or style nits already enforced by Prettier and ESLint in CI.
       - Verify before flagging missing validation whether an upstream schema boundary already enforces the invariant.
 validation_rules:
+  - id: review_everyday_rule_gone
+    type: value_absent
+    file_id: repo_review_md
+    beat_ids:
+      - beat_1_review_md_purpose
+      - beat_3_false_positive_guardrails
+    pattern: '\bpnpm\s+(?:install|dev)\b'
+    message: "Remove the everyday project instruction that isn't about reviewing pull requests."
   - id: review_severity_levels
     type: section_exists
     file_id: repo_review_md
     beat_ids:
-      - beat_1_review_md_purpose
       - beat_2_severity_and_scope_boundaries
       - beat_3_false_positive_guardrails
     heading_pattern: 'severity|priority|priorities|blocking|tier|level|criteria'
@@ -60,7 +70,6 @@ validation_rules:
     type: section_exists
     file_id: repo_review_md
     beat_ids:
-      - beat_1_review_md_purpose
       - beat_2_severity_and_scope_boundaries
       - beat_3_false_positive_guardrails
     heading_pattern: 'scope|skip|ignore|exclu|out[- ]of[- ]scope|boundar|files'
@@ -71,7 +80,6 @@ validation_rules:
     type: section_exists
     file_id: repo_review_md
     beat_ids:
-      - beat_1_review_md_purpose
       - beat_3_false_positive_guardrails
     heading_pattern: 'guardrail|evidence|false[- ]positive|quality|standard|noise|rule|guideline|citation'
     content_pattern: '\b(?:evidence|file:line|citation|cite|line number|diff|caller|verify|proof|concrete)\b'
@@ -81,9 +89,8 @@ validation_rules:
     type: value_absent
     file_id: repo_review_md
     beat_ids:
-      - beat_1_review_md_purpose
       - beat_3_false_positive_guardrails
-    pattern: '(?<!do not |don''t |never |avoid |skip )\b(?:flag every possible|comment on formatting|whitespace style nits)\b'
+    pattern: '^(?:(?!\b(?:do not|don''t|never|avoid|skip|ignore|leave)\b)[^\n])*\b(?:flag every possible|comment on formatting|whitespace style nits)\b|^(?:(?!\b(?:do not|don''t|never|avoid|skip|ignore)\b)[^\n])*\bleave helpful suggestions\b'
     message: "Remove noisy catch-all or style-nit review instructions."
 reference_solution:
   repo_review_md: |

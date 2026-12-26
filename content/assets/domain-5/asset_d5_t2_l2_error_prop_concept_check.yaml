@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l2_error_prop_concept_check
 lesson_id: topic-5-2-lesson-2
 widget_kind: concept_check
-title: "Quick check: Subagent Failure Envelopes & Coverage Gaps"
+title: "Quick check: Opening a Swimming Lake"
 check_id: chk_d5_t2_l2_error_prop
 check_kind: single_choice
 task_statement_ids:
@@ -14,47 +14,44 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check verifying how coordinators handle one failing specialist
-  subagent without either masking the outage or discarding valid peer findings.
-prompt_markdown: >
-  A coordinator launches four parallel due-diligence subagents covering patents, litigation,
-  financials, and export-sanctions screening. Three return verified outputs, while the
-  sanctions subagent hits a permanent HTTP 403 permission rejection from the screening service.
-  How should the subagent and coordinator handle this failure?
+  Ungraded check on what a coordinator does with a permanent error on a required check: no
+  repeat calls, no all-clear, and use of the other route that the subagent named, with its
+  source stated in the report.
+prompt_markdown: >-
+  A town wants to open its swimming lake on Saturday. A coordinator needs two required
+  checks. Water Quality returns `status: "ok"`. Lifeguard Certificates returns `status:
+  "error"` with `isRetryable: false`, because the national register has closed the town's
+  account. It adds, "Alternative: ask the training school." The town's rules accept the
+  school's word. What should the coordinator do next?
 options:
-  - option_id: opt_fpgx5396
-    label: "Return a typed non-retryable error envelope from the sanctions subagent, preserve the three verified outputs, and flag sanctions screening as incomplete"
-    detail: "Keeps completed peer work while surfacing the exact failed coverage area."
   - option_id: opt_8cmn5xmg
-    label: "Have the sanctions subagent return an empty list of sanctions matches with ok status so the report finishes smoothly"
-    detail: "Treats the blocked lookup as zero discovered sanctions issues."
+    label: "Clear the lake to open, record the certificates as having no problems, and attach the register's error for the town's files"
   - option_id: opt_k5nbjv5f
-    label: "Abort the entire pipeline immediately and discard the completed patent, litigation, and financial analyses"
-    detail: "Enforces all-or-nothing execution with zero partial-result retention."
+    label: "Hold the opening, wait until the register has opened the town's account again, and run the two checks together once more"
+  - option_id: opt_fpgx5396
+    label: "Hold the opening, ask the training school about the certificates, and say in the report which source the answer came from"
   - option_id: opt_yfm59kfn
-    label: "Loop indefinitely retrying the HTTP 403 request inside the sanctions subagent until access succeeds"
-    detail: "Applies unbounded retries to a permanent authorization rejection."
+    label: "Hold the opening, share the water results with the town, and call the register every few minutes until it lets the town in"
 server_only:
   correct_option_ids:
     - opt_fpgx5396
   per_option_rationales:
-    opt_fpgx5396: >
-      Propagating a structured non-retryable error prevents misrepresenting an access failure
-      as a clean bill of health while allowing the coordinator to retain the three completed
-      investigations and disclose the unverified sanctions gap transparently.
     opt_8cmn5xmg: >
-      Swallowing the 403 error into an empty matches list falsely certifies that sanctions
-      screening found zero issues when no screening actually ran.
+      The register never answered, so nobody knows whether the certificates are valid.
+      Recording that as no problems clears a check that never ran.
     opt_k5nbjv5f: >
-      Throwing away three finished specialist analyses wastes latency and work when partial
-      verified coverage paired with explicit gap reporting is far more useful.
+      Holding is right, but the water result is finished and doesn't need another run. The
+      town's rules also allow a quicker way to check the certificates.
+    opt_fpgx5396: >
+      The required check is still open, so the lake stays closed. The other source can close
+      the gap, and naming it lets readers see that the register wasn't used.
     opt_yfm59kfn: >
-      HTTP 403 indicates a permanent permissions error that retries cannot resolve; infinite
-      retries stall the coordinator indefinitely.
+      Holding and sharing are fine. `isRetryable: false` means that the same call will fail
+      again, so the retries just use up the days before Saturday.
   explanation_summary: >
-    Subagents must distinguish permanent errors from retryable outages and empty results,
-    returning structured failure envelopes so coordinators preserve partial successes and
-    disclose coverage gaps transparently.
+    Read each required check's status in code, and hold the all-clear while one is an error.
+    Don't repeat a permanent error. Use another accepted source if there is one, and say in
+    the report what was checked, how, and what is still open.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/multi-agent-research-system"

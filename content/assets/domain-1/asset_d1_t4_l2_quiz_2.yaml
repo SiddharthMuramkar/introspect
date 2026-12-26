@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l2_quiz_2
 lesson_id: topic-1-4-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Exploring Two Approaches With fork_session"
+title: "Quiz 2: What a Fork Starts With"
 check_id: chk_d1_t4_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_fork_session_branching
@@ -15,31 +15,40 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce what fork_session does (copies conversation history into a new session_id without
-  altering the original transcript) and what it does NOT do (it does not branch the filesystem).
+  Take three things in turn: the history (copied), the file (shared, so as it is now), the
+  emails (sent, and not undone).
 prompt_markdown: >-
-  After an agent finishes auditing a checkout module in `sess_501`, you want to explore a Redis cache design without changing `sess_501`. What happens when you pass `resume` for `"sess_501"` with session forking enabled (`fork_session=True` in Python / `forkSession: true` in TypeScript)?
+  A museum's event agent has planned a gallery opening in session `sess_m48`. It changed
+  `guest-list.csv` and emailed 40 invitations for Friday. Now the director asks, "What would
+  Saturday look like?" The team forks `sess_m48` to find out. What is the situation when the
+  fork begins?
 options:
-  - option_id: opt_r6m2c9f4
-    label: "It appends the Redis exploration directly onto `sess_501` and deletes the old baseline"
-  - option_id: opt_t3n8d5g7
-    label: "It starts a completely empty session with zero context from the checkout audit"
   - option_id: opt_v9p4f2h6
-    label: "It creates a separate git repository automatically so disk edits can never affect the project"
+    label: "It has the conversation, the guest list as it was at first, and the emails are out"
   - option_id: opt_w5q7g8j3
-    label: "It creates a new session with its own `session_id` copying the audit history while leaving `sess_501` untouched"
+    label: "It has the conversation, the guest list as it is now, and the emails are out"
+  - option_id: opt_r6m2c9f4
+    label: "It has the conversation, the guest list as it is now, and the emails are recalled"
+  - option_id: opt_t3n8d5g7
+    label: "It has an empty conversation, the guest list as it is now, and the emails are out"
 server_only:
   correct_option_ids:
     - opt_w5q7g8j3
   per_option_rationales:
-    opt_r6m2c9f4: "Appending in place is what plain `resume` does; enabling session forking (`fork_session` / `forkSession`) protects the original history."
-    opt_t3n8d5g7: "Forking carries a copy of the original session's history up to that point so you don't repeat the audit."
-    opt_v9p4f2h6: "Session forking branches the conversation transcript only, not the filesystem on disk."
-    opt_w5q7g8j3: "Forking spawns a new independent session with its own `session_id` starting from `sess_501`'s history while keeping `sess_501` unchanged."
+    opt_v9p4f2h6: >
+      The list isn't reset. A fork copies the conversation, and there's one project folder
+      for all sessions.
+    opt_w5q7g8j3: >
+      The history is copied, and the file and the emails are outside it. If the event
+      moves, someone has to write to the 40 guests again.
+    opt_r6m2c9f4: >
+      A fork doesn't undo anything that was sent to the outside world. The 40 guests still
+      expect Friday.
+    opt_t3n8d5g7: >
+      That's a new session. A fork starts with a copy of everything said in `sess_m48`.
   explanation_summary: >
-    Enabling session forking (`fork_session=True` in Python / `forkSession: true` in TypeScript)
-    with `resume` creates a new independent session copying the original conversation up to that
-    checkpoint while leaving the original session untouched.
+    A fork copies a session's history and nothing else. Files in the project folder are
+    shared, and requests that already went to outside systems stay sent.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/sessions"

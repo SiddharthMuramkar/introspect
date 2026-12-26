@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l2_quiz_3
 lesson_id: topic-3-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Valid Relative Glob Syntax"
+title: "Quiz 3: A Pattern That Reaches Too Far"
 check_id: chk_d3_t1_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_glob_precision
@@ -12,31 +12,34 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Verifies recognition of valid quoted forward-slash relative globs with balanced braces under
-  paths: vs unclosed brackets, backslashes as path separators, or ignored globs: keys.
+  Checks that the learner can narrow a glob that matches too much: `**` crosses folders, a folder
+  prefix limits where it starts, and patterns are relative to the project root.
 prompt_markdown: >-
-  You want `.claude/rules/api.md` to load only for `.ts` and `.tsx` files anywhere under
-  `src/api/`. Which `paths:` frontmatter entry is valid?
+  A seed shop's rule for form code has `paths: ["web/**/*.tsx"]`. It should load for the forms
+  that people write by hand, such as `web/forms/login.tsx` and `web/forms/checkout/address.tsx`.
+  It also loads for `web/generated/forms/api.tsx` and for `web/archive/forms/old-login.tsx`. Which
+  pattern covers the handwritten forms and leaves the other two out?
 options:
   - option_id: opt_w4n9c6t2
-    label: "`paths: [\"src/api/[v2/**/*.{ts,tsx}\"]`"
+    label: "`[\"web/**/{forms,checkout}/**/*.tsx\"]`"
   - option_id: opt_b7x3k2m8
-    label: "`globs: [\"src/api/**/*.{ts,tsx}\"]`"
-  - option_id: opt_f9p5v7r3
-    label: "`paths: [\"src\\api\\**\\*.ts\"]`"
+    label: "`[\"web/{forms,archive}/**/*.tsx\"]`"
   - option_id: opt_c2j6h4q9
-    label: "`paths: [\"src/api/**/*.{ts,tsx}\"]`"
+    label: "`[\"web/forms/**/*.tsx\"]`"
+  - option_id: opt_f9p5v7r3
+    label: "`[\"forms/**/*.tsx\"]`"
 server_only:
   correct_option_ids:
     - opt_c2j6h4q9
   per_option_rationales:
-    opt_w4n9c6t2: "An unclosed `[` bracket is invalid glob syntax and matches no files at all."
-    opt_b7x3k2m8: "Claude Code only reads the `paths:` key in `.claude/rules/` frontmatter and ignores `globs:`."
-    opt_f9p5v7r3: "Use forward slashes as path separators in repository-relative globs—backslashes act as escape characters, not folder separators."
-    opt_c2j6h4q9: "This uses the `paths:` key, a quoted relative pattern with forward slashes, `**` for nested folders, and a balanced `{ts,tsx}` brace group."
+    opt_w4n9c6t2: "The first `**` can stand for any folders, so this finds a `forms` or `checkout` folder anywhere under `web/`. That includes the `forms` folders in `web/generated/` and `web/archive/`."
+    opt_b7x3k2m8: "The braces mean \"either of these folders\", so this adds `web/archive/` to the forms folder. The old login form still matches."
+    opt_c2j6h4q9: "The pattern now starts in the one folder that holds the handwritten forms, and `**` still reaches the folders inside it, such as `checkout/`. The generated and archived files are outside that folder."
+    opt_f9p5v7r3: "Patterns start at the project root. This one looks for a `forms` folder at the top of the repo, so none of the files under `web/` match."
   explanation_summary: >
-    Write `paths:` with quoted, forward-slash, repository-relative globs and balanced braces, such
-    as `"src/api/**/*.{ts,tsx}"`.
+    `**` crosses any number of folders, so the part of the pattern before it decides how far the
+    rule reaches. Write the path from the project root to the folder that you mean, and use `**`
+    after it.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

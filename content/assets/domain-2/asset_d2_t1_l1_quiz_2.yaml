@@ -1,7 +1,7 @@
 asset_id: asset_d2_t1_l1_quiz_2
 lesson_id: topic-2-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Constraining Choices and Units"
+title: "Quiz 2: Constraining Choices, Units, and Defaults"
 check_id: chk_d2_t1_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_format_and_units
@@ -12,32 +12,35 @@ source_refs:
     ref_value: "platform/define-tools"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce encoding discrete choices with JSON Schema enum and specifying units/formats
-  directly in each property's description.
+  Reinforce putting each rule where Claude reads it: a fixed set of choices as an enum, and units
+  and defaults in the description of the property they belong to.
 prompt_markdown: >-
-  A refund tool accepts `reason_code` (only three values are valid: `damaged_item`,
-  `late_delivery`, or `wrong_size`) and `amount_cents` (an integer in US cents). How do you
-  stop Claude from sending `"late"` or `"24.50"`?
+  A pottery studio's `start_kiln` tool takes three inputs. `firing_type` has four valid values:
+  `bisque`, `glaze`, `raku`, and `luster`. `peak_temp` is a whole number in degrees Celsius.
+  `hold_minutes` is optional, and the kiln uses 15 when it is left out. In testing, Claude sends
+  `"second firing"` as the type and `2232` as the temperature (1222 degrees Celsius, in
+  Fahrenheit), and it stops to ask people for a hold time. How should you tighten `input_schema`?
 options:
   - option_id: opt_f6jwbkf6
-    label: "Leave both fields as plain strings and ask Claude in the system prompt to be careful"
+    label: "Leave the three inputs as they are, and list the firing types, the Celsius unit, and the 15-minute default in the system prompt"
   - option_id: opt_j3fq6hg9
-    label: "Put all three reason codes into the tool's `name` field"
-  - option_id: opt_kx6xsfb3
-    label: "Add an `enum` listing the three allowed `reason_code` values and explain integer US cents in `amount_cents`'s property description"
+    label: "Add an `enum` to `firing_type`, add a `pattern` to `peak_temp`, and add `hold_minutes` to the `required` list"
   - option_id: opt_935hphqg
-    label: "Remove `amount_cents` from `properties` and list it only under `required`"
+    label: "Add an `enum` to `firing_type`, describe `peak_temp` as degrees Celsius, and add `hold_minutes` to the `required` list"
+  - option_id: opt_kx6xsfb3
+    label: "Add an `enum` to `firing_type`, describe `peak_temp` as degrees Celsius, and describe `hold_minutes` as 15 by default"
 server_only:
   correct_option_ids:
     - opt_kx6xsfb3
   per_option_rationales:
-    opt_f6jwbkf6: "Open strings without an `enum` or unit guidance leave Claude guessing formats like `'late'` or `'24.50'`."
-    opt_j3fq6hg9: "Tool names identify the action; allowed parameter values belong in `input_schema` under each property."
-    opt_kx6xsfb3: "Using `enum` restricts `reason_code` to exact valid values, and stating integer US cents on `amount_cents` eliminates dollar-vs-cent guesswork."
-    opt_935hphqg: "Omitting `amount_cents` from `properties` removes its integer type and unit description, so Claude has to guess the format."
+    opt_f6jwbkf6: "The schema would still accept `\"second firing\"`, and the rules would sit far from the fields they belong to. Claude reads each property's rules when it fills in that property."
+    opt_j3fq6hg9: "The `enum` is right. A `pattern` applies to text, not to whole numbers, and `2232` looks as valid as `1222`. Making `hold_minutes` required means that Claude has to ask for it or guess."
+    opt_935hphqg: "The first two changes are right. But a required `hold_minutes` can't be left out, so Claude has to ask each time or make up a value, and the default of 15 is never used."
+    opt_kx6xsfb3: "The `enum` allows only the four real firing types. The unit tells Claude which figure to send, and the stated default tells it that it can leave `hold_minutes` out."
   explanation_summary: >
-    Constrain fixed choices with JSON Schema `enum`, and document exact formats, units, and
-    defaults directly inside each parameter's `description`.
+    Use an `enum` for a fixed set of choices, and state units and defaults in the `description`
+    of the property they belong to. Use a `pattern` for text in a fixed format, such as an ID.
+    Keep optional inputs out of `required`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

@@ -1,9 +1,10 @@
 asset_id: asset_d4_t4_l1_multipass_check
 lesson_id: topic-4-4-lesson-1
 widget_kind: concept_check
-title: "Quick check: Multi-Instance & Multi-Pass Code Review"
+title: "Quick check: One Small Change, One Big One"
 check_id: chk_d4_t4_l1_multipass
 check_kind: single_choice
+covers_beat_id: beat_3_per_file_vs_cross_file_passes
 task_statement_ids:
   - "4.6"
 source_refs:
@@ -17,41 +18,36 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner understands both fresh-context reviewer separation (avoiding
-  self-review bias) and pairing per-file passes with a cross-file integration pass.
+  The learner fits the review to the size of the change. Two short files fit in one call,
+  and splitting them only adds cost. Thirty files need focus on each one, and since change
+  B alters how files pass data to each other, it needs a cross-file pass too. Ask what
+  each extra call would find that the others can't.
 prompt_markdown: >
-  A team generates a 28-file feature branch using an autonomous coding agent. Which
-  automated review setup best balances deep local bug detection, cross-module contract
-  verification, and freedom from confirmation bias?
+  A coding agent has finished two changes to a weather-station app. Change A fixes two
+  short files, 60 lines in all. Change B alters how 30 files pass sensor readings to each
+  other. Each review will start fresh, with the diff and the rules in `REVIEW.md`. Which
+  plan fits both changes?
 options:
-  - option_id: opt_st6ssjvx
-    label: "Use fresh-context reviewer instances running parallel per-file passes plus a cross-file integration pass guided by explicit `REVIEW.md` criteria"
   - option_id: opt_cmqm84bx
-    label: "Ask the original coding session to re-read all 28 modified files in one closing turn and verify its own implementation"
+    label: "One call for change A, and one call for all 30 files of change B"
+  - option_id: opt_st6ssjvx
+    label: "One call for change A, and for change B one call for each file plus a cross-file call"
   - option_id: opt_mzy9s2d4
-    label: "Run only independent per-file review passes without sharing any cross-file interface summary or integration check"
+    label: "One call for change A, and for change B one call for each file with the notes merged"
   - option_id: opt_wsfgrp2r
-    label: "Forward the coding agent's entire 40-turn reasoning transcript into a single monolithic reviewer call over all 28 files"
+    label: "One call for each file plus a cross-file call for change A, and the same for change B"
 server_only:
   correct_option_ids:
     - opt_st6ssjvx
   per_option_rationales:
-    opt_st6ssjvx: >
-      Fresh-context instances avoid anchoring to the author's rationalizations, per-file passes
-      prevent attention dilution on large diffs, and a dedicated cross-file integration pass
-      catches contract mismatches across modules under explicit REVIEW.md rules.
-    opt_cmqm84bx: >
-      Reviewing inside the same generation context triggers confirmation bias, and inspecting
-      28 files in one pass causes attention dilution across later files.
-    opt_mzy9s2d4: >
-      Isolated per-file passes improve local attention but cannot detect incompatible schema
-      changes or broken contracts spanning multiple files.
-    opt_wsfgrp2r: >
-      Copying the author's generation transcript biases the reviewer toward the author's
-      assumptions, and dumping 28 files into one pass still degrades thoroughness.
+    opt_cmqm84bx: "Change A is fine. In change B, 30 files share one call's attention, so some get a close look and others get a glance."
+    opt_st6ssjvx: "A short change fits in one careful call. The big one needs a close look at each file, and a separate look at how the readings move between them."
+    opt_mzy9s2d4: "Each file gets a close look, but no call sees two files at once. A reading sent in one form and expected in another would get through."
+    opt_wsfgrp2r: "Change B is right. For change A, three calls do the work of one, since both files fit easily into a single call."
   explanation_summary: >
-    High-signal automated review isolates verification in fresh-context instances and layers
-    focused per-file passes with a cross-file integration pass grounded in REVIEW.md.
+    Fit the review to the change. One call is enough for a short one. For a large one,
+    use a call for each file to find local bugs, and a cross-file call over summaries
+    and shared types to check that the files still agree.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/code-review-customize"

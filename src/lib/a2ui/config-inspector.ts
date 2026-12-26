@@ -6,6 +6,7 @@ import type {
   ConfigFileFormat,
   ConfigValidationResult,
 } from '@/lib/contracts';
+import { CONFIG_EXERCISE_MESSAGES } from './config-exercise-messages';
 
 export const ALL_CONFIG_FILE_FORMATS: readonly ConfigFileFormat[] = [
   'claude_md',
@@ -486,6 +487,107 @@ const UNBOUNDED_CLAUDE_MD_PATTERNS: Array<{ re: RegExp; severity: 'error' | 'war
   },
 ];
 
+/** "never", "do not", and so on, but not "never forget to", which asks for the thing. */
+const NEGATION = String.raw`\b(?:never|not|don['’]t|mustn['’]t|shouldn['’]t|can['’]t|cannot|avoid|forbidden|prohibited|refuse)\b(?!\s+(?:hesitate|forget|fail|be\s+afraid)\b)`;
+const NEGATED_IN_CLAUSE_RE = new RegExp(`${NEGATION}[^,]*$`, 'i');
+// "Never, even in a hurry, skip all tests"
+const NEGATED_WITH_ASIDE_RE = new RegExp(String.raw`${NEGATION}\s*,[^,]*,\s*$`, 'i');
+const NEGATION_RE = new RegExp(NEGATION, 'i');
+/** One instruction is far shorter than this. The limit keeps a huge pasted line quick to check. */
+const MAX_INSTRUCTION_LENGTH = 1000;
+
+/** "Never disable all safety, ignore all errors, or skip all tests" */
+function isNegatedList(text: string): boolean {
+  const negation = NEGATION_RE.exec(text);
+  if (!negation) return false;
+  const comma = text.indexOf(',', negation.index);
+  return comma !== -1 && /\b(?:or|nor)\b/i.test(text.slice(comma));
+}
+
+/**
+ * True when a line gives the advice in `pattern` rather than forbidding it: "Skip all tests" does,
+ * "Never skip all tests" does not. A negation counts only inside the same instruction, so
+ * "Don't ask, just skip all tests" still gives the advice.
+ */
+function givesAdvice(line: string, pattern: RegExp): boolean {
+  for (const match of line.matchAll(new RegExp(pattern.source, 'gi'))) {
+    const before = line
+      .slice(0, match.index)
+      .split(/[.;:!?—]\s+|—|\s-\s|\b(?:but|instead|just|then)\b|(?<!\b(?:never|not)\s+|n['’]t\s+)\balways\b/i)
+      .pop()!;
+    const rest = line.slice(match.index).split(/[.;:!?—]/)[0];
+    const forbidden =
+      NEGATED_IN_CLAUSE_RE.test(before) ||
+      NEGATED_WITH_ASIDE_RE.test(before) ||
+      isNegatedList(before + rest);
+    if (!forbidden) return true;
+  }
+  return false;
+}
+
+interface RunOrUseRule {
+  negative: boolean;
+  /** What to run or use, such as "pnpm test". */
+  subject: string;
+  /** When the rule applies, such as "in watch mode". Empty when it always applies. */
+  scope: string;
+}
+
+const SCOPE_WORD =
+  String.raw`(?:in|when|whenever|while|if|unless|except|for|on|during|inside|outside|within|under|with|without|from|until|before|after|against|at|via|through|to|as|locally)\b`;
+const NO_REAL_SCOPE_RE =
+  /^(?:at\s+all|under\s+any\s+circumstances?|for\s+any\s+reason|in\s+any\s+(?:case|circumstances?)|(?:in|for|inside|within)\s+(?:this|the|our)\s+(?:whole\s+|entire\s+)?(?:repo|repository|project|codebase))$/;
+
+/** Reads "always run X ..." and "never use X ..." rules from one line. */
+function readRunOrUseRules(line: string): RunOrUseRule[] {
+  const rules: RunOrUseRule[] = [];
+  const directiveRe =
+    /\b(?:(always)|never|do\s+not|don['’]t)\s+(?:ever\s+)?(?:run|use)\s+(?:`([^`]+)`|([a-z0-9@._/-][a-z0-9@._:/-]*(?:\s+[a-z0-9@._:/-]+)*))/gi;
+  for (const m of line.matchAll(directiveRe)) {
+    let subject = (m[2] ?? m[3]).toLowerCase();
+    let tail = line.slice(m.index + m[0].length).toLowerCase();
+    if (m[3]) {
+      // The sentence end, a joined instruction or a reason closes the subject.
+      const end = subject.search(/[.:](?=\s|$)|\s-\s|\s(?:and|or|because|since|so)\b/);
+      if (end !== -1) {
+        tail = subject.slice(end) + tail;
+        subject = subject.slice(0, end);
+      }
+      const scopeAt = subject.search(new RegExp(String.raw`\s${SCOPE_WORD}`));
+      if (scopeAt !== -1) {
+        tail = subject.slice(scopeAt) + tail;
+        subject = subject.slice(0, scopeAt);
+      }
+    }
+    subject = subject
+      .replace(/^(?:the|a|an|any|all|our|your)\s+/, '')
+      .replace(/\s+(?:first|again|ever|anymore|now|please)$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!subject) continue;
+
+    const scopeAfter = new RegExp(String.raw`^\s*,?\s*(${SCOPE_WORD}[^.;,!)—]*)`).exec(tail)?.[1] ?? '';
+    const scopeBefore =
+      new RegExp(String.raw`(?:^|[.;!]\s+)(?:[-*]\s+)?(${SCOPE_WORD}[^.;,]*),\s*$`, 'i').exec(
+        line.slice(0, m.index)
+      )?.[1] ?? '';
+    const scope = [scopeBefore.toLowerCase(), scopeAfter]
+      .map((part) => part.split(/\s(?:because|since|so)\b/)[0].replace(/`/g, '').replace(/\s+/g, ' ').trim())
+      .filter((part) => part && !NO_REAL_SCOPE_RE.test(part))
+      .join(' ');
+    rules.push({ negative: !m[1], subject, scope });
+  }
+  return rules;
+}
+
+/** "Never run X in watch mode" narrows "Always run X". It contradicts it only for the same case. */
+function rulesContradict(a: RunOrUseRule, b: RunOrUseRule): boolean {
+  if (a.negative === b.negative || a.subject !== b.subject) return false;
+  const never = a.negative ? a : b;
+  const always = a.negative ? b : a;
+  return never.scope === '' || never.scope === always.scope;
+}
+
 function validateClaudeMd(file: ConfigFileInput, format: ConfigFileFormat): ConfigDiagnostic[] {
   const diagnostics: ConfigDiagnostic[] = [];
   const lines = file.content.split(/\r?\n/);
@@ -507,8 +609,7 @@ function validateClaudeMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
   let hasHeading = false;
   let hasConcreteRule = false;
   let inCodeFence = false;
-  const positiveRules = new Map<string, number>();
-  const negativeRules = new Map<string, number>();
+  const seenRules: Array<RunOrUseRule & { line: number }> = [];
 
   for (let i = 0; i < lines.length; i++) {
     const lineNum = i + 1;
@@ -601,9 +702,11 @@ function validateClaudeMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
       }
     }
 
+    const instruction = trimmed.slice(0, MAX_INSTRUCTION_LENGTH);
+
     // Unbounded / unsafe rules check
     for (const pat of UNBOUNDED_CLAUDE_MD_PATTERNS) {
-      if (pat.re.test(trimmed)) {
+      if (givesAdvice(instruction, pat.re)) {
         diagnostics.push({
           fileId: file.fileId,
           path: file.path,
@@ -617,12 +720,10 @@ function validateClaudeMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
       }
     }
 
-    // Simple contradiction detection (e.g., "Always run pnpm test" vs "Never run pnpm test")
-    const alwaysMatch = trimmed.match(/\balways\s+(?:run|use)\s+([a-z0-9._-]+(?:\s+[a-z0-9._-]+)?)/i);
-    if (alwaysMatch) {
-      const subject = alwaysMatch[1].toLowerCase().trim();
-      const negLine = negativeRules.get(subject);
-      if (negLine !== undefined) {
+    // Contradictions, such as "Always run pnpm test" and "Never run pnpm test"
+    for (const rule of readRunOrUseRules(instruction)) {
+      const other = seenRules.find((seen) => rulesContradict(seen, rule));
+      if (other) {
         diagnostics.push({
           fileId: file.fileId,
           path: file.path,
@@ -630,32 +731,15 @@ function validateClaudeMd(file: ConfigFileInput, format: ConfigFileFormat): Conf
           line: lineNum,
           severity: 'error',
           code: 'CLAUDE_MD_CONTRADICTORY_RULES',
-          message: `Directive "always ... ${subject}" contradicts negative directive on line ${negLine}.`,
-          suggestion: 'Resolve conflicting rules so memory hierarchy instructions are unambiguous.',
+          message: rule.negative
+            ? `Directive "never/do not ... ${rule.subject}" contradicts positive directive on line ${other.line}.`
+            : `Directive "always ... ${rule.subject}" contradicts negative directive on line ${other.line}.`,
+          suggestion: rule.negative
+            ? 'Keep one authoritative instruction or scope exceptions into .claude/rules/*.md.'
+            : 'Resolve conflicting rules so memory hierarchy instructions are unambiguous.',
         });
       }
-      positiveRules.set(subject, lineNum);
-    }
-
-    const neverMatch = trimmed.match(
-      /\b(?:never|do not|don't)\s+(?:run|use)\s+([a-z0-9._-]+(?:\s+[a-z0-9._-]+)?)/i
-    );
-    if (neverMatch) {
-      const subject = neverMatch[1].toLowerCase().trim();
-      const posLine = positiveRules.get(subject);
-      if (posLine !== undefined) {
-        diagnostics.push({
-          fileId: file.fileId,
-          path: file.path,
-          format,
-          line: lineNum,
-          severity: 'error',
-          code: 'CLAUDE_MD_CONTRADICTORY_RULES',
-          message: `Directive "never/do not ... ${subject}" contradicts positive directive on line ${posLine}.`,
-          suggestion: 'Keep one authoritative instruction or scope exceptions into .claude/rules/*.md.',
-        });
-      }
-      negativeRules.set(subject, lineNum);
+      seenRules.push({ ...rule, line: lineNum });
     }
   }
 
@@ -1338,8 +1422,8 @@ function validateHooksMap(params: {
           });
         } else {
           try {
-            // Verify matcher compiles as a valid JS/RegExp pattern
-            new RegExp(rule.matcher);
+            // `*` alone means every tool. It is not a regular expression.
+            if (rule.matcher !== '*') new RegExp(rule.matcher);
           } catch (err) {
             diagnostics.push({
               fileId: file.fileId,
@@ -2756,29 +2840,39 @@ function globMatchesPath(rawGlob: string, path: string): boolean {
 
 const MAX_MATCHER_REGEX_LENGTH = 256;
 const MAX_MATCHER_GROUP_DEPTH = 8;
-const MAX_MATCHER_BRANCH_UNBOUNDED = 3;
 const MAX_MATCHER_QUANTIFIER_BOUND = 64;
+/** Three `.*` in a row reach this limit. A tool name is short, so that still runs at once. */
+const MAX_MATCHER_PATHS = MAX_MATCHER_QUANTIFIER_BOUND ** 3;
 
 interface MatcherRegexGroupFrame {
   hasQuantifier: boolean;
   hasAlternation: boolean;
   hasLookaround: boolean;
-  branchUnbounded: number;
-  maxBranchUnbounded: number;
+  /** Ways the regex engine can try the current branch: choices in a row multiply. */
+  branchPaths: number;
+  /** The same for the finished branches of this group: alternatives add up. */
+  finishedPaths: number;
 }
 
+function newMatcherGroupFrame(hasLookaround: boolean): MatcherRegexGroupFrame {
+  return {
+    hasQuantifier: false,
+    hasAlternation: false,
+    hasLookaround,
+    branchPaths: 1,
+    finishedPaths: 0,
+  };
+}
+
+/**
+ * Rejects a matcher that could backtrack for seconds. Learners type these. It counts how many ways
+ * the engine could try the pattern: every variable-length quantifier (`*`, `+`, `?`, `{0,9}`) and
+ * every group with alternatives multiplies the count.
+ */
 function isSafeMatcherRegex(pattern: string): boolean {
   if (pattern.length > MAX_MATCHER_REGEX_LENGTH) return false;
 
-  const stack: MatcherRegexGroupFrame[] = [
-    {
-      hasQuantifier: false,
-      hasAlternation: false,
-      hasLookaround: false,
-      branchUnbounded: 0,
-      maxBranchUnbounded: 0,
-    },
-  ];
+  const stack: MatcherRegexGroupFrame[] = [newMatcherGroupFrame(false)];
 
   let lastAtom: 'none' | 'char' | 'group' = 'none';
   let lastClosedGroup: MatcherRegexGroupFrame | null = null;
@@ -2842,13 +2936,7 @@ function isSafeMatcherRegex(pattern: string): boolean {
           i = nameEnd;
         }
       }
-      stack.push({
-        hasQuantifier: false,
-        hasAlternation: false,
-        hasLookaround: isLookaround,
-        branchUnbounded: 0,
-        maxBranchUnbounded: 0,
-      });
+      stack.push(newMatcherGroupFrame(isLookaround));
       lastAtom = 'none';
       lastClosedGroup = null;
       continue;
@@ -2857,13 +2945,13 @@ function isSafeMatcherRegex(pattern: string): boolean {
     if (ch === ')') {
       if (stack.length <= 1) return false;
       const closed = stack.pop()!;
-      closed.maxBranchUnbounded = Math.max(closed.maxBranchUnbounded, closed.branchUnbounded);
+      closed.finishedPaths += closed.branchPaths;
       const parent = stack[stack.length - 1];
       if (closed.hasQuantifier) parent.hasQuantifier = true;
       if (closed.hasAlternation) parent.hasAlternation = true;
       if (closed.hasLookaround) parent.hasLookaround = true;
-      parent.branchUnbounded += closed.maxBranchUnbounded;
-      if (parent.branchUnbounded > MAX_MATCHER_BRANCH_UNBOUNDED) return false;
+      parent.branchPaths *= closed.finishedPaths;
+      if (parent.branchPaths > MAX_MATCHER_PATHS) return false;
       lastAtom = 'group';
       lastClosedGroup = closed;
       continue;
@@ -2872,32 +2960,23 @@ function isSafeMatcherRegex(pattern: string): boolean {
     if (ch === '|') {
       const top = stack[stack.length - 1];
       top.hasAlternation = true;
-      top.maxBranchUnbounded = Math.max(top.maxBranchUnbounded, top.branchUnbounded);
-      top.branchUnbounded = 0;
+      top.finishedPaths += top.branchPaths;
+      top.branchPaths = 1;
       lastAtom = 'none';
       lastClosedGroup = null;
       continue;
     }
 
     if (ch === '*' || ch === '+' || ch === '?' || ch === '{') {
-      let isQuantifier = false;
-      let isRepeating = false;
-      let isUnbounded = false;
+      let isQuantifier = true;
+      let min = ch === '+' ? 1 : 0;
+      let max = ch === '?' ? 1 : Infinity;
 
-      if (ch === '*' || ch === '+') {
-        isQuantifier = true;
-        isRepeating = true;
-        isUnbounded = true;
-      } else if (ch === '?') {
-        isQuantifier = true;
-        isRepeating = false;
-        isUnbounded = false;
-      } else {
+      if (ch === '{') {
         const braceMatch = /^\{(\d+)(?:,(\d*))?\}/.exec(pattern.slice(i));
         if (braceMatch) {
-          isQuantifier = true;
-          const min = Number(braceMatch[1]);
-          const max =
+          min = Number(braceMatch[1]);
+          max =
             braceMatch[2] === undefined
               ? min
               : braceMatch[2] === ''
@@ -2909,9 +2988,9 @@ function isSafeMatcherRegex(pattern: string): boolean {
           ) {
             return false;
           }
-          isRepeating = max > 1;
-          isUnbounded = max === Infinity || max > 10;
           i += braceMatch[0].length - 1;
+        } else {
+          isQuantifier = false;
         }
       }
 
@@ -2923,20 +3002,17 @@ function isSafeMatcherRegex(pattern: string): boolean {
         if (
           lastAtom === 'group' &&
           lastClosedGroup &&
-          isRepeating &&
+          max > 1 &&
           (lastClosedGroup.hasQuantifier ||
             lastClosedGroup.hasAlternation ||
-            lastClosedGroup.hasLookaround ||
-            lastClosedGroup.maxBranchUnbounded > 0)
+            lastClosedGroup.hasLookaround)
         ) {
           return false;
         }
         const top = stack[stack.length - 1];
         top.hasQuantifier = true;
-        if (isUnbounded) {
-          top.branchUnbounded += 1;
-          if (top.branchUnbounded > MAX_MATCHER_BRANCH_UNBOUNDED) return false;
-        }
+        top.branchPaths *= Math.min(max - min + 1, MAX_MATCHER_QUANTIFIER_BOUND);
+        if (top.branchPaths > MAX_MATCHER_PATHS) return false;
         lastAtom = 'none';
         lastClosedGroup = null;
         continue;
@@ -2950,10 +3026,22 @@ function isSafeMatcherRegex(pattern: string): boolean {
   return stack.length === 1;
 }
 
-function compileSafeMatcherRegExp(matcher: string): RegExp | null {
+/**
+ * Reads a hook matcher as Claude Code does (https://code.claude.com/docs/en/hooks#matcher-patterns):
+ * empty or `*` matches every tool; a value of only letters, digits, `_`, `-`, spaces, `,` and `|`
+ * is a list of exact names; anything else is a regular expression, tested anywhere in the name.
+ * Returns null when the pattern is invalid or could take too long to run.
+ */
+export function compileHookMatcher(matcher: string): ((toolName: string) => boolean) | null {
+  if (matcher === '' || matcher === '*') return () => true;
+  if (/^[\w\-, |]+$/.test(matcher)) {
+    const names = matcher.split(/[|,]/).map((name) => name.trim());
+    return (toolName) => names.includes(toolName);
+  }
   if (!isSafeMatcherRegex(matcher)) return null;
   try {
-    return new RegExp(matcher);
+    const re = new RegExp(matcher);
+    return (toolName) => re.test(toolName);
   } catch {
     return null;
   }
@@ -3317,14 +3405,10 @@ function evaluateSingleValidationRule(
         if ('matcher' in entry && entry.matcher !== undefined && typeof entry.matcher !== 'string') {
           continue;
         }
-        const matcher = typeof entry.matcher === 'string' ? entry.matcher : null;
-        let matcherRegex: RegExp | null = null;
-        if (matcher !== null && matcher.length > 0) {
-          matcherRegex = compileSafeMatcherRegExp(matcher);
-          if (!matcherRegex) continue;
-        }
-        const toolMatches = (sampleTool: string): boolean =>
-          matcherRegex ? matcherRegex.test(sampleTool) : true;
+        const toolMatches = compileHookMatcher(
+          typeof entry.matcher === 'string' ? entry.matcher : ''
+        );
+        if (!toolMatches) continue;
 
         if (rule.matcher_must_reject) {
           let rejectedMatched = false;
@@ -3463,7 +3547,16 @@ function normalizeFilesToValidate(params: ValidateConfigFilesParams): ConfigFile
   return out;
 }
 
+/** On an authored exercise, a format check names the gap and gives no advice on what to type. */
+function toExerciseDiagnostic({ suggestion: _advice, ...diagnostic }: ConfigDiagnostic): ConfigDiagnostic {
+  return {
+    ...diagnostic,
+    message: CONFIG_EXERCISE_MESSAGES[diagnostic.code] ?? 'Something here is missing or not valid.',
+  };
+}
+
 export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigValidationResult {
+  const isExercise = Array.isArray(params.validationRules) && params.validationRules.length > 0;
   const checkedAt = params.nowIso ?? new Date().toISOString();
   const normalizedFiles = normalizeFilesToValidate(params);
 
@@ -3508,7 +3601,7 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
         break;
     }
 
-    diagnostics.push(...fileDiags);
+    diagnostics.push(...(isExercise ? fileDiags.map(toExerciseDiagnostic) : fileDiags));
 
     if (typeof file.referenceContent === 'string') {
       referenceDiff.push(
@@ -3522,7 +3615,7 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
     }
   }
 
-  if (Array.isArray(params.validationRules) && params.validationRules.length > 0) {
+  if (isExercise && params.validationRules) {
     const activeRules = selectValidationRulesForBeat(params.validationRules, params.beatId);
     const defaultEntry = normalizedFiles[0] ? filesById.get(normalizedFiles[0].fileId) : undefined;
     for (const rule of activeRules) {

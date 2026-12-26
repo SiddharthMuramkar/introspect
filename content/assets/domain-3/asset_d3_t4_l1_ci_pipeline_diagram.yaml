@@ -1,9 +1,8 @@
 asset_id: asset_d3_t4_l1_ci_pipeline_diagram
 lesson_id: topic-3-4-lesson-1
-widget_kind: architecture_diagram
-title: "Hardened Headless Claude Code CI/CD Pipeline"
-subtitle: "Non-interactive `-p` execution with `--allowedTools`, `--max-turns`, and `--json-schema` gating"
-layout: dag_lr
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Harborline Docs' CI Checks"
+subtitle: "Make three decisions about CI jobs that run with nobody watching"
 task_statement_ids:
   - "3.6"
 source_refs:
@@ -14,64 +13,123 @@ source_refs:
     ref_value: "claude-code/github-actions"
     scope_constraint: standard
 tutor_notes: >
-  Trace how a pull request diff enters a headless `claude -p` step bounded by `--max-turns` and
-  `--allowedTools`, produces schema-validated JSON output via `--output-format json` +
-  `--json-schema`, and drives a deterministic CI pass/block decision.
-nodes:
-  - id: ci_trigger
-    label: "CI Runner Trigger"
-    role: user
-    detail: "Fetches PR diff, changed file list, and repository REVIEW.md on pull_request events."
-  - id: headless_cli
-    label: "Headless Claude Code (`claude -p`)"
-    role: agent
-    detail: "Runs non-interactively with `--max-turns 6`, so a stuck run stops after six turns. A run that hits the limit counts as unfinished and escalates."
-  - id: perm_boundary
-    label: "Least-Privilege Tool Policy"
-    role: policy
-    detail: "Pre-approves only Read, Grep, Glob, and read-only `Bash(git diff *)` via `--allowedTools`; unapproved edits and mutating shell calls are denied in unattended `-p` mode (or explicitly blocked with `--disallowedTools`)."
-  - id: repo_tools
-    label: "Read-Only Workspace Inspection"
-    role: tool
-    detail: "Inspects surrounding callers, types, and tests referenced by the pull request diff."
-  - id: schema_gate
-    label: "JSON Schema Output Contract"
-    role: policy
-    detail: "Enforces `--output-format json` + `--json-schema` returning typed findings with severity and file:line anchors."
-  - id: merge_check
-    label: "Automated CI Gate"
-    role: tool
-    detail: "Parses structured JSON cleanly: blocks merge only on verified blocking findings and posts high-signal PR comments."
-edges:
-  - from: ci_trigger
-    to: headless_cli
-    label: "Pipe PR diff + review prompt"
-    kind: data
-  - from: headless_cli
-    to: perm_boundary
-    label: "Evaluate tool invocation"
-    kind: data
-  - from: perm_boundary
-    to: repo_tools
-    label: "Allow Read / Grep / Glob / git diff"
-    kind: allow
-  - from: perm_boundary
-    to: headless_cli
-    label: "Deny Edit / Write / mutating Bash"
-    kind: deny
-  - from: repo_tools
-    to: headless_cli
-    label: "Targeted context slices"
-    kind: data
-  - from: headless_cli
-    to: schema_gate
-    label: "Emit schema-constrained JSON"
-    kind: data
-  - from: schema_gate
-    to: merge_check
-    label: "Typed severity & evidence payload"
-    kind: data
-  - from: headless_cli
-    to: merge_check
-    label: "Escalate if --max-turns reached"
-    kind: escalate
+  Guide the learner through three CI decisions at Harborline Docs: adding instructions to a
+  headless `-p` run with `--append-system-prompt` (Step 1), telling a failed run from a clean one
+  by checking `is_error` and the presence of `structured_output` before a `jq` count is used (Step
+  2), and checking how a run ended before its report is posted, because a run that hits
+  `--max-turns` or `--max-budget-usd` stops as unfinished (Step 3).
+stages:
+  - stage_id: stage_1_headless_invocation
+    title: "Decision 1: Start the Nightly Link Check"
+    context_note: "A scheduled job runs every night and pipes in the day's commit summaries."
+    prompt_markdown: >
+      Harborline Docs adds a nightly GitHub Actions job that audits changed Markdown links from piped
+      commit summaries. The check needs extra link-audit rules while keeping Claude Code's built-in
+      defaults and default git status snapshot, and it must finish without a terminal. Which CLI
+      setup should the workflow run?
+    choices:
+      - choice_id: ch_local_rules_file
+        label: "Keep the link rules in a gitignored `CLAUDE.local.md`, pipe the commit summaries into `claude -p`, and save the report"
+        consequence_markdown: >
+          The job finishes, but its reports ignore the link rules. The runner works from a fresh
+          checkout, and a gitignored file is never part of one, so Claude doesn't get the rules. They
+          work only on the laptop where someone wrote them.
+        tradeoff_note: "A gitignored notes file suits one person on one machine. A CI job needs its rules in the command or in a committed file."
+        risk_level: high
+        next_stage_id: stage_2_json_gate
+
+      - choice_id: ch_headless_append
+        label: "Pipe the commit summaries into `claude -p --append-system-prompt \"<link rules>\"` and save the printed report"
+        consequence_markdown: >
+          `-p` reads the piped commit summaries, prints
+          the audit, and exits `0` on success. `--append-system-prompt` adds the link-audit rules
+          while keeping Claude Code's default guidance and git status snapshot intact.
+        tradeoff_note: "Pairing `-p` with `--append-system-prompt` runs without anyone at a keyboard and keeps the default workspace context."
+        risk_level: low
+        next_stage_id: stage_2_json_gate
+      - choice_id: ch_headless_replace
+        label: "Pipe the commit summaries into `claude -p --system-prompt \"<link rules>\"` and save the printed report"
+        consequence_markdown: >
+          The job finishes, but `--system-prompt` replaces Claude Code's
+          entire default prompt and omits the default git status snapshot, leaving the check
+          without built-in guidance and repository status context.
+        tradeoff_note: "Use `--system-prompt` when you want to discard default instructions and the git status snapshot completely."
+        risk_level: medium
+        next_stage_id: stage_2_json_gate
+
+  - stage_id: stage_2_json_gate
+    title: "Decision 2: The Gate That Was Always Green"
+    context_note: "On other days the gate works well: it blocks pull requests with findings and lets clean ones through."
+    prompt_markdown: >
+      Harborline Docs has a merge gate that looks for undocumented error codes in its OpenAPI
+      files. It runs `claude -p` with `--output-format json` and a `--json-schema`, saves the
+      result, and reads `blocking_count` with `jq`. It blocks the merge when the count is above
+      zero. On Tuesday the API key had expired, so every run failed. The results had no
+      `blocking_count`, the script took the empty value as zero, and five pull requests merged
+      unchecked. What should the team change?
+    choices:
+      - choice_id: ch_grep_markdown
+        label: "Search the saved result for the word `error` with `grep`, and block the merge when there is a match in the text"
+        consequence_markdown: >
+          Now the gate blocks every pull request. The word is in each result, because `is_error`
+          is the name of a field, and the check itself is about error codes. A text search can't
+          tell a field name or a finding from a failed run.
+        tradeoff_note: "The result has named fields, so read the field that answers the question."
+        risk_level: high
+        next_stage_id: stage_3_turn_budget_bounds
+      - choice_id: ch_exit_code_only
+        label: "Drop the `jq` step, and let the exit code of `claude -p` decide if the merge is blocked or allowed to go ahead"
+        consequence_markdown: >
+          On Tuesday this would have helped, because a failed run doesn't exit with `0`. On other
+          days it does harm: a run that finishes exits with `0` even when its findings should
+          block the merge. The gate lets them all through.
+        tradeoff_note: "Exit code `0` means that the run finished, not that it found nothing."
+        risk_level: high
+        next_stage_id: stage_3_turn_budget_bounds
+      - choice_id: ch_json_schema_jq
+        label: "Block the merge unless `is_error` is false and `structured_output` is there, and only then compare the count with zero"
+        consequence_markdown: >
+          An expired key sets `is_error` to `true`, so the gate stops and someone looks into it.
+          If the run worked but gave no `structured_output`, the gate stops as well. The count is
+          used only when there is one, so an empty value can't pass as zero.
+        tradeoff_note: "A gate should let a merge through because a check passed, not because the check is missing."
+        risk_level: low
+        next_stage_id: stage_3_turn_budget_bounds
+
+  - stage_id: stage_3_turn_budget_bounds
+    title: "Decision 3: Half a Report"
+    context_note: "Most pull requests change fewer than 10 pages. The post step runs however the step before it ended."
+    prompt_markdown: >
+      Harborline Docs' style check reads each changed page and adds its notes to a report file as
+      it goes. The job sets both `--max-turns` and `--max-budget-usd`. On a pull request with 31
+      pages, the run reached its cap on rounds after 14 pages. The next step in the workflow then
+      posted the file under the heading "Style check complete", and the author merged. What should
+      the team change?
+    choices:
+      - choice_id: ch_turns_only
+        label: "Raise `--max-turns` so that a pull request with 31 pages can finish, and leave the rest of the workflow as it is"
+        consequence_markdown: >
+          This pull request would now finish. But a run can still stop early: at the higher cap,
+          at the budget, or because of an API error. The next time that happens, the workflow
+          posts half a report as complete again.
+        tradeoff_note: "A higher cap makes this rarer. It doesn't tell anybody when it happens."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: ch_pair_turns_and_budget
+        label: "Have the post step check how the run ended, and if a cap stopped it, say so in the comment and alert a reviewer"
+        consequence_markdown: >
+          With `--output-format json`, the result has a `subtype`. For a run that hit the cap on
+          rounds, it is `error_max_turns`. The post step reads it and writes "Stopped early" above
+          the notes, and a person looks at the other 17 pages. The caps still do their job.
+        tradeoff_note: "A cap ends a run early on purpose, so the next step has to expect it."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: ch_budget_exact_timeout
+        label: "Remove both of the caps, so that a run always gets to its last page, and let the runner's timeout stop a stuck job"
+        consequence_markdown: >
+          Large pull requests finish now. A run that goes in circles does too, but only when the
+          runner stops it, after it has used all of that time and money. And if the timeout ends a
+          run, the report is still only half done.
+        tradeoff_note: "This removes the protection and keeps the original problem."
+        risk_level: high
+        next_stage_id: null

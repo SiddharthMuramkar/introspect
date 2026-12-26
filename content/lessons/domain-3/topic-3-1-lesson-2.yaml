@@ -11,8 +11,8 @@ learning_goal: >
   keeping baseline session context lean and relevant.
 summary: >
   Teaches conditional context loading with .claude/rules/, exact YAML `paths:` frontmatter syntax,
-  glob precision and brace expansion, unconditional vs path-scoped rules, and when to prefer
-  .claude/rules/ over root or subdirectory CLAUDE.md files.
+  glob precision (`*` vs `**` and brace expansion), unconditional vs path-scoped rules, and when to
+  prefer .claude/rules/ over root or subdirectory CLAUDE.md files.
 task_statement_ids:
   - "3.3"
 v1_2_flags: []
@@ -50,97 +50,103 @@ teaching_beats:
       loads those instructions only when working on matching files instead of bloating every session.
     exam_traps:
       - "Copying SQL migration rules, test rules, and frontend rules into root CLAUDE.md where they consume tokens on unrelated tasks"
-    check_goal: "Learner explains how path-scoped rules preserve context budget while activating automatically on matching edits."
+    check_goal: "Learner finds and removes the one pattern that makes a specialized rule load on an unrelated edit."
     asset_ids:
       - asset_d3_t1_l2_rules_md_inspector
     learner:
       title: "Load rules only when files match"
       explain: |
-        When you fix a typo in a receipt email template, Claude doesn't need your database migration checklist. Putting every specialty standard into root `CLAUDE.md` loads all of them into every session, adding noise that distracts Claude from the job at hand.
+        When you fix a typo in a changelog, Claude doesn't need your database migration checklist. Putting every specialty standard in root `CLAUDE.md` loads all of them in every session, and that noise distracts Claude. Keep the root for what every task needs.
 
-        Instead, save topic-focused Markdown files inside `.claude/rules/`—such as `api-handlers.md` and `sql-migrations.md`—and attach file patterns at the top. Claude Code discovers `.md` files there automatically and loads a **path-scoped rule** only when Claude reads, writes, or edits a matching file.
+        Instead, save each topic as a Markdown file inside `.claude/rules/`, such as `api-handlers.md`. A header at the top lists patterns for the files it covers. For example, `client/*.css` covers stylesheets in `client/`, and `client/**/*.css` also covers every folder below it. Claude Code finds these files itself, even in subfolders.
 
-        A common mistake is dumping SQL, API, and UI rules into root `CLAUDE.md`, cluttering unrelated work.
-      try_it: "Check both file tabs below (.claude/rules/api-handlers.md and .claude/rules/sql-migrations.md) and click Check my work to see what's broken in their headers."
-      opener: "Click Check my work in this step. Before editing anything, what problems jump out in the two rule headers?"
+        A **path-scoped (conditional) rule** loads only when Claude reads, writes, or edits a file that matches one of its patterns. An **unconditional** rule loads at startup in every session.
+      try_it: "Open the sql-migrations.md tab below. One pattern in its header makes the rule load even when Claude edits README.md. Delete that line and click Check my work. Leave the other flagged lines, and the api-handlers.md tab, for Step 3."
+      opener: "Look at the patterns in the `sql-migrations.md` header. If Claude edits `README.md`, which pattern would match it, and how can you tell?"
       starters:
-        - "Does Claude find nested rules folders?"
-        - "When does a path-scoped rule load?"
         - "What if Claude edits a file with sed?"
+        - "Can I share rules across repos with symlinks?"
+        - "How do I check which rules loaded?"
 
   - beat_id: beat_2_yaml_paths_frontmatter
     title: "Exact YAML Frontmatter Syntax (`paths:` vs. `globs:`)"
     target_concept: >
       Claude Code expects a YAML frontmatter block delimited by `---` containing `paths:` as a
       YAML list or comma-separated string of quoted relative glob patterns (e.g.,
-      `paths: ["services/billing/**/*.ts"]`); omitting `paths:` makes the rule load
-      unconditionally alongside CLAUDE.md.
+      `paths: ["packages/catalog/**/*.{ts,tsx}"]`); unrecognized keys such as `globs:` are ignored
+      without an error, and omitting `paths:` or breaking YAML makes the rule load unconditionally
+      at startup alongside CLAUDE.md.
     exam_traps:
       - "Writing `globs:` instead of `paths:`, which Claude Code silently ignores so the rule loads unconditionally"
       - "Forgetting quotes around YAML glob patterns starting with `*` or containing `{ts,tsx}` brace groups"
-    check_goal: "Learner diagnoses and fixes invalid frontmatter keys (such as `globs:` instead of `paths:`) and YAML syntax errors."
+    check_goal: "Learner diagnoses why a rule file loads on unrelated edits by spotting a header that YAML can't parse, and knows an unrecognized key such as `globs:` has the same effect."
     asset_ids:
       - asset_d3_t1_l2_rules_check
     learner:
-      title: "Use paths: at the top of each rule"
+      title: "Write valid rule frontmatter"
       explain: |
-        A **frontmatter** block is a short YAML header between `---` lines starting on line 1. In `.claude/rules/`, `paths` is the only field Claude Code reads. List your file patterns under `paths:` and wrap any pattern containing `*` or `{ts,tsx}` in quotes so YAML parses cleanly—for example, `"services/payments/**/*.ts"` for a billing team's checkout handlers.
+        A **frontmatter** block is a short **YAML** (plain key-value) header between `---` lines starting on line 1. In `.claude/rules/`, `paths` is the only field Claude Code reads—any other key is ignored without an error.
 
-        Two mistakes quietly break scoping. Writing `globs:` instead of `paths:` is ignored without an error, and leaving `paths:` out (or breaking the YAML) makes the rule load at startup on every session alongside `CLAUDE.md`.
-      try_it: "Inspect the payment rule snippet below and pick the defect keeping it from scoping properly, then click Check answer."
-      opener: "Look at the top four lines of `payments-idempotency.md` in this step. Why does Claude ignore that filter?"
+        Give `paths:` a list of project-relative patterns: one `-` line each, the same list on one line (`["docs/*.md", "help/*.md"]`), or a comma-separated string. Wrap any pattern starting with `*` or containing `{ts,tsx}` in quotes so YAML parses cleanly—for example, `"packages/catalog/**/*.{ts,tsx}"`.
+
+        When a rule omits `paths:`—or when broken YAML prevents parsing—Claude Code does not skip the file. Instead, it loads the rule unconditionally at startup on every session alongside `CLAUDE.md`.
+      try_it: "Inspect .claude/rules/audio-transcode.md below, diagnose why it loads during unrelated documentation edits, and check your answer."
+      opener: "Read `.claude/rules/audio-transcode.md` in this step. Teammates see these audio rules firing during docs edits—what in the file causes that?"
       starters:
-        - "What happens if I omit paths: completely?"
-        - "Why quote patterns with * or braces?"
+        - "Why does YAML break on unquoted * or {}?"
         - "How can I spot a YAML parse error?"
+        - "Does Claude strip frontmatter when loading?"
 
   - beat_id: beat_3_glob_precision
     title: "Writing Accurate, Portable Relative Globs"
     target_concept: >
-      Use forward-slash repository-relative globs with balanced brace/bracket syntax such as
-      `src/api/**/*.{ts,tsx}` or `db/migrations/**/*.sql` (a leading `/` like `/*.md` anchors
-      only to the base directory); avoid Windows backslashes, malformed wildcards (`***`),
-      unclosed brackets/braces, or overly broad catch-alls like `**/*`.
+      Use forward-slash repository-relative globs with single-folder `*` (such as
+      `client/views/*.tsx`) vs recursive subfolder `**` (such as `client/views/**/*.tsx`) and
+      balanced brace expansion (`{ts,tsx}`); a leading `/` like `/*.md` anchors only to the base
+      directory. Avoid Windows backslashes, malformed wildcards (`***`), unclosed brackets/braces,
+      or overly broad catch-alls like `**/*`.
     exam_traps:
       - "Using `paths: [\"**/*\"]` on a specialized database rule, defeating conditional loading completely"
-    check_goal: "Learner narrows overly broad globs and corrects malformed patterns in ConfigInspector."
+      - "Using single-folder `*` when nested subdirectories also need to match, or vice versa"
+    check_goal: "Learner repairs both tabs in ConfigInspector so each rule uses valid `paths:` syntax and narrow relative globs matching only its intended files."
     asset_ids:
       - asset_d3_t1_l2_rules_md_inspector
     learner:
-      title: "Write clean, narrow relative globs"
+      title: "Write narrow globs with * and **"
       explain: |
-        A **glob** is a wildcard path pattern that matches filenames. Each pattern in `paths:` is relative to your project root using forward slashes—for example, `"db/migrations/**/*.sql"` for invoice migrations or `"src/api/**/*.{ts,tsx}"` for two extensions (a leading `/` like `"/*.md"` anchors only to the base folder).
+        A **glob** is a wildcard pattern that matches file paths relative to your project root using forward slashes. Single `*` stays in one folder (`"client/views/*.tsx"` matches `client/views/Page.tsx` but skips `client/views/billing/Page.tsx`), while `**` crosses folders (`"client/views/**/*.tsx"` matches both).
 
-        Two mistakes commonly break scoping. Catch-all `"**/*"` matches every file in the repo, pulling database rules into unrelated edits. Invalid syntax—like an unclosed `[` bracket (`[2024/**`)—matches nothing, and backslashes act as escapes rather than folder separators. Keep braces balanced, and narrow each list to the exact paths that need it.
-      try_it: "Replace globs: with paths: in .claude/rules/api-handlers.md, switch to .claude/rules/sql-migrations.md to remove \"**/*\" and fix its malformed globs, and click Check my work until both tabs pass with zero errors or warnings."
-      opener: "Switch between both tabs in this step to replace `globs:` with `paths:` and fix the SQL migration globs. What happens if you leave `\"**/*\"` inside `paths:`?"
+        A leading `/` like `"/*.md"` anchors to the root folder only, and balanced brace groups like `"{ts,tsx}"` match several extensions at once. Avoid catch-all wildcards that load a specialized rule on every file, backslashes (which treat the next character literally instead of separating folders), and broken syntax like an unclosed `[` bracket (which matches nothing).
+      try_it: "Repair both tabs below. api-handlers.md should load only for TypeScript files at any depth under services/api/src/routes/, and sql-migrations.md only for SQL files at any depth under db/migrations/. Click Check my work until both tabs pass with zero errors or warnings."
+      opener: "Now repair both rule tabs so each loads only for its target files. When you run Check my work, how can you tell whether a pattern is too wide, too narrow or broken?"
       starters:
-        - "What does ** match versus *?"
-        - "How do brace groups like {ts,tsx} work?"
-        - "What does a leading slash like /*.md match?"
+        - "How do I match a literal [ in a filename?"
+        - "What happens if I combine too many brace groups?"
+        - "How does bare *.md differ from /*.md?"
 
   - beat_id: beat_4_rules_vs_nested_claudemd
     title: "Choosing .claude/rules/ vs. Subdirectory CLAUDE.md"
     target_concept: >
       Use `.claude/rules/` with `paths:` globs when a convention spans scattered directories or
-      specific file extensions (such as `**/*.spec.ts` or `services/*/migrations/*.sql`), and use
-      a subdirectory `CLAUDE.md` when instructions apply cohesively to one self-contained package.
+      specific file extensions (such as `**/*.stories.tsx` or `**/*.sql`), and use a subdirectory
+      `CLAUDE.md` when instructions apply cohesively to one self-contained package. Keep shared
+      conventions in git rather than personal `~/.claude/` files.
     exam_traps:
-      - "Duplicating the same test-file standard into 14 separate package CLAUDE.md files instead of one `.claude/rules/testing.md` rule"
+      - "Duplicating the same file-type standard into separate package CLAUDE.md files instead of one `.claude/rules/` file"
     check_goal: "Learner selects `.claude/rules/` for cross-cutting file patterns and nested CLAUDE.md for single-folder ownership."
     asset_ids:
       - asset_d3_t1_l2_scope_choice_check
     learner:
       title: "One rule file or a folder CLAUDE.md?"
       explain: |
-        Both path-scoped `.claude/rules/` files and subfolder `CLAUDE.md` files load on demand, so choose based on where the covered files live.
+        Both path-scoped `.claude/rules/` files and subfolder `CLAUDE.md` files load on demand, so pick based on where the covered files live.
 
-        Suppose an e-commerce repo has 8 backend services, and every service contains `*.sql` migration scripts following one naming standard. Save that rule once in `.claude/rules/sql-naming.md` with `paths: ["**/*.sql"]` so it activates across every service from a single file. Use a subfolder `CLAUDE.md` when instructions belong only to one self-contained package, such as `apps/storefront-web/`.
+        Use one `.claude/rules/` file with `paths:` when a rule spans scattered directories or a file extension across the repo. For example, if six transit packages each hold `*.sql` migrations following one naming convention, `.claude/rules/sql-naming.md` covers all of them from one place.
 
-        A common mistake is copying one cross-repo standard into 8 separate `CLAUDE.md` files, which quickly drift out of sync.
-      try_it: "Read the microservice testing scenario below and choose the cleanest way to organize those standards, then click Check answer."
-      opener: "Look at the shipping repo scenario in this step: you have one testing rule shared across 12 services and layout notes only for `apps/warehouse-ui/`. Where should each live?"
+        Use a subfolder `CLAUDE.md` when instructions apply only to one self-contained package, such as `apps/rider-map/`. Remember that `~/.claude/CLAUDE.md` and `~/.claude/rules/` stay personal to your machine and aren't shared through git.
+      try_it: "In the greenhouse repository below, pick where the safety checklist should live, then check your answer."
+      opener: "Look at the safety checklist in this step's greenhouse repo. Which files does it cover, and what do those files have in common?"
       starters:
-        - "When is a subfolder CLAUDE.md better?"
-        - "Can personal rules live in ~/.claude/rules/?"
         - "What if two rule files both match?"
+        - "Can a subfolder have its own .claude/rules/?"
+        - "Does a project rule override ~/.claude/rules/?"

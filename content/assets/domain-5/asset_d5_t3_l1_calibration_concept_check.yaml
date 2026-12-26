@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l1_calibration_concept_check
 lesson_id: topic-5-3-lesson-1
 widget_kind: concept_check
-title: "Quick check: Stratified Sampling & Per-Field Calibration"
+title: "Quick check: An Insurance Intake Pipeline"
 check_id: chk_d5_t3_l1_calibration
 check_kind: single_choice
 task_statement_ids:
@@ -17,50 +17,47 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check verifying how calibrated field-level confidence thresholds,
-  per-field accuracy tracking, targeted human review, and stratified baseline audits
-  outperform raw self-reported confidence cutoffs or aggregate scores alone.
+  Three of the four redesigns fix part of the problem. The learner has to notice which one
+  leaves nothing out: separate accuracy, measured cutoffs, a route for conflicting documents
+  and ongoing checks of confident fields.
 prompt_markdown: >
-  An insurance intake pipeline extracts eight fields from claims packets and achieves 96%
-  overall field accuracy. Auto-approval uses the model's self-reported `confidence >= 0.90`.
-  Auditors discover that policy exclusion dates are wrong on 28% of complex commercial claims,
-  even when the model outputs confidence 0.95. What is the strongest corrective design?
+  An insurance intake pipeline extracts eight fields from claims packets and reports 96%
+  overall accuracy. It auto-approves any field scored `90` or higher. Auditors find policy
+  exclusion dates wrong on 28% of complex commercial claims, even at a score of 95. In some of
+  those packets, two attachments list different dates. New packet layouts arrive each quarter.
+  Which redesign fixes this and keeps working?
 options:
-  - option_id: opt_s4z7dg9s
-    label: "Validate accuracy per field and claim type, calibrate field-level confidence on labeled claims, route risky exclusions, and keep stratified audits"
-    detail: "Combines validation-calibrated field confidence, disaggregated accuracy tracking, and stratified baseline audits."
   - option_id: opt_t7wfwpzc
-    label: "Prompt Claude to output confidence on a 1 to 1000 scale and auto-approve anything above 950"
-    detail: "Increases numerical granularity of self-reported confidence values."
+    label: "Measure accuracy per field and claim type, set cutoffs from labeled claims, and approve what passes with no further checks"
   - option_id: opt_x52mvpbn
-    label: "Accept the pipeline as production-ready because 96% overall field accuracy exceeds the 95% target"
-    detail: "Relies on blended aggregate accuracy across easy and difficult fields."
+    label: "Set one new cutoff for the pipeline from labeled claims, and send conflicting dates and some approved fields to people"
+  - option_id: opt_s4z7dg9s
+    label: "Measure accuracy per field and claim type, set cutoffs from labeled claims, and send conflicting dates and some approved fields to people"
   - option_id: opt_3k52r4fz
-    label: "Have the same model session review its own JSON output and lower its confidence if it spots a mistake"
-    detail: "Uses in-context self-critique to recalibrate numerical confidence."
+    label: "Measure accuracy per field and claim type, keep the auto-approval cutoff at 90, and send conflicting dates and some approved fields to people"
 server_only:
   correct_option_ids:
     - opt_s4z7dg9s
   per_option_rationales:
-    opt_s4z7dg9s: >
-      Disaggregating ground-truth accuracy by field and claim class exposes the 28% commercial
-      exclusion-date error rate, calibrating field-level confidence thresholds on a labeled
-      validation set lets the team route low-confidence or ambiguous exclusions to human review,
-      and stratified baseline sampling guards against silent drift elsewhere.
     opt_t7wfwpzc: >
-      Changing the numeric scale does not calibrate verbalized model confidence; errors still
-      receive inflated scores near the top of the range.
+      The new cutoffs are sound today. With no checks on approved fields, though, nobody
+      will see errors from next quarter's layouts, and packets with two different dates
+      can still slip through.
     opt_x52mvpbn: >
-      Aggregate accuracy across easy fields like claimant name conceals severe failures on
-      high-impact fields like policy exclusion dates.
+      One cutoff for everything repeats the problem with the 96% average: easy fields hide
+      the weak one. Exclusion dates on commercial claims need their own.
+    opt_s4z7dg9s: >
+      Separate measurements expose the 28% error rate, and labeled claims give each field
+      a cutoff you can trust. People settle the packets that disagree, and checking some
+      approved fields shows when a new layout has made the cutoffs stale.
     opt_3k52r4fz: >
-      Same-session self-review suffers from confirmation bias and still lacks empirical
-      ground-truth calibration against human audits.
+      The measurements would show that 90 doesn't work for exclusion dates, since they are
+      wrong 28% of the time even at 95. Keeping it ignores what was just learned.
   explanation_summary: >
-    Never rely on raw uncalibrated self-reported confidence scores or blended averages alone.
-    Validate accuracy per field and document type, calibrate field-level confidence thresholds
-    on a labeled validation set to route low-confidence or ambiguous cases to human review,
-    and keep stratified random sampling active on high-confidence outputs.
+    Measure each field and document type separately, set cutoffs from human-checked
+    examples, send contradictory documents to people, and keep checking some approved fields
+    so you know when to recalibrate. Sending every document to people would also catch
+    errors, but it wastes their time on fields already shown to be reliable.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"

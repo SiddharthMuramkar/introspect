@@ -7,6 +7,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease, type LoadedLessonBundle } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { SIMULATION_ARCHETYPE_TABLES } from '@/lib/a2ui/simulations';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -37,8 +38,16 @@ async function createFull38PublicLessonsFixture(): Promise<{
 }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-e2e-t73-full38-'));
 
-  // Copy real public syllabus, all 38 production Lessons, and all 211 production widget assets
-  await fs.copyFile(path.join(PUBLIC_CONTENT_DIR, 'syllabus.yaml'), path.join(dir, 'syllabus.yaml'));
+  // Copy real public syllabus, all 38 production Lessons, and all 217 production widget assets
+  // Marked as a subset: the private graded questions are missing, so this is not a full course
+  const syllabus = parseYaml(
+    await fs.readFile(path.join(PUBLIC_CONTENT_DIR, 'syllabus.yaml'), 'utf8')
+  ) as Record<string, unknown>;
+  await fs.writeFile(
+    path.join(dir, 'syllabus.yaml'),
+    stringifyYaml({ ...syllabus, syllabus_scope: 'subset' }),
+    'utf8'
+  );
   await fs.cp(path.join(PUBLIC_CONTENT_DIR, 'lessons'), path.join(dir, 'lessons'), {
     recursive: true,
   });
@@ -135,6 +144,130 @@ async function authenticateLearner(page: Page, workosUserId: string): Promise<vo
 async function readAsset(relPath: string): Promise<any> {
   return parseYaml(await fs.readFile(path.join(PUBLIC_CONTENT_DIR, 'assets', relPath), 'utf8'));
 }
+
+/**
+ * The runs each simulator Try it line asks for, one list of choices per run. A line may leave a
+ * run open ("try each mode"), so a step can hold more runs than its line spells out.
+ */
+const TRY_IT_RUNS: Array<{
+  lessonId: string;
+  archetype: keyof typeof SIMULATION_ARCHETYPE_TABLES;
+  steps: Record<number, string[][]>;
+}> = [
+  {
+    lessonId: 'topic-1-1-lesson-2',
+    archetype: 'agentic_loop',
+    steps: {
+      1: [
+        [
+          'Send user request',
+          'Model returns stop_reason: "tool_use"',
+          'Execute tool and append tool_result',
+        ],
+      ],
+      3: [
+        ['Send user request', 'Model returns stop_reason: "end_turn"'],
+        ...[
+          'Stop retrying and explain the failure (end_turn)',
+          'Hand off to a human with error details',
+        ].map((ending) => [
+          'Send user request',
+          'Model returns stop_reason: "tool_use"',
+          'Return tool error (is_error: true)',
+          'Model adjusts arguments and retries tool_use',
+          'Return tool error (is_error: true)',
+          ending,
+        ]),
+      ],
+      4: [
+        ['Send user request', 'Stop loop by scanning reply text for "DONE"'],
+        ...['Run the partial tool_use request as-is', 'Raise max_tokens and re-send the turn'].map(
+          (choice) => [
+            'Send user request',
+            'Model returns stop_reason: "max_tokens" mid-tool-call',
+            choice,
+          ]
+        ),
+      ],
+    },
+  },
+  {
+    lessonId: 'topic-2-1-lesson-2',
+    archetype: 'tool_choice_router',
+    steps: {
+      2: [
+        ['Set tool_choice: { type: "auto" }', 'Model calls lookup tool and replies'],
+        ['Set tool_choice: { type: "any" }', 'Model picks one of the available tools'],
+        [
+          'Set tool_choice: { type: "tool", name: "extract_invoice" }',
+          'Model calls extract_invoice with structured input',
+        ],
+        ['Set tool_choice: { type: "none" }'],
+      ],
+      4: [
+        [
+          'Set tool_choice: { type: "tool", name: "extract_invoice" }',
+          'Enable manual extended thinking with forced tool_choice',
+        ],
+        ['Set tool_choice: { type: "any" }'],
+        ['Set tool_choice: { type: "auto" }'],
+      ],
+    },
+  },
+  {
+    lessonId: 'topic-4-2-lesson-3',
+    archetype: 'validation_retry',
+    steps: {
+      3: [
+        [
+          'Generate structured JSON candidate',
+          'Candidate fits schema, but line sum differs from total',
+          'Send the $500 difference back for 1 repair',
+        ],
+        [
+          'Generate structured JSON candidate',
+          'Candidate fits schema, but line sum differs from total',
+          'Route to a person (source contradicts itself)',
+        ],
+        [
+          'Generate structured JSON candidate',
+          'Candidate omits a required field or enum value',
+          'Retry 1 still fails schema -> route to quarantine',
+        ],
+      ],
+    },
+  },
+  {
+    lessonId: 'topic-5-1-lesson-2',
+    archetype: 'context_compaction',
+    steps: {
+      1: [['Append verbose tool outputs']],
+      2: [['Append verbose tool outputs', 'Summarize older turns in short free-form prose']],
+      3: [
+        ['Append verbose tool outputs', 'Summarize older turns in short free-form prose'],
+        ['Append verbose tool outputs', 'Overwrite saved database turns with the summary'],
+        [
+          'Append verbose tool outputs',
+          'Add live timestamp to the start of the system prompt',
+        ],
+        [
+          'Append verbose tool outputs',
+          'Compact prompt only with structured case facts',
+        ],
+      ],
+    },
+  },
+];
+
+/** Names of other things on the simulator that a Try it line can point at. */
+const SIMULATOR_SCREEN_NAMES = [
+  'Before compaction',
+  'After compaction',
+  'Context window',
+  'Exact numbers preserved',
+  'Prefix cache hit',
+  'Saved history intact',
+];
 
 async function openTutorIfMobile(page: Page, isMobile: boolean): Promise<void> {
   if (!isMobile) return;
@@ -419,7 +552,8 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
     const beforeChoice = squash([...apiBodies, await page.content()].join('\n'));
     expect(squash(apiBodies.join('\n'))).toContain(squash(firstStage.choices[0].label).slice(0, 14));
     for (const choice of firstStage.choices) {
-      expect(beforeChoice).not.toContain(squash(choice.summary));
+      // `summary` is optional
+      if (choice.summary) expect(beforeChoice).not.toContain(squash(choice.summary));
       expect(beforeChoice).not.toContain(squash(choice.tradeoff_note));
       expect(beforeChoice).not.toContain(squash(choice.consequence_markdown).slice(0, 40));
     }
@@ -518,6 +652,97 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
     expect(repaired.valid).toBe(true);
     expect(repaired.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     await expect(summary).not.toContainText(/[1-9]\d* errors?/);
+  });
+
+  test('Issue #108: the Try it lines of Lessons 1.1.2, 2.1.2, 4.2.3 and 5.1.2 can be followed word for word by keyboard', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(240_000);
+    await authenticateLearner(page, `wos_e2e_i108_${testInfo.project.name}_${Date.now()}`);
+
+    for (const { lessonId, archetype, steps } of TRY_IT_RUNS) {
+      const { lesson, assets } = allLessons.find((b) => b.lesson.lesson_id === lessonId)!;
+      const simulatorIds = assets
+        .filter(({ asset }) => asset.widget_kind === 'simulation_lab')
+        .map(({ asset }) => asset.asset_id);
+      const simulatorSteps = lesson.teaching_beats.flatMap((beat, i) =>
+        beat.asset_ids?.some((id) => simulatorIds.includes(id)) ? [i + 1] : []
+      );
+      expect(simulatorSteps.length, `${lessonId} has a simulator step`).toBeGreaterThan(0);
+      const eventLabels = [
+        ...new Set(
+          Object.values(SIMULATION_ARCHETYPE_TABLES[archetype].states).flatMap((state) =>
+            state.transitions.map((t) => t.label)
+          )
+        ),
+      ];
+
+      for (const stepNumber of simulatorSteps) {
+        const where = `${lessonId} step ${stepNumber}`;
+        const runs = steps[stepNumber] ?? [];
+        expect(runs.length, `${where} has runs to follow`).toBeGreaterThan(0);
+        const tryIt = stripInlineMarkdown(
+          lesson.teaching_beats[stepNumber - 1].learner.try_it ?? ''
+        );
+        const pressed = new Set(runs.flat());
+        for (const label of eventLabels.filter((l) => tryIt.includes(l))) {
+          expect(pressed.has(label), `${where} names "${label}", which no run presses`).toBe(true);
+        }
+
+        await page.goto(`/lessons/${lessonId}?step=${stepNumber}`);
+        await expect(page.getByTestId('step-indicator')).toHaveText(`Step ${stepNumber} of 4`, {
+          timeout: 20_000,
+        });
+        await expect(page.getByTestId('lesson-teaching-pane')).toContainText(tryIt);
+        const sim = page.getByTestId('simulation-lab-widget');
+        const stepCount = sim.getByTestId('simulation-step-count');
+        const reset = sim.getByTestId('sim-reset-button');
+        await expect(stepCount).toBeVisible();
+        const seen: string[] = [];
+
+        const tabTo = async (target: Locator) => {
+          const focused = () => target.evaluate((el) => el === document.activeElement);
+          for (let i = 0; i < 15 && !(await focused()); i += 1) await page.keyboard.press('Tab');
+          await expect(target).toBeFocused();
+        };
+
+        for (const run of runs) {
+          if (await reset.isEnabled()) {
+            await reset.focus();
+            await page.keyboard.press('Enter');
+          }
+          await expect(stepCount).toContainText('Steps: 0');
+
+          for (const [index, label] of run.entries()) {
+            const choice = sim
+              .locator('label[data-testid^="sim-event-"]')
+              .filter({ has: page.getByText(label, { exact: true }) });
+            await expect(choice, `${where}: "${label}" is on screen`).toHaveCount(1);
+            const radio = choice.getByRole('radio');
+            await sim.locator('input[type="radio"]:checked').focus();
+            for (let i = 0; i < 6 && !(await radio.isChecked()); i += 1) {
+              await page.keyboard.press('ArrowDown');
+            }
+            await expect(radio, `${where}: "${label}" is picked`).toBeChecked();
+            await tabTo(sim.getByTestId('sim-step-button'));
+            await page.keyboard.press('Enter');
+            await expect(stepCount).toContainText(`Steps: ${index + 1}`);
+          }
+          seen.push(await sim.innerText());
+        }
+
+        for (const name of SIMULATOR_SCREEN_NAMES.filter((n) => tryIt.includes(n))) {
+          expect(
+            seen.some((text) => text.toLowerCase().includes(name.toLowerCase())),
+            `${where} points at "${name}"`
+          ).toBe(true);
+        }
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+          `${where} fits the screen`
+        ).toBeLessThanOrEqual(1);
+      }
+    }
   });
 
   test('new guest completes Lesson 1.1.1 quiz on the full 38-Lesson release, signs up, and lands on Lesson 1.1.2 with progress kept', async ({

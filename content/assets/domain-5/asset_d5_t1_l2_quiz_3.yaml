@@ -1,53 +1,67 @@
 asset_id: asset_d5_t1_l2_quiz_3
 lesson_id: topic-5-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Prompt-Only Compaction and Prefix Stability"
+title: "Quiz 3: A Year of Commits"
 check_id: chk_d5_t1_l2_quiz_3
 check_kind: single_choice
-covers_beat_id: beat_3_prompt_only_and_prefix_safety
+covers_beat_id: beat_4_exploration_scratchpads
 task_statement_ids:
-  - "5.1"
   - "5.4"
 source_refs:
   - ref_type: doc_slug
-    ref_value: "platform/compaction"
+    ref_value: "claude-code/best-practices"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/prompt-caching-overview"
-    scope_constraint: conceptual_only
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
 tutor_notes: >
-  Verify prompt-only compaction: shorten only the active prompt sent to Claude, leave the
-  durable database audit transcript untouched, and keep the unchanging opening system rules
-  and tools intact so conceptual prompt caching continues to reuse them.
+  Verify Task Statement 5.4: send bulky reading to a subagent with its own window so that it
+  returns a short list, then save the confirmed facts in a notes file rather than flooding
+  the main session.
 prompt_markdown: >-
-  An insurance claims assistant reaches forty turns and needs to compact its active prompt
-  to stay focused while meeting compliance audit rules. How should your application perform
-  compaction?
+  A pricing rule in an inventory codebase changed several times over the past year, and
+  nobody remembers why. Before you rewrite it with Claude Code, you want to know which
+  commits changed the rule and what each one did. That means going through about 400
+  commits. How should you gather this?
 options:
   - option_id: opt_4p65ehe7
-    label: "Overwrite the saved database transcript with the shortened summary so storage and the active prompt stay identical"
-  - option_id: opt_e5tf5pwd
-    label: "Compact only the active prompt while keeping the full saved database log and opening system rules untouched"
+    label: "Read the commits in your main session, then run /compact once you have been through the whole year of changes"
   - option_id: opt_qk8df43s
-    label: "Add a live compaction timestamp on line 1 of the system prompt so every turn tracks when compaction ran"
+    label: "Read one month of commits at a time in your main session, and run /clear after each so the next has a free window"
   - option_id: opt_6w54w9ar
-    label: "Delete the opening system rules and tool list during compaction to free extra room for the conversation summary"
+    label: "Load the full changes from the 400 commits at the start of the session, so Claude can answer without any searches"
+  - option_id: opt_e5tf5pwd
+    label: "Have a subagent read them and list each commit that changed the rule and how, then save that list to a notes file"
 server_only:
   correct_option_ids:
     - opt_e5tf5pwd
   per_option_rationales:
-    opt_4p65ehe7: "Overwriting persisted conversation records destroys the verbatim audit trail required for compliance, disputes, and replay."
-    opt_e5tf5pwd: "This shrinks only the active prompt sent to Claude while preserving durable database history verbatim and leaving the unchanging opening prefix intact for prompt caching."
-    opt_qk8df43s: "Writing a changing timestamp on line 1 alters the leading prefix and keeps prompt caching from reusing the static opening on subsequent turns."
-    opt_6w54w9ar: "Removing opening rules and tool definitions drops required policy instructions and breaks tool usage on later turns."
+    opt_4p65ehe7: >
+      Your main session still has to take in the whole year first. Compacting afterward
+      shortens it, but a summary can drop or reword exact commit IDs.
+    opt_qk8df43s: >
+      Each /clear leaves that month's findings behind in the old chat. Without a notes file,
+      Claude can't see them when you start the rewrite.
+    opt_6w54w9ar: >
+      The changes from 400 commits would fill the window before work starts, and details in
+      the middle of that much text are easy to miss.
+    opt_e5tf5pwd: >
+      The subagent takes in the 400 commits in its own window, and your main session
+      receives a short list. The notes file keeps the exact commits ready for the rewrite.
   explanation_summary: >
-    Compact by reshaping only the active prompt sent to Claude. Keep the
-    full verbatim conversation stored in your database for audits and leave the unchanging
-    opening system rules and tool definitions untouched so prompt caching can continue reusing them.
+    Give bulky reading to a subagent that works in its own window and returns a short,
+    checked list. Save the confirmed facts in a notes file, so that they are still exact
+    when you start editing.
   grading_source_refs:
     - ref_type: doc_slug
-      ref_value: "platform/compaction"
+      ref_value: "claude-code/best-practices"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "platform/prompt-caching-overview"
-      scope_constraint: conceptual_only
+      ref_value: "claude-code/common-workflows"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/context-window"
+      scope_constraint: standard

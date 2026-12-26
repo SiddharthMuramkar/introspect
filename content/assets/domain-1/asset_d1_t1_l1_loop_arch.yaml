@@ -2,7 +2,7 @@ asset_id: asset_d1_t1_l1_loop_arch
 lesson_id: topic-1-1-lesson-1
 widget_kind: architecture_diagram
 title: "Model-Driven Agentic Loop Control Flow"
-subtitle: "How stop_reason governs tool dispatch, clean completion, and truncation guards"
+subtitle: "How stop_reason drives tool runs, clean endings, and cut-off replies"
 layout: dag_tb
 task_statement_ids:
   - "1.1"
@@ -17,8 +17,13 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Walk the learner top-to-bottom across the diagram, emphasizing that the harness never
-  parses natural-language prose to decide whether to continue—only response.stop_reason.
+  Walk the learner top-to-bottom across the diagram. On Step 1, guide them to trace the
+  dental-visit case (open vs full Friday) and verify why Claude chooses whether book_slot
+  runs. On Step 3, the program canceled call_101 (seat prices) when the traveler
+  typed a new message. The history does hold Claude's full reply, so guide them to the
+  one thing missing: a tool_result for call_101, marked is_error: true, in the same user
+  message as the traveler's new text and ahead of it. Emphasize that stop_reason
+  governs branching and partial max_tokens tool requests are never executed.
 nodes:
   - id: user_goal
     label: "User Request"
@@ -27,31 +32,39 @@ nodes:
   - id: loop_harness
     label: "Agentic Loop Harness"
     role: agent
-    detail: "Sends messages + tool schemas and maintains safety iteration cap."
+    detail: "Your program managing message history, tool definitions, and the safety round cap."
+  - id: claude_model
+    label: "Claude (Messages API)"
+    role: agent
+    detail: "Reads message history and tools, then replies with stop_reason and content blocks."
   - id: stop_router
     label: "stop_reason Evaluator"
     role: policy
-    detail: "Exact code switch on tool_use, end_turn, or max_tokens."
+    detail: "Code branch checking response.stop_reason: tool_use, end_turn, or max_tokens."
   - id: tool_runner
     label: "Tool Executor"
     role: tool
-    detail: "Runs all tool_use blocks and returns matched tool_result blocks."
+    detail: "Runs requested tools and bundles matched results for the next user turn."
   - id: final_output
     label: "Final Response"
     role: user
-    detail: "Delivered to caller only when stop_reason === 'end_turn'."
+    detail: "Returned to the user only when stop_reason is end_turn."
   - id: truncation_guard
     label: "Truncation Handler"
     role: agent
-    detail: "Handles stop_reason === 'max_tokens' via continuation or bounded error."
+    detail: "Handles cut-off max_tokens replies: try again with a higher limit, or stop with a clear error. Never runs a cut-off tool request."
 edges:
   - from: user_goal
     to: loop_harness
     label: "Append user prompt"
     kind: data
   - from: loop_harness
+    to: claude_model
+    label: "Send messages + tools"
+    kind: data
+  - from: claude_model
     to: stop_router
-    label: "Inspect response.stop_reason"
+    label: "Return stop_reason + blocks"
     kind: data
   - from: stop_router
     to: tool_runner

@@ -1,8 +1,8 @@
 asset_id: asset_d4_t4_l1_multipass_walkthrough
 lesson_id: topic-4-4-lesson-1
 widget_kind: scenario_walkthrough
-title: "Beacon Commerce Multi-Instance & Multi-Pass PR Review"
-subtitle: "Eliminating self-review bias and verifying multi-pass findings on 35-file PRs"
+title: "Beacon Commerce's Unreliable Reviews"
+subtitle: "Two decisions about reviewing a 34-file checkout change"
 task_statement_ids:
   - "4.6"
 source_refs:
@@ -16,64 +16,90 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through Beacon Commerce's two walkthrough decisions: isolating the
-  reviewer in a fresh context without author reasoning traces (Step 1), and adding an
-  evidence verification and deduplication synthesis pass before posting multi-pass PR
-  findings (Step 4).
+  Guide the learner through Beacon Commerce's two decisions. Decision 1 (Step 1): the
+  session that wrote the code is asked to judge a reviewer's findings, so it defends its
+  own choices. A strict role or extended thinking in that session doesn't help, but a new
+  call with an empty history does. Decision 2 (Step 4): add a synthesis pass that verifies
+  evidence, merges duplicates and logs detected_pattern, rather than posting raw outputs
+  or replacing REVIEW.md rules with a confidence-only threshold.
 stages:
   - stage_id: stage_1_reviewer_isolation
-    title: "Decision 1 · Breaking Self-Review Confirmation Bias"
+    title: "Decision 1 · Findings Marked \"Intended\""
     prompt_markdown: >
-      Beacon Commerce uses a Claude coding agent to implement multi-file checkout refactors
-      and then appends a final turn in the exact same conversation: "Review every file you
-      just edited and list any bugs." Post-incident audits show the agent repeatedly misses
-      edge-case bugs it introduced two turns earlier. What architectural change directly
-      addresses this failure?
-    context_note: "Authoring session carries 30+ turns of design rationalizations."
+      A coding agent at Beacon Commerce changed 34 checkout files over a long session.
+      A separate review found six problems. The pipeline passes them back to the
+      coding session, which decides what is real. It marks five as "intended" and
+      closes them. Two of those five were real: customers were charged twice for gift
+      wrapping. What should change about this step?
+    context_note: "Findings that are closed as \"intended\" never reach an engineer."
     choices:
-      - choice_id: ch_fresh_reviewer
-        label: "Spawn a separate fresh-context Claude reviewer instance given only the git diff, repository REVIEW.md criteria, and relevant interface contracts"
-        summary: "Strip the author's generation history so verification starts without anchoring bias."
+      - choice_id: ch_same_session_prompt
+        label: "Let the coding session keep judging the findings, but give it the role of a strict outside auditor who doubts each choice"
+        summary: "Give the coding session a stricter role."
         consequence_markdown: >
-          The independent reviewer immediately flags an unguarded tax-rounding fallback and an
-          inconsistent refund currency conversion that the authoring session rationalized away.
-        tradeoff_note: "Fresh-context isolation removes confirmation bias from retained generation reasoning."
+          It closes four findings instead of five, and one of the real ones is
+          still among them. The session plays the auditor, but it can still read
+          each reason it gave for writing the code this way.
+        tradeoff_note: "A role changes the tone. The earlier turns are still there to lean on."
+        risk_level: high
+        next_stage_id: stage_3_synthesis_filter
+      - choice_id: ch_fresh_reviewer
+        label: "Have a new call with an empty history judge each finding, and give it the diff, the review rules and the shared data types"
+        summary: "Let a separate call with no history judge the findings."
+        consequence_markdown: >
+          The new call has no choices of its own to defend. It compares each
+          finding with the diff and the rules, keeps both gift-wrap bugs, and
+          closes the three that really were intended.
+        tradeoff_note: "Whoever wrote the code is a poor judge of complaints about it. An empty history removes that pull."
         risk_level: low
         next_stage_id: stage_3_synthesis_filter
-      - choice_id: ch_same_session_prompt
-        label: "Keep the same conversation, turn on extended thinking, and add 'Pretend you are a strict principal engineer reviewing a stranger's PR'"
-        summary: "Use extended thinking and persona framing inside the authoring context."
+      - choice_id: ch_extended_thinking_pass
+        label: "Let the coding session keep judging the findings, but turn on extended thinking (extra reasoning before it answers)"
+        summary: "Give the coding session more room to reason."
         consequence_markdown: >
-          Even with extended thinking and a skeptical persona, the model still attends to its
-          own earlier reasoning justifying the implementation choices, continuing to miss
-          subtle logic errors.
-        tradeoff_note: "Role-play prompts or extended thinking inside the same context cannot erase anchoring bias."
+          The explanations get longer and more convincing, and the same two bugs
+          are closed. The extra reasoning starts from the session's own earlier
+          arguments.
+        tradeoff_note: "More thinking over the same history tends to reach the same answer."
         risk_level: high
         next_stage_id: stage_3_synthesis_filter
 
   - stage_id: stage_3_synthesis_filter
-    title: "Decision 2 · Publishing High-Signal Merged Findings"
+    title: "Decision 2 · 22 Raw Findings"
     prompt_markdown: >
-      Running 35 per-file passes plus a cross-file integration pass produces 24 raw candidate
-      findings, including 9 duplicates across passes and 4 speculative warnings lacking concrete
-      diff evidence. What is the cleanest final stage before posting PR review comments?
-    context_note: "Keep review signal high and aligned with REVIEW.md severity thresholds."
+      Running 34 per-file passes plus a cross-file pass produces 22 raw candidate findings,
+      including 8 duplicates phrased differently and 4 guesses about code outside the diff.
+      Engineers have also been dismissing alerts from one noisy check. What should run
+      before comments post to the pull request?
+    context_note: "Comments show up on the pull request as soon as they are posted."
     choices:
-      - choice_id: ch_verify_and_dedupe
-        label: "Add a verification and deduplication synthesis pass that merges overlapping alerts, checks concrete diff evidence, and applies REVIEW.md severity thresholds"
-        summary: "Filter speculation and duplicates before surfacing findings to engineers."
-        consequence_markdown: >
-          The final PR review posts 11 crisp, non-overlapping, evidence-backed findings that
-          engineers resolve rapidly—cutting defect escapes while keeping review noise minimal.
-        tradeoff_note: "Consolidating multi-pass outputs through an evidence-verification pass preserves developer trust."
-        risk_level: low
-        next_stage_id: null
       - choice_id: ch_post_all_raw
-        label: "Post every raw candidate comment emitted by all 36 review passes directly onto the pull request thread without merging or filtering"
-        summary: "Expose unmerged raw findings immediately."
+        label: "Group the 22 raw pass outputs by file path, keep each pass's original wording intact, and post the full list directly onto the pull request"
+        summary: "Publish each pass's findings grouped by file path without a filtering stage."
         consequence_markdown: >
-          Engineers are flooded with duplicate and speculative comments, leading them to mute
-          automated review notifications altogether.
-        tradeoff_note: "Unfiltered multi-pass output trades away precision and causes alert fatigue."
+          Engineers are flooded with overlapping duplicates and unproven guesses on every
+          pull request, causing alert fatigue until the team mutes automated review
+          notifications.
+        tradeoff_note: "Posting raw unmerged findings creates alert fatigue and buries real bugs under duplicate noise."
         risk_level: high
+        next_stage_id: null
+      - choice_id: ch_confidence_only_filter
+        label: "Keep the alerts Claude rates at 85% confidence or higher, set the REVIEW.md severity rules aside, and publish those to the pull request"
+        summary: "Filter findings using a self-reported confidence cutoff instead of written rules."
+        consequence_markdown: >
+          Uncalibrated self-reported confidence lets plausible guesses and duplicates slip
+          through while dropping subtle bugs, and without rule tags you still cannot see
+          which check drives engineer dismissals.
+        tradeoff_note: "Calibrated confidence supports routing alongside explicit REVIEW.md criteria—never as a replacement for written rules."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: ch_verify_and_dedupe
+        label: "Run a synthesis pass to merge duplicate alerts, check diff proof against your REVIEW.md limits, and log detected_pattern for each kept finding"
+        summary: "Consolidate alerts in a synthesis pass with evidence checks, severity limits, and rule tags."
+        consequence_markdown: >
+          The PR receives 10 crisp, non-overlapping, evidence-backed findings within nit
+          caps, and logging detected_pattern on every alert shows which specific rule drives
+          dismissals so the team can tighten it.
+        tradeoff_note: "Combining deduplication, diff-evidence verification, REVIEW.md thresholds, and detected_pattern logging keeps reviews high-signal and easy to tune."
+        risk_level: low
         next_stage_id: null

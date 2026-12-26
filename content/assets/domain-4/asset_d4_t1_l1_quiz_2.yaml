@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l1_quiz_2
 lesson_id: topic-4-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Stopping Speculative Compliance Alerts"
+title: "Quiz 2: Which Alert Can Be Posted?"
 check_id: chk_d4_t1_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_exclusions_false_positives
@@ -15,33 +15,41 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce pairing explicit do-not-report exclusions with required verbatim quotes and
-  permission to return zero findings instead of vague conservatism or self-rated risk scores.
-prompt_markdown: >-
-  An automated policy reviewer audits vendor contracts for data-sharing violations. It
-  repeatedly flags clean contracts with warnings like "an unlisted subcontractor could later
-  access customer records" even when the text never mentions subcontractors. Which prompt
-  change cuts these false alerts most reliably?
+  The learner applies the evidence rule to four sample alerts. The quote has to be word for
+  word, and it has to support the alert. One wrong option is a real problem with a reworded
+  quote, one is a real quote that does not show the problem, and one gives a confidence
+  score instead of a quote. Ask the learner to find each quote in the log before choosing.
+prompt_markdown: >
+  A kitchen auditor reads the shift log below. Its rules say: report coolers above 41°F and
+  broken equipment, and quote the log word for word as proof. Which alert can be posted
+  exactly as written?
+code_language: text
+code_snippet: |
+  06:10  Walk-in cooler reads 48°F.
+  06:25  Door seal on prep fridge is torn.
+  07:15  Milk delivered 07:15, put away 07:20.
+  08:00  Floor mopped. Hand sinks stocked.
 options:
-  - option_id: opt_p6v2m9r4
-    label: "Tell Claude to stay conservative and report only high-confidence compliance risks."
-  - option_id: opt_w3c8h5k2
-    label: "Require Claude to rate each risk from 1 to 10 and drop any warning scored below 9."
   - option_id: opt_n9b4t7q6
-    label: "Exclude unproven guesses, require a verbatim policy quote for each finding, and allow zero alerts."
+    label: "Prep fridge seal needs repair. Proof: \"Door seal on prep fridge is torn.\""
+  - option_id: opt_w3c8h5k2
+    label: "Walk-in cooler is too warm. Proof: 95% confident after reading the log."
+  - option_id: opt_p6v2m9r4
+    label: "Walk-in cooler is too warm. Proof: \"Walk-in cooler above 41°F at 06:10.\""
   - option_id: opt_f2j7x5z8
-    label: "Stop checking data-sharing clauses and flag only missing signature dates in each contract."
+    label: "Milk may have spoiled. Proof: \"Milk delivered 07:15, put away 07:20.\""
 server_only:
   correct_option_ids:
     - opt_n9b4t7q6
   per_option_rationales:
-    opt_p6v2m9r4: "Vague instructions like 'stay conservative' or 'high-confidence' never define what counts as grounded evidence versus speculation."
-    opt_w3c8h5k2: "Self-rated numeric scores are uncalibrated on plausible-sounding warnings, so unsupported guesses still pass a 9 cutoff."
-    opt_n9b4t7q6: "Excluding unproven speculation, requiring an exact quote from the contract text, and permitting zero alerts directly ground every finding in real evidence."
-    opt_f2j7x5z8: "Abandoning data-sharing checks removes real compliance protection instead of tightening what counts as a valid alert."
+    opt_n9b4t7q6: "The quote matches the log word for word, and it shows broken equipment, which the rules ask for."
+    opt_w3c8h5k2: "The cooler is too warm, but a confidence score is not proof. Claude can feel just as sure about a guess, so the rule asks for a quote."
+    opt_p6v2m9r4: "The problem is real, but the log never says these words. A reworded quote fails a word-for-word check, so this alert needs the actual line."
+    opt_f2j7x5z8: "The quote is real, but it shows milk put away after five minutes. It does not support the alert, so this is still a guess."
   explanation_summary: >
-    Combine explicit do-not-report exclusions with an evidence rule requiring verbatim quotes from
-    the source text and explicit permission to report zero findings when no rule triggers.
+    An evidence rule has two parts: the quote must be in the source word for word, and it must
+    support the alert. Self-rated confidence is no substitute. When nothing in the log passes
+    both tests, an empty report is the right answer.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/prompt-engineering-be-clear"

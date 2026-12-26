@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l2_quiz_3
 lesson_id: topic-5-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Disclosing Coverage Gaps in Synthesis"
+title: "Quiz 3: One Line for the Venue Manager"
 check_id: chk_d5_t2_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_transparent_coverage_gaps
@@ -15,32 +15,41 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce inspecting every required subagent's status envelope in code, preserving completed peer
-  findings, blocking false all-clear sign-offs, and reporting the coverage gap explicitly.
-prompt_markdown: >-
-  Before approving a release, a coordinator runs three required checks: security, privacy, and
-  licensing. Security and privacy pass, while licensing returns `status: "error"` after an outage.
-  What should the coordinator do?
+  The learner picks the wording of a coverage gap: what passed, what was not checked, why, and
+  what is still needed.
+prompt_markdown: >
+  Before a concert, a coordinator runs three required safety checks. Stage Rigging and Crowd
+  Barriers pass. The Pyrotechnics Permit check fails because the city's permit service is
+  down, and its retries have run out. Which message should the venue manager get?
 options:
-  - option_id: opt_5gs4sbjp
-    label: "Approve the release as all clear because two out of three checks succeeded cleanly"
-  - option_id: opt_kdrzdxda
-    label: "Leave licensing out of the summary so the final brief reads cleanly for leaders"
   - option_id: opt_9293e7dm
-    label: "Keep the security and privacy findings, block all-clear approval, and list licensing as an unverified gap"
+    label: "Rigging and barriers passed. The fireworks permit is unchecked, as the city's service is down. Don't open until it's confirmed."
+  - option_id: opt_5gs4sbjp
+    label: "Rigging and barriers passed. No problems were found with the fireworks permit, so the venue is clear to open on time."
+  - option_id: opt_kdrzdxda
+    label: "Rigging and barriers passed. The safety review is mostly complete, and the last item will be updated during the evening."
   - option_id: opt_vyqdg959
-    label: "Throw away the completed security and privacy reports and discard the entire run"
+    label: "The safety review failed because of a technical error, so no results are available. Please run the three checks again later."
 server_only:
   correct_option_ids:
     - opt_9293e7dm
   per_option_rationales:
-    opt_5gs4sbjp: "Issuing an all-clear verdict when a required check failed hides unverified licensing risk."
-    opt_kdrzdxda: "Omitting the failed check makes the report look complete while silently concealing a missing requirement."
-    opt_9293e7dm: "Preserving completed work while blocking all-clear approval and disclosing the licensing gap gives reviewers honest, actionable results."
-    opt_vyqdg959: "Discarding finished security and privacy checks wastes valid peer work when partial verified results can be kept."
+    opt_9293e7dm: >
+      It gives the finished results, names the missing check, says why it is missing and
+      says what still has to happen before the doors open.
+    opt_5gs4sbjp: >
+      Nobody saw the permit. "No problems were found" makes an unfinished check sound like
+      a good result.
+    opt_kdrzdxda: >
+      It hides which check is missing and that the doors depend on it. The manager could
+      easily read this as permission to open.
+    opt_vyqdg959: >
+      The rigging and barrier results are finished and useful now. This message throws
+      them away and doesn't say what went wrong.
   explanation_summary: >
-    Check every required subagent status in code before signing off. Keep verified findings from
-    healthy peers, block false all-clear verdicts, and report failed checks as explicit coverage gaps.
+    A useful gap note has four parts: what passed, what wasn't checked, why, and what must
+    happen next. Leaving any of them out makes the report look safer, or less useful, than
+    it is.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/multi-agent-research-system"

@@ -2,7 +2,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { describe, expect, it } from 'vitest';
+import { loadContentRelease } from '@/lib/content/loader';
 import {
+  BANK_TOTAL_IDS,
   GUESSING_CHECK_MODE,
   LESSON_SET_IDS,
   MOCK_EXAM_FORM_IDS,
@@ -29,8 +31,7 @@ import {
   formatSafeAggregateDraftPrMarkdown,
   toSafeAggregateDraftPrReport,
 } from '@/lib/content/qa/safe-aggregate';
-import { validateContentRelease } from '@/lib/content/qa/validator';
-import { loadContentRelease } from '@/lib/content/loader';
+import { runDraftPrQaOnLoadedRelease, validateContentRelease } from '@/lib/content/qa/validator';
 import { createFullCourseFixture } from './full-course-fixture';
 
 function makeSyntheticQuestion(params: {
@@ -55,7 +56,7 @@ function makeSyntheticQuestion(params: {
 }
 
 describe('Issue #104 — gate-config.ts rollout configuration', () => {
-  it('defines all 7 Lesson sets, 22 Topic Tests, and 4 Mock Exams defaulting to warning', () => {
+  it('defines all 7 Lesson sets, 22 Topic Tests, and 4 Mock Exams, with every set a blocker', () => {
     expect(LESSON_SET_IDS).toEqual([
       'lessons_1_1_1_2',
       'lessons_1_3_1_4',
@@ -68,19 +69,15 @@ describe('Issue #104 — gate-config.ts rollout configuration', () => {
     expect(TOPIC_TEST_FORM_IDS).toHaveLength(22);
     expect(MOCK_EXAM_FORM_IDS).toHaveLength(4);
 
-    // All 33 keys in GUESSING_CHECK_MODE default to 'warning'
-    const guessingKeys = Object.keys(GUESSING_CHECK_MODE);
-    expect(guessingKeys).toHaveLength(7 + 22 + 4);
-    for (const key of [...LESSON_SET_IDS, ...TOPIC_TEST_FORM_IDS, ...MOCK_EXAM_FORM_IDS]) {
-      expect(GUESSING_CHECK_MODE[key]).toBe('warning');
-    }
-
-    // All 26 keys in TEACHING_STEP_CHECK_MODE default to 'warning'
-    const teachingKeys = Object.keys(TEACHING_STEP_CHECK_MODE);
-    expect(teachingKeys).toHaveLength(22 + 4);
-    for (const key of [...TOPIC_TEST_FORM_IDS, ...MOCK_EXAM_FORM_IDS]) {
-      expect(TEACHING_STEP_CHECK_MODE[key]).toBe('warning');
-    }
+    // Every set, form and total is a blocker, for guessing and for missing teaching steps
+    const formIds = [...TOPIC_TEST_FORM_IDS, ...MOCK_EXAM_FORM_IDS];
+    const allBlockers = (keys: readonly string[]) =>
+      Object.fromEntries(keys.map((key) => [key, 'blocker']));
+    expect(BANK_TOTAL_IDS).toEqual(['all_topic_tests', 'all_mock_exams', 'all_lesson_questions']);
+    expect(GUESSING_CHECK_MODE).toEqual(
+      allBlockers([...LESSON_SET_IDS, ...formIds, ...BANK_TOTAL_IDS])
+    );
+    expect(TEACHING_STEP_CHECK_MODE).toEqual(allBlockers(formIds));
   });
 
   it('maps all 19 canonical topics cleanly onto the 7 Lesson sets and resolves gate modes safely', () => {
@@ -425,14 +422,14 @@ describe('Issue #104 — Pure deterministic blind guessing strategies', () => {
           mockExams: [{ ...loaded.mockExams[0], scenarios: [{ ...scenario, items }] }],
         });
       };
-      const mockWarning = (result: ReturnType<typeof scoreFirstItems>) =>
-        result.warnings.find(
+      const mockBlocker = (result: ReturnType<typeof scoreFirstItems>) =>
+        result.blockers.find(
           (w) => w.targetId === 'mock-exam-1' && w.detail?.strategy === 'longest_option'
         );
 
       // Items where the key is short leave three tied longest wrong options, so they score 0
-      expect(mockWarning(scoreFirstItems(15, 5))).toBeUndefined();
-      expect(mockWarning(scoreFirstItems(15, 6))?.message).toContain(
+      expect(mockBlocker(scoreFirstItems(15, 5))).toBeUndefined();
+      expect(mockBlocker(scoreFirstItems(15, 6))?.message).toContain(
         'scored 6/15 (40.0%) on mock_exam "mock-exam-1", exceeding limit of 33%'
       );
     } finally {
@@ -442,7 +439,7 @@ describe('Issue #104 — Pure deterministic blind guessing strategies', () => {
 });
 
 describe('Issue #104 — Full validator integration, independent gate toggles, exam-word check & safe-aggregate redaction', () => {
-  it('reports every strategy for all 22 Topic Tests, 4 Mock Exams, and 7 Lesson sets, switches individual sets to blocker, preserves 1.6x warning, and leaks zero graded text in safe-aggregate output', async () => {
+  it('reports every strategy for all 22 Topic Tests, 4 Mock Exams, and 7 Lesson sets, switches individual sets to warning, preserves 1.6x warning, and leaks zero graded text in safe-aggregate output', async () => {
     const full = await createFullCourseFixture();
     try {
       // 1. Balanced full course passes cleanly with 0 warnings & 0 blockers and populates full report
@@ -482,9 +479,12 @@ describe('Issue #104 — Full validator integration, independent gate toggles, e
       }
       await fs.writeFile(ttPath, stringifyYaml(ttDoc), 'utf8');
 
-      // 2a. With default gate mode ('warning'), tt-1-1-end emits a warning without failing ok,
-      //     AND the existing 1.6x per-item warning (EDITORIAL_OPTION_LENGTH_IMBALANCE) still fires!
-      const warnReport = await validateContentRelease({ publicDir: full.dir });
+      // 2a. Switched to 'warning', tt-1-1-end warns without failing ok, and the 1.6x per-item
+      //     warning (EDITORIAL_OPTION_LENGTH_IMBALANCE) still fires
+      const warnReport = await validateContentRelease({
+        publicDir: full.dir,
+        guessingGateOverrides: { 'tt-1-1-end': 'warning' },
+      });
       expect(warnReport.ok).toBe(true);
       expect(
         warnReport.warnings.some(
@@ -495,17 +495,16 @@ describe('Issue #104 — Full validator integration, independent gate toggles, e
         warnReport.warnings.some((w) => w.code === 'EDITORIAL_OPTION_LENGTH_IMBALANCE')
       ).toBe(true);
 
-      // 2b. Switching ONLY tt-1-1-end to 'blocker' fails ok; switching a DIFFERENT form (tt-1-3-end) does not!
-      const otherBlocked = await validateContentRelease({
+      // 2b. By default it blocks, and switching a different form (tt-1-3-end) to 'warning' doesn't help
+      const otherSwitched = await validateContentRelease({
         publicDir: full.dir,
-        guessingGateOverrides: { 'tt-1-3-end': 'blocker' },
+        guessingGateOverrides: { 'tt-1-3-end': 'warning' },
       });
-      expect(otherBlocked.ok).toBe(true);
+      expect(otherSwitched.ok).toBe(false);
 
       const tt11Blocked = await validateContentRelease({
         publicDir: full.dir,
         privateDir: full.dir,
-        guessingGateOverrides: { 'tt-1-1-end': 'blocker' },
       });
       expect(tt11Blocked.ok).toBe(false);
       expect(
@@ -580,5 +579,92 @@ describe('Issue #104 — Full validator integration, independent gate toggles, e
     } finally {
       await full.cleanup();
     }
+  });
+});
+
+describe('Blockers apply to full courses, not to subset fixtures', () => {
+  it('blocks a guessable set in a full course and only warns in a subset, unless overridden', async () => {
+    const subset = await loadContentRelease({
+      dir: path.resolve(process.cwd(), 'content/fixtures/milestone-1'),
+      requireApprovals: false,
+    });
+    expect(subset.syllabus.syllabus_scope).toBe('subset');
+    expect(GUESSING_CHECK_MODE['lessons_1_3_1_4']).toBe('blocker');
+    const hits = (findings: ReadonlyArray<{ code: string; targetId?: string }>) =>
+      findings.filter(
+        (f) =>
+          f.code === 'GUESSING_CHECK_LESSON_SET_EXCEEDED' && f.targetId === 'lessons_1_3_1_4'
+      ).length;
+
+    const asSubset = evaluateReleaseGuessingChecks(subset);
+    expect(hits(asSubset.blockers)).toBe(0);
+    expect(hits(asSubset.warnings)).toBeGreaterThan(0);
+
+    const asFull = evaluateReleaseGuessingChecks({
+      ...subset,
+      syllabus: { ...subset.syllabus, syllabus_scope: 'full' },
+    });
+    expect(hits(asFull.blockers)).toBeGreaterThan(0);
+
+    const overridden = evaluateReleaseGuessingChecks(subset, {
+      gateModeOverrides: { lessons_1_3_1_4: 'blocker' },
+    });
+    expect(hits(overridden.blockers)).toBeGreaterThan(0);
+  });
+
+  it('treats Topic Tests, Mock Exams, totals and missing teaching steps the same way', async () => {
+    const loaded = await loadContentRelease({
+      dir: path.resolve(process.cwd(), 'content/fixtures/milestone-1'),
+      requireApprovals: false,
+    });
+    // Make every right answer the only long option
+    const guessable = structuredClone(loaded);
+    guessable.mockExams[0].form_id = 'mock-exam-1'; // the fixture's own ID is not in the config
+    const items = [
+      ...guessable.topicTests.flatMap((t) => t.items),
+      ...guessable.mockExams.flatMap((m) => m.scenarios.flatMap((s) => s.items)),
+    ];
+    for (const item of items) {
+      delete item.teaching_steps;
+      for (const option of item.options) {
+        option.text_markdown =
+          option.option_id === item.answer_key.correct_option_id
+            ? `Much longer option ${option.option_id}`
+            : `Short ${option.option_id}`;
+      }
+    }
+    const full = {
+      ...guessable,
+      syllabus: { ...guessable.syllabus, syllabus_scope: 'full' as const },
+    };
+    const topicTestId = guessable.topicTests[0].form_id;
+    const mockId = guessable.mockExams[0].form_id;
+    const guessingIds = [topicTestId, mockId, 'all_topic_tests', 'all_mock_exams'];
+
+    const blockedSets = (report: ReturnType<typeof runDraftPrQaOnLoadedRelease>) =>
+      new Set(
+        report.blockers.filter((b) => b.code.startsWith('GUESSING_CHECK_')).map((b) => b.targetId)
+      );
+    const missingSteps = (findings: ReadonlyArray<{ code: string }>) =>
+      findings.filter((f) => f.code === 'MISSING_TEACHING_STEPS').length;
+
+    const asSubset = runDraftPrQaOnLoadedRelease(guessable);
+    expect(blockedSets(asSubset)).toEqual(new Set());
+    expect(asSubset.warnings.map((w) => w.targetId)).toEqual(expect.arrayContaining(guessingIds));
+    expect(missingSteps(asSubset.blockers)).toBe(0);
+    expect(missingSteps(asSubset.warnings)).toBeGreaterThan(0);
+
+    const asFull = runDraftPrQaOnLoadedRelease(full);
+    expect([...blockedSets(asFull)]).toEqual(expect.arrayContaining(guessingIds));
+    expect(missingSteps(asFull.blockers)).toBe(missingSteps(asSubset.warnings));
+    expect(missingSteps(asFull.warnings)).toBe(0);
+
+    const overridden = runDraftPrQaOnLoadedRelease(guessable, {
+      guessingGateOverrides: { [mockId]: 'blocker', all_topic_tests: 'blocker' },
+      teachingStepGateOverrides: { [mockId]: 'blocker' },
+    });
+    expect(blockedSets(overridden)).toEqual(new Set([mockId, 'all_topic_tests']));
+    expect(missingSteps(overridden.blockers)).toBeGreaterThan(0);
+    expect(missingSteps(overridden.warnings)).toBeGreaterThan(0);
   });
 });

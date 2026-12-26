@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l1_quiz_2
 lesson_id: topic-1-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Scoping Tools to a Subagent's Role"
+title: "Quiz 2: Who Gets the New Tool?"
 check_id: chk_d1_t2_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_scoped_toolsets
@@ -15,30 +15,42 @@ source_refs:
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce least-privilege tool scoping: giving only role-needed tools prevents accidental
-  write/deploy actions and reduces tool-selection confusion.
+  For each agent, ask how often its own job would call the tool. Then ask what it costs to
+  have a tool on the list that is hardly used, and who can help in the rare case.
 prompt_markdown: >-
-  A policy-checker subagent only reads refund rules before a payout, yet its tool list also includes `delete_account` and `issue_payout`. Why should you remove those two tools?
+  A film club's newsletter is written by a coordinator and three subagents.
+  `listings_checker` builds the weekly table of showtimes. `review_writer` needs a showtime
+  about once a month. `image_finder` looks for posters. The club adds a tool,
+  `get_showtimes`. Who should have it?
 options:
   - option_id: opt_b5m8q3k9
-    label: "Removing unused write tools prevents accidental harmful actions and reduces tool-selection confusion"
+    label: "`listings_checker`, `review_writer` and `image_finder`, so that nobody gets held up"
   - option_id: opt_c7p4w2n6
-    label: "Subagents are only allowed to list exactly one tool in their configuration"
+    label: "The coordinator, so that it can look up showtimes and hand them out when asked"
   - option_id: opt_d2r9x6v4
-    label: "Removing write tools lets the policy checker call other specialists directly"
+    label: "`listings_checker` and `review_writer`, since both of them work with showtimes"
   - option_id: opt_f8t5z3h2
-    label: "Write tools only run when a subagent has access to raw server logs too"
+    label: "`listings_checker`, and the rare question from `review_writer` goes through the coordinator"
 server_only:
   correct_option_ids:
-    - opt_b5m8q3k9
+    - opt_f8t5z3h2
   per_option_rationales:
-    opt_b5m8q3k9: "Giving a subagent only the read-only tools its job needs eliminates accidental mutations and keeps its tool list short and clear."
-    opt_c7p4w2n6: "Subagents can hold several read-only tools (such as Read, Grep, and Glob) when their role requires them."
-    opt_d2r9x6v4: "Tool scoping limits what a worker can do; it does not enable peer-to-peer calling between subagents."
-    opt_f8t5z3h2: "Write tools have no dependency on server logs; they simply do not belong on a read-only checker."
+    opt_b5m8q3k9: >
+      Two of the three hardly need it or don't need it at all. Each extra tool is one more
+      description that Claude has to choose from, and one more thing to call by mistake.
+    opt_c7p4w2n6: >
+      The table needs dozens of lookups a week. They would fill the window that the
+      coordinator needs for putting the newsletter together.
+    opt_d2r9x6v4: >
+      Once a month isn't part of the review writer's daily job. For the rest of the month,
+      the tool sits there as something to pick by mistake.
+    opt_f8t5z3h2: >
+      The tool goes where the job needs it. A showtime for a review can come from the table,
+      or from a short request that the coordinator sends out.
   explanation_summary: >
-    Give every subagent only the minimal tools needed for its job so read-only workers cannot
-    trigger destructive actions and don't get confused by extra tool choices.
+    Give a subagent the tools that its own job needs, and leave out the ones it might use
+    now and then. Claude picks from the descriptions it sees, so unrelated tools make a
+    wrong pick more likely. A tool that isn't on the list can't be called by accident.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

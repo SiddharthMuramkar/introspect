@@ -7,12 +7,13 @@ display_order: 2
 is_lab: false
 learning_goal: >
   Preserve claim-level source attribution and temporal metadata across multi-step synthesis,
-  and surface contradictions between authoritative sources explicitly instead of averaging
-  figures or silently discarding conflicting evidence.
+  distinguish authoritative supersession from non-superseding newer sources, and surface
+  contradictions between authoritative sources explicitly instead of averaging figures or
+  silently discarding conflicting evidence.
 summary: >
-  Covers Task Statement 5.6: maintaining verifiable claim-to-source provenance through
-  subagent synthesis pipelines, tracking publication and effective dates, and presenting
-  authoritative source conflicts transparently.
+  Maintaining verifiable claim-to-source provenance through subagent synthesis pipelines,
+  tracking publication and effective dates, determining when a newer source replaces an
+  older one, and presenting authoritative conflicts transparently.
 task_statement_ids:
   - "5.6"
 v1_2_flags: []
@@ -53,6 +54,8 @@ teaching_beats:
       Listing source URLs in a generic footer makes it impossible for reviewers to verify
       which source backs a specific metric or regulatory claim. Bind each factual claim
       directly to its source document identifier, section anchor, and supporting excerpt.
+      Render each content type in the format that suits it (figures to compare as a table, news
+      as prose, technical findings as a structured list) rather than making everything uniform.
     exam_traps:
       - "Appending a single list of consulted URLs at the end of a report without per-claim links"
       - "Paraphrasing citations loosely so reviewers cannot locate the exact supporting clause"
@@ -60,100 +63,110 @@ teaching_beats:
     asset_ids:
       - asset_d5_t3_l2_provenance_walkthrough
     learner:
-      title: "Tie every single claim to its exact source"
+      title: "Where did this claim come from?"
       explain: |
-        Tracking where each fact came from is called **provenance**. Putting fifteen links at the bottom of a report does not tell a reader which link backs a specific number or warning.
+        Tracking where each fact came from is called **provenance**. Eighteen links at the bottom of a report don't tell a reader which one backs a specific number or warning.
 
-        Instead, tie each individual claim directly to its source document, exact section or location, and supporting quote. In the Claude API, enabling citations on your documents lets Claude attach exact quoted locations right next to each claim — or you can require direct quote checks for every statement.
+        Instead, bind each claim to its source document ID, exact section or location anchor, and supporting quote. In the Claude API, turning on built-in citations (`citations.enabled`) attaches quoted source locations right next to each claim. Or you can require a direct quote for every statement.
 
-        Suppose a safety brief lists a dosage warning: a reviewer should jump straight to the exact clause, not search fifteen unlinked URLs. The common mistake is settling for a report-level link list.
-      try_it: "Start **Decision 1: Preserving Citations Across Subagent Synthesis** below and compare per-claim source objects against grouping 15 URLs in a footer."
-      opener: "Try Decision 1 in this step. What does a compliance reviewer need in order to check a single claim in a report?"
+        Suppose a food-safety brief states a nut-trace limit: an auditor should jump straight to the exact lab clause and read the words.
+
+        Match the format to the content too. Put figures that readers compare in a table, tell news in prose, and list technical findings.
+      try_it: "Work through Decision 1 below, pick how the brief should show its sources, click Choose, and stop after Decision 1. Then tell the Tutor whether you'd use a table, prose or a list for each of these: the valve pressure limits, the recommended ventilation checks, and the story of a recent leak."
+      opener: "Open Decision 1. An engineer doubts one pressure limit in the brief. How would they check it under each of the three versions?"
       starters:
-        - "What does a good citation include?"
-        - "How do API citations work?"
-        - "Why include an exact supporting quote?"
+        - "How do I handle a claim drawn from two sources?"
+        - "Should I cite internal IDs or public URLs?"
+        - "What if a source has no section headings?"
 
   - beat_id: beat_2_temporal_metadata
     title: "Tracking Publication Dates, Effective Periods & Supersession"
     target_concept: >
-      When multiple policy revisions or quarterly reports enter context together, missing
-      temporal metadata lets stale guidance masquerade as current truth. Attach publication
-      dates, effective windows, and version identifiers to every extracted passage so synthesis
-      distinguishes current superseding authority from historical context.
+      When multiple policy revisions or dated reports enter context together, missing temporal
+      metadata lets stale guidance masquerade as current truth. Attach publication dates,
+      effective windows, and version identifiers to every extracted passage. A newer source
+      replaces an older one only if it explicitly says so or holds authority over the same
+      rule; otherwise, show both with their dates and authority.
     exam_traps:
       - "Stripping document dates during text chunking so outdated memos compete equally with current standards"
       - "Silently deleting older documents without noting that policy changed on a specific effective date"
-    check_goal: "Learner preserves temporal metadata to resolve versioned documentation accurately."
+      - "Assuming a newer publication date automatically overrides an older authoritative rule without supersession or shared authority"
+    check_goal: "Learner preserves temporal metadata and checks explicit supersession or shared authority before letting a newer source win."
     asset_ids:
       - asset_d5_t3_l2_provenance_walkthrough
     learner:
-      title: "Keep dates and versions attached to every passage"
+      title: "When sources carry different dates"
       explain: |
-        Policies and figures expire. When an old memo and a newer update enter the same prompt without dates attached, Claude can treat outdated rules as current truth. Attach **temporal metadata** — publication dates, effective periods, and version notes — to every retrieved passage (such as in a document's `context` notes field or a structured record).
+        Policies and figures expire. Keep publication dates, effective periods and version notes (**temporal metadata**) attached to every passage, for example in a document's `context` notes field or a structured record. Without them, an old memo can pass for a current rule.
 
-        Suppose a 2022 warehouse notice allowed storage up to 25°C, while a 2025 advisory explicitly lowered the cap to 20°C. With dates intact, the summary states 20°C as active and notes it replaced the 2022 rule.
+        A newer source replaces, or **supersedes**, an older one if it says so, or if it has authority over the same rule. Check how much it replaces. Otherwise, show both.
 
-        The common mistakes are stripping dates when splitting text into chunks or averaging old and new figures together.
-      try_it: "Work through **Decision 2: Handling Superseded Regulatory Guidance** below and compare preserving both dates against averaging 25°C and 20°C."
-      opener: "Try Decision 2 in this step. Two official sources give different temperatures. What would you check before writing one down?"
+        Suppose a 2019 city code allows 60 seats. A 2023 state code outranks it and allows 45, but doesn't mention the city code. The report should give 45, then the 60 it replaces, with both dates, and why the state code wins, so readers holding the old figure understand.
+      try_it: "Work through Decision 2 below to decide how a safety brief should handle two dated advisories, and stop after Decision 2."
+      opener: "Look at Decision 2. Two official advisories cover the same store. What in them tells you how they relate?"
       starters:
-        - "What counts as temporal metadata?"
-        - "How should a superseded rule appear?"
-        - "Where can I attach document dates?"
+        - "What if an older document has no date at all?"
+        - "How do I verify whether a source has authority?"
+        - "Should archived policies stay in search indexes?"
 
   - beat_id: beat_3_surfacing_conflicts
     title: "Reconciling Conflicting Authoritative Sources Without Flattening"
     target_concept: >
-      When two authoritative sources disagree—such as differing market-share methodologies or
-      conflicting compliance interpretations—never average the numbers or arbitrarily pick one
-      silently. Present both positions side-by-side with each source's attribution, scope,
-      methodology, and date so human decision-makers see the exact discrepancy.
+      When two authoritative sources disagree—such as differing measurement scopes or
+      methodologies—never average the numbers or arbitrarily pick one silently. Even when one
+      source is newer, it replaces the older one only if it says so or holds authority over
+      the same rule; otherwise, present both positions side-by-side with each source's
+      attribution, scope, methodology, and date so human decision-makers see the discrepancy.
+      Give the report explicit sections that separate findings the sources agree on from
+      findings they dispute.
     exam_traps:
       - "Averaging conflicting figures from two sources to produce a single synthesized number"
-      - "Silently choosing whichever source appeared most recently in the prompt without noting the contradiction"
-    check_goal: "Learner chooses explicit conflict presentation with scope and dates over silent smoothing."
+      - "Silently choosing whichever source appeared most recently in the prompt or had a newer date despite different scope or authority"
+    check_goal: "Learner chooses explicit conflict presentation with scope and dates over silent smoothing or blind recency preference."
     asset_ids:
       - asset_d5_t3_l2_provenance_concept_check
     learner:
-      title: "Show conflicting sources side by side"
+      title: "When two reliable sources disagree"
       explain: |
-        Sometimes two current, reliable sources genuinely disagree because they measure different scopes or follow different rules. Never average conflicting figures into a fake midpoint, and never silently pick one to make a brief look clean.
+        Two reliable sources can genuinely disagree because they measure different groups, timeframes or rules. When neither one replaces the other, neither number cancels the other out.
 
-        Present both positions side by side with each source's name, date, and scope so a person can decide. For example, if one 2026 hospital report puts readmissions at 11.2% (7-day window) and another puts them at 17.6% (30-day window), report both and explain the scope difference.
+        Both belong in the report, side by side. Give each source's name, its date, what it covers (its scope) and how it measured, so a person can see why they differ and decide which one fits their question. Put disputed findings like these in their own section, apart from the findings that the sources agree on.
 
-        The common mistake is reporting 14.4% — a made-up midpoint found in neither report — or quietly dropping one source.
-      try_it: "Read the two 2026 solar reports below and choose how the executive summary should report 18.4% and 23.2%."
-      opener: "Look at the solar reports check in this step. What details does an executive summary need so decision-makers understand why two authoritative figures disagree?"
+        For example, a 2023 rail audit reports 88.4% on-time arrivals and counts a train as on time within 3 minutes. A 2025 study reports 94.1%, using a 6-minute window. Either figure alone would mislead.
+      try_it: "Answer the quick check below to choose how an executive summary should report two conflicting figures."
+      opener: "Look at the quick check in this step. The two studies give different figures. Why might that be?"
       starters:
-        - "Why never average conflicting numbers?"
-        - "What context explains a discrepancy?"
-        - "Who resolves genuine source conflicts?"
+        - "How should I format three or more conflicting sources?"
+        - "What if both sources omit their measurement scope?"
+        - "Can Claude flag conflicts automatically in a schema?"
 
   - beat_id: beat_4_provenance_across_subagents
     title: "Carrying Provenance Through Multi-Agent Synthesis & Compaction"
     target_concept: >
-      In coordinator-subagent research pipelines, free-text worker summaries often drop source
-      URIs before the coordinator drafts the final memo. Require structured claim-evidence
-      payloads from every subagent and enforce schema validation so every synthesized assertion
-      retains traceable provenance end to end.
+      In coordinator-subagent research pipelines, free-text worker summaries and plain-prose
+      compaction often drop source URIs before the coordinator drafts the final memo. Require
+      structured claim-evidence payloads from every subagent, enforce schema validation,
+      preserve those bindings across compaction via custom compaction instructions, and run
+      built-in Claude API citations in a separate pass from strict JSON structured outputs to
+      avoid HTTP 400 incompatibility.
     exam_traps:
       - "Letting research subagents return uncited narrative paragraphs to a synthesis coordinator"
       - "Dropping citation identifiers during intermediate prompt compaction steps"
-    check_goal: "Learner designs end-to-end claim-evidence schemas that survive multi-agent synthesis."
+      - "Enabling built-in API citations alongside strict JSON structured outputs in the same request"
+    check_goal: "Learner designs end-to-end claim-evidence schemas that survive multi-agent synthesis, compaction, and API citation constraints."
     asset_ids:
       - asset_d5_t3_l2_provenance_walkthrough
     learner:
       title: "Carry source links through every handoff"
       explain: |
-        Even when a research subagent finds exact sources, provenance often vanishes when it returns plain paragraphs to a coordinator — or when a long chat compacts. Keep source tracking intact end to end by requiring every subagent to pass structured **claim-evidence** records (claim, source ID or link, date, section, and exact quote), and keeping those links through compaction or a dedicated citation pass.
+        Even when a specialist subagent finds exact clauses, source attribution vanishes if it passes plain text to a coordinator or if a long thread goes through **compaction** (shrinking older turns into a summary).
 
-        Note that in the Claude API, built-in citations cannot be combined with strict JSON structured outputs in the same request, so pass structured fields between subagents or run citations in a separate step.
+        Keep provenance intact end to end by requiring every subagent to emit structured **claim-evidence** records — claim, source ID or link, publication date, section anchor, and exact quote. Tell compaction, in its custom instructions, to keep those records as they are.
 
-        The common mistake is letting subagents send uncited prose.
-      try_it: "Complete **Decision 3: Keeping Provenance Intact Across Compaction & Citations** below and compare keeping structured claim-evidence records in a separate citation pass against compacting to prose and combining strict JSON with built-in citations."
-      opener: "Work through Decision 3 in this step. Why does compacting subagent notes into plain prose break provenance, and why can't you enable built-in API citations on a strict JSON response?"
+        In the Claude API, built-in citations (`citations.enabled`) cannot share a request with strict JSON formatting (`output_config.format`), which returns an HTTP 400 error. Pass structured records between subagents and run built-in citations in a separate pass.
+      try_it: "Return to the walkthrough below for Decision 3 and pick a multi-agent design for a long thread that needs verified citations."
+      opener: "Read Decision 3. Follow one source link from a subagent's finding to the final brief. In each design, where could it get lost or the request fail?"
       starters:
-        - "What fields go in a claim-evidence record?"
-        - "Can API citations run with strict JSON?"
-        - "How do source links survive compaction?"
+        - "What should my compaction instructions say verbatim?"
+        - "How should I validate citations before sending a brief?"
+        - "What if a subagent returns a claim without a quote?"

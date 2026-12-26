@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l1_quiz_2
 lesson_id: topic-4-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Fixing an Anthropic Tool Schema"
+title: "Quiz 2: Five Talks, Three Slots"
 check_id: chk_d4_t2_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_tool_schema_anatomy
@@ -15,32 +15,36 @@ source_refs:
     ref_value: "platform/structured-outputs"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce Anthropic Messages API tool anatomy: top-level `input_schema` (snake_case)
-  and ensuring every entry in `required` is declared under `properties`.
-prompt_markdown: >-
-  You define a custom extraction tool for the Anthropic Messages API using `"parameters": { "type": "object", ... }`
-  and list `"discount_code"` inside `"required"` even though `"discount_code"` is not declared
-  under `"properties"`. Which two fixes make the tool contract valid?
+  Reinforce two ideas. A list that can be any length belongs in an array of objects, not
+  in numbered fields. A number field fixes the type but not the unit, so the prompt needs
+  a rule for sheets that write the same length in different ways. Ask what happens to talk
+  five, and then what number Claude should write for `1h15`.
+prompt_markdown: >
+  A conference reads room sheets with a tool. Its `input_schema` has three objects,
+  `talk_1` to `talk_3`, each with a title and a length as a number. A sheet with five
+  talks loses two of them. The lengths are also mixed up: `1h15` becomes `1.25`, and `75
+  min` becomes `75`. Which change fixes both?
 options:
   - option_id: opt_c6p9r2w5
-    label: "Rename `\"parameters\"` to `\"inputSchema\"` and delete `\"type\": \"object\"` from the schema."
+    label: "Add more numbered objects, up to `talk_10`, and add a prompt rule to give each length in minutes."
   - option_id: opt_v3h7m4x8
-    label: "Keep `\"parameters\"` as is and move `\"required\"` to the top level beside `\"name\"`."
+    label: "Use one array of objects, with a number for the length, and add a prompt rule to give it in minutes."
   - option_id: opt_k8q4n7t3
-    label: "Rename `\"parameters\"` to `\"input_schema\"` and either declare `discount_code` under `properties` or remove it from `required`."
+    label: "Use one array of text entries, each with a title and a length, and add a prompt rule to give it in minutes."
   - option_id: opt_z2f5b9j6
-    label: "Remove the `\"required\"` array entirely and list required field names inside `\"description\"` only."
+    label: "Use one array of objects, with text for the length, and add a prompt rule to copy it as printed."
 server_only:
   correct_option_ids:
-    - opt_k8q4n7t3
+    - opt_v3h7m4x8
   per_option_rationales:
-    opt_c6p9r2w5: "Anthropic's Messages API uses snake_case `input_schema` (not camelCase `inputSchema`) and requires `\"type\": \"object\"`."
-    opt_v3h7m4x8: "`parameters` is the wrong key name for Anthropic tools, and `required` belongs inside `input_schema`."
-    opt_k8q4n7t3: "Anthropic tools require snake_case `input_schema`, and every field named in `required` should be declared inside `properties`."
-    opt_z2f5b9j6: "Putting required fields only in prose stops the schema from enforcing which fields must appear."
+    opt_c6p9r2w5: "The rule fixes the lengths. But a sheet with eleven talks still loses one, and a sheet with two leaves eight slots for Claude to fill."
+    opt_v3h7m4x8: "The array holds as many talks as the sheet lists, each with its own fields. The rule makes `1h15` and `75 min` the same number."
+    opt_k8q4n7t3: "No talk is lost, but each entry is one piece of text, so your code has to pick the title and the length apart."
+    opt_z2f5b9j6: "No talk is lost, but `1h15` and `75 min` still arrive as two different values, so your code can't add them up."
   explanation_summary: >
-    Anthropic custom tools expect top-level `name`, `description`, and snake_case `input_schema`
-    with `"type": "object"`. Keep `properties` and `required` consistent with each other.
+    Model a list of records as an array of objects (`"type": "array"` with an `items`
+    object schema), not as numbered fields or packed text. The schema fixes types. A
+    format rule in the prompt makes different ways of writing a value come out the same.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

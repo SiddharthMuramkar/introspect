@@ -15,34 +15,46 @@ source_refs:
     ref_value: "platform/how-tool-use-works"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that attaching every shared tool to every agent crowds the prompt and leads to
-  out-of-role calls; scoping each agent's tools array to just the small set its role requires
-  fixes both selection accuracy and safety.
+  Verify that the learner gives an agent its own small tool set plus the one narrow lookup that
+  it needs all the time, and leaves rare work from another role as a handoff to the agent that
+  owns it. Ask how often each kind of help is needed and what it costs. Don't name the split
+  before they answer.
 prompt_markdown: >-
-  A customer-operations app has three specialized agents: Billing Intake, Shipment Tracking,
-  and Account Security. All 20 company tools are attached to every agent, and a system prompt
-  tells each agent to ignore other departments' tools. Billing Intake still calls shipment tools
-  by mistake. What is the best fix?
+  A garden-design app has three agents. Planting Planner has 4 planting tools. Climate Watcher
+  has 9 weather tools, including `get_frost_date`. Tree Care has 11 tools, and felling a tree
+  takes several of them. Planting Planner needs a frost date in almost every job. Each time, it
+  asks Climate Watcher and waits for the reply. About once a month a customer wants a tree
+  felled, and Planting Planner passes that job to Tree Care. How should the team set up Planting
+  Planner?
 options:
   - option_id: opt_c99vs669
-    label: "Repeat the 'ignore other departments' rule in bold at the top and bottom of the system prompt"
+    label: "Give it all 24 tools from the three agents, and list in its system prompt which of them are only meant for rare jobs"
   - option_id: opt_3zzbksw7
-    label: "Attach only the small set of tools (around 4–5) each agent needs for its role instead of passing all 20 to every agent"
+    label: "Add `get_frost_date` to its 4 planting tools, and keep passing each felling job on to the Tree Care agent"
   - option_id: opt_nw9vhx7f
-    label: "Keep all 20 tools on every agent and set `tool_choice: { type: \"any\" }` on every turn"
+    label: "Add the tools for felling to its 4 planting tools, and keep asking the Climate Watcher agent for each frost date"
   - option_id: opt_9vfpk8mw
-    label: "Merge all 20 tools into one generic `call_department_tool` function"
+    label: "Keep only its 4 planting tools, and keep asking the other two agents for frost dates and for felling jobs"
 server_only:
   correct_option_ids:
     - opt_3zzbksw7
   per_option_rationales:
-    opt_c99vs669: "Repeating prompt reminders still leaves all 20 schemas in the prompt and does not prevent Billing Intake from calling shipment tools."
-    opt_3zzbksw7: "Scoping each agent's `tools` list to just the small set its role requires reduces prompt clutter, lowers selection ambiguity, and prevents out-of-role calls."
-    opt_nw9vhx7f: "`tool_choice: { type: \"any\" }` forces a tool call on every turn without restricting which department's tools the agent can invoke."
-    opt_9vfpk8mw: "Collapsing 20 distinct operations into one generic function weakens parameter schemas and still exposes shipment actions to Billing Intake."
+    opt_c99vs669: >
+      The definitions of all 24 tools fill the prompt on each turn, and a list of rare ones
+      doesn't stop Claude from calling them. Planting Planner could file a felling job by mistake.
+    opt_3zzbksw7: >
+      One small read-only lookup removes a wait from almost every job. Felling is rare, takes
+      several steps, and changes things, so it stays with the agent that owns those tools.
+    opt_nw9vhx7f: >
+      This is the wrong way round. The tools it needs once a month would crowd the prompt on each
+      turn, and the wait for a frost date would stay in almost every job.
+    opt_9vfpk8mw: >
+      The tool list stays short, but a full handoff for one date slows down almost every job. One
+      narrow lookup is a small price for removing that wait.
   explanation_summary: >
-    Give each agent only the small set of tools its role actually needs instead of passing the
-    entire shared catalog and relying on system-prompt reminders to ignore unused tools.
+    Give each agent the small tool set that its role needs. When it keeps needing one lookup from
+    another role, add that single tool. Leave rare or many-step work with the agent that owns it,
+    and don't share the whole catalog with prompt rules on top.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

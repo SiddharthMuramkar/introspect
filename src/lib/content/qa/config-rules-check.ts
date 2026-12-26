@@ -101,12 +101,15 @@ export function checkConfigAssetValidationRules(
 }
 
 /**
- * Runs the ConfigInspector `validation_rules` QA gate across every config exercise
- * in a loaded ContentRelease. Every failure is a blocker, with one exception: a release
- * in which NO exercise has rules was authored before #107. It gets warnings instead, so
- * that content still validates and an older published release can still be re-activated.
+ * Runs the ConfigInspector `validation_rules` QA gate across every config exercise in a loaded
+ * ContentRelease. Every failure is a blocker, except that a release in which NO exercise has rules
+ * only warns when it is a subset syllabus (test fixtures) or was published before #107, so that
+ * going back to it always works.
  */
-export function runConfigRulesQaCheck(loaded: Pick<LoadedContentRelease, 'lessons'>): QaFinding[] {
+export function runConfigRulesQaCheck(
+  loaded: Pick<LoadedContentRelease, 'lessons' | 'syllabus'>,
+  options?: { publishedBeforeChecks?: boolean }
+): QaFinding[] {
   const exercises = loaded.lessons.flatMap((bundle) =>
     bundle.assets.flatMap(({ asset }) =>
       asset.widget_kind === 'config_inspector'
@@ -114,16 +117,17 @@ export function runConfigRulesQaCheck(loaded: Pick<LoadedContentRelease, 'lesson
         : []
     )
   );
-  const predatesRules = exercises.every(
-    ({ asset }) => (asset.validation_rules ?? []).length === 0
-  );
+  const noneHasRules = exercises.every(({ asset }) => (asset.validation_rules ?? []).length === 0);
+  const onlyWarn =
+    noneHasRules &&
+    (options?.publishedBeforeChecks === true || loaded.syllabus.syllabus_scope === 'subset');
 
   return exercises.flatMap(({ asset, lessonId }) =>
     checkConfigAssetValidationRules(asset).errors.map((message) => ({
-      code: predatesRules
+      code: noneHasRules
         ? 'CONFIG_VALIDATION_RULES_MISSING'
         : 'CONFIG_VALIDATION_RULES_CHECK_FAILED',
-      severity: predatesRules ? ('warning' as const) : ('blocker' as const),
+      severity: onlyWarn ? ('warning' as const) : ('blocker' as const),
       category: 'rpc_dry_run' as const,
       targetType: 'lesson_asset' as const,
       targetId: asset.asset_id,

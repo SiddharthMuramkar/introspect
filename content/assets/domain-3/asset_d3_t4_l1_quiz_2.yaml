@@ -1,7 +1,7 @@
 asset_id: asset_d3_t4_l1_quiz_2
 lesson_id: topic-3-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Reading Schema-Validated CI Output"
+title: "Quiz 2: The Gate That Said Yes"
 check_id: chk_d3_t4_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_structured_json_schema
@@ -12,31 +12,40 @@ source_refs:
     ref_value: "claude-code/headless"
     scope_constraint: standard
 tutor_notes: >
-  Checks that --output-format json + --json-schema places schema-matching data in structured_output
-  and that scripts should check is_error before trusting the result.
+  Checks that a default value can turn a missing result into a pass, even when is_error is
+  false. Ask what each line does with a missing field before naming one.
 prompt_markdown: >-
-  Your CI merge gate runs `claude -p` with `--output-format json` and `--json-schema` to count
-  blocking issues. How should your downstream `jq` script read the response safely?
+  This gate should stop pull requests that drop database tables. Last night it passed one. In
+  `out.json`, `is_error` was `false`, but `structured_output` was missing. Which change fixes
+  the gate?
+code_language: bash
+code_snippet: |
+  claude -p "$PROMPT" --output-format json --json-schema "$SCHEMA" > out.json
+  jq -e '.is_error == false' out.json || exit 1
+  drops=$(jq '.structured_output.unsafe_drop_count // 0' out.json)
+  [ "$drops" -eq 0 ] || exit 1
+  echo "Gate passed"
 options:
   - option_id: opt_m4c9w6x2
-    label: "Run `grep CRITICAL` over stdout so any mention of the word blocks the merge"
-  - option_id: opt_v8r3k2p7
-    label: "Check `is_error` first, then read the typed fields from `.structured_output`"
+    label: "Line 1: save the exit code of `claude -p`, and stop the job when that code isn't zero"
   - option_id: opt_b5j7n9t4
-    label: "Read only the shell exit code and ignore the JSON payload completely"
+    label: "Line 2: read `.subtype` instead, and stop the job when it doesn't say `success`"
   - option_id: opt_f2d6q8h3
-    label: "Switch `--output-format` back to `text` so `structured_output` prints as plain Markdown"
+    label: "Line 4: compare with `-lt 1` instead of `-eq 0`, so that an empty count can't pass"
+  - option_id: opt_v8r3k2p7
+    label: "Line 3: take out `// 0`, and stop the job when `structured_output` isn't there"
 server_only:
   correct_option_ids:
     - opt_v8r3k2p7
   per_option_rationales:
-    opt_m4c9w6x2: "Grepping prose causes false alarms on phrases like \"No CRITICAL bugs found\" and defeats structured JSON output."
-    opt_v8r3k2p7: "Checking `is_error` catches API or auth failures first, and reading `.structured_output` gets the schema-validated fields reliably."
-    opt_b5j7n9t4: "A successful `claude -p` run exits `0` even when blocking issues are reported inside the JSON findings."
-    opt_f2d6q8h3: "Plain text mode does not emit a JSON `structured_output` object for `jq` to query."
+    opt_m4c9w6x2: "The exit code says whether the run finished, not what it found. This run reported no error, so the check wouldn't have caught it."
+    opt_b5j7n9t4: "`subtype` can say `success` even when a sign-in or API error sets `is_error` to `true`, so this check is weaker than the one already there."
+    opt_f2d6q8h3: "By line 4 the count isn't empty. Line 3 has already turned it into `0`, and both comparisons let `0` pass."
+    opt_v8r3k2p7: "`// 0` means \"use 0 if the field is missing\", so no answer looks the same as no problems. Check `is_error`, then that `structured_output` is there, and only then read the count."
   explanation_summary: >
-    Combine `--output-format json` with `--json-schema`, check `is_error` first, and extract typed
-    fields from `.structured_output` with `jq` instead of grepping prose.
+    With `--output-format json` and `--json-schema`, check `is_error`, confirm that
+    `.structured_output` is there, then read your field with `jq`. Don't fill in a default for a
+    missing field, trust exit code `0`, or search the text in `.result` for a word.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/headless"

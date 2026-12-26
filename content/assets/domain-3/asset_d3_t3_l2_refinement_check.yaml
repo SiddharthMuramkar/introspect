@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l2_refinement_check
 lesson_id: topic-3-3-lesson-2
 widget_kind: concept_check
-title: "Quick Check: Grouping Interacting vs. Independent Fixes"
+title: "Quick Check: A Change That Won't Split"
 check_id: chk_d3_t3_l2_refinement
 check_kind: single_choice
 covers_beat_id: beat_3_incremental_checkpoints
@@ -18,43 +18,36 @@ source_refs:
     ref_value: "claude-code/common-workflows"
     scope_constraint: standard
 tutor_notes: >
-  Verifies when to describe multiple interacting issues together in a single detailed message
-  (shared schema/parser contract) versus resolving independent issues sequentially after
-  checkpointing green progress.
-prompt_markdown: >
-  After checkpointing your green invoice parser, you spot three remaining issues: (1) the parser
-  drops tax-exempt flags on vendor rows, (2) the schema validator rejects the updated tax-exempt
-  field format, and (3) an unrelated weekly sales summary script formats dates as `MM-DD` instead
-  of `YYYY-MM-DD`. How should you prompt Claude Code to fix them?
+  Checks what a safe step is when a change can't be divided: the smallest piece that can pass its
+  checks. A library upgrade that breaks every call is one step, however many files it touches, and
+  the feature that builds on it is the next one.
+prompt_markdown: >-
+  A plant-care app is moving to version 4 of its storage library, where `load()` returns a
+  promise. The 34 calls to it, spread over `api/`, `web/` and `mobile/`, each need a small change.
+  The repo can hold only one version at a time, and the type check fails until all 34 calls fit
+  it. After that, the team wants to add offline sync, which needs version 4. How should you order
+  the work in Claude Code?
 options:
-  - option_id: opt_zdphb6y4
-    label: "Bundle all three issues—the parser, schema validator, and unrelated sales script—into one large prompt without checkpointing between them"
   - option_id: opt_n8zsvsfk
-    label: "Describe both interacting parser and validator bugs in one detailed message, checkpoint green, then fix the sales script sequentially"
+    label: "Upgrade the library and change the 34 calls as one step, run the type check and the tests, commit, and then start on offline sync"
+  - option_id: opt_zdphb6y4
+    label: "Upgrade the library, change the 34 calls and add offline sync in the same step, and commit when the type check and the tests pass"
   - option_id: opt_ygsmpxrk
-    label: "Fix the parser bug first without mentioning the schema validator, then separately ask Claude to adjust the validator in a later turn"
+    label: "Upgrade the library and commit it, then change the calls in `api/`, `web/` and `mobile/` with a commit for each, and run the tests last"
   - option_id: opt_jqs7hwqc
-    label: "Fix the unrelated sales-summary date bug and disable schema validation checks temporarily until the parser changes are finished"
+    label: "Build offline sync on version 3 and commit it, then upgrade the library and change the old calls and the new ones in a second step"
 server_only:
   correct_option_ids:
     - opt_n8zsvsfk
   per_option_rationales:
-    opt_zdphb6y4: >
-      Bundling the unrelated sales script into the same uncheckpointed pass mixes independent
-      concerns and makes any regression harder to isolate or roll back.
-    opt_n8zsvsfk: >
-      The parser and validator share the tax-exempt contract, so one detailed message aligns both
-      coherently while leaving the independent sales script for a separate turn.
-    opt_ygsmpxrk: >
-      Hiding the interacting schema-validator requirement during the parser fix risks mismatched
-      field shapes and avoidable rework on the next turn.
-    opt_jqs7hwqc: >
-      Disabling schema validation removes automated contract verification and lets incompatible
-      parser changes slip through unnoticed.
+    opt_n8zsvsfk: "A step should be as small as it can be and still pass its checks. Here that means all 34 calls. The commit then gives you a working app to go back to if offline sync goes wrong."
+    opt_zdphb6y4: "If a test fails, you can't tell whether the upgrade or the new feature broke it. The upgrade works without offline sync, so it can be a commit of its own."
+    opt_ygsmpxrk: "The commits are small, but the first three don't pass the type check. You can't test them, and you can't go back to one of them and have a working app."
+    opt_jqs7hwqc: "Offline sync needs version 4, so on version 3 you could only build a stand-in. You would then write that part twice."
   explanation_summary: >
-    Provide all interacting issues together in a single detailed message so Claude resolves shared
-    contracts coherently, checkpoint the green result in git, and fix independent issues
-    sequentially in separate turns.
+    Build in small steps, and test and commit each one. A step is small enough when it is the
+    least that can pass its checks. If a change breaks every caller at once, then the change and
+    its callers are one step.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"

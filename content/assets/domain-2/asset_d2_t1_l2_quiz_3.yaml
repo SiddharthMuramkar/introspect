@@ -1,7 +1,7 @@
 asset_id: asset_d2_t1_l2_quiz_3
 lesson_id: topic-2-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Extended Thinking and Forced tool_choice"
+title: "Quiz 3: Manual vs Adaptive Thinking and tool_choice"
 check_id: chk_d2_t1_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_thinking_compatibility
@@ -11,35 +11,53 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/define-tools"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
 tutor_notes: >
-  Verify the learner knows manual extended thinking supports tool_choice auto and none, and
-  returns an error when paired with forced tool_choice (any or tool).
+  Verify the learner knows that adaptive thinking accepts a forced tool on supporting models but
+  skips thinking on that turn, that manual extended thinking returns an error with forced modes
+  (any or tool), and that auto leaves room to think before the call.
 prompt_markdown: >-
-  You enable manual extended thinking (`thinking: { type: "enabled" }`) for a vendor-invoice
-  review and also pass `tool_choice: { type: "tool", name: "lookup_contract" }`. What happens,
-  and how should you fix it?
+  A bakery's planning agent uses adaptive thinking (`thinking: { type: "adaptive" }`). Each
+  request also sends `tool_choice: { type: "tool", name: "save_oven_plan" }`, and each request
+  succeeds. But some plans put two cakes in one oven at the same time, and the replies contain no
+  thinking. The team wants Claude to work through the clashes before it saves a plan. What
+  explains this, and what should change?
 options:
   - option_id: opt_wrgg28f3
-    label: "Claude calls `lookup_contract` twice; switch `tool_choice` to `{ type: \"any\" }`"
+    label: "Adaptive thinking is skipped when one named tool is forced; send `{ type: \"any\" }`, so that Claude can think before it picks `save_oven_plan`"
   - option_id: opt_kzxrs48m
-    label: "The request errors because forced tool use conflicts with manual extended thinking; switch `tool_choice` to `{ type: \"auto\" }`"
+    label: "Adaptive thinking is skipped on a forced turn; send `{ type: \"auto\" }`, and ask in the prompt for a check of clashes and then `save_oven_plan`"
   - option_id: opt_shqvz828
-    label: "Forced tool use works fine with manual extended thinking; only `{ type: \"none\" }` causes an error"
+    label: "Adaptive thinking is too light for this job; send `thinking: { type: \"enabled\" }` and keep forcing `save_oven_plan`, so that Claude thinks first"
   - option_id: opt_v96pzg5w
-    label: "The API silently deletes all tool definitions; move `lookup_contract` into the system prompt"
+    label: "Adaptive thinking needs a turn without tools; send `{ type: \"none\" }`, so that Claude thinks first and then calls `save_oven_plan` in that reply"
 server_only:
   correct_option_ids:
     - opt_kzxrs48m
   per_option_rationales:
-    opt_wrgg28f3: "`any` is also a forced mode and conflicts with manual extended thinking just like `tool` does."
-    opt_kzxrs48m: "Manual extended thinking only supports `tool_choice: { type: \"auto\" }` and `{ type: \"none\" }`; switching to `auto` lets Claude think and still call `lookup_contract`."
-    opt_shqvz828: "This is backwards: `none` and `auto` are the two modes compatible with manual extended thinking, whereas `any` and `tool` return an error."
-    opt_v96pzg5w: "The API returns a request error instead of silently removing tools; setting `tool_choice` to `auto` resolves it."
+    opt_wrgg28f3: >
+      `any` is a forced mode too. The reply still has to start with a tool call, so Claude still
+      doesn't think on that turn.
+    opt_kzxrs48m: >
+      With a forced call, the reply starts with the call and has no thinking. `auto` leaves room
+      to think first. Claude could then skip the tool, so ask for it in the prompt and check that
+      the call was made.
+    opt_shqvz828: >
+      This is manual extended thinking. It works only with `auto` and `none`, so the request
+      returns an error as long as `save_oven_plan` is forced.
+    opt_v96pzg5w: >
+      `none` does leave room to think, but it blocks tool calls on that turn, so no plan is saved.
   explanation_summary: >
-    Manual extended thinking (`thinking: { type: "enabled" }`) is compatible with
-    `tool_choice: { type: "auto" }` and `{ type: "none" }`, and returns an error with forced
-    modes (`any` or `tool`).
+    Adaptive thinking allows forced modes (`any` or `tool`) on supporting models, but skips
+    thinking on that turn. Manual extended thinking (`thinking: { type: "enabled" }`) returns an
+    error with forced modes and works with `auto` and `none`. When Claude should think before a
+    tool call, send `auto` and name the tool in the prompt.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
       scope_constraint: standard

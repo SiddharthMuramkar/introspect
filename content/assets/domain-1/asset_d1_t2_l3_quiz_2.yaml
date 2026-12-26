@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l3_quiz_2
 lesson_id: topic-1-2-lesson-3
 widget_kind: concept_check
-title: "Quiz 2: Keeping Citations Across Subagents"
+title: "Quiz 2: Find Where the Date Went"
 check_id: chk_d1_t2_l3_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_explicit_payload_and_gaps
@@ -16,30 +16,45 @@ source_refs:
     ref_value: "agent-sdk/subagents"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner keeps structured claim + metadata (URL, document name, effective date)
-  explicit across the isolated context boundary into downstream synthesis or verification.
+  Have the learner go through the three lines from the top and find the first one without
+  the date. The later stages can't pass on what they never got.
 prompt_markdown: >-
-  A report-writing subagent outputs numbers with no citations because the coordinator only passed it a plain prose recap from earlier researchers. How do you preserve source attribution cleanly?
+  A garden club publishes a planting guide with frost advice for five towns. A member asks
+  how old the advice is, and the guide doesn't say. The web pages it came from do show a
+  date. The lines above show what each stage passed on. Where should you fix this?
+code_language: text
+code_snippet: |
+  frost_scout returned:    claim, excerpt, link
+  brief to guide_writer:   claim, excerpt, link
+  finished guide:          claim, link
 options:
-  - option_id: opt_j2x7d4m8
-    label: "Have researchers return structured records (claim, excerpt, source URL, date) and pass them in the writer's `Task` prompt"
   - option_id: opt_k6z3f9n2
-    label: "Give the writer scraping tools so it re-searches every website from scratch before writing"
+    label: "In the coordinator's brief, so that each record goes on with all of its fields"
   - option_id: opt_m4b8g5p7
-    label: "Tell the writer in its prompt to invent plausible filing dates when URLs are missing"
+    label: "In `guide_writer`, so that it opens the links and looks up the dates itself"
   - option_id: opt_n9c2h7q4
-    label: "Let the writer read the researchers' private windows directly without going through the coordinator"
+    label: "In the guide's layout, so that it has a column for the date of each claim"
+  - option_id: opt_j2x7d4m8
+    label: "In `frost_scout`, so that it returns the date of each page with the claim"
 server_only:
   correct_option_ids:
     - opt_j2x7d4m8
   per_option_rationales:
-    opt_j2x7d4m8: "Structured claim-and-metadata objects carry exact URLs and dates across isolated subagent windows cleanly through the coordinator."
-    opt_k6z3f9n2: "Re-scraping repeats work already done and risks pulling different pages than the researcher read."
-    opt_m4b8g5p7: "Fabricating dates or citations undermines trust and accuracy in the executive brief."
-    opt_n9c2h7q4: "Subagents have isolated context windows and cannot read sibling transcripts directly."
+    opt_k6z3f9n2: >
+      It already does. The brief holds the claim, the excerpt and the link, and that's all
+      the coordinator ever got.
+    opt_m4b8g5p7: >
+      That repeats work that was already done, and the pages may have changed since. The
+      date belongs to the version that was read.
+    opt_n9c2h7q4: >
+      The column would stay empty. `guide_writer` never received a date to put in it.
+    opt_j2x7d4m8: >
+      It's the one that had the page open. The date is missing from the first line on, so no
+      later stage could have lost it or passed it on.
   explanation_summary: >
-    Separate claims from source metadata (URL, docket name, and date) in specialist outputs and
-    pass those structured records explicitly in downstream subagents' `Task` prompts.
+    A useful record keeps the claim, an excerpt, the link and the date together. The worker
+    that reads the source has to write them down, and the coordinator has to pass each
+    record on whole. To find a missing field, look for the first stage that doesn't have it.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"

@@ -1,7 +1,7 @@
 asset_id: asset_d2_t2_l1_concept_check
 lesson_id: topic-2-2-lesson-1
 widget_kind: concept_check
-title: "Quick check: Empty Query Results vs Transient MCP Errors"
+title: "Quick check: Reporting a Long Search Result"
 check_id: chk_d2_t2_l1_mcp_iserror
 check_kind: single_choice
 task_statement_ids:
@@ -14,43 +14,47 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check verifying the critical Domain 2.2 distinction between a
-  transient upstream timeout (`isError: true`, retryable) and a valid zero-match result
-  (`isError: false`, empty list).
+  Ungraded comprehension check on what a reply lets Claude believe. The search worked, so it is
+  not an error, but the list is incomplete and the reply has to say so. Link it back to the step:
+  an empty list with isError: false claims that nothing exists, and isError: true says that the
+  tool doesn't know.
 prompt_markdown: >
-  A medical-device support MCP server runs `find_recall_notices(serial_number)`. During a
-  brief database connection drop, the handler catches the timeout and returns
-  `{ "notices": [], "count": 0 }` with `isError: false`. Why is this response design dangerous,
-  and how should it be fixed?
+  A radio station's MCP server has a tool, `find_recordings(composer)`, that searches its music
+  library. For one composer the search runs without a fault and finds 120 recordings. The tool
+  sends at most 50 in one reply, and it takes an optional `page` number for the rest. What should
+  it return for this first call?
 options:
-  - option_id: opt_vqy32kf6
-    label: "It disguises an outage as zero active recalls; return `isError: true` with `errorCategory: \"transient\"` and `isRetryable: true` on timeouts, reserving `isError: false` empty arrays for verified zero matches"
-  - option_id: opt_vdmydrr7
-    label: "Empty arrays are ambiguous in MCP tool responses; return `isError: true` with `errorCategory: \"transient\"` for both database timeouts and verified zero-match recall queries so Claude always double-checks"
   - option_id: opt_mmwbvgty
-    label: "The empty payload shape is fine on timeouts, but Claude needs guidance; keep `isError: false` with an empty array and add a system-prompt rule telling Claude that empty results might indicate an outage"
+    label: "`isError: false`, the first 50 recordings, and `totalCount: 50`, so that the count matches the list that Claude receives"
+  - option_id: opt_vqy32kf6
+    label: "`isError: false`, the first 50 recordings, and `totalCount: 120`, with a note that `page: 2` returns the next ones"
+  - option_id: opt_vdmydrr7
+    label: "`isError: true`, the first 50 recordings, and `totalCount: 120`, with `transient` and `isRetryable: true` for the rest"
   - option_id: opt_22rbr4mx
-    label: "Returning any result during a database drop hides server health; exit the MCP server process immediately on query timeouts so the host drops the session and starts a fresh connection before retrying"
+    label: "`isError: false`, `recordings: []`, and `totalCount: 120`, with a note that the list was too long to send in one reply"
 server_only:
   correct_option_ids:
     - opt_vqy32kf6
   per_option_rationales:
-    opt_vqy32kf6: >
-      Returning `notices: []` with `isError: false` during an outage misleads the agent into
-      certifying a device has no active recalls. Flagging `isError: true` with transient
-      retryability metadata keeps failures distinct from verified zero-match results.
-    opt_vdmydrr7: >
-      Valid queries that find zero matching recalls are normal domain data and should return
-      `isError: false` with an empty array so the agent does not waste retries or raise false outages.
     opt_mmwbvgty: >
-      Prompt rules cannot let Claude distinguish a verified empty query from a silent timeout
-      when both return the exact same `isError: false` empty payload shape.
+      The search did succeed, but this reply says that 50 recordings are all there is. Claude
+      would tell a listener that the other 70 don't exist.
+    opt_vqy32kf6: >
+      The search worked, so it isn't an error. The full count and the next page tell Claude that
+      it has only part of the list, so it can fetch more or say how many there are.
+    opt_vdmydrr7: >
+      Nothing failed. An error that can be retried makes Claude send the same call again, and it
+      gets the same 50 recordings each time.
     opt_22rbr4mx: >
-      Exiting the MCP server process turns a recoverable transient query timeout into a full
-      session outage across every tool on that server.
+      The count is right, but an empty list looks like a search that found nothing. Claude also
+      loses 50 good results that the tool could have sent.
   explanation_summary: >
-    Always distinguish verified zero-match results (`isError: false` with empty records) from
-    execution failures (`isError: true` with explicit category and retryability fields).
+    Mark a call as an error only when it failed, and never let a success claim more than the tool
+    knows. If a list is cut, give the full count and the way to get the rest. Return an empty list
+    with `isError: false` only when the search finished and found nothing. An ID can be right
+    and still have no records, so an empty result isn't a `validation` error. If a source didn't
+    answer, return `isError: true` with `errorCategory: "transient"` and `isRetryable: true`. Keep
+    the server running after a timeout; exiting takes down all its tools.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-tools"

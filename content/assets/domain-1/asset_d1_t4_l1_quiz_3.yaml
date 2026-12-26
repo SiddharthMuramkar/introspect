@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l1_quiz_3
 lesson_id: topic-1-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Choosing Dynamic Decomposition for Investigations"
+title: "Quiz 3: A Letter From 1911"
 check_id: chk_d1_t4_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_dynamic_decomposition
@@ -14,35 +14,52 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "agent-sdk/overview"
     scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
+    scope_constraint: standard
 tutor_notes: >
-  Confirm the learner picks dynamic adaptive decomposition inside an agentic loop when next
-  steps depend on runtime clues rather than a fixed script.
+  Ask the learner to write the steps of the search down in advance. Not being able to is the
+  sign that this calls for dynamic decomposition, not a chain.
 prompt_markdown: >-
-  An engineer asks Claude to find the unknown cause of a sudden memory leak across a large multi-service app. Why does a dynamic agentic loop work better than a hardcoded three-step prompt chain?
+  A woman asks a family-history agent where her great-grandfather came from. She has one
+  letter from 1911 that names a ship. The ship's list may name a town, and the town's
+  records may name a parish or another country. Dozens of archives can be searched online.
+  How should the agent work?
 options:
   - option_id: opt_g5b9q4t2
-    label: "Each next lookup depends on clues found in logs and traces, so the path can't be scripted upfront"
+    label: "In a loop that starts with the letter and picks the next archive from what it has found so far"
   - option_id: opt_h8c3r7v6
-    label: "Hardcoded prompt chains are only allowed to read configuration files and never source code"
+    label: "In a chain that reads the ship's list, then the town's records, and then writes a report"
   - option_id: opt_j2d6t9w4
-    label: "A dynamic loop avoids calling any tools by guessing the memory leak in one reply"
+    label: "In one prompt with the letter and a list of the archives, asking for the likely town"
   - option_id: opt_k6f4v2x9
-    label: "Dynamic loops always finish faster than single prompts on every possible task"
+    label: "In three subagents that each search a third of the archives and report similar names"
 server_only:
   correct_option_ids:
     - opt_g5b9q4t2
   per_option_rationales:
-    opt_g5b9q4t2: "When the root cause is unknown, each step depends on what the previous log or file revealed; a dynamic loop adapts its plan to live evidence."
-    opt_h8c3r7v6: "Prompt chains can read source files too, but a static file list breaks when the culprit lives outside the files hardcoded ahead of time."
-    opt_j2d6t9w4: "Dynamic loops rely on tools to inspect real logs, metrics, and code at each step."
-    opt_k6f4v2x9: "Agentic loops often take more turns and time than simple prompts; you use them only when open-ended adaptation is needed."
+    opt_g5b9q4t2: >
+      Each record decides where to look next. If the ship's list names a port nobody
+      expected, the agent can change direction, within a turn limit.
+    opt_h8c3r7v6: >
+      This plan assumes that the list names a town. If it names a parish or a regiment, the
+      chain searches the wrong records and still writes its report.
+    opt_j2d6t9w4: >
+      Claude may offer a good guess, but it can't open an archive to test it. The letter by
+      itself names a ship and not a town.
+    opt_k6f4v2x9: >
+      Without a lead, each one finds many people with that name. What tells them apart is in
+      the letter and in the record that comes after it.
   explanation_summary: >
-    Choose dynamic decomposition in an agentic loop for open-ended investigations where later
-    steps depend directly on clues discovered at runtime.
+    When you can't name the steps in advance, let the agent choose each one from what it has
+    just learned. Keep it safe with the right tools and a turn limit.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/building-effective-agents"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "agent-sdk/overview"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
       scope_constraint: standard

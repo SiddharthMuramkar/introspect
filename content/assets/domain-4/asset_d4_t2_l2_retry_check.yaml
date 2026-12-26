@@ -1,9 +1,10 @@
 asset_id: asset_d4_t2_l2_retry_check
 lesson_id: topic-4-2-lesson-2
 widget_kind: concept_check
-title: "Quick check: Targeted Retry Diagnostics"
+title: "Quick check: One Paraphrased Quote"
 check_id: chk_d4_t2_l2_retry
 check_kind: single_choice
+covers_beat_id: beat_2_diagnostic_error_feedback
 task_statement_ids:
   - "4.4"
 source_refs:
@@ -14,41 +15,42 @@ source_refs:
     ref_value: "platform/chain-prompts"
     scope_constraint: standard
 tutor_notes: >
-  Assess whether the learner pairs bounded retries with specific field-level error
-  diagnostics instead of blind retries, silent code mutation, or invented JSON Schema keywords.
+  Assess whether the learner pairs follow-up repair calls with the original source text,
+  prior candidate JSON, and exact field-level error details instead of blind re-extraction,
+  silent code-side replacement, or omitting the source document.
 prompt_markdown: >
-  An invoice extractor produces schema-valid JSON, but an application-code validator finds
-  that `line_items` sum to `$4,820.00` while `declared_subtotal_usd` is `$4,280.00`
-  (a digit transposition). Which retry strategy is most effective?
+  A building-permit extractor returns schema-valid JSON with 14 fields. Thirteen fields look
+  clean, yet your code check finds that `zoning_quote` does not appear word-for-word inside
+  `section_id: "3.2"` of the permit text because Claude paraphrased two words. Which
+  follow-up step best repairs this output?
 options:
-  - option_id: opt_twf6gbng
-    label: "Send a bounded repair turn (1–2 tries) citing the prior JSON, the `$4,820.00 != $4,280.00` mismatch, and the source invoice"
   - option_id: opt_pn7rvbz6
-    label: "Re-send the exact original extraction prompt up to ten times until the sums happen to match"
+    label: "Re-run the original extraction prompt from scratch across the 14 fields, reminding Claude to copy section 3.2 verbatim"
+  - option_id: opt_twf6gbng
+    label: "Send a follow-up repair call with the permit text, prior JSON, and exact section 3.2 quote error, then re-run both checks"
   - option_id: opt_6jgxmcgf
-    label: "Overwrite `declared_subtotal_usd` in code with the line-item sum without checking which figure matches the source invoice"
+    label: "Replace `zoning_quote` in code with the opening sentence of section 3.2, log the substitution, and save the permit record"
   - option_id: opt_8m6zg3fb
-    label: "Add a `\"strict_math\": true` property to the JSON Schema definition so the API blocks arithmetic mismatches"
+    label: "Send a follow-up repair call containing the prior JSON, the extraction schema, and the exact section 3.2 error message"
 server_only:
   correct_option_ids:
     - opt_twf6gbng
   per_option_rationales:
-    opt_twf6gbng: >
-      Supplying the exact arithmetic discrepancy, the failed candidate payload, and the raw
-      source invoice inside a bounded 1–2 attempt repair loop lets Claude pinpoint and fix
-      the digit transposition reliably, escalating if retries are exhausted.
     opt_pn7rvbz6: >
-      Blind retries without specific validator diagnostics often repeat the identical mistake
-      while wasting time and extra model calls across excessive attempts.
+      Re-running from scratch without showing the prior draft and exact error often repeats the
+      paraphrase or introduces new slips in the 13 already-correct fields.
+    opt_twf6gbng: >
+      Sending the permit text, prior JSON, and the exact section 3.2 quote mismatch lets Claude
+      copy the verbatim clause cleanly, and re-running both checks verifies no other fields changed.
     opt_6jgxmcgf: >
-      Blindly overwriting the subtotal assumes the line items are always right; if a single
-      line item was misread, silently rewriting the total commits corrupted financial data.
+      Overwriting `zoning_quote` in code with the opening sentence assumes that line holds the
+      right zoning rule, risking silently saving the wrong clause into live permit records.
     opt_8m6zg3fb: >
-      JSON Schema enforces structure and types, not cross-field arithmetic invariants;
-      `strict_math` is not a real JSON Schema keyword.
+      Omitting the original permit text removes the source wording Claude needs to copy the exact
+      quote from section 3.2, encouraging guesswork instead of grounded repair.
   explanation_summary: >
-    Effective validation-retry loops combine code-level semantic checks with specific
-    field-level diagnostic feedback and strict retry bounds before falling back to review.
+    Targeted repair turns pass three inputs—the original source document, the prior JSON output,
+    and the exact failing field error—then re-run both checks before saving.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

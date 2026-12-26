@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l3_quiz_3
 lesson_id: topic-1-2-lesson-3
 widget_kind: concept_check
-title: "Quiz 3: Synthesizing Conflicting Figures"
+title: "Quiz 3: Two Snowmelt Forecasts"
 check_id: chk_d1_t2_l3_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_synthesis_verification
@@ -16,30 +16,41 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner preserves conflicting authoritative values with their sources and dates
-  rather than averaging them or silently discarding one.
+  Ask what each number measures before asking which is right. This is an apparent conflict:
+  the periods differ. A real conflict would be reported with both sources and dates.
 prompt_markdown: >-
-  Two credible energy reports disagree on a battery rebate: a March bulletin lists $80/kWh while an October filing lists $110/kWh. How should the coordinator write the final brief?
+  Valley Water District asks how much snowmelt to expect this year. A university forecast says
+  44,000 acre-feet for April to July. A state bulletin says 36,000 acre-feet for April to
+  June. Both are from March, and both are credible. How should the coordinator write this up?
 options:
   - option_id: opt_p5d9j3r6
-    label: "Average the two numbers and report $95/kWh so the table looks clean and unified"
+    label: "List both as contested, and let the district decide which source to trust"
   - option_id: opt_q3f6k8t2
-    label: "Silently drop the March bulletin without noting that an earlier figure existed"
+    label: "Give 36,000 acre-feet, since the state is the official source for water data"
   - option_id: opt_r8g4m2v9
-    label: "Remove the battery-rebate row entirely whenever two sources report different numbers"
+    label: "Give 40,000 acre-feet as a middle estimate, and cite the two forecasts for it"
   - option_id: opt_t4h7n5w6
-    label: "Report both $80/kWh and $110/kWh with their sources and dates, noting that the October filing is newer"
+    label: "Give both with the months they cover, and say that they don't contradict each other"
 server_only:
   correct_option_ids:
     - opt_t4h7n5w6
   per_option_rationales:
-    opt_p5d9j3r6: "Averaging creates a $95/kWh figure that neither source actually reports and hides the real disagreement."
-    opt_q3f6k8t2: "Silently omitting one credible figure hides source conflicts that decision-makers should see."
-    opt_r8g4m2v9: "Deleting contested facts leaves an unexplained gap instead of surfacing attributed evidence."
-    opt_t4h7n5w6: "Preserving both attributed figures with publication dates keeps the brief accurate while clearly explaining which filing is more recent."
+    opt_p5d9j3r6: >
+      That invents a disagreement. The forecasts cover different months, so both can be
+      right.
+    opt_q3f6k8t2: >
+      Without its months, that figure looks like the whole season. July would be missing,
+      and nobody would know.
+    opt_r8g4m2v9: >
+      Neither source says 40,000, and it doesn't fit either period. Citing both makes an
+      invented number look supported.
+    opt_t4h7n5w6: >
+      The reader gets two sound figures and knows what each one measures. The gap between
+      them is about what July adds.
   explanation_summary: >
-    Never average away or silently drop conflicting authoritative figures; report both values with
-    their sources and effective dates, and clarify which is newer or contested.
+    Before you call two figures contested, check that they measure the same thing: the same
+    place, period and unit. If they do and still differ, show both with their sources and
+    dates. If they don't, say what each one covers.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"

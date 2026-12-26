@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l2_quiz_1
 lesson_id: topic-5-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Claim-Level Citations vs. Footer Link Lists"
+title: "Quiz 1: One Lead Reading, Four Records"
 check_id: chk_d5_t3_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_claim_level_attribution
@@ -15,31 +15,41 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce why unlinked bibliographies at the bottom of a report fail provenance verification;
-  each individual claim needs its exact document, section/location, and supporting excerpt.
-prompt_markdown: >-
-  A safety brief makes twelve dosage claims and appends a neat list of ten source URLs at the
-  bottom of the page. Why does this fail provenance checks?
+  The learner checks four claim records and finds the one whose quote and location really back
+  the figure.
+prompt_markdown: >
+  A city's water-quality summary says that lead measured 4 parts per billion (ppb) at one tap.
+  An auditor wants to confirm that figure without reading a whole report. Which record lets
+  them do it?
 options:
   - option_id: opt_vyubn7rh
-    label: "Safety reports are limited to at most three source URLs per page"
+    label: "Lead 4 ppb. Report WQ-17, dated 12 May 2026. Quote: 'Metals were tested at nine taps across the city.'"
   - option_id: opt_kd64r6zx
-    label: "Footer links automatically erase publication dates from the cited documents"
+    label: "Lead 4 ppb. Eastside Lab, section 3.2, May 2026. Quote: 'Lead at all taps was well under the limit.'"
   - option_id: opt_qamsugnr
-    label: "Reviewers cannot tell which specific document, section, and quote supports each individual claim"
+    label: "Lead 4 ppb. Report WQ-17, section 3.2, 12 May 2026. Quote: 'Tap 9, lead: 4 ppb, sampled 6 May.'"
   - option_id: opt_9hxhwuy4
-    label: "Claude refuses to generate citations when more than five documents are supplied"
+    label: "Lead 4 ppb. Report WQ-17, section 3.2, 12 May 2026. Quote: 'Tap 9, copper: 4 ppb, sampled 6 May.'"
 server_only:
   correct_option_ids:
     - opt_qamsugnr
   per_option_rationales:
-    opt_vyubn7rh: "There is no three-URL cap; the flaw is failing to tie each individual claim to its supporting passage."
-    opt_kd64r6zx: "URLs in a footer do not erase dates on their own; they simply fail to map claims to exact excerpts."
-    opt_qamsugnr: "Without claim-level attribution linking each claim to its source document, section, and quote, reviewers must manually search every URL."
-    opt_9hxhwuy4: "Claude can cite across many documents; the gap is outputting an unlinked bibliography instead of per-claim citations."
+    opt_vyubn7rh: >
+      The report is named, but there is no section, and the quote doesn't mention the
+      reading. The auditor still has to search the report.
+    opt_kd64r6zx: >
+      The lab may have sent several reports that month, so section 3.2 could be in any of
+      them. The quote sounds reassuring but gives no figure.
+    opt_qamsugnr: >
+      The auditor can open one report at one section and find the same figure in the
+      quote. The date shows how recent it is.
+    opt_9hxhwuy4: >
+      It looks complete, but the quote is about copper. A record backs a claim when the
+      quote says the same thing as the claim.
   explanation_summary: >
-    A list of URLs at the bottom of a report does not show which source backs which fact. Bind
-    every individual claim directly to its source document, exact location, and supporting quote.
+    A claim can be checked when it carries the exact document, the section, the date and a
+    quote that says the same thing. Lists of links and general quotes leave the reader
+    searching.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/citations"

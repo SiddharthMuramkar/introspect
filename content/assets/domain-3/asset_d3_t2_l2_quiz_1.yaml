@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l2_quiz_1
 lesson_id: topic-3-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Fixing Broken Path Rule Frontmatter"
+title: "Quiz 1: Customs Rules That Load Everywhere"
 check_id: chk_d3_t2_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_extract_path_rules
@@ -12,32 +12,34 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Verifies why unclosed brackets in .claude/rules/ paths: match nothing and how to write clean
-  quoted YAML lists of relative globs under paths: (not globs: or "**/*").
+  Checks the YAML side of a path rule: a pattern that starts with * needs quotes, or the header
+  doesn't parse and the rule loads in every session. Another key or a deeper indent
+  doesn't help.
 prompt_markdown: >-
-  In `.claude/rules/ledger-migrations.md`, the header reads `paths: "/db/migrations/[unclosed/*.sql"`.
-  Which replacement makes the rule load only for SQL migration files?
+  Harborline Freight's `.claude/rules/customs-schemas.md` has a header with `paths:` on one line
+  and `- **/customs/*.json` on the next. The pattern describes the right files, but the rule loads
+  in every session, even for a change to the README. Which change to the header fixes it?
 options:
   - option_id: opt_v3k8p6m2
-    label: "Keep the single string but remove the quotes around it"
+    label: "Rename the key from `paths:` to `globs:`, which accepts a pattern that starts with a star"
   - option_id: opt_x7r2c9t4
-    label: "Replace `paths:` with `globs: [\"**/*\"]` so every SQL file matches"
+    label: "Indent the pattern by two more spaces, so that YAML reads the second line as part of `paths:`"
   - option_id: opt_n5w4j8b6
-    label: "Use a YAML list of relative globs: `paths:` followed by `- \"db/migrations/**/*.sql\"`"
+    label: "Put quotes around the pattern, so that the second line reads `- \"**/customs/*.json\"`"
   - option_id: opt_h9f6d3q2
-    label: "Move the leading slash to the end: `paths: \"db/migrations/*.sql/\"`"
+    label: "Add the line `alwaysApply: false` under the pattern, so that the rule waits for a match"
 server_only:
   correct_option_ids:
     - opt_n5w4j8b6
   per_option_rationales:
-    opt_v3k8p6m2: "Removing quotes still leaves the unclosed `[` bracket (which matches no files) and drops quotes that protect glob characters in YAML."
-    opt_x7r2c9t4: "`globs:` isn't read by Claude Code, and `\"**/*\"` would match every file in the repo instead of only migrations."
-    opt_n5w4j8b6: "A YAML list under `paths:` with quoted, forward-slash relative globs and balanced syntax matches migrations cleanly."
-    opt_h9f6d3q2: "A trailing slash treats the path like a folder instead of matching `.sql` files, and still omits nested subfolders."
+    opt_v3k8p6m2: "`paths` is the only key that Claude Code reads in a rule. With `globs:`, the rule has no paths and still loads in every session."
+    opt_x7r2c9t4: "The star still has no quotes, so the header still isn't valid YAML. The indent isn't the problem."
+    opt_n5w4j8b6: "In YAML, a star at the start of a value has a special meaning, so the header can't be read. Claude Code then treats the rule as if it had no `paths`, and loads it every time. Quotes turn the pattern into plain text."
+    opt_h9f6d3q2: "Claude Code ignores keys other than `paths`, and it gives no error. The header would still fail to parse as well."
   explanation_summary: >
-    Write `paths:` in `.claude/rules/*.md` as a clean YAML list of quoted relative globs with
-    balanced brackets (such as `- "db/migrations/**/*.sql"`), and avoid catch-all `"**/*"` or
-    ignored `globs:` keys.
+    If the header of a rule isn't valid YAML, Claude Code loads the rule as if it had no `paths`:
+    in every session. Put quotes around a pattern that starts with `*`, and run `claude --debug`
+    to see parse errors.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

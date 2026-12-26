@@ -17,14 +17,15 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Walk the learner through all four tool_choice modes (auto, any, tool, none) on an invoice
+  Guide the learner through all four tool_choice modes (auto, any, tool, none) on an invoice
   intake triage agent. Highlight why tool_choice: { type: "tool", name: "extract_invoice" }
-  guarantees a mandatory first extraction step when thinking is off, why tool_choice: "any"
-  lets Claude select among multiple structured schemas, and why extended thinking requires
-  tool_choice: "auto" (or "none").
+  guarantees a required extraction turn (whether first, middle, or last) without manual extended thinking,
+  why tool_choice: "any" lets Claude select among multiple structured schemas, and why manual
+  extended thinking (thinking: { type: "enabled" }) requires tool_choice: "auto" (or "none"),
+  whereas adaptive thinking skips thinking on a forced turn.
 scenario_summary: >
   A procurement triage agent receives incoming vendor invoices alongside 4 scoped tools.
-  Step through Messages API tool_choice modes ("auto", "any", "tool", and "none") to verify
-  dispatch guarantees and extended-thinking compatibility rules before deploying the workflow.
+  Test Messages API tool_choice modes ("auto", "any", "tool", and "none") to verify
+  dispatch behavior and manual extended-thinking compatibility before deploying the workflow.
 initial_state:
   currentState: router_ready

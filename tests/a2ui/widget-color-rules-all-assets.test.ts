@@ -89,7 +89,7 @@ function renderArchitectureHtml(compiled: {
   }
 }
 
-describe('Widget color rules & diagnostics across all 211 real YAML assets', () => {
+describe('Widget color rules & diagnostics across all 217 real YAML assets', () => {
   let allAssets: WidgetAssetDocument[] = [];
 
   beforeAll(async () => {
@@ -106,20 +106,18 @@ describe('Widget color rules & diagnostics across all 211 real YAML assets', () 
     allAssets = Array.from(byId.values()).sort((a, b) => a.asset_id.localeCompare(b.asset_id));
   });
 
-  it('loads all 211 real YAML widget assets under content/assets/ via loadContentRelease', () => {
+  it('loads all 217 real YAML widget assets under content/assets/ via loadContentRelease', () => {
     const onDiskCount = countYamlFiles(path.join(REPO_ROOT, 'content/assets'));
-    expect(onDiskCount).toBe(211);
-    expect(allAssets).toHaveLength(211);
+    expect(onDiskCount).toBe(217);
+    expect(allAssets).toHaveLength(217);
   });
 
-  it('verifies every architecture_diagram asset passes computeDagLayers, resolves valid display roles, and classifies schema_gate -> merge_check as forward on asset_d3_t4_l1_ci_pipeline_diagram', () => {
+  it('verifies every architecture_diagram asset passes computeDagLayers and resolves valid display roles', () => {
     const diagrams = allAssets.filter(
       (a): a is Extract<WidgetAssetDocument, { widget_kind: 'architecture_diagram' }> =>
         a.widget_kind === 'architecture_diagram'
     );
     expect(diagrams.length).toBeGreaterThan(0);
-
-    let verifiedCiPipeline = false;
 
     for (const asset of diagrams) {
       const nodes = asset.nodes.map((n) => ({
@@ -180,45 +178,61 @@ describe('Widget color rules & diagnostics across all 211 real YAML assets', () 
       for (const node of asset.nodes) {
         expect(html).toContain(`data-testid="arch-node-${node.id}"`);
       }
-
-      if (asset.asset_id === 'asset_d3_t4_l1_ci_pipeline_diagram') {
-        verifiedCiPipeline = true;
-        const layerById = new Map<string, number>();
-        layers.forEach((layer, idx) => {
-          for (const n of layer) layerById.set(n.id, idx);
-        });
-
-        const schemaGateLayer = layerById.get('schema_gate');
-        const mergeCheckLayer = layerById.get('merge_check');
-        expect(schemaGateLayer).toBeDefined();
-        expect(mergeCheckLayer).toBeDefined();
-        expect(
-          schemaGateLayer! < mergeCheckLayer!,
-          'schema_gate must be strictly upstream of merge_check (forward, NOT loop-back)'
-        ).toBe(true);
-
-        // Only perm_boundary -> headless_cli and repo_tools -> headless_cli are true loop-backs
-        const backEdges = edges
-          .filter((e) => (layerById.get(e.to) ?? 0) <= (layerById.get(e.from) ?? 0))
-          .map((e) => `${e.from}->${e.to}`);
-        expect(backEdges).toEqual([
-          'perm_boundary->headless_cli',
-          'repo_tools->headless_cli',
-        ]);
-        expect(backEdges).not.toContain('schema_gate->merge_check');
-
-        // Rendered HTML marks the schema_gate -> merge_check edge strictly forward
-        const schemaToMergeEdge = edges.find(
-          (e) => e.from === 'schema_gate' && e.to === 'merge_check'
-        );
-        expect(schemaToMergeEdge).toBeDefined();
-        expect(html).toContain(
-          `data-testid="arch-edge-${schemaToMergeEdge!.id}" data-edge-direction="forward"`
-        );
-      }
     }
+  });
 
-    expect(verifiedCiPipeline).toBe(true);
+  it('draws a pipeline edge forward and only true loop-backs as back edges when a node has several inputs', () => {
+    const node = <R extends string>(id: string, role: R) => ({ id, label: id, role, detail: '' });
+    const nodes = [
+      node('ci_trigger', 'user'),
+      node('headless_cli', 'agent'),
+      node('perm_boundary', 'policy'),
+      node('repo_tools', 'tool'),
+      node('schema_gate', 'policy'),
+      node('merge_check', 'tool'),
+    ];
+    const edges = (
+      [
+        ['ci_trigger', 'headless_cli', 'data'],
+        ['headless_cli', 'perm_boundary', 'data'],
+        ['perm_boundary', 'repo_tools', 'allow'],
+        ['perm_boundary', 'headless_cli', 'deny'],
+        ['repo_tools', 'headless_cli', 'data'],
+        ['headless_cli', 'schema_gate', 'data'],
+        ['schema_gate', 'merge_check', 'data'],
+        ['headless_cli', 'merge_check', 'escalate'],
+      ] as const
+    ).map(([from, to, kind], idx) => ({
+      id: `edge_${idx}_${from}_${to}`,
+      from,
+      to,
+      label: `${from} to ${to}`,
+      kind,
+      detail: '',
+    }));
+
+    const layerById = new Map<string, number>();
+    computeDagLayers(nodes, edges).forEach((layer, idx) => {
+      for (const n of layer) layerById.set(n.id, idx);
+    });
+    expect(layerById.get('schema_gate')!).toBeLessThan(layerById.get('merge_check')!);
+    expect(
+      edges
+        .filter((e) => layerById.get(e.to)! <= layerById.get(e.from)!)
+        .map((e) => `${e.from}->${e.to}`)
+    ).toEqual(['perm_boundary->headless_cli', 'repo_tools->headless_cli']);
+
+    const html = renderArchitectureHtml(
+      compileArchitectureDiagramSurface({
+        surfaceId: 'pipeline_fixture',
+        title: 'Pipeline fixture',
+        layout: 'dag_lr',
+        nodes,
+        edges,
+      })
+    );
+    const forward = edges.find((e) => e.from === 'schema_gate')!;
+    expect(html).toContain(`data-testid="arch-edge-${forward.id}" data-edge-direction="forward"`);
   });
 
   it('verifies every simulation_lab asset maps cleanly to OUTCOME_META and checks inject_tool_error, append_verbose_tool_outputs, and inject_semantic_mismatch', () => {
@@ -439,15 +453,40 @@ describe('Widget color rules & diagnostics across all 211 real YAML assets', () 
               codes.has('TOOL_SCHEMA_USE_INPUT_SCHEMA'),
               `${asset.asset_id}:${tab.id} must report TOOL_SCHEMA_USE_INPUT_SCHEMA`
             ).toBe(true);
+            // for every nested fault that the starter really has (no early return).
+            const schema = (parsedStarter.parameters ?? parsedStarter.inputSchema) as {
+              properties?: Record<string, { type?: unknown; items?: unknown; description?: unknown }>;
+              required?: string[];
+            };
+            const properties = schema.properties ?? {};
+            const nestedFaults = {
+              TOOL_SCHEMA_REQUIRED_NOT_IN_PROPERTIES: (schema.required ?? []).some(
+                (name) => !(name in properties)
+              ),
+              TOOL_SCHEMA_ARRAY_MISSING_ITEMS: Object.values(properties).some(
+                (prop) => prop.type === 'array' && !prop.items
+              ),
+              TOOL_SCHEMA_MISSING_PROP_DESCRIPTION: Object.values(properties).some(
+                (prop) => !prop.description
+              ),
+            };
+            // At least one of them must be an error, not only a missing description
             expect(
-              codes.has('TOOL_SCHEMA_REQUIRED_NOT_IN_PROPERTIES'),
-              `${asset.asset_id}:${tab.id} must also report nested TOOL_SCHEMA_REQUIRED_NOT_IN_PROPERTIES (no early return)`
+              nestedFaults.TOOL_SCHEMA_REQUIRED_NOT_IN_PROPERTIES ||
+                nestedFaults.TOOL_SCHEMA_ARRAY_MISSING_ITEMS,
+              `${asset.asset_id}:${tab.id} must have a nested structural fault to report`
             ).toBe(true);
-            expect(
-              codes.has('TOOL_SCHEMA_MISSING_PROP_DESCRIPTION') ||
-                codes.has('TOOL_SCHEMA_ARRAY_MISSING_ITEMS'),
-              `${asset.asset_id}:${tab.id} must also report nested property diagnostics on first run`
-            ).toBe(true);
+            for (const [code, present] of Object.entries(nestedFaults)) {
+              expect(
+                codes.has(code),
+                `${asset.asset_id}:${tab.id} must report ${code} exactly when the starter has that fault`
+              ).toBe(present);
+            }
+          } else if (asset.asset_id === 'asset_d2_t1_l1_description_inspector') {
+            // Step 1 of 2.1.1 (#115): the schema is valid on purpose, only the description is weak.
+            // Its own validation_rules fail the starter (see config-validation-rules.test.ts).
+            expect([...codes]).toEqual(['TOOL_SCHEMA_SPARSE_DESCRIPTION']);
+            expect(asset.validation_rules.length).toBeGreaterThan(0);
           } else {
             expect(validation.valid).toBe(false);
             expect(

@@ -1,44 +1,54 @@
 asset_id: asset_d4_t3_l1_quiz_2
 lesson_id: topic-4-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Matching Unordered Batch Results"
+title: "Quiz 2: Show Notes in Three States"
 check_id: chk_d4_t3_l1_quiz_2
 check_kind: single_choice
-covers_beat_id: beat_2_custom_id_correlation
+covers_beat_id: beat_3_partial_failure_resubmission
 task_statement_ids:
   - "4.5"
 source_refs:
   - ref_type: doc_slug
     ref_value: "platform/batch-processing"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
 tutor_notes: >
-  Reinforce that Message Batches JSONL output lines are not guaranteed to preserve input
-  order and must always be correlated by unique custom_id.
-prompt_markdown: >-
-  A script submits 5,000 product descriptions to the Message Batches API and matches line 1 of
-  the returned JSONL file to row 1 of its product table, line 2 to row 2, and so on. After the
-  run, products end up with the wrong tags. Why?
+  Two groups need a fix, and each fix is different. The 35 replies were cut off at the
+  output limit, although their type is succeeded. The 60 requests were built wrongly. The
+  other 3,005 are done. Ask which lines the learner would trust as they are.
+  auto_retry_errored is an invented setting.
+prompt_markdown: >
+  A podcast network runs 3,100 episodes through one batch with structured outputs. 3,040
+  lines say `succeeded`, but 35 of those have `stop_reason: "max_tokens"`. The other 60
+  are `errored` with `invalid_request_error`, because a script left their `messages` list
+  empty. What should the network do?
 options:
-  - option_id: opt_m9v3k5r2
-    label: "Message Batches skips every tenth product row automatically, shifting later output lines upward."
-  - option_id: opt_w4h8p2x6
-    label: "JSONL result files cannot store structured product tags, so fields default to neighboring rows."
   - option_id: opt_q7c2n6t9
-    label: "Batch JSONL lines can arrive in any order, so each output must be matched by a unique `custom_id`."
+    label: "Save the 3,005 complete results by `custom_id`, raise `max_tokens` for the 35, fill in the 60, and send those 95 again."
+  - option_id: opt_m9v3k5r2
+    label: "Set `auto_retry_errored: true` on a new batch, so that the API raises `max_tokens`, fills in the 60, and runs the 95 again."
+  - option_id: opt_w4h8p2x6
+    label: "Save all 3,040 `succeeded` results by `custom_id`, fill in the `messages` list of the 60, and send those 60 again."
   - option_id: opt_b5f9z3j4
-    label: "The batch results expired mid-download because results are deleted one hour after processing ends."
+    label: "Discard the results, raise `max_tokens` for all 3,100 episodes, fill in the 60, and send the full set again."
 server_only:
   correct_option_ids:
     - opt_q7c2n6t9
   per_option_rationales:
-    opt_m9v3k5r2: "Batches return a result line for every submitted request; rows are scrambled, not dropped every tenth line."
-    opt_w4h8p2x6: "Each JSONL line holds a full JSON result object and supports structured outputs cleanly."
-    opt_q7c2n6t9: "Because batch result order is not guaranteed, matching by line number misaligns records; always key outputs by unique `custom_id`."
-    opt_b5f9z3j4: "Batch results stay available for download for 29 days after batch creation, and expiration does not scramble lines."
+    opt_q7c2n6t9: "Each group gets what it needs. The complete results are safe, the cut-off ones get more room, and the empty ones get their text."
+    opt_m9v3k5r2: "There is no `auto_retry_errored` setting. The API can't know what text was missing, so your code has to build the new requests."
+    opt_w4h8p2x6: "This saves 35 replies that stop partway. Their JSON is incomplete, although the line says `succeeded`."
+    opt_b5f9z3j4: "3,005 results were complete. Running them again costs time and money and gains nothing."
   explanation_summary: >
-    Message Batches JSONL results may return in any order. Attach a unique `custom_id` to every
-    request and join results back by `custom_id`, never by line position.
+    Read two things on each line: `result.type`, and `stop_reason` if the request
+    succeeded. Save the complete results by `custom_id`, fix each kind of fault at its
+    cause, and send only those requests again. No setting does this for you.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
       scope_constraint: standard

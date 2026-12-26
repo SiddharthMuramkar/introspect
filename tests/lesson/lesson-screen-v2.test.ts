@@ -331,10 +331,11 @@ describe('Ticket #61 Slice 1 — TeachingBeat learner schema & Lesson 1.1.1 auth
       const correctId = limitCheck!.asset.server_only.correct_option_ids[0];
       const correctOpt = limitCheck!.asset.options.find((o) => o.option_id === correctId);
       expect(correctOpt?.label).toBe(
-        'A half-finished answer, with no sign that five warehouses were never checked.'
+        'Exit on `end_turn`, raise the cap far above eight rounds, and report any run that hits it.'
       );
-      expect(limitCheck!.asset.server_only.per_option_rationales[correctId]).toBe(
-        "The loop ended because the counter ran out. Claude wasn't finished, and nothing told the customer."
+      expect(correctId).toBe('opt_v6n3x8b5');
+      expect(limitCheck!.asset.server_only.per_option_rationales[correctId]).toContain(
+        'reporting it means a cut-off run is never mistaken'
       );
     }
 
@@ -577,7 +578,7 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     const step4Raw = await step4Res.text();
     expect(step4Raw).not.toContain('correct_option_ids');
     expect(step4Raw).not.toContain('correctOptionIds');
-    expect(step4Raw).not.toContain("Claude wasn't finished, and nothing told the customer");
+    expect(step4Raw).not.toContain('reporting it means a cut-off run is never mistaken');
     const step4Body = JSON.parse(step4Raw) as {
       surfaces: Array<{ surfaceId: string }>;
       messages: SessionStateResponse['messages'];

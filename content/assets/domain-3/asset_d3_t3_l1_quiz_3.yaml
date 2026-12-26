@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l1_quiz_3
 lesson_id: topic-3-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Catching a Gap in a Draft Plan"
+title: "Quiz 3: Reviewing a Plan for New Page Addresses"
 check_id: chk_d3_t3_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_challenging_and_executing_plan
@@ -15,31 +15,45 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Reinforces refining a draft plan while still in Plan Mode rather than approving an incomplete
-  plan and trying to patch missed callers mid-edit.
+  Checks that the learner reads a draft plan against each requirement and finds the one it
+  breaks. Do not name the step before they answer.
 prompt_markdown: >-
-  While reading Claude's Plan Mode proposal for an order API update, you notice it omits a nightly
-  export worker that still reads the old response field. What should you do next?
+  Claude is in Plan Mode and has drafted the plan above from your requirements. Which change do
+  you ask for before you approve it?
+code_language: markdown
+code_snippet: |
+  Requirements
+  - Invoice pages move from /invoice/<id> to /billing/<id>.
+  - Links in emails we already sent keep working.
+  - Signed-out visitors still land on the login page.
+  - No database changes.
+
+  Draft plan
+  1. Build the invoice pages under /billing/<id>.
+  2. Point the site menu and the email template to /billing/<id>.
+  3. Delete the old /invoice/ pages.
+  4. Test the new pages, the menu, the email template, and the login redirect.
 options:
   - option_id: opt_t5m8r3v7
-    label: "Approve the plan now and mention the export worker after the API compiles"
-  - option_id: opt_k2w6p9n4
-    label: "Stay in Plan Mode, point Claude to the export worker, and revise the plan before approving edits"
+    label: "Update the email template too, so that new emails link to the new address"
   - option_id: opt_x8c4j2b5
-    label: "Exit Plan Mode and delete the export worker's tests so the build stays green"
+    label: "Test signed-out visitors too, so that they still land on the login page"
+  - option_id: opt_k2w6p9n4
+    label: "Redirect the old address in step 3, so that links in past emails still open"
   - option_id: opt_d7f3h6q9
-    label: "Start editing the export worker yourself in parallel while Claude runs the incomplete plan"
+    label: "Save the new address in the database, so that each invoice has its own link"
 server_only:
   correct_option_ids:
     - opt_k2w6p9n4
   per_option_rationales:
-    opt_t5m8r3v7: "Approving a known-incomplete plan often forces a second rewrite of shared types once the omitted caller breaks."
-    opt_k2w6p9n4: "Updating the draft plan while still in Plan Mode takes seconds with zero file rollbacks and ensures backward compatibility before code changes."
-    opt_x8c4j2b5: "Deleting tests hides a real breaking change instead of preserving compatibility."
-    opt_d7f3h6q9: "Editing the same codebase in parallel with an incomplete plan risks conflicting changes and broken contracts."
+    opt_t5m8r3v7: "Step 2 already does this. The template covers new emails only."
+    opt_x8c4j2b5: "Step 4 already tests the login redirect."
+    opt_k2w6p9n4: "Step 3 deletes the pages that emails already sent still link to. Asking for the change now takes seconds. After approval, you would find out from customers."
+    opt_d7f3h6q9: "The requirements rule out database changes, and the address can be built from the invoice number."
   explanation_summary: >
-    Challenge draft plans while still in Plan Mode. Closing missed callers or compatibility gaps
-    before approving edits avoids costly mid-refactor rework.
+    Check a draft plan against every requirement, one at a time: callers it misses, promises it
+    breaks, and tests it leaves out. Ask for changes while you are still in Plan Mode, when
+    there is nothing to undo.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/common-workflows"

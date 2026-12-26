@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l2_compaction_concept_check
 lesson_id: topic-5-1-lesson-2
 widget_kind: concept_check
-title: "Quick check: Fact-Preserving Compaction & Exploration Scratchpads"
+title: "Quick check: A User Guide and a Build Error"
 check_id: chk_d5_t1_l2_compaction
 check_kind: single_choice
 task_statement_ids:
@@ -17,47 +17,49 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check confirming that compaction and extended codebase exploration
-  must preserve exact figures, file paths, and decisions rather than vague prose or blind drops.
-prompt_markdown: >
-  During a 35-turn migration investigation across a monorepo, Claude Code has read dozens
-  of legacy files and context is nearly saturated. Earlier turns established three exact
-  API contract constraints and four target module paths. What is the most reliable way to
-  continue the refactor without losing earlier constraints?
+  Ungraded check on Claude Code sessions: /compact, naming what to keep, when the same work
+  goes on, and /clear when the next job has nothing to do with the chat. No notes are needed
+  before this /clear, because the guide is merged and the next job uses none of it. The Try
+  it follow-up asks what goes in the briefs of subagents that write matching help texts: a
+  short summary with the exact terms and style rules, and none of the discussion. A subagent
+  can't see the main chat.
+prompt_markdown: >-
+  You are writing a user guide with Claude Code. **Moment 1:** four of nine pages are done.
+  Replies are getting worse, and the window is nearly full of source files that Claude has
+  read. The other pages must use the terms and tone that you agreed in this chat. **Moment
+  2:** the nine pages are merged. Next, you want to fix an error in the build script, which
+  has nothing to do with the guide. What fits each moment?
 options:
-  - option_id: opt_7gdhyww2
-    label: "Write verified file paths, exact constraints, and next actions to a structured scratchpad, then continue from a clean compacted context"
-    detail: "Externalizes non-negotiable details before clearing stale exploration output."
   - option_id: opt_h522hgqx
-    label: "Drop the oldest 20 turns with a strict sliding-window cutoff so only the most recent tool logs remain"
-    detail: "Frees space mechanically by discarding the earliest conversation messages."
-  - option_id: opt_qngc84pb
-    label: "Replace the full history with a two-sentence narrative stating that legacy modules were reviewed and constraints apply"
-    detail: "Compresses prior messages into brief high-level prose."
+    label: "Moment 1: run /clear, then write the next page. Moment 2: run /compact, then start on the build script"
+  - option_id: opt_7gdhyww2
+    label: "Moment 1: run /compact and name the terms to keep, then write on. Moment 2: run /clear, then start on the build script"
   - option_id: opt_n6dxywgp
-    label: "Clear the session immediately before saving notes so Claude starts fresh and re-discovers the target files"
-    detail: "Resets the window right away without recording verified paths or constraints first."
+    label: "Moment 1: run /compact and name the terms to keep, then write on. Moment 2: run /compact again, then start on the build script"
+  - option_id: opt_qngc84pb
+    label: "Moment 1: keep the latest eight turns and let the rest go, then write on. Moment 2: run /clear, then start on the build script"
 server_only:
   correct_option_ids:
     - opt_7gdhyww2
   per_option_rationales:
-    opt_7gdhyww2: >
-      Externalizing exact module paths, contract invariants, and remaining steps into a
-      structured scratchpad before refreshing the working window eliminates noisy search
-      trails while keeping critical facts verbatim.
     opt_h522hgqx: >
-      Blind FIFO truncation deletes turn-one architectural constraints while retaining low-value
-      recent file listings and raw grep output.
-    opt_qngc84pb: >
-      Vague narrative summaries drop exact paths and concrete contract constraints, causing
-      Claude to violate requirements or re-read files unnecessarily.
+      This is the wrong way round. The next page needs the agreed terms, and /clear leaves
+      them behind. The build script needs nothing from the guide, and a summary of it just
+      takes up room.
+    opt_7gdhyww2: >
+      At Moment 1 the work goes on, so a summary that keeps the terms gives you room without
+      losing the thread. At Moment 2 the guide is safely merged and the next job uses none
+      of it, so an empty window is best.
     opt_n6dxywgp: >
-      Resetting the session without first writing the four target module paths and three
-      contract constraints to a scratchpad throws away verified findings and forces redundant
-      re-discovery.
+      /compact suits Moment 1. At Moment 2, it would carry a summary of the guide into a job
+      that has no use for it.
+    opt_qngc84pb: >
+      The terms were agreed early, so they would drop out with the oldest turns, and page
+      five would start to sound different. /clear suits Moment 2.
   explanation_summary: >
-    Reliable long-horizon work pairs externalized structured scratchpads or fact ledgers
-    with clean compaction of the prompt so exact paths and constraints survive context resets.
+    Use /compact when the same work goes on and still needs its thread, and say what to
+    keep. Use /clear when the next job doesn't need the chat. If it needs a few facts, save
+    them in a notes file (a scratchpad) first and read it back.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"

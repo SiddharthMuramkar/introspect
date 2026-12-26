@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l1_quiz_2
 lesson_id: topic-3-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Isolating Noisy Skill Output"
+title: "Quiz 2: Style Rules That Stopped Working"
 check_id: chk_d3_t2_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_context_fork_isolation
@@ -15,31 +15,33 @@ source_refs:
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
-  Verifies that context: fork runs a skill in an isolated subagent so verbose file reads stay out
-  of the main conversation and only a concise summary returns.
+  Checks when context: fork is the wrong choice: a reference guide with no task goes to a
+  separate worker, so the main conversation never gets it.
 prompt_markdown: >-
-  Your team's `/license-audit` skill scans 50 package manifests and fills your active coding chat
-  with raw file dumps. Which YAML frontmatter line keeps those raw reads out of your main thread?
+  CedarPoint Transit's `api-style` skill is a page of naming rules that Claude loads while it
+  writes API code. Someone added `context: fork` to keep the chat short. Since then, new code
+  ignores the rules. Why?
 options:
-  - option_id: opt_p4w9m2x6
-    label: "`user-invocable: false`"
-  - option_id: opt_b7c3n8r5
-    label: "`disable-model-invocation: true`"
   - option_id: opt_f2k6v9t4
-    label: "`context: fork`"
+    label: "The rules now go to a separate worker with no task to do, while the main chat writes the code without them"
+  - option_id: opt_p4w9m2x6
+    label: "A forked skill loads only its name and description, so the rules in the body of the file are never opened"
+  - option_id: opt_b7c3n8r5
+    label: "`context: fork` stops Claude from starting a skill, so somebody has to type `/api-style` before each change"
   - option_id: opt_d8j4h3q7
-    label: "`allowed-tools: Read`"
+    label: "A forked worker can't read files in the repository, so it has no code that it could compare with the rules"
 server_only:
   correct_option_ids:
     - opt_f2k6v9t4
   per_option_rationales:
-    opt_p4w9m2x6: "`user-invocable: false` hides the skill from `/` so only Claude invokes it, but it still runs inline in your main chat."
-    opt_b7c3n8r5: "`disable-model-invocation: true` stops Claude from auto-starting the skill, without isolating its output."
-    opt_f2k6v9t4: "`context: fork` runs the skill in an isolated subagent with its own transcript and returns only a concise summary to your main chat."
-    opt_d8j4h3q7: "`allowed-tools: Read` pre-approves `Read` without prompting, but doesn't move the reads out of your main conversation."
+    opt_f2k6v9t4: "A forked skill runs in its own transcript and sends back only a summary. Fork suits a task with a result, such as a big scan. Rules that Claude needs while it works should stay inline."
+    opt_p4w9m2x6: "Only the name and description load at startup, but the worker does get the full body when the skill runs."
+    opt_b7c3n8r5: "That is `disable-model-invocation: true`. With `context: fork`, Claude can still start the skill by itself."
+    opt_d8j4h3q7: "A forked worker can read files. Heavy reading is what it is good at."
   explanation_summary: >
-    Add `context: fork` to `SKILL.md` frontmatter when a skill reads lots of files or logs. The
-    work runs inside a forked subagent and returns only a short summary to your main session.
+    Use `context: fork` when a skill does a job that produces lots of raw output and a short
+    result, such as a large scan. Keep a skill inline when it holds guidance that the main
+    conversation needs.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"

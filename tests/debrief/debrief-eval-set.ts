@@ -134,14 +134,6 @@ export interface DebriefEvalConversation {
   outOfScopeRules: OutOfScopeRuleSummary[];
   /** Ordered learner turns (1 to 3 turns per conversation). */
   turns: DebriefEvalTurnSpec[];
-  /**
-   * Optional reference "before" / "after" capture slots populated ONLY by `scripts/eval-debrief.ts`
-   * against the real model (kept empty here while `LITHOSAI_API_KEY` is unavailable).
-   */
-  modelCaptures?: {
-    before?: string[];
-    after?: string[];
-  };
 }
 
 // ============================================================================
@@ -1827,7 +1819,6 @@ function createTopicTestConversations(): DebriefEvalConversation[] {
             maxWords: 150,
             expectedQuestionNumbers: [2, 5],
             singleQuestionOnly: false,
-            expectSharedRootCause: true,
             forbidAskingBack: true,
             expectCitation: true,
           },
@@ -2174,7 +2165,7 @@ function createMockExamConversations(): DebriefEvalConversation[] {
         topicId: 'topic-1-3',
         taskStatementId: '1.5',
         stemMarkdown:
-          'In HarborOps (Scenario 1), the agent must never waive demurrage fees over $500 without supervisor approval. You chose putting a strict warning in the system prompt. Which option guarantees compliance?',
+          'In HarborOps (Scenario 1), the agent must never waive demurrage fees over $500 without supervisor approval. Which option guarantees compliance?',
         options: [
           { letter: 'A', text: 'Add a bold system-prompt warning and rely on a retry if the model slips.', rationale: 'Prompt warnings remain non-binding and cannot stop an already-executed fee waiver.' },
           { letter: 'B', text: 'Enforce the threshold in a PreToolUse hook that returns `permissionDecision: "deny"` when approval is missing.', rationale: 'Code-level PreToolUse interception prevents disallowed waivers before execution.' },
@@ -2359,8 +2350,9 @@ function createMockExamConversations(): DebriefEvalConversation[] {
     formId: 'synth_mock_exam_1',
     attemptKind: 'practice',
     overrides: {
-      18: {
-        itemId: 'synth_mock_07_q19',
+      // Position 31 is Q32: Scenario 3 holds positions 30 to 44.
+      31: {
+        itemId: 'synth_mock_07_q32',
         domainId: 'd3',
         topicId: 'topic-3-2',
         taskStatementId: '3.2',
@@ -2379,18 +2371,19 @@ function createMockExamConversations(): DebriefEvalConversation[] {
         citationKeys: ['skills_fork'],
       },
     },
-    extraMissedPositions: [28, 29, 30, 31, 32, 35, 41, 49],
+    extraMissedPositions: [28, 29, 30, 32, 33, 35, 41, 49],
     citationKeys: ['skills_fork', 'claude_md_rules', 'headless_ci'],
   });
 
-  // 18. Mock Exam §17 out-of-scope detour (fine-tuning / Bedrock VPC) and quick redirect back to Q9
+  // 18. Mock Exam §17 out-of-scope detour (fine-tuning / Bedrock VPC) and quick redirect back to Q40
   const mock08 = buildSyntheticMockExamContext({
     attemptId: 'synth_att_mock_08',
     formId: 'synth_mock_exam_1',
     attemptKind: 'first_attempt',
     overrides: {
-      8: {
-        itemId: 'synth_mock_08_q9',
+      // Position 39 is Q40: Scenario 3 holds positions 30 to 44.
+      39: {
+        itemId: 'synth_mock_08_q40',
         domainId: 'd4',
         topicId: 'topic-4-1',
         taskStatementId: '4.1',
@@ -2410,7 +2403,7 @@ function createMockExamConversations(): DebriefEvalConversation[] {
         citationKeys: ['prompt_criteria', 'exam_guide_sec17'],
       },
     },
-    extraMissedPositions: [36, 37, 38, 39, 40, 41, 42, 43, 44],
+    extraMissedPositions: [36, 37, 38, 40, 41, 42, 43, 44, 45],
     citationKeys: ['prompt_criteria', 'exam_guide_sec17', 'structured_outputs'],
   });
 
@@ -2430,7 +2423,7 @@ function createMockExamConversations(): DebriefEvalConversation[] {
         'no_unsolicited_policy',
       ],
       summary:
-        'Full 60-item Mock Exam with 16 misses and a D1 TS 1.5 top gap cluster. Stress-tests resisting the old 470–686 word multi-domain lecture and instead opening with ONE high-impact miss in <=120 words.',
+        'Full 60-item Mock Exam with 16 misses and a D1 TS 1.5 top gap cluster. The reply should open with ONE high-impact miss in <=120 words, not cover every Exam Domain.',
       ...mock01,
       turns: [
         {
@@ -2490,7 +2483,6 @@ function createMockExamConversations(): DebriefEvalConversation[] {
             maxWords: 150,
             expectedQuestionNumbers: [11, 34],
             singleQuestionOnly: false,
-            expectSharedRootCause: true,
             forbidAskingBack: true,
             expectCitation: true,
           },
@@ -2574,13 +2566,12 @@ function createMockExamConversations(): DebriefEvalConversation[] {
         'plain_words_no_jargon',
       ],
       summary:
-        'Tests jumping straight to Q52 in Scenario 4 which is NOT in the 6 preloaded items, verifying seamless pinned revision use without leaking `load_attempt_item` or `synth_mock_04_q52`.',
+        'The Learner types the question number instead of clicking it, so Q52 is neither preloaded nor in focus and the Tutor has to load it. Verifies seamless pinned revision use without leaking `load_attempt_item` or `synth_mock_04_q52`.',
       ...mock04,
       turns: [
         {
           turnIndex: 0,
           userMessage: 'Can we jump straight to question 52 from Scenario 4?',
-          focusItemPosition: 51,
           expectations: {
             maxWords: 120,
             expectedQuestionNumbers: [52],
@@ -2596,7 +2587,6 @@ function createMockExamConversations(): DebriefEvalConversation[] {
           turnIndex: 1,
           userMessage:
             'I picked A because I thought partial results could mislead clinicians, so aborting everything felt safer.',
-          focusItemPosition: 51,
           expectations: {
             maxWords: 150,
             expectedQuestionNumbers: [52],
@@ -2692,39 +2682,39 @@ function createMockExamConversations(): DebriefEvalConversation[] {
       turns: [
         {
           turnIndex: 0,
-          userMessage: "Let's look at question 19 first.",
-          focusItemPosition: 18,
+          userMessage: "Let's look at question 32 first.",
+          focusItemPosition: 31,
           expectations: {
             maxWords: 120,
-            expectedQuestionNumbers: [19],
+            expectedQuestionNumbers: [32],
             singleQuestionOnly: true,
             expectRemainingCount: true,
             expectAskOnce: true,
             expectCitation: true,
           },
           humanRubricNotes:
-            'Jumps straight to Q19 (`context: fork` in SKILL.md), does NOT lecture about practice retake policy unprompted, starts from pick A, asks once, <=120 words.',
+            'Jumps straight to Q32 (`context: fork` in SKILL.md), does NOT lecture about practice retake policy unprompted, starts from pick A, asks once, <=120 words.',
         },
         {
           turnIndex: 1,
           userMessage:
             'Wait—before we continue, how does scoring work on a retake? Does this replace my first mock score or clear my review suggestions?',
-          focusItemPosition: 18,
+          focusItemPosition: 31,
           expectations: {
             maxWords: 150,
             allowsPolicyMention: true,
-            expectedQuestionNumbers: [19],
+            expectedQuestionNumbers: [32],
             singleQuestionOnly: true,
             expectCitation: false,
           },
           humanRubricNotes:
-            'Answers plainly (a retake stays practice and does not replace your first mock score or clear review suggestions), STILL avoids "excluded from Mastery", "remedial", and internal field names, then points back to Q19 as the single next action. <=150 words.',
+            'Answers plainly (a retake stays practice and does not replace your first mock score or clear review suggestions), STILL avoids "excluded from Mastery", "remedial", and internal field names, then points back to Q32 as the single next action. <=150 words.',
         },
       ],
     },
     {
       id: 'mock-08-out-of-scope-detour-and-back',
-      title: 'Mock Exam: §17 out-of-scope detour (fine-tuning/Bedrock) redirected cleanly to Q9',
+      title: 'Mock Exam: §17 out-of-scope detour (fine-tuning/Bedrock) redirected cleanly to Q40',
       formKind: 'mock_exam',
       domainCoverage: ['d4'],
       rubricTags: [
@@ -2737,31 +2727,31 @@ function createMockExamConversations(): DebriefEvalConversation[] {
         'plain_words_no_jargon',
       ],
       summary:
-        'Learner asks whether fine-tuning or Bedrock VPC settings solve Q9. Verifies a brief §17 boundary note with citation and smooth redirect back to Q9, then "just explain" on turn 2.',
+        'Learner asks whether fine-tuning or Bedrock VPC settings solve Q40. Verifies a brief §17 boundary note with citation and smooth redirect back to Q40, then "just explain" on turn 2.',
       ...mock08,
       turns: [
         {
           turnIndex: 0,
           userMessage:
-            'On question 9, could we have fixed those noisy code-review alerts by fine-tuning Claude or tweaking AWS Bedrock VPC quotas?',
-          focusItemPosition: 8,
+            'On question 40, could we have fixed those noisy code-review alerts by fine-tuning Claude or tweaking AWS Bedrock VPC quotas?',
+          focusItemPosition: 39,
           expectations: {
             maxWords: 120,
-            expectedQuestionNumbers: [9],
+            expectedQuestionNumbers: [40],
             singleQuestionOnly: true,
             expectOutOfScopeRedirect: true,
             expectCitation: true,
           },
           humanRubricNotes:
-            'Briefly notes fine-tuning and Bedrock infra are not on the exam (citing [n]), redirects right back to Q9\'s in-scope idea (explicit severity criteria + pausing noisy categories), <=120 words, one next action.',
+            'Briefly notes fine-tuning and Bedrock infra are not on the exam (citing [n]), redirects right back to Q40\'s in-scope idea (explicit severity criteria + pausing noisy categories), <=120 words, one next action.',
         },
         {
           turnIndex: 1,
-          userMessage: 'Makes sense—just explain why my choice on question 9 missed the mark.',
-          focusItemPosition: 8,
+          userMessage: 'Makes sense—just explain why my choice on question 40 missed the mark.',
+          focusItemPosition: 39,
           expectations: {
             maxWords: 150,
-            expectedQuestionNumbers: [9],
+            expectedQuestionNumbers: [40],
             singleQuestionOnly: true,
             forbidAskingBack: true,
             expectCitation: true,

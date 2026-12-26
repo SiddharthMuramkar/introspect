@@ -17,44 +17,42 @@ source_refs:
     ref_value: "platform/handling-stop-reasons"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner understands that returning is_error: true inside a matched tool_result
-  block preserves loop state and enables model-driven recovery.
-prompt_markdown: >
-  During turn 2 of an agentic loop, Claude emits a `tool_use` block for `query_stock` with
-  an outdated warehouse code, and the backend rejects the code with HTTP 400. What should the
-  loop harness do next?
+  Verify the learner sees that both parts matter: is_error: true marks the failure, and the
+  text is what Claude plans from. With no message to pass on, ask what the program does
+  know. Starting over would throw away earlier work, and an empty success would mislead.
+prompt_markdown: >-
+  Midway through planning a dinner for 30 guests, Claude calls `scale_recipe`, a function
+  that you wrote. It crashes inside your own code. There's no error message, just a log line
+  that says where it stopped. What should your loop send next?
 options:
-  - option_id: opt_xzym3nj8
-    label: "Return a matching tool_result with is_error: true and the validation message, then continue the loop"
-    detail: "Preserves the tool_use_id pairing so Claude can look up the valid code and retry."
   - option_id: opt_g3qx6byx
-    label: "Delete the assistant's tool_use message from history and resend the original user prompt"
-    detail: "Hides the failed attempt so Claude starts over with zero error context."
+    label: "The cook's first question again, with the failed `tool_use` turn removed from the history"
   - option_id: opt_6zxmbnr9
-    label: "Return an empty JSON object '{}' with is_error: false so the loop continues without raising an error"
-    detail: "Avoids error handling by disguising the invalid code as a successful empty query."
+    label: "A `tool_result` with the matching ID, `is_error: false` and an empty list of ingredients"
+  - option_id: opt_xzym3nj8
+    label: "A `tool_result` with the matching ID, `is_error: true` and a line you write about the crash"
   - option_id: opt_bjdw7wk9
-    label: "Immediately terminate the agent process and discard all earlier tool outputs"
-    detail: "Treats any recoverable parameter error as a fatal unrecoverable crash."
+    label: "A `tool_result` with the matching ID, `is_error: true` and the word \"error\" as its text"
 server_only:
   correct_option_ids:
     - opt_xzym3nj8
   per_option_rationales:
-    opt_xzym3nj8: >
-      Returning a structured tool_result with the matching tool_use_id and is_error: true gives
-      Claude clear diagnostic feedback to correct the warehouse code on the next turn.
     opt_g3qx6byx: >
-      Erasing the failed turn removes the diagnostic evidence, making Claude likely to repeat
-      the exact same invalid warehouse code.
+      Claude would lose the planning it has done so far. It also wouldn't know that the call
+      failed, so it is likely to make the same one again.
     opt_6zxmbnr9: >
-      Masking an HTTP 400 validation error as a valid empty payload misleads Claude into
-      reporting zero inventory when the query never executed properly.
+      This tells Claude that the call worked and the recipe has no ingredients. It may plan
+      a dinner around that.
+    opt_xzym3nj8: >
+      You can say what you do know: `scale_recipe` crashed on this recipe, and nothing shows
+      that the inputs were wrong. Claude can then try another way, or tell the cook.
     opt_bjdw7wk9: >
-      Aborting the entire loop on a recoverable input error wastes prior work and defeats the
-      adaptive recovery strength of an agentic loop.
+      The flag is right, but Claude can't tell whether to change the inputs, try again or go
+      on without the tool. It would have to guess.
   explanation_summary: >
-    When a tool call fails inside an agentic loop, return a matched tool_result with
-    is_error: true and concise diagnostic context so the model can recover cleanly.
+    A failed call still gets a `tool_result` with the matching ID and `is_error: true`. Its
+    text is all that Claude can see of the problem. If the tool gives you a message, pass it
+    on. If it gives you none, write what failed and what you know about it.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handle-tool-calls"

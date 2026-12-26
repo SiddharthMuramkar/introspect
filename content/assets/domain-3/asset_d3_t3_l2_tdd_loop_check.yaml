@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l2_tdd_loop_check
 lesson_id: topic-3-3-lesson-2
 widget_kind: concept_check
-title: "Quick Check: Closing the Loop With Failing Tests"
+title: "Quick Check: Six Failing Tests"
 check_id: chk_d3_t3_l2_tdd_loop
 check_kind: single_choice
 covers_beat_id: beat_2_test_driven_loops
@@ -15,31 +15,35 @@ source_refs:
     ref_value: "claude-code/common-workflows"
     scope_constraint: standard
 tutor_notes: >
-  Tests why writing failing tests for tricky edge cases first, running them to confirm failure,
-  and iterating until they pass with real command output beats eyeballing code.
+  Tests whether the learner can tell a useful failing test from a setup error. The six tests
+  fail because the module does not exist, so none has reached its own expectation yet. Do not
+  explain that before they answer.
 prompt_markdown: >-
-  You need Claude Code to implement a refund-window helper that handles midnight cutoffs and
-  daylight-saving jumps accurately. Which approach gives Claude the most reliable feedback loop?
+  You asked Claude for tests first on a search-filter parser. It wrote six, covering quoted
+  phrases like `"red shoes"`, excluded terms like `-archived`, and empty queries. You run them
+  before any parser code exists, and all six fail with `Cannot find module './parseFilters'`.
+  What do you do next?
 options:
   - option_id: opt_v8r4n2m6
-    label: "Ask Claude to write the helper first, eyeball it, and reply when it looks finished"
-  - option_id: opt_c3p7w5k9
-    label: "Have Claude write failing unit tests for the midnight and clock-change cases, confirm they fail, then code until the test command passes"
+    label: "Take the six failures as the starting point you wanted, and ask Claude to write the parser until all six tests pass"
   - option_id: opt_j6x2t8b4
-    label: "Ask Claude to mock out the date clock and write code plus passing tests in a single blind pass"
+    label: "Have Claude replace the missing module with a mock inside the tests, so the suite can run while the parser waits"
+  - option_id: opt_c3p7w5k9
+    label: "Have Claude add an empty `parseFilters` function, run again, and check that each test fails on its own expectation"
   - option_id: opt_h4q9f3d7
-    label: "Tell Claude \"be very careful with timezones\" and skip running tests until code review"
+    label: "Set the six tests aside, have Claude write the parser from your rules, and bring the tests back once the file exists"
 server_only:
   correct_option_ids:
     - opt_c3p7w5k9
   per_option_rationales:
-    opt_v8r4n2m6: "Without a runnable check, Claude stops when code merely looks right, leaving subtle date bugs for you to catch."
-    opt_c3p7w5k9: "Confirming real tests fail first proves they test the missing behavior and gives Claude an objective pass/fail target to iterate against."
-    opt_j6x2t8b4: "Writing code and heavily mocked tests together without seeing a real failure risks tests that pass even when edge cases are broken."
-    opt_h4q9f3d7: "Vague reminders like \"be careful\" don't verify behavior; running real tests catches bugs immediately."
+    opt_v8r4n2m6: "The failures only show that a file is missing. No test has checked a quoted phrase or an excluded term yet, so a broken test could slip through unnoticed."
+    opt_j6x2t8b4: "A common mistake is leaning on mocks before seeing a real failure. A mocked parser can make tests pass while the real parsing is still broken."
+    opt_c3p7w5k9: "With an empty function in place, each test runs and fails because the behavior is missing. That shows the test guards that behavior and gives Claude a real target."
+    opt_h4q9f3d7: "Tests that come back after the code often repeat the code's own assumptions, and they never show that they would have caught a missing edge case."
   explanation_summary: >
-    Write failing tests for tricky edge cases first, verify they fail for the right reason, and let
-    Claude iterate against the real test command until every case passes.
+    A test is ready when it fails because the behavior is missing, not because of a setup error.
+    Then have Claude iterate against real command output until the suite passes, instead of checking samples by eye or trusting a summary. Never delete or turn off a
+    failing test to get to green; that hides the bug.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/best-practices"

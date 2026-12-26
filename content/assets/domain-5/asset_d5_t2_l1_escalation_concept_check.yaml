@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l1_escalation_concept_check
 lesson_id: topic-5-2-lesson-1
 widget_kind: concept_check
-title: "Quick check: Escalation Criteria vs. Customer Tone"
+title: "Quick check: Three Messages at a Campsite"
 check_id: chk_d5_t2_l1_escalation
 check_kind: single_choice
 task_statement_ids:
@@ -17,46 +17,48 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check distinguishing explicit written authority limits and
-  policy-exception escalation criteria from unreliable customer-tone or sentiment cues.
-prompt_markdown: >
-  A polite VIP customer asks a support agent to waive an early-termination fee that policy
-  explicitly restricts to finance managers. Minutes later, a frustrated customer asks for a
-  routine copy of last month's receipt, which the agent is authorized to send. How should the
-  escalation policy handle these two requests?
+  Ungraded check on written triggers: missing evidence (no booking record) and a direct
+  request for a person both go to staff at once, even when the agent could do the task. Ben
+  is upset, but moving him is within the agent's authority, so it says sorry and offers the
+  fix, and hands over if he then asks for a person. The Try it follow-up asks which messages
+  to use as examples in the system prompt: a good set has at least one handover and one that
+  the agent solves.
+prompt_markdown: >-
+  A campsite's agent may move a guest to a free pitch or add a night to a stay. A refund
+  needs a booking record, or it goes to the manager. Anyone who asks for a person gets one.
+  Three messages arrive. Ana wants a refund for last weekend, but no booking turns up under
+  her details. Ben writes, "Second night of drumming next door. This is awful!" Carla asks
+  for a person to help her add a night. What should the agent do?
 options:
   - option_id: opt_2k88b9s5
-    label: "Escalate the polite VIP fee waiver under written policy criteria and fulfill the routine receipt request autonomously"
-    detail: "Binds escalation to explicit authority limits rather than customer tone."
+    label: "Hand Ana and Carla to a person right away, then tell Ben you're sorry about the noise and offer him a quieter pitch"
   - option_id: opt_qf37r6wt
-    label: "Escalate the frustrated customer based on negative sentiment and auto-approve the polite VIP waiver to preserve goodwill"
-    detail: "Uses tone scoring as the primary escalation gate."
+    label: "Hand Ana to a person right away, tell Ben you're sorry and offer him a quieter pitch, and add Carla's night before handing her over"
   - option_id: opt_3f8mz5ds
-    label: "Auto-approve both requests because neither customer explicitly typed the word human"
-    detail: "Restricts escalation exclusively to literal keyword triggers."
+    label: "Hand Ben and Carla to a person right away, then refund Ana for the weekend, since the dates that she gives are clear"
   - option_id: opt_n77w4pkz
-    label: "Escalate every billing conversation to a manager regardless of policy authority or request complexity"
-    detail: "Disables autonomous fulfillment across all billing intents."
+    label: "Hand Ana, Ben and Carla to a person right away, since each of them has a problem that the agent didn't expect"
 server_only:
   correct_option_ids:
     - opt_2k88b9s5
   per_option_rationales:
     opt_2k88b9s5: >
-      Rule-based escalation depends on objective authority limits and policy exceptions, so
-      the fee waiver must go to a finance manager while an authorized receipt download completes
-      directly without unnecessary delay.
+      Ana's refund lacks the evidence that the rules ask for, and Carla asked for a person,
+      so both go to staff. Ben is upset, but a new pitch is something the agent can offer.
+      If he then wants a person, it hands him over.
     opt_qf37r6wt: >
-      Relying on customer sentiment fails in both directions by granting unauthorized policy
-      exceptions to polite callers and delaying routine authorized requests for frustrated ones.
+      Ana and Ben are handled well. Carla asked for a person, though, and that comes first,
+      even when the agent could add the night itself.
     opt_3f8mz5ds: >
-      Policy exceptions require escalation even when the user never asks for a person; waiting
-      for explicit human requests misses unauthorized financial actions.
+      Ben waits for a person when the agent could have moved him tonight. Ana gets money
+      with no record that she stayed, and the rules leave that to the manager.
     opt_n77w4pkz: >
-      Routing routine authorized actions to managers wastes human reviewer capacity and defeats
-      bounded autonomous delegation.
+      Ana and Carla do need a person. Ben doesn't: a quieter pitch is within the agent's
+      authority, and waiting for staff means another night of drums.
   explanation_summary: >
-    Trigger human escalation using explicit policy boundaries, irreversible risk, or direct
-    user requests for a human—not subjective tone or sentiment scores.
+    Hand over by written rules: a policy exception, an irreversible high-impact action,
+    missing evidence, or a direct request for a person. When someone is upset about a thing
+    the agent can fix, acknowledge it and offer the fix.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"

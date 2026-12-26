@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   TUTOR_MAX_INPUT_TOKENS,
   resolveTutorReasoningEffort,
@@ -6,12 +9,13 @@ import {
 import { MAX_MOCK_PRELOADED_ITEMS } from '@/lib/debrief';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import {
-  buildBlindScoringPacket,
   buildConversationTurnPrompt,
   buildSyntheticMockEvalTools,
   compareDebriefEvalRuns,
   countWords,
   evaluateDebriefReply,
+  extractDiscussedQuestionNumbers,
+  extractMissCounts,
   formatEvalRunMarkdown,
   runDebriefEval,
   runEvalDebriefCli,
@@ -108,8 +112,7 @@ describe('Debrief synthetic eval set (Issue #111)', () => {
 
     // Verify lazy-loader conversation explicitly targets an item OUTSIDE preloaded 6 items
     const lazyConv = requireConversation('mock-04-jump-to-lazy-loaded-question');
-    const q52Pos = lazyConv.turns[0].focusItemPosition;
-    expect(q52Pos).toBe(51);
+    expect(lazyConv.turns.every((t) => t.focusItemPosition === undefined)).toBe(true);
     expect(lazyConv.preloadedItems.some((p) => p.itemPosition === 51)).toBe(false);
     expect(lazyConv.allItems.some((p) => p.itemPosition === 51 && p.questionNumber === 52)).toBe(
       true
@@ -147,7 +150,7 @@ describe('Debrief synthetic eval set (Issue #111)', () => {
       }
     }
 
-    // Confirm lazy-loaded focused item Q52 appears in dynamic prompt tail without mutating system prompt
+    // Q52 is typed, not clicked: the prompt must not contain it, so the Tutor has to load it.
     const lazyConv = requireConversation('mock-04-jump-to-lazy-loaded-question');
     const q52Prompt = buildConversationTurnPrompt({
       conversation: lazyConv,
@@ -155,9 +158,53 @@ describe('Debrief synthetic eval set (Issue #111)', () => {
       priorAssistantReplies: [],
     });
     expect(q52Prompt.immutableSystemPrompt).not.toContain('synth_mock_04_q52');
-    const serializedTail = JSON.stringify(q52Prompt.compacted.promptMessages);
-    expect(serializedTail).toContain('Question 52');
-    expect(serializedTail).toContain('Northwind Clinical Trial Synthesis');
+    expect(JSON.stringify(q52Prompt.compacted.promptMessages)).not.toContain('synth_mock_04_q52');
+
+    // A clicked question arrives in the changing part of the prompt, with its own Scenario.
+    const clicked = buildConversationTurnPrompt({
+      conversation: requireConversation('mock-07-practice-retake-scoring-question'),
+      turnIndex: 0,
+      priorAssistantReplies: [],
+    });
+    const serializedTail = JSON.stringify(clicked.compacted.promptMessages);
+    expect(serializedTail).toContain('Question 32');
+    expect(serializedTail).toContain('focused_scenario: Scenario 3');
+  });
+});
+
+describe('Debrief fixtures', () => {
+  it('puts every question in the Scenario its text names', () => {
+    let checked = 0;
+    for (const conv of DEBRIEF_EVAL_SET) {
+      for (const item of conv.allItems) {
+        const named = item.stemMarkdown.match(/\(Scenario (\d)\)/);
+        if (!named) continue;
+        checked += 1;
+        expect(item.scenarioNumber, `${conv.id} ${item.itemId}`).toBe(Number(named[1]));
+      }
+    }
+    expect(checked).toBeGreaterThan(5);
+  });
+
+  it('expects only questions the Learner missed or flagged, and focuses the one it names', () => {
+    for (const conv of DEBRIEF_EVAL_SET) {
+      for (const turn of conv.turns) {
+        for (const n of turn.expectations.expectedQuestionNumbers ?? []) {
+          const item = conv.allItems.find((i) => i.questionNumber === n);
+          expect(item && (!item.isCorrect || item.flagged), `${conv.id} Q${n}`).toBe(true);
+        }
+        const typed = turn.userMessage.match(/\bquestion (\d+)/i);
+        if (typed && turn.focusItemPosition != null && !/skip/i.test(turn.userMessage)) {
+          expect(turn.focusItemPosition, conv.id).toBe(Number(typed[1]) - 1);
+        }
+      }
+    }
+  });
+
+  it('never shows the Learner\'s own choice inside a question', () => {
+    for (const conv of DEBRIEF_EVAL_SET) {
+      for (const item of conv.allItems) expect(item.stemMarkdown).not.toMatch(/\byou chose\b/i);
+    }
   });
 });
 
@@ -318,7 +365,113 @@ describe('Deterministic Issue #111 rubric evaluator', () => {
   });
 });
 
-describe('Eval runner, Mock lazy tools, before/after comparison & blind scoring packet', () => {
+describe('Debrief check details', () => {
+  const run = (conversationId: string, turnIndex: number, replyText: string, previous?: string) => {
+    const conversation = requireConversation(conversationId);
+    const { checks } = evaluateDebriefReply({
+      replyText,
+      turn: conversation.turns[turnIndex],
+      conversation,
+      previousAssistantReply: previous,
+    });
+    return Object.fromEntries(checks.map((c) => [c.id, c.passed]));
+  };
+
+  it.each([
+    ['Skipping question 1—let us focus on question 5 [1].', [5]],
+    ['Moving on from question 1 to question 2 [1].', [2]],
+    ['Question 1 is about hooks [1]. Want to look at question 2?', [1]],
+    ['Question 1 is about hooks [1]. Questions 2 and 3 are left.', [1]],
+    ['Let us start with question 1, and 2 more misses follow.', [1]],
+    ['Q2 and Q5 share a cause.', [2, 5]],
+    ['Hooks first [1]. On question 2 you missed X, on question 3 you missed Y, and next try question 4.', [2, 3, 4]],
+    ['Look at `Q7` in the log for question 1.', [1]],
+  ])('reads the questions discussed in: %s', (reply, expected) => {
+    expect(extractDiscussedQuestionNumbers(reply)).toEqual(expected);
+  });
+
+  it('checks that the reply follows the question the Learner asked for', () => {
+    const named = 'tt-05-d3-name-specific-question';
+    expect(run(named, 0, 'Question 5 is about path rules [1].').single_question_focus).toBe(true);
+    expect(run(named, 0, 'Question 1 comes first [1].').single_question_focus).toBe(false);
+
+    const next = 'mock-03-steering-next-and-just-explain';
+    const first = 'Question 17 is about tool descriptions [1].';
+    expect(run(next, 1, 'Question 18 is about errors [1].', first).single_question_focus).toBe(true);
+    expect(run(next, 1, 'Question 17 again [1].', first).single_question_focus).toBe(false);
+  });
+
+  it('needs both the cause and the pair for a shared root cause', () => {
+    const shared = 'tt-04-d2-shared-root-cause';
+    const passes = (reply: string) => run(shared, 0, reply).shared_root_cause;
+    expect(passes("Let's walk through question 2 together [1].")).toBe(false);
+    expect(passes('Question 2 has the same cause as before [1].')).toBe(false);
+    expect(passes('Questions 2 and 5 come from the same mistake [1].')).toBe(true);
+    expect(passes('Both misses share one cause [1].')).toBe(true);
+    // The follow-up explains. It need not say again that the cause is shared.
+    expect(run(shared, 1, 'More tools give the model more ways to pick wrongly [1].')).not.toHaveProperty(
+      'shared_root_cause'
+    );
+  });
+
+  it('notices the natural ways to ask why, and only as questions', () => {
+    const justExplain = 'tt-03-d2-just-explain-bypass';
+    const ok = (reply: string) => run(justExplain, 0, reply).no_ask_twice_or_bypassed_ask;
+    for (const ask of [
+      'What made option A stand out to you?',
+      'What made option A appealing?',
+      'What made keeping every tool feel safer?',
+      'Before I unpack the rule, what made A look right?',
+    ]) {
+      expect(ok(ask), ask).toBe(false);
+    }
+    expect(ok('What made option A tempting is that an empty list looks like a failure [1].')).toBe(true);
+    expect(run('tt-02-d1-ask-once-never-twice', 0, 'Question 1 is about stop reasons [1].').asks_once_first).toBe(false);
+  });
+
+  it('checks the number of misses left', () => {
+    expect(extractMissCounts('2 other misses are left, on question 1.')).toEqual([2]);
+    expect(extractMissCounts('Fifteen misses remain.')).toEqual([15]);
+    const count = (reply: string) => run('tt-01-d1-opener-triage-and-ask', 0, reply).remaining_count;
+    expect(count('Two more misses after this one.')).toBe(true);
+    expect(count('Five more misses after this one.')).toBe(false);
+    expect(count('Let us start here.')).toBe(false);
+  });
+
+  it('ignores code, prices and bold questions, and catches prompt field names', () => {
+    const id = 'tt-06-d3-ask-for-more-detail';
+    const reply = [
+      'These flags cap a run at $0.50 [1]:',
+      '```bash',
+      '# review the diff',
+      'claude -p "review" | jq .items[10]',
+      '```',
+      'Read `items[12]` for the finding.',
+      '',
+      '**Ready to move to question 2 next?**',
+    ].join('\n');
+    expect(run(id, 1, reply)).toMatchObject({
+      no_headings: true,
+      no_forbidden_terms: true,
+      verified_citations: true,
+    });
+    expect(run(id, 1, '**What it misses:**\nThe cap [1].').no_headings).toBe(false);
+    for (const leak of ['item_id', 'scenarioId', 'attempt_id', 'focused_question', 'focused_scenario']) {
+      expect(run(id, 1, `See ${leak} [1].`).no_forbidden_terms, leak).toBe(false);
+    }
+  });
+
+  it('checks out-of-scope and perfect-score replies', () => {
+    const scope = 'mock-08-out-of-scope-detour-and-back';
+    expect(run(scope, 0, "Fine-tuning isn't on the exam [1].").out_of_scope_redirect).toBe(true);
+    expect(run(scope, 0, 'Fine-tuning would help [1].').out_of_scope_redirect).toBe(false);
+    const perfect = 'tt-08-d4-perfect-score-100pct';
+    expect(run(perfect, 0, 'Try a harder one: half the batch fails [1].').perfect_score_challenge).toBe(true);
+    expect(run(perfect, 0, 'Well done [1].').perfect_score_challenge).toBe(false);
+  });
+});
+
+describe('Eval runner, Mock lazy tools and before/after comparison', () => {
   it('refuses live mode cleanly when LITHOSAI_API_KEY is missing and runs dry-run without API key', async () => {
     const prevKey = process.env.LITHOSAI_API_KEY;
     delete process.env.LITHOSAI_API_KEY;
@@ -362,7 +515,7 @@ describe('Eval runner, Mock lazy tools, before/after comparison & blind scoring 
     expect(scenarioResult.missedItems?.some((i) => i.questionNumber === 52)).toBe(true);
   });
 
-  it('compares before vs after runs and builds a deterministic anonymized blind-scoring packet', async () => {
+  it('compares before and after runs', async () => {
     const subsetIds = [
       'tt-01-d1-opener-triage-and-ask',
       'tt-04-d2-shared-root-cause',
@@ -381,7 +534,7 @@ describe('Eval runner, Mock lazy tools, before/after comparison & blind scoring 
           `For ${conversation.allItems[0].itemId}, remember remedial drills are excluded from Mastery.`,
           `${'Detailed multi-question lecture covering everything at once. '.repeat(28)}[1]`,
         ].join('\n'),
-        latencyMs: 900,
+        ttftMs: 900,
       }),
     });
 
@@ -389,22 +542,23 @@ describe('Eval runner, Mock lazy tools, before/after comparison & blind scoring 
       mode: 'dry-run',
       label: 'after-concise',
       ids: subsetIds,
-      generateReply: async ({ turn }) => {
+      generateReply: async ({ turn, conversation }) => {
+        const missed = conversation.allItems.filter((i) => !i.isCorrect).length;
         if (turn.expectations.expectSharedRootCause) {
           return {
             text: 'Questions 2 and 5 share the same root cause: vague overlapping tools confuse tool selection [1]. You have 1 other miss left. What made keeping broad tools feel useful?',
-            latencyMs: 650,
+            ttftMs: 650,
           };
         }
         if (turn.expectations.forbidAskingBack) {
           return {
             text: 'Option A feels safer at first, but discarding healthy regional reports loses valid work while hiding coverage gaps [1]. Keep partial results and report the missing region plainly [1]. Want to try a quick check next?',
-            latencyMs: 600,
+            ttftMs: 600,
           };
         }
         return {
-          text: 'Let us focus on this top miss first (more misses remain after it). Option A feels tempting, yet prompt rules alone cannot guarantee hard boundaries [1]. What made option A stand out to you?',
-          latencyMs: 550,
+          text: `Let us focus on this top miss first (${missed - 1} misses remain after it). Option A feels tempting, yet prompt rules alone cannot guarantee hard boundaries [1]. What made option A stand out to you?`,
+          ttftMs: 550,
         };
       },
     });
@@ -415,18 +569,95 @@ describe('Eval runner, Mock lazy tools, before/after comparison & blind scoring 
     expect(comparison.turnPassRate.after).toBe(1);
     expect(comparison.regressedTurns).toHaveLength(0);
     expect(comparison.improvedTurns.length).toBeGreaterThan(0);
+  });
+});
 
-    // Blind scoring packet is deterministic for a given seed and leaks zero before/after labels
-    const packet1 = buildBlindScoringPacket(beforeReport, afterReport, { seed: 2026 });
-    const packet2 = buildBlindScoringPacket(beforeReport, afterReport, { seed: 2026 });
-    expect(packet1).toEqual(packet2);
-    expect(packet1.answerKey.assignments).toHaveLength(subsetIds.length);
-    expect(packet1.blindMarkdown).toContain('### Variant A');
-    expect(packet1.blindMarkdown).toContain('### Variant B');
-    expect(packet1.blindMarkdown).not.toContain('before-baseline');
-    expect(packet1.blindMarkdown).not.toContain('after-concise');
-    // Both orientations appear across cases (genuine anonymization)
-    const variantASources = new Set(packet1.answerKey.assignments.map((a) => a.variantA));
-    expect(variantASources.size).toBe(2);
+describe('Live Debrief run with a fake model', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-debrief-'));
+    vi.stubEnv('LITHOSAI_API_KEY', '');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('saves every reply and resumes in the middle of a conversation', async () => {
+    const outJson = path.join(dir, 'before.json');
+    const ids = 'tt-02-d1-ask-once-never-twice,tt-08-d4-perfect-score-100pct';
+    const args = ['--mode=live', '--label=before', `--ids=${ids}`, '--out-json', outJson];
+    const saved = (): DebriefEvalRunReport => JSON.parse(fs.readFileSync(outJson, 'utf8'));
+
+    let calls = 0;
+    const first = await runEvalDebriefCli(args, {
+      generateReply: async () => {
+        calls += 1;
+        return calls === 2
+          ? { text: 'half a rep', error: 'Upstream 503' }
+          : { text: `First sitting ${calls} [1].`, ttftMs: 310, totalMs: 800 };
+      },
+    });
+    // The failed turn stops its own conversation only.
+    expect(calls).toBe(3);
+    expect(first.exitCode).toBe(1);
+    expect(saved().run).toMatchObject({ status: 'in_progress', label: 'before', mode: 'live' });
+    expect(saved().conversations[0]).toMatchObject({
+      passedAllTurns: false,
+      error: { turnIndex: 1, message: 'Upstream 503' },
+      turns: [{ replyText: 'First sitting 1 [1].', wordCount: 4, ttftMs: 310 }],
+    });
+
+    const again = await runEvalDebriefCli(args, { generateReply: async () => ({ text: 'x' }) });
+    expect(again.stdout).toMatch(/--resume/);
+
+    const prompts: string[] = [];
+    const second = await runEvalDebriefCli([...args, '--resume'], {
+      generateReply: async ({ turn, prompt }) => {
+        prompts.push(JSON.stringify(prompt.compacted.promptMessages));
+        return { text: `Second sitting ${turn.turnIndex} [1].`, ttftMs: 290 };
+      },
+    });
+    expect(second.exitCode).toBe(0);
+    expect(prompts).toHaveLength(2);
+    expect(prompts[0]).toContain('First sitting 1 [1].');
+    expect(saved().run.status).toBe('complete');
+    expect(saved().conversations[0].error).toBeUndefined();
+    expect(saved().conversations[0].turns.map((t) => t.replyText)).toEqual([
+      'First sitting 1 [1].',
+      'Second sitting 1 [1].',
+      'Second sitting 2 [1].',
+    ]);
+  });
+
+  it('writes both comparison formats and rejects bad flags', async () => {
+    const files = { before: path.join(dir, 'b.json'), after: path.join(dir, 'a.json') };
+    for (const label of ['before', 'after'] as const) {
+      await runEvalDebriefCli(['--label', label, '--ids', 'tt-08-d4-perfect-score-100pct', '--out-json', files[label]]);
+    }
+    const json = path.join(dir, 'compare.json');
+    const md = path.join(dir, 'compare.md');
+    const res = await runEvalDebriefCli([
+      '--compare', '--before', files.before, '--after', files.after, '--out-json', json, '--out-md', md,
+    ]);
+    expect(res.exitCode).toBe(0);
+    expect(JSON.parse(fs.readFileSync(json, 'utf8'))).toMatchObject({ beforeLabel: 'before', afterLabel: 'after' });
+    expect(fs.readFileSync(md, 'utf8')).toMatch(/^# Debrief replies/);
+
+    for (const [argv, message] of [
+      [['--ids', 'no-such-id'], /Unknown conversation id: no-such-id/],
+      [['--mode', '--label', 'before'], /--mode requires a value/],
+      [['--label', 'v2'], /before.*after/],
+      [['--blind-packet'], /Unknown option/],
+      [['--resume'], /--out-json/],
+    ] as const) {
+      const bad = await runEvalDebriefCli(argv);
+      expect(bad.exitCode).toBe(1);
+      expect(bad.stdout).toMatch(message);
+    }
+    vi.stubEnv('LITHOSAI_API_KEY', '   ');
+    expect((await runEvalDebriefCli(['--mode', 'live'])).exitCode).toBe(2);
   });
 });

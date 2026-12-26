@@ -11,7 +11,7 @@ import {
 } from '@a2ui/web_core/v1_0';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { getCcafReactCatalog, WidgetCallbacksContext } from '@/components/a2ui/ccaf-catalog-react';
-import { SimulationLabView } from '@/components/a2ui/widgets/SimulationLab';
+import { SimulationLabView, orderSimulationChoices } from '@/components/a2ui/widgets/SimulationLab';
 import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
@@ -1716,15 +1716,16 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
 // Issue #100 — SimulationLab per-choice type labels without legend + ARIA/SR
 // ============================================================================
 
-const EXPECTED_KIND_LABEL: Record<SimulationMachineEventOption['kind'], string> = {
+/** The type a choice shows before it runs: a fault reads like any other step (#108). */
+type ShownKind = 'normal' | 'branch';
+
+const EXPECTED_KIND_LABEL: Record<ShownKind, string> = {
   normal: 'Step',
   branch: 'Branch',
-  fault: 'Fault',
 };
 
-function expectedEventKind(ev: SimulationMachineEventOption): SimulationMachineEventOption['kind'] {
-  if (ev.id.startsWith('inject_')) return 'fault';
-  return ev.kind in EXPECTED_KIND_LABEL ? ev.kind : 'normal';
+function expectedShownKind(ev: SimulationMachineEventOption): ShownKind {
+  return ev.kind === 'branch' && !ev.id.startsWith('inject_') ? 'branch' : 'normal';
 }
 
 function escapeRegExpLiteral(value: string): string {
@@ -1879,7 +1880,7 @@ function assertSimulationChoiceLabelsAndAria(params: {
 
   // On single-choice normal states, "Step" appears strictly ONCE inside the entire fieldset (never duplicated above)
   if (machine.availableEvents.length === 1) {
-    const onlyKind = expectedEventKind(machine.availableEvents[0]);
+    const onlyKind = expectedShownKind(machine.availableEvents[0]);
     const onlyLabel = EXPECTED_KIND_LABEL[onlyKind];
     const fieldsetVisibleText = stripTagsExcludingSvg(fieldsetHtml);
     const kindOccurrences = fieldsetVisibleText.match(new RegExp(`\\b${onlyLabel}\\b`, 'g')) ?? [];
@@ -1899,11 +1900,20 @@ function assertSimulationChoiceLabelsAndAria(params: {
   const labelMatches = Array.from(fieldsetHtml.matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>/g));
   expect(labelMatches).toHaveLength(machine.availableEvents.length);
 
+  // Before a choice runs, nothing in the group names a fault or uses the colours for a bad result
+  expect(stripTagsExcludingSvg(fieldsetHtml), contextLabel).not.toMatch(/\bfault\b/i);
+  expect(fieldsetHtml, contextLabel).not.toMatch(/\b(?:text|bg|border)-(?:bad|warn|ok)\b/);
+  expect(fieldsetHtml, contextLabel).not.toContain('data-event-kind="fault"');
+
+  // Choices of one type look the same whether they are a fault or not
+  const looksByKind = new Map<ShownKind, Set<string>>();
+
+  const listedEvents = orderSimulationChoices(machine.availableEvents);
   const radioGroupNames = new Set<string>();
 
-  for (let i = 0; i < machine.availableEvents.length; i += 1) {
-    const ev = machine.availableEvents[i];
-    const kind = expectedEventKind(ev);
+  for (let i = 0; i < listedEvents.length; i += 1) {
+    const ev = listedEvents[i];
+    const kind = expectedShownKind(ev);
     const expectedLabel = EXPECTED_KIND_LABEL[kind];
     const labelAttrs = labelMatches[i][1];
     const labelInner = labelMatches[i][2];
@@ -1917,6 +1927,9 @@ function assertSimulationChoiceLabelsAndAria(params: {
     const inputAttrs = inputMatch![1];
     expect(inputAttrs).toContain('type="radio"');
     expect(inputAttrs).toContain(`value="${ev.id}"`);
+
+    // The first listed choice starts selected, whatever its type
+    expect(/\bchecked\b/.test(inputAttrs), `${contextLabel} / ${ev.id}: selected`).toBe(i === 0);
 
     const nameMatch = inputAttrs.match(/\bname="([^"]+)"/);
     expect(nameMatch, `${contextLabel} / ${ev.id}: radio missing name`).not.toBeNull();
@@ -1943,9 +1956,18 @@ function assertSimulationChoiceLabelsAndAria(params: {
     // Decorative icon inside type span MUST be aria-hidden="true"
     expect(kindSpan.innerHtml).toMatch(/<svg\b[^>]*\baria-hidden="true"[^>]*>/);
 
-    // Visible text of type span (excluding aria-hidden SVG) MUST be strictly Step / Branch / Fault
+    // Visible text of type span (excluding aria-hidden SVG) MUST be strictly Step / Branch
     const kindVisibleText = stripTagsExcludingSvg(kindSpan.innerHtml);
     expect(kindVisibleText).toBe(expectedLabel);
+
+    // Rail, badge colour and icon (the selected choice also has its own background)
+    const rail = labelAttrs.match(/before:bg-[\w-]+/)?.[0];
+    const badgeClass = kindSpan.attrs.match(/class="([^"]*)"/)?.[1];
+    const icon = kindSpan.innerHtml.match(/<svg[\s\S]*?<\/svg>/)?.[0];
+    looksByKind.set(
+      kind,
+      (looksByKind.get(kind) ?? new Set()).add(JSON.stringify([rail, badgeClass, icon]))
+    );
 
     // Computed W3C AccName 1.2 accessible name includes both choice label and type label with a space separator
     const titleVisibleText = stripTagsExcludingSvg(titleSpan.innerHtml);
@@ -1969,6 +1991,10 @@ function assertSimulationChoiceLabelsAndAria(params: {
         `${contextLabel} / ${ev.id}: empty description must not leave dangling aria-describedby`
       ).toBeNull();
     }
+  }
+
+  for (const [kind, looks] of looksByKind) {
+    expect(looks.size, `${contextLabel}: every "${kind}" choice looks the same`).toBe(1);
   }
 
   // All radio choices in the fieldset share exactly one radio group name
@@ -2214,14 +2240,18 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
       expect(testedStates, `All non-terminal states of ${arch} must be tested`).toEqual(tableStates);
     }
 
+    const firstListedIsFault = new Set<boolean>();
     for (const scenario of scenarios) {
       const machine = stepToState(scenario.archetype, scenario.path);
       expect(machine.currentState, scenario.label).toBe(scenario.expectedState);
       expect(machine.availableEvents, scenario.label).toHaveLength(scenario.expectedCount);
       expect(
-        machine.availableEvents.map((ev) => expectedEventKind(ev)),
+        machine.availableEvents.map((ev) => ev.kind),
         scenario.label
       ).toEqual(scenario.expectedKinds);
+
+      const [first] = orderSimulationChoices(machine.availableEvents);
+      if (scenario.expectedKinds.includes('fault')) firstListedIsFault.add(first.kind === 'fault');
 
       const compiled = compileSimulationLabSurface({
         surfaceId: `sim_i100_${scenario.archetype}_${scenario.expectedState}`,
@@ -2253,9 +2283,11 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
         }
       }
     }
+    // Being listed first says nothing: across the simulators it is sometimes a fault, sometimes not
+    expect(firstListedIsFault).toEqual(new Set([true, false]));
   });
 
-  it('renders Tutor-built dynamic simulator surfaces (stage-prefixed + custom events, inject_* fault coercion, and empty descriptions) with zero legend and clean ARIA', () => {
+  it('renders Tutor-built dynamic simulator surfaces (stage-prefixed + custom events, inject_* events shown as steps, and empty descriptions) with zero legend and clean ARIA', () => {
     // 1. Tutor-built open_simulation_lab stage surface (single-choice initial state)
     const tutorSingleCompiled = compileSimulationLabSurface({
       surfaceId: 'sim_tutor_single',
@@ -2307,7 +2339,7 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
         {
           id: 'inject_unmarked_fault',
           label: 'Inject stale cache mutation',
-          kind: 'normal', // resolveEventKind must coerce inject_* to 'fault' -> "Fault"
+          kind: 'branch', // an inject_* event always shows as "Step"
           description: '', // empty description must omit aria-describedby cleanly
         },
       ],
@@ -2349,8 +2381,8 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
       machine: customDynamicMachine,
     });
 
-    // Explicitly verify inject_* coercion rendered "Fault" (not "Step") and omitted aria-describedby
-    expect(customHtml).toContain('data-testid="sim-event-inject_unmarked_fault" data-event-kind="fault"');
+    // Explicitly verify the inject_* event rendered "Step" and omitted aria-describedby
+    expect(customHtml).toContain('data-testid="sim-event-inject_unmarked_fault" data-event-kind="normal"');
     expect(customHtml).toContain('data-testid="sim-event-kind-inject_unmarked_fault"');
 
     // 3. hook_lifecycle config-controls surface remains untouched and also has zero simulation-event-legend
@@ -2366,5 +2398,32 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
     expect(hookHtml).toContain('data-testid="sim-reset-button"');
     expect(hookHtml).toContain('data-testid="learner-notes"');
     expect(hookHtml).toContain('data-testid="sim-review-with-tutor"');
+  });
+});
+
+describe('Compaction lab prompt size', () => {
+  it('shrinks the prompt after every way of compacting, good or bad', () => {
+    const run = (events: string[]) =>
+      events.reduce(
+        (machine, event) =>
+          executeDeclarativeSimulationStep({
+            archetype: 'context_compaction',
+            currentMachine: machine,
+            args: { action: 'step', event },
+            submissionId: `sub_${event}`,
+            nowIso: '2026-12-26T00:00:00.000Z',
+          }).machine,
+        createInitialSimulationMachineState('context_compaction')
+      );
+
+    const before = run(['append_verbose_tool_outputs']);
+    expect(before.variables.promptTokens).toBe(34_400);
+
+    const choices = before.availableEvents.map((e) => e.id);
+    expect(choices).toHaveLength(4);
+    for (const event of choices) {
+      const after = run(['append_verbose_tool_outputs', event]);
+      expect(after.variables.promptTokens, event).toBe(11_200);
+    }
   });
 });

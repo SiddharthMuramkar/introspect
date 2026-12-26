@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l3_ex3_validation_sim
 lesson_id: topic-4-2-lesson-3
 widget_kind: simulation_lab
-title: "Helios Freight Manifest Validation & Bounded Self-Repair"
+title: "Helios Freight Manifest Checks"
 archetype: validation_retry
 task_statement_ids:
   - "4.3"
@@ -14,17 +14,19 @@ source_refs:
     ref_value: "platform/chain-prompts"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner to run all key traces in the validation_retry state machine:
-  (1) happy-path validation commit, (2) schema error -> 1 bounded retry -> recovery or safe
-  fallback preserving committed state, and (3) schema-valid semantic mismatch ($500 gap) ->
-  1 bounded repair carrying the difference (passing or quarantining) or direct human handover
-  when the source document contradicts itself.
+  Guide the learner through all key traces in the validation_retry state machine: (1)
+  happy-path validation commit, (2) schema error -> 1 bounded retry -> recovery or safe
+  fallback preserving committed records, (3) schema-valid total mismatch -> 1 bounded
+  repair carrying the difference -> recovery or human review, and (4) self-contradictory
+  source manifest -> stop retrying and route to a person immediately. In this lab the
+  contradiction is a $500 storage fee: the manifest lists it, a stamp says it is waived,
+  and the printed total still includes it. Claude can't know whether the fee is owed, so a
+  person has to ask.
 scenario_summary: >
-  Helios Freight Logistics extracts structured customs manifests (manifest mfst_7419) into
-  downstream billing. Step through syntactic JSON Schema validation, code-level cross-field
-  subtotal verification ($17,950 line sum vs. $18,450 declared total), single-retry repair
-  with the $500 difference, and human review quarantine when retries fail or the source
-  contradicts itself.
+  Helios Freight Logistics extracts manifest mfst_7419 into its billing system. Each
+  candidate goes through a schema check, then a check in code that the line items add up
+  to the declared total. One line on this manifest is a $500 storage fee with a stamp
+  beside it: "Storage waived." Choose what goes wrong and what the pipeline does next.
 initial_state:
   currentState: schema_ready
   companyName: "Helios Freight Logistics"

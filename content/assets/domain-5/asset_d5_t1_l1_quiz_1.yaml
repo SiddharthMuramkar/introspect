@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_quiz_1
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Tool Definitions and Working Space"
+title: "Quiz 1: The Tool That Never Turns Up"
 check_id: chk_d5_t1_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_tool_definition_overhead
@@ -12,36 +12,47 @@ source_refs:
     ref_value: "claude-code/context-window"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that every registered tool description consumes context window space before the
-  first user message and increases tool-selection confusion when unneeded tools are attached.
+  Tool search is already on, so the list isn't the problem. The search looks at names,
+  descriptions and inputs, and none of those share a word with what the tenant wrote.
 prompt_markdown: >-
-  A hotel booking agent only searches rooms and creates reservations, yet your app registers 45
-  company tools (including payroll, IT helpdesk, and shipping) on every turn. Why does this hurt
-  the agent?
+  An office building's assistant has 160 tools, with tool search turned on. A tenant writes,
+  "The heating is broken." Claude searches for "heating" and finds nothing. The right tool
+  is `create_wo_mech`, and its description says "Opens a WO for the mechanical team." What
+  should you change?
 options:
   - option_id: opt_hcx5js5k
-    label: "Tool definitions sit outside the context window, so only network transfer slows down"
-  - option_id: opt_fphsgd5t
-    label: "Every tool description uses context window space on every turn and makes picking the right tool harder"
+    label: "Turn tool search off, so that the 160 definitions load at the start and Claude can compare them"
   - option_id: opt_fc2jz6tc
-    label: "Claude stops calling tools altogether once more than ten tools are registered"
+    label: "Shorten the 160 descriptions to a few words each, so that the search has less text to look through"
   - option_id: opt_ppfvsybx
-    label: "Extra tools let Claude guess hotel rules automatically without reading policy files"
+    label: "Add a system rule that tells Claude to run the same search again when the first one finds nothing"
+  - option_id: opt_fphsgd5t
+    label: "Rewrite the description with words that tenants use, such as \"broken heating\" and \"repair request\""
 server_only:
   correct_option_ids:
     - opt_fphsgd5t
   per_option_rationales:
-    opt_hcx5js5k: "Tool definitions are not free background metadata; they enter the context window on every turn before the user even writes a word."
-    opt_fphsgd5t: "Every registered tool description consumes working space on every turn and adds overlapping choices that raise tool-selection errors."
-    opt_fc2jz6tc: "Claude can still invoke tools when many are registered, but crowded catalogs reduce accuracy and waste working space."
-    opt_ppfvsybx: "Unrelated tools like payroll and shipping add clutter rather than hotel policy knowledge."
+    opt_hcx5js5k: >
+      Claude might spot the tool, but 160 definitions would now take up room on every turn,
+      and similar tools get mixed up more often.
+    opt_fc2jz6tc: >
+      Shorter descriptions leave the search fewer words to match. Tools that are found today
+      could go missing too.
+    opt_ppfvsybx: >
+      The same word meets the same descriptions, so the second search finds nothing either.
+    opt_fphsgd5t: >
+      The search looks for words in names, descriptions and inputs. Once "heating" is there,
+      this tool turns up, and the other 159 stay out of the window.
   explanation_summary: >
-    Registered tool definitions count toward the context window on every turn and blur tool
-    boundaries when too many are attached. Give each agent only the small set of tools its job
-    actually requires.
+    Tool search keeps definitions out of the window until Claude looks for them. It can find
+    a tool only if the name, the description or the inputs share words with the request, so
+    write them in the words that people use.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/context-window"

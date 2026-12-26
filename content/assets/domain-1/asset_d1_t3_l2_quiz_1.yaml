@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l2_quiz_1
 lesson_id: topic-1-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Blocking a Tool in a Command Hook"
+title: "Quiz 1: The Blocked Test Message"
 check_id: chk_d1_t3_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_pretooluse_deny_and_reason
@@ -15,31 +15,50 @@ source_refs:
     ref_value: "claude-code/hooks-guide"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner understands that exit code 0 with plain echo text does NOT block a tool
-  call; blocking requires exit code 2 (with stderr reason) or structured JSON permissionDecision: "deny".
+  Go through the script in order: which tool does the hook run for, what does it look for,
+  how does it block, and where does the reason go? Three of the four are right. Ask what the
+  test and the real send have in common.
 prompt_markdown: >-
-  A shell `PreToolUse` hook checks an account credit, prints `"Credit denied: over limit"` to stdout, and exits with code `0`. What happens to the tool call?
+  An animal shelter's agent sends text messages from the terminal. Before a text goes to all
+  volunteers, Priya has to approve it, so a `PreToolUse` hook on `Bash` runs the script
+  above. Claude tries `notify.sh --to me "Test"` to see how a message looks. That's blocked
+  too. What should change?
+code_language: bash
+code_snippet: |
+  call=$(cat)
+  case "$call" in
+  *"notify.sh"*) echo "Ask Priya to approve texts to volunteers" >&2; exit 2;;
+  esac
 options:
-  - option_id: opt_m3g8p5r9
-    label: "The credit tool still runs because exit code `0` with plain text does not block execution"
   - option_id: opt_n6h4q2t7
-    label: "The runtime blocks the credit automatically whenever stdout contains the word `denied`"
+    label: "The exit code: end with 0, so that Claude gets a reminder and the message goes out"
   - option_id: opt_p8j5r9v3
-    label: "The hook converts the credit into a `PostToolUse` event and waits for approval"
+    label: "The stream: print the reason to `stdout`, so that Claude can see which texts are fine"
   - option_id: opt_q4k9t6w2
-    label: "Exit code `0` cancels the entire agent session and deletes the conversation history"
+    label: "The matcher: name `notify.sh` in place of `Bash`, so that the hook runs less often"
+  - option_id: opt_m3g8p5r9
+    label: "The pattern: look for `notify.sh --to volunteers`, so that other texts get through"
 server_only:
   correct_option_ids:
     - opt_m3g8p5r9
   per_option_rationales:
-    opt_m3g8p5r9: "In shell command hooks, exit code `0` with plain text lets the tool proceed; to block it, either exit with code `2` (writing the reason to `stderr`) or exit with code `0` and print structured JSON with `permissionDecision: \"deny\"` to `stdout`."
-    opt_n6h4q2t7: "Claude Code does not scan plain stdout wording for words like `denied`; it checks exit code `2` or structured JSON output on stdout."
-    opt_p8j5r9v3: "A `PreToolUse` hook never turns itself into a `PostToolUse` event."
-    opt_q4k9t6w2: "Exit code `0` indicates the hook script succeeded without blocking; it does not end the session."
+    opt_n6h4q2t7: >
+      With exit code 0 and plain text, nothing is blocked. A text to all volunteers would go
+      out as well.
+    opt_p8j5r9v3: >
+      With exit code 2, Claude gets what's on `stderr`. The reason would be lost, and the
+      test would still be blocked.
+    opt_q4k9t6w2: >
+      A matcher looks at the name of the tool, and the tool here is `Bash`. The hook would
+      stop running, and each text would go out.
+    opt_m3g8p5r9: >
+      The block and the reason work. The script just looks for too little: each use of
+      `notify.sh` matches. With the group in the pattern, a test to yourself goes out and
+      the big send still waits.
   explanation_summary: >
-    Shell `PreToolUse` hooks block a tool call either by exiting with code `2` (writing the reason
-    to `stderr`) or by exiting with code `0` and printing structured JSON containing
-    `hookSpecificOutput.permissionDecision: "deny"` to `stdout`.
+    There are two ways to block a call: exit with code 2 and put the reason on `stderr`, or
+    exit with 0 and print a JSON `deny` with its reason on `stdout`. Either way, make the
+    check in the script narrow enough that harmless calls get through.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/hooks"

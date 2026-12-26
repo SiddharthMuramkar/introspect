@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l2_quiz_3
 lesson_id: topic-1-4-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Knowing When to Restart Fresh Instead of Resuming"
+title: "Quiz 3: The Kitchen Goes Vegan"
 check_id: chk_d1_t4_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_2_resume_vs_fresh_summary
@@ -15,30 +15,42 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner recognizes when heavy codebase changes make a saved session's file reads
-  stale, requiring a fresh session seeded with a structured summary.
+  Go through the old session one item at a time: the kitchen, the rule, the meals. For each,
+  ask whether it still holds. The meals rested on the rule, so they go with it.
 prompt_markdown: >-
-  Last week's session read 18 pricing files and saved `sess_910`. Since then, teammates rewrote most of the pricing folder. Why is starting a fresh session with a short design summary safer than resuming `sess_910`?
+  In session `sess_b63`, Claude planned a week of meals for 90 children at a sailing school. It worked from
+  the kitchen's facts: two ovens, one fridge and €4 a meal. It also had a rule: meat or fish
+  once a day. The kitchen is the same, but the school has now decided to be vegan. The team
+  starts a new session. What should go into its summary?
 options:
-  - option_id: opt_x8r3h6k9
-    label: "Resuming `sess_910` replays outdated file snapshots from last week, whereas a fresh session with a summary reads current code cleanly"
   - option_id: opt_z4t9j2m5
-    label: "Saved session IDs automatically expire and become unreadable after exactly twenty-four hours"
-  - option_id: opt_b6v4k8n2
-    label: "Resuming an existing session disables all file-reading tools permanently for safety"
+    label: "The kitchen's facts and the week of meals, with a note to replace the meat and fish"
   - option_id: opt_c2w7m5p9
-    label: "A fresh session automatically reads every closed pull request without calling any tools"
+    label: "The vegan rule by itself, so that nothing from the first plan gets in the way"
+  - option_id: opt_b6v4k8n2
+    label: "The kitchen's facts and the first rule, with the vegan rule added at the end"
+  - option_id: opt_x8r3h6k9
+    label: "The kitchen's facts and the vegan rule, without the first rule and the meals it led to"
 server_only:
   correct_option_ids:
     - opt_x8r3h6k9
   per_option_rationales:
-    opt_x8r3h6k9: "Sessions store conversation history, not live files; resuming replays stale file contents, while a fresh session seeded with a structured summary keeps decisions and reads current code."
-    opt_z4t9j2m5: "Session files remain resumable on disk; the issue is that the cached file reads inside them no longer match disk."
-    opt_b6v4k8n2: "Resumed sessions still have tools enabled, but stale file contents already in context can mislead Claude's edits."
-    opt_c2w7m5p9: "Fresh sessions start clean and still use tools to inspect current files on disk."
+    opt_z4t9j2m5: >
+      The meals were built around meat and fish. With them in view, Claude tends to swap
+      single ingredients when it should plan new meals.
+    opt_c2w7m5p9: >
+      The ovens, the fridge and the budget still hold. Claude would have to find them out
+      again, or plan without them.
+    opt_b6v4k8n2: >
+      Now the summary asks for meat or fish once a day and for none at all. Claude has to
+      guess which rule counts.
+    opt_x8r3h6k9: >
+      It keeps what is still true and gives one clear rule. What the old rule led to stays
+      behind in the old session.
   explanation_summary: >
-    When underlying files have changed heavily since the last run, start a fresh session seeded
-    with a concise structured summary instead of resuming a transcript full of stale file reads.
+    When you start fresh, the summary decides what the new session believes. Keep the facts
+    and decisions that still hold, write down the new rule, and leave out whatever rested on
+    the old one.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/sessions"

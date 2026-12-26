@@ -1,9 +1,10 @@
 asset_id: asset_d2_t1_l2_concept_check
 lesson_id: topic-2-1-lesson-2
 widget_kind: concept_check
-title: "Quick check: Mandatory First Tool & tool_choice Lifecycle"
+title: "Quick check: Forcing a Specific Turn in a Loop"
 check_id: chk_d2_t1_l2_tool_choice
-check_kind: single_choice
+check_kind: spot_the_bug
+covers_beat_id: beat_3_forced_first_step_sequencing
 task_statement_ids:
   - "2.3"
 source_refs:
@@ -17,42 +18,60 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded check confirming the learner distinguishes `tool_choice: { type: "tool", name }`
-  on the opening turn from `any` or permanently pinning a forced tool across every iteration.
+  Ungraded spot-the-bug check. The loop forces a named tool on the first request, before the
+  lookup that supplies its required input has run, so Claude invents the input. The learner
+  moves the forced turn to after the lookup and leaves the other turns on
+  tool_choice: { type: "auto" }. Don't say which request is wrong before they answer.
 prompt_markdown: >
-  An insurance intake agent has 4 scoped tools: `extract_claim_fields`, `lookup_policy`,
-  `check_deductible`, and `flag_adjuster_review`. Every intake session (on a model that
-  supports forced tool use, without manual extended thinking) MUST execute
-  `extract_claim_fields` on the very first model turn, after which Claude should decide
-  freely which follow-up tools to call before finishing. How should you configure `tool_choice`?
+  Inspect the van-booking loop above, for a workshop that restores pianos. It runs without
+  manual extended thinking (covered in Step 4), on a model that supports forced tool use. A
+  customer gives a name and asks for a pickup. `find_repair_job` turns a name into a job number,
+  and `book_van_pickup` needs that number. Each chat should end with a booked van. Instead, vans
+  are booked under job numbers that don't exist. What is wrong in this loop, and how should you
+  fix it?
+code_language: typescript
+code_snippet: |
+  // Van-booking loop (without manual extended thinking)
+  for (let step = 0; step < maxSteps; step++) {
+    const toolChoice =
+      step === 0 ? { type: "tool", name: "book_van_pickup" } : { type: "auto" };
+
+    const res = await client.messages.create({
+      model, tools, messages, tool_choice: toolChoice,
+    });
+    if (res.stop_reason === "end_turn") break;
+    await appendToolResults(messages, res);
+  }
 options:
   - option_id: opt_fnqw322c
-    label: "Set `tool_choice: { type: \"any\" }` on every turn of the agent loop"
+    label: "A forced tool hides the other tools from Claude; send `{ type: \"any\" }` on each request so that it can look up the job number first"
   - option_id: opt_6x2qqpb2
-    label: "Pin `tool_choice: { type: \"tool\", name: \"extract_claim_fields\" }` on every iteration until max turns"
+    label: "The booking tool can't tell real job numbers from invented ones; add a `pattern` to its schema so that invented numbers are rejected"
   - option_id: opt_z3pjqnq4
-    label: "Set `tool_choice: { type: \"tool\", name: \"extract_claim_fields\" }` on turn 1, then switch to `tool_choice: { type: \"auto\" }` on subsequent turns"
+    label: "The booking is forced before any lookup has run; send `{ type: \"auto\" }` until the job number is known, then force `book_van_pickup`"
   - option_id: opt_x3gnr4p5
-    label: "Pass `tool_choice: { type: \"sequence\", order: [\"extract_claim_fields\"] }` on turn 1"
+    label: "The booking is forced on only one request; keep forcing `book_van_pickup` on later requests until it gets a job number that exists"
 server_only:
   correct_option_ids:
     - opt_z3pjqnq4
   per_option_rationales:
     opt_fnqw322c: >
-      `type: "any"` guarantees that some tool is called, not specifically `extract_claim_fields`,
-      and leaving it active on every turn prevents Claude from ever finishing with `end_turn`.
+      Forcing doesn't hide tools. It decides which one Claude must call. With `any` on each
+      request, Claude could still book first, and it could never finish with a plain reply.
     opt_6x2qqpb2: >
-      Pinning a named tool across all turns traps the loop into repeatedly invoking
-      `extract_claim_fields` and blocks follow-up tools and final prose answers.
+      A `pattern` checks the shape of a number, not whether the job exists. Claude would still
+      have to invent one, because its first turn has to be the booking.
     opt_z3pjqnq4: >
-      Forcing `{ type: "tool", name: "extract_claim_fields" }` guarantees the mandatory first
-      tool on turn 1, and switching to `{ type: "auto" }` afterward lets Claude call follow-up
-      tools as needed and terminate cleanly with `end_turn`.
+      On the first request Claude has only a name, and the forced call leaves no room to look
+      anything up or to ask. So it fills in a number. After a lookup, the same forced call gets a
+      real job number.
     opt_x3gnr4p5: >
-      `tool_choice` supports only `auto`, `any`, `tool`, and `none`—there is no `sequence` mode.
+      Each forced request repeats the problem. Claude can only book, so it never gets to call
+      `find_repair_job`, and the loop can't end with a plain reply.
   explanation_summary: >
-    Use `{ type: "tool", name: "<tool>" }` on the turn that must invoke a specific tool,
-    then restore `{ type: "auto" }` on subsequent turns so the loop can branch and finish normally.
+    A forced tool runs with what Claude knows at that moment. Keep `tool_choice` on
+    `{ type: "auto" }` until the inputs are in the conversation, force the named tool on the one
+    turn that needs it, and then go back to `auto` so that the loop doesn't repeat the call.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

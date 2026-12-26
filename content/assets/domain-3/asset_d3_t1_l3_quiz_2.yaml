@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l3_quiz_2
 lesson_id: topic-3-1-lesson-3
 widget_kind: concept_check
-title: "Quiz 2: Narrow Allow vs. Broad Deny"
+title: "Quiz 2: Fewer Prompts for a Safe Command"
 check_id: chk_d3_t1_l3_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_deny_ask_allow_precedence
@@ -12,33 +12,32 @@ source_refs:
     ref_value: "claude-code/permissions"
     scope_constraint: standard
 tutor_notes: >
-  Verifies that permission rules always evaluate deny -> ask -> allow across every scope, and a
-  narrower allow rule cannot carve an exception out of a broader deny rule.
+  Applies the deny, ask, allow order to an ask rule that covers a narrower allow rule: the ask
+  rule has to change, because being specific or local doesn't win.
 prompt_markdown: >-
-  Your team's `.claude/settings.json` puts `Bash(aws *)` in `permissions.deny`. A developer adds a
-  more specific `Bash(aws s3 ls)` entry under `permissions.allow` in `.claude/settings.local.json`.
-  What happens when Claude tries to run `aws s3 ls`?
+  A platform repo has `Bash(gh *)` under `ask` in `.claude/settings.json`. The team is
+  tired of approving `gh pr view`, which changes nothing. They added `Bash(gh pr view *)` under `allow`, yet Claude Code still asks. Which change stops those prompts and keeps the ones for merging and releasing?
 options:
-  - option_id: opt_m7k3x5v9
-    label: "It runs without prompting, because `aws s3 ls` is more specific than `aws *`"
   - option_id: opt_r4n8c2p6
-    label: "It is blocked, because `deny` always runs before `ask` and `allow` across every scope"
+    label: "Replace the `ask` rule with two narrower ones, for `gh pr merge` and `gh release create`"
+  - option_id: opt_m7k3x5v9
+    label: "Make the `allow` rule more exact, with the full `gh pr view` command and all its options"
   - option_id: opt_j6t2w9h3
-    label: "It runs without prompting, because `.claude/settings.local.json` outranks `.claude/settings.json`"
+    label: "Move the `allow` rule to `.claude/settings.local.json`, which ranks above the shared settings"
   - option_id: opt_q5b7f3d8
-    label: "It prompts via `ask` whenever `allow` and `deny` match the same command"
+    label: "Move the `ask` rule below the `allow` rule in the file, so that the `allow` rule is read first"
 server_only:
   correct_option_ids:
     - opt_r4n8c2p6
   per_option_rationales:
-    opt_m7k3x5v9: "Rule specificity never overrides evaluation order—an `allow` entry cannot carve out an exception to a `deny` entry."
-    opt_r4n8c2p6: "Claude Code checks all `deny` rules first, then `ask`, then `allow` across every active level, so `Bash(aws *)` still blocks `aws s3 ls`."
-    opt_j6t2w9h3: "File precedence merges permission lists across scopes, and `deny` from any level beats `allow` from any level."
-    opt_q5b7f3d8: "Conflicts between `allow` and `deny` never downgrade to `ask`; `deny` blocks the call outright."
+    opt_r4n8c2p6: "Claude Code checks `deny`, then `ask`, then `allow`, and the first match decides. `Bash(gh *)` under `ask` catches every `gh` command, so it is the rule that has to shrink."
+    opt_m7k3x5v9: "A more exact rule doesn't win. The broad `ask` rule still matches first."
+    opt_j6t2w9h3: "Ranking decides single-value keys. Permission lists merge across files, and `ask` is still checked before `allow`."
+    opt_q5b7f3d8: "The order inside the file makes no difference. Claude Code always checks `deny`, `ask`, and `allow` in that order."
   explanation_summary: >
-    Permission rules are always evaluated in `deny` -> `ask` -> `allow` order across all active
-    scopes. A matching `deny` rule blocks the call even when a narrower or local `allow` rule also
-    matches.
+    Permission rules are checked in the order `deny`, `ask`, `allow` across all settings files,
+    and the first match decides. A narrow or local `allow` can't carve an exception out of a
+    broader `ask` or `deny`, so narrow the broader rule instead.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/permissions"

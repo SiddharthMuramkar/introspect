@@ -1,7 +1,7 @@
 asset_id: asset_d3_t4_l1_quiz_3
 lesson_id: topic-3-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Stopping Runaway CI Loops"
+title: "Quiz 3: The Job That Stops on Busy Weeks"
 check_id: chk_d3_t4_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_bounded_max_turns
@@ -15,31 +15,35 @@ source_refs:
     ref_value: "claude-code/headless"
     scope_constraint: standard
 tutor_notes: >
-  Reinforces using --max-turns <N> to cap autonomous headless CI loops so flaky dependencies cannot
-  spin until the runner timeout expires.
+  Checks that the learner reads the evidence to see which cap ended a run, and changes that one. A
+  cap on rounds has to leave room for a normal busy run; the budget covers a different risk and
+  stays.
 prompt_markdown: >-
-  A flaky test dependency causes your unattended CI `claude -p` check to keep retrying until the
-  runner's 60-minute limit kills the job. Which CLI flag bounds how many rounds Claude can take?
+  A sheet-music publisher's weekly changelog job runs `claude -p --max-turns 8 --max-budget-usd
+  4.00`. In a quiet week it needs six rounds. In the last two busy weeks it stopped as unfinished
+  after eight rounds, with about $1.10 spent. The logs show no repeats: each round read the next
+  pull request, and four to seven were still left. What should the team change?
 options:
-  - option_id: opt_t3x8p5n6
-    label: "`--output-format json`"
-  - option_id: opt_w9k4m2v7
-    label: "`--allowedTools`"
   - option_id: opt_r6b2j8c4
-    label: "`--max-turns <N>`"
+    label: "Raise `--max-turns` to 20, and leave the budget at $4.00 in case a few rounds turn out to be costly"
+  - option_id: opt_t3x8p5n6
+    label: "Raise `--max-budget-usd` to 8.00, and leave the cap at eight rounds in case a run starts to repeat"
+  - option_id: opt_w9k4m2v7
+    label: "Remove `--max-turns`, and let the $4.00 budget decide how many rounds the job can use in a busy week"
   - option_id: opt_q7h5f3d9
-    label: "`--continue`"
+    label: "Keep both of the caps, and have the workflow start the same command again when it stops as unfinished"
 server_only:
   correct_option_ids:
     - opt_r6b2j8c4
   per_option_rationales:
-    opt_t3x8p5n6: "`--output-format json` controls the response format, not how many turns the run may execute."
-    opt_w9k4m2v7: "`--allowedTools` pre-approves specific tools, but doesn't stop Claude from calling allowed tools repeatedly."
-    opt_r6b2j8c4: "`--max-turns <N>` sets a hard ceiling on agent turns in headless runs and GitHub Actions `claude_args`, stopping stuck loops early."
-    opt_q7h5f3d9: "`--continue` resumes a previous session rather than capping turn count."
+    opt_r6b2j8c4: "The cap on rounds ended these runs, and they were doing useful work. A busy week needs about 16 rounds: up to 15 pull requests, and one to write the changelog. 20 leaves some room and still stops a run that goes in circles. The budget covers a different risk, so it stays."
+    opt_t3x8p5n6: "The runs spent $1.10 of $4.00, so the budget didn't stop them. With more money and the same eight rounds, they would stop at the same place."
+    opt_w9k4m2v7: "Busy weeks would finish. But if a run got stuck on cheap rounds one night, it could go on for a very long time before it had spent $4.00."
+    opt_q7h5f3d9: "The same command starts from the first pull request again, so it stops at eight rounds again. The job pays twice and still doesn't finish."
   explanation_summary: >
-    Always set `--max-turns <N>` in unattended CI runs (or inside `claude_args` in GitHub Actions)
-    so unexpected failures stop early instead of burning runner minutes.
+    Look at how a run ended before you change its limits. `--max-turns` should leave room for a
+    normal busy run and still stop a loop. `--max-budget-usd` covers rounds that cost a lot. Keep
+    both in unattended runs.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/github-actions"

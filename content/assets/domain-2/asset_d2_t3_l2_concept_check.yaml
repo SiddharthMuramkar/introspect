@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l2_concept_check
 lesson_id: topic-2-3-lesson-2
 widget_kind: concept_check
-title: "Quick check: Choosing MCP Resources vs MCP Tools"
+title: "Quick check: Care Guides in Two Apps"
 check_id: chk_d2_t3_l2_resources_vs_tools
 check_kind: single_choice
 task_statement_ids:
@@ -14,47 +14,44 @@ source_refs:
     ref_value: "mcp/spec-server-tools"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check confirming the learner uses read-only MCP Resources and URI
-  templates for browsable reference schemas/catalogs while keeping executable filtered queries
-  and mutations as MCP Tools.
+  Ungraded comprehension check on pairing. The guides stay Resources for staff, who attach them.
+  The website chat has nobody to attach anything and gives Claude only Tools, so it needs one
+  focused Tool that returns a guide. Ask who starts the read in each app.
 prompt_markdown: >
-  Your analytics MCP server sits in front of a warehouse containing 320 read-only table
-  schemas plus an endpoint that runs parameterized read-only SQL reports. Currently, agents
-  burn four exploratory tool turns listing databases, schemas, and table columns before
-  running a report. What is the cleanest MCP primitive architecture?
+  A plant shop's MCP server lists 30 care guides as Resources. Staff attach them in their own
+  app, and that works well. Now the shop adds a chat to its website. Nobody attaches anything
+  there, and the chat app gives Claude Tools but no way to open a Resource. When a customer asks
+  about yellow leaves, Claude should decide for itself whether to look at a guide. What is the
+  simplest change that serves both apps?
 options:
   - option_id: opt_bgr6fy3g
-    label: "Expose all 320 table schemas and the parameterized SQL report endpoint exclusively as 321 individual MCP Tools"
-    detail: "Registers every schema lookup and report endpoint in the tool list."
-  - option_id: opt_p696zjtz
-    label: "Expose schemas as read-only MCP Resources via a URI template and index, keeping parameterized reports as an MCP Tool"
-    detail: "Pairs URI-based schema lookups with a dedicated report query tool."
+    label: "Replace the Resources with 30 MCP Tools that take no input, one for each guide, so that Claude can call the guide it needs"
   - option_id: opt_zd7dv75c
-    label: "Expose table schemas and report execution as MCP Resources so clients pass parameterized SQL queries inside `resources/read` URIs"
-    detail: "Handles both schema browsing and report queries via resource reads."
+    label: "Keep the Resources, and add an index Resource and a URI template, so that Claude can find the guide that it needs"
+  - option_id: opt_p696zjtz
+    label: "Keep the Resources, and add one MCP Tool that takes a plant name and returns its guide, so that Claude can call it"
   - option_id: opt_rv3wftx3
-    label: "Return all 320 full table DDL definitions inside every `resources/list` response payload while exposing reports as an MCP Tool"
-    detail: "Embeds complete schema bodies directly inside catalog discovery."
+    label: "Keep the Resources, and copy the text of the 30 guides into the chat's system prompt, so that Claude always has them"
 server_only:
   correct_option_ids:
     - opt_p696zjtz
   per_option_rationales:
     opt_bgr6fy3g: >
-      Registering 321 tools bloats tool definitions in every model prompt and severely degrades
-      tool-selection accuracy.
-    opt_p696zjtz: >
-      Read-only catalog schemas fit MCP Resources and parameterized URI templates (`resources/templates/list`
-      + `resources/read`) so context can be browsed cleanly, while executing parameterized SQL
-      reports belongs in a model-invoked MCP Tool.
+      The chat would work, but 30 tools make a wrong pick more likely, and staff would lose the
+      list of guides that they attach today.
     opt_zd7dv75c: >
-      MCP Resources represent read-only URI-addressable context rather than dynamic execution
-      endpoints; arbitrary report execution belongs in an MCP Tool with strict input validation.
+      An index and a template are Resources too, and this chat app gives Claude no way to open
+      one. They help with a large collection, not with an app that offers only Tools.
+    opt_p696zjtz: >
+      Staff keep attaching guides as before. In the chat, Claude can decide in the middle of an
+      answer that it needs a guide, and one Tool with a plant name gets it.
     opt_rv3wftx3: >
-      `resources/list` should return lightweight URI metadata; stuffing 320 complete DDL bodies
-      into discovery metadata wastes context on irrelevant tables.
+      Claude would have the text, but 30 guides would fill the prompt in each chat, even when a
+      customer only asks about opening hours.
   explanation_summary: >
-    Expose read-only reference catalogs and schemas via MCP Resources and URI templates, and
-    reserve MCP Tools for parameterized queries, computations, and state-changing actions.
+    Resources suit content that a person or the app picks. When Claude has to decide during an
+    answer, and the app doesn't let it open Resources, offer a focused Tool as well. One server
+    can offer the same guides both ways.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-resources"

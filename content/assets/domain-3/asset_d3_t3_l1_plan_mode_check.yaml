@@ -1,60 +1,51 @@
 asset_id: asset_d3_t3_l1_plan_mode_check
 lesson_id: topic-3-3-lesson-1
 widget_kind: concept_check
-title: "Quick check: Selecting Plan Mode vs. Direct Execution"
+title: "Quick Check: The Wrong Job for a Search Helper"
 check_id: chk_d3_t3_l1_plan_mode
 check_kind: single_choice
+covers_beat_id: beat_2_when_to_plan
 task_statement_ids:
   - "3.4"
 source_refs:
   - ref_type: doc_slug
-    ref_value: "claude-code/common-workflows"
+    ref_value: "claude-code/sub-agents"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Confirms the learner identifies which engineering task warrants Plan Mode versus direct
-  execution based on scope, ambiguity, and blast radius.
-prompt_markdown: >
-  An engineer has four queued tasks in Claude Code: (A) fixing a confirmed currency-rounding typo
-  on line 18 of `src/utils/formatCurrency.ts`, (B) migrating an unfamiliar billing webhook pipeline
-  shared by five backend services from polling to signed push events, (C) updating a static
-  copyright year in `README.md`, and (D) adding a unit test for an existing pure helper whose exact
-  expected inputs and outputs are already documented. Which task most strongly warrants starting in
-  Plan Mode?
+  Confirms the learner knows what the built-in Explore subagent is for: wide searches where a
+  short summary is enough. It can't use the file-editing tools, and its summary leaves out the
+  exact text that an edit needs. Don't point at the task before the learner answers.
+prompt_markdown: >-
+  You work in a film festival's repository, which has 28 packages. You are thinking about which
+  jobs to hand to Claude Code's built-in Explore subagent. Three of these jobs suit it well. Which
+  one should Claude do in the main conversation instead?
 options:
   - option_id: opt_sxdr7tsx
-    label: "Task A: fixing the confirmed currency-rounding typo on line 18 of `formatCurrency.ts`"
-  - option_id: opt_dmzd6f7x
-    label: "Task B: migrating the unfamiliar billing webhook pipeline across five backend services"
+    label: "Find out which packages still read the old screening format, before the team plans how to retire it"
   - option_id: opt_nrp9bc6c
-    label: "Task C: updating the static copyright year inside `README.md` for the current release"
+    label: "Work out how a refund passes through nine packages that you don't know, and describe it in a paragraph"
+  - option_id: opt_dmzd6f7x
+    label: "Add a student discount to `packages/pricing/rules.ts`, a file of 90 lines that you have open already"
   - option_id: opt_d4c866hr
-    label: "Task D: writing a unit test for a pure helper with documented expected inputs and outputs"
+    label: "List the places in the repository that send an email, so that the team can see how many there are to move"
 server_only:
   correct_option_ids:
     - opt_dmzd6f7x
   per_option_rationales:
-    opt_dmzd6f7x: >
-      Migrating an unfamiliar shared billing webhook pipeline across five services carries
-      architectural ambiguity and cross-service blast radius; starting in Plan Mode maps
-      callers and validates the design before approving code edits.
-    opt_sxdr7tsx: >
-      A confirmed one-line currency-rounding typo in a single utility file is well-specified and
-      localized, making direct execution faster without sacrificing safety.
-    opt_nrp9bc6c: >
-      Updating a static year in README.md has no architectural uncertainty; entering Plan Mode
-      adds unnecessary turn overhead.
-    opt_d4c866hr: >
-      Adding a unit test for an already-documented pure function is narrow and unambiguous, so
-      direct execution is more efficient.
+    opt_sxdr7tsx: "This suits Explore. The search has to cover all 28 packages, but the team needs only the list of names at the end."
+    opt_nrp9bc6c: "This suits Explore. Following the refund means reading many unfamiliar files, and you want one paragraph back. The raw text stays out of your conversation."
+    opt_dmzd6f7x: "There is nothing to search for: you know the file, and it is short. Claude needs its exact lines to make the change, and Explore sends back a summary. Explore also can't use `Edit` or `Write`."
+    opt_d4c866hr: "This suits Explore. It is a wide search with a short result, and the search output would crowd your main conversation."
   explanation_summary: >
-    Reserve Plan Mode for unfamiliar subsystems, cross-file architectural changes, and ambiguous
-    requirements; execute directly on narrow, localized, well-specified tasks.
+    Use the Explore subagent when Claude has to read a lot and you need a little back. When you
+    already know the file and want to change it, read and edit it in the main conversation.
+    Explore excludes `Edit`, `Write` and `NotebookEdit`.
   grading_source_refs:
     - ref_type: doc_slug
-      ref_value: "claude-code/common-workflows"
+      ref_value: "claude-code/sub-agents"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "claude-code/best-practices"

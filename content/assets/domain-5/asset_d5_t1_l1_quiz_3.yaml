@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_quiz_3
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Trimming Verbose Tool Results"
+title: "Quiz 3: Twelve Jury Reports"
 check_id: chk_d5_t1_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_trimming_raw_tool_outputs
@@ -15,35 +15,43 @@ source_refs:
     ref_value: "platform/define-tools"
     scope_constraint: standard
 tutor_notes: >
-  Verify that verbose multi-field tool responses should be filtered to only task-relevant
-  fields at the tool boundary before entering conversation history, preventing context rot
-  and lost-in-the-middle recall failures.
+  Nothing here can be cut, so the answer is in the layout: key findings at the start, where
+  they are hard to miss, and a heading for each result so that details stay with the right
+  film.
 prompt_markdown: >-
-  A support agent checks customer deliveries with a shipment lookup tool that returns 45 raw
-  fields per call (including warehouse audit trails, carrier debug headers, and raw XML logs)
-  when the agent only needs status, carrier, and estimated delivery date. Across a long chat,
-  the agent starts overlooking earlier warranty rules. What is the best fix?
+  A film festival's assistant compares twelve jury reports. Your code joins them into one
+  long message, one after another, with nothing in between. Each report is half a page, and
+  the comparison needs all of it. Claude gives one film's budget to another, and it misses a
+  music rights problem in the seventh report. How should you put the message together?
 options:
   - option_id: opt_5a34myzh
-    label: "Keep returning all 45 raw fields because a larger context window prevents clutter from affecting recall"
-  - option_id: opt_qnrxgegs
-    label: "Stop calling the shipment lookup tool and ask the customer to paste carrier delivery updates manually"
+    label: "The twelve full reports in one block, as they are now, sent to a model with a larger context window"
   - option_id: opt_eeu6fvug
-    label: "Filter the tool response in your code to return only status, carrier, and estimated delivery date"
+    label: "A short list of the key findings, then each full report under a heading with the title of the film"
+  - option_id: opt_qnrxgegs
+    label: "The first three lines of each report, each one under a heading with the title of the film"
   - option_id: opt_yq9uhweb
-    label: "Repeat the warranty rules inside every raw tool dump so Claude keeps reading them alongside the logs"
+    label: "Each full report under a heading with the title of the film, in order of the date it was written"
 server_only:
   correct_option_ids:
     - opt_eeu6fvug
   per_option_rationales:
-    opt_5a34myzh: "Even in a large context window, accumulating verbose payloads causes context rot and buries earlier rules in the middle of cluttered history."
-    opt_qnrxgegs: "Dropping the lookup tool removes reliable automated shipment data instead of fixing the oversized payload."
-    opt_eeu6fvug: "Trimming bloated tool payloads in application code to return only high-signal fields prevents clutter from piling up and preserves recall of earlier rules."
-    opt_yq9uhweb: "Duplicating warranty rules inside every raw dump adds even more noise instead of removing irrelevant fields at the tool boundary."
+    opt_5a34myzh: >
+      The message already fits. A larger window doesn't show where one report ends, or move
+      the rights problem out of the middle.
+    opt_eeu6fvug: >
+      The rights problem is now at the start, where it is hard to miss. The headings tie
+      each budget to its film, and nothing has been left out.
+    opt_qnrxgegs: >
+      Headings help, but the comparison needs the full reports. The budget or the rights
+      problem may be in the part that was cut.
+    opt_yq9uhweb: >
+      The headings stop the mix-up between films. The rights problem is still somewhere in
+      the middle, though, where facts are easiest to miss.
   explanation_summary: >
-    Bloated tool results pile up quickly and bury earlier rules in clutter, causing context rot
-    even inside large windows. Filter tool responses in your code so only high-signal fields
-    needed for the next step enter the conversation.
+    Facts in the middle of a long input are easy to miss (lost in the middle). When you join
+    several results, open with a short summary of the key findings and give each result its
+    own heading.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"

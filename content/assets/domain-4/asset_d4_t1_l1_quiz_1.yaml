@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l1_quiz_1
 lesson_id: topic-4-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Concrete Rules Over Vague Urgency"
+title: "Quiz 1: Late or Lost?"
 check_id: chk_d4_t1_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_explicit_rubrics
@@ -15,32 +15,46 @@ source_refs:
     ref_value: "claude-code/code-review-customize"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that observable rubric criteria defining each tier outperform stronger adverbs
-  or vague urgency phrasing.
-prompt_markdown: >-
-  A billing-ticket triager uses the prompt "Only flag very urgent billing problems."
-  It still flags routine receipt requests alongside real double charges. What is the
-  strongest first fix?
+  The two labels overlap because neither definition says what to look for. A parcel that
+  is overdue and not here is both "late" and "missing". The fix is to redraw the line with
+  something the report can show: did the parcel arrive or not? Before an answer is
+  submitted, ask the learner to test each change against the sample report.
+  resolve_label_overlap is an invented setting.
+prompt_markdown: >
+  An online bookshop sorts delivery complaints with these rules. The complaint at the end
+  got `late` in one run and `lost` in the next. Which change would give complaints like
+  this one the same label on each run?
+code_language: text
+code_snippet: |
+  Rules
+  late: the parcel is late.
+  lost: the parcel is missing.
+  damaged: the parcel arrived broken.
+
+  Complaint
+  "My order was due on Monday. It's Thursday, and nothing
+  has come."
 options:
   - option_id: opt_m2k7r4v9
-    label: "Rewrite the prompt in capital letters saying 'ONLY flag EXTREMELY urgent billing problems'."
-  - option_id: opt_q8n3w6p5
-    label: "Replace vague urgency words with a rubric listing observable billing failures and routine cases to skip."
+    label: "Tell Claude to choose `lost` when the buyer sounds upset, and `late` when the buyer sounds calm."
   - option_id: opt_h5t9c2b8
-    label: "Add a closing sentence asking Claude to think carefully and double-check every ticket."
+    label: "Set `resolve_label_overlap: true` in the API request, so that one label is kept for each complaint."
   - option_id: opt_z4x6j8d3
-    label: "Stop checking billing tickets completely and route all support triage to login tickets only."
+    label: "Move the `lost` rule above the `late` rule, so that Claude reads the more serious label first."
+  - option_id: opt_q8n3w6p5
+    label: "Change `late` to \"arrived after the due date\" and `lost` to \"past the due date and has not arrived.\""
 server_only:
   correct_option_ids:
     - opt_q8n3w6p5
   per_option_rationales:
-    opt_m2k7r4v9: "Louder emphasis never defines what separates a routine receipt request from a real double charge."
-    opt_q8n3w6p5: "Explicit rules define observable criteria for each level so Claude knows exactly what counts as urgent and what counts as routine."
-    opt_h5t9c2b8: "General reminders to be careful leave the exact same ambiguity in what counts as urgent."
-    opt_z4x6j8d3: "Turning off billing checks stops noise only by letting real double charges go unnoticed."
+    opt_m2k7r4v9: "How a buyer sounds is another judgment call, and it says nothing about where the parcel is. Two runs can still read the same message differently."
+    opt_h5t9c2b8: "The Messages API has no `resolve_label_overlap` setting. The prompt has to say where one label stops and the next one starts."
+    opt_z4x6j8d3: "The order on the page changes, but both rules still fit this parcel. Unless the prompt says that the first match wins, nothing is settled."
+    opt_q8n3w6p5: "Now the complaint itself decides. This parcel is past its due date and has not arrived, so it is `lost` each time."
   explanation_summary: >
-    Replace subjective adjectives with a clear rubric that states observable criteria for what
-    counts at each level instead of relying on stronger emphasis words.
+    When two labels overlap, first see whether the definitions are clear. Rewrite them
+    around something the text can show, so that a case fits one of them. If two clear
+    labels can still both fit, add an order that says which one wins.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/prompt-engineering-be-clear"

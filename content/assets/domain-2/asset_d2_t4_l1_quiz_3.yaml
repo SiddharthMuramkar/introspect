@@ -1,7 +1,7 @@
 asset_id: asset_d2_t4_l1_quiz_3
 lesson_id: topic-2-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Using Bash for Verification, Not File Patching"
+title: "Quiz 3: Pairing File Tools, Permissions, and Bash"
 check_id: chk_d2_t4_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_scoped_bash
@@ -12,31 +12,37 @@ source_refs:
     ref_value: "claude-code/tools-reference"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce reserving Bash for running targeted tests, builds, and git commands while using
-  Edit/Read/Glob/Grep for structured file inspection and patching.
+  Confirm the learner combines Read(...) permission scoping for read-only discovery with a
+  dedicated file tool for a brand-new file and Bash for running the test, rather than shell
+  commands for searching or for writing files.
 prompt_markdown: >-
-  You just fixed a 4-line bug in `checkout.ts` using `Edit` and want to confirm the fix works
-  without risking accidental changes to unrelated code. What should you do next?
+  A team sets up two Claude Code workflows for a train app written in Kotlin. The first is a
+  reviewer that searches and reads code and must not be able to change it. The second adds a test
+  file that doesn't exist yet, `RouteParserTest.kt`, and runs it with `./gradlew test`, the
+  project's test command. Which tool and permission setup fits both workflows?
 options:
-  - option_id: opt_9wd944gc
-    label: "Run `Bash` with `sed -i` across `src/` to re-apply the replacement everywhere"
   - option_id: opt_gkgg8kw5
-    label: "Use `Bash` to run the targeted checkout test file and typecheck"
+    label: "Scope the reviewer with `Read(...)` for `Glob`, `Grep`, and `Read`; have the second create the file with `Write` and run `./gradlew test` via `Bash`"
+  - option_id: opt_9wd944gc
+    label: "Scope the reviewer with `Read(...)` for `Glob`, `Grep`, and `Read`; have the second create the file with `Bash` `cat >` and run `./gradlew test` via `Bash`"
   - option_id: opt_25xjfzkk
-    label: "Use `Write` to overwrite `checkout.ts` from scratch so the file is fresh"
+    label: "Scope the reviewer with `Bash(...)` for `find`, `grep`, and `cat`; have the second create the file with `Write` and run `./gradlew test` via `Bash`"
   - option_id: opt_wtbb4cs9
-    label: "Use `Grep` to execute the unit tests inside `checkout.test.ts`"
+    label: "Scope the reviewer with `Bash(...)` for `find`, `grep`, and `cat`; have the second create the file with `Bash` `cat >` and run `./gradlew test` via `Bash`"
 server_only:
   correct_option_ids:
     - opt_gkgg8kw5
   per_option_rationales:
-    opt_9wd944gc: "Running `sed -i` across `src/` skips `Edit`'s uniqueness check and risks corrupting unrelated duplicate lines."
-    opt_gkgg8kw5: "Running targeted tests, typechecks, builds, and `git` commands is exactly what `Bash` is meant for after a clean `Edit`."
-    opt_25xjfzkk: "Overwriting the whole file with `Write` after a 4-line `Edit` risks dropping untouched code unnecessarily."
-    opt_wtbb4cs9: "`Grep` searches text inside files; it cannot run test suites."
+    opt_gkgg8kw5: "`Read(...)` covers `Read`, `Grep`, `Glob`, and `LSP` without shell access. `Write` is made for new files, and running tests is the kind of job `Bash` is for."
+    opt_9wd944gc: "The reviewer's half is right. `cat >` can create a file, but an `Edit(...)` rule for the test folder covers `Write` and gives a clearer limit on where new files can go."
+    opt_25xjfzkk: "The second half is right. But the reviewer gets shell access that it doesn't need, when `Read(...)` covers searching and reading."
+    opt_wtbb4cs9: "Both halves use the shell for work that has its own tools. The reviewer gets shell access, and the new file is written without `Write`."
   explanation_summary: >
-    Use dedicated file tools (`Glob`, `Grep`, `Read`, `Edit`, `Write`) for locating and
-    modifying code, and reserve `Bash` for running targeted tests, builds, linters, and `git`.
+    Use path-based `Read(...)` permissions for read-only `Glob`, `Grep`, `Read`, and `LSP`
+    discovery. Create new files with `Write`, make small changes with `Edit`, and reserve `Bash`
+    for targeted tests, typechecks, builds, linters, and `git`. A `Read(...)` rule allows reading
+    but does not block changes, so also leave `Edit`, `Write`, and `Bash` out of the reviewer's
+    tools.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/tools-reference"

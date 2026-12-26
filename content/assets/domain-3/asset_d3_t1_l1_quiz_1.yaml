@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l1_quiz_1
 lesson_id: topic-3-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Sharing Team Instructions"
+title: "Quiz 1: Notes in a Teammate's Clone"
 check_id: chk_d3_t1_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_memory_scopes
@@ -12,31 +12,33 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Verifies why team-wide project instructions must live in committed ./CLAUDE.md (or
-  ./.claude/CLAUDE.md) rather than personal ~/.claude/CLAUDE.md or gitignored CLAUDE.local.md.
+  Checks that CLAUDE.local.md is private only because git ignores it: without the .gitignore
+  line, it is committed like any other file.
 prompt_markdown: >-
-  A new teammate clones your booking repo and runs Claude Code, but doesn't see the team's
-  `pnpm test:bookings` command that you saved in `~/.claude/CLAUDE.md`. Why, and how do you fix it?
+  An engineer keeps nicknames for their sample customer accounts in `./CLAUDE.local.md`. A week
+  later, a teammate makes a fresh clone, and Claude starts using those nicknames on their laptop
+  too. What went wrong?
 options:
-  - option_id: opt_k9w4m2x7
-    label: "`~/.claude/CLAUDE.md` stays on your machine; move shared team commands to committed `./CLAUDE.md`"
   - option_id: opt_p3v8n6r4
-    label: "Tell the teammate to rename the repo folder so `~/.claude/CLAUDE.md` matches it"
+    label: "Notes for one person belong in `~/.claude/CLAUDE.md`, because `./CLAUDE.local.md` is meant for the team"
   - option_id: opt_c6j2t9q5
-    label: "Move the command into `./CLAUDE.local.md` and keep it listed in `.gitignore`"
+    label: "Claude Code merged the notes into `./CLAUDE.md` at startup, and the engineer then committed that file"
   - option_id: opt_h8d5f3b2
-    label: "Prefix the command with `@https://` inside `~/.claude/CLAUDE.md` so git syncs it"
+    label: "The teammate launched Claude Code in the same folder, so it picked up the notes from the other laptop"
+  - option_id: opt_k9w4m2x7
+    label: "The file name wasn't listed in `.gitignore`, so the notes were committed along with the engineer's work"
 server_only:
   correct_option_ids:
     - opt_k9w4m2x7
   per_option_rationales:
-    opt_k9w4m2x7: "`~/.claude/CLAUDE.md` holds personal defaults only on your computer. Moving shared commands into `./CLAUDE.md` (or `./.claude/CLAUDE.md`) committed to git shares them with every teammate."
-    opt_p3v8n6r4: "Renaming a folder doesn't copy files from your home directory to a teammate's machine."
-    opt_c6j2t9q5: "`./CLAUDE.local.md` is kept out of git for personal preferences in one repo, so teammates still wouldn't receive it."
-    opt_h8d5f3b2: "`@` imports only resolve local files, never remote web URLs, and home-directory files aren't shared through the repo."
+    opt_p3v8n6r4: "`./CLAUDE.local.md` is the right place for private notes about one repo. `~/.claude/CLAUDE.md` would load these nicknames in every repo on the laptop."
+    opt_c6j2t9q5: "Claude Code reads both files into the session, but it doesn't write one into the other on disk."
+    opt_h8d5f3b2: "Nothing passes between laptops this way. A clone contains only what was committed to git."
+    opt_k9w4m2x7: "The name alone doesn't make the file private. Git skips it only when `.gitignore` lists it, so add that line and remove the committed copy from the repo."
   explanation_summary: >
-    Put team-shared commands and standards in `./CLAUDE.md` (or `./.claude/CLAUDE.md`) committed to
-    git. Keep `~/.claude/CLAUDE.md` for your own personal defaults across projects.
+    Keep private notes about one repo in `./CLAUDE.local.md` and list it in `.gitignore`. Team
+    standards go in committed `./CLAUDE.md` (or `./.claude/CLAUDE.md`), and personal defaults
+    for every repo go in `~/.claude/CLAUDE.md`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

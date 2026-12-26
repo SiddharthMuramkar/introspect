@@ -1,7 +1,7 @@
 asset_id: asset_d2_t1_l2_quiz_1
 lesson_id: topic-2-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Guaranteeing One of Several Routing Tools"
+title: "Quiz 1: Tools for an Aquarium Chat"
 check_id: chk_d2_t1_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_tool_choice_modes
@@ -15,35 +15,44 @@ source_refs:
     ref_value: "platform/how-tool-use-works"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that tool_choice: { type: "any" } guarantees Claude calls one of the provided tools
-  while letting Claude pick which one fits (on models that support forced tool use, without
-  manual extended thinking).
+  Two-linked-decision quiz. The learner adds one narrow lookup instead of another team's whole
+  catalog, and keeps tool_choice: { type: "auto" } because many turns need a plain reply while
+  others need a tool call.
 prompt_markdown: >-
-  A triage agent (on a model that supports forced tool use, without manual extended thinking)
-  has three routing tools: `route_refund`, `route_shipping`, and `route_tech_support`. On
-  every ticket, Claude must call whichever one fits and must never reply in plain text. Which
-  `tool_choice` setting should you pass?
+  An aquarium's visitor chat has three tools: `find_animal`, `list_feeding_times`, and
+  `reserve_tour`. Every day, visitors also ask which tanks are closed for cleaning, and that
+  lookup sits inside a 15-tool catalog for the building crew. Many messages need no tool at all,
+  such as "Thanks, see you Sunday!" Claude should answer those in words, and look things up when
+  a question calls for it. Which tool list and `tool_choice` setting fit each chat turn?
 options:
   - option_id: opt_s4rknvw3
-    label: "`tool_choice: { type: \"auto\" }`"
+    label: "Add all 15 building-crew tools with a prompt rule against changes, and set `tool_choice: { type: \"auto\" }` on each chat turn"
   - option_id: opt_wwbqb4xc
-    label: "`tool_choice: { type: \"tool\", name: \"route_refund\" }`"
+    label: "Add only the `list_closed_tanks` lookup to the 3 visitor tools, and set `tool_choice: { type: \"any\" }` on each chat turn"
   - option_id: opt_bk5b3kg2
-    label: "`tool_choice: { type: \"none\" }`"
+    label: "Add all 15 building-crew tools with a prompt rule against changes, and set `tool_choice: { type: \"any\" }` on each chat turn"
   - option_id: opt_64wmzf54
-    label: "`tool_choice: { type: \"any\" }`"
+    label: "Add only the `list_closed_tanks` lookup to the 3 visitor tools, and set `tool_choice: { type: \"auto\" }` on each chat turn"
 server_only:
   correct_option_ids:
     - opt_64wmzf54
   per_option_rationales:
-    opt_s4rknvw3: "`auto` lets Claude answer in plain text instead of calling a routing tool."
-    opt_wwbqb4xc: "`type: \"tool\"` forces `route_refund` on every ticket, even shipping or tech-support tickets."
-    opt_bk5b3kg2: "`none` prevents Claude from calling any tool and forces a plain-text reply."
-    opt_64wmzf54: "`any` requires Claude to call at least one provided tool while still letting it choose the matching route."
+    opt_s4rknvw3: >
+      `auto` is right, because some turns need only words. But 15 more tools crowd the prompt,
+      and a prompt rule doesn't stop Claude from calling one that changes something.
+    opt_wwbqb4xc: >
+      The tool list is right. But `any` makes Claude call a tool on each turn, so a visitor who
+      only says thanks sets off a pointless lookup, or even a tour booking.
+    opt_bk5b3kg2: >
+      Both halves miss. The building crew's tools don't belong in a visitor chat, and `any`
+      forces a tool call when a visitor only says thanks.
+    opt_64wmzf54: >
+      One narrow lookup answers the question visitors ask, and the rest of the crew's catalog
+      stays out of reach. `auto` lets Claude call a tool or reply in words, whichever fits.
   explanation_summary: >
-    On models that support forced tool use (without manual extended thinking), use
-    `tool_choice: { type: "any" }` when Claude must invoke one of several available tools
-    instead of answering in plain text.
+    Give an agent the one tool it needs from another role, not that role's whole catalog. Use
+    `tool_choice: { type: "auto" }` when a plain reply is a good outcome on some turns. Keep
+    `{ type: "any" }` for turns that must end in a tool call.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

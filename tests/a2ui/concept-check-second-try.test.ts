@@ -1147,4 +1147,77 @@ describe('Issue #106: Real Postgres atomic 2-try flow, Show the answer, reload p
     expect(m2Body.result.attemptNumber).toBe(2);
     expect(m2Body.result.perOptionRationales?.B).toBe('Need rootCause');
   });
+
+  it('ends the check after a second wrong answer and only then shows every explanation', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace: 'ns-t106-v1' }));
+    const token = mintTestSessionToken({
+      workosUserId: 'wos_t106_second_wrong',
+      email: 't106-second-wrong@example.com',
+    });
+    const sessRes = await sessionGet(
+      new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
+        headers: { Cookie: cookieHeader(token) },
+      })
+    );
+    const { sessionId } = (await sessRes.json()) as { sessionId: string };
+    const perOptionRationales = { A: 'A is right', B: 'B is wrong', C: 'C is wrong' };
+    const check = compileConceptCheckSurface({
+      surfaceId: 'step_second_wrong',
+      useInlinePrefix: true,
+      checkId: 'chk_second_wrong',
+      checkKind: 'single_choice',
+      maxAttempts: 2,
+      prompt: 'Pick the correct option.',
+      examDomain: 'D1',
+      taskStatement: '1.5',
+      options: [
+        { id: 'A', label: 'Right' },
+        { id: 'B', label: 'Wrong 1' },
+        { id: 'C', label: 'Wrong 2' },
+      ],
+      answerKey: 'A',
+      rationale: 'Full rationale for A.',
+      perOptionRationales,
+      citationIndices: [1],
+    });
+    await upsertProductionSurface({
+      sessionId,
+      surfaceId: check.surfaceId,
+      placement: 'inline',
+      widgetKind: 'concept_check',
+      title: check.title,
+      createSurfaceMessage: check.createSurfaceMessage,
+      state: check.state,
+      serverSecrets: check.serverSecrets as unknown as Record<string, unknown>,
+    });
+    const answer = (submissionId: string, selectedOptionId: string) =>
+      callCheckRpc({
+        token,
+        sessionId,
+        surfaceId: check.surfaceId,
+        submissionId,
+        args: { selectedOptionId },
+      });
+
+    const first = await answer('sub_second_wrong_1', 'B');
+    expect(first.status).toBe(200);
+    const firstText = await first.text();
+    expect(firstText).toContain('B is wrong');
+    for (const hidden of ['A is right', 'C is wrong', 'Full rationale for A.', 'correctOptionId']) {
+      expect(firstText).not.toContain(hidden);
+    }
+
+    const second = await answer('sub_second_wrong_2', 'C');
+    expect(second.status).toBe(200);
+    const { result } = (await second.json()) as { result: ConceptCheckGradingResult };
+    expect(result).toMatchObject({
+      isCorrect: false,
+      attemptNumber: 2,
+      correctOptionId: 'A',
+      rationale: 'Full rationale for A.',
+      perOptionRationales,
+    });
+
+    expect((await answer('sub_second_wrong_3', 'A')).status).toBe(409);
+  });
 });

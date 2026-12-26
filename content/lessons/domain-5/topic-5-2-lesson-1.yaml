@@ -6,13 +6,13 @@ slug: topic-5-2-lesson-1-escalation-ambiguity-canusetool
 display_order: 1
 is_lab: false
 learning_goal: >
-  Design explicit escalation criteria for policy exceptions and irreconcilable ambiguity,
-  distinguish clarifying questions from human handoffs, and enforce interactive approval
-  gates through Claude Agent SDK canUseTool callbacks.
+  Design explicit escalation criteria for policy exceptions, explicit human requests, and
+  irreconcilable ambiguity, distinguish clarifying questions from human handoffs, and
+  enforce interactive approval gates through Claude Agent SDK canUseTool callbacks.
 summary: >
-  Covers Task Statement 5.2: deciding deterministically when an agent must ask the user to
-  clarify ambiguous intent, pause for human tool approval via canUseTool, or escalate with
-  a structured handoff rather than guessing.
+  Deciding by explicit written rules when an agent must ask the user to clarify ambiguous
+  intent, pause for human tool approval via canUseTool, or escalate with a structured
+  handoff rather than guessing.
 task_statement_ids:
   - "5.2"
 v1_2_flags: []
@@ -59,110 +59,115 @@ teaching_beats:
   - beat_id: beat_1_deterministic_escalation_triggers
     title: "Explicit Policy Triggers vs. Sentiment-Based Escalation"
     target_concept: >
-      Reliable escalation relies on objective, documented criteria: policy exceptions beyond
-      delegated authority, irreversible high-impact mutations, missing required evidence, or
-      explicit customer requests for a human. Customer tone or politeness alone is neither a
-      safe escalation filter nor a reason to grant policy exceptions.
+      Reliable escalation relies on objective, documented criteria: policy exceptions or gaps
+      beyond delegated authority, irreversible high-impact mutations, missing required
+      evidence, or explicit customer requests for a human (which must be honored immediately
+      even on tasks the agent could complete). Customer tone or politeness alone is neither a
+      safe escalation filter nor a reason to grant policy exceptions. Write the criteria into
+      the system prompt with a few short examples, some handed over and some resolved by the
+      agent. When an upset customer hasn't asked for a person and the agent can fix the
+      problem, acknowledge the frustration and offer the fix, then hand over if they still
+      want a person.
     exam_traps:
       - "Escalating based primarily on negative sentiment while letting polite requests bypass policy limits"
+      - "Attempting to resolve a routine task before honoring an explicit customer request for a human"
       - "Allowing an agent to resolve policy gaps autonomously to maximize ticket deflection metrics"
-    check_goal: "Learner separates deterministic authority boundaries from subjective sentiment cues."
+    check_goal: "Learner separates explicit written authority boundaries and direct human requests from subjective sentiment cues."
     asset_ids:
       - asset_d5_t2_l1_escalation_concept_check
     learner:
-      title: "Escalate on written rules, never on customer tone"
+      title: "When written rules require a person"
       explain: |
-        An agent should hand a case to a person based on clear, written rules: a policy exception or gap beyond its authority, a high-risk irreversible action, missing required evidence, or a customer directly asking for a human. Never use politeness or anger as the main trigger.
+        Decide when to bring in a person from written rules. Put them in the system prompt with a few short examples: some handed over, some solved by the agent.
 
-        Suppose a polite shopper asks for a competitor price match that company policy never covers, while an irritated caller simply wants a standard shipment tracking link.
+        Four triggers call for a person: a policy exception or gap beyond the agent's authority, an irreversible high-impact action, missing required evidence, or a customer asking for a human. That last one holds even when the agent could finish the task: hand over right away.
 
-        The common mistake is escalating on negative mood. That lets polite callers slip past policy limits while forcing frustrated callers to wait for routine help the agent could finish immediately.
-      try_it: "Read the two billing requests below and pick how the escalation policy should handle the polite VIP and the frustrated customer."
-      opener: "Look at the two billing requests in this step. What decides whether the agent may handle each one alone?"
+        Tone isn't on the list. A shopper who politely asks for a price match the policy doesn't cover needs a person. When a shopper is upset but the agent can help, acknowledge the frustration and offer the fix. If they then want a person, hand over.
+      try_it: "Read the three campsite messages below, pick the plan that follows the written rules, and click Check answer. Then tell the Tutor which of the three you'd put in the system prompt as examples, and what each would teach the agent."
+      opener: "Look at the three messages in this step. For each guest, what decides whether the agent handles it or hands it to a person?"
       starters:
-        - "Which situations always need a person?"
-        - "What if someone asks directly for a human?"
-        - "Should angry callers always escalate?"
+        - "What if no person is available right now?"
+        - "How should the agent reply while transferring?"
+        - "When should an escalation rule be in code instead?"
 
   - beat_id: beat_2_resolving_ambiguity
     title: "Clarifying Ambiguous User Intent Without Guessing"
     target_concept: >
-      When a user request maps to multiple distinct entities or actions—such as canceling a
-      subscription on an account holding three active plans—do not infer the most likely target.
-      Present the concrete matched options and ask one targeted clarifying question before any
-      state-changing tool runs.
+      When a user request maps to multiple distinct entities or actions—such as sharing a
+      file with "Priya" when two contacts have that name—do not infer the most likely target. Present the concrete matched options
+      and ask one targeted clarifying question before any state-changing tool runs. When no
+      record matches exactly, never act on a near match; ask for one more identifier.
     exam_traps:
-      - "Guessing the most recently created record to save a conversational turn"
-      - "Escalating a simple target ambiguity directly to Tier-2 before asking the customer to clarify"
-    check_goal: "Learner decides when to ask the user directly versus when to escalate to human operations."
+      - "Guessing the most recently created or smallest target to save a conversational turn"
+      - "Escalating a simple target ambiguity directly to human operations before asking the user to clarify"
+    check_goal: "Learner decides when to ask the user directly versus guessing or escalating to human operations."
     asset_ids:
       - asset_d5_t2_l1_escalation_walkthrough
     learner:
-      title: "Ask the user to clarify instead of guessing"
+      title: "When a request could mean several things"
       explain: |
-        Sometimes a user's goal is clear, yet their account holds more than one matching record. Suppose a buyer says, "Cancel my plan," and your lookup finds three active subscriptions: Production ($4,200/mo), Staging ($350/mo), and Archive ($120/mo).
+        Sometimes a user's goal is clear, yet more than one record matches. Suppose a team member says, "Share the budget with Priya," and your read-only lookup finds two people with that name: one in Finance, and one at an outside supplier.
 
-        Never guess which plan they meant, and don't escalate a quick question straight to human support either. List the concrete matching options and ask one targeted clarifying question before running any tool that changes data.
+        The person who asked knows which one they mean. Before running any tool that changes data, list the matching options with enough detail to tell them apart, and ask one clear question. Once the user confirms the target, the agent can go ahead on the next turn.
 
-        The common mistake is guessing the newest or cheapest plan to save a reply — one wrong guess can shut down a live production service.
-      try_it: "Work through Decision 1: Ambiguous Cancellation Request below and compare listing the three plans against guessing or escalating immediately."
-      opener: "Try Decision 1 in this step. The account has three active plans. What does the agent still not know?"
+        If no record matches exactly, don't act on a near match. Ask for one more detail, such as an email address.
+      try_it: "Read Decision 1 in the vet clinic walkthrough below, choose how the assistant should respond first, click Choose, and stop after Decision 1."
+      opener: "Look at Decision 1. The lookup found no Milo, but it did find something. What could go wrong with each of the three ways the assistant might respond?"
       starters:
-        - "When should the agent ask vs escalate?"
-        - "How should I format clarifying options?"
-        - "What if the user still isn't sure?"
+        - "What if ten records match instead of two?"
+        - "What if the user gives another vague reply?"
+        - "What if the right record isn't in the list?"
 
   - beat_id: beat_3_can_use_tool_gates
     title: "Interactive Approval Gates via Agent SDK canUseTool"
     target_concept: >
-      The Claude Agent SDK canUseTool callback intercepts proposed tool invocations at runtime
-      so your application can pause high-risk operations, show exact arguments to a human
-      reviewer, approve with optional input adjustments, or deny with a clear reason fed back
-      to Claude.
+      The Claude Agent SDK canUseTool callback intercepts proposed unapproved tool calls at
+      runtime, shows the exact request and inputs to a person, and waits for their decision:
+      approve as-is, approve with optional input adjustments, or deny with a clear reason fed
+      back to Claude. Tools pre-approved via allowedTools or bypassPermissions, or run in
+      headless dontAsk mode, skip canUseTool and require a PreToolUse hook for hard caps.
     exam_traps:
       - "Relying only on system prompt warnings to stop irreversible mutations, or pre-approving risky tools in allowedTools or bypassPermissions so canUseTool is skipped"
       - "Denying a tool call in canUseTool without returning an informative explanation so Claude loops"
-    check_goal: "Learner identifies how canUseTool enforces runtime approval gates with structured feedback."
+    check_goal: "Learner identifies how canUseTool pauses for human approval with structured feedback and when PreToolUse is needed."
     asset_ids:
       - asset_d5_t2_l1_escalation_walkthrough
     learner:
-      title: "Pause risky tool calls with canUseTool"
+      title: "When a tool call needs a person's yes"
       explain: |
-        Warning Claude in a prompt not to issue credits over $350 helps, yet prompts are never a hard lock — under polite pressure, the model can still make the call.
+        Some tool calls need a person's yes before they run. In an app built with the Claude Agent SDK (the toolkit for running your own Claude agents), you can supply a function called `canUseTool` for this.
 
-        In the Claude Agent SDK, pass a `canUseTool` callback to pause unapproved tools, inspect their inputs, and allow (even with edits) or deny them with a clear message so Claude adapts. Remember that tools pre-approved via `allowedTools` or `bypassPermissions`, or headless `dontAsk` runs, skip `canUseTool`; use a `PreToolUse` hook when a spending cap must always enforce.
+        When Claude proposes a tool that isn't approved yet, the call pauses. Your function shows a person the tool and its exact inputs, then waits. They can allow it, allow it with edited inputs, or deny it with a message to Claude.
 
-        The common mistakes are relying on prompt warnings alone or denying calls without a reason, leaving Claude retrying in circles.
-      try_it: "Continue the walkthrough below to Decision 2: High-Impact Tool Approval Gate, then compare blocking the $1,050 credit in canUseTool against relying on a prompt reminder."
-      opener: "Continue to Decision 2 in this step. What must happen before a credit above the limit can go through?"
+        Tools listed in `allowedTools` skip this function, as do some permission modes, such as `bypassPermissions` (run without asking) and `dontAsk` (refuse instead of asking). A limit that must always hold belongs in a `PreToolUse` hook, code that runs before each tool call.
+      try_it: "Continue to Decision 2 in the walkthrough below, pick the change that makes sure the vet is asked, click Choose, and stop after Decision 2."
+      opener: "Continue to Decision 2. Claude wants to run `cancel_surgery` again. Under each of the three changes, what happens next?"
       starters:
-        - "What does canUseTool receive?"
-        - "Can canUseTool edit tool inputs?"
-        - "When does canUseTool run?"
+        - "What if the reviewer never answers the prompt?"
+        - "Can one callback enforce rules for several tools?"
+        - "How does PreToolUse block differently from canUseTool?"
 
   - beat_id: beat_4_structured_escalation_packets
     title: "Structured Handoff Packets for Unresolvable Exceptions"
     target_concept: >
       When escalation is triggered, package verified entity identifiers, exact policy clauses
-      in conflict, checks already completed, and concrete decision options so the receiving
-      human operator can act immediately without repeating discovery.
+      in conflict, checks and actions already completed, and concrete decision options so the
+      receiving human operator can act immediately without repeating discovery.
     exam_traps:
       - "Forwarding an unedited chat dump with no summary of verified IDs or policy conflict"
-      - "Omitting attempted tool checks so the human reviewer re-runs redundant lookups"
+      - "Omitting attempted tool checks or completed actions so the human reviewer re-runs redundant lookups"
     check_goal: "Learner specifies the required structured fields of a high-signal escalation handoff."
     asset_ids:
       - asset_d5_t2_l1_escalation_walkthrough
     learner:
-      title: "Send a clean handoff packet, not a chat dump"
+      title: "Package what a human reviewer needs to decide"
       explain: |
-        Once an agent decides a person must step in, the handoff should let that reviewer decide in seconds without repeating lookups. Build a structured **handoff packet** holding verified account or order IDs, the exact policy limit versus what was requested, checks and actions already completed, and clear options for the reviewer.
+        Once an agent determines a person must step in, the handoff should let that reviewer decide in seconds without repeating earlier lookups. Send it to whoever has the authority to decide, even if another team runs the software involved. Build a concise, structured **handoff packet** with four parts: verified account or record IDs, the exact policy rule or limit versus what was requested, checks and actions already completed, and concrete decision options for the reviewer.
 
-        For example, when escalating a $1,050 retroactive credit, include the verified subscription ID, the $350 policy cap, confirmation that the add-on was canceled, and approve, partial-credit, or deny choices.
-
-        The common mistake is forwarding a raw chat transcript with "needs billing help," forcing the manager to re-read everything and re-run lookups.
-      try_it: "Continue the walkthrough below to Decision 3: Assembling the Escalation Handoff and compare sending a structured packet against forwarding the raw transcript."
-      opener: "Continue to Decision 3 in this step. Which details in the handoff packet save the billing manager from repeating work?"
+        For example, when escalating a $900 freight-damage claim above a $300 cap, include the verified shipment ID, the $300 limit versus the $900 claim, confirmation that carrier photos were already checked, and clear approve, partial-credit, or deny choices.
+      try_it: "Continue to Decision 3 in the walkthrough below, choose what the assistant should send to the surgeon, and click Choose."
+      opener: "Look at Decision 3. Imagine you're the surgeon and this message is all you get. What would you do first with each version?"
       starters:
-        - "What fields belong in a handoff packet?"
-        - "What does the manager need to decide?"
-        - "Should completed actions be included?"
+        - "Should the packet link to the full transcript too?"
+        - "How should the packet note a failed lookup?"
+        - "What should the agent tell the user after handoff?"

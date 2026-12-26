@@ -1,0 +1,83 @@
+asset_id: asset_d5_t1_l1_request_results_check
+lesson_id: topic-5-1-lesson-1
+widget_kind: concept_check
+title: "Spot the Bug: The Report in a Clinic Request"
+check_id: chk_d5_t1_l1_request_results
+check_kind: spot_the_bug
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  Repair 3 of 3 on the same clinic request file. Two jobs belong in the tool's code: count
+  the missed visits, and pick the fields that the manager needs. One wrong option trims but
+  leaves the counting to Claude, one counts but still sends every full record, and one trims
+  away the phone numbers. The full records stay in the clinic's own storage.
+prompt_markdown: >-
+  The tools and system prompt are repaired, so look at the report. The clinic manager asks
+  how many visits were missed in May for each doctor, and which patients to phone. Claude's
+  totals change each time it answers, and for some patients it gives the emergency contact's
+  number. What should you change?
+code_language: typescript
+code_snippet: |
+  // clinicRequest.ts
+  async function runVisitReport(month: string) {
+    // About 400 visits. Each has 45 fields, such as doctor, status,
+    // patient, phone, emergency contact, insurance and visit notes.
+    const visits = await getVisits(month);
+    return JSON.stringify(visits);
+  }
+
+  const messages = [
+    ...earlierTurns,
+    {
+      role: "user",
+      content: [
+        { type: "text", text: await runVisitReport("May") },
+        { type: "text", text: "Missed visits by doctor? Who do we phone?" },
+      ],
+    },
+  ];
+options:
+  - option_id: opt_f3zhn8vc
+    label: "Cut each visit to its doctor, status, patient and phone in `runVisitReport`, and have Claude count the missed ones by doctor"
+  - option_id: opt_y7btk5qd
+    label: "Count the missed visits by doctor in `runVisitReport`, and return those totals along with the full record of each visit in May"
+  - option_id: opt_g4mwx2pj
+    label: "Count the missed visits by doctor in `runVisitReport`, and return those totals along with the doctor and date of each missed visit"
+  - option_id: opt_k9cvr6hs
+    label: "Count the missed visits by doctor in `runVisitReport`, and return those totals along with the name and phone of each missed patient"
+server_only:
+  correct_option_ids:
+    - opt_k9cvr6hs
+  per_option_rationales:
+    opt_f3zhn8vc: >
+      Trimming fixes the phone numbers, because the emergency contact is gone. Claude still
+      has to count its way through 400 visits, though, so the totals can go on changing.
+    opt_y7btk5qd: >
+      The totals are now right. The 400 full records still fill the window with 45 fields
+      each (context rot), and the emergency contact's number is still there to be mixed up
+      with the patient's.
+    opt_g4mwx2pj: >
+      The totals are right and the result is short, but the manager can't phone anyone from
+      it. Trim to the fields that the question needs, and no further.
+    opt_k9cvr6hs: >
+      Code counts the same way every time, and the result holds just what the manager asked
+      for. There is no second number to mix up, and the full records stay in your own
+      storage.
+  explanation_summary: >
+    Before a tool result reaches Claude, use code to do any counting and to keep just the
+    fields that the question needs. Extra fields take up room and get mixed up with the ones
+    that matter. Cutting too far leaves the question unanswered.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/context-window"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard

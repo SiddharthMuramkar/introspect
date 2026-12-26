@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l1_quiz_2
 lesson_id: topic-5-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Clarifying Multiple Matches Before Acting"
+title: "Quiz 2: Two Friday Rehearsals"
 check_id: chk_d5_t2_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_resolving_ambiguity
@@ -18,31 +18,43 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce listing matched records and asking one targeted clarifying question before running a
-  state-changing tool, rather than guessing or prematurely escalating to human support.
-prompt_markdown: >-
-  A customer writes, "Please cancel my order," and your lookup finds two open orders placed this
-  week: Order 401 ($45) and Order 402 ($890). What should the agent do next?
+  The learner decides whether a question is needed at all. Two records come back, but one is
+  cancelled, so a single live match remains.
+prompt_markdown: >
+  A dance group's organizer messages an arts center's room assistant: "Move Friday's rehearsal
+  to the main hall." A read-only lookup finds two entries that day: a choir at 3 pm, marked
+  cancelled, and the dance group at 6 pm, confirmed. The hall is free, and the assistant is
+  allowed to move rooms. What should it do next?
 options:
   - option_id: opt_wvzmdpsj
-    label: "Cancel the most recent order automatically to save the customer an extra reply"
+    label: "Ask the organizer which of the two rehearsals to move, and list both of them with their times and group names"
   - option_id: opt_a7st7h3b
-    label: "Transfer the chat straight to a human manager without asking which order they meant"
-  - option_id: opt_h9fm3mdq
-    label: "List Order 401 ($45) and Order 402 ($890) and ask which specific order to cancel"
+    label: "Pass the request to the venue manager, since two entries came back and the assistant shouldn't choose between them"
   - option_id: opt_9akqmm72
-    label: "Cancel both orders right away so neither package ships before the customer replies"
+    label: "Move both entries to the main hall, since that covers whichever rehearsal the organizer had in mind on Friday"
+  - option_id: opt_h9fm3mdq
+    label: "Move the dance group's 6 pm rehearsal, and tell the organizer which booking changed along with its new room"
 server_only:
   correct_option_ids:
     - opt_h9fm3mdq
   per_option_rationales:
-    opt_wvzmdpsj: "Guessing among multiple matching records risks canceling the wrong order before confirming."
-    opt_a7st7h3b: "A human manager would still have to ask the same question, adding unnecessary delay for a simple clarification."
-    opt_h9fm3mdq: "Presenting the concrete matched orders and asking one targeted clarifying question resolves ambiguity safely before changing data."
-    opt_9akqmm72: "Canceling both orders destroys an order the customer still wanted."
+    opt_wvzmdpsj: >
+      Asking is right when more than one record could be meant. Here one entry is
+      cancelled and the other belongs to the person asking, so the question just adds a
+      wait.
+    opt_a7st7h3b: >
+      One entry is cancelled, so there is nothing to choose between. Moving a room is also
+      within the assistant's authority.
+    opt_9akqmm72: >
+      This changes a record nobody asked about. A cancelled booking could show up as
+      holding the hall at 3 pm.
+    opt_h9fm3mdq: >
+      Just one live booking fits the request, so there is no doubt to clear up. Saying
+      exactly what changed lets the organizer catch a mistake quickly.
   explanation_summary: >
-    When a user request matches multiple records, list the concrete options and ask one targeted
-    clarifying question before invoking any tool that changes state.
+    Ask one clear question when several records could be meant. Check the details first,
+    though: if a single live record fits and the change is within the agent's authority, go
+    ahead and say what you changed.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"

@@ -3,7 +3,7 @@ import {
   GUESSING_CHECK_MODE,
   LESSON_SET_IDS,
   LESSON_SET_LABELS,
-  resolveGateMode,
+  resolveReleaseGateMode,
   resolveLessonSetIdForTopic,
   type LessonSetId,
   type QaGateMode,
@@ -431,20 +431,6 @@ export function evaluateQuestionSet(params: EvaluateQuestionSetParams): Guessing
   };
 }
 
-function resolveBankAggregateGateMode(
-  gateMap: Readonly<Record<string, QaGateMode>>,
-  bankKey: string,
-  constituentModes: ReadonlyArray<QaGateMode>
-): QaGateMode {
-  if (Object.prototype.hasOwnProperty.call(gateMap, bankKey)) {
-    return gateMap[bankKey];
-  }
-  if (constituentModes.length > 0 && constituentModes.every((m) => m === 'blocker')) {
-    return 'blocker';
-  }
-  return 'warning';
-}
-
 function buildFindingForExceededRule(
   setScore: GuessingSetScore,
   rule: GuessingStrategyScore
@@ -530,12 +516,16 @@ export function evaluateReleaseGuessingChecks(
     releaseMode?: boolean;
     gateModeOverrides?: Readonly<Record<string, QaGateMode>>;
     includeLocalItemDetails?: boolean;
+    publishedBeforeChecks?: boolean;
   }
 ): GuessingCheckEvaluationResult {
-  const gateMap: Readonly<Record<string, QaGateMode>> = options?.gateModeOverrides
-    ? { ...GUESSING_CHECK_MODE, ...options.gateModeOverrides }
-    : GUESSING_CHECK_MODE;
-  const releaseMode = Boolean(options?.releaseMode);
+  const gateModeFor = (setId: string): QaGateMode =>
+    resolveReleaseGateMode(GUESSING_CHECK_MODE, setId, {
+      syllabusScope: loaded.syllabus.syllabus_scope,
+      releaseMode: options?.releaseMode,
+      overrides: options?.gateModeOverrides,
+      publishedBeforeChecks: options?.publishedBeforeChecks,
+    });
 
   // 1. Topic Tests (shuffled at runtime; limit <= 3 correct per form)
   const topicTestScores: GuessingSetScore[] = [];
@@ -565,7 +555,7 @@ export function evaluateReleaseGuessingChecks(
         shuffled: true,
         limitKind: 'count',
         limitCount: GUESSING_TOPIC_TEST_MAX_CORRECT,
-        gateMode: resolveGateMode(gateMap, tt.form_id, releaseMode),
+        gateMode: gateModeFor(tt.form_id),
       })
     );
   }
@@ -607,7 +597,7 @@ export function evaluateReleaseGuessingChecks(
               limitKind: 'rate' as const,
               limitRate: GUESSING_MOCK_EXAM_MAX_CORRECT / GUESSING_MOCK_EXAM_CANONICAL_ITEMS,
             }),
-        gateMode: resolveGateMode(gateMap, mock.form_id, releaseMode),
+        gateMode: gateModeFor(mock.form_id),
       })
     );
   }
@@ -682,7 +672,7 @@ export function evaluateReleaseGuessingChecks(
         shuffled: true,
         limitKind: 'rate',
         limitRate: GUESSING_BANK_MAX_RATE,
-        gateMode: resolveGateMode(gateMap, setId, releaseMode),
+        gateMode: gateModeFor(setId),
         stepCheckCount: bucket.stepChecks.length,
         lessonQuizCount: bucket.quizzes.length,
       })
@@ -700,11 +690,7 @@ export function evaluateReleaseGuessingChecks(
     shuffled: true,
     limitKind: 'rate',
     limitRate: GUESSING_BANK_MAX_RATE,
-    gateMode: resolveBankAggregateGateMode(
-      gateMap,
-      'all_topic_tests',
-      topicTestScores.map((s) => s.gateMode)
-    ),
+    gateMode: gateModeFor('all_topic_tests'),
   });
 
   const allMockExamsScore = evaluateQuestionSet({
@@ -715,11 +701,7 @@ export function evaluateReleaseGuessingChecks(
     shuffled: true,
     limitKind: 'rate',
     limitRate: GUESSING_BANK_MAX_RATE,
-    gateMode: resolveBankAggregateGateMode(
-      gateMap,
-      'all_mock_exams',
-      mockExamScores.map((s) => s.gateMode)
-    ),
+    gateMode: gateModeFor('all_mock_exams'),
   });
 
   const allLessonQuestionsScore = evaluateQuestionSet({
@@ -730,11 +712,7 @@ export function evaluateReleaseGuessingChecks(
     shuffled: true,
     limitKind: 'rate',
     limitRate: GUESSING_BANK_MAX_RATE,
-    gateMode: resolveBankAggregateGateMode(
-      gateMap,
-      'all_lesson_questions',
-      lessonSetScores.map((s) => s.gateMode)
-    ),
+    gateMode: gateModeFor('all_lesson_questions'),
     stepCheckCount: allStepChecks.length,
     lessonQuizCount: allQuizQuestions.length,
   });

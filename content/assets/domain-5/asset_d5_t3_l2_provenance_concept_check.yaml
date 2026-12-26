@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l2_provenance_concept_check
 lesson_id: topic-5-3-lesson-2
 widget_kind: concept_check
-title: "Quick check: Provenance & Conflicting Authoritative Sources"
+title: "Quick check: Who Recycles Glass?"
 check_id: chk_d5_t3_l2_provenance
 check_kind: single_choice
 task_statement_ids:
@@ -14,47 +14,48 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check confirming that conflicting authoritative sources must be
-  presented side-by-side with scope and dates rather than averaged or silently smoothed.
-prompt_markdown: >
-  A research synthesis agent retrieves two authoritative 2026 energy reports: Report A
-  (grid-utility metering scope) states regional solar adoption reached 18.4%, while Report B
-  (including off-grid commercial rooftops) states 23.2%. How should the synthesized executive
-  summary present regional solar adoption?
+  Ungraded check: a newer source doesn't replace an older one unless it says so or has
+  authority over the same rule. Two reliable figures that differ because of method are shown
+  side by side in the section for disputed findings. The shared finding about distance
+  belongs in the other section.
+prompt_markdown: >-
+  A town's waste report draws on two studies of how many homes recycle glass. In 2024,
+  council staff looked into bins and found 61%. In 2026, a university asked people in a
+  survey and found 78%. Neither study says that it replaces the other. Both say that homes
+  far from a collection point recycle least. The report has two sections, "Agreed findings"
+  and "Disputed findings". How should it give the share of homes?
 options:
-  - option_id: opt_kbmtrsb4
-    label: "Report both 18.4% (Report A, grid-utility scope) and 23.2% (Report B, including off-grid rooftops) with their publication dates and scope difference"
-    detail: "Preserves claim-level attribution and surfaces the methodological discrepancy explicitly."
   - option_id: opt_znvpcsp7
-    label: "Report the midpoint 20.8% citing both reports together so executives see a single consensus number"
-    detail: "Averages conflicting measurements across distinct methodologies."
+    label: "Under agreed findings: about 70%, the average of the two studies, citing the 2024 bin check and the 2026 survey together"
+  - option_id: opt_kbmtrsb4
+    label: "Under disputed findings: 61% from the 2024 bin check and 78% from the 2026 survey, saying how each one was measured"
   - option_id: opt_mjk64rwx
-    label: "Report only 23.2% because the higher figure appears later in the prompt context window"
-    detail: "Silently discards the narrower authoritative measurement."
+    label: "Under agreed findings: 78% from the 2026 survey as the current share of homes, citing its newer publication date"
   - option_id: opt_kvqd6cxp
-    label: "Omit exact percentages entirely and list both report URLs in a general references footer"
-    detail: "Drops quantitative claims and claim-level citations to avoid conflict."
+    label: "Under disputed findings: a note that the two studies give different shares, with links to both of them in a footer"
 server_only:
   correct_option_ids:
     - opt_kbmtrsb4
   per_option_rationales:
-    opt_kbmtrsb4: >
-      Citing both figures side-by-side along with their publication dates and distinct
-      measurement scopes preserves factual accuracy and lets decision-makers understand why
-      two authoritative sources diverge.
     opt_znvpcsp7: >
-      Averaging 18.4% and 23.2% fabricates a 20.8% figure that appears in neither source and
-      obscures an important scope boundary.
+      Neither study found 70%, and the average hides the reason they differ: one looked in
+      bins, and the other took people's word for it. The two studies don't agree on this
+      point.
+    opt_kbmtrsb4: >
+      Readers see both figures and why they may differ: people often say that they recycle
+      more than they do. The section heading tells them that this point isn't settled,
+      unlike the one about distance.
     opt_mjk64rwx: >
-      Silently dropping Report A hides a legitimate methodological difference and misleads
-      readers comparing against grid-utility benchmarks.
+      A newer study replaces an older one when it says so or has authority over the same
+      rule. This one doesn't, and it measured in another way, so dropping the 61% misleads
+      readers.
     opt_kvqd6cxp: >
-      Stripping specific metrics and moving URLs to an unlinked footer destroys both
-      decision utility and claim-level provenance.
+      The section is right, but without the figures readers can't see how far apart the
+      studies are, and links in a footer don't show which study says what.
   explanation_summary: >
-    When authoritative sources disagree due to scope, timing, or methodology, surface each
-    claim with its source attribution, date, and scope explicitly instead of averaging or
-    silently omitting contradictions.
+    When reliable sources disagree and neither replaces the other, show both figures side by
+    side with their source, date, scope and method. Put them in a section apart from the
+    findings that the sources agree on.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/citations"

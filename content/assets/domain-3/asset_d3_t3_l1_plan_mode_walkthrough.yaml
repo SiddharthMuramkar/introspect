@@ -1,8 +1,8 @@
 asset_id: asset_d3_t3_l1_plan_mode_walkthrough
 lesson_id: topic-3-3-lesson-1
 widget_kind: scenario_walkthrough
-title: "Decision Walkthrough: Refactoring Northstar Logistics Rate Limiter"
-subtitle: "Choose between Plan Mode and direct execution, challenge a missing caller, and transition cleanly"
+title: "Decision Walkthrough: One Line in Northstar Logistics' Delivery File"
+subtitle: "Take a one-line date change from the first look to the finished work"
 task_statement_ids:
   - "3.4"
 source_refs:
@@ -13,122 +13,142 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through all three decisions: selecting Plan Mode for an unfamiliar cross-service
-  refactor, spotting an omitted webhook worker consumer during plan review, and executing the
-  revised plan cleanly.
+  Guide the learner through all three decisions. Decision 1: a one-line change can still need a
+  plan, because people outside the team depend on the result. Decision 2: check the draft plan
+  against the request and notice the step that nobody asked for, without naming it ahead of time.
+  Decision 3: carry out the plan in tested steps and keep an unrelated small change in a separate
+  session.
 stages:
   - stage_id: stage_1_triage
-    title: "Decision 1: Choose the Entry Workflow"
+    title: "Decision 1: Choose How to Start"
     prompt_markdown: >
-      You need to migrate Northstar Logistics' shared tenant rate-limiter package from fixed-window
-      counters to sliding-window quotas. Four microservices import it, error headers must remain
-      backward-compatible for partner webhooks, and you have not read the worker service yet. How
-      do you start the Claude Code session?
-    context_note: "Multi-package shared dependency with unknown callers and strict compatibility constraints."
+      Every night, Northstar Logistics writes a delivery file, and 40 customers load it into their
+      own systems. The times in it look like `04/03/2026 09:00`, with no time zone. Your manager
+      asks for `2026-03-04T09:00:00Z` instead. You know the line that writes the time: it is in
+      `apps/exports/delivery-file.ts`. You have heard that other code reads the file too, but you
+      don't know which. How do you start?
+    context_note: "The change is one line. Readers of the file: 40 customers, and an unknown number of places in this repo."
     choices:
-      - choice_id: choice_enter_plan_mode
-        label: "Start in Plan Mode (`Shift+Tab` / `--permission-mode plan`) to map all callers and propose a migration plan first"
-        summary: "Read-only exploration before any file edits."
+      - choice_id: choice_direct_edit_immediately
+        label: "Start in normal edit mode, have Claude change the line, and follow any failing tests to the code that reads the file"
         consequence_markdown: >
-          Claude uses Read, Grep, and Glob to map the primary callers across `services/gateway`,
-          `services/dispatch`, and `services/billing`, drafting an initial multi-step plan for your
-          review without modifying a single file prematurely.
-        tradeoff_note: "Adds one upfront planning round, avoiding speculative edits across unknown services."
+          The line changes in seconds, and then the invoice tests fail. Claude patches the invoice
+          job, and after that the tracking page. Three apps now have half-finished edits. No test
+          can tell you about the 40 customers, whose systems still expect the old times.
+        tradeoff_note: "The size of the edit says little about how many people depend on the line."
+        risk_level: high
+        next_stage_id: stage_2_recovery_review
+      - choice_id: choice_enter_plan_mode
+        label: "Start in Plan Mode, have Claude find what reads the file, and agree how to bring in the new format before files change"
+        consequence_markdown: >
+          Claude finds two readers in the repo, the invoice job and the tracking page, and asks
+          how customers will hear about the change. It then drafts a plan for you to read. Its
+          file-editing tools stay blocked until you approve, though shell commands run during
+          planning can still modify files.
+        tradeoff_note: "One extra round of planning, for a line that 40 other companies depend on."
         risk_level: low
         next_stage_id: stage_2_plan_review
-      - choice_id: choice_direct_edit_immediately
-        label: "Execute directly (skipping Plan Mode) and tell Claude to rewrite the limiter and fix any compile errors afterward"
-        summary: "Skip upfront planning and mutate files immediately."
+      - choice_id: choice_explore_then_edit
+        label: "Start in normal edit mode, have the Explore subagent list what reads the file, and let Claude edit from that list"
         consequence_markdown: >
-          Claude edits `packages/rate-limit` immediately, breaking `services/webhooks` with a
-          changed retry header format and leaving half-updated imports across four packages. You
-          now must untangle partial edits before aligning on the design.
-        tradeoff_note: "Direct execution shines for isolated single-file fixes, not unfamiliar cross-service refactors."
-        risk_level: high
+          Explore finds the invoice job and the tracking page, and Claude starts to edit from the
+          list. But the list covers only this repo. Nobody has decided what the 40 customers will
+          get, or when. You notice that once files in three apps have changed.
+        tradeoff_note: "A list of readers is a good start for a plan. It doesn't settle how to make the change."
+        risk_level: medium
         next_stage_id: stage_2_recovery_review
 
   - stage_id: stage_2_plan_review
-    title: "Decision 2: Audit the Draft Plan"
-    prompt_markdown: >
-      Claude's Plan Mode proposal covers `packages/rate-limit`, `services/gateway`,
-      `services/dispatch`, and `services/billing`, plus unit tests—but it omits a fourth consumer,
-      `services/webhooks/retry-policy.ts`, which parses the legacy `X-Quota-Reset` header. What is
-      your next move?
-    context_note: "Catching design gaps in Plan Mode costs zero file rollbacks."
+    title: "Decision 2: Claude's Draft Plan"
+    prompt_markdown: |
+      Claude has looked around in Plan Mode and presents this draft:
+
+      1. Add the new time to the delivery file as an extra last column. Keep the old column, so that customers' systems go on working. Run the export tests.
+      2. Move the invoice job and the tracking page to the new column. Run their tests.
+      3. Replace the date library in the 11 apps that use it, and delete the old helper functions. Run all tests.
+      4. Write a note that tells customers about the new column and when the old one will go.
+
+      What is your next move?
+    context_note: "Status: Plan Mode is active; no source files have changed."
     choices:
-      - choice_id: choice_refine_plan_first
-        label: "Stay in Plan Mode, point Claude to `services/webhooks/retry-policy.ts`, and revise the plan to preserve header compatibility"
-        summary: "Close the gap before any code changes begin."
+      - choice_id: choice_approve_as_complete
+        label: "Approve the plan as it is, since it protects the customers and has a test run after each change to the code"
         consequence_markdown: >
-          Claude inspects `retry-policy.ts` read-only, adds an explicit header compatibility adapter
-          and webhook integration test to the plan, and confirms zero remaining callers depend on
-          removed fields.
-        tradeoff_note: "Small planning refinement prevents a silent partner webhook regression."
-        risk_level: low
+          Steps 1 and 2 go well. Then step 3 changes 11 apps, and two of them now print times in
+          the wrong zone. The delivery file is ready, but it can't go out, because it shares a
+          branch with the library change. You undo step 3 and have the plan revised in Plan Mode.
+        tradeoff_note: "A plan can be careful and still do more than you asked for."
+        risk_level: high
         next_stage_id: stage_3_execute_handoff
       - choice_id: choice_approve_and_fix_later
-        label: "Approve the incomplete plan now and remind Claude about webhooks once the first three services compile"
-        summary: "Defer compatibility design until mid-implementation."
+        label: "Have Claude move step 3 to the end of the plan, so that the customers' change is finished first, and then approve it"
         consequence_markdown: >
-          During implementation, Claude changes the exported limiter return type in ways that force
-          a second rewrite of both `packages/rate-limit` and `services/gateway` once webhook
-          requirements surface and are added to the plan.
-        tradeoff_note: "Approving a known-incomplete plan multiplies rework."
+          The order is better, but the work is still in the plan. The review now covers 11 more
+          apps, and two of them print times in the wrong zone. The delivery file waits for a
+          change that nobody asked for. You undo step 3 and have the plan revised in Plan Mode.
+        tradeoff_note: "A later place in the plan doesn't make a step part of the request."
         risk_level: high
+        next_stage_id: stage_3_execute_handoff
+      - choice_id: choice_refine_plan_first
+        label: "Have Claude take step 3 out of the plan, check that the other steps don't rely on it, and then read the plan again"
+        consequence_markdown: >
+          Claude removes the step and confirms that the new column works with the library that the
+          repo has today. The plan now covers the request and nothing else. If the team wants a
+          new date library, it can be a task of its own. Nothing had to be undone, because no file
+          had changed.
+        tradeoff_note: "It takes seconds to remove a step from a plan, and much longer to remove it from a branch."
+        risk_level: low
         next_stage_id: stage_3_execute_handoff
 
   - stage_id: stage_2_recovery_review
-    title: "Decision 2 (Recovery): Stabilize After Premature Edits"
+    title: "Decision 2: Half-Finished Edits"
     prompt_markdown: >
-      Your working tree now has partial edits across four packages and failing webhook tests because
-      the refactor began without mapping every consumer. How do you regain control?
-    context_note: "Resetting cleanly beats layering patches onto speculative edits."
+      Three apps now have partial edits, and the invoice tests are failing. Nobody has decided
+      what the 40 customers will get. What do you do next?
+    context_note: "Status: uncommitted edits in three apps; one test suite is failing."
     choices:
       - choice_id: choice_rewind_and_plan
-        label: "Rewind the partial edits, switch into Plan Mode, and draft a full migration plan before editing again"
-        summary: "Restore clean baseline and inspect callers read-only first."
+        label: "Undo the partial edits to get back to a clean start, enter Plan Mode, and have Claude plan the whole change"
         consequence_markdown: >
-          Reverting the speculative edits removes broken state, and Plan Mode inspects callers
-          read-only to produce Claude's initial draft migration plan for your review next—before a
-          single line is changed.
-        tradeoff_note: "Fastest path back to a verified, coherent design."
+          The three apps are back as they were. In Plan Mode, Claude looks at what reads the file
+          and drafts a plan for you to review, before another line of code changes.
+        tradeoff_note: "You lose a few minutes of edits, and you can now settle the format first."
         risk_level: low
         next_stage_id: stage_2_plan_review
       - choice_id: choice_keep_patching_blind
-        label: "Keep applying ad-hoc patches in edit mode until TypeScript stops reporting errors"
-        summary: "Chase compiler errors without verifying runtime contracts."
+        label: "Stay in edit mode, have Claude patch each app that fails its tests, and stop when all of the tests pass"
         consequence_markdown: >
-          TypeScript compiles after adding type casts, but runtime webhook header semantics silently
-          diverge because no architectural plan verified behavioral compatibility. Click Start over
-          to try starting in Plan Mode and auditing the draft plan instead.
-        tradeoff_note: "Compiler green does not guarantee contract safety."
+          The tests pass, and the file goes out that night. In the morning, customers report that
+          their systems can't read the times. The tests cover only your own code. Click Start over
+          to try the same change with a plan.
+        tradeoff_note: "Passing tests don't tell you what happens outside the repo."
         risk_level: high
         next_stage_id: null
 
   - stage_id: stage_3_execute_handoff
-    title: "Decision 3: Execute & Verify Incrementally"
+    title: "Decision 3: A Small Request Arrives"
     prompt_markdown: >
-      The approved plan now covers all four consumers, preserves `X-Quota-Reset`, and lists target
-      tests. Meanwhile, a teammate pings you about an unrelated one-line typo in a CLI help string
-      in `apps/cli/help.ts`. How should you handle the planned refactor versus the typo?
-    context_note: "Match execution mode to task scope and blast radius."
+      The plan now has the new column, the two readers in the repo, and the note to customers.
+      Just before you approve it, a colleague at the depot asks for something else: the label
+      printer needs a timeout of 10 seconds in place of 5. It is one number in
+      `apps/depot/printer.ts`, and nothing else uses it. How do you proceed?
+    context_note: "Status: Plan Mode is active; the revised plan is on screen."
     choices:
-      - choice_id: choice_execute_approved_plan_and_direct_typo
-        label: "Exit Plan Mode to execute the approved refactor step-by-step with tests, and handle the isolated CLI typo via direct execution in a separate clean turn/session"
-        summary: "Use planned execution for the refactor and direct execution for the trivial one-line fix."
-        consequence_markdown: >
-          The multi-package refactor lands cleanly with all gateway, dispatch, billing, and webhook
-          tests green, and the unrelated one-line CLI typo finishes directly in seconds without
-          unnecessary planning ceremony or mixed session context.
-        tradeoff_note: "Optimal balance of Plan Mode rigor and direct-execution speed."
-        risk_level: low
-        next_stage_id: null
       - choice_id: choice_plan_mode_for_typo_too
-        label: "Keep both tasks in the same conversation and run a fresh multi-phase Plan Mode design review for the one-line CLI typo"
-        summary: "Mix unrelated work and over-plan a trivial edit."
+        label: "Approve the plan, change the printer timeout along the way while the session is open, and run all tests at the end"
         consequence_markdown: >
-          Mixing unrelated tasks pollutes conversation context, and running full architectural
-          planning for a one-line string fix wastes turns and developer time.
-        tradeoff_note: "Over-engineering simple changes slows delivery without reducing risk."
+          Both changes land in one diff, so whoever reviews the delivery file also has to think
+          about a printer. With the tests left to the end, a mistake in the first step shows up
+          only after the later steps are built on it.
+        tradeoff_note: "Mixed changes and late tests make problems harder to find."
         risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_execute_approved_plan_and_direct_typo
+        label: "Approve the plan, run the tests after each step, and change the printer timeout directly in a separate session"
+        consequence_markdown: >
+          Each step of the plan is tested before the next one starts. The printer timeout takes a
+          minute in its own session, with no plan, because it is one known number that nothing
+          else uses. Each diff is about one thing.
+        tradeoff_note: "Plan the change that others depend on, and just make the one that they don't."
+        risk_level: low
         next_stage_id: null

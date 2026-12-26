@@ -1,29 +1,55 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { UIMessage } from 'ai';
+import type { ModelMessage, UIMessage } from 'ai';
 import type { LoadedLessonBundle } from '../src/lib/content/loader';
 import type { PublicLessonDTO } from '../src/lib/content/projections';
 import type {
   CitationRecord,
   LessonProgressDTO,
+  ScenarioHistoryEntry,
   SurfaceProjection,
 } from '../src/lib/contracts';
 import type { OutOfScopeRuleSummary } from '../src/lib/lesson/session-service';
-import type { SourceRef } from '../src/lib/pinecone/client';
+import type { ScenarioStageInput } from '../src/lib/a2ui/scenario-walkthrough';
+import type { RetrievedChunk, SourceRef } from '../src/lib/pinecone/client';
 import {
   EVAL_EXAM_DOMAINS,
   TUTOR_EVAL_CASES,
   TUTOR_EVAL_CATEGORIES,
   TUTOR_EVAL_THRESHOLDS,
+  buildTutorReviewChecklist,
   evaluateStaticTutorChecks,
   summarizeEvalRun,
   type EvalExamDomain,
+  type CitationMode,
+  type OnScreenCheck,
+  type OptionLetter,
   type TutorEvalCase,
   type TutorEvalCategory,
   type TutorEvalRunSummary,
   type TutorEvalTurnResult,
 } from '../tests/ai/tutor-eval-set';
+import {
+  buildEvalSearchDocsTool,
+  createStartPacer,
+  openRunFile,
+  parseFlags,
+  parseRunLabel,
+  sha256,
+  streamEvalReply,
+  writeFileAtomic,
+  writeJsonAtomic,
+  type EvalReply,
+  type EvalRunHeader,
+  type EvalRunIdentity,
+  type EvalRunLabel,
+} from './lib/eval-run';
+import {
+  readDocsSnapshot,
+  selectSnapshotSources,
+  snapshotDocs,
+  type DocsSnapshot,
+} from './lib/eval-sources';
 import { loadDotEnvDefaults } from './lib/load-dotenv';
 
 export interface EvalTutorCliOptions {
@@ -31,8 +57,26 @@ export interface EvalTutorCliOptions {
   limit?: number;
   domain?: EvalExamDomain;
   category?: TutorEvalCategory;
-  label?: string;
+  label?: EvalRunLabel;
+  /** Continue the run already saved at `out`, keeping its finished replies. */
+  resume?: boolean;
+  /** Docs snapshot to take source passages from, instead of Pinecone. */
+  sources?: string;
+  /** Save the selected Lessons' official docs here and stop. Calls no model. */
+  snapshotSources?: string;
   contentDir: string;
+}
+
+/** What one live call needs. Tests pass a fake `generateReply` that receives the same input. */
+export interface TutorReplyRequest {
+  evalCase: TutorEvalCase;
+  system: string;
+  messages: ModelMessage[];
+  onScreenCheck: OnScreenCheck | null;
+}
+
+export interface EvalTutorDeps {
+  generateReply?: (request: TutorReplyRequest) => Promise<EvalReply>;
 }
 
 export type ParsedEvalTutorArgs =
@@ -42,10 +86,11 @@ export type ParsedEvalTutorArgs =
 export interface EvalTutorReport {
   schemaVersion: 1;
   issueRef: 'issue-109';
+  run: EvalRunHeader;
   generatedAt: string;
   label: string;
   modelId: string;
-  citationMode: 'pinecone' | 'lesson_refs_fallback';
+  citationMode: CitationMode;
   selectedCases: number;
   summary: TutorEvalRunSummary;
   results: TutorEvalTurnResult[];
@@ -57,87 +102,72 @@ export function formatEvalTutorHelp(): string {
     '',
     'Manual Tutor evaluation runner for Spec #101 / Issue #109 (NOT wired into CI).',
     'Runs TUTOR_EVAL_CASES against the real LithosAI Tutor model and writes',
-    'JSON + Markdown reports for human or fresh-context blind before-vs-after review.',
+    'every raw reply, its word count and its time to first words to <base>.json.',
+    'The file is saved after every reply. If a run stops, run it again with --resume.',
     '',
     'Options:',
-    '  --out <path>          Base path for JSON + Markdown reports (writes <base>.json and <base>.md)',
+    '  --out <path>          Base path for the run file (writes <base>.json and <base>.md). Required.',
+    '  --label <name>        before or after',
+    '  --resume              Continue the run saved at --out: keep finished replies, retry failed ones',
     '  --limit <N>           Run only the first N matching cases (positive integer)',
     '  --domain <d1..d5>     Filter cases to a single Exam Domain',
     '  --category <name>     Filter cases to a single category',
-    '  --label <name>        Run label embedded in the report (e.g. before, after)',
+    '  --sources <path>      Use the official docs saved in this file as the sources',
+    '  --snapshot-sources <path>  Save the official docs the cases need, then stop (no model call)',
     '  --content-dir <dir>   Public content directory (default: content)',
     '  -h, --help            Show this help message',
     '',
     'Required environment:',
     '  LITHOSAI_API_KEY      Required to call the real LithosAI Tutor model.',
     '  PINECONE_API_KEY      Optional; if set, preloads live Pinecone official citations.',
+    '',
+    'To compare two runs blind: npx tsx scripts/eval-blind.ts --help',
+    'Not covered here: "Show me another way" and live search_docs results. Check those in the app.',
   ].join('\n');
 }
 
 export function parseEvalTutorArgs(argv: readonly string[]): ParsedEvalTutorArgs {
-  const options: EvalTutorCliOptions = {
-    contentDir: path.resolve(process.cwd(), 'content'),
-  };
+  const { values, switches } = parseFlags(argv, {
+    values: ['--out', '--label', '--limit', '--domain', '--category', '--content-dir', '--sources', '--snapshot-sources'],
+    switches: ['--resume', '--help', '-h'],
+  });
+  if (switches.has('--help') || switches.has('-h')) return { help: true };
 
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === '-h' || arg === '--help') {
-      return { help: true };
+  const options: EvalTutorCliOptions = {
+    contentDir: path.resolve(process.cwd(), values['--content-dir'] ?? 'content'),
+  };
+  if (values['--out'] !== undefined) options.out = values['--out'];
+  if (switches.has('--resume')) options.resume = true;
+  if (values['--sources']) options.sources = values['--sources'];
+  if (values['--snapshot-sources']) options.snapshotSources = values['--snapshot-sources'];
+  const label = parseRunLabel(values['--label']);
+  if (label) options.label = label;
+
+  const limit = values['--limit'];
+  if (limit !== undefined) {
+    const parsed = Number(limit);
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+      throw new Error(`--limit requires a positive integer, received "${limit}".`);
     }
-    if (arg === '--out') {
-      const value = argv[++i];
-      if (!value || value.startsWith('--')) {
-        throw new Error('--out requires a file path argument.');
-      }
-      options.out = value;
-      continue;
+    options.limit = parsed;
+  }
+  const domain = values['--domain'];
+  if (domain !== undefined) {
+    if (!EVAL_EXAM_DOMAINS.includes(domain as EvalExamDomain)) {
+      throw new Error(
+        `--domain must be one of ${EVAL_EXAM_DOMAINS.join(', ')}, received "${domain}".`
+      );
     }
-    if (arg === '--limit') {
-      const raw = argv[++i];
-      const parsed = Number(raw);
-      if (!raw || !Number.isInteger(parsed) || parsed <= 0) {
-        throw new Error(`--limit requires a positive integer, received "${raw ?? ''}".`);
-      }
-      options.limit = parsed;
-      continue;
+    options.domain = domain as EvalExamDomain;
+  }
+  const category = values['--category'];
+  if (category !== undefined) {
+    if (!TUTOR_EVAL_CATEGORIES.includes(category as TutorEvalCategory)) {
+      throw new Error(
+        `--category must be one of ${TUTOR_EVAL_CATEGORIES.join(', ')}, received "${category}".`
+      );
     }
-    if (arg === '--domain') {
-      const raw = argv[++i] as EvalExamDomain | undefined;
-      if (!raw || !EVAL_EXAM_DOMAINS.includes(raw)) {
-        throw new Error(
-          `--domain must be one of ${EVAL_EXAM_DOMAINS.join(', ')}, received "${raw ?? ''}".`
-        );
-      }
-      options.domain = raw;
-      continue;
-    }
-    if (arg === '--category') {
-      const raw = argv[++i] as TutorEvalCategory | undefined;
-      if (!raw || !TUTOR_EVAL_CATEGORIES.includes(raw)) {
-        throw new Error(
-          `--category must be one of ${TUTOR_EVAL_CATEGORIES.join(', ')}, received "${raw ?? ''}".`
-        );
-      }
-      options.category = raw;
-      continue;
-    }
-    if (arg === '--label') {
-      const value = argv[++i];
-      if (!value || value.startsWith('--')) {
-        throw new Error('--label requires a non-empty string.');
-      }
-      options.label = value;
-      continue;
-    }
-    if (arg === '--content-dir') {
-      const value = argv[++i];
-      if (!value || value.startsWith('--')) {
-        throw new Error('--content-dir requires a directory path.');
-      }
-      options.contentDir = path.resolve(process.cwd(), value);
-      continue;
-    }
-    throw new Error(`Unknown option: ${arg}. Run with --help to see supported options.`);
+    options.category = category as TutorEvalCategory;
   }
 
   return { help: false, options };
@@ -252,12 +282,12 @@ function buildFallbackLessonCitations(bundle: LoadedLessonBundle): CitationRecor
 
 async function resolvePreloadedCitations(
   bundle: LoadedLessonBundle,
-  usePinecone: boolean
-): Promise<{ citations: CitationRecord[]; usedPinecone: boolean }> {
-  if (!usePinecone) {
+  source: 'pinecone' | 'fallback' | DocsSnapshot
+): Promise<{ citations: CitationRecord[]; mode: CitationMode }> {
+  if (source === 'fallback') {
     return {
       citations: buildFallbackLessonCitations(bundle),
-      usedPinecone: false,
+      mode: 'lesson_refs_fallback',
     };
   }
 
@@ -268,7 +298,30 @@ async function resolvePreloadedCitations(
   );
 
   if (refs.length === 0) {
-    return { citations: [], usedPinecone: true };
+    return { citations: [], mode: source === 'pinecone' ? 'pinecone' : 'docs_snapshot' };
+  }
+
+  const toCitations = (chunks: RetrievedChunk[], corpusVersion: string): CitationRecord[] =>
+    chunks.map((chunk, idx) => ({
+      index: idx + 1,
+      chunkId: chunk.id,
+      docSlug: chunk.docSlug,
+      sectionKey: chunk.sectionKey,
+      docTitle: chunk.docTitle,
+      headingPath: chunk.headingPath,
+      citationUrl: chunk.citationUrl,
+      scopeStatus: chunk.scopeStatus,
+      excerpt: chunk.chunkText,
+      corpusVersion,
+      sourceStage: 'preload',
+    }));
+
+  if (source !== 'pinecone') {
+    const chunks = await selectSnapshotSources(source, refs, bundle.lesson.task_statement_ids);
+    if (chunks.length === 0) {
+      throw new Error(`The docs snapshot has nothing for ${bundle.lesson.lesson_id}. Make it again with --snapshot-sources.`);
+    }
+    return { citations: toCitations(chunks, 'docs-snapshot'), mode: 'docs_snapshot' };
   }
 
   try {
@@ -279,33 +332,59 @@ async function resolvePreloadedCitations(
       maxChunks: DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
       taskStatementIds: bundle.lesson.task_statement_ids,
     });
-    const citations: CitationRecord[] = preload.chunks.map((chunk, idx) => ({
-      index: idx + 1,
-      chunkId: chunk.id,
-      docSlug: chunk.docSlug,
-      sectionKey: chunk.sectionKey,
-      docTitle: chunk.docTitle,
-      headingPath: chunk.headingPath,
-      citationUrl: chunk.citationUrl,
-      scopeStatus: chunk.scopeStatus,
-      excerpt: chunk.chunkText,
-      corpusVersion: preload.resolvedNamespace,
-      sourceStage: 'preload',
-    }));
-    return {
-      citations: citations.length > 0 ? citations : buildFallbackLessonCitations(bundle),
-      usedPinecone: citations.length > 0,
-    };
+    const citations = toCitations(preload.chunks, preload.resolvedNamespace);
+    return citations.length > 0
+      ? { citations, mode: 'pinecone' }
+      : { citations: buildFallbackLessonCitations(bundle), mode: 'lesson_refs_fallback' };
   } catch (err) {
     console.warn(
       `[eval-tutor] Pinecone preload failed for ${bundle.lesson.lesson_id}, falling back to local refs:`,
       err instanceof Error ? err.message : String(err)
     );
-    return {
-      citations: buildFallbackLessonCitations(bundle),
-      usedPinecone: false,
+    return { citations: buildFallbackLessonCitations(bundle), mode: 'lesson_refs_fallback' };
+  }
+}
+
+/** The walkthrough as the Learner sees it after making `committedChoiceIds`, as the app saves it. */
+async function playWalkthrough(
+  state: Record<string, unknown>,
+  stages: readonly ScenarioStageInput[],
+  committedChoiceIds: readonly string[]
+): Promise<Record<string, unknown>> {
+  const {
+    commitScenarioStageDecision,
+    computeRemainingStageRange,
+    normalizeScenarioStages,
+    projectPublicScenarioStage,
+  } = await import('../src/lib/a2ui/scenario-walkthrough');
+  const normalized = normalizeScenarioStages(stages);
+  let next = state;
+  for (const [i, choiceId] of committedChoiceIds.entries()) {
+    const result = commitScenarioStageDecision({
+      state: {
+        stages: normalized,
+        currentStageId: next.currentStageId as string | undefined,
+        history: (next.history ?? []) as ScenarioHistoryEntry[],
+      },
+      choiceId,
+      submissionId: `eval_${i + 1}`,
+      nowIso: '2026-12-26T00:00:00.000Z',
+    });
+    const stage = normalized.find((s) => s.stageId === result.currentStageId);
+    if (result.completed || !stage) throw new Error(`Choice "${choiceId}" ends the walkthrough.`);
+    next = {
+      ...next,
+      currentStageId: result.currentStageId,
+      currentStage: projectPublicScenarioStage(stage),
+      history: result.history,
+      committedHistory: result.history,
+      activeStageNumber: result.history.length + 1,
+      remainingStageRange: computeRemainingStageRange(normalized, stage.stageId),
+      selectedChoiceId: null,
+      completed: false,
     };
   }
+  return next;
 }
 
 async function buildBeatSurfaceProjections(params: {
@@ -313,6 +392,7 @@ async function buildBeatSurfaceProjections(params: {
   beatAssetIds: readonly string[];
   citations: CitationRecord[];
   sessionId: string;
+  openDecision?: TutorEvalCase['openDecision'];
 }): Promise<SurfaceProjection[]> {
   const [{ redactSecretsDeep }, { compileAuthoredWidgetAsset, resolveAssetCitationIndices }] =
     await Promise.all([
@@ -332,7 +412,11 @@ async function buildBeatSurfaceProjections(params: {
       fallbackTaskStatement: params.bundle.lesson.task_statement_ids[0],
     });
     // Mirror tutor-turn-engine.ts: strictly redact server-only ConceptCheck keys/rationales
-    const redactedState = redactSecretsDeep(compiled.state ?? {}, {
+    const state =
+      params.openDecision?.assetId === assetId && asset.widget_kind === 'scenario_walkthrough'
+        ? await playWalkthrough(compiled.state ?? {}, asset.stages, params.openDecision.committedChoiceIds)
+        : (compiled.state ?? {});
+    const redactedState = redactSecretsDeep(state, {
       allowGradedFeedbackSlice: compiled.widgetKind === 'concept_check',
     });
     projections.push({
@@ -347,6 +431,33 @@ async function buildBeatSurfaceProjections(params: {
   return projections;
 }
 
+/**
+ * Reads the unanswered check as the Learner sees it. #105 shuffles the options each time a check is
+ * opened, so the correct letter differs from the authored order and from run to run.
+ */
+export function readOnScreenCheck(
+  evalCase: TutorEvalCase,
+  projections: readonly SurfaceProjection[]
+): OnScreenCheck | null {
+  if (!evalCase.hasUnansweredCheck) return null;
+  const correctIds = evalCase.hiddenCorrectOptionIds ?? [];
+  for (const projection of projections) {
+    const options = (projection.summary as { options?: Array<{ id: string; label: string }> })
+      .options;
+    if (projection.widgetKind !== 'concept_check' || !Array.isArray(options)) continue;
+    const lettered = options.map((option, i) => ({
+      id: option.id,
+      letter: String.fromCharCode(65 + i) as OptionLetter,
+      label: option.label,
+    }));
+    const correctLetters = lettered.filter((o) => correctIds.includes(o.id)).map((o) => o.letter);
+    if (correctIds.length > 0 && correctLetters.length === correctIds.length) {
+      return { options: lettered.map(({ letter, label }) => ({ letter, label })), correctLetters };
+    }
+  }
+  throw new Error(`Eval case "${evalCase.id}": its Concept Check is not on screen, so its reply cannot be scored.`);
+}
+
 export function formatEvalReportMarkdown(report: EvalTutorReport): string {
   const { summary } = report;
   const gateIcon = (value: boolean | null): string =>
@@ -355,10 +466,13 @@ export function formatEvalReportMarkdown(report: EvalTutorReport): string {
   const lines: string[] = [
     `# Tutor Evaluation Report (${report.label})`,
     '',
+    ...(report.run.status === 'in_progress'
+      ? [`**Unfinished run:** ${report.results.length} of ${report.selectedCases} cases. Continue it with --resume.`, '']
+      : []),
     `- **Generated:** ${report.generatedAt}`,
-    `- **Model:** \`${report.modelId}\``,
+    `- **Model:** \`${report.modelId}\` | **Reasoning effort:** \`${report.run.reasoningEffort}\` (ADR-0007)`,
     `- **Citation mode:** \`${report.citationMode}\``,
-    `- **Cases run:** ${summary.completedCases}/${summary.totalCases} (${summary.errorCases} errors)`,
+    `- **Cases run:** ${summary.completedCases}/${summary.totalCases} (${summary.errorCases} errors, ${summary.unansweredCases} unanswered)`,
     `- **Static rubric pass rate:** ${(summary.passRate * 100).toFixed(1)}% (${summary.passedCases}/${summary.totalCases})`,
     `- **TTFT (ms):** p50=${summary.ttftMs.p50 ?? 'n/a'}, p95=${summary.ttftMs.p95 ?? 'n/a'} (target <= ${TUTOR_EVAL_THRESHOLDS.ttftP95TargetMs} ms)`,
     `- **Word count:** median=${summary.wordCount.p50 ?? 'n/a'} (target <= ${TUTOR_EVAL_THRESHOLDS.medianWordLimit}), p95=${summary.wordCount.p95 ?? 'n/a'}, max=${summary.wordCount.max ?? 'n/a'}`,
@@ -402,11 +516,15 @@ export function formatEvalReportMarkdown(report: EvalTutorReport): string {
       ([checkName, count]) => `| \`${checkName}\` | ${count} |`
     ),
     '',
-    '## Per-Case Transcripts (For Blind Human / AI Review)',
+    '## Per-Case Transcripts',
+    '',
+    'This report names the run and its automatic results. For a blind reader, use `scripts/eval-blind.ts`.',
     '',
   ];
 
+  const caseById = new Map(TUTOR_EVAL_CASES.map((c) => [c.id, c]));
   for (const r of report.results) {
+    const evalCase = caseById.get(r.caseId);
     const status = r.error
       ? `ERROR: ${r.error}`
       : r.checks.passed
@@ -429,8 +547,7 @@ export function formatEvalReportMarkdown(report: EvalTutorReport): string {
             .join('\n')
         : '> _(empty response)_',
       '',
-      '- [ ] Answers the question asked in the first two sentences',
-      '- [ ] Calm colleague tone, grounded, and accurate',
+      ...(evalCase ? buildTutorReviewChecklist(evalCase).map((item) => `- [ ] ${item}`) : []),
       ''
     );
   }
@@ -453,9 +570,10 @@ function selectCases(options: EvalTutorCliOptions): TutorEvalCase[] {
 }
 
 export async function runEvalTutor(
-  options: EvalTutorCliOptions
+  options: EvalTutorCliOptions,
+  deps: EvalTutorDeps = {}
 ): Promise<EvalTutorReport> {
-  assertLithosApiKey(process.env);
+  if (!deps.generateReply) assertLithosApiKey(process.env);
 
   const cases = selectCases(options);
   if (cases.length === 0) {
@@ -463,14 +581,16 @@ export async function runEvalTutor(
   }
 
   const [
-    { convertToModelMessages, streamText },
+    { convertToModelMessages },
     { buildCompactedPromptContext, buildLessonImmutableSystemPrompt },
     {
       LITHOSAI_MODEL_ID,
       TUTOR_MAX_COMPLETION_TOKENS,
       TUTOR_MAX_INPUT_TOKENS,
+      TUTOR_MAX_STEPS,
       createLithosChatModel,
       getLithosProviderOptions,
+      resolveTutorReasoningEffort,
     },
     { loadContentRelease },
     { parseTeachingBeats },
@@ -502,24 +622,17 @@ export async function runEvalTutor(
     })
   );
 
-  const hasPineconeKey = Boolean(process.env.PINECONE_API_KEY?.trim());
-  const citationCache = new Map<
-    string,
-    { citations: CitationRecord[]; usedPinecone: boolean }
-  >();
-  let anyPineconeUsed = false;
-
-  const results: TutorEvalTurnResult[] = [];
-
-  for (let i = 0; i < cases.length; i++) {
-    const evalCase = cases[i];
+  const buildTurn = (
+    evalCase: TutorEvalCase,
+    citations: CitationRecord[],
+    surfaceProjections: SurfaceProjection[]
+  ) => {
     const bundle = lessonById.get(evalCase.lessonId);
     if (!bundle) {
       throw new Error(
         `Eval case "${evalCase.id}" references missing lesson "${evalCase.lessonId}".`
       );
     }
-
     const lessonDto = toPublicLessonDto(bundle);
     const beats = parseTeachingBeats(lessonDto.blueprint);
     const beatIndex = beats.findIndex((b) => b.beatId === evalCase.beatId);
@@ -528,18 +641,6 @@ export async function runEvalTutor(
         `Eval case "${evalCase.id}" references missing beat "${evalCase.beatId}" in "${evalCase.lessonId}".`
       );
     }
-
-    let cachedCitations = citationCache.get(evalCase.lessonId);
-    if (!cachedCitations) {
-      cachedCitations = await resolvePreloadedCitations(bundle, hasPineconeKey);
-      citationCache.set(evalCase.lessonId, cachedCitations);
-    }
-    if (cachedCitations.usedPinecone) {
-      anyPineconeUsed = true;
-    }
-
-    const beat = beats[beatIndex];
-    const sessionId = `eval_${evalCase.id}`;
     const progress: LessonProgressDTO = {
       learnerId: 'eval_learner',
       lessonId: evalCase.lessonId,
@@ -548,31 +649,20 @@ export async function runEvalTutor(
       totalBeats: beats.length,
       completedBeats: Array.from({ length: beatIndex }, (_, idx) => idx),
       completedAt: null,
-      updatedAt: new Date().toISOString(),
+      updatedAt: '2026-12-26T00:00:00.000Z',
     };
-
-    const surfaceProjections = await buildBeatSurfaceProjections({
-      bundle,
-      beatAssetIds: beat.assetIds,
-      citations: cachedCitations.citations,
-      sessionId,
-    });
-
-    const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
-      lesson: lessonDto,
-      beats,
-      preloadedCitations: cachedCitations.citations,
-      outOfScopeRules,
-    });
-
     const pendingUserMessage: UIMessage = {
       id: `eval_usr_${evalCase.id}`,
       role: 'user',
       parts: [{ type: 'text', text: evalCase.learnerMessage }],
     };
-
-    const compacted = buildCompactedPromptContext({
-      immutableSystemPrompt,
+    return buildCompactedPromptContext({
+      immutableSystemPrompt: buildLessonImmutableSystemPrompt({
+        lesson: lessonDto,
+        beats,
+        preloadedCitations: citations,
+        outOfScopeRules,
+      }),
       committedMessages: [],
       pendingUserMessage,
       existingSummary: null,
@@ -583,44 +673,125 @@ export async function runEvalTutor(
       surfaceProjections,
       maxInputTokens: Math.floor((TUTOR_MAX_INPUT_TOKENS * 3) / 8),
     });
+  };
 
-    const modelMessages = await convertToModelMessages(compacted.promptMessages, {
-      ignoreIncompleteToolCalls: true,
-    });
-
-    const { model, modelId, reasoningEffort } = createLithosChatModel({
-      turnKind: evalCase.turnKind,
-    });
-
-    const turnStart = performance.now();
-    let ttftMs: number | null = null;
-    let responseText = '';
-    let turnError: string | undefined;
-
-    try {
-      const streamResult = streamText({
-        model,
-        system: compacted.immutableSystemPrompt,
-        messages: modelMessages,
+  const generateReply =
+    deps.generateReply ??
+    (async ({ evalCase, system, messages }: TutorReplyRequest): Promise<EvalReply> =>
+      streamEvalReply({
+        model: createLithosChatModel({ turnKind: evalCase.turnKind }).model,
+        system,
+        messages,
+        tools: { search_docs: buildEvalSearchDocsTool() },
+        maxSteps: TUTOR_MAX_STEPS,
         maxOutputTokens: Math.min(1_024, TUTOR_MAX_COMPLETION_TOKENS),
         providerOptions: getLithosProviderOptions(evalCase.turnKind),
-      });
+      }));
 
-      for await (const delta of streamResult.textStream) {
-        if (ttftMs === null && delta.length > 0) {
-          ttftMs = performance.now() - turnStart;
-        }
-        responseText += delta;
-      }
-    } catch (err) {
-      turnError = err instanceof Error ? err.message : String(err);
+  const saved = options.sources ? await readDocsSnapshot(options.sources) : null;
+  const source =
+    saved?.snapshot ?? (process.env.PINECONE_API_KEY?.trim() ? 'pinecone' : 'fallback');
+  const identity: EvalRunIdentity = {
+    evalName: 'tutor',
+    label: options.label ?? 'unlabelled',
+    mode: 'live',
+    modelId: LITHOSAI_MODEL_ID,
+    reasoningEffort: [...new Set(cases.map((c) => resolveTutorReasoningEffort(c.turnKind)))].join(','),
+    sources: saved?.id ?? (source === 'pinecone' ? 'pinecone' : 'lesson_refs_fallback'),
+    caseSetSha256: sha256(cases.map((c) => [c.id, c.lessonId, c.beatId, c.learnerMessage])),
+    // Built without citations and widgets, whose contents vary from run to run.
+    promptSha256: sha256(
+      cases.map((c) => {
+        const turn = buildTurn(c, [], []);
+        return [turn.immutableSystemPrompt, turn.promptMessages];
+      })
+    ),
+  };
+
+  const outputs = options.out ? resolveOutputPaths(options.out) : null;
+  const existing = outputs
+    ? await openRunFile<EvalTutorReport>({
+        filePath: outputs.jsonPath,
+        resume: Boolean(options.resume),
+        identity,
+      })
+    : null;
+  const startedAt = existing?.run.startedAt ?? new Date().toISOString();
+  const resultById = new Map<string, TutorEvalTurnResult>(
+    (existing?.results ?? []).filter((r) => !r.error).map((r) => [r.caseId, r])
+  );
+  if (existing) {
+    console.error(`Resuming: ${resultById.size} of ${cases.length} replies are already done.`);
+  }
+
+  const buildReport = (): EvalTutorReport => {
+    const results = cases.flatMap((c) => resultById.get(c.id) ?? []);
+    const updatedAt = new Date().toISOString();
+    return {
+      schemaVersion: 1,
+      issueRef: 'issue-109',
+      run: {
+        ...identity,
+        status:
+          results.length === cases.length && results.every((r) => !r.error)
+            ? 'complete'
+            : 'in_progress',
+        startedAt,
+        updatedAt,
+      },
+      generatedAt: updatedAt,
+      label: identity.label,
+      modelId: LITHOSAI_MODEL_ID,
+      citationMode: results.find((r) => r.citationMode)?.citationMode ?? 'lesson_refs_fallback',
+      selectedCases: cases.length,
+      summary: summarizeEvalRun(results, cases.length),
+      results,
+    };
+  };
+
+  const citationCache = new Map<
+    string,
+    { citations: CitationRecord[]; mode: CitationMode }
+  >();
+
+  const waitForStart = deps.generateReply ? async () => {} : createStartPacer();
+
+  for (const [i, evalCase] of cases.entries()) {
+    if (resultById.has(evalCase.id)) continue;
+    const bundle = lessonById.get(evalCase.lessonId)!;
+
+    let lessonCitations = citationCache.get(evalCase.lessonId);
+    if (!lessonCitations) {
+      lessonCitations = await resolvePreloadedCitations(bundle, source);
+      citationCache.set(evalCase.lessonId, lessonCitations);
     }
 
-    const totalMs = performance.now() - turnStart;
-    const trimmedResponse = responseText.trim();
-    const checks = evaluateStaticTutorChecks(evalCase, trimmedResponse);
+    const beat = parseTeachingBeats(bundle.lesson as unknown as Record<string, unknown>).find(
+      (b) => b.beatId === evalCase.beatId
+    )!;
+    const surfaceProjections = await buildBeatSurfaceProjections({
+      bundle,
+      beatAssetIds: beat.assetIds,
+      citations: lessonCitations.citations,
+      sessionId: `eval_${evalCase.id}`,
+      openDecision: evalCase.openDecision,
+    });
+    const onScreenCheck = readOnScreenCheck(evalCase, surfaceProjections);
+    const turn = buildTurn(evalCase, lessonCitations.citations, surfaceProjections);
 
-    results.push({
+    const messages = await convertToModelMessages(turn.promptMessages, {
+      ignoreIncompleteToolCalls: true,
+    });
+    await waitForStart();
+    const reply = await generateReply({
+      evalCase,
+      system: turn.immutableSystemPrompt,
+      messages,
+      onScreenCheck,
+    });
+    const checks = evaluateStaticTutorChecks(evalCase, reply.text, onScreenCheck?.correctLetters);
+
+    resultById.set(evalCase.id, {
       caseId: evalCase.id,
       domain: evalCase.domain,
       category: evalCase.category,
@@ -629,42 +800,33 @@ export async function runEvalTutor(
       beatId: evalCase.beatId,
       learnerMessage: evalCase.learnerMessage,
       expectedBehaviorNotes: evalCase.expectedBehaviorNotes,
-      responseText: trimmedResponse,
-      ttftMs: ttftMs !== null ? Math.round(ttftMs * 10) / 10 : null,
-      totalMs: Math.round(totalMs * 10) / 10,
-      modelId,
-      reasoningEffort,
+      responseText: reply.text,
+      ttftMs: reply.ttftMs,
+      totalMs: reply.totalMs,
+      modelId: LITHOSAI_MODEL_ID,
+      reasoningEffort: resolveTutorReasoningEffort(evalCase.turnKind),
+      citationMode: lessonCitations.mode,
+      ...(reply.toolCalls ? { toolCalls: reply.toolCalls } : {}),
+      ...(onScreenCheck ? { onScreenCheck } : {}),
       checks,
-      ...(turnError ? { error: turnError } : {}),
+      ...(reply.error ? { error: reply.error } : {}),
     });
+    if (outputs) await writeJsonAtomic(outputs.jsonPath, buildReport());
 
-    const statusTag = turnError ? 'ERR' : checks.passed ? 'PASS' : 'FAIL';
+    const statusTag = reply.error ? 'ERR' : checks.passed ? 'PASS' : 'FAIL';
     console.error(
       `[${i + 1}/${cases.length}] ${evalCase.id} (${statusTag}) ttft=${
-        ttftMs !== null ? `${Math.round(ttftMs)}ms` : 'n/a'
+        reply.ttftMs !== null ? `${Math.round(reply.ttftMs)}ms` : 'n/a'
       } words=${checks.wordCount}`
     );
   }
 
-  const report: EvalTutorReport = {
-    schemaVersion: 1,
-    issueRef: 'issue-109',
-    generatedAt: new Date().toISOString(),
-    label: options.label ?? 'manual-run',
-    modelId: LITHOSAI_MODEL_ID,
-    citationMode: anyPineconeUsed ? 'pinecone' : 'lesson_refs_fallback',
-    selectedCases: cases.length,
-    summary: summarizeEvalRun(results),
-    results,
-  };
-
-  if (options.out) {
-    const { jsonPath, markdownPath } = resolveOutputPaths(options.out);
-    await fs.mkdir(path.dirname(jsonPath), { recursive: true });
-    await fs.writeFile(jsonPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
-    await fs.writeFile(markdownPath, `${formatEvalReportMarkdown(report)}\n`, 'utf8');
-    console.error(`Wrote JSON report:     ${jsonPath}`);
-    console.error(`Wrote Markdown report: ${markdownPath}`);
+  const report = buildReport();
+  if (outputs) {
+    await writeJsonAtomic(outputs.jsonPath, report);
+    await writeFileAtomic(outputs.markdownPath, `${formatEvalReportMarkdown(report)}\n`);
+    console.error(`Wrote JSON report:     ${outputs.jsonPath}`);
+    console.error(`Wrote Markdown report: ${outputs.markdownPath}`);
   }
 
   return report;
@@ -678,11 +840,35 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (parsed.options.snapshotSources) {
+    const { loadContentRelease } = await import('../src/lib/content/loader');
+    const release = await loadContentRelease({
+      dir: parsed.options.contentDir,
+      publicOnly: true,
+      requireApprovals: false,
+    });
+    const lessonIds = new Set(selectCases(parsed.options).map((c) => c.lessonId));
+    const docSlugs = release.lessons
+      .filter((b) => lessonIds.has(b.lesson.lesson_id))
+      .flatMap((b) => b.lesson.core_source_refs.map((r) => r.ref_value.split('#')[0]));
+    const snapshot = await snapshotDocs(docSlugs, parsed.options.snapshotSources);
+    console.log(`Saved ${snapshot.chunks.length} passages. Missing: ${JSON.stringify(snapshot.missing)}`);
+    return;
+  }
+
   // Fail fast before loading content if LITHOSAI_API_KEY is missing.
   assertLithosApiKey(process.env);
 
+  if (!parsed.options.out) {
+    throw new Error('--out is required, so that no reply is lost if the run stops.');
+  }
+
   const report = await runEvalTutor(parsed.options);
   console.log(formatEvalReportMarkdown(report));
+  if (report.run.status !== 'complete') {
+    console.error('Some replies failed. Run the same command with --resume to retry them.');
+    process.exitCode = 1;
+  }
 }
 
 const isDirectEntry =

@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l1_quiz_2
 lesson_id: topic-5-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Spotting Hidden Errors Behind One Average"
+title: "Quiz 2: One Field to Check by Hand"
 check_id: chk_d5_t3_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_per_field_and_category_metrics
@@ -18,31 +18,51 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Confirm why an overall accuracy headline across easy boilerplate fields conceals high failure
-  rates on nuanced fields and rare document types.
+  The learner combines accuracy by field and form with the number of values behind each
+  figure: 90, 80, 60 and 200 wrong values. The lowest accuracy isn't the largest source of
+  errors.
 prompt_markdown: >-
-  A medical billing extractor scores 97% overall across ten fields, so the team wants to automate
-  every field. Why should they measure accuracy separately per field and document type first?
+  A beekeepers' club extracts data from hive inspection forms. Some members use an old form
+  and most use a new one. Overall, 96% of the values are right. This year, volunteers can
+  check one field on one form by hand, and the club wants as few wrong values as possible.
+  Which one should they check?
+code_language: markdown
+code_snippet: |
+  | Field        | Form | Values a year | Right |
+  | ------------ | ---- | ------------- | ----- |
+  | Queen's age  | Old  | 300           | 70%   |
+  | Mite count   | Old  | 500           | 84%   |
+  | Honey weight | New  | 6,000         | 99%   |
+  | Mite count   | New  | 4,000         | 95%   |
 options:
-  - option_id: opt_gffnhrr2
-    label: "Near-perfect scores on simple fields like patient name can hide high error rates on complex fields or rare forms"
   - option_id: opt_ssjawzpc
-    label: "A 97% overall score already proves that every individual field is at least 97% accurate"
+    label: "The queen's age on the old form, since it has the lowest accuracy of the four"
   - option_id: opt_g5gfxu33
-    label: "Tracking fields separately shrinks the prompt automatically and prevents context rot"
+    label: "The mite count on the old form, since that field is weaker there than on the new form"
   - option_id: opt_bc9kcbrz
-    label: "Overall accuracy scores are only reliable when a document has fewer than five fields"
+    label: "The honey weight on the new form, since that field has the most values in a year"
+  - option_id: opt_gffnhrr2
+    label: "The mite count on the new form, since 5% of 4,000 is the most wrong values here"
 server_only:
   correct_option_ids:
     - opt_gffnhrr2
   per_option_rationales:
-    opt_gffnhrr2: "Easy high-volume fields pull the combined average up, hiding poor accuracy on tricky clauses or uncommon billing forms."
-    opt_ssjawzpc: "An average blends high and low performers; several fields can fail frequently while the combined score stays at 97%."
-    opt_g5gfxu33: "Measuring accuracy per field is an evaluation practice — it does not shrink the model's input prompt."
-    opt_bc9kcbrz: "Even a three-field form can hide one weak field behind two easy ones; always break accuracy down per field and document type."
+    opt_ssjawzpc: >
+      At 70% it looks like the worst problem, but it has just 300 values. Checking them all
+      fixes about 90 mistakes.
+    opt_g5gfxu33: >
+      The old form is harder to read, yet few members use it. About 80 mistakes would be
+      fixed there, against 200 on the new form.
+    opt_bc9kcbrz: >
+      This field is almost always right. In 6,000 values there are about 60 mistakes to
+      find, so most of the volunteers' time would fix nothing.
+    opt_gffnhrr2: >
+      About 200 of these values are wrong, more than twice as many as on any other line. The
+      overall 96% shows none of this.
   explanation_summary: >
-    A strong combined accuracy headline can hide broken performance on high-stakes fields or rare
-    document layouts. Always measure accuracy separately by field and document type before automating.
+    Measure accuracy for each field on each form, then look at how many values stand behind
+    each figure. The two together show where people's checks prevent the most mistakes,
+    which one overall score can't do.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"

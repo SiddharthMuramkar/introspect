@@ -1,9 +1,8 @@
 asset_id: asset_d3_t2_l1_skill_fork_diagram
 lesson_id: topic-3-2-lesson-1
-widget_kind: architecture_diagram
-title: "Progressive Disclosure & context: fork Skill Execution"
-subtitle: "How SKILL.md frontmatter keeps main context lean while pre-approving read tools and blocking writes in a forked subagent"
-layout: dag_lr
+widget_kind: scenario_walkthrough
+title: "Decision Walkthrough: Improving Harborline Freight's /port-check Skill"
+subtitle: "Make two decisions as the team changes a skill that it already uses"
 task_statement_ids:
   - "3.2"
 source_refs:
@@ -14,65 +13,86 @@ source_refs:
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
-  Walk the learner from the Main Session through lightweight skill metadata discovery, into the
-  forked subagent isolated by `context: fork`, through the tool access policy boundary
-  (`allowed-tools` pre-approval and `disallowed-tools` blocking), and back to the main session
-  with a compact findings summary.
-nodes:
-  - id: main_session
-    label: "Main Claude Code Session"
-    role: agent
-    detail: "Sees only compact skill names & descriptions at startup; invokes /schema-audit or delegates on demand."
-  - id: skill_registry
-    label: "SKILL.md Frontmatter Loader"
-    role: policy
-    detail: "Reads name, description, context: fork, allowed-tools, disallowed-tools, and disable-model-invocation before loading full instructions."
-  - id: forked_subagent
-    label: "Forked Skill Subagent (context: fork)"
-    role: agent
-    detail: "Runs the full SKILL.md playbook and companion scripts in an isolated transcript so raw logs stay off the main thread."
-  - id: tool_policy_gate
-    label: "Tool Access Policy (allowed-tools / disallowed-tools)"
-    role: policy
-    detail: "Pre-approves Read, Grep, and Glob via allowed-tools while blocking Edit, Write, and Bash via disallowed-tools."
-  - id: readonly_tools
-    label: "Read-Only Codebase Inspection"
-    role: tool
-    detail: "Scans dozens of schema and migration files across the repository without mutating state."
-  - id: summary_return
-    label: "Synthesized Audit Summary"
-    role: agent
-    detail: "Returns a compact structured report to the main session while discarding verbose intermediate tool output."
-edges:
-  - from: main_session
-    to: skill_registry
-    label: "Invoke /schema-audit $ARGUMENTS"
-    kind: data
-  - from: skill_registry
-    to: forked_subagent
-    label: "Spawn isolated subagent (context: fork)"
-    kind: data
-  - from: forked_subagent
-    to: tool_policy_gate
-    label: "Request tool calls"
-    kind: data
-  - from: tool_policy_gate
-    to: readonly_tools
-    label: "Allow Read / Grep / Glob without prompts"
-    kind: allow
-  - from: tool_policy_gate
-    to: forked_subagent
-    label: "Deny Edit / Write / Bash"
-    kind: deny
-  - from: readonly_tools
-    to: forked_subagent
-    label: "Raw file contents & matches"
-    kind: data
-  - from: forked_subagent
-    to: summary_return
-    label: "Return concise findings only"
-    kind: data
-  - from: summary_return
-    to: main_session
-    label: "Keep parent context clean"
-    kind: data
+  Guide the learner through Decision 1 (keeping 18 pages of port rules as separate files inside
+  the skill folder and using 0-based $ARGUMENTS[0]/$ARGUMENTS[1] to open one of them, instead of
+  crowding root CLAUDE.md or copying the steps into static .claude/commands/ files) and Decision 2
+  (a skill that already has `context: fork` refers to the chat, which a forked subagent never
+  sees, so its instructions must stand on their own).
+stages:
+  - stage_id: stage_1_package_workflow
+    title: "Decision 1: Where the Port Pages Go"
+    prompt_markdown: >
+      Harborline Freight has a short skill, `/port-check`, that compares its berth-booking code
+      with a port's rules. Engineers give it a port and a direction, such as `/port-check lisbon
+      arrival`. Until now they pasted the rules in by hand. The team wants to store them: 18
+      ports, with about 90 lines of rules each. One run needs the page of one port. Where should
+      the pages go?
+    context_note: "The team uses the skill about twice a week. Most sessions in this repo are bug fixes."
+    choices:
+      - choice_id: choice_root_claude_md
+        label: "Put all 18 pages in the root `CLAUDE.md`, under a heading for each port that the skill can refer to by its name"
+        consequence_markdown: >
+          The pages are easy to find there, but root `CLAUDE.md` loads in full in every session.
+          Each bug fix would now carry about 1,600 lines of port rules. In the skill folder, the
+          same pages stay on disk until a run needs one.
+        tradeoff_note: "Every session pays for text that two runs a week use."
+        risk_level: high
+        next_stage_id: stage_2_isolate_noisy_scan
+      - choice_id: choice_modular_skill_args
+        label: "Put each page in its own file in the skill's folder, and have `SKILL.md` open `ports/$ARGUMENTS[0].md` for the run"
+        consequence_markdown: >
+          For `/port-check lisbon arrival`, `$ARGUMENTS[0]` becomes `lisbon` and `$ARGUMENTS[1]`
+          becomes `arrival`, so Claude opens `ports/lisbon.md` and leaves the other 17 pages on
+          disk. A session that doesn't use the skill loads only its name and description. With
+          `argument-hint: [port] [direction]`, the two inputs also show when someone types `/`.
+        tradeoff_note: "One set of steps, and one page of rules for each run."
+        risk_level: low
+        next_stage_id: stage_2_isolate_noisy_scan
+      - choice_id: choice_static_commands
+        label: "Make one `.claude/commands/port-check-*.md` file for each port, with the steps and that port's rules written into it"
+        consequence_markdown: >
+          Each run would load only one page, which is good. But the steps now exist 18 times, and
+          a change to them means 18 edits. Sooner or later one copy is missed. A skill folder can
+          hold the pages as separate files next to one set of steps.
+        tradeoff_note: "The rules differ from port to port, but the steps don't."
+        risk_level: medium
+        next_stage_id: stage_2_isolate_noisy_scan
+
+  - stage_id: stage_2_isolate_noisy_scan
+    title: "Decision 2: The Report on the Wrong Code"
+    prompt_markdown: >
+      `/port-check` has `context: fork` in its header, because it reads about 60 booking files.
+      Its body begins: "Check the change that we just discussed against the port's rules." An
+      engineer spends half an hour with Claude on a change to the Lisbon form, and then runs the
+      skill. The report covers old code that nobody touched, and says that it couldn't tell which
+      change was meant. What should the team change?
+    context_note: "The change is on a branch. The engineer still has work to do in the same chat."
+    choices:
+      - choice_id: choice_prose_forget_inline
+        label: "Remove `context: fork`, and end the skill with a line that asks Claude to forget the 60 files when it is done"
+        consequence_markdown: >
+          Inline, the skill can see the discussion. But the 60 files now land in the engineer's
+          chat and stay there. A line that asks Claude to forget them doesn't take them out of the
+          conversation.
+        tradeoff_note: "This swaps one problem for another in a chat that is still needed."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_disable_auto_only
+        label: "Move the skill to a file in `.claude/commands/`, so that it runs apart from the chat but can still read it"
+        consequence_markdown: >
+          A command file has no special link to the chat. Without `context: fork` it runs inline,
+          and all 60 files land in the chat. With it, the worker starts without the discussion,
+          just as before.
+        tradeoff_note: "The folder that a workflow is saved in doesn't decide what it can see."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_add_context_fork
+        label: "Keep `context: fork`, and rewrite the first line so that it says how to find the change with `git diff main`"
+        consequence_markdown: >
+          A forked worker starts without the chat, so "the change that we just discussed" means
+          nothing to it. Now the skill itself says where to look. The worker finds the change,
+          reads the 60 files in its own context, and sends back a short report. The engineer's
+          chat stays clear for the rest of the work.
+        tradeoff_note: "A forked skill needs instructions that make sense to someone who wasn't in the chat."
+        risk_level: low
+        next_stage_id: null

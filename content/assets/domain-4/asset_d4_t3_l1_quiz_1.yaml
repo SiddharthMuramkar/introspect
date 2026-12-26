@@ -1,7 +1,7 @@
 asset_id: asset_d4_t3_l1_quiz_1
 lesson_id: topic-4-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Synchronous vs. Batch Workloads"
+title: "Quiz 1: Labels for 7,400 Paint Tins"
 check_id: chk_d4_t3_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_sla_workload_matching
@@ -12,32 +12,37 @@ source_refs:
     ref_value: "platform/batch-processing"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce pairing synchronous Messages API calls with blocking pre-merge gates and the
-  asynchronous 24-hour Message Batches API with overnight non-blocking bulk workloads.
-prompt_markdown: >-
-  Your team builds two jobs: a pre-merge check that blocks a developer's pull request until
-  review finishes, and a weekly job that tags 30,000 archived support tickets overnight.
-  Which API setup matches each deadline?
+  A batched request can't pause for a tool, so the lookup has to happen in code outside
+  the batch. Here the key for the lookup is already in the file, so Claude isn't needed
+  first and one batch is enough. If Claude had to find the key in free text, the job would
+  need two batches with the lookup between them. Ask what each step needs before it can
+  start.
+prompt_markdown: >
+  A paint maker wants Claude to write 7,400 tin labels overnight at the batch price. Each
+  label depends on the paint's drying time, which is in the company's own database. The
+  job file already has the database ID of each paint. How should the company run this with
+  Message Batches?
 options:
   - option_id: opt_p4m8r3v7
-    label: "Send both jobs through the Message Batches API to cut processing costs in half."
-  - option_id: opt_k6n2w9q4
-    label: "Use the standard synchronous Messages API for the blocking pull-request check, and the Message Batches API for the overnight 30,000-ticket job."
+    label: "Attach a tool that your own code runs to each request in one batch, so Claude looks up the time as it writes."
   - option_id: opt_x3t7c5h2
-    label: "Use the Message Batches API for the pull-request check and synchronous calls for the 30,000 overnight tickets."
+    label: "Put the times of all 7,400 paints into each request in one batch, so that Claude can find the right one."
   - option_id: opt_z8b5j2f9
-    label: "Combine both jobs inside one Message Batch so the API prioritizes the pull-request check first."
+    label: "Send a first batch that asks Claude for each paint's ID, look up the times, and send a second batch."
+  - option_id: opt_k6n2w9q4
+    label: "Look up each time in code by its ID, add it to that paint's request, and send all of them in one batch."
 server_only:
   correct_option_ids:
     - opt_k6n2w9q4
   per_option_rationales:
-    opt_p4m8r3v7: "Routing a blocking merge check through an asynchronous 24-hour batch stalls developers waiting to merge."
-    opt_k6n2w9q4: "Blocking interactive workflows need immediate synchronous replies, while latency-tolerant overnight tagging fits the 24-hour half-price Message Batches API."
-    opt_x3t7c5h2: "That reverses both choices: developers would wait on an asynchronous batch while overnight tickets pay full synchronous prices."
-    opt_z8b5j2f9: "Message Batches processes requests asynchronously in any order with no guaranteed finish time, so it cannot prioritize a blocking merge check."
+    opt_p4m8r3v7: "A batched request can't pause while your code runs a tool and sends back the result, so Claude would never get the time."
+    opt_x3t7c5h2: "It could work, but each request would carry 7,399 times that it doesn't need. That costs more and makes a mix-up likelier."
+    opt_z8b5j2f9: "Two batches are right when Claude has to find the ID in free text. Here the ID is already in the file, so the first batch adds cost and up to a day."
+    opt_k6n2w9q4: "The code has what it needs before Claude starts. Each request then holds its own facts and can run without a pause."
   explanation_summary: >
-    Keep blocking workflows on the standard synchronous Messages API, and use the asynchronous
-    24-hour Message Batches API for independent, latency-tolerant bulk jobs.
+    A batched request can't stop for your code, so do lookups outside the batch. If you
+    already have the key, look things up first and send one batch. If Claude has to find
+    the key, use two batches with the lookup in between, matched by `custom_id`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"

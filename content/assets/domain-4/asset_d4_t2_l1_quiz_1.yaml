@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l1_quiz_1
 lesson_id: topic-4-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Handling Unexpected Categories"
+title: "Quiz 1: Two Lost-Property Notes"
 check_id: chk_d4_t2_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_nullable_and_unknown_fields
@@ -15,32 +15,37 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce the enum + "other" + nullable detail field escape hatch so fixed choice lists
-  do not force Claude to misclassify novel categories.
-prompt_markdown: >-
-  Your order-extraction schema restricts `shipping_tier` to an enum of `["standard", "express"]`.
-  When an order uses a special cold-chain courier, Claude forces it into `"express"`. What is
-  the cleanest schema update?
+  Note A fits one listed type, so the detail key stays with null. Note B could be either
+  of two listed types, which is what "unclear" is for. "other" is for an item that is on
+  none of the lists. Ask which values the enum allows, which keys are required, and how
+  many listed types each note could fit.
+prompt_markdown: >
+  In a lost-property schema, `item_type` allows `"bag"`, `"clothing"`, `"other"` or
+  `"unclear"`. `other_detail` can be text or `null`, and it describes an item of type
+  `"other"`. Both fields are in `required`. Note A says "red rucksack." Note B says "wet,
+  folded cloth: a tote bag or a scarf." Which output is right?
 options:
   - option_id: opt_n4k8v2r7
-    label: "Remove the enum completely so Claude writes a free-form shipping description every time."
+    label: "A: `bag`, detail left out. B: `unclear`, detail left out."
   - option_id: opt_w9m3p6q2
-    label: "Add `\"other\"` to the `shipping_tier` enum and pair it with a nullable `shipping_tier_detail` field (`[\"string\", \"null\"]`)."
+    label: "A: `bag`, detail `null`. B: `unclear`, detail `null`."
   - option_id: opt_x5t2h8c4
-    label: "Tell Claude in prose to invent a new enum value whenever a cold-chain courier appears."
+    label: "A: `bag`, detail `null`. B: `bag_or_clothing`, detail `null`."
   - option_id: opt_j7b4z3f9
-    label: "Drop JSON Schema enforcement and parse the courier name from plain text with regex."
+    label: "A: `bag`, detail `null`. B: `other`, detail `\"tote bag or scarf\"`."
 server_only:
   correct_option_ids:
     - opt_w9m3p6q2
   per_option_rationales:
-    opt_n4k8v2r7: "Removing the enum breaks consistent routing for standard and express orders."
-    opt_w9m3p6q2: "Adding `\"other\"` plus a nullable detail field preserves clean categories for known tiers while capturing unusual couriers honestly without misrouting."
-    opt_x5t2h8c4: "A strict enum rejects values outside the allowed list, so Claude cannot invent new enum values."
-    opt_j7b4z3f9: "Abandoning the schema gives up reliable JSON structure instead of adding an explicit escape hatch."
+    opt_n4k8v2r7: "Both types are right. But `other_detail` is in `required`, so the key has to appear in each record, with `null` as its value."
+    opt_w9m3p6q2: "Note A fits one type. Note B could be either of two listed types, and `unclear` says so. Neither is an `other` item, so both details are `null`."
+    opt_x5t2h8c4: "`bag_or_clothing` is not in the enum, and a strict schema doesn't let Claude add a value. Don't swap the enum for free text to allow it: code that sorts items by type needs a fixed list."
+    opt_j7b4z3f9: "`other` says that no listed type fits. Here two of them could, so the desk would look for note B in the wrong place."
   explanation_summary: >
-    Pair closed enums with an `"other"` option and a nullable detail field so unexpected values
-    are captured cleanly without forcing wrong choices or breaking structured routing.
+    `other` is for a case that no listed value fits, and its detail field keeps the
+    wording. `unclear` is for a case that could fit two listed values. Neither one
+    forces Claude to guess, and a required field that may be `null` still appears in
+    each record.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

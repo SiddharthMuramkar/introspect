@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l2_quiz_1
 lesson_id: topic-3-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Surfacing Hidden Design Gaps With the Interview Pattern"
+title: "Quiz 1: Some Rules Settled, Some Not"
 check_id: chk_d3_t3_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_concrete_io_examples
@@ -18,34 +18,33 @@ source_refs:
     ref_value: "claude-code/common-workflows"
     scope_constraint: standard
 tutor_notes: >
-  Reinforces using the interview pattern in unfamiliar domains to have Claude ask clarifying
-  questions that surface cache invalidation strategies, failure modes, and boundaries before
-  writing implementation code.
+  Checks that settled rules go in as facts and examples, and that the interview covers only what
+  is open, before any code is written.
 prompt_markdown: >-
-  You need to add a caching layer to an unfamiliar order-fulfillment service, and you haven't
-  worked out cache invalidation strategies, stale-read failure modes, or out-of-scope boundaries
-  yet. Which first prompt best surfaces those considerations before implementation?
+  You are adding account deletion to a service you don't know well. The team has settled the
+  30-day waiting period and which fields to erase. Nobody has decided what happens when one of
+  the three systems fails halfway. Which first prompt works best?
 options:
   - option_id: opt_m5k9c3t7
-    label: "Tell Claude to \"build a fast cache layer and handle all invalidation edge cases cleanly\" right away"
-  - option_id: opt_w2n6r8p4
-    label: "Ask Claude to interview you on invalidation, failure modes, and scope to write a spec, then build from it"
+    label: "Give Claude the settled rules, ask it to write the code now, and have it list in comments what it assumed about failures"
   - option_id: opt_b7x3v5j9
-    label: "Paste every unrelated file from the repository into the prompt so Claude guesses your preferred caching design"
+    label: "Give Claude the settled rules, ask it to write the code now, and have it interview you each time it reaches an open rule"
   - option_id: opt_q4d8f2h6
-    label: "Ask Claude to skip design questions and write twice as much code with extra comments explaining whatever defaults it picks"
+    label: "Give Claude the settled rules with two sample accounts, and have it copy the failure rule from code nearby in the service"
+  - option_id: opt_w2n6r8p4
+    label: "Give Claude the settled rules with two sample accounts, and have it interview you about failures until it can write a spec"
 server_only:
   correct_option_ids:
     - opt_w2n6r8p4
   per_option_rationales:
-    opt_m5k9c3t7: "Vague prose still leaves cache invalidation rules and failure modes unspecified, forcing Claude to guess."
-    opt_w2n6r8p4: "The interview pattern lets Claude ask targeted questions that surface invalidation rules and failure modes before coding."
-    opt_b7x3v5j9: "Unrelated files add noise without deciding requirements that do not yet exist in the repository."
-    opt_q4d8f2h6: "More code and comments lock in unverified guesses instead of surfacing missing design choices upfront."
+    opt_m5k9c3t7: "The comments tell you what Claude guessed, but only after the code is built on the guess."
+    opt_b7x3v5j9: "The questions come too late. A failure rule can change the whole design, and by then half of it is written."
+    opt_q4d8f2h6: "Nearby code shows what was decided for other features. It can't tell you what your team wants when a deletion stops halfway."
+    opt_w2n6r8p4: "Settled rules and examples leave nothing to guess, and the interview brings out the open decision before any code exists. Build from the spec, such as SPEC.md, in a fresh session."
   explanation_summary: >
-    In unfamiliar domains where requirements aren't settled yet, use the interview pattern: have
-    Claude ask clarifying questions to surface cache invalidation, failure modes, and scope
-    boundaries into a spec before implementing.
+    State what is settled, with 2–3 input and output examples where the format matters. For what
+    isn't settled, have Claude interview you first and write the answers into a spec, then build
+    from that spec in a fresh session.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"

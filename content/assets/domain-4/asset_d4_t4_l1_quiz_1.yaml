@@ -1,10 +1,10 @@
 asset_id: asset_d4_t4_l1_quiz_1
 lesson_id: topic-4-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Breaking Same-Session Self-Review Bias"
+title: "Quiz 1: Approved by Last Year's Guide"
 check_id: chk_d4_t4_l1_quiz_1
 check_kind: single_choice
-covers_beat_id: beat_1_self_review_bias
+covers_beat_id: beat_2_fresh_context_reviewer
 task_statement_ids:
   - "4.6"
 source_refs:
@@ -15,35 +15,35 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce why same-session self-review prompts and same-session extended thinking still
-  suffer confirmation bias from retained generation reasoning, making an independent
-  fresh-context reviewer instance the reliable fix.
-prompt_markdown: >-
-  A coding agent finishes implementing a multi-file billing fix and still misses subtle
-  edge-case bugs when asked to double-check its work at the end of the same session. Why
-  does switching to an independent fresh-context reviewer catch bugs that same-session
-  self-review prompts or extended thinking miss?
+  The review was set up well: a new chat, none of the old one, a checklist. It still failed,
+  because the guide it was given is out of date. Ask the learner what the reviewer could
+  have known, and from where. A fresh reviewer checks the work against what it is given.
+prompt_markdown: >
+  A climbing gym reviews its class rules in a new chat. Claude gets the draft rules, a
+  checklist and the gym's safety guide, and nothing from the chat that wrote the rules. The
+  review approves "one instructor for 12 beginners," as last year's guide allows. This
+  month's guide says 8, but nobody attached it. What is the best fix?
 options:
   - option_id: opt_t7k3m5r9
-    label: "Same-session extended thinking disables `REVIEW.md` rule loading, so only a second session can read repository review criteria."
-  - option_id: opt_v4n8p2w6
-    label: "A fresh instance starts without the author's prior reasoning turns, avoiding confirmation bias that persists even with role-play or extended thinking."
+    label: "Add the chat that wrote the rules, so that the review can see why the gym chose 12 beginners."
   - option_id: opt_q9c6x3h2
-    label: "The authoring session cannot view the final git diff after writing code, whereas a second instance automatically reads the whole repository."
+    label: "Run the same review in a second new chat, and keep the rules that both of the reviews approve."
   - option_id: opt_b2z5j8f4
-    label: "Extended thinking runs only on single-file edits, so multi-file billing refactors require a second session to inspect more than one file."
+    label: "Turn on extended thinking for the review, so that Claude looks harder at each of the rules."
+  - option_id: opt_v4n8p2w6
+    label: "Swap in this month's guide, and keep the new chat, the draft rules and the checklist as they are."
 server_only:
   correct_option_ids:
     - opt_v4n8p2w6
   per_option_rationales:
-    opt_t7k3m5r9: "Extended thinking does not block `REVIEW.md` loading; the real failure is anchoring to earlier generation reasoning in the same session."
-    opt_v4n8p2w6: "Retained generation turns anchor Claude to its own earlier design choices even under strict role-play or extended thinking, so a clean-context reviewer catches subtle bugs more reliably."
-    opt_q9c6x3h2: "The authoring session can inspect the diff, but its own earlier explanations bias it to defend the implementation rather than challenge edge cases."
-    opt_b2z5j8f4: "Extended thinking is not limited to single-file edits; it still inherits confirmation bias when run inside the same authoring context."
+    opt_t7k3m5r9: "The old chat holds the reasons for 12, not the new limit. It would also bring back the assumptions that a new chat leaves behind."
+    opt_q9c6x3h2: "Both reviews would read last year's guide, so both would approve 12."
+    opt_b2z5j8f4: "The new limit isn't on any page that Claude was given. More thinking can't find it."
+    opt_v4n8p2w6: "The setup was right, and one source was out of date. With this month's guide, the reviewer can see that 12 is over the limit."
   explanation_summary: >
-    An independent fresh-context reviewer lacks the authoring session's retained reasoning
-    history, making it far more effective at catching subtle bugs than same-session
-    self-review prompts or same-session extended thinking.
+    A new chat removes the writer's assumptions, but the reviewer can only check against
+    what it is given. Attach the sources that are in force now, along with the work and the
+    written rules.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/code-review-customize"

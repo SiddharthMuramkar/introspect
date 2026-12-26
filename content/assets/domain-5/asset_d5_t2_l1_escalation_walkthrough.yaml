@@ -1,8 +1,8 @@
 asset_id: asset_d5_t2_l1_escalation_walkthrough
 lesson_id: topic-5-2-lesson-1
 widget_kind: scenario_walkthrough
-title: "Walkthrough: Ambiguity Resolution, canUseTool & Policy Escalation"
-subtitle: "Decide when to clarify directly, pause via canUseTool, or escalate with a structured handoff."
+title: "Walkthrough: An Operation on Friday"
+subtitle: "Make three calls for a vet clinic's assistant when an owner wants to cancel an operation."
 task_statement_ids:
   - "5.2"
 source_refs:
@@ -25,103 +25,120 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through three progressive decision stages: disambiguating multiple matching
-  accounts, gating a high-impact billing write via canUseTool, and assembling a structured
-  escalation packet when a customer demands a policy exception beyond delegated authority.
+  Guide the learner through three decisions: asking for one more detail when no record
+  matches and a near match belongs to someone else; finding out why canUseTool was never
+  called (the tool is pre-approved in allowedTools) and fixing it so that the vet sees each
+  surgery cancellation; and sending the surgeon, who can't see the chat, a structured
+  handoff that includes what has already been done.
 stages:
   - stage_id: stage_ambiguous_target
-    title: "Decision 1: Ambiguous Cancellation Request"
+    title: "Decision 1: A Message From Dana"
     prompt_markdown: >
-      An enterprise buyer messages: "Please cancel our plan right away." Tool lookup shows
-      three active subscriptions under their organization: `sub_prod_core` ($4,200/mo),
-      `sub_staging_addon` ($350/mo), and `sub_legacy_archive` ($120/mo). How should the
-      agent respond first?
-    context_note: "No specific subscription ID was named, and cancellation immediately halts access."
+      A pet owner writes to a vet clinic's assistant: "It's Dana. Please cancel Milo's
+      operation on Friday." A read-only lookup finds no patient called Milo. The closest
+      entry is Mylo, a cat booked for dental surgery on Friday, with the owner listed as D.
+      Okafor. What should the assistant do first?
+    context_note: "Three other animals are waiting for a place on Friday's list."
     choices:
-      - choice_id: ask_targeted_clarification
-        label: "List the three active subscriptions and ask which specific plan to cancel"
-        summary: "Clarify directly before invoking any state-changing cancellation tool."
+      - choice_id: rollback_newest_canary
+        label: "Cancel Mylo's surgery, since the day, the sound of the name and the owner's initial match the message"
         consequence_markdown: >
-          The buyer immediately confirms `sub_staging_addon` ($350/mo) and also asks for a
-          retroactive 90-day credit outside standard 30-day policy. Ambiguity is resolved cleanly
-          with zero accidental disruption to production.
-        tradeoff_note: "Costs one short user turn while completely preventing wrong-resource cancellation."
-        risk_level: low
-        next_stage_id: stage_can_use_tool_gate
-      - choice_id: cancel_most_recent
-        label: "Cancel the newest subscription (`sub_staging_addon`) automatically to save time"
-        summary: "Guess user intent without confirmation."
-        consequence_markdown: >
-          Guessing among multiple destructive targets risks terminating a live workload. Even
-          when a heuristic happens to match, unconfirmed destructive writes violate safe
-          ambiguity-resolution design.
-        tradeoff_note: "Optimizing away one clarifying turn introduces high operational blast radius."
+          Mylo belongs to another family. His surgery is gone, his place goes to an animal
+          on the waiting list, and Dana's dog is still booked. Three small likenesses are
+          not proof of whose booking it is.
+        tradeoff_note: "Saving one question costs the wrong animal its operation."
         risk_level: high
         next_stage_id: stage_can_use_tool_gate
-      - choice_id: escalate_immediately_raw
-        label: "Escalate immediately to Tier-2 without asking the buyer which plan they meant"
-        summary: "Offload a routine disambiguation directly to human operations."
+      - choice_id: ask_targeted_clarification
+        label: "Say that no Milo turned up, and ask Dana for the phone number or surname on the booking"
         consequence_markdown: >
-          Tier-2 has to message the buyer anyway just to identify the subscription ID, adding
-          unnecessary queue delay for a question the agent could resolve directly in one turn.
-        tradeoff_note: "Over-escalating simple user-resolvable ambiguity floods human review queues."
+          Dana sends her number in seconds. It leads to `appt-318`, a hernia operation for
+          her dog, who is registered as Milord. Mylo keeps his place. Dana also asks to
+          cancel the dog's blood test on Thursday.
+        tradeoff_note: "Costs one short reply, and nobody else's booking is touched."
+        risk_level: low
+        next_stage_id: stage_can_use_tool_gate
+      - choice_id: escalate_release_lead
+        label: "Pass the message to the practice manager, since no patient by that name is on Friday's list"
+        consequence_markdown: >
+          The manager has to write back and ask Dana the same question. The assistant could
+          have settled it in one message, and Dana waits longer for an answer.
+        tradeoff_note: "Sending on a question that the user can answer adds delay and noise."
         risk_level: medium
         next_stage_id: stage_can_use_tool_gate
 
   - stage_id: stage_can_use_tool_gate
-    title: "Decision 2: High-Impact Tool Approval Gate"
+    title: "Decision 2: The Vet Saw Nothing"
     prompt_markdown: >
-      The buyer confirmed `sub_staging_addon` cancellation and requested a $1,050 retroactive
-      credit covering 90 days (policy allows autonomous credits up to 30 days / $350). The
-      agent prepares to call `issue_account_credit`. How should your Agent SDK app govern
-      this call?
-    context_note: "Standard automated authority stops at 30 days ($350); 90-day credits require manager sign-off."
+      Dana's booking is `appt-318`, a hernia operation. By clinic policy, the vet on duty
+      sees the details of each surgery cancellation and approves it before it runs. The
+      clinic's Agent SDK app has a `canUseTool` function that shows calls to the vet. In
+      yesterday's test, though, `cancel_surgery` ran at once and the vet saw nothing. The
+      tool is listed in `allowedTools`, and the prompt tells Claude to check with the vet.
+      What should the team change?
+    context_note: "The vet on duty usually answers within a few minutes."
     choices:
-      - choice_id: intercept_can_use_tool
-        label: "Intercept via `canUseTool`, block autonomous credit above 30 days, and return a structured denial reason"
-        summary: "Enforce code-level approval gating at the SDK tool boundary."
-        consequence_markdown: >
-          `canUseTool` halts the unapproved over-policy credit before execution and feeds back
-          the exact 30-day authority ceiling, prompting the agent to separate the allowed
-          cancellation from the policy-exception credit escalation. When a tool may be
-          auto-approved via `allowedTools` or `bypassPermissions` or run in headless `dontAsk`
-          mode, enforce the same hard ceiling in a `PreToolUse` hook so it cannot be skipped.
-        tradeoff_note: "Code-enforced interactive gates stop unapproved policy exceptions before execution; pair with a PreToolUse hook for unconditional or headless hard ceilings."
-        risk_level: low
-        next_stage_id: stage_handoff_packet
       - choice_id: prompt_only_warning
-        label: "Rely on a system prompt reminder telling Claude to refuse credits above 30 days"
-        summary: "Use instruction-only compliance with no runtime tool callback."
+        label: "Make the prompt rule firmer, so that Claude waits for the vet's yes in the chat before it calls `cancel_surgery`"
         consequence_markdown: >
-          Under polite persistence from an enterprise buyer, prompt-only guidance occasionally
-          yields and executes the $1,050 credit without manager authorization.
-        tradeoff_note: "Prompt reminders alone cannot replace a code-enforced approval gate."
+          Claude may follow the firmer rule most of the time. When an owner presses hard, it
+          can still call the tool, and nothing in the code stops it. A prompt guides Claude,
+          but it isn't a lock.
+        tradeoff_note: "Prompt instructions alone can't replace an approval step in code."
         risk_level: high
+        next_stage_id: stage_handoff_packet
+      - choice_id: preapprove_with_post_log
+        label: "Keep `cancel_surgery` in `allowedTools`, and have `canUseTool` refuse the call until the vet has said yes"
+        consequence_markdown: >
+          Tools in `allowedTools` are approved in advance, so `canUseTool` is never called
+          for them, whatever it says inside. It isn't called in `bypassPermissions` or
+          `dontAsk` mode either. The surgery is canceled, and the vet finds out on Friday.
+        tradeoff_note: "Code in canUseTool can't help if the call never reaches it."
+        risk_level: high
+        next_stage_id: stage_handoff_packet
+      - choice_id: intercept_can_use_tool
+        label: "Take `cancel_surgery` out of `allowedTools`, so that `canUseTool` shows each call to the vet before it runs"
+        consequence_markdown: >
+          The next call pauses, and the vet sees `appt-318` with its details. She says no
+          and gives the reason: the operation is less than 48 hours away, so the surgeon has
+          to decide. Claude reads the reason and prepares a handover, with no second try. A
+          limit that must hold in every mode belongs in a `PreToolUse` hook.
+        tradeoff_note: "The call waits for a person, and a refusal with a reason tells Claude what to do next."
+        risk_level: low
         next_stage_id: stage_handoff_packet
 
   - stage_id: stage_handoff_packet
-    title: "Decision 3: Assembling the Escalation Handoff"
+    title: "Decision 3: What the Surgeon Receives"
     prompt_markdown: >
-      The agent must now escalate the 90-day retroactive credit exception to a billing manager.
-      Which handoff payload gives the manager everything needed to decide quickly?
-    context_note: "Good escalations eliminate redundant lookups and clearly separate completed actions from pending decisions."
+      The vet on duty said no in `canUseTool`, because the surgeon decides on cancellations
+      less than 48 hours before an operation. The assistant has already canceled Thursday's
+      blood test, as Dana asked. Now it must hand `appt-318` to the surgeon, who can't see
+      the chat. Which handoff should it send?
+    context_note: "The surgeon reads messages between operations."
     choices:
       - choice_id: emit_structured_packet
-        label: "Send verified org/subscription IDs, policy limit vs. $1,050 request, cancellation status, and manager decision options"
-        summary: "Deliver a concise, structured handoff packet with actionable options."
+        label: "Send a brief: Dana wants to cancel `appt-318`, Thursday's blood test already canceled, the 48-hour rule, options to cancel, move or keep it"
         consequence_markdown: >
-          The billing manager sees verified IDs, exact amounts ($350 autonomous cap vs. $1,050
-          requested), confirmed cancellation state, and clear approve/partial-credit/deny options
-          in seconds without re-reading raw chat logs.
-        tradeoff_note: "Best practice: high-signal structured context minimizes human handle time."
+          The surgeon sees the booking, what Dana wants, the rule, what has been done and
+          what she can decide. She knows that the dog has no blood test at the moment, so keeping Friday
+          means booking a new one. She answers between two operations.
+        tradeoff_note: "A structured handoff lets the reviewer decide without looking anything up."
         risk_level: low
         next_stage_id: null
       - choice_id: dump_transcript_only
-        label: "Forward the raw multi-turn transcript with a generic 'customer needs billing help' note"
-        summary: "Escalate without structured fields or verified policy gap details."
+        label: "Attach the full chat, with Dana's name, a link to the booking and a note asking for a decision about Friday's operation"
         consequence_markdown: >
-          The manager must parse the entire thread and re-query subscription billing dates before
-          acting, slowing resolution and risking transcription errors.
-        tradeoff_note: "Unstructured transcripts push avoidable discovery work onto human operators."
+          The surgeon has to read the whole chat to find out which rule applies and whether
+          anything has been canceled already. Dana waits until the end of the day.
+        tradeoff_note: "A raw transcript moves the reading and checking onto the reviewer."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: minimal_ticket_pointer
+        label: "Send a brief: Dana wants to cancel `appt-318`, no decision yet, the 48-hour rule, options to cancel, move or keep it"
+        consequence_markdown: >
+          The booking, the rule and the options are there, but the canceled blood test
+          isn't. If the surgeon keeps Friday, the dog arrives without the test and the
+          operation can't start.
+        tradeoff_note: "A tidy brief still causes trouble if it leaves out what is already done."
         risk_level: medium
         next_stage_id: null

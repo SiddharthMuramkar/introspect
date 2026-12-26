@@ -1,9 +1,10 @@
 asset_id: asset_d4_t1_l1_criteria_check
 lesson_id: topic-4-1-lesson-1
 widget_kind: concept_check
-title: "Quick check: Reducing Automated Review False Positives"
+title: "Quick check: Three Review Categories"
 check_id: chk_d4_t1_l1_criteria
 check_kind: single_choice
+covers_beat_id: beat_4_precision_tradeoffs
 task_statement_ids:
   - "4.1"
 source_refs:
@@ -11,48 +12,45 @@ source_refs:
     ref_value: "platform/prompt-engineering-be-clear"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/prompt-engineering-xml-tags"
+    ref_value: "claude-code/code-review-customize"
     scope_constraint: standard
 tutor_notes: >
-  Verify that the learner recognizes explicit inclusion/exclusion criteria, evidence
-  grounding, and XML delimiters as the primary Task Statement 4.1 precision levers.
+  The learner should turn counts into false-alarm rates before choosing: auth 24 of 300 is
+  8%, query timeouts 17 of 25 is 68%, naming style 9 of 90 is 10%. The category with the
+  most false alarms in total is not the noisiest one. Only the noisy category is paused, and
+  only until its criteria are tightened in the root REVIEW.md. Before an answer is
+  submitted, ask how they would compare a category with 300 alerts to one with 25.
 prompt_markdown: >
-  An automated compliance checker reviews vendor release notes and flags far too many
-  benign marketing sentences as "breaking API changes." Which prompt redesign most
-  directly improves precision?
+  A video-streaming team counts the alerts its review bot posted on 200 pull requests. Auth
+  checks: 300 alerts, 24 false. Query timeouts: 25 alerts, 17 false. Naming style: 90
+  alerts, 9 false. Engineers have started muting all of the bot's comments. What should the
+  team do first?
 options:
-  - option_id: opt_v79285k5
-    label: "Define breaking-change criteria, list exclusions, require exact quotes, and wrap inputs in XML tags"
   - option_id: opt_frp3tdt8
-    label: "Add 'Be extremely careful and double-check your work' at the top and bottom of the prompt"
+    label: "Pause auth checks, which posted the most false alarms, and keep query timeouts and naming style on."
+  - option_id: opt_v79285k5
+    label: "Pause query timeouts while their rules are tightened, and keep auth checks and naming style on."
   - option_id: opt_23wzz79f
-    label: "Filter out any finding whose self-reported LLM confidence score is below 0.95"
+    label: "Pause naming style, which matters least to users, and keep auth checks and query timeouts on."
   - option_id: opt_kzrgkc74
-    label: "Truncate every release note to its first 200 words before sending it to Claude"
+    label: "Pause all three categories until the full `REVIEW.md` ruleset has been rewritten and tested."
 server_only:
   correct_option_ids:
     - opt_v79285k5
   per_option_rationales:
-    opt_v79285k5: >
-      Explicit inclusion criteria, concrete exclusions for marketing prose, verbatim quote
-      grounding, and XML boundaries directly resolve ambiguity and prevent benign text from
-      triggering breaking-change alerts.
-    opt_frp3tdt8: >
-      Vague cautionary instructions do not tell Claude what counts as a breaking change versus
-      benign release commentary, so false positives persist.
-    opt_23wzz79f: >
-      Self-reported numeric confidence scores are uncalibrated and often stay high on false
-      positives while discarding valid subtle findings.
-    opt_kzrgkc74: >
-      Arbitrary truncation destroys recall by discarding genuine breaking changes listed later
-      in the release notes without fixing the underlying classification criteria.
+    opt_frp3tdt8: "Auth checks posted the most false alarms because they posted the most alerts. Only 24 of 300 were false (8%), so pausing them would switch off a check that is right 92% of the time."
+    opt_v79285k5: "17 of 25 timeout alerts were false (68%), against 8% for auth and 10% for naming. Pausing that one category protects trust in the other two while the team tightens its criteria in the root `REVIEW.md`."
+    opt_23wzz79f: "Style matters less than a security bug, but only 9 of 90 naming alerts were false (10%). The timeout alerts, wrong 68% of the time, would go on teaching engineers to ignore the bot."
+    opt_kzrgkc74: "This also switches off auth checks (8% false) and naming style (10% false), although one category causes most of the distrust."
   explanation_summary: >
-    High-precision prompting relies on explicit decision criteria, documented exclusions,
-    grounded evidence requirements, and XML delimiters separating rubric from input text.
+    Compare false-alarm rates, not totals. Pause the noisiest category for a short time, keep
+    the accurate ones on, and tighten the paused category's criteria, exclusions, and nit cap
+    in the root `REVIEW.md` before turning it back on. Don't shorten the diffs to get fewer
+    alerts, because that hides real bugs.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/prompt-engineering-be-clear"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "platform/prompt-engineering-xml-tags"
+      ref_value: "claude-code/code-review-customize"
       scope_constraint: standard

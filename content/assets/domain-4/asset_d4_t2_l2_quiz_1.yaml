@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l2_quiz_1
 lesson_id: topic-4-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Catching Impossible Dates Before Saving"
+title: "Quiz 1: A Real Quote From the Wrong Section"
 check_id: chk_d4_t2_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_two_layer_validation
@@ -15,32 +15,35 @@ source_refs:
     ref_value: "platform/chain-prompts"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce pairing JSON Schema checks with post-schema meaning checks in application code
-  for domain rules such as date ordering and line-item totals.
-prompt_markdown: >-
-  A hotel-booking extractor passes strict JSON Schema validation, yet produces a record where
-  `checkout_date` (`2026-05-02`) is earlier than `checkin_date` (`2026-05-09`). Which layer
-  should catch this before saving?
+  The meaning check exists but looks in the wrong place: it searches the whole contract
+  instead of the section named in section_id. Ask the learner what the current check proves
+  and what it leaves unproven. verify_cross_field_rules is an invented setting.
+prompt_markdown: >
+  A charter-bus extractor saves each refund rule with a `section_id` and a `verbatim_quote`.
+  One row names the Cancellations section, but its quote is printed under Deposits. Your
+  code found the quote somewhere in the contract, so the row passed. Which change catches
+  this before saving?
 options:
   - option_id: opt_m4w7r2q9
-    label: "A second call to `JSON.parse` before writing to the database."
-  - option_id: opt_k9n3v6p4
-    label: "A post-schema meaning check in your own program code verifying `checkout_date > checkin_date`."
+    label: "Set `verify_cross_field_rules: true` in `output_config.format` so the API matches quotes to sections."
   - option_id: opt_h2t8c5x7
-    label: "Adding a stricter schema check for extra keys inside the booking JSON Schema."
+    label: "Add a `minLength` to `verbatim_quote` in the schema so short quotes stop matching by accident."
   - option_id: opt_z6b4j9f2
-    label: "Removing date fields from `required` so invalid dates are ignored."
+    label: "Tell Claude in the prompt to confirm that each quote comes from the section it names."
+  - option_id: opt_k9n3v6p4
+    label: "Change your code to look for the quote inside the section that `section_id` names."
 server_only:
   correct_option_ids:
     - opt_k9n3v6p4
   per_option_rationales:
-    opt_m4w7r2q9: "Re-parsing already valid JSON does not compare whether one date comes after another."
-    opt_k9n3v6p4: "Cross-field rules like date ordering belong in the second validation layer—your own meaning check in code before saving."
-    opt_h2t8c5x7: "Blocking extra keys in a JSON Schema only enforces field shape, not whether one date comes after another."
-    opt_z6b4j9f2: "Dropping required date fields loses essential booking data instead of catching swapped dates."
+    opt_m4w7r2q9: "There is no `verify_cross_field_rules` setting. The API checks the shape of the reply, not whether one field agrees with another or with the source."
+    opt_h2t8c5x7: "This quote is real and long enough. The API also accepts `minLength` without enforcing it, so your code would have to check length too."
+    opt_z6b4j9f2: "A reminder may help, but nothing stops the next wrong section from being saved. A check in code does."
+    opt_k9n3v6p4: "The quote exists, but not where the row says it does. Searching the named section makes the check test both fields together."
   explanation_summary: >
-    Run two checks before saving: a schema check for valid JSON structure and types, followed by
-    a meaning check in code for cross-field rules like date ordering and totals.
+    A meaning check is as good as the question it asks. "Is this quote in the contract?" lets
+    a quote from the wrong section through. "Is it in the section this row names?" does not.
+    The API has no setting for either, so your code has to ask.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

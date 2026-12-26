@@ -1,7 +1,7 @@
 asset_id: asset_d1_t1_l1_quiz_3
 lesson_id: topic-1-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Model-Driven Loop vs. Fixed Sequence"
+title: "Quiz 3: A Soil Test for a Fern"
 check_id: chk_d1_t1_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_1_loop_structure
@@ -15,32 +15,43 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce the difference between a model-driven agentic loop and a pre-scripted or
-  pre-fetched sequence: the program runs requested tools and feeds results back so Claude
-  picks the next step dynamically.
+  Ask what information would show that no soil test is needed, and who sees it at that
+  moment. The harness runs the tools and feeds the results back, so Claude can pick the next
+  step.
 prompt_markdown: >-
-  A support agent handles refund requests where some orders are already refunded and others need a policy check first. How should the loop decide which tools to run?
+  A plant-care assistant runs the same script for each question: order a soil test, look up
+  the plant, then ask Claude for advice. Someone asks, "How much light does a fern need?",
+  and a soil test is ordered for nothing. What should decide which tool runs next?
 options:
   - option_id: opt_r5t8b4n6
-    label: "Call the order, customer, and policy APIs upfront, then pass every result to Claude once"
+    label: "Your code, by looking for words such as \"dry\" or \"yellow\" in the question"
   - option_id: opt_c3j6p2v9
-    label: "Run a fixed code sequence of order lookup, policy check, and refund for every request"
+    label: "Your code, by running the tools up front so that Claude has the results"
   - option_id: opt_w9f3k7m2
-    label: "Send each tool result back to Claude so it chooses the next tool or finishes the reply"
+    label: "Claude, by reading each result and then asking for a tool or answering"
   - option_id: opt_x7d2q5h4
-    label: "Let Claude call your billing endpoints directly and return only the final summary text"
+    label: "Claude, by opening the soil lab's system and running what it needs there"
 server_only:
   correct_option_ids:
     - opt_w9f3k7m2
   per_option_rationales:
-    opt_r5t8b4n6: "Pre-fetching every API upfront pulls data Claude may not need and stops Claude from choosing a follow-up tool after seeing the first result."
-    opt_c3j6p2v9: "A fixed sequence runs the same steps for every case, so it cannot skip a refund or check policy only when the order status calls for it."
-    opt_w9f3k7m2: "In an agentic loop, your program runs the tool Claude requests and returns the result so Claude can choose the next step or give the final answer."
-    opt_x7d2q5h4: "Claude cannot run your code or call your billing endpoints directly; it returns tool requests for your program to run."
+    opt_r5t8b4n6: >
+      People describe problems in their own words, so a word list misses many of them. It
+      also can't react to what the plant lookup returns.
+    opt_c3j6p2v9: >
+      This still orders a soil test for a question about light. Some lookups also depend on
+      an earlier result, so they can't be prepared in advance.
+    opt_w9f3k7m2: >
+      Your program runs the tool Claude asks for and returns the result. For the fern,
+      Claude can look up the plant and answer. For a sick plant, it can go on to a soil
+      test.
+    opt_x7d2q5h4: >
+      Claude can't run your code or reach your systems. It asks for a tool, and your program
+      runs it.
   explanation_summary: >
-    An agentic loop is model-driven: your program runs the tools Claude asks for and sends each
-    result back, letting Claude adapt the next step to what it just learned instead of following
-    a rigid pre-scripted sequence.
+    In an agentic loop, your program runs the tools Claude asks for and sends each result
+    back. Claude then picks the next step from what it just learned. A fixed script runs the
+    same steps whether they are needed or not.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/agent-loop"

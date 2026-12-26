@@ -1,7 +1,7 @@
 asset_id: asset_d2_t2_l1_quiz_1
 lesson_id: topic-2-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Reporting a Policy Rejection in MCP"
+title: "Quiz 1: Two Failed Calls at a Cinema"
 check_id: chk_d2_t2_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_protocol_vs_tool_errors
@@ -15,33 +15,35 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce returning business policy rejections as MCP tool execution errors (isError: true
-  with structured error content like errorCategory: "business" and isRetryable: false) rather
-  than JSON-RPC protocol errors or isError: false responses.
+  Verify the learner can tell a call that can't run at all (an unknown tool, reported as a
+  JSON-RPC protocol error) from a call that runs and is rejected by the tool's own check
+  (reported as a tool result with isError: true, which clients should pass to Claude).
 prompt_markdown: >-
-  A customer asks to cancel an order that already shipped, which violates store policy. How
-  should your MCP tool handler report this rejection?
+  A cinema's MCP server offers two tools, `list_showings` and `book_seats`. In one chat, two calls
+  go wrong. (1) The client asks for a tool named `cancel_seats`, which this server has never had.
+  (2) `book_seats` starts to run with the date `2027-11-31`, and its own check rejects the date,
+  because November has 30 days. How should the server report each one?
 options:
   - option_id: opt_dtmzf8w7
-    label: "Return a JSON-RPC protocol error (`-32603`) as if the server hit an internal protocol fault"
+    label: "(1) A tool result with `isError: true` that names the unknown tool; (2) a tool result with `isError: true` that says November has 30 days"
   - option_id: opt_926wjk4w
-    label: "Return `isError: false` with a plain sentence saying the cancellation was refused"
-  - option_id: opt_cbxmb39z
-    label: "Return a tool result with `isError: true` and structured error content (`errorCategory: \"business\"`, `isRetryable: false`) explaining why the shipped order cannot be cancelled"
+    label: "(1) A JSON-RPC `-32602` error that names the unknown tool; (2) a JSON-RPC `-32602` error that says November has 30 days"
   - option_id: opt_kcwvqgmj
-    label: "Return `isError: true` with `isRetryable: true` in its content so Claude retries the cancellation later"
+    label: "(1) A tool result with `isError: true` that names the unknown tool; (2) a JSON-RPC `-32602` error that says November has 30 days"
+  - option_id: opt_cbxmb39z
+    label: "(1) A JSON-RPC `-32602` error that names the unknown tool; (2) a tool result with `isError: true` that says November has 30 days"
 server_only:
   correct_option_ids:
     - opt_cbxmb39z
   per_option_rationales:
-    opt_dtmzf8w7: "JSON-RPC protocol errors are meant for unknown tools or malformed requests; models are less likely to recover from them than from tool execution errors."
-    opt_926wjk4w: "Setting `isError: false` tells the caller the tool call succeeded, hiding the refusal."
-    opt_cbxmb39z: "Returning `isError: true` with structured business-error details in the content gives Claude clear context to explain the policy and offer valid next steps."
-    opt_kcwvqgmj: "Marking a hard policy rule as retryable causes wasted retries on a call that will keep failing."
+    opt_dtmzf8w7: "The second half is right. For the first call no tool ran, so there is no tool result to mark. MCP reports an unknown tool as a protocol error."
+    opt_926wjk4w: "The first half is right. But clients may keep a protocol error from Claude, so it may never learn why the date failed, although it could easily send another one."
+    opt_kcwvqgmj: "This is the wrong way round. The unknown tool never ran, so it can't return a result. The rejected date came from a tool that did run, and Claude needs to see the reason."
+    opt_cbxmb39z: "The first request can't run at all, so it is a protocol error. In the second, the tool ran and turned the date down. A tool result with `isError: true` gets that reason to Claude, which can pick a real date."
   explanation_summary: >
-    Report business-rule rejections inside a tool result with `isError: true` and structured
-    error content (`errorCategory: "business"`, `isRetryable: false`, and a clear explanation)
-    so Claude can explain the block instead of failing to recover or retrying blindly.
+    Use a JSON-RPC protocol error when a call can't run, such as an unknown tool or a malformed
+    request. When a tool runs and then fails or rejects a value, return a tool result with
+    `isError: true` and the reason, so that Claude can correct itself.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-tools"

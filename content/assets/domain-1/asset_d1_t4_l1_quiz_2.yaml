@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l1_quiz_2
 lesson_id: topic-1-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Adding a Code Gate to Prompt Chaining"
+title: "Quiz 2: The Bolt With Two Values"
 check_id: chk_d1_t4_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_prompt_chaining_gates
@@ -15,30 +15,39 @@ source_refs:
     ref_value: "agent-sdk/overview"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner understands why predictable fixed pipelines benefit from prompt chaining
-  separated by programmatic code gates (e.g., verifying math before downstream export).
+  Ask which call in the current setup ever sees both chapters. None does, so the fix is a pass
+  across chapters, not a better pass within one.
 prompt_markdown: >-
-  An accounting workflow runs three fixed steps every night: extract receipt lines into JSON, verify line totals equal the receipt total, and export CSV rows. Why does prompt chaining with a code gate beat one combined prompt?
+  A publisher uses Claude to proofread a 24-chapter repair manual, with one call for each
+  chapter. The reports are good. After printing, a reader finds that a bolt is tightened to 12
+  Nm in chapter 3 and to 15 Nm in chapter 19. What should the publisher add?
 options:
   - option_id: opt_b9v5k2n7
-    label: "Because Claude cannot output JSON unless at least three separate prompts run first"
+    label: "A second call for each chapter that checks the report from the first one"
   - option_id: opt_c3w8m6p4
-    label: "Because code gates automatically spawn parallel subagents for every single receipt"
-  - option_id: opt_d7x2n9q5
-    label: "Because each prompt stays focused and the code gate blocks bad math before CSV export runs"
+    label: "A line in each chapter's prompt that asks for values that don't agree"
   - option_id: opt_f4z6p3r8
-    label: "Because prompt chaining removes the need to define fixed steps in advance"
+    label: "A larger share for each call, so that one call covers half of the manual"
+  - option_id: opt_d7x2n9q5
+    label: "A call at the end that compares the values listed for all chapters"
 server_only:
   correct_option_ids:
     - opt_d7x2n9q5
   per_option_rationales:
-    opt_b9v5k2n7: "Claude can output JSON in a single call; the reason to split is focused accuracy and code-level verification between steps."
-    opt_c3w8m6p4: "A code gate checks intermediate outputs in application code; it does not spawn subagents."
-    opt_d7x2n9q5: "Narrowing each call improves accuracy, and checking totals in code catches rounding or extraction mistakes before bad rows reach the CSV."
-    opt_f4z6p3r8: "Prompt chaining is built specifically for workflows whose steps are fixed and known in advance."
+    opt_b9v5k2n7: >
+      It would read chapter 3 again and find 12 Nm, which looks fine on its own.
+    opt_c3w8m6p4: >
+      Each call sees a single chapter. It can't notice a value that disagrees with a page
+      it never reads.
+    opt_f4z6p3r8: >
+      Chapters 3 and 19 would still be in different halves. And with 12 chapters in one
+      prompt, small errors slip by more easily.
+    opt_d7x2n9q5: >
+      The error isn't inside a chapter. It's between two of them, so something has to look
+      at both. A list of values is short enough for one call.
   explanation_summary: >
-    For predictable multi-step jobs, prompt chaining keeps each model call focused while
-    programmatic gates catch defects between stages before downstream outputs are generated.
+    Splitting a big review into parts gives each part full attention. It also hides problems
+    that lie between the parts, so add one more pass over what the parts share.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/building-effective-agents"

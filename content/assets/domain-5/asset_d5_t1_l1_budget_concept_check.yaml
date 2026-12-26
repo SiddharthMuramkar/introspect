@@ -1,9 +1,9 @@
 asset_id: asset_d5_t1_l1_budget_concept_check
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Quick check: Context Budgets & Prefix Stability"
+title: "Spot the Bug: A Slow Translation Assistant"
 check_id: chk_d5_t1_l1_budget
-check_kind: single_choice
+check_kind: spot_the_bug
 task_statement_ids:
   - "5.1"
 source_refs:
@@ -17,46 +17,62 @@ source_refs:
     ref_value: "platform/prompt-caching-overview"
     scope_constraint: conceptual_only
 tutor_notes: >
-  Ungraded comprehension check verifying conceptual prefix-caching stability and progressive
-  disclosure under Task Statement 5.1 without touching low-level caching API syntax.
-prompt_markdown: >
-  A multi-turn billing assistant embeds the current server timestamp and open queue length
-  on line 1 of its system prompt and registers all 55 enterprise tools on every turn.
-  Latency climbs and reasoning drifts as sessions grow. Which architectural adjustment best
-  restores context efficiency and conceptual prefix stability?
+  Ungraded spot-the-bug check on prefix reuse under Task Statement 5.1. The text is the same
+  on every request, but the parts of the guide are joined in the order in which they finish
+  loading, so the prefix changes. No low-level caching syntax is needed.
+prompt_markdown: >-
+  A translation agency's assistant works from a house style guide in twelve parts. Prompt
+  caching is switched on, and the guide hasn't changed for months, but every turn is slow
+  because Claude reads the guide again. Inspect the request builder below and choose the
+  fix.
+code_language: typescript
+code_snippet: |
+  async function buildRequest(messages: Message[]) {
+    const guide: string[] = [];
+    await Promise.all(
+      GUIDE_PARTS.map(async (name) => {
+        const text = await loadPart(name); // one file each
+        guide.push(text);
+      }),
+    );
+
+    return {
+      model: MODEL_ID,
+      tools: translationTools, // a fixed list
+      system: [HOUSE_RULES, ...guide].join("\n\n"),
+      messages,
+    };
+  }
 options:
   - option_id: opt_fpprynym
-    label: "Keep static instructions and a role-scoped tool set at the front, load rare guides on demand, and move dynamic metadata to the tail"
-    detail: "Preserves a stable leading prompt prefix while shrinking per-turn schema overhead."
-  - option_id: opt_d3ytscwq
-    label: "Sort the 55 tool definitions alphabetically on each turn and prepend a fresh timestamp header for auditability"
-    detail: "Retains the full catalog in the prompt while updating the opening line each turn."
+    label: "Join the twelve parts in the order of `GUIDE_PARTS` on each request, and leave the tools, rules and messages where they are"
   - option_id: opt_xz3jnc6m
-    label: "Inline all 55 tool examples and every billing runbook directly inside the system prompt so no lookups are needed"
-    detail: "Preloads complete reference documentation up front on turn one."
+    label: "Move `HOUSE_RULES` to the end of the system prompt, after the guide, and go on adding each part as soon as it has loaded"
+  - option_id: opt_d3ytscwq
+    label: "Move the twelve parts into the latest user message on each request, and go on adding each part as soon as it has loaded"
   - option_id: opt_zk2mkckv
-    label: "Remove tool descriptions entirely and let the model infer parameter formats from tool names alone"
-    detail: "Eliminates schema documentation to minimize initial token counts."
+    label: "Leave the system prompt as it is, and start `messages` again with a single new turn each time before you call the model"
 server_only:
   correct_option_ids:
     - opt_fpprynym
   per_option_rationales:
     opt_fpprynym: >
-      Placing immutable rules and minimal scoped tools at the beginning while deferring
-      specialized references via progressive disclosure and pushing changing values to the
-      end protects both context headroom and leading-prefix reuse.
-    opt_d3ytscwq: >
-      Changing the very first line on every request breaks conceptual prefix reuse across
-      turns, and keeping all 55 tools continues to crowd out working context.
+      The files finish loading in a different order each time, so the guide's text moves
+      around. A fixed order makes the start of each request the same, and Claude can reuse
+      the tools, the rules, the guide and the earlier turns.
     opt_xz3jnc6m: >
-      Stuffing every runbook and example into the initial context window worsens token bloat
-      and increases lost-in-the-middle attention failures instead of solving them.
+      The guide would still come in a different order, and now the changes start even
+      earlier. The rules after it can't be reused either.
+    opt_d3ytscwq: >
+      The tools and rules could be reused, but the guide would be new text at the end of
+      each request, so Claude would still read it again on every turn.
     opt_zk2mkckv: >
-      Stripping descriptions saves prompt space at the cost of ambiguous tool interfaces and
-      frequent malformed or misrouted tool invocations.
+      A chat that just grows at its end can be reused, so starting again gains nothing and
+      loses the earlier turns. The guide still changes order.
   explanation_summary: >
-    Efficient context engineering combines minimal role-scoped tools, progressive disclosure
-    of specialized docs, and a byte-stable leading prefix with dynamic state placed at the end.
+    Prefix reuse covers the longest identical start of a prompt, and order counts as much as
+    wording. Keep tools, rules and reference text in one fixed order at the front, and put
+    anything that changes on each turn at the end.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"

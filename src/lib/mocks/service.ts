@@ -232,11 +232,22 @@ export function buildMockReadinessGaps(params: {
         ? ` (${formatAccuracyPct(domainMastery.accuracyPct)})`
         : '';
 
+    // A Domain can score 80% or more and still not be Mastered, because some of its
+    // Topic Tests are unanswered or one Topic is weak. "Below 80%" would then be false.
+    const reachedTarget =
+      domainMastery.coveredSlots > 0 &&
+      domainMastery.correctSlots * 100 >= 80 * domainMastery.coveredSlots;
+    const reason = !reachedTarget
+      ? 'below 80% target'
+      : domainMastery.coveredSlots < domainMastery.requiredSlots
+        ? 'some Topic Tests still to take'
+        : 'one Topic still needs review';
+
     gaps.push({
       kind: 'domain_below_mastered',
       id: canonical.domainId,
       label: liveDomain?.title ?? canonical.title,
-      detail: `${domainMastery.bandLabel}${accuracyText} · below 80% target`,
+      detail: `${domainMastery.bandLabel}${accuracyText} · ${reason}`,
       href: targetTopic ? `/topics/${encodeURIComponent(targetTopic.topicId)}` : '/course',
       domainId: canonical.domainId,
       topicId: targetTopic?.topicId ?? null,

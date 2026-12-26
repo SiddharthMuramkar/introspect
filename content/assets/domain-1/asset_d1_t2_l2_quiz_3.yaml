@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l2_quiz_3
 lesson_id: topic-1-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Running Independent Subagents in Parallel"
+title: "Quiz 3: How Long Will It Take?"
 check_id: chk_d1_t2_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_parallel_task_fanout
@@ -16,30 +16,43 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner emits multiple independent Task calls in a single coordinator response
-  to run them concurrently rather than serializing one per turn.
+  Draw the timeline: three bars side by side (40, 20, 30), then the budget (10). A budget
+  worker started at the same time would have no reports, because it can't see other workers'
+  results.
 prompt_markdown: >-
-  A release coordinator needs three independent pre-launch checks—API changelog review, dependency license audit, and database migration scan—before compiling one go/no-go checklist. How should it launch them to minimize waiting time?
+  A university coordinator needs three reports: lab ventilation (40 minutes), library fire
+  alarms (20 minutes) and dorm roofs (30 minutes). None of them depends on another. It also
+  needs a repair budget (10 minutes), which uses all three. If each worker starts as early as
+  it can, when is the budget ready?
 options:
   - option_id: opt_x2m9r4b6
-    label: "Dispatch one specialist subagent per coordinator turn, waiting for each reply before starting the next"
-  - option_id: opt_z7n3t8c5
-    label: "Have the changelog subagent spawn the license subagent, which then spawns the migration scan subagent"
+    label: "After 40 minutes"
   - option_id: opt_b9p6v2d8
-    label: "Emit all three independent `Task` tool calls in one coordinator turn, each with its own explicit brief"
+    label: "After 50 minutes"
+  - option_id: opt_z7n3t8c5
+    label: "After 90 minutes"
   - option_id: opt_c4q8w5f3
-    label: "Assign all three checks to one general subagent so it processes the changelog, licenses, and migrations serially"
+    label: "After 100 minutes"
 server_only:
   correct_option_ids:
     - opt_b9p6v2d8
   per_option_rationales:
-    opt_x2m9r4b6: "Running independent subagents one turn at a time adds all three wait times together instead of overlapping them."
-    opt_z7n3t8c5: "Chaining subagents serially keeps the full wait time and breaks central coordinator control."
-    opt_b9p6v2d8: "Emitting all three independent `Task` calls in one coordinator turn runs them concurrently in isolated windows, so total wait drops to the slowest single worker."
-    opt_c4q8w5f3: "Packing all three unrelated checks into one sequential worker misses both speed and context isolation."
+    opt_x2m9r4b6: >
+      That's when the longest report is ready. The budget uses all three reports, so its
+      10 minutes start then.
+    opt_b9p6v2d8: >
+      The three reports run side by side, so the wait is the longest one: 40 minutes. The
+      budget worker starts then, with the findings in its brief, and takes 10 more.
+    opt_z7n3t8c5: >
+      That's the three reports one after another. They don't depend on each other, so they
+      can start in one turn.
+    opt_c4q8w5f3: >
+      That's all four jobs in a row. The three reports can run side by side, which saves
+      50 minutes.
   explanation_summary: >
-    When subtasks do not depend on each other, emit multiple `Task` calls in a single coordinator
-    turn so the subagents run concurrently in separate context windows.
+    Jobs that don't depend on each other can start in one turn, and you wait for the slowest
+    one. A job that needs their results starts when the last one is back, with the findings
+    in its brief.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

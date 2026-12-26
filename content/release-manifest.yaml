@@ -100,6 +100,7 @@ widget_assets:
 - assets/domain-1/asset_d1_t4_l2_quiz_2.yaml
 - assets/domain-1/asset_d1_t4_l2_quiz_3.yaml
 - assets/domain-2/asset_d2_t1_l1_concept_check.yaml
+- assets/domain-2/asset_d2_t1_l1_description_inspector.yaml
 - assets/domain-2/asset_d2_t1_l1_tool_schema_inspector.yaml
 - assets/domain-2/asset_d2_t1_l1_quiz_1.yaml
 - assets/domain-2/asset_d2_t1_l1_quiz_2.yaml
@@ -194,6 +195,7 @@ widget_assets:
 - assets/domain-4/asset_d4_t1_l2_quiz_1.yaml
 - assets/domain-4/asset_d4_t1_l2_quiz_2.yaml
 - assets/domain-4/asset_d4_t1_l2_quiz_3.yaml
+- assets/domain-4/asset_d4_t2_l1_request_check.yaml
 - assets/domain-4/asset_d4_t2_l1_schema_check.yaml
 - assets/domain-4/asset_d4_t2_l1_schema_inspector.yaml
 - assets/domain-4/asset_d4_t2_l1_semantics_check.yaml
@@ -225,15 +227,19 @@ widget_assets:
 - assets/domain-4/asset_d4_t4_l1_quiz_2.yaml
 - assets/domain-4/asset_d4_t4_l1_quiz_3.yaml
 - assets/domain-5/asset_d5_t1_l1_budget_concept_check.yaml
-- assets/domain-5/asset_d5_t1_l1_context_budget_arch.yaml
 - assets/domain-5/asset_d5_t1_l1_quiz_1.yaml
 - assets/domain-5/asset_d5_t1_l1_quiz_2.yaml
 - assets/domain-5/asset_d5_t1_l1_quiz_3.yaml
+- assets/domain-5/asset_d5_t1_l1_request_guides_check.yaml
+- assets/domain-5/asset_d5_t1_l1_request_results_check.yaml
+- assets/domain-5/asset_d5_t1_l1_request_tools_check.yaml
 - assets/domain-5/asset_d5_t1_l2_compaction_concept_check.yaml
 - assets/domain-5/asset_d5_t1_l2_compaction_sim.yaml
 - assets/domain-5/asset_d5_t1_l2_quiz_1.yaml
 - assets/domain-5/asset_d5_t1_l2_quiz_2.yaml
 - assets/domain-5/asset_d5_t1_l2_quiz_3.yaml
+- assets/domain-5/asset_d5_t1_l2_summary_check.yaml
+- assets/domain-5/asset_d5_t1_l2_window_check.yaml
 - assets/domain-5/asset_d5_t2_l1_escalation_concept_check.yaml
 - assets/domain-5/asset_d5_t2_l1_escalation_walkthrough.yaml
 - assets/domain-5/asset_d5_t2_l1_quiz_1.yaml

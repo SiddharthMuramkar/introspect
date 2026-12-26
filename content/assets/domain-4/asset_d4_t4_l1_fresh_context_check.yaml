@@ -1,7 +1,7 @@
 asset_id: asset_d4_t4_l1_fresh_context_check
 lesson_id: topic-4-4-lesson-1
 widget_kind: concept_check
-title: "Quick Check: What to Hand an Independent Reviewer"
+title: "Quick check: A Wrong Loss Date Gets Approved"
 check_id: chk_d4_t4_l1_fresh_context
 check_kind: single_choice
 covers_beat_id: beat_2_fresh_context_reviewer
@@ -15,34 +15,36 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Verify that an independent fresh-context reviewer receives the raw diff, REVIEW.md
-  criteria from the base/default branch, and relevant contracts—never the authoring
-  session's reasoning transcript.
-prompt_markdown: >-
-  After a coding agent finishes refactoring your checkout refund service, you launch a
-  fresh Claude call to audit the pull request. Which package of inputs gives the most
-  unbiased review?
+  The reviewer is already a separate call with an empty history, so freshness is not the
+  gap. It has the JSON and the rules but not the source, so it can only compare the JSON
+  with the extractor's own summary. Ask the learner what in the package could have shown
+  that the date was wrong.
+prompt_markdown: >
+  A fresh Claude call reviews each insurance record before it is saved. It receives the
+  extracted JSON, the written audit rules, and a closing summary written by the extractor.
+  It approves a record whose loss date is wrong. Which change would let it catch this kind
+  of error?
 options:
-  - option_id: opt_v8n2q6r4
-    label: "The raw git diff, the repository's `REVIEW.md` rules from the base branch, and the shared refund interface contracts."
   - option_id: opt_h3k7p5m9
-    label: "The authoring agent's full 30-turn conversation explaining why it chose each edit, plus the git diff."
+    label: "Add the extractor's 22-turn reasoning chat, so the reviewer can see why it chose that date."
   - option_id: opt_w6t4z8c2
-    label: "Only the authoring agent's closing summary of what changed, without the actual git diff."
+    label: "Ask the extractor for a longer closing summary that explains each field in the JSON."
+  - option_id: opt_v8n2q6r4
+    label: "Swap the closing summary for the original claim packet, and keep the JSON and audit rules."
   - option_id: opt_j5b9x3f7
-    label: "The `REVIEW.md` edited inside the pull request branch itself, paired with the author's design notes."
+    label: "Let the extractor add its date-reading rule to the audit rules, and keep the rest as it is."
 server_only:
   correct_option_ids:
     - opt_v8n2q6r4
   per_option_rationales:
-    opt_v8n2q6r4: "Providing only the diff, trusted base-branch REVIEW.md criteria, and shared contracts lets the fresh reviewer judge the actual code without author anchoring bias."
-    opt_h3k7p5m9: "Forwarding the author's reasoning transcript re-introduces the exact self-review bias you started a fresh call to eliminate."
-    opt_w6t4z8c2: "Reviewing only a summary hides actual code bugs and leaves the reviewer trusting the author's own description."
-    opt_j5b9x3f7: "Code Review reads REVIEW.md from the default or base branch—never from the pull request's own changes—and author notes bias the audit."
+    opt_h3k7p5m9: "This brings the extractor's reasoning into the review, so the reviewer is likely to accept the same mistake. It still can't see what the claim says."
+    opt_w6t4z8c2: "A longer summary is still the extractor's own account. If it misread the date, the summary repeats the wrong date."
+    opt_v8n2q6r4: "With the source in front of it, the reviewer can compare the date with the packet instead of trusting the extractor."
+    opt_j5b9x3f7: "This lets the work being reviewed change the rules it is judged by. That is why code review reads `REVIEW.md` from the default or base branch."
   explanation_summary: >
-    Give an independent reviewer only the raw diff, trusted REVIEW.md criteria from the default or
-    base branch, and relevant interface contracts so it evaluates the change without inheriting the
-    author's assumptions.
+    A fresh call is not enough by itself. The reviewer also needs the original source, the
+    extracted output, and written rules the extractor can't change. Leave out the extractor's
+    reasoning, and never let its summary stand in for the source.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/code-review-customize"

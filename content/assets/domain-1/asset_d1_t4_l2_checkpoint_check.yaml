@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l2_checkpoint_check
 lesson_id: topic-1-4-lesson-2
 widget_kind: concept_check
-title: "Quick Check: Recovering Safely After a Mid-Write Crash"
+title: "Quick Check: A Crash in the Middle of a Group"
 check_id: chk_d1_t4_l2_checkpoint
 check_kind: single_choice
 covers_beat_id: beat_4_crash_and_stale_state_recovery
@@ -18,32 +18,45 @@ source_refs:
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce why saving session_id alone cannot prove whether an external billing write landed
-  before a crash; pair session_id with durable external checkpoints and idempotency keys.
-prompt_markdown: >
-  A billing agent sends invoice adjustments to an external payment API and crashes right as it
-  processes invoice 42. You have the saved `session_id`. What else prevents double-charging
-  invoice 42 or skipping invoice 43 when the job restarts?
+  Ask which requests are in doubt: the whole group, because the six ran side by side. Then
+  ask what makes it safe to send one twice. Trusting the transcript and making new keys are
+  the usual mistakes.
+prompt_markdown: >-
+  A bakery chain's program enrolls 30 seasonal bakers in an outside payroll system, six at a
+  time. It saves an idempotency key for each request before sending it, and it ticks off a
+  group when all six have answered. #1 to #12 are ticked. The program crashed while #13 to
+  #18 were running. The payroll system won't list new names until tomorrow, and enrollment
+  closes tonight. How should the restart begin?
 options:
-  - option_id: opt_v5k8m3r2
-    label: "Durable external checkpoint records (completed invoice IDs and idempotency keys) saved alongside `session_id`"
-  - option_id: opt_z9c4t7q6
-    label: "Enabling session forking (`fork_session` / `forkSession`) on restart to roll back any API writes made before the crash"
   - option_id: opt_g2w6p9b4
-    label: "Asking Claude from memory whether invoice 42 finished, since the saved transcript always records remote commits"
+    label: "Resume the session, and have Claude read in its history which of the six went through"
+  - option_id: opt_z9c4t7q6
+    label: "Send #13 to #18 again with a new idempotency key for each, and then go on with #19"
+  - option_id: opt_v5k8m3r2
+    label: "Send #13 to #18 again with the key that was saved for each, and then go on with #19"
   - option_id: opt_j8f3x5n7
-    label: "Deleting the saved `session_id` and re-running the full invoice batch from invoice 1 with no tracking table"
+    label: "Wait for tomorrow's list, send those of #13 to #18 that are missing, and go on with #19"
 server_only:
   correct_option_ids:
     - opt_v5k8m3r2
   per_option_rationales:
-    opt_v5k8m3r2: "Storing completed invoice IDs, remaining work, and idempotency keys outside the transcript guarantees safe recovery without duplicate charges."
-    opt_z9c4t7q6: "Forking copies conversation history only; it never undoes external API calls or file changes."
-    opt_g2w6p9b4: "A sudden crash can interrupt execution after a remote write commits but before the tool result is saved to the transcript."
-    opt_j8f3x5n7: "Re-running from invoice 1 without tracking or idempotency keys risks charging invoices 1 through 42 a second time."
+    opt_g2w6p9b4: >
+      A request can go through before its answer is written down. The history would look the
+      same either way.
+    opt_z9c4t7q6: >
+      A new key looks like a new request, so a baker who was already enrolled gets enrolled
+      twice.
+    opt_v5k8m3r2: >
+      Any of the six could have gone through. With the same key, the payroll system knows a
+      repeat when it sees one, so those who were enrolled stay enrolled once and the others
+      get in.
+    opt_j8f3x5n7: >
+      The list would show who is missing, but enrollment closes tonight. The saved keys make
+      it safe to send the six now.
   explanation_summary: >
-    Pair saved `session_id` values with durable external workflow checkpoints and idempotency
-    keys so restarts know exactly which external writes already landed before a crash.
+    After a crash, look up each request that is in doubt, or send it again with the
+    idempotency key that you saved for it. A new key would make it a new request. Resuming
+    or forking a session doesn't undo a request that already went out.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/sessions"

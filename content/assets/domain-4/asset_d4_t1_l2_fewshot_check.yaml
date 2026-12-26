@@ -1,9 +1,10 @@
 asset_id: asset_d4_t1_l2_fewshot_check
 lesson_id: topic-4-1-lesson-2
 widget_kind: concept_check
-title: "Quick check: Curating Effective Few-Shot Examples"
+title: "Quick check: Foxes That Go Missing"
 check_id: chk_d4_t1_l2_fewshot
 check_kind: single_choice
+covers_beat_id: beat_2_abstention_examples
 task_statement_ids:
   - "4.2"
 source_refs:
@@ -14,40 +15,36 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner understands why balanced edge-case and abstention examples beat
-  large sets of homogeneous happy-path examples.
+  The bias runs the other way here: every example holds back, so Claude holds back too.
+  The learner has to see that a set needs both kinds of example. Ask what Claude has seen
+  it do with a note that names an animal. A bold line of text is weaker than five examples
+  that all show the same output.
 prompt_markdown: >
-  A security-triage prompt includes five few-shot examples, all of which identify a confirmed
-  credential leak in source code. On clean repositories with dummy test fixtures, Claude
-  repeatedly flags benign placeholder keys as leaks. What is the best few-shot fix?
+  A wildlife charity uses Claude to read trail-camera notes and return a `sightings` list.
+  After some false alarms, the team replaced all its examples with five notes from quiet
+  nights, each with an empty list. The false alarms stopped. But now a note such as "fox
+  at 02:14, near the gate" also returns an empty list. What is the best update to the
+  prompt?
 options:
-  - option_id: opt_pxv54tjy
-    label: "Add targeted negative examples showing benign test-fixture placeholders that produce an empty findings list"
   - option_id: opt_rdt64n83
-    label: "Double the prompt to ten confirmed credential-leak examples covering more programming languages"
+    label: "Add five more quiet nights from other cameras and seasons, so that Claude learns what an empty night looks like."
+  - option_id: opt_pxv54tjy
+    label: "Swap three of the quiet nights for notes with a clear sighting and a filled list, and keep the other two as they are."
   - option_id: opt_yj5cc6z5
-    label: "Set temperature to 1.0 so Claude explores broader interpretations of placeholder strings"
+    label: "Keep the five quiet nights, and add a line in bold that tells Claude to list each animal that a note names."
   - option_id: opt_5vmnn393
-    label: "Remove the output schema and let Claude explain each file in free-form paragraphs"
+    label: "Remove the five quiet nights, and tell Claude to read each note twice before it returns an empty list."
 server_only:
   correct_option_ids:
     - opt_pxv54tjy
   per_option_rationales:
-    opt_pxv54tjy: >
-      When every example demonstrates a positive finding, Claude is biased toward reporting
-      leaks; adding realistic benign-fixture abstention examples establishes the exact decision
-      boundary and shows the valid empty-findings output.
-    opt_rdt64n83: >
-      Adding even more positive-only leak examples intensifies class-imbalance bias and makes
-      over-flagging on benign test fixtures worse.
-    opt_yj5cc6z5: >
-      A temperature setting does not teach Claude the distinction between real secrets and synthetic test fixtures.
-    opt_5vmnn393: >
-      Removing structured formatting degrades downstream parsing without correcting the skewed
-      few-shot demonstrations causing false alerts.
+    opt_rdt64n83: "This makes the lean stronger. Claude would see ten notes in a row that end in an empty list, and still none that names an animal."
+    opt_pxv54tjy: "Claude now sees when to list an animal and when to return an empty list. The two quiet nights stay, so the false alarms don't come back."
+    opt_yj5cc6z5: "The line helps a little, but all five examples still show an empty list, and Claude tends to follow the pattern it sees."
+    opt_5vmnn393: "Without the quiet nights, nothing shows Claude when to hold back, so the false alarms are likely to return."
   explanation_summary: >
-    Few-shot sets must balance positive detections with realistic borderline negative and
-    abstention demonstrations so Claude learns when not to trigger a finding.
+    Examples teach a pattern. If all of them find something, Claude finds too much. If
+    all of them hold back, it misses real cases. Show both kinds.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/multishot-prompting"

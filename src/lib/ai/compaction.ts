@@ -612,7 +612,7 @@ function formatSurfaceProjectionLine(projection: SurfaceProjection, maxChars: nu
   // Letters must survive the cut. A walkthrough also carries its past decisions.
   const limit =
     projection.widgetKind === 'scenario_walkthrough'
-      ? Math.max(maxChars, 2400)
+      ? Math.max(maxChars, 3200)
       : projection.widgetKind === 'concept_check'
         ? Math.max(maxChars, 1600)
         : maxChars;

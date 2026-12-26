@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l1_quiz_1
 lesson_id: topic-2-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Safe Environment Variable Expansion in .mcp.json"
+title: "Quiz 1: A Key on a Public Page"
 check_id: chk_d2_t3_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_env_var_expansion
@@ -15,33 +15,33 @@ source_refs:
     ref_value: "agent-sdk/mcp"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner uses ${VAR} (with no hardcoded fallback) for secrets in .mcp.json headers
-  and ${VAR:-default} only for non-secret overridable values such as a default endpoint URL.
+  Ask who could already have a copy of the key, and which plan makes that copy useless. Cleaning up
+  the page is still worth doing, but only the service that issued a key can stop it working.
 prompt_markdown: >-
-  Your team is adding a shared remote HTTP MCP server to project `.mcp.json`. It needs each
-  developer's personal API key in an `Authorization` header, plus a default staging URL
-  (`https://catalog.internal.example/mcp`) that teammates can override with an environment
-  variable. How should you write those two values?
+  A sailing club writes `${TIDES_API_KEY}` in its shared `.mcp.json` file, and each member sets that
+  variable on their own laptop. Last week the secretary put a setup guide on the club's public
+  website. In one example she pasted output from her terminal, with her real key in it. What
+  matters most now?
 options:
   - option_id: opt_gf7vjdpf
-    label: "Paste a shared literal key in `headers` and the URL in `url`, because `.mcp.json` is automatically ignored by git"
+    label: 'Take the key out of the guide, and ask the members to delete any copy of the page that they saved'
   - option_id: opt_n3kfvdth
-    label: 'Use `"Bearer ${CATALOG_API_TOKEN}"` in `headers` for the secret and `"${CATALOG_MCP_URL:-https://catalog.internal.example/mcp}"` in `url` for the overridable default'
+    label: 'Have the tide service cancel her key and issue a new one, and set the new key on her laptop'
   - option_id: opt_v87kvfzd
-    label: "Move the literal API key from `headers` into `args` so git does not expose it"
+    label: 'Write `${TIDES_API_KEY:-}` in the shared file, so that the server no longer depends on her key to start'
   - option_id: opt_fqf6x87s
-    label: 'Use `"Bearer ${CATALOG_API_TOKEN:-sk-team-shared}"` so teammates do not have to set a local environment variable'
+    label: 'Move her key from the variable into `~/.claude.json`, which stays on her own machine and out of git'
 server_only:
   correct_option_ids:
     - opt_n3kfvdth
   per_option_rationales:
-    opt_gf7vjdpf: "`.mcp.json` is meant to be checked into version control, not gitignored, so pasting a literal key exposes it to everyone with repository access."
-    opt_n3kfvdth: "`${CATALOG_API_TOKEN}` pulls each developer's secret from their local environment at runtime, while `${CATALOG_MCP_URL:-...}` provides a safe non-secret fallback URL."
-    opt_v87kvfzd: "A literal key inside `args` is still stored in plain text inside `.mcp.json` in git."
-    opt_fqf6x87s: "Putting a literal fallback key inside `:-default` still commits a real secret into `.mcp.json`; reserve `:-default` for safe non-secret values."
+    opt_gf7vjdpf: "Do this as well, but it isn't enough. The page has been public for days, so strangers and search engines may hold the old text, and the key in it still works."
+    opt_n3kfvdth: "Nobody can call back every copy of a public page. Canceling the key at its source makes all of them useless, and the shared file doesn't have to change."
+    opt_v87kvfzd: "An empty fallback changes what happens when a member has no key. The key on the page works as before."
+    opt_fqf6x87s: "This changes where she keeps the key, not who has seen it. It also puts a literal key into a file, where a backup could expose it."
   explanation_summary: >
-    In committed `.mcp.json` files, use `${VAR}` for required secrets (never literal values or
-    secret defaults) and `${VAR:-default}` only for safe non-secret fallbacks such as URLs.
+    Once a real key has been seen, in git history or on a public page, revoke and replace it at its
+    source. Deleting the copy you can see doesn't stop the others from working.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/mcp"

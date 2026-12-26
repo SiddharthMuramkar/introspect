@@ -1,9 +1,10 @@
 asset_id: asset_d1_t3_l3_ex1_check
 lesson_id: topic-1-3-lesson-3
 widget_kind: concept_check
-title: "Quick check: Guiding Clean Escalation After PreToolUse Denial"
+title: "Quick Check: What Should Claude Read?"
 check_id: chk_d1_t3_l3_ex1_deny_reason
 check_kind: single_choice
+covers_beat_id: beat_3_kestrel_pre_deny
 task_statement_ids:
   - "1.5"
   - "1.4"
@@ -15,45 +16,41 @@ source_refs:
     ref_value: "claude-code/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce why an actionable permissionDecisionReason turns a hard PreToolUse block into
-  an immediate, clean pivot to escalate_to_human instead of repeated retries.
-prompt_markdown: >
-  At Kestrel Outdoors, your `PreToolUse` hook correctly blocks `process_refund` for Devon
-  Alvarez's $680 claim using `permissionDecision: "deny"`, yet the agent immediately retries
-  the same call twice with slightly reworded notes instead of escalating to Tier-2. What
-  hook change fixes this cleanly?
+  For each reason, ask what Claude would do next. The vague one leads to a retry, the per-call
+  one misstates the limit, and the last one turns away a claim that a person could approve.
+prompt_markdown: >-
+  A home-audio store's agent can refund up to `$300` per order with `issue_store_refund`.
+  Larger claims go to a person through `handoff_to_specialist`. A customer wants `$460` back
+  for a faulty amplifier, and your hook denies the call. Which reason should it give Claude?
 options:
   - option_id: opt_sy3988s8
-    label: "Change permissionDecision to 'allow' on the second attempt so the customer is not delayed"
-    detail: "Relaxes the $500 policy limit after one denial."
+    label: "\"This refund was blocked by store policy. Check the order and the amount before you continue.\""
   - option_id: opt_tmbxq7ty
-    label: "Abort the worker process with an unhandled exception whenever a refund exceeds $500"
-    detail: "Stops retries by terminating the entire support session immediately."
-  - option_id: opt_ggzzf9dp
-    label: "Move the $500 check into a PostToolUse hook so Claude sees the full receipt before escalating"
-    detail: "Waits until after refund settlement to trigger Tier-2 review."
+    label: "\"`$460` is too much for one refund. Each `issue_store_refund` call can be `$300` at most.\""
   - option_id: opt_4q632p9t
-    label: "Return a specific permissionDecisionReason stating the $500 cap and directing the agent to call escalate_to_human"
-    detail: "Gives Claude exact policy context and the permitted fallback tool."
+    label: "\"`$460` is over this order's `$300` limit. Use `handoff_to_specialist` so a person can decide.\""
+  - option_id: opt_ggzzf9dp
+    label: "\"`$460` is over this order's `$300` limit. Tell the customer that this refund can't be made.\""
 server_only:
   correct_option_ids:
     - opt_4q632p9t
   per_option_rationales:
     opt_sy3988s8: >
-      Allowing the refund on retry completely defeats the hard $500 financial ceiling.
+      Claude can't tell which policy, or what to do about it. It may check the order, find
+      nothing wrong and send the same refund again.
     opt_tmbxq7ty: >
-      Crashing the process drops the customer chat and skips creating the structured Tier-2
-      escalation ticket altogether.
-    opt_ggzzf9dp: >
-      PostToolUse runs only after process_refund has already executed and disbursed $680.
+      This gets the rule wrong. The limit is for the order, not for each call, so Claude may
+      go on to make a call that breaks it. The reason should name the real limit.
     opt_4q632p9t: >
-      Pairing permissionDecision: "deny" with a concrete permissionDecisionReason tells Claude
-      why the call was blocked ($680 > $500 cap) and instructs it to pivot immediately to
-      escalate_to_human with the four required handoff fields.
+      Claude learns which limit it hit and what it's allowed to do instead. It has no
+      cause to retry, and the customer's claim keeps moving.
+    opt_ggzzf9dp: >
+      The limit is right, but the next step isn't. The store does pay larger claims once a
+      person has approved them, so this customer would be turned away wrongly.
   explanation_summary: >
-    Always accompany PreToolUse permissionDecision: "deny" with a concise, actionable
-    permissionDecisionReason so the agent pivots cleanly to human escalation instead of
-    retrying the blocked tool.
+    A useful `permissionDecisionReason` says which limit was hit and what Claude may do
+    instead. A vague reason leads to retries, and a wrong one sends Claude into the next
+    blocked call.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { describe, expect, it } from 'vitest';
+import { CONFIG_EXERCISE_MESSAGES } from '@/lib/a2ui/config-exercise-messages';
 import {
   matchConfigGlob,
   selectValidationRulesForBeat,
@@ -98,15 +99,187 @@ function runValidation(
   });
 }
 
+/** Whole lines, values, keys and code-like names in a file: everything a Learner could type into it. */
+function typeableTexts(content: string): Set<string> {
+  const found = new Set<string>();
+  const add = (text: string) => {
+    if (/[A-Za-z]/.test(text)) found.add(text.trim());
+  };
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) node.forEach(visit);
+    else if (node && typeof node === 'object') {
+      for (const [key, value] of Object.entries(node)) {
+        add(key);
+        visit(value);
+      }
+    } else add(String(node));
+  };
+  try {
+    visit(JSON.parse(content));
+  } catch {
+    // Markdown: every line, every `code span` and every quoted value
+    for (const line of content.split('\n')) add(line.replace(/^\s*(?:[-#]+\s*)?/, ''));
+    for (const [, span] of content.matchAll(/`([^`]+)`/g)) add(span);
+    for (const [, value] of content.matchAll(/"([^"]+)"/g)) add(value);
+  }
+  // ${VARIABLES}, snake_case, camelCase and paths, also inside longer values
+  for (const [name] of content.matchAll(
+    /\$\{\w+\}|\b\w+_\w+\b|\b[A-Za-z]+[a-z][A-Z]\w*\b|[\w.*-]+\/[\w.*/-]+/g
+  )) {
+    add(name);
+  }
+  return found;
+}
+
+function containsText(haystack: string, needle: string): boolean {
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`, 'i').test(haystack);
+}
+
 interface ExerciseCase {
   label: string;
   relPath: string;
   wrongRepairs: Array<{ name: string; files: Record<string, string> }>;
   alternateCorrect: { name: string; files: Record<string, string> };
+  /** Further correct answers written in other ways; each one must pass too. */
+  moreCorrect?: Array<{ name: string; files: Record<string, string> }>;
   forbiddenMessageLiterals: string[];
 }
 
+function pickupToolJson(description: string): string {
+  return JSON.stringify(
+    {
+      name: 'cancel_pickup',
+      description,
+      input_schema: {
+        type: 'object',
+        properties: { pickup_id: { type: 'string', description: 'Pickup booking number.' } },
+        required: ['pickup_id'],
+      },
+    },
+    null,
+    2
+  );
+}
+
+const PJM_READ_TOOLS = [
+  'mcp__tariff_dockets__search_dockets',
+  'mcp__tariff_dockets__fetch_tariff_filing',
+];
+
+const PJM_BRIEF_PROSE = [
+  'Find the incentives that PJM offers in 2026 for large batteries on the power grid.',
+  'Skip home batteries, and do not change any records.',
+  'For each one, give me the claim, a short quote, a link to the source and the date it takes effect.',
+  'If a filing was amended, read the amendment as well.',
+  "Stop when you have been through this year's filings, and tell me about any call that failed.",
+].join('\n');
+
 const EXERCISE_CASES: ExerciseCase[] = [
+  {
+    label: 'Worker setup, 1.2.3 (asset_d1_t2_l3_ex4_arch)',
+    relPath: 'domain-1/asset_d1_t2_l3_ex4_arch.yaml',
+    wrongRepairs: [
+      {
+        name: 'keeps Task and allows the whole server with a wildcard',
+        files: {
+          worker_tools: JSON.stringify({ tools: ['mcp__tariff_dockets__*', 'Task'] }, null, 2),
+          worker_brief: PJM_BRIEF_PROSE,
+        },
+      },
+      {
+        name: 'removes the tool that reads a filing',
+        files: {
+          worker_tools: JSON.stringify(
+            { tools: ['mcp__tariff_dockets__search_dockets'] },
+            null,
+            2
+          ),
+          worker_brief: PJM_BRIEF_PROSE,
+        },
+      },
+      {
+        name: 'leaves the delete tool in the list',
+        files: {
+          worker_tools: JSON.stringify(
+            { tools: [...PJM_READ_TOOLS, 'mcp__tariff_dockets__delete_docket_cache'] },
+            null,
+            2
+          ),
+          worker_brief: PJM_BRIEF_PROSE,
+        },
+      },
+      {
+        name: 'fixes the tools but leaves a one-line brief',
+        files: {
+          worker_tools: JSON.stringify({ tools: PJM_READ_TOOLS }, null, 2),
+          worker_brief: '# Brief\n\nFind 2026 battery incentives in PJM.\n',
+        },
+      },
+      {
+        name: 'complete brief that still asks for estimates',
+        files: {
+          worker_tools: JSON.stringify({ tools: PJM_READ_TOOLS }, null, 2),
+          worker_brief: `${PJM_BRIEF_PROSE}\nIf a number is missing, estimate it from a nearby region.\n`,
+        },
+      },
+    ],
+    alternateCorrect: {
+      name: 'prose brief without headings, tools in another order',
+      files: {
+        worker_tools: JSON.stringify({ tools: [...PJM_READ_TOOLS].reverse() }, null, 2),
+        worker_brief: PJM_BRIEF_PROSE,
+      },
+    },
+    moreCorrect: [
+      {
+        name: 'bulleted brief with other headings, extra denials in disallowedTools',
+        files: {
+          worker_tools: JSON.stringify(
+            {
+              description: 'Reads PJM filings.',
+              tools: PJM_READ_TOOLS,
+              disallowedTools: ['Task', 'mcp__reports__publish_brief'],
+            },
+            null,
+            2
+          ),
+          worker_brief: [
+            '# Job',
+            '- Region: PJM. Year: 2026. Topic: grid-scale storage incentives.',
+            '# Out of scope',
+            '- Home batteries, and any change to a record.',
+            '# Report',
+            '- One row per finding: claim, quote, docket, URL, date it took effect.',
+            '# Done when',
+            '- The 2026 dockets are covered. Follow a superseding filing one step.',
+            "- Don't guess or estimate a figure; leave it blank and say why.",
+          ].join('\n'),
+        },
+      },
+      {
+        name: 'numbered brief that says to follow newer versions',
+        files: {
+          worker_tools: JSON.stringify({ tools: PJM_READ_TOOLS, model: 'inherit' }, null, 2),
+          worker_brief: [
+            '## Brief',
+            '1. Find what PJM offers large batteries in 2026.',
+            '2. Read only. Never estimate a missing number.',
+            '3. Cite the source and its effective date for each claim.',
+            '4. If a filing was replaced by a newer one, read both.',
+            '5. Finish after ten filings and report any call that failed.',
+          ].join('\n'),
+        },
+      },
+    ],
+    forbiddenMessageLiterals: [
+      'mcp__tariff_dockets__search_dockets',
+      'delete_docket_cache',
+      'publish_brief',
+      'PJM',
+      'effective date',
+    ],
+  },
   {
     label: 'Hooks, 1.3.2 (asset_d1_t3_l2_hooks_config)',
     relPath: 'domain-1/asset_d1_t3_l2_hooks_config.yaml',
@@ -181,6 +354,33 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ),
       },
     },
+    moreCorrect: [
+      {
+        name: 'full tool names without anchors, no timeouts',
+        files: {
+          hooks_config: JSON.stringify(
+            {
+              hooks: {
+                PreToolUse: [
+                  {
+                    matcher: 'mcp__billing__issue_account_credit',
+                    hooks: [{ type: 'command', command: './scripts/credit-limit.sh' }],
+                  },
+                ],
+                PostToolUse: [
+                  {
+                    matcher: 'mcp__billing__fetch_ledger_entry',
+                    hooks: [{ type: 'command', command: 'node scripts/tidy.mjs', timeout: 10 }],
+                  },
+                ],
+              },
+            },
+            null,
+            2
+          ),
+        },
+      },
+    ],
     forbiddenMessageLiterals: [
       'node scripts/enforce-credit-cap.mjs',
       'node scripts/normalize-ledger-payload.mjs',
@@ -188,9 +388,95 @@ const EXERCISE_CASES: ExerciseCase[] = [
     ],
   },
   {
+    label: 'Tool description, 2.1.1 Step 1 (asset_d2_t1_l1_description_inspector)',
+    relPath: 'domain-2/asset_d2_t1_l1_description_inspector.yaml',
+    wrongRepairs: [
+      {
+        name: 'longer description that leaves out the permanent effect and the first call',
+        files: {
+          cancel_pickup: pickupToolJson(
+            'Cancels a booked freight pickup for a customer. Use reschedule_pickup to move it to another day. Returns a cancellation number.'
+          ),
+        },
+      },
+      {
+        name: 'covers the risks but gives no boundary with the sibling tool',
+        files: {
+          cancel_pickup: pickupToolJson(
+            'Permanently cancels a booked pickup. Call get_pickup_status first. Returns a cancellation number.'
+          ),
+        },
+      },
+      {
+        name: 'good description but the input was deleted',
+        files: {
+          cancel_pickup: JSON.stringify({
+            name: 'cancel_pickup',
+            description:
+              'Permanently cancels a pickup. Call get_pickup_status first. Use reschedule_pickup to change the day. Returns a cancellation number.',
+            input_schema: { type: 'object', properties: {} },
+          }),
+        },
+      },
+    ],
+    alternateCorrect: {
+      name: 'different order and everyday wording',
+      files: {
+        cancel_pickup: pickupToolJson(
+          "Use this only after get_pickup_status shows the pickup is pending. It calls off the booking, and you can't undo that. If the customer wants a different date, do not use it. You get a cancellation ID as the result."
+        ),
+      },
+    },
+    moreCorrect: [
+      {
+        name: 'short sentences',
+        files: {
+          cancel_pickup: pickupToolJson(
+            'Cancels one pending pickup. Final: the booking cannot be restored. Check get_pickup_status before calling. For a new date, call reschedule_pickup. Responds with a cancellation number.'
+          ),
+        },
+      },
+      {
+        name: 'warning first',
+        files: {
+          cancel_pickup: pickupToolJson(
+            'IRREVERSIBLE. Cancels a freight pickup booking and frees the driver. Requires a get_pickup_status call that shows pending. Not for rescheduling. Output: cancellation reference.'
+          ),
+        },
+      },
+    ],
+    forbiddenMessageLiterals: ['get_pickup_status', 'reschedule_pickup', 'permanent'],
+  },
+  {
     label: 'Tool schema, 2.1.1 (asset_d2_t1_l1_tool_schema_inspector)',
     relPath: 'domain-2/asset_d2_t1_l1_tool_schema_inspector.yaml',
     wrongRepairs: [
+      {
+        name: 'renames the required warehouse field to match the property that the port system does not read',
+        files: {
+          query_customs_holds: JSON.stringify(
+            {
+              name: 'query_customs_holds',
+              description:
+                'Lists customs clearance holds for a port warehouse. Use this read-only tool only for inspecting holds.',
+              input_schema: {
+                type: 'object',
+                properties: {
+                  warehouse: { type: 'string', pattern: '^[A-Z]{3}$', description: 'Port code.' },
+                  status_filters: {
+                    type: 'array',
+                    items: { type: 'string', enum: ['awaiting_invoice', 'tariff_review'] },
+                    description: 'Hold statuses.',
+                  },
+                },
+                required: ['warehouse'],
+              },
+            },
+            null,
+            2
+          ),
+        },
+      },
       {
         name: 'drops shipment_id from required and leaves reason_code without enum',
         files: {
@@ -204,6 +490,11 @@ const EXERCISE_CASES: ExerciseCase[] = [
                 properties: {
                   amount_cents: { type: 'integer', description: 'Amount in integer cents.' },
                   reason_code: { type: 'string', description: 'Credit reason.' },
+                  pallet_numbers: {
+                    type: 'array',
+                    items: { type: 'integer' },
+                    description: 'Pallet labels.',
+                  },
                 },
                 required: ['amount_cents', 'reason_code'],
               },
@@ -251,6 +542,11 @@ const EXERCISE_CASES: ExerciseCase[] = [
                     enum: ['delay', 'damage'],
                     description: 'Reason code.',
                   },
+                  pallet_numbers: {
+                    type: 'array',
+                    items: { type: 'integer' },
+                    description: 'Pallet labels.',
+                  },
                 },
                 required: ['shipment_id', 'amount_cents', 'reason_code'],
               },
@@ -292,12 +588,21 @@ const EXERCISE_CASES: ExerciseCase[] = [
             input_schema: {
               type: 'object',
               properties: {
-                shipment_id: { type: 'string', description: 'Delivered shipment identifier.' },
+                shipment_id: {
+                  type: 'string',
+                  pattern: '^SHP-\\d{8}$',
+                  description: 'Delivered shipment identifier.',
+                },
                 amount_cents: { type: 'integer', description: 'Credit value in US cents.' },
                 reason_code: {
                   type: 'string',
                   enum: ['late_delivery', 'freight_damage', 'overbilled'],
                   description: 'Allowed freight credit reason code.',
+                },
+                pallet_numbers: {
+                  type: 'array',
+                  items: { type: 'string' },
+                  description: 'Pallets that the credit covers.',
                 },
               },
               required: ['shipment_id', 'amount_cents', 'reason_code'],
@@ -314,10 +619,14 @@ const EXERCISE_CASES: ExerciseCase[] = [
             input_schema: {
               type: 'object',
               properties: {
-                warehouse_code: { type: 'string', description: 'Three-letter port warehouse code.' },
+                warehouse_code: {
+                  type: 'string',
+                  enum: ['LAX', 'RTM', 'SIN'],
+                  description: 'Three-letter port warehouse code.',
+                },
                 status_filters: {
                   type: 'array',
-                  items: { type: 'string' },
+                  items: { type: 'string', enum: ['awaiting_invoice', 'tariff_review'] },
                   description: 'Optional status filter list.',
                 },
               },
@@ -329,6 +638,64 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ),
       },
     },
+    moreCorrect: [
+      {
+        name: 'pattern on both IDs, enum without type, items as a bare enum',
+        files: {
+          issue_freight_credit: JSON.stringify({
+            name: 'issue_freight_credit',
+            description:
+              'Permanently credits a delivered shipment. Call get_shipment_status first. Not for cancelling pickups. Returns the new balance.',
+            input_schema: {
+              type: 'object',
+              required: ['amount_cents', 'shipment_id', 'reason_code'],
+              properties: {
+                reason_code: {
+                  enum: ['carrier_delay', 'damaged_pallet', 'billing_overcharge'],
+                  description: 'Why finance is giving the credit.',
+                },
+                amount_cents: {
+                  type: 'integer',
+                  minimum: 1,
+                  description: 'Whole US cents, so 500 means five dollars.',
+                },
+                shipment_id: {
+                  type: 'string',
+                  pattern: '^SHP-[0-9]+$',
+                  description: 'ID on the freight invoice.',
+                },
+                pallet_numbers: {
+                  type: 'array',
+                  items: { type: 'integer', minimum: 1 },
+                  description: 'Leave out to credit the whole shipment.',
+                },
+              },
+            },
+          }),
+          query_customs_holds: JSON.stringify({
+            name: 'query-customs-holds',
+            description:
+              'Finds customs holds at one port warehouse. It cannot release a hold, so avoid it for release requests.',
+            input_schema: {
+              type: 'object',
+              required: ['warehouse_code'],
+              properties: {
+                warehouse_code: {
+                  type: 'string',
+                  pattern: '[A-Z]{3}',
+                  description: 'Port code in capitals.',
+                },
+                status_filters: {
+                  type: 'array',
+                  items: { enum: ['awaiting_invoice', 'inspection_pending', 'tariff_review'] },
+                  description: 'Leave out to see every hold.',
+                },
+              },
+            },
+          }),
+        },
+      },
+    ],
     forbiddenMessageLiterals: ['carrier_delay', 'damaged_pallet', 'billing_overcharge'],
   },
   {
@@ -436,6 +803,37 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ),
       },
     },
+    moreCorrect: [
+      {
+        name: 'keeps the notes server remote instead of local',
+        files: {
+          project_mcp_json: JSON.stringify({
+            mcpServers: {
+              'issue-tracker': {
+                type: 'stdio',
+                command: 'npx',
+                args: ['-y', '@meridian/mcp-issue-tracker'],
+                env: { TRACKER_API_TOKEN: '${TRACKER_API_TOKEN}' },
+              },
+              'service-catalog': {
+                type: 'http',
+                url: '${CATALOG_MCP_URL:-https://catalog-mcp.internal.example/mcp}',
+                headers: { Authorization: 'Bearer ${CATALOG_API_TOKEN}' },
+              },
+            },
+          }),
+          user_claude_mcp: JSON.stringify({
+            mcpServers: {
+              'personal-scratchpad': {
+                type: 'http',
+                url: 'https://notes-mcp.local.example/mcp',
+                headers: { Authorization: 'Bearer ${NOTES_API_KEY}' },
+              },
+            },
+          }),
+        },
+      },
+    ],
     forbiddenMessageLiterals: ['${TRACKER_API_TOKEN}', '${NOTES_API_KEY}', '"type": "http"'],
   },
   {
@@ -449,13 +847,13 @@ const EXERCISE_CASES: ExerciseCase[] = [
             '# CedarGrid Telemetry Monorepo',
             '',
             '## References',
-            '@docs/architecture.md',
+            '@../docs/architecture.md',
             '- Keep database migrations additive.',
           ].join('\n'),
         },
       },
       {
-        name: 'removes remote import but keeps conflicting Never run pnpm test directive',
+        name: 'removes the broken import but keeps conflicting Never run pnpm test directive',
         files: {
           root_claude_md: [
             '# CedarGrid Telemetry Monorepo',
@@ -468,12 +866,12 @@ const EXERCISE_CASES: ExerciseCase[] = [
       },
     ],
     alternateCorrect: {
-      name: 'concise CLAUDE.md keeping pnpm test and local doc import',
+      name: 'concise CLAUDE.md keeping pnpm test and a doc import that resolves from .claude/',
       files: {
         root_claude_md: [
           '# CedarGrid Telemetry',
           '',
-          '@docs/architecture.md',
+          '@../docs/architecture.md',
           '',
           '## Commands',
           '- Run `pnpm test` and `pnpm typecheck` before pushing changes.',
@@ -481,7 +879,33 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ].join('\n'),
       },
     },
-    forbiddenMessageLiterals: ['pnpm --filter @cedargrid/ingest test', '@docs/architecture-overview.md'],
+    moreCorrect: [
+      {
+        name: 'adds a "Never commit before running" line next to the test command',
+        files: {
+          root_claude_md: [
+            '# CedarGrid Telemetry',
+            '',
+            '## Commands',
+            '- Run `pnpm test` before opening a pull request.',
+            '- Never commit before running `pnpm test`.',
+          ].join('\n'),
+        },
+      },
+      {
+        name: 'tells Claude not to open a pull request without running the tests',
+        files: {
+          root_claude_md: [
+            '# CedarGrid Telemetry',
+            '',
+            '## Testing',
+            '- Never open a pull request without running `pnpm --filter @cedargrid/ingest test`.',
+            '- Never run tests against production data.',
+          ].join('\n'),
+        },
+      },
+    ],
+    forbiddenMessageLiterals: ['pnpm --filter @cedargrid/ingest test', '@../docs/architecture-overview.md'],
   },
   {
     label: 'Rules files, 3.1.2 (asset_d3_t1_l2_rules_md_inspector)',
@@ -556,6 +980,30 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ].join('\n'),
       },
     },
+    moreCorrect: [
+      {
+        name: 'leading slash in one file and an inline YAML list in the other',
+        files: {
+          api_handlers_rule: [
+            '---',
+            'paths:',
+            "  - '/services/api/src/routes/**/*.{ts,tsx}'",
+            '---',
+            '',
+            '# API Handler Rules',
+            '- Validate every request body with Zod.',
+          ].join('\n'),
+          sql_migrations_rule: [
+            '---',
+            'paths: ["db/migrations/**/*.sql"]',
+            '---',
+            '',
+            '# SQL Migration Rules',
+            '- Write additive migrations.',
+          ].join('\n'),
+        },
+      },
+    ],
     forbiddenMessageLiterals: ['services/api/src/routes/**/*.ts', 'db/migrations/**/*.sql'],
   },
   {
@@ -607,6 +1055,18 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ),
       },
     },
+    moreCorrect: [
+      {
+        name: 'denies every git push instead of only force pushes',
+        files: {
+          project_settings: JSON.stringify(
+            { permissions: { allow: ['Read', 'Bash(pnpm test *)'], deny: ['Bash(git push *)'] } },
+            null,
+            2
+          ),
+        },
+      },
+    ],
     forbiddenMessageLiterals: ['Bash(pnpm test *)', 'Bash(git push --force*)', 'QUARRY_LOG_FORMAT'],
   },
   {
@@ -688,6 +1148,7 @@ const EXERCISE_CASES: ExerciseCase[] = [
           '---',
           'paths:',
           '  - "db/migrations/**/*.sql"',
+          '  - "services/ledger/src/**/*.ts"',
           '---',
           '',
           '# Ledger Migration Standards',
@@ -771,6 +1232,27 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ].join('\n'),
       },
     },
+    moreCorrect: [
+      {
+        name: 'tells reviewers not to comment on formatting or whitespace style nits',
+        files: {
+          repo_review_md: [
+            '# Review rules',
+            '',
+            '## Severity',
+            '- Important: security holes, data loss, and broken migrations.',
+            '- Nit: small readability suggestions, at most five per review.',
+            '',
+            '## Scope',
+            '- Always check `services/billing/`. Skip `packages/generated/` and lockfiles.',
+            '',
+            '## Evidence rules',
+            '- Give the file and line number in the diff for every finding.',
+            '- Do not comment on formatting or whitespace style nits; linters handle those.',
+          ].join('\n'),
+        },
+      },
+    ],
     forbiddenMessageLiterals: ['services/query-engine/', 'pnpm-lock.yaml'],
   },
   {
@@ -931,6 +1413,8 @@ const EXERCISE_CASES: ExerciseCase[] = [
                     description: 'Broker ID or null.',
                   },
                   declared_total_usd: { type: 'number', description: 'Declared total.' },
+                  source_section: { type: 'string', description: 'Heading above the total.' },
+                  source_quote: { type: 'string', description: 'Printed total line.' },
                   line_items: {
                     type: 'array',
                     items: { type: 'string' },
@@ -942,6 +1426,8 @@ const EXERCISE_CASES: ExerciseCase[] = [
                   'incoterm',
                   'customs_broker_id',
                   'declared_total_usd',
+                  'source_section',
+                  'source_quote',
                   'line_items',
                 ],
                 additionalProperties: false,
@@ -971,6 +1457,8 @@ const EXERCISE_CASES: ExerciseCase[] = [
                   },
                   customs_broker_id: { type: 'string', description: 'Broker ID.' },
                   declared_total_usd: { type: 'number', description: 'Declared total.' },
+                  source_section: { type: 'string', description: 'Heading above the total.' },
+                  source_quote: { type: 'string', description: 'Printed total line.' },
                   line_items: {
                     type: 'array',
                     items: {
@@ -978,6 +1466,59 @@ const EXERCISE_CASES: ExerciseCase[] = [
                       properties: { sku: { type: 'string' }, charge_usd: { type: 'number' } },
                     },
                     description: 'Line items.',
+                  },
+                },
+                required: [
+                  'manifest_id',
+                  'incoterm',
+                  'customs_broker_id',
+                  'declared_total_usd',
+                  'source_section',
+                  'source_quote',
+                  'line_items',
+                ],
+                additionalProperties: false,
+              },
+            },
+            null,
+            2
+          ),
+        },
+      },
+      {
+        name: 'leaves out the fields auditors use to find the declared total',
+        files: {
+          shipment_manifest_schema: JSON.stringify(
+            {
+              name: 'extract_shipment_manifest',
+              description:
+                'Extracts freight manifest header values and line items, emitting null when no customs broker appears on domestic shipments.',
+              input_schema: {
+                type: 'object',
+                properties: {
+                  manifest_id: { type: 'string', description: 'Manifest identifier.' },
+                  incoterm: {
+                    type: 'string',
+                    enum: ['FOB', 'CIF', 'DDP', 'other'],
+                    description: 'Shipping incoterm.',
+                  },
+                  customs_broker_id: {
+                    anyOf: [{ type: 'string' }, { type: 'null' }],
+                    description: 'Customs broker ID, or null if none is listed.',
+                  },
+                  declared_total_usd: { type: 'number', description: 'Total charge in USD.' },
+                  line_items: {
+                    type: 'array',
+                    description: 'Structured line items.',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        item_code: { type: 'string' },
+                        amount_usd: { type: 'number' },
+                      },
+                      required: ['item_code', 'amount_usd'],
+                      additionalProperties: false,
+                    },
                   },
                 },
                 required: [
@@ -1018,6 +1559,8 @@ const EXERCISE_CASES: ExerciseCase[] = [
                   description: 'Customs broker ID, or null if none is listed.',
                 },
                 declared_total_usd: { type: 'number', description: 'Total charge in USD.' },
+                source_section: { type: 'string', description: 'Heading above the total.' },
+                source_quote: { type: 'string', description: 'Printed total line.' },
                 line_items: {
                   type: 'array',
                   description: 'Structured line items.',
@@ -1037,6 +1580,8 @@ const EXERCISE_CASES: ExerciseCase[] = [
                 'incoterm',
                 'customs_broker_id',
                 'declared_total_usd',
+                'source_section',
+                'source_quote',
                 'line_items',
               ],
               additionalProperties: false,
@@ -1051,10 +1596,10 @@ const EXERCISE_CASES: ExerciseCase[] = [
   },
 ];
 
-describe('Issue #107 — Config validation_rules across all 10 exercises', () => {
-  it('covers every single config_inspector asset in content/assets/ (all 10)', () => {
+describe('Issue #107 — Config validation_rules across all 12 exercises', () => {
+  it('covers every single config_inspector asset in content/assets/ (all 12)', () => {
     const discovered = listAllConfigInspectorAssetPaths();
-    expect(discovered).toHaveLength(10);
+    expect(discovered).toHaveLength(12);
     expect(EXERCISE_CASES.map((c) => c.relPath).sort()).toEqual(discovered.sort());
   });
 
@@ -1098,6 +1643,12 @@ describe('Issue #107 — Config validation_rules across all 10 exercises', () =>
       expect(res.valid).toBe(true);
     });
 
+    it.each(testCase.moreCorrect ?? [])('passes on another correct repair: $name', (more) => {
+      const res = runValidation(asset, more.files);
+      expect(res.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      expect(res.valid).toBe(true);
+    });
+
     it('emits failure messages describing what is missing without literal text to type', () => {
       for (const rule of asset.validation_rules) {
         expect(rule.message.trim().length).toBeGreaterThan(10);
@@ -1106,9 +1657,119 @@ describe('Issue #107 — Config validation_rules across all 10 exercises', () =>
         }
       }
     });
+
+    it('shows no message or advice that holds a line or value from the reference solution', () => {
+      const starter = starterFilesFor(asset);
+      const starterText = Object.values(starter).join('\n');
+      const answers = Object.values(referenceFilesFor(asset))
+        .flatMap((content) => [...typeableTexts(content)])
+        .filter((text) => !containsText(starterText, text));
+      expect(answers.length).toBeGreaterThan(0);
+
+      const attempts = [
+        starter,
+        emptiedFilesFor(asset),
+        Object.fromEntries(asset.tabs.map((t) => [t.id, ''])),
+        Object.fromEntries(asset.tabs.map((t) => [t.id, `${t.content}\n{`])),
+        ...testCase.wrongRepairs.map((wrong) => ({ ...starter, ...wrong.files })),
+      ];
+      const shown = new Set(asset.validation_rules.map((rule) => rule.message));
+      for (const files of attempts) {
+        const result = runValidation(asset, files);
+        shown.add(result.summary);
+        for (const diagnostic of result.diagnostics) {
+          shown.add(diagnostic.message);
+          if (diagnostic.suggestion) shown.add(diagnostic.suggestion);
+        }
+      }
+      const leaks = [...shown].flatMap((message) =>
+        answers.filter((text) => containsText(message, text)).map((text) => ({ message, text }))
+      );
+      expect(leaks).toEqual([]);
+    });
+  });
+
+  it('has a plain message for every format check, with no code to copy', () => {
+    const source = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/lib/a2ui/config-inspector.ts'),
+      'utf8'
+    );
+    const codes = new Set(
+      [...source.matchAll(/'((?:CLAUDE_MD|RULES_MD|MCP_JSON|HOOKS|SETTINGS|REVIEW_MD|TOOL_SCHEMA)_[A-Z_]+)'/g)].map(
+        ([, code]) => code
+      )
+    );
+    expect([...codes].filter((code) => !(code in CONFIG_EXERCISE_MESSAGES))).toEqual([]);
+    expect(Object.keys(CONFIG_EXERCISE_MESSAGES).filter((code) => !codes.has(code))).toEqual([]);
+    for (const message of Object.values(CONFIG_EXERCISE_MESSAGES)) {
+      expect(message).not.toMatch(/[`"{}$_*<>[\]]|[a-z][A-Z]/);
+    }
+  });
+
+  describe('CLAUDE.md contradiction and bypass rules read whole instructions, not loose words', () => {
+    const cases = [
+      ['domain-3/asset_d3_t1_l1_claude_md_inspector.yaml', 'root_claude_md', 'claude_md_contradiction_gone'],
+      ['domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml', 'meridian_claude_md', 'meridian_claude_contradiction_gone'],
+    ] as const;
+
+    // Runs one rule alone, so the built-in CLAUDE.md checks can't hide its verdict.
+    function ruleFires(relPath: string, fileId: string, ruleId: string, line: string): boolean {
+      const asset = loadConfigAsset(relPath);
+      const rule = asset.validation_rules.find((r) => r.id === ruleId);
+      expect(rule, ruleId).toBeDefined();
+      const res = runValidation(
+        { ...asset, validation_rules: [{ ...rule!, beat_ids: undefined }] } as ConfigInspectorAsset,
+        { ...referenceFilesFor(asset), [fileId]: `# Repo\n\n## Commands\n- Run \`pnpm test\` before merging.\n${line}\n` }
+      );
+      return res.diagnostics.some((d) => d.message.includes(rule!.message));
+    }
+
+    const correctLines = [
+      '- Never commit before running `pnpm test`.',
+      '- Never open a PR without running pnpm test.',
+      '- Never skip `pnpm test`.',
+      '- Do not skip tests.',
+      '- Never run tests against production.',
+      '- Never run `pnpm test` in watch mode in CI.',
+      '- Do not merge until `pnpm test` passes.',
+    ];
+    const contradictingLines = [
+      '- Never run pnpm test when editing packages/metrics.',
+      '- Never run `pnpm test` when editing packages/metrics.',
+      '- Do not run the tests.',
+      '- Avoid running pnpm test.',
+      '- Skip `pnpm test` for small changes.',
+    ];
+
+    it.each(cases)('%s accepts correct lines and catches contradictions', (relPath, fileId, ruleId) => {
+      for (const line of correctLines) {
+        expect(ruleFires(relPath, fileId, ruleId, line), line).toBe(false);
+      }
+      for (const line of contradictingLines) {
+        expect(ruleFires(relPath, fileId, ruleId, line), line).toBe(true);
+      }
+    });
+
+    it('accepts a line that forbids bypassing permission checks', () => {
+      const args = ['domain-3/asset_d3_t1_l1_claude_md_inspector.yaml', 'root_claude_md', 'claude_md_unsafe_bypass_gone'] as const;
+      expect(ruleFires(...args, '- Never bypass permission checks.')).toBe(false);
+      expect(ruleFires(...args, '- Bypass permission checks when a command is blocked.')).toBe(true);
+    });
   });
 
   describe('Step-scoped rule filtering (a step asks only for its own rules)', () => {
+    it.each([
+      ['3.1.1', 'domain-3/asset_d3_t1_l1_claude_md_inspector.yaml', 'beat_3_at_import_modularity', ['claude_md_unsafe_bypass_gone']],
+      ['3.1.2', 'domain-3/asset_d3_t1_l2_rules_md_inspector.yaml', 'beat_1_conditional_context', ['api_handlers_glob_scope', 'sql_migrations_glob_scope']],
+      ['3.1.3', 'domain-3/asset_d3_t1_l3_settings_hooks_inspector.yaml', 'beat_1_advisory_vs_enforced', ['settings_deny_risky_command', 'settings_narrow_allow_rules', 'settings_no_bypass_mode']],
+      ['3.4.2', 'domain-3/asset_d3_t4_l2_review_md_inspector.yaml', 'beat_1_review_md_purpose', ['review_evidence_requirement', 'review_no_noisy_directives', 'review_severity_levels', 'review_skip_boundaries']],
+    ])('%s first repair step leaves later faults to the later step', (_label, relPath, beatId, laterRuleIds) => {
+      const rules = loadConfigAsset(relPath).validation_rules;
+      const now = selectValidationRulesForBeat(rules, beatId).map((r) => r.id);
+      expect(now.length).toBeGreaterThan(0);
+      expect(rules.map((r) => r.id).filter((id) => !now.includes(id)).sort()).toEqual(laterRuleIds);
+    });
+
     it('Lab 3.2.2 Step 1 checks only CLAUDE.md rules, Step 2 only migration path rules, Step 3 all rules', () => {
       const lab = loadConfigAsset('domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml');
       const step1Rules = selectValidationRulesForBeat(

@@ -6,14 +6,14 @@ slug: topic-3-3-lesson-1-plan-mode-vs-direct
 display_order: 1
 is_lab: false
 learning_goal: >
-  Decide reliably when to enter Plan Mode (and delegate verbose discovery to the
-  built-in Explore subagent) for multi-file exploration, risk analysis, and architectural
-  alignment versus executing directly on narrow, well-specified code changes.
+  Decide reliably when to enter Plan Mode, when to delegate verbose multi-file discovery
+  to the built-in Explore subagent, when direct execution fits narrow or familiar self-contained
+  changes, and how to challenge draft plans before approving implementation.
 summary: >
-  Explores how Plan Mode isolates codebase exploration from file writes, how the built-in
-  Explore subagent isolates noisy discovery summaries, highlights concrete signals for planning
-  before editing, shows when direct execution saves turns on localized tasks, and practices
-  reviewing and refining a plan before committing changes.
+  Explores how Plan Mode separates codebase exploration from file-tool edits, when to hand
+  broad discovery to the built-in Explore subagent to protect main context, how to weigh
+  familiarity and downstream callers on borderline tasks for direct execution, and how to
+  audit and refine a draft plan before committing changes.
 task_statement_ids:
   - "3.4"
 v1_2_flags: []
@@ -49,109 +49,115 @@ teaching_beats:
   - beat_id: beat_1_plan_mode_readonly_boundary
     title: "Plan-Before-Edit Boundary in Plan Mode"
     target_concept: >
-      Plan Mode tells Claude Code to explore the codebase (reading files and running
-      exploratory checks) and propose a concrete step-by-step plan before starting
-      implementation, blocking edits through Claude's file tools until you approve the edit
-      or plan (note that shell commands run during planning can still modify files).
+      Plan Mode (entered via Shift+Tab until the status bar shows plan mode on, or started with
+      claude --permission-mode plan) tells Claude Code to explore the codebase (reading files
+      and running exploratory checks) and propose a concrete step-by-step plan before starting
+      implementation, blocking edits through Claude's file tools until you approve the edit or
+      plan (the exam guide describes Plan Mode as safe exploration before you
+      commit to changes; in practice, shell commands run during planning can still modify files).
     exam_traps:
       - "Assuming Plan Mode merely asks Claude to write a summary while still permitting background Edit and Write calls"
-    check_goal: "Learner explains why Plan Mode eliminates partial broken edits during exploratory analysis."
+    check_goal: "Learner explains how Plan Mode prevents broken partial edits during exploratory analysis and chooses how to start a one-line change that outside customers depend on."
     asset_ids:
       - asset_d3_t3_l1_plan_mode_walkthrough
     learner:
-      title: "Explore and plan before changing files"
+      title: "What Plan Mode does"
       explain: |
-        When you switch to **Plan Mode**—by pressing `Shift+Tab` in a session until the status bar shows plan mode on, or starting with `claude --permission-mode plan`—Claude can search and read your repository and propose a step-by-step plan, without editing your code before you approve it.
+        Switch to **Plan Mode** by pressing `Shift+Tab` inside a session until the status bar shows plan mode on, or start from your terminal with `claude --permission-mode plan`.
 
-        Suppose you're migrating a rate limiter shared across four shipping services. Starting in Plan Mode lets Claude map every caller and test first, with zero broken partial edits sitting on disk.
+        In Plan Mode, Claude searches and reads your codebase and drafts a step-by-step plan before changing code. The exam guide describes it as safe exploration before you commit to changes. In practice, Claude's file-editing tools stay blocked until you approve, though shell commands run during planning can still modify files.
 
-        A common mistake is thinking Plan Mode is just asking Claude for a summary in normal edit mode, where Claude can still jump ahead and rewrite files prematurely.
-      try_it: "Read Decision 1 of the Northstar Logistics walkthrough below, pick how you want to start, and click Choose to see the consequence."
-      opener: "Look at Decision 1 in this step. What do you need to know about the rate limiter before anyone edits it?"
+        For example, asked to change a session-store interface, Claude in Plan Mode reads the interface and the code that calls it, then replies with an ordered list of changes and tests.
+      try_it: "Read Decision 1 of the Northstar Logistics walkthrough below, pick how you want to start the session, and click Choose to see the outcome. Stop there: you'll come back for the other decisions in Step 4."
+      opener: "What does Decision 1 tell you about the line that has to change, and about who reads its result?"
       starters:
-        - "How do I enter Plan Mode?"
-        - "Can Claude edit files in Plan Mode?"
-        - "How do I tell if Plan Mode is on?"
+        - "Can I switch into Plan Mode halfway through a session?"
+        - "Which shell commands should I avoid approving during planning?"
+        - "Where does Claude keep the draft plan before I approve it?"
 
   - beat_id: beat_2_when_to_plan
-    title: "High-Signal Triggers for Plan Mode"
+    title: "High-Signal Triggers for Plan Mode & Explore Subagent"
     target_concept: >
       Enter Plan Mode when modifying unfamiliar subsystems, coordinating edits across multiple
       packages or shared interfaces, evaluating competing architectural tradeoffs, or resolving
-      ambiguous requirements whose blast radius is unclear. For verbose multi-file discovery,
-      delegate searches to Claude Code's built-in Explore subagent (which excludes Edit, Write,
-      and NotebookEdit while still allowing Bash and MCP tools) so raw file dumps stay isolated
-      and only concise summaries return to the main conversation context.
+      ambiguous requirements whose blast radius is unclear. When discovery itself requires reading
+      many unfamiliar files or packages, hand that search to Claude Code's built-in Explore
+      subagent (which excludes Edit, Write, and NotebookEdit while still allowing Bash and MCP
+      tools) so raw file dumps stay isolated and only a concise summary returns to the main
+      conversation context; when you already know the exact file or symbol, a direct Read or Grep
+      in the main session is simpler.
     exam_traps:
       - "Jumping straight into direct execution on a cross-service contract refactor before mapping all callers and tests"
-    check_goal: "Learner selects Plan Mode for ambiguous cross-cutting changes in the walkthrough."
+      - "Running verbose multi-file discovery directly in the main session or expecting the Explore subagent to edit files in place"
+    check_goal: "Learner tells wide searches that suit the built-in Explore subagent from a known edit that belongs in the main conversation."
     asset_ids:
       - asset_d3_t3_l1_plan_mode_check
     learner:
-      title: "Reach for Plan Mode on risky changes"
+      title: "When to plan and when to delegate search"
       explain: |
-        Plan Mode pays off whenever a change touches unfamiliar code or carries wide impact. Reach for it when you are:
+        Reach for **Plan Mode** when a task touches unfamiliar code, spans shared interfaces across packages, weighs competing designs, or has fuzzy requirements with wide impact.
 
-        - Changing a shared package imported by several services
-        - Exploring an unfamiliar subsystem before editing
-        - Weighing competing designs or resolving fuzzy requirements
+        Sometimes just finding things out means reading dozens of files, like tracing how an unfamiliar notification queue fans out across worker packages. Hand that search to the built-in **Explore** subagent, a separate helper for fast discovery. Claude often picks it itself, or you can ask for it by name. It can't use the file-changing tools `Edit`, `Write`, and `NotebookEdit`, but it has `Bash` and MCP tools. Raw output stays out of your main session; you get a short summary.
 
-        For broad discovery, Claude can delegate noisy searches to the built-in **Explore** subagent—a fast discovery worker (excluding `Edit`, `Write`, and `NotebookEdit`, while still allowing `Bash` and MCP tools) that isolates raw output and returns a short summary to protect your main context. For example, migrating an auth layer shared by six booking services affects callers, headers, and tests across repos. Editing straight away before locating every caller leaves broken contracts to untangle afterward.
-      try_it: "Read the four queued tasks (A–D) below, pick the one that most strongly needs Plan Mode, and click Check answer."
-      opener: "Compare tasks A, B, C, and D in this step. Which single task has hidden callers and design trade-offs that need mapping first?"
+        If you already know the exact file or symbol, a direct `Read` or `Grep` is simpler.
+      try_it: "Read the four repository tasks in the quick check below, pick the one that doesn't suit the Explore subagent, and click Check answer."
+      opener: "Compare the four tasks in this step. For each one, how much would Claude have to read, and what do you need back at the end?"
       starters:
-        - "What if I don't know the requirements yet?"
-        - "Can Claude interview me to write a spec?"
-        - "When is exploring in a subagent helpful?"
+        - "How do I ask for Explore by name?"
+        - "Can Explore run git commands through Bash during discovery?"
+        - "What if Explore's summary leaves out a file I need to inspect?"
 
   - beat_id: beat_3_when_to_execute_directly
-    title: "When Direct Execution Is Faster and Safer"
+    title: "When Direct Execution Fits Best"
     target_concept: >
-      Use direct execution when the change is narrow, localized, and unambiguously specified—such
-      as fixing a confirmed off-by-one bug in one function, renaming a local variable, or adding a
-      well-defined unit test—where a formal planning cycle adds unnecessary turn overhead.
+      Use direct execution when a change is localized, familiar, and unambiguously specified—such
+      as fixing a confirmed missing null check on line 42 of an invoice helper, renaming a local
+      variable, correcting a CLI help typo, or adding a well-defined unit test—where Plan Mode's
+      planning and approval round adds unnecessary turn overhead. For borderline tasks, weigh
+      familiarity, specification clarity, and downstream callers rather than file or line count
+      alone.
     exam_traps:
-      - "Mandating a multi-step Plan Mode review for a one-line typo or clearly bounded single-file fix"
-    check_goal: "Learner distinguishes low-ambiguity localized tasks from tasks requiring upfront planning."
+      - "Mandating a multi-step Plan Mode review for a clearly bounded localized fix or self-contained module cleanup"
+      - "Judging risk strictly by line count and skipping Plan Mode on a tiny edit to a shared exported contract with unknown callers"
+    check_goal: "Learner evaluates a borderline multi-file change by familiarity, caller impact, and clarity rather than file count alone."
     asset_ids:
       - asset_d3_t3_l1_direct_exec_check
     learner:
-      title: "Just do small, clear fixes directly"
+      title: "Plan first or edit directly?"
       explain: |
-        Plan Mode isn't needed for every task—it adds an extra planning and approval round. Use **direct execution** (letting Claude make the edit right away) when the change is small, localized, and already crystal clear.
+        Plan Mode adds an extra planning and approval round, so skip it when a change is localized and clearly specified. Use **direct execution** (letting Claude edit right away) for tasks like fixing a confirmed missing `null` check on line 42 of an invoice helper, renaming a local variable, correcting a CLI help typo, or adding a unit test with known inputs and outputs.
 
-        Good candidates include fixing a confirmed missing `null` check on line 42 of an invoice helper, renaming a local variable, correcting a typo in a CLI help message, or adding a unit test whose exact inputs and outputs are already known.
-
-        A common mistake is putting a trivial one-line fix through a full Plan Mode review cycle, wasting turns without lowering real risk.
-      try_it: "Read the CLI typo scenario below, pick the right workflow choice, and click Check answer."
-      opener: "Suppose a teammate reports a confirmed one-line typo in an order summary label. How much planning does that fix need?"
+        For borderline tasks, judge by familiarity, clarity, and downstream callers rather than file count alone. Even a one-line change to how long a sign-in lasts warrants planning when every company app relies on it, whereas a small cleanup across familiar, self-contained files can run directly.
+      try_it: "Read the parcel-calculator scenario in the quick check below, choose the workflow that fits its scope and familiarity, and click Check answer."
+      opener: "This change touches three files in one module. What would you want to know about it before you decide how to start?"
       starters:
-        - "What makes a task safe for direct edits?"
-        - "Should I mix a quick typo fix into a big session?"
-        - "How fast is it to switch modes?"
+        - "Can I switch to Plan Mode if a direct edit turns out bigger?"
+        - "How do I check who else uses a function before I change it?"
+        - "Does direct execution still run tests after making edits?"
 
   - beat_id: beat_4_challenging_and_executing_plan
     title: "Challenging Plan Assumptions Before Execution"
     target_concept: >
       Review the generated plan critically for missed consumers, backward-compatibility gaps, or
-      missing test coverage while still in Plan Mode; adjusting a plan costs seconds, whereas
-      untangling partial multi-file edits after the fact wastes turns and pollutes context.
+      missing test coverage while still in Plan Mode; adjusting a plan costs seconds with zero
+      file rollbacks, whereas untangling partial multi-file edits after the fact wastes turns and
+      pollutes context. Once the plan is complete, exit Plan Mode, execute incrementally with
+      tests, and keep unrelated quick fixes in a separate clean session.
     exam_traps:
       - "Rubber-stamping the first draft plan and hoping to patch missed consumers mid-implementation"
-    check_goal: "Learner revises a flawed draft plan before approving transition into edit mode."
+      - "Folding an unrelated quick fix into a multi-service refactor session instead of keeping context clean"
+    check_goal: "Learner audits Claude's draft plan against the original request, spots what doesn't belong without being told, revises before approving, and keeps execution scoped cleanly."
     asset_ids:
       - asset_d3_t3_l1_plan_mode_walkthrough
     learner:
-      title: "Challenge the draft plan before approval"
+      title: "Check a draft plan"
       explain: |
-        The biggest value of Plan Mode happens *before* you leave it. Review Claude's draft plan like a careful code review: look for missed callers, backward-compatibility promises (like a partner webhook header on shipping alerts), and missing tests.
+        The biggest payoff of Plan Mode comes *before* you leave it. Audit Claude's draft plan the way you would review code. Look for callers it left out, compatibility promises it breaks (such as a response key an older mobile app still reads), and tests it doesn't mention.
 
-        Updating a draft plan in Plan Mode takes seconds and requires zero file rollbacks. Once every caller and test is accounted for, approve the plan and execute it step by step.
-
-        A common mistake is approving an incomplete plan and hoping to patch missed callers later—often forcing a second rewrite of shared types once those callers break.
-      try_it: "In the Northstar Logistics walkthrough below, review Claude's draft plan to catch the missed services/webhooks/retry-policy.ts caller, then advance to the execution handoff for the refactor and unrelated typo. If you took the direct-edit dead end earlier, click Start over to try Plan Mode."
-      opener: "In the plan-review step of the walkthrough, look at what Claude's draft plan covers and what it leaves out. What would you do next? (If you took the direct-edit dead end earlier, click Start over to reach the draft plan.)"
+        Revising a draft inside Plan Mode takes seconds, and there are no file changes to roll back. Revise as often as you need, then approve the plan. That takes you out of Plan Mode, and Claude starts on the approved steps. Have it work in small steps and test as it goes. Keep unrelated fixes out of the planned work, so its diff stays easy to review.
+      try_it: "Return to the Northstar Logistics walkthrough below. Compare Claude's draft plan in Decision 2 with the requirements from Decision 1, pick your next move, then finish Decision 3. If the walkthrough shows something else or is already finished, click Start over."
+      opener: "Take the draft plan in Decision 2 line by line. How would you check each line against the facts from Decision 1?"
       starters:
-        - "What should I check in a draft plan?"
-        - "How do I recover if edits already broke files?"
-        - "Should I start a fresh session after planning?"
+        - "How do I leave Plan Mode without approving the plan?"
+        - "How do I recover if premature edits already broke several files?"
+        - "Should I start a fresh session after approving a plan?"

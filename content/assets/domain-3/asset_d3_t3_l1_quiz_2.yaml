@@ -1,47 +1,50 @@
 asset_id: asset_d3_t3_l1_quiz_2
 lesson_id: topic-3-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Picking Direct Execution vs. Plan Mode"
+title: "Quiz 2: A File Nobody Meant to Change"
 check_id: chk_d3_t3_l1_quiz_2
 check_kind: single_choice
-covers_beat_id: beat_3_when_to_execute_directly
+covers_beat_id: beat_2_when_to_plan
 task_statement_ids:
   - "3.4"
 source_refs:
   - ref_type: doc_slug
-    ref_value: "claude-code/common-workflows"
+    ref_value: "claude-code/sub-agents"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Verifies distinguishing a small localized fix (direct execution) from an unfamiliar cross-service
-  change (Plan Mode).
+  Checks that Explore's limit covers the file-changing tools, not everything it can run: a
+  command it runs through Bash can still change files.
 prompt_markdown: >-
-  Which task is the clearest match for direct execution instead of starting in Plan Mode?
+  You ask the Explore subagent which of 18 services still use an old feature-flag library. It
+  returns a short, correct summary. Afterwards, `git status` shows that `package-lock.json` has
+  changed. No other session is open. What is the most likely cause?
 options:
-  - option_id: opt_n4x8v2k6
-    label: "Replacing a shared billing library imported by five unfamiliar backend services"
-  - option_id: opt_p7m2r9w3
-    label: "Choosing between two database caching designs when requirements are still fuzzy"
   - option_id: opt_c6b5t8j4
-    label: "Adding a confirmed date-range guard inside `parseShippingDate` from a single-file test failure"
+    label: "Explore ran an install command through `Bash` to look up versions, and that command rewrote the file"
+  - option_id: opt_n4x8v2k6
+    label: "Explore used `Edit` on the file, since it has the same editing tools as the session that started it"
+  - option_id: opt_p7m2r9w3
+    label: "Explore worked in a copy of the repo, and Claude Code merged its copy back when the search finished"
   - option_id: opt_h9d3q7f2
-    label: "Restructuring order-event schemas read by partner webhooks and worker queues"
+    label: "Explore saved its search results in the file, so that your main session could read the summary there"
 server_only:
   correct_option_ids:
     - opt_c6b5t8j4
   per_option_rationales:
-    opt_n4x8v2k6: "Touch-points across five unfamiliar services have high blast radius and unknown callers—Plan Mode fits best here."
-    opt_p7m2r9w3: "Comparing competing designs under unclear requirements is a classic trigger for Plan Mode."
-    opt_c6b5t8j4: "A confirmed single-file guard in `parseShippingDate` from a known test failure is narrow and unambiguous, so direct execution finishes faster with no extra planning round."
-    opt_h9d3q7f2: "Changing shared event contracts with external webhook consumers warrants Plan Mode to map every consumer first."
+    opt_c6b5t8j4: "Explore can't use `Edit`, `Write`, or `NotebookEdit`, but it does have `Bash` and MCP tools, and a shell command can change files. If that matters, tell Explore which commands to avoid, or add a permission rule."
+    opt_n4x8v2k6: "Explore doesn't get `Edit`, `Write`, or `NotebookEdit`, whatever the main session is allowed to use."
+    opt_p7m2r9w3: "Explore has its own conversation, not its own copy of the files. It works in the same folder as you."
+    opt_h9d3q7f2: "The summary comes back as a message to your main session. The raw output stays in Explore's own conversation."
   explanation_summary: >
-    Use direct execution for small, clearly defined, single-file changes; reserve Plan Mode for
-    multi-service edits, unfamiliar code, or open design trade-offs.
+    Explore keeps noisy searches out of your main session and returns a short summary. It has no
+    file-editing tools (`Edit`, `Write`, `NotebookEdit`), but `Bash` and MCP tools are
+    available, so "it can't edit" doesn't mean "nothing can change".
   grading_source_refs:
     - ref_type: doc_slug
-      ref_value: "claude-code/common-workflows"
+      ref_value: "claude-code/sub-agents"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "claude-code/best-practices"

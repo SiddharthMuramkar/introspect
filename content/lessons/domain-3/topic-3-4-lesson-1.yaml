@@ -6,14 +6,14 @@ slug: topic-3-4-lesson-1-headless-ci-cd
 display_order: 1
 is_lab: false
 learning_goal: >
-  Run Claude Code safely and deterministically in non-interactive CI/CD jobs using `-p` print
-  mode, `--append-system-prompt` / `--system-prompt`, `--output-format json`, `--json-schema`,
+  Run Claude Code safely in non-interactive CI/CD jobs using `-p` print mode,
+  `--append-system-prompt` / `--system-prompt`, `--output-format json`, `--json-schema`,
   `--max-turns`, `--max-budget-usd`, and explicit least-privilege `--allowedTools` /
   `--disallowedTools` boundaries.
 summary: >
-  Covers CCAR-F v1.2 Task Statement 3.6 headless automation: invoking `claude -p` without TTY
-  hangs, enforcing machine-parseable JSON Schema output for CI gates, capping runaway turns with
-  `--max-turns`, and bounding CI tool permissions via `--allowedTools` and `--disallowedTools`.
+  Shows how to run Claude Code in a CI pipeline, where nobody is at the keyboard: start it with
+  `-p`, get JSON a script can check, cap both the number of rounds and the API spend, and
+  approve only the tools the job needs.
 task_statement_ids:
   - "3.6"
 v1_2_flags:
@@ -33,8 +33,9 @@ core_source_refs:
 out_of_scope_guardrails:
   - rule_id: sec17_oauth_billing_cloud
     guidance: >
-      Focus on Claude Code CLI flags, structured JSON output, turn bounds, and tool permissions
-      in CI pipelines rather than cloud provider deployment or enterprise identity federation.
+      Focus on Claude Code CLI flags, structured JSON output, turn and spend bounds, and tool
+      permissions in CI pipelines rather than cloud provider deployment or enterprise identity
+      federation.
 
 widget_asset_ids:
   - asset_d3_t4_l1_ci_pipeline_diagram
@@ -49,106 +50,126 @@ teaching_beats:
   - beat_id: beat_1_headless_print_mode
     title: "Non-Interactive Execution with `claude -p`"
     target_concept: >
-      CI runners have no interactive terminal; invoking `claude -p "<prompt>"` (print/headless
-      mode) processes piped diffs or prompt input cleanly and exits once finished instead of
-      blocking on interactive TUI input. Pair `-p` with `--append-system-prompt` to extend Claude
-      Code's default prompt with CI role instructions, or `--system-prompt` to replace the default
-      prompt completely (also omitting the default git status snapshot).
+      In CI nobody can type, so run `claude -p "<prompt>"` (print/headless mode): it processes
+      piped diffs or prompt input and exits once finished (`0` on success). The exam guide's
+      reason for `-p` is to prevent interactive input hangs. In current Claude Code, bare
+      `claude` needs stdout to be a terminal to start the interactive UI and runs
+      non-interactively otherwise, so `-p` states the intent and gives the same behavior even
+      where a terminal is attached. Pair `-p` with `--append-system-prompt` to extend Claude
+      Code's default prompt with CI role instructions while keeping defaults, or
+      `--system-prompt` to replace the default prompt completely (also omitting the default git
+      status snapshot).
     exam_traps:
-      - "Launching interactive `claude` inside a GitHub Actions step where no TTY exists, causing the job to hang until timeout"
-    check_goal: "Learner selects `-p` headless mode for non-interactive CI automation."
+      - "Relying on terminal detection instead of passing `-p`, so a job that does have a terminal opens an interactive chat and waits for input"
+      - "Passing `--system-prompt` when CI still needs Claude Code's default instructions and git status snapshot"
+    check_goal: "Learner runs CI jobs explicitly with `-p` and chooses how to add instructions: `--append-system-prompt`, `--system-prompt`, or a file the runner never receives."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
     learner:
-      title: "Run without a terminal using -p"
+      title: "Run Claude without a terminal"
       explain: |
-        Running plain `claude` starts an interactive chat waiting for keystrokes. Inside a **CI** (continuous integration) runner—like a GitHub Actions PR check—nobody is at a keyboard.
+        In a **CI** (continuous integration) runner, such as a GitHub Actions pull-request check, nobody is there to type.
 
-        Adding `-p` (`--print`) switches Claude Code to **headless** mode: pipe input (`git diff main | claude -p "Check for bugs"`), and it prints the result and exits (`0` on success). Use `--append-system-prompt` to add CI role instructions while keeping defaults, or `--system-prompt` to replace the default prompt entirely (which also omits the default git status snapshot).
+        Adding `-p` (or `--print`) runs Claude Code in **headless** mode: it reads a prompt or piped input (`git diff main | claude -p "List schema changes"`), prints the result, and exits (`0` on success). The exam guide uses `-p` to stop a job from hanging while it waits for input. Current Claude Code also runs this way when its output isn't a terminal, but `-p` makes sure of it on every runner.
 
-        A common mistake is running plain `claude` in CI without `-p`, causing the job to hang until timeout.
-      try_it: "Click CI Runner Trigger and Headless Claude Code (claude -p) in the diagram below to see how a pull request diff enters a non-interactive run."
-      opener: "Look at the top two boxes in this step. What happens if your GitHub Actions workflow runs plain `claude` instead of `claude -p`?"
+        Pair `-p` with `--append-system-prompt` to add CI role instructions while keeping Claude Code's defaults, or `--system-prompt` to replace the entire default prompt (which also drops the default git status snapshot).
+      try_it: "Read Decision 1 below for Harborline Docs, choose the command for their nightly link check, and click Choose to see what happens. Stop there: Decision 2 belongs to Step 2."
+      opener: "In Decision 1, Harborline Docs lists several things its nightly job has to do. Which detail of the job decides each flag?"
       starters:
-        - "How big can piped stdin be?"
-        - "What does --bare do in scripts?"
+        - "How much text can I pipe in?"
+        - "Can I keep the extra instructions in a file?"
         - "How do I continue a headless run?"
 
   - beat_id: beat_2_structured_json_schema
     title: "Deterministic CI Parsing via `--output-format json` & `--json-schema`"
     target_concept: >
       Combine `--output-format json` with `--json-schema '<schema>'` so headless Claude Code
-      emits schema-validated structured findings that downstream CI steps (jq, PR annotators,
-      merge gates) consume deterministically without fragile regex scraping of Markdown prose.
+      emits schema-validated structured findings (including severity counts and `file:line`
+      anchors) inside `.structured_output` alongside an `is_error` envelope flag that downstream
+      CI steps (`jq`, PR annotators, merge gates) consume deterministically without fragile regex
+      scraping of Markdown prose.
     exam_traps:
-      - "Grepping free-form Markdown prose for words like 'CRITICAL' or 'PASS' to decide whether a CI merge check succeeds"
-    check_goal: "Learner pairs `--output-format json` and `--json-schema` to drive deterministic CI exit decisions."
+      - "Grepping free-form Markdown prose for words like 'CRITICAL' or 'HIGH' to decide whether a CI merge check succeeds"
+      - "Reading `.structured_output` without checking `is_error` first, or taking shell exit code `0` to mean the run found nothing"
+    check_goal: "Learner pairs `--output-format json`, `--json-schema`, `is_error`, and `jq` to drive repeatable CI exit decisions, and tells a failed run from a clean one."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
     learner:
-      title: "Get machine-readable JSON for CI gates"
+      title: "Let a script read the result"
       explain: |
-        Never gate a pull request by running `grep CRITICAL` over plain text. If Claude writes "No CRITICAL security bugs found in the billing handler," `grep` still matches and blocks a clean merge!
+        A merge gate is an automated check that can block a pull request. It needs the same answer from the same findings every time (the exam says *deterministic*).
 
-        Instead, pair `--output-format json` with `--json-schema '<schema>'`. Claude Code returns a JSON envelope with an `is_error` flag (check this first so API errors aren't mistaken for answers) and puts your schema-matching data in `structured_output`. A downstream `jq` step can then inspect `.structured_output.blocking_count` cleanly.
+        Pass `--output-format json` together with `--json-schema '<schema>'`, a description of the fields you want. Claude Code then returns JSON like this:
 
-        A common mistake is scraping Markdown headings with regexes, which break whenever phrasing changes.
-      try_it: "Click JSON Schema Output Contract and Automated CI Gate in the diagram below to trace how typed fields drive the merge decision."
-      opener: "Suppose your CI check uses `grep CRITICAL` on Claude's reply and Claude writes \"No CRITICAL issues found.\" What happens to the build?"
+        `{"is_error": false, "structured_output": {"blocking_count": 2}}`
+
+        Your own fields, such as severity counts and `file:line` locations, sit inside `structured_output`. Check `is_error` first, because a failed run has nothing to count, and confirm that `structured_output` is there. A script can then read `.structured_output.blocking_count` with **`jq`**, a command-line tool that picks fields out of JSON.
+      try_it: "Go on to Decision 2 in the Harborline Docs walkthrough below, pick what the team should change in its merge gate, and click Choose. Stop there: Decision 3 belongs to Step 3. If you've already finished it, click Start over."
+      opener: "In Decision 2, which two situations look the same to the script?"
       starters:
-        - "Where do schema results live in JSON output?"
-        - "Why check is_error before reading output?"
-        - "How does jq read structured_output?"
+        - "Why might structured_output be missing?"
+        - "What does a small JSON Schema look like?"
+        - "Can I load a JSON Schema from a file?"
 
   - beat_id: beat_3_bounded_max_turns
-    title: "Bounding Autonomous CI Loops with `--max-turns`"
+    title: "Bounding Autonomous CI Loops & Spend with `--max-turns` and `--max-budget-usd`"
     target_concept: >
-      Always cap headless CI executions with `--max-turns <N>` and `--max-budget-usd <amount>` so
-      unexpected test failures or tool loops terminate predictably within CI time and spend
-      envelopes (noting budget is checked after each model response) rather than spinning
-      indefinitely.
+      Always cap headless CI executions with `--max-turns <N>` (including in GitHub Actions
+      `claude_args`) so stuck retry loops terminate as unfinished for escalation instead of
+      burning runner minutes. Because `--max-turns` counts rounds rather than cost per round,
+      pair it with `--max-budget-usd <amount>` to bound estimated API spend, including spend by
+      subagents, when even a few turns read huge diffs or logs, leaving slight headroom because
+      spend is checked after each model response. Both flags work in print mode only.
     exam_traps:
       - "Running headless Claude in CI without `--max-turns`, allowing a flaky dependency error to burn the entire runner timeout"
-    check_goal: "Learner explains why `--max-turns` is an essential reliability guardrail in automated pipelines."
+      - "Relying on `--max-turns` alone to control cost when a few heavy turns inspect oversized diffs or fixtures"
+    check_goal: "Learner knows that `--max-turns` and `--max-budget-usd` end a run as unfinished, and has the workflow check for that before it uses the result."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
     learner:
-      title: "Cap automated loops with --max-turns"
+      title: "Set limits for unattended jobs"
       explain: |
-        In an interactive session, you can press `Esc` the moment Claude gets stuck retrying a broken test. In a CI pipeline checking an order-service pull request at 2 a.m., nobody is watching.
+        In an interactive session you can press `Esc` when Claude gets stuck. In a CI job at 2 a.m. nobody is watching, so set limits up front. Both of these work only with `-p`:
 
-        Pass `--max-turns <N>` (such as `--max-turns 5`, or in GitHub Actions `claude_args`) to set a hard turn ceiling, and pair it with `--max-budget-usd <amount>` to cap direct API spend (checked after each model response, so leave slight headroom). Together they stop flaky dependencies from burning runner minutes and budget.
+        - `--max-turns <N>` caps how many rounds Claude takes. A run that hits the cap stops as unfinished, so the pipeline can alert someone.
+        - `--max-budget-usd <amount>` caps the run's estimated API spend, including spend by subagents. Rounds don't cost the same: one that reads a huge diff costs far more than one that reads a short file. Spend is checked after each model response, so set the cap a little below your real limit.
 
-        A common mistake is running `claude -p` in CI with no turn or budget cap, letting a stuck loop run until the runner times out.
-      try_it: "In the diagram below, find the arrow labelled Escalate if --max-turns reached and click Headless Claude Code (claude -p) to see how turn limits bound the job."
-      opener: "Look at the `Escalate if --max-turns reached` connector above Automated CI Gate in this step. Why isn't the CI job's 60-minute timeout enough on its own?"
+        In GitHub Actions, flags like these go in `claude_args`.
+      try_it: "Finish Decision 3 in the Harborline Docs walkthrough below: choose what to change after the half-finished report, then click Choose."
+      opener: "In Decision 3, what did the author of the pull request believe, and what had really happened?"
       starters:
-        - "How do I pass --max-turns in GitHub Actions?"
-        - "What happens when a run hits --max-turns?"
-        - "How should I pick a number for --max-turns?"
+        - "What happens to work done before a cap stops the run?"
+        - "How do I pick a turn limit for a new job?"
+        - "How can a script tell a capped run from a finished one?"
 
   - beat_id: beat_4_ci_tool_permissions
-    title: "Least-Privilege CI Tool Boundaries (`--allowedTools`)"
+    title: "Least-Privilege CI Tool Boundaries (`--allowedTools` & `--disallowedTools`)"
     target_concept: >
-      In headless mode, interactive approval prompts cannot be answered by a human; pre-approve
-      only the exact minimal tool set needed via `--allowedTools` (such as `Read`, `Grep`, `Glob`,
-      and `Bash(git diff *)` for a PR check) and use `--disallowedTools` to explicitly block
-      mutating or forbidden tools regardless of allow rules or permission modes, rather than
-      granting blanket shell access or unguarded permission bypasses.
+      In headless mode, interactive approval prompts cannot be answered by a human; tool calls
+      requiring approval are denied in `-p` mode unless pre-approved (`--permission-mode dontAsk`
+      refuses prompts). Pre-approve only the exact minimal tool set needed via `--allowedTools`
+      (such as `Read`, `Grep`, `Glob`, and `Bash(git diff *)` for a read-only PR check, noting
+      that the space before `*` prevents `Bash(git commit *)` from matching `git commit-tree`),
+      use `--disallowedTools` to explicitly block listed tools regardless of allow rules or
+      permission modes, and store `ANTHROPIC_API_KEY` in CI secrets rather than repository files.
     exam_traps:
-      - "Passing blanket unrestricted permissions to a pull-request analysis job triggered on untrusted branch diffs"
-    check_goal: "Learner configures tight `--allowedTools` permissions matched to the CI job's exact role."
+      - "Passing blanket unrestricted permissions (`Edit,Write,Bash(*)`) to a pull-request analysis job triggered on untrusted branch diffs"
+      - "Blocking a needed tool via `--disallowedTools` or omitting `--allowedTools` under `--permission-mode dontAsk`"
+    check_goal: "Learner configures tight `--allowedTools` and `--disallowedTools` permissions matched to the CI job's exact role."
     asset_ids:
       - asset_d3_t4_l1_headless_ci_check
     learner:
-      title: "Grant only the tools the CI job needs"
+      title: "Choose tools for a CI job"
       explain: |
-        Because nobody can answer interactive prompts in CI, tool calls requiring approval are denied in `-p` mode unless pre-approved (and `--permission-mode dontAsk` refuses prompts). Pass `--allowedTools` with only the tools the job needs—such as `"Read,Grep,Glob,Bash(git diff *)"` for a read-only PR check. Notice the space before `*`: `Bash(git commit *)` matches `git commit` arguments without matching `git commit-tree`. Use `--disallowedTools` to explicitly block listed tools regardless of allow rules or permission modes.
+        Nobody can answer an approval prompt in CI. With `-p`, a tool call that would normally ask for approval is denied unless you approved it in advance. (`--permission-mode dontAsk` sets the same behavior by name.)
 
-        Store API keys in CI secrets, never in repo files. A common mistake is granting `Edit,Write,Bash(*)` to a read-only PR job, exposing the runner to unwanted writes or shell commands.
-      try_it: "Read the Cinder CI security-check scenario below, pick the CLI pattern that satisfies every requirement, and click Check answer."
-      opener: "Before you check your answer in this step, list what Cinder CI's SQL diff check has to do. Which tools does each part need?"
+        - `--allowedTools` approves tools in advance. List only what the job needs: `"Read,Grep,Glob,Bash(npm ls *)"` lets a dependency audit read files and list packages, but not edit. The space before `*` matters: `Bash(git commit *)` doesn't match `git commit-tree`.
+        - `--disallowedTools` blocks the tools you list, whatever the allow rules or permission mode say.
+
+        Keep `ANTHROPIC_API_KEY` in your CI system's secrets, never in the repository.
+      try_it: "Read the Pinecrest Transit CI check below, choose the flags that complete the command, and click Check answer."
+      opener: "Before you answer, list what Pinecrest Transit's GraphQL check must read, what it must limit, and what it must leave alone. Which flag handles each one?"
       starters:
-        - "Why does the space before * matter?"
-        - "What does --permission-mode dontAsk do?"
-        - "Where should ANTHROPIC_API_KEY live in CI?"
+        - "Can a settings file hold these rules instead of flags?"
+        - "How do I pre-approve one MCP tool in CI?"
+        - "When would I set --permission-mode dontAsk?"

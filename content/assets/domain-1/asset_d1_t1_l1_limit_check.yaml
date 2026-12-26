@@ -14,32 +14,45 @@ source_refs:
     ref_value: "platform/handling-stop-reasons"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that an iteration cap is a runaway safety net, not a normal exit signal;
-  stopping early on a low cap silently returns unfinished work without telling the customer.
-prompt_markdown: >
-  An agent checks stock in eight warehouses, one lookup per round. Its loop runs at most
-  three rounds, then returns whatever Claude wrote last. What does the customer see?
+  Reinforce that an iteration cap is a runaway safety net, not a normal exit signal. A low cap
+  silently returns unfinished work, Claude cannot see the harness round counter, and removing
+  the cap leaves nothing to stop a stuck loop.
+prompt_markdown: >-
+  An agent checks stock in eight warehouses, one lookup per round. To save money, the harness
+  exits after three rounds and returns Claude's latest text. Customers keep getting reports
+  that miss five warehouses, with no warning. What should you change?
 options:
   - option_id: opt_k4m9w2p7
-    label: "The right answer, because Claude works faster when it has fewer rounds."
+    label: "Tell Claude in its instructions that it has three rounds, so it fits its lookups into them."
   - option_id: opt_v6n3x8b5
-    label: "A half-finished answer, with no sign that five warehouses were never checked."
+    label: "Exit on `end_turn`, raise the cap far above eight rounds, and report any run that hits it."
   - option_id: opt_r7j2q5t9
-    label: "An error message, because the API ends every loop after three rounds."
+    label: "Set the cap to eight, one round for each warehouse, and return the latest text as before."
   - option_id: opt_h8d4c6f3
-    label: "Nothing yet, because the agent keeps waiting until all eight are checked."
+    label: "Remove the cap so `end_turn` is the one exit, since Claude knows when the report is done."
 server_only:
   correct_option_ids:
     - opt_v6n3x8b5
   per_option_rationales:
-    opt_k4m9w2p7: "Claude doesn't know about your counter, so it can't plan around it."
-    opt_v6n3x8b5: "The loop ended because the counter ran out. Claude wasn't finished, and nothing told the customer."
-    opt_r7j2q5t9: "The API has no such limit. The three-round limit is in your own code."
-    opt_h8d4c6f3: "The loop has already ended, so nobody is waiting."
+    opt_k4m9w2p7: >
+      The counter still ends the run after round three. Instructions can't make eight
+      one-per-round lookups fit, and a customer still wouldn't be told that some were
+      skipped.
+    opt_v6n3x8b5: >
+      Claude's `end_turn` ends normal runs once every warehouse is checked. The higher cap
+      only catches a stuck loop, and reporting it means a cut-off run is never mistaken
+      for a finished one.
+    opt_r7j2q5t9: >
+      Claude still needs a round after the last lookup to write the report, so a cap of
+      eight cuts it off. A slow or repeated lookup would also go missing without a
+      warning.
+    opt_h8d4c6f3: >
+      Leaving on `end_turn` is right for normal runs, but a loop that gets stuck would
+      then keep calling tools and spending money with nothing to stop it.
   explanation_summary: >
-    A low round cap cuts off multi-step work early and leaves the customer with an incomplete
-    answer. Use stop_reason === 'end_turn' as the normal finish line, and keep a higher round
-    limit purely to catch runaway loops.
+    A low round cap cuts off multi-step work and hands the user an unfinished answer without
+    warning. Let `end_turn` be the normal finish line, and keep a generous round cap as a
+    safety net that reports an unfinished stop.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/agent-loop"

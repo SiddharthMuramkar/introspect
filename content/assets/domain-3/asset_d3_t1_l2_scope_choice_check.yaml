@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l2_scope_choice_check
 lesson_id: topic-3-1-lesson-2
 widget_kind: concept_check
-title: "Quick Check: Path Rules vs. Folder CLAUDE.md"
+title: "Quick Check: Where the Safety Checklist Goes"
 check_id: chk_d3_t1_l2_scope_choice
 check_kind: single_choice
 covers_beat_id: beat_4_rules_vs_nested_claudemd
@@ -12,32 +12,36 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Confirms the learner picks one .claude/rules/ file with a paths: glob for a cross-repo file
-  convention instead of duplicating subfolder CLAUDE.md files across every service.
+  Confirms the learner picks a subfolder CLAUDE.md for instructions that cover everything in one
+  self-contained package, whatever the file type, and doesn't reach for a file-type pattern that
+  would match the whole repo.
 prompt_markdown: >-
-  Your shipping monorepo has 12 microservices under `services/`, and every service has
-  `*.test.ts` files that must follow one shared mocking rule. Meanwhile, `apps/warehouse-ui/` has
-  layout notes that apply only inside that folder. Where should each live?
+  A greenhouse company keeps 14 packages in one repository. One of them,
+  `devices/vent-controller/`, holds C firmware, Python test scripts and Markdown setup guides. A
+  safety checklist applies to every change in that package, whatever the file type, and to nothing
+  outside it. The package has its own team, who will look after the checklist. Where should it
+  live?
 options:
   - option_id: opt_x3m7v5p2
-    label: "Copy the testing rule into 12 service `CLAUDE.md` files and put the UI notes in root `CLAUDE.md`"
-  - option_id: opt_k8r2n4w6
-    label: "Put both sets of rules in root `CLAUDE.md` so everything loads at startup"
+    label: "In `.claude/rules/vent-safety.md` with `paths: [\"**/*.{c,py,md}\"]`, so that it covers the file types in the package"
   - option_id: opt_b9t4c7j3
-    label: "Put the testing rule in `.claude/rules/testing.md` with `paths: [\"**/*.test.ts\"]`, and put UI notes in `apps/warehouse-ui/CLAUDE.md`"
+    label: "In `devices/vent-controller/CLAUDE.md`, so that it sits with the package and loads when Claude works on a file there"
+  - option_id: opt_k8r2n4w6
+    label: "In the root `CLAUDE.md`, under a heading that names the package, so that Claude can tell when the checklist applies"
   - option_id: opt_h6q3d8f5
-    label: "Put the testing rule in `~/.claude/CLAUDE.md` and the UI notes in `.claude/rules/ui.md` with `paths: [\"**/*\"]`"
+    label: "In `~/.claude/rules/vent-safety.md` with `paths: [\"devices/vent-controller/**\"]`, so that it loads for that package"
 server_only:
   correct_option_ids:
     - opt_b9t4c7j3
   per_option_rationales:
-    opt_x3m7v5p2: "Copying the same test guide into 12 folders creates duplicates that drift out of sync, and UI-only notes don't belong in root `CLAUDE.md`."
-    opt_k8r2n4w6: "Dumping both into root `CLAUDE.md` loads them on every unrelated task, adding noise."
-    opt_b9t4c7j3: "One `.claude/rules/testing.md` with `paths: [\"**/*.test.ts\"]` covers matching test files across all 12 services from one place, while a subfolder `CLAUDE.md` fits a single self-contained app folder."
-    opt_h6q3d8f5: "`~/.claude/CLAUDE.md` isn't shared with teammates, and `paths: [\"**/*\"]` matches every file instead of only UI files."
+    opt_x3m7v5p2: "The pattern describes file types, but the checklist is about a place. It would load for every C, Python and Markdown file in the other 13 packages, and miss the next file type that this package adds."
+    opt_b9t4c7j3: "The checklist belongs to one folder and to everything in it. A `CLAUDE.md` there needs no pattern, loads when Claude works in the folder, and moves with the package. Its team can review changes to it with their code."
+    opt_k8r2n4w6: "The root file loads in every session, so work on the other 13 packages carries the checklist too. A heading doesn't stop the text from loading."
+    opt_h6q3d8f5: "The pattern is right, but `~/.claude/` is on one laptop. Git doesn't share it, so teammates would work without the checklist."
   explanation_summary: >
-    Use one `.claude/rules/` file with `paths:` for rules that cut across many directories by file
-    pattern, and a subfolder `CLAUDE.md` for notes that belong to one self-contained folder.
+    Ask what the instructions follow. If they follow one self-contained folder, put a `CLAUDE.md`
+    in that folder. If they follow a kind of file that is spread across the repo, use one file in
+    `.claude/rules/` with `paths:`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

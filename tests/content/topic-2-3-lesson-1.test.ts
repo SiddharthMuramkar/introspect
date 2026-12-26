@@ -172,14 +172,22 @@ describe('topic-2-3-lesson-1 content audit regressions (F3, F5, F6)', () => {
       expect(text, `Unexpected token forward reference in: ${text}`).not.toMatch(/\btokens?\b/i);
     }
 
-    // Preserves scoping contrast: Jira in .mcp.json, personal note-taking in ~/.claude.json.
-    expect(conceptCheck.prompt_markdown).toMatch(/Jira/i);
-    expect(conceptCheck.prompt_markdown).toMatch(/note-taking/i);
+    // Preserves the scoping contrast: a private server for one project only goes in
+    // ~/.claude.json in local scope, not in the shared .mcp.json and not in user scope.
+    expect(conceptCheck.prompt_markdown).toMatch(/glossary/i);
+    expect(conceptCheck.prompt_markdown).toMatch(/teammates/i);
+    expect(conceptCheck.prompt_markdown).toMatch(/other projects/i);
     expect(conceptCheck.server_only.correct_option_ids).toEqual(['opt_sb8vnz54']);
 
     const correctOpt = conceptCheck.options.find((o) => o.option_id === 'opt_sb8vnz54');
-    expect(correctOpt?.label).toMatch(/\.mcp\.json/);
     expect(correctOpt?.label).toMatch(/~\/\.claude\.json/);
+    expect(correctOpt?.label).toMatch(/local scope/);
+    const otherLabels = conceptCheck.options
+      .filter((o) => o.option_id !== 'opt_sb8vnz54')
+      .map((o) => o.label)
+      .join('\n');
+    expect(otherLabels).toMatch(/\.mcp\.json/);
+    expect(otherLabels).toMatch(/user scope/);
 
     // Details must not telegraph the correct answer with value-laden giveaway phrasing.
     for (const opt of conceptCheck.options) {

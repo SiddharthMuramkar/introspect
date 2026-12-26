@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l2_quiz_2
 lesson_id: topic-5-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Keeping Exact Facts Through Compaction"
+title: "Quiz 2: Two Parties, One Client"
 check_id: chk_d5_t1_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_fact_preserving_summaries
@@ -15,31 +15,49 @@ source_refs:
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
 tutor_notes: >
-  Verify that compaction summaries must preserve exact IDs, amounts, dates, rules, and unresolved
-  questions verbatim inside a structured case facts list rather than casual prose.
+  The facts are exact and safely outside the summary, so rounding isn't the problem. Nothing
+  ties a guest count to a date. Each event needs its own record.
 prompt_markdown: >-
-  A warranty chat has run for thirty turns with exact serial numbers, a $320 repair cap, and two
-  open customer questions. You compact older turns to make room. What should the summary keep?
+  A catering assistant's chat covers two parties for one client. The team keeps the case
+  facts block below outside the turns that get summarized. After the chat compacts, Claude
+  confirms May 3 for 140 guests. The client says that's wrong: the May 3 party has 60. What
+  should change?
+code_language: markdown
+code_snippet: |
+  CASE FACTS
+  Dates:    May 3, May 17
+  Guests:   140, 60
+  Deposits: $900, $1,450
+  Menus:    one agreed, one still open
 options:
-  - option_id: opt_xnw54wxy
-    label: "A two-sentence recap noting only that a warranty repair and cost cap were discussed"
-  - option_id: opt_nuz2tpja
-    label: "Only the customer's opening greeting and the raw logs from the latest tool call"
-  - option_id: opt_znthfxrr
-    label: "Rounded estimates like 'about three hundred dollars' so the summary reads smoothly"
   - option_id: opt_rqvz46q4
-    label: "A structured case facts list copying exact serial numbers, the $320 cap, decisions, and both open questions"
+    label: "Give each party a record of its own in the block, with its date, guests, deposit and menu status together"
+  - option_id: opt_xnw54wxy
+    label: "Have each compaction add a short paragraph to the summary that explains how the two parties are different"
+  - option_id: opt_znthfxrr
+    label: "Repeat the block after the latest message, so that Claude reads the dates and guest numbers one more time"
+  - option_id: opt_nuz2tpja
+    label: "Move the dates and guest numbers out of the block and into the summary, next to the turns they came from"
 server_only:
   correct_option_ids:
     - opt_rqvz46q4
   per_option_rationales:
-    opt_xnw54wxy: "A casual recap drops the exact serial numbers, $320 cap, and open questions Claude needs on the next turn."
-    opt_nuz2tpja: "Keeping greetings and raw logs preserves clutter while discarding the verified case facts and limits."
-    opt_znthfxrr: "Rounding exact figures causes policy and payout mistakes when Claude checks thresholds later."
-    opt_rqvz46q4: "Copying exact IDs, dollar caps, agreed decisions, and open questions word for word into a case facts list prevents silent drift."
+    opt_rqvz46q4: >
+      Each number now sits with the party it belongs to, however often the chat compacts.
+      Claude can also see which menu is still open.
+    opt_xnw54wxy: >
+      A summary is rewritten at each compaction, so the paragraph can get vaguer or drop a
+      number. The block would still not say which guests go with which date.
+    opt_znthfxrr: >
+      Claude would read the same loose list twice. Every number in it is right, but nothing
+      says which party it belongs to.
+    opt_nuz2tpja: >
+      In the summary, exact numbers can be rounded or lost the next time the chat compacts.
+      The block is the right place, but its layout is wrong.
   explanation_summary: >
-    Guide compaction with explicit instructions to maintain a structured case facts list containing
-    exact IDs, amounts, dates, rules, and open questions verbatim rather than vague prose.
+    Keep exact facts in a case facts block outside the summarized turns. When a chat covers
+    several issues, give each one its own record, so that its ID or date, amounts and status
+    stay together.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/compaction"

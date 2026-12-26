@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l2_quiz_3
 lesson_id: topic-4-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Handling Absent Source Facts Safely"
+title: "Quiz 3: The Date That Wasn't in the Email"
 check_id: chk_d4_t2_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_when_not_to_retry
@@ -15,31 +15,35 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce distinguishing missing-source gaps from retryable errors: stop retrying when
-  information is not in the document, allow null, and route to human follow-up if needed.
-prompt_markdown: >-
-  A customer's refund email never mentions an original receipt date, so your extraction fails
-  a required `receipt_date` check. What should your pipeline do?
+  The date is missing from what Claude was given, but not from what the pipeline has. A
+  retry with the same text can't help. A retry with the attachment can. Ask the learner
+  where the date is printed, and whether Claude has seen that page.
+prompt_markdown: >
+  A riding club reads entry emails. One says, "Our vet certificate is attached." The
+  pipeline sent Claude the email's text but not the attachment. `vaccination_date` comes
+  back as `null`, and your check requires a date for each horse. What should the pipeline
+  do?
 options:
   - option_id: opt_x9k4m2p6
-    label: "Retry the extraction five times in a row until Claude produces a matching receipt date."
-  - option_id: opt_n3v7w5r8
-    label: "Run a `while` loop that keeps calling Claude until every required date field is populated."
-  - option_id: opt_b6h2t9q4
-    label: "Write the partial invalid record straight over the live billing row so no fields are lost."
+    label: "Send one repair call with the email and the exact error, and ask Claude to look for the date again."
   - option_id: opt_d8c5z3j7
-    label: "Stop retrying because the date is absent—allow `null` in a nullable field and route to manual follow-up."
+    label: "Read the certificate's text, and send one repair call with it, the email and the exact error."
+  - option_id: opt_n3v7w5r8
+    label: "Save the date the email was sent as the vaccination date, and mark the record as an estimate."
+  - option_id: opt_b6h2t9q4
+    label: "Keep `null`, stop retrying, and ask the rider to write back with the date of the vaccination."
 server_only:
   correct_option_ids:
     - opt_d8c5z3j7
   per_option_rationales:
-    opt_x9k4m2p6: "Retrying five times cannot make a missing date appear in the email and pushes Claude to fabricate one."
-    opt_n3v7w5r8: "An unbounded `while` loop wastes calls and risks an endless loop on missing source facts."
-    opt_b6h2t9q4: "Overwriting live records with unvalidated partial data corrupts already-saved state."
-    opt_d8c5z3j7: "Missing facts belong in nullable fields or a human follow-up queue rather than repeated retries."
+    opt_x9k4m2p6: "The error is exact, but the email doesn't hold the date. Asking again for something that isn't there pushes Claude to guess."
+    opt_d8c5z3j7: "The answer is printed in a document that the pipeline already has. Once Claude can read it, one repair can fill the field."
+    opt_n3v7w5r8: "The email's date is a different fact. An estimate looks like a real date to anyone who checks the horse in."
+    opt_b6h2t9q4: "A person is the right step when nobody has the answer. Here the rider has sent it already, so this costs a day for nothing."
   explanation_summary: >
-    Retries only fix misreads or format errors present in the source text. When a required fact is
-    absent from the document, model it as nullable and route to manual follow-up instead of retrying.
+    Before you retry, ask whether the answer is in the text that Claude was given. If it
+    is in a document you hold but didn't send, add that document. If nobody has it,
+    store `null` and ask a person.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

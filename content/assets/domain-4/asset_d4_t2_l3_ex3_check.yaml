@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l3_ex3_check
 lesson_id: topic-4-2-lesson-3
 widget_kind: concept_check
-title: "Spot the Bug: Helios Manifest Validation-Retry Loop"
+title: "Spot the Bug: Fixed Mistakes That Come Back"
 check_id: chk_d4_t2_l3_ex3_retry_bug
 check_kind: spot_the_bug
 task_statement_ids:
@@ -14,50 +14,51 @@ source_refs:
     ref_value: "platform/chain-prompts"
     scope_constraint: standard
 tutor_notes: >
-  Ask the learner to inspect the TypeScript extraction retry loop and pinpoint why it
-  creates unbounded token burn and ineffective blind retries instead of bounded diagnostic repair.
+  This handler already has good habits: a cap, checks in code, a commit only after they
+  pass, and a review queue at the end. Ask the learner to list what each repair call
+  receives. It gets the ticket and the newest error, but not the draft that failed, so
+  Claude starts again from nothing and earlier mistakes return.
 prompt_markdown: >
-  Review this extraction retry handler for Helios Freight Logistics. What is the primary
-  architectural bug in how failed validations are retried?
+  A clock repairer reads handwritten repair tickets with this handler. In the logs, the
+  first repair fixes the owner's name. The second repair fixes the part number, but the
+  wrong name is back. What is the design bug in how failed checks are repaired?
 code_language: typescript
 code_snippet: |
-  async function extractManifest(rawText: string) {
-    while (true) {
-      const candidate = await callClaudeExtract(rawText);
-      const check = validateSchemaAndTotals(candidate);
-      if (check.ok) return candidate;
-      // Retry on any validation failure
+  async function extractRepairTicket(ticketText: string) {
+    let draft = null;
+    let error = null;
+    for (let attempt = 0; attempt <= 2; attempt++) {
+      draft = await callClaude({ ticketText, error }, TICKET_SCHEMA);
+      const report = checkTicket(draft);
+      if (report.ok) {
+        await saveTicket(draft);
+        return draft;
+      }
+      error = report.error;
     }
+    await sendToReview(ticketText, draft, error);
   }
 options:
-  - option_id: opt_dchqg3cn
-    label: "It uses an unbounded `while (true)` loop and retries blindly without feeding specific validator diagnostics back or routing exhausted failures to quarantine"
   - option_id: opt_cg3n82vy
-    label: "It runs `validateSchemaAndTotals` synchronously instead of putting the retry loop inside the Message Batches API"
+    label: "It runs `checkTicket` in application code, rather than putting those rules inside `TICKET_SCHEMA`."
+  - option_id: opt_dchqg3cn
+    label: "It sends `error` on a repair, but not the `draft` that failed, so Claude starts over each time."
   - option_id: opt_m6ty39rn
-    label: "It calls `validateSchemaAndTotals` after `callClaudeExtract` instead of running semantic subtotal math inside JSON Schema"
+    label: "It waits for `report.ok` before it calls `saveTicket`, instead of saving each `draft` as it arrives."
   - option_id: opt_vzgxtymx
-    label: "It passes `rawText` into `callClaudeExtract` rather than stripping numeric values before extraction"
+    label: "It stops after two repairs and calls `sendToReview`, instead of trying until the ticket passes."
 server_only:
   correct_option_ids:
     - opt_dchqg3cn
   per_option_rationales:
-    opt_dchqg3cn: >
-      A production validation-retry loop must enforce a tight retry cap (typically 1–2
-      retries), pass the exact failing field paths and semantic errors back to Claude for
-      targeted repair, and fall back to human quarantine on exhaustion or missing source data.
-    opt_cg3n82vy: >
-      Message Batches is an asynchronous 24-hour API for non-interactive bulk runs and is not
-      required—nor suited—for immediate interactive repair turns.
-    opt_m6ty39rn: >
-      Cross-field subtotal arithmetic cannot be expressed in JSON Schema and properly belongs
-      in post-extraction application validation code.
-    opt_vzgxtymx: >
-      Stripping numeric amounts from the raw manifest text would make extracting line charges
-      and totals impossible.
+    opt_cg3n82vy: "A schema can't compare a name or a part number with the shop's own records, so checking those rules in code is right."
+    opt_dchqg3cn: "Claude gets the ticket and the newest error, and nothing about what it had already fixed. With the last draft in the call, it can change one field and leave the rest alone."
+    opt_m6ty39rn: "Waiting is what protects the saved tickets. Saving each draft would put the wrong name into the live record."
+    opt_vzgxtymx: "A cap with a person at the end is right. More tries wouldn't help while each one starts from nothing."
   explanation_summary: >
-    Validation-retry loops must cap retry attempts, pass structured diagnostic errors on
-    repair turns, and escalate exhausted or unfixable documents to a safe fallback queue.
+    A repair call needs three things: the source, the draft that failed, and the exact
+    error. Keep the cap at one or two repairs, save only after the checks pass, and send
+    what still fails to a person.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

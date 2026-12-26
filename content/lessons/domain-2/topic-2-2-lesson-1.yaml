@@ -7,12 +7,14 @@ display_order: 1
 is_lab: false
 learning_goal: >
   Design structured MCP tool error responses using isError flags, retryability metadata,
-  and explicit error categories so agents recover cleanly from transient faults without
-  confusing empty query results for system failures.
+  explicit error categories, and partial-success reporting so agents recover cleanly from
+  transient faults without confusing empty query results for system failures or duplicating
+  completed work.
 summary: >
-  Decision walkthrough covering how MCP servers communicate tool execution failures via
-  isError payloads, classify retryable versus non-retryable conditions, and distinguish
-  valid empty results from backend outages.
+  Decision walkthrough covering how MCP servers separate JSON-RPC protocol errors from
+  isError tool execution payloads, classify transient, validation, business, and permission
+  failures, distinguish valid empty results from backend outages, and report partial
+  multi-step saves safely.
 task_statement_ids:
   - "2.2"
 v1_2_flags: []
@@ -44,12 +46,13 @@ teaching_beats:
   - beat_id: beat_1_protocol_vs_tool_errors
     title: "MCP Tool Execution Errors (`isError: true`) vs Protocol Errors"
     target_concept: >
-      MCP separates JSON-RPC protocol errors (unknown tool name, malformed request structure,
-      server errors—which clients MAY pass to models, though recovery is less reliable) from
-      tool execution errors returned inside the tool result with `isError: true` (mapped to
+      An MCP server exposes tools over JSON-RPC. MCP separates JSON-RPC protocol errors
+      (unknown tool name, malformed request structure, server errors such as `-32602` or
+      `-32603`—which clients MAY pass to models, though recovery is less reliable) from tool
+      execution errors returned inside the tool result with `isError: true` (mapped to
       `is_error: true` in Messages API `tool_result` blocks, which clients SHOULD pass to
       models). Returning `isError: true` gives Claude structured visibility to self-correct
-      inside the agent loop.
+      inside the agent loop, whereas masking failures with `isError: false` hides them.
     exam_traps:
       - "Returning a JSON-RPC protocol error (such as `-32602` or `-32603`) for expected business rejections or upstream API timeouts"
       - "Returning a plain English error sentence or empty array with `isError: false` so clients treat the failure as a successful result"
@@ -57,101 +60,109 @@ teaching_beats:
     asset_ids:
       - asset_d2_t2_l1_error_walkthrough
     learner:
-      title: "Signal tool failures with isError: true"
+      title: "Separate tool failures from protocol errors"
       explain: |
-        When an MCP (Model Context Protocol) tool fails—like a flight lookup timing out or a promo code expiring—how your server reports it decides whether Claude can recover.
+        An **MCP server** exposes tools to an **MCP client** (such as Claude Code) over **JSON-RPC** (a structured JSON message format for requests and replies).
 
-        MCP has two error paths over JSON-RPC. **Protocol errors** (standard JSON-RPC error objects) report request issues like an unknown tool or malformed call; clients may show them to models, though recovery is less reliable. **Tool execution errors** return a tool result with `isError: true` (`is_error: true` in the Messages API), which clients should pass to Claude with clear details so it can self-correct.
+        **Protocol errors** are JSON-RPC error objects for calls that can't run: an unknown tool, a malformed request, or a server fault. Codes include `-32602` (invalid params, such as an unknown tool name) and `-32603` (internal error). Clients *may* pass them to Claude, so recovery is unreliable.
 
-        Avoid protocol errors for routine failures, or `isError: false` when a tool fails.
-      try_it: "In Decision 1 of the warehouse walkthrough below, compare how each option reports the inventory database timeout, pick the response that signals a recoverable tool execution error, and click Choose."
-      opener: "In Decision 1 of the walkthrough, the inventory database timed out. What does Claude need to know from check_warehouse_stock to decide its next move?"
+        **Tool execution errors** are normal results with `isError: true` (`is_error: true` in Messages API `tool_result` blocks). Use them when a tool runs but fails, or when your code checks a value and rejects it, like a four-digit ZIP code. Clients *should* pass these to Claude, so it can self-correct.
+      try_it: "In Decision 1 below, compare how each option reports that the directory is offline, click Choose to inspect the outcomes, then stop and advance to Step 2."
+      opener: "In Decision 1, `reserve_loaner_laptop` cannot reach the asset directory. What would Claude know after each of the three responses?"
       starters:
-        - "When should I use a protocol error?"
-        - "How does isError map to Messages API?"
-        - "What if I leave isError false?"
+        - "How does MCP's isError flag map into Messages API tool_result blocks?"
+        - "How long should an isError message be?"
+        - "How can I check what my MCP client passes to Claude?"
 
   - beat_id: beat_2_structured_error_taxonomy
     title: "Error Categories and `isRetryable` Metadata"
     target_concept: >
-      Uniform opaque strings such as `"Operation failed"` leave the model guessing whether to
-      retry, change inputs, or escalate. Include structured fields such as `errorCategory`
-      (`transient`, `validation`, `business`, `permission`), `isRetryable` (`true`/`false`),
-      optional `retryAfterMs`, and human-readable remediation guidance—and reserve error
-      categories strictly for actual failures rather than valid zero-match queries.
+      Uniform opaque strings such as `"Operation failed"`, generic HTTP 500 messages, or raw
+      stack traces leave the model guessing whether to retry, change inputs, or escalate.
+      Include custom structured fields inside `content` such as `errorCategory` (`transient`,
+      `validation`, `business`, `permission`), `isRetryable` (`true`/`false`), optional
+      `retryAfterMs` for bounded retries, and human-readable remediation guidance—and reserve
+      error categories strictly for actual failures rather than valid zero-match queries.
     exam_traps:
       - "Returning generic HTTP 500 or raw stack traces without signaling whether retrying with identical inputs can succeed"
+      - "Marking validation, business, or permission blocks as `isRetryable: true`, or confusing `business` policy limits with `permission` access denials"
       - "Assigning `errorCategory: \"transient\"` with `isError: true` to a successful query that returned zero rows"
-    check_goal: "Learner classifies transient timeouts, input validation defects, business rule denials, and permission blocks by retryability and avoids labeling valid zero-match queries as transient errors."
+    check_goal: "Learner gives two failures with the same \"Access denied\" text a fitting category and `isRetryable` flag, and a next step that names who can fix each one."
     asset_ids:
       - asset_d2_t2_l1_error_walkthrough
     learner:
       title: "Tell Claude why it failed and whether to retry"
       explain: |
-        `isError: true` signals failure, yet Claude still needs actionable detail inside the tool result's `content`. Include custom structured fields: `errorCategory` (`transient` for brief outages, `validation` for bad input, `business` for policy rules, or `permission` for denied access), `isRetryable` (`true` or `false`), an optional wait hint like `retryAfterMs`, and clear next-step guidance.
+        Only `isError` (`is_error` in the Messages API) is standardized by the protocol; field names inside a tool result's `content` are defined by your application.
 
-        For example, if a carrier tracking API hits a temporary rate limit, returning `errorCategory: "transient"`, `isRetryable: true`, and `retryAfterMs: 5000` tells Claude a bounded retry makes sense.
+        Instead of opaque `"Operation failed"`, generic server-error HTTP 500 text, or raw stack traces, include structured fields such as:
 
-        Avoid generic `"Request failed"` strings, and never attach an error category to a healthy query that simply found zero matches.
-      try_it: "Move to Decision 2 in the warehouse walkthrough below, decide whether a healthy zero-match lot query belongs in a transient error category or an isError: false result, and click Choose."
-      opener: "In Decision 2 of the walkthrough, list_cold_chain_lots ran cleanly in 35ms and found zero matching lots. What should Claude conclude from that result?"
+        - `errorCategory`: `transient` (brief outages or rate limits), `validation` (missing or bad inputs), `business` (policy rules), or `permission` (denied access).
+        - `isRetryable`: `true` when repeating the exact call can succeed, or `false` when it cannot.
+        - Optional wait hints like `retryAfterMs` plus next-step guidance.
+
+        For example, a gateway hitting a temporary rate limit returns `errorCategory: "transient"`, `isRetryable: true`, and `retryAfterMs: 5000`.
+      try_it: "In Decision 2 below (if Decision 1 is still open, complete it first; if already done, review your timeline or click Start over), pick the error details that fit the two failures, click Choose, then advance to Step 3."
+      opener: "In Decision 2, two asset-desk calls failed with the same words, \"Access denied\". What would have to change before each one could succeed?"
       starters:
-        - "What are the four error categories?"
-        - "Should my loop limit retries?"
-        - "Are errorCategory and isRetryable built into MCP?"
+        - "How should an agent loop cap retries when isRetryable is true?"
+        - "When should a server omit retryAfterMs on a transient error?"
+        - "How do I decide between business and permission for a blocked call?"
 
   - beat_id: beat_3_empty_results_vs_failures
     title: "Distinguishing Valid Empty Results from Tool Failures"
     target_concept: >
       A successful search that finds zero matching records is NOT an error: return `isError: false`
-      with an explicit empty collection (`records: []`, `totalCount: 0`). Conversely, when a
-      database or upstream API times out, NEVER return an empty list with `isError: false`—flag
-      `isError: true` and `errorCategory: "transient"` so the agent does not falsely tell the
-      user that no records exist.
+      with an explicit empty collection (`records: []`, `totalCount: 0`) and never attach an
+      `errorCategory`. Conversely, when a database or upstream API times out, NEVER return an
+      empty list with `isError: false`—flag `isError: true` with `errorCategory: "transient"`
+      and `isRetryable: true` so the agent does not falsely tell the user no records exist.
     exam_traps:
       - "Catching upstream timeouts in the MCP handler and returning `{ records: [] }` with `isError: false`"
-      - "Marking a valid zero-match customer query with `isError: true`, causing unnecessary retries or escalations"
-    check_goal: "Learner accurately separates valid empty queries from backend failures in both the walkthrough and ConceptCheck."
+      - "Marking a valid zero-match query with `isError: true`, causing unnecessary retries or phantom outage alerts"
+    check_goal: "Learner decides whether a healthy search with a cut-off list is a success or an error, and makes the reply say no more and no less than the tool knows."
     asset_ids:
       - asset_d2_t2_l1_concept_check
     learner:
       title: "Empty results are not errors—and vice versa"
       explain: |
-        A healthy query that finds zero records is a **valid empty result**, not a failure. Return `isError: false` with an explicit empty list—such as `{ "holds": [], "totalCount": 0 }` when checking an export shipment for customs holds—so Claude knows the lookup succeeded.
+        A healthy lookup that finds zero matching records is a **valid empty result**, not a failure. Return `isError: false` with an explicit empty collection—such as `{ "holds": [], "totalCount": 0 }` when checking a library book for active holds—and omit `errorCategory`.
 
-        When that backend times out, however, you do not know whether holds exist. Return `isError: true` with structured retryable metadata (`errorCategory: "transient"`, `isRetryable: true`) instead of an empty list.
+        When that catalog database times out, however, the server does not know whether holds exist. Return `isError: true` with `errorCategory: "transient"` and `isRetryable: true` instead of an empty list.
 
-        Both mix-ups hurt: masking an outage with `isError: false` tricks Claude into declaring a shipment clear, while marking real empty queries `isError: true` causes wasted retries and false outage alerts.
-      try_it: "Read the medical-device recall scenario in the quick check below and pick how to separate a database timeout from verified zero matching recalls."
-      opener: "In the recall check, the database timed out and returned an empty list with isError: false. What will the agent tell the user?"
+        Keeping those two response shapes distinct lets Claude trust verified zero-match results when queries succeed and recognize an outage when they do not.
+      try_it: "Decide what the tool knows after the search below, and what Claude should believe after it reads the reply. Then pick a reply and click Check answer."
+      opener: "In the radio-station check, picture a listener who asks what the station has by this composer. What could Claude say after each of the four replies?"
       starters:
-        - "How should I format zero matches?"
-        - "What does Claude do after isError: true?"
-        - "What if a tool partially succeeds?"
+        - "What if a lookup ID does not exist versus having zero child rows?"
+        - "Should an empty result echo the search filters back to Claude?"
+        - "How long should a tool wait before it reports a timeout?"
 
   - beat_id: beat_4_actionable_recovery_and_escalation
-    title: "Actionable Non-Retryable Feedback Without Retry Loops"
+    title: "Actionable Non-Retryable Feedback and Partial-Success Reporting"
     target_concept: >
-      When a tool fails due to missing arguments, malformed identifiers, or a hard policy rule,
-      set `isError: true`, `isRetryable: false`, and provide the exact field constraint or
-      permitted alternative action so Claude either fixes the arguments cleanly or escalates
-      immediately instead of burning turns on identical retries.
+      When a tool fails due to missing arguments, malformed identifiers, a hard policy rule,
+      or denied permissions, set `isError: true`, `isRetryable: false`, and provide the exact
+      field constraint, violated rule, or permitted alternative so Claude fixes inputs or
+      escalates immediately without burning turns on identical retries. When a multi-step tool
+      partially succeeds—saving some items before a later step fails—return `isError: true`
+      listing what was saved, what failed (with category and retryability), and a narrow retry
+      scope for only the failed part so retries do not duplicate completed writes.
     exam_traps:
-      - "Retrying non-retryable business or permission errors three times in a loop before surfacing the block"
-    check_goal: "Learner selects structured non-retryable error guidance over blind retries or JSON-RPC protocol errors."
+      - "Retrying non-retryable validation, business, or permission errors in a loop before surfacing the block"
+      - "Returning an opaque error or `isError: false` on a partial multi-step write, causing either duplicate writes on retry or silently dropped work"
+    check_goal: "Learner chooses structured non-retryable feedback over blind retries or protocol errors, and makes a failed multi-step call say what was saved and what can safely be repeated."
     asset_ids:
       - asset_d2_t2_l1_error_walkthrough
     learner:
-      title: "Stop blind retries on non-retryable errors"
+      title: "Give clear feedback on blocks and partial runs"
       explain: |
-        Some tool failures can never succeed with identical inputs: bad arguments (`validation`), policy blocks (`business`), or denied access (`permission`).
+        When a call fails from bad input (`validation`), a policy cap (`business`), or denied access (`permission`), repeating it unchanged cannot pass. Return `isError: true`, `isRetryable: false`, and the exact field rule, policy limit, or approved alternative. For a $150 meal cap, state the cap and the permitted options so Claude can adjust or escalate.
 
-        Return `isError: true` with `isRetryable: false` in the structured error content, plus the exact rule or valid options so Claude can adjust its call or escalate cleanly. For instance, if a travel booking exceeds a $250 nightly hotel cap, explain the limit and list approved partner rates so Claude can propose a compliant choice.
-
-        Avoid setting `isRetryable: true` on hard rules (which causes futile retry loops) or falling back to a raw JSON-RPC protocol error, which clients may omit and which lacks structured recovery guidance.
-      try_it: "Complete Decision 3 in the warehouse walkthrough below for the rejected hazmat transfer, click Choose, and review your committed decision timeline."
-      opener: "Look at Decision 3 of the walkthrough. What two pieces of information let Claude reroute the hazmat transfer without wasting retries?"
+        Multi-step tools can also hit **partial success**: a tool that moves an appointment cancels the old one, then finds the booking service down. Return `isError: true`, list what was saved (the old slot is gone), and mark the booking `errorCategory: "transient"` and `isRetryable: true`. `isRetryable` covers only that part, so say how to retry it alone (`step: "book"`): repeating the whole call would cancel again.
+      try_it: "Complete Decisions 3 and 4 below, then review your decision timeline (or click Start over to replay)."
+      opener: "In Decisions 3 and 4, one call hits a policy cap and another fails at its last step. What does Claude need to read in each result to choose its next call?"
       starters:
-        - "How should validation errors help Claude?"
-        - "When should an agent escalate instead?"
-        - "What does isRetryable: false tell Claude?"
+        - "How do idempotency keys guard against accidental duplicate retries?"
+        - "When should a permission block trigger escalation over another tool?"
+        - "How much detail is safe to include in a permission error?"

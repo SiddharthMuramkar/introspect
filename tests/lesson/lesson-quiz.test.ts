@@ -334,21 +334,21 @@ describe('Ticket #63 Slice 1 — Lesson quiz schema, loader/QA validation & Less
       expect(q1.prompt_markdown).toContain('stop_reason: "max_tokens"');
       const q1Correct = q1.options.find((o) => o.option_id === q1.server_only.correct_option_ids[0]);
       expect(q1Correct?.label).toBe(
-        'Treat the reply as cut off, then raise the limit or ask Claude to continue'
+        'Run neither of them, and send the same request again with a higher `max_tokens`'
       );
 
       expect(q2.covers_beat_id).toBe('beat_3_tool_result_feedback');
       expect(q2.prompt_markdown).toContain('two tools in one reply');
       const q2Correct = q2.options.find((o) => o.option_id === q2.server_only.correct_option_ids[0]);
       expect(q2Correct?.label).toBe(
-        'Two results in one message, with the second marked `is_error: true`'
+        "Claude's message has its text, but its two `tool_use` blocks are gone"
       );
 
       expect(q3.covers_beat_id).toBe('beat_1_loop_structure');
-      expect(q3.prompt_markdown).toContain('decide which tools to run');
+      expect(q3.prompt_markdown).toContain('decide which tool runs next');
       const q3Correct = q3.options.find((o) => o.option_id === q3.server_only.correct_option_ids[0]);
       expect(q3Correct?.label).toBe(
-        'Send each tool result back to Claude so it chooses the next tool or finishes the reply'
+        'Claude, by reading each result and then asking for a tool or answering'
       );
     }
 
@@ -632,13 +632,13 @@ function assertNoQuizSecretsBeforeGrading(payload: unknown, label: string): void
   expect(serialized, `${label}: leaked perOptionRationales`).not.toContain('perOptionRationales');
   expect(serialized, `${label}: leaked server_only`).not.toContain('server_only');
   expect(serialized, `${label}: leaked Q1 rationale`).not.toContain(
-    'Claude hit the output limit mid-reply'
+    "Don't run it or leave it unmatched in the history"
   );
   expect(serialized, `${label}: leaked Q2 rationale`).not.toContain(
-    'marking the timed-out one with `is_error: true`'
+    "The loop saved Claude's text and dropped the requests"
   );
   expect(serialized, `${label}: leaked Q3 rationale`).not.toContain(
-    'stop the loop prematurely whenever'
+    'your harness runs each tool Claude asks for'
   );
 }
 

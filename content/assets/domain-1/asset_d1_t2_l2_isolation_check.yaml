@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l2_isolation_check
 lesson_id: topic-1-2-lesson-2
 widget_kind: concept_check
-title: "Quick check: Subagent Spawning & Context Isolation Rules"
+title: "Quick check: AgentDefinition & Subagent Setup"
 check_id: chk_d1_t2_l2_subagent_rules
 check_kind: multi_select
 task_statement_ids:
@@ -17,53 +17,48 @@ source_refs:
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
-  Multi-select check (2 correct answers). Confirm the learner recognizes BOTH that under
-  Exam Guide v1.2 the coordinator lists the subagent-spawning tool ('Task' / 'Agent') in
-  allowedTools (noting live SDK allowedTools only auto-approves tools) AND that subagents
-  have isolated context windows requiring explicit context passing.
-prompt_markdown: >
-  Select the **two** accurate statements about configuring and invoking subagents with
-  `AgentDefinition` under the CCAR-F exam guide and Claude Agent SDK.
+  Multi-select check (2 correct answers). Confirm the learner links each symptom to its
+  cause: a subagent uses what its own tools list gives it, and it starts in an isolated
+  context window, so finished work has to be named in the brief. Don't name the two before
+  the learner answers. The Task wiring from the exam guide comes back in Quiz 2.
+prompt_markdown: >-
+  A wildlife park is tagging its old photos. The coordinator starts two `photo_tagger`
+  subagents. In `AgentDefinition`, `photo_tagger` has `Glob` and `Write` in its `tools`.
+  First problem: it finds the files but can't open a photo. Once that's fixed, one of them
+  tags the otter album, which another worker had finished the day before. Its brief said:
+  "Tag the otter, seal and heron albums." Select the **two** changes that fix these
+  problems.
 options:
-  - option_id: opt_wcctcntg
-    label: "Per the CCAR-F exam guide, the coordinator includes the subagent-spawning tool ('Task' / 'Agent') in its allowedTools to invoke declared subagents"
-    detail: "Dispatch flows through the built-in tool ('Task' in the exam guide / 'Agent' in current SDK releases)."
-  - option_id: opt_y3wcvf95
-    label: "Subagents start with isolated context and need explicit curated inputs in the invocation prompt"
-    detail: "Parent conversation turns are not implicitly inherited by spawned subagents."
   - option_id: opt_hdrgr9cb
-    label: "Every spawned subagent automatically reads sibling subagents' tool results in real time"
-    detail: "Subagents share a live mutable scratch memory buffer automatically."
+    label: "Have `photo_tagger` look in the coordinator's chat for the albums that are finished"
+  - option_id: opt_wcctcntg
+    label: "Add `Read` to the `tools` list in the definition of `photo_tagger`"
   - option_id: opt_2w79cs9f
-    label: "Leaf subagents should always include 'Task' / 'Agent' in their tools list so they can recurse freely"
-    detail: "Unbounded nesting is required for subagent results to reach the coordinator."
+    label: "Add `Read` to the `allowedTools` list of the coordinator, for its subagents to use"
+  - option_id: opt_y3wcvf95
+    label: "Name the finished albums in the brief that the coordinator sends to `photo_tagger`"
 server_only:
   correct_option_ids:
     - opt_wcctcntg
     - opt_y3wcvf95
   per_option_rationales:
-    opt_wcctcntg: >
-      Correct: per the CCAR-F exam guide, the coordinator lists the subagent-spawning tool
-      ('Task' in the exam guide / 'Agent' in current SDK releases) in its allowedTools to
-      dispatch AgentDefinition subagents. In live Agent SDK releases, allowedTools only
-      auto-approves listed tools rather than enabling availability—Agent runs without
-      prompting unless restricted via tools or disallowedTools.
-    opt_y3wcvf95: >
-      Correct: each subagent executes in an isolated context window without implicit access to
-      the coordinator's history, so required facts and constraints must be passed explicitly.
     opt_hdrgr9cb: >
-      Incorrect: subagents do not share live conversation state with sibling subagents; results
-      are coordinated and synthesized through the parent coordinator.
+      A new subagent can't read the coordinator's chat. It starts with a clean context
+      window and knows what its brief says.
+    opt_wcctcntg: >
+      A subagent can use what its own `tools` list gives it. `Glob` finds files and `Write`
+      saves them, but it takes `Read` to open one.
     opt_2w79cs9f: >
-      Incorrect: leaf subagents typically omit the subagent-spawning tool ('Task' / 'Agent') to
-      prevent uncontrolled recursive spawning and preserve hub-and-spoke governance.
+      `allowedTools` says which tools run without asking a person first. It doesn't add a
+      tool to a subagent that has its own `tools` list.
+    opt_y3wcvf95: >
+      The coordinator knows what was finished, and the new worker doesn't. With that in the
+      brief, the worker starts on the seals.
   explanation_summary: >
-    Per the CCAR-F exam guide, the coordinator lists the subagent-spawning tool ('Task' in the
-    exam guide / 'Agent' in current SDK releases) in allowedTools to dispatch AgentDefinition
-    subagents (in live SDK releases, allowedTools only auto-approves tools and Agent runs
-    without prompting unless removed via tools or disallowedTools), and each subagent runs
-    with an isolated context window requiring explicit input context rather than implicit
-    parent or sibling history.
+    A subagent's own `tools` list sets what it can use, and its brief carries each fact that
+    its job depends on, including what other workers have finished. The coordinator's
+    `allowedTools` is a separate list. On the exam it must include `Task`, so that the
+    coordinator can start subagents.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

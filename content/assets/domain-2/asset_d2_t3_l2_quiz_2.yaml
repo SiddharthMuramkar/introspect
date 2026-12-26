@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l2_quiz_2
 lesson_id: topic-2-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Lightweight Resource Discovery"
+title: "Quiz 2: Opening One Spec From a List"
 check_id: chk_d2_t3_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_discovery_and_read_flow
@@ -16,30 +16,31 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Verify the learner knows resources/list returns lightweight URI metadata while full bodies
-  are fetched on demand through resources/read.
+  are fetched on demand by sending one exact URI through resources/read.
 prompt_markdown: >-
-  Your MCP server exposes 40 engineering runbooks as Resources. What should the server return
-  when a client calls `resources/list`?
+  A client calls `resources/list` on your design-system MCP server and gets 35 entries. One is
+  `{ "uri": "a11y://specs/focus-order", "name": "Focus order", "mimeType": "text/markdown" }`.
+  A designer picks it to answer a keyboard question. What should the client send next?
 options:
   - option_id: opt_ddqx6fk7
-    label: "The complete markdown text of all 40 runbooks embedded directly inside the `resources/list` response payload"
-  - option_id: opt_2q9qgkv4
-    label: "Lightweight metadata (`uri`, `name`, `description`, `mimeType`) so clients fetch full text via `resources/read`"
+    label: "`resources/list` again with `a11y://specs/focus-order`, and the server adds that spec's text to its entry"
   - option_id: opt_pfqxmz83
-    label: "Forty separate MCP Tools—one per engineering runbook—so Claude invokes `tools/call` to read each document"
+    label: "`tools/call` with the name `Focus order`, and the server runs that entry and returns the spec's text"
   - option_id: opt_8h6kp433
-    label: "Only the single highest-priority runbook, withholding the other 39 entries until the user enters each URI from memory"
+    label: "`resources/read` with `text/markdown`, and the server returns the text of the specs in that format"
+  - option_id: opt_2q9qgkv4
+    label: "`resources/read` with `a11y://specs/focus-order`, and the server returns the text of that one spec"
 server_only:
   correct_option_ids:
     - opt_2q9qgkv4
   per_option_rationales:
-    opt_ddqx6fk7: "Stuffing all 40 full runbooks into `resources/list` wastes context on unrelated docs before the session even begins."
-    opt_2q9qgkv4: "`resources/list` returns compact metadata (such as `uri`, `name`, `description`, and `mimeType`), and `resources/read` fetches only the specific runbook needed."
-    opt_pfqxmz83: "Turning 40 static docs into zero-argument tools clutters the tool list when MCP Resources already handle read-only reference catalogs cleanly."
-    opt_8h6kp433: "Hiding available resources defeats discovery; `resources/list` exists to advertise the catalog concisely."
+    opt_ddqx6fk7: "`resources/list` only describes what exists. Its entries stay short so that 34 other specs don't fill the context; the text comes from `resources/read`."
+    opt_pfqxmz83: "The entry is a Resource, not a Tool. `tools/call` runs tools that appear in `tools/list`."
+    opt_8h6kp433: "`mimeType` says what format the content is in. It doesn't identify a document, and loading all the matching specs would bring in ones nobody asked for."
+    opt_2q9qgkv4: "The `uri` identifies one document. The client sends it in `resources/read`, and the server returns only that spec."
   explanation_summary: >
-    Return lightweight metadata (such as `uri`, `name`, `description`, and `mimeType`) from
-    `resources/list` and deliver full payloads only when a client requests a specific URI via
+    `resources/list` returns a short entry per item (`uri`, `name`, `description`, and
+    `mimeType`). To get the content, the client sends one entry's exact `uri` in
     `resources/read`.
   grading_source_refs:
     - ref_type: doc_slug

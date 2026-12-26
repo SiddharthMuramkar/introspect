@@ -1,9 +1,10 @@
 asset_id: asset_d3_t2_l1_skills_check
 lesson_id: topic-3-2-lesson-1
 widget_kind: concept_check
-title: "Quick check: Forked Skills & Least-Privilege Scoping"
+title: "Spot the Bug: Saltmarsh Kitchen's Lint Skill"
 check_id: chk_d3_t2_l1_skills_fork
-check_kind: single_choice
+check_kind: spot_the_bug
+covers_beat_id: beat_4_allowed_tools_and_invocation
 task_statement_ids:
   - "3.2"
 source_refs:
@@ -11,47 +12,47 @@ source_refs:
     ref_value: "claude-code/skills"
     scope_constraint: standard
 tutor_notes: >
-  Verifies that the learner chooses a committed project SKILL.md with `context: fork`,
-  `allowed-tools` pre-approval (`Read, Grep, Glob`), `disallowed-tools` blocking (`Edit, Write,
-  Bash`), and `disable-model-invocation: true` when building a noisy read-only audit workflow
-  that teammates invoke manually.
-prompt_markdown: >
-  The VerveHealth backend team wants a reusable `/audit-migrations` workflow shared in git that
-  inspects 40+ SQL files for breaking table locks without modifying any code, without cluttering
-  the main conversation transcript with raw SQL dumps, and without Claude triggering it
-  automatically during casual chat. Which configuration best satisfies all requirements?
+  Puts a real SKILL.md in front of the learner. allowed-tools pre-approves tools, and a bare
+  `Bash` entry pre-approves every shell command. The learner narrows it to the one command that
+  the team trusts, without bringing back the prompt for that command. disallowed-tools and
+  disable-model-invocation solve different problems.
+prompt_markdown: >-
+  Saltmarsh Kitchen has no permission rules for shell commands, so Claude asks before it runs
+  one such as `npm install`. For this skill, the team wants `npm run lint:recipes` to run
+  without a question, and every other command to ask as usual. Claude should still be able to
+  start the skill by itself. Yesterday Claude also ran `npm install` during a check, and nobody
+  was asked. Which change to this `SKILL.md` fixes that?
+code_language: markdown
+code_snippet: |
+  ---
+  name: lint-recipes
+  description: Checks recipe files for mistakes. Use when asked to check a recipe.
+  allowed-tools: Read, Bash
+  ---
+
+  Run `npm run lint:recipes`.
+  List each problem with its file and line, and suggest a fix.
 options:
-  - option_id: opt_xbg4xvnf
-    label: "Create `.claude/skills/audit-migrations/SKILL.md` with `context: fork`, `allowed-tools: Read, Grep, Glob`, `disallowed-tools: Edit, Write, Bash`, and `disable-model-invocation: true`"
   - option_id: opt_3f9mf7r6
-    label: "Paste the full 300-line SQL audit checklist into root `CLAUDE.md` with prose instructions asking Claude not to modify files or run it unprompted"
+    label: "Swap the `allowed-tools` line for `disallowed-tools: Bash`, and leave the rest of the header as it is"
+  - option_id: opt_xbg4xvnf
+    label: "Change the line to `allowed-tools: Read, Bash(npm run lint:recipes)`, and leave the rest as it is"
   - option_id: opt_zn899gq4
-    label: "Save the workflow under `~/.claude/skills/audit-migrations/SKILL.md` with default inline context, unrestricted tools, and auto-invocation on"
+    label: "Add `disable-model-invocation: true` below the description, and leave the `allowed-tools` line as it is"
   - option_id: opt_t2sktmkp
-    label: "Create `.claude/rules/audit-migrations.md` with `paths: [\"**/*\"]` so the full SQL audit instructions load automatically on every file edit"
+    label: "Delete the `allowed-tools` line, so that Claude's usual defaults decide about each command in the run"
 server_only:
   correct_option_ids:
     - opt_xbg4xvnf
   per_option_rationales:
-    opt_xbg4xvnf: >
-      Committing under `.claude/skills/` shares the skill across the team, `context: fork` keeps
-      40+ SQL reads isolated from the main session, `allowed-tools` pre-approves read-only tools
-      without prompts while `disallowed-tools` blocks `Edit`, `Write`, and `Bash` during the run,
-      and `disable-model-invocation: true` ensures only explicit `/audit-migrations` calls run it.
-    opt_3f9mf7r6: >
-      Placing a 300-line procedure in root CLAUDE.md wastes startup context on every unrelated task,
-      does not isolate transcript noise, and provides only advisory read-only wording.
-    opt_zn899gq4: >
-      Storing the skill in `~/.claude/skills/` prevents teammates from receiving it through git,
-      and running inline with unrestricted tools pollutes parent context and risks accidental writes.
-    opt_t2sktmkp: >
-      Path rules under `.claude/rules/` inject contextual standards when editing matching files;
-      they do not provide forked subagent execution, explicit slash invocation, or tool scoping.
+    opt_3f9mf7r6: "`disallowed-tools` blocks what it lists. With `Bash` blocked, `npm install` can't run, but the lint command can't run either."
+    opt_xbg4xvnf: "`allowed-tools` approves tools in advance, and plain `Bash` approves every shell command. With the command in brackets, only the lint runs without a question. `npm install` isn't listed, so the default applies and Claude asks."
+    opt_zn899gq4: "Now only a person can start the skill, which the team didn't want. Once it runs, `Bash` is still approved in full, so `npm install` still runs without a question."
+    opt_t2sktmkp: "This stops the surprise, but without a rule Claude asks before each such command. The lint command would ask every time, too."
   explanation_summary: >
-    Package shared, verbose, read-only team workflows as project `.claude/skills/<name>/SKILL.md`
-    skills using `context: fork` for isolation, `allowed-tools` to pre-approve read tools without
-    prompts paired with `disallowed-tools` to block writes, and `disable-model-invocation: true`
-    when only explicit user invocation is permitted.
+    `allowed-tools` lets the listed tools run without a question, so list no more than the skill
+    needs. For a shell command, name it: `Bash(npm run lint:recipes)`. Tools that aren't listed
+    still follow the permission settings. To block a tool, use `disallowed-tools`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"

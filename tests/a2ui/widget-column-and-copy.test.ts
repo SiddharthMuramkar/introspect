@@ -543,13 +543,26 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
     expect(dagText).toContain('Press any box or arrow to see what it does.');
     expect(countPrimaryButtons(dagHtml)).toBe(0);
 
-    // Also verify sequence layout (asset_d1_t3_l1_gate_arch.yaml)
-    const seqYaml = yaml.parse(
-      fs.readFileSync(
-        path.join(REPO_ROOT, 'content/assets/domain-1/asset_d1_t3_l1_gate_arch.yaml'),
-        'utf8'
-      )
-    ) as typeof loopYaml;
+    // Also verify sequence layout (inline fixture: no Lesson uses `layout: sequence` today)
+    const seqYaml: typeof loopYaml = {
+      title: 'Check before a replacement ships',
+      subtitle: 'A hook blocks the call until the customer is verified',
+      layout: 'sequence',
+      nodes: [
+        { id: 'customer', label: 'Customer', role: 'user', detail: 'Asks for a replacement.' },
+        { id: 'agent', label: 'Claims agent', role: 'agent', detail: 'Calls the tools.' },
+        { id: 'gate', label: 'Hook', role: 'hook', detail: 'Looks for a passed check.' },
+        { id: 'verify', label: 'verify_serial_owner', role: 'tool', detail: 'Confirms the owner.' },
+        { id: 'specialist', label: 'Specialist', role: 'human', detail: 'Decides costly claims.' },
+      ],
+      edges: [
+        { from: 'customer', to: 'agent', label: 'Ask for a replacement', kind: 'data' },
+        { from: 'agent', to: 'gate', label: 'Try ship_replacement', kind: 'data' },
+        { from: 'gate', to: 'agent', label: 'Verify the owner first', kind: 'deny' },
+        { from: 'agent', to: 'verify', label: 'Check serial SN-8841', kind: 'allow' },
+        { from: 'agent', to: 'specialist', label: 'Pass on a costly claim', kind: 'escalate' },
+      ],
+    };
     const compiledSeq = compileArchitectureDiagramSurface({
       surfaceId: 'arch_seq_gate',
       title: seqYaml.title,

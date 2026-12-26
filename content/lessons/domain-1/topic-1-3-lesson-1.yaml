@@ -59,73 +59,83 @@ teaching_beats:
       application code or PreToolUse gates must enforce it deterministically.
     exam_traps:
       - "Assuming bold capitalized prompt rules eliminate skipped verification calls"
-    check_goal: "Learner traces how the session gate blocks downstream mutations prior to verification."
+    check_goal: >
+      Learner picks the two rules where one miss does real harm as the ones to enforce in
+      code, and leaves the two conversational rules in the prompt.
     asset_ids:
       - asset_d1_t3_l1_gate_arch
     learner:
-      title: "Enforce must-run steps in code, not prompts"
+      title: "When a step must never be skipped"
       explain: |
-        Suppose a returns or warranty agent must run `verify_serial_owner` before issuing a replacement or store credit. Writing "ALWAYS verify first" in capital letters in the system prompt helps most of the time, yet prompts still have a non-zero failure rate when a chat grows messy or a caller insists.
+        An agent at a domain registrar must run `check_domain_owner` before `transfer_domain`. You can write that in the **system prompt**, the instructions Claude gets with every request. Claude will usually follow it. But in a long chat with a pushy caller, a step can still get skipped.
 
-        For compliance rules that can never be skipped, build a **prerequisite gate** in your code or a `PreToolUse` hook that blocks downstream tools until verification succeeds.
+        A rule in code works every time (the exam says *deterministic*). One way to add one is a **hook**: a small piece of your code that runs at a set moment in the agent's loop.
 
-        The common mistake is trusting louder prompt wording—or checking after the payout already ran—instead of blocking the call beforehand.
-      try_it: "Follow steps 1 through 6 in the sequence diagram below. Click step 2 and step 3 to see how Session Prerequisite Gate stops an unverified call."
-      opener: "Look at steps 2 and 3 in the sequence diagram. What happens when Claims Agent tries `issue_replacement` before verifying serial SN-8841?"
+        A `PreToolUse` hook runs right before a tool does, and it can block the call. That makes it a **prerequisite gate**: the tool stays locked until the required check has passed. A caller's word for it doesn't count.
+      try_it: "Read the four rules in the question below. Pick the two that belong in code, then click Check answer."
+      opener: "Take Harborline's four rules one at a time. What would happen if Claude forgot this one in a single chat out of a thousand?"
       starters:
-        - "Why do prompt rules still fail sometimes?"
-        - "What should the gate tell Claude when it blocks?"
-        - "Which rules belong in prompts vs code?"
+        - "What does Claude see when a hook blocks a call?"
+        - "Can a hook read the tool's inputs?"
+        - "Does a stronger prompt still help if there's a hook?"
 
   - beat_id: beat_2_session_scoped_state
     title: "Per-Session Isolation Under Concurrency"
     target_concept: >
-      Storing prerequisite flags inside per-session state keyed by session_id or ticket_id so
-      concurrent users sharing a Node.js or Python worker never leak verification across sessions.
+      Storing prerequisite flags inside per-session state keyed by session_id or ticket_id
+      so concurrent users sharing a Node.js or Python worker never leak verification across
+      sessions, naming each check in the record so a pass opens only the tool that needs it,
+      and ending the record with the visit.
     exam_traps:
       - "Storing isVerified in a module-level global variable or shared temp file"
-    check_goal: "Learner selects per-session state over process-wide globals in the walkthrough."
+    check_goal: >
+      Learner picks a record that names each check that passed, looked up in the chat's own
+      record by session_id, over a single yes-or-no value or a count in Decision 1.
     asset_ids:
       - asset_d1_t3_l1_handoff_walkthrough
     learner:
-      title: "Keep verification state isolated per session"
+      title: "One hook, many chats"
       explain: |
-        A production server often handles hundreds of customer chats inside one process at the same time. When Customer A passes `verify_serial_owner`, only Customer A's conversation should unlock `ship_replacement`.
+        A busy server handles many chats at once in one running program. Picture a clinic with 150 patients chatting at the same moment. Each must pass `confirm_patient_dob` before the agent can call `reschedule_visit`.
 
-        Store verification flags in per-session state keyed by each chat's `session_id` (or ticket ID), and check that exact entry inside your `PreToolUse` gate.
+        The hook that guards `reschedule_visit` remembers nothing by itself. Your program writes down each pass, and the hook reads it. Keep one record per chat, under its `session_id`, which the SDK gives the hook with each call. In one shared variable, the first patient's pass would open everyone's chat.
 
-        The common mistake is saving `let serialVerified = true` in a shared global (module-level) variable or shared file. The moment Customer A verifies, Customer B on the same server can trigger shipments without ever verifying.
-      try_it: "Read Decision 1 (Enforcing Serial Verification Across Concurrent Claims) below, pick the safest design for Harborline Appliances, and click Choose."
-      opener: "In the first decision, 200 customers share one server process. What must the gate know before it lets a replacement ship?"
+        Then decide what the record says, and when it ends. A design can look fine at your desk and still fail on a busy morning.
+      try_it: "Make Decision 1 below: what should Harborline's record say after a check has passed? Then stop. Decision 2 belongs to step 4."
+      opener: "For each option in Decision 1, say exactly what gets written down after a successful check. Then say what the hook reads when the next call comes in."
       starters:
-        - "Where does a hook get the session_id?"
-        - "How should state survive a server restart?"
-        - "What does a PreToolUse gate check first?"
+        - "What happens to this record if the server restarts?"
+        - "When should the record be cleared?"
+        - "What does the SDK tell a hook about a call?"
 
   - beat_id: beat_3_approval_boundaries
     title: "Interactive Approvals with canUseTool"
     target_concept: >
-      Using the Claude Agent SDK canUseTool callback for high-impact runtime approvals when
-      a human operator or end user must explicitly approve a sensitive tool call mid-session.
+      Using the Claude Agent SDK canUseTool callback for high-impact runtime approvals
+      when a human operator or end user must explicitly approve a sensitive tool call
+      mid-session.
     exam_traps:
       - "Setting bypassPermissions globally to silence interactive approval prompts"
-    check_goal: "Learner identifies when canUseTool fits interactive mid-workflow sign-off."
+      - "Adding a sensitive tool to allowedTools so it auto-approves and skips canUseTool"
+    check_goal: >
+      Learner finds out why a canUseTool callback was never called for a sensitive tool in a
+      new theater case, and says how the setup should change.
     asset_ids:
       - asset_d1_t3_l1_approval_check
     learner:
-      title: "Ask a human mid-run with canUseTool"
+      title: "Pause for a person's approval"
       explain: |
-        Some sensitive actions—like deleting a live feature flag or approving an unusual change—need a human decision right before they execute. In the Claude Agent SDK, pass a `canUseTool` callback.
+        Some actions need a person's judgment, not a fixed rule. Running `rollback_migration` on a live database is one: someone should look at that exact call before it runs.
 
-        When Claude requests a tool that needs approval, `canUseTool` receives the tool name and inputs, shows them to a person, and returns `allow` (with original or updated input) or `deny` with a message explaining why.
+        In the Claude Agent SDK, you can pass a **callback** called `canUseTool`. A callback is a function you write that the SDK calls for you. When a tool call needs approval, `canUseTool` gets the tool's name and inputs. Your code shows them to a person and returns `allow`, with the original or edited inputs, or `deny`, with a reason that Claude can read.
 
-        The common mistakes are turning on `bypassPermissions` or adding the sensitive tool to `allowedTools`. Auto-approved tools skip `canUseTool` entirely, silently bypassing your human check.
-      try_it: "Read the feature-flag deletion question below, choose the right SDK pattern for live engineer approval, and click Check answer."
-      opener: "An engineer must approve every flag deletion while the agent is running. At what point should your app ask?"
+        Two settings affect which calls need approval. Tools listed in `allowedTools` are approved in advance. `permissionMode: "bypassPermissions"` turns approval prompts off for the session.
+      try_it: "Read the theater case below, find out why the manager wasn't asked, and click Check answer."
+      opener: "In the theater case, looking at seats should run freely and canceling a show should wait for a person. Follow one `cancel_show` call through the setup. Who or what decides at each point?"
       starters:
-        - "What can a canUseTool callback return?"
-        - "When do PreToolUse hooks still run?"
-        - "How does canUseTool handle clarifying questions?"
+        - "When would I use a hook instead of canUseTool?"
+        - "What does Claude do after a deny?"
+        - "Can canUseTool also ask the user a question?"
 
   - beat_id: beat_4_structured_handoff_packets
     title: "Complete Structured Human Escalation Handoffs"
@@ -135,20 +145,27 @@ teaching_beats:
       human specialists act without re-interviewing the customer.
     exam_traps:
       - "Forwarding only a raw chat transcript or a bare boolean escalated flag"
-    check_goal: "Learner selects the complete 4-field structured escalation payload."
+    check_goal: >
+      Learner finds the handoff that has all four parts in Decision 2 and says what each
+      of the others leaves out.
     asset_ids:
       - asset_d1_t3_l1_handoff_walkthrough
     learner:
-      title: "Hand off a structured summary, not raw chat"
+      title: "Hand a case to a person"
       explain: |
-        When a verified customer asks for a $1,250 boiler replacement above the $750 limit, your agent escalates to a human specialist who often cannot see—or doesn't have time to scan—the full chat log.
+        A verified traveler asks for a $1,400 rebooking. The agency's agent can approve up to $600, so it passes the case to a ticketing specialist. Some actions are barred to an agent altogether, even with approval. That person can't see the chat, or has no time to read it.
 
-        Build a structured escalation payload with four essentials: verified customer and item IDs, the policy root cause, the exact amount at stake, and a concrete recommended action. That lets specialists decide on first touch.
+        A **structured handoff** is a short record with named fields, so the specialist knows where to look. Four things let them decide:
 
-        The common mistake is sending only `{ escalated: true }` or dumping an unedited transcript, forcing specialists to re-verify everything and frustrating customers.
-      try_it: "Finish Decision 1 first if you skipped it, then complete Decision 2 (Escalating an Out-of-Policy Commercial Warranty Claim) below and click Choose."
-      opener: "In the second decision, specialists have five minutes per ticket. Which four details let them approve or decline right away without re-asking the customer?"
+        - who and what: the verified customer and booking IDs
+        - why the agent stopped: the exact policy rule, or *root cause*
+        - how much is at stake
+        - what the agent recommends doing next
+
+        If one is missing, the specialist has to find it while the traveler waits.
+      try_it: "Make Decision 2 below (do Decision 1 first if it's still open). If you've already made this choice, write the traveler's handoff from the text above for the Tutor to review."
+      opener: "In Decision 2, imagine you're the Harborline specialist and one of these lands on your desk. For each one, what would you do first?"
       starters:
-        - "Can we still link the raw transcript for audits?"
+        - "Should the handoff link to the chat for audits?"
         - "What makes a recommended action useful?"
-        - "What does a specialist check first?"
+        - "What if the customer was never verified?"

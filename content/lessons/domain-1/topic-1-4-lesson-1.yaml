@@ -7,12 +7,15 @@ display_order: 1
 is_lab: false
 learning_goal: >
   Select the simplest effective task decomposition pattern—single-turn prompt, deterministic
-  prompt chaining with programmatic gates, dynamic adaptive decomposition, or multi-agent
-  delegation—based on workflow predictability, verification requirements, and blast radius.
+  prompt chaining with programmatic gates, dynamic adaptive decomposition (including
+  separating multi-request user messages, handling each item independently, and answering
+  once), or multi-agent delegation—based on workflow predictability, verification
+  requirements, and blast radius.
 summary: >
   Covers Task Statement 1.6: matching orchestration complexity to problem structure, inserting
-  deterministic code gates between chained stages, recognizing when open-ended exploration
-  demands dynamic decomposition, and avoiding unnecessary multi-agent over-engineering.
+  deterministic code gates between chained stages, separating multi-request messages to handle
+  each item independently and answer once, recognizing when open-ended exploration demands
+  dynamic decomposition, and avoiding unnecessary multi-agent over-engineering.
 task_statement_ids:
   - "1.6"
 v1_2_flags: []
@@ -51,105 +54,119 @@ teaching_beats:
   - beat_id: beat_1_predictability_spectrum
     title: "Starting With the Simplest Effective Pattern"
     target_concept: >
-      Following Anthropic's agent-engineering principle: only add chaining, autonomous loops,
-      or multi-agent subagents when simpler approaches measurably fall short on accuracy,
-      verification, or context isolation.
+      Following Anthropic's agent-engineering principle: start with a single clear prompt
+      and concrete examples tested on real inputs, and only escalate to chaining,
+      autonomous loops, or multi-agent subagents when simpler approaches measurably fall
+      short on accuracy, verification, or context isolation.
     exam_traps:
       - "Defaulting to a multi-agent coordinator for a single predictable classification prompt"
-    check_goal: "Learner rejects unnecessary multi-agent complexity when simpler patterns suffice."
+    check_goal: >
+      Learner reads the test results, sees that the single prompt lacks one piece of
+      information, and fixes that before adding any structure.
     asset_ids:
       - asset_d1_t4_l1_simplicity_check
     learner:
-      title: "Start with the simplest pattern that works"
+      title: "How much structure does a job need?"
       explain: |
-        More agents do not automatically improve accuracy. Start with the simplest setup that can handle the work—often a single clear prompt with concrete examples—and measure it on real inputs before adding extra machinery.
+        It's tempting to build a team of agents on day one. More agents don't make the answers more accurate by themselves, though. Each one adds waiting time, cost and something new that can break.
 
-        For example, tagging short bug reports by severity (`low`, `medium`, `high`) or extracting a purchase order number from a memo needs no external lookups or multi-turn exploration.
+        Many jobs need one good prompt with a few examples. Tagging bug reports as `low`, `medium` or `high` is like that, and so is pulling an order number out of a memo. Claude has all it needs in front of it.
 
-        Adding extra chains, autonomous loops, or specialist teams before testing a simple baseline increases wait time, cost, and failure modes. Escalate orchestration complexity only when evaluation shows a simpler setup measurably falls short.
-      try_it: "Read the email-routing scenario below, choose the setup the retailer should build first, and click Check answer."
-      opener: "Look at the email-routing scenario in this step. What traits of this workload should guide how much orchestration you start with?"
+        Build that version first and try it on real inputs. Then look at where it goes wrong, and why. The pattern in the mistakes tells you what to change, and whether more structure would help at all.
+      try_it: "Read the test results in the conference case below. Choose what the team should change next, and click Check answer."
+      opener: "Read the prompt in the conference case as if you'd joined the team today. Fill in the three fields for a talk called \"Faster Tests in Rust\". How did you decide on each one?"
       starters:
-        - "How do I know when one prompt isn't enough?"
-        - "What extra risks come with multi-agent systems?"
-        - "What is the difference between a workflow and an agent?"
+        - "How many real inputs should I test with?"
+        - "What kind of mistake does call for more steps?"
+        - "What's the difference between a workflow and an agent?"
 
   - beat_id: beat_2_prompt_chaining_gates
     title: "Deterministic Prompt Chaining With Code Gates"
     target_concept: >
-      Decomposing predictable multi-step pipelines and large multi-file code reviews into fixed
-      sequential prompt chaining stages—such as running focused per-file local analysis passes
-      followed by a separate cross-file integration pass to avoid attention dilution, with
-      programmatic gates verifying outputs before downstream stages execute.
+      Decomposing predictable multi-step pipelines and large multi-file code reviews into
+      fixed sequential prompt chaining stages—such as running focused per-file local
+      analysis passes followed by a separate cross-file integration pass to avoid
+      attention dilution, with programmatic gates verifying outputs before downstream
+      stages execute.
     exam_traps:
       - "Using an open-ended autonomous loop for a fixed 3-step document normalization pipeline"
-    check_goal: "Learner picks prompt chaining with deterministic gates for Cascadia's nightly tariff ETL."
+    check_goal: >
+      Learner picks a writing call and translation calls with a word count in code between
+      them for the museum's wall labels.
     asset_ids:
       - asset_d1_t4_l1_decomp_walkthrough
     learner:
-      title: "Use prompt chaining for fixed pipelines"
+      title: "Break a job into separate calls"
       explain: |
-        When a workflow follows known sequential steps, **prompt chaining** splits the job into focused model calls where each pass builds on the previous output, with code checks (**gates**) verifying invariants between steps.
+        Some jobs go through the same steps each time. **Prompt chaining** fits these: you split the job into focused model calls, and each call builds on the last one's output.
 
-        Consider reviewing a large pull request across 20 files. Analyzing every file in one crowded prompt dilutes attention and misses subtle bugs. Instead, run focused per-file local analysis passes first, then run a separate cross-file integration pass to catch interface mismatches across modules.
+        Between two calls you can put a **gate**, a check in your own code. It gives the same verdict each time (the exam says *deterministic*). If the output fails, the next step doesn't run.
 
-        Narrow prompts keep each pass accurate, and code gates block invalid intermediate output before later steps run—without adding unnecessary agent autonomy.
-      try_it: "Read Decision 1 (Nightly Carrier Tariff Normalization) below, pick the best strategy for Cascadia Freight's fixed three-step job, and click Choose."
-      opener: "In Decision 1 of the walkthrough, review the nightly rate-sheet workload's structure and validation rules. Which decomposition strategy best fits a fixed sequence with strict math checks, and why?"
+        Splitting helps with big reviews too. One prompt with 20 changed files spreads Claude's attention thin, and bugs slip by. So review each file in its own call. Then ask what those calls can't see, and add a step for it.
+      try_it: "Make Decision 1 below: how should the museum produce its wall labels? Then stop. Decision 2 belongs to step 3."
+      opener: "In Decision 1, suppose Claude writes a label of 75 words. Follow that label through each option. Where does it end up?"
       starters:
-        - "What does a code gate check between prompts?"
-        - "How do I decide where to split a prompt chain?"
-        - "When does prompt chaining stop working?"
+        - "What should happen when a gate rejects something?"
+        - "How do I decide where to split a job?"
+        - "Can a gate be another call to Claude?"
 
   - beat_id: beat_3_dynamic_decomposition
-    title: "Dynamic Adaptive Decomposition for Open-Ended Work"
+    title: "Dynamic Adaptive Decomposition & Multi-Request Messages"
     target_concept: >
-      Using dynamic agentic decomposition when subsequent steps cannot be predicted up front
-      and depend directly on runtime evidence—such as adding comprehensive tests to an
-      unfamiliar legacy codebase by first mapping repository structure, identifying high-impact
-      areas, and building a prioritized plan that adapts as hidden dependencies emerge.
+      Using dynamic decomposition when the next step can't be predicted and depends on
+      what was just found, such as adding tests to an unfamiliar legacy codebase by
+      mapping its structure, finding the high-impact areas and adapting a prioritized plan
+      as hidden dependencies appear, within clear tool boundaries and turn limits.
     exam_traps:
-      - "Forcing an unpredictable debugging investigation into a rigid 3-step static prompt chain"
-    check_goal: "Learner selects dynamic adaptive decomposition for open-ended incident diagnosis."
+      - "Forcing an investigation with unknown steps into a fixed prompt chain"
+      - "Running an open-ended loop with no tool boundaries or turn limit"
+    check_goal: >
+      Learner picks a loop with read-only tools that follows what it finds for the
+      phone-number audit, because no one can list the steps in advance.
     asset_ids:
       - asset_d1_t4_l1_decomp_walkthrough
     learner:
-      title: "Use a dynamic loop when steps follow clues"
+      title: "Exploring code you don't know"
       explain: |
-        Some engineering tasks cannot be scripted ahead of time because each next step depends on what you uncover along the way. Suppose you are asked to add comprehensive tests to an unfamiliar legacy codebase.
+        A chain needs steps you can name in advance. Now imagine you've inherited an old codebase and have to add good tests to it. Which parts matter most? What depends on what? You find out by looking.
 
-        Here you use **dynamic decomposition** inside an agentic loop: first map the repository structure, identify high-impact areas with critical behavior, and build a prioritized test plan that adapts as hidden dependencies and tricky seams appear.
+        Here, let the agent plan as it goes. It maps the structure first, then finds the areas where a bug would hurt most, then writes a plan with the most important tests at the top. When it finds a hidden dependency, it changes the plan. This is **dynamic decomposition**.
 
-        Unlike a fixed chain with preset inputs, an adaptive loop adjusts its next tool call to live evidence—paired with clear tool boundaries and turn limits to keep exploration focused.
-      try_it: "Finish Decision 1 first if you skipped it, then complete Decision 2 (Diagnosing an Unfamiliar Production Latency Spike) below and click Choose."
-      opener: "In Decision 2 of the walkthrough, engineers do not yet know which service or bottleneck triggered the slowdown. Which decomposition strategy fits when each lookup depends on the last finding, and why?"
+        That freedom needs limits. Give the agent just the tools the job calls for, and set a maximum number of turns.
+      try_it: "Make Decision 2 below (do Decision 1 first if it's still open). If you've already made this choice, tell the Tutor what the agent should look at first in the old codebase above."
+      opener: "In Decision 2, which files would each option open first? And what decides what it opens after that?"
       starters:
-        - "What safety limits should a dynamic loop have?"
-        - "How does the loop choose what to look at next?"
-        - "How does dynamic planning differ from routing?"
+        - "How does the agent know when it's finished?"
+        - "Can a chain have one open-ended step in it?"
+        - "Which tools are safe to give an exploring agent?"
 
   - beat_id: beat_4_when_to_add_subagents
     title: "Combining Outer Determinism With Scoped Parallel Subagents"
     target_concept: >
-      Escalating to multi-agent subagents when work naturally splits into independent
-      high-context branches that benefit from parallel execution and isolated context windows,
-      while keeping outer verification gates deterministic.
+      Using parallel subagents when work splits into independent, context-heavy branches
+      while the outer checks stay fixed in code, keeping one loop for small linked steps,
+      and splitting one message that holds several requests: separate them, give each the
+      facts they share, look into the independent ones in parallel under their own rules, and
+      answer once.
     exam_traps:
-      - "Spawning subagents sequentially for tiny tightly coupled steps that share one context"
-    check_goal: "Learner distinguishes when multi-agent parallelism outperforms a single loop."
+      - "Spawning subagents for tiny, tightly linked steps that share one context"
+      - "Dropping a request, or stalling the easy ones, when one message contains several"
+    check_goal: >
+      Learner picks one subagent per country with the same check in code for each, and
+      explains why a single loop and per-step agents fit less well.
     asset_ids:
       - asset_d1_t4_l1_pattern_check
     learner:
-      title: "Pair fixed outer gates with parallel subagents"
+      title: "Several jobs at once"
       explain: |
-        Complex systems often combine fixed outer control with **parallel subagents**. Suppose you need to modernize developer guides across eight independent product packages, where each package requires deep code inspection before passing a shared link-and-build check.
+        Some jobs contain parts that don't need each other. Say eight product guides need updating, each with much code to read. Eight subagents can work side by side. The reading stays in their context windows, and summaries come back. The outer steps stay fixed in code, so one failed guide doesn't hold up the rest.
 
-        A fixed outer workflow enforces the same validation gate for every package, while isolated subagents run in parallel—each keeping its heavy file-reading history out of the main context and returning only a concise summary.
+        When small steps build on each other, one loop is simpler and faster.
 
-        Reserve subagents for independent, context-heavy branches. For small, tightly linked steps that depend on shared state, a single loop stays simpler, faster, and easier to debug.
-      try_it: "Read the 15-service logger migration question below, choose the architecture that best balances reliability, speed, and context isolation, and click Check answer."
-      opener: "In this step's quick check, all 15 services share the same release steps, yet each repo has its own custom logging wrappers. Which architecture fits both constraints, and why?"
+        A message can hold several jobs too: a renter reports a leak, asks about bike storage and wants a copy of the contract. Separate them, and give each the facts they share, like the flat number. Look into independent ones at the same time, each under its own rules. Then answer once.
+      try_it: "Read the handbook case below, choose how to divide the work, and click Check answer."
+      opener: "For each option in the handbook case, picture the first day. What is each subagent or loop reading, and what is waiting for something else?"
       starters:
-        - "When do parallel subagents beat one loop?"
-        - "What should each subagent send back?"
-        - "How do I tell if two branches are independent?"
+        - "How many subagents should run at once?"
+        - "What if two of the eight guides fail?"
+        - "What if one request in a message depends on another?"

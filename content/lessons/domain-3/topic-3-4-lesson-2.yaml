@@ -7,12 +7,14 @@ display_order: 2
 is_lab: false
 learning_goal: >
   Author high-signal repository REVIEW.md guidelines with explicit severity tiers, scope
-  exclusions, and false-positive guardrails, and run automated PR reviews in a fresh independent
-  Claude Code instance to avoid self-review confirmation bias.
+  exclusions, and false-positive guardrails, turn Important counts into merge-blocking CI gates,
+  run automated PR reviews and repeat reviews in a fresh independent Claude Code instance, and
+  give automated test generation the existing tests.
 summary: >
-  Covers CCAR-F v1.2 Task Statement 3.6 automated code review: differentiating REVIEW.md from
-  CLAUDE.md, defining Important vs Nit severity and skip lists, eliminating noisy style nits
-  handled by deterministic linters, and isolating PR review into a fresh-context instance.
+  Shows how to set up automatic pull request review that people keep reading: put review rules
+  in REVIEW.md, separate must-fix findings from minor ones, block merges on the must-fix count,
+  leave style to linters, review in a fresh instance, and pass along what a new run must not
+  repeat, such as earlier findings or existing tests.
 task_statement_ids:
   - "3.6"
 v1_2_flags:
@@ -51,57 +53,70 @@ teaching_beats:
   - beat_id: beat_1_review_md_purpose
     title: "Separating REVIEW.md from CLAUDE.md"
     target_concept: >
-      `REVIEW.md` at the repository root defines review-specific policies—what counts as
-      Important, which high-risk paths deserve deep scrutiny, and what findings to suppress—keeping
-      automated code review sharp without conflating review rubrics with everyday authoring notes
-      in `CLAUDE.md`.
+      Code Review is Anthropic's managed GitHub service that automatically reviews pull requests,
+      verifies findings, and posts inline comments plus a check run. `REVIEW.md` at the repository
+      root defines review-specific policies—what counts as Important, which high-risk paths deserve
+      deep scrutiny, and what findings to suppress—keeping automated code review sharp without
+      conflating review rubrics with everyday authoring notes in `CLAUDE.md`. Code Review reads
+      `REVIEW.md` from the default or base branch (never from the PR's unmerged edits) and requires
+      a protected default branch to honor lowering severity, exclusions, and nit caps.
     exam_traps:
       - "Assuming automated PR reviewers automatically infer team severity criteria from generic build commands in CLAUDE.md"
-    check_goal: "Learner explains what belongs in REVIEW.md versus CLAUDE.md."
+      - "Editing REVIEW.md inside an open pull request and expecting that same PR's review to apply the unmerged exclusions"
+    check_goal: "Learner tells an everyday project rule from a review rule and moves it out of REVIEW.md."
     asset_ids:
       - asset_d3_t4_l2_review_md_inspector
     learner:
       title: "Keep review rules in REVIEW.md"
       explain: |
-        `CLAUDE.md` holds everyday project rules that apply to every task, like test commands for a booking service. **`REVIEW.md`** at the repository root is for code-review rules alone: it tells Code Review what to flag, at what severity, and what to skip.
+        **Code Review** is a service Anthropic runs for GitHub. It reviews pull requests, checks each finding against your code, and posts inline comments plus a check run (a status entry on the pull request). It is separate from a `claude -p` review job you script yourself.
 
-        Code Review reads `REVIEW.md` from your default or base branch—never from the pull request's own unmerged changes—so merge updates to `REVIEW.md` first. Protect your default branch so Code Review honors lowering a finding's severity, excluding paths or issue classes, and capping nit comments.
+        `CLAUDE.md` holds everyday project rules, such as test commands. **`REVIEW.md`**, a plain Markdown file at the repository root, holds only review rules: what to flag, how serious it is, what to skip.
 
-        A common mistake is expecting review tools to guess severity criteria from generic build commands in `CLAUDE.md`, or writing vague rules like "flag every possible issue."
-      try_it: "Read the starter REVIEW.md below and click Check my work to see which errors and warnings it triggers."
-      opener: "Click Check my work on the starter `REVIEW.md` in this step. Why does \"flag every possible issue\" cause trouble on real pull requests?"
+        Code Review reads `REVIEW.md` from your default or base branch, never from the pull request's own unmerged edits. Protect your default branch: only then does it honor lowering a finding's severity, excluding paths or issue types, and capping nits (minor comments).
+      try_it: "One line in the starter REVIEW.md below is an everyday project rule that belongs in CLAUDE.md. Delete it, then click Check my work. Leave the other flagged lines for Steps 2 and 3."
+      opener: "Read each line of this starter `REVIEW.md` and ask who needs it: someone reviewing a pull request, or anyone working in the repo?"
       starters:
-        - "Which branch is REVIEW.md read from?"
-        - "What stays in CLAUDE.md vs REVIEW.md?"
-        - "Why protect the default branch?"
+        - "Can I put another REVIEW.md inside a subfolder?"
+        - "Can REVIEW.md pull in rules from another file?"
+        - "Does a review I run on my laptop use REVIEW.md too?"
 
   - beat_id: beat_2_severity_and_scope_boundaries
-    title: "Explicit Important vs. Nit Severity & Scope Boundaries"
+    title: "Explicit Important vs. Nit Severity, Scope Boundaries & Merge Gates"
     target_concept: >
       Define unambiguous Important criteria (correctness bugs, security flaws, data loss, broken
       migrations) versus advisory Nit notes, and declare explicit skip lists (lockfiles,
       generated OpenAPI/GraphQL code, vendored assets) so review capacity targets authored code.
+      Managed Code Review posts a neutral check run and does not block merges on its own; to gate
+      merges, a CI check fails only when the Important count is above zero (reading Code Review's
+      `normal` check-run summary count or a headless `claude -p --output-format json --json-schema`
+      blocking count) while still allowing advisory Nit comments to post.
     exam_traps:
       - "Leaving severity undefined so minor refactor suggestions get marked Important"
       - "Reviewing auto-generated lockfiles and compiled bundles alongside hand-written business logic"
-    check_goal: "Learner repairs a noisy REVIEW.md by adding clear severity tiers and scope skip rules."
+      - "Expecting managed Code Review or a prose line in REVIEW.md to fail GitHub merge checks automatically without reading the Important count in CI"
+    check_goal: "Learner repairs a noisy REVIEW.md with severity tiers and scope skip rules, and connects Important counts to merge-blocking CI gates."
     asset_ids:
       - asset_d3_t4_l2_review_md_inspector
     learner:
-      title: "Define what counts as Important and what to skip"
+      title: "Set severity tiers, scope, and merge gates"
       explain: |
-        Without clear boundaries, automated review treats minor refactor ideas like emergencies and wastes attention on generated files. In `REVIEW.md`, define two clear things:
+        Two kinds of rules in `REVIEW.md` focus a review:
 
-        - **Severity criteria**: state what is **Important** (security flaws, data loss, broken checkout migrations, unhandled errors) versus **advisory (Nit)** (readability suggestions), and cap minor nit comments if needed.
-        - **Scope boundaries**: list critical folders to always check (like `services/billing/` and `db/migrations/`) and list paths to skip (generated clients, `pnpm-lock.yaml`, and vendored code).
+        - **Severity**: define **Important** (security flaws, data loss, broken migrations, unhandled errors) versus **advisory (Nit)** (readability suggestions), and cap nits if needed.
+        - **Scope**: name high-risk folders to always check, such as `services/orders/`, and paths to skip, such as generated clients, lockfiles, and vendored code (third-party code copied into your repo).
 
-        A common mistake is leaving severity undefined or forgetting skip lists, burying real bugs under noisy comments on lockfiles.
-      try_it: "In REVIEW.md below, add a ## Severity Criteria section (Important vs Nit) and a ## Review Scope Boundaries section naming folders to check and generated/lock files to skip, then click Check my work."
-      opener: "Add severity and scope sections to `REVIEW.md` in this step. What happens on a PR that updates dependencies if you forget to skip `pnpm-lock.yaml`?"
+        Code Review's check run ends as *neutral*, so it never blocks a merge by itself. The last line of its Details text holds the counts:
+
+        `{"nit":1,"normal":2,"pre_existing":0}`
+
+        Here `normal` means Important. To block merges, add a CI step that fails when `normal` is above zero. A `claude -p` job can return its own count with `--json-schema`.
+      try_it: "Solstice Analytics charges customers from services/billing/ and generates API clients into packages/generated/. Add rules to REVIEW.md below that define Important and Nit and say what to always check and what to skip, then click Check my work. You're done when the messages about severity and scope are gone. Leave the starter lines that begin with Flag, Comment, and Leave for Step 3."
+      opener: "Picture a pull request that updates dependencies and also fixes a billing bug. Which of its files should a reviewer spend time on, and which findings should stop the merge?"
       starters:
-        - "What counts as an Important finding?"
-        - "Can I cap how many nits get posted?"
-        - "Which paths should reviews usually skip?"
+        - "What does the Pre-existing severity tag mean?"
+        - "How would a CI step read that last line?"
+        - "How can Claude Approvals gate a pull request?"
 
   - beat_id: beat_3_false_positive_guardrails
     title: "False-Positive Guardrails & Delegating Style to Linters"
@@ -113,47 +128,61 @@ teaching_beats:
       trust in PR comments.
     exam_traps:
       - "Asking Claude Code review to comment on every possible style preference or whitespace detail"
+      - "Removing CI linters so Claude checks formatting alongside correctness bugs"
     check_goal: "Learner removes noisy style directives and adds evidence-based false-positive guardrails."
     asset_ids:
       - asset_d3_t4_l2_review_md_inspector
     learner:
-      title: "Leave style to linters and require evidence"
+      title: "Cut false alarms in reviews"
       explain: |
-        Engineers quickly stop reading PR bots that cry wolf or nitpick spacing. In `REVIEW.md`, tell Code Review to skip everything CI already enforces—formatting, whitespace, and import ordering handled by Prettier and ESLint—and require concrete code evidence (such as a specific `file:line` citation in the diff and callers) before flagging a bug.
+        Engineers stop reading automated comments when a bot cries wolf or argues about spacing. Two guardrails in `REVIEW.md` keep reviews worth reading:
 
-        For example, a review on a refund endpoint should cite the exact line missing a tenant check, not argue over semicolons.
+        - **Leave style to CI tools**: skip formatting, whitespace, and import order. Keep linters and formatters such as ESLint and Prettier for that; they're faster and rarely raise false alarms.
+        - **Require concrete evidence**: ask for the exact `file:line` in the diff and the code that calls it, and have Claude check whether an earlier step already validates the input. Don't accept a guess from a variable name or a self-rated confidence score.
 
-        A common mistake is telling Claude to comment on whitespace nits or removing CI linters so Claude checks style instead.
-      try_it: "Remove the noisy formatting and catch-all bullets from REVIEW.md below, add a ## False-Positive Guardrails section requiring evidence and skipping linter rules, and click Check my work until all errors and warnings clear."
-      opener: "Clean up the remaining warnings in `REVIEW.md` in this step. Why is letting ESLint and Prettier handle formatting better than asking Claude to check it?"
+        On a warehouse export handler, for example, a useful finding names the exact line where one customer could read another customer's rows.
+      try_it: "Find the starter lines that would fill pull requests with noise and remove them. Then add guardrails for style and for evidence, and click Check my work until every error and warning clears."
+      opener: "Look at the lines still flagged in `REVIEW.md`. What comments would each one produce on a real pull request?"
       starters:
-        - "What makes a good false-positive guardrail?"
-        - "Why do noisy nits hurt real bug catches?"
-        - "Can REVIEW.md require file:line citations?"
+        - "How do I test REVIEW.md changes on past bugs?"
+        - "Can I set a stricter bar just for scripts/?"
+        - "What if one review rule keeps misfiring?"
 
   - beat_id: beat_4_fresh_context_reviewer
-    title: "Independent Fresh-Context Reviewer Instances"
+    title: "Independent Fresh-Context Reviewers, Repeat Reviews & Test Generation"
     target_concept: >
       Run automated PR review in a separate fresh-context Claude Code instance (such as a CI
       headless reviewer job or clean session reading the git diff and REVIEW.md) rather than
       asking the same session that authored the code to review its own patch, eliminating
-      self-review confirmation bias and unexamined authoring assumptions.
+      self-review confirmation bias and unexamined authoring assumptions. A fresh instance
+      starts blank, so pass in what it must not repeat: when re-running a review after follow-up
+      commits, pass the earlier review findings and instruct Claude to report only new or
+      still-unaddressed issues; when generating tests in CI, pass the existing test files so
+      Claude covers gaps instead of duplicating tests. Record testing standards, what makes a
+      test valuable, and the available fixtures in `CLAUDE.md`, so generated tests follow them
+      and fewer are low-value.
     exam_traps:
-      - "Asking the authoring Claude session 'looks good, right?' at the end of a long coding thread and treating that as an independent review"
-    check_goal: "Learner explains why fresh-context independent review catches defects that same-session self-review misses."
+      - "Asking the authoring Claude session to pretend it has never seen the code and treating that as an independent review"
+      - "Re-running a fresh headless reviewer after new commits without passing earlier review findings, causing duplicate comments on every push"
+      - "Generating tests in CI without giving Claude the existing test files, so it writes duplicates of scenarios already covered"
+      - "Leaving testing standards and available fixtures out of CLAUDE.md, so generated tests are low-value and invent their own data"
+    check_goal: "Learner explains why fresh-context review beats self-review, passes earlier findings to repeat reviews, passes existing tests to test generation, and records testing standards and fixtures in CLAUDE.md."
     asset_ids:
       - asset_d3_t4_l2_review_check
     learner:
-      title: "Review with a fresh, independent instance"
+      title: "What a new reviewer knows"
       explain: |
-        Asking the same Claude session that just wrote a checkout feature "looks good, right?" suffers from **self-review confirmation bias**. Because that session still holds every shortcut and assumption it made while coding, it tends to overlook the same edge-case bugs.
+        A session that wrote a feature still holds its assumptions, so it tends to miss its own bugs (**self-review confirmation bias**). Asking it to name three weaknesses first doesn't clear them. Review in a **fresh, independent instance**: a CI job or new local session given the diff, the code, and `REVIEW.md`.
 
-        Instead, review pull requests in a **fresh, independent instance**—such as a headless CI review job or clean session that starts with no authoring history and reads only the git diff, codebase, and `REVIEW.md`.
+        It lacks useful history, so pass in what it must not repeat:
 
-        A common mistake is asking the authoring thread to "pretend you've never seen this code." Those earlier assumptions are still sitting right there in its history.
-      try_it: "Read the LoomWorks scenario below and pick the workflow that fixes both self-review bias and noisy generated-file comments, then click Check answer."
-      opener: "A session just wrote a feature, and now you want it reviewed. What does that session already believe about the code?"
+        - **Repeat review** after new commits: the earlier findings, asking for only new or still-open issues.
+        - **Test generation**: the existing tests, so it fills gaps instead of repeating them.
+
+        By default it does read `CLAUDE.md`. Describe there your testing standards, what makes a test worth adding, and your **fixtures** (ready-made test data). That cuts low-value tests.
+      try_it: "Read the Tidepool Transit scenario below, choose the change that fixes the second review, and click Check answer."
+      opener: "At Tidepool Transit, two new reviewers start on every push. What does each one know when it starts?"
       starters:
-        - "How does GitHub Actions run a fresh review?"
-        - "What does the fresh reviewer need to see?"
-        - "Can I run a fresh review locally too?"
+        - "Does the Code Review service track its earlier comments?"
+        - "How do I run a fresh review locally?"
+        - "How much of the test folder should I pass in?"

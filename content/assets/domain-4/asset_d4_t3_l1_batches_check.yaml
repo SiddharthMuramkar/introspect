@@ -1,9 +1,10 @@
 asset_id: asset_d4_t3_l1_batches_check
 lesson_id: topic-4-3-lesson-1
 widget_kind: concept_check
-title: "Quick check: Message Batches SLA Fit & Partial Failure Recovery"
+title: "Quick Check: 200 Maps With No Year"
 check_id: chk_d4_t3_l1_batches
 check_kind: single_choice
+covers_beat_id: beat_3_partial_failure_resubmission
 task_statement_ids:
   - "4.5"
 source_refs:
@@ -11,41 +12,36 @@ source_refs:
     ref_value: "platform/batch-processing"
     scope_constraint: standard
 tutor_notes: >
-  Verify that the learner understands both the 24-hour asynchronous processing window and
-  selective resubmission of failed custom_id rows.
+  All the requests succeeded, so result.type alone doesn't show the problem. The team's
+  own check does. The good results can be saved, and the prompt needs a fix before the 200
+  are sent again. Ask why the same request would give a different answer the second time,
+  and what identifies a map in the results file.
 prompt_markdown: >
-  An overnight compliance sweep submits 12,000 policy documents through the Message Batches
-  API. When the batch completes, 11,840 rows return `succeeded` and 160 rows return `errored`
-  or `expired`. What is the recommended recovery pattern?
+  A map archive ran one batch over 5,200 catalog cards to find the year each map was
+  drawn. Every line says `succeeded`. The archive's own check finds 200 with an empty
+  `year`. On those older cards, the year is written in the notes, and the prompt tells
+  Claude to read only the title line. What should the archive do next?
 options:
-  - option_id: opt_7zzwjgph
-    label: "Persist all 11,840 `succeeded` rows keyed by `custom_id`, diagnose the 160 failed rows, and submit a follow-up batch containing only those 160 `custom_id`s"
   - option_id: opt_ymkcqxyf
-    label: "Discard the partial results and resubmit all 12,000 documents as a fresh batch so output line ordering matches input order"
+    label: "Discard the results, tell Claude to read the notes too, and send all 5,200 cards in a new batch."
+  - option_id: opt_7zzwjgph
+    label: "Save the 5,000 good results by `custom_id`, tell Claude to read the notes too, and send the other 200 again."
   - option_id: opt_g4syzcd2
-    label: "Match the first 11,840 input documents positionally to the succeeded JSONL lines and drop the trailing 160 inputs"
+    label: "Save the 5,000 good results by line number, tell Claude to read the notes too, and send the other 200 again."
   - option_id: opt_zjb9xg8j
-    label: "Enable `atomic_rollback: true` on the batch request so the API automatically retries errored items synchronously"
+    label: "Save the 5,000 good results by `custom_id`, leave the prompt as it is, and send the other 200 again."
 server_only:
   correct_option_ids:
     - opt_7zzwjgph
   per_option_rationales:
-    opt_7zzwjgph: >
-      Batch results are correlated by caller-assigned custom_id; persisting succeeded rows
-      immediately and resubmitting only the 160 failed or expired custom_ids after inspecting
-      error causes minimizes redundant work and prevents data corruption.
-    opt_ymkcqxyf: >
-      Resubmitting all 12,000 rows wastes processing on 11,840 already-valid outputs, and
-      Message Batches JSONL outputs are not guaranteed to match submission order anyway.
-    opt_g4syzcd2: >
-      Positional zipping silently misaligns records because batch responses can arrive out of
-      order; correlation must always use custom_id.
-    opt_zjb9xg8j: >
-      There is no `atomic_rollback` flag in the Message Batches API; partial failure handling
-      is the caller's responsibility using per-row result statuses and custom_id tracking.
+    opt_ymkcqxyf: "The fix is right, but 5,000 results were already good. This pays for them twice and waits for them again."
+    opt_7zzwjgph: "The good work is kept under the right cards, the cause is fixed, and the new batch holds only the cards that need it."
+    opt_g4syzcd2: "Results can come back in any order, so line 1 may not be card 1. Maps would end up with the wrong years, and no error would show it."
+    opt_zjb9xg8j: "The prompt still tells Claude to skip the notes, so the same 200 are likely to come back empty."
   explanation_summary: >
-    Correlate Message Batches JSONL outputs strictly via custom_id, persist succeeded items,
-    and resubmit only the diagnosed subset of errored or expired rows.
+    `succeeded` means that Claude replied, not that the reply is what you need. Save
+    what passes your checks under its `custom_id`, fix the cause of the rest, and send
+    only those again.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"

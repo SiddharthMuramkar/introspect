@@ -1058,6 +1058,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
               'Inserting changing timestamps or live progress at the start of the system prompt breaks prefix reuse on every turn.',
             passed: false,
             variablePatch: {
+              promptTokens: 11_200,
               prefixCacheHit: false,
               summaryAfter:
                 '[System prefix rewritten at 2025-12-23T14:32:08Z] Case facts: Order ord_9042 · cust_4821 · Refund $640 vs. $500 cap · Escalated to Tier-2.',
@@ -1075,6 +1076,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
               'Compare Before and After: the free-form summary dropped order ord_9042, customer ID cust_4821, the $640 refund amount, and the $500 cap. Pin exact figures in a structured case facts block.',
             passed: false,
             variablePatch: {
+              promptTokens: 11_200,
               exactNumbersPreserved: false,
               summaryAfter:
                 'The customer asked about a large refund on a recent order that exceeded the standard limit and is waiting on review.',
@@ -1092,6 +1094,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
               'Compaction must rebuild only the model input prompt while leaving the persisted database conversation history 100% intact for audit and reload.',
             passed: false,
             variablePatch: {
+              promptTokens: 11_200,
               savedHistoryIntact: false,
               summaryAfter:
                 '[Saved transcript overwritten in DB] Case facts: Order ord_9042 · cust_4821 · Refund $640 vs. $500 cap · Escalated to Tier-2.',

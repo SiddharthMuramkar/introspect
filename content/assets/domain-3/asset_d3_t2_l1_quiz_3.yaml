@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l1_quiz_3
 lesson_id: topic-3-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Preventing Automatic Skill Runs"
+title: "Quiz 3: The Skill That Claude Never Starts"
 check_id: chk_d3_t2_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_allowed_tools_and_invocation
@@ -12,32 +12,34 @@ source_refs:
     ref_value: "claude-code/skills"
     scope_constraint: standard
 tutor_notes: >
-  Distinguishes disable-model-invocation: true (user-only manual invocation) from user-invocable:
-  false (model-only background knowledge).
+  Checks what makes a description work: Claude matches it to a request, so it has to say what the
+  skill does and use the words that people type, not in-house terms, emphasis or details about
+  ownership.
 prompt_markdown: >-
-  You author a `/deploy-prod` skill that tags and pushes production releases. Claude tried to run
-  it when a teammate merely asked how deploys work. Which frontmatter line stops Claude from
-  starting `/deploy-prod` on its own while still letting engineers run `/deploy-prod` manually?
+  A pottery shop's website repo has a skill called `photo-prep`, with `description: "Runs the GW2
+  pass on hero assets"`. When engineers type `/photo-prep`, it works well. When they ask Claude to
+  "make the product photos smaller", Claude does the job by hand and doesn't use the skill. Which
+  description would fix this?
 options:
   - option_id: opt_t6n3w8k2
-    label: "`user-invocable: false`"
-  - option_id: opt_r9m5x2p7
-    label: "`disable-model-invocation: true`"
+    label: "`\"Runs the GW2 pass on hero assets. Important: use this skill whenever it applies.\"`"
   - option_id: opt_c4h8v6j3
-    label: "`context: fork`"
+    label: "`\"Runs the GW2 pass on hero assets. Kept by the web team, who are happy to help.\"`"
+  - option_id: opt_r9m5x2p7
+    label: "`\"Resizes and compresses product photos. Use for requests about large images.\"`"
   - option_id: opt_q7b2f5d9
-    label: "`disallowed-tools: Read`"
+    label: "`\"Helps with many jobs on the website, such as pages, styles, files and content.\"`"
 server_only:
   correct_option_ids:
     - opt_r9m5x2p7
   per_option_rationales:
-    opt_t6n3w8k2: "`user-invocable: false` does the exact opposite: it blocks you from typing `/deploy-prod` while still letting Claude invoke it."
-    opt_r9m5x2p7: "`disable-model-invocation: true` prevents Claude from starting the skill automatically, so it runs only when you explicitly type `/deploy-prod`."
-    opt_c4h8v6j3: "`context: fork` isolates execution in a subagent, but Claude can still auto-trigger the skill unless you disable model invocation."
-    opt_q7b2f5d9: "`disallowed-tools: Read` blocks reading files inside the skill rather than controlling who can invoke it."
+    opt_t6n3w8k2: "Claude still has to guess that \"GW2\" and \"hero assets\" mean product photos. Asking more firmly doesn't explain what the skill does."
+    opt_c4h8v6j3: "It is useful to know who looks after a skill, but that doesn't help Claude match it to a request about photos."
+    opt_r9m5x2p7: "It says what the skill does and when to use it, in the words that people type. Claude reads the name and description before it opens the skill, so the match has to happen there."
+    opt_q7b2f5d9: "This is wide enough to match almost any request in the repo, so Claude may start the skill for work that has nothing to do with photos. It never mentions photos either."
   explanation_summary: >
-    Set `disable-model-invocation: true` on skills with real-world side effects like deployments so
-    Claude never starts them on its own and only explicit `/skill-name` runs trigger them.
+    Claude decides whether to use a skill from its name and `description`. Say what the skill does
+    and when to use it, in the words that people type. Leave team slang for the body of the skill.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"

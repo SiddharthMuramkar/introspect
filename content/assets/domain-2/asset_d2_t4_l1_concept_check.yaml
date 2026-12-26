@@ -1,7 +1,7 @@
 asset_id: asset_d2_t4_l1_concept_check
 lesson_id: topic-2-4-lesson-1
 widget_kind: concept_check
-title: "Quick check: Built-In Tool Selection for Large Codebases"
+title: "Quick check: Recovering From a Rejected Edit"
 check_id: chk_d2_t4_l1_builtin_nav
 check_kind: single_choice
 task_statement_ids:
@@ -11,41 +11,46 @@ source_refs:
     ref_value: "claude-code/tools-reference"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check confirming the learner pairs `Grep` + sliced `Read` +
-  targeted `Edit` (with expanded surrounding context when anchors repeat) over full-file
-  `Write` or `Bash` shell pipes.
+  Ungraded comprehension check on an `Edit` that matches nothing. The pasted line starts with
+  spaces, and the Makefile uses a tab. The learner gets the exact text with a targeted `Read`
+  instead of overwriting the file with `Write`, passing `replace_all: true`, or running `Bash`
+  `sed -i`. Let them work out why the text differs.
 prompt_markdown: >
-  While refactoring an authentication middleware helper inside a 1,100-line TypeScript file,
-  your `Edit` tool call fails because the 2-line `old_string` snippet appears in three
-  different route handlers in the same file. What is the safest, lowest-noise next step?
+  A colleague pastes a line from a 240-line `Makefile` into the chat and asks Claude to add a flag
+  to it. In the chat, the line starts with four spaces. Claude calls `Edit` with the pasted line
+  as `old_string`, and the edit is rejected because that text isn't in the file. Your editor shows
+  the line at line 88. The same command appears in four other places, which must stay as they are.
+  What should Claude do next?
 options:
   - option_id: opt_n75stfpk
-    label: "Use `Write` to replace the entire 1,100-line file using only the 40 lines currently in context"
-  - option_id: opt_v59dvp6k
-    label: "Run `Bash` with `sed -i` across the repository to update the 2-line pattern automatically"
+    label: "Call `Write` on the `Makefile` with the pasted line and the new flag, so that no text has to match"
   - option_id: opt_3y75mr44
-    label: "Use `Read` around the target line range and re-run `Edit` with additional surrounding context lines so `old_string` matches only the intended handler"
+    label: "Call `Read` on the lines around line 88, and send `Edit` again with the text exactly as the file has it"
+  - option_id: opt_v59dvp6k
+    label: "Run `Bash` with `sed -i` (find and replace) on the `Makefile` to add the flag to that command"
   - option_id: opt_k8h4vm2k
-    label: "Run `Glob` with the 2-line snippet to narrow down which occurrence belongs to the target handler"
+    label: "Send the same `Edit` again with `replace_all: true`, so that it also accepts text that is almost the same"
 server_only:
   correct_option_ids:
     - opt_3y75mr44
   per_option_rationales:
     opt_n75stfpk: >
-      Calling `Write` with partial context destroys over a thousand lines of existing code in
-      the file; `Write` should only overwrite an existing file when you intentionally rewrite
-      its complete verified contents.
-    opt_v59dvp6k: >
-      Global `sed -i` modifies every matching handler indiscriminately—the exact bug `Edit`'s
-      uniqueness guard prevented—and bypasses structured file editing.
+      `Write` replaces the whole file. The `Makefile` would hold one line, and the other 239 would
+      be gone.
     opt_3y75mr44: >
-      Expanding `old_string` with verified surrounding lines from a targeted `Read` makes the
-      anchor unique so `Edit` applies a clean surgical patch without disturbing sibling handlers.
+      `old_string` has to match each character, and the line in the file starts with a tab, not
+      with four spaces. Copying it from the file, with enough lines around it to make it unique,
+      changes only that one place.
+    opt_v59dvp6k: >
+      Find and replace changes each line that has this command, so the four places that must stay
+      as they are would get the flag too.
     opt_k8h4vm2k: >
-      `Glob` matches file paths and names, not code content inside a file.
+      `replace_all: true` changes how many matches are replaced, not how exact they must be. The
+      pasted text still matches nothing, so the edit fails again.
   explanation_summary: >
-    When `Edit` rejects an ambiguous anchor, inspect the target lines with sliced `Read` and
-    expand surrounding context in `Edit` to create a unique match before falling back to full-file `Read` + `Write`.
+    When `Edit` finds no match, compare `old_string` with the file. Tabs, spaces, and line breaks
+    count. Get the exact text with `Read` and try again. When `Edit` finds more than one match,
+    add nearby lines until the text is unique.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/tools-reference"

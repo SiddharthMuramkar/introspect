@@ -1,10 +1,10 @@
 asset_id: asset_d2_t2_l1_quiz_2
 lesson_id: topic-2-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Returning Valid Zero-Match Results"
+title: "Quiz 2: Classifying a Blocked Lab-Instrument Booking"
 check_id: chk_d2_t2_l1_quiz_2
 check_kind: single_choice
-covers_beat_id: beat_3_empty_results_vs_failures
+covers_beat_id: beat_2_structured_error_taxonomy
 task_statement_ids:
   - "2.2"
 source_refs:
@@ -15,31 +15,36 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner returns isError: false with an explicit empty collection when a database
-  query succeeds and finds zero matching records.
+  Verify the learner replaces an opaque error string with structured permission metadata
+  (`errorCategory: "permission"`, `isRetryable: false`, and clear escalation guidance) when
+  an unauthorized caller tries to reserve a restricted research instrument.
 prompt_markdown: >-
-  Your `search_open_tickets` MCP tool runs cleanly against the database in 40ms and confirms
-  customer `C-904` has zero open tickets. What should the tool return?
+  A research-lab MCP server exposes `book_microscope_slot(instrument_id, slot_window)`. When
+  a student's agent tries to reserve an electron microscope that requires lab-director
+  clearance, the server returns `isError: true` with `"Operation failed"`. Claude then
+  reformats `slot_window` three times and retries twice before giving up. What response
+  payload fixes this behavior?
 options:
   - option_id: opt_fnknfx7j
-    label: "`isError: false` with an explicit empty result such as `{ \"tickets\": [], \"totalCount\": 0 }`"
+    label: "Send `isError: true` with `errorCategory: \"permission\"` and `isRetryable: false`, naming lab-director clearance and the approval-request step"
   - option_id: opt_dv3xb39s
-    label: "`isError: true` with error content `errorCategory: \"transient\"` and message `\"No tickets found\"`"
+    label: "Send `isError: true` with `errorCategory: \"transient\"`, `isRetryable: true`, and `retryAfterMs: 4000`, telling Claude to retry once clearance updates"
   - option_id: opt_4dw9vw8d
-    label: "`isError: true` with error content `errorCategory: \"validation\"` because zero matches means a bad ID"
+    label: "Send `isError: true` with `errorCategory: \"validation\"`, `isRetryable: false`, and a note pointing to `instrument_id` so Claude switches microscopes"
   - option_id: opt_f2jrmv5j
-    label: "A JSON-RPC protocol error explaining that the ticket list is empty"
+    label: "Send `isError: false` with `slots: []` and `totalCount: 0`, signaling that no bookable microscope windows are open for the student account"
 server_only:
   correct_option_ids:
     - opt_fnknfx7j
   per_option_rationales:
-    opt_fnknfx7j: "A clean query that finds zero matching records is normal data, not a failure; returning `isError: false` with an explicit empty list avoids false retries."
-    opt_dv3xb39s: "Flagging a genuine empty search as a transient error triggers unnecessary retries and false outage alerts."
-    opt_4dw9vw8d: "Having zero open tickets is completely valid for a real customer ID, not a validation error."
-    opt_f2jrmv5j: "Protocol errors are reserved for invalid requests or unknown tools, not valid empty queries."
+    opt_fnknfx7j: "Flagging `errorCategory: \"permission\"` and `isRetryable: false` alongside the required lab-director clearance stops Claude from mutating valid arguments or retrying blindly and guides immediate escalation."
+    opt_dv3xb39s: "Missing lab-director clearance will not resolve in 4 seconds on its own; marking it `transient` and `isRetryable: true` burns turns on identical failing calls."
+    opt_4dw9vw8d: "Both `instrument_id` and `slot_window` were properly formatted; reporting `validation` hides the real access denial and steers Claude toward the wrong instrument."
+    opt_f2jrmv5j: "Returning `isError: false` with an empty list disguises an authorization block as an empty calendar, misleading the student into thinking the microscope is fully booked."
   explanation_summary: >
-    A successful lookup with zero matches is a valid empty result: return `isError: false`
-    with an explicit empty list and reserve `isError: true` for actual failures.
+    Replace opaque `"Operation failed"` strings on denied-access calls with `isError: true`,
+    `errorCategory: "permission"`, `isRetryable: false`, and clear escalation guidance naming
+    the required clearance.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-tools"

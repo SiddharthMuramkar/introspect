@@ -1,7 +1,7 @@
 asset_id: asset_d4_t4_l1_quiz_2
 lesson_id: topic-4-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Catching Cross-File Contract Breaks"
+title: "Quiz 2: One Upload Sent Nine Times"
 check_id: chk_d4_t4_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_per_file_vs_cross_file_passes
@@ -15,32 +15,37 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce pairing parallel per-file review passes (which prevent attention dilution on large
-  PRs) with a dedicated cross-file pass over concise summaries and shared contracts.
-prompt_markdown: >-
-  Your automated reviewer runs parallel per-file passes on a 30-file refactor. It catches
-  local bugs reliably, yet misses a field renamed in `order-api.ts` that breaks
-  `invoice-worker.ts`. What should you add to the review pipeline?
+  Each file is right when read alone. The fault is in how they work together: three tries,
+  each of which makes three more. Ask the learner what a pass over one file could see, and
+  what a pass over summaries of both files could see. cross_file_review is an invented
+  setting.
+prompt_markdown: >
+  A photo app's change is reviewed with one pass for each file. Every pass comes back
+  clean. In `uploader.ts`, a failed upload is tried three times. In `http-client.ts`,
+  which it calls, each request is now tried three times too. So one failed upload is sent
+  nine times. Which change to the review would catch a fault like this and keep the rest
+  thorough?
 options:
-  - option_id: opt_w5r2n9k3
-    label: "Run a second identical per-file pass on `order-api.ts` alone."
   - option_id: opt_m3p7v4x8
-    label: "Add a dedicated cross-file pass over concise per-file summaries and shared contracts to check callers and consumers together."
+    label: "Keep the pass for each file, and add one pass that reads short summaries of all the files and how they call each other."
+  - option_id: opt_w5r2n9k3
+    label: "Keep the pass for each file, and run a second one on each file with a new call, then compare the two sets of notes."
   - option_id: opt_h6t4b8q2
-    label: "Add stronger wording to each per-file prompt telling Claude to watch for broken APIs."
+    label: "Keep the pass for each file, and set `cross_file_review: true` on each call, so that the API compares the files for you."
   - option_id: opt_z9c2f5j7
-    label: "Drop all per-file passes and dump all 30 full files back into one giant prompt."
+    label: "Replace the passes with one call that reads the full text of all the changed files, so that nothing is seen alone."
 server_only:
   correct_option_ids:
     - opt_m3p7v4x8
   per_option_rationales:
-    opt_w5r2n9k3: "Inspecting `order-api.ts` twice in isolation still never shows how `invoice-worker.ts` reads the renamed field."
-    opt_m3p7v4x8: "Pairing per-file passes with a focused cross-file integration pass catches both deep local bugs and mismatched contracts across modules."
-    opt_h6t4b8q2: "A per-file pass cannot spot a mismatch in another file it never sees, no matter how strong the prompt wording is."
-    opt_z9c2f5j7: "Dumping 30 full files into a single call re-introduces attention dilution and causes local bugs in later files to be missed."
+    opt_m3p7v4x8: "The new pass sees both retry loops and that one calls the other. The passes for single files still catch bugs inside each file."
+    opt_w5r2n9k3: "Two calls that each read one file have the same blind spot. Three tries looks sensible in either file."
+    opt_h6t4b8q2: "There is no `cross_file_review` setting. A call sees only what your code puts in it, and each of these would hold one file."
+    opt_z9c2f5j7: "One call can see how the files connect, but with many full files in it, bugs inside single files get less attention."
   explanation_summary: >
-    Combine parallel per-file passes (for deep local focus) with a dedicated cross-file pass over
-    shared contracts and summaries so breaking changes across modules never slip through.
+    Use a pass for each file to find bugs inside it, and a cross-file pass to check how
+    the files work together. The second one needs short summaries, shared types and who
+    calls what, not the full text of each file.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/chain-prompts"

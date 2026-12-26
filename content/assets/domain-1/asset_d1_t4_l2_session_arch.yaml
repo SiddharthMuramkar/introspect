@@ -1,9 +1,8 @@
 asset_id: asset_d1_t4_l2_session_arch
 lesson_id: topic-1-4-lesson-2
-widget_kind: architecture_diagram
-title: "Agent SDK Session Lifecycle: Resume, Fork & Fresh Reset"
-subtitle: "Choosing the right continuation strategy from a persisted session checkpoint"
-layout: dag_lr
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Sessions at Northstar Legal"
+subtitle: "Bring back one person's work, then lend it to someone else"
 task_statement_ids:
   - "1.7"
 source_refs:
@@ -14,52 +13,96 @@ source_refs:
     ref_value: "agent-sdk/overview"
     scope_constraint: standard
 tutor_notes: >
-  Compare all three branches departing from the Checkpoint node: linear resume when code is
-  unchanged, fork_session for isolated A/B exploration, and fresh session + structured summary
-  when external commits made prior tool outputs stale.
-nodes:
-  - id: init_sess
-    label: "Session Init (session_id)"
-    role: agent
-    detail: "Capture session_id from init message and store with durable task checkpoint."
-  - id: checkpoint
-    label: "Shared Discovery Checkpoint"
-    role: agent
-    detail: "Codebase analyzed; architectural requirements verified."
-  - id: linear_resume
-    label: "resume: sessionId"
-    role: agent
-    detail: "Continues exact transcript when repo files remain current."
-  - id: fork_a
-    label: "forkSession: true (Branch A)"
-    role: agent
-    detail: "New session_id testing Design A without mutating primary transcript."
-  - id: fork_b
-    label: "forkSession: true (Branch B)"
-    role: agent
-    detail: "New session_id testing Design B cleanly from same checkpoint."
-  - id: fresh_reset
-    label: "Fresh Session + Handoff Summary"
-    role: agent
-    detail: "Used when upstream files drifted heavily, dropping stale tool snapshots."
-edges:
-  - from: init_sess
-    to: checkpoint
-    label: "Complete discovery turns"
-    kind: data
-  - from: checkpoint
-    to: linear_resume
-    label: "Files current -> resume in place"
-    kind: data
-  - from: checkpoint
-    to: fork_a
-    label: "Compare approach A (isolated)"
-    kind: data
-  - from: checkpoint
-    to: fork_b
-    label: "Compare approach B (isolated)"
-    kind: data
-  - from: checkpoint
-    to: fresh_reset
-    label: "Repo drifted -> reset + summary"
-    kind: data
+  Two decisions, split over steps 1 and 3. Decision 1: a menu of three sessions needs each
+  session's session_id plus a readable name; pass the chosen ID to resume. continue opens
+  whichever session ran last, whatever was clicked. Decision 2: fork Nadia's session so the
+  trainee can ask questions with the full history and add nothing to it. A fork copies the
+  conversation, not files, so the trainee's notes need a file of their own.
+stages:
+  - stage_id: stage_1_multi_user_resume
+    title: "Decision 1: Nadia's Three Cases"
+    prompt_markdown: >
+      Northstar Legal has an app built on the Agent SDK. Nadia, a paralegal, has three saved
+      sessions: a lease, a will and a boundary dispute. Her start screen should list the
+      three, and a click should bring back the conversation she picked. The documents
+      haven't changed. What should the app do?
+    context_note: "The app is the only way into these sessions."
+    choices:
+      - choice_id: choice_continue_latest
+        label: "Save the time of her last visit to each case, and call the SDK with `continue: true` on a click"
+        summary: "The list can show the latest case first."
+        consequence_markdown: >
+          The list looks right, but `continue` doesn't know what she clicked. It opens the
+          latest session in the folder, so she lands in the same conversation each time. On a
+          server that several people share, it could even be a colleague's.
+        tradeoff_note: "Suits one person with one conversation, and a menu needs more."
+        risk_level: high
+        next_stage_id: stage_2_parallel_redlines
+      - choice_id: choice_resume_saved_id
+        label: "Save each session's `session_id` with a readable name, and pass the one she clicks to `resume`"
+        summary: "One ID and one name to store for each case."
+        consequence_markdown: >
+          She gets the conversation she picked, with the clauses she looked up and the results.
+          A name set with `rename_session()` or `renameSession()` tells her which is which, and
+          the ID opens the right one.
+        tradeoff_note: "A little storage, and each click opens the right case."
+        risk_level: low
+        next_stage_id: stage_2_parallel_redlines
+      - choice_id: choice_paste_notes_blank
+        label: "Save a summary of each case, and start a new session with the summary of the case she clicks"
+        summary: "Each click gives her a clean start."
+        consequence_markdown: >
+          The summary keeps the conclusions and loses the clauses and lookups behind them. The
+          documents haven't changed, so there was no reason to give those up. Save this for when
+          a lot has changed.
+        tradeoff_note: "Works, but throws away details that are still good."
+        risk_level: medium
+        next_stage_id: stage_2_parallel_redlines
+  - stage_id: stage_2_parallel_redlines
+    title: "Decision 2: A Trainee With Questions"
+    prompt_markdown: >
+      Nadia's session, `sess_n19`, holds two days of work on a boundary dispute between
+      neighbors. Omar, a trainee, wants to ask Claude his own questions about the case and
+      keep notes. Nadia goes on with `sess_n19` after lunch, and her notes are in
+      `case-notes.md`. How should the app let Omar in?
+    context_note: "Omar has about an hour."
+    choices:
+      - choice_id: choice_same_session
+        label: "Resume `sess_n19` for Omar, and ask him to save his notes in a file called `omar-notes.md`"
+        summary: "He has the whole case in front of him."
+        consequence_markdown: >
+          Omar gets good answers, but his questions are now part of `sess_n19`. When
+          Nadia comes back, Claude has an hour of beginner's questions in its history,
+          and they will color what it says to her.
+        tradeoff_note: "The notes are separate, and the conversation isn't."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_blank_session
+        label: "Start a new session for Omar, and have it save his notes in a file called `omar-notes.md`"
+        summary: "Nothing that Nadia has done is touched."
+        consequence_markdown: >
+          It's safe for Nadia. But the new session knows nothing about the case, so
+          Omar spends his hour having Claude read two days of documents again.
+        tradeoff_note: "Clean, at the price of everything Claude had already learned."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_fork_shared_file
+        label: "Resume `sess_n19` with `fork_session` turned on, and let Omar add to `case-notes.md`"
+        summary: "The notes on the case stay in one place."
+        consequence_markdown: >
+          The conversation is safe: Omar's questions go into the fork. The file isn't.
+          A fork doesn't copy files, so his guesses land in the notes that Nadia works
+          from.
+        tradeoff_note: "Half right: the history is separate, and the file is shared."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_fork_own_file
+        label: "Resume `sess_n19` with `fork_session` turned on, and save Omar's notes in `omar-notes.md`"
+        summary: "A second session for the app to keep track of."
+        consequence_markdown: >
+          Omar's session starts with the full history, and `sess_n19` stays as it was.
+          In TypeScript the option is `forkSession: true`. Both sessions work in the
+          same folder, so a file of his own keeps his notes away from Nadia's.
+        tradeoff_note: "One more ID and one more file, and nobody gets in the other's way."
+        risk_level: low
+        next_stage_id: null

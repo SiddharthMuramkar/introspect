@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l2_quiz_2
 lesson_id: topic-3-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Single Message for Interacting Issues vs. Sequential Fixes"
+title: "Quiz 2: Three Tickets From One Migration"
 check_id: chk_d3_t3_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_incremental_checkpoints
@@ -18,32 +18,33 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Verifies distinguishing interacting issues (provide all together in a single detailed message)
-  from independent issues (fix sequentially with clean git checkpoints).
+  Checks that work is grouped by a shared contract rather than by file or by project. Do not say
+  which tickets belong together before they answer.
 prompt_markdown: >-
-  A data migration script has two tightly coupled bugs—missing `null` defaults break both the row
-  transformer and its downstream upsert query—plus an unrelated typo in an admin health-check
-  endpoint. How should you sequence the fixes?
+  Three tickets are open on a data migration. (1) `normalize.ts` writes `"none"` when an old row
+  has no plan. (2) `normalize.ts` prints a misspelled table name in its log. (3) `upsert.ts`
+  rejects rows without a plan, because it expects `null` there. How do you hand them to Claude?
 options:
   - option_id: opt_p6v3x9r2
-    label: "Bundle both migration bugs and the unrelated health-check typo into one large uncheckpointed prompt"
-  - option_id: opt_k8m4t2c7
-    label: "Ask Claude to fix the row transformer first without mentioning the coupled upsert query until a later turn"
+    label: "Send all three in one message, because they belong to one migration, and commit them as one change"
   - option_id: opt_r3w7n5b8
-    label: "Describe both interacting migration bugs in one detailed message, checkpoint, then fix the typo sequentially"
+    label: "Send 1 and 3 in one message, commit once the tests pass, and then send 2 in a turn of its own"
+  - option_id: opt_k8m4t2c7
+    label: "Send 1, then 2, then 3, each in a turn of its own, and commit after every one that passes its tests"
   - option_id: opt_f9j2h6q4
-    label: "Fix the unrelated health-check typo first and temporarily disable migration tests while editing the upsert query"
+    label: "Send 1 and 2 in one message, because they share a file, commit, and then send 3 in its own turn"
 server_only:
   correct_option_ids:
     - opt_r3w7n5b8
   per_option_rationales:
-    opt_p6v3x9r2: "Combining an unrelated health-check edit with migration changes without checkpointing makes regressions hard to isolate and roll back."
-    opt_k8m4t2c7: "Splitting two interacting migration bugs across separate turns forces Claude to guess half the contract and often triggers rework."
-    opt_r3w7n5b8: "One detailed message aligns the shared null contract, while checkpointing and fixing the independent typo sequentially keeps diffs clean."
-    opt_f9j2h6q4: "Disabling migration tests removes verification on the exact null-value edge cases you need to fix."
+    opt_p6v3x9r2: "The log fix has nothing to do with the other two. In one commit, it is harder to review the change or undo part of it."
+    opt_r3w7n5b8: "1 and 3 are two sides of one question: how is a missing plan written? Claude can settle it once for both files. The log text is separate, so it gets its own turn."
+    opt_k8m4t2c7: "Separate turns suit separate problems. Here, a fix for 1 on its own might pick a value that 3 then has to undo."
+    opt_f9j2h6q4: "Sharing a file doesn't connect them. The log text can change without touching the plan value, while 1 and 3 have to agree on it."
   explanation_summary: >
-    Provide all interacting issues together in a single detailed message so Claude coordinates
-    coupled changes, checkpoint the green slice in git, and handle independent issues sequentially.
+    Group fixes by what they depend on, not by file or project. Describe bugs that share a
+    contract together in one detailed message, commit the passing run, and give unrelated fixes
+    their own turn.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"

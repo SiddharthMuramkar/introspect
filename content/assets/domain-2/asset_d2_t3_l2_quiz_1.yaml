@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l2_quiz_1
 lesson_id: topic-2-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Keeping Mutations Out of MCP Resources"
+title: "Quiz 1: A Tool That Always Returns the Same Page"
 check_id: chk_d2_t3_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_resources_vs_tools
@@ -15,32 +15,34 @@ source_refs:
     ref_value: "mcp/spec-server-tools"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that MCP Resources are read-only context primitives and state-changing actions like
-  deleting invoices belong in MCP Tools called via tools/call.
+  Reinforce that MCP Resources are application-driven, read-only context that the host can load
+  when it chooses, while MCP Tools are model-controlled and wait for Claude to call them.
 prompt_markdown: >-
-  A teammate suggests adding an MCP Resource at `invoices://archive/{invoice_id}` whose
-  `resources/read` handler deletes the invoice from the database when opened. Why should you
-  reject this design?
+  A coworking space's MCP server has a Tool, `get_floor_plan`, that takes no input and returns the
+  same page each time. The booking app should show Claude this page as soon as a member opens a
+  chat, before anyone asks a question. A teammate suggests offering the page as a Resource
+  instead. What is the best reason to agree?
 options:
   - option_id: opt_v69xs3gc
-    label: "MCP Resources cannot include dynamic placeholders like `{invoice_id}` in their URIs, so parameterized paths require a Tool"
-  - option_id: opt_p9drk3t7
-    label: "`resources/read` handlers can only return raw binary files and cannot return JSON confirmation data for archive operations"
-  - option_id: opt_gtn3hj3b
-    label: "Deleting rows inside `resources/read` is invalid unless the URI is registered in `resources/templates/list` and returns `isError: false`"
+    label: "A Tool has to take at least one input, so a page that needs no input can't be offered through `tools/list`"
   - option_id: opt_jhr75wxh
-    label: "MCP Resources are strictly read-only context; state-changing actions belong in an MCP Tool called via `tools/call`"
+    label: "A Resource is there for the app to load when it chooses, while a Tool waits for Claude to decide to call it"
+  - option_id: opt_p9drk3t7
+    label: "A Tool can send back only JSON through `tools/call`, so a page of text has to come from `resources/read`"
+  - option_id: opt_gtn3hj3b
+    label: "A Resource is added to each new chat by the server itself, so the app doesn't have to load the page at all"
 server_only:
   correct_option_ids:
     - opt_jhr75wxh
   per_option_rationales:
-    opt_v69xs3gc: "MCP Resource templates specifically support parameterized URIs with placeholders like `{invoice_id}`."
-    opt_p9drk3t7: "MCP Resources can return text, JSON, structured data, or binary blobs."
-    opt_gtn3hj3b: "MCP Resources must remain read-only regardless of whether a URI template is declared in `resources/templates/list`, and `isError` belongs to `tools/call` results rather than authorizing Resource mutations."
-    opt_jhr75wxh: "Resources are for read-only context; any action that modifies or deletes records belongs in an executable MCP Tool invoked via `tools/call`."
+    opt_v69xs3gc: "MCP allows Tools that take no input. This one works, but Claude sees the page only after it decides to call the Tool."
+    opt_jhr75wxh: "Resources are application-driven. The app can send `resources/read` when the chat opens and add the page to the context. A Tool is model-controlled, so nothing happens until Claude calls it."
+    opt_p9drk3t7: "A Tool result can carry plain text, so the format isn't the problem. What matters is who decides when the page is loaded."
+    opt_gtn3hj3b: "A server only answers requests. The app has to read the Resource and decide how to give it to Claude."
   explanation_summary: >
-    Keep MCP Resources strictly read-only. Actions that change or delete data belong in
-    model-invoked MCP Tools (`tools/call`) with explicit schemas and approval controls.
+    Offer fixed, read-only content as a Resource when the app or a person should decide when it is
+    loaded. Offer a Tool when Claude should decide, or when a call takes inputs, calculates, or
+    changes something. Reading a Resource should never change anything.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-resources"

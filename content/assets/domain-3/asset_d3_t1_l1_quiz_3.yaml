@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l1_quiz_3
 lesson_id: topic-3-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Enforcing Hard Rules"
+title: "Quiz 3: A New Test in the Old Runner"
 check_id: chk_d3_t1_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_actionable_vs_advisory
@@ -15,31 +15,34 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Reinforces that CLAUDE.md is advisory guidance rather than a hard safety barrier; zero-exception
-  rules belong in settings.json deny rules or PreToolUse hooks.
+  Checks that the learner matches the strength of the control to the rule. A preference that
+  allows exceptions fits a line in the shared CLAUDE.md; a hard block would also stop the
+  exceptions.
 prompt_markdown: >-
-  You add `"NEVER run git push --force to main"` in all caps to `./CLAUDE.md`, yet you need a
-  guarantee that Claude cannot run `git push --force` under any circumstance. What is the right fix?
+  A puzzle-game studio wants new tests written for Vitest. Eleven older packages still use Jest,
+  and running Jest there is fine. Yesterday Claude wrote the tests for a new package in Jest,
+  because nothing told it which one the team prefers. Which change fits this rule best?
 options:
   - option_id: opt_n5r8x2m4
-    label: "Repeat the warning at both the top and bottom of `./CLAUDE.md`"
+    label: "Add a deny rule for `npx jest *` to the `.claude/settings.json` file that is committed in the repo"
   - option_id: opt_j3c7k9w6
-    label: "Move the rule into `settings.json` deny rules or a `PreToolUse` hook"
+    label: "Add a line to the committed `CLAUDE.md`: write new tests for Vitest, and keep Jest in the older packages"
   - option_id: opt_q8b4v2t7
-    label: "Copy the warning into `~/.claude/CLAUDE.md` so it loads twice"
+    label: "Add a line to `~/.claude/CLAUDE.md` for the engineer who saw it: write new tests in all repos for Vitest"
   - option_id: opt_f6p2d9h5
-    label: "Add 300 lines of examples explaining why force-pushing to main is risky"
+    label: "Add a `PreToolUse` hook to the repo that exits with code 2 when a shell command contains the word `jest`"
 server_only:
   correct_option_ids:
     - opt_j3c7k9w6
   per_option_rationales:
-    opt_n5r8x2m4: "Repeating prose in `CLAUDE.md` still leaves it as advice that Claude could miss or bend."
-    opt_j3c7k9w6: "`CLAUDE.md` only guides Claude; rules with zero exceptions must live in `settings.json` deny rules or a `PreToolUse` hook that Claude Code enforces before running tools."
-    opt_q8b4v2t7: "User-level `CLAUDE.md` is also advisory guidance and doesn't reach teammates."
-    opt_f6p2d9h5: "Long `CLAUDE.md` files over 200 lines crowd Claude's attention and still don't create an enforced lock."
+    opt_n5r8x2m4: "This blocks Jest in the eleven older packages too, where the team wants it to run. It also doesn't tell Claude which runner to use for new tests."
+    opt_j3c7k9w6: "The rule is a preference with a known exception, and Claude broke it because nobody had written it down. A clear line in the shared file tells Claude both halves, and everyone who clones the repo gets it."
+    opt_q8b4v2t7: "That file stays on one laptop, so Claude can make the same mistake for everyone else. It also pushes this team's choice into the engineer's other repos."
+    opt_f6p2d9h5: "The hook can't tell a new package from an old one, so it stops test runs that are allowed. A hard block is for rules that have no exceptions."
   explanation_summary: >
-    `CLAUDE.md` is advisory guidance, not a hard barrier. Whenever a rule can have no exceptions,
-    enforce it with `settings.json` deny rules or a `PreToolUse` hook.
+    Match the control to the rule. A preference, or a rule with exceptions, belongs in the shared
+    `CLAUDE.md` in clear words. When a rule allows no exceptions, enforce it with a deny rule in
+    `settings.json` or with a `PreToolUse` hook.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

@@ -1,7 +1,7 @@
 asset_id: asset_d1_t1_l1_quiz_1
 lesson_id: topic-1-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Handling max_tokens"
+title: "Quiz 1: A Van and a Card"
 check_id: chk_d1_t1_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_stop_reason_branching
@@ -15,31 +15,43 @@ source_refs:
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that max_tokens means output was cut off before Claude finished, never a normal
-  end_turn or a complete tool_use request.
+  Take the two requests one at a time. The second is cut off, so it can't run. The first
+  looks fine, so ask what the next reply will hold if the request is sent again. Continuing
+  is fine for text, but a tool_use block needs a matching result.
 prompt_markdown: >-
-  Claude's reply has `stop_reason: "max_tokens"`. What should your program do?
+  A flower shop's agent gets one reply with `stop_reason: "max_tokens"`. It holds two tool
+  requests. The first, `reserve_van`, has all of its inputs. The second, `print_card`,
+  breaks off in the middle of the greeting. What should your program do next?
 options:
   - option_id: opt_q7m4n2x8
-    label: "Run the tool that Claude asked for"
+    label: "Run `reserve_van` now, then send the same request again to get the second one in full"
   - option_id: opt_v3p9k6w4
-    label: "Treat the reply as cut off, then raise the limit or ask Claude to continue"
+    label: "Run neither of them, and send the same request again with a higher `max_tokens`"
   - option_id: opt_b5r2t8j6
-    label: "Show the reply, because Claude has finished"
+    label: "Run both of them, and send back two results so that each request has its match"
   - option_id: opt_f8c4h9d2
-    label: "Start again with an empty history"
+    label: "Run neither of them, and ask Claude to go on writing from where it stopped"
 server_only:
   correct_option_ids:
     - opt_v3p9k6w4
   per_option_rationales:
-    opt_q7m4n2x8: "You only run tools when `stop_reason` is `tool_use`. With `max_tokens`, any tool request may be incomplete."
-    opt_v3p9k6w4: "`max_tokens` means Claude hit the output limit mid-reply, so your program should treat it as cut off and raise the limit or ask Claude to continue."
-    opt_b5r2t8j6: "Normal completion uses `end_turn`, not `max_tokens`. Showing a cut-off reply hides the missing ending from the user."
-    opt_f8c4h9d2: "Clearing the history throws away the work already done instead of letting Claude finish where it left off."
+    opt_q7m4n2x8: >
+      The new reply starts from the same place, so Claude is likely to ask for the van
+      again. The shop could end up with two vans for one delivery.
+    opt_v3p9k6w4: >
+      The reply was cut off, so treat it as unfinished. With more room, Claude can write
+      both requests in full, and your program runs each of them once.
+    opt_b5r2t8j6: >
+      The IDs would match, but the card would be printed with half a greeting. Inputs that
+      were cut off aren't safe to run.
+    opt_f8c4h9d2: >
+      That works for cut-off text. Here the history would hold two tool requests with no
+      matching results, and the API rejects that.
   explanation_summary: >
-    When `stop_reason` is `max_tokens`, Claude ran out of output space before finishing. Treat the
-    reply as incomplete and either raise `max_tokens` or ask Claude to continue rather than showing
-    it as final.
+    When `stop_reason` is `max_tokens`, Claude ran out of output space mid-reply. If a tool
+    request was cut off, run nothing from that reply. Raise `max_tokens` and send the
+    request again, so each tool runs once with complete inputs. If only text was cut off,
+    you can also ask Claude to continue.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handling-stop-reasons"

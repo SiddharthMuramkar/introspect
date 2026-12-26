@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l1_quiz_1
 lesson_id: topic-1-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: When Parallel Subagents Beat a Single Loop"
+title: "Quiz 1: Thursday or Saturday"
 check_id: chk_d1_t4_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_4_when_to_add_subagents
@@ -18,32 +18,44 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner understands when parallel isolated subagents outperform a single
-  sequential loop (independent high-context branches returning concise summaries) versus
-  small tightly coupled sequential edits that belong in one loop.
+  Have the learner list the steps and draw an arrow where one needs another's result.
+  Canceling depends on Saturday being free. The sheet music depends on nothing, so it can be
+  looked up beside the check. Ask what happens under each option if Saturday is full.
 prompt_markdown: >-
-  A release gate audits three independent areas of an application—dependency vulnerabilities, database migration safety, and API compatibility—where each audit reads dozens of separate files before a fixed outer step aggregates pass/fail results. Why do parallel isolated subagents outperform one sequential loop here?
+  A music student writes: "Can I move Thursday's lesson to Saturday? I can't lose my lesson
+  this week. Also, please send me the sheet music for the recital." The agent has tools to
+  check a day, book, cancel and find music. How should it handle the message?
 options:
-  - option_id: opt_v8p2f5h9
-    label: "Subagents automatically fix failed release checks in production without needing outer code gates"
-  - option_id: opt_w4q7g3j6
-    label: "Independent high-context audits run concurrently in isolated contexts, returning concise results to the outer gate"
   - option_id: opt_x6r9h8k2
-    label: "Spawning sequential subagents always outperforms a single loop even for small, tightly coupled edits"
+    label: "Book Saturday, cancel Thursday and find the music at the same time, then reply once"
+  - option_id: opt_w4q7g3j6
+    label: "Check Saturday and find the music together, switch if it's free, then reply once"
+  - option_id: opt_v8p2f5h9
+    label: "Find the music and send it, then ask her to write again about moving the lesson"
   - option_id: opt_z3t4j6m8
-    label: "Each subagent automatically shares its full raw file-read history with every other subagent in real time"
+    label: "Cancel Thursday to free up the slot, then check Saturday and find the music, reply once"
 server_only:
   correct_option_ids:
     - opt_w4q7g3j6
   per_option_rationales:
-    opt_v8p2f5h9: "Subagents do not replace fixed outer code gates; keeping verification gates in application code preserves reliability."
-    opt_w4q7g3j6: "Independent audits benefit from running concurrently while keeping dozens of intermediate file reads isolated inside each subagent, sending only concise summaries back to the outer gate."
-    opt_x6r9h8k2: "Spawning subagents sequentially for small, tightly coupled steps adds latency and coordination overhead compared to a single loop sharing one context."
-    opt_z3t4j6m8: "Subagents run in isolated context windows rather than broadcasting raw file histories to peers; isolation is what keeps the main context clean."
+    opt_x6r9h8k2: >
+      Saturday may be full. The booking would fail, Thursday would be gone, and the student
+      would have no lesson this week.
+    opt_w4q7g3j6: >
+      The two lookups don't need each other, so they can run side by side. The switch has to
+      wait for the answer about Saturday. If it's full, Thursday stays and the reply says
+      so.
+    opt_v8p2f5h9: >
+      She has already said what she wants. That request was read and then dropped, although
+      the agent has the tools for it.
+    opt_z3t4j6m8: >
+      She can't lose this week's lesson. The agent would be giving up the one she has before
+      it knows whether there's another.
   explanation_summary: >
-    Use parallel isolated subagents when work splits into independent high-context branches
-    that benefit from concurrent execution and isolated context windows, and stick to a single
-    loop for small tightly coupled sequential steps.
+    When one message holds several requests, separate them first and give each one the facts
+    it needs. Look into the independent ones at the same time. If one needs another's
+    result, it has to wait. Follow each one's own rules, and answer once with all the
+    results.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

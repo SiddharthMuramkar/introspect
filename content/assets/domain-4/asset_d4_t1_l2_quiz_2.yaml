@@ -1,10 +1,10 @@
 asset_id: asset_d4_t1_l2_quiz_2
 lesson_id: topic-4-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Stopping Example Data Leakage"
+title: "Quiz 2: The Yarn Table on the Last Page"
 check_id: chk_d4_t1_l2_quiz_2
 check_kind: single_choice
-covers_beat_id: beat_3_xml_example_structure
+covers_beat_id: beat_2_abstention_examples
 task_statement_ids:
   - "4.2"
 source_refs:
@@ -18,32 +18,49 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce nesting demonstrations inside XML <examples><example> tags, isolating live inputs
-  in their own tag, and using obvious synthetic placeholders plus null for missing values.
-prompt_markdown: >-
-  When a live hotel booking email omits an account number, Claude occasionally copies the
-  number `ACC-49210` from one of your prompt examples into the final output. What is the
-  cleanest fix?
+  The fact is in the pattern, but Claude returns null. Its two examples show a number
+  inside a sentence and a pattern with no number, so it has never seen a number in a
+  table. The new example has to show the missing layout and the right output for it. Ask
+  the learner what each candidate would teach Claude that the two examples don't.
+prompt_markdown: >
+  A yarn shop reads knitting patterns with the prompt below. Some patterns print the
+  length of yarn in a small table on the last page: `Yarn (metres) | 340`. For those,
+  Claude returns `null`. There is room for one more example. Which one should the shop
+  add?
+code_language: xml
+code_snippet: |
+  <examples>
+    <example>
+      <input>EXAMPLE-KNIT-01. Red hat. Needs 120 metres of yarn.</input>
+      <output>{"yarn_metres": 120}</output>
+    </example>
+    <example>
+      <input>EXAMPLE-KNIT-02. Blue scarf for beginners.</input>
+      <output>{"yarn_metres": null}</output>
+    </example>
+  </examples>
+  <pattern>{{pattern_text}}</pattern>
 options:
-  - option_id: opt_v5r9k3p7
-    label: "Delete every few-shot example from the prompt and switch back to plain prose rules only."
-  - option_id: opt_m8x2n6t4
-    label: "Keep `ACC-49210` inside the examples and add an uppercase line warning Claude never to copy it."
   - option_id: opt_q3w7b9h5
-    label: "Wrap examples in `<examples><example>` XML tags, use fake IDs like `EXAMPLE-ACC-001`, and show `null` when missing."
+    label: "A pattern with the yarn in a small table on the last page, and that number of metres as its output"
+  - option_id: opt_v5r9k3p7
+    label: "A pattern with no yarn length printed on any of its pages, and `null` as its output, for a second case"
+  - option_id: opt_m8x2n6t4
+    label: "A pattern that says \"Needs 210 metres of yarn\" on the first page, and that number as its output"
   - option_id: opt_c4j6z2v8
-    label: "Shorten `ACC-49210` to four digits and remove the prefix so it looks less like an account ID."
+    label: "A pattern with the yarn in a small table on the last page, and `null` with a short note as its output"
 server_only:
   correct_option_ids:
     - opt_q3w7b9h5
   per_option_rationales:
-    opt_v5r9k3p7: "Removing all examples throws away the edge-case accuracy gains you built instead of fixing example isolation."
-    opt_m8x2n6t4: "Leaving realistic IDs mixed into unlabelled text still risks leakage when a live email omits its account number."
-    opt_q3w7b9h5: "Clear XML separation, unmistakable fake placeholders, and an abstention/null example keep demonstrations strictly instructional."
-    opt_c4j6z2v8: "A shorter realistic number can still leak into live records as if it were real customer data."
+    opt_q3w7b9h5: "This shows Claude a second place to look, and what to return when it finds the number there."
+    opt_v5r9k3p7: "The scarf already shows this. A second `null` example would make Claude even readier to leave the field empty."
+    opt_m8x2n6t4: "Claude already reads the length from a sentence. This repeats the first example with another number."
+    opt_c4j6z2v8: "The layout is right, but the output teaches the mistake. Claude would learn to leave the field empty when it sees a table."
   explanation_summary: >
-    Separate demonstrations in nested `<examples><example>` tags from the live input tag, replace
-    realistic IDs with obvious fake placeholders, and model `null` for missing values.
+    When Claude leaves a field empty although the fact is there, look at the layouts in
+    your examples. Add one that finds the value in the place Claude misses, with the
+    right output.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/multishot-prompting"
