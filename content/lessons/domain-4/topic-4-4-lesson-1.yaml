@@ -132,7 +132,7 @@ teaching_beats:
     title: "Evidence Verification, Rule Tracking & Synthesis Pass"
     target_concept: >
       Consolidating multi-pass findings through a deterministic or fresh verification stage
-      that mirrors Claude Code Review's finding, verifying, and summary stages: dropping
+      much like the verify and rank stages in Claude Code Review: dropping
       unsupported speculation, removing duplicate comments, enforcing REVIEW.md severity
       thresholds and nit caps before publishing PR feedback, recording which rule triggered
       each finding (such as detected_pattern) so dismissals reveal which rule to fix, and
@@ -150,7 +150,7 @@ teaching_beats:
       explain: |
         When parallel passes audit a search-indexing refactor, several calls flag the same bug in different words and a few guess about untouched code.
 
-        Add a final **synthesis pass**, mirroring Claude Code Review's finding, verifying, and summary stages. It merges duplicates, checks each finding for concrete `file:line` proof in the diff, and enforces your `REVIEW.md` severity rules and nit caps (limits on minor comments).
+        Add a final **synthesis pass**, much like the verify and rank stages in Claude Code Review. It merges duplicates, checks each finding for concrete `file:line` proof in the diff, and enforces your `REVIEW.md` severity rules and nit caps (limits on minor comments).
 
         Record which rule triggered each alert in a field you define, such as `detected_pattern`. When engineers dismiss alerts, you can see which rule needs fixing. Verification passes can also attach confidence scores for **calibrated review routing**: tuning which findings go where by comparing scores with real review outcomes, alongside your written rules.
       try_it: "Continue to Decision 2 in the walkthrough below, compare the three ways to handle Beacon Commerce's 22 raw findings, and click Choose."

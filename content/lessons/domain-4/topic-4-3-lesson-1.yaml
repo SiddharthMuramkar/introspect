@@ -66,7 +66,7 @@ teaching_beats:
       explain: |
         The **Message Batches API** runs up to 100,000 independent prompts (or 256 MB) in the background at half price. Most finish within an hour, but one can take up to 24 hours. Unfinished items expire.
 
-        A batched request cannot pause while your code runs a tool. If Claude must find a lookup key first, such as a policy number, run Batch 1, do the lookup in code (the exam says *deterministic*: same result every time), match rows by `custom_id` (your label for each request), then send Batch 2. If you already hold the key, do the lookup first and send one batch.
+        A batched request can't pause while your own code runs a tool. (Tools Anthropic runs, like web search, do work.) If Claude must find a lookup key first, run Batch 1, do the lookup in code (the exam says *deterministic*: same result every time), match rows by `custom_id` (each request's label), then send Batch 2. Already have the key? Do the lookup first and send one batch.
 
         When someone is waiting, use the standard Messages API, which replies while your code waits (a **synchronous** call).
       try_it: "Read the concert hall's plan below and pick the change that makes a batch safe."

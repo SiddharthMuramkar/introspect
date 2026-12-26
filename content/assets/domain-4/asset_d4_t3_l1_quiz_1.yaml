@@ -24,7 +24,7 @@ prompt_markdown: >
   Message Batches?
 options:
   - option_id: opt_p4m8r3v7
-    label: "Attach a database tool to each request in one batch, so that Claude looks up the time as it writes."
+    label: "Attach a tool that your own code runs to each request in one batch, so Claude looks up the time as it writes."
   - option_id: opt_x3t7c5h2
     label: "Put the times of all 7,400 paints into each request in one batch, so that Claude can find the right one."
   - option_id: opt_z8b5j2f9

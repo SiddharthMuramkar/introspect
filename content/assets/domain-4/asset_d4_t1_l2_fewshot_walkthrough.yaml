@@ -99,8 +99,7 @@ stages:
         consequence_markdown: >
           Each reply has one label. The examples sit in `<examples>`, and the live
           note sits in `<return_note>`, so Claude knows which one to answer.
-          Numbers such as `EXAMPLE-TOY-001` can't be mistaken for a real toy. One
-          example returns `null` for a note with no number.
+          Numbers such as `EXAMPLE-TOY-001` can't be mistaken for a real toy.
         tradeoff_note: "Tags show which text is an example and which is live. Fake values keep the examples from leaking into real records."
         risk_level: low
         next_stage_id: null

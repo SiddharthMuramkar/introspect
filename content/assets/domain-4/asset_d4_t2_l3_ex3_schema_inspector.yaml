@@ -167,7 +167,7 @@ validation_rules:
       - customs_broker_id
       - declared_total_usd
       - line_items
-    message: "A field is missing from the ones Claude must always return. That includes fields that may have no value."
+    message: "Claude isn't made to return every field yet, including fields that may have no value."
   - id: manifest_line_items_object
     type: value_present
     file_id: shipment_manifest_schema
