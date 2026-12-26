@@ -18,16 +18,15 @@ tutor_notes: >
   share the same lookup key and return the same result, while keeping a permanent write with
   distinct required fields as a separate strictly typed tool.
 prompt_markdown: >
-  A fleet-maintenance assistant exposes these three tools. Both `get_vehicle_record` and
-  `lookup_fleet_unit` query the same vehicle table by `vin` and return identical service
-  history, so Claude picks inconsistently between them. Meanwhile, `retire_vehicle`
-  permanently removes a vehicle from service. Which redesign fixes the mix-up cleanly?
+  A fleet-maintenance assistant exposes these three tools. When
+  someone asks about the same vehicle twice, Claude calls one tool the first time and a
+  different one the next. Which redesign fixes this?
 code_language: json
 code_snippet: |
   [
     {
       "name": "get_vehicle_record",
-      "description": "Gets vehicle details.",
+      "description": "Returns the service history for one vehicle.",
       "input_schema": {
         "type": "object",
         "properties": { "vin": { "type": "string" } },
@@ -36,7 +35,7 @@ code_snippet: |
     },
     {
       "name": "lookup_fleet_unit",
-      "description": "Looks up fleet unit info.",
+      "description": "Finds the past repairs and services of a fleet unit.",
       "input_schema": {
         "type": "object",
         "properties": { "vin": { "type": "string" } },

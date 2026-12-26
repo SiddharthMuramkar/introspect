@@ -19,22 +19,23 @@ tutor_notes: >
   in version-controlled `.mcp.json` while keeping personal cross-project tooling in
   user-level `~/.claude.json`.
 prompt_markdown: >
-  A platform team building a documentation portal wants every teammate working in the
-  repository to share a build-status MCP server, while one engineer also uses a personal
-  bookmark MCP server across several unrelated repositories. Where should each server live?
+  You are setting up Claude Code for a documentation portal's repository. The release steps in
+  the repository's README call for a `build-status` MCP server. Priya, one of the writers, looks
+  up saved links with a `bookmarks` MCP server, both here and in four other repositories.
+  Where should each server live?
 options:
   - option_id: opt_463h3dhp
-    label: "Declare both the shared build-status server and the personal bookmark server in project `.mcp.json`"
+    label: "Declare both the `build-status` server and the `bookmarks` server in project `.mcp.json`"
     detail: "Keeps both server definitions in project scope at the repository root."
   - option_id: opt_kwp2f59n
-    label: "Declare both the shared build-status server and the personal bookmark server in user `~/.claude.json`"
+    label: "Declare both the `build-status` server and the `bookmarks` server in user `~/.claude.json`"
     detail: "Keeps both server definitions in user scope in each home directory."
   - option_id: opt_vn57zv7h
-    label: "Declare the shared build-status server in `~/.claude.json` and the personal bookmark server in `.mcp.json`"
-    detail: "Maps the shared build tool to user scope and the bookmark tool to project scope."
+    label: "Declare the `build-status` server in `~/.claude.json` and the `bookmarks` server in `.mcp.json`"
+    detail: "Maps the build server to user scope and the bookmarks server to project scope."
   - option_id: opt_sb8vnz54
-    label: "Declare the shared build-status server in `.mcp.json` and the personal bookmark server in `~/.claude.json`"
-    detail: "Maps the shared build tool to project scope and the bookmark tool to user scope."
+    label: "Declare the `build-status` server in `.mcp.json` and the `bookmarks` server in `~/.claude.json`"
+    detail: "Maps the build server to project scope and the bookmarks server to user scope."
 server_only:
   correct_option_ids:
     - opt_sb8vnz54

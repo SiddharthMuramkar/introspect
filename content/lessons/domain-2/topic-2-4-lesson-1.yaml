@@ -55,10 +55,10 @@ teaching_beats:
       explain: |
         In a large codebase, opening files one by one fills Claude's working memory (its **context window**). Narrow down first with a search tool:
 
-        - **`Glob`** matches file paths and names. In `docs/**/*.md`, `**` means any folder depth and `*` means any name. It includes files listed in `.gitignore` (files Git leaves out, such as build output).
+        - **`Glob`** matches file paths and names. In `docs/**/*.md`, `**` means any folder depth and `*` means any name. It includes files listed in `.gitignore` (such as build output).
         - **`Grep`** searches inside files for text such as a function name (`parseWebhookHeader`), an import, or an error message. It skips `.gitignore` files.
 
-        Windows has both on by default. On macOS, Linux, and WSL (Linux inside Windows), Claude searches with `find` and `grep` through **`Bash`**, its shell command tool, unless you turn `Glob` and `Grep` on, for example with `--tools`.
+        Windows has both on by default. On macOS, Linux, and WSL (Linux inside Windows), Claude searches with `find` and `grep` through **`Bash`**, its shell command tool, unless you turn `Glob` and `Grep` on, for example with `--tools`. This lesson assumes they are on.
       try_it: "In Decision 1 below, pick the first tool call for finding the function in the billing package, click Choose, and compare all three outcomes. Then stop and go to Step 2 before you answer Decision 2."
       opener: "In Decision 1, you know a function's name but not its file. Which kind of search fits what you know, and what would change if you only knew part of a file name?"
       starters:
@@ -140,13 +140,13 @@ teaching_beats:
     learner:
       title: "Save Bash for running tests, builds, and git"
       explain: |
-        Dedicated file tools (`Glob`, `Grep`, `Read`, `Edit`, `Write`) return structured results. You can limit them by path without giving broad shell access: `Read(src/**)` covers `Read`, `Grep`, `Glob`, and `LSP` (code intelligence). `Edit(src/**)` covers `Edit`, `Write`, and `NotebookEdit` (for Jupyter notebooks). Their results still fill working memory, so keep searches and reads small.
+        Dedicated file tools (`Glob`, `Grep`, `Read`, `Edit`, `Write`) return structured results. You can limit them by path without giving shell access: `Read(src/**)` covers `Read`, `Grep`, `Glob`, and `LSP` (code intelligence). `Edit(src/**)` covers `Edit`, `Write`, and `NotebookEdit` (Jupyter notebooks). Keep results small; they fill working memory.
 
-        Keep **`Bash`** for running things: targeted tests, typechecks, linters, builds, and `git`. Shell commands can also handle files: `find` and `grep` search, `cat` prints a whole file, and `sed -i` replaces text in a file.
+        Keep **`Bash`** for targeted tests, typechecks, linters, builds, and `git`. Shell commands can also handle files: `find` and `grep` search, `cat` prints a file, and `sed -i` replaces text. Searching through `Bash` is normal where `Glob` and `Grep` are off. Removing `Bash` turns them on.
 
-        Past roughly 30,000 characters, `Bash` output is saved to a file and Claude sees a preview of up to 2,000 characters.
-      try_it: "In Decision 3 below, choose how to change lines 203 to 205 of proration.ts and test the fix, click Choose, and compare all three outcomes. (If you already finished, review Decision 3 in the timeline or click Start over.)"
-      opener: "In Decision 3, you need to change three lines in a 1,400-line file and confirm the test passes. How would you split that work across tools?"
+        Long `Bash` output is cut. A success past roughly 30,000 characters goes to a file, with a preview of up to 2,000. A failure returns about 10,000 and no file.
+      try_it: "In Decision 3 below, choose how to check that the fix works, click Choose, and compare all three outcomes. (If you already finished, review Decision 3 in the timeline or click Start over.)"
+      opener: "In Decision 3, the fix is in place and the full test run prints about 200,000 characters. How much of that would reach Claude, and how much does it need?"
       starters:
         - "Can I raise the limit on Bash output?"
         - "How can I restrict Bash to only safe test or git commands?"

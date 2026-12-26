@@ -64,7 +64,9 @@ teaching_beats:
       explain: |
         An **MCP server** exposes tools to an **MCP client** (such as Claude Code) over **JSON-RPC** (a structured JSON message format for requests and replies).
 
-        MCP separates failures into two paths. **Protocol errors** are JSON-RPC error objects (with codes like `-32602` for an invalid request or `-32603` for an internal fault) for unknown tools, malformed requests, or broken **transport** (the client-server connection); clients *may* pass them to Claude, so recovery is unreliable. **Tool execution errors** return a normal result with `isError: true` (mapped to `is_error: true` in Messages API `tool_result` blocks), which clients *should* pass to Claude—like a sold-out date—so it can self-correct.
+        **Protocol errors** are JSON-RPC error objects for calls that can't run: an unknown tool, a malformed request, or a server fault. Codes include `-32602` (invalid params, such as an unknown tool name) and `-32603` (internal error). Clients *may* pass them to Claude, so recovery is unreliable.
+
+        **Tool execution errors** are normal results with `isError: true` (`is_error: true` in Messages API `tool_result` blocks). Use them when a tool runs but fails, or when your code checks a value and rejects it, like a four-digit ZIP code. Clients *should* pass these to Claude, so it can self-correct.
       try_it: "In Decision 1 below, compare how each option reports the directory outage, click Choose to inspect the outcomes, then stop and advance to Step 2."
       opener: "In Decision 1, reserve_loaner_laptop cannot reach the asset directory. Which response path gives Claude reliable visibility into what happened?"
       starters:
@@ -129,8 +131,8 @@ teaching_beats:
         When that catalog database times out, however, the server does not know whether holds exist. Return `isError: true` with `errorCategory: "transient"` and `isRetryable: true` instead of an empty list.
 
         Keeping those two response shapes distinct lets Claude trust verified zero-match results when queries succeed and recognize an outage when they do not.
-      try_it: "Compare the four response contracts for the elevator-inspection tool below, pick the one that handles both timeouts and zero-row lookups accurately, and click Check answer."
-      opener: "In the elevator-inspection check, the current handler and a teammate handle timeouts and empty rows differently. What breaks if those two cases share the same response?"
+      try_it: "For each elevator below, decide what the tool really knows. Then pick the pair of responses that reports it accurately and click Check answer."
+      opener: "In the elevator check, one of the databases did not answer for one elevator. What can the tool honestly say about each elevator?"
       starters:
         - "What if a lookup ID does not exist versus having zero child rows?"
         - "Should an empty result echo the search filters back to Claude?"
@@ -155,11 +157,11 @@ teaching_beats:
     learner:
       title: "Give clear feedback on blocks and partial runs"
       explain: |
-        When a call fails from bad input (`validation`), a policy cap (`business`), or denied access (`permission`), repeating identical arguments cannot pass. Return `isError: true`, `isRetryable: false`, and the exact field rule, policy limit, or approved alternative—such as stating a $150 meal cap and permitted options so Claude adjusts or escalates immediately.
+        When a call fails from bad input (`validation`), a policy cap (`business`), or denied access (`permission`), repeating it unchanged cannot pass. Return `isError: true`, `isRetryable: false`, and the exact field rule, policy limit, or approved alternative. For a $150 meal cap, state the cap and the permitted options so Claude can adjust or escalate.
 
-        Multi-step tools can also hit **partial success**: some work saves before a later step fails. If booking three conference rooms reserves rooms A and B before room C times out, return `isError: true`, list what saved and what failed (`errorCategory: "transient"`, `isRetryable: true`), and scope retries to room C alone so completed writes are not repeated.
+        Multi-step tools can also hit **partial success**: rooms A and B are booked, then room C times out. Return `isError: true`, list what saved, and mark room C `errorCategory: "transient"` and `isRetryable: true`. Here `isRetryable` covers only the failed item; repeating the whole call would book A and B twice. Say how to retry that item alone, such as `rooms: ["C"]`.
       try_it: "Complete Decisions 3 and 4 below—handling a policy block and a partial onboarding run—then review your decision timeline (or click Start over to replay)."
-      opener: "In Decisions 3 and 4, one call hits a policy cap and another finishes part of a multi-step kit. What details stop blind retries and duplicate writes?"
+      opener: "In Decisions 3 and 4, one call hits a policy cap and another finishes only part of its work. What does Claude need to read in each result to choose its next call?"
       starters:
         - "How do idempotency keys guard against accidental duplicate retries?"
         - "When should a permission block trigger escalation over another tool?"

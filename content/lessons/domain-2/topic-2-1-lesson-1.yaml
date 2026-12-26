@@ -96,7 +96,7 @@ teaching_beats:
       explain: |
         Every custom tool in Claude's **Messages API** (the direct API for calling Claude) declares its arguments in `input_schema`—a **JSON Schema** (a standard format for describing JSON fields and types) with `"type": "object"`, a `properties` object, and a `required` list of mandatory fields.
 
-        Follow four rules so the API accepts your schema and Claude sends valid arguments:
+        Follow four rules so your tool is accepted and Claude knows what to send:
         - Name the top-level schema field `input_schema` (other APIs use `parameters`, and Model Context Protocol—MCP—servers use camelCase `inputSchema`).
         - Keep tool names to letters, numbers, underscores, and hyphens—no spaces.
         - Define every field named in `required` under `properties`.
@@ -160,6 +160,8 @@ teaching_beats:
         - **Split** actions that have different effects or different required fields—for example, keep `read_leave_balance` separate from `approve_leave_request`.
 
         Avoid collapsing unrelated reads and writes into one catch-all tool like `dispatch_hr(task_type, data)` without fixed per-action fields. A catch-all strips away per-action schemas and mixes safe lookups with risky changes, so Claude sends wrong arguments far more often.
+
+        There is a middle way: closely related actions can share one tool if an `action` field and typed inputs keep each one clear.
       try_it: "Inspect the fleet-maintenance tool definitions below, pick the redesign that fits these three actions best, and click Check answer."
       opener: "Compare the three fleet tool definitions in the quick check. If you were Claude, where would you hesitate, and what would you change?"
       starters:

@@ -20,7 +20,7 @@ tutor_notes: >
   non-retryable validation feedback (naming the exact field and required format).
 prompt_markdown: >-
   Two issues hit a podcast-studio MCP server during one booking session:
-  (1) `reserve_studio_package` saves `BOOTH-4` and assigns engineer `ENG-12`, then fails on
+  (1) `reserve_studio_package`, which can run selected `steps`, saves `BOOTH-4` and assigns engineer `ENG-12`, then fails on
   step 3 when the livestream host returns a brief HTTP 503 temporary outage;
   (2) `set_broadcast_date` rejects `"next Friday"` because the scheduler requires `YYYY-MM-DD`.
   Which pair of responses lets Claude recover from both without double-booking saved items
@@ -29,9 +29,9 @@ options:
   - option_id: opt_q6n95dpq
     label: "(1) Return `isError: false` with saved `BOOTH-4` and `ENG-12` plus a stream-outage warning; (2) return `isError: true`, `errorCategory: \"validation\"`, `isRetryable: false`, and the `YYYY-MM-DD` rule"
   - option_id: opt_9p9jc756
-    label: "(1) Return `isError: true` naming saved `BOOTH-4` and `ENG-12` with `transient`, `isRetryable: true` for the stream step; (2) return `isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`, and a wait hint"
+    label: "(1) Return `isError: true` naming saved `BOOTH-4` and `ENG-12`, with `isRetryable: true` on the stream step and `steps: [\"stream\"]` to retry; (2) return `isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`, and a wait hint"
   - option_id: opt_ndpx46cz
-    label: "(1) Return `isError: true` listing saved `BOOTH-4` and `ENG-12` with `transient` and `isRetryable: true` for the stream step; (2) return `isError: true` with `validation` and `isRetryable: false` for `YYYY-MM-DD`"
+    label: "(1) Return `isError: true` listing saved `BOOTH-4` and `ENG-12`, with `isRetryable: true` on the stream step and `steps: [\"stream\"]` to retry; (2) return `isError: true` with `validation` and `isRetryable: false` for `YYYY-MM-DD`"
   - option_id: opt_vvgff2sp
     label: "(1) Return `isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`, and `\"Package failed\"` to rerun the full bundle; (2) raise JSON-RPC `-32602` with `\"Invalid date\"` and the submitted date string"
 server_only:
@@ -40,12 +40,13 @@ server_only:
   per_option_rationales:
     opt_q6n95dpq: "Part 2 handles the date error well, yet returning `isError: false` on part 1 masks the missing livestream setup as a finished booking and risks dropping step 3."
     opt_9p9jc756: "Part 1 reports partial progress safely, yet marking the malformed date string `transient` and `isRetryable: true` causes Claude to resend `\"next Friday\"` instead of converting it to `YYYY-MM-DD`."
-    opt_ndpx46cz: "Part 1 preserves `BOOTH-4` and `ENG-12` while scoping retry to the failed stream step so nothing is double-booked; part 2 flags `validation` with `isRetryable: false` and states `YYYY-MM-DD` so Claude fixes the date on its next turn."
+    opt_ndpx46cz: "Part 1 preserves `BOOTH-4` and `ENG-12` and `steps: [\"stream\"]` repeats only the failed step, so nothing is double-booked; part 2 flags `validation` with `isRetryable: false` and states `YYYY-MM-DD` so Claude fixes the date on its next turn."
     opt_vvgff2sp: "Rerunning the whole package without reporting saved items risks double-booking `BOOTH-4` and `ENG-12`, and a terse JSON-RPC `-32602` error lacks the `YYYY-MM-DD` format rule Claude needs."
   explanation_summary: >
     On partial multi-step failures, return `isError: true` listing saved items alongside the
     failed transient step and a narrow retry scope; on invalid inputs, return `isError: true`
     with `errorCategory: "validation"`, `isRetryable: false`, and the exact required format.
+    Never swap in a default value silently; that hides the error.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-tools"
