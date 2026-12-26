@@ -11,7 +11,6 @@ import React, {
 import Link from 'next/link';
 import {
   ArrowUpRight,
-  BookOpen,
   ChevronLeft,
   ChevronRight,
   Layers,
@@ -68,7 +67,7 @@ import type {
   AssessmentGateStatusDTO,
 } from '@/lib/assessments/types';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
-import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import { partitionStepSources } from '@/lib/lesson/step-sources';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
 import { Logo } from '@/components/chrome/Logo';
 import { TopNav } from '@/components/chrome/TopNav';
@@ -80,6 +79,7 @@ import {
   LessonQuizNavButtons,
   LessonQuizPanel,
 } from './LessonQuizPanel';
+import { LessonSourcesStrip } from './LessonSourcesStrip';
 import {
   draftBaseFromSurface,
   learnerMessageWasSaved,
@@ -204,31 +204,6 @@ function mergeCitations(
   for (const c of existing) map.set(c.index, c);
   for (const c of incoming) map.set(c.index, c);
   return [...map.values()].sort((a, b) => a.index - b.index);
-}
-
-function extractClientSurfaceState(surface: PersistedSurfaceDTO): Record<string, unknown> {
-  if (isRecord(surface.state)) return surface.state;
-  const cs = isRecord(surface.createSurfaceMessage.createSurface)
-    ? surface.createSurfaceMessage.createSurface
-    : undefined;
-  const dm = isRecord(cs?.dataModel) ? cs.dataModel : {};
-  const firstKey = Object.keys(dm)[0];
-  if (firstKey && isRecord(dm[firstKey])) {
-    return dm[firstKey] as Record<string, unknown>;
-  }
-  return {};
-}
-
-function extractSurfaceCitationIndices(surface: PersistedSurfaceDTO): number[] {
-  const state = extractClientSurfaceState(surface);
-  const raw = Array.isArray(state.citations)
-    ? state.citations
-    : Array.isArray(state.citationIndices)
-      ? state.citationIndices
-      : [];
-  return raw
-    .map((v) => Number(v))
-    .filter((n) => Number.isInteger(n) && n > 0);
 }
 
 function setAtJsonPointer(
@@ -747,6 +722,8 @@ export interface LessonStepContentProps {
   widgetErrors: StepWidgetLoadErrorDTO[];
   faultedSurfaceIds: Record<string, boolean>;
   namedStepSources: CitationRecord[];
+  foldedSources?: CitationRecord[];
+  stepKey?: string;
   draftSyncNotice: string | null;
   assessmentLocked?: boolean;
   stepHeadingRef?: React.RefObject<HTMLHeadingElement | null>;
@@ -764,6 +741,8 @@ export function LessonStepContent({
   widgetErrors,
   faultedSurfaceIds,
   namedStepSources,
+  foldedSources = [],
+  stepKey,
   draftSyncNotice,
   assessmentLocked = false,
   stepHeadingRef,
@@ -891,34 +870,15 @@ export function LessonStepContent({
       </section>
 
       {/* Named Official Document Sources directly below the widget */}
-      {namedStepSources.length > 0 && (
-        <section
-          aria-label="Step sources"
-          data-testid="lesson-sources"
-          className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line/55 pt-2.5 text-note text-ink-faint"
-        >
-          <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-ink-faint">
-            <BookOpen aria-hidden="true" className="h-3.5 w-3.5 text-accent/75" />
-            Sources:
-          </span>
-          {namedStepSources.map((source, idx) => (
-            <React.Fragment key={`${source.docSlug}-${source.index}`}>
-              {idx > 0 && <span aria-hidden="true">·</span>}
-              <button
-                type="button"
-                popoverTarget={SOURCE_CARD_ID}
-                data-testid="lesson-source-link"
-                data-citation-index={source.index}
-                data-doc-slug={source.docSlug}
-                onClick={(e) => onOpenCitation(source.index, e.currentTarget)}
-                className="text-left text-ink-muted underline decoration-accent/40 underline-offset-4 transition-colors hover:text-ink hover:decoration-accent"
-              >
-                {source.docTitle}
-              </button>
-            </React.Fragment>
-          ))}
-        </section>
-      )}
+      <LessonSourcesStrip
+        stepKey={
+          stepKey ??
+          (currentBeat ? `${currentBeat.beatId}:${currentBeat.beatIndex}` : 'step')
+        }
+        visibleSources={namedStepSources}
+        foldedSources={foldedSources}
+        onOpenCitation={onOpenCitation}
+      />
 
       {draftSyncNotice && (
         <p role="status" data-testid="draft-sync-notice" className="text-note text-ok">
@@ -2593,39 +2553,23 @@ export function ProductionLessonWorkspace({
     return { stepSurfaces: matchedStep, extraSurfaces: extra };
   }, [beats, currentBeat, currentBeatIndex, surfaces, quizQuestions]);
 
-  // Deduplicated named official documents shown under the step's widget
-  const namedStepSources = useMemo(() => {
-    const verified = citations.filter((c) => isAllowedOfficialUrl(c.citationUrl));
-    if (verified.length === 0) return [];
+  // Partition verified official documents into sources cited by the current step's
+  // widget(s) and remaining lesson sources tucked behind "N more from this lesson" (#99)
+  const { visibleSources: namedStepSources, foldedSources: foldedStepSources } = useMemo(
+    () => partitionStepSources(citations, stepSurfaces),
+    [citations, stepSurfaces]
+  );
 
-    const byIndex = new Map(verified.map((c) => [c.index, c]));
-    const prioritized: CitationRecord[] = [];
-    const seenDocs = new Set<string>();
-
-    const addUnique = (c: CitationRecord) => {
-      const key = (c.docSlug || c.docTitle).trim().toLowerCase();
-      if (!key || seenDocs.has(key)) return;
-      seenDocs.add(key);
-      prioritized.push(c);
-    };
-
-    for (const s of stepSurfaces) {
-      for (const idx of extractSurfaceCitationIndices(s)) {
-        const cit = byIndex.get(idx);
-        if (cit) addUnique(cit);
-      }
-    }
-    for (const c of verified) {
-      addUnique(c);
-    }
-    return prioritized;
-  }, [citations, stepSurfaces]);
+  const stepSourcesKey = `${lessonId}:${currentBeat?.beatId ?? `beat-${currentBeatIndex}`}:${currentBeatIndex}`;
 
   const stepStarters = currentBeat?.learner?.starters ?? [];
 
   const activeCitation = useMemo(
-    () => citations.find((c) => c.index === activeCitationIndex),
-    [citations, activeCitationIndex]
+    () =>
+      citations.find((c) => c.index === activeCitationIndex) ??
+      namedStepSources.find((c) => c.index === activeCitationIndex) ??
+      foldedStepSources.find((c) => c.index === activeCitationIndex),
+    [citations, namedStepSources, foldedStepSources, activeCitationIndex]
   );
 
   const renderConflictBanner = (surfaceId: string) => {
@@ -2746,6 +2690,8 @@ export function ProductionLessonWorkspace({
               widgetErrors={widgetErrors}
               faultedSurfaceIds={faultedSurfaceIds}
               namedStepSources={namedStepSources}
+              foldedSources={foldedStepSources}
+              stepKey={stepSourcesKey}
               draftSyncNotice={draftSyncNotice}
               assessmentLocked={Boolean(assessmentLock)}
               stepHeadingRef={stepHeadingRef}
