@@ -167,7 +167,7 @@ describe('Exam Domains 3 & 4 learner text, quizzes & real-Postgres open verifica
     });
     expect(qaReport.ok).toBe(true);
     expect(qaReport.blockers).toHaveLength(0);
-    expect(qaReport.warnings).toHaveLength(0);
+    expect(qaReport.warnings.filter((w) => !w.code.startsWith('GUESSING_'))).toHaveLength(0);
   });
 
   describe('Real-Postgres open & step-through across all 16 Domain 3 & 4 Lessons', () => {

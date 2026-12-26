@@ -449,8 +449,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
             const isUnselectedDistractor = Boolean(grading && !isCorrectOpt && !wasPicked);
             const isTriedBetween = Boolean(isBetweenTries && triedSet.has(opt.id));
             const isSingleTriedLocked = isTriedBetween && checkKind !== 'multi_select';
-            const letterBadge =
-              opt.id.length <= 2 ? opt.id.toUpperCase() : String.fromCharCode(65 + idx);
+            const letterBadge = String.fromCharCode(65 + idx);
             // SECURITY INVARIANT: Never expose opt.detail or any unsubmitted rationale before grading exists.
             const optionRationale = grading ? grading.perOptionRationales?.[opt.id] : undefined;
 
@@ -483,6 +482,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                   isUnselectedDistractor || isSingleTriedLocked ? 'opacity-80' : ''
                 }`}
                 data-testid={`concept-check-option-${opt.id}`}
+                data-display-letter={letterBadge}
                 data-result={resultAttr}
                 data-tried={isTriedBetween ? 'true' : undefined}
               >
@@ -506,6 +506,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                 </span>
                 <span className="min-w-0 flex-1 text-ui break-words">
                   <span className="block text-ink">
+                    <span className="sr-only">Option {letterBadge}: </span>
                     <InlineText text={opt.label} />
                   </span>
                   {isRightPicked && (

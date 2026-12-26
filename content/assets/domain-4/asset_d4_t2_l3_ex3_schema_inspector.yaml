@@ -125,7 +125,48 @@ tabs:
           "additionalProperties": false
         }
       }
-validation_rules: []
+validation_rules:
+  - id: manifest_input_schema_object
+    type: value_present
+    file_id: shipment_manifest_schema
+    path: input_schema.type
+    equals: object
+    message: "Define the shipment manifest schema inside a top-level input schema object."
+  - id: manifest_broker_nullable
+    type: value_present
+    file_id: shipment_manifest_schema
+    path: input_schema.properties.customs_broker_id
+    nullable: true
+    message: "Allow null for the optional customs broker field so domestic shipments do not fabricate an ID."
+  - id: manifest_required_fields_kept
+    type: value_present
+    file_id: shipment_manifest_schema
+    path: input_schema.required
+    contains:
+      - manifest_id
+      - incoterm
+      - customs_broker_id
+      - declared_total_usd
+      - line_items
+    message: "Keep core and nullable manifest fields required so absent facts are returned explicitly."
+  - id: manifest_line_items_object
+    type: value_present
+    file_id: shipment_manifest_schema
+    path: input_schema.properties.line_items.items.type
+    equals: object
+    message: "Model line items as an array of structured objects."
+  - id: manifest_line_items_properties
+    type: value_present
+    file_id: shipment_manifest_schema
+    path: input_schema.properties.line_items.items.properties
+    min_length: 1
+    message: "Declare typed properties inside each line item object schema."
+  - id: manifest_no_additional_properties
+    type: value_present
+    file_id: shipment_manifest_schema
+    path: input_schema.additionalProperties
+    equals: false
+    message: "Disallow unexpected extra properties on the top-level manifest schema object."
 reference_solution:
   shipment_manifest_schema: |
     {

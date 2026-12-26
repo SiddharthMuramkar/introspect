@@ -1840,6 +1840,8 @@ export function ProductionLessonWorkspace({
     [invokeSurfaceRpc]
   );
 
+  const currentBeatIdRef = useRef<string | null>(null);
+
   // The server checks these files but does not save them, so the draft stays and saves as usual
   const handleValidateConfig = useCallback(
     (surfaceId: string, args: { files: Record<string, string>; activeFileId: string | null }) =>
@@ -1847,7 +1849,7 @@ export function ProductionLessonWorkspace({
         surfaceId,
         submissionId: makeClientId('cfg_val'),
         fn: 'validateConfig',
-        args,
+        args: currentBeatIdRef.current ? { ...args, beatId: currentBeatIdRef.current } : args,
       }),
     [invokeSurfaceRpc]
   );
@@ -2536,6 +2538,7 @@ export function ProductionLessonWorkspace({
   const currentBeatIndex = progress?.currentBeatIndex ?? 0;
   const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
   const currentBeat = beats[currentBeatIndex] ?? beats[0];
+  currentBeatIdRef.current = currentBeat?.beatId ?? null;
   const displayLessonTitle = useMemo(
     () => formatLearnerTitle(lessonTitle, lessonLearnerTitle),
     [lessonTitle, lessonLearnerTitle]

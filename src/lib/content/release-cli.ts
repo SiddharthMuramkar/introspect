@@ -218,6 +218,9 @@ function buildItemHashFidelity(
   if (omittedFlawOptionIds.length > 0) {
     fidelity.omitted_flaw_option_ids = omittedFlawOptionIds;
   }
+  if (item.teaching_steps !== undefined) {
+    fidelity.teaching_steps_present = true;
+  }
   return fidelity;
 }
 
@@ -634,6 +637,7 @@ async function batchInsertGradedItems(
          difficulty,
          stem_markdown,
          source_refs_json,
+         teaching_steps_json,
          status,
          hash_fidelity_json
        )
@@ -653,19 +657,21 @@ async function batchInsertGradedItems(
               u.difficulty,
               u.stem_markdown,
               u.source_refs_json::jsonb,
+              u.teaching_steps_json::jsonb,
               u.status,
               u.hash_fidelity_json::jsonb
          FROM unnest(
            $2::text[], $3::int4[], $4::text[], $5::text[], $6::text[],
            $7::text[], $8::text[], $9::text[], $10::timestamptz[], $11::text[],
            $12::text[], $13::text[], $14::text[], $15::text[], $16::text[],
-           $17::text[], $18::text[]
+           $17::text[], $18::text[], $19::text[]
          ) AS u(
            item_id, content_version, content_sha256, item_kind, slot_id,
            supersedes_item_id, supersedes_reason, supersedes_confirmed_by,
            supersedes_confirmed_at, supersedes_notes,
            primary_task_statement_id, secondary_task_statement_ids_json,
-           difficulty, stem_markdown, source_refs_json, status, hash_fidelity_json
+           difficulty, stem_markdown, source_refs_json, teaching_steps_json,
+           status, hash_fidelity_json
          )`,
       [
         releaseId,
@@ -684,6 +690,7 @@ async function batchInsertGradedItems(
         chunk.map((r) => r.item.difficulty),
         chunk.map((r) => r.item.stem_markdown),
         chunk.map((r) => JSON.stringify(r.item.source_refs)),
+        chunk.map((r) => JSON.stringify(r.item.teaching_steps ?? [])),
         chunk.map((r) => r.item.status),
         chunk.map((r) => JSON.stringify(buildItemHashFidelity(r.item))),
       ]

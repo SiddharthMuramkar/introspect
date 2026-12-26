@@ -232,17 +232,13 @@ describe('Issue #106: 2nd-try step Concept Checks (UI, live region, compaction h
     expect(text).not.toContain('SECRET_C_EXPLANATION');
     expect(checkLearnerStringForBannedTerms({ text, followedByInterpolation: false })).toEqual([]);
 
-    // Tried radio option B is disabled while untried options A and C stay enabled
-    const optionBBlock = html.slice(
-      html.indexOf('data-testid="concept-check-option-B"'),
-      html.indexOf('data-testid="concept-check-option-C"')
-    );
-    expect(optionBBlock).toContain('disabled=""');
-    const optionABlock = html.slice(
-      html.indexOf('data-testid="concept-check-option-A"'),
-      html.indexOf('data-testid="concept-check-option-B"')
-    );
-    expect(optionABlock).not.toContain('disabled=""');
+    // Tried radio option B is disabled while untried options A and C stay enabled (order may be shuffled)
+    const labelFor = (id: string) =>
+      html.match(new RegExp(`<label\\b[^>]*data-testid="concept-check-option-${id}"[\\s\\S]*?<\\/label>`))?.[0] ??
+      '';
+    expect(labelFor('B')).toContain('disabled=""');
+    expect(labelFor('A')).not.toContain('disabled=""');
+    expect(labelFor('C')).not.toContain('disabled=""');
   });
 
   it('renders multi_select between-tries safely without revealing which choices are wrong or disabling checkboxes', () => {
@@ -681,8 +677,11 @@ describe('Issue #106: Real Postgres atomic 2-try flow, Show the answer, reload p
     );
     expect(tutorRes.status).toBe(200);
     await tutorRes.text();
+    const shuffledOptions = ccStep.state.options as Array<{ id: string; label: string }>;
+    const bDisplayIdx = shuffledOptions.findIndex((o) => o.id === 'B');
+    const expectedBDisplayLetter = String.fromCharCode(65 + bDisplayIdx);
     expect(capturedPromptBody).toContain('concept_check_between_tries');
-    expect(capturedPromptBody).toContain('B (\\"PostToolUse\\")');
+    expect(capturedPromptBody).toContain(`${expectedBDisplayLetter} (\\"PostToolUse\\")`);
     expect(capturedPromptBody).not.toContain('SECRET_OVERALL');
 
     // Attempt 2 (right: A) -> 200, finishes check with all explanations

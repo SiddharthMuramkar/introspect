@@ -81,6 +81,7 @@ function dryRunConfigInspector(
       summary: tab.summary,
     })),
     referenceFiles: asset.reference_solution,
+    validationRules: asset.validation_rules,
   });
 
   // Confirm RendererState.commit explicitly
