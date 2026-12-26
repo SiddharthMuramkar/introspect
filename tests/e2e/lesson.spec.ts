@@ -974,6 +974,77 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
 
+  test('gives a second try on a step check by keyboard, and a slow draft save does not undo the first (#106)', async ({
+    page,
+  }, testInfo) => {
+    await authenticateLearner(page, `wos_e2e_t106_${testInfo.project.name}_${Date.now()}`);
+    await page.goto('/lessons/topic-1-1-lesson-1?step=4');
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4', {
+      timeout: 20_000,
+    });
+    await expect(page).toHaveURL(/\/lessons\/topic-1-1-lesson-1$/);
+
+    const card = page.getByTestId('lesson-surface-inline_asset_d1_t1_l1_limit_check');
+    const check = card.getByTestId('concept-check-card');
+    const feedback = card.getByTestId('concept-check-feedback');
+    const wrong = card.getByTestId('concept-check-option-opt_k4m9w2p7');
+    const right = card.getByTestId('concept-check-option-opt_v6n3x8b5');
+    const isInCard = () =>
+      page.evaluate(() =>
+        Boolean(document.activeElement?.closest('[data-testid="concept-check-card"] fieldset'))
+      );
+    const pickByArrows = async (option: typeof wrong) => {
+      await page.keyboard.press('Space');
+      for (let i = 0; i < 4 && !(await option.locator('input').isChecked()); i += 1) {
+        await page.keyboard.press('ArrowDown');
+      }
+      await expect(option.locator('input')).toBeChecked();
+    };
+
+    // The server saves each draft at once, but the page only hears back after the first answer
+    let releaseSaves = () => {};
+    const savesReleased = new Promise<void>((resolve) => (releaseSaves = resolve));
+    let heldSaves = 0;
+    let deliveredSaves = 0;
+    await page.route('**/api/a2ui/surfaces/**', async (route) => {
+      const response = await route.fetch();
+      heldSaves += 1;
+      await savesReleased;
+      await route.fulfill({ response });
+      deliveredSaves += 1;
+    });
+
+    for (let i = 0; i < 60 && !(await isInCard()); i += 1) await page.keyboard.press('Tab');
+    expect(await isInCard()).toBe(true);
+    await pickByArrows(wrong);
+    await expect.poll(() => heldSaves).toBeGreaterThan(0);
+    await page.keyboard.press('Enter');
+
+    await expect(feedback).toContainText('try once more');
+    await expect(feedback).toBeFocused();
+    releaseSaves();
+    await expect.poll(() => deliveredSaves > 0 && deliveredSaves === heldSaves).toBe(true);
+    await page.waitForTimeout(300);
+    await expect(check).toHaveAttribute('data-attempt-state', 'second_try');
+    await expect(feedback).toContainText('try once more');
+    await expect(wrong.locator('input')).toBeDisabled();
+    await expect(wrong.locator('input')).not.toBeChecked();
+    const borderOf = (option: typeof wrong) =>
+      option.evaluate((el) => getComputedStyle(el).borderTopColor);
+    expect(await borderOf(wrong)).not.toBe(await borderOf(right));
+
+    // Second try: back into the choices, past the tried one
+    await page.keyboard.press('Shift+Tab');
+    expect(await isInCard()).toBe(true);
+    await pickByArrows(right);
+    await page.keyboard.press('Enter');
+    await expect(check).toHaveAttribute('data-attempt-state', 'finished');
+    await expect(feedback).toContainText('Correct.');
+    await expect(feedback).toBeFocused();
+    await page.reload();
+    await expect(check).toHaveAttribute('data-attempt-state', 'finished');
+  });
+
   test('topic-1-3-lesson-3 opens with learner text, seeded opener & starters, and preserves streaming, Stop fencing, safe retry & XSS-safe [1] citations', async ({
     page,
   }, testInfo) => {

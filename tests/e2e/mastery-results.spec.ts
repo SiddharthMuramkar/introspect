@@ -226,4 +226,79 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
     await expect(page).toHaveURL(new RegExp(`/attempts/${attemptId}/results$`));
     await expect(page.getByTestId('results-accuracy-pct')).toHaveText('33.3%');
   });
+
+  test('goes from a failed Topic Test to the linked step, then back to retake it (#110)', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(90_000);
+    const setLinkedStep = async (steps: unknown[]) => {
+      const pool = new Pool({ connectionString: TEST_DB_URL });
+      try {
+        await pool.query(
+          `UPDATE items SET teaching_steps_json = $2::jsonb
+            WHERE content_release_id = $1 AND item_id LIKE 'item_tt_d1_t3_%'`,
+          [E2E_RELEASE_ID, JSON.stringify(steps)]
+        );
+      } finally {
+        await pool.end();
+      }
+    };
+    const expectNoOverflow = async () => {
+      const extra = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      );
+      expect(extra).toBeLessThanOrEqual(1);
+    };
+
+    await setLinkedStep([{ lesson_id: 'topic-1-3-lesson-3', beat_id: 'beat_3_pre_tool_denial' }]);
+    try {
+      const learnerKey = `wos_e2e_t110_${testInfo.project.name}_${Date.now()}`;
+      await page.goto('/');
+      const status = await page.evaluate(async (workosUserId) => {
+        const res = await fetch('/auth/test-session', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ workosUserId, email: `${workosUserId}@example.com` }),
+        });
+        return res.status;
+      }, learnerKey);
+      expect(status).toBe(200);
+
+      // Fail the test by leaving every question blank
+      await page.goto('/topics/topic-1-3/tests/tt-1-3-end');
+      await page.getByTestId('start-assessment-button').click();
+      await expect(page).toHaveURL(/\/attempts\/att_/, { timeout: 20_000 });
+      const firstAttemptUrl = page.url();
+      await page.getByTestId('review-submit-button').click();
+      await page.getByTestId('confirm-submit-button').click();
+      await expect(page).toHaveURL(/\/results$/, { timeout: 20_000 });
+      await expectNoOverflow();
+
+      // The step opens on its own heading, and the address no longer names it
+      await page.getByTestId('results-review-first-step-cta').click();
+      await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4', {
+        timeout: 20_000,
+      });
+      await expect(page.getByTestId('step-title')).toBeFocused();
+      await expect(page).toHaveURL(/\/lessons\/topic-1-3-lesson-3$/);
+      await expectNoOverflow();
+
+      // A reload keeps the learner where they went next
+      await page.getByTestId('step-back-button').click();
+      await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+      await page.reload();
+      await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+
+      await page.goBack();
+      await expect(page).toHaveURL(/\/results$/);
+      await page.getByTestId('results-retake-link').click();
+      await page.getByTestId('start-assessment-button').click();
+      await expect(page).toHaveURL(/\/attempts\/att_[^/]+$/, { timeout: 20_000 });
+      expect(page.url()).not.toBe(firstAttemptUrl);
+      await expectNoOverflow();
+    } finally {
+      await setLinkedStep([]);
+    }
+  });
 });

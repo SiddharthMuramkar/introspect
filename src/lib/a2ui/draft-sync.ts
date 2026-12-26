@@ -367,11 +367,37 @@ export function clearLocalSurfaceDraft(
 }
 
 /**
+ * Removes a selection the server no longer accepts from a quick check's draft: any selection once
+ * the check is graded, and an option already tried on a check with one right answer.
+ */
+export function dropSettledSelection(
+  patch: Record<string, unknown>,
+  state: Record<string, unknown>
+): Record<string, unknown> {
+  if (!('selectedOptionId' in patch) && !('selectedOptionIds' in patch)) return patch;
+  const graded = [state.grading, state.result, state.lastResult].some(isPlainObject);
+  const first = isPlainObject(state.firstAttempt) ? state.firstAttempt : null;
+  if (!graded) {
+    if (!first || state.checkKind === 'multi_select') return patch;
+    const tried = [first.selectedOptionId, first.selectedOptionIds].flat();
+    const picked = Array.isArray(patch.selectedOptionIds)
+      ? patch.selectedOptionIds
+      : [patch.selectedOptionId];
+    if (!picked.some((id) => typeof id === 'string' && tried.includes(id))) return patch;
+  }
+  const rest = { ...patch };
+  delete rest.selectedOptionId;
+  delete rest.selectedOptionIds;
+  return rest;
+}
+
+/**
  * What to do with a draft when a server surface arrives:
  * - `restore`: it holds unsaved edits that still apply. Put `patch` back in the dirty overlay.
  * - `purge`: it belongs to content that is gone. Delete it from storage and the overlay, and show
  *   the server surface if there is one. Never merge it.
- * - `adopt-server`: nothing is unsaved. Delete it and use the server surface as the new base.
+ * - `adopt-server`: nothing is unsaved, or all that is left is a selection on a check that is
+ *   already settled. Delete it and use the server surface as the new base.
  */
 export type StoredDraftDecision = 'restore' | 'purge' | 'adopt-server';
 
@@ -403,7 +429,10 @@ export function decideStoredDraft(
 
   if (!draft.dirty) return 'adopt-server';
   // Also covers a save that reached the server while the page was closing.
-  const withDraft = applyNestedDraftPatch(serverSurface.state, draft.patch);
+  const withDraft = applyNestedDraftPatch(
+    serverSurface.state,
+    dropSettledSelection(draft.patch, serverSurface.state)
+  );
   return canonicalDeepEqual(withDraft, serverSurface.state) ? 'adopt-server' : 'restore';
 }
 

@@ -152,7 +152,11 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
     if (typeof overlay?.selectedOptionId === 'string' && overlay.selectedOptionId) {
       return filterSingleTried([overlay.selectedOptionId]);
     }
-    if (Array.isArray(ccState?.selectedOptionIds) && ccState.selectedOptionIds.length > 0) {
+    // On a select-all question an empty saved list is the learner's own choice: they cleared it.
+    if (
+      Array.isArray(ccState?.selectedOptionIds) &&
+      (ccState.selectedOptionIds.length > 0 || checkKind === 'multi_select')
+    ) {
       return filterSingleTried(
         ccState.selectedOptionIds.filter((v): v is string => typeof v === 'string')
       );
@@ -188,19 +192,43 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
   const groupName = useId();
   const resultRef = useRef<HTMLDivElement | null>(null);
   const answeredHereRef = useRef(false);
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const focusBeforeRequestRef = useRef<HTMLElement | null>(null);
   const submittingRef = useRef(false);
   const pendingSubmissionRef = useRef<{ key: string; submissionId: string } | null>(null);
   const pendingRevealRef = useRef<{ key: string; submissionId: string } | null>(null);
 
+  // Depends on which result is shown, not on its object: a refresh that brings the first try again
+  // must not use up the focus move meant for the second.
+  const shownResultKey = grading
+    ? `graded:${grading.submissionId ?? ''}`
+    : firstAttempt
+      ? `first:${firstAttempt.submissionId}`
+      : null;
   useEffect(() => {
-    if ((grading || firstAttempt) && answeredHereRef.current) {
+    if (shownResultKey && answeredHereRef.current) {
       answeredHereRef.current = false;
       resultRef.current?.focus();
     }
-  }, [grading?.submissionId, firstAttempt?.submissionId, grading, firstAttempt]);
+  }, [shownResultKey]);
+
+  const isBusy = isSubmitting || isRevealing;
+
+  // The controls are disabled during a request, which drops keyboard focus. Give it back on failure.
+  const rememberFocus = () => {
+    const active = document.activeElement;
+    focusBeforeRequestRef.current =
+      active instanceof HTMLElement && formRef.current?.contains(active) ? active : null;
+  };
+  useEffect(() => {
+    if (!rpcError || isBusy) return;
+    if (!document.activeElement || document.activeElement === document.body) {
+      focusBeforeRequestRef.current?.focus();
+    }
+  }, [rpcError, isBusy]);
 
   const handleSelectSingle = (optionId: string) => {
-    if (isFinished || (isBetweenTries && triedSet.has(optionId))) return;
+    if (isFinished || isBusy || (isBetweenTries && triedSet.has(optionId))) return;
     setSelectedIds([optionId]);
     context.dataContext.dataModel.set(`${statePath}/selectedOptionId`, optionId);
     context.dataContext.dataModel.set(`${statePath}/selectedOptionIds`, [optionId]);
@@ -211,7 +239,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
   };
 
   const handleToggleMulti = (optionId: string) => {
-    if (isFinished) return;
+    if (isFinished || isBusy) return;
     const next = selectedIds.includes(optionId)
       ? selectedIds.filter((id) => id !== optionId)
       : [...selectedIds, optionId];
@@ -243,6 +271,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       return;
     }
     submittingRef.current = true;
+    rememberFocus();
     setRpcError(null);
     setIsSubmitting(true);
     answeredHereRef.current = true;
@@ -281,6 +310,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       return;
     }
     submittingRef.current = true;
+    rememberFocus();
     setRpcError(null);
     setIsRevealing(true);
     answeredHereRef.current = true;
@@ -345,10 +375,10 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
         (callbacks.citations ?? []).some((c) => grading.citationIndices.includes(c.index))
     );
   const showGradingFooterMeta = Boolean(grading && (hasVisibleInlineSources || examObjective));
-  const isBusy = isSubmitting || isRevealing;
 
   return (
     <form
+      ref={formRef}
       aria-label="Quick check"
       data-testid="concept-check-card"
       data-surface-id={surfaceId}
@@ -432,7 +462,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       )}
 
       <fieldset
-        disabled={isFinished}
+        disabled={isFinished || isBusy}
         className={`${showHeaderRow || Boolean(codeSnippet && codeLanguageMeta) ? 'mt-4 ' : ''}min-w-0 w-full`}
       >
         <legend className="text-body leading-snug font-medium break-words text-ink">

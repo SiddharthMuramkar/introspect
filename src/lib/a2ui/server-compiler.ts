@@ -10,6 +10,7 @@ import {
   makeUax31Id,
 } from './ccaf-catalog-shared';
 import { sanitizeForA2uiDataModel } from './client-surface-utils';
+import { dropSettledSelection } from './draft-sync';
 import {
   assertZeroSecretsSerialized,
   findForbiddenSecretKeyPath,
@@ -1346,8 +1347,13 @@ export function applyLearnerDraftMerge(
   const hasSelectedOptionIds =
     'selectedOptionIds' in draftPatch && draftPatch.selectedOptionIds !== undefined;
 
+  // A late save must not change a check that is graded, or bring back an option already tried.
+  const applicablePatch =
+    componentName === 'ConceptCheck' ? dropSettledSelection(draftPatch, stateObj) : draftPatch;
+
   const flatSimPatch: Record<string, unknown> = {};
   for (const [key, value] of entries) {
+    if (!(key in applicablePatch)) continue;
     if (FLAT_SIM_CONFIG_KEYS.has(key)) {
       flatSimPatch[key] = value;
     } else if (key === 'config') {
