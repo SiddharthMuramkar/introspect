@@ -38,7 +38,7 @@ server_only:
   per_option_rationales:
     opt_rqvz46q4: "Pinning exact IDs, amounts, dates, decisions, and unresolved questions in a persistent case facts block outside summarized history prevents repeated compactions from eroding them."
     opt_xnw54wxy: "An unguided narrative recap frequently paraphrases or omits exact policy IDs, deductibles, inspection dates, and open questions needed for an accurate settlement."
-    opt_znthfxrr: "Re-summarizing a single running prose paragraph across multiple compaction passes compounds paraphrasing drift and rounds or drops exact figures."
+    opt_znthfxrr: "Re-summarizing a single running paragraph on each pass rounds or drops exact figures a little more each time. A rounded deductible then leads to a wrong payout."
     opt_nuz2tpja: "The deductible, dates and roof question may have come up in the middle turns. A free summary of those turns can round, reword or drop them, and a second pass makes it worse."
   explanation_summary: >
     Give compaction explicit instructions and pin exact IDs, amounts, dates, rules, decisions,

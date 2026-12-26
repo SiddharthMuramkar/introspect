@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l1_calibration_concept_check
 lesson_id: topic-5-3-lesson-1
 widget_kind: concept_check
-title: "Quick check: Redesigning Review Queues & Calibration"
+title: "Quick check: An Insurance Intake Pipeline"
 check_id: chk_d5_t3_l1_calibration
 check_kind: single_choice
 task_statement_ids:
@@ -17,53 +17,47 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check verifying how calibrated field-level confidence thresholds,
-  per-field and per-type accuracy tracking, targeted human review for risky or ambiguous
-  cases, and ongoing stratified audits with recalibration outperform raw confidence tweaks,
-  combined averages, or 100% manual review.
+  Three of the four redesigns fix part of the problem. The learner has to notice which one
+  leaves nothing out: separate accuracy, measured cutoffs, a route for conflicting documents
+  and ongoing checks of confident fields.
 prompt_markdown: >
   An insurance intake pipeline extracts eight fields from claims packets and reports 96%
-  overall accuracy. It auto-approves fields scored `90` or higher on a 0 to 100 scale, yet
-  auditors find policy exclusion dates wrong on 28% of complex commercial claims — including
-  packets where two attachments list conflicting dates — even at a score of 95, and new
-  adjuster packet layouts arrive each quarter. Which redesign addresses this reliably?
+  overall accuracy. It auto-approves any field scored `90` or higher. Auditors find policy
+  exclusion dates wrong on 28% of complex commercial claims, even at a score of 95. In some of
+  those packets, two attachments list different dates. New packet layouts arrive each quarter.
+  Which redesign fixes this and keeps working?
 options:
   - option_id: opt_t7wfwpzc
-    label: "Switch confidence to a 1 to 1000 scale, raise the cutoff to 960, and ask the same chat session to verify dates"
-    detail: "Changes the numeric scoring scale and adds same-session verification."
+    label: "Measure accuracy per field and claim type, set cutoffs from labeled claims, and approve what passes with no further checks"
   - option_id: opt_x52mvpbn
-    label: "Keep the 96% launch average, test on a larger combined claims set, and review claims where the model sounds unsure"
-    detail: "Expands the combined benchmark and reviews model-flagged claims."
+    label: "Set one new cutoff for the pipeline from labeled claims, and send conflicting dates and some approved fields to people"
   - option_id: opt_s4z7dg9s
-    label: "Break out accuracy per field and claim type, set cutoffs from labeled claims, and keep ongoing audits for conflicts and drift"
-    detail: "Uses segmented validation with calibrated routing and ongoing audits."
+    label: "Measure accuracy per field and claim type, set cutoffs from labeled claims, and send conflicting dates and some approved fields to people"
   - option_id: opt_3k52r4fz
-    label: "Pause automation on the eight fields, send incoming claim packets to adjusters, and drop score routing"
-    detail: "Replaces targeted routing with full manual review of incoming packets."
+    label: "Measure accuracy per field and claim type, keep the auto-approval cutoff at 90, and send conflicting dates and some approved fields to people"
 server_only:
   correct_option_ids:
     - opt_s4z7dg9s
   per_option_rationales:
     opt_t7wfwpzc: >
-      Changing the numeric scale does not calibrate self-reported model confidence, and asking
-      the same chat session to verify its own dates leads it to defend its first answer without
-      human-verified examples.
+      The new cutoffs are sound today. With no checks on approved fields, though, nobody
+      will see errors from next quarter's layouts, and packets with two different dates
+      can still slip through.
     opt_x52mvpbn: >
-      A larger combined average still lets easy fields like claimant name hide a 28% exclusion
-      error rate, and reviewing only self-flagged claims misses confident errors on new layouts.
+      One cutoff for everything repeats the problem with the 96% average: easy fields hide
+      the weak one. Exclusion dates on commercial claims need their own.
     opt_s4z7dg9s: >
-      Measuring accuracy per field and claim type exposes the 28% commercial exclusion error
-      rate, calibrating cutoffs on labeled claims routes low-confidence or contradictory
-      attachments to targeted review queues, and ongoing stratified audits catch new layout
-      drift so cutoffs can be recalibrated.
+      Separate measurements expose the 28% error rate, and labeled claims give each field
+      a cutoff you can trust. People settle the packets that disagree, and checking some
+      approved fields shows when a new layout has made the cutoffs stale.
     opt_3k52r4fz: >
-      Routing every incoming packet to manual review forever wastes reviewer capacity on
-      verified high-accuracy fields instead of focusing adjusters on risky or ambiguous cases.
+      The measurements would show that 90 doesn't work for exclusion dates, since they are
+      wrong 28% of the time even at 95. Keeping it ignores what was just learned.
   explanation_summary: >
-    Measure accuracy separately per field and document type, calibrate field-level confidence
-    thresholds on a labeled validation set to route low-confidence or ambiguous cases to
-    targeted queues, and keep stratified random audits active so thresholds are recalibrated
-    whenever layouts or accuracy shift.
+    Measure each field and document type separately, set cutoffs from human-checked
+    examples, send contradictory documents to people, and keep checking some approved fields
+    so you know when to recalibrate. Sending every document to people would also catch
+    errors, but it wastes their time on fields already shown to be reliable.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"

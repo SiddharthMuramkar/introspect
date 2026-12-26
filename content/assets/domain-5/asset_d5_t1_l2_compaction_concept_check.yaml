@@ -50,10 +50,10 @@ server_only:
       holds the exact paths and rules while /clear gives the edits an empty window.
     opt_n6dxywgp: >
       /compact suits Moment 1. Running /clear before the paths and rules are written down
-      throws away confirmed findings, so Claude has to search the repository again and may
-      miss a retry rule.
+      leaves confirmed findings behind in the old chat, so Claude has to search the
+      repository again and may miss a retry rule.
     opt_qngc84pb: >
-      Clearing halfway through throws away the findings the next searches build on. At
+      Clearing halfway through leaves behind the findings the next searches build on. At
       Moment 2, a summary can reword exact paths and rules, and it carries leftovers of
       the search into the edits.
   explanation_summary: >

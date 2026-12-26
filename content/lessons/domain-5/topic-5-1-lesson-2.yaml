@@ -48,6 +48,8 @@ out_of_scope_guardrails:
       compaction summaries, pinned case-fact blocks, and externalized markdown scratchpads.
 
 widget_asset_ids:
+  - asset_d5_t1_l2_window_check
+  - asset_d5_t1_l2_summary_check
   - asset_d5_t1_l2_compaction_sim
   - asset_d5_t1_l2_compaction_concept_check
 
@@ -71,7 +73,7 @@ teaching_beats:
       - "Using a bare FIFO sliding window alone on long tasks, silently erasing turn-one rules"
     check_goal: "Learner triggers budget overflow in the compaction lab and predicts why a bare sliding window loses early rules compared with proactive compaction."
     asset_ids:
-      - asset_d5_t1_l2_compaction_sim
+      - asset_d5_t1_l2_window_check
     learner:
       title: "Shrink the chat before quality drops"
       explain: |
@@ -80,8 +82,8 @@ teaching_beats:
         A **sliding window** keeps the latest turns and drops older ones. It works when each question stands alone, or for the recent part of a longer chat. On a long task it can hurt: anything said early on is gone, however important.
 
         **Compaction** replaces older turns with a short summary and keeps recent turns as they are. Run it early, before quality slips or the API rejects the request as too long. For example, an agent settling a freight dispute might compact after eighteen lookups, so the temperature limits agreed on turn one stay in the chat.
-      try_it: "Click Run event once to run Append verbose tool outputs, and watch Context window pass 32,768. Pause there and predict what a sliding window on its own would lose."
-      opener: "Click Run event once, then look at the facts under Before compaction. They came up in the first few turns. What would a sliding window do with them, and what should happen instead?"
+      try_it: "Read the kitchen planning chat below, work out what is still in the window on turn 8, and click Check answer."
+      opener: "Read the kitchen planning chat in this step. If you were drawing up the final plan, which of the owner's messages would you want in front of you?"
       starters:
         - "How full should the window get before compacting?"
         - "How many recent turns should stay uncompacted?"
@@ -100,15 +102,15 @@ teaching_beats:
       - "Dropping unresolved edge-case constraints or open questions across repeated compactions"
     check_goal: "Learner runs the short free-form prose branch in the lab, compares Before compaction against After compaction, observes Exact numbers preserved flip to false, and explains how pinned case facts prevent drift."
     asset_ids:
-      - asset_d5_t1_l2_compaction_sim
+      - asset_d5_t1_l2_summary_check
     learner:
-      title: "Keep exact numbers and IDs when you compact"
+      title: "What a summary needs to hold"
       explain: |
         A loose prose recap loses precision fast. If turn two records "Contract L-318 carries a $4,250 security deposit and a 15-day notice cutoff," a vague summary like "the client reviewed lease terms" drops the exact figures, IDs, file paths, and edge-case rules Claude needs next — and each later compaction erodes narrative prose even further.
 
         Give compaction explicit instructions to copy exact IDs, amounts, dates, rules, agreed decisions, and open questions word for word. Better yet, pin those key facts in a persistent **case facts** block kept outside the summarized history so repeated compactions never paraphrase or round them.
-      try_it: "Click Reset if needed and run Append verbose tool outputs. Select Summarize older turns in short free-form prose, predict which facts it will lose, then click Run event and compare Before compaction with After compaction."
-      opener: "Before you run Summarize older turns in short free-form prose, read the facts under Before compaction. Which ones do you expect the recap to lose? Run it and tell me what surprised you."
+      try_it: "Compare each of the four summaries below with the original turns, pick the one Claude can carry on from, and click Check answer."
+      opener: "Read the car repair turns in this step. If you had to brief a colleague in two lines, what would you write down exactly?"
       starters:
         - "How should I format a case facts block?"
         - "When should an item leave the case facts list?"
@@ -133,11 +135,11 @@ teaching_beats:
       explain: |
         Compaction reshapes just the active prompt sent to Claude on the next turn. Your database is a separate thing. It holds the full, unedited conversation for audits, disputes and replay.
 
-        The start of the prompt matters too. Your fixed system rules and tool definitions should come through compaction unchanged, so **prompt caching** (reusing work on a matching opening) still applies and Claude doesn't have to start cold.
+        The start of the prompt matters too. Your fixed system rules and tool definitions should come through compaction unchanged. Claude still needs them on later turns, and **prompt caching** (reusing work on a matching opening) still applies, so Claude doesn't have to start cold.
 
         For instance, a clinic intake app compacts a 45-turn allergy check to stay focused. The next prompt is short and opens with the same rules as before, and every original message is still in storage.
-      try_it: "Try three ways to compact. Before each, click Reset and run Append verbose tool outputs. Run Overwrite saved database turns with the summary, then Add live timestamp to the start of the system prompt, then Compact prompt only with structured case facts. Note what each one breaks, if anything."
-      opener: "Run Overwrite saved database turns with the summary in the lab. The next reply may still look fine, so who gets hurt later, and when would you notice?"
+      try_it: "Click Run event to run Append verbose tool outputs. You then have four ways to compact: Summarize older turns in short free-form prose, Overwrite saved database turns with the summary, Add live timestamp to the start of the system prompt, and Compact prompt only with structured case facts. In Notes, write what each one will damage: the facts, the saved history, the prefix cache or nothing. Then run each to check, clicking Reset in between."
+      opener: "Look at the four ways to compact in the lab. Which one could give a perfect next reply and still cause trouble months later?"
       starters:
         - "How does an app track compaction without editing old rows?"
         - "What happens when a user reloads a compacted chat?"
@@ -161,15 +163,15 @@ teaching_beats:
     learner:
       title: "Keep a large codebase investigation clean"
       explain: |
-        The same ideas help when you use Claude Code in a large codebase, where file reads and dead-end searches soon fill the window.
+        In Claude Code, file reads and dead-end searches in a large codebase fill the window until Claude mixes up details.
 
         Send noisy searches to a **subagent**, a helper with its own window, and ask for a short, checked list back. Keep confirmed file paths, rules and next steps in a notes file, or **scratchpad**, such as `NOTES.md`.
 
-        Two commands free up room. `/compact` swaps the chat so far for a summary and you carry on. `/clear` empties it, so anything you didn't write down is gone. Clear when the next job no longer needs the old searching.
+        Two commands free up room. `/compact` swaps the chat so far for a summary and you carry on. `/clear` starts an empty chat (`/resume` reopens the old one), so save what you need first. Clear when the next job no longer needs the old searching.
 
         To recover after a crash, see step 4 of *Resume, fork or restart a session* in Topic 1.4.
       try_it: "Read the two moments in the bug hunt below, choose what fits each one, and click Check answer."
-      opener: "In the check below, one bug hunt reaches two different moments. What does Claude still need from the chat at each one?"
+      opener: "In the check below, one bug hunt reaches two different moments. What has changed between them?"
       starters:
         - "Should scratchpad files be committed to Git?"
         - "Can I give /compact custom focus instructions?"

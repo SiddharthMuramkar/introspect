@@ -69,7 +69,7 @@ teaching_beats:
 
         Instead, ask the model for **field-level confidence scores**, then check them against human-verified examples — called a **labeled validation set**. Matching each score band to real accuracy is **calibration**, letting you set review cutoffs you can trust.
       try_it: "Open **Decision 1** in the construction contracts walkthrough below, pick how the team should replace its 88-score auto-approval rule, and stop after Decision 1."
-      opener: "Read Decision 1 below. The team auto-approves payment-release dates scored 88 or higher, yet spot checks show more than one in five are wrong. Why is that cutoff misleading?"
+      opener: "Read Decision 1 below. When the extractor gives a payment-release date a score of 88, what does that tell the team, and what doesn't it?"
       starters:
         - "How many labeled examples do I need to calibrate a cutoff?"
         - "Why score confidence per field instead of once per file?"
@@ -97,7 +97,7 @@ teaching_beats:
 
         Before reducing human review, measure accuracy separately for each field and for each document type or template. Breaking the numbers apart shows which fields are ready to run on their own and which still need people.
       try_it: "Move to **Decision 2** in the walkthrough below, evaluate the three responses to the 94.6% validation average, and stop after Decision 2."
-      opener: "Look at Decision 2 below. The validation set reads 94.6% across 14 contract fields — is that headline enough to guide your rollout?"
+      opener: "Look at Decision 2 below. What does a score of 94.6% across 14 fields tell you, and what would you ask before you answered leadership?"
       starters:
         - "What accuracy level is safe enough to automate one field?"
         - "How do I measure accuracy on a rare document format?"
@@ -150,8 +150,8 @@ teaching_beats:
         Turn your calibrated cutoffs into **targeted audit queues** that send the right work to humans while verified high-confidence fields run straight through. Route extractions with low calibrated confidence, **ambiguous or contradictory source documents** (such as two attachments listing different expiry dates), weak fields, and unfamiliar layouts to reviewers first.
 
         Calibration also goes stale as real inputs change. If a county redesigns its property deed form, or your team edits a prompt or switches models, old cutoffs stop matching real accuracy. Keep stratified audits of high-confidence outputs running, and recalibrate review thresholds on fresh human-checked examples whenever accuracy shifts.
-      try_it: "Read the commercial insurance claims case below and pick the redesign that addresses the errors missed by auto-approval."
-      opener: "Look at the commercial claims case below. What broke down between the team's 96% score, its 90-score cutoff, and what auditors actually found?"
+      try_it: "Read the insurance claims case below, pick the redesign that fixes the errors and keeps working, and click Check answer."
+      opener: "Look at the insurance claims case below. What might explain the gap between the team's 96% score and what the auditors found?"
       starters:
         - "How should reviewers handle two documents that contradict each other?"
         - "How quickly can a layout change show up in audit metrics?"

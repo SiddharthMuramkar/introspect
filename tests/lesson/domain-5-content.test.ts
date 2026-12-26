@@ -341,7 +341,7 @@ describe('Ticket #72 — Exam Domain 5 learner text, quizzes & local open verifi
           });
           expect(hasOpener, `${lessonId} step ${stepIdx + 1} missing authored Tutor opener`).toBe(true);
 
-          if (lessonId === 'topic-5-1-lesson-2' && stepIdx === 0 && openSurface) {
+          if (lessonId === 'topic-5-1-lesson-2' && stepIdx === 2 && openSurface) {
             for (const eventId of [
               'append_verbose_tool_outputs',
               'compact_preserve_prefix',

@@ -39,7 +39,7 @@ server_only:
     - opt_e5tf5pwd
   per_option_rationales:
     opt_4p65ehe7: "The main session still has to take in hundreds of matching lines first. Compacting afterward shortens them, but a summary of a noisy search can drop or reword exact paths."
-    opt_qk8df43s: "Each /clear removes the helpers you just found. Without a notes file, nothing from the earlier packages is left when you start editing."
+    opt_qk8df43s: "Each /clear leaves the helpers you just found behind in the old chat. Without a notes file, Claude can't see anything from the earlier packages when you start editing."
     opt_6w54w9ar: "Five whole packages would fill the window before work starts, and details in the middle of that much text are easy to miss."
     opt_e5tf5pwd: "The subagent takes in the noisy matches in its own window, and your main session receives a short list. Saving it to a notes file keeps the exact paths ready for the edits."
   explanation_summary: >

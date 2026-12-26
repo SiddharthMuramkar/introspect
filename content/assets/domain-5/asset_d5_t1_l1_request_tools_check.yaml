@@ -40,31 +40,31 @@ code_snippet: |
   };
 options:
   - option_id: opt_q7mzk3wd
-    label: "Keep the 36 tools registered for future workflows, and delete their parameter descriptions to free up room"
+    label: "Keep the four scheduling tools, and cut each definition down to its name to free up as much room as possible"
   - option_id: opt_h4vtr8xn
     label: "Keep the 36 tools with shorter sample responses, and add a system rule telling Claude to skip other departments"
   - option_id: opt_c9wfp2jb
-    label: "Keep the four scheduling tools with clear parameter descriptions, and cut down their long sample responses"
+    label: "Keep the four scheduling tools, and shorten their sample responses while leaving parameter descriptions alone"
   - option_id: opt_n3xgd6ty
-    label: "Keep the 36 tools in the request, and leave the four scheduling tools at the front so Claude reads them first"
+    label: "Merge the 36 tools into one `clinicAction` tool, and list what it can do for each department in its description"
 server_only:
   correct_option_ids:
     - opt_c9wfp2jb
   per_option_rationales:
     opt_q7mzk3wd: >
-      This leaves 32 unrelated tools in the way. It also causes failed calls, because
-      Claude has to guess what each input should look like.
+      The four tools are right, but a bare name isn't enough. Claude has to guess what
+      each input should look like, so calls fail.
     opt_h4vtr8xn: >
       Shorter samples save some room, but every registered tool still takes up space on
-      each turn. The 32 extra ones still compete when names overlap, and a reminder
-      doesn't stop that.
+      each turn. Claude can still call tools from a long list, but it picks wrong more
+      often, and a reminder doesn't stop that.
     opt_c9wfp2jb: >
       Claude now chooses among four well-described tools that fit the job. The request
       starts with far more room, and nothing from pharmacy or billing can be picked by
       mistake.
     opt_n3xgd6ty: >
-      They are already at the front, and Claude still picks wrong. Order doesn't remove
-      the other 32 definitions, so they keep taking up room and causing mix-ups.
+      Grouping closely related actions can help. This packs four departments into one
+      definition, so Claude still has to sort through everything it doesn't need.
   explanation_summary: >
     Every registered tool definition takes up room on every turn. Send the few tools this
     role needs, shorten long samples, and keep the parameter descriptions so calls stay
