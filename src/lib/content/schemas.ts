@@ -882,6 +882,15 @@ function refineGradedItem(
   }
 }
 
+export const TeachingStepRefSchema = z
+  .object({
+    lesson_id: z.string().trim().min(1),
+    beat_id: z.string().trim().min(1),
+  })
+  .strict();
+
+export type TeachingStepRef = z.infer<typeof TeachingStepRefSchema>;
+
 const BaseGradedItemFields = {
   item_id: z.string().trim().min(1),
   content_version: z.number().int().min(1).default(1),
@@ -891,6 +900,7 @@ const BaseGradedItemFields = {
   difficulty: z.enum(ITEM_DIFFICULTIES),
   stem_markdown: z.string().trim().min(10),
   source_refs: z.array(SourceRefSchema).default([]),
+  teaching_steps: z.array(TeachingStepRefSchema).min(1).max(2).optional(),
   status: z.enum(['active', 'retired']).default('active'),
   section_17_boundary_note: z.string().trim().min(1).optional(),
   options: z.array(GradedOptionSchema).length(4, 'Graded items must have exactly 4 options (A-D)'),
