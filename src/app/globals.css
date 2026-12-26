@@ -14,6 +14,8 @@
  *   layout  .page (same width as the nav), .action-row (one button and its quiet links)
  *   actions .btn-primary (one per view), .btn-secondary, .btn-quiet
  *   parts   .panel (never one inside another), .tag, .choice, .field, .tab, .code-block
+ *   lesson  .lesson-page softens the role and code colours. Name a role once per box, in its colour.
+ *           Filled cream is for the one next action. ok, warn and bad are for outcomes.
  */
 @theme {
   --font-sans: var(--font-hanken-grotesk), ui-sans-serif, system-ui, sans-serif;
@@ -383,6 +385,28 @@
     font-size: 0.84em;
     margin-inline: 0.1em;
     vertical-align: baseline;
+  }
+
+  /*
+   * The lesson keeps the role colours at about 60% of their strength and one brightness, so they
+   * tell boxes apart without competing with the text. Every value is at least 8:1 on surface.
+   */
+  .lesson-page {
+    --color-role-user: #83c4e7;
+    --color-role-agent: #bdaff3;
+    --color-role-policy: #d8b66e;
+    --color-role-tool: #7eccbe;
+    --color-role-hook: #eaab7e;
+    --color-role-human: #ee9fc4;
+    --color-code-ink: #9fcfe8;
+    --color-code-bg: #161d29;
+    --color-code-line: transparent;
+  }
+
+  .lesson-page .prose-quote {
+    padding: 0;
+    background: none;
+    font-weight: 500;
   }
 
   .prose-tutor pre {
