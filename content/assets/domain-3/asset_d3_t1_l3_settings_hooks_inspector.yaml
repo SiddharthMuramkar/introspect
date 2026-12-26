@@ -14,10 +14,10 @@ source_refs:
     ref_value: "claude-code/permissions"
     scope_constraint: standard
 tutor_notes: >
-  In Step 1, ask the learner to predict which lines in .claude/settings.json create risks before
-  running Check my work, without revealing the faults ahead of time. In Step 3, coach them to
-  repair the permission mode, overly broad shell allow, conflicting allow/deny entry, and
-  committed credential until 0 errors and 0 warnings remain, without dictating exact JSON lines.
+  In Step 1, have the learner find and remove the committed credential; the permission problems
+  stay flagged until Step 3, so do not reveal them. In Step 3, coach them to repair the
+  permission mode, overly broad shell allow, and conflicting allow/deny entry until 0 errors and
+  0 warnings remain, without dictating exact JSON lines.
 tabs:
   - id: project_settings
     label: ".claude/settings.json"
@@ -78,16 +78,18 @@ validation_rules:
   - id: settings_deny_risky_command
     type: value_present
     file_id: project_settings
+    beat_ids:
+      - beat_3_deny_ask_allow_precedence
     path: permissions.deny
     contains_any_pattern:
-      - 'git\s+push\s+--force'
-      - 'git\s+push\s+-f\b'
-      - 'rm\s+-rf'
-      - 'rm\s+-r\s+-f'
+      - 'Bash\(\s*git\s+push\b'
+      - 'Bash\(\s*(?:sudo\s+)?rm\b'
     message: "Include at least one deny rule blocking destructive shell commands."
   - id: settings_narrow_allow_rules
     type: value_present
     file_id: project_settings
+    beat_ids:
+      - beat_3_deny_ask_allow_precedence
     path: permissions.allow
     min_length: 1
     all_items_not_pattern: '^(?:\*|Bash|Bash\(\s*\*(?:\s+\*)?\s*\)|Bash\(\s*git\s+push\s+--force.*\)|Bash\(\s*rm\s+-rf.*\)|Bash\(\s*sudo\b.*\))$'
@@ -95,12 +97,17 @@ validation_rules:
   - id: settings_no_bypass_mode
     type: value_absent
     file_id: project_settings
+    beat_ids:
+      - beat_3_deny_ask_allow_precedence
     path: permissions.defaultMode
     equals: bypassPermissions
     message: "Remove the bypass permission mode from shared project settings."
   - id: settings_no_hardcoded_secret
     type: value_absent
     file_id: project_settings
+    beat_ids:
+      - beat_1_advisory_vs_enforced
+      - beat_3_deny_ask_allow_precedence
     no_hardcoded_secrets: true
     message: "Remove hardcoded secrets from shared project settings."
 reference_solution:

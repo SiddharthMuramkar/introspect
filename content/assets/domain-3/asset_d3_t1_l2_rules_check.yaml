@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l2_rules_check
 lesson_id: topic-3-1-lesson-2
 widget_kind: concept_check
-title: "Spot the Bug: Conditional Rule Frontmatter"
+title: "Spot the Bug: A Rule That Loads Everywhere"
 check_id: chk_d3_t1_l2_rules_glob
 check_kind: spot_the_bug
 covers_beat_id: beat_2_yaml_paths_frontmatter
@@ -12,17 +12,18 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Tests whether the learner spots the unrecognized YAML frontmatter key (`globs:` instead of
-  `paths:`) causing a `.claude/rules/` file to load at session start on unrelated edits.
-prompt_markdown: >
-  A podcast platform added `.claude/rules/audio-transcode.md` so encoding rules load when editing
-  transcoding workers, yet engineers see those rules firing during unrelated documentation edits.
-  Identify the defect in the rule file above.
+  Tests whether the learner spots an unquoted pattern starting with `*`, which breaks the YAML
+  header so Claude Code loads the rule in every session. Do not name the missing quotes before
+  they answer.
+prompt_markdown: >-
+  A podcast platform added `.claude/rules/audio-transcode.md` so its encoding rules load only
+  when Claude works on transcoding code. Engineers see the rules in every session, even when
+  they only edit documentation. What defect in the rule file above explains this?
 code_language: markdown
 code_snippet: |
   ---
-  globs:
-    - "workers/transcode/**/*.ts"
+  paths:
+    - **/*.transcode.ts
   ---
 
   # Audio Transcoding Rules
@@ -30,35 +31,25 @@ code_snippet: |
   - Write a SHA-256 manifest before marking a render job complete.
 options:
   - option_id: opt_tc4nzrv8
-    label: "The pattern wraps `\"workers/transcode/**/*.ts\"` in quotes, so Claude treats it as literal text and loads it at startup"
+    label: "The pattern starts with `**`, which matches every file in the repository, so documentation edits count as a match too"
   - option_id: opt_7nyz6cmc
-    label: "Custom files under `.claude/rules/` ignore path headers, so you need to register them inside `.claude/settings.json`"
+    label: "Files under `.claude/rules/` ignore their path headers until each one is registered in `.claude/settings.json`"
   - option_id: opt_gccmf5rp
-    label: "The frontmatter declares `globs:` instead of `paths:`, so Claude ignores the filter and loads this rule at session start"
+    label: "The pattern starts with `*` but has no quotes, so the header can't be parsed and the rule loads at every startup"
   - option_id: opt_6f35p7sb
-    label: "The header uses a YAML list instead of a comma-separated string, so YAML parsing fails and loads this rule at session start"
+    label: "The header uses a YAML list, and `paths:` accepts only a comma-separated string, so Claude Code drops the filter"
 server_only:
   correct_option_ids:
     - opt_gccmf5rp
   per_option_rationales:
-    opt_tc4nzrv8: >
-      Wrapping patterns in double quotes is recommended YAML practice whenever a path starts with
-      `*` or contains `{...}` braces, and quoted strings parse cleanly. The bug is the unrecognized
-      `globs:` key.
-    opt_7nyz6cmc: >
-      Claude Code automatically discovers Markdown files under `.claude/rules/` (including nested
-      subfolders) regardless of filename, with no registration needed in `.claude/settings.json`.
-    opt_gccmf5rp: >
-      Writing `globs:` instead of `paths:` is a common mistake: Claude Code only reads `paths:` in
-      `.claude/rules/*.md` frontmatter and silently ignores `globs:`, so the rule loads at startup
-      alongside `CLAUDE.md` on every session.
-    opt_6f35p7sb: >
-      `paths:` accepts either a YAML list or a comma-separated string, so YAML list syntax parses
-      cleanly here. The issue is the unrecognized `globs:` key rather than list formatting.
+    opt_tc4nzrv8: "`**` crosses folders, but the rest of the pattern still has to match. `**/*.transcode.ts` would match only files ending in `.transcode.ts`, so a documentation edit isn't a match."
+    opt_7nyz6cmc: "Claude Code finds Markdown files under `.claude/rules/` by itself, including in nested subfolders. Nothing needs registering in `.claude/settings.json`."
+    opt_gccmf5rp: "YAML gives an unquoted `*` at the start of a value a special meaning, so this header can't be parsed. Claude Code doesn't skip the file: it loads the rule at startup in every session. Wrap the pattern in quotes. A key Claude Code doesn't know, such as `globs:`, has the same effect."
+    opt_6f35p7sb: "`paths:` accepts a YAML list or a comma-separated string, so the list is fine here. The unquoted `*` is what breaks the header."
   explanation_summary: >
-    Conditional rules in `.claude/rules/*.md` must declare `paths:` (as a YAML list or
-    comma-separated string, not `globs:`). Unrecognized keys are silently ignored, causing the rule
-    to load at startup alongside `CLAUDE.md`.
+    Quote any pattern in `paths:` that starts with `*` or contains `{...}`. When the header
+    can't be parsed, or uses a key other than `paths:` (a common mistake is `globs:`), the rule
+    loads at startup in every session alongside `CLAUDE.md`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

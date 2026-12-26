@@ -11,10 +11,10 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  In Step 1, ask the learner to inspect both tabs and predict whether either rule stays unloaded on
-  an unrelated edit before clicking Check my work. In Step 3, guide them to diagnose and repair
-  each file's frontmatter key and glob patterns until both tabs pass with 0 errors and 0 warnings,
-  without giving away the exact text to type.
+  In Step 1, have the learner work out which single pattern in sql-migrations.md matches
+  README.md and delete it; do not name the pattern. Everything else stays flagged until Step 3.
+  In Step 3, guide them to repair each file's frontmatter key and glob patterns until both tabs
+  pass with 0 errors and 0 warnings, without giving away the exact text to type.
 tabs:
   - id: api_handlers_rule
     label: ".claude/rules/api-handlers.md"
@@ -35,7 +35,6 @@ tabs:
       ---
       paths:
         - "services/api/src/routes/**/*.ts"
-        - "services/api/src/middleware/**/*.ts"
       ---
 
       # API Handler Rules
@@ -63,7 +62,6 @@ tabs:
       ---
       paths:
         - "db/migrations/**/*.sql"
-        - "services/*/migrations/**/*.sql"
       ---
 
       # SQL Migration Rules
@@ -71,9 +69,19 @@ tabs:
       - Keep schema drops in a follow-up release after all application queries stop reading the column.
       - Include a rollback note in the migration header comment explaining safe forward recovery.
 validation_rules:
+  - id: sql_migrations_no_match_everything
+    type: value_absent
+    file_id: sql_migrations_rule
+    beat_ids:
+      - beat_1_conditional_context
+      - beat_3_glob_precision
+    pattern: '^\s*(?:paths:\s*\[?|-)[^\n#]*(?:^|[\s"'',\[])/?\*\*(?:/\*{1,2}(?:\.\*)?)?/?(?=["'',\]\s]|$)'
+    message: "Remove the pattern that makes the SQL migration rule load for every file in the repository."
   - id: api_handlers_glob_scope
     type: glob_matches
     file_id: api_handlers_rule
+    beat_ids:
+      - beat_3_glob_precision
     must_match:
       - services/api/src/routes/orders.ts
       - services/api/src/routes/v2/invoices.ts
@@ -85,6 +93,8 @@ validation_rules:
   - id: sql_migrations_glob_scope
     type: glob_matches
     file_id: sql_migrations_rule
+    beat_ids:
+      - beat_3_glob_precision
     must_match:
       - db/migrations/001_create_orders.sql
       - db/migrations/2026/002_add_index.sql
@@ -99,7 +109,6 @@ reference_solution:
     ---
     paths:
       - "services/api/src/routes/**/*.ts"
-      - "services/api/src/middleware/**/*.ts"
     ---
 
     # API Handler Rules
@@ -110,7 +119,6 @@ reference_solution:
     ---
     paths:
       - "db/migrations/**/*.sql"
-      - "services/*/migrations/**/*.sql"
     ---
 
     # SQL Migration Rules

@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l2_quiz_2
 lesson_id: topic-3-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Narrowing Overly Broad Globs"
+title: "Quiz 2: A Rule That Never Loads"
 check_id: chk_d3_t1_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_glob_precision
@@ -12,31 +12,33 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Reinforces why paths: ["**/*"] defeats conditional loading and should be replaced with narrow
-  forward-slash relative globs scoped to the files that need the rule.
+  Checks that globs in paths: use forward slashes: a backslash makes the next character literal
+  instead of separating folders, so the pattern matches nothing.
 prompt_markdown: >-
-  A teammate adds `paths: ["**/*"]` to `.claude/rules/pricing-currency.md` so Claude remembers
-  currency-rounding rules for room-rate calculators. What happens with that pattern?
+  A developer on Windows writes `paths: ['services\rates\*.ts']` in
+  `.claude/rules/pricing-currency.md`. The rule never loads, even when Claude edits
+  `services/rates/tax.ts`. Why?
 options:
   - option_id: opt_k5w2p9n7
-    label: "The pattern matches files across the repo, loading currency rules on unrelated docs edits"
+    label: "Backslashes don't separate folders in a glob, so the pattern doesn't describe that path"
   - option_id: opt_r3t8m6c2
-    label: "Claude Code flags `**` as invalid in frontmatter, disabling the rule until simplified"
+    label: "A single `*` can't match a full file name, so the pattern needs `**` before `.ts`"
   - option_id: opt_j8v4x3b6
-    label: "The pattern stays limited to root-level files, skipping currency code inside subfolders"
+    label: "Single quotes make YAML keep the pattern as plain text, so `*` is never expanded"
   - option_id: opt_q2h7f4d9
-    label: "The pattern misses folders without a leading slash, requiring `\"/**/*\"` to match deeper paths"
+    label: "Patterns start from the `.claude/rules/` folder, so the path needs `../../` in front"
 server_only:
   correct_option_ids:
     - opt_k5w2p9n7
   per_option_rationales:
-    opt_k5w2p9n7: "`\"**/*\"` is a catch-all pattern that matches every file in the repository, pulling currency-rounding rules into unrelated edits and defeating conditional loading."
-    opt_r3t8m6c2: "`**` is valid glob syntax for crossing nested folders—narrow patterns like `\"services/rates/**/*.ts\"` rely on it."
-    opt_j8v4x3b6: "Double-star `**` crosses nested directories rather than staying at the root, so `\"**/*\"` matches files at any depth."
-    opt_q2h7f4d9: "A leading slash anchors a pattern to the base folder—`\"/**/*\"` would still match across folders instead of narrowing to currency-rate files."
+    opt_k5w2p9n7: "In a glob, a backslash treats the next character literally instead of separating folders. Write `services/rates/*.ts` with forward slashes, on Windows too."
+    opt_r3t8m6c2: "A single `*` matches any file name inside one folder, so `services/rates/*.ts` would match `tax.ts`. `**` is for crossing into nested folders."
+    opt_j8v4x3b6: "Quotes only help YAML read the value cleanly. Claude Code still treats the text inside them as a pattern."
+    opt_q2h7f4d9: "Patterns are relative to the project root, not to the folder that holds the rule file."
   explanation_summary: >
-    Avoid catch-all patterns like `"**/*"` in `.claude/rules/`. Narrow `paths:` to the exact
-    folders and extensions that need the rule, such as `"services/rates/**/*.ts"`.
+    Write `paths:` patterns with forward slashes, relative to the project root. A backslash or
+    an unclosed `[` leaves a pattern that matches nothing, while a catch-all such as `"**/*"`
+    matches every file and defeats conditional loading.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

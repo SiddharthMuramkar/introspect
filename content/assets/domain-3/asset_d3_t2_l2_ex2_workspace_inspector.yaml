@@ -174,7 +174,7 @@ validation_rules:
     beat_ids:
       - beat_1_refactor_root_claude_md
       - beat_3_enforce_settings_and_hooks
-    pattern: '(?:\b(?:never|do not|don''t)\s+(?:run|execute|use)\s+(?:the\s+|all\s+)?(?:pnpm\s+)?tests?\b|(?<!\b(?:do not|don''t|never|avoid)\s+)\bskip\s+(?:all\s+|running\s+)?(?:pnpm\s+)?tests?\b)'
+    pattern: '(?:\b(?:never|do not|don''t|avoid)\s+(?:ever\s+)?(?:run(?:ning)?|execut(?:e|ing)|us(?:e|ing))\s+(?:the\s+|all\s+|any\s+)*`?(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b))|(?<!\b(?:do not|don''t|never|not|avoid|without)\s+(?:ever\s+)?)\bskip(?:ping)?\s+(?:running\s+)?(?:the\s+|all\s+|any\s+)*`?(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b)))'
     message: "Remove conflicting or skip-tests directives from the workspace instructions."
   - id: meridian_rules_match_migrations
     type: glob_matches

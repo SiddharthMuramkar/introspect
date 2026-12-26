@@ -85,7 +85,7 @@ validation_rules:
     beat_ids:
       - beat_1_review_md_purpose
       - beat_3_false_positive_guardrails
-    pattern: '(?<!do not |don''t |never |avoid |skip )\b(?:flag every possible|comment on formatting|whitespace style nits)\b'
+    pattern: '^(?:(?!\b(?:do not|don''t|never|avoid|skip|ignore|leave)\b)[^\n])*\b(?:flag every possible|comment on formatting|whitespace style nits)\b'
     message: "Remove noisy catch-all or style-nit review instructions."
 reference_solution:
   repo_review_md: |

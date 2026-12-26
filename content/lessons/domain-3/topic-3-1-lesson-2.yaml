@@ -50,17 +50,19 @@ teaching_beats:
       loads those instructions only when working on matching files instead of bloating every session.
     exam_traps:
       - "Copying SQL migration rules, test rules, and frontend rules into root CLAUDE.md where they consume tokens on unrelated tasks"
-    check_goal: "Learner predicts whether broken rule headers keep instructions out of unrelated edits, then verifies against ConfigInspector diagnostics."
+    check_goal: "Learner finds and removes the one pattern that makes a specialized rule load on an unrelated edit."
     asset_ids:
       - asset_d3_t1_l2_rules_md_inspector
     learner:
       title: "Load rules only when files match"
       explain: |
-        When you fix a typo in a changelog, Claude doesn't need your database migration checklist. Putting every specialty standard in root `CLAUDE.md` loads all of them on every session, adding noise that distracts Claude from unrelated work.
+        When you fix a typo in a changelog, Claude doesn't need your database migration checklist. Putting every specialty standard in root `CLAUDE.md` loads all of them in every session, and that noise distracts Claude from the task.
 
-        Instead, save topic-focused Markdown files inside `.claude/rules/`—such as `api-handlers.md` or `sql-migrations.md`—with file patterns in a header at the top. Claude Code discovers `.md` files under `.claude/rules/` automatically, including in nested subfolders, without extra registration. A **path-scoped (conditional) rule** loads only when Claude reads, writes, or edits a matching file, unlike an **unconditional** rule that loads at startup on every session.
-      try_it: "Don't edit yet—open both tabs below, inspect their headers, and predict whether either rule stays unloaded when Claude edits README.md."
-      opener: "Before making any edits, look at the headers in both tabs. If Claude edits `README.md`, do you expect either rule to stay unloaded—and why?"
+        Instead, save each topic as a Markdown file inside `.claude/rules/`, such as `api-handlers.md`. A header at the top lists patterns for the files it covers. For example, `client/*.css` covers stylesheets in `client/`. Claude Code finds `.md` files under `.claude/rules/` by itself, including in nested subfolders.
+
+        A **path-scoped (conditional) rule** loads only when Claude reads, writes, or edits a file that matches one of its patterns. An **unconditional** rule loads at startup in every session.
+      try_it: "Open the sql-migrations.md tab below. One pattern in its header makes the rule load even when Claude edits README.md. Delete that line and click Check my work. Leave the other flagged lines, and the api-handlers.md tab, for Step 3."
+      opener: "Look at the patterns in the `sql-migrations.md` header. If Claude edits `README.md`, which pattern would match it, and how can you tell?"
       starters:
         - "What if Claude edits a file with sed?"
         - "Can I share rules across repos with symlinks?"
@@ -77,7 +79,7 @@ teaching_beats:
     exam_traps:
       - "Writing `globs:` instead of `paths:`, which Claude Code silently ignores so the rule loads unconditionally"
       - "Forgetting quotes around YAML glob patterns starting with `*` or containing `{ts,tsx}` brace groups"
-    check_goal: "Learner diagnoses why a rule file loads on unrelated edits by spotting an unrecognized frontmatter key (`globs:` instead of `paths:`)."
+    check_goal: "Learner diagnoses why a rule file loads on unrelated edits by spotting a header that YAML can't parse, and knows an unrecognized key such as `globs:` has the same effect."
     asset_ids:
       - asset_d3_t1_l2_rules_check
     learner:
@@ -115,7 +117,7 @@ teaching_beats:
         A **glob** is a wildcard pattern that matches file paths relative to your project root using forward slashes. Single `*` stays in one folder (`"client/views/*.tsx"` matches `client/views/Page.tsx` but skips `client/views/billing/Page.tsx`), while `**` crosses folders (`"client/views/**/*.tsx"` matches both).
 
         A leading `/` like `"/*.md"` anchors to the root folder only, and balanced brace groups like `"{ts,tsx}"` match several extensions at once. Avoid catch-all wildcards that load a specialized rule on every file, backslashes (which treat the next character literally instead of separating folders), and broken syntax like an unclosed `[` bracket (which matches nothing).
-      try_it: "Repair both tabs below so api-handlers.md loads only for route TypeScript files under services/api/src/routes/ and sql-migrations.md loads only for SQL migration files. Click Check my work until both tabs pass with zero errors or warnings."
+      try_it: "Repair both tabs below. api-handlers.md should load only for TypeScript files at any depth under services/api/src/routes/, and sql-migrations.md only for SQL files at any depth under db/migrations/. Click Check my work until both tabs pass with zero errors or warnings."
       opener: "Now repair both rule tabs so each loads only for its target files. When you run Check my work, how can you tell a pattern is too wide versus broken syntax?"
       starters:
         - "How do I match a literal [ in a filename?"

@@ -118,7 +118,7 @@ teaching_beats:
       - "Attempting to reference remote HTTP documentation with @https://... inside CLAUDE.md"
       - "Expecting @import splitting to shrink startup context when imported files expand at load time"
       - "Leaving contradictory always/never directives across root CLAUDE.md and imported files"
-    check_goal: "Learner reads a broken CLAUDE.md, predicts which lines will fail validation without hints, and verifies their diagnosis with Check my work."
+    check_goal: "Learner finds and repairs the lines of a broken CLAUDE.md that break this step's guidance on imports and consistent instructions, without being told which lines they are."
     asset_ids:
       - asset_d3_t1_l1_claude_md_inspector
     learner:
@@ -129,8 +129,8 @@ teaching_beats:
         Relative paths resolve from the file holding the import—using forward slashes, up to four chained imports deep (an imported file can import another). Only local files on disk load; web links and Windows backslashes don't work.
 
         Remember one key trade-off: imported files expand alongside `CLAUDE.md` at launch. `@` imports improve modular organization for teammates without shrinking startup context. Keep instructions aligned across root and imported files so Claude never has to guess between clashing rules.
-      try_it: "Don't edit yet—read CedarGrid's CLAUDE.md below and decide which lines will fail validation. Then click Check my work to compare your list with the checker."
-      opener: "Read CedarGrid's `CLAUDE.md` line by line before clicking Check my work. Which lines look broken or risky, and what problem would each one cause in a real session?"
+      try_it: "Check every line of CedarGrid's CLAUDE.md below against this step's guidance. Fix the lines that break it, keep a real test command, and click Check my work. Leave any other flagged lines for Step 4."
+      opener: "Read CedarGrid's `CLAUDE.md` line by line. Which lines break what this step just taught, and what would each one do in a real session?"
       starters:
         - "How do I write @README.md literally without importing it?"
         - "What happens if I import a file outside the repo?"
@@ -153,8 +153,8 @@ teaching_beats:
         Short, concrete notes beat long manuals. Keep each `CLAUDE.md` under 200 lines—longer files crowd Claude's attention—and focus on exact commands, key file paths, and project gotchas Claude can't infer from reading code. Specific, verifiable rules work far better than generic reminders.
 
         Just as important is knowing what `CLAUDE.md` can't do. Claude reads it as advice, not a hard lock, so prose alone can't guarantee an action is blocked. Whenever a rule allows zero exceptions—like blocking risky shell commands or protecting secret files—enforce it with `settings.json` permission deny rules (covered later in this topic) or a `PreToolUse` hook (a check Claude Code runs before a tool executes).
-      try_it: "Edit CedarGrid's CLAUDE.md below to fix every problem you found while keeping a concrete test command and clear headings. Click Check my work until all errors and warnings clear."
-      opener: "Repair CedarGrid's `CLAUDE.md` until all errors and warnings clear, making sure a real test command stays in the file. For any rule that shouldn't have exceptions, where would you move it instead?"
+      try_it: "Fix the lines still flagged in CedarGrid's CLAUDE.md below. Keep a concrete test command and add clear headings, then click Check my work until all errors and warnings clear."
+      opener: "Work through what is still flagged in CedarGrid's `CLAUDE.md`. Can any of those lines be saved by better wording, or does one belong somewhere else?"
       starters:
         - "Why skip facts Claude can already read in code?"
         - "When should I pick a PreToolUse hook over a deny rule?"
