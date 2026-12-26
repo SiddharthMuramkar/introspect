@@ -145,8 +145,8 @@ teaching_beats:
         Deliver the verified results that succeeded alongside an explicit **coverage gap** section stating what failed, why it failed, and what still needs checking. Imagine a merger review where patents and lawsuits pass, but supplier screening was down: leaders need both the verified findings and a clear notice that supplier screening is unverified.
 
         The common mistake is leaving failed checks out so the report looks tidy, which silently hides real risk.
-      try_it: "Read the toy-safety check below, pick how the subagent and coordinator should respond, and click Check answer."
-      opener: "Look at the toy-safety question in this step. Four checks passed, and the fifth was refused because its access key was revoked. What can the coordinator honestly report?"
+      try_it: "Read the four-agent due-diligence scenario below and pick how the subagent and coordinator should handle the blocked sanctions check."
+      opener: "Look at the due-diligence check in this step. When three workers succeed and sanctions returns HTTP 403, what should the coordinator publish?"
       starters:
         - "Should one failed check block approval?"
         - "What goes into a coverage gap section?"
