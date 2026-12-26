@@ -503,7 +503,7 @@ describe('Issue #87 — Lesson header, step headings, hideHeader, persistent bot
     );
     expect(step1Html).toContain('data-testid="lesson-sources"');
     expect(step1Html.match(/data-testid="lesson-source-link"/g) ?? []).toHaveLength(3);
-    expect(step1Html).toContain('popovertarget="source-card"');
+    expect(step1Html.match(/popoverTarget="source-card"/gi) ?? []).toHaveLength(3);
     expect(step1Html).toContain('Agent loop');
     expect(step1Html).toContain('Handling stop reasons');
     expect(step1Html).toContain('Handle tool calls');

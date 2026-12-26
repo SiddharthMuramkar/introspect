@@ -723,6 +723,7 @@ export interface LessonStepContentProps {
   faultedSurfaceIds: Record<string, boolean>;
   namedStepSources: CitationRecord[];
   foldedSources?: CitationRecord[];
+  stepKey?: string;
   draftSyncNotice: string | null;
   assessmentLocked?: boolean;
   stepHeadingRef?: React.RefObject<HTMLHeadingElement | null>;
@@ -741,6 +742,7 @@ export function LessonStepContent({
   faultedSurfaceIds,
   namedStepSources,
   foldedSources = [],
+  stepKey,
   draftSyncNotice,
   assessmentLocked = false,
   stepHeadingRef,
@@ -870,7 +872,8 @@ export function LessonStepContent({
       {/* Named Official Document Sources directly below the widget */}
       <LessonSourcesStrip
         stepKey={
-          currentBeat ? `${currentBeat.beatIndex}:${currentBeat.beatId}` : 'step-none'
+          stepKey ??
+          (currentBeat ? `${currentBeat.beatIndex}:${currentBeat.beatId}` : 'step-none')
         }
         visibleSources={namedStepSources}
         foldedSources={foldedSources}
@@ -2682,6 +2685,11 @@ export function ProductionLessonWorkspace({
               faultedSurfaceIds={faultedSurfaceIds}
               namedStepSources={namedStepSources}
               foldedSources={foldedSources}
+              stepKey={
+                currentBeat
+                  ? `${currentBeat.beatIndex}:${currentBeat.beatId}`
+                  : `beat-${currentBeatIndex}`
+              }
               draftSyncNotice={draftSyncNotice}
               assessmentLocked={Boolean(assessmentLock)}
               stepHeadingRef={stepHeadingRef}
