@@ -17,7 +17,7 @@ tutor_notes: >
   Have the learner inspect which hook event fires before execution versus after execution,
   and why reversing them both breaks compliance blocking and fails to normalize outputs.
 prompt_markdown: >
-  A fintech operations agent uses the hook registration below for wire payouts (capped at
+  A fintech operations agent uses the hook registration above for wire payouts (capped at
   $1,000 autonomous) and legacy ledger lookups (which return Unix timestamps and integer
   status codes). Why does this hook setup fail in production?
 code_language: typescript

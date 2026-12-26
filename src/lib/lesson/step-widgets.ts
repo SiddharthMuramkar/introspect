@@ -90,23 +90,26 @@ export function resolveAssetCitationIndices(
   asset: WidgetAssetDocument,
   citations: CitationRecord[]
 ): number[] {
-  if (citations.length === 0) return [];
+  if (citations.length === 0 || asset.source_refs.length === 0) return [];
   const matched: number[] = [];
-  const seen = new Set<number>();
+  const seenDocs = new Set<string>();
+  const seenIndices = new Set<number>();
   for (const ref of asset.source_refs) {
     for (const c of citations) {
-      if (seen.has(c.index)) continue;
+      if (seenIndices.has(c.index)) continue;
       const matchesRef =
         (ref.ref_type === 'section_key' && c.sectionKey === ref.ref_value) ||
         (ref.ref_type === 'doc_slug' && c.docSlug === ref.ref_value);
-      if (matchesRef) {
-        seen.add(c.index);
-        matched.push(c.index);
-      }
+      if (!matchesRef) continue;
+      const docKey = (c.docSlug || c.docTitle || `idx:${c.index}`).trim().toLowerCase();
+      if (seenDocs.has(docKey)) continue;
+      seenDocs.add(docKey);
+      seenIndices.add(c.index);
+      matched.push(c.index);
+      break;
     }
   }
-  if (matched.length > 0) return matched.slice(0, 4);
-  return citations.slice(0, 2).map((c) => c.index);
+  return matched;
 }
 
 /**

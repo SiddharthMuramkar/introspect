@@ -10,11 +10,8 @@ import React, {
 } from 'react';
 import Link from 'next/link';
 import {
-  ArrowUpRight,
-  BookOpen,
   ChevronLeft,
   ChevronRight,
-  Layers,
 } from 'lucide-react';
 import type { UIMessage } from 'ai';
 import type {
@@ -69,7 +66,11 @@ import type {
 } from '@/lib/assessments/types';
 import { resolveDeepLinkBeatIndex } from '@/lib/assessments/teaching-steps';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
-import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import {
+  extractStepOpenerBeatId,
+  filterVisibleTutorMessages,
+} from '@/lib/lesson/visible-tutor-messages';
+import { partitionStepSources } from '@/lib/lesson/step-sources';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
 import { Logo } from '@/components/chrome/Logo';
 import { TopNav } from '@/components/chrome/TopNav';
@@ -81,6 +82,8 @@ import {
   LessonQuizNavButtons,
   LessonQuizPanel,
 } from './LessonQuizPanel';
+import { LessonStepMenu } from './LessonStepMenu';
+import { LessonSourcesStrip } from './LessonSourcesStrip';
 import {
   draftBaseFromSurface,
   learnerMessageWasSaved,
@@ -90,6 +93,10 @@ import {
   type DraftBase,
 } from './lesson-workspace-logic';
 import { SOURCE_CARD_ID, SourceCard } from './SourceCard';
+import {
+  hasLearnerAskedOnCurrentStep,
+  TutorStartersPanel,
+} from './TutorStartersPanel';
 
 const VALID_DEGRADATION_MODES = new Set<DependencyDegradationMode>([
   'lithosai_unavailable',
@@ -174,14 +181,6 @@ function isOpenerMessage(msg: UIMessage): boolean {
   return typeof msg.id === 'string' && msg.id.startsWith('step_opener_');
 }
 
-function extractOpenerBeatId(msg: UIMessage): string | null {
-  if (typeof msg.id !== 'string' || !msg.id.startsWith('step_opener_')) return null;
-  const rest = msg.id.slice('step_opener_'.length);
-  const lastUnderscore = rest.lastIndexOf('_');
-  if (lastUnderscore <= 0) return rest || null;
-  return rest.slice(0, lastUnderscore);
-}
-
 function makeClientId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
@@ -205,31 +204,6 @@ function mergeCitations(
   for (const c of existing) map.set(c.index, c);
   for (const c of incoming) map.set(c.index, c);
   return [...map.values()].sort((a, b) => a.index - b.index);
-}
-
-function extractClientSurfaceState(surface: PersistedSurfaceDTO): Record<string, unknown> {
-  if (isRecord(surface.state)) return surface.state;
-  const cs = isRecord(surface.createSurfaceMessage.createSurface)
-    ? surface.createSurfaceMessage.createSurface
-    : undefined;
-  const dm = isRecord(cs?.dataModel) ? cs.dataModel : {};
-  const firstKey = Object.keys(dm)[0];
-  if (firstKey && isRecord(dm[firstKey])) {
-    return dm[firstKey] as Record<string, unknown>;
-  }
-  return {};
-}
-
-function extractSurfaceCitationIndices(surface: PersistedSurfaceDTO): number[] {
-  const state = extractClientSurfaceState(surface);
-  const raw = Array.isArray(state.citations)
-    ? state.citations
-    : Array.isArray(state.citationIndices)
-      ? state.citationIndices
-      : [];
-  return raw
-    .map((v) => Number(v))
-    .filter((n) => Number.isInteger(n) && n > 0);
 }
 
 function setAtJsonPointer(
@@ -409,7 +383,7 @@ export interface LessonWorkspaceHeaderProps {
   beats: TeachingBeatDTO[];
   totalBeats: number;
   currentBeatIndex: number;
-  completedBeats: number[];
+  completedBeats?: number[];
   lessonView: LessonViewMode;
   progressBusy: boolean;
   onGoToStep: (beatIndex: number) => void;
@@ -426,7 +400,6 @@ export function LessonWorkspaceHeader({
   beats,
   totalBeats,
   currentBeatIndex,
-  completedBeats,
   lessonView,
   progressBusy,
   onGoToStep,
@@ -437,19 +410,12 @@ export function LessonWorkspaceHeader({
     lessonPositionInTopic !== null &&
     lessonPositionInTopic >= 1;
 
-  const stepStatusLabel =
-    lessonView === 'quiz'
-      ? 'Quiz'
-      : lessonView === 'complete'
-        ? 'Complete'
-        : `Step ${currentBeatIndex + 1} of ${totalBeats}`;
-
   return (
     <header
-      className="space-y-2 border-b border-line/65 pb-2.5"
+      className="border-b border-line/65 pb-2.5"
       data-release-id={pinnedReleaseId || undefined}
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-0.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-0.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-0.5">
         {topicTitle && (
           <p
             data-testid="lesson-topic-context"
@@ -493,59 +459,15 @@ export function LessonWorkspaceHeader({
           {displayLessonTitle}
         </h1>
 
-        <p
-          className="order-2 shrink-0 justify-self-end rounded-full border border-line/90 bg-surface px-2 py-0.5 text-xs leading-tight font-medium text-ink-muted tabular-nums sm:order-none sm:ml-auto"
-          data-testid="step-indicator"
-        >
-          {stepStatusLabel}
-        </p>
-      </div>
-
-      <div
-        role="group"
-        aria-label="Lesson steps"
-        data-testid="step-progress-segments"
-        className="flex min-w-0 items-center gap-1.5"
-      >
-        {Array.from({ length: totalBeats }, (_, idx) => {
-          const beat = beats[idx];
-          const isCurrent = lessonView === 'step' && idx === currentBeatIndex;
-          const isVisited =
-            lessonView !== 'step' ||
-            idx < currentBeatIndex ||
-            completedBeats.includes(idx);
-          const statusLabel = isCurrent ? 'Current step' : isVisited ? 'Visited' : 'Upcoming';
-          const rawStepTitle = beat?.learner?.title || beat?.title;
-          const labelText = rawStepTitle || `Step ${idx + 1}`;
-          const tooltipTitle = rawStepTitle
-            ? `Step ${idx + 1}: ${rawStepTitle} (${statusLabel})`
-            : `Step ${idx + 1} (${statusLabel})`;
-          return (
-            <button
-              key={beat?.beatId ?? idx}
-              type="button"
-              disabled={progressBusy}
-              title={tooltipTitle}
-              aria-current={isCurrent ? 'step' : undefined}
-              aria-label={`Step ${idx + 1} of ${totalBeats}: ${labelText} (${statusLabel})`}
-              data-testid={`step-segment-${idx}`}
-              data-active={isCurrent ? 'true' : 'false'}
-              onClick={() => onGoToStep(idx)}
-              className="group -my-1.5 flex min-h-10 min-w-0 flex-1 items-center py-3 sm:-my-1.5 sm:min-h-6 sm:py-1.5"
-            >
-              <span className="sr-only">{statusLabel}</span>
-              <span
-                className={`block h-1.5 w-full rounded-full transition-colors ${
-                  isCurrent
-                    ? 'bg-accent'
-                    : isVisited
-                      ? 'bg-accent/60 group-hover:bg-accent'
-                      : 'bg-line group-hover:bg-ink-faint/60'
-                }`}
-              />
-            </button>
-          );
-        })}
+        <LessonStepMenu
+          beats={beats}
+          totalBeats={totalBeats}
+          currentBeatIndex={currentBeatIndex}
+          lessonView={lessonView}
+          disabled={progressBusy}
+          onSelectStep={onGoToStep}
+          className="order-2 justify-self-end sm:order-none sm:ml-auto"
+        />
       </div>
     </header>
   );
@@ -748,6 +670,8 @@ export interface LessonStepContentProps {
   widgetErrors: StepWidgetLoadErrorDTO[];
   faultedSurfaceIds: Record<string, boolean>;
   namedStepSources: CitationRecord[];
+  foldedSources?: CitationRecord[];
+  stepKey?: string;
   draftSyncNotice: string | null;
   assessmentLocked?: boolean;
   stepHeadingRef?: React.RefObject<HTMLHeadingElement | null>;
@@ -765,6 +689,8 @@ export function LessonStepContent({
   widgetErrors,
   faultedSurfaceIds,
   namedStepSources,
+  foldedSources = [],
+  stepKey,
   draftSyncNotice,
   assessmentLocked = false,
   stepHeadingRef,
@@ -892,34 +818,15 @@ export function LessonStepContent({
       </section>
 
       {/* Named Official Document Sources directly below the widget */}
-      {namedStepSources.length > 0 && (
-        <section
-          aria-label="Step sources"
-          data-testid="lesson-sources"
-          className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line/55 pt-2.5 text-note text-ink-faint"
-        >
-          <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-ink-faint">
-            <BookOpen aria-hidden="true" className="h-3.5 w-3.5 text-accent/75" />
-            Sources:
-          </span>
-          {namedStepSources.map((source, idx) => (
-            <React.Fragment key={`${source.docSlug}-${source.index}`}>
-              {idx > 0 && <span aria-hidden="true">·</span>}
-              <button
-                type="button"
-                popoverTarget={SOURCE_CARD_ID}
-                data-testid="lesson-source-link"
-                data-citation-index={source.index}
-                data-doc-slug={source.docSlug}
-                onClick={(e) => onOpenCitation(source.index, e.currentTarget)}
-                className="text-left text-ink-muted underline decoration-accent/40 underline-offset-4 transition-colors hover:text-ink hover:decoration-accent"
-              >
-                {source.docTitle}
-              </button>
-            </React.Fragment>
-          ))}
-        </section>
-      )}
+      <LessonSourcesStrip
+        stepKey={
+          stepKey ??
+          (currentBeat ? `${currentBeat.beatId}:${currentBeat.beatIndex}` : 'step')
+        }
+        visibleSources={namedStepSources}
+        foldedSources={foldedSources}
+        onOpenCitation={onOpenCitation}
+      />
 
       {draftSyncNotice && (
         <p role="status" data-testid="draft-sync-notice" className="text-note text-ok">
@@ -970,6 +877,11 @@ export function ProductionLessonWorkspace({
   const [nextStep, setNextStep] = useState<LessonNextStepDTO | null>(null);
   const [quizRetakeEpoch, setQuizRetakeEpoch] = useState<number>(0);
   const [messages, setMessages] = useState<UIMessage[]>([]);
+  const visibleMessages = useMemo(
+    () => filterVisibleTutorMessages(messages),
+    [messages]
+  );
+  const lastVisibleMessageId = visibleMessages[visibleMessages.length - 1]?.id ?? null;
   const [surfaces, setSurfaces] = useState<PersistedSurfaceDTO[]>([]);
   const [widgetErrors, setWidgetErrors] = useState<StepWidgetLoadErrorDTO[]>([]);
   const [citations, setCitations] = useState<CitationRecord[]>([]);
@@ -1256,9 +1168,9 @@ export function ProductionLessonWorkspace({
     const hydratedMessages = data.messages ?? [];
     if (!hasHydratedRef.current) {
       hasHydratedRef.current = true;
-      const lastAssistant = [...hydratedMessages]
+      const lastAssistant = [...filterVisibleTutorMessages(hydratedMessages)]
         .reverse()
-        .find((m) => m.role === 'assistant');
+        .find((m) => m.role === 'assistant' && getMessagePlainText(m).trim().length > 0);
       lastAnnouncedMessageIdRef.current = lastAssistant?.id ?? null;
     }
     setMessages(hydratedMessages);
@@ -1280,10 +1192,12 @@ export function ProductionLessonWorkspace({
     }
   }, [applyServerSurfaces]);
 
-  // Announce newly committed Tutor messages (replies or step openers) politely to screen readers
+  // Announce newly committed visible Tutor messages (replies or step openers) politely to screen readers
   useEffect(() => {
-    if (!hasHydratedRef.current || messages.length === 0) return;
-    const latestAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+    if (!hasHydratedRef.current || visibleMessages.length === 0) return;
+    const latestAssistant = [...visibleMessages]
+      .reverse()
+      .find((m) => m.role === 'assistant' && getMessagePlainText(m).trim().length > 0);
     if (!latestAssistant || latestAssistant.id === lastAnnouncedMessageIdRef.current) return;
     lastAnnouncedMessageIdRef.current = latestAssistant.id;
     const text = getMessagePlainText(latestAssistant).trim();
@@ -1293,7 +1207,7 @@ export function ProductionLessonWorkspace({
         return prev === next ? `${next}\u200B` : next;
       });
     }
-  }, [messages]);
+  }, [visibleMessages]);
 
   /** A silent refresh that fails leaves the Lesson on screen and only shows a notice. */
   const fetchSession = useCallback(
@@ -1504,7 +1418,14 @@ export function ProductionLessonWorkspace({
     if (isDesktop || tutorSheetOpen) {
       chatEndRef.current?.scrollIntoView({ block: 'nearest' });
     }
-  }, [messages.length, streamingAssistantText, isStreaming, isDesktop, tutorSheetOpen]);
+  }, [
+    visibleMessages.length,
+    lastVisibleMessageId,
+    streamingAssistantText,
+    isStreaming,
+    isDesktop,
+    tutorSheetOpen,
+  ]);
 
   // Auto-grow Tutor composer height so multi-line questions expand cleanly without clipping
   useEffect(() => {
@@ -2225,6 +2146,13 @@ export function ProductionLessonWorkspace({
     [executeTutorTurn]
   );
 
+  const handleSelectStarter = useCallback(
+    (prompt: string) => {
+      handleSendMessage(prompt);
+    },
+    [handleSendMessage]
+  );
+
   const handleShowAnotherWay = useCallback(() => {
     const {
       tutorBusy: curTutorBusy,
@@ -2403,6 +2331,15 @@ export function ProductionLessonWorkspace({
         payload.action === 'advance_beat'
           ? Math.min(safeTotal - 1, payload.beatIndex + 1)
           : payload.beatIndex;
+      if (
+        payload.action === 'go_to_beat' &&
+        lessonView === 'step' &&
+        targetBeatIndex === (progress?.currentBeatIndex ?? 0)
+      ) {
+        pendingHeadingFocusRef.current = true;
+        setFocusRequestSeq((n) => n + 1);
+        return;
+      }
       // Keep the lesson genuinely readable while an assessment lock is active without firing 403 mutations
       if (stateRef.current.assessmentLock) {
         applyLocalReadOnlyStep(targetBeatIndex);
@@ -2462,6 +2399,18 @@ export function ProductionLessonWorkspace({
         setFocusRequestSeq((n) => n + 1);
       } catch (err) {
         setProgressError(err instanceof Error ? err.message : 'Unable to change step');
+        if (
+          typeof document !== 'undefined' &&
+          (!document.activeElement || document.activeElement === document.body)
+        ) {
+          const fallbackTarget =
+            lessonView === 'quiz' && quizQuestions.length > 0
+              ? quizHeadingRef.current
+              : lessonView === 'complete'
+                ? endHeadingRef.current
+                : stepHeadingRef.current;
+          fallbackTarget?.focus({ preventScroll: true });
+        }
       } finally {
         setProgressBusy(false);
       }
@@ -2470,6 +2419,9 @@ export function ProductionLessonWorkspace({
       sessionId,
       progressBusy,
       beats.length,
+      lessonView,
+      quizQuestions.length,
+      progress?.currentBeatIndex,
       applyLocalReadOnlyStep,
       extractAssessmentLockFrom403,
       stopRunningReply,
@@ -2705,39 +2657,27 @@ export function ProductionLessonWorkspace({
     return { stepSurfaces: matchedStep, extraSurfaces: extra };
   }, [beats, currentBeat, currentBeatIndex, surfaces, quizQuestions]);
 
-  // Deduplicated named official documents shown under the step's widget
-  const namedStepSources = useMemo(() => {
-    const verified = citations.filter((c) => isAllowedOfficialUrl(c.citationUrl));
-    if (verified.length === 0) return [];
+  // Partition verified official documents into sources cited by the current step's
+  // widget(s) and remaining lesson sources tucked behind "N more from this lesson" (#99)
+  const { visibleSources: namedStepSources, foldedSources: foldedStepSources } = useMemo(
+    () => partitionStepSources(citations, stepSurfaces),
+    [citations, stepSurfaces]
+  );
 
-    const byIndex = new Map(verified.map((c) => [c.index, c]));
-    const prioritized: CitationRecord[] = [];
-    const seenDocs = new Set<string>();
-
-    const addUnique = (c: CitationRecord) => {
-      const key = (c.docSlug || c.docTitle).trim().toLowerCase();
-      if (!key || seenDocs.has(key)) return;
-      seenDocs.add(key);
-      prioritized.push(c);
-    };
-
-    for (const s of stepSurfaces) {
-      for (const idx of extractSurfaceCitationIndices(s)) {
-        const cit = byIndex.get(idx);
-        if (cit) addUnique(cit);
-      }
-    }
-    for (const c of verified) {
-      addUnique(c);
-    }
-    return prioritized;
-  }, [citations, stepSurfaces]);
+  const stepSourcesKey = `${lessonId}:${currentBeat?.beatId ?? `beat-${currentBeatIndex}`}:${currentBeatIndex}`;
 
   const stepStarters = currentBeat?.learner?.starters ?? [];
+  const hasAskedOnCurrentStep = useMemo(
+    () => hasLearnerAskedOnCurrentStep(messages),
+    [messages]
+  );
 
   const activeCitation = useMemo(
-    () => citations.find((c) => c.index === activeCitationIndex),
-    [citations, activeCitationIndex]
+    () =>
+      citations.find((c) => c.index === activeCitationIndex) ??
+      namedStepSources.find((c) => c.index === activeCitationIndex) ??
+      foldedStepSources.find((c) => c.index === activeCitationIndex),
+    [citations, namedStepSources, foldedStepSources, activeCitationIndex]
   );
 
   const renderConflictBanner = (surfaceId: string) => {
@@ -2816,7 +2756,6 @@ export function ProductionLessonWorkspace({
             beats={beats}
             totalBeats={totalBeats}
             currentBeatIndex={currentBeatIndex}
-            completedBeats={progress?.completedBeats ?? []}
             lessonView={lessonView}
             progressBusy={progressBusy}
             onGoToStep={(idx) => void handleGoToStep(idx)}
@@ -2858,6 +2797,8 @@ export function ProductionLessonWorkspace({
               widgetErrors={widgetErrors}
               faultedSurfaceIds={faultedSurfaceIds}
               namedStepSources={namedStepSources}
+              foldedSources={foldedStepSources}
+              stepKey={stepSourcesKey}
               draftSyncNotice={draftSyncNotice}
               assessmentLocked={Boolean(assessmentLock)}
               stepHeadingRef={stepHeadingRef}
@@ -2908,7 +2849,7 @@ export function ProductionLessonWorkspace({
   }, [beats]);
 
   // RIGHT COLUMN (>= 1024px, ~400px) / MODAL SHEET (< 1024px): Tutor
-  const hasLearnerMessages = messages.some((m) => m.role === 'user');
+  const hasLearnerMessages = visibleMessages.some((m) => m.role === 'user');
   const tutorInner = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-pane">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-2">
@@ -2978,20 +2919,38 @@ export function ProductionLessonWorkspace({
             let lastStepBeatId: string | null = null;
             let renderedCount = 0;
 
-            return messages.map((msg) => {
+            return visibleMessages.map((msg) => {
               const isUser = msg.role === 'user';
               const text = getMessagePlainText(msg);
               if (!text) return null;
 
-              const opener = !isUser && isOpenerMessage(msg);
-              const openerBeatId = opener ? extractOpenerBeatId(msg) : null;
+              const opener = msg.role === 'assistant' && isOpenerMessage(msg);
+              const openerBeatId = opener ? extractStepOpenerBeatId(msg) : null;
               const matchedBeat = openerBeatId ? beatById.get(openerBeatId) : undefined;
-              const showStepDivider =
-                renderedCount > 0 &&
-                Boolean(openerBeatId && matchedBeat && openerBeatId !== lastStepBeatId);
+              let hiddenPriorStepBeforeFirst = false;
+              if (renderedCount === 0 && openerBeatId && matchedBeat && matchedBeat.index === 0) {
+                for (const rawMsg of messages) {
+                  if (rawMsg.id === msg.id) break;
+                  if (rawMsg.role === 'assistant' && isOpenerMessage(rawMsg)) {
+                    const rawBeatId = extractStepOpenerBeatId(rawMsg);
+                    if (rawBeatId && rawBeatId !== openerBeatId) {
+                      hiddenPriorStepBeforeFirst = true;
+                      break;
+                    }
+                  }
+                }
+              }
+              const showStepDivider = Boolean(
+                openerBeatId &&
+                  matchedBeat &&
+                  openerBeatId !== lastStepBeatId &&
+                  (renderedCount > 0 || matchedBeat.index > 0 || hiddenPriorStepBeforeFirst)
+              );
 
               if (openerBeatId) {
                 lastStepBeatId = openerBeatId;
+              } else {
+                lastStepBeatId = null;
               }
               renderedCount += 1;
 
@@ -3168,7 +3127,10 @@ export function ProductionLessonWorkspace({
       </div>
 
       {/* Per-Step Suggested Questions + "Show me another way" + Composer (or Guest Free-Account Prompt after 5 messages) */}
-      <div className="shrink-0 border-t border-line bg-surface-pane px-4 py-2.5">
+      <div
+        data-testid="tutor-footer"
+        className="shrink-0 border-t border-line bg-surface-pane px-4 py-2.5"
+      >
         {guestTutorLimitReached ? (
           <div
             role="status"
@@ -3202,48 +3164,16 @@ export function ProductionLessonWorkspace({
         ) : (
           <>
             {lessonView === 'step' && (
-              <div className="mb-3">
-                {stepStarters.length > 0 && (
-                  <div>
-                    <p className="mb-0.5 text-note text-ink-faint">Try asking</p>
-                    <div
-                      aria-label="Suggested questions"
-                      data-testid="tutor-starters"
-                      className="flex flex-col"
-                    >
-                      {stepStarters.map((prompt, idx) => (
-                        <button
-                          key={`${currentBeat?.beatId ?? currentBeatIndex}-${idx}`}
-                          type="button"
-                          disabled={Boolean(assessmentLock) || tutorBusy}
-                          onClick={() => handleSendMessage(prompt)}
-                          data-testid={`tutor-starter-${idx}`}
-                          className="group -mx-2 flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-ui text-ink-body transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          <span className="min-w-0 flex-1 break-words">{prompt}</span>
-                          <ArrowUpRight
-                            aria-hidden="true"
-                            className="size-4 shrink-0 text-ink-faint transition-colors group-hover:text-accent"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className={stepStarters.length > 0 ? 'mt-2' : ''}>
-                  <button
-                    type="button"
-                    disabled={Boolean(assessmentLock) || tutorBusy || !sessionId}
-                    onClick={handleShowAnotherWay}
-                    data-testid="show-another-way-button"
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-line px-3.5 py-2.5 text-ui font-medium text-ink-body transition-colors hover:border-accent/50 hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Layers aria-hidden="true" className="size-4 shrink-0 text-accent/90" />
-                    <span>Show me another way</span>
-                  </button>
-                </div>
-              </div>
+              <TutorStartersPanel
+                stepKey={currentBeat?.beatId ?? String(currentBeatIndex)}
+                starters={stepStarters}
+                hasAskedOnStep={hasAskedOnCurrentStep}
+                disabled={Boolean(assessmentLock) || tutorBusy}
+                showAnotherWayDisabled={Boolean(assessmentLock) || tutorBusy || !sessionId}
+                composerRef={composerRef}
+                onSelectStarter={handleSelectStarter}
+                onShowAnotherWay={handleShowAnotherWay}
+              />
             )}
 
             <form

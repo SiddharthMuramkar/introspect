@@ -1134,10 +1134,14 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
             <fieldset className="min-w-0 space-y-2.5 border-t border-line pt-4">
               <legend className="text-ui font-medium text-ink">What happens next?</legend>
               <div className="grid gap-2">
-                {availableEvents.map((ev) => {
-                  const kindStyle = EVENT_KIND_STYLES[resolveEventKind(ev)];
+                {availableEvents.map((ev, idx) => {
+                  const eventKind = resolveEventKind(ev);
+                  const kindStyle = EVENT_KIND_STYLES[eventKind];
                   const KindIcon = kindStyle.Icon;
                   const isSelected = selectedEventId === ev.id;
+                  const choiceId = `${eventGroupName}-choice-${idx}`;
+                  const hasDescription =
+                    typeof ev.description === 'string' && ev.description.trim().length > 0;
                   return (
                     <label
                       key={ev.id}
@@ -1145,6 +1149,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                         isSelected ? kindStyle.selectedClass : kindStyle.surfaceClass
                       }`}
                       data-testid={`sim-event-${ev.id}`}
+                      data-event-kind={eventKind}
                     >
                       <input
                         type="radio"
@@ -1152,13 +1157,20 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                         value={ev.id}
                         checked={isSelected}
                         onChange={() => setSelectedEventId(ev.id)}
+                        aria-labelledby={`${choiceId}-label ${choiceId}-kind`}
+                        aria-describedby={hasDescription ? `${choiceId}-desc` : undefined}
                       />
                       <span className="min-w-0 flex-1 text-ui">
                         <span className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium break-words text-ink">
+                          <span
+                            id={`${choiceId}-label`}
+                            className="font-medium break-words text-ink"
+                          >
                             <InlineText text={ev.label} />
                           </span>
                           <span
+                            id={`${choiceId}-kind`}
+                            data-testid={`sim-event-kind-${ev.id}`}
                             className={`inline-flex shrink-0 items-center gap-1 text-note font-medium ${kindStyle.iconClass}`}
                           >
                             <KindIcon
@@ -1168,9 +1180,14 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                             {kindStyle.label}
                           </span>
                         </span>
-                        <span className="mt-1 block text-note text-ink-muted wrap-anywhere">
-                          <InlineText text={ev.description} />
-                        </span>
+                        {hasDescription && (
+                          <span
+                            id={`${choiceId}-desc`}
+                            className="mt-1 block text-note text-ink-muted wrap-anywhere"
+                          >
+                            <InlineText text={ev.description} />
+                          </span>
+                        )}
                       </span>
                     </label>
                   );
